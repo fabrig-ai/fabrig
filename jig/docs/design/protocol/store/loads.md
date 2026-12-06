@@ -135,19 +135,18 @@ a page, and each turn's line its turn (below).
 | a task query's live tasks | not the store's: the tasks child's live tasks, scanned in memory |
 | a task query's ended tasks, naming a requester party | the index of ended tasks by requester, from the party, and the label where the query names one |
 | a task query's ended tasks, naming a requester task or a parent | the index of ended delegates by requester |
-| a task query's ended tasks, naming a project and none of the above | the index of ended tasks by project, from the project, and the label where the query names one: listed tasks only |
+| a task query's ended tasks, naming a project and none of the above, with work roots only | the index of ended work by project, from the project alone |
+| a task query's other ended tasks, naming a project and none of the above | the index of ended tasks by project, from the project, and the label where the query names one: listed tasks only |
 | a project's notes, a scope's notes | the notes' lines of the project's scopes, or of the one scope, filtered by description, each with its entry: by scope, then by name within it, as the lines are keyed |
 | a project's spend | the funders' periods of the project |
 
 - **A task query's ended part** (`../../client/domain/contract/reads.md`, 1.1)
   is served from one index, chosen by the query's keys in the table's
-  order: a requester party; a requester task or a parent; a project. A
-  query naming none of these has no ended part, and its page says so.
-  The keys beyond the index's prefix (the label, where it is not in it;
-  the root; the phase class; the executor kind; tracked) filter its
-  rows. Its rows come in the index's order: within a label, newest
-  ended first from the two ended indexes; by task from the ended
-  delegates', whatever order the query asks of its live part.
+  order in a query whose phase allows ended tasks. A query naming no
+  applicable prefix has no ended part. Keys beyond the index's prefix
+  filter its rows, without changing their order: newest ended first
+  within a label for the two label-keyed indexes, newest ended first
+  across labels for ended work, and by task for ended delegates.
 - **A task query's row joins** its task's record, by key: the ended
   record, or its summary once retention has shrunk it (`growth.md`, 1.1); and, for
   a task flagged conversation, its requester's ended read position, by
