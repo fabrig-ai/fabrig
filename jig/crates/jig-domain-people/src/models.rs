@@ -101,6 +101,7 @@ fn remap_op(op: &mut Op, moved: &[u64; 64]) {
         | Op::DecideProposal { .. }
         | Op::Talk { .. }
         | Op::Leave { .. }
+        | Op::AskAbove { .. }
         | Op::Message { .. }
         | Op::SetRoles { .. }
         | Op::SetPool { .. }
@@ -211,6 +212,7 @@ fn select_op(selected: &mut Selectors, op: &Op) {
         | Op::DecideProposal { .. }
         | Op::Talk { .. }
         | Op::Leave { .. }
+        | Op::AskAbove { .. }
         | Op::Message { .. }
         | Op::SetRoles { .. }
         | Op::SetPool { .. }

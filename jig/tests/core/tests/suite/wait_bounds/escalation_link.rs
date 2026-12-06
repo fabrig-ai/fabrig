@@ -4,6 +4,96 @@ use super::*;
 const MINUTE: u64 = 60;
 const PAST_HORIZON: u64 = 7 * HOUR;
 const ANSWERED_AFTER: u64 = 8 * HOUR;
+const RELAY_WORDS: &[u8] = b"A delegate asks: which result should I use?";
+
+fn procedure_tree(seed: u64) -> QuestionTree {
+    use crate::passed_messages::{configured, decide, party_make};
+    const CONNECTOR: u16 = jig_core_world::fixtures::CONNECTOR;
+    const AGENT: tasks::Executor = tasks::Executor::Agent { charter: 1 };
+    let takes = tasks::ProcedureTakes { connector: CONNECTOR, code: 1, words: false, questions: true };
+    let (config, mut limits) = configured(seed, &[takes], 8, None);
+    limits.engine.fleet.slots = 3;
+    let mut world = crate::passed_messages::world(seed, config, &limits);
+    let covering = world.assignments[0];
+    let procedure = tasks::Executor::Procedure { connector: CONNECTOR, code: 1 };
+    let holder = party_make(&mut world, Some(covering.0), procedure, 1, 90);
+    let asker = party_make(&mut world, Some(holder), AGENT, 0, 91);
+    decide(&mut world, holder, Box::new([]));
+    let run = run_for(&world, asker);
+    let (now, at) = clocks(&world, T);
+    world.set_clock(now, at);
+    question_call(&mut world, run, holder, tasks::MessageKind::Question, QUESTION_TEXT, 2);
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, .. })) = world.answers.last() else {
+        panic!("delegate's question refused: {:?}", world.answers.last());
+    };
+    let question = *message;
+    QuestionTree { world, covering, first: (holder, 0), asker, question }
+}
+
+fn procedure_asks_above(tree: &mut QuestionTree) -> u64 {
+    crate::passed_messages::decide(
+        &mut tree.world,
+        tree.first.0,
+        Box::new([ops::Op::AskAbove {
+            task: tree.covering.0,
+            words: RELAY_WORDS.into(),
+            asker: tree.asker,
+            question: tree.question,
+        }]),
+    );
+    let word = live_row(&tree.world, tree.covering.0)
+        .inbox
+        .iter()
+        .find(|word| word.from == tasks::Party::Task(tree.first.0) && word.kind == tasks::MessageKind::Question)
+        .expect("the procedure sent its question without refusal");
+    assert_eq!(word.words.as_ref(), RELAY_WORDS);
+    word.number
+}
+
+fn committed_task(snapshot: &jig_core_world::store_peer::DurableSnapshot, task: u64) -> &tasks::TaskRecord {
+    let key = root::Key::Core(core::Key::Tasks(tasks::Key::Live(task)));
+    let Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row)))) = snapshot.rows.get(&key) else {
+        panic!("live task in applied transaction")
+    };
+    row
+}
+
+#[test]
+fn a_procedure_ask_above_links_in_its_send_commit_and_holds_the_bound() {
+    let mut tree = procedure_tree(17261);
+    fire_at(&mut tree.world, plus(T, MINUTE));
+    tree.world.store_peer = Some(jig_core_world::store_peer::StorePeer::after(tree.world.store.applied));
+    let above = procedure_asks_above(&mut tree);
+    let snapshots = tree.world.store_peer.take().expect("observed store").take();
+    let commit = snapshots
+        .iter()
+        .find(|snapshot| committed_task(snapshot, tree.covering.0).inbox.iter().any(|word| word.number == above))
+        .expect("transaction that delivered the question");
+    let holding = committed_task(commit, tree.first.0)
+        .question_lines
+        .iter()
+        .find(|line| line.message == tree.question)
+        .and_then(|line| line.holding.as_ref());
+    assert_eq!(holding.and_then(|hold| hold.escalated), Some(tasks::AskedAbove::Question(above)));
+
+    fire_at(&mut tree.world, plus(T, QUESTION_SPAN));
+    at_task(&tree, tree.first.0, T);
+    assert_eq!(question_wait(&tree).bound, core::Bound::None(core::Unbounded::Behind(tree.first.0)));
+    let answered = plus(T, QUESTION_SPAN + 1);
+    fire_at(&mut tree.world, answered);
+    answer_above(&mut tree, above);
+    offers_after_recount(&mut tree, answered);
+}
+
+#[test]
+fn a_procedure_ask_above_sends_without_linking_a_question_held_elsewhere() {
+    let mut tree = procedure_tree(17262);
+    fire_at(&mut tree.world, plus(T, QUESTION_SPAN));
+    at_task(&tree, tree.covering.0, plus(T, QUESTION_SPAN));
+    let before = live_row(&tree.world, tree.asker).questions.clone();
+    procedure_asks_above(&mut tree);
+    assert_eq!(live_row(&tree.world, tree.asker).questions, before, "another task's holding did not change");
+}
 
 fn ask_above(tree: &mut QuestionTree) -> u64 {
     question_call(&mut tree.world, tree.first, tree.covering.0, tasks::MessageKind::Question, QUESTION_TEXT, 2);

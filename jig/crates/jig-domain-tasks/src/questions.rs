@@ -542,6 +542,7 @@ fn party_answer(
             asked_by: None,
             notice: None,
             answering_person: None,
+            relays: None,
         },
         out,
     ))

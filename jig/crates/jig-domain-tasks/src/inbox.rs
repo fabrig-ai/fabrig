@@ -369,6 +369,7 @@ pub(crate) struct MessagePlan {
     pub(crate) asked_by: Option<u64>,
     pub(crate) notice: Option<NoticeChange>,
     pub(crate) answering_person: Option<u64>,
+    pub(crate) relays: Option<jig_domain_contract::procedures::RelayedQuestion>,
 }
 
 #[derive(Clone, Copy)]
@@ -661,7 +662,7 @@ fn check(
             None => None,
         },
     };
-    Ok(MessagePlan { number, prepared, answer, asked_by, notice, answering_person: None })
+    Ok(MessagePlan { number, prepared, answer, asked_by, notice, answering_person: None, relays: None })
 }
 
 pub(crate) fn apply_message(
@@ -670,7 +671,7 @@ pub(crate) fn apply_message(
     plan: MessagePlan,
     out: &mut Queue<Request>,
 ) -> (u64, Word) {
-    let MessagePlan { number, prepared, answer, asked_by, notice, answering_person } = plan;
+    let MessagePlan { number, prepared, answer, asked_by, notice, answering_person, relays } = plan;
     let task = task_mut(domain, number).expect("admitted task still live");
     task.record.last_activity = env.wall;
     task.record.last_message = prepared.word.number;
@@ -734,6 +735,14 @@ pub(crate) fn apply_message(
         let kept = crate::run::ends::kept(domain, source);
         let row = &mut task_mut(domain, source).expect("referenced questioner remains live").record;
         row.phase = kept.amended(row.executor(), row.phase.clone());
+        if let Some(relays) = relays {
+            domain.link_question(
+                source,
+                relays.asker,
+                relays.question,
+                crate::AskedAbove::Question(prepared.word.number),
+            );
+        }
         publish(domain, env, source, out);
     }
     if asked_by.is_none() || !crate::questions::closing::arrival(domain, number) {

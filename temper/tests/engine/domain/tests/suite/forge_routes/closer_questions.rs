@@ -257,6 +257,19 @@ fn a_closers_landing_amends_its_live_ci_repair_without_a_producer() {
 }
 
 #[test]
+fn the_closer_links_its_landings_question_to_its_question_for_the_goal() {
+    let (mut world, goal, _, closer, landing, repair) = repairing_landing();
+    let (number, up) = ask(&mut world, goal.task, closer, landing, &repair);
+    let relayed = closer_row(&world, closer).expect("closer row").relay.open.as_ref().expect("landing's question");
+    super::super::goal_questions::assert_relay_link(&world, closer, relayed.number, up);
+    super::super::goal_questions::assert_relay_link(&world, landing, number, relayed.number);
+    let goal = controlling_goal(&mut world, &goal);
+    world.goal_answer(&goal, 111, closer, up, ANSWER);
+    resumed(&mut world, &repair, number);
+    world.close();
+}
+
+#[test]
 fn a_landings_ci_repair_asks_the_goal_through_its_closer_and_goes_on() {
     repair_asks(false);
 }

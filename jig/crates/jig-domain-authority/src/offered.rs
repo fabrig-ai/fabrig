@@ -20,6 +20,7 @@ pub fn offered(by: &Actor, op: &Op) -> bool {
             | Op::Delegate { .. }
             | Op::Conclude { .. }
             | Op::Message { .. }
+            | Op::AskAbove { .. }
             | Op::Talk { .. }
             | Op::Leave { .. }
             | Op::Introduce { .. }
@@ -76,7 +77,7 @@ fn procedure(op: &Op) -> bool {
             Amending::Tasks { keep_parameters, .. } => !keep_parameters,
             Amending::People { .. } => false,
         },
-        Op::Cancel { .. } | Op::Message { .. } => true,
+        Op::Cancel { .. } | Op::Message { .. } | Op::AskAbove { .. } => true,
         Op::Propose { proposed, as_holder, .. } => {
             !as_holder
                 && match proposed {
@@ -199,7 +200,8 @@ fn party(op: &Op) -> bool {
         | Op::AccountSignOut { .. }
         | Op::AccountChange { .. }
         | Op::Application { .. } => true,
-        Op::Introduce { .. }
+        Op::AskAbove { .. }
+        | Op::Introduce { .. }
         | Op::MarkRead { .. }
         | Op::Defer { .. }
         | Op::DeferHolding { .. }
@@ -253,7 +255,8 @@ fn run(op: &Op) -> bool {
         | Op::DecideEscalation { .. }
         | Op::Note { .. }
         | Op::NoteLines { .. } => true,
-        Op::Delegate { .. }
+        Op::AskAbove { .. }
+        | Op::Delegate { .. }
         | Op::Conclude { .. }
         | Op::Talk { .. }
         | Op::Leave { .. }

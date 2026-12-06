@@ -750,6 +750,7 @@ pub(crate) fn tag_people_part(
                     }
                     Op::Amend { change: Amending::Tasks { .. }, .. }
                     | Op::Create { batch: Batch::Tasks(_) }
+                    | Op::AskAbove { .. }
                     | Op::Message { .. }
                     | Op::Introduce { .. }
                     | Op::MarkRead { .. }

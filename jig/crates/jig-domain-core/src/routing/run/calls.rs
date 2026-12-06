@@ -1076,7 +1076,8 @@ fn decide_act(
             );
         }
         Op::EditNote { .. } => unreachable!("note deletion has its own scope check"),
-        Op::Delegate { .. }
+        Op::AskAbove { .. }
+        | Op::Delegate { .. }
         | Op::Conclude { .. }
         | Op::Talk { .. }
         | Op::Leave { .. }
@@ -1176,7 +1177,8 @@ fn op_tool_kind(op: &Op) -> ToolKind {
         Op::Propose { .. } => ToolKind::Propose,
         Op::Note { entry, .. } | Op::NoteLines { entry, .. } => ToolKind::Note { scope: entry.scope.clone() },
         Op::EditNote { .. } => unreachable!("note deletion has its own scope check"),
-        Op::Delegate { .. }
+        Op::AskAbove { .. }
+        | Op::Delegate { .. }
         | Op::Conclude { .. }
         | Op::Talk { .. }
         | Op::Leave { .. }
