@@ -1224,3 +1224,59 @@ fn check_delivery_row(delivery: Option<w::FindingDelivery>, short: &str, holding
         }
     }
 }
+
+#[test]
+fn finding_accept_and_reject_send_an_answer_and_print_its_result() {
+    let mut root = root();
+    let accept = root.submit(&["finding", "accept", "3/12", "--key", "accept-fix"]);
+    let reject = root.submit(&["finding", "reject", "shop/12", "reset still fails", "--key", "reject-fix"]);
+    for (call, accept, why) in [(accept, true, None), (reject, false, Some(b"reset still fails".as_slice()))] {
+        let w::Request::AnswerFinding(answer) = request(&root, call) else { panic!("AnswerFinding") };
+        assert_eq!(answer, w::AnswerFinding { project: 3, number: 12, claim: None, accept, why: why.map(Box::from) });
+        root.adoption_answer(call, w::Outcome::Triaged(w::Triaged { goal: None, escalation: None }));
+    }
+    assert_eq!(root.answer(accept).unwrap().stdout.as_ref(), b"accepted: 3/12\n");
+    assert!(root.answer(reject).is_none(), "read the holder selected by rejection");
+    serve(&mut root, reject);
+    assert_eq!(root.answer(reject).unwrap().stdout.as_ref(), b"rejected: 3/12, back to task 40\n");
+}
+
+#[test]
+fn finding_show_prints_the_person_asked_and_the_person_who_proved_it() {
+    let mut root = root();
+    let at = 60 * 1_000_000_000;
+    for accepted in [false, true] {
+        let call = root.submit(&["finding", "show", "3/12"]);
+        let mut row = row();
+        row.state = w::FindingState::Claimed;
+        row.proof = w::FindingProof::Person;
+        if accepted {
+            row.proved = Some(w::FindingProvedRow {
+                claim: 3,
+                at,
+                evidence: w::FindingEvidence::Person(w::ProvedPersonRow { party: 8 }),
+            });
+        } else {
+            row.ask = Some(w::FindingAskRow { claim: 3, asked: Some(8), since: at, raised: true, why: None });
+        }
+        let detail = w::FindingDetail {
+            row,
+            body: b"Boot twice".as_slice().into(),
+            filer: w::Filer::Party(w::HolderParty { number: 8 }),
+            blame: None,
+            outlook: Box::new([]),
+        };
+        let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
+        root.serve_readout(
+            call,
+            client::Readout::Family { family: wire::FORGE, record: Some(wire::finding_answer(&answer)) },
+        );
+        let printed = root.answer(call).unwrap();
+        let expected = if accepted {
+            b"\nproved: by party 8 at 1970-01-01T00:01Z\n".as_slice()
+        } else {
+            b"\nasked: party 8 since 1970-01-01T00:01Z, raised to the project's owners\n".as_slice()
+        };
+        assert!(f::has(&printed, expected), "{}", String::from_utf8_lossy(&printed.stdout));
+    }
+}

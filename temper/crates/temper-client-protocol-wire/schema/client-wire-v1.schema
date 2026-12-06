@@ -174,6 +174,7 @@ record Triaged { goal: option u64 escalation: option u64 = none }
 record FindingProofAct { proof: FindingProof why: text 200 }
 enum Triage { route: FindingRoute, backlog, drop: FindingDrop, repair: FindingRepair, blame: FindingBlameAct, escalate: Escalate, proof: FindingProofAct }
 record TriageFinding { project: u32 number: u32 act: Triage }
+record AnswerFinding { project: u32 number: u32 claim: option u32 accept: bool why: option text 200 }
 enum FindingRefusal { no_area: FindingAreas, full: FindingsFull, not_yours: FindingNotYours, no_finding, no_goal, ended, words: FindingWords }
 record FindingRefused { reason: FindingRefusal }
 enum FindingResult { finding: boxed FindingDetail, no_finding }
@@ -233,7 +234,7 @@ record StartTour { project: u32 name: bytes 64 }
 # The reserved request tag carries no act. Keep the following request bytes stable for keyed replay.
 record SendFile { task: u64 name: bytes 128 size: u32 sha256: fixed 32 }
 record FilePiece { task: u64 number: u64 offset: u32 bytes: bytes 65536 }
-enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_dial was set_away: SetDial, overturn: Overturn, try_account: TryAccount, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, reserved_24, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays, start_chat: StartChat, start_tour: StartTour, send_file: SendFile, file_piece: FilePiece }
+enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_dial was set_away: SetDial, overturn: Overturn, try_account: TryAccount, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, reserved_24, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays, start_chat: StartChat, start_tour: StartTour, send_file: SendFile, file_piece: FilePiece, answer_finding: AnswerFinding }
 versioned record Requesting { request: Request }
 enum ForgeTable { forges, setup_runs }
 record ForgeFull { table: ForgeTable figure: u32 }

@@ -174,6 +174,7 @@ fn restored(request: &Ask) -> bool {
         | w::Request::AddDevice(_)
         | w::Request::RemoveDevice(_)
         | w::Request::FileFinding(_)
+        | w::Request::AnswerFinding(_)
         | w::Request::HandFinding(_)
         | w::Request::TriageFinding(_)
         | w::Request::Checkpoint

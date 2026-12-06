@@ -513,6 +513,7 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
         },
         v1::Request::FileFinding(_)
         | v1::Request::HandFinding(_)
+        | v1::Request::AnswerFinding(_)
         | v1::Request::Reachable(_)
         | v1::Request::Accept(_)
         | v1::Request::Install(_)

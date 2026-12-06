@@ -375,6 +375,7 @@ pub enum Answered {
     Device(crate::DeviceAnswer),
     FileFinding(crate::FileFindingAnswer),
     HandFinding(crate::HandFindingAnswer),
+    AnswerFinding(crate::AnswerFindingAnswer),
     TriageFinding(crate::TriageFindingAnswer),
 }
 /// Making admission (temper/docs/design/domain/forge/adoption.md, 9).
@@ -3990,6 +3991,12 @@ pub enum Request {
     },
     /// Return a judged finding through the root's holder and news path.
     ReturnFinding(crate::Finding),
+    /// Resolve the filer's project role in the decision integrating this claim.
+    AskFinding {
+        project: u32,
+        number: u32,
+        claim: u32,
+    },
     /// A finding ceased to hold this generation in the forge's decision.
     SettleFindingHolding {
         project: u32,

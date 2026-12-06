@@ -11,6 +11,8 @@ pub(crate) mod backstop;
 pub(crate) mod claims;
 mod escalating;
 pub(crate) mod judging;
+mod person;
+pub use person::ask_owners;
 mod proof;
 mod repairing;
 pub use proof::{check_triage_proof, check_unclaimed, proof_why_fits};
@@ -432,6 +434,7 @@ impl Domain {
                     return Err(FindingRefusal::Words(b"reason".as_slice().into()));
                 }
                 row.state = FindingState::Dropped;
+                row.ask = None;
                 row.reason = Some(reason);
             }
             Triage::Repair(_) | Triage::Escalate(_) => return Err(FindingRefusal::NoGoal),

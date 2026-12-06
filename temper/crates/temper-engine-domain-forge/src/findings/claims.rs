@@ -80,21 +80,21 @@ pub(crate) fn landed(
         if moved && into_base {
             finding.claim.as_mut().expect("integrated claim").integrated =
                 Some(ClaimIntegration { commit: merge, at: env.wall });
+            finding.state = FindingState::Claimed;
             match start_proof(d, &mut finding) {
-                Ok(()) => {
-                    finding.state = FindingState::Claimed;
-                    back = None;
-                }
-                Err(why) => {
-                    forget_claim(&mut finding);
-                    back = Some(why);
-                }
+                Ok(()) => back = None,
+                Err(why) => back = Some(why),
             }
         }
         if let Some(why) = back {
             send_back(d, &env.limits, finding, why, out);
         } else {
+            let proof_by_person = moved && into_base && finding.proof() == FindingProof::Person;
+            let claim = finding.claims;
             d.commit_finding(&env.limits, FindingWrite { row: finding, erase: None }, out);
+            if proof_by_person {
+                out.push(Request::AskFinding { project, number, claim });
+            }
         }
     }
 }
@@ -142,13 +142,18 @@ fn forget_claim(finding: &mut Finding) {
 }
 
 fn send_back(d: &mut Domain, limits: &Limits, mut finding: Finding, why: Box<[u8]>, out: &mut Queue<Request>) {
+    returned(&mut finding, why);
+    // Later members of this turn must see the new claim count before the root assigns the holding.
+    d.keep_finding_row(limits, finding.clone());
+    out.push(Request::ReturnFinding(finding));
+}
+
+pub(super) fn returned(finding: &mut Finding, why: Box<[u8]>) {
+    forget_claim(finding);
     finding.state = FindingState::New;
     finding.goal = None;
     finding.why = Some(why);
     finding.hander = None;
-    // Later members of this turn must see the new claim count before the root assigns the holding.
-    d.keep_finding_row(limits, finding.clone());
-    out.push(Request::ReturnFinding(finding));
 }
 
 /// The integration hook: start the proof using the settings in force at the landing.

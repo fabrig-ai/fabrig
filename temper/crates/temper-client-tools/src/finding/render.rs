@@ -130,6 +130,8 @@ fn act_word(act: &Act) -> &'static [u8] {
         Act::Escalate(_) => b"escalated",
         Act::Blame(_) => b"blamed",
         Act::Proof => b"proof changed",
+        Act::Accept => b"accepted",
+        Act::Reject => b"rejected",
         Act::List | Act::Show => unreachable!("act result"),
     }
 }
@@ -169,7 +171,7 @@ fn acted_text(pending: &Pending, held: Option<&w::Holder>, task: Option<u64>, ou
         }
     }
     if let Some(held) = held {
-        out.put(b", held by ");
+        out.put(if let Act::Reject = &pending.act { b", back to " } else { b", held by " });
         holder(held, out);
     }
     out.put(b"\n");
@@ -372,7 +374,16 @@ fn acted_json(pending: &Pending, held: Option<&w::Holder>, task: Option<u64>, ou
                 None => out.null(),
             }
         }
-        Act::List | Act::Show | Act::File | Act::Hand | Act::Route | Act::Backlog | Act::Drop | Act::Proof => {}
+        Act::List
+        | Act::Show
+        | Act::File
+        | Act::Hand
+        | Act::Route
+        | Act::Backlog
+        | Act::Drop
+        | Act::Proof
+        | Act::Accept
+        | Act::Reject => {}
     }
     if let Some(held) = held {
         out.key(b"holder");

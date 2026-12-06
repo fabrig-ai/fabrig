@@ -2677,6 +2677,9 @@ fn outputs_judging(
             forge::Request::SettleFindingHolding { project, number, task, generation } => {
                 super::findings::holdings::settle(domain, project, number, task, generation);
             }
+            forge::Request::AskFinding { project, number, claim } => {
+                super::findings::person::ask_at_integration(domain, env, decision, project, number, claim);
+            }
             forge::Request::ReturnFinding(row) => {
                 // A later member of the same turn may already have replaced this return's claim.
                 if let Some(current) = domain.forge.finding(row.project, row.number)

@@ -1,4 +1,4 @@
-//! The forge's shared wall alarm for unheard holdings (temper/docs/design/domain/copies/holdings.md, 6).
+//! The forge's shared wall alarm (temper/docs/design/domain/copies/holdings.md, 6; domain/finding-proofs.md, 9).
 use super::{Domain, Finding, FindingState, Request};
 use crate::{CopyHolding, CopyHoldingKind, HoldingOwner};
 use skein_lib::{List, Queue, Wall};
@@ -8,6 +8,10 @@ const PAGE: u32 = 32;
 type Due = (Wall, HoldingOwner);
 
 pub(super) fn key(row: &Finding) -> Option<Due> {
+    // Integrating a claim settles its holding, so only one of these can be due.
+    if let Some(ask) = row.pending_ask() {
+        return Some((ask.due?, HoldingOwner::Finding { project: row.project, number: row.number }));
+    }
     let when = match &row.holding {
         Some(holding) => holding.due?,
         None if row.state != FindingState::Routed && row.state != FindingState::Claimed => Wall::EPOCH,

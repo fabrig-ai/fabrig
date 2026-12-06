@@ -39,6 +39,12 @@ pub(super) fn hand_answer(value: forge::HandFindingAnswer) -> Option<w::Outcome>
         forge::HandFindingAnswer::Refused(value) => refused(&value),
     }
 }
+pub(super) fn acceptance_answer(value: forge::AnswerFindingAnswer) -> Option<w::Outcome> {
+    match value {
+        forge::AnswerFindingAnswer::Answered => Some(w::Outcome::Triaged(w::Triaged { goal: None, escalation: None })),
+        forge::AnswerFindingAnswer::Refused(value) => refused(&value),
+    }
+}
 pub(super) fn triage_answer(value: forge::TriageFindingAnswer) -> Option<w::Outcome> {
     let (goal, escalation) = match value {
         forge::TriageFindingAnswer::Triaged => (None, None),

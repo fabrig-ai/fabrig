@@ -1,7 +1,7 @@
 finding show FINDING
   FINDING (finding): P/N: a project name or number, then a finding number; required. P/N: the project's name or number and its finding number
 Read one finding whole
-Prints: Its line, proof and why, filer, filing time, holding if held by a task, last hand-off's why, goal and drop reason, blame and its landings, clearing, body and any repair outlook
+Prints: Its line, proof and why, claim, acceptance and evidence, filer, filing time, holding if held by a task, last hand-off's why, goal and drop reason, blame and its landings, clearing, body and any repair outlook
 --json: the record finding.
 Key: none.
 FINDING is P/N, P the project's name or number.

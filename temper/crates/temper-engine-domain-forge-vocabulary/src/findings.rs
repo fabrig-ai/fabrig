@@ -251,6 +251,17 @@ impl Finding {
     }
 
     #[must_use]
+    pub fn pending_ask(&self) -> Option<&FindingAsk> {
+        let ask = self.ask.as_ref()?;
+        let claim = self.claim.as_ref()?;
+        if self.state == FindingState::Claimed && !self.closed() && claim.number == ask.claim {
+            Some(ask)
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
     pub fn uncleared_red(&self) -> bool {
         self.kind == FindingKind::Red && self.blame.is_some() && self.cleared.is_none()
     }
@@ -400,6 +411,14 @@ pub struct HandFinding {
     pub why: Box<[u8]>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AnswerFinding {
+    pub project: u32,
+    pub number: u32,
+    pub claim: Option<u32>,
+    pub accept: bool,
+    pub why: Option<Box<[u8]>>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TriageFinding {
     pub project: u32,
     pub number: u32,
@@ -479,6 +498,11 @@ pub enum FileFindingAnswer {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum HandFindingAnswer {
     Handed,
+    Refused(FindingRefusal),
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum AnswerFindingAnswer {
+    Answered,
     Refused(FindingRefusal),
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

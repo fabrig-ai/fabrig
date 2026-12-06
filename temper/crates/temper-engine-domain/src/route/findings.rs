@@ -19,6 +19,7 @@ mod class;
 pub(super) mod escalating;
 pub(crate) mod holdings;
 mod outlook;
+pub(super) mod person;
 mod repairing;
 pub(super) use repairing::{RepairDraft, seeded as repair_seeded};
 

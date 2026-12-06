@@ -155,6 +155,7 @@ record Triaged by hand
 record FindingProofAct = f::ProofAct to domain
 enum Triage = f::Triage to domain { route tuple, drop tuple, repair tuple, blame tuple, escalate tuple, proof tuple }
 record TriageFinding = f::TriageFinding to domain
+record AnswerFinding = f::AnswerFinding to domain
 enum FindingRefusal = f::FindingRefusal { no_area tuple, full tuple, not_yours tuple, words tuple }
 
 record TierHoldAct

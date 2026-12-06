@@ -259,6 +259,11 @@ fn validate(row: &w::Finding) -> Result<(), Undecodable> {
     if row.why.is_some() == row.hander.is_some() {
         return Ok(());
     }
+    // A failed proof, rejection or revert returns a claim with a why but no hander.
+    // The claim count remains even after the claim leaves (temper/docs/design/domain/finding-proofs.md, 7).
+    if row.why.is_some() && row.claims.unwrap_or(0) != 0 {
+        return Ok(());
+    }
     // Goal judging returns a landed red with a why but no hander. A
     // retry keeps that why while routing the finding to the new goal.
     let returned = match row.kind {

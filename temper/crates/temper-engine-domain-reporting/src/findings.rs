@@ -247,8 +247,14 @@ fn triage_kept(
     party: u64,
     roster: Option<&Roster>,
 ) -> bool {
-    if only_mine && row.needs_no_triage() {
-        return false;
+    if only_mine {
+        if let Some(ask) = row.pending_ask() {
+            return ask.asked == Some(party)
+                || ((ask.asked.is_none() || ask.raised) && role(roster, party) == Some(people::Role::Owner));
+        }
+        if row.needs_no_triage() {
+            return false;
+        }
     }
     if only_mine
         && let Some(holding) = &row.holding

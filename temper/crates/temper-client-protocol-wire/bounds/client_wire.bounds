@@ -14,6 +14,7 @@ AgentFigure: ceilings encoded=76 decoded=64; at_most(3) encoded=15 decoded=3
 AgentFigures: ceilings encoded=15973 decoded=18432; at_most(3) encoded=190 decoded=234
 AgentLimits: ceilings encoded=29 decoded=0; at_most(3) encoded=29 decoded=0
 Answer: ceilings encoded=16777216 decoded=16777209; at_most(3) encoded=101 decoded=186
+AnswerFinding: ceilings encoded=219 decoded=200; at_most(3) encoded=22 decoded=3
 Answered: ceilings encoded=85 decoded=64; at_most(3) encoded=24 decoded=3
 AppWay: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Approval: ceilings encoded=10268 decoded=10240; at_most(3) encoded=148 decoded=120

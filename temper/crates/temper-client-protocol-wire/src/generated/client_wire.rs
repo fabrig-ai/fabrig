@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x91, 0xb4, 0xae, 0x84, 0x9a, 0xeb, 0xeb, 0x37, 0xb6, 0xb5, 0x24, 0xc5, 0x96, 0x29, 0xae, 0x51, 0xc9, 0xba, 0x63,
-    0xa2, 0x11, 0xd1, 0xe8, 0xa9, 0x47, 0xc8, 0x0d, 0x29, 0x78, 0xf6, 0x6c, 0xca,
+    0x0e, 0xca, 0x36, 0x28, 0x3a, 0x82, 0x01, 0x3b, 0x5e, 0xbd, 0x5f, 0x2e, 0x5d, 0x70, 0xc8, 0xa1, 0x4d, 0x80, 0xeb,
+    0x14, 0xba, 0xd1, 0x77, 0x33, 0x12, 0xf3, 0x51, 0x7c, 0x14, 0xa7, 0xd8, 0x3d,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -124,6 +124,7 @@ pub struct Limits {
     pub finding_blame_act_landing_some: u32,
     pub finding_blame_act_why: u32,
     pub finding_proof_act_why: u32,
+    pub answer_finding_why_some: u32,
     pub tier_hold_act_reason: u32,
     pub tier_act_request_tier: u32,
     pub tier_held_by_reason: u32,
@@ -639,6 +640,7 @@ pub const CEILINGS: Limits = Limits {
     finding_blame_act_landing_some: 32,
     finding_blame_act_why: 200,
     finding_proof_act_why: 200,
+    answer_finding_why_some: 200,
     tier_hold_act_reason: 1_024,
     tier_act_request_tier: 32,
     tier_held_by_reason: 1_024,
@@ -1154,6 +1156,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "finding_blame_act_landing_some",
     "finding_blame_act_why",
     "finding_proof_act_why",
+    "answer_finding_why_some",
     "tier_hold_act_reason",
     "tier_act_request_tier",
     "tier_held_by_reason",
@@ -1673,6 +1676,7 @@ impl Limits {
             self.finding_blame_act_landing_some,
             self.finding_blame_act_why,
             self.finding_proof_act_why,
+            self.answer_finding_why_some,
             self.tier_hold_act_reason,
             self.tier_act_request_tier,
             self.tier_held_by_reason,
@@ -2193,6 +2197,7 @@ impl Limits {
             finding_blame_act_landing_some: self.finding_blame_act_landing_some.min(most),
             finding_blame_act_why: self.finding_blame_act_why.min(most),
             finding_proof_act_why: self.finding_proof_act_why.min(most),
+            answer_finding_why_some: self.answer_finding_why_some.min(most),
             tier_hold_act_reason: self.tier_hold_act_reason.min(most),
             tier_act_request_tier: self.tier_act_request_tier.min(most),
             tier_held_by_reason: self.tier_held_by_reason.min(most),
@@ -2721,6 +2726,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::FINDING_BLAME_ACT_LANDING,
     paths::FINDING_BLAME_ACT_WHY,
     paths::FINDING_PROOF_ACT_WHY,
+    paths::ANSWER_FINDING_WHY,
     paths::TIER_HOLD_ACT_REASON,
     paths::TIER_ACT_REQUEST_TIER,
     paths::TIER_HELD_BY_REASON,
@@ -3626,6 +3632,12 @@ pub mod paths {
     pub const TRIAGE_FINDING_NUMBER: Path = Path::new("TriageFinding.number");
     pub const TRIAGE_FINDING_ACT: Path = Path::new("TriageFinding.act");
     pub const TRIAGE_FINDING_TAIL: Path = Path::new("TriageFinding (tail)");
+    pub const ANSWER_FINDING_PROJECT: Path = Path::new("AnswerFinding.project");
+    pub const ANSWER_FINDING_NUMBER: Path = Path::new("AnswerFinding.number");
+    pub const ANSWER_FINDING_CLAIM: Path = Path::new("AnswerFinding.claim");
+    pub const ANSWER_FINDING_ACCEPT: Path = Path::new("AnswerFinding.accept");
+    pub const ANSWER_FINDING_WHY: Path = Path::new("AnswerFinding.why");
+    pub const ANSWER_FINDING_TAIL: Path = Path::new("AnswerFinding (tail)");
     pub const FINDING_REFUSAL_TAG: Path = Path::new("FindingRefusal (tag)");
     pub const FINDING_REFUSED_REASON: Path = Path::new("FindingRefused.reason");
     pub const FINDING_REFUSED_TAIL: Path = Path::new("FindingRefused (tail)");
@@ -14446,6 +14458,74 @@ impl Record for TriageFinding {
     }
 }
 
+// Type: AnswerFinding.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct AnswerFinding {
+    pub project: u32,
+    pub number: u32,
+    pub claim: Option<u32>,
+    pub accept: bool,
+    pub why: Option<Box<[u8]>>,
+}
+
+// Record: AnswerFinding.
+impl AnswerFinding {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, answer_finding_why_some) },
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 19;
+}
+
+impl Record for AnswerFinding {
+    type Limits = Limits;
+    const TAIL: Path = paths::ANSWER_FINDING_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AnswerFinding")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AnswerFinding")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::ANSWER_FINDING_PROJECT)?;
+        field::write(field::U32, &self.number, limits, out, paths::ANSWER_FINDING_NUMBER)?;
+        field::write(field::Optional { item: field::U32 }, &self.claim, limits, out, paths::ANSWER_FINDING_CLAIM)?;
+        field::write(field::Boolean, &self.accept, limits, out, paths::ANSWER_FINDING_ACCEPT)?;
+        field::write(field::Optional { item: field::Text { limit: limits.answer_finding_why_some.min(CEILINGS.answer_finding_why_some) } }, &self.why, limits, out, paths::ANSWER_FINDING_WHY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::ANSWER_FINDING_PROJECT)?,
+            number: field::read(field::U32, limits, reader, paths::ANSWER_FINDING_NUMBER)?,
+            claim: field::read(field::Optional { item: field::U32 }, limits, reader, paths::ANSWER_FINDING_CLAIM)?,
+            accept: field::read(field::Boolean, limits, reader, paths::ANSWER_FINDING_ACCEPT)?,
+            why: field::read(field::Optional { item: field::Text { limit: limits.answer_finding_why_some.min(CEILINGS.answer_finding_why_some) } }, limits, reader, paths::ANSWER_FINDING_WHY)?,
+        })
+    }
+}
+
 // Type: FindingRefusal.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum FindingRefusal {
@@ -17626,6 +17706,7 @@ pub enum Request {
     StartTour(StartTour),
     SendFile(SendFile),
     FilePiece(FilePiece),
+    AnswerFinding(AnswerFinding),
 }
 
 // Record: Request.
@@ -17668,7 +17749,8 @@ impl Request {
         skein_codec::bounds::Node::Named("StartTour"),
         skein_codec::bounds::Node::Named("SendFile"),
         skein_codec::bounds::Node::Named("FilePiece"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36] },
+        skein_codec::bounds::Node::Named("AnswerFinding"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -17735,6 +17817,7 @@ impl Record for Request {
             Self::StartTour(value) => { field::put(out, &[34], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::SendFile(value) => { field::put(out, &[35], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::FilePiece(value) => { field::put(out, &[36], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::AnswerFinding(value) => { field::put(out, &[37], paths::REQUEST_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -17778,7 +17861,8 @@ impl Record for Request {
             34 => Ok(Self::StartTour(StartTour::read(limits, reader)?)),
             35 => Ok(Self::SendFile(SendFile::read(limits, reader)?)),
             36 => Ok(Self::FilePiece(FilePiece::read(limits, reader)?)),
-            37..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
+            37 => Ok(Self::AnswerFinding(AnswerFinding::read(limits, reader)?)),
+            38..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -48186,6 +48270,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "AgentFigures", nodes: AgentFigures::SHAPE },
     skein_codec::bounds::Declaration { name: "AgentLimits", nodes: AgentLimits::SHAPE },
     skein_codec::bounds::Declaration { name: "Answer", nodes: Answer::SHAPE },
+    skein_codec::bounds::Declaration { name: "AnswerFinding", nodes: AnswerFinding::SHAPE },
     skein_codec::bounds::Declaration { name: "Answered", nodes: Answered::SHAPE },
     skein_codec::bounds::Declaration { name: "AppWay", nodes: AppWay::SHAPE },
     skein_codec::bounds::Declaration { name: "Approval", nodes: Approval::SHAPE },
@@ -48972,6 +49057,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.finding_blame_act_landing_some,
     CEILINGS.finding_blame_act_why,
     CEILINGS.finding_proof_act_why,
+    CEILINGS.answer_finding_why_some,
     CEILINGS.tier_hold_act_reason,
     CEILINGS.tier_act_request_tier,
     CEILINGS.tier_held_by_reason,

@@ -1241,6 +1241,30 @@ pub fn triage_finding_to_domain(record: temper_client_protocol_wire::v1::TriageF
     }
 }
 
+#[must_use]
+pub fn answer_finding_to_domain(record: temper_client_protocol_wire::v1::AnswerFinding) -> temper_engine_domain_forge::AnswerFinding {
+    let temper_client_protocol_wire::v1::AnswerFinding { project: field_000000, number: field_000001, claim: field_000002, accept: field_000003, why: field_000004 } = record;
+    temper_engine_domain_forge::AnswerFinding {
+        project: field_000000,
+        number: field_000001,
+        claim: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        accept: field_000003,
+        why: match field_000004 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 pub fn finding_refusal_to_record(value: &temper_engine_domain_forge::FindingRefusal) -> Result<temper_client_protocol_wire::v1::FindingRefusal, temper_client_protocol_wire::v1::Problem> {
     Ok(match value {
         temper_engine_domain_forge::FindingRefusal::NoArea(held) => temper_client_protocol_wire::v1::FindingRefusal::NoArea(temper_client_protocol_wire::v1::FindingAreas { areas: {

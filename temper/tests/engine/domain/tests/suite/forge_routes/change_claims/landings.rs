@@ -107,3 +107,68 @@ fn a_revert_of_an_integrated_claim_starts_the_owners_holding() {
     assert!(holding.generation > original.expect("the integrated claim settled its holding").generation);
     world.oracle_settle();
 }
+
+#[test]
+fn a_person_proof_asks_the_filer_with_a_role_and_otherwise_asks_owners() {
+    use forge_top::{Filer, FindingKind, FindingState, FindingsFilter};
+    const OWNER: u64 = 1;
+    const TASK_FILED: u32 = 5;
+    const WITHOUT_ROLE: u32 = 6;
+    const PARTY_FILED: u32 = 7;
+    let mut world = World::configured_limits(
+        true,
+        true,
+        false,
+        READY_TICKS,
+        Gate::default(),
+        Some(jig_protocol_config_fixtures::small().core.documents),
+        StoryLimits { spec_bytes: Some(4096), ..StoryLimits::default() },
+    );
+    let filings = [(TASK_FILED, Filer::Task(40)), (WITHOUT_ROLE, Filer::Party(9))].map(|(number, filer)| {
+        finding_record(forge_top::Finding { filer, ..finding_row(number, FindingKind::Feedback) })
+    });
+    world.store.seed(Box::new(filings), Box::new([]));
+    let mut world = super::super::change_tool::coordinated(world);
+    let owner = world.signed_in.expect("owner signed in");
+    crate::forge_routes::paths::sign_in_reader(&mut world);
+    world.send(engine::Event::Party(engine::PartyInput::Application {
+        scope: people::ApplicationScope::Project(PROJECT),
+        reply_to: ReplyTo::new(Token::new(917)),
+        sign_in: world.signed_in.expect("the reader signed in"),
+        key: [17; 16],
+        digest: [0; 32],
+        carried: None,
+        request: engine::Application::FileFinding(forge_top::FileFinding {
+            kind: FindingKind::Feedback,
+            ..crate::findings::file(None)
+        }),
+    }));
+    world.until(Until::Ready);
+    let Filer::Party(filer) = stories::finding(&world, PARTY_FILED).filer else { panic!("a person's filing") };
+    assert_ne!(filer, OWNER);
+    world.signed_in = Some(owner);
+    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
+    let chat = super::super::change_tool::coordinator(&mut world, 92, 400);
+    let (_, producer) =
+        delegate(&mut world, &chat, 94, b"Fix checkout\n\nFixes-finding: 5\nFixes-finding: 6\nFixes-finding: 7");
+    land(&mut world, &producer);
+
+    for (number, asked) in [(PARTY_FILED, Some(filer)), (TASK_FILED, None), (WITHOUT_ROLE, None)] {
+        let row = stories::finding(&world, number);
+        let claim = row.claim.as_ref().expect("integrated claim");
+        let ask = row.ask.as_ref().expect("the integration asked for acceptance");
+        assert_eq!(row.state, FindingState::Claimed);
+        assert_eq!(
+            (ask.claim, ask.asked, ask.since, ask.raised, &ask.why),
+            (claim.number, asked, claim.integrated.expect("integration").at, false, &None,)
+        );
+    }
+    let mine = FindingsFilter::Triage { state: Some(FindingState::New), mine: true };
+    let member = crate::findings::findings_document(&world.root, PROJECT, filer, mine);
+    assert_eq!(member.rows.iter().map(|row| row.number).collect::<Vec<_>>(), [PARTY_FILED]);
+    assert_eq!(member.rows[0].ask.as_ref().expect("ask in the row").asked, Some(filer));
+    let owner = crate::findings::findings_document(&world.root, PROJECT, OWNER, mine);
+    assert_eq!(owner.rows.iter().map(|row| row.number).collect::<Vec<_>>(), [WITHOUT_ROLE, TASK_FILED]);
+    assert!(owner.rows.iter().all(|row| row.ask.as_ref().is_some_and(|ask| ask.asked.is_none())));
+    world.oracle_settle();
+}

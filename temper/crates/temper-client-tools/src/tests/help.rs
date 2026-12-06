@@ -9,6 +9,8 @@ const GOLDENS: &[(Option<u8>, &str)] = &[
     (Some(jig::rows::FINDING_SHOW_AT), "help_finding_show"),
     (Some(jig::rows::FINDING_FILE_AT), "help_finding_file"),
     (Some(jig::rows::FINDING_PROOF_AT), "help_finding_proof"),
+    (Some(jig::rows::FINDING_ACCEPT_AT), "help_finding_accept"),
+    (Some(jig::rows::FINDING_REJECT_AT), "help_finding_reject"),
     (Some(jig::rows::FINDING_HAND_AT), "help_finding_hand"),
     (Some(jig::rows::FINDING_ROUTE_AT), "help_finding_route"),
     (Some(jig::rows::FINDING_BACKLOG_AT), "help_finding_backlog"),

@@ -2,6 +2,7 @@
 mod backstop;
 mod holdings;
 pub(super) mod home;
+mod person;
 mod proof;
 mod raised;
 mod saves;
@@ -176,6 +177,10 @@ pub(crate) fn file(area: Option<&[u8]>) -> forge::FileFinding {
     }
 }
 pub(crate) fn application(driver: &mut Driver, request: Application) -> ApplicationAnswer {
+    application_as(driver, driver.session(), request)
+}
+
+fn application_as(driver: &mut Driver, sign_in: u64, request: Application) -> ApplicationAnswer {
     driver.serial += 1;
     let serial = driver.serial;
     let mut key = [0; 16];
@@ -184,7 +189,7 @@ pub(crate) fn application(driver: &mut Driver, request: Application) -> Applicat
     driver.send(engine::Event::Party(engine::PartyInput::Application {
         scope: people::ApplicationScope::Project(1),
         reply_to: ReplyTo::new(Token::new(10_000 + serial)),
-        sign_in: driver.session(),
+        sign_in,
         key,
         digest: [1; 32],
         carried: None,

@@ -40,6 +40,8 @@ enum Act {
     Escalate(Box<[u32]>),
     Blame(Option<Box<[u8]>>),
     Proof,
+    Accept,
+    Reject,
 }
 #[derive(Debug)]
 struct Pending {
@@ -77,6 +79,8 @@ pub(crate) fn owns(call: &Call) -> bool {
         || call.tool == rows::FINDING_BLAME_AT
         || call.tool == rows::FINDING_ESCALATE_AT
         || call.tool == rows::FINDING_PROOF_AT
+        || call.tool == rows::FINDING_ACCEPT_AT
+        || call.tool == rows::FINDING_REJECT_AT
 }
 pub(crate) fn call(state: &mut Findings, client: &Client, env: &Env<Limits>, called: Called, out: &mut Queue<Out>) {
     state.waiting.insert(called.call_number, called);
@@ -116,7 +120,9 @@ pub(crate) fn ready(state: &mut Findings, client: &Client, env: &Env<Limits>, ou
             | Act::Repair(_)
             | Act::Escalate(_)
             | Act::Blame(_)
-            | Act::Proof => {
+            | Act::Proof
+            | Act::Accept
+            | Act::Reject => {
                 let key = jig::key::local(Owner::Forge.asker(), number);
                 let request = w::Requesting { request: request.expect("act request") };
                 let name = Some(crate::key::engine(
@@ -202,6 +208,18 @@ fn prepare(call: &Call, me: &c::Me) -> Result<(u32, u32, Option<Box<[u8]>>, Act,
             }
             .or(Err(b"hand-off words past their bounds".as_slice()))?;
             (Act::Hand, Some(w::Request::HandFinding(hand)))
+        }
+        rows::FINDING_ACCEPT_AT | rows::FINDING_REJECT_AT => {
+            let (act, accept, why) = if call.tool == rows::FINDING_ACCEPT_AT {
+                (Act::Accept, true, None)
+            } else {
+                let why = text(call, 1)?;
+                if why.is_empty() || why.len() > 200 {
+                    return Err(b"rejection why must be one line of 1 to 200 bytes");
+                }
+                (Act::Reject, false, Some(why.into()))
+            };
+            (act, Some(w::Request::AnswerFinding(w::AnswerFinding { project, number, claim: None, accept, why })))
         }
         rows::FINDING_REPAIR_AT | rows::FINDING_ESCALATE_AT => {
             let (act, triage) = grouped_triage(call, me, project, number)?;
@@ -498,7 +516,9 @@ fn watch(state: &mut Findings, handle: Handle, pending: Pending, out: &mut Queue
         | Act::Repair(_)
         | Act::Escalate(_)
         | Act::Blame(_)
-        | Act::Proof => (None, false),
+        | Act::Proof
+        | Act::Accept
+        | Act::Reject => (None, false),
     };
     let call = &pending.called.as_ref().expect("live list").call;
     let watching = if let Some(goal) = jig::call::number(call, 3) {
@@ -577,7 +597,9 @@ pub(crate) fn told(state: &mut Findings, client: &Client, env: &Env<Limits>, tol
                     | Act::Repair(_)
                     | Act::Escalate(_)
                     | Act::Blame(_)
-                    | Act::Proof => {
+                    | Act::Proof
+                    | Act::Accept
+                    | Act::Reject => {
                         unreachable!("finding watch context")
                     }
                 },
@@ -600,7 +622,9 @@ pub(crate) fn told(state: &mut Findings, client: &Client, env: &Env<Limits>, tol
                 Some(answer) => match &answer.result {
                     w::FindingResult::Finding(detail) if detail.row.number == pending.number => match &pending.act {
                         Act::Show => render::show(pending.project, detail, pending.json, &env.limits),
-                        Act::File | Act::Hand => render::acted(&pending, Some(&detail.row.holder), None, &env.limits),
+                        Act::File | Act::Hand | Act::Reject => {
+                            render::acted(&pending, Some(&detail.row.holder), None, &env.limits)
+                        }
                         Act::List
                         | Act::Route
                         | Act::Backlog
@@ -608,7 +632,8 @@ pub(crate) fn told(state: &mut Findings, client: &Client, env: &Env<Limits>, tol
                         | Act::Repair(_)
                         | Act::Escalate(_)
                         | Act::Blame(_)
-                        | Act::Proof => {
+                        | Act::Proof
+                        | Act::Accept => {
                             unreachable!("finding read context")
                         }
                     },
@@ -672,6 +697,8 @@ fn answered(
             Act::Escalate(_) => &rows::FINDING_ESCALATE,
             Act::Blame(_) => &rows::FINDING_BLAME,
             Act::Proof => &rows::FINDING_PROOF,
+            Act::Accept => &rows::FINDING_ACCEPT,
+            Act::Reject => &rows::FINDING_REJECT,
             Act::List | Act::Show => unreachable!("act refusal"),
         };
         let operation = jig::render::outcome::Operation::for_call(
@@ -694,6 +721,7 @@ fn answered(
             pending.number = filed.number;
         }
         w::Outcome::Handed => {}
+        w::Outcome::Triaged(_) if let Act::Reject = &pending.act => {}
         w::Outcome::Triaged(value) => {
             let task = match &pending.act {
                 Act::Escalate(_) => value.escalation,
@@ -706,7 +734,9 @@ fn answered(
                 | Act::Backlog
                 | Act::Drop
                 | Act::Blame(_)
-                | Act::Proof => None,
+                | Act::Proof
+                | Act::Accept
+                | Act::Reject => None,
             };
             let printed = render::acted(&pending, None, task, &env.limits);
             finish(pending, printed, out);
@@ -795,6 +825,9 @@ fn restored(ask: &Ask, json: bool) -> Option<Pending> {
             Act::File,
         ),
         w::Request::HandFinding(hand) => (hand.project, hand.number, Some(hand.area.clone()), Act::Hand),
+        w::Request::AnswerFinding(answer) => {
+            (answer.project, answer.number, None, if answer.accept { Act::Accept } else { Act::Reject })
+        }
         w::Request::TriageFinding(triage) => (
             triage.project,
             triage.number,
