@@ -71,12 +71,17 @@ pub fn dismiss_making(
 /// Decode any forge outcome after checking its family and version.
 #[must_use]
 pub fn outcome(outcome: &jig_client::Outcome, limits: forge::Limits) -> Option<w::Outcome> {
+    outcome_with_limits(outcome, &forge::wire_limits(&limits)?)
+}
+
+/// The same reading when the caller already has wire limits.
+pub(super) fn outcome_with_limits(outcome: &jig_client::Outcome, limits: &w::Limits) -> Option<w::Outcome> {
     let jig_client::Outcome::Answered(jig_client::Answered::Family(record)) = outcome else { return None };
     if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
         return None;
     }
     let mut reader = Reader::new(&record.bytes);
-    let answer = w::Answer::decode(&forge::wire_limits(&limits)?, &mut reader).ok()?;
+    let answer = w::Answer::decode(limits, &mut reader).ok()?;
     if !reader.is_empty() {
         return None;
     }
