@@ -365,15 +365,15 @@ impl Domain {
             }
             for logged in &log.landings {
                 let key = (Reverse(logged.at), *repository, logged.commit);
+                let default_branch = logged.branch == adopted.landing;
                 let first = match newest {
                     Some(previous) => key < previous,
                     None => true,
                 };
-                if first {
+                if default_branch && first {
                     newest = Some(key);
                     landing.clone_from(&logged.branch);
                 }
-                let default_branch = logged.branch == adopted.landing;
                 for change in &logged.changes {
                     landed.add(
                         (key, change.task),

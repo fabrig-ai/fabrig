@@ -424,6 +424,16 @@ fn changes_setup(rows: &[(u64, i32, u64)]) -> Domain {
     }
     d
 }
+fn changes_with_second_repository_as_home(home_branch: &[u8]) -> Domain {
+    let mut d = domain();
+    for repository in [
+        Repository { home: false, ..adopted() },
+        Repository { provider: OTHER_REPO, landing: home_branch.into(), ..adopted() },
+    ] {
+        outputs(&mut d, Event::Restore { record: Stored::Repository(repository) });
+    }
+    d
+}
 fn changes(d: &Domain) -> ChangesView {
     let Document::Changes(view) = document(d, changes_subject(PROJECT)) else { panic!("changes document") };
     view
@@ -657,27 +667,45 @@ fn changes_document_cuts_and_counts() {
     assert!(got.queues[1].changes.is_empty());
     assert_eq!(got.landed.len(), 1);
     assert_eq!(got.landed[0].task, SECOND);
-    assert_eq!(got.landing.as_ref(), b"next");
+    assert_eq!(got.landing.as_ref(), b"main");
 }
 #[test]
 fn changes_document_lists_landed_newest_first_across_repositories() {
-    let mut d = changes_setup(&[]);
-    let mut repository = adopted();
-    repository.provider = OTHER_REPO;
-    repository.home = false;
-    outputs(&mut d, Event::Restore { record: Stored::Repository(repository) });
-    log(&mut d, REPO, Box::new([logged(fixtures::CHANGE, 2, 1, b"old"), logged(THIRD, 3, 3, b"new")]));
-    log(&mut d, OTHER_REPO, Box::new([logged(SECOND, 1, 2, b"middle"), logged(FOURTH, 1, 3, b"tie")]));
+    let mut d = changes_with_second_repository_as_home(b"trunk");
+    log(&mut d, REPO, Box::new([logged(fixtures::CHANGE, 2, 1, b"old"), logged(THIRD, 3, 3, b"main")]));
+    log(&mut d, OTHER_REPO, Box::new([logged(SECOND, 1, 2, b"middle"), logged(FOURTH, 1, 3, b"trunk")]));
     let got = changes(&d);
     assert_eq!(
         [got.landed[0].task, got.landed[1].task, got.landed[2].task, got.landed[3].task],
         [THIRD, FOURTH, SECOND, fixtures::CHANGE]
     );
-    assert_eq!(got.landing.as_ref(), b"new");
+    assert_eq!(got.landing.as_ref(), b"main");
     for row in &got.landed {
         assert_eq!(row.title.as_ref(), TITLE);
     }
 }
+#[test]
+fn changes_names_main_when_a_goal_landed_more_recently() {
+    let mut d = changes_setup(&[]);
+    log(
+        &mut d,
+        REPO,
+        Box::new([
+            logged(fixtures::CHANGE, 1, EARLY.as_nanos(), b"main"),
+            logged(SECOND, 2, LATE.as_nanos(), b"goal/7"),
+        ]),
+    );
+    assert_eq!(changes(&d).landing.as_ref(), b"main");
+}
+
+#[test]
+fn changes_names_the_home_branch_after_only_goal_landings() {
+    const HOME_BRANCH: &[u8] = b"staging";
+    let mut d = changes_with_second_repository_as_home(HOME_BRANCH);
+    log(&mut d, REPO, Box::new([logged(fixtures::CHANGE, 1, LATE.as_nanos(), b"goal/7")]));
+    assert_eq!(changes(&d).landing.as_ref(), HOME_BRANCH);
+}
+
 #[test]
 fn changes_document_keeps_to_its_project() {
     let mut d = changes_setup(&[(fixtures::CHANGE, 0_i32, 90)]);
