@@ -149,8 +149,7 @@ The TUI's directory and the engine's local link are split from [the TUI](README.
     TUI is never on a box: `Start.local` and `Start.boxed` are false.
   - *On a box:* the file read at start holds a link, as
     `jig-client-protocol-http`'s `printed` reads it, whose `HOST:PORT`
-    is the TUI's address: the engine there is this machine's temper box,
-    and the TUI names its place "box" (`pages/chat.md`, 1, *The rule above the box*).
+    is the TUI's address: the engine there is this machine's temper box.
     The binary keeps the answer alone, `run::Settings.boxed`, and drops
     the secret. `temper-box serve` run alone writes the same file and reads
     as a box too: the file does not tell them apart. With no file, or a
@@ -174,10 +173,17 @@ The TUI's directory and the engine's local link are split from [the TUI](README.
     alone, and the sign-in takes one step, the paste or the browser's
     approval.
 
+- **Naming the place**, `temper_client_tui::place(origin: &Origin, boxed: bool)
+  -> Box<[u8]>`, words the origin for the header, sign-in and refusal
+  screens. For a box with `boxed` set, it gives "box" on the default port
+  8367, otherwise "box:PORT". Without `boxed`, a
+  loopback engine gives `HOST:PORT`. An origin by name always gives NAME,
+  with `:PORT` if it isn't 443 (`../../draft/tui-remote.md`, 3). The
+  conversation's rule never names the place.
+
 ## 2. Open questions
 
-- **On a box, told by the box** (1, *On a box*; `pages/chat.md`, 1, *The rule
-  above the box*): in front, the box tells the TUI it is one (`box.md`, *The
+- **On a box, told by the box** (1, *On a box*, *Naming the place*): in front, the box tells the TUI it is one (`box.md`, *The
   place*); bare `temper` reads the engine's link file, which names an
   engine of this machine, so `temper-box serve` run alone reads as a box
   too, where the user's request of 2026-11-08 names "box" for a temper

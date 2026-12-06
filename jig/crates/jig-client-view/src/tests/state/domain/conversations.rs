@@ -5,7 +5,7 @@ use crate::tests::fixtures::{AnsweredByEngine, Fixture, ReadPage, Reported, Watc
 pub(in crate::tests) use crate::tests::kit::text;
 use jig_client::contract::{
     ActivityPage, Block, Call, Cursor, DecodedActivityLine, Message, ObjectKey, ProvisionalTurnName, Read, RunText,
-    Speaker, Turn, TurnName, TurnRead, Usage,
+    Speaker, Turn, TurnKind, TurnName, TurnRead, Usage,
 };
 use jig_client::thread::{CallName, Fold, Thread};
 use skein_lib::{List, Wall};
@@ -865,6 +865,7 @@ fn calls(position: u64, number: u32) -> DecodedActivityLine {
         TurnName { attempt: 1, number },
         TurnRead::Decoded(Turn {
             messages,
+            kind: TurnKind::Ordinary,
             used: Usage { input: 1, output: 2, cached: 0, cache_written: 0 },
             spent: 3,
             read_through: None,

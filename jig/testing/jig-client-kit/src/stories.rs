@@ -726,6 +726,7 @@ fn proposal_fixture(seed: u64, delegate_chip: bool) -> World<Test, Scripted> {
                 parts: list([]),
             })]),
         }]),
+        kind: TurnKind::Ordinary,
         used: Usage { input: 1, output: 1, cached: 0, cache_written: 0 },
         spent: 1,
         read_through: None,

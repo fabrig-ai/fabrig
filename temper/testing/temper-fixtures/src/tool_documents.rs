@@ -396,6 +396,7 @@ pub fn turn_blocks(blocks: List<c::Block>) -> c::ReadResult {
     messages.push(c::Message { speaker: c::Speaker::Assistant, blocks }).expect("one message");
     c::ReadResult::Value(c::ReadValue::Turn(Box::new(archive(c::TurnRead::Decoded(c::Turn {
         messages,
+        kind: c::TurnKind::Ordinary,
         used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },
         spent: 0,
         read_through: None,

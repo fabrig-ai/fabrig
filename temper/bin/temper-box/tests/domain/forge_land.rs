@@ -1039,6 +1039,7 @@ fn referee_turn() -> jig_client::contract::TurnRead {
     messages.push(c::Message { speaker: c::Speaker::Assistant, blocks }).expect("assistant");
     c::TurnRead::Decoded(c::Turn {
         messages,
+        kind: c::TurnKind::Ordinary,
         used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },
         spent: 0,
         read_through: None,

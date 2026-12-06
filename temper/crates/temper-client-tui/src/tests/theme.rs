@@ -153,7 +153,6 @@ fn the_themes_are_valid_and_name_every_look() {
                 (look::REMOVED.token, "tui-removed", fore(alarm), Align::Start, false, None, None, false, true),
                 (look::HUNK_RULE.token, "tui-hunk-rule", fore(faint), Align::Start, false, None, None, false, true),
                 (look::TURN_MARK.token, "tui-turn-mark", fore(accent), Align::Start, false, None, None, false, true),
-                (8, "tui-address", fore(dim), Align::End, false, None, None, false, true),
                 (9, "tui-byline", fore(dim), Align::End, false, None, None, false, true),
                 (10, "tui-head", Paint { bold: true, ..Paint::NONE }, Align::Start, false, None, None, false, true),
                 (11, "tui-signal", fore(accent), Align::Start, false, None, None, false, true),

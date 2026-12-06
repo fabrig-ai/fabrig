@@ -15,7 +15,7 @@
 
 
 
-────────────────────────────────────────────────────── What landed… T2 on box ──
+──────────────────────────────────────────────────────────────── What landed… ──
 ❯
 ────────────────────────────────────────────────────────────────────────────────
 Answer csv-export's question with "Comma"?
@@ -40,18 +40,17 @@ Answer csv-export's question with "Comma"?
 ................................................................................
 ................................................................................
 ................................................................................
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbccccccccccaaa
-dd..............................................................................
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbaaa
+cc..............................................................................
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb......................................
-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffffffffffffffffffffffffffffffffffffffffffffffffff
+ddddddddddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..................................................
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..................................................
 --
 a: fore #6A655C
 b: bold
-c: fore #9A9388
-d: fore #B1B9F9
-e: fore #B1B9F9 back #2D2C2A bold
-f: back #2D2C2A bold
+c: fore #B1B9F9
+d: fore #B1B9F9 back #2D2C2A bold
+e: back #2D2C2A bold
 cursor 18 2

@@ -18,7 +18,7 @@
 
   The export keeps the report's sort order.
 
-─────────────────────────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
+──────────────────────────────────────────────────────────────────────────────────── What landed… ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model                                     pane: folded · Ctrl-o opens
@@ -43,16 +43,16 @@ c...............................................................................
 ....................................................................................................
 ....................................................................................................
 ....................................................................................................
-ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddeeeeeeeeeeeefffffffffffffffffffffddd
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddeeeeeeeeeeeeddd
 ccddddddddddddddddddddd.............................................................................
 dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-.ggggggdddfffffdddfffffffffffffffff.....................................fffffffffffffffffffffffffff.
+.ffffffdddgggggdddggggggggggggggggg.....................................ggggggggggggggggggggggggggg.
 --
 a: fore #B1B9F9 back #2D2C2A bold
 b: back #2D2C2A
 c: fore #B1B9F9
 d: fore #6A655C
 e: bold
-f: fore #9A9388
-g: fore #8FC28F
+f: fore #8FC28F
+g: fore #9A9388
 cursor 21 2

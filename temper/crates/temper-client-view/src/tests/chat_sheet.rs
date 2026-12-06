@@ -245,6 +245,7 @@ fn activity() -> c::ActivityPage {
                     speaker: c::Speaker::Assistant,
                     blocks: List::from_boxed(Box::new([c::Block::Text(c::Text::new(text.into(), TEXT).unwrap())])),
                 }])),
+                kind: c::TurnKind::Ordinary,
                 used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },
                 spent: 0,
                 read_through: None,

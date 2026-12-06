@@ -8,6 +8,7 @@ pub const CALL_NAME: u32 = 64;
 /// The client view of one committed model turn.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Turn {
+    pub kind: TurnKind,
     pub messages: List<Message>,
     pub used: Usage,
     pub spent: u64,
@@ -17,6 +18,13 @@ pub struct Turn {
     /// The model its completion was made with and the effort it asked for
     /// (client/domain/client/conversations.md); none where the turn names no model.
     pub llm: Option<super::ModelEffort>,
+}
+
+/// Whether the turn is an ordinary completion or opens a compacted window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TurnKind {
+    Ordinary,
+    Window,
 }
 
 /// The outcome of reading a committed turn (client/domain/client/conversations.md).

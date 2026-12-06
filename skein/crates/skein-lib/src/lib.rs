@@ -61,7 +61,7 @@ pub use bisection::Bisection;
 pub use buffer::Buffer;
 pub use crypto_rng::CryptoRng;
 pub use deadlines::Deadlines;
-pub use decimal::Decimal;
+pub use decimal::{Decimal, WideDecimal};
 pub use digest::{StateHasher, state_digest};
 pub use env::Env;
 pub use fixed::{FixedClock, FixedStart};
