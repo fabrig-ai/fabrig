@@ -1130,6 +1130,10 @@ fn speed(name: &[u8]) -> c::SettingSpeed {
 #[expect(clippy::disallowed_methods, clippy::disallowed_types, reason = "quiet rows inspect their rendered parts")]
 #[expect(clippy::too_many_lines, reason = "one table checks quiet-line parts and width boundaries")]
 fn quiet_states() {
+    // 28 columns of status, 4 of spacing, 64 of pane hints and 14 of need.
+    const FULL_HINTS: u16 = 110;
+    // The widening and folding hint, including its separator, takes 28 columns.
+    const SCROLL_HINT: u16 = FULL_HINTS - 28;
     let root = root(true, true, false, false, false);
     let words = f::words();
     let tui = Tui::new(f::ADDRESS);
@@ -1234,7 +1238,7 @@ fn quiet_states() {
         assert!(!has(tree, look::HINT, b"drafter"), "{name}");
         assert_eq!(f::text(tree, second).as_ref(), right.as_bytes(), "{name}");
     }
-    for (name, mode, columns, paused, left, right) in [
+    for (name, mode, columns, paused, left, right, pane_separators) in [
         (
             "folded",
             d::pages::chat::document::Mode::Chat,
@@ -1242,14 +1246,16 @@ fn quiet_states() {
             false,
             "● Live · Demo · model · high",
             "pane: folded · Ctrl-o opens · 1 needs you",
+            1,
         ),
         (
             "half",
             d::pages::chat::document::Mode::Split,
-            110,
+            FULL_HINTS,
             false,
             "● Live · Demo · model · high",
-            "pane: half · Ctrl-o widens · Esc folds · 1 needs you",
+            "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds · 1 needs you",
+            2,
         ),
         (
             "all",
@@ -1258,6 +1264,7 @@ fn quiet_states() {
             false,
             "● Live · Demo · model · high",
             "pane: all · Ctrl-o or Esc folds · 1 needs you",
+            1,
         ),
         (
             "paused pane",
@@ -1265,15 +1272,44 @@ fn quiet_states() {
             150,
             true,
             "● Live · Demo · model · high",
-            "paused · a message resumes it · pane: half · Ctrl-o widens · Esc folds · 1 needs you",
+            "paused · a message resumes it · pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds · 1 needs you",
+            2,
         ),
         (
-            "drop key before model",
+            "both pane keys yield together",
+            d::pages::chat::document::Mode::Split,
+            FULL_HINTS - 1,
+            false,
+            "● Live · Demo · model · high",
+            "pane: half · Alt-PgUp PgDn scroll it · 1 needs you",
+            1,
+        ),
+        (
+            "scroll hint fits exactly",
+            d::pages::chat::document::Mode::Split,
+            SCROLL_HINT,
+            false,
+            "● Live · Demo · model · high",
+            "pane: half · Alt-PgUp PgDn scroll it · 1 needs you",
+            1,
+        ),
+        (
+            "scroll hint yields before model",
+            d::pages::chat::document::Mode::Split,
+            SCROLL_HINT - 1,
+            false,
+            "● Live · Demo · model · high",
+            "pane: half · 1 needs you",
+            0,
+        ),
+        (
+            "pane state and need at 65 columns",
             d::pages::chat::document::Mode::Split,
             65,
             false,
             "● Live · Demo · model · high",
             "pane: half · 1 needs you",
+            0,
         ),
         (
             "drop model next",
@@ -1282,6 +1318,7 @@ fn quiet_states() {
             false,
             "● Live · Demo",
             "pane: half · 1 needs you",
+            0,
         ),
     ] {
         let mut part = foot::read(&root, &tui, &words, f::NOW);
@@ -1304,19 +1341,26 @@ fn quiet_states() {
                     |node| node.styles.as_slice() == [look::HINT] && f::text(tree, node).as_ref() == " · ".as_bytes()
                 )
                 .count(),
-            usize::from(columns > 65),
+            pane_separators,
             "{name}: pane separator is a hint"
         );
     }
-    for (name, case, count, right) in [
-        ("draft", f::GoalCase::READY, 1, "pane: half · Ctrl-o widens · Esc folds · 1 needs you"),
+    for (name, case, count, right, pane_separators) in [
+        (
+            "draft",
+            f::GoalCase::READY,
+            1,
+            "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds · 1 needs you",
+            2,
+        ),
         (
             "linked goal",
             f::GoalCase { linked: true, ..f::GoalCase::READY },
             0,
-            "pane: half · Ctrl-o widens · Esc folds",
+            "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds",
+            2,
         ),
-        ("no pane", f::GoalCase { body: None, linked: true, ..f::GoalCase::READY }, 0, ""),
+        ("no pane", f::GoalCase { body: None, linked: true, ..f::GoalCase::READY }, 0, "", 0),
     ] {
         let root = case.root();
         let mut tui = Tui::new(f::ADDRESS);
@@ -1337,7 +1381,7 @@ fn quiet_states() {
                     |node| node.styles.as_slice() == [look::HINT] && f::text(tree, node).as_ref() == " · ".as_bytes()
                 )
                 .count(),
-            usize::from(!right.is_empty()),
+            pane_separators,
             "{name}: pane separators are hints",
         );
     }
@@ -1683,15 +1727,21 @@ fn calls_key_is_available_on_the_built_conversation() {
 
 #[test]
 fn the_calls_hint_yields_before_the_pane_key() {
-    const PANE: &str = "pane: half · Ctrl-o widens · Esc folds";
-    // 97 columns fit the prior hints plus 12 for " · Esc folds".
-    const FIT: u16 = 109;
+    const PANE: &str = "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds";
+    // Left half (28), right half with calls shown (103), plus 4 spaces.
+    const FIT: u16 = 135;
     let root = f::GoalCase::READY.root();
     let words = f::words();
     let mut tui = Tui::new(f::ADDRESS);
     for (name, columns, flip, notice, right) in [
         ("hidden", FIT, false, false, PANE),
-        ("shown", FIT, true, false, "pane: half · Ctrl-o widens · Esc folds · every call shown · Ctrl-t hides them"),
+        (
+            "shown",
+            FIT,
+            true,
+            false,
+            "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds · every call shown · Ctrl-t hides them",
+        ),
         ("one column short", FIT.checked_sub(1).unwrap(), false, false, PANE),
         ("notice", FIT, false, true, "Still signing in"),
     ] {
@@ -1759,7 +1809,8 @@ const CALLS_COLUMNS: u16 = 150; // The wide quiet line in chat.md, 1, Every call
 const FOLDED_CALLS: &str = "Ctrl-t shows every call";
 const CALLS_AND_NEED: &str = "Ctrl-t shows every call · 1 needs you";
 const ONE_NEED: &str = "1 needs you";
-const DRAFT_CALLS: &str = "pane: half · Ctrl-o widens · Esc folds · Ctrl-t shows every call · 1 needs you";
+const DRAFT_CALLS: &str =
+    "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds · Ctrl-t shows every call · 1 needs you";
 
 fn calls_run() -> c::Block {
     f::conversation::call(1, b"see", br#"{"address":"goals"}"#, false)
@@ -1901,14 +1952,17 @@ fn the_folded_calls_hint_yields_before_the_quiet_line() {
 
 #[test]
 fn the_quiet_line_drops_calls_then_both_pane_keys() {
-    // Left half (34), right half (78), two spaces and two columns of padding.
-    const FIT: u16 = 116;
+    // Left half (34), right half (104), two spaces and two columns of padding.
+    const FIT: u16 = 142;
     const NO_CALLS: u16 = FIT - 26; // " · Ctrl-t shows every call"
-    const PANE_KEYS: &str = "pane: half · Ctrl-o widens · Esc folds · 1 needs you";
+    const PANE_KEYS: &str = "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds · 1 needs you";
     let root = asking_chat_with_calls(d::pages::chat::document::Mode::Split);
-    for (columns, right) in
-        [(FIT, DRAFT_CALLS), (FIT - 1, PANE_KEYS), (NO_CALLS, PANE_KEYS), (NO_CALLS - 1, "pane: half · 1 needs you")]
-    {
+    for (columns, right) in [
+        (FIT, DRAFT_CALLS),
+        (FIT - 1, PANE_KEYS),
+        (NO_CALLS, PANE_KEYS),
+        (NO_CALLS - 1, "pane: half · Alt-PgUp PgDn scroll it · 1 needs you"),
+    ] {
         let mut view = f::view();
         f::build(&mut view, &calls_tui(columns), &root);
         assert_eq!(quiet_right(&view).as_ref(), right.as_bytes(), "{columns}");
