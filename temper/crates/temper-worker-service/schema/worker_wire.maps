@@ -76,7 +76,7 @@ record Received { numbers slice }
 record HandPiece
 enum Ask = w::Ask to record { results tuple, documents tuple }
 record Red = w::Red { head via own::head }
-record Reds { reds slice }
+record Reds { reds slice, watch slice }
 record Offered
 record Piece
 record Handed

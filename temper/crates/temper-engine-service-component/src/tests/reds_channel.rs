@@ -333,6 +333,7 @@ fn a_hosted_run_gets_its_goals_reds_through_jigs_channel() {
     exchange(
         Ask::Reds,
         Answer::Reds {
+            watch: Box::new([]),
             reds: Box::new([
                 Red { key: b"lint p c f".as_slice().into(), head: Box::new([1; 20]) },
                 Red { key: b"test a::t x".as_slice().into(), head: Box::new([2; 32]) },

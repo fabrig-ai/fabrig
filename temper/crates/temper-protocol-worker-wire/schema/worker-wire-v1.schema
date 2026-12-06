@@ -89,7 +89,7 @@ record Received { numbers: list 16 u64 }
 record HandPiece { name: bytes 128 size: u32 sha256: fixed 32 offset: u32 bytes: bytes 65536 }
 enum Ask { reds, results: CheckResults, landed: Head, admit: Admit, documents: DocumentsEnd, check_offer_way: CheckOfferWay, admit_publication: AdmitPublication, waiting_piece: WaitingPiece, received: Received, hand: HandPiece }
 record Red { key: bytes 512 head: bytes 32 }
-record Reds { reds: list 256 Red }
+record Reds { reds: list 256 Red watch: list 64 bytes 512 = [] }
 record Offered { number: u32 way: option bytes 32 standing: bool }
 record Piece { bytes: bytes 65536 }
 record Handed { number: u64 }

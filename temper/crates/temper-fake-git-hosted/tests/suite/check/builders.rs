@@ -319,6 +319,7 @@ impl Examples {
         let op = Op::Reds {
             at,
             action: git::Reds::Write {
+                watch: Box::new([]),
                 reds: Box::new([git::Red { key: b"check".as_slice().into(), head: two.raw()[..20].into() }]),
             },
         };

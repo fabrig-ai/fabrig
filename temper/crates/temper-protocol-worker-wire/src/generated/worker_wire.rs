@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0xe6, 0xce, 0x2d, 0xc2, 0x77, 0x2e, 0x1b, 0xee, 0xb7, 0xf1, 0x51, 0x12, 0x38, 0xd8, 0xa2, 0x53, 0xc1, 0x02, 0xad,
-    0x60, 0x59, 0x94, 0x26, 0x7e, 0x91, 0x29, 0xea, 0x48, 0x3d, 0x47, 0xc6, 0xda,
+    0x64, 0x5e, 0x34, 0xd3, 0x35, 0xee, 0x31, 0xc6, 0x40, 0x40, 0xa2, 0x01, 0x56, 0xb8, 0x7f, 0x81, 0xa5, 0xe9, 0x33,
+    0xcf, 0x24, 0x9d, 0xe1, 0x46, 0x2a, 0x7a, 0x5b, 0x6b, 0xbb, 0xb8, 0x81, 0x74,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -99,6 +99,8 @@ pub struct Limits {
     pub red_key: u32,
     pub red_head: u32,
     pub reds_reds: u32,
+    pub reds_watch: u32,
+    pub reds_watch_item: u32,
     pub offered_way_some: u32,
     pub piece_bytes: u32,
     pub write_file_path: u32,
@@ -195,6 +197,8 @@ pub const CEILINGS: Limits = Limits {
     red_key: 512,
     red_head: 32,
     reds_reds: 256,
+    reds_watch: 64,
+    reds_watch_item: 512,
     offered_way_some: 32,
     piece_bytes: 65_536,
     write_file_path: 256,
@@ -291,6 +295,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "red_key",
     "red_head",
     "reds_reds",
+    "reds_watch",
+    "reds_watch_item",
     "offered_way_some",
     "piece_bytes",
     "write_file_path",
@@ -390,6 +396,8 @@ impl Limits {
             self.red_key,
             self.red_head,
             self.reds_reds,
+            self.reds_watch,
+            self.reds_watch_item,
             self.offered_way_some,
             self.piece_bytes,
             self.write_file_path,
@@ -490,6 +498,8 @@ impl Limits {
             red_key: self.red_key.min(most),
             red_head: self.red_head.min(most),
             reds_reds: self.reds_reds.min(most),
+            reds_watch: self.reds_watch.min(most),
+            reds_watch_item: self.reds_watch_item.min(most),
             offered_way_some: self.offered_way_some.min(most),
             piece_bytes: self.piece_bytes.min(most),
             write_file_path: self.write_file_path.min(most),
@@ -599,6 +609,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::RED_KEY,
     paths::RED_HEAD,
     paths::REDS_REDS,
+    paths::REDS_WATCH,
+    paths::REDS_WATCH,
     paths::OFFERED_WAY,
     paths::PIECE_BYTES,
     paths::WRITE_FILE_PATH,
@@ -865,6 +877,7 @@ pub mod paths {
     pub const RED_HEAD: Path = Path::new("Red.head");
     pub const RED_TAIL: Path = Path::new("Red (tail)");
     pub const REDS_REDS: Path = Path::new("Reds.reds");
+    pub const REDS_WATCH: Path = Path::new("Reds.watch");
     pub const REDS_TAIL: Path = Path::new("Reds (tail)");
     pub const OFFERED_NUMBER: Path = Path::new("Offered.number");
     pub const OFFERED_WAY: Path = Path::new("Offered.way");
@@ -5129,6 +5142,7 @@ impl Record for Red {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Reds {
     pub reds: List<Red>,
+    pub watch: List<Box<[u8]>>,
 }
 
 // Record: Reds.
@@ -5136,11 +5150,13 @@ impl Reds {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("Red"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, reds_reds), item: 0, size: size_of::<Red>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, reds_watch_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, reds_watch), item: 2, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 4;
+    pub const ENCODED_AT_ZERO: u64 = 8;
 }
 
 impl Record for Reds {
@@ -5166,12 +5182,14 @@ impl Record for Reds {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Sequence { limit: limits.reds_reds.min(CEILINGS.reds_reds), minimum: 8, item: field::Nested }, &self.reds, limits, out, paths::REDS_REDS)?;
+        field::write(field::Sequence { limit: limits.reds_watch.min(CEILINGS.reds_watch), minimum: 4, item: field::Bytes { limit: limits.reds_watch_item.min(CEILINGS.reds_watch_item) } }, &self.watch, limits, out, paths::REDS_WATCH)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             reds: field::read(field::Sequence { limit: limits.reds_reds.min(CEILINGS.reds_reds), minimum: 8, item: field::Nested }, limits, reader, paths::REDS_REDS)?,
+            watch: field::read(field::Sequence { limit: limits.reds_watch.min(CEILINGS.reds_watch), minimum: 4, item: field::Bytes { limit: limits.reds_watch_item.min(CEILINGS.reds_watch_item) } }, limits, reader, paths::REDS_WATCH)?,
         })
     }
 }
@@ -6288,6 +6306,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.red_key,
     CEILINGS.red_head,
     CEILINGS.reds_reds,
+    CEILINGS.reds_watch,
+    CEILINGS.reds_watch_item,
     CEILINGS.offered_way_some,
     CEILINGS.piece_bytes,
     CEILINGS.write_file_path,

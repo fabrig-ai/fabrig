@@ -21,8 +21,14 @@ pub struct Task(files::Task);
 
 impl Task {
     #[must_use]
-    pub fn reds(directory: Box<[u8]>, content: Option<Box<[u8]>>, marker: bool, rerun: Option<u32>) -> Self {
-        Self(files::Task::reds(directory, content, marker, rerun))
+    pub fn reds(
+        directory: Box<[u8]>,
+        content: Option<Box<[u8]>>,
+        watch: Option<Box<[u8]>>,
+        marker: bool,
+        rerun: Option<u32>,
+    ) -> Self {
+        Self(files::Task::reds(directory, content, watch, marker, rerun))
     }
 
     #[must_use]

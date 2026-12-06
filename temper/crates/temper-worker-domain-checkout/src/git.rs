@@ -356,7 +356,7 @@ pub enum Reds {
     Prepare { wait_ms: u32, rerun_processes: u32 },
     Clear,
     Read { check: u64 },
-    Write { reds: Box<[Red]> },
+    Write { reds: Box<[Red]>, watch: Box<[Box<[u8]>]> },
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Red {

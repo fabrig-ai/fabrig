@@ -636,8 +636,8 @@ impl Component {
                 };
                 self.file_start(id, Task::alternates(at, *store, remote.clone(), format), out);
             }
-            Next::Reds { directory, content, marker, rerun } => {
-                self.file_start(id, Task::reds(directory, content, marker, rerun), out);
+            Next::Reds { directory, content, watch, marker, rerun } => {
+                self.file_start(id, Task::reds(directory, content, watch, marker, rerun), out);
             }
             Next::Results { directory } => self.file_start(id, Task::results(directory), out),
             Next::WriteMergeHead { merging, format, conflict } => {

@@ -71,7 +71,12 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
     }
     Some(match ask {
         v1::Ask::Reds => engine::wire::Ask::Reds,
-        v1::Ask::Results(results) => engine::wire::Ask::Results(worker_wire::check_results_to_domain(results).ok()?),
+        v1::Ask::Results(results) => {
+            if !report_keys_fit(&results, limits) {
+                return None;
+            }
+            engine::wire::Ask::Results(worker_wire::check_results_to_domain(results).ok()?)
+        }
         v1::Ask::Landed(v1::Head { head }) => engine::wire::Ask::Landed { head },
         v1::Ask::Documents(v1::DocumentsEnd { landing, phase }) => engine::wire::Ask::Documents(
             worker_wire::documents_landing_to_domain(landing),
@@ -139,6 +144,23 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
     })
 }
 
+// Both lists share the reds and watch allowances. A key too long for a red
+// uses a watch slot; the codec already bounds both widths and list lengths.
+fn report_keys_fit(results: &v1::CheckResults, limits: &v1::Limits) -> bool {
+    if results.passed.len().saturating_add(results.failed.len()) > limits.reds_reds.saturating_add(limits.reds_watch) {
+        return false;
+    }
+    let mut long = 0_u32;
+    for list in [&results.passed, &results.failed] {
+        for key in list {
+            if key.len() > skein_lib::usize_of(limits.red_key) {
+                long = long.saturating_add(1);
+            }
+        }
+    }
+    long <= limits.reds_watch
+}
+
 pub(crate) fn head_to_domain(head: Box<[u8]>) -> Result<Box<[u8]>, Reason> {
     if !wire::red_head(&head) {
         return Err(Reason::Bound);
@@ -168,14 +190,18 @@ pub fn answer(answer: engine::wire::Answer, limits: &v1::Limits) -> Result<Box<[
         engine::wire::Answer::Piece { bytes } => v1::Answer::Piece(v1::Piece { bytes }),
         engine::wire::Answer::Handed { number } => v1::Answer::Handed(v1::Handed { number }),
         engine::wire::Answer::NotWaiting => v1::Answer::NotWaiting,
-        engine::wire::Answer::Reds { reds } => {
+        engine::wire::Answer::Reds { reds, watch } => {
             let mut rows = List::with_capacity(limits.reds_reds);
             // A row is checked before it takes room; no later row is checked once the list refuses one.
             for red in &reds {
                 let row = worker_wire::red_to_record(red)?;
                 rows.push(row).or(Err(problem(v1::paths::REDS_REDS)))?;
             }
-            v1::Answer::Reds(v1::Reds { reds: rows })
+            let mut keys = List::with_capacity(limits.reds_watch);
+            for key in watch {
+                keys.push(key).or(Err(problem(v1::paths::REDS_WATCH)))?;
+            }
+            v1::Answer::Reds(v1::Reds { reds: rows, watch: keys })
         }
     };
     value.encode(limits)
@@ -655,6 +681,32 @@ mod tests {
     }
 
     #[test]
+    fn check_reports_admit_64_wide_watch_keys_beside_the_configured_reds() {
+        let limits = v1::Limits { reds_reds: 2, red_key: 12, ..v1::CEILINGS };
+        for (short, long, admitted) in [(2, 64, true), (3, 64, false), (1, 65, false)] {
+            let mut passed = List::with_capacity(short);
+            let mut failed = List::with_capacity(long);
+            for i in 0..short {
+                passed.push(Box::from([u8::try_from(i).unwrap(); 12])).unwrap();
+            }
+            for i in 0..long {
+                failed.push(Box::from([u8::try_from(i).unwrap(); 512])).unwrap();
+            }
+            let bytes = wire::ask(&v1::Ask::Results(v1::CheckResults {
+                tag: 1,
+                check_number: 1,
+                tree: Box::new([1; 20]),
+                base: None,
+                verdict: v1::Verdict::Refused,
+                passed,
+                failed,
+                flakes: List::with_capacity(0),
+            }));
+            assert_eq!(ask(&bytes, &limits).is_some(), admitted, "short {short}, long {long}");
+        }
+    }
+
+    #[test]
     fn reds_check_the_first_row_that_exceeds_capacity_but_no_later_rows() {
         const FIRST_ROW_ONLY: u32 = 1;
         const SHA1_BYTES: usize = 20;
@@ -669,7 +721,7 @@ mod tests {
                 engine::RunRed { key: Box::from([2]), head },
                 engine::RunRed { key: Box::from([3]), head: Box::from([0; SHORT_HEAD]) },
             ]);
-            assert_eq!(answer(engine::wire::Answer::Reds { reds }, &limits), Err(problem(path)));
+            assert_eq!(answer(engine::wire::Answer::Reds { reds, watch: Box::new([]) }, &limits), Err(problem(path)));
         }
     }
 

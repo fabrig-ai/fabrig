@@ -2,7 +2,7 @@ Access: ceilings encoded=5145 decoded=5200; at_most(3) encoded=156 decoded=57
 Admit: ceilings encoded=154402 decoded=160736; at_most(3) encoded=528 decoded=810
 AdmitClaims: ceilings encoded=33864 decoded=34816; at_most(3) encoded=140 decoded=177
 AdmitPublication: ceilings encoded=1100 decoded=1024; at_most(3) encoded=79 decoded=3
-Answer: ceilings encoded=141317 decoded=147456; at_most(3) encoded=47 decoded=114
+Answer: ceilings encoded=174345 decoded=181248; at_most(3) encoded=72 decoded=171
 Ask: ceilings encoded=305383 decoded=311872; at_most(3) encoded=529 decoded=810
 Branch: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 CheckOfferWay: ceilings encoded=1073 decoded=1056; at_most(3) encoded=23 decoded=6
@@ -59,7 +59,7 @@ PushReason: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Pushed: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
 Received: ceilings encoded=132 decoded=128; at_most(3) encoded=28 decoded=24
 Red: ceilings encoded=552 decoded=544; at_most(3) encoded=14 decoded=6
-Reds: ceilings encoded=141316 decoded=147456; at_most(3) encoded=46 decoded=114
+Reds: ceilings encoded=174344 decoded=181248; at_most(3) encoded=71 decoded=171
 Replay: ceilings encoded=1092 decoded=1024; at_most(3) encoded=71 decoded=3
 Replayed: ceilings encoded=4198412 decoded=4210688; at_most(3) encoded=33 decoded=57
 Repository: ceilings encoded=15435 decoded=15440; at_most(3) encoded=317 decoded=168

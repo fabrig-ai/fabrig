@@ -37,6 +37,7 @@ pub(crate) fn keep_run(domain: &mut Domain, task: u64, run: Run) {
 }
 
 pub(crate) fn drop_run(domain: &mut Domain, task: u64, attempt: u64) {
+    drop(domain.reported_checks.remove(&(task, attempt)));
     if domain.claimed_run(task, attempt).is_some() {
         drop(domain.claimed_runs.remove(&task));
     }

@@ -160,11 +160,17 @@ fn count(result: Result<kernel::Done, Error>) -> Result<u32, Error> {
     }
 }
 impl Task {
-    pub fn reds(directory: Box<[u8]>, content: Option<Box<[u8]>>, marker: bool, rerun: Option<u32>) -> Task {
+    pub fn reds(
+        directory: Box<[u8]>,
+        content: Option<Box<[u8]>>,
+        watch: Option<Box<[u8]>>,
+        marker: bool,
+        rerun: Option<u32>,
+    ) -> Task {
         Task {
             word: Some(b"reds"),
             pending: Token::new(0),
-            phase: Phase::Reds(reds::Files::new(directory, content, marker, rerun)),
+            phase: Phase::Reds(reds::Files::new(directory, content, watch, marker, rerun)),
         }
     }
     pub fn documents(

@@ -23,7 +23,10 @@ fn reds_answers_validate_heads_and_consume_the_whole_payload() {
         if length == 20 || length == 32 {
             assert_eq!(
                 decoded,
-                Some(wire::Answer::Reds { reds: Box::new([wire::Red { key: Box::new([b'k'; 512]), head }]) })
+                Some(wire::Answer::Reds {
+                    watch: Box::new([]),
+                    reds: Box::new([wire::Red { key: Box::new([b'k'; 512]), head }])
+                })
             );
             let trailing = skein_lib::bytes::concat(&[&bytes, &[0]]);
             assert_eq!(translate::answer(&trailing, &v1::CEILINGS), None);

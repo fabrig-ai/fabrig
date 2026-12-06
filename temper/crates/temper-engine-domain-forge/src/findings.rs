@@ -375,6 +375,11 @@ impl Domain {
             {
                 let mut row = row.clone();
                 row.seen = Some(row.seen.unwrap_or(0).saturating_add(1));
+                if crate::domain::reds::check_flake_key(&row).is_some()
+                    && let Some(rate) = &mut row.rate
+                {
+                    let _counted = rate.count_opportunity(true);
+                }
                 return Ok(CheckFlake::Counted(FindingWrite { row, erase: None }));
             }
         }

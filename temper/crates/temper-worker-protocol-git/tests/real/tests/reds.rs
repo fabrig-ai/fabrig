@@ -139,6 +139,10 @@ fn file_steps(root: &Path, mut task: Task, fail: bool) -> git::Done {
                 } else if let Op::Rename { from_dir, from, to_dir, to, .. } = &op {
                     if to.as_ref() == b"rerun" {
                         assert_eq!(from.as_ref(), b"rerun.tmp");
+                    } else if to.as_ref() == b"watch" {
+                        assert_eq!(from.as_ref(), b"watch.tmp");
+                    } else if to.as_ref() == b"reds" {
+                        assert!(under(&roots, *to_dir, b"watch").is_file(), "watch is installed before reds");
                     }
                     completed(fs::rename(under(&roots, *from_dir, from), under(&roots, *to_dir, to)))
                 } else {
@@ -182,8 +186,8 @@ fn perform(root: &Path, at: &git::Place, action: git::Reds, fail: bool) -> git::
                     &fixtures::checkout(),
                 )
             }
-            Next::Reds { directory, content, marker, rerun } => {
-                return file_steps(root, Task::reds(directory, content, marker, rerun), fail);
+            Next::Reds { directory, content, watch, marker, rerun } => {
+                return file_steps(root, Task::reds(directory, content, watch, marker, rerun), fail);
             }
             Next::ReadDocuments | Next::WriteDocuments { .. } => unreachable!("a reds check does not read documents"),
             Next::Results { directory } => return file_steps(root, Task::results(directory), fail),
@@ -227,13 +231,20 @@ fn real_git_filters_the_pinned_base_and_installs_whole_files_in_git_paths() {
     separate(root, &at);
     fs::create_dir_all(repo.join(".git/temper")).unwrap();
     fs::write(repo.join(".git/temper/reds"), b"stale").unwrap();
+    fs::write(repo.join(".git/temper/watch"), b"stale").unwrap();
     assert_eq!(
         perform(root, &at, git::Reds::Prepare { wait_ms: 6000, rerun_processes: 4 }, false),
         git::Done::Succeeded
     );
     assert!(!repo.join(".git/temper/reds").exists());
+    assert!(!repo.join(".git/temper/watch").exists());
     assert_eq!(fs::read(repo.join(".git/temper/reds-wait")).unwrap(), b"temper-reds-wait 1 6000\n");
     let action = git::Reds::Write {
+        watch: Box::new([
+            b"test b::t after".as_slice().into(),
+            b"test a::t retry".as_slice().into(),
+            b"test b::t after".as_slice().into(),
+        ]),
         reds: Box::new([
             red(b"test d::t base", base),
             red(b"test b::t after", after),
@@ -248,11 +259,16 @@ fn real_git_filters_the_pinned_base_and_installs_whole_files_in_git_paths() {
         fs::read(repo.join(".git/temper/reds")).unwrap(),
         b"temper-reds 1\n- test a::t parent\n- test d::t base\n"
     );
+    let expected_watch = b"temper-watch 1\n- test a::t retry\n- test b::t after\n";
+    assert_eq!(fs::read(repo.join(".git/temper/watch")).unwrap(), expected_watch);
+    assert!(!repo.join(".git/temper/watch.tmp").exists());
     assert!(!repo.join(".git/temper/reds.tmp").exists());
     assert_eq!(perform(root, &at, git::Reds::Clear, false), git::Done::Succeeded);
+    assert!(!repo.join(".git/temper/watch").exists());
     assert_eq!(perform(root, &at, action.clone(), true), git::Done::Failed { fault: git::Fault::Broken });
     assert!(!repo.join(".git/temper/reds").exists());
     assert!(!repo.join(".git/temper/reds.tmp").exists());
+    assert!(!repo.join(".git/temper/watch.tmp").exists());
     let linked = root.join("workspaces/7/linked");
     git(
         &repo,
@@ -267,6 +283,9 @@ fn real_git_filters_the_pinned_base_and_installs_whole_files_in_git_paths() {
         fs::read(linked.join(".git/temper/reds")).unwrap(),
         b"temper-reds 1\n- test a::t parent\n- test d::t base\n"
     );
+    assert_eq!(fs::read(linked.join(".git/temper/watch")).unwrap(), expected_watch);
+    assert_eq!(perform(root, &linked_at, git::Reds::Read { check: 2 }, false), git::Done::Results { bytes: None });
+    assert!(!linked.join(".git/temper/watch").exists());
     git(&repo, &[b"checkout", b"-q", b"--detach", &invocation::hex(parent)]);
     let side = commit(&repo, "side");
     let landing = commit(&repo, "landing");
@@ -281,7 +300,10 @@ fn real_git_filters_the_pinned_base_and_installs_whole_files_in_git_paths() {
         perform(
             root,
             &at,
-            git::Reds::Write { reds: Box::new([red(b"test a::t side", side), red(b"test b::t base", base)]) },
+            git::Reds::Write {
+                watch: Box::new([]),
+                reds: Box::new([red(b"test a::t side", side), red(b"test b::t base", base)])
+            },
             false
         ),
         git::Done::Succeeded
@@ -291,7 +313,12 @@ fn real_git_filters_the_pinned_base_and_installs_whole_files_in_git_paths() {
     git(&repo, &[b"checkout", b"-q", b"--orphan", b"unrelated"]);
     assert_ne!(commit(&repo, "unrelated"), parent);
     assert_eq!(
-        perform(root, &at, git::Reds::Write { reds: Box::new([red(b"test a::t parent", parent)]) }, false),
+        perform(
+            root,
+            &at,
+            git::Reds::Write { watch: Box::new([]), reds: Box::new([red(b"test a::t parent", parent)]) },
+            false
+        ),
         git::Done::Succeeded
     );
     assert_eq!(fs::read(repo.join(".git/temper/reds")).unwrap(), b"temper-reds 1\n");
@@ -303,6 +330,16 @@ fn real_git_filters_the_pinned_base_and_installs_whole_files_in_git_paths() {
         git::Done::Succeeded
     );
     assert!(!repo.join(".git/temper/reds-wait").exists());
+    assert_eq!(
+        perform(
+            root,
+            &at,
+            git::Reds::Write { reds: Box::new([]), watch: Box::new([b"test a::t unpinned".as_slice().into()]) },
+            false
+        ),
+        git::Done::Succeeded
+    );
+    assert!(!repo.join(".git/temper/watch").exists());
     assert!(!repo.join(".git/temper/reds").exists());
     let wide_at = git::Place { repository: b"sha256".as_slice().into(), ..at };
     let wide = path(root, &invocation::place(&wide_at));
@@ -314,6 +351,7 @@ fn real_git_filters_the_pinned_base_and_installs_whole_files_in_git_paths() {
     let mut missing = wide_head.raw();
     *missing.last_mut().unwrap() ^= 1;
     let action = git::Reds::Write {
+        watch: Box::new([]),
         reds: Box::new([
             git::Red { key: b"test a::t wide".as_slice().into(), head: Box::new(wide_head.raw()) },
             git::Red { key: b"test b::t missing-tail".as_slice().into(), head: Box::new(missing) },

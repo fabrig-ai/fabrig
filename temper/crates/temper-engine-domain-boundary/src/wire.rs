@@ -103,7 +103,7 @@ pub enum Answer {
     Unlanded,
     Unadmitted { words: Box<[u8]> },
     Offered { number: u32, way: Option<Box<[u8]>>, standing: bool },
-    Reds { reds: Box<[RunRed]> },
+    Reds { reds: Box<[RunRed]>, watch: Box<[Box<[u8]>]> },
     Piece { bytes: Box<[u8]> },
     Handed { number: u64 },
     NotWaiting,

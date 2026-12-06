@@ -18,21 +18,58 @@ pub enum Next {
     Run(Command),
     ChatFiles,
     ReadDocuments,
-    WriteDocuments { files: Box<[checkout::documents::File]> },
-    Reds { directory: Box<[u8]>, content: Option<Box<[u8]>>, marker: bool, rerun: Option<u32> },
-    Results { directory: Box<[u8]> },
-    Snapshot { parent: git::Commit, merging: Option<git::Commit>, check: Option<invocation::MergeParents> },
+    WriteDocuments {
+        files: Box<[checkout::documents::File]>,
+    },
+    Reds {
+        directory: Box<[u8]>,
+        content: Option<Box<[u8]>>,
+        watch: Option<Box<[u8]>>,
+        marker: bool,
+        rerun: Option<u32>,
+    },
+    Results {
+        directory: Box<[u8]>,
+    },
+    Snapshot {
+        parent: git::Commit,
+        merging: Option<git::Commit>,
+        check: Option<invocation::MergeParents>,
+    },
     Keep,
     Make,
-    Look { directory: Box<[u8]> },
+    Look {
+        directory: Box<[u8]>,
+    },
     Store,
-    InstallStore { directory: Box<[u8]>, done: Box<git::Done> },
-    Alternates { format: invocation::Format },
-    View { done: Box<git::Done>, retry: bool },
-    InitView { done: Box<git::Done>, format: Option<invocation::Format> },
-    RemakeView { done: Box<git::Done>, format: Option<invocation::Format> },
-    Scan { files: Box<[Box<[u8]>]>, cut: bool },
-    WriteMergeHead { merging: git::Commit, format: invocation::Format, conflict: bool },
+    InstallStore {
+        directory: Box<[u8]>,
+        done: Box<git::Done>,
+    },
+    Alternates {
+        format: invocation::Format,
+    },
+    View {
+        done: Box<git::Done>,
+        retry: bool,
+    },
+    InitView {
+        done: Box<git::Done>,
+        format: Option<invocation::Format>,
+    },
+    RemakeView {
+        done: Box<git::Done>,
+        format: Option<invocation::Format>,
+    },
+    Scan {
+        files: Box<[Box<[u8]>]>,
+        cut: bool,
+    },
+    WriteMergeHead {
+        merging: git::Commit,
+        format: invocation::Format,
+        conflict: bool,
+    },
     End(git::Done),
 }
 /// The first step depends only on the operation.

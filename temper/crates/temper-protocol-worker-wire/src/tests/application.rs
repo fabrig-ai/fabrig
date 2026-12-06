@@ -49,7 +49,11 @@ fn payloads() -> [(Carried, &'static str, Box<[u8]>); 9] {
         ),
         (Carried::Grant, "Identity", identity.expose().into()),
         (Carried::Ask, "Ask", crate::ask(&v1::Ask::Landed(v1::Head { head: [11; 32] }))),
-        (Carried::Answer, "Answer", crate::answer(&v1::Answer::Reds(v1::Reds { reds: List::with_capacity(0) }))),
+        (
+            Carried::Answer,
+            "Answer",
+            crate::answer(&v1::Answer::Reds(v1::Reds { reds: List::with_capacity(0), watch: List::with_capacity(0) })),
+        ),
     ]
 }
 

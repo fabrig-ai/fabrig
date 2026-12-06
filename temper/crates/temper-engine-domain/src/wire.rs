@@ -1,7 +1,8 @@
 //! The application's typed asks and answers (temper/docs/design/domain/forge/reds.md, 5.4 and 5.6;
 //! temper/docs/design/domain/worker/checkouts.md, A landed dependency's catch-up).
-use crate::route::forge_route::{landed_for_run, push_admission};
+use crate::route::forge_route::{checking_run, landed_for_run, push_admission};
 use crate::{Domain, reds_for_run};
+use alloc::boxed::Box;
 use jig_domain_contract::ops::RunContext;
 
 pub use temper_engine_domain_boundary::wire::{
@@ -13,7 +14,13 @@ pub use temper_engine_domain_boundary::wire::{
 #[must_use]
 pub fn answer(domain: &Domain, run: &RunContext, attempt: u64, ask: Ask) -> Answer {
     match ask {
-        Ask::Reds => Answer::Reds { reds: reds_for_run(domain, run) },
+        Ask::Reds => {
+            if serves_attempt(run, attempt) && checking_run(run) {
+                Answer::Reds { reds: reds_for_run(domain, run), watch: domain.forge.check_watch(run.project) }
+            } else {
+                Answer::Reds { reds: Box::new([]), watch: Box::new([]) }
+            }
+        }
         Ask::Results(_) => Answer::Kept,
         Ask::CheckOfferWay { tag, branch, way } => {
             push_admission::check_offer_way(domain, run, attempt, tag, &branch, way.as_deref())

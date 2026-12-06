@@ -101,10 +101,8 @@ fn limits_take_each_bound_from_its_source_field() {
             flake_log: 2048,
             check_results_tree: 32,
             check_results_base_some: 32,
-            check_results_passed: 2,
-            check_results_passed_item: 12,
-            check_results_failed: 2,
-            check_results_failed_item: 12,
+            check_results_passed: 66,
+            check_results_failed: 66,
             check_results_flakes: 16,
             reds_reds: 2,
             red_key: 12,
@@ -136,6 +134,7 @@ fn limits_take_each_bound_from_its_source_field() {
             hand_piece_name: 128,
             hand_piece_bytes: 65_536,
             piece_bytes: 65_536,
+            ..v1::CEILINGS
         }
     );
     let bounds = crate::Bounds { repositories: 65, ..fixtures::BOUNDS };

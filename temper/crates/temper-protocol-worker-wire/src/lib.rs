@@ -52,6 +52,7 @@ pub struct Bounds {
 /// Derive every schema limit from its domain bound, refusing past a ceiling.
 #[must_use]
 pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
+    let report_keys = bounds.reds.saturating_add(v1::CEILINGS.reds_watch);
     let limits = v1::Limits {
         repository_name: bounds.name_bytes,
         merge_branch: bounds.name_bytes,
@@ -111,10 +112,8 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         flake_log: v1::CEILINGS.flake_log,
         check_results_tree: v1::CEILINGS.check_results_tree,
         check_results_base_some: v1::CEILINGS.check_results_base_some,
-        check_results_passed: bounds.reds,
-        check_results_passed_item: bounds.red_key_bytes,
-        check_results_failed: bounds.reds,
-        check_results_failed_item: bounds.red_key_bytes,
+        check_results_passed: report_keys.min(v1::CEILINGS.check_results_passed),
+        check_results_failed: report_keys.min(v1::CEILINGS.check_results_failed),
         check_results_flakes: v1::CEILINGS.check_results_flakes,
         reds_reds: bounds.reds,
         red_key: bounds.red_key_bytes,
@@ -146,6 +145,7 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         hand_piece_name: v1::CEILINGS.hand_piece_name,
         hand_piece_bytes: v1::CEILINGS.hand_piece_bytes,
         piece_bytes: v1::CEILINGS.piece_bytes,
+        ..v1::CEILINGS
     };
     match v1::check_limits(&limits) {
         Ok(()) => Some(limits),

@@ -2151,12 +2151,13 @@ fn a_stop_bound_cut_cancels_a_push_without_verifying_and_never_starts_another_sa
     }
     let mut h = Harness::new(LIMITS);
     let hold = h.ready(1, one(b"reds-cut"));
-    let _write = h.one(Event::Reds { hold, action: crate::git::Reds::Write { reds: Box::new([]) } });
-    h.none(Event::Reds { hold, action: crate::git::Reds::Write { reds: Box::new([]) } });
+    let _write =
+        h.one(Event::Reds { hold, action: crate::git::Reds::Write { reds: Box::new([]), watch: Box::new([]) } });
+    h.none(Event::Reds { hold, action: crate::git::Reds::Write { reds: Box::new([]), watch: Box::new([]) } });
     assert_eq!(h.one(Event::Cut { hold }), Request::Cancel { owner: hold });
     h.none(Event::Done { owner: hold, done: failed(Fault::Cancelled) });
     h.none(Event::Reds { hold, action: crate::git::Reds::Clear });
-    h.none(Event::Reds { hold, action: crate::git::Reds::Write { reds: Box::new([]) } });
+    h.none(Event::Reds { hold, action: crate::git::Reds::Write { reds: Box::new([]), watch: Box::new([]) } });
 }
 
 #[test]

@@ -704,7 +704,7 @@ pub fn red_to_domain(record: temper_protocol_worker_wire::v1::Red) -> Result<tem
 pub fn answer_to_domain(record: temper_protocol_worker_wire::v1::Answer) -> Result<temper_worker_domain::wire::Answer, temper_protocol_worker_wire::v1::Problem> {
     Ok(match record {
         temper_protocol_worker_wire::v1::Answer::Reds(held) => {
-            let temper_protocol_worker_wire::v1::Reds { reds: field_000000 } = held;
+            let temper_protocol_worker_wire::v1::Reds { reds: field_000000, watch: field_000001 } = held;
             temper_worker_domain::wire::Answer::Reds {
                 reds: {
                     let source = field_000000;
@@ -712,6 +712,16 @@ pub fn answer_to_domain(record: temper_protocol_worker_wire::v1::Answer) -> Resu
                     let mut translated = skein_lib::List::with_capacity(count);
                     for item in source.into_boxed() {
                         let converted = red_to_domain(item)?;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                },
+                watch: {
+                    let source = field_000001;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = item;
                         assert!(translated.push(converted).is_ok(), "one output per source item");
                     }
                     Box::from(translated)
