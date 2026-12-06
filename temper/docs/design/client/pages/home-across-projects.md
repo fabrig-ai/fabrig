@@ -111,14 +111,14 @@ This document holds home on All projects, split from [`home.md`](home.md).
       the inbox's card has it; its kind and age ("Add a README · a
       question · 4 min"); " · later" on a card marked later;
     - *its question* in `.q`, 17px: its SHORT (`needs-you.md`, 1,
-      *SHORT*); a held card's why it's held (`needs-you.md`, 1, *Why
-      it's held*: "Forge could not release this task's resources."), a
+      *SHORT*); a stuck task's cause (`needs-you.md`, 1, *Why it's
+      held*: "Forge could not release this task's resources."), a
       funds card's "S of L used." and an approval's question as on
       *Needs you*; none on a person task's card, whose from line names
-      its title (`needs-you.md`, 1, *Its title once*). A held card says
-      nothing more of its hold: "Land Fork core crash sweeps at their
-      held prefixes · held · 4 min", then its question, its reason
-      line and Release and Leave held;
+      its title (`needs-you.md`, 1, *Its title once*). A stuck task's
+      card says "Add Japanese translations · stuck · 4 min", then its
+      question, its reason line and Release and Leave it. The fuller
+      account is on the need's own page;
     - *an approval's size,* under its question, its row of chips as on
       *Needs you* (`../forge/README.md`, 4.1, *Its size*), as
       `pair/home.html` draws it; none without one;
@@ -129,7 +129,7 @@ This document holds home on All projects, split from [`home.md`](home.md).
       one first as *Needs you* orders them, then "Tell it something
       else", a link that opens that need’s page (`needs-you-state.md`, 1, *At*);
       a proposal's Accept and Reject, a held task's and a funds card's
-      Release and Leave held, through the confirmation they have
+      Release and Leave it, through the confirmation they have
       (`../root.md`, 1.6); an approval's "Review on FORGE ↗" (`needs-you.md`, 1, *An
       approval*), then "Tell it something else". A question in words
       in no line form has "Tell it something else" alone, primary.

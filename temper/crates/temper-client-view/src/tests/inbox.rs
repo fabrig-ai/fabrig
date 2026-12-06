@@ -256,7 +256,7 @@ fn entries_are_named_by_kind_and_source_task() {
     for name in [
         b"Proposal from T9".as_slice(),
         b"Question from T9",
-        b"Held from T9",
+        b"stuck from T9",
         b"Person task from T9",
         b"Updates from T9",
         b"Reply from T10",
@@ -454,7 +454,7 @@ fn cards_are_grouped_in_lists_with_kinds_and_named_project_paths() {
         }
         let expected = match i {
             0 => Some(b"Reached you because a proposal always waits for whoever may accept it.".as_slice()),
-            2 => Some(b"Reached you because a held task always waits for whoever may release it.".as_slice()),
+            2 => Some(b"It can't go on until you decide.".as_slice()),
             _ => None,
         };
         assert_eq!(line, expected);
@@ -798,6 +798,7 @@ fn the_kind_disclosure_names_the_choice_and_keeps_the_six_buttons_folded() {
     for (kind, name, pressed) in [
         (None, b"Kind".as_slice(), b"All kinds".as_slice()),
         (Some(Kind::Question), "Kind · Question".as_bytes(), b"Question"),
+        (Some(Kind::Held), "Kind · Stuck".as_bytes(), b"Stuck"),
         (Some(Kind::Finding), "Kind · Finding".as_bytes(), b"Finding"),
     ] {
         let view = fixtures::page_view(&fixtures::inbox_root_filtered(Filter { kind, ..Filter::ALL }));

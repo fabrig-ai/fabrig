@@ -2828,7 +2828,7 @@ fn walk_states() {
         let head = if prefix == "review" {
             "A change: Approve A change on Forgejo"
         } else if name == "second need" {
-            "Held task: Held task"
+            "Held task: This task is stuck."
         } else {
             "csv-export: comma or semicolon?"
         };

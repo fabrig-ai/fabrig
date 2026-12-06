@@ -15,6 +15,7 @@ fn transcript_bytes_follow_a_preparation_from_allowance_to_zero() {
     ];
     let (mut core, limits) = super::briefs::tree_core_with_sections(&[1], limits().brief);
     make_task(&mut core, &limits, TASK);
+    super::briefs::ready_worker(&mut core, &limits);
     send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(TASK)), task: TASK });
     core.preparation.keep_context(TASK, core.tasks.run_context(TASK).expect("preparing task"));
     crate::routing::run::preparation::begin(&mut core, TASK).expect("fixture attempt");

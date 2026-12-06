@@ -93,7 +93,7 @@ impl<'a> Line<'a> {
                 let entry = inbox::need_row(root, card.object);
                 let budgets = crate::shared::budgets(root);
                 let asked = ask::read(card, w, budgets);
-                let (kind, question, short) = card_words(&asked, w, budgets);
+                let (kind, question, short) = card_words(&asked, w);
                 let task = task_number(need);
                 let pending = match entry {
                     Some(entry) => entry_title(w, entry),
@@ -263,27 +263,28 @@ impl<'a> Line<'a> {
     }
 }
 
-fn card_words(asked: &ask::Asked<'_>, w: &Words, budgets: c::Budgets) -> (Word, Box<[u8]>, Box<[u8]>) {
+fn card_words(asked: &ask::Asked<'_>, w: &Words) -> (Word, Box<[u8]>, Box<[u8]>) {
     let kind = match asked.kind {
         ask::Kind::Words => Word::NeedKindMessage,
         ask::Kind::Question => Word::NeedKindQuestion,
         ask::Kind::Proposal => Word::NeedKindProposal,
-        ask::Kind::Held => Word::HomeHeld,
+        ask::Kind::Held => Word::NeedKindStuck,
         ask::Kind::Funds { .. } => Word::NeedKindFunds,
         ask::Kind::PersonTask => Word::NeedKindPersonTask,
     };
     // A plain person task (including a report with no choice line) is titled by its own spec.
     let question = match &asked.parsed {
         Some(parsed) if !parsed.question.is_empty() => parsed.question.clone(),
-        Some(_) | None => match ask::question(asked, w, budgets) {
+        Some(_) | None => match ask::question(asked, w) {
             Some(words) if !words.is_empty() => words,
             Some(_) | None => asked.title.clone(),
         },
     };
     let short = match asked.kind {
-        ask::Kind::Held => question.clone(),
         ask::Kind::Question => first_line(&question).into(),
-        ask::Kind::Words | ask::Kind::Proposal | ask::Kind::PersonTask | ask::Kind::Funds { .. } => asked.short.clone(),
+        ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::PersonTask | ask::Kind::Funds { .. } => {
+            asked.short.clone()
+        }
     };
     (kind, question, short)
 }
@@ -308,7 +309,7 @@ fn unread_kind(group: InboxGroup) -> Word {
     match group {
         InboxGroup::Questions => Word::NeedKindQuestion,
         InboxGroup::Proposals => Word::NeedKindProposal,
-        InboxGroup::Escalations => Word::HomeHeld,
+        InboxGroup::Escalations => Word::NeedKindStuck,
         InboxGroup::PersonTasks => Word::NeedKindPersonTask,
         InboxGroup::Words | InboxGroup::Replies | InboxGroup::Results => Word::NeedKindMessage,
     }

@@ -116,7 +116,7 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     is the finding's title, as text, then "Backlog". Undo restores the
     card and sends nothing. At 5 seconds its `TriageFinding` goes, and a
     refusal, or an outcome the card can't confirm, puts the card back as
-    a finding's send does. Accept, Reject, Release, Leave held, Take and
+    a finding's send does. Accept, Reject, Release, Leave it, Take and
     Hand back send at once, as do a finding's Hand on, Route to a goal
     and Drop with reason, with no Undo and no answered line.
   - *A press stays under the finger.* When the inbox's document changes,

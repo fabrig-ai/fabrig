@@ -67,9 +67,13 @@ fn a_green_light_in_the_inbox_lets_the_change_land() {
     world.answer_inbox_question(CHAT, QUESTION, words(&person, "answer").as_bytes());
     world.finish_goal();
     world.run();
-    super::twin::ask_chat(&mut world, 61, b"Which change landed?");
-    if !world.observed.queries.iter().any(|(task, _, query)| *task == CHAT && replies(query) == 5) {
-        super::twin::ask_chat(&mut world, 62, b"Tell me what landed.");
+    // A worker-room wait can change when the chat hears the approval and the goal's result.
+    // Only nudge while the chat has not yet taken its recorded landing turn.
+    for (key, reminder) in [(61, b"Which change landed?".as_slice()), (62, b"Tell me what landed?".as_slice())] {
+        if world.observed.queries.iter().any(|(task, _, query)| *task == CHAT && replies(query) == 5) {
+            break;
+        }
+        super::twin::ask_chat(&mut world, key, reminder);
     }
     check_agents(&world, &person);
     check_landing(&mut world, checkpoint, &person);

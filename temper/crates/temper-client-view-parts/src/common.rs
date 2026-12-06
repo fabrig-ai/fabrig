@@ -10,6 +10,7 @@ pub mod chats;
 pub mod connect_model;
 pub mod follow_need;
 pub mod goals;
+pub mod hold;
 pub mod home;
 pub mod how;
 pub mod inbox;
