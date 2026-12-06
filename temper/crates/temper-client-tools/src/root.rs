@@ -460,7 +460,7 @@ fn drain(
                 }
                 runner::Out::DraftAmendment { called, task } => {
                     let prepared = match runner::acts::me(&root.runner, &root.client) {
-                        Some(me) => crate::amend::prepare(&called.call, &task, me, &env.limits.tools),
+                        Some(me) => runner::acts::amend::prepare(&called.call, &task, me, &env.limits.tools),
                         None => Err(runner::acts::Failed::Fixed(b"signed out")),
                     };
                     runner::acts::prepared(&mut root.runner, &root.client, &tools_env(env), *called, prepared, child);

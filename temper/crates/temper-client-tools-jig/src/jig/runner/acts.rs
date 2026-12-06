@@ -1,4 +1,5 @@
 //! Offered acts are read once, then kept by the shared client's request table.
+pub mod amend;
 pub mod choice;
 mod need;
 mod project_role;

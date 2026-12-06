@@ -9,7 +9,7 @@ use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{List, Writer};
 
-pub(crate) fn prepare(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits) -> Prepared {
+pub fn prepare(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits) -> Prepared {
     let address = if let Some(party) = number(call, 14) {
         Some(c::PersonAddress::Party(party))
     } else {
