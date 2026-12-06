@@ -153,13 +153,13 @@ claim's cleared landing. Why each rule is so is in the draft's notes,
 - **One current claim:** a later claim's change landing replaces the
   earlier claim. A run, a trial, a job's result or an answer naming a
   claim's number that is not the current one changes nothing.
-- **Carried by each enclosing landing:** a change whose head branch is
-  the branch a claim lies on, a goal's closer landing its goal's branch
-  or a milestone's closer landing its milestone's branch
-  (`forge/branches-closer.md`, 1), carries the claim at its own
-  landing, in that decision: the claim then lies on that change's
-  destination, and its commits gain that landing's commit, at most 4
-  in all.
+- **Carried by each enclosing landing:** a change that lands the branch
+  a claim lies on, a goal's closer landing its goal's branch or a
+  milestone's closer landing its milestone's branch
+  (`forge/branches-closer.md`, 1), the branch its row names as its
+  source, carries the claim at its own landing, in that decision: the
+  claim then lies on that change's destination, and its commits gain
+  that landing's commit, at most 4 in all.
 - **Its integration** is the landing into the base, the repository's
   landing branch (`forge/adoption.md`), that carries it: a change of no
   goal's own landing, or the landing of the last branch that carried
@@ -225,7 +225,9 @@ claim's cleared landing. Why each rule is so is in the draft's notes,
   test's repository's gates and tiers whose reports list the tests they
   run (*Its enumeration*, below), as the settings in force then give
   them. With none, the finding goes back `new` at once, why `no gate or
-  tier of OWNER/NAME lists the tests it runs`.
+  tier of OWNER/NAME lists the tests it runs`; and so does one whose
+  claim names no test, its proof having become `test` after the claim
+  was made, why `its claim names no test`.
 - **Its enumeration:** what a run's report lists as run. A JUnit report
   enumerates its test cases, each one with no `skipped` element, by its
   id (`after-landing-runs.md`, 3), passed, failed or errored; a lines

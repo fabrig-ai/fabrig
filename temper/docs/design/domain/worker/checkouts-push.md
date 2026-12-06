@@ -90,6 +90,12 @@ This document holds checkout delivery and saving, split from [`checkouts.md`](ch
     delivery of its does (`jobs.md`, 5); a prefix stops the prepare's
     delivery, as an existing prefix at another tip does, the prefixes
     before it kept.
+  - **A change's claims ride on it:** a change's checked delivery reads,
+    after its commit and before it asks, the claim lines and reverted
+    commits of the change's own commits, those from the merge base of
+    `refs/temper/landing` and the commit to the commit, and sends them
+    in `Admit`'s `claims`, which the engine judges before it admits
+    (`../finding-proofs.md`, 3, 4 and 6). Every other push sends none.
   - **A repository whose item doesn't ask** pushes as before, with no
     ask: an engine of the previous layout asks none.
 
