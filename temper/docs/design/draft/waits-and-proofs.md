@@ -27,9 +27,10 @@ outside the holder's own work.
    whatever else lands.
 3. **Waits by construction** (5). A work agent's one waiting act is to
    park. What wakes it is installed by the acts that make its work:
-   delegating, asking, a person task, a finding routed to it. The
-   subscribe family and the instant leave every agent, and a deferral
-   names only the holder's own work.
+   delegating, asking, a person task, a finding routed to it. Which of
+   its own delegates' results wake it, it marks `wake` as freely as it
+   schedules them. The subscribe family and the instant leave every
+   agent, and a deferral names only the holder's own work.
 4. **Time belongs to the mechanics** (6): jig's backstops, a cadence a
    person set as data (a standing role's weekly wake), and a connector's
    poll.
@@ -71,7 +72,9 @@ an LLM's* gains this, in a section of its own in that document:
   its task holds and is: its delegates, its questions, its
   dependencies, its holdings, its proposals and escalations, and the
   topics its work item carries. An agent names no source to hear: no
-  task outside that, no topic, no timer.
+  task outside that, no topic, no timer. Which of its own work's
+  results wake it is its own choice, made as freely as it schedules
+  that work (5).
 - **The outside world is a connector's.** A change outside the deployment
   with no event of its own, such as a third-party release, reaches
   work as news from a connector's poll: a procedure that reads the
@@ -130,6 +133,33 @@ standing role is 6's.
   | defer a question a change asked, whose answer waits on a task the change's `after` names | the deferral until that task's end | the coordinator's charter tells the run to `subscribe` to the dependency |
   | be routed a finding | none at the goal: the finding waits for the goal (8) | a holding, reminded until settled or deferred |
   | be made a goal | the core's subscription to its branch's landings | the same, as the goal's charter says |
+  | mark a delegate `wake` (below) | its result, whatever the policy says | the run `subscribe`s to the delegate |
+
+- **Which of its own work's results wake it is the agent's choice,** made
+  as freely as it schedules that work (the user, 2026-12-06). A
+  delegate marked `wake` has its result relayed to its requester's live
+  run, and wakes the requester when parked, whatever the requester's
+  policy says of results, `last_or_failure` included
+  (`jig/docs/design/domain/tasks/messages.md`, 3). The mark is set when
+  the delegate is made (`start`'s, `change`'s and `delegate`'s `wake`
+  member) or on a live one by `amend`, and cleared the same way, at any
+  time. It names only the agent's own delegate, so it adds nothing
+  awaited beyond the delegate itself: no closer and no *nothing left to
+  await* changes for it.
+  - *Why on the delegate, not on `wait`:* a designer's session ends for
+    good when it parks
+    (`temper/crates/temper-engine-service-stock/charters/designer.md`),
+    so it never waits while its design is unfinished. It marks the
+    change it must see and goes on designing; the mark serves the
+    coordinator's later runs too.
+  - *Why not on `deliver`:* naming the change a design delivery follows
+    would fix the plan of wakes when the delivery is written, where the
+    mark can be set or cleared as the design unfolds.
+  - *When it is needed:* most uncertainty reaches the designer by
+    itself, as a question from the implementer told "check X first and
+    ask if it doesn't hold", or as a failure. The mark is for the rest:
+    the next design depends on how one change came out, while other
+    changes are still live.
 
 - **What a deferral may name** (`jig/docs/design/domain/tasks/deferrals.md`,
   3): `{"answer": Q}`, Q a question the holder asked, as now; `{"task": T}`,
@@ -180,7 +210,7 @@ standing role is 6's.
   | Kind | Its proof | Evidence kept |
   |---|---|---|
   | `red` | each of its tests passes in an enumerated judged run of its tier, as now (`../domain/red-findings.md`, 6) | the run |
-  | `flake` | its tests pass in a number of enumerated runs of its tier in a row, after the claiming landing (Open questions) | the runs |
+  | `flake` | its tests pass enough runs in a row, after the claiming landing, to tell a fix from luck (Open questions) | the runs |
   | `qa`, `review`, `feedback`, with a test | the test the claim names passes in the first judged run of its tier whose range holds the claiming landing | the run and the test |
   | any kind, no test can show it | a person's acceptance: the finding's filer where a person filed it, else its project's owners, asked in Needs you whether the claiming landing fixes it | the person and when |
 
@@ -244,7 +274,8 @@ Each stock charter's words change with the act they describe.
   `subscribe` to the dependency" becomes: defer the question until the
   dependency's end.
 - **The designer's** (`temper/crates/temper-engine-service-stock/charters/designer.md`): "read the tree for state
-  or `subscribe` to the change" goes, by Open questions' answer.
+  or `subscribe` to the change" and "`subscribe` and go on with
+  independent work" become: mark the change `wake` and go on (5).
 - **The standing roles'** (`temper/crates/temper-engine-service-stock/src/stock/role.md`,
   `temper/crates/temper-engine-service-stock/src/stock/porter.md`, `temper/crates/temper-engine-service-stock/src/stock/prover.md`,
   `temper/crates/temper-engine-service-stock/src/stock/triager.md`): "Subscribe to what concerns
@@ -270,6 +301,9 @@ Each stock charter's words change with the act they describe.
 - **The host tools' contract** moves to a new version: `message`'s and
   `finding`'s `until` lose `at`, and no charter declares the subscribe
   family (`../domain/agent/declarations.md`, 1).
+- **A delegate's `wake` mark** is an added member of jig's task record,
+  `false` by default, kept and restored with it; `start`, `change`,
+  `delegate` and `amend` gain the member in the same contract version.
 - **A standing role's cadence** is an added member of where Open
   questions puts it.
 
@@ -280,7 +314,11 @@ Each stock charter's words change with the act they describe.
   outside the holder's work, refused with its words; one until a
   delegate's end, the holder's own end or an `after` task admitted; a
   person task's result waking a coordinator whose policy is
-  `last_or_failure` while other delegates live. temper's
+  `last_or_failure` while other delegates live; a delegate marked
+  `wake`, at its making or by `amend`, its result relayed to the
+  requester's live run and waking it parked while other delegates
+  live, and an unmarked one's not; the mark leaving the closer's
+  making unchanged. temper's
   stock tests: no charter declares the subscribe family, and no
   charter's words name `subscribe` or a timer.
 - **6:** temper's engine world: a role started from template 7 woken
@@ -297,27 +335,24 @@ Each stock charter's words change with the act they describe.
 
 ## 12. Open questions
 
-1. **A flake's proof: how many passing runs in a row?** A figure, so
-   the user's. Recommendation: three enumerated runs of its tier, the
-   smallest that tells a fix from luck at the flake rates seen so far;
-   the user may prefer one tied to the flake's own rate.
+1. **A flake's proof: how many clean runs?** A figure, so the user's.
+   A fixed count proves little: a flake failing one run in ten passes
+   three in a row by luck 73% of the time. Recommendation: a count tied
+   to the flake's observed rate, enough that passing by luck is under a
+   chance the user sets (at 5%, 29 clean runs for one in ten, 8 for one
+   in three), run as a loop of the flake's own tests, not whole tier
+   runs. Alternatives: a fixed count of tier runs in a row; or a
+   person's acceptance for every flake.
 2. **Must a test-proved claim show the test failed before the fix?**
    Recommendation: the reviewer judges it, as 7 says; a mechanical run
    of the test at the claim's base costs a second build per claim. The
    alternative is that run, in the delivery check.
-3. **How does a designer hear one change's landing while others are
-   live?** Today it subscribes, since `last_or_failure` wakes it only
-   for the last. Recommendation: `wait` may name some of the task's own
-   live delegates, whose results then wake it, naming nothing outside
-   its work. Alternatives: every delegate's landing wakes a coordinator
-   at a pace; or a design delivery names the change it follows in an
-   `after`, and the mechanics hold it until that change lands.
-4. **Where does a standing role's cadence live?** Recommendation:
+3. **Where does a standing role's cadence live?** Recommendation:
    template 7 carries it as data, the stock's Mondays at 06:00 UTC,
    weekly, which `role start` may name and an Ask temper proposal may
    change. Alternative: a recurring task under the role
    (`jig/docs/design/domain/tasks/README.md`, 5), which needs no new
    member but makes one more task per role.
-5. **Does jig keep the subscribe family for another application's
+4. **Does jig keep the subscribe family for another application's
    agents?** Recommendation: no, since 3 is jig's rule, and jig's own
    procedures and the root keep the operations.
