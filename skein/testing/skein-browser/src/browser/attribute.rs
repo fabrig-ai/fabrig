@@ -68,6 +68,7 @@ impl Browser {
             | Step::MouseUp
             | Step::TypeNode { .. }
             | Step::Focus
+            | Step::PasteFocus(_)
             | Step::Insert
             | Step::KeyDown
             | Step::KeyUp
@@ -122,7 +123,8 @@ impl Browser {
                 OpKind::Attribute { selector, name, .. } => Some((selector, name)),
                 OpKind::Go(_)
                 | OpKind::Find { .. }
-                | OpKind::Press { .. }
+                | OpKind::Pointer { .. }
+                | OpKind::FileInput(_)
                 | OpKind::Type { .. }
                 | OpKind::Key { .. }
                 | OpKind::Tabs

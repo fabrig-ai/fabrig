@@ -3249,10 +3249,12 @@ dependencies = [
  "skein-io",
  "skein-lib",
  "skein-scratch",
+ "skein-sim",
  "skein-ui",
  "skein-ui-css",
  "skein-ui-web",
  "skein-world",
+ "skein-world-tests",
 ]
 
 [[package]]

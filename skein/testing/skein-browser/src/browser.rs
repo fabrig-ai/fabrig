@@ -66,6 +66,7 @@ struct Page {
     initial_url: Box<[u8]>,
     requests: bool,
     files: bool,
+    chooser: Option<crate::upload::Files>,
     css: render::Css,
     frame: Option<Box<[u8]>>,
     document: document::Root,
@@ -101,15 +102,41 @@ enum Entry {
 #[derive(Debug)]
 enum OpKind {
     Go(Go),
-    Find { query: Query, expect: Option<(Expect, Time)>, seen: List<Seen>, more: u32, next: u32 },
-    Press { node: u64, point: Option<Point>, at: Option<(i64, i64)>, hit: Option<u64> },
-    Type { text: Box<[u8]>, entry: Entry },
-    Key { key: Key, shift: bool },
+    Find {
+        query: Query,
+        expect: Option<(Expect, Time)>,
+        seen: List<Seen>,
+        more: u32,
+        next: u32,
+    },
+    Pointer {
+        node: u64,
+        point: Option<Point>,
+        at: Option<(i64, i64)>,
+        hit: Option<u64>,
+        drop: Option<crate::upload::Files>,
+    },
+    FileInput(Option<crate::upload::Files>),
+    Type {
+        text: Box<[u8]>,
+        entry: Entry,
+    },
+    Key {
+        key: Key,
+        shift: bool,
+    },
     Viewport,
     Address,
     Tabs,
-    Attribute { selector: Box<[u8]>, name: Box<[u8]>, until: Time },
-    Render { read: render::Read, until: Time },
+    Attribute {
+        selector: Box<[u8]>,
+        name: Box<[u8]>,
+        until: Time,
+    },
+    Render {
+        read: render::Read,
+        until: Time,
+    },
     Snapshot,
     Screenshot,
 }
@@ -130,7 +157,7 @@ struct Pending {
     kind: PendingKind,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 enum PendingKind {
     Version,
     Context(Token),
@@ -149,6 +176,7 @@ enum PendingKind {
     CloseBrowser,
     Release,
     Dialog,
+    Transfer(Box<transfer::Pending>),
     ClosePage(Token),
     ClosePerson(Token),
 }
@@ -174,6 +202,7 @@ enum Step {
     MouseUp,
     TypeNode { node: u64 },
     Focus,
+    PasteFocus(u64),
     Insert,
     KeyDown,
     KeyUp,
@@ -428,16 +457,16 @@ impl Browser {
         if self.pending.len() >= usize::try_from(env.limits.commands).expect("u32 fits usize") {
             return false;
         }
-        let Some(params) = args.encode(env.limits.command) else {
+        let limit = if let Params::GiveFiles { .. } = args { transfer::command_limit(env) } else { env.limits.command };
+        let Some(params) = args.encode(limit) else {
             return false;
         };
         let Some(id) = self.next_id.checked_add(1) else {
             return false;
         };
-        let Ok(bytes) = encode::command(self.next_id, method, session, &params, env.limits.command) else {
+        let Ok(bytes) = encode::command(self.next_id, method, session, &params, limit) else {
             return false;
         };
-        self.pending.push(Pending { method, id: self.next_id, due: env.now.saturating_add(env.limits.answer), kind });
         let person = if let PendingKind::Target(page) = kind {
             match self.page(page) {
                 Some(page) => Some(page.person),
@@ -446,6 +475,7 @@ impl Browser {
         } else {
             None
         };
+        self.pending.push(Pending { method, id: self.next_id, due: env.now.saturating_add(env.limits.answer), kind });
         let command = Queued { read: None, person, id: self.next_id, bytes };
         self.next_id = id;
         self.outgoing.push_back(command);
@@ -464,8 +494,9 @@ impl Browser {
             Some(page) => page.session.clone(),
             None => None,
         };
+        let (op, address) =
+            if let PendingKind::Step(op, step) = kind { (Some(op), step == Step::Address) } else { (None, false) };
         let queued = self.queue_command(env, method, session.as_deref(), args, kind);
-        let address = if let PendingKind::Step(_, step) = kind { step == Step::Address } else { false };
         if queued
             && (method.starts_with(b"Accessibility.")
                 || method.starts_with(b"DOM.")
@@ -477,7 +508,7 @@ impl Browser {
             if let Some(command) = self.outgoing.back_mut() {
                 command.read = Some(page);
             }
-            if let PendingKind::Step(op, _) = kind
+            if let Some(op) = op
                 && let Some(Operation {
                     kind: OpKind::Find { expect: Some((_, until)), .. } | OpKind::Render { until, .. },
                     ..
@@ -626,6 +657,7 @@ impl Browser {
                         initial_url: url,
                         requests,
                         files,
+                        chooser: None,
                         css: render::Css::Disabled,
                         frame: None,
                         document: document::Root::Empty,
@@ -676,11 +708,14 @@ impl Browser {
                 self.start_find(env, op);
             }
             Request::Press { page, op, node, at } => {
-                if !self.admit_op(env, page, op, OpKind::Press { node, point: at, at: None, hit: None }) {
+                if !self.admit_op(env, page, op, OpKind::Pointer { node, point: at, at: None, hit: None, drop: None }) {
                     return;
                 }
                 self.issue_step(env, op, b"DOM.scrollIntoViewIfNeeded", &Params::Backend(node), Step::Scroll);
             }
+            Request::Choose { page, op, files } => self.arm_chooser(env, page, op, files),
+            Request::Drop { page, op, node, files } => self.drop_files(env, page, op, node, files),
+            Request::Paste { page, op, node, files } => self.paste_files(env, page, op, node, files),
             Request::Type { page, op, node, text } => {
                 let inspect = text.contains(&b'\r') || text.contains(&b'\n');
                 if !self.admit_op(env, page, op, OpKind::Type { text, entry: Entry::Insert }) {
@@ -987,6 +1022,15 @@ impl Browser {
 
     fn close_page_local(&mut self, token: Token) {
         self.requests.retain(|request| request.page != token);
+        self.pending.retain(|pending| {
+            if let PendingKind::Transfer(transfer) = &pending.kind
+                && transfer.page == token
+            {
+                self.outgoing.retain(|command| command.id != pending.id);
+                return false;
+            }
+            true
+        });
         let mut closing = Vec::new();
         for op in self.ops.iter().flatten() {
             if op.page == token {
@@ -999,6 +1043,7 @@ impl Browser {
         if let Some(page) = self.page_mut(token) {
             page.closed = true;
             page.document = document::Root::Empty;
+            page.chooser = None;
             page.load = None;
             page.load_due = None;
             self.events.push_back(Event::Closed { owner: token });
@@ -1386,6 +1431,7 @@ pub fn fire(browser: &mut Browser, env: &Env<Limits>, now: Time, above: &mut Que
                 }
             }
             PendingKind::Release | PendingKind::Dialog => {}
+            PendingKind::Transfer(transfer) => browser.transfer_failed(env, &transfer, Refusal::Timeout, b"timed out"),
             PendingKind::Css(page) => browser.css_refused(env, page, Refusal::Timeout, b""),
             PendingKind::Paused(page) => browser.interception_failed(page),
             PendingKind::Version | PendingKind::CancelBrowser | PendingKind::CloseBrowser => {
@@ -1461,7 +1507,8 @@ impl Browser {
             OpKind::Attribute { .. } => self.start_attribute(env, token),
             OpKind::Render { .. } => self.start_render(env, token),
             OpKind::Go(_)
-            | OpKind::Press { .. }
+            | OpKind::Pointer { .. }
+            | OpKind::FileInput(_)
             | OpKind::Type { .. }
             | OpKind::Key { .. }
             | OpKind::Tabs
@@ -1574,7 +1621,7 @@ impl Browser {
 
     fn command_error(&mut self, env: &Env<Limits>, method: &[u8], kind: PendingKind, error: Value<'_>) {
         let message = field_text(error, b"message").unwrap_or(Box::from(b"malformed reply".as_slice()));
-        if self.retry_read(env, kind, &message) {
+        if self.retry_read(env, &kind, &message) {
             return;
         }
         let why = if contains(&message, b"No node found at given location") {
@@ -1586,6 +1633,7 @@ impl Browser {
         };
         match kind {
             PendingKind::Release | PendingKind::Dialog => {}
+            PendingKind::Transfer(transfer) => self.transfer_failed(env, &transfer, why, &message),
             PendingKind::Css(page) => self.css_refused(env, page, Refusal::Protocol, &message),
             PendingKind::Paused(page) => self.interception_failed(page),
             PendingKind::Version | PendingKind::CancelBrowser | PendingKind::CloseBrowser => {
@@ -1613,6 +1661,12 @@ impl Browser {
                         && (step == Step::MouseMove || step == Step::MouseDown || step == Step::MouseUp))
                 {
                     Refusal::Protocol
+                } else if (step == Step::Scroll || step == Step::Quads)
+                    && let Some(Operation { kind: OpKind::Pointer { drop: Some(_), .. }, .. }) = self.op(op)
+                    && (contains(&message, b"does not have a layout object")
+                        || message.as_ref() == b"Could not compute box model.")
+                {
+                    Refusal::Hidden
                 } else if step == Step::Hit && why == Refusal::Gone {
                     Refusal::Covered
                 } else {
@@ -1627,22 +1681,22 @@ impl Browser {
         }
     }
 
-    fn retry_read(&mut self, env: &Env<Limits>, kind: PendingKind, message: &[u8]) -> bool {
+    fn retry_read(&mut self, env: &Env<Limits>, kind: &PendingKind, message: &[u8]) -> bool {
         if let PendingKind::Step(op, Step::FindRoot | Step::Query) = kind
             && message == b"Node with given id does not belong to the document"
         {
-            self.finish_refused(op, Refusal::Gone);
+            self.finish_refused(*op, Refusal::Gone);
             return true;
         }
         if let PendingKind::Step(op, Step::FindRoot | Step::Query) = kind
             && (contains(message, b"context") || contains(message, b"object"))
         {
-            if let Some(Operation { page, kind: OpKind::Find { query, .. }, .. }) = self.op(op)
+            if let Some(Operation { page, kind: OpKind::Find { query, .. }, .. }) = self.op(*op)
                 && query.within.is_none()
             {
                 self.retire_document(*page);
             }
-            if let Some(op) = self.op_mut(op) {
+            if let Some(op) = self.op_mut(*op) {
                 op.due = Some(env.now.saturating_add(env.limits.poll));
             }
             return true;
@@ -1657,12 +1711,12 @@ impl Browser {
             // from the document, under the original deadline.
             let again = env.now.saturating_add(env.limits.poll);
             if let Some(Operation { kind: OpKind::Attribute { until, .. } | OpKind::Render { until, .. }, due, .. }) =
-                self.op_mut(op)
+                self.op_mut(*op)
                 && again < *until
             {
                 *due = Some(again);
             } else {
-                self.finish_refused(op, Refusal::Gone);
+                self.finish_refused(*op, Refusal::Gone);
             }
             return true;
         }
@@ -1672,6 +1726,7 @@ impl Browser {
     fn reply(&mut self, env: &Env<Limits>, method: &[u8], kind: PendingKind, result: Value<'_>) {
         match kind {
             PendingKind::Release | PendingKind::Dialog | PendingKind::Paused(_) => {}
+            PendingKind::Transfer(transfer) => self.transfer_reply(env, *transfer, result),
             PendingKind::Css(page) => self.css_enabled(env, page),
             PendingKind::Version => {
                 let version = field_text(result, b"product").unwrap_or_default();
@@ -1763,6 +1818,7 @@ impl Browser {
     }
 
     const ENABLE_FILES: u8 = 6;
+    const ENABLE_CHOOSER: u8 = 7;
 
     fn enable(&mut self, env: &Env<Limits>, page: Token, index: u8) {
         // AX queries only use AX ids within one reply. DOM.getDocument
@@ -1788,6 +1844,16 @@ impl Browser {
                 b"Fetch.enable",
                 &Params::FetchEnable,
                 PendingKind::Enable(page, Self::ENABLE_FILES),
+            ) {
+                self.close_page_local(page);
+            }
+        } else if index <= Self::ENABLE_CHOOSER {
+            if !self.queue_page(
+                env,
+                page,
+                b"Page.setInterceptFileChooserDialog",
+                &Params::InterceptChooser,
+                PendingKind::Enable(page, Self::ENABLE_CHOOSER),
             ) {
                 self.close_page_local(page);
             }
@@ -1881,6 +1947,11 @@ impl Browser {
             b"Browser.downloadProgress" => {
                 if let Some(params) = params {
                     self.download_progress(env, params);
+                }
+            }
+            b"Page.fileChooserOpened" => {
+                if let Some(page) = page {
+                    self.chooser_opened(env, page, params);
                 }
             }
             b"Page.javascriptDialogOpening" => {
@@ -2134,12 +2205,12 @@ impl Browser {
         Some(self.op(token)?.page)
     }
 
-    fn press_node(&self, token: Token) -> Option<u64> {
-        if let OpKind::Press { node, .. } = &self.op(token)?.kind { Some(*node) } else { None }
+    fn pointer_node(&self, token: Token) -> Option<u64> {
+        if let OpKind::Pointer { node, .. } = &self.op(token)?.kind { Some(*node) } else { None }
     }
 
-    fn press_hit(&self, token: Token) -> Option<u64> {
-        if let OpKind::Press { hit, .. } = &self.op(token)?.kind { *hit } else { None }
+    fn pointer_hit_node(&self, token: Token) -> Option<u64> {
+        if let OpKind::Pointer { hit, .. } = &self.op(token)?.kind { *hit } else { None }
     }
 
     fn type_detail(&self, token: Token) -> Option<(Box<[u8]>, Entry)> {
@@ -2281,15 +2352,19 @@ impl Browser {
                 }
             }
             Step::Scroll => {
-                let node = self.press_node(token);
-                if let Some(node) = node {
-                    self.issue_step(
-                        env,
-                        token,
-                        b"Accessibility.getPartialAXTree",
-                        &Params::Backend(node),
-                        Step::Accessibility,
-                    );
+                if let Some(Operation { kind: OpKind::Pointer { node, drop, .. }, .. }) = self.op(token) {
+                    let node = *node;
+                    if drop.is_some() {
+                        self.issue_step(env, token, b"DOM.getContentQuads", &Params::Quads(node), Step::Quads);
+                    } else {
+                        self.issue_step(
+                            env,
+                            token,
+                            b"Accessibility.getPartialAXTree",
+                            &Params::Backend(node),
+                            Step::Accessibility,
+                        );
+                    }
                 }
             }
             Step::Accessibility => {
@@ -2305,7 +2380,7 @@ impl Browser {
                     self.finish_refused(token, Refusal::Disabled);
                     return;
                 }
-                let node = self.press_node(token);
+                let node = self.pointer_node(token);
                 if let Some(node) = node {
                     self.issue_step(env, token, b"DOM.getContentQuads", &Params::Quads(node), Step::Quads);
                 }
@@ -2316,7 +2391,7 @@ impl Browser {
                     return;
                 };
                 let point = match self.op(token) {
-                    Some(Operation { kind: OpKind::Press { point, .. }, .. }) => *point,
+                    Some(Operation { kind: OpKind::Pointer { point, .. }, .. }) => *point,
                     Some(_) | None => None,
                 };
                 let Some((x, y)) = crate::find::position(rect, point) else {
@@ -2324,7 +2399,7 @@ impl Browser {
                     return;
                 };
                 if let Some(op) = self.op_mut(token)
-                    && let OpKind::Press { at, .. } = &mut op.kind
+                    && let OpKind::Pointer { at, .. } = &mut op.kind
                 {
                     *at = Some((x, y));
                 }
@@ -2335,7 +2410,7 @@ impl Browser {
                 // hit test uses document coordinates after a scroll.
                 let offset = viewport_offset(result);
                 let at = match self.op(token) {
-                    Some(Operation { kind: OpKind::Press { at, .. }, .. }) => *at,
+                    Some(Operation { kind: OpKind::Pointer { at, .. }, .. }) => *at,
                     Some(_) | None => None,
                 };
                 if let (Some((x, y)), Some((page_x, page_y))) = (at, offset) {
@@ -2352,12 +2427,12 @@ impl Browser {
             }
             Step::Hit => {
                 let hit = field_u64(result, b"backendNodeId");
-                let node = self.press_node(token);
+                let node = self.pointer_node(token);
                 match (hit, node) {
-                    (Some(hit), Some(node)) if hit == node => self.mouse(env, token, Step::MouseMove),
+                    (Some(hit), Some(node)) if hit == node => self.pointer_hit(env, token, hit),
                     (Some(hit), Some(node)) => {
                         if let Some(op) = self.op_mut(token)
-                            && let OpKind::Press { hit: slot, .. } = &mut op.kind
+                            && let OpKind::Pointer { hit: slot, .. } = &mut op.kind
                         {
                             *slot = Some(hit);
                         }
@@ -2373,11 +2448,11 @@ impl Browser {
                 }
             }
             Step::Describe => {
-                let hit = self.press_hit(token);
+                let hit = self.pointer_hit_node(token);
                 if let Some(hit) = hit
                     && subtree_has(result.get(b"node"), hit)
                 {
-                    self.mouse(env, token, Step::MouseMove);
+                    self.pointer_hit(env, token, hit);
                     return;
                 }
                 self.finish_refused(token, Refusal::Covered);
@@ -2409,6 +2484,7 @@ impl Browser {
                 }
                 self.issue_step(env, token, b"DOM.focus", &Params::Backend(node), Step::Focus);
             }
+            Step::PasteFocus(node) => self.focused_paste(env, token, node),
             Step::Focus => {
                 let detail = self.type_detail(token);
                 match detail {
@@ -2541,7 +2617,7 @@ impl Browser {
 
     fn mouse(&mut self, env: &Env<Limits>, token: Token, step: Step) {
         let method = b"Input.dispatchMouseEvent";
-        let at = if let Some(Operation { kind: OpKind::Press { at, .. }, .. }) = self.op(token) { *at } else { None };
+        let at = if let Some(Operation { kind: OpKind::Pointer { at, .. }, .. }) = self.op(token) { *at } else { None };
         let Some((x, y)) = at else {
             self.finish_protocol(token, protocol_detail(method, b"malformed reply", env.limits.text));
             return;
@@ -2566,6 +2642,7 @@ impl Browser {
             | Step::Describe
             | Step::TypeNode { .. }
             | Step::Focus
+            | Step::PasteFocus(_)
             | Step::Insert
             | Step::KeyDown
             | Step::KeyUp
@@ -2599,6 +2676,7 @@ mod download;
 mod files;
 mod render;
 mod request;
+mod transfer;
 
 #[cfg(test)]
 mod request_tests;
@@ -2619,7 +2697,8 @@ fn restarts_on_document(kind: &OpKind, navigation: bool) -> bool {
         OpKind::Find { query, .. } => navigation || query.within.is_none(),
         OpKind::Attribute { .. } | OpKind::Render { .. } => navigation,
         OpKind::Go(_)
-        | OpKind::Press { .. }
+        | OpKind::Pointer { .. }
+        | OpKind::FileInput(_)
         | OpKind::Type { .. }
         | OpKind::Key { .. }
         | OpKind::Tabs

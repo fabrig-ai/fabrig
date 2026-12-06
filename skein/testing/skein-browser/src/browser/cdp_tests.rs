@@ -26,6 +26,7 @@ impl Peer {
                 initial_url: b"about:blank".as_slice().into(),
                 requests: false,
                 files: false,
+                chooser: None,
                 css: render::Css::Disabled,
                 frame: Some(b"main".as_slice().into()),
                 document: document::Root::Empty,
