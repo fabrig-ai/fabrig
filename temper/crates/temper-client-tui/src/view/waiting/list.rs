@@ -121,7 +121,7 @@ pub(in crate::view) fn read(
                 task: line.chip.task,
                 tag: tag_words(tag, None, Form::Bare),
                 tag_ink: tag_ink(tag, ways),
-                title: one_line(temper_client_view_parts::common::chat::display_title(&line.chip)),
+                title: one_line(line.chip.title.bytes()),
                 state: shared::delegation_state(state, words.view()),
                 state_ink: look::HINT,
                 result: one_line(first_line(result.unwrap_or_default())),

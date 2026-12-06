@@ -468,7 +468,7 @@ fn group_kind(group: InboxGroup) -> (Word, skein_ui::Style) {
 }
 fn row_task_title(row: &InboxEntry) -> Option<&[u8]> {
     match &row.task {
-        TaskLink::Live(chip) | TaskLink::Retained { chip, .. } => Some(crate::common::chat::display_title(chip)),
+        TaskLink::Live(chip) | TaskLink::Retained { chip, .. } => Some(chip.title.bytes()),
         TaskLink::Stored { .. } => None,
     }
 }
@@ -625,26 +625,30 @@ fn body(b: &mut Builder, page: &ReadValue, words: &Words, budgets: jig_client::c
 
         ReadValue::Escalation(held) => {
             title(b, &crate::common::chat::task_row_title(&held.task.chip, words));
-            if let Some(numbers) = crate::common::ask::funds(&held.task, budgets) {
+            let funds = crate::common::ask::funds(&held.task, budgets);
+            if let Some(numbers) = funds {
                 text(
                     b,
                     Role::Paragraph,
                     &words.say(Word::NeedsFundsUsed, &[Hole::Number(numbers.spent), Hole::Number(numbers.budget)]),
                 );
-                crate::cards::specification_words(b, &held.task.spec, &held.task.chip, words, false);
-                crate::common::hold::funds_guidance(b, words);
             } else {
                 text(b, Role::Paragraph, &crate::shared::hold_sentence(Some(&held.task), words, budgets));
-                crate::cards::specification_words(b, &held.task.spec, &held.task.chip, words, false);
+            }
+            let spec = &held.task.spec.specification.words;
+            let body = if crate::shared::only_title(spec, held.task.chip.title.bytes()) { b"" } else { spec.bytes() };
+            crate::cards::specification_words(b, spec, body, words);
+            if funds.is_some() {
+                crate::common::hold::funds_guidance(b, words);
             }
         }
 
         ReadValue::PersonTask(task) => {
-            title(b, crate::common::chat::display_title(&task.task));
+            title(b, task.task.title.bytes());
             crate::cards::specification_after_title(b, &task.spec, &task.task, words);
         }
         ReadValue::Task(task) => {
-            title(b, crate::common::chat::display_title(&task.chip));
+            title(b, task.chip.title.bytes());
             crate::cards::specification_after_title(b, &task.spec, &task.chip, words);
         }
         ReadValue::Ended(_)
@@ -875,10 +879,7 @@ fn update_body(b: &mut Builder, card: &Card, page: &ReadValue, words: &Words, bi
     let task = words.say(Word::TaskWho, &[Hole::Number(chip.task)]);
     b.open(Role::Heading { level: 3 });
     b.style(look::TITLE);
-    let name = words.say(
-        word,
-        &[Hole::Name(task), Hole::Name(crate::common::chat::row_title(crate::common::chat::display_title(chip)))],
-    );
+    let name = words.say(word, &[Hole::Name(task), Hole::Name(crate::common::chat::row_title(chip.title.bytes()))]);
     b.name(&name);
     control(b, bindings, Role::Link, &name, update_act(card, chip.task));
     b.close();

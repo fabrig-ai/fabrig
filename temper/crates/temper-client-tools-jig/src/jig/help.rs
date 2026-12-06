@@ -117,7 +117,7 @@ fn argument_record(tool: &Tool, argument: &Argument, limits: &Limits, out: &mut 
         out.put(b"a switch")?;
     } else {
         if tool.name == super::rows::AMEND.name && argument.name == b"title" {
-            out.put(b"a name shown in place of its title")?;
+            out.put(b"a name, the task's title from then on")?;
         } else {
             argument_type(argument.kind, out)?;
             argument_bound(argument, limits, out)?;

@@ -16,16 +16,10 @@ pub(super) fn task(title: &[u8], ended: bool) -> w::Task {
 }
 
 fn task_facts(title: &[u8], ended: bool, hold: Option<w::ChipHold>) -> w::Task {
-    task_with_name(CHAT, title, ended, hold, None)
+    task_with_title(CHAT, title, ended, hold)
 }
 
-pub(super) fn task_with_name(
-    number: u64,
-    title: &[u8],
-    ended: bool,
-    hold: Option<w::ChipHold>,
-    name: Option<&[u8]>,
-) -> w::Task {
+pub(super) fn task_with_title(number: u64, title: &[u8], ended: bool, hold: Option<w::ChipHold>) -> w::Task {
     let chip = if ended {
         records::owner_chip_record(w::ChipPhase::Ended, w::Phase::Ended)
     } else if let Some(hold) = &hold {
@@ -45,7 +39,6 @@ pub(super) fn task_with_name(
             let mut fields = row.value;
             fields.task = number;
             fields.title = records::wire_text(title);
-            fields.name = name.map(Box::from);
             fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5, scope: None });
             if ended {
                 fields.phase = w::Phase::Ended;
@@ -436,8 +429,8 @@ fn a_done_close_goes_home_with_the_chats_notice_for_six_seconds() {
 }
 
 #[test]
-fn closing_the_named_chat_shows_its_name_in_the_notice() {
-    let (mut host, _) = opened_task(NAMED, task_with_name(NAMED, b"Watch the notifications", false, None, Some(NAME)));
+fn closing_the_chat_shows_its_title_in_the_notice() {
+    let (mut host, _) = opened_task(NAMED, task_with_title(NAMED, NAME, false, None));
     let exchange = close_at(&mut host, NAMED);
     done(&mut host, exchange);
     let printed = text(&mut host);
@@ -647,8 +640,8 @@ fn close_with_key(key: Key) {
 }
 
 #[test]
-fn closing_a_named_launchpad_row_shows_the_chats_name() {
-    let chip = task_with_name(NAMED, b"Watch the notifications", false, None, Some(NAME)).chip;
+fn closing_a_launchpad_row_shows_the_chats_title() {
+    let chip = task_with_title(NAMED, NAME, false, None).chip;
     let mut host = launchpad_close_host_with_first(chip);
     let exchange = close_from_row(&mut host, Row::Chat { task: NAMED });
     done(&mut host, exchange);

@@ -156,8 +156,7 @@ fn tasks_names_renamed_chats_without_changing_their_brief() {
     const UNNAMED: &[u8] = b"Check the changelog";
     let mut w = World::new();
     let (list, _) = handles(&w.go(tasks_address(None)));
-    let mut named = row(19, BRIEF, b"chat", running());
-    named.chip.name = Some(f::delegation::text(NAME));
+    let named = row(19, NAME, b"chat", running());
     w.window(list, &[named.clone(), row(20, UNNAMED, b"chat", running())]);
     for view in [f::browser_page_view(&w.root), f::page_view(&w.root)] {
         let tree = view.tree();

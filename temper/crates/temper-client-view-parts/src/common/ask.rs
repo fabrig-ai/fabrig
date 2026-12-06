@@ -72,9 +72,12 @@ pub fn read_parts<'a>(card: &'a Card, w: &Words, whole: bool, budgets: Budgets) 
             };
             cut = partial && !reading;
             let mut parsed = temper_client_domain::question::parse(bytes, partial);
-            if title_in_from(card) && parsed.choices.is_empty() {
+            if parsed.choices.is_empty()
+                && let Some(title) = person_title_in_from(card)
+                && let Some(rest) = super::chat::words_past_title(bytes, title)
+            {
                 parsed.question = Box::default();
-                parsed.context = super::chat::after_title_bytes(bytes).into();
+                parsed.context = rest.into();
             }
             if reading {
                 let ending = if parsed.context.is_empty() { &mut parsed.question } else { &mut parsed.context };
@@ -142,25 +145,15 @@ pub fn read_parts<'a>(card: &'a Card, w: &Words, whole: bool, budgets: Budgets) 
 #[must_use]
 pub fn title_in_from(card: &Card) -> bool {
     match card.group {
-        InboxGroup::Escalations => {
-            if let Some(ReadValue::Escalation(held)) = &card.page {
-                held.task.chip.name.is_none()
-            } else {
-                true
-            }
-        }
+        InboxGroup::Escalations => true,
         InboxGroup::PersonTasks => {
-            if let Some(ReadValue::PersonTask(task)) = &card.page
-                && task.task.name.is_some()
-            {
-                return false;
-            }
-            match person_in_words(card) {
-                Some(task) => match task.requester {
+            if let Some(task) = person_in_words(card) {
+                match task.requester {
                     Requester::Task(_) => false,
                     Requester::Person(_) | Requester::Deployment { .. } => true,
-                },
-                None => true,
+                }
+            } else {
+                true
             }
         }
         InboxGroup::Words
@@ -171,6 +164,10 @@ pub fn title_in_from(card: &Card) -> bool {
     }
 }
 
+fn person_title_in_from(card: &Card) -> Option<&[u8]> {
+    if title_in_from(card) { Some(person_in_words(card)?.task.title.bytes()) } else { None }
+}
+
 /// The question under a card's from line, distinct from its SHORT on need lines.
 /// temper/docs/design/client/pages/home.md, 1, The cards.
 #[must_use]
@@ -179,13 +176,16 @@ pub fn question(asked: &Asked<'_>, w: &Words) -> Option<Box<[u8]>> {
         Kind::Funds { spent, limit } => Some(w.say(Word::NeedsFundsUsed, &[Hole::Number(spent), Hole::Number(limit)])),
         Kind::PersonTask => None,
         Kind::Question => {
-            if title_in_from(asked.card) {
-                None
-            } else {
-                Some(match &asked.parsed {
-                    Some(parsed) => parsed.question.clone(),
-                    None => asked.short.clone(),
-                })
+            if let Some(title) = person_title_in_from(asked.card) {
+                let words = bounded_words(asked.card);
+                if super::chat::words_past_title(words.bytes(), title).is_some() {
+                    return None;
+                }
+            }
+            match &asked.parsed {
+                Some(parsed) if parsed.question.is_empty() => None,
+                Some(parsed) => Some(parsed.question.clone()),
+                None => Some(asked.short.clone()),
             }
         }
         Kind::Held | Kind::Words | Kind::Proposal => Some(asked.short.clone()),
@@ -215,9 +215,9 @@ fn title_for(card: &Card, w: &Words, numbered: Word) -> Box<[u8]> {
         match person.requester {
             Requester::Task(task) => {
                 if let Some(document) = card.document()
-                    && !super::chat::display_title(&document.chip).is_empty()
+                    && !document.chip.title.bytes().is_empty()
                 {
-                    return super::chat::row_title(super::chat::display_title(&document.chip));
+                    return super::chat::row_title(document.chip.title.bytes());
                 }
                 return w.say(numbered, &[Hole::Number(task)]);
             }

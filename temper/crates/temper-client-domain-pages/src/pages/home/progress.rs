@@ -1,6 +1,6 @@
 //! Progress by the work in flight (temper/docs/design/client/pages/home.md, 1.1, Progress).
 use super::{Facts, Status};
-use crate::pages::{Root, attention::Attention, changes, chat::display_title, chats, goals, milestones, work};
+use crate::pages::{Root, attention::Attention, changes, chats, goals, milestones, work};
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{List, Wall};
@@ -410,10 +410,10 @@ impl Sources<'_> {
         if let Some(live) = chats.live(self.root.client())
             && let Some(chat) = goals::goal(live.as_slice(), &[], task)
         {
-            return Some(display_title(&chat.chip));
+            return Some(chat.chip.title.bytes());
         }
         let page = chats.page.as_ref()?;
         let chat = goals::goal(page.live.as_slice(), chats.closed_rows(), task)?;
-        Some(display_title(&chat.chip))
+        Some(chat.chip.title.bytes())
     }
 }

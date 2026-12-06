@@ -579,7 +579,7 @@ fn delegate(
     let mut title = b"".as_slice();
     for delegate in &parent.delegates {
         if delegate.chip.task == task {
-            title = crate::common::chat::display_title(&delegate.chip);
+            title = delegate.chip.title.bytes();
         }
     }
     b.open(Role::Item);
