@@ -805,7 +805,7 @@ fn a_laid_seed_opens_as_laid() {
     assert_eq!(presence.dependencies.as_ref(), [merge]);
     driver.sign_in();
     driver.settle();
-    check_question(&mut driver, &numbers);
+    check_question(&mut driver, &numbers, &seed);
     check_cursor(&mut driver, &numbers);
     check_chats(&mut driver, &numbers, &seed);
     assert!(!driver.delivered.iter().any(|out| matches!(out, Delivery::Assigned { .. })));
@@ -1277,7 +1277,16 @@ pub(super) fn task(numbers: &Numbers, name: &[u8]) -> u64 {
     numbers.task(name).expect("named task was allocated")
 }
 
-fn check_question(driver: &mut Driver, numbers: &Numbers) {
+fn check_question(driver: &mut Driver, numbers: &Numbers, seed: &Seed) {
+    let asking = seed.pieces.iter().find(|piece| piece.name.as_ref() == MERGE).expect("asking piece in the seed");
+    let PieceState::Asking { question: seed_question, choices } = &asking.state else {
+        panic!("the seed piece is asking")
+    };
+    let mut words = seed_question.to_vec();
+    for choice in choices {
+        words.extend_from_slice(b"\nChoice: ");
+        words.extend_from_slice(choice);
+    }
     let plan = task(numbers, PLAN);
     let merge = driver.task(task(numbers, MERGE)).expect("asking goal");
     assert_eq!(merge.phase, t::Phase::Active(t::Active::Idle));
@@ -1287,7 +1296,7 @@ fn check_question(driver: &mut Driver, numbers: &Numbers) {
     let holder = driver.task(plan).expect("question's holder");
     let [word] = holder.inbox.as_ref() else { panic!("one held question") };
     assert_eq!(word.number, question.number);
-    assert_eq!(word.words.as_ref(), QUESTION);
+    assert_eq!(word.words.as_ref(), words.as_slice());
     let message = question.number;
     let answer = read(
         driver,
@@ -1303,7 +1312,7 @@ fn check_question(driver: &mut Driver, numbers: &Numbers) {
     let answer = read(driver, reads::Read::Question { task: plan, message });
     let reads::Answer::Document(document) = answer else { panic!("the passed question is readable: {answer:?}") };
     let core::documents::Document::Question(question) = document.as_ref() else { panic!("question: {document:?}") };
-    assert_eq!(question.words.bytes.as_ref(), QUESTION);
+    assert_eq!(question.words.bytes.as_ref(), words.as_slice());
     let decision = driver
         .store
         .rows
@@ -1317,11 +1326,8 @@ fn check_question(driver: &mut Driver, numbers: &Numbers) {
         })
         .expect("Needs you's passed decision");
     assert_eq!((decision.party, decision.task, decision.took), (PERSON, plan, None));
-    assert_eq!(decision.question.as_ref(), QUESTION);
-    assert_eq!(
-        decision.suggestion.as_ref().expect("options passed to the person").options,
-        CHOICES.map(Box::from).into()
-    );
+    assert_eq!(&decision.question, seed_question);
+    assert_eq!(&decision.suggestion.as_ref().expect("options passed to the person").options, choices);
 }
 
 fn check_cursor(driver: &mut Driver, numbers: &Numbers) {
