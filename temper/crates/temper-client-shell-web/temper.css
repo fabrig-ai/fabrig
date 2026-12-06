@@ -136,24 +136,22 @@
   --gf-effort-selected: var(--gf-surface);
   --gf-effort-shadow: 0 1px 2px var(--gf-shadow);
   --gf-composer-focus-shadow: 0 0 0 3px var(--gf-shadow-edge);
-  --gf-glow: rgba(40, 28, 150, .2);
-  --gf-glow-fade: rgba(40, 28, 150, .08);
 }
 
 html:root[data-night]:has(#app) {
   color-scheme: dark;
-  --gf-paper: #01061b; --gf-surface: #070d2b; --gf-ink: #fafafa; --gf-ink-2: #d2def6; --gf-muted: #a9b6d8; --gf-faint: #8493b8;
-  --gf-line: rgba(140, 170, 230, .17); --gf-line-2: rgba(140, 170, 230, .3); --gf-hover: rgba(140, 170, 230, .1);
-  --gf-signal: #fb7f2e; --gf-signal-pale: rgba(251, 127, 46, .12); --gf-signal-line: rgba(251, 127, 46, .38); --gf-signal-ink: #ffb27a;
-  --gf-hint: #8493b8; --gf-good: #0be2ff;
-  --temper-canvas: #01061b; --temper-topbar: #050a24; --temper-paper: #070d2b; --temper-ink: #fafafa; --temper-muted: #a9b6d8; --temper-faint: #8493b8;
-  --temper-line: rgba(140, 170, 230, .17); --temper-accent: #fb7f2e; --temper-accent-dark: #ff8a3d; --temper-accent-pale: rgba(251, 127, 46, .12);
-  --temper-green: #0be2ff; --temper-green-pale: rgba(11, 226, 255, .1); --temper-amber: #f5b45a; --temper-amber-pale: rgba(245, 180, 90, .12);
-  --temper-red: #ff7a7a; --temper-red-pale: rgba(255, 122, 122, .12);
+  --gf-paper: #1e1e1c; --gf-surface: #282826; --gf-ink: #edece7; --gf-ink-2: #d6d4cd; --gf-muted: #aaa8a0; --gf-faint: #8f8d86;
+  --gf-line: #373734; --gf-line-2: #4b4a46; --gf-hover: #2e2e2b;
+  --gf-signal: #f08c4e; --gf-signal-pale: #3a2a20; --gf-signal-line: #7a4a2c; --gf-signal-ink: #f6b58b;
+  --gf-hint: #8f8d86; --gf-good: #62c48a; --gf-good-line: #2f6a47; --gf-good-pale: #22342a;
+  --temper-canvas: #1e1e1c; --temper-topbar: #222220; --temper-paper: #282826; --temper-ink: #edece7; --temper-muted: #aaa8a0; --temper-faint: #8f8d86;
+  --temper-line: #373734; --temper-accent: #f08c4e; --temper-accent-dark: #f49b63; --temper-accent-pale: #3a2a20;
+  --temper-green: #62c48a; --temper-green-pale: #22342a; --temper-amber: #e6b25e; --temper-amber-pale: #3a3122;
+  --temper-red: #f08a84; --temper-red-pale: #3b2624;
   --temper-project-empty-ink: var(--temper-muted);
   --temper-navigation-signal: var(--temper-accent-dark);
   --temper-project-hover: var(--gf-hover);
-  --temper-entry-focus-line: rgba(140, 170, 230, .5);
+  --temper-entry-focus-line: #6c6a65;
   --temper-control-line: var(--temper-line);
   --temper-control-hover-line: var(--temper-muted);
   --temper-live: var(--temper-green);
@@ -221,11 +219,9 @@ html:root[data-night]:has(#app) {
   --temper-agent-steer: var(--temper-faint);
   --temper-change-hold-ink: var(--temper-amber);
   --temper-change-hold-line: var(--temper-amber);
-  --gf-good-line: rgba(11, 226, 255, .35);
-  --gf-good-pale: rgba(11, 226, 255, .1);
   --gf-shadow-edge: var(--gf-line);
   --gf-control-hover-line: var(--gf-muted);
-  --gf-primary-hover: #fd7a2a;
+  --gf-primary-hover: #f49b63;
   --gf-option-ground: var(--gf-hover);
   --gf-error: var(--temper-red);
   --gf-backdrop: rgba(0, 0, 0, .4);
@@ -234,10 +230,10 @@ html:root[data-night]:has(#app) {
   --gf-home-row-hover: var(--gf-hover);
   --gf-home-edge: var(--gf-line);
   --gf-band-ground: var(--gf-hover);
-  --gf-composer-focus-line: rgba(140, 170, 230, .5);
+  --gf-composer-focus-line: #6c6a65;
   --gf-doc-note-ink: var(--gf-signal-ink);
   --gf-doc-flash: var(--gf-signal-pale);
-  --gf-goal-running: var(--gf-faint);
+  --gf-goal-running: #7d7b75;
   --gf-command-ground: var(--gf-hover);
   --gf-signal-border: var(--gf-signal-line);
   --gf-control-line: var(--gf-line-2);
@@ -245,26 +241,23 @@ html:root[data-night]:has(#app) {
   --gf-control-ink-2: var(--gf-ink-2);
   --gf-control-hover: var(--gf-hover);
   --gf-control-good: var(--gf-good);
-  --gf-primary: #fd7a2a;
-  --gf-primary-ink: #0a0f22;
-  --temper-on-accent: #0a0f22;
-  --temper-flow-primary-ink: #0a0f22;
+  --gf-primary: #f08c4e;
+  --gf-primary-ink: #1e1e1c;
+  --temper-on-accent: #1e1e1c;
+  --temper-flow-primary-ink: #1e1e1c;
   --temper-white-ground: var(--temper-paper);
   --gf-switch-knob: var(--gf-ink);
   --gf-rail-new-hover-line: var(--gf-muted);
   --gf-home-begin-shadow: 0 0 0 1px var(--gf-line);
-  --gf-effort-selected: rgba(140, 170, 230, .2);
+  --gf-effort-selected: #3a3a37;
   --gf-effort-shadow: none;
   --gf-composer-focus-shadow: 0 0 0 3px var(--gf-hover);
-  --gf-glow: rgba(40, 28, 150, .2);
-  --gf-glow-fade: rgba(40, 28, 150, .08);
 }
 
 /* ==== ui: night ==== */
 /* At night the root drops the placeholder's day paper, so that the body's ground fills the window however short the page. */
 :root[data-night]:has(body #app) { background: none; }
-/* A faint glow at the top right, over the whole window, with a fine grain so that it shows no rings. */
-:root[data-night]:has(body #app) body { background: url(files/night-grain.svg), radial-gradient(ellipse 38vw 460px at 100% 120px, var(--gf-glow) 0, var(--gf-glow-fade) 45%, transparent 80%), var(--gf-paper); background-attachment: fixed; }
+:root[data-night]:has(body #app) body { background: var(--gf-paper); }
 :root[data-night] #app, :root[data-night] #app > main:where(:not(.temper-terminal)) { background: transparent; }
 
 :root[data-night] #app > .temper-session:where(:not(.temper-terminal)) .temper-session-composer > button { background-color: var(--gf-primary); background-image: url(files/send-night.svg); }
@@ -1523,10 +1516,12 @@ a.temper-repository-link:hover { text-decoration: underline; }
 .temper-home-brief > h1 { grid-row: 1; padding-block-end: 12px; }
 #app > .temper-home .temper-home-brief > h1 { line-height: 34px; }
 .temper-home-brief > .temper-home-byline { grid-row: 3; }
-.temper-home-points { grid-row: 2; display: grid; gap: 6px; min-width: 0; margin: 0 0 5px; padding: 0; list-style-position: inside; font-size: 16px; line-height: 24px; color: var(--gf-ink-2); }
-.temper-home-points > li { min-block-size: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.temper-home-points { grid-row: 2; display: grid; gap: 6px; min-width: 0; margin: 0 0 5px; padding: 0; font-size: 16px; line-height: 24px; color: var(--gf-ink-2); }
+.temper-home-points > li { min-block-size: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; list-style: none; }
+.temper-home-points > li::before { content: ''; display: inline-block; box-sizing: border-box; width: 7px; height: 7px;
+  margin: 0 14px 0 1px; border-radius: 50%; vertical-align: 2px; background: var(--gf-faint); }
+.temper-home-points > li:has(> .temper-home-pale)::before { content: none; }
 .temper-home-points > li > p { display: inline; margin: 0; }
-.temper-home-points > li::marker { color: var(--gf-faint); }
 .temper-home-points > li > a { color: var(--gf-ink); text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
 .temper-home-points > li > a:hover { text-decoration-color: var(--gf-ink); }
 
@@ -2068,7 +2063,7 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-session .temper-message { min-width: 0; }
 #app > .temper-session .temper-by-person { align-self: flex-end; max-width: 85%; display: flex; flex-direction: column; align-items: flex-end; }
 #app > .temper-session .temper-by-person > .temper-says { padding: 10px 16px; border-radius: 16px 16px 4px 16px; background: #e6ebf4; }
-:root[data-night] #app > .temper-session:where(:not(.temper-terminal)) .temper-by-person > .temper-says { background: rgba(120, 150, 220, .17); }
+:root[data-night] #app > .temper-session:where(:not(.temper-terminal)) .temper-by-person > .temper-says { background: #33332f; }
 #app > .temper-session:where(:not(.temper-terminal)) .temper-says code:not(:where(pre *)) { padding: 0; background: none; font-size: .88em; color: #663f7c; }
 :root[data-night] #app > .temper-session:where(:not(.temper-terminal)) :is(.temper-says code:not(:where(pre *)), .temper-work-calls code) { color: #e3c9f4; }
 @media (width > 760px) {
@@ -2141,6 +2136,8 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-home .temper-home-switch > button { position: relative; display: grid; place-items: center; width: 30px; height: 26px; padding: 0; font-size: 0; cursor: pointer; }
 .temper-home-switch > button::before { content: ''; width: 16px; height: 16px; background: var(--gf-muted); mask: url(files/home-brief.svg) center / contain no-repeat; }
 .temper-home-switch > button:last-child::before { mask-image: url(files/home-dashboard.svg); }
+.temper-home-switch > button[aria-pressed=true]::before { background: var(--gf-ink); }
+html:root[data-night] #app > .temper-home .temper-home-switch > button[aria-pressed=true] { background: #3b3b37; }
 .temper-home-switch > button::after { content: 'Brief' / ''; position: absolute; z-index: 1; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 3px 6px; border-radius: 4px; background: var(--gf-ink); color: var(--gf-surface); font: 12px/1.5 var(--gf-sans); opacity: 0; pointer-events: none; transition: opacity 0s; }
 .temper-home-switch > button:last-child::after { content: 'Dashboard' / ''; }
 .temper-home-switch > button:is(:hover, :focus-visible)::after { opacity: 1; transition-delay: 0.25s; }

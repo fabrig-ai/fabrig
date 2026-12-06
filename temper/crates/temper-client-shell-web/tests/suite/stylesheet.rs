@@ -311,6 +311,84 @@ fn property_values_in(mut source: &'static str, selector: &str, property: &str) 
     values
 }
 
+#[test]
+fn night_tokens_use_the_graphite_palette() {
+    let night = "html:root[data-night]:has(#app)";
+    for (token, value) in [
+        ("--gf-paper", "#1e1e1c"),
+        ("--gf-surface", "#282826"),
+        ("--gf-ink", "#edece7"),
+        ("--gf-ink-2", "#d6d4cd"),
+        ("--gf-muted", "#aaa8a0"),
+        ("--gf-faint", "#8f8d86"),
+        ("--gf-line", "#373734"),
+        ("--gf-line-2", "#4b4a46"),
+        ("--gf-hover", "#2e2e2b"),
+        ("--gf-signal", "#f08c4e"),
+        ("--gf-signal-pale", "#3a2a20"),
+        ("--gf-signal-line", "#7a4a2c"),
+        ("--gf-signal-ink", "#f6b58b"),
+        ("--gf-hint", "#8f8d86"),
+        ("--gf-good", "#62c48a"),
+        ("--gf-good-line", "#2f6a47"),
+        ("--gf-good-pale", "#22342a"),
+        ("--gf-goal-running", "#7d7b75"),
+        ("--gf-primary", "#f08c4e"),
+        ("--gf-primary-hover", "#f49b63"),
+        ("--gf-primary-ink", "#1e1e1c"),
+        ("--gf-composer-focus-line", "#6c6a65"),
+        ("--gf-effort-selected", "#3a3a37"),
+        ("--temper-canvas", "#1e1e1c"),
+        ("--temper-topbar", "#222220"),
+        ("--temper-paper", "#282826"),
+        ("--temper-ink", "#edece7"),
+        ("--temper-muted", "#aaa8a0"),
+        ("--temper-faint", "#8f8d86"),
+        ("--temper-line", "#373734"),
+        ("--temper-accent", "#f08c4e"),
+        ("--temper-accent-dark", "#f49b63"),
+        ("--temper-accent-pale", "#3a2a20"),
+        ("--temper-green", "#62c48a"),
+        ("--temper-green-pale", "#22342a"),
+        ("--temper-amber", "#e6b25e"),
+        ("--temper-amber-pale", "#3a3122"),
+        ("--temper-red", "#f08a84"),
+        ("--temper-red-pale", "#3b2624"),
+        ("--temper-entry-focus-line", "#6c6a65"),
+        ("--temper-on-accent", "#1e1e1c"),
+        ("--temper-flow-primary-ink", "#1e1e1c"),
+    ] {
+        assert_eq!(property_values(night, token), [value], "night token {token}");
+    }
+}
+
+#[test]
+fn night_canvas_is_plain_paper_without_glow_or_grain() {
+    assert_eq!(property_values(":root[data-night]:has(body #app) body", "background"), ["var(--gf-paper)"]);
+    for removed in ["--gf-glow", "night-grain"] {
+        assert!(!CSS.contains(removed), "stylesheet still names {removed}");
+    }
+}
+
+#[test]
+fn night_chat_has_a_graphite_bubble_and_send_arrow() {
+    let bubble =
+        ":root[data-night] #app > .temper-session:where(:not(.temper-terminal)) .temper-by-person > .temper-says";
+    assert_eq!(property_values(bubble, "background"), ["#33332f"]);
+    assert!(include_str!("../../files/send-night.svg").contains("stroke='#1e1e1c'"));
+}
+
+#[test]
+fn night_rules_keep_no_navy_values() {
+    for (selector, declarations) in CSS.split('}').filter_map(|rule| rule.rsplit_once('{')) {
+        if selector.contains("[data-night]") {
+            for navy in ["#01061b", "#070d2b", "#050a24", "#0a0f22", "rgba(140, 170, 230", "rgba(40, 28, 150"] {
+                assert!(!declarations.contains(navy), "night rule {selector} still uses {navy}");
+            }
+        }
+    }
+}
+
 fn media_blocks(query: &str) -> Vec<&'static str> {
     let mut source = CSS;
     let mut blocks = Vec::new();
@@ -641,7 +719,7 @@ fn phone_tell_rules_keep_the_controls_usable() {
 }
 
 #[test]
-fn home_modes_share_kept_cells_and_the_switch_icons_stay_muted() {
+fn home_modes_share_kept_cells_and_ink_marks_the_pressed_icon() {
     let cell = ":is(.temper-home-top-states, .temper-home-area)";
     assert_eq!(property_values(cell, "display"), ["grid"]);
     assert_eq!(property_values(&format!("{cell} > *"), "grid-area"), ["1 / 1"]);
@@ -654,11 +732,16 @@ fn home_modes_share_kept_cells_and_the_switch_icons_stay_muted() {
     assert_eq!(property_values(&button, "width"), ["30px"]);
     assert_eq!(property_values(&button, "height"), ["26px"]);
     assert_eq!(property_values(&pressed, "background"), ["var(--gf-surface)"]);
+    assert_eq!(property_values(&format!("html:root[data-night] {pressed}"), "background"), ["#3b3b37"]);
     assert_eq!(property_values(&pressed, "box-shadow"), ["0 1px 2px var(--gf-selection-shadow)"]);
     let icon = ".temper-home-switch > button::before";
     assert_eq!(property_values(icon, "width"), ["16px"]);
     assert_eq!(property_values(icon, "height"), ["16px"]);
     assert_eq!(property_values(icon, "background"), ["var(--gf-muted)"]);
+    assert_eq!(
+        property_values(".temper-home-switch > button[aria-pressed=true]::before", "background"),
+        ["var(--gf-ink)"]
+    );
     assert_eq!(property_values(icon, "mask"), ["url(files/home-brief.svg) center / contain no-repeat"]);
     assert_eq!(
         property_values(".temper-home-switch > button:last-child::before", "mask-image"),
@@ -998,7 +1081,21 @@ fn home_writing_points_and_spinner_keep_their_look() {
     assert_eq!(property_values(opacity, "inherits"), ["true"]);
     assert_eq!(property_values(opacity, "initial-value"), ["1"]);
     assert_eq!(property_values(".temper-home-points", "line-height"), ["24px"]);
-    assert_eq!(property_values(".temper-home-points > li::marker", "color"), ["var(--gf-faint)"]);
+    assert_eq!(property_values(".temper-home-points > li", "list-style"), ["none"]);
+    assert_eq!(property_values(".temper-home-points", "list-style-position"), [] as [&str; 0]);
+    for (property, value) in [
+        ("content", "''"),
+        ("display", "inline-block"),
+        ("box-sizing", "border-box"),
+        ("width", "7px"),
+        ("height", "7px"),
+        ("margin", "0 14px 0 1px"),
+        ("border-radius", "50%"),
+        ("vertical-align", "2px"),
+        ("background", "var(--gf-faint)"),
+    ] {
+        assert_eq!(property_values(".temper-home-points > li::before", property), [value]);
+    }
     for (point, width) in [(1, "86%"), (2, "72%"), (3, "80%"), (4, "58%")] {
         let selector = format!(".temper-home-points > li:nth-child({point}) > {HOME_PALE}");
         assert_eq!(property_values(&selector, "width"), [width]);
@@ -1016,6 +1113,11 @@ fn home_writing_points_and_spinner_keep_their_look() {
         assert_eq!(property_values(HOME_SPINNER, property), [value]);
     }
     assert_eq!(property_values(HOME_SPINNER, "animation"), ["temper-welcome-spin .9s linear infinite", "none"]);
+}
+
+#[test]
+fn pale_brief_points_have_no_dot() {
+    assert_eq!(property_values(".temper-home-points > li:has(> .temper-home-pale)::before", "content"), ["none"]);
 }
 
 #[test]
