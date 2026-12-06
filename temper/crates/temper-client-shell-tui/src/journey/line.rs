@@ -511,8 +511,8 @@ impl Text<'_> {
             }
             Key::PasteTooLong => self.word(b"paste-too-long"),
             Key::ControlUnderscore => self.word(b"control-underscore"),
-            Key::Control(letter) => {
-                self.word(b"control");
+            Key::Control(letter) | Key::ControlAlt(letter) => {
+                self.word(if matches!(key, Key::Control(_)) { b"control" } else { b"control-alt" });
                 self.bytes(&[*letter]);
             }
             Key::Enter => self.word(b"enter"),
@@ -533,6 +533,8 @@ impl Text<'_> {
             Key::End => self.word(b"end"),
             Key::PageUp => self.word(b"pageup"),
             Key::PageDown => self.word(b"pagedown"),
+            Key::AltPageUp => self.word(b"alt-pageup"),
+            Key::AltPageDown => self.word(b"alt-pagedown"),
             Key::Escape => self.word(b"escape"),
         }
     }
@@ -656,7 +658,8 @@ impl Read<'_> {
             b"paste" => Key::Paste(self.bytes()?),
             b"paste-too-long" => Key::PasteTooLong,
             b"control-underscore" => Key::ControlUnderscore,
-            b"control" => {
+            kind @ (b"control" | b"control-alt") => {
+                let alt = kind == b"control-alt";
                 let bytes = self.bytes()?;
                 let [letter] = bytes.as_ref() else {
                     return Err("expected ASCII letter");
@@ -664,7 +667,7 @@ impl Read<'_> {
                 if !letter.is_ascii_alphabetic() {
                     return Err("expected ASCII letter");
                 }
-                Key::Control(*letter)
+                if alt { Key::ControlAlt(*letter) } else { Key::Control(*letter) }
             }
             b"enter" => Key::Enter,
             b"tab" => Key::Tab,
@@ -684,6 +687,8 @@ impl Read<'_> {
             b"end" => Key::End,
             b"pageup" => Key::PageUp,
             b"pagedown" => Key::PageDown,
+            b"alt-pageup" => Key::AltPageUp,
+            b"alt-pagedown" => Key::AltPageDown,
             b"escape" => Key::Escape,
             _ => return Err("unknown key"),
         })

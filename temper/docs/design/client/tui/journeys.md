@@ -189,10 +189,12 @@ is told from a browser's by its first fact after `clocks`, `screen`.
   `backtab`, `backspace`, `delete`, `up`, `down`, `left`, `right`,
   `home`, `end`, `pageup`, `pagedown`, `escape`, and, two words in
   kebab case as a message's kind is, `alt-backspace`, `control-left`,
-  `control-right`, `control-underscore`, `alt-left`, `alt-right`; or a
+  `control-right`, `control-underscore`, `alt-left`, `alt-right`,
+  `alt-pageup`, `alt-pagedown`; or a
   word and its bytes: `char` and the character's UTF-8, `paste` and the pasted bytes,
-  `control` and the letter, `alt` and the character
-  (`skein_ui_screen_terminal::Key`).
+  `control` and the letter, `control-alt` and the letter, `alt` and the
+  character (`skein_ui_screen_terminal::Key`). The added words move no
+  version: a file without them reads as before.
 - **A message's kind,** `jig_client::Message`'s variant in kebab case:
   `authorize`, `approval-ask`, `approval-read`, `approval-decide`,
   `sign-in-approval`, `request`, `read`, `watch`, `batch`, `unwatch`,

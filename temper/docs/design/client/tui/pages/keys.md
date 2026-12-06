@@ -359,9 +359,11 @@ row*).
  ↑ ↓ ^p ^n  move           Enter      open           Esc        to the list
  PgUp PgDn  scroll         r          rename         ^g         to the list
  Alt-v ^v   scroll         d ⌫ Del    close          ←          list, if empty
- Home End   first, last    o          on the web     ?          keys, if empty
- Esc        the box        n          new chat       /          commands
-                           c          closed chats   / a word   its commands
+ Alt-PgUp   pane up        o          on the web     ?          keys, if empty
+ Alt-PgDn   pane down      n          new chat       /          commands
+ ^Alt-v     pane down      c          closed chats   / a word   its commands
+ Home End   first, last
+ Esc        the box
 
  Tabs
  Tab ⇧Tab   next, back
@@ -394,7 +396,13 @@ row*).
   PgUp's and PgDn's order, as "^p ^n" follows "↑ ↓". This screen alone
   names them: the quiet line's "PgUp PgDn scroll" (`copy.md`, 10) and
   `/help`'s "PgUp and PgDn read back" (`README.md`, 2, *`/help`'s note*)
-  keep their words and their width.
+  keep their words and their width. Its next three rows are the
+  pane's keys (`design-session.md`, 1, *The pane's keys*; the user's
+  request of 2026-12-06), "Alt-PgUp" up, then "Alt-PgDn" and its Emacs
+  alias "^Alt-v" down, a row each, since "Alt-PgUp PgDn" passes the
+  eleven-column key; "^Alt-v" is Ctrl-Alt-v as the screen writes
+  Ctrl-p "^p". The quiet line at half names them too
+  (`design-session.md`, 1, *The quiet line*).
 - **Its keys:** `?` or Esc closes it, and the launchpad is drawn again
   as it stood, the focus where it was; PgUp and PgDn, Alt-v and Ctrl-v,
   page it where it passes the body; every other key does nothing while it stands, but

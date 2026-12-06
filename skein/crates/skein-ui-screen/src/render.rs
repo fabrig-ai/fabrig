@@ -251,10 +251,12 @@ pub fn render_with_body(tree: &Tree, theme: &crate::Theme, size: Size, focus: &m
         None => None,
     };
     focus.rows = 0;
+    focus.side_rows = 0;
     frame.clear(size, Cell { glyph: ' ', paint: theme.base });
     let size = frame.size();
     if size.rows == 0 || size.columns == 0 {
         focus.scroll = 0;
+        focus.side_scroll = 0;
         focus.anchor = None;
         frame.set_scroll(0);
         return 0;
@@ -325,6 +327,8 @@ pub fn render_with_body(tree: &Tree, theme: &crate::Theme, size: Size, focus: &m
     {
         let viewport = Viewport { first: 0, origin: top, left: body_columns, height: body_rows, draw: true };
         lay_side(tree, &info, at, theme, focus, viewport, side_columns, frame);
+    } else {
+        focus.side_scroll = 0;
     }
     measured
 }
@@ -401,7 +405,7 @@ fn lay_side(
     info: &List<Info>,
     at: u32,
     theme: &crate::Theme,
-    focus: &Focus,
+    focus: &mut Focus,
     mut viewport: Viewport,
     columns: u16,
     frame: &mut Frame,
@@ -421,7 +425,16 @@ fn lay_side(
     }
     let divider = u16::from(look.border.is_some());
     viewport.left = viewport.left.saturating_add(divider);
-    let mut canvas = Canvas::new(columns.saturating_sub(divider), data.paint, viewport, tree.len());
+    let inner = columns.saturating_sub(divider);
+    if focus.side_scroll != 0 {
+        let mut measured = Canvas::new(inner, data.paint, Viewport::measure(), tree.len());
+        walk(tree, info, Some(at), theme, focus, &mut measured, frame);
+        let last = measured.rows().saturating_sub(u32::from(viewport.height));
+        focus.side_scroll = focus.side_scroll.min(last);
+    }
+    focus.side_rows = viewport.height;
+    viewport.first = focus.side_scroll;
+    let mut canvas = Canvas::new(inner, data.paint, viewport, tree.len());
     walk(tree, info, Some(at), theme, focus, &mut canvas, frame);
 }
 

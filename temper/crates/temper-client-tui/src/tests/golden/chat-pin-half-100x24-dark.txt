@@ -21,7 +21,7 @@
 ──────────────────────────────────────────────────────────────────────────────────── What landed… ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- ● Live · Hello · the default model                          pane: half · Ctrl-o widens · Esc folds
+ ● Live · Hello · the default model                            pane: half · Alt-PgUp PgDn scroll it
 --
 abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc.dddddddddddddddd................................
 ..................................................c.................................................
@@ -46,7 +46,7 @@ abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc.dddddddddddddddd............
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccddddddddddddccc
 eeccccccccccccccccccccc.............................................................................
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-.ffffffcccgggggcccggggggggggggggggg..........................gggggggggggggggggggggggggggggggggggggg.
+.ffffffcccgggggcccggggggggggggggggg............................gggggggggggggggggggggggggggggggggggg.
 --
 a: fore #B1B9F9 back #2D2C2A bold
 b: back #2D2C2A

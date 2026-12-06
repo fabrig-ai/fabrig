@@ -646,13 +646,16 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
                 chat::document::Mode::Split => (Word::PaneHalf, Word::PaneWidens),
                 chat::document::Mode::Draft => (Word::PaneAll, Word::PaneEitherFolds),
             };
+            right.push((words.say(state, &[]), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
             let key = words.say(key, &[]);
             let keys = if mode == chat::document::Mode::Split {
+                right
+                    .push((words.say(Word::PaneScroll, &[]), look::HINT, QuietPart::PaneScroll))
+                    .expect("quiet line parts fit");
                 concat(&[&key, &separator, &words.say(Word::PaneEscFolds, &[])])
             } else {
                 key
             };
-            right.push((words.say(state, &[]), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
             right.push((keys, look::HINT, QuietPart::PaneKey)).expect("quiet line parts fit");
         }
         if let Some(session) = &part.talk_session {

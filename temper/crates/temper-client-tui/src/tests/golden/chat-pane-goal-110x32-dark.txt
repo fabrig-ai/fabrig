@@ -29,7 +29,7 @@
 ─────────────────────────────────────────────────────────────────────────────────────────────── Raft to vsr ──
 ❯ 1
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
- ● Live · cowsql · Opus 5.5 · xhigh                                    pane: half · Ctrl-o widens · Esc folds
+ ● Live · cowsql · Opus 5.5 · xhigh          pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds
 --
 abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc.dddddddddddddd.......................................
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc......................................................
@@ -62,7 +62,7 @@ f......................................................c........................
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccdddddddddddccc
 ff............................................................................................................
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-.iiiiiicccggggggcccgggggggggggggggg....................................gggggggggggggggggggggggggggggggggggggg.
+.iiiiiicccggggggcccgggggggggggggggg..........gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
 --
 a: fore #B1B9F9 back #2D2C2A bold
 b: back #2D2C2A

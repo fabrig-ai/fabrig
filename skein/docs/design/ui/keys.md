@@ -22,7 +22,9 @@ the most bytes of a paste:
 | `ESC [ 1 ; 3 D`; `ESC [ 1 ; 3 C` | `AltLeft`; `AltRight` |
 | `ESC [ H`, `ESC [ 1 ~`, `ESC O H`; `ESC [ F`, `ESC [ 4 ~`, `ESC O F` | `Home`; `End` |
 | `ESC [ 5 ~`; `ESC [ 6 ~` | `PageUp`; `PageDown` |
+| `ESC [ 5 ; 3 ~`; `ESC [ 6 ; 3 ~` | `AltPageUp`; `AltPageDown` |
 | `0x01` to `0x1a` but the above | `Control` and its letter |
+| `ESC` and a byte that alone is `Control` and its letter | `ControlAlt` and the letter |
 | `0x1f` | `ControlUnderscore` |
 | `ESC` and a printable character | `Alt` and the character |
 | `ESC` alone at the end of a read | `Escape` |
@@ -31,6 +33,13 @@ the most bytes of a paste:
 - **Split across reads:** a sequence or a character begun in one read
   ends in the next; only `ESC` at a read's end with nothing after it is
   `Escape`.
+- **`ESC` and another control byte,** `\t`, `\r`, `\n`, `0x00`, `0x1c`
+  to `0x1f` or `ESC` again, is no key, the pair dropped: only a byte
+  that alone is `Control` and its letter takes Alt, `0x08` and `0x7f`
+  being `AltBackspace`, so Ctrl-Alt-v, which a terminal sends as `ESC 0x16`, is
+  `ControlAlt` and `v` (the user's finding of 2026-12-06, Emacs's vterm
+  passing it through). Ctrl-Shift-v reaches a terminal as Ctrl-v, so
+  no key tells them apart.
 - **Bounded:** a sequence that is none of these, or longer than 16 bytes,
   is dropped whole; a paste past the settings' most bytes is dropped
   whole through its end and is `PasteTooLong`, which no field takes, so
@@ -69,6 +78,7 @@ for the application and makes no command here.
 | `Tab`, `Down` | anywhere | the focus to the next node a person acts on, bound and enabled, in preorder, from the first after the last |
 | `BackTab`, `Up` | anywhere | the focus to the one before, from the last after the first |
 | `PageUp`, `PageDown` | anywhere | the body's scroll by its rows less one (`Focus::rows`), at least one; `PageUp` clears `Focus::follow`; the frame that shows the body's last row sets it again (`screen.md`, 5.2) |
+| `AltPageUp`, `AltPageDown` | anywhere | the side region's scroll (`Focus::side_scroll`, `screen.md`, 5.2, *A side region*) by its rows less one (`Focus::side_rows`), at least one; nothing where the last frame laid no side region, its rows 0 |
 | `Up`, `Down` | a text field or area an options menu follows | the active item to the one before or after, among the menu's enabled items, staying at the first and the last |
 | `Enter` | a text field or area an options menu follows | `Press` of the active item, in place of the field's `Submit` |
 | `Tab` | a text field or area an options menu follows | `Input` of the field's value as the active item's name, the caret at its end, where the value is a beginning of that name; else as any `Tab` |
@@ -90,6 +100,7 @@ for the application and makes no command here.
 | `Control` `y` | a text field or area | as `Paste` of the last deletion; nothing while it is empty |
 | `Control` `p`; `Control` `n` | anywhere | as `Up`; as `Down`, in each row above that takes those keys |
 | `Control` `v`; `Alt` `v` | anywhere | as `PageDown`; as `PageUp` |
+| `ControlAlt` `v` | anywhere | as `AltPageDown` |
 | `Char` a letter or a digit | none, or not a field | `Press` of the first enabled node naming it as a shortcut with no modifier (README.md, 6.1) |
 | `Control`, `Alt` and a letter or a digit | anywhere | `Press` of the first enabled node naming it with the primary modifier or with Alt (README.md, 6.1) |
 | `Escape` | anywhere | `Press` as README.md, 6.1 says of Escape |
@@ -109,21 +120,34 @@ for the application and makes no command here.
 - **Emacs's keys,** Control and `a`, `e`, `p` or `n`, which Claude Code
   and Codex take as a terminal sends them, Emacs's vterm among them (the
   user's word of 2026-11-27), a shell's editing keys, as readline
-  and Emacs take them (the user's word of 2026-12-02), and Emacs's
+  and Emacs take them (the user's word of 2026-12-02), Emacs's
   pages, `Control` `v` down and `Alt` `v` up (the user's word of
+  2026-12-06), and Emacs's page of the other window
+  (`scroll-other-window`), `ControlAlt` `v` down (the user's word of
   2026-12-06): each is read
   before any other row, so that it never reaches a node's shortcut; all
-  but `Control` `p`, `n` and `v` and `Alt` `v` are so only while a text
-  field or area has the focus, and shortcuts' letters, or nothing,
-  elsewhere. A page key's alias is that key under another name, never a
-  scroll of its own: it moves the body's scroll and its follow
-  (`Focus::follow`) exactly as `PageDown` or `PageUp` does.
+  but `Control` `p`, `n` and `v`, `Alt` `v` and `ControlAlt` `v` are so
+  only while a text field or area has the focus, and shortcuts'
+  letters, or nothing, elsewhere. A page key's alias is that key under
+  another name, never a scroll of its own: it moves the body's scroll
+  and its follow (`Focus::follow`) exactly as `PageDown` or `PageUp`
+  does, and `ControlAlt` `v` the side region's scroll exactly as
+  `AltPageDown` does.
   `skein_ui_screen_terminal::alias(key: &Key, tree: &Tree, focus:
   &Focus) -> Option<Key>`, pure, gives the key one stands for in the
   rows above, and `None` for any other key, those with no key of their
   own among them (`Control` `w`, `k`, `u`, `y`, `Alt` `d`), so that an
   application that reads some keys before the key reader reads them
   alike.
+- **The other window's keys,** `AltPageUp`, `AltPageDown` and
+  `ControlAlt` `v`, page the side region while the focus stays where it
+  is, as Emacs pages the other window: a terminal can't tell
+  Ctrl-Shift-v from Ctrl-v, so `AltPageUp` alone pages it up. With no
+  side region laid they do nothing, so a screen that lays none ignores
+  them as it does any key it doesn't read; an application that shows
+  the other window in the body reads them before the key reader, as
+  `PageUp` and `PageDown` there. `ControlAlt` and any other letter
+  makes no command here.
 - **Words** are runs of letters and digits, Unicode's
   (`char::is_alphanumeric`), as Emacs's are: any other character, a
   line break among them, and a byte not of UTF-8 lie between them, so
