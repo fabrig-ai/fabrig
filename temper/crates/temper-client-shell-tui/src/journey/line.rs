@@ -18,6 +18,7 @@ pub enum Line {
     Version(Box<[u8]>),
     Address(Box<[u8]>),
     Local,
+    DownloadDirectory,
     Front,
     SetUp,
     BoxLog(Box<[u8]>),
@@ -44,6 +45,7 @@ pub enum Line {
     Opened { opened: bool },
     Found(Option<Box<[u8]>>),
     FileRead { name: Box<[u8]>, contents: FileRead },
+    FileWritten { task: u64, number: u64, written: Result<Box<[u8]>, Box<[u8]>> },
     Handshake(Option<Handshake>),
     Listening(Option<u16>),
     Returned(Returned),
@@ -69,6 +71,7 @@ pub enum Line {
     Visited(u32),
     Read,
     ReadFile(Box<[u8]>),
+    WriteFile { task: u64, number: u64, name: Box<[u8]>, bytes: Box<[u8]> },
     Browse(Box<[u8]>),
     Quit,
     Deadline(Option<Time>),
@@ -241,6 +244,7 @@ impl Line {
             | Self::SetUp
             | Self::Unlend
             | Self::Local
+            | Self::DownloadDirectory
             | Self::Box
             | Self::Read
             | Self::Start
@@ -306,6 +310,26 @@ impl Line {
                     FileRead::Unread => w.word(b"unread"),
                 }
             }
+            Self::WriteFile { task, number, name, bytes } => {
+                w.number(*task);
+                w.number(*number);
+                w.bytes(name);
+                w.bytes(bytes);
+            }
+            Self::FileWritten { task, number, written } => {
+                w.number(*task);
+                w.number(*number);
+                match written {
+                    Ok(path) => {
+                        w.word(b"done");
+                        w.bytes(path);
+                    }
+                    Err(why) => {
+                        w.word(b"failed");
+                        w.bytes(why);
+                    }
+                }
+            }
             Self::Deadline(deadline) => {
                 if let Some(time) = deadline {
                     w.number(time.as_nanos());
@@ -334,6 +358,7 @@ impl Line {
             Self::Screen { .. } => "screen",
             Self::Address(_) => "address",
             Self::Local => "local",
+            Self::DownloadDirectory => "download-directory",
             Self::Front => "front",
             Self::SetUp => "set-up",
             Self::BoxLog(_) => "box-log",
@@ -359,6 +384,8 @@ impl Line {
             Self::Note(_) => "note",
             Self::Read => "read",
             Self::ReadFile(_) => "read-file",
+            Self::WriteFile { .. } => "write-file",
+            Self::FileWritten { .. } => "file-written",
             Self::Stored { .. } => "stored",
             Self::Credential(_) => "credential",
             Self::Turn { .. } => "turn",
@@ -744,6 +771,7 @@ fn read(line: &[u8]) -> Result<Line, &'static str> {
             blue: u8::try_from(r.number()?).map_err(|_| "number overflow")?,
         }),
         b"local" => Line::Local,
+        b"download-directory" => Line::DownloadDirectory,
         b"front" => Line::Front,
         b"set-up" => Line::SetUp,
         b"box-log" => Line::BoxLog(r.bytes()?),
@@ -803,6 +831,19 @@ fn read(line: &[u8]) -> Result<Line, &'static str> {
         b"note" => Line::Note(r.note()?),
         b"read" => Line::Read,
         b"read-file" => Line::ReadFile(r.bytes()?),
+        b"write-file" => {
+            Line::WriteFile { task: r.number()?, number: r.number()?, name: r.bytes()?, bytes: r.bytes()? }
+        }
+        b"file-written" => {
+            let task = r.number()?;
+            let number = r.number()?;
+            let written = match r.word()? {
+                b"done" => Ok(r.bytes()?),
+                b"failed" => Err(r.bytes()?),
+                _ => return Err("unknown file write result"),
+            };
+            Line::FileWritten { task, number, written }
+        }
         b"address" => Line::Address(r.bytes()?),
         b"stored" => Line::Stored { key: r.bytes()?, bytes: r.bytes()? },
         b"credential" => Line::Credential(r.bytes()?),

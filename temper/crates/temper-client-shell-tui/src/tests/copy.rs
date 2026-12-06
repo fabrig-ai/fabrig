@@ -13,8 +13,12 @@ fn copy_host() -> (Host, u64) {
 }
 
 pub(super) fn composing_copy_host() -> Host {
+    composing_copy_with_files(&[])
+}
+
+pub(super) fn composing_copy_with_files(handed_files: &[f::HandedFileLine]) -> Host {
     let (mut host, watch) = copy_host_with_history(&[], close::offers(&[w::ActKind::Message]));
-    let answer = f::CopyAnswer { offer: None, ..copy(&[]) };
+    let answer = f::CopyAnswer { offer: None, handed_files: List::from_boxed(handed_files.into()), ..copy(&[]) };
     deliver_copy(&mut host, watch, &answer);
     host
 }

@@ -207,6 +207,7 @@ fn tui_fixture(frame: bool) -> Vec<u8> {
         boxed: false,
         address: temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
         local: false,
+        download_directory: false,
         front: frame,
         note: None,
         project: None,

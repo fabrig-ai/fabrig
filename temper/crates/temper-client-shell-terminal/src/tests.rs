@@ -45,6 +45,26 @@ fn origin_tab_points_keep_the_whole_address_for_the_terminal() {
 }
 
 #[test]
+fn a_download_save_routes_as_a_local_file_duty() {
+    const TASK: u64 = 12;
+    const FILE: u64 = 3;
+    const NAME: &[u8] = b"b.txt";
+    const BYTES: &[u8] = b"downloaded";
+    let down = route::down(client::Request::Save { task: TASK, number: FILE, name: NAME.into(), bytes: BYTES.into() });
+    let Down::Duty(route::Duty::Save { task, number, name, bytes }) = down else {
+        panic!("expected a save duty: {down:?}");
+    };
+    assert_eq!((task, number, name.as_ref(), bytes.as_ref()), (TASK, FILE, NAME, BYTES));
+}
+
+#[test]
+fn a_browser_file_picker_stays_unasked_at_the_terminal() {
+    use client::pages::chat::files::{COMPOSER_FILES, FILE_BYTES};
+    let down = route::down(client::Request::Pick { files: COMPOSER_FILES, bytes: FILE_BYTES });
+    assert!(matches!(down, Down::Notice(route::Notice::Unasked)), "{down:?}");
+}
+
+#[test]
 fn a_table_record_saved_then_kept_comes_back_the_same() {
     let limits = fixtures::link_limits();
     {

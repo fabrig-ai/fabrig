@@ -562,6 +562,10 @@ fn line_text(line: &Line) -> Box<[u8]> {
 fn duties_keep_the_seams_order_and_fields() {
     // Each native file duty in this fixture carries one record.
     const RECORDS: u32 = 1;
+    const TASK: u64 = 12;
+    const FILE: u64 = 3;
+    const NAME: &[u8] = b"b.txt";
+    const BYTES: &[u8] = b"downloaded";
     let mut saved = skein_lib::List::with_capacity(RECORDS);
     saved
         .push(jig_client::Record { key: b"key".as_slice().into(), bytes: b"value".as_slice().into() })
@@ -574,6 +578,7 @@ fn duties_keep_the_seams_order_and_fields() {
         stop: Some(crate::host::Stop::First),
         local: true,
         read: Some(b"/data/a.txt".as_slice().into()),
+        save: Some(crate::host::Save { task: TASK, number: FILE, name: NAME.into(), bytes: BYTES.into() }),
         note: Some(temper_client_tui::Note::SignedOut),
         asked: vec![
             Request::Exchange {
@@ -611,6 +616,7 @@ fn duties_keep_the_seams_order_and_fields() {
         Line::Visited(crate::host::tests::SECOND_PROJECT),
         Line::Read,
         Line::ReadFile(b"/data/a.txt".as_slice().into()),
+        Line::WriteFile { task: TASK, number: FILE, name: NAME.into(), bytes: BYTES.into() },
         Line::Browse(b"browse".as_slice().into()),
         Line::Listen,
         Line::Unlisten,
@@ -895,6 +901,23 @@ fn replay_detects_a_changed_visited_duty() {
     assert_eq!(changes, visits);
     let stale = replay_stale(&written(&records));
     assert_eq!((stale.recorded.as_ref(), stale.asked.as_ref()), (b"visited 2".as_slice(), b"visited 1".as_slice()));
+}
+
+#[test]
+fn replay_detects_an_unmatched_download_duty() {
+    const TASK: u64 = 12;
+    const FILE: u64 = 3;
+    const NAME: &[u8] = b"b.txt";
+    const BYTES: &[u8] = b"downloaded";
+    let mut walk = Walk::with(&Facts { download_directory: true, ..facts() });
+    let mut records = lines(&walk.save()).expect("recording");
+    let deadline = records.iter().position(|line| matches!(line, Line::Deadline(_))).expect("start deadline");
+    records.insert(deadline, Line::WriteFile { task: TASK, number: FILE, name: NAME.into(), bytes: BYTES.into() });
+    let stale = replay_stale(&written(&records));
+    assert_eq!(
+        (stale.recorded.as_ref(), stale.asked.as_ref()),
+        (br#"write-file 12 3 "b.txt" "downloaded""#.as_slice(), b"nothing".as_slice())
+    );
 }
 
 #[test]

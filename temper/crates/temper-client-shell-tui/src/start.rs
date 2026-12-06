@@ -449,6 +449,7 @@ fn start(
             attachment_root: skein_shell::open_root(Path::new("/"))
                 .ok()
                 .map(|root| AttachmentRoot { root, working: working.into() }),
+            download_directory: None,
             note,
             project,
             files: Some(files),

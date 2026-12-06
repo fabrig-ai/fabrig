@@ -109,6 +109,12 @@ pub enum Report {
     },
     /// The result of the composer's `read` duty.
     Read(Given),
+    /// The result of the download's `save` duty.
+    Written {
+        task: u64,
+        number: u64,
+        written: Result<Box<[u8]>, Box<[u8]>>,
+    },
     Handshake {
         failed: Option<tui::Handshake>,
     },
@@ -140,6 +146,15 @@ pub struct Lend {
     pub line: Box<[u8]>,
 }
 
+/// A checked download ready for the run to write.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Save {
+    pub task: u64,
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub bytes: Box<[u8]>,
+}
+
 #[expect(clippy::struct_excessive_bools, reason = "independent duties of the host seam")]
 #[derive(Default)]
 pub struct Duties {
@@ -151,6 +166,7 @@ pub struct Duties {
     pub local: bool,
     /// The attachment's path exactly as it was typed.
     pub read: Option<Box<[u8]>>,
+    pub save: Option<Save>,
     pub open: Option<Box<[u8]>>,
     pub listen: bool,
     pub unlisten: bool,
@@ -163,6 +179,8 @@ pub struct Duties {
 
 pub struct Settings {
     pub limits: Limits,
+    /// Whether the run has a download directory; only the run needs its path.
+    pub download_directory: bool,
 }
 
 #[expect(
@@ -211,6 +229,7 @@ pub struct Host {
     signing: Set<Token>,
     local: bool,
     reading: bool,
+    download_directory: bool,
     note: Option<Note>,
     project: Option<u32>,
     need: Option<Need>,
@@ -296,6 +315,7 @@ impl Host {
             signing: Set::with_capacity(temper_client_shell_terminal::limits::EXCHANGES),
             local: false,
             reading: false,
+            download_directory: settings.download_directory,
             note: None,
             project: None,
             need: None,
@@ -353,6 +373,7 @@ impl Host {
                 | Report::Handshake { .. }
                 | Report::Local { .. }
                 | Report::Read(_)
+                | Report::Written { .. }
                 | Report::Front(_)
                 | Report::Stage(_)
                 | Report::Lent { .. } => {}
@@ -378,6 +399,7 @@ impl Host {
                     self.step(Event::Files { files: List::from_boxed(Box::new([file])), more: 0 });
                 }
             }
+            Report::Written { task, number, written } => self.written(task, number, written),
             Report::Handshake { failed } => self.tell(Told::Handshake { failed }),
             Report::Front(line) => {
                 if let tui::BoxLine::Started { name } = &line {
@@ -2227,9 +2249,25 @@ impl Host {
                 Down::Duty(Duty::Copy { token }) => {
                     self.step(Event::Copied { token, written: root::copy::Written::Refused });
                 }
+                Down::Duty(Duty::Save { task, number, name, bytes }) => {
+                    if self.download_directory {
+                        assert!(duties.save.is_none(), "one download duty per report");
+                        duties.save = Some(Save { task, number, name, bytes });
+                    } else {
+                        self.written(task, number, Err(b"no download directory is set".as_slice().into()));
+                    }
+                }
                 Down::Duty(Duty::Show { address, .. }) => self.show(address),
             }
         }
+    }
+
+    fn written(&mut self, task: u64, number: u64, written: Result<Box<[u8]>, Box<[u8]>>) {
+        let saved = match written {
+            Ok(path) => root::Saved::Written { path },
+            Err(why) => root::Saved::Failed { why },
+        };
+        self.step(Event::Saved { task, number, saved });
     }
 
     fn keep_theme(&mut self, choice: ThemeChoice, duties: &mut Duties) {

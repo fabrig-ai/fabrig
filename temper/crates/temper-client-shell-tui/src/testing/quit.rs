@@ -19,7 +19,7 @@ impl Hosts {
     pub fn new(most: Size) -> Self {
         let (mut limits, words) = limits::checked_tui();
         limits.most = most;
-        Self { settings: Settings { limits }, words }
+        Self { settings: Settings { limits, download_directory: false }, words }
     }
 
     #[must_use]

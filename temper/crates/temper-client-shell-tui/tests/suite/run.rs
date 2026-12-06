@@ -145,6 +145,7 @@ impl World {
             Config::calm(),
             None,
             None,
+            None,
         )
     }
 
@@ -171,6 +172,7 @@ impl World {
         config: Config,
         files: Option<Machine>,
         deployment: Option<(u16, Vec<jig_client::Record>)>,
+        download_directory: Option<&[u8]>,
     ) -> Self {
         let (mut files, root) = if let Some(mut files) = files {
             let root = files.reopen_root(0);
@@ -212,6 +214,7 @@ impl World {
                 root: sim.root(pid, Handle::new(attachment_root.raw())),
                 working: b"/data".as_slice().into(),
             }),
+            download_directory: download_directory.map(Into::into),
             record: recording,
             front: spawn_root.map(|directory| temper_client_shell_tui::run::Front {
                 set_up: false,
@@ -305,6 +308,7 @@ impl World {
             false,
             Config::calm(),
             Some(files),
+            None,
             None,
         );
         world.wall = wall;
@@ -1531,6 +1535,7 @@ impl World {
             Config { buffer, ..Config::calm() },
             None,
             None,
+            None,
         );
         world.settle();
         world
@@ -1909,6 +1914,7 @@ fn at_deployment(files: Machine, port: u16, preferences: Vec<jig_client::Record>
         Config::calm(),
         Some(files),
         Some((port, preferences)),
+        None,
     )
 }
 
@@ -2187,13 +2193,13 @@ fn read_attachment(world: &mut World, path: &[u8]) {
     world.keys(&[b"/send ", path, b"\r"].concat());
 }
 
-fn attachment_records(world: &mut World) -> Vec<temper_client_shell_tui::journey::Line> {
+fn chat_file_records(world: &mut World) -> Vec<temper_client_shell_tui::journey::Line> {
     world.draining = true;
     world.keys(b"\x03");
-    assert!(world.run.is_empty(), "the attachment files are drained");
+    assert!(world.run.is_empty(), "the chat file effects are drained");
     world.sim.assert_no_open_fds(world.pid);
     assert_eq!(world.files.open_handles(), 0);
-    replay(&world.recording_file().expect("attachment recording").0)
+    replay(&world.recording_file().expect("chat file recording").0)
 }
 
 fn file_records(lines: &[temper_client_shell_tui::journey::Line]) -> Vec<&temper_client_shell_tui::journey::Line> {
@@ -2207,7 +2213,7 @@ fn attachment_reads_whole_at_the_bound_and_replays() {
     let bytes = vec![b'x'; skein_lib::usize_of(ATTACHMENT_BYTES)];
     let mut world = attachment_world(&bytes);
     read_attachment(&mut world, ATTACHMENT_PATH);
-    let lines = attachment_records(&mut world);
+    let lines = chat_file_records(&mut world);
     assert!(
         file_records(&lines)
             == [
@@ -2224,7 +2230,7 @@ fn an_attachment_read_reports_the_size_past_the_bound() {
     let size = ATTACHMENT_BYTES + 1;
     let mut world = attachment_world(&vec![b'x'; skein_lib::usize_of(size)]);
     read_attachment(&mut world, ATTACHMENT_NAME);
-    let lines = attachment_records(&mut world);
+    let lines = chat_file_records(&mut world);
     assert!(
         file_records(&lines)
             == [
@@ -2246,8 +2252,114 @@ fn attachment_reads_report_paths_without_regular_files_as_unread() {
         expected.push(Line::ReadFile(path.into()));
         expected.push(Line::FileRead { name: name.into(), contents: FileRead::Unread });
     }
-    let lines = attachment_records(&mut world);
+    let lines = chat_file_records(&mut world);
     assert!(file_records(&lines) == expected.iter().collect::<Vec<_>>());
+}
+
+const DOWNLOAD_DIRECTORY: &[u8] = b"/data/downloads";
+const RUN_DOWNLOAD_DIRECTORY: &[u8] = b"data/downloads";
+const DOWNLOAD_NAME: &[u8] = b"b.txt";
+const DOWNLOAD_PATH: &[u8] = b"/data/downloads/b.txt";
+const RUN_DOWNLOAD_PATH: &[u8] = b"data/downloads/b.txt";
+const DOWNLOAD_BYTES: &[u8] = b"downloaded";
+const FORMER_BYTES: &[u8] = b"already here";
+const DOWNLOAD_TASK: u64 = 12;
+const DOWNLOAD_FILE: u64 = 3;
+
+fn download_world(existing: Option<&[u8]>) -> World {
+    let mut world = World::front_configured(
+        false,
+        false,
+        false,
+        Outcome::Success,
+        Recording::Root,
+        Some(Scheme::Dark),
+        None,
+        false,
+        None,
+        false,
+        Config::calm(),
+        None,
+        None,
+        Some(DOWNLOAD_DIRECTORY),
+    );
+    let root = world.files.reopen_root(0);
+    world.files.make_directory(root, b"data", 0o700).expect("data directory");
+    let data = world.files.open(root, b"data", How::Directory).expect("open data directory");
+    world.files.make_directory(data, b"downloads", 0o700).expect("download directory");
+    world.files.close(data);
+    if let Some(bytes) = existing {
+        put_attachment_fixture(&mut world.files, root, RUN_DOWNLOAD_PATH, bytes);
+    }
+    world.files.close(root);
+    world.settle();
+    world
+}
+
+fn save_download(world: &mut World, name: &[u8]) {
+    temper_client_shell_tui::testing::save(
+        &mut world.run,
+        temper_client_shell_tui::host::Save {
+            task: DOWNLOAD_TASK,
+            number: DOWNLOAD_FILE,
+            name: name.into(),
+            bytes: DOWNLOAD_BYTES.into(),
+        },
+    );
+    world.settle();
+}
+
+type WriteResult = Result<Box<[u8]>, Box<[u8]>>;
+
+fn written_records(world: &mut World) -> Vec<WriteResult> {
+    use temper_client_shell_tui::journey::Line;
+    chat_file_records(world)
+        .into_iter()
+        .filter_map(|line| {
+            if let Line::FileWritten { task: DOWNLOAD_TASK, number: DOWNLOAD_FILE, written } = line {
+                Some(written)
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn a_save_writes_a_new_file_and_reports_its_path() {
+    let mut world = download_world(None);
+    save_download(&mut world, DOWNLOAD_NAME);
+    assert_eq!(written_records(&mut world), [Ok(DOWNLOAD_PATH.into())]);
+    assert_eq!(world.file(RUN_DOWNLOAD_PATH).map(|(bytes, _)| bytes), Some(DOWNLOAD_BYTES.to_vec()));
+}
+
+#[test]
+fn a_save_reports_a_taken_name_without_replacing_it() {
+    let mut world = download_world(Some(FORMER_BYTES));
+    save_download(&mut world, DOWNLOAD_NAME);
+    assert_eq!(written_records(&mut world), [Err(b"a file with that name already exists".as_slice().into())]);
+    assert_eq!(world.file(RUN_DOWNLOAD_PATH).map(|(bytes, _)| bytes), Some(FORMER_BYTES.to_vec()));
+}
+
+#[test]
+fn a_name_that_is_not_one_part_writes_nothing() {
+    // One entry is enough to detect an unexpected file, with room for any name.
+    const ONE_ENTRY: u32 = 1;
+    const NAME_ROOM: u32 = 256;
+    let mut world = download_world(None);
+    let mut expected = Vec::new();
+    for name in [b"..".as_slice(), b".", b"", b"../b.txt", b"a\0.txt"] {
+        save_download(&mut world, name);
+        expected.push(Err(b"download name must be one path part".as_slice().into()));
+    }
+    assert_eq!(written_records(&mut world), expected);
+    let root = world.files.reopen_root(0);
+    let directory = world.files.open(root, RUN_DOWNLOAD_DIRECTORY, How::Directory).expect("download directory");
+    let entries = world.files.list(directory, ONE_ENTRY, NAME_ROOM).expect("list download directory");
+    world.files.close(directory);
+    world.files.close(root);
+    assert_eq!(entries, []);
+    assert!(world.file(b"data/b.txt").is_none());
 }
 
 #[test]
@@ -2701,6 +2813,7 @@ fn a_same_origin_front_opens_its_directory_once() {
         Config::calm(),
         Some(files),
         Some((8367, Vec::new())),
+        None,
     );
     world.settle();
     assert_eq!(world.run.signed_in().map(Origin::print).as_deref(), Some(HANDED_ADDRESS));

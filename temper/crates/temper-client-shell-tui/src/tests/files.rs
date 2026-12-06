@@ -1,5 +1,6 @@
-//! Giving and sending a chat's files (temper/docs/design/client/tui/host.md, 1).
+//! Giving, sending and saving a chat's files (temper/docs/design/client/tui/host.md, 1).
 use super::{copy, copy_start, *};
+use crate::host::Save;
 use root::pages::chat::files::{AttachmentNotice, FILE_BYTES};
 use skein_lib::Token;
 use temper_client_protocol_wire::v1 as f;
@@ -110,4 +111,71 @@ fn a_second_send_path_while_reading_does_nothing() {
 #[test]
 fn empty_enter_without_attachments_sends_nothing() {
     empty(&enter(&mut copy::composing_copy_host()));
+}
+
+const SAVED_PATH: &[u8] = b"/data/a.txt";
+const WRITE_ERROR: &[u8] = b"the write failed";
+
+fn download_answer(directory: bool) -> (Host, Duties) {
+    let sha256 = skein_lib::sha256::digest(CONTENTS);
+    let file = f::HandedFileLine { number: FILE, name: NAME.into(), size: SIZE, sha256, run: 1, at: 0 };
+    let mut host = copy::composing_copy_with_files(&[file]);
+    host.download_directory = directory;
+    host.act(Act::Download { number: FILE });
+    let duties = host.report(Report::Due);
+    let reads = follow::forge_reads(&duties);
+    let [(slot, f::Read::HandedFile(_))] = reads.as_slice() else { panic!("one handed file read") };
+    let answer = f::HandedFileAnswer {
+        result: f::HandedFileResult::Piece(f::HandedFilePiece {
+            name: NAME.into(),
+            size: SIZE,
+            sha256,
+            from: 0,
+            bytes: CONTENTS.into(),
+        }),
+    };
+    let envelope = w::ReadAnswer::Value(w::Owned {
+        owner: w::Owner::Family(w::Family { number: temper_client_protocol_wire::FORGE }),
+        version: temper_client_protocol_wire::CLIENT_VERSION,
+        record: answer.encode(&f::CEILINGS).expect("handed file answer"),
+    });
+    let duties = reply_slot(&mut host, *slot, envelope.encode(&w::CEILINGS).expect("read answer"));
+    (host, duties)
+}
+
+fn download_notice(host: &Host) -> Option<&root::pages::chat::files::DownloadNotice> {
+    host.root.pages().chat().expect("copy chat").download_notice()
+}
+
+#[test]
+fn a_checked_download_becomes_a_save_duty() {
+    let (_, duties) = download_answer(true);
+    assert_eq!(duties.save, Some(Save { task: copy::CHAT, number: FILE, name: NAME.into(), bytes: CONTENTS.into() }));
+}
+
+#[test]
+fn written_reports_reach_the_chat_as_saved_notices() {
+    use root::{Saved, pages::chat::files::DownloadNotice};
+    for (written, saved) in [
+        (Ok(SAVED_PATH.into()), Saved::Written { path: SAVED_PATH.into() }),
+        (Err(WRITE_ERROR.into()), Saved::Failed { why: WRITE_ERROR.into() }),
+    ] {
+        let (mut host, _) = download_answer(true);
+        host.report(Report::Written { task: copy::CHAT, number: FILE, written });
+        assert_eq!(download_notice(&host), Some(&DownloadNotice::Saved { name: NAME.into(), saved }));
+    }
+}
+
+#[test]
+fn without_a_download_directory_the_host_fails_the_save() {
+    use root::{Saved, pages::chat::files::DownloadNotice};
+    let (host, duties) = download_answer(false);
+    assert_eq!(duties.save, None);
+    assert_eq!(
+        download_notice(&host),
+        Some(&DownloadNotice::Saved {
+            name: NAME.into(),
+            saved: Saved::Failed { why: b"no download directory is set".as_slice().into() },
+        })
+    );
 }

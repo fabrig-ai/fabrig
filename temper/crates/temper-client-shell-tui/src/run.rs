@@ -71,6 +71,8 @@ pub struct Settings {
     pub boxed: bool,
     pub link_file: Option<Box<[u8]>>,
     pub attachment_root: Option<AttachmentRoot>,
+    /// A download directory in the filesystem of `attachment_root`, relative to its working directory or absolute.
+    pub download_directory: Option<Box<[u8]>>,
     pub note: Option<Note>,
     pub project: Option<u32>,
     pub files: Option<Fd>,
@@ -81,6 +83,14 @@ pub struct Settings {
     pub record: Option<Fd>,
     /// How to fetch and start the box.
     pub front: Option<Front>,
+}
+
+impl Settings {
+    fn host(&self, seed: u64) -> host::Host {
+        let settings =
+            host::Settings { limits: self.limits.clone(), download_directory: self.download_directory.is_some() };
+        host::Host::new(&settings, seed, Time::ZERO, Wall::EPOCH)
+    }
 }
 
 /// The captured box start (temper/docs/design/client/tui/box.md).
@@ -189,7 +199,7 @@ impl Run {
         output: Fd,
         signals: Fd,
     ) -> Result<Run, Fd> {
-        let host = host::Host::new(&host::Settings { limits: settings.limits.clone() }, seed, Time::ZERO, Wall::EPOCH);
+        let host = settings.host(seed);
         let terminal_settings = limits::terminal(&settings.limits, settings.depth, settings.scheme.is_some());
         let mut shell = jig_client_shell_native::Shell::new(jig_client_shell_native::Settings {
             mapping: jig_client_protocol_http::Mapping::with_page(b"/jig", temper_client_domain::sign_in::LINK_PAGE)
@@ -274,7 +284,7 @@ impl Run {
             held: Queue::uncapped(),
             link_file: settings.link_file,
             local: LocalFile::new(root, user),
-            attachment: attachment::Attachment::new(settings.attachment_root),
+            attachment: attachment::Attachment::new(settings.attachment_root, settings.download_directory, seed),
             note: settings.note,
             project: settings.project,
             preferences: settings.preferences,
@@ -621,7 +631,10 @@ impl Run {
             self.close();
         }
         if let Some(path) = duties.read {
-            self.attachment.begin(self.env.now, path);
+            self.attachment.read(path);
+        }
+        if let Some(save) = duties.save {
+            self.attachment.save(save);
         }
         if duties.local {
             if !self.front_ready() {
@@ -712,6 +725,7 @@ impl Run {
                 site: start.site.clone(),
                 note: start.note,
                 project: start.project,
+                download_directory: self.attachment.download_directory(),
                 kept: start.kept.clone(),
                 credential: start.credential.clone(),
             });
@@ -790,8 +804,8 @@ impl Run {
                 self.report(host::Report::Local { link });
                 reported = true;
             }
-            if let Some(file) = self.attachment.result() {
-                self.report(host::Report::Read(file));
+            if let Some(report) = self.attachment.result() {
+                self.report(report);
                 reported = true;
             }
             if let Some(opened) = self.opened.take() {
@@ -982,7 +996,7 @@ impl Host for Run {
         self.loopback.fire(now, wall);
         self.reports();
         if let Some(recording) = &mut self.recording {
-            if self.closing && self.shell.is_empty() && self.attachment.read_done() && !recording.closing {
+            if self.closing && self.shell.is_empty() && self.attachment.effects_done() && !recording.closing {
                 recording.save.pending = recording.recorder.as_ref().map(|recorder| recorder.save(&mut self.host));
                 recording.closing = true;
                 recording.save.closing = true;
@@ -1539,6 +1553,15 @@ impl LocalFile {
             && self.io.takes()
             && self.pending.is_none()
             && self.submissions.is_empty()
+    }
+}
+
+pub(crate) mod testing {
+    use super::{Run, host};
+
+    /// Give the simulated run a save duty without adding a terminal gesture.
+    pub fn save(run: &mut Run, save: host::Save) {
+        run.attachment.save(save);
     }
 }
 

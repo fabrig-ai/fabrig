@@ -20,6 +20,7 @@ pub(crate) fn run_settings(engine: jig_client_shell_native::Engine, address: Ori
         boxed: false,
         link_file: None,
         attachment_root: None,
+        download_directory: None,
         note: None,
         project: None,
         files: None,

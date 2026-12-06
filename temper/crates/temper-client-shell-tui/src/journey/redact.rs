@@ -100,6 +100,8 @@ pub fn fields_mut(line: &mut Line) -> Vec<(&mut Box<[u8]>, Framing)> {
             FileRead::Whole(bytes) => vec![(name, Text), (bytes, Text)],
             FileRead::Past(_) | FileRead::Unread => vec![(name, Text)],
         },
+        Line::WriteFile { name, bytes, .. } => vec![(name, Text), (bytes, Text)],
+        Line::FileWritten { written: Ok(path) | Err(path), .. } => vec![(path, Text)],
         Line::ReadFile(bytes)
         | Line::Lend { name: bytes, .. }
         | Line::BoxLog(bytes)
@@ -115,6 +117,7 @@ pub fn fields_mut(line: &mut Line) -> Vec<(&mut Box<[u8]>, Framing)> {
         | Line::Front
         | Line::SetUp
         | Line::Local
+        | Line::DownloadDirectory
         | Line::Noted(_)
         | Line::Project(_)
         | Line::Visited(_)
@@ -208,6 +211,8 @@ pub fn originals(lines: &[Line], given: &[Box<[u8]>]) -> Originals {
             }
             Line::Found(None)
             | Line::FileRead { .. }
+            | Line::WriteFile { .. }
+            | Line::FileWritten { .. }
             | Line::ReadFile(_)
             | Line::Journey { .. }
             | Line::Front
@@ -216,6 +221,7 @@ pub fn originals(lines: &[Line], given: &[Box<[u8]>]) -> Originals {
             | Line::BoxLog(_)
             | Line::Site(_)
             | Line::Local
+            | Line::DownloadDirectory
             | Line::Noted(_)
             | Line::Project(_)
             | Line::Visited(_)

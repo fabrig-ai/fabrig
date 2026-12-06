@@ -67,7 +67,7 @@ fn settings() -> Settings {
     let mut limits = limits::tui();
     // The largest frames in these fixtures are the 120 by 40 launchpad open checks.
     limits.most = Size { columns: 120, rows: 40 };
-    Settings { limits }
+    Settings { limits, download_directory: false }
 }
 
 fn host() -> Host {
@@ -157,6 +157,7 @@ fn empty(duties: &Duties) {
     assert!(duties.note.is_none());
     assert!(!duties.local);
     assert!(duties.read.is_none());
+    assert!(duties.save.is_none());
     assert!(duties.address.is_none());
     assert!(duties.visited.is_none());
     assert!(duties.open.is_none());
@@ -284,6 +285,7 @@ fn box_stages_in_a_live_or_replayed_turn_use_its_wall() {
     use crate::journey::{Facts, Recorder, Replay};
     use temper_client_tui::BoxStage;
     let facts = Facts {
+        download_directory: false,
         seed: 7,
         now: Time::ZERO,
         wall: Wall::EPOCH,
@@ -340,6 +342,7 @@ fn box_stages_in_a_live_or_replayed_turn_use_its_wall() {
 fn control_t_records_the_frame_before_calls_are_shown() {
     use crate::journey::{Facts, Line, Recorder, lines, prove};
     let facts = Facts {
+        download_directory: false,
         seed: 7,
         now: Time::ZERO,
         wall: Wall::EPOCH,
@@ -539,7 +542,7 @@ fn the_tui_layout_uses_the_frames_width_limit() {
 fn the_shipped_limits_are_valid() {
     let limits = limits::tui();
     assert!(limits::valid(&limits));
-    let _ = Host::new(&Settings { limits: limits.clone() }, 7, Time::ZERO, Wall::EPOCH);
+    let _ = Host::new(&Settings { limits: limits.clone(), download_directory: false }, 7, Time::ZERO, Wall::EPOCH);
     let mut too_small = limits;
     too_small.view.nodes = 0;
     assert!(!limits::valid(&too_small));
@@ -1622,7 +1625,8 @@ fn signed_host_pending(
     )
     .unwrap();
     let words = temper_client_tui::words::Words::english(shared, &native.client).unwrap();
-    let mut host = Host::with_checked_words(&Settings { limits }, words, 7, Time::ZERO, Wall::EPOCH);
+    let mut host =
+        Host::with_checked_words(&Settings { limits, download_directory: false }, words, 7, Time::ZERO, Wall::EPOCH);
     start_at(
         &mut host,
         Some(Secret::new(Box::new([7; 40]))),
