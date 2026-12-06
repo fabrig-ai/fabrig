@@ -19,9 +19,7 @@ mod gallery;
 
 #[test]
 fn hears_lines_round_trip_each_forge_topic() {
-    use skein_forge::api::Repository;
-    use temper_engine_domain_forge_vocabulary::Topic;
-    use temper_protocol_ways::{read_hears, write_hears};
+    use temper_protocol_ways::{HeardKind, read_hears, write_hears};
 
     let lines = b"Hears: landings acme/vsr main src/ include/\n\
                   Hears: ci acme/vsr 0100000000000000000000000000000000000000000000000000000000000000\n\
@@ -30,14 +28,13 @@ fn hears_lines_round_trip_each_forge_topic() {
     let read = read_hears(lines);
     assert!(read.fault.is_none());
     assert_eq!(write_hears(&read.topics).as_ref(), lines);
-    let repository = Repository { forge: 0, repository: 0 };
     let mut head = [0; 32];
     head[0] = 1;
     let expected = [
-        Topic::Landings { repository, branch: b"main".as_slice().into() },
-        Topic::Ci { repository, head },
-        Topic::Pull { repository, number: 19 },
-        Topic::Participation { repository, number: 20 },
+        HeardKind::Landings { branch: b"main".as_slice().into() },
+        HeardKind::Ci { head },
+        HeardKind::Pull { number: 19 },
+        HeardKind::Participation { number: 20 },
     ];
     assert_eq!(read.topics.len(), expected.len());
     let wanted_paths = [Box::from(b"src/".as_slice()), Box::from(b"include/".as_slice())];

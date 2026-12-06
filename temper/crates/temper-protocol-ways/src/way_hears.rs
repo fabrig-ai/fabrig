@@ -1,25 +1,31 @@
 //! A standing role's named topics (temper/docs/design/domain/forge/topics.md, 1.4).
 
 use alloc::boxed::Box;
-use skein_forge::api::Repository;
 use skein_lib::{List, Overflow, Writer, bytes};
-use temper_engine_domain_forge_vocabulary::Topic;
 
 pub const HEARS_LIMIT: u32 = 4;
 const LABEL: &[u8] = b"Hears:";
 const PREFIX: &[u8] = b"Hears: ";
 const FORM: &[u8] = b"`Hears:` needs landings REPOSITORY BRANCH [PATH]..., ci REPOSITORY HEAD, pull REPOSITORY NUMBER, or participation REPOSITORY NUMBER";
 const EXCESS: &[u8] = b"at most four `Hears:` lines";
-const UNRESOLVED: Repository = Repository { forge: 0, repository: 0 };
 
 /// The same topic and paths as an agent subscription, with the adoption still named.
 /// Keep its valid spelling for the writer (e.g. a 64-digit head with a zero tail).
 #[derive(Debug)]
 pub struct HeardTopic {
     repository: Box<[u8]>,
-    topic: Topic,
+    topic: HeardKind,
     paths: Box<[Box<[u8]>]>,
     spelling: Box<[u8]>,
+}
+
+/// A named topic before the engine resolves its repository.
+#[derive(Debug, PartialEq, Eq)]
+pub enum HeardKind {
+    Landings { branch: Box<[u8]> },
+    Ci { head: [u8; 32] },
+    Pull { number: u64 },
+    Participation { number: u64 },
 }
 
 impl HeardTopic {
@@ -29,7 +35,7 @@ impl HeardTopic {
     }
 
     #[must_use]
-    pub fn into_topic(self) -> (Topic, Box<[Box<[u8]>]>) {
+    pub fn into_topic(self) -> (HeardKind, Box<[Box<[u8]>]>) {
         (self.topic, self.paths)
     }
 }
@@ -119,19 +125,17 @@ pub fn read_heard_topic(raw: &[u8]) -> Result<HeardTopic, &'static [u8]> {
                 }
                 rest = next;
             }
-            Topic::Landings { repository: UNRESOLVED, branch: Box::from(argument) }
+            HeardKind::Landings { branch: Box::from(argument) }
         }
-        b"ci" => Topic::Ci { repository: UNRESOLVED, head: read_head(argument).ok_or(FORM)? },
-        b"pull" => Topic::Pull { repository: UNRESOLVED, number: bytes::decimal(argument).ok_or(FORM)? },
-        b"participation" => {
-            Topic::Participation { repository: UNRESOLVED, number: bytes::decimal(argument).ok_or(FORM)? }
-        }
+        b"ci" => HeardKind::Ci { head: read_head(argument).ok_or(FORM)? },
+        b"pull" => HeardKind::Pull { number: bytes::decimal(argument).ok_or(FORM)? },
+        b"participation" => HeardKind::Participation { number: bytes::decimal(argument).ok_or(FORM)? },
         _ => return Err(FORM),
     };
     Ok(HeardTopic { repository: Box::from(repository), topic, paths: paths.into_boxed(), spelling: Box::from(raw) })
 }
 
-fn read_head(raw: &[u8]) -> Option<skein_forge::api::Commit> {
+fn read_head(raw: &[u8]) -> Option<[u8; 32]> {
     if raw.len() != 40 && raw.len() != 64 {
         return None;
     }

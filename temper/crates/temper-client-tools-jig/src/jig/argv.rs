@@ -876,9 +876,8 @@ pub fn cadence(text: &[u8]) -> Option<jig_client::contract::Cadence> {
     let span = text.get(slash.checked_add(1)?..)?;
     let anchor = deadline(time)?;
     let period = value::duration(span, true)?;
-    jig_domain_contract::ops::Cadence { anchor, period }
-        .valid()
-        .then_some(jig_client::contract::Cadence { anchor, period })
+    let cadence = jig_client::contract::Cadence { anchor, period };
+    cadence.valid().then_some(cadence)
 }
 
 /// UTC Gregorian date to the minute, representable by Wall's nanoseconds.

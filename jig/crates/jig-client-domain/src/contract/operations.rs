@@ -92,6 +92,14 @@ pub struct Cadence {
     pub period: Duration,
 }
 
+impl Cadence {
+    /// Whether the period is within the inclusive range of one hour to 366 days.
+    #[must_use]
+    pub fn valid(self) -> bool {
+        self.period >= Duration::from_secs(3_600) && self.period <= Duration::from_secs(31_622_400)
+    }
+}
+
 /// A batch member, including grants named after it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct NewTask {

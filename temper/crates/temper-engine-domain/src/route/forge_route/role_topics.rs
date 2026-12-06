@@ -1,7 +1,7 @@
 //! Reconcile a standing role's named topics at run handoff
 //! (temper/docs/design/domain/forge/topics.md, 1.4).
 
-use super::{numbered_topic, set_topic_repository, subscription_problem, topic_exchange, watch_names};
+use super::{numbered_topic, subscription_problem, topic_exchange, watch_names};
 use crate::route::{application, forge_event, route_engine_requests};
 use crate::{Decision, Domain, Limits};
 use alloc::boxed::Box;
@@ -15,7 +15,7 @@ use jig_domain_core::{
 use skein_lib::{Env, List, Queue};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_procedures::change::named_repository;
-use temper_protocol_ways::{HEARS_LIMIT, read_hears};
+use temper_protocol_ways::{HEARS_LIMIT, HeardKind, read_hears};
 
 struct Desired {
     topic: forge::Topic,
@@ -41,8 +41,14 @@ pub(in crate::route) fn reconcile(
     let mut desired = List::with_capacity(HEARS_LIMIT);
     for line in read_hears(&context.spec.words).topics {
         let Ok(adopted) = named_repository(&domain.forge, context.project, Some(line.repository())) else { continue };
-        let (mut topic, paths) = line.into_topic();
-        set_topic_repository(&mut topic, adopted.provider);
+        let (kind, paths) = line.into_topic();
+        let repository = adopted.provider;
+        let topic = match kind {
+            HeardKind::Landings { branch } => forge::Topic::Landings { repository, branch },
+            HeardKind::Ci { head } => forge::Topic::Ci { repository, head },
+            HeardKind::Pull { number } => forge::Topic::Pull { repository, number },
+            HeardKind::Participation { number } => forge::Topic::Participation { repository, number },
+        };
         assert!(desired.push(Desired { topic, paths }).is_ok(), "bounded Hears lines");
     }
     for (number, topic) in domain.forge.named_topics(task) {

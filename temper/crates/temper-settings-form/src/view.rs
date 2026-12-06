@@ -1,9 +1,9 @@
 //! Neutral whole settings values and the four settings read views.
 use alloc::boxed::Box;
-pub use jig_domain_contract::ops::Cadence;
+pub use jig_client_domain::contract::Cadence;
 use skein_lib::{Duration, List, Wall};
 pub const AUTHORITY_MODELS: u32 = 64;
-/// Mirrors jig-domain-people's settings numbers without a client-domain dependency.
+/// Mirrors jig-domain-people's settings numbers.
 pub const NUMBERS: u32 = 64;
 /// The stock's last number; higher numbers through `NUMBERS` are a deployment's own.
 pub const STOCK_NUMBERS: u32 = 32;

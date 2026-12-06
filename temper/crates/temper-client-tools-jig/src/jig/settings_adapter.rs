@@ -1239,10 +1239,7 @@ pub fn client_task_flags(v: n::TaskFlags) -> c::TaskFlags {
 }
 pub fn form_template(v: &c::Template) -> n::Template {
     n::Template {
-        cadence: match v.cadence {
-            Some(cadence) => Some(n::Cadence { anchor: cadence.anchor, period: cadence.period }),
-            None => None,
-        },
+        cadence: v.cadence,
         name: v.name.clone(),
         resources: {
             let mut out = List::with_capacity(v.resources.len());
@@ -1267,10 +1264,7 @@ pub fn form_template(v: &c::Template) -> n::Template {
 }
 pub fn client_template(v: &n::Template) -> c::Template {
     c::Template {
-        cadence: match v.cadence {
-            Some(cadence) => Some(c::Cadence { anchor: cadence.anchor, period: cadence.period }),
-            None => None,
-        },
+        cadence: v.cadence,
         name: v.name.clone(),
         resources: {
             let mut out = List::with_capacity(v.resources.len());

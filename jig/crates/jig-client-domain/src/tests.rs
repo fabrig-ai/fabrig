@@ -8,6 +8,28 @@ mod text;
 mod versions;
 mod watches;
 
+// The inclusive bounds in domain/tasks/cadence.md, 2.
+const CADENCE_MIN: u64 = 3_600_000_000_000;
+const CADENCE_MAX: u64 = 31_622_400_000_000_000;
+
+fn cadence(period: u64) -> crate::contract::Cadence {
+    crate::contract::Cadence { anchor: skein_lib::Wall::from_nanos(0), period: skein_lib::Duration::from_nanos(period) }
+}
+
+#[test]
+fn cadence_accepts_both_period_bounds() {
+    for period in [CADENCE_MIN, CADENCE_MAX] {
+        assert!(cadence(period).valid(), "{period} ns");
+    }
+}
+
+#[test]
+fn cadence_refuses_periods_one_nanosecond_outside_its_bounds() {
+    for period in [CADENCE_MIN - 1, CADENCE_MAX + 1] {
+        assert!(!cadence(period).valid(), "{period} ns");
+    }
+}
+
 /// Each compact phase selects its task query class (jig/docs/design/client/domain/testing.md, 4).
 #[test]
 fn every_task_phase_has_its_query_class() {
