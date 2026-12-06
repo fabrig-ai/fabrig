@@ -249,6 +249,9 @@ pub(in crate::pages) fn toggle(
 }
 
 fn visible_project(pages: &Pages) -> Option<u32> {
+    if let Address::Work { project } = pages.address {
+        return Some(project);
+    }
     if let Address::Home { project } = pages.address {
         let home = pages.home.as_ref()?;
         if !home.launchpad && home.mode() == super::super::home::Mode::Dashboard {

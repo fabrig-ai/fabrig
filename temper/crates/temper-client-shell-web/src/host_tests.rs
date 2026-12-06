@@ -880,9 +880,11 @@ fn named_me(host: &mut Host, name: &[u8]) {
 fn named_starts_replace_with_the_resolved_page_or_the_roots_home() {
     let goals = Address::Goals { project: 1, filter: root::GoalsFilter::All };
     let home = Address::Home { project: 1 };
+    let work = Address::Work { project: 1 };
     for (start, name, address, canonical) in [
         (b"/Fabrig/goals".as_slice(), b"fabrig".as_slice(), &goals, b"/fabrig/goals".as_slice()),
         (b"/nobody", b"fabrig", &home, b"/fabrig"),
+        (b"/Fabrig/work?show=drafts", b"fabrig", &work, b"/fabrig/work"),
         (b"/fabrig/work", b"renamed", &home, b"/renamed"),
         (b"/projects/1", b"fabrig", &home, b"/fabrig"),
     ] {
@@ -935,12 +937,9 @@ fn named_home_entries_replace_the_path_before_status_and_keep_their_choice() {
     let address = Address::Home { project: PROJECT };
     let me = temper_client_view_kit::fixture_me(b"fabrig");
     let href = root::address::print_dashboard(PROJECT, Some(&me)).expect("member's Dashboard href");
-    for (path, mode) in [
-        (b"/Fabrig/work?show=drafts".as_slice(), Mode::Dashboard),
-        (href.as_ref(), Mode::Dashboard),
-        (b"/Fabrig", Mode::Brief),
-        (b"/nonmember?view=dashboard", Mode::Brief),
-    ] {
+    for (path, mode) in
+        [(href.as_ref(), Mode::Dashboard), (b"/Fabrig", Mode::Brief), (b"/nonmember?view=dashboard", Mode::Brief)]
+    {
         let mut host = named_start(path);
         assert_eq!(host.report(Report::Start).show, None, "no path before me");
         named_me(&mut host, b"fabrig");
@@ -1091,6 +1090,7 @@ fn signed_out_needs_links_return_to_the_same_scope_and_card() {
 fn renaming_replaces_the_address_and_resolves_links_in_the_next_view() {
     for (path, renamed) in [
         (b"/fabrig/goals".as_slice(), b"/renamed/goals".as_slice()),
+        (b"/fabrig/work", b"/renamed/work"),
         (b"/fabrig/needs/42?at=question-8", b"/renamed/needs/42?at=question-8"),
     ] {
         check_renamed_path(path, renamed);
@@ -1423,5 +1423,29 @@ fn an_old_root_filter_replaces_at_once_but_a_needs_filter_stays() {
             host.root.pages().inbox().unwrap().filter.goal,
             if path.starts_with(b"/?") { Some(9) } else { None }
         );
+    }
+}
+
+#[test]
+fn dashboard_work_link_pushes_work_and_both_entries_restore_on_back() {
+    const PROJECT: u32 = 1;
+    const HOME: &[u8] = b"/fabrig";
+    const WORK: &[u8] = b"/fabrig/work";
+    let mut host = named_start(b"/fabrig?view=dashboard");
+    named_me(&mut host, b"fabrig");
+    let watch = named_status_watch(&host, PROJECT);
+    deliver_named_status(&mut host, watch, PROJECT);
+    assert_eq!(host.report(Report::Start).show, Some((HOME.into(), true)));
+    build(&mut host);
+    let tile = node(&host, Role::Link, b"Work");
+    assert_eq!(host.href(tile).as_deref(), Some(WORK));
+    host.act(tile, Act::Press);
+    assert_eq!(host.report(Report::Start).show, Some((WORK.into(), false)));
+    assert_eq!(host.root.pages().address(), &Address::Work { project: PROJECT });
+    for (path, address) in [(HOME, Address::Home { project: PROJECT }), (WORK, Address::Work { project: PROJECT })] {
+        let returned = host.report(Report::Place { path: path.into() });
+        assert_eq!(returned.show, None);
+        assert_eq!(returned.viewport, Some(Viewport::Restore));
+        assert_eq!(host.root.pages().address(), &address);
     }
 }

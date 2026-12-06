@@ -1,5 +1,10 @@
 //! The complete live way-root list and its folded rows (temper/docs/design/client/pages/work.md, 1).
-use super::{Progress, is_piece, state::WorkState};
+use super::{
+    Progress,
+    history::{self, History},
+    is_piece,
+    state::WorkState,
+};
 use crate::pages::{Limits, Request, Root, attention, changes, handle, live_tasks::LiveList, project_ways, unwatch};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
@@ -14,39 +19,82 @@ pub(in crate::pages) struct Roots {
     handle: Handle,
     pub(in crate::pages) list: LiveList,
     parts: Map<u64, w::WorkPart>,
+    ended: Option<history::Read>,
+}
+
+/// The same project work-roots group on the live watch and ended read.
+pub(super) fn query(project: u32) -> c::TaskQuery {
+    c::TaskQuery {
+        project: Some(project),
+        requester: None,
+        root: None,
+        parent: None,
+        label: None,
+        phase: None,
+        executor: None,
+        tracked: None,
+        work_roots: true,
+        order: c::QueryOrder::Number,
+        parts: List::uncapped(),
+    }
 }
 
 impl Roots {
     pub(in crate::pages) fn open(project: u32, limits: &Limits, next: &mut u64, out: &mut Queue<Request>) -> Self {
         let handle = handle(next);
-        let query = c::TaskQuery {
-            project: Some(project),
-            requester: None,
-            root: None,
-            parent: None,
-            label: None,
-            phase: None,
-            executor: None,
-            tracked: None,
-            work_roots: true,
-            order: c::QueryOrder::Number,
-            parts: List::from_boxed(Box::new([parts::asks(WORK_PART)])),
-        };
+        let query = c::TaskQuery { parts: List::from_boxed(Box::new([parts::asks(WORK_PART)])), ..query(project) };
         out.push(Request::Client(Event::Watch {
             handle,
             subject: Watchable::Jig(c::Subject::Tasks { query: query.clone(), window: limits.client.domain.rows }),
         }));
-        Self { project, handle, list: LiveList::new(Some(query)), parts: Map::uncapped() }
+        Self { project, handle, list: LiveList::new(Some(query)), parts: Map::uncapped(), ended: None }
     }
 
     pub(in crate::pages) fn leave(mut self, out: &mut Queue<Request>) {
+        self.close_history(out);
         self.list.leave(out);
         unwatch(self.handle, out);
     }
 
+    pub(in crate::pages) fn open_history(&mut self, client: &Client, next: &mut u64, out: &mut Queue<Request>) {
+        if self.ended.is_none() {
+            let mut read = history::Read::open(self.project, next, out);
+            read.changed(client, self.handle, out);
+            self.ended = Some(read);
+        }
+    }
+
+    pub(in crate::pages) fn close_history(&mut self, out: &mut Queue<Request>) {
+        if let Some(read) = self.ended.take() {
+            read.leave(out);
+        }
+    }
+
+    pub(in crate::pages) fn more_ended(&mut self, project: u32, out: &mut Queue<Request>) {
+        if self.project == project
+            && let Some(read) = &mut self.ended
+        {
+            read.more(out);
+        }
+    }
+
+    pub(in crate::pages) fn history(&self, client: &Client, ways: &project_ways::ProjectWays) -> Option<History> {
+        history::project_history(self.ended.as_ref()?, client, self, ways)
+    }
+
     pub(in crate::pages) fn told(&mut self, client: &Client, told: &Told, out: &mut Queue<Request>) -> bool {
+        if let Some(read) = &mut self.ended
+            && read.told(told, out)
+        {
+            return true;
+        }
         match *told {
-            Told::Changed { handle } if handle == self.handle => self.list.changed(client, handle, out),
+            Told::Changed { handle } if handle == self.handle => {
+                self.list.changed(client, handle, out);
+                if let Some(read) = &mut self.ended {
+                    read.changed(client, handle, out);
+                }
+            }
             Told::Ended { handle, .. } if handle == self.handle => self.list.end(out),
             Told::Changed { .. }
             | Told::Ended { .. }

@@ -74,6 +74,7 @@ fn about_task(about: &About) -> Option<u64> {
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
+        | Address::Work { .. }
         | Address::Changes { .. }
         | Address::Settings { .. }
         | Address::Repositories { .. }

@@ -1350,6 +1350,7 @@ impl Host {
             | Address::Welcome { .. }
             | Address::Task { .. }
             | Address::Goals { .. }
+            | Address::Work { .. }
             | Address::Changes { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
@@ -1968,6 +1969,7 @@ impl Host {
             Address::Goals { project, .. }
             | Address::Waits { project, .. }
             | Address::Tasks { project, .. }
+            | Address::Work { project }
             | Address::Changes { project }
             | Address::Settings { project }
             | Address::Repositories { project }

@@ -292,6 +292,7 @@ fn project(root: &Domain, me: &c::Me) -> Option<u32> {
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
+        | Address::Work { .. }
         | Address::Changes { .. }
         | Address::Settings { .. }
         | Address::Models { .. }

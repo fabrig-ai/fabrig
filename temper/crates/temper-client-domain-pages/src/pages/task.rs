@@ -533,6 +533,7 @@ impl Task {
             | Act::DelegateFate { .. }
             | Act::ClosedChats
             | Act::MoreGoals
+            | Act::MoreEndedWork { .. }
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier
@@ -696,6 +697,7 @@ impl Task {
             | Act::ShowProcess { .. }
             | Act::ClosedChats
             | Act::MoreGoals
+            | Act::MoreEndedWork { .. }
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier

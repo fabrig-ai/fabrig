@@ -492,6 +492,11 @@ impl Fixture {
         let mut b = Builder::new(&f::tree_limits());
         let mut bindings = Bindings::new(f::tree_limits().bindings);
         b.open(Role::Page);
+        if let Address::Work { project } = self.root.pages().address() {
+            work::main(&mut b, &self.root, words, &mut bindings, *project, times);
+            b.close();
+            return (b.finish(), bindings);
+        }
         assert_eq!(self.root.pages().address(), &Address::Home { project: f::PROJECT });
         let project = f::PROJECT;
         let limits = limits();
@@ -807,11 +812,14 @@ fn milestone_line() -> c::TaskLine {
     own
 }
 fn ended_page(rows: &[c::TaskLine]) -> c::ReadValue {
+    ended_window(rows, None)
+}
+fn ended_window(rows: &[c::TaskLine], after: Option<c::Cursor>) -> c::ReadValue {
     c::ReadValue::Tasks(Box::new(c::TaskPage {
         ended_mark: 0,
         live: List::uncapped(),
         live_after: None,
-        ended: c::EndedGroup::Rows { rows: list(rows), after: None, cut: false },
+        ended: c::EndedGroup::Rows { rows: list(rows), cut: after.is_some(), after },
     }))
 }
 fn milestone_totals(done: u32, failed: u32, live: u32) -> w::MilestoneTotals {
@@ -1247,11 +1255,15 @@ fn dashboard_tags_open_and_fold_independently_across_equal_deliveries() {
     status.read = Some(RECENT);
     status.previous = None;
     f::home::deliver_status(&mut page.root, page.status, &status);
+    check_live_accordion(page, &roots, &kids);
+}
+
+fn check_live_accordion(mut page: Fixture, roots: &[c::TaskLine], kids: &[c::TaskLine]) {
     assert!(!has(&page.tree(&f::browser_words()).0, "C4 running"));
     page.press_tag(M, State::Collapsed);
     let (milestone_watch, milestone_read) = delegate_reads(&page, M);
     page.answer(milestone_read, ended_page(&[]));
-    page.live(milestone_watch, &kids);
+    page.live(milestone_watch, kids);
     page.out = Queue::uncapped();
     page.press_tag(GOAL, State::Collapsed);
     let (watch, read) = delegate_reads(&page, GOAL);
@@ -1293,7 +1305,7 @@ fn dashboard_tags_open_and_fold_independently_across_equal_deliveries() {
     assert!(!has(&tree, "08:00landed"), "not the delegate's end time");
     page.out = Queue::uncapped();
     page.live(watch, &live);
-    page.live(page.roots, &roots);
+    page.live(page.roots, roots);
     assert!(page.out.is_empty());
     let after = page.tree(&f::browser_words()).0;
     assert!(flight_nodes(&after) == flight_nodes(&tree), "equal deliveries don't fold or displace rows");
@@ -1900,4 +1912,200 @@ fn tour_work_rings_its_exact_visible_root_and_expanded_child() {
     assert!(rings[1].styles.as_slice().contains(&look::FLIGHT_DETAIL));
     assert!(subtree_contains(&tree, rings[1], title_link(&tree, &bindings, Address::Task { task: child })));
     assert!(styled(&page.tree(&f::words()).0, look::PLAYGROUND_RING).is_empty());
+}
+
+fn work_page() -> Fixture {
+    Fixture::at(Address::Work { project: f::PROJECT })
+}
+
+#[test]
+fn work_flight_uses_the_dashboard_accordion_and_its_folds() {
+    let (page, roots, kids) = compact_flight_at(work_page());
+    check_live_accordion(page, &roots, &kids);
+}
+
+fn indexed_page(mut page: Fixture, rows: &[c::TaskLine], after: Option<c::Cursor>) -> Fixture {
+    for (read, ask) in page.reads() {
+        if let c::Read::Tasks { query, .. } = ask {
+            let answer = if query.work_roots { ended_window(rows, after.clone()) } else { ended_page(&[]) };
+            page.answer(read, answer);
+        }
+    }
+    let mut live = line(GOAL, b"Live goal title");
+    way_root(&mut live, b"mission");
+    page.live(page.roots, &[live]);
+    page.offers(OFFERS);
+    page.empty_needs();
+    page.populate_panel(false, None);
+    page
+}
+
+const OUTCOME_LANDED: u64 = 70;
+const OUTCOME_PUSH: u64 = 71;
+const OUTCOME_DONE: u64 = 72;
+const OUTCOME_FAILED: u64 = 73;
+const OUTCOME_CLOSED: u64 = 74;
+const MINUTE_NANOS: u64 = 60_000_000_000;
+
+fn change_result(task: u64, kind: u16) -> c::ResultValue {
+    c::ResultValue::Change {
+        kind,
+        part: c::Part { connector: wire::FORGE, kind: c::PartKind::Result, key: c::PartKey::Number(task) },
+        words: text(b"Typed change result"),
+    }
+}
+
+// Task, title, Jig ending, age in minutes, short span, outcome, mark colour,
+// linkability, and the recorded way.
+type EndedCase<'a> = (u64, &'a [u8], c::ChipEnding, u64, &'a str, &'a str, skein_ui::Style, bool, Option<&'a [u8]>);
+
+#[expect(clippy::disallowed_methods, reason = "test finds a styled descendant in a semantic tree")]
+fn child_styled<'a>(tree: &'a Tree, parent: &skein_ui::Node, style: skein_ui::Style) -> Option<&'a skein_ui::Node> {
+    styled(tree, style).into_iter().find(|node| !core::ptr::eq(parent, *node) && subtree_contains(tree, parent, node))
+}
+
+fn check_ended_row(tree: &Tree, bindings: &Bindings, row: &skein_ui::Node, case: &EndedCase<'_>) {
+    let (task, title, _, _, age, outcome, mark, linkable, way) = case;
+    for (style, expected) in
+        [(look::FLIGHT_NAME, *title), (look::FLIGHT_COUNT, age.as_bytes()), (look::FLIGHT_STATE, outcome.as_bytes())]
+    {
+        let cell = child_styled(tree, row, style).expect("shared column");
+        assert_eq!(subtree_text(tree, cell).as_ref(), expected);
+    }
+    let state = child_styled(tree, row, look::FLIGHT_STATE).expect("state cell");
+    assert!(child_styled(tree, state, *mark).is_some());
+    if let Some(tag) = child_styled(tree, row, look::FLIGHT_TAG) {
+        assert_eq!(Some(subtree_text(tree, tag).as_ref()), *way);
+        assert_flight_tag_class(tag, "temper-flight-way-3");
+    } else {
+        assert!(way.is_none());
+    }
+    let title_cell = child_styled(tree, row, look::FLIGHT_LINK).expect("title");
+    if *linkable {
+        assert_eq!(title_cell.id, title_link(tree, bindings, Address::Task { task: *task }).id);
+    } else {
+        assert_eq!(title_cell.role, Role::Text);
+        assert!(title_cell.binding.is_none());
+    }
+    assert!(child_styled(tree, row, look::FLIGHT_BAR).is_none());
+}
+
+#[test]
+fn ended_work_draws_the_indexed_ways_ages_and_typed_outcomes() {
+    const LANDED_TITLE: &[u8] = b"Use the title of the work root, not the title of the pull request";
+    let cancelled = c::ChipEnding::Cancelled {
+        reason: text(b"Closed by the owner"),
+        result: Some(change_result(OUTCOME_CLOSED, 1)),
+        by: c::Requester::Person(1),
+        at: NOW,
+    };
+    let cases: &[EndedCase<'_>] = &[
+        (
+            OUTCOME_LANDED,
+            LANDED_TITLE,
+            c::ChipEnding::Done(change_result(OUTCOME_LANDED, 1)),
+            26,
+            "26 min",
+            "✓ landed",
+            look::FLIGHT_GOOD,
+            true,
+            Some(b"fix"),
+        ),
+        (
+            OUTCOME_PUSH,
+            b"A pushed result",
+            c::ChipEnding::Done(change_result(OUTCOME_PUSH, 2)),
+            180,
+            "3 h",
+            "✓ done",
+            look::FLIGHT_GOOD,
+            false,
+            Some(b"fix"),
+        ),
+        (
+            OUTCOME_DONE,
+            b"A plain result",
+            c::ChipEnding::Done(c::ResultValue::Words(text(b"Done"))),
+            1440,
+            "1 d",
+            "✓ done",
+            look::FLIGHT_GOOD,
+            true,
+            None,
+        ),
+        (
+            OUTCOME_FAILED,
+            b"An ended failure",
+            c::ChipEnding::Failed(text(b"Failed")),
+            2880,
+            "2 d",
+            "✕ failed",
+            look::FLIGHT_SIGNAL,
+            true,
+            Some(b"fix"),
+        ),
+        (
+            OUTCOME_CLOSED,
+            b"Closed after a result",
+            cancelled,
+            4320,
+            "3 d",
+            "– closed",
+            look::FLIGHT_MUTED,
+            true,
+            Some(b"fix"),
+        ),
+    ];
+    let mut history = List::uncapped();
+    for (task, title, ending, age, _, _, _, linkable, way) in cases {
+        let mut row = ended_goal(*task, title, ending.clone(), NOW.as_nanos() - age * MINUTE_NANOS);
+        row.work = *task;
+        row.flags.conversation = false;
+        if let Some(way) = way {
+            way_root(&mut row, way);
+        }
+        row.summary_only = !linkable;
+        history.push(row).unwrap();
+    }
+    let mut chat =
+        ended_goal(CHAT, b"Exclude this conversation", c::ChipEnding::Done(c::ResultValue::Words(text(b"ok"))), RECENT);
+    way_root(&mut chat, b"chat");
+    chat.flags.conversation = true;
+    history.push(chat).unwrap();
+    let page = indexed_page(work_page(), history.as_slice(), None);
+    let (tree, bindings) = page.tree(&f::browser_words());
+    assert!(has(&tree, "Shop · Work"));
+    assert!(has(&tree, "1 in flight."));
+    assert!(has(&tree, "newest first"));
+    assert!(!has(&tree, "Exclude this conversation"));
+    assert!(!has(&tree, "Landed, last 24 h"));
+    let headings = styled(&tree, look::GOALS_SECTION_TITLE);
+    assert_eq!(headings.last().unwrap().name.as_deref(), Some(b"Ended".as_slice()));
+    let [ended] = &*styled(&tree, look::WORK_ENDED_ROWS) else { panic!("one ended grid") };
+    let mut cases = cases.iter();
+    for row in styled(&tree, look::FLIGHT_LINE) {
+        if subtree_contains(&tree, ended, row) {
+            check_ended_row(&tree, &bindings, row, cases.next().expect("one line per indexed root"));
+        }
+    }
+    assert!(cases.next().is_none());
+}
+
+#[test]
+fn the_bound_show_more_button_pages_an_empty_cut() {
+    let after = c::Cursor::new(Box::from(b"older work".as_slice()), 32).unwrap();
+    let mut page = indexed_page(work_page(), &[], Some(after.clone()));
+    let (tree, bindings) = page.tree(&f::browser_words());
+    let [more] = &*styled(&tree, look::GOALS_MORE) else { panic!("the empty cut has a Show more button") };
+    assert_eq!(more.name.as_deref(), Some(b"Show more".as_slice()));
+    assert_eq!(more.role, Role::Button);
+    let action = bindings.decode(more.binding.unwrap().token, skein_ui::Act::Press).expect("bound button");
+    assert_eq!(action, Action::Pages(Act::MoreEndedWork { project: f::PROJECT }));
+    page.event(Event::Act { action });
+    let reads = page.reads();
+    let [(_, c::Read::Tasks { query, live: None, ended })] = reads.as_ref() else {
+        panic!("one ended read: {reads:?}")
+    };
+    assert!(query.work_roots);
+    assert_eq!(ended.as_ref(), Some(&after));
 }
