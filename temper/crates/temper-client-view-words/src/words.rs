@@ -2933,6 +2933,10 @@ pub enum Word {
     PieceRed,
     PieceRedClearedTitle,
     PieceRedCleared,
+    WorkBuilding,
+    WorkResolving,
+    WorkInReview,
+    PieceAfter,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -3024,7 +3028,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3632;
+const PHRASES: u32 = 3636;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3064,10 +3068,10 @@ const PHRASES: u32 = 3632;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6820;
+const SEGMENTS: u32 = 6824;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 82799;
-const ALL: [Word; 2830] = [
+const ENGLISH_BYTES: u32 = 82831;
+const ALL: [Word; 2834] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5898,6 +5902,10 @@ const ALL: [Word; 2830] = [
     Word::PieceRed,
     Word::PieceRedClearedTitle,
     Word::PieceRedCleared,
+    Word::WorkBuilding,
+    Word::WorkResolving,
+    Word::WorkInReview,
+    Word::PieceAfter,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -8774,6 +8782,10 @@ impl Word {
             Self::PieceRed => 11589,
             Self::PieceRedClearedTitle => 11590,
             Self::PieceRedCleared => 11591,
+            Self::WorkBuilding => 11592,
+            Self::WorkResolving => 11593,
+            Self::WorkInReview => 11594,
+            Self::PieceAfter => 11595,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -10268,6 +10280,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PieceRed => (&[b"Tests failed after landing."], &[]),
         Word::PieceRedClearedTitle => (&[b"The red after ", b" landed cleared."], &[Reference]),
         Word::PieceRedCleared => (&[b"The red after landing cleared."], &[]),
+        Word::WorkBuilding => (&[b"building"], &[]),
+        Word::WorkResolving => (&[b"resolving"], &[]),
+        Word::WorkInReview => (&[b"in review"], &[]),
+        Word::PieceAfter => (&[b"after "], &[]),
         Word::PlaygroundSetUp => (&[b"set up temper"], &[]),
         Word::BannerSetUp => (&[b"Set up temper"], &[]),
         Word::PublicBoardHeld => (&[b"Work that ended before this project went public, or before temper last restarted, isn't shown."], &[]),

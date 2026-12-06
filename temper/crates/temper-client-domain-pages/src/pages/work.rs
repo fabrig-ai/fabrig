@@ -5,10 +5,12 @@ mod history;
 pub mod piece;
 pub mod recent;
 pub(super) mod roots;
+pub mod row;
 mod state;
 pub use expand::{DirectTask, DirectTaskState, DirectTasks};
 pub use history::{EndedPiece, History, Outcome, history};
 pub use roots::{Flight, Piece, flight, flight_refusals};
+pub use row::{Doing, RowState, doing, row_state};
 pub use state::WorkState;
 
 use crate::pages::{Budget, Root, attention};
