@@ -6,7 +6,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{
     self as contract,
     ops::{Amending, Op, Proposed, QuestionContext, Refused, Why},
-    procedures::Ask,
+    procedures::{Ask, message_parts},
 };
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue};
@@ -60,14 +60,14 @@ pub(crate) fn parts(
         return Err(problem(task, tasks::Refusal::Unknown));
     }
     for op in &step.ops {
-        let Op::Message { task: target, kind, words } = op else { continue };
+        let Some((target, kind, words, relays)) = message_parts(op) else { continue };
         let answers = if let tasks::MessageKind::Answer { question } = kind {
-            core.tasks.question_answer_reference(*target, task, *question)
+            core.tasks.question_answer_reference(target, task, *question)
         } else {
             false
         };
-        if !answers && !core.tasks.message_reference(task, *target) {
-            return Err(problem(*target, tasks::Refusal::Reference));
+        if !answers && !core.tasks.message_reference(task, target) {
+            return Err(problem(target, tasks::Refusal::Reference));
         }
         ordinary = ordinary.saturating_add(1);
         if ordinary > env.limits.tasks.batch {
@@ -76,10 +76,10 @@ pub(crate) fn parts(
         let Some(number) = crate::fresh(&mut core.counters, crate::Family::Message) else {
             return Err(problem(task, tasks::Refusal::Busy));
         };
-        let word = procedure_word(task, number, env.wall, kind.clone(), words.clone());
-        messages
-            .push(tasks::ProcedureMessage::ordinary(tasks::Message { task: *target, word }))
-            .expect("ordinary messages are bounded by the batch limit");
+        let word = procedure_word(task, number, env.wall, kind.clone(), skein_lib::bytes::copy_of(words));
+        let mut part = tasks::ProcedureMessage::ordinary(tasks::Message { task: target, word });
+        part.relays = relays;
+        messages.push(part).expect("ordinary messages are bounded by the batch limit");
     }
     for notice in &step.notices {
         let Some(number) = crate::fresh(&mut core.counters, crate::Family::Message) else {
@@ -90,7 +90,8 @@ pub(crate) fn parts(
             .push(tasks::ProcedureMessage {
                 notice: Some(notice.question),
                 message: tasks::Message { task: notice.target, word },
-                held_until: None,
+                answering_person: None,
+                relays: None,
             })
             .is_err()
         {
@@ -251,9 +252,7 @@ fn route_messages(
         if let Err(why) = crate::admission::messages::route(core, env.limits.tasks.depth, project, &mut part.message) {
             return Err(tasks::Problem::new(Some(part.message.task), why));
         }
-        if let Some((_, held_until)) = crate::routing::task::conversation_question(core, &part.message, env.wall) {
-            part.held_until = held_until;
-        }
+        part.answering_person = crate::routing::task::conversation_question(core, &part.message);
         if let Some(mark) = part.message.word.passed {
             let at = u32::try_from(at).expect("bounded step messages");
             let reader = crate::admission::messages::reader(core, part.message.task, mark);

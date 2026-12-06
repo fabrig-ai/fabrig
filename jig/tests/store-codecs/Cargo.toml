@@ -22,6 +22,7 @@ jig-domain-fleet.workspace = true
 jig-domain-people.workspace = true
 jig-protocol-config.workspace = true
 jig-protocol-store.workspace = true
+jig-protocol-store-kit.workspace = true
 jig-test-store.workspace = true
 skein-codec.workspace = true
 skein-codegen.workspace = true

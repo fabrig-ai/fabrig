@@ -89,7 +89,12 @@ This document holds decided for you, split from [`home.md`](home.md).
     the task its existing message (`Ask::Message`), in words: "I overturn your
     decision. QUESTION You took TOOK. Ask me again with message, as a
     question, and wait for my answer."; sent, the toast "Overturned: it asks
-    you again, under Needs you." Its question comes as any other. A refused
+    you again, under Needs you." Its question comes as any other. A chat's
+    row, its `answered` set, sends to the chat while its `facts` show it
+    live: "I overturn your decision. QUESTION You took TOOK. Tell task T,
+    which asked it as question Q, in your own words."; once the chat has
+    ended, to T, with the words above
+    (`../../domain/copies/following.md`, 4). A refused
     message (the task ended between) leaves the row marked, and the toast "It
     has ended; a new goal can undo it." `Overturn` refused, overturned or
     unknown: no message, the toast "That was overturned already." The

@@ -175,6 +175,10 @@ fn task_with_roles<'a>(value: &tasks::TaskRecord, roles: impl FnOnce() -> Option
             tasks::Executor::Person(tasks::PersonAddress::Role(role)) => (2, role),
             tasks::Executor::Person(tasks::PersonAddress::Person(person)) => named_executor(person, roles()),
         },
+        card_person: value.card.map(|_| match value.executor() {
+            tasks::Executor::Person(tasks::PersonAddress::Person(person)) => person,
+            _ => 0,
+        }),
         budget: value.numbers.budget,
         spent: value.numbers.spent,
         spent_below: value.numbers.spent_below,

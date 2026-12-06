@@ -218,6 +218,15 @@ pub enum Hosting {
         question: u64,
         words: Box<[u8]>,
     },
+    /// The application makes a person card for a question held by the run's conversation.
+    ApplicationCard {
+        to: ReplyTo,
+        key: CallKey,
+        project: u32,
+        asker: u64,
+        question: u64,
+        words: Box<[u8]>,
+    },
     /// A read translated with the application's own state.
     Read {
         reader: crate::reads::Reader,
@@ -275,6 +284,7 @@ impl Hosting {
             | Self::RecallLoadedNote { .. }
             | Self::Decided { .. }
             | Self::ApplicationAnswer { .. }
+            | Self::ApplicationCard { .. }
             | Self::ConnectorDecided { .. } => Class::Taken,
         }
     }

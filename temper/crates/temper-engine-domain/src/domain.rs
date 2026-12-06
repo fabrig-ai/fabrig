@@ -23,9 +23,6 @@ use temper_engine_domain_procedures::worker_link::RunDiagnostics;
 use temper_engine_domain_reporting::briefs::planning::BriefConnector;
 use temper_engine_domain_views::copy_changes::{KEPT_WALKS, Walked};
 
-/// Time for a copy chat to judge before its person sees the question (domain/copies/following.md, 5).
-const CHAT_QUESTION_HOLD: Duration = Duration::from_secs(10 * 60);
-
 /// Why a start stopped before decisions opened (temper/docs/design/domain/root-restart.md, 1.1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum StartStop {
@@ -780,14 +777,13 @@ impl Domain {
             if charter.number == chat && charter.name.as_deref() == Some(b"chat") {
                 config.core.charter_capabilities =
                     Some(jig_domain_core::settings::CharterCapabilities { target: chat, source: 2 });
-                config.core.question_holds =
-                    Box::new([jig_domain_core_vocabulary::QuestionHold { charter: chat, bound: CHAT_QUESTION_HOLD }]);
                 break;
             }
         }
         let declarations = [forge_declaration(forge_connector, limits.forge.tasks)];
         // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
         config.core.person_answers = true;
+        config.core.answering_charters = Box::new([chat]);
         config.core.budgets = jig_domain_core::settings::Budgets::Off;
         config.core.charter_admission = Some(crate::room::engine_terms(&config.host_part));
         let model_catalogue = if config.core.defaults.models.is_empty() {

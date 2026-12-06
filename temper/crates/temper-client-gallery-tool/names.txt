@@ -97,6 +97,7 @@ chat-started-model-changing
 chat-started-model-open
 chat-started-model-refused
 chat-terminal
+chat-terminal-card
 chat-terminal-closed
 chat-terminal-commands
 chat-terminal-draft
@@ -105,6 +106,8 @@ chat-terminal-model
 chat-terminal-proposal
 chat-terminal-question
 chat-terminal-working
+chat-view-card
+chat-view-card-answered
 chat-view-charter
 chat-view-proposal
 chat-view-way

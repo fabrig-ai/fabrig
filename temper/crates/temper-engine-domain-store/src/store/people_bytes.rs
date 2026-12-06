@@ -107,7 +107,9 @@ fn operation(op: &Op) -> Option<u64> {
             u64::try_from(size_of::<people::Amendment>()).ok()?.checked_add(people::amendment_bytes(amendment)?)
         }
         Op::ChangePolicy { change, .. } => people::policy_change_bytes(change),
-        Op::Talk { words, .. } | Op::Message { words, .. } => Some(skein_lib::len_u64(words.len())),
+        Op::Talk { words, .. } | Op::Message { words, .. } | Op::AskAbove { words, .. } => {
+            Some(skein_lib::len_u64(words.len()))
+        }
         Op::Leave { .. }
         | Op::RemoveProject { .. }
         | Op::SetVisibility { .. }

@@ -1003,6 +1003,61 @@ pub fn moved_to_domain(record: crate::core_v6::Moved) -> jig_domain_core_vocabul
     }
 }
 
+#[must_use]
+pub fn asked_above_to_record(value: &jig_domain_contract::ops::AskedAbove) -> crate::core_v6::AskedAbove {
+    match value {
+        jig_domain_contract::ops::AskedAbove::Question(held) => crate::core_v6::AskedAbove::Question(crate::core_v6::Number { value: *held }),
+        jig_domain_contract::ops::AskedAbove::Task(held) => crate::core_v6::AskedAbove::Task(crate::core_v6::Number { value: *held }),
+    }
+}
+
+#[must_use]
+pub fn asked_above_to_domain(record: crate::core_v6::AskedAbove) -> jig_domain_contract::ops::AskedAbove {
+    match record {
+        crate::core_v6::AskedAbove::Question(held) => jig_domain_contract::ops::AskedAbove::Question({
+            let crate::core_v6::Number { value: held } = held;
+            held
+        }),
+        crate::core_v6::AskedAbove::Task(held) => jig_domain_contract::ops::AskedAbove::Task({
+            let crate::core_v6::Number { value: held } = held;
+            held
+        }),
+    }
+}
+
+#[must_use]
+pub fn card_refusal_to_record(value: &jig_domain_core_vocabulary::CardRefusal) -> crate::core_v6::CardRefusal {
+    match value {
+        jig_domain_core_vocabulary::CardRefusal::NoPerson => crate::core_v6::CardRefusal::NoPerson,
+        jig_domain_core_vocabulary::CardRefusal::Closing => crate::core_v6::CardRefusal::Closing,
+        jig_domain_core_vocabulary::CardRefusal::Held => crate::core_v6::CardRefusal::Held,
+        jig_domain_core_vocabulary::CardRefusal::NotOpen => crate::core_v6::CardRefusal::NotOpen,
+        jig_domain_core_vocabulary::CardRefusal::NotHeld => crate::core_v6::CardRefusal::NotHeld,
+        jig_domain_core_vocabulary::CardRefusal::Linked { to: field_000000 } => crate::core_v6::CardRefusal::Linked(crate::core_v6::CardRefusalLinked {
+            to: asked_above_to_record(field_000000)
+        }),
+        jig_domain_core_vocabulary::CardRefusal::Room => crate::core_v6::CardRefusal::Room,
+    }
+}
+
+#[must_use]
+pub fn card_refusal_to_domain(record: crate::core_v6::CardRefusal) -> jig_domain_core_vocabulary::CardRefusal {
+    match record {
+        crate::core_v6::CardRefusal::NoPerson => jig_domain_core_vocabulary::CardRefusal::NoPerson,
+        crate::core_v6::CardRefusal::Closing => jig_domain_core_vocabulary::CardRefusal::Closing,
+        crate::core_v6::CardRefusal::Held => jig_domain_core_vocabulary::CardRefusal::Held,
+        crate::core_v6::CardRefusal::NotOpen => jig_domain_core_vocabulary::CardRefusal::NotOpen,
+        crate::core_v6::CardRefusal::NotHeld => jig_domain_core_vocabulary::CardRefusal::NotHeld,
+        crate::core_v6::CardRefusal::Linked(held) => {
+            let crate::core_v6::CardRefusalLinked { to: field_000000 } = held;
+            jig_domain_core_vocabulary::CardRefusal::Linked {
+                to: asked_above_to_domain(field_000000)
+            }
+        },
+        crate::core_v6::CardRefusal::Room => jig_domain_core_vocabulary::CardRefusal::Room,
+    }
+}
+
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn call_part_to_record(value: &jig_domain_core_vocabulary::CallPart, context: &mut crate::codec::core::Context<'_>) -> Result<crate::core_v6::CallPart, crate::core_v6::Problem> {
     Ok(match value {
@@ -1197,6 +1252,15 @@ pub fn call_part_to_record(value: &jig_domain_core_vocabulary::CallPart, context
                 }
                 translated
             }
+        }),
+        jig_domain_core_vocabulary::CallPart::Carded { asker: field_000000, question: field_000001, task: field_000002 } => crate::core_v6::CallPart::Carded(crate::core_v6::CallPartCarded {
+            asker: *field_000000,
+            question: *field_000001,
+            task: *field_000002
+        }),
+        jig_domain_core_vocabulary::CallPart::CardRefused { question: field_000000, why: field_000001 } => crate::core_v6::CallPart::CardRefused(crate::core_v6::CallPartCardRefused {
+            question: *field_000000,
+            why: card_refusal_to_record(field_000001)
         }),
     })
 }
@@ -1490,6 +1554,21 @@ pub fn call_part_to_domain(record: crate::core_v6::CallPart, context: &mut crate
                     }
                     Box::from(translated)
                 }
+            }
+        },
+        crate::core_v6::CallPart::Carded(held) => {
+            let crate::core_v6::CallPartCarded { asker: field_000000, question: field_000001, task: field_000002 } = held;
+            jig_domain_core_vocabulary::CallPart::Carded {
+                asker: field_000000,
+                question: field_000001,
+                task: field_000002
+            }
+        },
+        crate::core_v6::CallPart::CardRefused(held) => {
+            let crate::core_v6::CallPartCardRefused { question: field_000000, why: field_000001 } = held;
+            jig_domain_core_vocabulary::CallPart::CardRefused {
+                question: field_000000,
+                why: card_refusal_to_domain(field_000001)
             }
         },
     })

@@ -462,7 +462,7 @@ pub(crate) fn route_engine_requests(
             }
             continue;
         };
-        copy_marks::core_write(domain, &write);
+        copy_marks::core_write(domain, env, decision, &write);
         match write {
             store::Write::Wires => {
                 save(decision, &env.limits, Write::Wires);
@@ -797,6 +797,8 @@ pub(crate) fn decide_call(
         | core::CallPart::Sent { .. }
         | core::CallPart::Introduced
         | core::CallPart::MessageRefused(_)
+        | core::CallPart::Carded { .. }
+        | core::CallPart::CardRefused { .. }
         | core::CallPart::Subscribed { .. }
         | core::CallPart::Unsubscribed
         | core::CallPart::SubscriptionRefused(_)

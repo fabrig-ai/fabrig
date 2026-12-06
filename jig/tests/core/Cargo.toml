@@ -31,6 +31,7 @@ jig-domain-brief.workspace = true
 jig-protocol-store.workspace = true
 
 [dev-dependencies]
+jig-client.workspace = true
 jig-engine-clients-kit.workspace = true
 jig-inspect.workspace = true
 jig-client-domain.workspace = true

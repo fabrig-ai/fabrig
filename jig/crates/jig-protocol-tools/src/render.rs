@@ -67,6 +67,8 @@ pub fn render(part: &CallPart) -> Rendered {
             };
             text(&[b"Effect ", Decimal::of(*entry).as_bytes(), b": ", status], false)
         }
+        // The application owns the words for these retained parts.
+        CallPart::Carded { .. } | CallPart::CardRefused { .. } => text(&[], false),
         CallPart::Connector { .. } => text(&[b"Connector answer"], false),
         CallPart::Proposed { proposal, holder } => proposed(*proposal, *holder),
         CallPart::ProposalDecided { proposal, outcome } => {

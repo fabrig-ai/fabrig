@@ -89,7 +89,7 @@ pub fn core_config(seed: u64, projects: u32) -> jig_domain_core::Config {
         kept_starts: Box::new([]),
         procedure_takes: Box::new([]),
         person_answers: false,
-        question_holds: Box::new([]),
+        answering_charters: Box::new([]),
 
         hub_turns: HUB_TURNS,
         owners: Box::new([initial_owner()]),

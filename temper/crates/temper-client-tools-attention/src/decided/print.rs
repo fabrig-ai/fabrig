@@ -58,17 +58,6 @@ fn list_text(document: &w::Decisions, out: &mut Text) {
         out.put(b": ");
         out.put(kind_word(&row.reach));
         out.put(b"\n");
-        if let Some(suggestion) = &row.suggestion
-            && let Some(took) = suggestion.options.get(u32::from(suggestion.took))
-        {
-            out.put(b"  chat ");
-            out.number(row.task);
-            out.put(b" suggests: ");
-            out.put(took);
-            out.put(b" (");
-            out.put(&suggestion.why);
-            out.put(b")\n");
-        }
     }
     if document.rows.is_empty() && document.asked.is_empty() {
         out.put(b"no decisions or asks\n");
@@ -121,23 +110,6 @@ fn list_json(document: &w::Decisions, out: &mut Encoder) {
     for row in &document.asked {
         out.object_start();
         row_fields(row.number, row.task, row.at, &row.reach, row.answered.as_ref(), out);
-        out.key(b"suggestion");
-        if let Some(suggestion) = &row.suggestion {
-            out.object_start();
-            out.key(b"options");
-            out.array_start();
-            for option in &suggestion.options {
-                out.string(option);
-            }
-            out.array_end();
-            out.key(b"took");
-            out.unsigned(u64::from(suggestion.took));
-            out.key(b"why");
-            out.string(&suggestion.why);
-            out.object_end();
-        } else {
-            out.null();
-        }
         out.object_end();
     }
     out.array_end();

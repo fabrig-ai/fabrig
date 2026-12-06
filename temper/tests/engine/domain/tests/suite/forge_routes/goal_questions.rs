@@ -46,11 +46,11 @@ pub(super) struct Story {
 }
 
 fn start(bound: Option<u32>) -> Story {
-    start_with(bound, false, bound.map(|_| RELEASE_QUESTION_INBOX_MESSAGES))
+    start_with(bound, false, bound.map(|_| RELEASE_QUESTION_INBOX_MESSAGES), None)
 }
 
 pub(super) fn independent() -> Story {
-    start_with(None, true, None)
+    start_with(None, true, None, None)
 }
 
 fn landing_rules() -> Box<[engine::LandingRule]> {
@@ -87,7 +87,12 @@ fn landing_rules() -> Box<[engine::LandingRule]> {
     ])
 }
 
-fn start_with(bound: Option<u32>, independent: bool, inbox_messages: Option<u32>) -> Story {
+fn start_with(
+    bound: Option<u32>,
+    independent: bool,
+    inbox_messages: Option<u32>,
+    question_wait: Option<Duration>,
+) -> Story {
     use temper_engine_domain_world::forge_routes::GoalQuestionRoom;
     let mut world = World::configured_limits(
         true,
@@ -101,6 +106,7 @@ fn start_with(bound: Option<u32>, independent: bool, inbox_messages: Option<u32>
             result_bytes: Some(RESULT_BYTES),
             questions: bound,
             inbox_messages,
+            question_wait,
             goal_question_room: Some(GoalQuestionRoom {
                 tasks: STORY_TASKS,
                 inbox_bytes: INBOX_BYTES,
@@ -522,6 +528,65 @@ fn a_goal_answers_a_question_and_the_change_lands() {
     assert_eq!(branch_tip(&mut story.world, b"main"), story.main);
     assert_eq!(story.world.merges, 1);
     finish_story(&mut story);
+}
+
+pub(super) fn assert_relay_link(world: &World, holder: u64, question: u64, above: u64) {
+    let link = live_task(world, holder)
+        .question_lines
+        .iter()
+        .find(|line| line.message == question)
+        .and_then(|line| line.holding.as_ref())
+        .and_then(|holding| holding.escalated);
+    assert_eq!(link, Some(tasks::AskedAbove::Question(above)), "the held question waits behind the relay");
+}
+
+#[test]
+fn a_changes_relay_holds_the_producers_question_past_its_bound() {
+    use jig_domain_core::{documents, reads};
+    // A short question bound leaves the worker's link and the party's sign-in live.
+    const QUESTION_WAIT: Duration = Duration::from_secs(20);
+    let Story { mut world, goal, a: change, producer, .. } = start_with(None, false, None, Some(QUESTION_WAIT));
+    let (question, up) = ask_up(&mut world, &producer, change);
+    let credit =
+        live_task(&world, producer.task).questions.iter().find(|q| q.number == question).expect("open question");
+    let key =
+        Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Activity { task: producer.task, position: credit.line }));
+    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Activity(line)))) = world.store.rows.get(&key)
+    else {
+        panic!("the producer's question has an activity line");
+    };
+    let bound = line.at.as_nanos() + world.env.limits.waits.question.as_nanos();
+    world.advance_to(Time::from_nanos(bound + 1));
+    world.until(Until::Ready);
+    let credit =
+        live_task(&world, producer.task).questions.iter().find(|q| q.number == question).expect("open question");
+    assert_eq!(credit.answerer, tasks::Party::Task(change));
+    assert!(credit.offer.is_none(), "the producer's question did not pass the change");
+    assert!(live_task(&world, change).questions.iter().any(|q| q.number == up), "the change's question is still open");
+    assert!(
+        !live_task(&world, goal.task).inbox.iter().any(|word| {
+            word.from == tasks::Party::Task(producer.task)
+                && word.kind == tasks::MessageKind::PassedQuestion { question }
+        }),
+        "the goal only receives the change's question"
+    );
+    assert_relay_link(&world, change, question, up);
+    let project = live_task(&world, change).project;
+    for group in [reads::Group::Questions, reads::Group::Needs] {
+        let answer = world.party_read(reads::Read::Inbox {
+            group,
+            filter: reads::Filter { project: Some(project), goal: None },
+            from: None,
+        });
+        let reads::Answer::Page(page) = answer else { panic!("authenticated inbox page: {answer:?}") };
+        assert!(!page.cut && page.next.is_none());
+        assert!(!page.rows.iter().any(|row| matches!(row, reads::PageRow::Inbox(entry)
+            if entry.object == documents::InboxObject::Question { message: question })));
+    }
+    let goal = super::goal_closer::controlling_goal(&mut world, &goal);
+    world.goal_answer(&goal, 105, change, up, ANSWER);
+    resumed(&mut world, &producer, change, question, ANSWER);
+    world.close();
 }
 
 #[test]
@@ -990,7 +1055,7 @@ fn next_goal_run(world: &mut World, previous: &engine::Assignment) -> engine::As
 
 #[test]
 fn a_fresh_goal_run_recovers_and_answers_an_escalated_question() {
-    let mut story = start_with(None, false, Some(jig_protocol_config::stock().core.tasks.inbox_messages));
+    let mut story = start_with(None, false, Some(jig_protocol_config::stock().core.tasks.inbox_messages), None);
     let (question, up) = ask_up(&mut story.world, &story.producer, story.a);
     for _ in 0..STEPS {
         story.world.tick();

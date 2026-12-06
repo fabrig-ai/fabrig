@@ -53,6 +53,7 @@ pub(super) fn task(number: u64) -> Task {
         source: Source::Person(1),
         scope: scope(),
         executor: (0, 1),
+        card_person: None,
         budget: 100,
         spent: 3,
         spent_below: 0,

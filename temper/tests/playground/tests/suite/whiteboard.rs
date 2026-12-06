@@ -6,7 +6,11 @@ use skein_fake_person::{Face, Find, Found, Person, Step, TreeFace};
 use skein_lib::Wall;
 use skein_ui::{Act, Role};
 use skein_ui_web::{bridge, log};
-use temper_client_domain::{Address, ChatsFilter, address::Filter};
+use temper_client_domain::{
+    Action, Address, ChatsFilter, Event,
+    address::{Filter, InboxDetail, NeedKey, TaskNeed},
+    pages::{self, needs},
+};
 use temper_client_walk_world::web::{Page, Walked};
 use temper_engine_domain::Domain;
 use temper_engine_domain_forge::{PlaygroundState, settings::AreaOwner};
@@ -24,7 +28,6 @@ mod timing;
 pub(super) mod tours;
 
 type World<H> = skein_sim_world::World<Process<H>, Machine>;
-const PROJECT: u32 = 1; // First project in this fresh deployment.
 const OWNER: u64 = 1;
 const REPOSITORY: &[u8] = b"playground/whiteboard";
 const CURSOR: &[u8] = b"Fix cursor jitter at high zoom";
@@ -33,6 +36,7 @@ const OFFLINE: &[u8] = b"Offline mode";
 const CONFLICT: &[u8] = b"Merge edits made offline on reconnect";
 const DEPENDENT: &[u8] = b"Show who's offline";
 const QUESTION: &[u8] = b"Two people moved the same shape while offline: keep the last move, or keep both and flag it?";
+const CARD_QUESTION: &[u8] = b"Which policy should we use for conflicting offline moves?";
 const LAST: &[u8] = b"Keep the last move";
 const BOTH: &[u8] = b"Keep both and flag it";
 const BRIEF: &[u8] = b"7 landed today, Offline mode is three fifths done, and one question waits for you.";
@@ -116,6 +120,7 @@ pub(crate) struct Arrived {
     project: u32,
     role: u64,
     conflict: u64,
+    card: u64,
     dependent: u64,
 }
 
@@ -166,6 +171,15 @@ pub(crate) fn assert_arrival<H: programs::Harness>(world: &World<H>) -> Arrived 
     let (conflict, dependent) = (task(engine, CONFLICT), task(engine, DEPENDENT));
     let tasks = &test_access::core(engine.test_engine()).tasks;
     assert_eq!(tasks.task(conflict).expect("asking goal").requester, Party::Task(milestone));
+    let card = task(engine, CARD_QUESTION);
+    let offline_chat = task(engine, b"Plan offline mode");
+    let card_row = tasks.task(card).expect("chat's card");
+    assert_eq!(card_row.requester, Party::Task(offline_chat));
+    let [credit] = tasks.task(conflict).expect("asking goal").questions.as_ref() else {
+        panic!("one conflict question")
+    };
+    assert_eq!(credit.answerer, Party::Task(offline_chat));
+    assert_eq!(card_row.card, Some(jig_domain_core::tasks::CardLink { asker: conflict, question: credit.number }));
     let waiting = tasks.task(dependent).expect("dependent goal");
     assert_eq!(waiting.requester, Party::Task(milestone));
     assert_eq!(waiting.waiting_on.as_ref(), [conflict]);
@@ -173,7 +187,7 @@ pub(crate) fn assert_arrival<H: programs::Harness>(world: &World<H>) -> Arrived 
         forge.person_brief(OWNER, project).and_then(|row| row.brief.as_ref()).expect("saved brief").points.as_ref(),
         &[Box::from(BRIEF)]
     );
-    Arrived { project, role: *role, conflict, dependent }
+    Arrived { project, role: *role, conflict, card, dependent }
 }
 
 fn go(page: &mut Page<()>, address: Address) {
@@ -241,11 +255,12 @@ fn read_details(page: &mut Page<()>, arrival: &Arrived, triager_text: &[u8]) {
     go(page, Address::Team { project: arrival.project, role: Some(arrival.role) });
     see(page, triager_text);
 
-    open_arrival_question(page);
+    open_arrival_card(page, arrival.project, arrival.card);
+    see(page, QUESTION);
     for choice in [LAST, BOTH] {
         page.wait(&Find::exactly_named(Role::Button, choice), Some(&Act::Press), BOUND).unwrap_or_else(|why| {
             panic!(
-                "question choice: {why:?} at {:?}: {:?}",
+                "card choice: {why:?} at {:?}: {:?}",
                 page.address(),
                 page.tree()
                     .nodes()
@@ -257,20 +272,25 @@ fn read_details(page: &mut Page<()>, arrival: &Arrived, triager_text: &[u8]) {
     }
 }
 
-fn open_arrival_question(page: &mut Page<()>) {
-    let project = project(engine(page.world()));
-    go(page, Address::Inbox { filter: Filter { project: Some(project), ..Filter::ALL } });
-    see(page, QUESTION);
-    let question =
-        page.wait(&Find::exactly_named(Role::Link, QUESTION), Some(&Act::Press), BOUND).expect("question link");
-    page.act(question, Act::Press).expect("open the question's page");
+fn open_arrival_card(page: &mut Page<()>, project: u32, card: u64) {
+    let filter = Filter { project: Some(project), ..Filter::ALL };
+    go(page, Address::Inbox { filter });
+    let link = page.wait(&Find::exactly_named(Role::Link, CARD_QUESTION), Some(&Act::Press), BOUND).expect("card link");
+    let detail = InboxDetail::Need(NeedKey::Task { task: card, at: Some(TaskNeed::PersonTask) });
+    assert!(matches!(page.host().event_of(link, Act::Press), Some(Event::Act {
+        action: Action::Pages(pages::Act::Go { address })
+    }) if address == Address::InboxDetail { filter, detail }));
+    page.act(link, Act::Press).expect("open the card's page");
 }
 
 pub(super) fn choose(page: &mut Page<()>, arrival: &Arrived) {
-    open_arrival_question(page);
+    open_arrival_card(page, arrival.project, arrival.card);
     let choice =
         page.wait(&Find::exactly_named(Role::Button, LAST), Some(&Act::Press), BOUND).expect("Keep the last move");
-    page.act(choice, Act::Press).expect("answer the question");
+    assert!(matches!(page.host().event_of(choice, Act::Press), Some(Event::Act {
+        action: Action::Pages(pages::Act::Needs(needs::Act::Choose { object, words }))
+    }) if object == jig_client::contract::ObjectKey::PersonTask(arrival.card) && words.as_ref() == LAST));
+    page.act(choice, Act::Press).expect("answer the card");
     page.until(page.now().saturating_add(BOUND), |page| {
         let engine = engine(page.world());
         let tasks = &test_access::core(engine.test_engine()).tasks;
