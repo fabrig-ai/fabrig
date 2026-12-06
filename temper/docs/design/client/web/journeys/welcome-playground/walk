@@ -4,6 +4,7 @@ web mark
 web press button "Try the playground"
 web see "This is the playground"
 web see "Demo is ready."
+web see "playground/widget"
 web mark
 web press button "Close playground guide"
 web press button "New chat"

@@ -171,6 +171,11 @@ impl Root {
     pub fn change_read_pending(&self) -> bool {
         self.changes.reading()
     }
+    /// A playground start is now waiting on its row rather than its kept key.
+    #[must_use]
+    pub fn playground_read_pending(&self) -> bool {
+        self.forges.playground_read_pending()
+    }
     #[must_use]
     pub fn kept(&self) -> u32 {
         self.runner.kept(&self.client)

@@ -36,6 +36,7 @@ pub fn settings() -> Settings {
         deployment_provider: 2,
 
         link: Some(first_owner()),
+        first_link: jig_protocol_engine_clients::FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
         approval: false,
@@ -251,6 +252,7 @@ pub fn copy_settings(settings: &Settings) -> Settings {
         provider: None,
         addresses: settings.addresses.clone(),
         link: settings.link.clone(),
+        first_link: settings.first_link,
         link_secret: settings.link_secret.clone(),
         local_secret: settings.local_secret.clone(),
         approval: settings.approval,

@@ -6,11 +6,11 @@ use super::super::super::{
 use super::{
     delegate::{chat, close_handover, refuse_finish},
     milestone::{act, unadopted_milestone},
-    multiple::{GOALS, deliver_exit},
+    multiple::{GOALS, UNBUDGETED_GOALS, deliver_exit, deliver_milestone},
     *,
 };
 use forge_top::{CopyOfferState as State, LandRefusal};
-use jig_domain_contract::recipes::WorkOrigin;
+use jig_domain_contract::{recipes::WorkOrigin, settings::Budgets};
 use temper_protocol_temper_dir::{read_change, write_change};
 
 const GOAL_WAY: &[u8] = b"goal";
@@ -20,7 +20,6 @@ const GOAL_BUDGET: u64 = 700;
 const LAND_BUDGET: u64 = 105;
 const MILESTONE_BUDGET: u64 = 6_000;
 const ACCEPT: u8 = 185;
-const MILESTONE: &[u8] = b"milestone";
 const WORK_PROMPT: &[u8] = b"It lands nothing by itself.";
 const FIRST_PROMPT: &[u8] = b"First this lands at once; then the work starts. It lands nothing by itself.";
 
@@ -398,6 +397,10 @@ fn a_budgetless_landing_reserves_nothing_and_failure_or_close_holds_the_goal() {
 }
 
 fn offered_milestone() -> (World, forge_top::AcceptOffer, u64) {
+    offered_milestone_with(Budgets::On, GOALS)
+}
+
+fn offered_milestone_with(budgets: Budgets, file: &[u8]) -> (World, forge_top::AcceptOffer, u64) {
     let method = [b"takes = ['diff', 'words', 'documents']\n".as_slice(), GATHER].concat();
     let mut world = method_world(
         unadopted_milestone().with_budgets_on(),
@@ -409,12 +412,37 @@ fn offered_milestone() -> (World, forge_top::AcceptOffer, u64) {
             (b".temper/ways/milestone.toml", &method),
         ],
     );
+    set_budgets(&mut world, 178, budgets);
     let (holder, run) = chat(&mut world);
-    let documents = save(&mut world, &run, None, b"goals.md", GOALS, edit(b"goals.md", wire::DocumentEdit::Added));
-    deliver_exit(&mut world, &run, MILESTONE, b"Milestone patch");
+    let documents = save(&mut world, &run, None, b"goals.md", file, edit(b"goals.md", wire::DocumentEdit::Added));
+    deliver_milestone(&mut world, &run, file);
     let call =
         forge_top::AcceptOffer { budget: forge_top::OpenBudget::Amount(MILESTONE_BUDGET), ..accept_request(holder, 1) };
     (world, call, documents)
+}
+
+#[test]
+fn an_unbudgeted_milestone_refuses_before_opening_its_preliminary_landing() {
+    let (mut world, call, _) = offered_milestone_with(Budgets::Off, UNBUDGETED_GOALS);
+    set_budgets(&mut world, 181, Budgets::On);
+    world.drain_cut();
+    let standing = copy(&world, call.task).clone();
+    assert!(standing.offer(call.offer).unwrap().landing.is_some());
+    let before = world.root.deployment().tasks;
+    assert_eq!(
+        accept(&mut world, ACCEPT, call),
+        ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
+            task: call.task,
+            offer: call.offer,
+            reason: LandRefusal::Words {
+                words: b"offer 1's goal `reads` has no budget: it was offered while budgets were off; the chat delivers it again".as_slice().into(),
+            },
+        })
+    );
+    world.drain_cut();
+    assert_eq!(world.root.deployment().tasks, before);
+    assert_eq!(copy(&world, call.task), &standing);
+    world.close();
 }
 
 #[test]

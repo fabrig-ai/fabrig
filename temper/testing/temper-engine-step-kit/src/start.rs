@@ -347,6 +347,7 @@ macro_rules! start_fixture {
                             | Request::Unsettled(_)
                             | Request::Restarting { .. }
                             | Request::LimitSettingsCommitted { .. }
+                            | Request::LayPlayground(_)
                             | Request::Drained
                             | Request::Stop) => requests.push(request).unwrap(),
                         }
@@ -594,6 +595,7 @@ macro_rules! start_fixture {
                                 | engine::Request::Busy(_)
                                 | engine::Request::Restarting { .. }
                                 | engine::Request::LimitSettingsCommitted { .. }
+                                | engine::Request::LayPlayground(_)
                                 | engine::Request::Drained) => panic!("unexpected startup output: {request:?}"),
                             }
                         } else if root.ready()

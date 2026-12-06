@@ -299,6 +299,35 @@ fn assert_whole_ended_task_erasure(tracked: Option<u32>) {
 }
 
 #[test]
+fn a_project_erasure_page_cannot_write_after_drained() {
+    const ENDED_TASK: u64 = 9;
+    const REQUESTER: u64 = 1;
+    let (mut core, limits) = make_tree();
+    let record = fixtures::ended_report(ENDED_TASK, tasks::Party::Person(REQUESTER));
+    let rows = ended(&mut core, &limits, record);
+    // The row walk has ended; the next answer would drop the transcript and indexes.
+    let cleanup = page(&mut core, &limits, &rows, Box::new([]), None);
+    let stop = CoreEvent::Application(application::In::Stopping);
+    let mut drained = step(&mut core, &env(&limits), stop);
+    let mut finished = finish_decision(&mut core, &env(&limits));
+    while let Some(output) = finished.pop() {
+        drained.push(output);
+    }
+    let mut said_drained = false;
+    for output in drained.into_boxed() {
+        if let Output::Port(Request::Held(Peer::Application(application::Out::Drained))) = output {
+            said_drained = true;
+        }
+    }
+    assert!(said_drained, "the erasure page is still in flight at Drained");
+
+    let (owner, _) = load(&cleanup);
+    let late = page(&mut core, &limits, &cleanup, Box::new([]), None);
+    assert!(late.is_empty(), "the stopped walk neither writes nor asks for another page: {late:?}");
+    assert!(!loads::awaited(&core, owner));
+}
+
+#[test]
 fn a_reply_lines_update_goes_with_it() {
     for notified in [false, true] {
         let (mut core, limits) = make_tree();

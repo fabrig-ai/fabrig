@@ -12,7 +12,6 @@ pub fn playground_config(
             provider: demo.provider,
             deadline,
             story: demo.story.clone(),
-            wait_for_arrival: demo.wait_for_arrival,
         }),
         None => None,
     }

@@ -66,6 +66,27 @@ fn stream_opens(client: &Client) -> usize {
 }
 
 #[test]
+fn an_expected_restart_retries_the_stream_once_before_backoff() {
+    fn retry(client: &mut Client) -> u32 {
+        client.out.clear();
+        client.machine.stream_gone_retry_now(Time::ZERO, skein_lib::Wall::EPOCH, &mut client.out);
+        client.machine.settle(Time::ZERO, skein_lib::Wall::EPOCH, &mut client.out);
+        let mut opens = 0_u32;
+        for request in &client.out {
+            if let Request::OpenStream { .. } = request {
+                opens = opens.checked_add(1).expect("bounded requests");
+            }
+        }
+        opens
+    }
+
+    let mut client = live();
+    assert_eq!(retry(&mut client), 1, "the first reconnect is prompt");
+    assert_eq!(retry(&mut client), 0, "an unsuccessful reconnect backs off");
+    assert!(client.machine.next_deadline().expect("retry is scheduled") > Time::ZERO);
+}
+
+#[test]
 fn letting_go_and_firing_past_four_heartbeats_is_silent() {
     let mut client = live();
     let held = documents(&client);

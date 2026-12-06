@@ -335,6 +335,7 @@ fn offer_resolution<'a>(
         person,
         connector: domain.config.forge_connector,
         text_bytes: env.limits.tasks.spec_bytes,
+        budgets: domain.deployment().budgets,
     }
 }
 

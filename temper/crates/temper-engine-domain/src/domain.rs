@@ -157,8 +157,6 @@ pub struct Domain {
     pub(crate) application_carried: Option<jig_domain_core::Carried>,
     pub(crate) application_playground: Option<crate::route::playground::Context>,
     pub(crate) tours: crate::route::playground::tours::Tours,
-    pub(crate) playground_history: Option<crate::route::playground::History>,
-    pub(crate) playground_arrival_read: Option<crate::route::playground::arrival::Flight>,
     pub(crate) playground_calls: temper_engine_domain_settings::playground::Calls,
     pub(crate) history_reads: Map<u64, (ReplyTo, u64, forge::history::Query)>,
     pub(crate) next_history_read: u64,
@@ -177,6 +175,7 @@ pub struct Domain {
     pub(crate) view_reads: temper_engine_domain_reporting::way_pages::Views,
     pub(crate) playground_chat_grace: Option<Duration>,
     pub(crate) playground_policy: Option<u32>,
+    pub(crate) playground_endpoint: Option<u32>,
     pub(crate) next_application_owner: u64,
     pub(crate) follow_tool_calls: u64,
     pub(crate) checkpoints: crate::route::checkpoints::State,
@@ -400,24 +399,11 @@ impl Domain {
         &self.engine
     }
 
-    /// The arrival observer's ready-to-observe bindings, exposed to the domain world's assertions.
-    #[doc(hidden)]
-    #[must_use]
-    pub fn test_playground_receipt(&self, name: &[u8]) -> Option<u64> {
-        crate::route::playground::arriving(self)?.task(name)
-    }
-
     /// The typed chat receipt which claimed this tour in a domain world.
     #[doc(hidden)]
     #[must_use]
     pub fn test_playground_tour_chat(&self, name: &[u8]) -> Option<u64> {
         self.tours.kept.bound_chat(&self.forge, name)
-    }
-
-    /// Deliver the observer's ready receipt in a domain world without an observer.
-    #[doc(hidden)]
-    pub fn test_playground_arrived(&mut self, request: Token) {
-        crate::route::playground::arrived(self, request);
     }
 
     /// The batch's composed tree for the worlds' checks, without starting a write.
@@ -707,6 +693,10 @@ impl Domain {
             Some((number, _)) => Some(*number),
             None => None,
         };
+        let playground_endpoint = match &config.playground {
+            Some(configured) => playground_endpoint(&config.core.settings, configured.provider),
+            None => None,
+        };
         forge.configure_playground(config.playground.take());
         assert!(
             add_configured_requirements(
@@ -906,8 +896,6 @@ impl Domain {
             application_carried: None,
             application_playground: None,
             tours: crate::route::playground::tours::Tours::new(limits.loads.loads),
-            playground_history: None,
-            playground_arrival_read: None,
             playground_calls: temper_engine_domain_settings::playground::Calls::new(limits.forge.applications),
             history_reads: Map::with_capacity(limits.fleet.calls),
             next_history_read: 0,
@@ -926,6 +914,7 @@ impl Domain {
             view_reads: temper_engine_domain_reporting::way_pages::Views::new(limits.loads.loads),
             playground_chat_grace: None,
             playground_policy,
+            playground_endpoint,
             next_application_owner: 1,
             follow_tool_calls: 0,
             checkpoints: crate::route::checkpoints::State::new(limits.people.requests),
@@ -1121,7 +1110,6 @@ impl Domain {
             && self.forge_reading.is_empty()
             && self.catch_up.is_empty()
             && self.status_reading.is_empty()
-            && self.playground_arrival_read.is_none()
             && self.tours.idle()
             && self.forge.briefs_idle()
             && self.host_calls.renders_empty()
@@ -1454,6 +1442,7 @@ pub(crate) fn stage_now(domain: &mut Domain, out: &mut Queue<Request>) {
             | Request::ForgeGone { .. }
             | Request::ChoosePlace { .. }
             | Request::BoxGroup { .. }
+            | Request::LayPlayground(_)
             | Request::PlaygroundActs { .. }
             | Request::ResetAct { .. }
             | Request::BoxRemove { .. }
@@ -2032,4 +2021,13 @@ fn turn_capacity(limits: &Limits) -> Option<&'static [u8]> {
     } else {
         None
     }
+}
+
+fn playground_endpoint(settings: &jig_domain_core::Settings, provider: u32) -> Option<u32> {
+    for model in &settings.models {
+        if model.provider == provider {
+            return Some(model.endpoint);
+        }
+    }
+    None
 }

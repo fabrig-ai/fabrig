@@ -49,6 +49,7 @@ fn the_playground_read_answers_from_the_row_and_the_settings() {
     demo.story.name = b"canvas".as_slice().into();
     for (state, project, expected) in [
         (forge::PlaygroundState::Starting, None, w::PlaygroundState::Starting),
+        (forge::PlaygroundState::Laid, Some(13), w::PlaygroundState::Starting),
         (forge::PlaygroundState::Running, Some(13), w::PlaygroundState::Running),
         (forge::PlaygroundState::Resetting(forge::ResetStep::Project), Some(13), w::PlaygroundState::Resetting),
         (forge::PlaygroundState::Resetting(forge::ResetStep::Forge), Some(13), w::PlaygroundState::Resetting),
@@ -221,18 +222,15 @@ fn deployment_reads_follow_the_box_default_and_committed_welcome_changes() {
 
 #[test]
 fn playground_config_is_ready_whenever_demo_is_configured() {
-    let mut demo = fixtures::demo();
-    demo.wait_for_arrival = true;
-    let demo = &demo;
+    let demo = fixtures::demo();
     let deadline = skein_lib::Duration::from_secs(10);
-    for (demo, offered) in [(None, false), (Some(demo), true)] {
+    for (demo, offered) in [(None, false), (Some(&demo), true)] {
         let config = crate::system::playground_config(demo, deadline);
         assert_eq!(config.is_some(), offered);
         if let Some(config) = config {
             assert_eq!(config.provider, demo.unwrap().provider);
             assert_eq!(config.deadline, deadline);
             assert_eq!(config.story, demo.unwrap().story);
-            assert_eq!(config.wait_for_arrival, demo.unwrap().wait_for_arrival);
         }
     }
 }

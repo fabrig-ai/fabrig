@@ -231,7 +231,7 @@ fn toured() -> (Domain, Token) {
 fn arriving_home_auto_opens_the_arrival_layout_and_its_acts() {
     let mut root = f::welcome_root(Step::Welcome, false);
     let attempt = f::playground_start_attempt(&mut root);
-    let read = f::playground_start_answer(&mut root, attempt, w::Outcome::Running).expect("running read");
+    let read = f::playground_start_after_restart(&mut root, attempt).expect("running read");
     let answer = f::playground::answer(None, false);
     let arrived = up(
         &mut root,

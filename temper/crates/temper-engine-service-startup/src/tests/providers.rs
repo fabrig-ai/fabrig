@@ -30,6 +30,7 @@ fn start(given: &Given) -> Result<startup::CheckedStart, startup::Problems> {
             deployment: [1; 16],
             installation: [2; 16],
             crypto: skein_lib::Secret::new(Box::new([3; 32])),
+            first_link: settings::FirstLink::Drawn,
             link_secret: None,
             local_secret: None,
         },

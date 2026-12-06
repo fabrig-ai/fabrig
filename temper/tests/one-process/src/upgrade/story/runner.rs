@@ -199,15 +199,16 @@ fn phase(
         s.upgrade_started = None;
         s.transport = Some(transport.clone());
     });
-    let document = configuration;
-    let params = programs::Parameters {
-        deployment: configuration.clone().into(),
-        seed: fixtures::SEED,
-        links: Links::Keep,
-        forge: transport.clone(),
-        route: temper_playground::story::route(document),
-        disk: machine.0.clone(),
-    };
+    let params = programs::Parameters::new(
+        configuration.clone().into(),
+        fixtures::SEED,
+        Links::Keep,
+        transport.clone(),
+        temper_playground::story::route(configuration),
+        machine.0.clone(),
+        None,
+        true,
+    );
     let mut config = skein_sim::Config::calm();
     if upgrade {
         config.wall = STATE.with(|s| s.borrow().stopped_wall.expect("wall at stop"));

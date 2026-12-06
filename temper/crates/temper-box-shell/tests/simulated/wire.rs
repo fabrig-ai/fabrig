@@ -39,7 +39,11 @@ impl Turns<Fake> for BeforeReply {
 }
 impl Running {
     pub fn start(arguments: Arguments, tree: &mut Tree) -> Self {
+        Self::start_at(arguments, tree, Time::ZERO)
+    }
+    pub fn start_at(arguments: Arguments, tree: &mut Tree, first: Time) -> Self {
         let mut world = World::new(SEED, Config::calm());
+        world.advance(first);
         let (stdout, stderr) = (Capture::default(), Capture::default());
         let host = world.spawn_signals(|signal| {
             fake::start_host(&arguments, tree, Box::new([]), signal, Box::new(stdout.clone()), Box::new(stderr.clone()))

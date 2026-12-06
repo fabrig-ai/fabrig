@@ -13,11 +13,16 @@ pub(crate) struct Drain {
     before_mark: bool,
     pub(crate) agents_ended: bool,
     stopped: Option<Stop>,
+    pub(crate) laying: Option<crate::lay_stop::Laying>,
     pub(crate) unsettled: skein_lib::List<root::Unsettled>,
 }
 /// A second call aborts, ending at once with the reason a failure's drain
 /// carries (protocol/binaries.md).
 pub(crate) fn shutdown(engine: &mut Engine) {
+    begin(engine, None);
+}
+
+pub(crate) fn begin(engine: &mut Engine, laying: Option<crate::lay_stop::Laying>) {
     if let Some(drain) = &mut engine.drain {
         engine.end = Some(match drain.stopped.take() {
             Some(why) => End::Stopped(why),
@@ -33,6 +38,7 @@ pub(crate) fn shutdown(engine: &mut Engine) {
         // The standalone owner supplies its worker's state each pass.
         agents_ended: true,
         stopped: None,
+        laying,
         unsettled: skein_lib::List::with_capacity(engine.env.limits.forge.entries),
     });
     engine.workers.down(engine.env.now, jig_protocol_engine_workers::Event::Stop, &mut engine.worker_inputs);
@@ -48,11 +54,18 @@ pub(crate) fn drained(engine: &mut Engine) {
         return;
     }
     drain.closing = true;
+    let laying = drain.laying.is_some();
     engine.setup.close();
     engine.forge.down(skein_forge_connection::Request::Close);
     if before_mark(engine) {
         engine.clients.close_before_mark();
     } else {
+        if laying {
+            // A start's answer needs the next engine. It cannot hold this engine's drain.
+            engine.clients.down(jig_protocol_engine_clients::Event::Application(
+                jig_protocol_engine_clients::FromApplication::Drained,
+            ));
+        }
         engine.clients.down(jig_protocol_engine_clients::Event::Close);
     }
     engine.workers.close(engine.env.now, &mut engine.worker_inputs);
@@ -108,10 +121,14 @@ pub(crate) fn advance(engine: &mut Engine) {
         && engine.events.is_empty()
         && engine.requests.is_empty()
     {
+        if !crate::lay_stop::settled(engine) {
+            return;
+        }
         engine.store.close_settled();
         if engine.store.closed() {
-            engine.end = Some(match drain.stopped.take() {
+            engine.end = Some(match engine.drain.as_mut().expect("draining").stopped.take() {
                 Some(why) => End::Stopped(why),
+                None if crate::lay_stop::finished(engine) => End::Laid,
                 None => End::Drained,
             });
         }

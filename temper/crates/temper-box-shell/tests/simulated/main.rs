@@ -1,6 +1,8 @@
 //! The shipped fake hosts over the simulated kernel (temper/docs/design/testing/box/README.md, 3.12).
 mod disk;
 mod forge;
+#[path = "../../src/fake/tests/laid.rs"]
+mod laid;
 mod llm;
 mod wire;
 

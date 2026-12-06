@@ -288,9 +288,25 @@ impl Document {
         self.seed_with_limits(seed, limits().limits)
     }
 
+    /// Seed the domain alone, for a peer or for the host laying its image
+    /// (temper/docs/design/protocol/setup/playground-laying.md, 5.3).
+    #[must_use]
+    pub fn seed_domain(&self, seed: u64) -> (domain::Domain, domain::Config) {
+        let configuration = self.domain_config(limits().limits);
+        let domain = self.build_domain(seed, &configuration, &self.repository_rows());
+        (domain, configuration)
+    }
+
     /// Let a composed host size its forge after admitting the seed document.
     #[must_use]
     pub fn seed_with_limits(&self, seed: u64, bounds: domain::Limits) -> (Forge, forgejo::Config) {
+        let configuration = self.domain_config(bounds);
+        let repositories = self.repository_rows();
+        let domain = self.build_domain(seed, &configuration, &repositories);
+        (Forge::new(domain, configuration), self.forgejo_config(repositories))
+    }
+
+    fn domain_config(&self, bounds: domain::Limits) -> domain::Config {
         let mut configuration = limits();
         configuration.limits = bounds;
         if !self.workflows.is_empty() {
@@ -301,13 +317,18 @@ impl Document {
         configuration.made_checks = self.made_checks.clone();
         configuration.made_workflows.clone_from(&self.workflows);
         configuration.made_manual_merges = self.manual_merges;
-        let mut domain = domain::Domain::new(&configuration, seed);
-        let mut repositories = List::with_capacity(crate::ENTRIES);
-        for (i, repository) in self.repositories.iter().enumerate() {
-            let id = repository
-                .id
-                .unwrap_or(u32::try_from(i).expect("sixteen repositories").checked_add(1).expect("numbered from one"));
-            let full = read::joined(&[&repository.owner, b"/", &repository.name]);
+        configuration
+    }
+
+    fn build_domain(
+        &self,
+        seed: u64,
+        configuration: &domain::Config,
+        repositories: &List<forgejo::Repository>,
+    ) -> domain::Domain {
+        let mut domain = domain::Domain::new(configuration, seed);
+        for (repository, row) in self.repositories.iter().zip(repositories) {
+            let full = &row.full;
             let tree = match &repository.tree {
                 Some(tree) => tree.clone(),
                 None => {
@@ -321,10 +342,10 @@ impl Document {
             };
             domain::repository(
                 &mut domain,
-                &configuration,
+                configuration,
                 api::Setup {
                     workflows: self.workflows.clone(),
-                    id,
+                    id: row.id,
                     name: full.clone(),
                     default: repository.landing.clone(),
                     tree,
@@ -339,29 +360,64 @@ impl Document {
                     Some(github) => github.owner_id(&repository.owner),
                     None => OWNER,
                 };
-                domain::seed_issues(&mut domain, &configuration, &full, issues.first, author, issues.entries.clone());
+                domain::seed_issues(&mut domain, configuration, full, issues.first, author, issues.entries.clone());
             }
-            domain::manual_merges(&mut domain, &full, self.manual_merges);
+            domain::manual_merges(&mut domain, full, self.manual_merges);
             if let Some(github) = &self.github {
-                domain::grant(&mut domain, &full, github.bot(), api::Permission::Admin);
+                domain::grant(&mut domain, full, github.bot(), api::Permission::Admin);
             }
-            repositories.push(forgejo::Repository { id, full, protected: None }).expect("sixteen repositories");
         }
-        let sources = seed_sources(&mut domain, &configuration, &mut repositories, &self.sources);
+        let source_rows = repositories.as_slice().iter().skip(self.repositories.len());
+        for (source, row) in self.sources.iter().zip(source_rows) {
+            seed_source(&mut domain, configuration, source, row.id);
+        }
         drain_seed_observations(&mut domain);
+        domain
+    }
+
+    fn repository_rows(&self) -> List<forgejo::Repository> {
+        let mut rows = List::with_capacity(crate::ENTRIES);
+        let mut highest = 0;
+        for (i, repository) in self.repositories.iter().enumerate() {
+            let id = repository
+                .id
+                .unwrap_or(u32::try_from(i).expect("sixteen repositories").checked_add(1).expect("numbered from one"));
+            let full = read::joined(&[&repository.owner, b"/", &repository.name]);
+            rows.push(forgejo::Repository { id, full, protected: None }).expect("sixteen repositories");
+            highest = highest.max(id);
+        }
+        for source in &self.sources {
+            highest = highest.checked_add(1).expect("checked source ids");
+            rows.push(forgejo::Repository { id: highest, full: source.repository.clone(), protected: None })
+                .expect("checked joint repository bound");
+        }
+        rows
+    }
+
+    fn forgejo_config(&self, repositories: List<forgejo::Repository>) -> forgejo::Config {
+        let mut sources = List::with_capacity(crate::ENTRIES);
+        for source in &self.sources {
+            sources
+                .push(forgejo::Source {
+                    address: source.address.clone(),
+                    repository: source.repository.clone(),
+                    private: source.private,
+                    fill: api::Fill::Whole,
+                })
+                .expect("bounded sources");
+        }
         let users = owners(&self.owner, &repositories);
-        let config = forgejo::Config {
+        forgejo::Config {
             base: bytes::copy_of(b"http://127.0.0.1"),
             tokens: List::with_capacity(0),
             users,
             repositories,
             max_response_items: 32,
             default_paging_num: 30,
-            sources,
+            sources: sources.into_boxed(),
             hooks: None,
             faults: forgejo::Faults { reset: 0, drop: 0, server_error: 0 },
-        };
-        (Forge::new(domain, configuration), config)
+        }
     }
 }
 
@@ -533,51 +589,26 @@ fn check_sources(sources: &[Source], repositories: &[Repository]) -> Result<(), 
     }
     Ok(())
 }
-fn seed_sources(
-    domain: &mut domain::Domain,
-    configuration: &domain::Config,
-    repositories: &mut List<forgejo::Repository>,
-    sources: &[Source],
-) -> Box<[forgejo::Source]> {
-    let mut catalogue = List::with_capacity(crate::ENTRIES);
-    let mut id = 0_u32;
-    for repository in &*repositories {
-        id = id.max(repository.id);
-    }
-    for source in sources {
-        id = id.checked_add(1).expect("checked source ids");
-        let first = domain::repository(
-            domain,
-            configuration,
-            api::Setup {
-                workflows: configuration.made_workflows.clone(),
-                id,
-                name: source.repository.clone(),
-                default: source.landing.clone(),
-                tree: source.tree.clone(),
-                labels: Box::new([]),
-                checks: checks(None),
-                protection: None,
-                hooked: false,
-            },
-        );
-        domain::manual_merges(domain, &source.repository, configuration.made_manual_merges);
-        seed_branches(domain, source, first);
-        domain::grant(domain, &source.repository, 1, api::Permission::Read);
-        drain_seed_observations(domain);
-        repositories
-            .push(forgejo::Repository { id, full: source.repository.clone(), protected: None })
-            .expect("checked joint repository bound");
-        catalogue
-            .push(forgejo::Source {
-                address: source.address.clone(),
-                repository: source.repository.clone(),
-                private: source.private,
-                fill: api::Fill::Whole,
-            })
-            .expect("bounded sources");
-    }
-    catalogue.into_boxed()
+fn seed_source(domain: &mut domain::Domain, configuration: &domain::Config, source: &Source, id: u32) {
+    let first = domain::repository(
+        domain,
+        configuration,
+        api::Setup {
+            workflows: configuration.made_workflows.clone(),
+            id,
+            name: source.repository.clone(),
+            default: source.landing.clone(),
+            tree: source.tree.clone(),
+            labels: Box::new([]),
+            checks: checks(None),
+            protection: None,
+            hooked: false,
+        },
+    );
+    domain::manual_merges(domain, &source.repository, configuration.made_manual_merges);
+    seed_branches(domain, source, first);
+    domain::grant(domain, &source.repository, 1, api::Permission::Read);
+    drain_seed_observations(domain);
 }
 fn seed_branches(domain: &mut domain::Domain, source: &Source, first: u64) {
     if source.branches.is_empty() {
@@ -715,20 +746,40 @@ pub fn git_limits() -> skein_fake_forge_forgejo::Limits {
     crate::wire::forge_limits(crate::limits::FORGE_BODY)
 }
 
-/// Constructs the checked document's peer without io (protocol/setup/playground.md).
-/// The peer's shared Forge is lent back to the host for observation drains.
-/// This follows skein's testing/fakes/forge.md, 5, `Rc<RefCell<Forge>>` boundary;
-/// the departure from programming-model.md's ownership rule is confined here.
-#[expect(
-    clippy::disallowed_types,
-    reason = "skein-fake-peers requires shared Forge ownership for host observation drains"
-)]
-pub fn peer(
-    document: &Document,
-    token: &[u8; 40],
-    seed: u64,
-) -> Result<(skein_fake_peers::forge::Peer, alloc::rc::Rc<core::cell::RefCell<Forge>>), skein_fake_peers::Error> {
-    let (forge, config) = document.seed(seed);
+/// The peer's shared Forge is lent back to the host for observation drains
+/// (skein/docs/design/testing/fakes/forge.md, 5).
+#[expect(clippy::disallowed_types, reason = "the peer and the host share the forge for observation drains")]
+pub type Hosted = (skein_fake_peers::forge::Peer, alloc::rc::Rc<core::cell::RefCell<Forge>>);
+
+/// Constructs the checked document's peer without io (temper/docs/design/protocol/setup/playground.md, 6).
+pub fn peer(document: &Document, token: &[u8; 40], seed: u64) -> Result<Hosted, skein_fake_peers::Error> {
+    let (domain, configuration) = document.seed_domain(seed);
+    host(document, token, seed, Forge::new(domain, configuration))
+}
+
+/// A domain image or the resulting peer could not be admitted.
+#[derive(Debug)]
+pub enum ImageRefusal {
+    Domain(domain::image::Refusal),
+    Peer(skein_fake_peers::Error),
+}
+
+/// Restore only the domain. The protocol layer's setup comes from the
+/// document and this start's token (temper/docs/design/protocol/setup/playground.md, 6).
+pub fn peer_from_image(document: &Document, token: &[u8; 40], seed: u64, image: &[u8]) -> Result<Hosted, ImageRefusal> {
+    let configuration = document.domain_config(limits().limits);
+    let domain = match domain::Domain::from_image(&configuration, image) {
+        Ok(domain) => domain,
+        Err(why) => return Err(ImageRefusal::Domain(why)),
+    };
+    match host(document, token, seed, Forge::new(domain, configuration)) {
+        Ok(peer) => Ok(peer),
+        Err(why) => Err(ImageRefusal::Peer(why)),
+    }
+}
+
+#[expect(clippy::disallowed_types, reason = "the peer and the host share the forge for observation drains")]
+fn host(document: &Document, token: &[u8; 40], seed: u64, forge: Forge) -> Result<Hosted, skein_fake_peers::Error> {
     let shared = alloc::rc::Rc::new(core::cell::RefCell::new(forge));
     if let Some(github) = &document.github {
         return Ok((github.peer(document, shared.clone(), seed)?, shared));
@@ -736,7 +787,7 @@ pub fn peer(
     let mut peer = skein_fake_peers::forge::Peer::new(
         document.listen(),
         crate::limits::peer(),
-        config,
+        document.forgejo_config(document.repository_rows()),
         git_limits(),
         shared.clone(),
         seed,

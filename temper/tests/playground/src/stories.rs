@@ -10,15 +10,22 @@ const WAIT: Duration = Duration::from_secs(60);
 
 /// The three suggested requests, each reply read, and the CSV change seen landed in its chat.
 #[must_use]
-pub fn a() -> Vec<Step<Address>> {
-    let scripts: serde_json::Value =
-        serde_json::from_slice(temper_playground::stories::A.llm).expect("story A's scripts");
-    let mut steps = vec![
+pub fn a_arrival() -> Box<[Step<Address>]> {
+    Box::new([
         Step::Go { address: Address::Welcome { step: temper_client_domain::Step::Welcome } },
         see(Find::named(Role::Button, b"Try the playground")),
         press(Role::Button, b"Try the playground"),
         see(Find::exactly_named(Role::Dialog, b"This is the playground")),
         see(Find::text(b"Demo is ready.")),
+    ])
+}
+
+/// Story A's work, after the home repository has been read.
+#[must_use]
+pub fn a() -> Vec<Step<Address>> {
+    let scripts: serde_json::Value =
+        serde_json::from_slice(temper_playground::stories::A.llm).expect("story A's scripts");
+    let mut steps = vec![
         press(Role::Button, b"Close playground guide"),
         press(Role::Button, b"New chat"),
         press(Role::Link, b"Chat in the browser instead"),

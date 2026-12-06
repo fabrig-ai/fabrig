@@ -18,8 +18,10 @@ pub(super) fn project_two_triager() -> (World, engine::Assignment) {
     repairs::project_two(b"Triage project two's findings", Vec::new(), None)
 }
 
-pub(super) fn project_two_triager_with_goal() -> (World, engine::Assignment) {
-    repairs::project_two_with_goal(b"Triage project two's findings", Vec::new(), None, true)
+pub(super) fn project_two_triager_with_goal(
+    goal_files: &'static [(&'static [u8], &'static [u8])],
+) -> (World, engine::Assignment) {
+    repairs::project_two_with_goal(b"Triage project two's findings", Vec::new(), None, goal_files)
 }
 
 pub(super) fn triager_after_finding(number: u32) -> (World, engine::Assignment) {

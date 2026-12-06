@@ -10,7 +10,7 @@ use temper_client_domain::{Address, ChatsFilter, address::Filter};
 use temper_client_walk_world::web::{Page, Walked};
 use temper_engine_domain::Domain;
 use temper_engine_domain_forge::{PlaygroundState, settings::AreaOwner};
-use temper_engine_domain_forge_change::{State, Status};
+use temper_engine_domain_forge_change::State;
 use temper_playground::{
     machine::Machine,
     programs::{self, Process},
@@ -18,6 +18,8 @@ use temper_playground::{
     story,
 };
 
+#[path = "whiteboard_timing.rs"]
+mod timing;
 #[path = "whiteboard_tours.rs"]
 pub(super) mod tours;
 
@@ -47,13 +49,17 @@ const CHATS: &[&[u8]] =
     &[TRANSLATIONS, b"Bump dependencies", b"Plan offline mode", b"Why does a big board load slowly?"];
 
 pub(super) fn worker() -> Page<()> {
-    Page::worker(bridge::Start { story: WHITEBOARD.name.as_bytes().into(), seed: SEED, start: Wall::EPOCH }, false)
+    Page::worker(bridge::Start { story: WHITEBOARD.name.as_bytes().into(), seed: SEED, start: Wall::EPOCH })
         .expect("the shipped worker resolves Whiteboard")
 }
 
+fn live_engine<H: programs::Harness>(world: &World<H>) -> Option<&Domain> {
+    let Process::Service(service) = world.processes().first()? else { return None };
+    service.service.engine_domain()
+}
+
 fn engine<H: programs::Harness>(world: &World<H>) -> &Domain {
-    let Process::Service(service) = &world.processes()[0] else { panic!("service first") };
-    service.service.engine_domain().expect("running engine")
+    live_engine(world).expect("running engine")
 }
 
 fn welcome<H: programs::Harness>(page: &mut Page<H>) -> skein_ui::NodeId {
@@ -64,45 +70,17 @@ fn welcome<H: programs::Harness>(page: &mut Page<H>) -> skein_ui::NodeId {
     node
 }
 
-#[expect(clippy::disallowed_types, reason = "report host monotonic time separately; the world never reads it")]
-pub(super) fn arrive<H: programs::Harness>(page: &mut Page<H>, early: bool) {
+pub(super) fn arrive(page: &mut Page<()>) {
     let try_it = welcome(page);
-    let began = std::time::Instant::now();
-    let start = page.now();
     page.act(try_it, Act::Press).expect("try the playground");
     assert!(page.host().playground_start_pending(), "the press sends StartPlayground");
-    let mut answer = None;
-    let mut arrival = None;
-    let mut live = false;
-    page.until(start.saturating_add(BOUND), |page| {
-        let engine = engine(page.world());
-        let pending = engine.forge().playground_request().is_some();
-        live |= pending;
-        let running = engine.playground().is_some_and(|row| row.state == PlaygroundState::Running);
-        let stamp = || (page.now().saturating_since(start), began.elapsed());
-        if !page.host().playground_start_pending() && answer.is_none() {
-            assert!(running, "first answer is Running");
-            assert_eq!(pending, early, "only the worker answers before arrival");
-            answer = Some(stamp());
-        }
-        if live && !pending && running && arrival.is_none() {
-            assert!(page.now() < start.saturating_add(BOUND), "expiry is not arrival");
-            arrival = Some(stamp());
-        }
-        Ok((answer.is_some() && arrival.is_some()).then_some(()))
-    })
-    .expect("whole arrival");
-    let ((answer, native_answer), (arrival, native_arrival)) =
-        (answer.expect("first answer"), arrival.expect("first arrival"));
-    eprintln!(
-        "1× seed {SEED}: answer {} ns simulated / {native_answer:?} native; arrival {} ns simulated / {native_arrival:?} native",
-        answer.as_nanos(),
-        arrival.as_nanos()
-    );
+    page.wait(&Find::exactly_named(Role::Status, b"Starting"), None, BOUND).expect("Starting on the page");
+    read_home(page);
+    assert!(!page.host().playground_start_pending(), "Home follows the running read after the restart");
 }
 
 fn main_pieces(engine: &Domain) -> Vec<&[u8]> {
-    let home = engine.project_home(PROJECT).expect("Whiteboard has a home");
+    let home = engine.project_home(project(engine)).expect("Whiteboard has a home");
     let main =
         engine.forge().landing_log(home.provider).and_then(|log| log.recent_main.as_ref()).expect("main landings");
     assert_eq!(main.branch.as_ref(), b"main");
@@ -115,45 +93,70 @@ fn main_pieces(engine: &Domain) -> Vec<&[u8]> {
     titles
 }
 
-fn task(engine: &Domain, title: &[u8]) -> u64 {
-    let tasks = &test_access::core(engine.test_engine()).tasks;
-    let mut named = tasks.view_tasks().into_vec().into_iter().filter(|row| row.project == PROJECT).filter(|row| {
-        tasks.task(row.number).expect("live task").spec.words.split(|&byte| byte == b'\n').next() == Some(title)
-    });
-    let number = named.next().unwrap_or_else(|| panic!("live task {}", String::from_utf8_lossy(title))).number;
-    assert!(named.next().is_none(), "one live task with that title");
-    number
+fn project(engine: &Domain) -> u32 {
+    engine.playground().and_then(|row| row.project).expect("Whiteboard's project")
 }
 
-pub(super) struct Arrived {
+fn task(engine: &Domain, title: &[u8]) -> u64 {
+    find_task(engine, title).unwrap_or_else(|| panic!("live task {}", String::from_utf8_lossy(title)))
+}
+
+fn find_task(engine: &Domain, title: &[u8]) -> Option<u64> {
+    let tasks = &test_access::core(engine.test_engine()).tasks;
+    let project = project(engine);
+    let mut named = tasks.view_tasks().into_vec().into_iter().filter(|row| row.project == project).filter(|row| {
+        tasks.task(row.number).expect("live task").spec.words.split(|&byte| byte == b'\n').next() == Some(title)
+    });
+    let number = named.next()?.number;
+    assert!(named.next().is_none(), "one live task with that title");
+    Some(number)
+}
+
+pub(crate) struct Arrived {
+    project: u32,
     role: u64,
     conflict: u64,
     dependent: u64,
 }
 
-pub(super) fn assert_arrival<H: programs::Harness>(world: &World<H>) -> Arrived {
+pub(crate) fn assert_arrival<H: programs::Harness>(world: &World<H>) -> Arrived {
     let engine = engine(world);
     let forge = engine.forge();
-    let home = engine.project_home(PROJECT).expect("adopted home");
+    assert!(engine.playground().is_some_and(|row| row.state == PlaygroundState::Running), "arrival is running");
+    let project = project(engine);
+    let home = engine.project_home(project).expect("adopted home");
     assert_eq!(
         (home.owner.as_ref(), home.name.as_ref(), home.landing.as_ref()),
         (b"playground".as_slice(), b"whiteboard".as_slice(), b"main".as_slice())
     );
     assert_eq!(main_pieces(engine), LANDED);
-    assert_eq!(forge.project_landing_totals(PROJECT).1, 7);
-    let Some(AreaOwner::Task(role)) = forge.project_triager(PROJECT) else {
+    assert_eq!(forge.project_landing_totals(project).1, 7);
+    let Some(AreaOwner::Task(role)) = forge.project_triager(project) else {
         panic!("the effective Triager is a standing task")
     };
     assert_eq!(*role, task(engine, b"Triage Whiteboard's open issues"));
     let limits = &story::parameters(world).deployment.limits.forge;
     for title in [CURSOR, TRANSLATIONS] {
-        let (number, change) = forge.changes().find(|(_, row)| row.title.as_ref() == title).expect("named change");
+        let (number, change) = forge
+            .changes()
+            .find(|(_, row)| row.repository == home.provider && row.title.as_ref() == title)
+            .expect("named change in this arrival");
         assert_eq!((change.repository, change.base.as_ref()), (home.provider, b"main".as_slice()));
-        assert!(matches!(change.change.state, State::Checking { .. }), "{title:?} is checking its head");
+        let State::Checking { head } = change.change.state else { panic!("{title:?} is checking its head") };
         let panel =
-            forge.panel(*number, ApplicationScope::Project(PROJECT), world.wall(), limits).expect("its change panel");
+            forge.panel(*number, ApplicationScope::Project(project), world.wall(), limits).expect("its change panel");
         assert!(panel.ci_required && panel.hold.is_none());
-        assert_eq!(panel.ci, Status::Pending);
+        // The live panel re-reads CI after opening. The peer already serves
+        // each laid head, even before that read populates its panel cache.
+        let fake = story::parameters(world).forge;
+        let fake = fake.forge.borrow();
+        let commit = skein_fake_forge_domain::commit_count(&head).expect("laid fake head");
+        let api::Answer::Checks(checks) =
+            fake.domain.inspect(&fake.config, REPOSITORY, &api::Read::Checks { commit }).expect("checks at laid head")
+        else {
+            panic!("checks reply")
+        };
+        assert!(checks.iter().any(|check| check.status.state == api::Check::Pending));
         if title == CURSOR {
             assert_eq!(forge.procedure_context(*number).expect("cursor's requester").requester, Party::Task(*role));
         }
@@ -167,10 +170,10 @@ pub(super) fn assert_arrival<H: programs::Harness>(world: &World<H>) -> Arrived 
     assert_eq!(waiting.requester, Party::Task(milestone));
     assert_eq!(waiting.waiting_on.as_ref(), [conflict]);
     assert_eq!(
-        forge.person_brief(OWNER, PROJECT).and_then(|row| row.brief.as_ref()).expect("saved brief").points.as_ref(),
+        forge.person_brief(OWNER, project).and_then(|row| row.brief.as_ref()).expect("saved brief").points.as_ref(),
         &[Box::from(BRIEF)]
     );
-    Arrived { role: *role, conflict, dependent }
+    Arrived { project, role: *role, conflict, dependent }
 }
 
 fn go(page: &mut Page<()>, address: Address) {
@@ -206,6 +209,10 @@ pub(super) fn read_home(page: &mut Page<()>) {
 }
 
 pub(super) fn read_arrival(page: &mut Page<()>, arrival: &Arrived) {
+    read_details(page, arrival, b"started the cursor jitter fix");
+}
+
+fn read_details(page: &mut Page<()>, arrival: &Arrived, triager_text: &[u8]) {
     press(page, Role::Button, b"Dashboard");
     see(page, "In flight · 3".as_bytes());
     for title in [OFFLINE, CURSOR] {
@@ -231,17 +238,28 @@ pub(super) fn read_arrival(page: &mut Page<()>, arrival: &Arrived) {
         CHATS.len()
     );
 
-    go(page, Address::Team { project: PROJECT, role: Some(arrival.role) });
-    see(page, b"started the cursor jitter fix");
+    go(page, Address::Team { project: arrival.project, role: Some(arrival.role) });
+    see(page, triager_text);
 
     open_arrival_question(page);
     for choice in [LAST, BOTH] {
-        page.wait(&Find::exactly_named(Role::Button, choice), Some(&Act::Press), BOUND).expect("question choice");
+        page.wait(&Find::exactly_named(Role::Button, choice), Some(&Act::Press), BOUND).unwrap_or_else(|why| {
+            panic!(
+                "question choice: {why:?} at {:?}: {:?}",
+                page.address(),
+                page.tree()
+                    .nodes()
+                    .iter()
+                    .filter_map(|row| row.name.as_deref().map(String::from_utf8_lossy))
+                    .collect::<Vec<_>>()
+            )
+        });
     }
 }
 
 fn open_arrival_question(page: &mut Page<()>) {
-    go(page, Address::Inbox { filter: Filter { project: Some(PROJECT), ..Filter::ALL } });
+    let project = project(engine(page.world()));
+    go(page, Address::Inbox { filter: Filter { project: Some(project), ..Filter::ALL } });
     see(page, QUESTION);
     let question =
         page.wait(&Find::exactly_named(Role::Link, QUESTION), Some(&Act::Press), BOUND).expect("question link");
@@ -264,6 +282,75 @@ pub(super) fn choose(page: &mut Page<()>, arrival: &Arrived) {
     .unwrap_or_else(|why| {
         panic!("the asking goal T{} must land and release T{}: {why:?}", arrival.conflict, arrival.dependent)
     });
+}
+
+#[test]
+fn start_over_lays_again_on_the_same_disk() {
+    let mut page = worker();
+    arrive(&mut page);
+    let first = assert_arrival(page.world());
+    let parameters = story::parameters(page.world());
+    let previous_branch = b"previous-playground";
+    {
+        let mut forge = parameters.forge.forge.borrow_mut();
+        let head = forge.domain.branch(REPOSITORY, b"main").expect("first arrival's main");
+        skein_fake_forge_domain::lay::branch(&mut forge.domain, REPOSITORY, previous_branch, head)
+            .expect("a branch present only in the first playground");
+    }
+    press(&mut page, Role::Button, b"Start over");
+    // The guide's Start over sends EndPlayground and then starts again on reset.
+    page.wait(&Find::exactly_named(Role::Status, b"Starting"), None, BOUND).expect("Starting again");
+    read_home(&mut page);
+    let second = assert_arrival(page.world());
+    assert_ne!(first.project, second.project, "the renewed arrival is not the previous project");
+    assert!(std::rc::Rc::ptr_eq(&parameters.disk, &story::parameters(page.world()).disk));
+    assert!(parameters.forge.forge.borrow().domain.branch(REPOSITORY, previous_branch).is_none());
+    assert!(engine(page.world()).project_home(first.project).is_none());
+    tours::dismiss_arrival(&mut page);
+    // Reconnection can wake the role before Team reads it. Read its
+    // title in the new project rather than waiting on its earlier Now.
+    read_details(&mut page, &second, b"Triage Whiteboard's open issues");
+}
+
+const FOLLOWUP_CHAT: &[u8] = b"Bump dependencies";
+const FOLLOWUP_REPLY: &[u8] = b"The TypeScript update landed on main.";
+
+fn send_followup<H: programs::Harness>(page: &mut Page<H>) -> Result<(), temper_client_walk_world::web::Failed> {
+    use temper_client_walk_world::web::Failed;
+    let close = page.wait(&Find::exactly_named(Role::Button, b"Close playground guide"), Some(&Act::Press), BOUND)?;
+    page.act(close, Act::Press)?;
+    let chat = live_engine(page.world())
+        .and_then(|engine| find_task(engine, FOLLOWUP_CHAT))
+        .ok_or(Failed::Asked("laid chat"))?;
+    let mut person = Person::new(Box::new([Step::Go { address: Address::Chat { task: chat } }]));
+    if page.walk(&mut person, BOUND) != Walked::Done {
+        return Err(Failed::Asked("open laid chat"));
+    }
+    let input = Act::Input { value: b"What changed in the TypeScript update?".as_slice().into() };
+    let message = page.wait(&Find::text_box(b"Message"), Some(&input), BOUND)?;
+    page.act(message, input)?;
+    let send = page.wait(&Find::exactly_named(Role::Button, b"Send"), Some(&Act::Press), BOUND)?;
+    page.act(send, Act::Press)
+}
+
+#[test]
+fn the_first_laid_chat_turn_clones_from_the_forge_and_answers() {
+    use skein_sim_world::Host;
+    let mut page = worker();
+    arrive(&mut page);
+    let before = page.world().processes().len();
+    let chat = task(engine(page.world()), FOLLOWUP_CHAT);
+    let seen = |page: &Page<()>| {
+        test_access::core(engine(page.world()).test_engine()).tasks.task(chat).expect("laid chat").last_reply()
+    };
+    let laid = seen(&page);
+    send_followup(&mut page).expect("send new words to a laid copy chat");
+    page.until(page.now().saturating_add(BOUND), |page| Ok((seen(page) > laid).then_some(())))
+        .expect("a new assistant reply was committed to the laid chat");
+    see(&mut page, FOLLOWUP_REPLY);
+    assert!(page.world().processes()[before..].iter().any(|process| {
+        matches!(process, Process::GitRoute(git) if git.clone_remote().is_some_and(|remote| remote.ends_with(b"/playground/whiteboard.git")) && git.exit() == Some(skein_io::kernel::Exit::Code(0)))
+    }), "the fresh worker cloned the laid repository over the forge's Git route");
 }
 
 pub(super) fn finish_arrival_recording(page: &mut Page<()>) -> Box<[u8]> {

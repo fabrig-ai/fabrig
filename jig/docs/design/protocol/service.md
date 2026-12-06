@@ -263,6 +263,13 @@ down:  released and door outputs → components → io submissions
      the secrets' gate among them: each closes at once as closed, with
      nothing outward, and none waits for a mark the stopped start will
      never commit.
+     An application whose stop leaves keyed requests for a later
+     engine to answer tells the clients'
+     component `FromApplication::Drained` before it closes it: the
+     component drops the application's keyed exchanges still waiting
+     and closes their connections, sending the answers already given
+     first, so that no client's timeout holds the close. An ordinary
+     stop sends none.
   5. **`main` ends the process** once everything it owns has reported
      closed (programming-model.md, 5.2).
 

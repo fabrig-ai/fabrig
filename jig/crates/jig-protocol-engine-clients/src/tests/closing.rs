@@ -1,5 +1,8 @@
 use super::super::*;
 use super::fixtures;
+use crate::{FromApplication, ToTransport};
+use skein_lib::{Reader, Secret};
+
 fn linked_component(env: &Env<Limits>, out: &mut Queue<Request>) -> Component {
     let component = Component::new(fixtures::linked_settings(), env, out).expect("start");
     let Some(Request::Link { .. }) = out.pop() else { panic!("link") };
@@ -37,14 +40,52 @@ fn stopping_keeps_the_printed_link_live_and_unspent() {
     );
     let connection = component.connections.get(&owner).expect("exchange");
     let Some(crate::Reply::Record(answer)) = &connection.response else { panic!("answer") };
-    assert_eq!(
-        w::SignInAnswer::decode(&env.limits.wire, &mut skein_lib::Reader::new(answer)),
-        Ok(w::SignInAnswer::NotReady)
-    );
+    assert_eq!(w::SignInAnswer::decode(&env.limits.wire, &mut Reader::new(answer)), Ok(w::SignInAnswer::NotReady));
     let live = component.printed.live.as_ref().expect("still live");
     assert_eq!(live.secret, secret);
     assert_eq!(live.until, until);
     assert!(out.is_empty(), "no core event, keep, or replacement link");
+}
+
+#[test]
+fn an_application_drain_releases_exchanges_without_losing_ready_answers() {
+    let mut client = fixtures::Exchange::new();
+    let (_abandoned, _reply) = client.application();
+    let (answered, to) = client.application();
+    let events = [
+        Event::Secrets(SecretsAnswer::Got {
+            owner: SecretOwner::PublicNames,
+            value: Some(Kept {
+                digest: Secret::new(Box::new([7; 32])),
+                expires: skein_lib::Wall::from_nanos(u64::MAX),
+            }),
+        }),
+        Event::Stop,
+        Event::Application(FromApplication::Answered { to, family: 9, record: Box::from(b"outcome".as_slice()) }),
+        Event::Application(FromApplication::Drained),
+        Event::Close,
+    ];
+    for event in events {
+        client.component.down(&client.env, event, &mut client.out);
+    }
+    let passes = client.env.limits.exchanges + 1; // One turn per exchange, then Closed.
+    for _ in 0..passes {
+        if !client.component.up(&client.env, &mut client.out) {
+            break;
+        }
+    }
+    let Some(Request::Transport(ToTransport::Reply { exchange, reply: crate::Reply::Record(record) })) =
+        client.out.pop()
+    else {
+        panic!("the released answer reaches the transport")
+    };
+    assert_eq!(exchange, answered);
+    assert_eq!(
+        w::KeyedAnswer::decode(&client.env.limits.wire, &mut Reader::new(&record)),
+        Ok(fixtures::application_answer())
+    );
+    let Some(Request::Closed) = client.out.pop() else { panic!("the unanswered exchange does not hold Closed") };
+    assert!(client.out.is_empty());
 }
 
 #[test]

@@ -4,7 +4,13 @@ use skein_io::kernel::Exit;
 use skein_lib::Wall;
 use skein_sim::{Faults, Trace};
 use skein_sim_world::Host;
-use temper_playground::{programs::Process, stories::WHITEBOARD};
+use temper_playground::{
+    documents,
+    machine::Machine,
+    programs::{self, Process},
+    stories::{WHITEBOARD, WHITEBOARD_RECORDING},
+    story,
+};
 use temper_playground_world::{digests, printed_link, start_idle};
 
 const SEED: u64 = 7;
@@ -88,4 +94,24 @@ fn one_seed_makes_one_world() {
     assert_eq!(first.printed, second.printed, "one seed replays its output");
     let other = start_idle(&WHITEBOARD, OTHER_SEED, WALL);
     assert_ne!(printed_link(&first.printed), printed_link(&other.printed), "another seed changes the sign-in link");
+}
+
+#[test]
+#[ignore = "the kept arrival is recorded and replayed by hand, not per landing"]
+fn whiteboard_kept_log_replays_natively() {
+    let world = replay_whiteboard(WHITEBOARD.configuration());
+    super::walk::whiteboard::assert_arrival(&world);
+}
+
+pub(super) fn replay_whiteboard(deployment: documents::Configuration) -> skein_sim_world::World<Process<()>, Machine> {
+    let read = skein_ui_web::log::read(WHITEBOARD_RECORDING).expect("the kept session log");
+    assert!(matches!(read.end, skein_ui_web::log::End::At { .. }));
+    let mut start = WHITEBOARD.start(read.seed, read.start);
+    start.deployment = deployment;
+    let world = temper_playground::world(start);
+    let parameters = story::parameters(&world);
+    programs::with(parameters, || {
+        skein_playground::replay::replay(world, story::reach(), &read, &mut ())
+            .unwrap_or_else(|differs| panic!("replay differs at record {}", differs.line))
+    })
 }

@@ -248,7 +248,7 @@ impl Ledger {
         row.needs_at != Some(commit) && row.work.is_some()
     }
 
-    /// The same person-scoped, admitted Needs census as playground arrival. The
+    /// The person-scoped, admitted Needs census. The
     /// asker's credit alone cannot say that a question held by the chat is visible.
     pub fn issue_need(&mut self, forge: &forge::Domain, armed: u32, reply: Token, commit: u64) -> Work {
         let instance = self.active(forge).expect("the observation names the running playground");

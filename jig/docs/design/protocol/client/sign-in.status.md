@@ -1,8 +1,8 @@
 # sign-in: status
 
-2026-11-21. Where the tree's code lags or departs from [sign-in.md](sign-in.md).
+2026-12-06. Where the tree's code lags or departs from [sign-in.md](sign-in.md).
 
-
+- **Not yet:** *None at start*: the component has no `first_link` setting; every start draws its first printed link or takes the secret given `[in flight: change 36843]`.
 - **Departs:** the whole document, *Never taken, nothing made*: a take admitted before
   expiry remains reserved until the core answers, even past the approval's
   expiry. `jig-protocol-engine-clients/src/approval.rs`, `State::sweep`

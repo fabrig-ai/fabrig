@@ -1,4 +1,14 @@
 #[test]
+fn service_seeds_keep_the_requested_first_link_mode() {
+    use super::{FirstLink, seeds_with};
+    use skein_lib::Secret;
+
+    let seeds = seeds_with(FirstLink::Absent, None, None, || Ok(7), || Ok(Secret::new(Box::new([9; 32]))))
+        .expect("serve seeds");
+    assert_eq!(seeds.first_link, FirstLink::Absent);
+}
+
+#[test]
 fn github_defaults_are_unresolved_in_resolution_order() {
     let roots = super::trust(None).expect("machine roots");
     let runtime = super::github_runtime(None, &roots).expect("unresolved default");

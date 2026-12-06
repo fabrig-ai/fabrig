@@ -225,10 +225,35 @@ mechanical once the task's work is done (temper's `domain/forge/branches-closer.
   while the closer runs, so a holding deferred so stays deferred, owes
   no reminder, and ends with the task, its owner told `ended` once
   (`holdings.md`, 2); its six hours still end it dead if the task
-  outlives them (`deferrals.md`, 4). A watch of any other task, a hold
-  watch of itself and a timer still hold the closer off, and the notice
-  of a task its result ends counts every watch as before (`lifecycle.md`,
-  2).
+  outlives them (`deferrals.md`, 4).
+- **Nor does what a deferral installs.** A watch or a timer that is a
+  deferral's condition (`deferrals.md`, 3), its subscription named by a
+  deferral of a holding the task holds that is not yet met, is not
+  awaited for its closer, whatever it waits for: an instant, another
+  task's end or its own. What the deferral defers is awaited as itself,
+  as rule 2 counts it: a question the task holds, open, passed up to it
+  or deferred, and a proposal or an escalation waiting for it, still
+  hold the closer off; a connector's holding does not (above), nor does
+  a kept message, which only its reminder comes before (`lifecycle.md`,
+  2). *Why:* a deferral is a choice of when to be reminded, not work
+  left to do; counted, a timer held a goal's closer off while the
+  finding it deferred waited for that goal's landing, each waiting for
+  the other. Its holding's own rule decides instead.
+- **Its condition stays installed.** Making the closer removes no
+  deferral and no subscription: each keeps its ordinary end rules
+  (`deferrals.md`, 4) while the closer runs. Met, by its timer firing or
+  its watched task ending, it makes the task due with its entry, as a
+  holding's reminder does (above), and the closer goes on; dead, or
+  past its six hours, its holding is owed again, a connector's due its
+  reminder at once; otherwise it ends with the holding it defers or
+  with the task, its owner told `ended` once (`holdings.md`, 2), its
+  watch or timer removed with the task's subscriptions.
+- **Still counted elsewhere.** A watch of any other task, a hold watch
+  of itself and a timer that no unmet deferral names, a run's own
+  `subscribe`, still hold the closer off. The notice of a task its
+  result ends counts every watch and timer as before, a deferral's
+  among them (`lifecycle.md`, 2), and so does the stuck walk
+  (`stuck.md`, 2), which a closer's making doesn't read.
 - **Judged again at restart.** A restore asks again, of each idle task
   its closer ends that has no closer, whether its closer is due, by the
   rule its park used (2, or a gathering's, `gatherings.md`, section 3),

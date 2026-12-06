@@ -38,6 +38,7 @@ fn the_template_agent_refuses_jigs_small_hub_turn_bound_before_serving() {
         installation: [2; 16],
         seed: 3,
         crypto: Secret::new(Box::new([4; 32])),
+        first_link: service::settings::FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
     };

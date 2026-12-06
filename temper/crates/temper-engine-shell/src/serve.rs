@@ -3,7 +3,10 @@ use crate::{path, prefixed, setup};
 use jig_protocol_config::{self as config, read};
 use skein_io::kernel::{Exit, Fd};
 use skein_lib::{List, Secret};
-use temper_engine_service::{self as service, settings::Seeds};
+use temper_engine_service::{
+    self as service,
+    settings::{FirstLink, Seeds},
+};
 use temper_service_shell::{close, jig_directories, read_files_with_asked};
 use temper_shell::directories::{Directories, EnvironmentEntry, unread};
 mod accounts_runtime;
@@ -186,7 +189,7 @@ fn prepare_given(
         record,
     )?;
     let accounts = accounts(&engine)?;
-    let seeds = seeds(None, None)?;
+    let seeds = seeds(FirstLink::Drawn, None, None)?;
     let landing = landing_hold(path(&directories.data))?;
     let inputs = service::startup::LimitInputs::new(
         bytes,
@@ -491,18 +494,31 @@ pub fn before_root_using(
     let bundle = bundle::prepare(configured_bundle, bundle_limits, sign_in.is_some(), record, read_bundle)?;
     Ok(Inputs { files, google, bundle })
 }
-pub fn seeds(link_secret: Option<Secret>, local_secret: Option<Secret>) -> Result<Seeds, String> {
-    let seed = skein_shell::seed().map_err(|errno| format!("random seed: errno {errno}"))?;
-    let crypto = skein_shell::crypto_seed().map_err(|errno| format!("cryptographic seed: errno {errno}"))?;
-    let drawn = skein_shell::crypto_seed().map_err(|errno| format!("deployment id: errno {errno}"))?;
+pub fn seeds(
+    first_link: FirstLink,
+    link_secret: Option<Secret>,
+    local_secret: Option<Secret>,
+) -> Result<Seeds, String> {
+    seeds_with(first_link, link_secret, local_secret, skein_shell::seed, skein_shell::crypto_seed)
+}
+fn seeds_with(
+    first_link: FirstLink,
+    link_secret: Option<Secret>,
+    local_secret: Option<Secret>,
+    draw: impl FnOnce() -> Result<u64, i32>,
+    mut draw_crypto: impl FnMut() -> Result<Secret, i32>,
+) -> Result<Seeds, String> {
+    let seed = draw().map_err(|errno| format!("random seed: errno {errno}"))?;
+    let crypto = draw_crypto().map_err(|errno| format!("cryptographic seed: errno {errno}"))?;
+    let drawn = draw_crypto().map_err(|errno| format!("deployment id: errno {errno}"))?;
     let mut deployment = [0_u8; 16];
     deployment.copy_from_slice(drawn.expose().get(..16).expect("32-byte seed"));
     // Drawn at every start; the service keeps it at the first and restores
     // the kept one at every later start (jig's configuration.md 7).
-    let drawn = skein_shell::crypto_seed().map_err(|errno| format!("installation id: errno {errno}"))?;
+    let drawn = draw_crypto().map_err(|errno| format!("installation id: errno {errno}"))?;
     let mut installation = [0_u8; 16];
     installation.copy_from_slice(drawn.expose().get(..16).expect("32-byte seed"));
-    Ok(Seeds { deployment, installation, seed, crypto, link_secret, local_secret })
+    Ok(Seeds { deployment, installation, seed, crypto, first_link, link_secret, local_secret })
 }
 /// Adopt the engine's store and page after the caller has configured its service.
 pub fn adopt(

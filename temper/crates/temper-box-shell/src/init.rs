@@ -1,4 +1,7 @@
 //! Facts and file creation for `temper init` (protocol/setup/init.md, 5).
+pub(super) const NO_BROWSER: &str =
+    "init: this temper has no browser (built with TEMPER_INTERNAL_BUNDLE=none): the browser is not served";
+
 use crate::{
     directories::{Directories, make_private},
     path,
@@ -515,9 +518,7 @@ fn finish_written(
         print(format_args!("init: wrote {}", path.display()));
     }
     if !browser {
-        print(format_args!(
-            "init: this temper has no browser (built with TEMPER_INTERNAL_BUNDLE=none): the browser is not served"
-        ));
+        print(format_args!("{NO_BROWSER}"));
     }
     if let Some(why) = &written.no_sign_in {
         print(format_args!("init: no sign-in through temper: {why}"));

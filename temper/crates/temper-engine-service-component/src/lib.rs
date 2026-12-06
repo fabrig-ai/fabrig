@@ -44,6 +44,7 @@ pub use core_wait::CoreWait;
 pub use temper_engine_domain::JournalStop;
 pub mod engine;
 pub use engine::Engine;
+mod lay_stop;
 pub mod limit_settings;
 mod opened;
 mod places;
@@ -64,6 +65,7 @@ pub use tools::{render_for_task, render_for_task_page, settings_note};
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum End {
     Drained,
+    Laid,
     Aborted,
     Stopped(Stop),
 }
@@ -199,6 +201,13 @@ pub struct SetupStep {
 /// Operator diagnostics taken by the shell (protocol/forge/engine.md, 3).
 #[derive(PartialEq, Eq, Debug)]
 pub enum Note {
+    LayRefused {
+        why: LayRefusal,
+    },
+    LayCommitRefused {
+        number: u64,
+        why: CommitStop,
+    },
     StoreRequestRefused(LoadRefusal),
     ProjectCharters(temper_engine_domain::ProjectChartersDiagnostic),
     WorkClassesUnreadable(temper_engine_domain::WorkClassesDiagnostic),

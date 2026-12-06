@@ -109,7 +109,7 @@ fn inputs(bytes: &[u8], directories: &Directories) -> Result<(LimitInputs, Prepa
     let runtime = crate::serve::runtimes(named.test_github.as_ref())?;
     let engine = crate::serve::settings(bytes, directories, &given);
     let accounts = crate::serve::accounts(&engine)?;
-    let seeds = crate::serve::seeds(None, None)?;
+    let seeds = crate::serve::seeds(service::settings::FirstLink::Drawn, None, None)?;
     let inputs = LimitInputs::new(bytes, &jig_directories(directories), &files, None, &seeds, &given, false, None);
     Ok((
         inputs,
@@ -197,7 +197,7 @@ pub fn drive(
     let mut kernel = Kernel::open(Config { operations: service.operations() }).map_err(|why| why.to_string())?;
     let mut served = crate::served::SERVED;
     if !copy_providers {
-        served.handover = |service| {
+        served.handover = |service, _| {
             while service.engine_component().take_providers_write().is_some() {}
             crate::served::handover(service.engine_component());
         };

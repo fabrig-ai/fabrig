@@ -25,7 +25,10 @@ true (section 6). It revises:
 - `../domain/agent/agents.md`, section 2.
 
 It wins where they differ. Its example is fabrig's own repository
-(section 3).
+(section 3). `answered-where-asked.md` revises its chain (5.2, 5.3's second
+walk, 6's card path and 8's parts 3 and 4): the chat answers its work's
+questions, asking its person a question of its own, a card with its pick
+recommended, where it may not decide; jig's hold retires.
 
 ## 1. In one page
 
@@ -327,10 +330,6 @@ Each walk starts from a chat holding a copy, under section 3's file.
   stored on the work's record like a way's values
   (`../domain/ways/README.md`, 3). `Asks: always` would become its
   `hands-on`.
-- **Every node passes the same question up.** `answers` would be offered
-  to any node, not only chats, so that a goal's "ask" passes its
-  builder's question on with its suggestion, rather than writing a new
-  one.
 - **A dial with an end time,** if needed: "hands-off until 08:00".
 - **What reaches you beyond questions:** results, landings, reds, each to
   Needs you, a digest or nothing (`../domain/forge/being-told.md`).

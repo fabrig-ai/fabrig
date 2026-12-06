@@ -21,7 +21,7 @@ pub const SERVED: Served<service::Service> = Served {
     is_empty: service::Service::is_empty,
     shutdown: service::Service::shutdown,
     ending: lines::worker_service_ending,
-    handover: |_| {},
+    handover: |_, _| {},
     listening: lines::worker_listening_line,
     note: lines::worker_note_line,
     link: |_| None,

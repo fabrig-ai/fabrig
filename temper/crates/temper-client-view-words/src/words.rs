@@ -2202,8 +2202,6 @@ pub enum Word {
     PlaygroundAccountFailed,
     PlaygroundAdoptionFailed,
     PlaygroundNotConnected,
-    PlaygroundPreludeFailed,
-    PlaygroundHistoryFailed,
     PlaygroundTryAgain,
 
     SuggestedRequests,
@@ -3028,7 +3026,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3636;
+const PHRASES: u32 = 3634;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3068,10 +3066,10 @@ const PHRASES: u32 = 3636;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6824;
+const SEGMENTS: u32 = 6820;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 82831;
-const ALL: [Word; 2834] = [
+const ENGLISH_BYTES: u32 = 82715;
+const ALL: [Word; 2832] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5185,8 +5183,6 @@ const ALL: [Word; 2834] = [
     Word::PlaygroundAccountFailed,
     Word::PlaygroundAdoptionFailed,
     Word::PlaygroundNotConnected,
-    Word::PlaygroundPreludeFailed,
-    Word::PlaygroundHistoryFailed,
     Word::PlaygroundTryAgain,
     Word::SuggestedRequests,
     Word::DelegationOpen,
@@ -8148,10 +8144,7 @@ impl Word {
             Self::PlaygroundAccountFailed => 1903,
             Self::PlaygroundAdoptionFailed => 1904,
             Self::PlaygroundNotConnected => 1905,
-            Self::PlaygroundPreludeFailed => 1920,
-            Self::PlaygroundHistoryFailed => 1921,
             Self::PlaygroundTryAgain => 1906,
-
             Self::SuggestedRequests => 192,
             // 194 is DeadlineMoment; 200..=267 and 280..=281 are card words.
             Self::DelegationOpen => 2300,
@@ -12323,8 +12316,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PlaygroundAccountFailed => (&[b"The playground did not start: the scripted model's account was refused."], &[]),
         Word::PlaygroundAdoptionFailed => (&[b"The playground did not start: ", b"/", b" was not adopted."], &[Name, Name]),
         Word::PlaygroundNotConnected => (&[b"The playground did not start: Playground forge did not connect."], &[]),
-        Word::PlaygroundPreludeFailed => (&[b"The playground did not start: the prelude act ", b" was refused."], &[Name]),
-        Word::PlaygroundHistoryFailed => (&[b"The playground did not start: its history did not finish."], &[]),
         Word::PlaygroundTryAgain => (&[b"Try again"], &[]),
         Word::SuggestedRequests => (&[b"Suggested requests"], &[]),
         Word::Accept => (&[b"Accept"], &[]),

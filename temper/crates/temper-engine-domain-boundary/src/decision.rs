@@ -786,6 +786,7 @@ pub fn resume(journal: &mut Journal, out: &mut Queue<Output>) {
             | crate::Output::Accept { .. }
             | crate::Output::EraseCarried { .. }
             | crate::Output::Unsettled(_)
+            | crate::Output::LayPlayground(_)
             | crate::Output::Stop) => out.push(Output::Now(request)),
         }
     }

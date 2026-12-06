@@ -142,6 +142,7 @@ fn the_turn_landing_engine_documents_pass_startup_root_checks() {
         installation: [8; 16],
         seed: 7,
         crypto: Secret::new(Box::new([9; 32])),
+        first_link: temper_service::settings::FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
     };
@@ -188,6 +189,7 @@ fn the_turn_landing_engine_passes_every_startup_check() {
     let files = admission_files(&named.files);
     let agent = agent(Path::new("/turn/data"), &figures()).agent;
     let seeds = Seeds {
+        first_link: temper_service::settings::FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
         deployment: [7; 16],
