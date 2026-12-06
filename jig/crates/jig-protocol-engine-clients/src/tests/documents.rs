@@ -863,7 +863,8 @@ fn a_renamed_tasks_wire_chip_carries_its_new_title() {
     let mut task = jig_protocol_store_kit::task_record();
     task.spec.words = WORDS.into();
     task.name = Some(TITLE.into());
-    let chip = jig_domain_core_vocabulary::documents::chip_from_row(&jig_test_profile::limits().engine, &task).unwrap();
+    let limits = &jig_protocol_store_kit::CORE_LIMITS;
+    let chip = jig_domain_core_vocabulary::documents::chip_from_row(limits, &task).unwrap();
     let wire = translate::chips::chip(&chip, &w::CEILINGS).unwrap();
     let bytes = skein_codec::piece::split(&mut skein_lib::Reader::new(&wire.rows)).unwrap().unwrap();
     let fact = w::Fact::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&bytes)).unwrap();

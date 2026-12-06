@@ -2181,7 +2181,6 @@ dependencies = [
  "jig-protocol-store",
  "jig-protocol-store-kit",
  "jig-protocol-transcript",
- "jig-test-profile",
  "skein-codec",
  "skein-codegen",
  "skein-lib",
