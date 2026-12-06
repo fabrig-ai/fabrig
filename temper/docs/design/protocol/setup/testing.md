@@ -203,14 +203,16 @@ relies on.
 - **The playground's start and reset** (`playground.md`), in the engine's domain
   world (`tests/engine/domain`) and the forge connector's tests: no
   row, none; a start making the fake forge's record and the row,
-  starting, and asking for its group in one decision, the box link
-  holding it while another group starts; once the forge connects, the
-  account added unless the deployment holds one of the provider, the
-  value left unused otherwise, the project made, the account's uses
-  naming it alone, and `playground/widget` adopted; the answer,
-  running, once all are done, and start failed at the first that fails,
-  the forge not connected by `setup.deadline_ms` among them; a second
-  start while running answered the same; the same key answered from
+  starting, in one decision that asks for no group; at once, with no
+  forge connected, the account added unless the deployment holds one
+  of the provider, the value left unused otherwise, the project made
+  and the account's uses naming it alone, then the root's request to
+  lay; the laid row opened by the restart, its group asked under the
+  box, the box link holding it while another group starts; the answer,
+  running, once the forge connects, and start failed at the first act
+  that fails, or the forge not connected by `setup.deadline_ms` with
+  the row still laid; a second start while running answered the same,
+  and one while laid answered once it runs; the same key answered from
   memory, and unknown after a restart; a start refused *not offered*
   while a real forge is kept, or while the row resets; a start a
   restart cut short reset at the next start; the reset deleting the
@@ -361,9 +363,10 @@ it checks of this document:
   it runs in, `../../client/web/bundle.md`, 1), and prints one sign-in link,
   which signs the owner in, with no forge kept and every group dormant.
   The owner starts the playground with `temper ctl playground start`
-  (`../../client/ctl/areas.md`), answered running once its fake forge is
-  connected and `playground/widget` adopted into Demo, the project its
-  start made (`playground.md`); then resets it with `temper ctl playground end`,
+  (`../../client/ctl/areas.md`), answered running once serve has laid its
+  arrival and been started again on it, and its fake forge, started
+  from the laid image, is connected (`playground.md`, 2;
+  `playground-laying.md`, 5); then resets it with `temper ctl playground end`,
   answered reset. The store then reads empty, as a first run's: no
   forge listed, no account of the deployment's, no project, and no
   `playground-N`, `box/groups/N` or `box/started/N`
