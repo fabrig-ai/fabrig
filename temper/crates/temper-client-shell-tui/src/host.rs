@@ -464,7 +464,11 @@ impl Host {
                             }
                             None => {}
                         },
-                        Command::Moved => {}
+                        Command::Moved => {
+                            if matches!(key, Key::PageUp | Key::PageDown) {
+                                self.view.release_catch_up_space();
+                            }
+                        }
                     }
                 }
             }
@@ -953,6 +957,7 @@ impl Host {
     }
 
     fn resize(&mut self, size: Size) {
+        self.view.release_catch_up_space();
         self.size = size;
         // The view prices its fixed-width rows using the same ceiling as the frame.
         self.tell(Told::Size { columns: size.columns.min(self.frame.most().columns) });
@@ -2375,10 +2380,11 @@ impl Host {
             self.history_ready = Some(document);
             return;
         }
-        // Lay the candidate against the current bands. The one-row loading hint
-        // means positive overflow is a full screen of conversation, even at equality.
-        let focus = self.layout(self.conversation_focus(Some(document), false));
-        let short = opening && (focus.rows == 0 || focus.scroll == 0);
+        // Positive overflow with the earlier hint still at the top means the
+        // conversation fills the body. A catch-up hint cannot fill it on its own.
+        let (focus, measured) = self.layout(self.conversation_focus(Some(document), false));
+        let hint_fills = self.view.catch_up_hint_in_body() && measured <= u32::from(focus.rows) + 1;
+        let short = opening && (focus.rows == 0 || focus.scroll == 0 || hint_fills);
         if short {
             self.hide_history(true);
         } else {
@@ -2434,7 +2440,15 @@ impl Host {
                 self.root.pages().chat().and_then(|chat| {
                     (!chat.opening_history() && !self.state().history_hidden()).then_some(chat.document)
                 });
-            self.focus = self.layout(self.conversation_focus(conversation, draft));
+            let (focus, measured) = self.layout(self.conversation_focus(conversation, draft));
+            self.view.presented_body(
+                conversation.is_some()
+                    && focus.follow
+                    && focus.rows != 0
+                    && measured >= u32::from(focus.rows)
+                    && focus.scroll.saturating_add(u32::from(focus.rows)) >= measured,
+            );
+            self.focus = focus;
             self.conversation = conversation;
             self.draft_shown = draft;
             if !self.view.keys_shown()
@@ -2449,15 +2463,15 @@ impl Host {
         &self.frame
     }
 
-    fn layout(&mut self, start: Focus) -> Focus {
+    fn layout(&mut self, start: Focus) -> (Focus, u32) {
         let mut focus = start;
-        self.lay_frame(&mut focus);
+        let mut measured = self.lay_frame(&mut focus);
         // Measure without the waiting band if a resize let it take the whole body.
         if focus.rows == 0 && self.view.waiting_height() != 0 {
             self.tell(Told::Body { rows: 0 });
             self.build_view();
             focus = start;
-            self.lay_frame(&mut focus);
+            measured = self.lay_frame(&mut focus);
         }
         let rows = focus.rows.saturating_add(self.view.waiting_height());
         // Paging the keys does not reseat the list hidden behind them.
@@ -2466,20 +2480,21 @@ impl Host {
             self.build_view();
             // Only the frame shown can change the scroll or honour a focus request.
             focus = start;
-            self.lay_frame(&mut focus);
+            measured = self.lay_frame(&mut focus);
             assert_eq!(
                 focus.rows.saturating_add(self.view.waiting_height()),
                 rows,
                 "the other bands determine the room for the conversation and waiting list"
             );
         }
-        focus
+        (focus, measured)
     }
 
-    fn lay_frame(&mut self, focus: &mut Focus) {
+    fn lay_frame(&mut self, focus: &mut Focus) -> u32 {
         #[cfg(test)]
         self.laid_for.push(self.built_for);
-        skein_ui_screen::render(self.view.tree(), &self.theme, self.size, focus, &mut self.frame);
+        let measured =
+            skein_ui_screen::render_with_body(self.view.tree(), &self.theme, self.size, focus, &mut self.frame);
         if focus.follow != self.state().follows_end()
             && !self.view.keys_shown()
             && self.view.pane_mode() == Some(root::pages::chat::document::Mode::Chat)
@@ -2489,7 +2504,9 @@ impl Host {
             // Laying the body can reach its end. Only the copy's quiet-line words change.
             self.tell(Told::Following { end: focus.follow });
             self.build_view();
-            skein_ui_screen::render(self.view.tree(), &self.theme, self.size, focus, &mut self.frame);
+            skein_ui_screen::render_with_body(self.view.tree(), &self.theme, self.size, focus, &mut self.frame)
+        } else {
+            measured
         }
     }
 

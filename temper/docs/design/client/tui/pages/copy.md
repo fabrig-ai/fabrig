@@ -464,8 +464,8 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
   - *refused:* the engine's words (`tui-hint`) in the list's place.
 - **The last turn,** at half, after a blank row:
   - *its heading,* "The last turn" (`tui-head`), or "This turn, so far"
-    while the chat works (its working row active, `chat.md`, 1, *The
-    working row*), the turn span's counts at its end as the head's;
+    while the chat works (its working row active, `working-row.md`,
+    1), the turn span's counts at its end as the head's;
   - *its diff* (below), the turn span's; while it loads, *Loading the
     diff* (below) in its place, under the heading, which keeps the
     counts it holds;

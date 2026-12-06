@@ -20,7 +20,7 @@ fn late_pages_follow_each_record_once_in_stream_order() {
         let records = tape(&mut rng);
         let mut committed = drawn(&mut rng, MAX_ROWS);
         let initial = seen(&records, committed);
-        let mut page = Page::open(limits, document(&limits, JOB, Some(initial), false));
+        let mut page = Page::open(&limits, document(&limits, JOB, Some(initial), false));
         let (list, read) = page.one_read();
         assert_eq!(read, list_read(None));
         page.answer(list, list_page(&[at(initial, &records)], None, false));

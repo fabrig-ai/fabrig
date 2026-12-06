@@ -34,7 +34,7 @@ impl Page {
     fn job(bytes: Option<u64>, ended: bool) -> Self {
         let mut limits = task_pages::domain_limits();
         limits.window_bytes = bytes;
-        Self::open(limits, document(&limits, JOB, None, ended))
+        Self::open(&limits, document(&limits, JOB, None, ended))
     }
 
     fn delivers(&mut self, frontier: Option<c::OutputFrontier>, ended: bool) {
@@ -126,7 +126,7 @@ fn other_executors_read_no_output() {
     ] {
         let limits = task_pages::domain_limits();
         let mut page =
-            Page::open(limits, document(&limits, executor.clone(), Some(frontier(PROCESS, HELD_REACH, false)), false));
+            Page::open(&limits, document(&limits, executor.clone(), Some(frontier(PROCESS, HELD_REACH, false)), false));
         assert!(page.reads().is_empty(), "{executor:?}");
         assert!(page.task.output.is_none(), "{executor:?}");
     }

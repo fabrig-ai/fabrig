@@ -28,8 +28,8 @@ no "drafter", as the web reads it.
   region*); `Mode::Draft`, all, the draft in the body in the
   conversation's place, the conversation not drawn. The foot (the box,
   a list or the quiet line) stands under each, and the working row
-  under the conversation, or above the box at all (`chat.md`, section
-  1, *The working row*).
+  under the conversation, or above the box at all (`working-row.md`,
+  section 1).
   The pane can show while the chat has a document or writes one
   (`Chat::draft`, `Chat::writing`), and on every chat in a copy
   (`copy.md`, 10); otherwise every mode draws as folded.

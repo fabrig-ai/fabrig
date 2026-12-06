@@ -1,6 +1,6 @@
 # client: status
 
-2026-12-03. Where jig's code lags or departs from [README.md](README.md).
+2026-12-06. Where jig's code lags or departs from [README.md](README.md).
 
 
 
@@ -38,4 +38,5 @@ independent of readable turns.
 
 - **Not yet:** 14, 16: the one-shot mode and its story, and a service in a host or world
   (the client takes `With::Service`).
+
 

@@ -26,6 +26,8 @@ mod files;
 mod follow;
 #[path = "tests/goal.rs"]
 mod goal;
+#[path = "tests/kept.rs"]
+mod kept;
 #[path = "tests/keys.rs"]
 mod keys;
 #[path = "tests/lending.rs"]

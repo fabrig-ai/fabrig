@@ -50,6 +50,8 @@ pub mod goals;
 pub mod home;
 pub mod how;
 pub mod inbox;
+mod kept;
+pub use kept::read_ahead;
 pub mod launchpad;
 pub mod limit_settings;
 mod live_tasks;
@@ -122,6 +124,7 @@ pub struct Pages {
     launchpad: bool,
     chat_thinking: bool,
     kept_launchpad: Option<Box<launchpad::Kept>>,
+    kept_chats: kept::Store,
     projects: launchpad::Projects,
     row_close: Option<launchpad::RowClose>,
     needs_decided: Option<all_home::AllHome>,
@@ -513,6 +516,7 @@ impl Pages {
             launchpad: false,
             chat_thinking: false,
             kept_launchpad: None,
+            kept_chats: kept::Store::new(),
             projects: launchpad::Projects::new(),
             row_close: None,
             needs_decided: None,
@@ -1131,6 +1135,7 @@ fn step_inner(
             }
         }
         Event::Left => {
+            let row = kept::leaving(pages, client, env.limits.kept);
             pages.reaches_focus_for = None;
             work::expand::leave(pages, out);
             leave_work_roots(pages, out);
@@ -1173,7 +1178,7 @@ fn step_inner(
             if let Some(mut goals) = pages.goals.take() {
                 pages.next = pages.next.max(goals.leave(out));
             }
-            leave_conversations(pages, out);
+            leave_conversations(pages, client, row, env.limits.kept, out);
             pages.accounts.leave(out);
             pages.builders.leave(out);
             if let Some(mut page) = pages.waits.take() {
@@ -1705,6 +1710,10 @@ fn step_inner(
             }
             link_changed(pages, &env.limits, link, out);
         }
+        Event::Told { told: Told::Page { handle, page } } if kept::owns(handle) => {
+            kept::answered(pages, client, page, env.limits.kept);
+            return;
+        }
         Event::Told { told: event } => {
             if let Told::Changed { handle } | Told::Ended { handle, .. } = &event
                 && *handle == crate::forge::ways::handle()
@@ -1933,6 +1942,9 @@ fn step_inner(
     let chats_changed = if let Some(chats) = &mut pages.chats {
         chats.configure(if chats_offered { work_me } else { None }, project, &env.limits, out);
         chats.check_start(checking_chat, work_me, &mut pages.next, out);
+        if let Address::Home { project } = pages.address {
+            kept::published(&mut pages.kept_chats, chats, project, client);
+        }
         chats.reconcile(client)
     } else {
         false
@@ -2139,7 +2151,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
         return false;
     }
-    if launchpad::close_answer(pages, &told) {
+    if launchpad::close_answer(pages, &told, env.limits.kept) {
         return true;
     }
     if let Told::Answered { key, outcome } = &told
@@ -2983,6 +2995,7 @@ fn went(
                 page.changing_way(&pages.address, &address);
             }
         }
+        let row = kept::leaving(pages, client, env.limits.kept);
         pages.accounts.leave(out);
         launchpad::Kept::depart(pages, &address, out);
         if returned {
@@ -3125,7 +3138,7 @@ fn went(
                 pages.next = pages.next.max(goals.leave(out));
             }
         }
-        leave_conversations(pages, out);
+        leave_conversations(pages, client, row, env.limits.kept, out);
         pages.rail_handles = if rail_chats(&address) { RailHandles::Pending } else { RailHandles::None };
         if lists.is_some() {
             // The filter pages and Home Progress share their legacy lists.
@@ -3152,7 +3165,8 @@ fn went(
             pages.task = Some(task::Task::new(task, pages.next, &env.limits, out));
         }
         if let Address::Chat { task } | Address::Talk { task, .. } = address {
-            let mut chat = chat::Chat::conversation(task, pages.next, &env.limits, pages.chat_thinking, out);
+            let window = if let Address::Chat { .. } = address { pages.kept_chats.open(task) } else { None };
+            let mut chat = chat::Chat::conversation(task, pages.next, &env.limits, pages.chat_thinking, window, out);
             if let Address::Talk { project, .. } = address {
                 chat.in_talk(project, client, out);
             } else {
@@ -3977,6 +3991,10 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
     }
     match link {
         Link::SignedOut | Link::OutOfDate => {
+            pages.kept_chats.clear();
+            if let Some(chat) = &mut pages.chat {
+                chat.discard_on_leave();
+            }
             pages.chat_sheet = None;
             leave_piece(pages, out);
             work::expand::leave(pages, out);
@@ -4168,10 +4186,26 @@ fn leave_piece(pages: &mut Pages, out: &mut Queue<Request>) {
     }
 }
 
-fn leave_conversations(pages: &mut Pages, out: &mut Queue<Request>) {
+fn leave_conversations(
+    pages: &mut Pages,
+    client: &Client,
+    row: Option<kept::Row>,
+    limits: crate::limits::KeptChats,
+    out: &mut Queue<Request>,
+) {
     leave_piece(pages, out);
     if let Some(chat) = pages.chat.take() {
         pages.next = pages.next.max(chat.leave(out));
+        if let Some(row) = row {
+            let mut window = chat.thread.keep();
+            window.cut(limits.leaving);
+            pages.kept_chats.insert(chat.task, window, row, limits);
+        } else if limits.ahead != 0
+            && chat.closed_here()
+            && let Some(task) = chat.task(client)
+        {
+            pages.kept_chats.closed(chat.task, task.project);
+        }
     }
     if let Some(task) = pages.task.take() {
         pages.next = pages.next.max(task.leave(out));

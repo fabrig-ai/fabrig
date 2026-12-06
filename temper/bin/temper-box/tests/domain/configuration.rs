@@ -66,7 +66,10 @@ fn the_terminal_adds_the_launchpads_room_to_the_browsers() {
     // The launchpad's room (temper/docs/design/client/tui/pages/launchpad.md, 2).
     const LAUNCHPAD: u32 = 17;
     let mut web = temper_client_shell_web::limits::client();
-    let terminal = temper_client_shell_terminal::limits::native().client;
+    let terminal = temper_client_domain::Limits {
+        kept: temper_client_domain::KeptChats::NONE,
+        ..temper_client_shell_terminal::limits::native().client
+    };
     web.launchpad += LAUNCHPAD;
     web.client.domain.watches += LAUNCHPAD;
     web.client.domain.handles += LAUNCHPAD;

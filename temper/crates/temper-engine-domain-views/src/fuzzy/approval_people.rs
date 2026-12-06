@@ -213,6 +213,7 @@ fn client_env() -> Env<client::Limits> {
             row_uses: 8,
             window_bytes: None,
             opening: client::limits::Opening::Weight,
+            kept: client::limits::KeptChats::NONE,
         },
     }
 }

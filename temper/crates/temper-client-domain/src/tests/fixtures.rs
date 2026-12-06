@@ -59,6 +59,7 @@ pub fn limits() -> Limits {
             row_uses: 8,
             window_bytes: None,
             opening: crate::limits::Opening::Weight,
+            kept: crate::limits::KeptChats::NONE,
         }
     }
 }

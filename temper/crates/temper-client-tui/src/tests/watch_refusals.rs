@@ -64,7 +64,7 @@ fn committed() -> c::DecodedActivityLine {
 fn refused_live_text_keeps_chats_transcript_and_reply_box() {
     let (mut root, watches) = chat::root_watching(
         &chat::Input { rows: Box::new([committed()]), working: true, writing: Some(HELD), ..chat::Input::empty() },
-        chat::chat_limits(),
+        &chat::chat_limits(),
     );
     let watch = watches.run.expect("run watch");
     refused(&mut root, watch, RUN, None);
@@ -111,7 +111,7 @@ fn chat_refusals_leave_the_reply_box_and_draft() {
             body: Some(b"# Draft stays"),
             ..chat::Input::empty()
         },
-        chat::chat_limits(),
+        &chat::chat_limits(),
     );
     chat::chat_event(
         &mut root,
@@ -149,7 +149,7 @@ fn a_talk_task_refusal_stays_in_the_head() {
     task.talk = Some(c::Talk { party: PARTY, opened: f::NOW, last: f::NOW });
     let (mut root, watches) = chat::root_watching(
         &chat::Input { talk: true, task: Some(Box::new(task)), rows: Box::new([committed()]), ..chat::Input::empty() },
-        chat::chat_limits(),
+        &chat::chat_limits(),
     );
     refused(&mut root, watches.task.expect("role task watch"), DOCUMENT, Some(DIGEST));
 

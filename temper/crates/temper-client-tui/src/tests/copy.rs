@@ -48,13 +48,13 @@ impl CopyChat {
         // These cases retain the outcomes of a series of accepts on the page.
         limits.client.domain.requests.requests = 20;
         limits.client.domain.requests.bytes = limits.client.domain.ask_bytes.saturating_mul(20);
-        let (mut root, watches) = c::root_watching(input, limits);
+        let (mut root, watches) = c::root_watching(input, &limits);
         c::chat_event_under(
             &mut root,
             d::Event::Client {
                 event: jig_client::Event::Up { up: Up::FamilyServed { family: wire::FORGE, served: true } },
             },
-            limits,
+            &limits,
         );
         c::chat_event_under(
             &mut root,
@@ -66,15 +66,15 @@ impl CopyChat {
                     },
                 },
             },
-            limits,
+            &limits,
         );
-        c::chat_event_under(&mut root, d::Event::Launchpad, limits);
+        c::chat_event_under(&mut root, d::Event::Launchpad, &limits);
         let watch = watches.copy.expect("opened the chat's copy watch");
         Self { root, watch, tui: Tui::new(f::ADDRESS), limits, changes: None }
     }
 
     fn up(&mut self, up: Up) {
-        c::chat_event_under(&mut self.root, d::Event::Client { event: jig_client::Event::Up { up } }, self.limits);
+        c::chat_event_under(&mut self.root, d::Event::Client { event: jig_client::Event::Up { up } }, &self.limits);
     }
 
     fn deliver(&mut self, copy: &w::CopyAnswer) {
@@ -86,7 +86,7 @@ impl CopyChat {
     }
 
     fn act(&mut self, act: Act) -> Queue<d::Request> {
-        c::chat_event_under(&mut self.root, d::Event::Act { action: d::Action::Pages(act) }, self.limits)
+        c::chat_event_under(&mut self.root, d::Event::Act { action: d::Action::Pages(act) }, &self.limits)
     }
 
     fn accept(&mut self, offer: u32) -> Token {

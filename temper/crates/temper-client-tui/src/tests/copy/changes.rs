@@ -80,7 +80,7 @@ fn opened(input: c::Input, copy: w::CopyAnswer, spans: [Option<w::CopyChangesSho
 fn opened_fixture(input: c::Input, fixture: c::CopyFixture) -> CopyChat {
     let limits = c::chat_limits();
     let input = c::Input { copy: Some(fixture), ..input };
-    let (root, watches) = c::root_watching(&input, limits);
+    let (root, watches) = c::root_watching(&input, &limits);
     CopyChat { root, watch: watches.copy.unwrap(), tui: Tui::new(f::ADDRESS), limits, changes: input.copy }
 }
 
@@ -668,7 +668,7 @@ fn deliver_copy(chat: &mut CopyChat, copy: &w::CopyAnswer) -> Queue<d::Request> 
                 },
             },
         },
-        chat.limits,
+        &chat.limits,
     )
 }
 

@@ -90,18 +90,18 @@ pub fn across_configuration() -> (engine::Config, engine::Limits) {
 /// Real roots with room for work and questions on both owned projects.
 #[must_use]
 pub fn across_people(limits: Limits) -> Joint {
-    across_world(limits, false)
+    across_world(&limits, false)
 }
 
 /// The two projects' decision stories each start a goal in their own way.
 #[must_use]
 pub fn across_work_people(limits: Limits) -> Joint {
-    let mut front = across_world(limits, true);
+    let mut front = across_world(&limits, true);
     adopt_two_work_ways(&mut front, false);
     front
 }
 
-fn across_world(limits: Limits, work: bool) -> Joint {
+fn across_world(limits: &Limits, work: bool) -> Joint {
     let (mut config, mut bounds) = across_configuration();
     if work {
         configure_work_ways(&mut config, &mut bounds);
@@ -110,7 +110,7 @@ fn across_world(limits: Limits, work: bool) -> Joint {
     let budget = config.core.seed_projects[1].policy.policy.period_spend;
     let mut front = Joint::with_engine(
         SEED,
-        &limits,
+        limits,
         temper_engine_domain_world::store::Store::with_limits(&bounds),
         [bootstrap, config],
         &bounds,
@@ -274,6 +274,7 @@ pub fn domain_limits() -> Limits {
             row_uses: 8,
             window_bytes: None,
             opening: temper_client_domain::limits::Opening::Weight,
+            kept: temper_client_domain::limits::KeptChats::NONE,
         }
     }
 }
@@ -310,7 +311,7 @@ pub fn tui_world(seed: u64) -> World<Temper, Joint> {
 #[must_use]
 pub fn tui_first_run_world(seed: u64) -> World<Temper, Joint> {
     let (mut front, _) = crate::front::account_acts::tui_first_run_fixture(seed);
-    front.offer_printed_link(domain_limits());
+    front.offer_printed_link(&domain_limits());
     world_with(seed, front)
 }
 /// Claude Code's sign-in joins a browser and an in-front TUI on the same first-run box.
@@ -342,7 +343,7 @@ pub fn tui_quiet_chat_world() -> World<Temper, Joint> {
     let mut front = Joint::with_engine(SEED, &limits, Store::with_limits(&bounds), [bootstrap, config], &bounds, 4);
     front.engine.send(engine::Event::Party(engine::PartyInput::Period { project: 2, period: 1, budget, next: None }));
     front.engine.settle();
-    front.offer_printed_link(limits);
+    front.offer_printed_link(&limits);
     front.playground = Some(crate::front::account_acts::playground_answer(true));
     world_with(SEED, front)
 }
@@ -352,7 +353,7 @@ pub fn tui_quiet_chat_world() -> World<Temper, Joint> {
 pub fn tui_question_world(seed: u64, words: &[u8]) -> (World<Temper, Joint>, u64) {
     let mut world = world_with(seed, across_people(domain_limits()));
     let chat = project_question(world.front(), 1, words);
-    world.front().offer_printed_link(temper_client_shell_tui::limits::tui().native.client);
+    world.front().offer_printed_link(&temper_client_shell_tui::limits::tui().native.client);
     (world, chat)
 }
 #[must_use]
@@ -464,24 +465,24 @@ pub fn roomy_reading_client(world: &mut World<Temper, Joint>, task: u64) -> jig_
     world.client_with(PARTY, chat_page(task), limits, roomy_reading_root)
 }
 fn roomy_reading_root(seed: u64) -> (crate::app::Root, crate::app::View) {
-    browser_root_with_limits(seed, roomy_reading_limits())
+    browser_root_with_limits(seed, &roomy_reading_limits())
 }
 fn reading_root(seed: u64) -> (crate::app::Root, crate::app::View) {
-    browser_root_with_limits(seed, reading_limits())
+    browser_root_with_limits(seed, &reading_limits())
 }
 /// A browser view and its root at the default client-world limits.
 #[must_use]
 pub fn browser_root(seed: u64) -> (crate::app::Root, crate::app::View) {
-    browser_root_with_limits(seed, domain_limits())
+    browser_root_with_limits(seed, &domain_limits())
 }
 
-fn browser_root_with_limits(seed: u64, limits: Limits) -> (crate::app::Root, crate::app::View) {
-    let mut words = phrasebooks(&limits);
+fn browser_root_with_limits(seed: u64, limits: &Limits) -> (crate::app::Root, crate::app::View) {
+    let mut words = phrasebooks(limits);
     words.shell = view::words::Shell::Browser;
-    let bounds = view_bounds(&limits, &words);
+    let bounds = view_bounds(limits, &words);
     (
-        crate::app::Root::Person(Box::new(temper_client_domain::unlinked(&limits, seed))),
-        crate::app::View::Person(Box::new(view::View::new(&bounds, &limits, words, FORGE))),
+        crate::app::Root::Person(Box::new(temper_client_domain::unlinked(limits, seed))),
+        crate::app::View::Person(Box::new(view::View::new(&bounds, limits, words, FORGE))),
     )
 }
 /// Commit another whole assistant turn on the running chat's worker link.
@@ -2024,12 +2025,12 @@ pub fn cut(world: &mut World<Temper, Joint>, agent: jig_client_kit::harness::Cli
 
 #[must_use]
 pub fn model_world(seed: u64) -> World<Temper, Joint> {
-    world_with(seed, Joint::with_model_connections(seed, domain_limits()))
+    world_with(seed, Joint::with_model_connections(seed, &domain_limits()))
 }
 
 #[must_use]
 pub fn accounts_world(seed: u64) -> World<Temper, Joint> {
-    world_with(seed, Joint::with_accounts(seed, domain_limits()))
+    world_with(seed, Joint::with_accounts(seed, &domain_limits()))
 }
 
 /// Walking's external worker and project owner, with a deployment role and room to add and revise w2.

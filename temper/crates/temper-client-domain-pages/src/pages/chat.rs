@@ -1,5 +1,6 @@
 //! One chat borrows its task and retains jig's bounded conversation projection
 //! (temper/docs/design/client/pages/README.md and temper/docs/design/client/pages/chat/conversation.md, 2).
+//! Resumes kept windows (temper/docs/design/client/tui/pages/kept-chats.md, 3).
 mod copy;
 pub(super) use copy::attend;
 pub use copy::{ACCEPTS, Accept, Accepted, Copy};
@@ -20,7 +21,7 @@ use document::{Document, Mode, NoteWrite};
 use jig_client::{
     Client, Handle, Key, Latest, Readable, Readout, Told, Watchable, contract as c,
     thread::{
-        Thread,
+        Kept, Reading, Thread,
         window::{Edge, End},
     },
 };
@@ -52,6 +53,17 @@ pub enum Earlier {
     Bounded,
     Failed,
 }
+/// How far a chat opened from a kept window has caught up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CatchUp {
+    /// From opening until the task's document first comes.
+    Checking,
+    /// While the tail is read, until it meets the kept end or replaces the window.
+    Loading,
+    /// After a lasting failure of that read, until a later read of the end succeeds.
+    Failed,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sending {
     Message,
@@ -128,6 +140,8 @@ pub struct Chat {
     opening: Opening,
     opening_history: bool,
     earlier_failed: bool,
+    catch_up: Option<CatchUp>,
+    discard_on_leave: bool,
     pub words: Box<[u8]>,
     files: files::Files,
     pub beyond: u64,
@@ -174,6 +188,12 @@ impl Chat {
     #[must_use]
     pub const fn opening_history(&self) -> bool {
         self.opening_history
+    }
+
+    /// `None` for a chat opened from nothing, and once it has caught up.
+    #[must_use]
+    pub const fn catch_up(&self) -> Option<CatchUp> {
+        self.catch_up
     }
 
     #[must_use]
@@ -254,7 +274,7 @@ impl Chat {
     }
 
     pub fn new(task: u64, first: u64, limits: &Limits, out: &mut Queue<Request>) -> Self {
-        Self::conversation(task, first, limits, false, out)
+        Self::conversation(task, first, limits, false, None, out)
     }
 
     pub(super) fn conversation(
@@ -262,20 +282,23 @@ impl Chat {
         first: u64,
         limits: &Limits,
         thinking: bool,
+        kept: Option<Kept>,
         out: &mut Queue<Request>,
     ) -> Self {
         let document = handle(first);
         let activity = handle(first.checked_add(1).expect("chat handles fit"));
-        let mut thread = Thread::new(task, &thread_limits(limits));
-        if thinking {
-            thread = thread.with_thinking();
-        }
+        let resumed = kept.is_some();
+        let mut thread = conversation_thread(task, limits, thinking, kept);
         out.push(Request::Client(jig_client::Event::Watch {
             handle: document,
             subject: Watchable::Jig(c::Subject::Task { task }),
         }));
         let mut asking = Asking::new();
-        ask_activity(&mut asking, activity, thread.latest(), out);
+        if !resumed {
+            let read = thread.latest();
+            ask_activity(&mut asking, activity, read, out);
+        }
+        let ran = ran_in(&thread.lines.rows, task);
         Self {
             mode: Mode::Chat,
             talking: None,
@@ -289,7 +312,7 @@ impl Chat {
             asked_at: None,
             writing_tool: None,
             run_began: None,
-            ran: false,
+            ran,
             doing: doing::Held::new(),
             wanted: false,
             shown: None,
@@ -317,8 +340,10 @@ impl Chat {
             next: first.checked_add(4).expect("chat handles fit"),
             initial_pages: thread.limits.lines,
             opening: limits.opening,
-            opening_history: limits.opening == Opening::Tail,
+            opening_history: !resumed && limits.opening == Opening::Tail,
             earlier_failed: false,
+            catch_up: resumed.then_some(CatchUp::Checking),
+            discard_on_leave: false,
             thread,
             to_end: 0,
             words: Box::default(),
@@ -366,6 +391,19 @@ impl Chat {
         }
         at
     }
+    pub(super) fn discard_on_leave(&mut self) {
+        self.discard_on_leave = true;
+    }
+
+    pub(super) fn keep_on_leave(&self) -> bool {
+        self.talking.is_none() && !self.discard_on_leave && !self.sending(Sending::Close)
+    }
+
+    pub(super) fn closed_here(&self) -> bool {
+        let Some(outcome) = &self.outcome else { return false };
+        self.talking.is_none() && self.outcome_kind == Some(Sending::Close) && super::seen_answered(outcome)
+    }
+
     pub fn leave(&self, out: &mut Queue<Request>) -> u64 {
         for handle in [Some(self.document), Some(self.activity), Some(self.draft_read), self.run].into_iter().flatten()
         {
@@ -559,7 +597,7 @@ impl Chat {
                     && document.too_large.is_none()
                     && let Some(Latest::Jig(c::Delivery::Task(task))) = document.latest
                 {
-                    ask_activity(&mut self.asking, self.activity, self.thread.document(task), out);
+                    self.activity_moved(task, out);
                     if self.talking.is_none() {
                         self.request.start(task, &mut self.next, out);
                     }
@@ -577,7 +615,7 @@ impl Chat {
             }
             Told::Page { handle, page } if handle == self.document => {
                 if let Some(task) = page_task(page, self.task) {
-                    ask_activity(&mut self.asking, self.activity, self.thread.document(&task), out);
+                    self.activity_moved(&task, out);
                     if self.talking.is_none() {
                         self.request.start(&task, &mut self.next, out);
                     }
@@ -822,29 +860,45 @@ impl Chat {
         self.ran || self.thread.attempt.is_some()
     }
 
+    fn activity_moved(&mut self, task: &c::Task, out: &mut Queue<Request>) {
+        let read = self.thread.document(task);
+        if self.catch_up == Some(CatchUp::Checking) && task.chip.task == self.task {
+            self.catch_up = if self.thread.caught_up() { None } else { Some(CatchUp::Loading) };
+        }
+        self.ask_activity_or_catch_up(read, out);
+    }
+
+    fn ask_activity_or_catch_up(&mut self, read: Option<c::Read>, out: &mut Queue<Request>) {
+        // If an older page was in flight at the first document, it may have
+        // moved the window away from the newest end before the tail could read.
+        let read = if read.is_none() && self.catch_up == Some(CatchUp::Loading) {
+            if self.thread.lines.edges.reaches(End::Before) { self.thread.catch_up() } else { self.thread.latest() }
+        } else {
+            read
+        };
+        ask_activity(&mut self.asking, self.activity, read, out);
+    }
+
     fn activity_page(&mut self, now: Time, client: &Client, page: Readout, out: &mut Queue<Request>) {
         if let Readout::Jig(c::ReadResult::None(why)) = &page {
             self.last_read_none = Some(*why);
         }
         let why = super::activity::read_end(client, &page);
+        let tail = self.reading_latest();
         if let Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(page))) = page {
             self.asking.answered();
-            if !self.ran {
-                for row in &page.rows {
-                    if row.source.task == self.task
-                        && let c::Activity::RunBegan { .. } | c::Activity::RunEnded { .. } | c::Activity::Turn { .. } =
-                            &row.source.line
-                    {
-                        self.ran = true;
-                        break;
-                    }
-                }
-            }
+            self.ran = self.ran || ran_in(&page.rows, self.task);
             let read = match self.opening {
                 Opening::Weight => self.accept_activity(*page),
                 Opening::Tail => self.accept_tail(*page),
             };
-            ask_activity(&mut self.asking, self.activity, read, out);
+            if tail && !self.reading_latest() {
+                self.catch_up = match self.catch_up {
+                    Some(CatchUp::Loading | CatchUp::Failed) => None,
+                    checking @ (Some(CatchUp::Checking) | None) => checking,
+                };
+            }
+            self.ask_activity_or_catch_up(read, out);
         } else if let Readout::Jig(c::ReadResult::None(c::ReadNone::SignedOut)) = page
             && client.link().state == jig_client::Link::Starting
             && super::awaits_first_read(&self.thread)
@@ -861,6 +915,10 @@ impl Chat {
             }
             self.opening_history = false;
             self.thread.failed();
+            if tail && self.catch_up == Some(CatchUp::Loading) {
+                self.catch_up = Some(CatchUp::Failed);
+            }
+            self.ask_activity_or_catch_up(None, out);
         }
     }
     fn accept_tail(&mut self, page: c::ActivityPage) -> Option<c::Read> {
@@ -895,8 +953,14 @@ impl Chat {
         read
     }
 
+    fn reading_latest(&self) -> bool {
+        match self.thread.reading {
+            Some(Reading::Latest { .. }) => true,
+            Some(Reading::Older | Reading::Newer) | None => false,
+        }
+    }
+
     fn reading_older(&self) -> bool {
-        use jig_client::thread::Reading;
         match self.thread.reading {
             Some(Reading::Older) => true,
             Some(Reading::Latest { .. } | Reading::Newer) | None => false,
@@ -1040,6 +1104,9 @@ impl Chat {
             }
         }
         self.pending = kept;
+        if self.outcome_kind == Some(Sending::Close) && super::seen_answered(&outcome) {
+            self.discard_on_leave();
+        }
         if self.write_up == Some(key) {
             self.write_up = None;
             if !super::seen_answered(&outcome) {
@@ -1052,7 +1119,11 @@ impl Chat {
     fn request_end(&mut self, out: &mut Queue<Request>) {
         self.to_end = self.to_end.checked_add(1).expect("end request count fits");
         if !self.thread.lines.edges.reaches(End::Before) {
-            ask_activity(&mut self.asking, self.activity, self.thread.latest(), out);
+            let read = self.thread.latest();
+            ask_activity(&mut self.asking, self.activity, read, out);
+        } else if self.catch_up == Some(CatchUp::Failed) {
+            let read = self.thread.catch_up();
+            ask_activity(&mut self.asking, self.activity, read, out);
         }
     }
     #[must_use]
@@ -1888,6 +1959,37 @@ impl Chat {
         }
     }
 }
+fn ran_in(rows: &List<c::DecodedActivityLine>, task: u64) -> bool {
+    for row in rows {
+        if row.source.task == task {
+            match &row.source.line {
+                c::Activity::RunBegan { .. } | c::Activity::RunEnded { .. } | c::Activity::Turn { .. } => return true,
+                c::Activity::TalkOpened { .. }
+                | c::Activity::TalkEnded { .. }
+                | c::Activity::Words { .. }
+                | c::Activity::Heard(_)
+                | c::Activity::Notified { .. }
+                | c::Activity::Decided { .. }
+                | c::Activity::Milestone { .. }
+                | c::Activity::NowWritten { .. }
+                | c::Activity::Stood { .. }
+                | c::Activity::SessionEnded { .. }
+                | c::Activity::Kept { .. } => {}
+            }
+        }
+    }
+    false
+}
+
+pub(super) fn conversation_thread(task: u64, limits: &Limits, thinking: bool, kept: Option<Kept>) -> Thread {
+    let thread = match kept {
+        Some(window) => Thread::resume(window),
+        None => Thread::new(task, &thread_limits(limits)),
+    };
+    let thread = thread.with_catch_up(limits.kept.catch_up);
+    if thinking { thread.with_thinking() } else { thread }
+}
+
 /// A screen and a half as a chat's opening reads hold it: the held lines'
 /// weight, a screen and a half of an 80 by 24 terminal
 /// (temper/docs/design/client/pages/chat/conversation.md, 2).

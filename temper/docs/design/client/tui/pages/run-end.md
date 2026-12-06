@@ -71,10 +71,10 @@ and after the person's words, while its runs can't start:
     updated in place as the streak grows and never one per try:
     - while the chat still tries, its status retrying or working
       (`shared::running`'s facts, as the waiting row reads them,
-      `chat.md`, 1, *While the chat waits*): "⚠ Couldn't start its run
+      `working-row.md`, 1, *While the chat waits*): "⚠ Couldn't start its run
       · trying again (N tries, TIME)", in `tui-warn`, N the streak's
       refused ends, TIME from its first run's beginning to its latest
-      end, in the run's words for a time (`chat.md`, 1, *Its time*);
+      end, in the run's words for a time (`working-row.md`, 1, *Its time*);
     - once a later run begins: "⚠ Couldn't start its run for TIME", in
       `tui-hint`, TIME from the streak's first run's beginning to the
       later run's beginning;

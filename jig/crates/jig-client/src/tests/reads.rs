@@ -16,6 +16,32 @@ fn client() -> Client {
 }
 
 #[test]
+fn reads_out_counts_current_reads_across_askers_and_terminals() {
+    const OTHER_ASKER: crate::Asker = crate::Asker(1);
+    const OTHER: Handle = Handle { asker: OTHER_ASKER, ..TASK };
+    const TWO_READS: u32 = 2;
+    const ONE_READ: u32 = 1;
+    let mut client = Client::signed_in();
+    assert_eq!(client.machine.reads_out(), 0);
+
+    let answered = client.read(TASK);
+    let superseded = client.read(OTHER);
+    assert_eq!(client.machine.reads_out(), TWO_READS);
+    client.step(Event::Reply { exchange: answered, message: fixtures::unknown_read() });
+    assert_eq!(client.machine.reads_out(), ONE_READ);
+
+    client.read(OTHER);
+    assert_eq!(client.machine.reads_out(), ONE_READ);
+    client.step(Event::Reply { exchange: superseded, message: fixtures::unknown_read() });
+    assert_eq!(client.machine.reads_out(), ONE_READ);
+
+    client.step(Event::SignOut);
+    let exchange = client.exchange();
+    client.step(Event::Reply { exchange, message: fixtures::sign_out_answer(&w::SignOutAnswer::SignedOut) });
+    assert_eq!(client.machine.reads_out(), 0);
+}
+
+#[test]
 fn a_batched_busy_read_ends_while_its_busy_opening_retries_after_backoff() {
     let mut client = client();
     let mut out = skein_lib::Queue::uncapped();

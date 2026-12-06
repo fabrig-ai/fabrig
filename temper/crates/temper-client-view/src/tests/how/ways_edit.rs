@@ -44,22 +44,22 @@ fn row(name: &[u8]) -> w::WayRow {
 
 impl World {
     fn open(written_default: Option<w::WrittenDefault>) -> Self {
-        Self::open_under(written_default, f::domain_limits(), None)
+        Self::open_under(written_default, &f::domain_limits(), None)
     }
 
-    fn open_with_home(limits: d::Limits) -> Self {
+    fn open_with_home(limits: &d::Limits) -> Self {
         Self::open_under(Some(w::WrittenDefault { key: None }), limits, Some(super::forges(true)))
     }
 
     fn open_under(
         written_default: Option<w::WrittenDefault>,
-        limits: d::Limits,
+        limits: &d::Limits,
         forges: Option<List<w::ForgeRow>>,
     ) -> Self {
         let address = Address::Settings { project: f::PROJECT };
         let (mut root, ..) = f::root_at_with_values(
             Address::Home { project: f::PROJECT },
-            &limits,
+            limits,
             b"acme",
             None,
             None,
@@ -97,7 +97,7 @@ impl World {
             written_default,
             classes: None,
         };
-        let mut world = Self { root, watch, panel, limits };
+        let mut world = Self { root, watch, panel, limits: *limits };
         world.publish_panel();
         world
     }
@@ -490,7 +490,7 @@ fn gallery(name: &[u8], kind: w::GalleryKind, needs: Option<&[u8]>) -> w::Galler
 fn catalogue_buttons_draw_their_bound_labels_once() {
     use pages::project_ways::Act as Edit;
     const HOTFIX: &[u8] = b"hotfix";
-    let mut world = World::open_with_home(f::domain_limits());
+    let mut world = World::open_with_home(&f::domain_limits());
     world.panel.offered.get_mut(0).unwrap().exit = Some(w::ExitKind::Landing);
     world.panel.gallery = List::from_boxed(Box::new([gallery(HOTFIX, w::GalleryKind::Way, None)]));
     world.publish_panel();
@@ -597,7 +597,7 @@ fn the_removed_way_keeps_its_tab_and_the_last_exit_has_a_named_guard() {
 fn change_opens_a_new_chat_without_sending_or_writing() {
     let mut limits = f::domain_limits();
     limits.client.domain.long_text = u32::try_from(GOAL_CHANGE_PROMPT.len()).expect("the prompt fits the composer");
-    let mut world = World::open_with_home(limits);
+    let mut world = World::open_with_home(&limits);
     world.select(GOAL);
     let mut out = world.press(b"Change");
     assert_eq!(out.pop(), Some(d::Request::Show { address: Address::NewChat, replace: false }));

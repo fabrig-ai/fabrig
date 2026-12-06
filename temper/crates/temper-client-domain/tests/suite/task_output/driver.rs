@@ -21,7 +21,7 @@ pub struct Page {
 }
 
 impl Page {
-    pub fn open(limits: Limits, task: c::Task) -> Self {
+    pub fn open(limits: &Limits, task: c::Task) -> Self {
         let mut client = Client::unlinked(&limits.client, SEED).expect("client");
         let mut emitted = Queue::uncapped();
         for event in [
@@ -31,7 +31,7 @@ impl Page {
         ] {
             client.step_unlinked(Time::ZERO, Wall::EPOCH, event, &mut emitted);
         }
-        let page = Task::new(TASK, FIRST_HANDLE, &limits, &mut Queue::uncapped());
+        let page = Task::new(TASK, FIRST_HANDLE, limits, &mut Queue::uncapped());
         client.step_unlinked(
             Time::ZERO,
             Wall::EPOCH,
@@ -39,7 +39,7 @@ impl Page {
             &mut emitted,
         );
         let watch = task_watch(&emitted).expect("task watch");
-        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits };
         let mut this = Self { task: page, env, client, watch, out: Queue::uncapped() };
         this.changed(task);
         this

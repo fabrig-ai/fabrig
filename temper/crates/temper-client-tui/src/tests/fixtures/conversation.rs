@@ -95,12 +95,12 @@ pub(in crate::tests) fn chat_limits() -> d::Limits {
     limits
 }
 pub(in crate::tests) fn chat_event(root: &mut Domain, event: Event) -> Queue<d::Request> {
-    chat_event_under(root, event, chat_limits())
+    chat_event_under(root, event, &chat_limits())
 }
 
-pub(in crate::tests) fn chat_event_under(root: &mut Domain, event: Event, limits: d::Limits) -> Queue<d::Request> {
+pub(in crate::tests) fn chat_event_under(root: &mut Domain, event: Event, limits: &d::Limits) -> Queue<d::Request> {
     let mut out = Queue::uncapped();
-    d::step(root, &Env { now: Time::ZERO, wall: f::NOW, limits }, event, &mut out);
+    d::step(root, &Env { now: Time::ZERO, wall: f::NOW, limits: *limits }, event, &mut out);
     out
 }
 fn link() -> jig_client_protocol_link::Limits {
@@ -366,10 +366,10 @@ pub(in crate::tests) fn activity_read(mut out: Queue<d::Request>, cursor: &[u8])
 }
 
 pub(in crate::tests) fn root(input: &Input) -> Domain {
-    root_under(input, chat_limits())
+    root_under(input, &chat_limits())
 }
 
-pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
+pub(in crate::tests) fn root_under(input: &Input, limits: &d::Limits) -> Domain {
     let (mut root, _) = root_watching(input, limits);
     if limits.opening == d::limits::Opening::Tail && !input.hold_activity && !input.earlier.is_empty() {
         let out = chat_event(&mut root, Event::Act { action: d::Action::Pages(d::pages::Act::Older) });
@@ -393,9 +393,9 @@ pub(in crate::tests) struct Watches {
 #[expect(clippy::too_many_lines, reason = "the fixture answers chat and view reads through the root's events")]
 #[expect(clippy::manual_map, reason = "the read answer uses an explicit match rather than a closure")]
 #[expect(clippy::disallowed_methods, reason = "the fixture locates the chip for a delegate watch")]
-pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Domain, Watches) {
-    let env = Env { now: Time::ZERO, wall: f::NOW, limits };
-    let mut root = d::unlinked(&limits, f::SEED);
+pub(in crate::tests) fn root_watching(input: &Input, limits: &d::Limits) -> (Domain, Watches) {
+    let env = Env { now: Time::ZERO, wall: f::NOW, limits: *limits };
+    let mut root = d::unlinked(limits, f::SEED);
     root.enable_chat_thinking();
     let step = |root: &mut Domain, event| {
         let mut out = Queue::uncapped();

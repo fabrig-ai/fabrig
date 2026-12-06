@@ -1,14 +1,14 @@
 //! A task's committed conversation, newest first, in one sliding window.
 //! Keeps opaque read cursors and page-owned call folds; knows no transcript
-//! encoding, application values or engine internals. `moved` reads a new tail
-//! only while the window reaches it; `older` and `newer` read beside lines let go.
+//! encoding, application values or engine internals. `moved` and `catch_up` read
+//! a new tail only while the window reaches it; `older` and `newer` read beside lines let go.
 //! `accept` consumes one requested page and may ask for another new-tail page.
 //! The owner routes reads and keeps returned object names live in its working set.
 //! See client/domain/client/README.md, 6 and client/domain/client/conversations.md, and objects.md, 10.
 //!
 //! | State | Event | Next | Emits |
 //! |---|---|---|---|
-//! | idle, at newest | activity moved | latest read | activity read |
+//! | idle, at newest | activity moved or catch-up asked | latest read | activity read |
 //! | idle | older, cursor | older read | activity read |
 //! | idle | older, dropped edge | older read | read beside oldest line |
 //! | idle | newer, cursor or dropped edge | newer read | read beside newest line |
@@ -92,6 +92,47 @@ struct Used {
     usage: Usage,
 }
 
+/// A thread's committed window, without the live conversation
+/// (jig/docs/design/client/domain/client/conversations.md, 1 and 4).
+#[derive(Debug)]
+pub struct Kept {
+    task: u64,
+    lines: TurnWindow,
+    committed: u64,
+    loaded: u64,
+    latest_llm: Option<ModelEffort>,
+    used: Option<Used>,
+    page_cut: bool,
+    limits: Limits,
+    thinking: Thinking,
+    catch_up_bound: u32,
+}
+impl Kept {
+    /// The sum of the lines' weights, including thinking.
+    #[must_use]
+    pub fn weight(&self) -> u64 {
+        let mut weight = 0_u64;
+        for row in &self.lines.rows {
+            weight = weight.saturating_add(row.weight());
+        }
+        weight
+    }
+
+    /// Lets earliest lines go whole until the window fits, marking that end dropped.
+    pub fn cut(&mut self, mut bytes: u64) {
+        let mut keep = 0_u32;
+        for row in &self.lines.rows {
+            let Some(spare) = bytes.checked_sub(row.weight()) else { break };
+            bytes = spare;
+            keep = keep.saturating_add(1);
+        }
+        if keep < self.lines.rows.len() {
+            self.lines.rows.truncate(keep);
+            self.lines.edges.after = Edge::Dropped;
+        }
+    }
+}
+
 /// Committed lines and page state for one task conversation.
 #[derive(Debug)]
 #[expect(clippy::partial_pub_fields, reason = "only the display owner opts into the thread's generated reads")]
@@ -117,6 +158,8 @@ pub struct Thread {
     pub reading: Option<Reading>,
     /// Whole new-tail pages waiting to meet the held committed position.
     pub fresh: TurnWindow,
+    catch_up_bound: u32,
+    fresh_pages: u32,
     /// The displayed calls whose details the person opened.
     pub opened: Map<CallName, ()>,
     /// Opaque current-call folds are equality-only and independent of transcript numbers.
@@ -154,6 +197,8 @@ impl Thread {
             used: None,
             reading: None,
             fresh: TurnWindow::new(rows),
+            catch_up_bound: 0,
+            fresh_pages: 0,
             opened: Map::with_capacity(rows),
             current_opened: List::with_capacity(rows),
             committed_turn: None,
@@ -164,10 +209,59 @@ impl Thread {
             chips_pending: false,
         }
     }
+    /// Takes the committed window out, letting any read and its staging go.
+    #[must_use]
+    pub fn keep(self) -> Kept {
+        Kept {
+            task: self.task,
+            lines: self.lines,
+            committed: self.committed,
+            loaded: self.loaded,
+            latest_llm: self.latest_llm,
+            used: self.used,
+            page_cut: self.page_cut,
+            limits: self.limits,
+            thinking: self.thinking,
+            catch_up_bound: self.catch_up_bound,
+        }
+    }
+
+    /// Resumes the committed window with no read out and nothing live.
+    #[must_use]
+    pub fn resume(kept: Kept) -> Self {
+        let mut thread = Self::new(kept.task, &kept.limits);
+        // Rebuild fences from the committed rows, not from staged pages or live state.
+        for row in &kept.lines.rows {
+            if let Some(name) = row.committed_turn() {
+                thread.committed(name);
+            }
+            if let Some(through) = row.read_position() {
+                thread.words.read(through);
+            }
+        }
+        thread.lines = kept.lines;
+        thread.committed = kept.committed;
+        thread.loaded = kept.loaded;
+        thread.latest_llm = kept.latest_llm;
+        thread.used = kept.used;
+        thread.page_cut = kept.page_cut;
+        thread.thinking = kept.thinking;
+        thread.catch_up_bound = kept.catch_up_bound;
+        thread
+    }
+
     /// Request optional thinking in every activity read this thread generates.
     #[must_use]
     pub fn with_thinking(mut self) -> Self {
         self.thinking = Thinking::Shown;
+        self
+    }
+
+    /// Sets how many pages may stage before the new tail replaces the held window.
+    /// Zero leaves the catch-up unbounded by pages.
+    #[must_use]
+    pub fn with_catch_up(mut self, pages: u32) -> Self {
+        self.catch_up_bound = pages;
         self
     }
 
@@ -180,14 +274,17 @@ impl Thread {
     /// Reads a newer committed tail once, leaving a ended window in place.
     pub fn moved(&mut self, committed: u64) -> Option<Read> {
         self.committed = self.committed.max(committed);
-        if self.reading.is_some() || !self.lines.edges.reaches(End::Before) || self.committed <= self.loaded {
+        if self.committed <= self.loaded {
             return None;
         }
-        self.clear_failed(End::Before);
-        self.fresh.rows.clear();
-        self.fresh.edges = Edges { before: Edge::End, after: Edge::End };
-        self.reading = Some(Reading::Latest { known: self.loaded });
-        Some(self.read_activity(None))
+        self.catch_up()
+    }
+    /// Reads a new tail without a document, only while idle and at the newest end.
+    pub fn catch_up(&mut self) -> Option<Read> {
+        if !self.lines.edges.reaches(End::Before) {
+            return None;
+        }
+        self.start_latest(self.loaded)
     }
     /// Reads older rows by cursor, or beside the oldest held line after a drop.
     pub fn older(&mut self) -> Option<Read> {
@@ -222,13 +319,17 @@ impl Thread {
     }
     /// Reads the list's end again, replacing the held window with its page.
     pub fn latest(&mut self) -> Option<Read> {
+        self.start_latest(0)
+    }
+    fn start_latest(&mut self, known: u64) -> Option<Read> {
         if self.reading.is_some() {
             return None;
         }
         self.clear_failed(End::Before);
         self.fresh.rows.clear();
         self.fresh.edges = Edges { before: Edge::End, after: Edge::End };
-        self.reading = Some(Reading::Latest { known: 0 });
+        self.fresh_pages = 0;
+        self.reading = Some(Reading::Latest { known });
         Some(self.read_activity(None))
     }
     fn read_activity(&self, before: Option<Cursor>) -> Read {
@@ -253,6 +354,9 @@ impl Thread {
         let edges = page_edges(page.after, page.before);
         match reading {
             Reading::Latest { known } => {
+                self.fresh_pages = self.fresh_pages.saturating_add(1);
+                let within_bound =
+                    self.catch_up_bound == 0 || self.lines.rows.is_empty() || self.fresh_pages < self.catch_up_bound;
                 let available = self.fresh.rows.capacity().saturating_sub(self.fresh.rows.len());
                 let mut rows = List::with_capacity(self.lines.rows.capacity());
                 let mut reached = false;
@@ -279,6 +383,7 @@ impl Thread {
                     reached = false;
                 }
                 if known > 0
+                    && within_bound
                     && fits
                     && !reached
                     && self.fresh.rows.len() < self.fresh.rows.capacity()
@@ -293,6 +398,7 @@ impl Thread {
                         Edge::End | Edge::Dropped => {}
                     }
                 }
+                self.fresh_pages = 0;
                 if let Some(row) = self.fresh.rows.get(0) {
                     self.loaded = self.loaded.max(row.source.position);
                 }
@@ -387,6 +493,7 @@ impl Thread {
             self.read_failed = Some(read_end(&reading));
         }
         self.fresh.rows.clear();
+        self.fresh_pages = 0;
     }
     /// Ends the provisional presentation after its committed activity has been read.
     pub fn end_run(&mut self) {

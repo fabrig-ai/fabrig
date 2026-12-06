@@ -1,4 +1,4 @@
-//! The working row (temper/docs/design/client/tui/pages/chat.md, 1, The working row).
+//! The working row (temper/docs/design/client/tui/pages/working-row.md, 1).
 use super::{foot::width, one_line, text, thinking};
 use crate::{
     limits::TWINKLE,
@@ -7,7 +7,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_client::{
-    contract as c,
+    Handle, contract as c,
     thread::{
         Thread, Words as Sent,
         window::{Edge, End as EdgeEnd},
@@ -17,8 +17,11 @@ use skein_lib::{
     Duration, Wall,
     bytes::{concat, copy_of},
 };
-use skein_ui::{Builder, Role, phrases::Hole};
-use temper_client_domain::{Domain, pages::chat::Chat};
+use skein_ui::{Builder, Key, Role, phrases::Hole};
+use temper_client_domain::{
+    Domain,
+    pages::chat::{CatchUp, Chat, document::Mode},
+};
 use temper_client_view_parts::shared;
 use temper_client_view_words::words::Word as Shared;
 
@@ -57,20 +60,90 @@ pub(crate) enum Row {
     Empty,
     Active { since: Wall, wall: Wall, label: Option<Box<[u8]>> },
     Waiting(Box<[u8]>),
+    CatchUp(Word),
+    CatchUpSpace,
 }
 
 impl Row {
     pub(super) const fn active(&self) -> bool {
         match self {
             Self::Active { .. } => true,
-            Self::Empty | Self::Waiting(_) => false,
+            Self::Empty | Self::Waiting(_) | Self::CatchUp(_) | Self::CatchUpSpace => false,
         }
     }
 
     pub(super) fn tick(&self) -> Option<Wall> {
         match *self {
             Self::Active { since, wall, .. } => [twinkle(wall), next_second(since, wall)].into_iter().flatten().min(),
-            Self::Empty | Self::Waiting(_) => None,
+            Self::Empty | Self::Waiting(_) | Self::CatchUp(_) | Self::CatchUpSpace => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct KeptEnd {
+    document: Handle,
+    entry: Key,
+    mode: Mode,
+    rows: u16,
+}
+
+/// The empty place belongs to the end of one full, presented conversation.
+#[derive(Debug)]
+pub(super) struct KeptRow {
+    shown: Option<KeptEnd>,
+    built: Option<KeptEnd>,
+    hint_in_body: bool,
+}
+
+impl KeptRow {
+    pub const fn new() -> Self {
+        Self { shown: None, built: None, hint_in_body: false }
+    }
+
+    pub const fn clear_build(&mut self) {
+        self.built = None;
+        self.hint_in_body = false;
+    }
+
+    pub const fn hint_in_body(&self) -> bool {
+        self.hint_in_body
+    }
+
+    pub const fn presented(&mut self, full: bool) {
+        self.shown = if full { self.built } else { None };
+    }
+
+    pub fn release(&mut self) -> bool {
+        self.shown.take().is_some()
+    }
+
+    pub fn read(&mut self, row: Row, part: &super::chat::Chat, root: &Domain, rows: u16) -> Row {
+        let mode = if let Some(pane) = &part.pane { pane.mode } else { Mode::Chat };
+        if mode == Mode::Draft {
+            return row;
+        }
+        self.hint_in_body = match row {
+            Row::CatchUp(_) => true,
+            Row::Empty | Row::Active { .. } | Row::Waiting(_) | Row::CatchUpSpace => false,
+        };
+        if !self.hint_in_body && self.shown.is_none() {
+            return row;
+        }
+        let Some(chat) = root.pages().chat() else { return row };
+        let Some(last) = part.entries.last() else { return row };
+        // Prepending older turns or the request does not change this end.
+        let end = KeptEnd { document: chat.document, entry: last.key, mode, rows };
+        match row {
+            Row::CatchUp(_) => {
+                self.built = Some(end);
+                row
+            }
+            Row::Empty if self.shown == Some(end) => {
+                self.built = Some(end);
+                Row::CatchUpSpace
+            }
+            Row::Empty | Row::Active { .. } | Row::Waiting(_) | Row::CatchUpSpace => row,
         }
     }
 }
@@ -235,7 +308,12 @@ pub(super) fn read(seen: &mut Option<FirstSeen>, root: &Domain, show_thinking: b
         {
             Row::Waiting(wait)
         } else {
-            Row::Empty
+            match chat.catch_up() {
+                Some(CatchUp::Checking) => Row::CatchUp(Word::CheckingNewerTurns),
+                Some(CatchUp::Loading) => Row::CatchUp(Word::LoadingNewerTurns),
+                Some(CatchUp::Failed) => Row::CatchUp(Word::NewerTurnsFailed),
+                None => Row::Empty,
+            }
         }
     }
 }
@@ -303,7 +381,12 @@ pub(super) fn draw(b: &mut Builder, row: &Row, columns: u32, escape: Option<Esca
     text(b, Role::Paragraph, b"", None);
     match row {
         Row::Empty => {}
+        Row::CatchUpSpace => text(b, Role::Paragraph, b"", None),
         Row::Waiting(wait) => marked(b, STAR, wait, b"", columns),
+        Row::CatchUp(word) => {
+            let label = words.say(*word, &[]);
+            text(b, Role::Paragraph, fits(&label, columns), Some(look::HINT));
+        }
         Row::Active { since, wall, label } => {
             let mark = frame(*wall);
             let room = columns.saturating_sub(2);

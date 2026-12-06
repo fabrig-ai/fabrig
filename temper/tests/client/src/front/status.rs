@@ -34,17 +34,17 @@ impl Joint {
     /// Home and a pushed change share the forge's real CI, review and landing path.
     #[must_use]
     pub fn with_status_landing(seed: u64, limits: client::Limits) -> Self {
-        Self::status_landing(seed, limits, LandingMode::Change)
+        Self::status_landing(seed, &limits, LandingMode::Change)
     }
 
     /// Home and both landings of one goal share the real engine.
     #[must_use]
     pub fn with_status_goal_landing(seed: u64, limits: client::Limits) -> Self {
-        Self::status_landing(seed, limits, LandingMode::Goal)
+        Self::status_landing(seed, &limits, LandingMode::Goal)
     }
 
-    fn status_landing(seed: u64, limits: client::Limits, mode: LandingMode) -> Self {
-        let mut front = Self::change_landing(seed, &limits, Some(SESSION), mode, false, None, None);
+    fn status_landing(seed: u64, limits: &client::Limits, mode: LandingMode) -> Self {
+        let mut front = Self::change_landing(seed, limits, Some(SESSION), mode, false, None, None);
         if matches!(mode, LandingMode::Goal) {
             fixtures::adopt_status_goal_way(&mut front);
         } else {

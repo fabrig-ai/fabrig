@@ -1,4 +1,4 @@
-//! One terminal page per handle's current read (client/domain/client/README.md, 6).
+//! One terminal page per handle's current read (jig/docs/design/client/domain/client/README.md, 6).
 use crate::{
     Domain, Down, Handle, Limits, Readable, Readout, Request, Told,
     domain::{down, tell},
@@ -16,6 +16,12 @@ impl Domain {
     #[must_use]
     pub fn reading(&self, handle: Handle) -> bool {
         self.reads.contains_key(&handle)
+    }
+
+    /// Reads awaiting a terminal, across all handles and askers.
+    #[must_use]
+    pub fn reads_out(&self) -> u32 {
+        self.reads.len()
     }
 
     /// Whether this token still owns a current read, before a queued transport admission.

@@ -8,5 +8,5 @@
   goal's designer's choice, 2026-12-05.
 - **Design departs:** 2: the request's mocks draw "◌" before the
   working row's words; the row keeps its moving star, since only its
-  words change ("in place of Working"), as `chat.md`, 1, *Its mark
-  moves* draws it. The goal's designer's choice, 2026-12-05.
+  words change ("in place of Working"), as `working-row.md`, 1, *Its
+  mark moves* draws it. The goal's designer's choice, 2026-12-05.

@@ -638,7 +638,7 @@ pub fn ended(chip: &c::Chip) -> bool {
     false
 }
 
-fn newer(a: (skein_lib::Wall, u64), b: (skein_lib::Wall, u64)) -> bool {
+pub(super) fn newer(a: (skein_lib::Wall, u64), b: (skein_lib::Wall, u64)) -> bool {
     a.0 > b.0 || (a.0 == b.0 && a.1 < b.1)
 }
 

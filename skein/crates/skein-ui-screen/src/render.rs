@@ -240,6 +240,11 @@ fn focus_requests(tree: &Tree, focus: &mut Focus) {
 /// Lays the tree into the frame, honours focus requests and keeps the focus visible
 /// (skein/docs/design/ui/screen.md, section 5).
 pub fn render(tree: &Tree, theme: &crate::Theme, size: Size, focus: &mut Focus, frame: &mut Frame) {
+    render_with_body(tree, theme, size, focus, frame);
+}
+
+/// Renders the frame and returns the body's measured rows, before viewport clipping or pinning.
+pub fn render_with_body(tree: &Tree, theme: &crate::Theme, size: Size, focus: &mut Focus, frame: &mut Frame) -> u32 {
     focus_requests(tree, focus);
     focus.active = match crate::options::menu(tree, focus.node) {
         Some(menu) => crate::options::active(tree, menu.id, focus.active),
@@ -252,7 +257,7 @@ pub fn render(tree: &Tree, theme: &crate::Theme, size: Size, focus: &mut Focus, 
         focus.scroll = 0;
         focus.anchor = None;
         frame.set_scroll(0);
-        return;
+        return 0;
     }
     let info = information(tree, theme);
     let mut bands = List::with_capacity(tree.len());
@@ -313,7 +318,7 @@ pub fn render(tree: &Tree, theme: &crate::Theme, size: Size, focus: &mut Focus, 
     };
     let body_columns = size.columns.saturating_sub(side_columns);
     let body = Viewport { first: 0, origin: top, left: 0, height: body_rows, draw: true };
-    lay_body(tree, &info, theme, focus, body, body_columns, frame);
+    let measured = lay_body(tree, &info, theme, focus, body, body_columns, frame);
     if body_rows != 0
         && side_columns != 0
         && let Some((at, _percent)) = beside
@@ -321,6 +326,7 @@ pub fn render(tree: &Tree, theme: &crate::Theme, size: Size, focus: &mut Focus, 
         let viewport = Viewport { first: 0, origin: top, left: body_columns, height: body_rows, draw: true };
         lay_side(tree, &info, at, theme, focus, viewport, side_columns, frame);
     }
+    measured
 }
 
 fn lay_body(
@@ -331,7 +337,7 @@ fn lay_body(
     mut view: Viewport,
     columns: u16,
     frame: &mut Frame,
-) {
+) -> u32 {
     let mut measured = Canvas::new(columns, theme.base, Viewport::measure(), tree.len());
     let continues = body_logs(tree, info, focus);
     if !focus.follow && view.height != 0 {
@@ -341,10 +347,11 @@ fn lay_body(
         measured.measure_pins(tree.len());
     }
     walk(tree, info, None, theme, focus, &mut measured, frame);
-    let last = measured.rows().saturating_sub(u32::from(view.height.max(1)));
+    let rows = measured.rows();
+    let last = rows.saturating_sub(u32::from(view.height.max(1)));
     let start = if focus.follow { last } else { measured.anchored_row(focus).unwrap_or(focus.scroll).min(last) };
     view.first = keep_focus(start, view.height, measured.focus_rows());
-    let following_end = view.first == last && !continues && measured.rows() > u32::from(view.height);
+    let following_end = view.first == last && !continues && rows > u32::from(view.height);
     if following_end {
         focus.follow = true;
     }
@@ -355,7 +362,7 @@ fn lay_body(
         view.height = view.height.saturating_sub(1);
         if view.height != 0 {
             if following_end {
-                view.first = measured.rows().saturating_sub(u32::from(view.height));
+                view.first = rows.saturating_sub(u32::from(view.height));
             }
             view.first = keep_focus(view.first, view.height, measured.focus_rows());
         }
@@ -365,6 +372,7 @@ fn lay_body(
     frame.set_scroll(focus.scroll);
     let mut canvas = Canvas::new(columns, theme.base, view, tree.len());
     walk(tree, info, None, theme, focus, &mut canvas, frame);
+    rows
 }
 
 fn keep_focus(start: u32, height: u16, focused: Option<(u32, u32)>) -> u32 {
