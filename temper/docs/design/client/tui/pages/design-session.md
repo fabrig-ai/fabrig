@@ -60,10 +60,27 @@ no "drafter", as the web reads it.
     body's scroll to its first row and stops following its end (skein's
     `ui/screen.md`, 5.2, `Focus::scroll` and `Focus::follow`); leaving
     all, it follows the conversation's end again: the draft reads from
-    its head, the conversation from its newest words. PgUp and PgDn page
-    the body in each state; at half the pane shows what fits and does
-    not scroll (skein's `ui/screen.md`, 5.2, *A side region*), all
-    being the place to read the draft whole.
+    its head, the conversation from its newest words. PgUp and PgDn,
+    and Ctrl-v and Alt-v, page the body in each state: the conversation
+    folded and at half, the pane at all.
+  - *The pane's keys,* Emacs's keys for paging the other window (the
+    user's request of 2026-12-06: at half the pane's diff ran far below
+    the window and nothing scrolled it): Ctrl-Alt-v and Alt-PgDn page
+    the pane down, Alt-PgUp up, while the box keeps the focus (skein's
+    `ui/keys.md`, 2, *The other window's keys*). At half they page the
+    side region (skein's `ui/screen.md`, 5.2, *A side region*); at all,
+    half below `HALVES` among it, the pane being the body, they page it
+    as PgUp and PgDn do, its follow included; folded, or with no pane
+    to show, they do nothing.
+    The host reads them before any list's keys or the box's, as Ctrl-o
+    (`../host.md`, 1, *A key*), so they page the pane whatever holds
+    the focus: the box, a list standing under it, the list of what the
+    chat waits on. The conversation stays where it was.
+  - *Its place:* at half the pane opens at its first rows and keeps its
+    scroll while it shows: a turn's diff arriving or growing, or a
+    document written again, leaves the rows shown as they were, within
+    its last row. Folding it, or widening it to all, lets its scroll go,
+    so that it opens at its head again.
 - **The draft,** at half and at all alike, from the chat's document as
   the web reads it (`../../pages/README.md`, *A chat's document*: the same reads, no new
   watch), in `temper-client-tui`'s `view/pane.rs`:
@@ -79,7 +96,7 @@ no "drafter", as the web reads it.
     a list's bullet the faint "•" (`../theme.md`, 2, *Inline Markdown*),
     a blank row between two sections; at half,
     from the first section marked new, else from the first, those
-    before it left out, since a side region shows its first rows; at
+    before it left out, since the pane opens at its first rows; at
     all, every section from the first;
   - *"new":* two spaces and "new" (`tui-signal`) after the heading of
     each section the last turn wrote, on its row, inside the heading and
@@ -143,9 +160,10 @@ no "drafter", as the web reads it.
   - *at its right,* after "paused · a message resumes it" where the
     person paused the chat: the pane's state, "pane: folded", "pane:
     half" or "pane: all", as shown; " · " and what the keys do, folded
-    "Ctrl-o opens", at half "Ctrl-o widens · Esc folds", at all "Ctrl-o
-    or Esc folds", in `tui-hint`; then the count of what needs the
-    person, as before;
-  - *narrow:* the keys' words go first, Ctrl-o's and Esc's together,
-    with their " · ", then as `README.md`, section 1, *A narrow
-    terminal* says.
+    "Ctrl-o opens", at half "Alt-PgUp PgDn scroll it · Ctrl-o widens ·
+    Esc folds" (the user's words of 2026-12-06), at all "Ctrl-o or Esc
+    folds", in `tui-hint`; then the count of what needs the person, as
+    before;
+  - *narrow:* the keys' words go first, the pane's keys', Ctrl-o's and
+    Esc's together, with their " · ", then as `README.md`, section 1,
+    *A narrow terminal* says.
