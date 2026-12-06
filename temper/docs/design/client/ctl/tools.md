@@ -44,7 +44,8 @@
   acted on: a spec's, a hold's, a person task's), `PROPOSAL`, `QUESTION`,
   `CHOICE` (a person contract's code), `STATE` (its approval state), `NUMBER` (a
   setting's), `TEMPLATE`, `CHARTER`, `CURSOR`, `COUNT`, `PART`, `OFFSET`, `PAGE`,
-  `TURN`, `DIGEST`, `CONDITION`, `DURATION`, `TIME`, `PRIORITY`,
+  `TURN`, `DIGEST`, `CONDITION`, `DURATION`, `TIME`, `PERIOD` (a
+  cadence's period, shown `TIME/PERIOD`, `areas-goals.md`, 1), `PRIORITY`,
   `MODEL`, `EFFORT`, `AMOUNT`, `OWNER`, `ORG`, `REPOSITORY`, `BRANCH`,
   `PREFIX`, `GATE`, `LABEL`, `IDS`, `APP`, `ROLE`, `FILE`, `TEXT`,
   `REASON`, `KEY`, `AREA` (an area's name, `../../domain/areas.md`, section
