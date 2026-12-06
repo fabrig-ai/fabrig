@@ -35,8 +35,8 @@ fn summaries_and_retention_rows_round_trip_with_a_1792_byte_summary_bound() {
         shown: Box::new([b'h'; 120]),
     });
     summary.requester = t::Party::Person(u64::MAX);
-    summary.title = Box::new([b't'; TEXT_BYTES]);
-    summary.title_cut = true;
+    summary.first_line = Box::new([b't'; TEXT_BYTES]);
+    summary.first_line_cut = true;
     summary.name = Some(Box::new([b'n'; TEXT_BYTES]));
     summary.reason = Box::new([b'r'; TEXT_BYTES]);
     summary.reason_cut = true;

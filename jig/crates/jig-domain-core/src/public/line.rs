@@ -3,8 +3,7 @@ use super::{PublicCounts, PublicExecutor, PublicHold, PublicLine, PublicPhase};
 use jig_domain_tasks as tasks;
 
 pub(super) fn make(row: &tasks::TaskRecord, parent: Option<u64>, delegates: PublicCounts) -> PublicLine {
-    let first = skein_lib::bytes::find(&row.spec.words, b"\n").unwrap_or(row.spec.words.len());
-    let title = crate::documents::bounded_text(row.spec.words.get(..first).expect("first line prefix"), 256);
+    let title = crate::documents::bounded_text(row.title(), 256);
     PublicLine {
         task: row.number,
         title,

@@ -46,6 +46,20 @@ fn titles_and_mechanics_are_projected_and_follow_amendments() {
 }
 
 #[test]
+fn a_task_rename_remakes_the_public_lines_title() {
+    const GOAL: u64 = 1;
+    const PRIORITY: u32 = 7;
+    const NAME: &[u8] = b"Login fix";
+    let (mut core, limits) = fixture();
+    visibility(&mut core, &limits, true);
+    make(&mut core, &limits, GOAL, None, Some(PRIORITY), false);
+    let amendment = tasks::Amendment { name: Some(NAME.into()), ..crate::tests::fixtures::unchanged(b"") };
+    amend_task_at(&mut core, &limits, GOAL, amendment, Wall::from_nanos(20_000_000_000));
+    let line = ready(&core).line(GOAL).expect("public goal");
+    assert_eq!(line.title, Text { bytes: NAME.into(), cut: false });
+}
+
+#[test]
 fn titles_are_cut_at_a_character_boundary_and_no_later_line_crosses() {
     let (mut core, limits) = fixture();
     visibility(&mut core, &limits, true);

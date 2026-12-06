@@ -87,9 +87,9 @@ pub(super) fn advance(
     while let Some(facts) = making.facts.get_mut(making.history.index) {
         let line = row(page, making.history.index);
         if let Some(origin) = making.history.unread_origins.remove(&line.chip.number) {
-            if let Some(name) = making.history.origins_read.get(&(origin.task, origin.project)) {
-                if let Some(name) = name {
-                    facts.work_origin_title = Some(name.clone());
+            if let Some(title) = making.history.origins_read.get(&(origin.task, origin.project)) {
+                if let Some(title) = title {
+                    facts.work_origin_title = Some(title.clone());
                 }
             } else {
                 making.history.origin = Some(origin);
@@ -132,16 +132,12 @@ pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, result: st
     let page = pending.tasks.as_ref().expect("part rows");
     let mut making = pending.parts.take().expect("making parts");
     if let Some(origin) = making.history.origin.take() {
-        let source_name = origin.retained_name(result);
-        if let Some(source_name) = &source_name {
-            making.facts.get_mut(making.history.index).expect("origin row").work_origin_title =
-                Some(source_name.clone());
+        let title = origin.retained_title(result);
+        if let Some(title) = &title {
+            making.facts.get_mut(making.history.index).expect("origin row").work_origin_title = Some(title.clone());
         }
-        let _previous = making
-            .history
-            .origins_read
-            .insert((origin.task, origin.project), source_name)
-            .expect("one answer per origin");
+        let _previous =
+            making.history.origins_read.insert((origin.task, origin.project), title).expect("one answer per origin");
         return advance(core, env, name, making, None);
     }
     let range = making.history.range.take().expect("awaited history");

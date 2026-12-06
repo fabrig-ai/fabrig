@@ -211,10 +211,10 @@ fn start(core: &mut Core, env: &Env<Limits>, name: Token, mut retained: Map<u64,
             facts.work_origin_title = Some(origin.title.clone());
             if join_origin {
                 let source = origin::Source { task: origin.task, project: line.project, party: origin.party };
-                match source.name(core, &mut origins) {
-                    origin::Name::Known(Some(name)) => facts.work_origin_title = Some(name),
-                    origin::Name::Known(None) => {}
-                    origin::Name::Read => {
+                match source.title(core, &mut origins) {
+                    origin::Title::Known(Some(title)) => facts.work_origin_title = Some(title),
+                    origin::Title::Known(None) => {}
+                    origin::Title::Read => {
                         let _previous =
                             unread_origins.insert(line.chip.number, source).expect("one origin per live row");
                     }

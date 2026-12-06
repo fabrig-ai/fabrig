@@ -14,11 +14,10 @@ pub fn text(bytes: &[u8], maximum: u32) -> Text {
     Text { bytes: copy_of(prefix), cut: prefix.len() < bytes.len() }
 }
 
-/// The chip's first-line title, without constructing its phase and details.
+/// The chip's title, without constructing its phase and details.
 #[must_use]
 pub fn chip_title(row: &tasks::TaskRecord, maximum: u32) -> Text {
-    let first = skein_lib::bytes::find(&row.spec.words, b"\n").unwrap_or(row.spec.words.len());
-    text(row.spec.words.get(..first).expect("first line prefix"), maximum)
+    text(row.title(), maximum)
 }
 
 pub fn chip_from_row(
@@ -71,9 +70,10 @@ pub fn chip_from_row(
 /// Kept title and terminal chip facts only (protocol/store/retention.md, 7).
 #[must_use]
 pub fn chip_from_summary(limits: &Limits, summary: &tasks::TaskSummary) -> Chip {
+    let (title, cut) = summary.title();
     Chip {
         number: summary.number,
-        title: kept_text(limits, &summary.title, summary.title_cut),
+        title: kept_text(limits, title, cut),
         executor: executor_kind(summary.executor),
         phase: PhaseLine::Ended,
         details: Box::new(super::chip_phase::from_summary(limits, summary)),

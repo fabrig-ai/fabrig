@@ -138,24 +138,62 @@ fn generated_failure_reasons_keep_only_the_bounded_character_prefix() {
     assert_failed_summary(&h, "Its closer failed, past its 2 run tries: é".as_bytes());
 }
 
+fn ended_record() -> TaskRecord {
+    const TASK: u64 = 12;
+    let mut h = Harness::new();
+    h.make(vec![task(TASK, &[])]);
+    let mut record = h.domain.task(TASK).unwrap().clone();
+    record.phase = Phase::Ended(Ending::Done(TaskResult::Report { words: b"report".as_slice().into() }));
+    record
+}
+
+#[test]
+fn a_record_titles_by_name_or_the_whole_first_line() {
+    const PAST_KEPT_BYTES: usize = 257; // One past SUMMARY_TEXT.
+    let long_line = "a".repeat(PAST_KEPT_BYTES);
+    let mut record = ended_record();
+    for (words, name, title) in [
+        ("Fix the bug\nmore".to_owned(), Some("Bug fix"), "Bug fix"),
+        ("Fix the bug\nmore".to_owned(), None, "Fix the bug"),
+        (format!("{long_line}\nmore"), None, long_line.as_str()),
+    ] {
+        record.spec.words = words.into_bytes().into();
+        record.name = name.map(|name| Box::from(name.as_bytes()));
+        assert_eq!(record.title(), title.as_bytes());
+    }
+}
+
 #[test]
 fn summary_titles_keep_only_the_first_line_and_cut_at_a_character_boundary() {
-    let mut h = Harness::new();
-    h.make(vec![task(12, &[])]);
-    let mut record = h.domain.task(12).unwrap().clone();
-    record.phase = Phase::Ended(Ending::Done(TaskResult::Report { words: b"report".as_slice().into() }));
+    const KEPT_BYTES: usize = 256; // SUMMARY_TEXT's bound.
+    const BEFORE_MULTIBYTE: usize = KEPT_BYTES - 1;
+    const TWO_BYTE_CHARS: usize = KEPT_BYTES / 2;
+    let mut record = ended_record();
     for (words, title, cut) in [
         ("Fix the bug\nmore".to_owned(), "Fix the bug".to_owned(), false),
         (String::new(), String::new(), false),
-        ("a".repeat(256), "a".repeat(256), false),
-        (format!("{}éx", "a".repeat(255)), "a".repeat(255), true),
-        (format!("{}\nmore", "é".repeat(128)), "é".repeat(128), false),
+        ("a".repeat(KEPT_BYTES), "a".repeat(KEPT_BYTES), false),
+        (format!("{}éx", "a".repeat(BEFORE_MULTIBYTE)), "a".repeat(BEFORE_MULTIBYTE), true),
+        (format!("{}\nmore", "é".repeat(TWO_BYTE_CHARS)), "é".repeat(TWO_BYTE_CHARS), false),
     ] {
         record.spec.words = words.into_bytes().into();
         let summary = TaskSummary::of(&record);
-        assert_eq!(summary.title.as_ref(), title.as_bytes());
-        assert_eq!(summary.title_cut, cut);
+        assert_eq!(summary.title(), (title.as_bytes(), cut));
     }
+}
+
+#[test]
+fn a_summarys_name_supersedes_even_a_cut_first_line() {
+    const NAME: &[u8] = b"Bug fix";
+    const BEFORE_MULTIBYTE: usize = 255; // One byte short of SUMMARY_TEXT.
+    let mut record = ended_record();
+    let kept = "a".repeat(BEFORE_MULTIBYTE);
+    record.spec.words = format!("{kept}éx\nmore").into_bytes().into();
+    record.name = Some(NAME.into());
+    let summary = TaskSummary::of(&record);
+    assert_eq!(summary.title(), (NAME, false));
+    assert_eq!(summary.first_line.as_ref(), kept.as_bytes());
+    assert!(summary.first_line_cut);
 }
 
 #[test]

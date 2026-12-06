@@ -89,7 +89,7 @@ fn a_summary_line_keeps_its_chip_budget_identity_and_ended_counts() {
     assert_eq!(line.chip.details.observation, None);
     assert_eq!(task_line_from_summary(&core, &limits, 999, &summary), Err(Missing::NotAllowed));
     let mut cut = summary;
-    cut.title_cut = true;
+    cut.first_line_cut = true;
     cut.result.as_mut().unwrap().words_cut = true;
     let chip = chip_from_summary(&limits, &cut);
     assert!(chip.title.cut);

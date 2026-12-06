@@ -622,7 +622,7 @@ pub fn summary_bytes(row: &crate::TaskSummary) -> Option<u64> {
         None => 0,
     };
     bytes(size_of::<crate::TaskSummary>())?
-        .checked_add(bytes(row.title.len())?)?
+        .checked_add(bytes(row.first_line.len())?)?
         .checked_add(bytes(row.reason.len())?)?
         .checked_add(words)?
         .checked_add(bytes(row.name.as_deref().unwrap_or_default().len())?)?

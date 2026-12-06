@@ -575,11 +575,13 @@ pub(super) fn task_op(op: jig_domain_contract::ops::Op) -> people::PartyIntent {
 }
 
 #[test]
-fn a_name_replaces_the_name_and_not_the_title_on_every_chip() {
+fn a_rename_changes_the_title_on_watches_and_lines() {
     use core::documents::Document;
     use jig_core_world::{reads, watches};
     use jig_domain_contract::ops::{Amending, Op};
 
+    const WORDS: &[u8] = b"Fix the login page\nIt fails on Safari";
+    const FIRST_LINE: &[u8] = b"Fix the login page";
     let mut world = watches::world(1121, true);
     world.reads = Some(reads::Parties::new(world.store.applied));
     let task = world.task();
@@ -593,7 +595,7 @@ fn a_name_replaces_the_name_and_not_the_title_on_every_chip() {
             change: Amending::People {
                 amendment: Box::new(people::Amendment {
                     spec: Some(people::Spec {
-                        words: b"A title\nMore detail".as_slice().into(),
+                        words: WORDS.into(),
                         parameters: Box::new([]),
                         inputs: Box::new([]),
                         asks: false,
@@ -605,13 +607,15 @@ fn a_name_replaces_the_name_and_not_the_title_on_every_chip() {
         }),
     );
     let before = live_row(&world, task).clone();
-    assert_ne!(before.revisions.spec, 0, "an omitted revision must not match the live spec revision");
-    assert!(before.flags.conversation);
-    assert_eq!(before.requester, tasks::Party::Person(OWNER));
-    let title = before.spec.words.split(|byte| *byte == b'\n').next().expect("first line");
-    assert_eq!(before.name, None);
+    let sibling = jig_core_world::fixtures::chat(&world, PROJECT, WORDS.into());
+    request(&mut world, 41, sibling);
+    let people::Reply::Outcome(people::Outcome::Created { first: sibling, .. }) =
+        *world.people_answers.last().expect("the other chat")
+    else {
+        panic!("the other chat was not made")
+    };
 
-    for (key, name) in [(AMEND, b"Away mode".as_slice()), (AMEND + 1, b"Back")] {
+    for (key, name) in [(AMEND, b"Login triage".as_slice()), (AMEND + 1, b"Login fix")] {
         request(&mut world, key, task_op(naming(task, name)));
         assert_eq!(
             world.people_answers.last(),
@@ -623,15 +627,21 @@ fn a_name_replaces_the_name_and_not_the_title_on_every_chip() {
         {
             let (_, _, doc) = parties.deliveries.iter().rev().find(|(id, _, _)| *id == watch).expect("updated watch");
             assert_eq!(chip(doc).name.as_deref(), Some(name));
-            assert_eq!(chip(doc).title.bytes.as_ref(), title);
+            assert_eq!(chip(doc).title.bytes.as_ref(), name);
         }
         let query = jig_test_profile::fixtures::own_tasks();
         reads::ask(&mut world, u64::from(key), core::reads::Read::Tasks { query, live: None, ended: None });
         let core::reads::Answer::Tasks(page) = reads::latest(&world) else { panic!("tasks page") };
         let line = page.live.iter().find(|row| row.chip.number == task).expect("live chat line");
         assert_eq!(line.chip.name.as_deref(), Some(name));
-        assert_eq!(line.chip.title.bytes.as_ref(), title);
+        assert_eq!(line.chip.title.bytes.as_ref(), name);
+        let other = page.live.iter().find(|row| row.chip.number == sibling).expect("unnamed chat line");
+        assert_eq!(other.chip.title.bytes.as_ref(), FIRST_LINE);
     }
+    assert_ne!(before.revisions.spec, 0, "an omitted revision must not match the live spec revision");
+    assert!(before.flags.conversation);
+    assert_eq!(before.requester, tasks::Party::Person(OWNER));
+    assert_eq!(before.name, None);
 }
 
 fn assert_named_task(document: &core::documents::Document) -> &core::documents::Chip {

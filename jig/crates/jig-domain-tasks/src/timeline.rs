@@ -64,18 +64,13 @@ impl TimelineProgress {
 impl TimelineTask {
     #[must_use]
     pub fn from_record(task: &TaskRecord) -> Self {
-        Self::of_words(task.number, &task.spec.words)
+        Self { task: task.number, title: prefix(task.title(), TITLE_BYTES) }
     }
 
     #[must_use]
     pub fn of_words(task: u64, words: &[u8]) -> TimelineTask {
-        titled(task, words)
+        Self { task, title: prefix(crate::boundary::first_line(words), TITLE_BYTES) }
     }
-}
-
-fn titled(task: u64, words: &[u8]) -> TimelineTask {
-    let end = skein_lib::bytes::find(words, b"\n").unwrap_or(words.len());
-    TimelineTask { task, title: prefix(words.get(..end).expect("first line inside words"), TITLE_BYTES) }
 }
 
 pub(crate) fn prefix(words: &[u8], bound: usize) -> Box<[u8]> {
@@ -141,7 +136,7 @@ pub(crate) fn delegated(
     let mut members = List::with_capacity(u32::try_from(batch.len()).expect("admitted batch count"));
     for member in batch {
         if Some(member.number) != closer {
-            members.push(titled(member.number, &member.spec.words)).expect("subset of admitted batch");
+            members.push(TimelineTask::of_words(member.number, &member.spec.words)).expect("subset of admitted batch");
         }
     }
     if members.is_empty() {

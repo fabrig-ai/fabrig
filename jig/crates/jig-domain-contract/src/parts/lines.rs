@@ -57,7 +57,7 @@ pub enum PhaseLine {
     Ended,
 }
 
-/// A task named in passing, with its bounded first-line title.
+/// A task named in passing, with its bounded title.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Chip {
     pub number: u64,
@@ -66,7 +66,7 @@ pub struct Chip {
     pub phase: PhaseLine,
     /// Nonrecursive owner facts and optional fenced live observations.
     pub details: Box<ChipDetails>,
-    /// The requester-given name, independent of the spec title.
+    /// The requester-given name, also reflected in the title.
     pub name: Option<Box<[u8]>>,
 }
 

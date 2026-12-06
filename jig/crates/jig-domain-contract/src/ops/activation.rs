@@ -312,7 +312,7 @@ pub struct WorkRootContext {
     pub flags: Flags,
 }
 
-/// The UTF-8 byte bound of the first line in a work root context.
+/// The UTF-8 byte bound of a title in a work root context.
 pub const WORK_ROOT_TITLE_BYTES: u32 = 256;
 
 /// One requester task and its work binding.
