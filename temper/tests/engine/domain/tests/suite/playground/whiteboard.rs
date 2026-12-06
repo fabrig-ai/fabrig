@@ -49,6 +49,7 @@ fn world(screenplay: &Screenplay) -> (laid::World, Box<[u8]>) {
         ..fixtures::adoption(1)
     };
     let mut world = laid::world_with_adoption(stand, screenplay.arrival(), adoption, Some(RESTORE_PAGE_ROWS));
+    world.config.playground = Some(laid::playground_config(screenplay.story().clone()));
     // Use the journal's production-shaped window, not walking's tiny transcript cut fixture.
     world.config.core.settings.resume_bytes = world.limits.journal.transcript_bytes;
     (world, repository)
@@ -74,11 +75,13 @@ fn opened(clock: Option<&skein_shell::Clock>) -> (Driver, Numbers, Screenplay) {
         affinity: [1; 16],
     };
     let begin = clock.map(|clock| clock.now().now);
-    let numbers = laying::number(seed, &deployment).at_site(world.site);
+    let numbers = laying::number(seed, &deployment);
     let numbered = laid::measure(clock, begin, "numbering");
     let (domain, env) = world.forge.laying();
     env.wall = START;
     let forged = temper_fake::laid::forge(domain, env, &repository, seed, &numbers).expect("lay Whiteboard forge");
+    laid::complete_site(&mut world.site, &mut world.forge, &world.config, &world.limits);
+    let numbers = numbers.at_site(world.site);
     let forged_at = laid::measure(clock, numbered, "forge");
     let seed = screenplay.conversations(seed, &numbers, &forged, &model).expect("render Whiteboard conversations");
     let rendered = laid::measure(clock, forged_at, "conversations");
@@ -88,7 +91,6 @@ fn opened(clock: Option<&skein_shell::Clock>) -> (Driver, Numbers, Screenplay) {
     let committed = laid::measure(clock, built, "commit");
     let mut driver = laid::restart(world.store, world.config, &world.limits, world.forge, START);
     let _opened = laid::measure(clock, committed, "open");
-    driver.keep_work_home(PROJECT);
     driver.sign_in();
     driver.settle();
     (driver, numbers, screenplay)

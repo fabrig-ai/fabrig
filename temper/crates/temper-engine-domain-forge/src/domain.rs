@@ -2361,6 +2361,9 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                     *state = crate::Connection::SetUpFailed { why: Box::from(b"the box closed the pipe".as_slice()) };
                 }
             }
+            if let Some(row) = d.playground {
+                crate::playground::connection(d, row.forge, out);
+            }
             out.push(Request::MarkedForges);
         }
         Event::AppRecorded { forge, app } => {
@@ -2391,7 +2394,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::ConnectEnded { forge, request, connected, why, stop } => {
             crate::connect::ended(d, forge, request, connected, why, stop, out);
         }
-        Event::SetUpAnswered { forge: _, request, answer } => {
+        Event::SetUpAnswered { forge, request, answer } => {
+            crate::playground::group_answered(d, forge, request, answer, out);
             d.setup_answer(env, request, answer, out);
         }
         Event::FirstMade { forge, id } => {
@@ -2471,7 +2475,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             {
                 d.fetched = None;
             }
-            crate::playground::connected(d, out);
+            crate::playground::connection(d, forge, out);
             crate::waits::change_forge(d, forge);
             out.push(Request::MarkedForges);
         }
@@ -12552,7 +12556,7 @@ fn settle_outbox(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
 fn read_afresh(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::landing::rebuild(d);
     d.restore_phase = RestorePhase::Active;
-    crate::playground::restart(d, out);
+    crate::playground::restart(d, env.now, out);
     d.restart_fresh = Some(false);
     let mut lost_runs = List::with_capacity(d.holds.len());
     for (_, hold) in &d.holds {
