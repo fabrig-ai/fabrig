@@ -164,11 +164,14 @@ The ignored `whiteboard_box_laying_timing` diagnostic samples the stock
 box with fresh directories and its own scripted model and forge. It
 records the ctl dispatch just before the runner launches ctl, the host
 handoff and laying stages in serve, the planned restart and group facts,
-and the engine's first open and connected passes. The group and exit
-facts are observations of the box and serve logs, sampled every 2 ms.
-The first chat's clone is observed when the landed TypeScript version
-appears in its new working tree; this span includes ctl dispatch and
-worker preparation, not just the git request. No secret is sampled.
+and the engine's first open and connected passes. The harness enables
+serve's timing marks with the
+[playground timing test switch](../../testing/temper-test-env/reference/test-env.md#temper_test_playground_timing).
+The group and exit facts are observations of the box and serve logs,
+sampled every 2 ms. The first chat's clone is observed when the landed
+TypeScript version appears in its new working tree; this span includes
+ctl dispatch and worker preparation, not just the git request. No secret
+is sampled.
 
 To take one sample from the repository root:
 

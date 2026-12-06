@@ -1226,7 +1226,7 @@ fn run_ctl_peers<T>(
                         environment.push(chosen_fake_ports());
                     }
                     if timing.is_some() {
-                        environment.push(("TEMPER_PLAYGROUND_TIMING".into(), "1".into()));
+                        environment.push((temper_test_env::PLAYGROUND_TIMING.name.into(), "1".into()));
                     }
                     environment
                 },

@@ -44,7 +44,8 @@ pub(crate) const TIMED: Served<Service> = Served {
 };
 
 pub(crate) fn timing(environment: &[crate::EnvironmentEntry]) -> bool {
-    environment.iter().any(|(name, value)| name.as_ref() == b"TEMPER_PLAYGROUND_TIMING" && value.as_ref() == b"1")
+    let switch = temper_test_env::PLAYGROUND_TIMING.name.as_bytes();
+    environment.iter().any(|(name, value)| name.as_ref() == switch && value.as_ref() == b"1")
 }
 
 fn timed_stage(service: &mut Service, stage: service::Stage, now: skein_lib::Time, wall: skein_lib::Wall) {
