@@ -162,7 +162,7 @@ fn numbering_the_arrival_reserves_runs_and_history_before_rows() {
     assert_eq!(numbers.branch(b"v"), Some(b"temper/52/c52".as_slice()));
     assert_eq!(numbers.branch(b"ask"), Some(b"temper/55/g55".as_slice()));
     assert_eq!(numbers.branch(b"wait"), None);
-    assert_eq!(numbers.branch(b"triaged"), Some(b"temper/57/c57".as_slice()));
+    assert_eq!(numbers.branch(b"triaged"), Some(b"temper/61/c57".as_slice()));
     assert_eq!(numbers.branch(b"land"), Some(b"temper/60/c60".as_slice()));
     assert_eq!(numbers.branch(b"triaged/build"), None);
     assert_eq!(numbers.offer(b"copy"), Some(1));
@@ -244,6 +244,7 @@ fn site() -> Site {
         },
         last_decision: 0,
         ask,
+        triager: None,
         transcript_endpoint: 1,
         limits: jig_tasks_kit::LIMITS,
         ways: Box::new([]),

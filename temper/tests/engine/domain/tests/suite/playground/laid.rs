@@ -7,20 +7,23 @@ use skein_forge::api;
 use skein_lib::{Duration, ReplyTo, Time, Token, Wall};
 use temper_engine_domain::{self as engine, Delivery, ways};
 use temper_engine_domain_forge::{self as forge, playground_story::*};
-use temper_engine_domain_settings::playground::laying::{self, Forged, ForgedChange, Numbers, Site};
+use temper_engine_domain_settings::playground::{
+    laying::{self, Forged, ForgedChange, Numbers, PersonPool, Site, Standing},
+    person,
+};
 use temper_engine_domain_world::{starting, stock};
 
 const PLAN: &[u8] = b"plan";
 const OFFLINE: &[u8] = b"offline";
 const MERGE: &[u8] = b"merge";
 const PRESENCE: &[u8] = b"presence";
-const CURSOR: &[u8] = b"cursor";
+pub(super) const CURSOR: &[u8] = b"cursor";
 const CURSOR_PATH: &[u8] = b"board";
 const CURSOR_BYTES: &[u8] = b"stable cursor\n";
 const SLOW: &[u8] = b"slow";
 const MAIN: &[u8] = b"main";
-const PROJECT: u32 = 1; // The world's ordinary seeded project.
-const PERSON: u64 = 1; // The first sign-in, by the configured owner.
+pub(super) const PROJECT: u32 = 1; // The world's ordinary seeded project.
+pub(super) const PERSON: u64 = 1; // The first sign-in, by the configured owner.
 // Four outer allotments share the world's ordinary project period of 1,000.
 const ROOT_SPEND: u64 = 200;
 const GOAL_SPEND: u64 = 20; // Each of the milestone's two goal allotments.
@@ -73,30 +76,33 @@ pub(super) fn small_seed() -> Seed {
         piece(PRESENCE, b"goal", b"Show who's offline", Requester::Piece(OFFLINE.into()), PieceState::Waiting);
     waiting.after = Box::new([MERGE.into()]);
     waiting.spend = Some(GOAL_SPEND);
-    let cursor = piece(
-        CURSOR,
-        b"change",
-        b"Fix cursor jitter at high zoom",
-        Requester::Person,
-        PieceState::Checking {
-            files: Box::new([SeedFile { path: CURSOR_PATH.into(), content: CURSOR_BYTES.into() }]),
-            checks: Box::new([SeedCheck::Running { left: CHECK_LEFT }]),
-        },
-    );
     Seed {
         chats,
         pieces: Box::new([
             piece(OFFLINE, b"milestone", milestone, Requester::Chat(PLAN.into()), PieceState::Running),
             asking,
             waiting,
-            cursor,
+            cursor(Requester::Person),
         ]),
         triager: None,
         brief: None,
     }
 }
 
-fn past(created: u64, activity: u64) -> SeedTimes {
+pub(super) fn cursor(requester: Requester) -> SeedPiece {
+    piece(
+        CURSOR,
+        b"change",
+        b"Fix cursor jitter at high zoom",
+        requester,
+        PieceState::Checking {
+            files: Box::new([SeedFile { path: CURSOR_PATH.into(), content: CURSOR_BYTES.into() }]),
+            checks: Box::new([SeedCheck::Running { left: CHECK_LEFT }]),
+        },
+    )
+}
+
+pub(super) fn past(created: u64, activity: u64) -> SeedTimes {
     SeedTimes { created: Duration::from_secs(created), activity: Duration::from_secs(activity) }
 }
 
@@ -120,7 +126,7 @@ pub(super) fn slow_script() -> llm::Script {
     script(b"You are temper;", &[SLOW_FIRST, SLOW_NEXT])
 }
 
-fn script(cue: &[u8], answers: &[&[u8]]) -> llm::Script {
+pub(super) fn script(cue: &[u8], answers: &[&[u8]]) -> llm::Script {
     llm::Script {
         cue: cue.into(),
         pace: None,
@@ -135,7 +141,7 @@ fn script(cue: &[u8], answers: &[&[u8]]) -> llm::Script {
     }
 }
 
-fn conversation(script: &llm::Script, opening: &[u8]) -> Conversation {
+pub(super) fn conversation(script: &llm::Script, opening: &[u8]) -> Conversation {
     let model = stock::box_model();
     let wire = temper_fake::transcript::Model {
         endpoint: TRANSCRIPT_ENDPOINT.into(),
@@ -155,12 +161,30 @@ struct World {
     site: Site,
 }
 
-fn ordinary_world() -> World {
+fn ordinary_world(seed: &Seed) -> World {
     let source = starting::unadopted();
     let mut config = source.restart_configuration();
     let limits = source.env.limits;
     drop(source);
     config.core.budgets = core::settings::Budgets::Off;
+    if seed.triager.is_some() {
+        let kind = forge::settings::Kind::ProjectTriager.number();
+        let connector = config.core.connectors[0];
+        let triager = temper_engine_service_stock::stock::kinds(&limits, connector)
+            .into_iter()
+            .find(|row| row.number == kind)
+            .expect("stock project triager kind");
+        if !config.core.kinds.iter().any(|row| row.number == kind) {
+            config.core.kinds = config.core.kinds.into_vec().into_iter().chain([triager]).collect();
+        }
+        // The world's scripted peer serves the fixture's Sol-shaped model without a prompt cache.
+        for model in &mut config.core.settings.models {
+            model.cache_life_ms = 0;
+        }
+        for row in &mut config.core.defaults.models {
+            row.model.cache_life_ms = 0;
+        }
+    }
     let mut driver = Driver::configured(
         Store::with_limits(&limits),
         [
@@ -175,13 +199,13 @@ fn ordinary_world() -> World {
     driver.sign_in();
     driver.settle();
     super::super::applications::adopt(&mut driver, fixtures::adoption(1), 95);
-    let site = site(&driver, &config, &limits);
+    let site = site(&driver, &config, &limits, seed.triager.is_some());
     let forge = driver.forge.take().expect("ordinary forge");
     let store = driver.take_store();
     World { store, config, limits, forge, site }
 }
 
-fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits) -> Site {
+fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits, triager: bool) -> Site {
     use temper_protocol_temper_dir as method;
     let repo = driver.root.project_home(PROJECT).expect("ordinary adoption");
     let shapes = config.core.defaults.templates.as_ref();
@@ -214,12 +238,22 @@ fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits) -> Si
     let mut authority =
         jig_domain_core_vocabulary::translate::task_authority(&config.core.seed_projects[0].policy.policy.ceiling);
     authority.budget.spend = ROOT_SPEND;
-    let source = t::Funder::Period { project: PROJECT, period: 1 };
-    let key = engine::Key::Core(core::Key::Tasks(t::Key::Ledger(source)));
-    let Some(engine::Record::Core(core::Record::Tasks(t::Stored::Ledger(funding)))) = driver.store.rows.get(&key)
-    else {
-        panic!("the ordinary project period is open");
-    };
+    let standing = triager.then(|| Standing {
+        template: shapes
+            .iter()
+            .find(|row| row.number == person::ROLE_TEMPLATE)
+            .expect("stock standing template")
+            .clone(),
+        wake: config
+            .core
+            .defaults
+            .charters
+            .iter()
+            .find(|row| row.number == person::TRIAGER_CHARTER)
+            .expect("stock Triager charter")
+            .wake,
+        funding: person_pool(driver),
+    });
     Site {
         repository: repo.provider,
         project: PROJECT,
@@ -229,15 +263,32 @@ fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits) -> Si
         settings: driver.root.settings_revision(),
         charters: 0,
         authority,
-        funding: *funding,
+        funding: funding(driver, t::Funder::Period { project: PROJECT, period: 1 }).expect("ordinary project funding"),
         last_decision: 0,
         ask: shapes.iter().find(|row| row.number == 5).expect("stock Ask temper template").clone(),
+        triager: standing,
         transcript_endpoint: stock::box_model().endpoint,
         limits: limits.tasks,
         ways: ways.into_boxed_slice(),
         checking: Some(Box::new(checking_way())),
         review_charter: driver.root.forge().charters().review,
     }
+}
+
+fn person_pool(driver: &Driver) -> PersonPool {
+    let (source, numbers) = core::test_access::core(driver.root.test_engine()).person_pool(PROJECT, PERSON);
+    match funding(driver, source) {
+        Some(record) => PersonPool::Kept(record),
+        None => PersonPool::Unopened { budget: numbers.budget },
+    }
+}
+
+fn funding(driver: &Driver, source: t::Funder) -> Option<t::FundingRecord> {
+    let key = engine::Key::Core(core::Key::Tasks(t::Key::Ledger(source)));
+    let engine::Record::Core(core::Record::Tasks(t::Stored::Ledger(funding))) = driver.store.rows.get(&key)? else {
+        panic!("a ledger key names funding: {source:?}");
+    };
+    Some(*funding)
 }
 
 fn checking_way() -> forge::change_way::ChangeWay {
@@ -397,7 +448,7 @@ fn open(laid: Laid) -> (Driver, Numbers) {
 }
 
 pub(super) fn lay_and_open(seed: &Seed) -> (Driver, Numbers) {
-    open(lay(ordinary_world(), seed))
+    open(lay(ordinary_world(seed), seed))
 }
 
 #[test]
@@ -494,14 +545,16 @@ fn a_laid_chat_answers_new_words_by_its_script() {
     assert_eq!(saved.transcript, body);
 }
 
-fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain::Turn) {
-    use jig_protocol_worker_agents::route;
+pub(super) const SCRIPT_STEPS: u32 = 20_000; // The Smith agent world's settlement bound.
+
+pub(super) fn scripted_agent(
+    run: &engine::Assignment,
+    script: llm::Script,
+) -> (smith_agent_world::World, smith_agent_world::Settings, smith_protocol_channel::Endpoints) {
     use skein_lib::List;
-    use smith_agent_world::messages_referee::Seen;
     use smith_protocol_channel::{Endpoint, Endpoints, decode_transcript, transcript_piece};
 
     const SEED: u64 = 191;
-    const SCRIPT_STEPS: u32 = 20_000;
     let model = &run.run.policy.model;
     let endpoints = Endpoints::new(List::from_boxed(Box::new([Endpoint {
         number: model.endpoint,
@@ -510,8 +563,10 @@ fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain
     }])));
     let mut charter = temper_engine_smith::charter(run);
     let mut settings = smith_agent_world::Settings::calm(SEED);
-    // The laid world runs with engine budgets off; stay inside Smith's fixture ceiling.
+    // Run the assignment inside Smith's fixture ceiling, without moving either world's limits.
     charter.budget.spend = charter.budget.spend.min(settings.budget.spend);
+    charter.budget.turns = charter.budget.turns.min(settings.budget.turns);
+    charter.budget.time = charter.budget.time.min(settings.budget.time);
     settings.endpoint = charter.llm.endpoint.0;
     settings.window = model.window;
     settings.output = model.output;
@@ -520,11 +575,13 @@ fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain
     let mut start = smith_agent_world::fixture::start(charter, true);
     start.host_run = Token::new(run.task);
     start.activation = run.attempt;
-    let piece = transcript_piece(&run.transcript).expect("the worker's length-framed transcript");
-    let turns = u32::try_from(piece.len() / 4).expect("bound by the framed bytes");
-    let limits = smith_transcript::CEILINGS;
-    start.transcript =
-        decode_transcript(&piece, turns, limits.found_hits, &limits, &endpoints).expect("Smith decodes the laid turns");
+    if !run.transcript.is_empty() {
+        let piece = transcript_piece(&run.transcript).expect("the worker's length-framed transcript");
+        let turns = u32::try_from(piece.len() / 4).expect("bound by the framed bytes");
+        let limits = smith_transcript::CEILINGS;
+        start.transcript = decode_transcript(&piece, turns, limits.found_hits, &limits, &endpoints)
+            .expect("Smith decodes the laid turns");
+    }
     start.messages = run
         .messages
         .iter()
@@ -536,12 +593,20 @@ fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain
         })
         .collect();
     start.grants[0].name.account = fixtures::FIRST_LLM_SOURCE;
-    let mut agent = smith_agent_world::World::with_workspace_scripts_start(
+    let agent = smith_agent_world::World::with_workspace_scripts_start(
         settings,
         temper_fake_checkout::Checkout::new(),
-        Box::new([slow_script()]),
+        Box::new([script]),
         smith_domain::Event::Start(start),
     );
+    (agent, settings, endpoints)
+}
+
+fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain::Turn) {
+    use jig_protocol_worker_agents::route;
+    use smith_agent_world::messages_referee::Seen;
+
+    let (mut agent, settings, endpoints) = scripted_agent(run, slow_script());
     agent.acknowledge_each_turn();
     agent.run(SCRIPT_STEPS);
     let turns: Vec<_> =
@@ -858,7 +923,7 @@ fn report_goal(driver: &mut Driver, run: &engine::Assignment, answer: u64, inner
     super::arrival::finish_run(driver, run, t::TaskResult::Report { words: REPORT.as_bytes().into() });
 }
 
-fn task(numbers: &Numbers, name: &[u8]) -> u64 {
+pub(super) fn task(numbers: &Numbers, name: &[u8]) -> u64 {
     numbers.task(name).expect("named task was allocated")
 }
 
@@ -946,7 +1011,7 @@ fn check_chats(driver: &mut Driver, numbers: &Numbers, seed: &Seed) {
     }
 }
 
-fn read(driver: &mut Driver, read: reads::Read) -> reads::Answer {
+pub(super) fn read(driver: &mut Driver, read: reads::Read) -> reads::Answer {
     let token = Token::new(98);
     driver.send(engine::Event::Party(engine::PartyInput::Read {
         reply_to: ReplyTo::new(token),
@@ -968,8 +1033,9 @@ fn read(driver: &mut Driver, read: reads::Read) -> reads::Answer {
 #[test]
 #[ignore = "host timing diagnostic; not a timing assertion"]
 fn laying_timing() {
-    let seed = small_seed();
-    let world = ordinary_world();
+    let mut seed = small_seed();
+    super::laid_triager::add_to(&mut seed);
+    let world = ordinary_world(&seed);
     let deployment = world.store.header();
     let clock = skein_shell::Clock::new();
     let begin = clock.now().now;

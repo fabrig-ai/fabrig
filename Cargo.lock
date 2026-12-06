@@ -7476,6 +7476,7 @@ dependencies = [
  "skein-forge",
  "skein-lib",
  "temper-charter-set",
+ "temper-client-protocol-wire",
  "temper-engine-domain-boundary",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",

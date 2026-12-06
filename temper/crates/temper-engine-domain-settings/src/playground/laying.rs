@@ -4,6 +4,7 @@ mod question;
 mod tasks;
 #[cfg(test)]
 mod tests;
+mod triager;
 
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{
@@ -72,6 +73,8 @@ pub struct Site {
     pub funding: jig::tasks::FundingRecord,
     pub last_decision: u32,
     pub ask: jig::Template,
+    /// Deployment template, charter wake policy and person's funding pool for a standing Triager.
+    pub triager: Option<Standing>,
     /// Deployment endpoint used to render the seed's conversation windows.
     pub transcript_endpoint: u32,
     pub limits: jig::tasks::Limits,
@@ -79,6 +82,22 @@ pub struct Site {
     pub checking: Option<Box<forge::change_way::ChangeWay>>,
     /// Deployment reviewer for the landing floor, as on ordinary change rows.
     pub review_charter: u32,
+}
+
+#[derive(Debug)]
+pub struct Standing {
+    pub template: jig::Template,
+    pub wake: jig::tasks::WakePolicy,
+    pub funding: PersonPool,
+}
+
+#[derive(Debug)]
+pub enum PersonPool {
+    Kept(jig::tasks::FundingRecord),
+    /// The deployment's allotment for the person's pool if this is its first task.
+    Unopened {
+        budget: u64,
+    },
 }
 
 /// The commits and pull identities returned by the forge.
@@ -279,7 +298,8 @@ fn tree(seed: &Seed, numbers: &Numbers, name: &[u8]) -> Tree {
             Requester::Chat(_) if piece.way.as_ref() == b"land" => {
                 return Tree { root: numbers.get(current).task, depth };
             }
-            Requester::Person | Requester::Triager => return Tree { root: numbers.get(current).task, depth },
+            Requester::Person => return Tree { root: numbers.get(current).task, depth },
+            Requester::Triager => current = &seed.triager.as_ref().expect("the seed names its Triager").name,
             Requester::Chat(parent) | Requester::Piece(parent) => current = parent,
         }
         depth = depth.checked_add(1).expect("seed tree depth fits");
@@ -320,6 +340,11 @@ pub fn rows(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall) -> Box<[
                 tasks::piece(&mut laying, seed, numbers, piece, forged);
             }
         }
+    }
+    if let Some(triager) = &seed.triager {
+        let entry = numbers.get(&triager.name);
+        tasks::triager(&mut laying, seed, numbers, triager);
+        triager::setting(&mut laying, numbers.site(), entry.task);
     }
     if laying.reserved != 0 {
         let mut funding = numbers.site().funding;

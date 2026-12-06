@@ -1,12 +1,17 @@
 //! Task parts, work recipes, edges and opaque turns left by a laid arrival.
-use super::{Forged, Laying, Numbered, Numbers, Site, Tree, connector, jig, piece as named_piece, question, tree};
+use super::{
+    Forged, Laying, Numbered, Numbers, Site, Tree, connector, jig, piece as named_piece, question, tree, triager,
+};
+use crate::playground::person;
 use alloc::boxed::Box;
 use jig::tasks as t;
 use skein_forge::api::Commit;
 use skein_lib::{List, Wall, bytes::concat};
 use temper_engine_domain_forge::{
     self as forge,
-    playground_story::{ChatKind, Conversation, PieceState, Requester, Seed, SeedChat, SeedPiece, SeedTimes},
+    playground_story::{
+        ChatKind, Conversation, PieceState, Requester, Seed, SeedChat, SeedPiece, SeedTimes, SeedTriager,
+    },
 };
 use temper_engine_domain_ways::{Resolved, work::titled_change_parameters};
 
@@ -44,6 +49,67 @@ pub(super) fn chat(lay: &mut Laying, seed: &Seed, numbers: &Numbers, chat: &Seed
         ChatKind::AskTemper => {}
     }
     live(lay, row);
+}
+
+pub(super) fn triager(lay: &mut Laying, seed: &Seed, numbers: &Numbers, role: &SeedTriager) {
+    let site = numbers.site();
+    let entry = numbers.get(&role.name);
+    let standing = site.triager.as_ref().expect("the deployment supplies the Triager's template, wake policy and pool");
+    let member = person::template_delegate(
+        site.authority.clone(),
+        &standing.template,
+        person::Shape::Triager,
+        role.words.clone(),
+    )
+    .expect("a standing Triager uses the role template and grants change");
+    let mut row = task(
+        site,
+        entry,
+        Shape {
+            executor: member.executor,
+            recipe: None,
+            label: member.label,
+            flags: member.flags,
+            tracked: member.tracked,
+            wake: standing.wake,
+            contract: member.contract,
+            llm: member.llm,
+        },
+        Member {
+            words: member.spec.words,
+            times: role.times,
+            parameters: member.spec.parameters,
+            spend: Some(member.authority.budget.spend),
+            requester: t::Party::Person(site.person),
+            tree: Tree { root: entry.task, depth: 0 },
+        },
+        lay,
+    );
+    row.authority = member.authority;
+    row.funder = triager::fund(lay, site, standing, row.numbers.budget);
+    topology(&mut row, seed, numbers, &role.name);
+    row.numbers.reserved = triager::reserved(seed, site.authority.budget.spend);
+    turns(lay, &mut row, entry, &role.conversation, site);
+    let attempt = entry.attempt.expect("the Triager's park has a run number");
+    if role.conversation.is_empty() {
+        parked_run(lay, &mut row, attempt, None, site);
+    }
+    row.settings.run = Some(site.settings);
+    let last = row.last_activity;
+    let agent = row.agent_mut().expect("the Triager is an agent");
+    agent.run.reasons = t::Reasons::EMPTY;
+    if !row.delegates.is_empty() {
+        row.agent_mut().expect("the Triager is an agent").session =
+            Some(t::Session { first: attempt, reasons: t::Reasons::FIRST, last });
+    }
+    triager::now(lay, &mut row, entry, &role.now);
+    activity(
+        lay,
+        &mut row,
+        last,
+        t::Line::RunEnded { attempt, end: t::EndKind::Parked, spent: 0, bound: None, cut: Box::new([]) },
+    );
+    live_rows(lay, row);
 }
 
 pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &SeedPiece, forged: &Forged) {
@@ -95,17 +161,7 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
         lay,
     );
     topology(&mut row, seed, numbers, &piece.name);
-    match &piece.requester {
-        Requester::Piece(parent) => {
-            row.work = numbers.get(parent).task;
-            row.funder = t::Funder::Task(row.work);
-        }
-        Requester::Person | Requester::Chat(_) | Requester::Triager => work(lay, site, entry.task, way),
-    }
-    match requester {
-        t::Party::Task(requester) => lay.task(t::Stored::Delegate(t::Edge { requester, task: entry.task })),
-        t::Party::Person(_) | t::Party::Deployment { .. } => {}
-    }
+    piece_work(lay, &mut row, seed, numbers, piece, way);
     turns(lay, &mut row, entry, &piece.conversation, site);
     let mut after = List::uncapped();
     for name in &piece.after {
@@ -146,6 +202,32 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
         PieceState::Landed { .. } | PieceState::Ended { .. } => unreachable!("only live pieces are laid here"),
     }
     live(lay, row);
+}
+
+fn piece_work(
+    lay: &mut Laying,
+    row: &mut t::TaskRecord,
+    seed: &Seed,
+    numbers: &Numbers,
+    piece: &SeedPiece,
+    way: &Resolved,
+) {
+    let site = numbers.site();
+    match &piece.requester {
+        Requester::Piece(parent) => {
+            row.work = numbers.get(parent).task;
+            row.funder = t::Funder::Task(row.work);
+        }
+        Requester::Triager => {
+            row.funder = t::Funder::Task(numbers.triager(seed));
+            work(lay, site, row.number, way);
+        }
+        Requester::Person | Requester::Chat(_) => work(lay, site, row.number, way),
+    }
+    match row.requester {
+        t::Party::Task(requester) => lay.task(t::Stored::Delegate(t::Edge { requester, task: row.number })),
+        t::Party::Person(_) | t::Party::Deployment { .. } => {}
+    }
 }
 
 pub(super) fn tag(site: &Site) -> u64 {
@@ -190,10 +272,10 @@ fn reserved(seed: &Seed, name: &[u8]) -> u64 {
 fn topology(row: &mut t::TaskRecord, seed: &Seed, numbers: &Numbers, name: &[u8]) {
     let mut children = List::uncapped();
     for piece in &seed.pieces {
-        if parent(&piece.requester) == Some(name) {
+        if parent(seed, &piece.requester) == Some(name) {
             children.push(numbers.get(&piece.name).task).expect("one edge per direct child");
         }
-        let mut ancestor = parent(&piece.requester);
+        let mut ancestor = parent(seed, &piece.requester);
         for _ in &seed.pieces {
             let Some(found) = ancestor else { break };
             if found == name {
@@ -201,7 +283,7 @@ fn topology(row: &mut t::TaskRecord, seed: &Seed, numbers: &Numbers, name: &[u8]
                 break;
             }
             ancestor = match named_piece(seed, found) {
-                Some(found) => parent(&found.requester),
+                Some(found) => parent(seed, &found.requester),
                 None => None,
             };
         }
@@ -209,10 +291,11 @@ fn topology(row: &mut t::TaskRecord, seed: &Seed, numbers: &Numbers, name: &[u8]
     row.delegates = children.into_boxed();
 }
 
-fn parent(requester: &Requester) -> Option<&[u8]> {
+fn parent<'a>(seed: &'a Seed, requester: &'a Requester) -> Option<&'a [u8]> {
     match requester {
-        Requester::Person | Requester::Triager => None,
+        Requester::Person => None,
         Requester::Chat(name) | Requester::Piece(name) => Some(name),
+        Requester::Triager => Some(&seed.triager.as_ref().expect("the seed names its Triager").name),
     }
 }
 
@@ -223,6 +306,10 @@ fn live(lay: &mut Laying, row: t::TaskRecord) {
             lay.reserved = lay.reserved.checked_add(row.numbers.budget).expect("the seed allotments fit");
         }
     }
+    live_rows(lay, row);
+}
+
+fn live_rows(lay: &mut Laying, row: t::TaskRecord) {
     lay.task(row.live_cold());
     lay.task(t::Stored::Live(Box::new(row)));
 }
@@ -377,7 +464,6 @@ fn turns(lay: &mut Laying, row: &mut t::TaskRecord, entry: &Numbered, conversati
         return;
     }
     let attempt = entry.attempt.expect("a seed conversation belongs to a numbered run");
-    row.attempt = attempt;
     let mut turn = 0_u32;
     let task = row.number;
     let at = row.last_activity;
@@ -401,20 +487,28 @@ fn turns(lay: &mut Laying, row: &mut t::TaskRecord, entry: &Numbered, conversati
             replies.push(t::ReplyHint { number: reply, activity, attempt, turn, at }).expect("bounded recent replies");
         }
     }
-    let terminal = jig::TerminalRecord { task, attempt, cumulative: 0, end: t::End::Parked };
-    let mut proof = jig::RunProof::claimed(task, attempt, attempt, None, jig::fleet::HostKind::Worker);
-    proof.endpoint = Some(site.transcript_endpoint);
-    proof.window = Some(jig::CurrentWindow { attempt, turn: 1, closed: false });
-    proof.turn = Some(jig::TurnProof { turn, cumulative: 0, read: None });
-    proof.terminal = Some(Box::new(terminal.clone()));
-    lay.core(jig::CoreRecord::RunProof(proof));
-    lay.core(jig::CoreRecord::Terminal(terminal));
+    parked_run(lay, row, attempt, Some(turn), site);
     let agent = row.agent_mut().expect("a seed conversation belongs to an agent");
     agent.turn = turn;
     agent.ever_turned = true;
-    agent.run.last_answer = Some(attempt);
     agent.last_reply = u64::from(turn);
     agent.replies = replies.into_boxed();
+}
+
+fn parked_run(lay: &mut Laying, row: &mut t::TaskRecord, attempt: u64, turn: Option<u32>, site: &Site) {
+    let task = row.number;
+    row.attempt = attempt;
+    row.run_mut().expect("a parked run belongs to an agent").last_answer = Some(attempt);
+    let terminal = jig::TerminalRecord { task, attempt, cumulative: 0, end: t::End::Parked };
+    let mut proof = jig::RunProof::claimed(task, attempt, attempt, None, jig::fleet::HostKind::Worker);
+    proof.endpoint = Some(site.transcript_endpoint);
+    if let Some(turn) = turn {
+        proof.window = Some(jig::CurrentWindow { attempt, turn: 1, closed: false });
+        proof.turn = Some(jig::TurnProof { turn, cumulative: 0, read: None });
+    }
+    proof.terminal = Some(Box::new(terminal.clone()));
+    lay.core(jig::CoreRecord::RunProof(proof));
+    lay.core(jig::CoreRecord::Terminal(terminal));
 }
 
 pub(super) fn activity(lay: &mut Laying, row: &mut t::TaskRecord, at: Wall, line: t::Line) -> u64 {
