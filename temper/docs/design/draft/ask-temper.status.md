@@ -110,4 +110,13 @@ of it follows landing with the walk.
   its own copy, and Ask temper is where temper explains and configures
   itself. Decided by the user, by the look request `ask-opening`,
   2026-12-06.
+- **Design departs:** 5.1 and 8: `../domain/agent/see-pages.md`: a
+  list's next page is read by a `more` token that carries the list's
+  position, jig's cursor in hexadecimal, so it is not short, up to the
+  512 bytes an address takes, where 5.1 asks a short token; and `ask.txt`'s
+  *Finding out* holds a line on lists not read to their end, which 8's
+  text lacks. A short token would need the root to keep each call's
+  positions; the line keeps a run from telling its person that what a
+  list had not yet shown is not there. Free Ekanayaka's finding of
+  2026-12-06; goal 36848's designer decided.
 - **Open:** 12.
