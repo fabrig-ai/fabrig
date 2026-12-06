@@ -2,11 +2,6 @@
 
 2026-12-06. Where temper's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 3: the page has a section per train, each row with where
-  it came from, and "Landed recently" mixing main's landings and goals'
-  [in flight: change 37283].
-- **Not yet:** 3: a train's landing in flight shows its first member
-  alone [in flight: change 37292].
 
 
 

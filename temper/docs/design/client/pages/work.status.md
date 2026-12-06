@@ -2,9 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [work.md](work.md).
 
-- **Not yet:** 1, *Its head* and *The landing window*: Changes still
-  draws the shared head and filters, and its landings aren't the landing
-  window's [in flight: change 37283].
 
 
 

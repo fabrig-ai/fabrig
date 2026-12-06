@@ -2,9 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [address-contracts.md](address-contracts.md).
 
-- **Not yet:** `Changes { project }`: the page draws the shared head and
-  filters, and reads the goals, milestones and needs where it should
-  read the live work roots and the project's ways [in flight: change 37283].
 
 
 
