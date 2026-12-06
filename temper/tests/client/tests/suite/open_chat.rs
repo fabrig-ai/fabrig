@@ -48,6 +48,7 @@ fn an_open_chat_stays_live_takes_a_second_message_and_is_closed() {
         Step::Type { find: Find::named(Role::TextArea, b"Message"), words: SECOND_MESSAGE.into() },
         Step::Press { find: Find::named(Role::Button, b"Send") },
         see(Find::text(b"Answered, run 2")),
+        see(Find::text(b"waiting on your words")),
         Step::Press { find: Find::named(Role::Button, b"Close") },
         see(Find::named(Role::Dialog, b"Close this chat?")),
         see(Find::text("You can still read it, but it can’t be reopened.".as_bytes())),
@@ -89,13 +90,16 @@ fn an_open_chat_stays_live_takes_a_second_message_and_is_closed() {
         "the requester closed the chat: {:?}",
         chat.phase
     );
-    // A copy's close grants one last turn to finish (domain/copies/README.md, 5).
-    assert_eq!(front.runs_answered, TWO_ANSWERS + 1);
-    let last = front.assignments.last().expect("the close's finishing turn");
-    assert_eq!(last.task, chat.number);
-    assert!(
-        matches!(last.messages.as_ref(), [notice] if matches!(notice.kind, tasks::MessageKind::FinishRequested { .. }))
-    );
+    // A conversation with no live turn is cancelled at once (jig/docs/design/domain/tasks/changes.md, 5).
+    assert_eq!(front.runs_answered, TWO_ANSWERS);
+    assert_eq!(front.assignments.len(), 2, "closing a parked chat starts no turn");
+    for assignment in &front.assignments {
+        assert_eq!(assignment.task, chat.number);
+        assert!(
+            !assignment.messages.iter().any(|word| matches!(word.kind, tasks::MessageKind::FinishRequested { .. })),
+            "no finish request is delivered for a parked chat"
+        );
+    }
 }
 
 #[test]

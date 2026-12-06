@@ -1,11 +1,9 @@
 //! A long start step's observations, independent of admission (protocol/service-process.md, 1.3;
 //! domain/root-restart.md, 1.1). The forge supplies its own restart terms.
-use crate::loads::Kind;
 use crate::{Domain, Fact, Limits};
 use alloc::boxed::Box;
 use jig_domain_core::start::Phase;
-use skein_lib::{Decimal, Env, List, bytes};
-use temper_engine_domain_forge::wait_kind;
+use skein_lib::Env;
 
 pub(crate) fn report(domain: &mut Domain, env: &Env<Limits>) {
     if domain.start_stop().is_some() || domain.journal.stopped() || domain.stopping || domain.settling.active() {
@@ -25,62 +23,21 @@ pub(crate) fn report(domain: &mut Domain, env: &Env<Limits>) {
 }
 
 fn words(domain: &Domain, step: Phase) -> Box<[u8]> {
-    let mut words = Box::default();
-    if let Some(kind) = domain.start_page {
-        let name: &[u8] = match kind {
-            Kind::People if step == Phase::Sweep => b"the sweep's rows",
-            Kind::Deployment
-            | Kind::Settings
-            | Kind::Accounts
-            | Kind::People
-            | Kind::Tasks
-            | Kind::RunProofs
-            | Kind::Calls => b"the core's records",
-            Kind::Census => b"the inbox",
-            Kind::Forge => b"the forge's records",
-            Kind::TaskResult | Kind::RequesterWord | Kind::Turns | Kind::Notes | Kind::History => {
-                unreachable!("only live pages are owed by the start")
-            }
-        };
-        words = wait_kind(1, b"store page", b"store pages", &[name.into()]);
-    }
-    if let Some(oldest) = domain.oldest_commit_in_flight() {
-        let count = domain.commits_in_flight();
-        let mut names = List::with_capacity(3);
-        for offset in 0..count.min(3) {
-            let number = oldest.checked_add(offset).expect("sent commit number");
-            names.push(bytes::concat(&[b"commit ", Decimal::of(number).as_bytes()])).expect("three oldest commits");
-        }
-        append(&mut words, &wait_kind(count, b"commit in flight", b"commits in flight", names.as_slice()));
-    }
-    match step {
-        Phase::Switch if domain.start_pending && domain.rehearsal.is_none() => {
-            append(&mut words, &wait_kind(1, b"store switch", b"store switch", &[]));
-        }
-        Phase::LoadCore
-        | Phase::LoadInbox
-        | Phase::RestoreConnector { .. }
-        | Phase::Link
-        | Phase::Sweep
-        | Phase::Switch
-        | Phase::Wires
-        | Phase::AdoptRuns
-        | Phase::Open => {}
-    }
-    if words.is_empty() { b"nothing named".as_slice().into() } else { words }
-}
-fn append(words: &mut Box<[u8]>, kind: &[u8]) {
-    if kind.is_empty() {
-        return;
-    }
-    let separator: &[u8] = if words.is_empty() { b"" } else { b", " };
-    *words = bytes::concat(&[words, separator, kind]);
+    temper_engine_domain_reporting::start_wait::words(
+        step,
+        domain.start_page,
+        domain.oldest_commit_in_flight(),
+        domain.commits_in_flight(),
+        domain.start_pending && domain.rehearsal.is_none(),
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::loads::Kind;
     use crate::tests::resume_fixture;
+    use temper_engine_domain_forge::wait_kind;
 
     #[test]
     fn store_kinds_include_only_waiters_and_cut_commits_at_the_oldest_three() {

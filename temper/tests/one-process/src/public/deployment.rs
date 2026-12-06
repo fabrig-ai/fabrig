@@ -101,9 +101,15 @@ pub(super) fn give_private_sources(given: &mut temper_service::stock::Given) {
         return;
     }
     jig.rules.maximum_run_spend = REPORT_SPEND;
-    // Use the world charter that the change is permitted to delegate to.
+    // The way and the deployment floor share a review when their reviewer words match.
+    // Keep both rules, with one review before the conflict and one at the resolved head.
+    let reviewer =
+        jig.charters.iter_mut().find(|charter| charter.name.as_deref() == Some(b"reviewer")).expect("reviewer charter");
+    reviewer.policy.instructions =
+        REVIEWER.strip_prefix(b"+++\nsettings = 'reviewer'\n+++\n").expect("reviewer front matter").into();
+    reviewer.parts = Box::new([]);
     let review = forge.iter_mut().find(|row| (row.kind, row.scope, row.number) == (3, 0, 2)).expect("review charter");
-    review.value.value = temper_engine_domain_forge::settings::Value::Charter(u32::from(fixtures::AGENT_KIND));
+    review.value.value = temper_engine_domain_forge::settings::Value::Charter(reviewer.number);
 }
 
 pub(super) fn provider() -> skein_fake_peers::llm::Peer {

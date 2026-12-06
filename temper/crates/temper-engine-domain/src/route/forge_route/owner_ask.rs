@@ -68,7 +68,7 @@ fn open(phase: &tasks::Phase) -> bool {
 }
 
 /// Recovery uses the contract, not the delegate's title, role offer or position in the tree.
-pub(in crate::route) fn recover(domain: &mut Domain, env: &Env<Limits>, decision: &mut super::Decision, change: u64) {
+pub(in crate::route) fn recover(domain: &mut Domain, env: &Env<Limits>, change: u64, out: &mut Queue<forge::Request>) {
     let Some(row) = domain.forge.change(change) else { return };
     if row.owner_ask.is_some() || row.frozen() {
         return;
@@ -84,7 +84,7 @@ pub(in crate::route) fn recover(domain: &mut Domain, env: &Env<Limits>, decision
     }
     if let Some(ask) = found {
         if Some(ask.head) == head {
-            super::super::forge_event(domain, env, decision, forge::Event::OwnerAskLinked { change, ask });
+            link(domain, env, change, ask, out);
         } else {
             cancel(domain, env, change, ask.task, b"its change has a new head");
         }
@@ -120,6 +120,7 @@ fn words(title: &[u8], head: Commit, pull: u64, what: &[u8]) -> Box<[u8]> {
     ])
 }
 
+#[expect(clippy::too_many_arguments, reason = "the owner approval request and its routing queues")]
 pub(super) fn step(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -128,13 +129,14 @@ pub(super) fn step(
     head: Commit,
     what: &[u8],
     until: Wall,
+    out: &mut Queue<forge::Request>,
 ) {
     let Some(context) = domain.forge.procedure_context(task) else { return };
     if context.executor != (tasks::Executor::Procedure { connector: domain.config.forge_connector, code: CHANGE_CODE })
     {
         return;
     }
-    recover(domain, env, decision, task);
+    recover(domain, env, task, out);
     let Some(row) = domain.forge.change(task) else { return };
     let Some(repository) = domain.forge.repository(row.repository) else { return };
     let Some(pull) = row.pull else { return };
@@ -163,7 +165,7 @@ pub(super) fn step(
         let words = words(&row.title, head, pull, what);
         let words = forge::text::fit(&words, skein_lib::usize_of(env.limits.tasks.spec_bytes), "…".as_bytes());
         let state = concat(&[&identity(project, row.repository, task), &head]);
-        if !make(domain, env, decision, task, words, state) {
+        if !make(domain, env, decision, task, words, state, out) {
             return;
         }
     }
@@ -179,6 +181,7 @@ fn make(
     change: u64,
     words: Box<[u8]>,
     state: Box<[u8]>,
+    out: &mut Queue<forge::Request>,
 ) -> bool {
     const REQUEST: Token = Token::new(0);
     let connector = Connector(domain.config.forge_connector);
@@ -209,8 +212,18 @@ fn make(
     let parent = domain.forge.procedure_context(change).expect("Jig told the procedure of its made delegate");
     let child = delegate(parent, child).expect("the made approval is in its requester context");
     let Some(ask) = read_ask(domain, parent, child, env.wall) else { return false };
-    super::super::forge_event(domain, env, decision, forge::Event::OwnerAskLinked { change, ask });
+    link(domain, env, change, ask, out);
     true
+}
+
+fn link(domain: &mut Domain, env: &Env<Limits>, change: u64, ask: forge::OwnerAsk, out: &mut Queue<forge::Request>) {
+    // Keep reports in generation order: the linked ask replaces the wait that named only the owner role.
+    forge::step(
+        &mut domain.forge,
+        &super::super::environment_forge(env),
+        forge::Event::OwnerAskLinked { change, ask },
+        out,
+    );
 }
 
 pub(super) fn cancel(domain: &mut Domain, env: &Env<Limits>, change: u64, task: u64, reason: &[u8]) {

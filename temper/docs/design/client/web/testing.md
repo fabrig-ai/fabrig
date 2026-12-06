@@ -423,8 +423,8 @@ functions in `tests/client-browser/tests/browser_all` are:
    Back, Forward and reload while the completion message disappears.
 10. **GitHub's manifest page** posts itself once, and Back shows it
     without posting again until Continue (4).
-11. **Ask temper's page at a phone's width:** at 420 px, Home's Start opens
-    Ask temper's page at its address, whose composer and model picker end
+11. **Ask temper's page at a phone's width:** at 420 px, the tab bar's "Ask
+    temper" opens Ask temper's page at its address, whose composer and model picker end
     above the three tabs' top (`look.md`, *The project's frame*), and Back
     returns through Home. The box's project and its chats' Live across a fresh
     load (`../README.md`, 2), and the ways' head and its drop-down

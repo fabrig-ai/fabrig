@@ -1204,23 +1204,31 @@ fn parse_rect(result: Value<'_>) -> Option<Rect> {
 }
 
 fn quad_rect(mut points: Array<'_>) -> Option<Rect> {
-    let mut left = i64::MAX;
-    let mut top = i64::MAX;
-    let mut right = i64::MIN;
-    let mut bottom = i64::MIN;
-    for _ in 0_u8..4_u8 {
-        let x = points.next()?.whole_pixels()?;
-        let y = points.next()?.whole_pixels()?;
-        left = left.min(x);
-        right = right.max(x);
-        top = top.min(y);
-        bottom = bottom.max(y);
+    let mut left = points.next()?;
+    let mut top = points.next()?;
+    let mut right = left;
+    let mut bottom = top;
+    for _ in 1_u8..4_u8 {
+        let x = points.next()?;
+        let y = points.next()?;
+        if x.pixel_difference(left)? < 0 {
+            left = x;
+        }
+        if right.pixel_difference(x)? < 0 {
+            right = x;
+        }
+        if y.pixel_difference(top)? < 0 {
+            top = y;
+        }
+        if bottom.pixel_difference(y)? < 0 {
+            bottom = y;
+        }
     }
     Some(Rect {
-        x: left,
-        y: top,
-        width: right.checked_sub(left)?.try_into().ok()?,
-        height: bottom.checked_sub(top)?.try_into().ok()?,
+        x: left.pixel_floor()?,
+        y: top.pixel_floor()?,
+        width: right.pixel_difference(left)?.try_into().ok()?,
+        height: bottom.pixel_difference(top)?.try_into().ok()?,
     })
 }
 

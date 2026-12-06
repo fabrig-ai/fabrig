@@ -27,6 +27,7 @@ const ANSWER_BOUND: skein_lib::Duration = temper_client_shell_cli::limits::DEADL
 const LOGIN: &str = "personal";
 const PROJECT: &str = "proof-5-clearer-words";
 const ITEMS: usize = 10; // Rules, five charters, two templates and two policies.
+const INCIDENT_CHARTER: u32 = 5;
 
 struct Incident;
 type Proc = programs::Process<Incident>;
@@ -73,7 +74,7 @@ impl Harness for Incident {
         value["world_settings"]["adopt_only"] = true.into();
         let grant = |kind| json!({"connector":1,"kind":kind,"pattern":{"segments":["forge","127.0.0.1:3000"],"last":"open","value":"acme"}});
         let tools = 3 | if crate::worker_openings::active() { core::ToolFamilies::JIG.read.0 } else { 0 };
-        let authority = json!({"tools":tools,"grants":[grant(3),grant(4),grant(7),grant(8),grant(9),grant(10),grant(11),grant(12)],"delegation":{"kinds":[{"kind":"charter","number":1},{"kind":"charter","number":4},{"kind":"procedure","number":2}],"tasks":8,"depth":5},"budget":{"spend":500,"deadline_unix_seconds":null},"notes":0,"note_resources":[]});
+        let authority = json!({"tools":tools,"grants":[grant(3),grant(4),grant(7),grant(8),grant(9),grant(10),grant(11),grant(12)],"delegation":{"kinds":[{"kind":"charter","number":INCIDENT_CHARTER},{"kind":"charter","number":4},{"kind":"procedure","number":2}],"tasks":8,"depth":5},"budget":{"spend":500,"deadline_unix_seconds":null},"notes":0,"note_resources":[]});
         let policy = &mut value["world_settings"]["policies"][0]["policy"];
         policy["ceiling"] = authority.clone();
         policy["roles"][0]["authority"] = authority;
@@ -85,7 +86,13 @@ impl Harness for Incident {
     fn given(document: &temper_playground::documents::Configuration) -> temper_service::stock::Given {
         let mut given = temper_playground::documents::given_with(document, false, false);
         let temper_service::stock::Given::Own { jig, .. } = &mut given else { panic!("world defaults") };
-        jig.charters[0].name = Some(b"incident".as_slice().into());
+        // The goal and its build recipe share the fixture's short, shell-enabled policy.
+        let mut incident = jig.charters.iter().find(|charter| charter.number == 2).expect("implementer").clone();
+        let goal = jig.charters.iter_mut().find(|charter| charter.number == INCIDENT_CHARTER).expect("goal charter");
+        incident.number = goal.number;
+        incident.name.clone_from(&goal.name);
+        incident.policy.tools = goal.policy.tools;
+        *goal = incident;
         let mut policies = skein_lib::Map::with_capacity(2);
         let policy = jig.policies.get(&1).expect("world policy").clone();
         policies.insert(1, policy.clone()).expect("policy one");
@@ -303,7 +310,8 @@ impl Judge {
     fn after_forget(&mut self, caller: &mut Caller) {
         self.readings = caller.answers.len();
         let mut commands = vec![vec!["settings", "show", "rules", "--json"]];
-        for number in ["1", "2", "4", "9", "10"] {
+        let incident_charter = INCIDENT_CHARTER.to_string();
+        for number in [incident_charter.as_str(), "2", "4", "9", "10"] {
             commands.push(vec!["settings", "show", "charter", number, "--json"]);
         }
         for kind in ["template", "policy"] {
@@ -389,7 +397,7 @@ impl Judge {
             _ => {}
         }
         for item in &mut items {
-            if item["setting"]["kind"] == "charter" && item["setting"]["number"] == 1 {
+            if item["setting"]["kind"] == "charter" && item["setting"]["number"] == INCIDENT_CHARTER {
                 item["set"]["instructions"] = "Complete the earlier work carefully.".into();
             }
             if item["setting"]["kind"] == "template" && item["setting"]["number"] == 1 {
@@ -425,6 +433,11 @@ impl Judge {
             };
             (Some(person), Some(fresh), peers)
         };
+        if self.stage == Stage::Setup
+            && let Some(end) = service.service.end()
+        {
+            return Err(format!("incident setup stopped before sign-in: {end:?}"));
+        }
         if !self.handed
             && let Some(link) = service.service.links().pop()
         {
@@ -548,7 +561,7 @@ impl Judge {
                                 "--key",
                                 "earlier-goal",
                             ],
-                            &["settings", "show", "charter", "1", "--json"],
+                            &["settings", "show", "charter", &INCIDENT_CHARTER.to_string(), "--json"],
                         ],
                         Stage::Goal,
                     );
@@ -578,7 +591,7 @@ impl Judge {
                             let mut charter = saved["value"].clone();
                             charter["instructions"] = instructions.into();
                             let prior = serde_json::to_vec(
-                                &json!({"items":[{"setting":{"kind":"charter","number":1},"set":charter}]}),
+                                &json!({"items":[{"setting":{"kind":"charter","number":INCIDENT_CHARTER},"set":charter}]}),
                             )
                             .map_err(|why| format!("prior settings: {why:?}"))?;
                             temper_playground::machine::lay_handover(&mut self.disk.borrow_mut(), file, &prior);
@@ -1039,7 +1052,7 @@ fn forge() -> temper_fake_git_hosted::Typed {
                 api::File { path: b".temper/ways/goal.toml".as_slice().into(), content: INCIDENT_WAY.into() },
                 api::File {
                     path: b".temper/charters/incident.md".as_slice().into(),
-                    content: b"+++\nsettings = 'incident'\n+++\nComplete the earlier work.\n".as_slice().into(),
+                    content: b"+++\nsettings = 'goal'\n+++\nComplete the earlier work.\n".as_slice().into(),
                 },
             ]),
             workflows: Box::new([]),

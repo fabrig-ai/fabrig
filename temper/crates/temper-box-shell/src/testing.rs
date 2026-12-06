@@ -3,7 +3,9 @@
 pub mod fake_backend_fixtures;
 pub mod init_fixtures;
 
+pub use crate::binary::widget_main;
 pub use crate::fake::created::Created;
+
 #[must_use]
 pub fn path(bytes: &[u8]) -> &std::path::Path {
     crate::path(bytes)

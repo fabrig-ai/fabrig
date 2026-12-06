@@ -324,7 +324,7 @@ fn seeded_peer_with_branches(story: &Story, branches: Option<u32>) -> ForgeStand
 #[test]
 fn a_configured_story_names_the_project_seed_adoption_and_public_read() {
     let demo = demo(Story {
-        project: b"Studio Demo".as_slice().into(),
+        project: b"Studio-Demo".as_slice().into(),
         owner: b"studio".as_slice().into(),
         name: b"canvas".as_slice().into(),
         landing: b"stable".as_slice().into(),
@@ -337,7 +337,7 @@ fn a_configured_story_names_the_project_seed_adoption_and_public_read() {
     let row = row(&d).expect("playground row");
     assert_eq!(row.state, forge::PlaygroundState::Running);
     let project = row.project.expect("ordinary project made");
-    assert_project(&d, project, "Studio Demo");
+    assert_project(&d, project, "Studio-Demo");
     let adopted = d
         .store
         .rows

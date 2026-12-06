@@ -1,20 +1,23 @@
 //! Hold the reading story's serve without stopping its browser (temper/docs/design/client/web/testing.md, 6).
 use skein_fake_person_browser::{Play, Script, Step};
 use skein_io::kernel::Signal;
+use std::path::PathBuf;
 use temper_client_browser_world::Tier;
 
 pub(super) struct ReadingSteps<'a> {
     pub browser: Vec<Step>,
     tier: &'a Tier,
+    program: PathBuf,
     #[cfg(target_os = "linux")]
     switches: std::collections::VecDeque<(u32, Signal)>,
 }
 
 impl<'a> ReadingSteps<'a> {
-    pub fn new(tier: &'a Tier, browser: Vec<Step>) -> Self {
+    pub fn new(tier: &'a Tier, browser: Vec<Step>, program: PathBuf) -> Self {
         Self {
             browser,
             tier,
+            program,
             #[cfg(target_os = "linux")]
             switches: std::collections::VecDeque::new(),
         }
@@ -32,22 +35,22 @@ impl<'a> ReadingSteps<'a> {
         #[cfg(target_os = "linux")]
         self.switches.push_back((u32::try_from(self.browser.len()).expect("script length fits"), signal));
         #[cfg(not(target_os = "linux"))]
-        self.browser.extend(pkill(self.tier, signal));
+        self.browser.extend(pkill(self.tier, &self.program, signal));
     }
 
     pub fn player(self) -> impl Play + use<> {
         let script = Script::new(self.browser.into_boxed_slice());
         #[cfg(target_os = "linux")]
-        return linux::Reading::new(script, self.switches, self.tier);
+        return linux::Reading::new(script, self.switches, self.tier, self.program);
         #[cfg(not(target_os = "linux"))]
         script
     }
 }
 
 #[cfg(not(target_os = "linux"))]
-fn pkill(tier: &Tier, signal: Signal) -> [Step; 2] {
+fn pkill(tier: &Tier, program: &std::path::Path, signal: Signal) -> [Step; 2] {
     use skein_fake_person_browser::{Command, Stdin};
-    use temper_client_browser_world::{WITHIN, temper};
+    use temper_client_browser_world::WITHIN;
     let signal = match signal {
         Signal::Stop => "-STOP",
         Signal::Continue => "-CONT",
@@ -55,7 +58,7 @@ fn pkill(tier: &Tier, signal: Signal) -> [Step; 2] {
     };
     let args = tier.box_serve();
     let args = args.iter().map(|arg| arg.to_str().expect("fixture argument")).collect::<Vec<_>>().join(" ");
-    let command = format!("{} {args}", temper().display());
+    let command = format!("{} {args}", program.display());
     let mut pattern = String::from("^");
     for ch in command.chars() {
         if ".^$*+?()[]{}|\\".contains(ch) {

@@ -3058,7 +3058,7 @@ fn outputs_judging(
                 }
             }
             forge::Request::OwnerApproval { task, head, what, until } => {
-                owner_ask::step(domain, env, decision, task, head, &what, until);
+                owner_ask::step(domain, env, decision, task, head, &what, until, out);
             }
             forge::Request::WithdrawOwnerAsk { change, task, reason } => {
                 owner_ask::cancel(domain, env, change, task, reason);

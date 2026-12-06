@@ -7,7 +7,7 @@
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
-use skein_lib::List;
+use skein_lib::{List, bytes};
 
 pub(crate) const MAX_DEPTH: u32 = 64;
 
@@ -247,6 +247,46 @@ impl<'a> Value<'a> {
         signed(bytes.get(..end)?)
     }
 
+    /// The floor of a decimal CSS coordinate.
+    pub(crate) fn pixel_floor(self) -> Option<i64> {
+        let (floor, _, _) = self.pixel_parts()?;
+        Some(floor)
+    }
+
+    /// The floor of the exact difference of two decimal CSS coordinates.
+    pub(crate) fn pixel_difference(self, from: Value<'_>) -> Option<i128> {
+        let (floor, complement, fraction) = self.pixel_parts()?;
+        let (from_floor, from_complement, from_fraction) = from.pixel_parts()?;
+        let whole = i128::from(floor).checked_sub(i128::from(from_floor))?;
+        // Borrow a pixel if the remainder above the first floor is smaller
+        // than the remainder above the second floor.
+        for at in 0..fraction.len().max(from_fraction.len()) {
+            let digit = remainder_digit(fraction, complement, at)?;
+            let from_digit = remainder_digit(from_fraction, from_complement, at)?;
+            if digit != from_digit {
+                return whole.checked_sub(i128::from(digit < from_digit));
+            }
+        }
+        Some(whole)
+    }
+
+    fn pixel_parts(self) -> Option<(i64, bool, &'a [u8])> {
+        let raw = self.raw();
+        let Some(dot) = bytes::find(raw, b".") else { return Some((signed(raw)?, false, b"")) };
+        let whole = signed(raw.get(..dot)?)?;
+        let digits = raw.get(dot.checked_add(1)?..)?;
+        let mut end = 0;
+        for (at, &digit) in digits.iter().enumerate() {
+            match digit {
+                b'0' => {}
+                b'1'..=b'9' => end = at.checked_add(1)?,
+                _ => return None,
+            }
+        }
+        let complement = end != 0 && raw.first() == Some(&b'-');
+        Some((whole.checked_sub(i64::from(complement))?, complement, digits.get(..end)?))
+    }
+
     /// A JSON boolean.
     #[must_use]
     pub fn bool(self) -> Option<bool> {
@@ -262,6 +302,19 @@ impl<'a> Value<'a> {
     #[must_use]
     pub fn is_null(self) -> bool {
         self.raw() == b"null"
+    }
+}
+
+fn remainder_digit(fraction: &[u8], complement: bool, at: usize) -> Option<u8> {
+    let Some(&byte) = fraction.get(at) else { return Some(0) };
+    let digit = byte.checked_sub(b'0')?;
+    if complement {
+        // Above the floor of a negative decimal is one minus its fraction.
+        // With trailing zeros removed, the last digit takes the borrow from one.
+        let base = if at.checked_add(1)? == fraction.len() { 10_u8 } else { 9 };
+        base.checked_sub(digit)
+    } else {
+        Some(digit)
     }
 }
 

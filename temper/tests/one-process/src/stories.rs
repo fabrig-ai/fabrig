@@ -338,7 +338,7 @@ executor = { agent = "coder" }
 holds = ["copy"]
 conversation = true
 "#;
-const WALK_CHARTER: &[u8] = b"+++\nsettings = 'delegating-chat'\n+++\nHelp with the requested fix.\n";
+const WALK_CHARTER: &[u8] = b"+++\nsettings = 'implementer'\n+++\nHelp with the requested fix.\n";
 const WALK_CHANGE: &str = r#"headline = "Change"
 start = "change"
 takes = ["words"]

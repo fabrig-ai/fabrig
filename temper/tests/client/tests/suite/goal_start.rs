@@ -85,7 +85,7 @@ fn goals_reads_each_historical_form_and_shows_its_source() {
             FROM_DRAFT,
         ),
     ] {
-        let mut world = fixtures::world(fixtures::SEED);
+        let mut world = fixtures::world_with_goal_way(fixtures::SEED);
         let number = fixtures::historical_goal(world.front(), words);
         open_goal(&mut world, number, title, words, draft, planning);
     }

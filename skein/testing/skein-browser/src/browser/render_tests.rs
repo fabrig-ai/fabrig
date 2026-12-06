@@ -28,7 +28,7 @@ const KEPT_ELEMENTS: u32 = 2;
 const OMITTED_ELEMENTS: u32 = 3; // The fixture holds five elements but only two fit.
 const PROPERTIES: &str =
     r#"{"computedStyle":[{"name":"color","value":"rgb(1, 2, 3)"},{"name":"cursor","value":"wait"}]}"#;
-const BORDER: &str = r#"{"model":{"content":[0,0,0,0,0,0,0,0],"border":[21.1,9.6,-4.9,9.2,-2.5,30.3,22.8,30.2]}}"#;
+const BORDER: &str = r#"{"model":{"content":[0,0,0,0,0,0,0,0],"border":[21.1,9.6,-4.5,9.2,-2.5,30.3,22.8,30.2]}}"#;
 const BACKEND: &[u8] = br#"{"backendNodeId":106}"#;
 
 fn listing(limits: Limits, selector: Option<&[u8]>) -> Peer {
@@ -216,7 +216,20 @@ fn read_rect(field: &str, json: &str) -> Event {
 #[test]
 fn rect_bounds_all_four_border_points_in_whole_pixels() {
     let Event::Rect { op: READ, rect } = read_rect("result", BORDER) else { panic!("border rect") };
-    assert_eq!(rect, Some(Rect { x: -4, y: 9, width: 26, height: 21 }));
+    assert_eq!(rect, Some(Rect { x: -5, y: 9, width: 27, height: 21 }));
+}
+
+#[test]
+fn moving_a_fractional_quad_keeps_its_whole_pixel_size() {
+    // The same 100.5 by 1812.5 box at two positions.
+    const BOX: Rect = Rect { x: 10, y: 10, width: 100, height: 1812 };
+    for (reply, expected) in [
+        (r#"{"model":{"border":[10.3,10.3,110.8,10.3,110.8,1822.8,10.3,1822.8]}}"#, BOX),
+        (r#"{"model":{"border":[11.7,10.7,112.2,10.7,112.2,1823.2,11.7,1823.2]}}"#, Rect { x: 11, ..BOX }),
+    ] {
+        let Event::Rect { op: READ, rect } = read_rect("result", reply) else { panic!("border rect: {reply}") };
+        assert_eq!(rect, Some(expected), "{reply}");
+    }
 }
 
 #[test]

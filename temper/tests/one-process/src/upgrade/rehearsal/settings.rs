@@ -35,7 +35,7 @@ const CHARTER_HOLE: u32 = 18;
 // The two numbering ranges are 1–32 and 33–64.
 const FIRST_OWN: u32 = 33;
 const PAST_OWN: u32 = 65;
-const FIRST_CHARTER: u32 = 1;
+const STOCK_IMPLEMENTER: u32 = 2;
 
 pub struct Rehearsal {
     document: Box<[u8]>,
@@ -188,7 +188,7 @@ impl Rehearsal {
             else {
                 panic!("taken numbers refusal: {:?}", report.end)
             };
-            assert_eq!(settings.as_ref(), &[s::Setting::Charter(FIRST_CHARTER)]);
+            assert_eq!(settings.as_ref(), &[s::Setting::Charter(STOCK_IMPLEMENTER)]);
         });
     }
 
@@ -330,7 +330,7 @@ impl Rehearsal {
             Numbers::Kept => CHARTER_HOLE,
             Numbers::Moved => FIRST_OWN + 1,
             Numbers::Past => PAST_OWN,
-            Numbers::Taken => FIRST_CHARTER,
+            Numbers::Taken => STOCK_IMPLEMENTER,
         };
         let taken = (case == Numbers::Taken).then_some(s::Setting::Charter(charter.number));
         let mut writes = if moved { Vec::new() } else { self.defaults(taken) };

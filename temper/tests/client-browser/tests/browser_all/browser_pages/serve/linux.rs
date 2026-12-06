@@ -11,7 +11,7 @@ use std::{
     os::unix::ffi::OsStrExt as _,
     path::{Path, PathBuf},
 };
-use temper_client_browser_world::{Tier, temper};
+use temper_client_browser_world::Tier;
 
 pub(super) struct Reading {
     script: Script,
@@ -23,15 +23,8 @@ pub(super) struct Reading {
 }
 
 impl Reading {
-    pub fn new(script: Script, switches: VecDeque<(u32, Signal)>, tier: &Tier) -> Self {
-        Self {
-            script,
-            switches,
-            program: temper(),
-            box_args: tier.box_arguments(),
-            serve_args: tier.box_serve(),
-            serve: None,
-        }
+    pub fn new(script: Script, switches: VecDeque<(u32, Signal)>, tier: &Tier, program: PathBuf) -> Self {
+        Self { script, switches, program, box_args: tier.box_arguments(), serve_args: tier.box_serve(), serve: None }
     }
 
     fn signal(&mut self, signal: Signal) -> Result<(), String> {

@@ -19,10 +19,11 @@ fn tasks_transcript_scrolls_in_its_own_box() {
     let _model = tier.scripted_model();
     let inputs: Vec<_> = (OLDER..=INITIAL).map(reading::tasks_input).collect();
     let inputs: Vec<_> = inputs.iter().map(String::as_str).collect();
-    let mut ctl = tier.ctl_face(tier.ctl_chat(reading::TASKS_TITLE, &inputs));
+    let mut ctl = tier.ctl_face(vec![]);
     let mut stories = Stories::of_person(1);
     let mut steps = temper_client_browser_world::page_opens();
     steps.extend(temper_client_browser_world::scripted_playground_ready());
+    steps.extend(tier.ctl_next_chat(TASK, reading::TASKS_TITLE, &inputs));
     stories.begin("Tasks native keys and history", &steps);
     steps.extend(open_and_return());
     stories.begin("Tasks earlier turns and new commits", &steps);
@@ -30,7 +31,7 @@ fn tasks_transcript_scrolls_in_its_own_box() {
     stories.begin("Tasks phone scrollport", &steps);
     steps.extend(phone());
     let mut reader = Script::new(steps.into_boxed_slice());
-    let mut harness = temper_client_browser_world::harness(tier.held_setup()).without_smooth_scrolling();
+    let mut harness = temper_client_browser_world::harness(tier.held_widget_setup()).without_smooth_scrolling();
     stories.assert_done(harness.run(&mut [&mut ctl, &mut reader]));
 
     check_history_and_keys(&harness);
@@ -39,7 +40,9 @@ fn tasks_transcript_scrolls_in_its_own_box() {
 }
 
 fn open_and_return() -> Vec<Step> {
-    let mut steps = vec![DESKTOP, go(LIST), see(row()), mark(row(), "list/before")];
+    let mut steps = vec![DESKTOP];
+    steps.extend(go_in_playground(LIST));
+    steps.extend([see(row()), mark(row(), "list/before")]);
     steps.extend(open(INITIAL));
     steps.push(gone(Find::named(Role::Log, b"")));
     steps.extend(layout("opened"));

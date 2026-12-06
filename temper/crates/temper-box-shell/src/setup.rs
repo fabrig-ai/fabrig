@@ -24,6 +24,17 @@ pub fn check_over(
     given: &temper_service::stock::Given,
     limits: Option<(&config::Limits, &temper_service::limits::Limits)>,
 ) -> Result<Deployment, String> {
+    check_over_for(bytes, directories, given, limits, temper_fake::demo::Playground::Whiteboard)
+}
+
+/// The same checked configuration for an explicitly composed playground.
+pub(crate) fn check_over_for(
+    bytes: &[u8],
+    directories: &config::Directories,
+    given: &temper_service::stock::Given,
+    limits: Option<(&config::Limits, &temper_service::limits::Limits)>,
+    screenplay: temper_fake::demo::Playground,
+) -> Result<Deployment, String> {
     let named = match limits {
         Some((jig, own)) => temper_service::startup::named_with_limits(bytes, directories, given, jig, own),
         None => temper_service::startup::named_with(bytes, directories, given),
@@ -56,7 +67,8 @@ pub fn check_over(
         Checked { limits: setup_limits, fetch_bytes, setup: temper_forge_setup::Setup { entries: Box::new([]) } };
     let mut problems = temper_service::startup::Problems::empty();
     let facts = temper_fake::demo::Facts { llm: &named.llm, listeners: &listeners, directories };
-    let demo = temper_fake::demo::read(&facts).map_err(|why| String::from_utf8_lossy(&why.line()).into_owned())?;
+    let demo = temper_fake::demo::read_for(&facts, screenplay)
+        .map_err(|why| String::from_utf8_lossy(&why.line()).into_owned())?;
     if let Some(demo) = &demo {
         temper_service::startup::redirect_ports(
             &named.redirects,

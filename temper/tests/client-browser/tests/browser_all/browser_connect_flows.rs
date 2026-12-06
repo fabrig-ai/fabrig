@@ -3,13 +3,12 @@
 use skein_fake_person::{Find, Step as PersonStep};
 use skein_fake_person_browser::{Command, Harness, Lent, Opens, Script, Sent, Stdin, Step, harness::Output};
 use skein_ui::Role;
-use temper_client_browser_world::{ABSENT, Stories, Tier, WITHIN};
+use temper_client_browser_world::{ABSENT, PROJECT_NAME, Stories, Tier, WITHIN};
 
 // Thirty rows put the foot beyond the browser's near-end zone before a person scrolls.
 const REPOSITORIES: u32 = 45;
 const PAGE: u32 = 30;
 const PHONE_HEIGHT: u32 = 800;
-const REPOSITORIES_ADDRESS: &[u8] = b"/Demo/settings/repositories";
 
 #[test]
 fn scrolling_the_sheet_reads_more_then_search_picks_and_adopts() {
@@ -19,7 +18,9 @@ fn scrolling_the_sheet_reads_more_then_search_picks_and_adopts() {
     let mut stories = Stories::of_person(1);
     let mut steps = vec![Step::Viewport { width: 1280, height: 900 }];
     stories.begin("scroll, search and adopt", &steps);
-    steps.extend(open_sheet());
+    let repositories_address = format!("/{PROJECT_NAME}/settings/repositories");
+    let repositories_address = repositories_address.as_bytes();
+    steps.extend(open_sheet(repositories_address));
     steps.extend([
         see(Find::text("30 so far · more as you scroll".as_bytes())),
         Step::KeepBox {
@@ -38,12 +39,12 @@ fn scrolling_the_sheet_reads_more_then_search_picks_and_adopts() {
         Step::Person(PersonStep::Press { find: Find::named(Role::Disclosure, b"More") }),
         input(b"Landing branch", b"main"),
         press(Role::Button, b"Adopt acme/repo-45"),
-        gone(Find::exactly_named(Role::Dialog, b"Add repositories to Project 1")),
-        Step::Address(REPOSITORIES_ADDRESS.into()),
+        gone(add_repositories_dialog()),
+        Step::Address(repositories_address.into()),
         see(Find::named(Role::Link, b"acme/repo-45")),
     ]);
     stories.begin("phone geometry", &steps);
-    steps.extend(phone_steps());
+    steps.extend(phone_steps(repositories_address));
     let mut script = Script::new(steps.into_boxed_slice());
     let mut connect = connect_github(&tier);
     let mut harness = temper_client_browser_world::harness(setup);
@@ -70,13 +71,13 @@ fn connect_github(tier: &Tier) -> Script {
     ]);
     Script::new(steps.into_boxed_slice())
 }
-fn open_sheet() -> Vec<Step> {
+fn open_sheet(repositories_address: &[u8]) -> Vec<Step> {
     let mut steps = vec![
         open_printed(),
         Step::Exited { code: 0, within: WITHIN },
         see(Find::exactly_named(Role::Heading { level: 1 }, b"Connect a model")),
     ];
-    steps.extend(show_sheet());
+    steps.extend(show_sheet(repositories_address));
     steps
 }
 fn see(find: Find) -> Step {
@@ -116,26 +117,27 @@ fn open_printed() -> Step {
     })
 }
 
-fn show_sheet() -> Vec<Step> {
+fn add_repositories_dialog() -> Find {
+    Find::exactly_named(Role::Dialog, format!("Add repositories to {PROJECT_NAME}").as_bytes())
+}
+
+fn show_sheet(repositories_address: &[u8]) -> Vec<Step> {
     vec![
-        go(REPOSITORIES_ADDRESS),
+        go(repositories_address),
         see(Find::exactly_named(Role::Link, b"Add repositories")),
         press(Role::Link, b"Add repositories"),
-        see(Find::exactly_named(Role::Dialog, b"Add repositories to Project 1")),
+        see(add_repositories_dialog()),
         see(Find::exactly_named(Role::Check, b"acme/app")),
     ]
 }
 
-fn phone_steps() -> Vec<Step> {
+fn phone_steps(repositories_address: &[u8]) -> Vec<Step> {
     let mut steps = vec![Step::Viewport { width: 420, height: PHONE_HEIGHT }];
-    steps.extend(show_sheet());
+    steps.extend(show_sheet(repositories_address));
     steps.extend([
         see(Find::exactly_named(Role::TextField, b"Find by name")),
         press(Role::Check, b"acme/app"),
-        Step::KeepBox {
-            find: Find::exactly_named(Role::Dialog, b"Add repositories to Project 1"),
-            name: b"sheet".as_slice().into(),
-        },
+        Step::KeepBox { find: add_repositories_dialog(), name: b"sheet".as_slice().into() },
         Step::KeepBox { find: Find::exactly_named(Role::Button, b"Adopt acme/app"), name: b"adopt".as_slice().into() },
     ]);
     steps
