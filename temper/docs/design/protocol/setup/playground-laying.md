@@ -333,6 +333,12 @@ adoption, which needs the forge connected, and the arrival, is laid.
   the moved header as the store's next commit, through its ordinary
   commit; waits until that commit is durable; then closes the store and
   ends *laid*, its host's sign to start it again (5.4).
+- **No client holds it:** the start's answer is the next engine's, so
+  a laying stop tells jig's clients' component that the application
+  answers no more (jig's `protocol/service.md`, 5): the component closes
+  the connections of the keyed exchanges still waiting, after the
+  answers already given, and the service lays once their sockets have
+  closed, not at their timeout.
 - **The store admits it** as a stopped root's last commit, its number
   the next (jig's `protocol/store/commits.md`, 1).
 - **The site** is the root's at its request: the deployment's facts the
