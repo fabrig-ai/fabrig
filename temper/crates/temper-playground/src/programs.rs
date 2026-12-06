@@ -175,6 +175,23 @@ pub struct Parameters {
     pub(crate) lay_attempted: Rc<Cell<bool>>,
     pub(crate) standing_forge: bool,
 }
+impl Parameters {
+    /// A world's factory inputs. A standing forge shares the domain the service lays on.
+    #[must_use]
+    #[expect(clippy::too_many_arguments, reason = "the composition supplies all factory inputs together")]
+    pub fn new(
+        deployment: Rc<documents::Configuration>,
+        seed: u64,
+        links: Links,
+        forge: temper_fake_git::Typed,
+        route: Option<skein_fake_forge_http::git::Limits>,
+        disk: Rc<RefCell<skein_fake_machine::Machine>>,
+        output: Option<skein_sim_world::Printer>,
+        standing_forge: bool,
+    ) -> Self {
+        Self { deployment, seed, links, forge, route, disk, output, lay_attempted: Rc::default(), standing_forge }
+    }
+}
 thread_local! { static PARAMETERS: RefCell<Option<Parameters>> = const { RefCell::new(None) }; }
 /// Install factory parameters for the worker's one world, with no end.
 pub fn install(parameters: Parameters) {

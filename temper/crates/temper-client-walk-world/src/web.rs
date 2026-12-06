@@ -144,13 +144,8 @@ impl Page {
 
 impl Page<()> {
     /// Drive the same harness-free slices as the shipped worker, through the web host.
-    pub fn worker(input: bridge::Start, wait_for_arrival: bool) -> Result<Self, Failed> {
-        let slices = if wait_for_arrival {
-            let story = temper_playground::stories::named(&input.story).ok_or(Failed::Asked("known story"))?;
-            story::slices(story.start(input.seed, input.start).waiting_for_arrival(), story::SLICE_STEPS, Time::ZERO)
-        } else {
-            story::start_slices(&input, Time::ZERO).ok_or(Failed::Asked("known story"))?
-        };
+    pub fn worker(input: bridge::Start) -> Result<Self, Failed> {
+        let slices = story::start_slices(&input, Time::ZERO).ok_or(Failed::Asked("known story"))?;
         Self::start_with(slices, input, false, None)
     }
 }
@@ -329,6 +324,24 @@ impl<H: programs::Harness> Page<H> {
                 self.inbox.raise(Report::Due);
             }
         }
+    }
+
+    /// Before sending playground work, let the reopened engine finish its
+    /// ordinary read of `.temper`. Running itself only witnesses connection.
+    pub fn wait_for_playground_ways(&mut self, within: Duration) -> Result<(), Failed> {
+        let ready = |page: &Self| {
+            let Process::Service(service) = &page.world().processes()[0] else { return false };
+            let Some(engine) = service.service.engine_domain() else { return false };
+            let Some(row) = engine.playground() else { return true };
+            row.project
+                .and_then(|project| engine.forge().temper_revision(project))
+                .is_some_and(|revision| revision.commit.is_some())
+        };
+        if ready(self) {
+            return Ok(());
+        }
+        let end = self.now().saturating_add(within);
+        self.until(end, |page| Ok(ready(page).then_some(())))
     }
 
     /// The path and query shown by the browser.

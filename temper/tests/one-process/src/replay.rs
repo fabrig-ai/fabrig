@@ -50,14 +50,21 @@ pub fn whiteboard_arrival(log: &[u8]) -> Replayed {
             eprintln!("refereed replay: world {} ns, {} world steps", world.now().as_nanos(), world.steps());
             if let Some(why) = turns.finding {
                 Replayed::Incomplete { why }
-            } else if turns.forge.forge_complete()
-                && matches!(&world.processes()[0], Process::Service(service) if service.service.engine_domain().is_some_and(|engine| engine.forge().project_landing_totals(1).1 == 7))
-            {
-                Replayed::Complete
             } else {
-                Replayed::Incomplete {
-                    why: "main must hold all seven Whiteboard landings at an observed pushed head or its merge commit"
-                        .into(),
+                let log = match &world.processes()[0] {
+                    Process::Service(service) => service.service.engine_domain().and_then(|engine| {
+                        let project = engine.playground()?.project?;
+                        let home = engine.project_home(project)?;
+                        engine.forge().landing_log(home.provider)
+                    }),
+                    _ => None,
+                };
+                let judged = log
+                    .ok_or_else(|| "the opened engine has no Whiteboard landing log".into())
+                    .and_then(|log| turns.forge.laid_whiteboard(log));
+                match judged {
+                    Ok(()) => Replayed::Complete,
+                    Err(why) => Replayed::Incomplete { why },
                 }
             }
         }

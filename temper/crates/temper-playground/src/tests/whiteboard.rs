@@ -21,21 +21,20 @@ fn only_whiteboard_has_room_for_its_arrival_rate() {
 fn whiteboard_worker_starts_at_its_default_forge() {
     let input = skein_ui_web::bridge::Start { story: b"whiteboard".as_slice().into(), seed: SEED, start: Wall::EPOCH };
     let mut slices = story::start_slices(&input, Time::ZERO).expect("the worker resolves Whiteboard");
-    check_world(slices.world_mut(), documents::FORGE, false);
+    check_world(slices.world_mut(), documents::FORGE);
 }
 
 #[test]
-fn whiteboard_worker_can_wait_at_the_callers_forge() {
+fn whiteboard_world_starts_at_the_callers_forge() {
     let address = "127.0.0.1:10002".parse().expect("test forge address");
-    let start = WHITEBOARD.start_at(SEED, Wall::EPOCH, address).waiting_for_arrival();
+    let start = WHITEBOARD.start_at(SEED, Wall::EPOCH, address);
     let mut world = story::world(start);
-    check_world(&mut world, address, true);
+    check_world(&mut world, address);
 }
 
 fn check_world(
     world: &mut skein_sim_world::World<Process<()>, crate::machine::Machine>,
     address: core::net::SocketAddr,
-    wait: bool,
 ) {
     let expected = temper_fake::whiteboard::load().expect("checked screenplay");
     let parameters = story::parameters(world);
@@ -53,7 +52,6 @@ fn check_world(
             assert_eq!(bound, address);
             let config = engine.playground_config().expect("the live engine is configured for Whiteboard");
             assert_eq!(config.provider, 1);
-            assert_eq!(config.wait_for_arrival, wait);
             assert_eq!(config.story, *expected.story());
             assert_eq!(config.story.project.as_ref(), b"whiteboard");
             assert_eq!(config.story.prelude.len(), 12);

@@ -193,14 +193,16 @@ fn start_with(
     world::lower_store(Some(store.clone()));
     let start = temper_playground::stories::A.start(fixtures::SEED, skein_sim::Config::calm().wall);
     let machine = Machine::new(disk);
-    let params = programs::Parameters {
-        deployment: configuration.clone().into(),
-        seed: start.seed,
-        links: Links::Keep,
-        forge: start.fakes.forge.clone(),
-        route: temper_playground::story::route(configuration),
-        disk: machine.0.clone(),
-    };
+    let params = programs::Parameters::new(
+        configuration.clone().into(),
+        start.seed,
+        Links::Keep,
+        start.fakes.forge.clone(),
+        temper_playground::story::route(configuration),
+        machine.0.clone(),
+        None,
+        true,
+    );
     let outcome = programs::with(params, || {
         let waits_checked = Cell::new(!check_waits);
         let mut world =

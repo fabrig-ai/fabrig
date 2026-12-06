@@ -525,14 +525,16 @@ pub fn make(directory: &Path) {
     world::lower_store(Some(store.clone()));
     let client = disk.reopen_root(2);
     let machine = Machine::new(disk);
-    let params = programs::Parameters {
-        deployment: start.deployment.clone().into(),
-        seed: start.seed,
-        links: Links::Keep,
-        forge: start.fakes.forge.clone(),
-        route: temper_playground::story::route(&document),
-        disk: machine.0.clone(),
-    };
+    let params = programs::Parameters::new(
+        start.deployment.clone().into(),
+        start.seed,
+        Links::Keep,
+        start.fakes.forge.clone(),
+        temper_playground::story::route(&document),
+        machine.0.clone(),
+        None,
+        true,
+    );
     let outcome = programs::with(params, || {
         let mut world = skein_world::World::new_controlled(
             fixtures::SEED,
@@ -638,14 +640,16 @@ pub fn read(directory: &Path) {
     store.borrow_mut().recovering();
     files::transcripts(directory, &mut store.borrow_mut());
     world::lower_store(Some(store.clone()));
-    let params = programs::Parameters {
-        deployment: configuration.into(),
-        seed: start.seed,
-        links: Links::Keep,
-        forge: start.fakes.forge.clone(),
-        route: temper_playground::story::route(&document),
-        disk: machine.0.clone(),
-    };
+    let params = programs::Parameters::new(
+        configuration.into(),
+        start.seed,
+        Links::Keep,
+        start.fakes.forge.clone(),
+        temper_playground::story::route(&document),
+        machine.0.clone(),
+        None,
+        true,
+    );
     let outcome = programs::with(params, || {
         let mut world = skein_world::World::new_controlled(
             fixtures::SEED,
@@ -721,14 +725,16 @@ pub fn refuse(directory: &Path) {
     let config = temper_playground::documents::hosted_git::config();
     let forge =
         skein_fake_peers::forge::Forge::new(skein_fake_forge_domain::Domain::new(&config, fixtures::SEED), config);
-    let params = programs::Parameters {
-        deployment: configuration.into(),
-        seed: fixtures::SEED,
-        links: Links::Keep,
-        forge: temper_fake_git_hosted::Typed::new(Rc::new(RefCell::new(forge)), &stories::forge_table()),
-        route: None,
-        disk: machine.0.clone(),
-    };
+    let params = programs::Parameters::new(
+        configuration.into(),
+        fixtures::SEED,
+        Links::Keep,
+        temper_fake_git_hosted::Typed::new(Rc::new(RefCell::new(forge)), &stories::forge_table()),
+        None,
+        machine.0.clone(),
+        None,
+        false,
+    );
     let outcome = programs::with(params, || {
         let mut world = skein_world::World::new(
             fixtures::SEED,

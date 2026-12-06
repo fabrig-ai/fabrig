@@ -8590,6 +8590,7 @@ dependencies = [
  "temper-client-shell-cli",
  "temper-client-shell-terminal",
  "temper-client-tools",
+ "temper-client-tui",
  "temper-client-view",
  "temper-client-walk-world",
  "temper-config-shell",

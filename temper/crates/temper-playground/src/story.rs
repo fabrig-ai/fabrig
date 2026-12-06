@@ -19,14 +19,6 @@ pub struct Start {
     pub fakes: Fakes,
     pub links: Links,
 }
-impl Start {
-    /// Keep a screenplay start pending through arrival in this same worker composition.
-    #[must_use]
-    pub fn waiting_for_arrival(mut self) -> Self {
-        self.deployment.demo.as_mut().expect("a selected screenplay").wait_for_arrival = true;
-        self
-    }
-}
 /// Built neighbours; the HTTP peer and git transport share one forge.
 pub struct Fakes {
     pub llm: skein_fake_peers::llm::Peer,
@@ -150,17 +142,16 @@ fn compose<H: Harness, N: Meter>(start: Start, meter: N, standing_forge: bool) -
     for (program, roots) in programs::programs_for::<H>(&document) {
         world.host_roots(program, roots);
     }
-    let parameters = programs::Parameters {
-        deployment: deployment.into(),
+    let parameters = programs::Parameters::new(
+        deployment.into(),
         seed,
         links,
-        forge: fakes.forge,
-        route: route(&document),
+        fakes.forge,
+        route(&document),
         disk,
-        output: (links == Links::Print).then(|| world.printer(b"temper serve", Stream::Output)),
-        lay_attempted: std::rc::Rc::default(),
+        (links == Links::Print).then(|| world.printer(b"temper serve", Stream::Output)),
         standing_forge,
-    };
+    );
     let service =
         programs::with(parameters, || world.spawn_restartable(programs::service_roots(), programs::service::<H>));
     world.restart_on_exit(service, crate::service::LAID_EXIT);

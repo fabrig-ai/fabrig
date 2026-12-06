@@ -84,7 +84,7 @@ fn report<H: Harness>(name: &str, page: Result<Page<H>, Failed>) {
 fn worker_arrival_and_clone() {
     report(
         "worker world",
-        Page::worker(bridge::Start { story: b"whiteboard".as_slice().into(), seed: 7, start: Wall::EPOCH }, false),
+        Page::worker(bridge::Start { story: b"whiteboard".as_slice().into(), seed: 7, start: Wall::EPOCH }),
     );
 }
 

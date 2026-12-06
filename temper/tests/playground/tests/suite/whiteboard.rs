@@ -49,7 +49,7 @@ const CHATS: &[&[u8]] =
     &[TRANSLATIONS, b"Bump dependencies", b"Plan offline mode", b"Why does a big board load slowly?"];
 
 pub(super) fn worker() -> Page<()> {
-    Page::worker(bridge::Start { story: WHITEBOARD.name.as_bytes().into(), seed: SEED, start: Wall::EPOCH }, false)
+    Page::worker(bridge::Start { story: WHITEBOARD.name.as_bytes().into(), seed: SEED, start: Wall::EPOCH })
         .expect("the shipped worker resolves Whiteboard")
 }
 
@@ -76,7 +76,7 @@ pub(super) fn arrive(page: &mut Page<()>) {
     assert!(page.host().playground_start_pending(), "the press sends StartPlayground");
     page.wait(&Find::exactly_named(Role::Status, b"Starting"), None, BOUND).expect("Starting on the page");
     read_home(page);
-    assert!(!page.host().playground_start_pending(), "Home follows the start");
+    assert!(!page.host().playground_start_pending(), "Home follows the running read after the restart");
 }
 
 fn main_pieces(engine: &Domain) -> Vec<&[u8]> {
@@ -112,14 +112,14 @@ fn find_task(engine: &Domain, title: &[u8]) -> Option<u64> {
     Some(number)
 }
 
-pub(super) struct Arrived {
+pub(crate) struct Arrived {
     project: u32,
     role: u64,
     conflict: u64,
     dependent: u64,
 }
 
-pub(super) fn assert_arrival<H: programs::Harness>(world: &World<H>) -> Arrived {
+pub(crate) fn assert_arrival<H: programs::Harness>(world: &World<H>) -> Arrived {
     let engine = engine(world);
     let forge = engine.forge();
     assert!(engine.playground().is_some_and(|row| row.state == PlaygroundState::Running), "arrival is running");
