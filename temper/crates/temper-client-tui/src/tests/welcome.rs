@@ -1080,7 +1080,6 @@ fn welcome_read_with_watches(
                     | w::Read::Setting(_)
                     | w::Read::Finding(_)
                     | w::Read::History(_)
-                    | w::Read::RedHistory(_)
                     | w::Read::Milestone(_)
                     | w::Read::ProposalItems(_)
                     | w::Read::RevisionSetting(_)

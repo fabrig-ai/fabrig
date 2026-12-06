@@ -6371,7 +6371,7 @@ fn handed_file_results_translate_to_the_client_wire() {
 }
 
 #[test]
-fn piece_findings_and_red_history_require_the_exact_picked_project() {
+fn piece_findings_require_the_exact_picked_project() {
     const PROJECT: u32 = 7;
     const TASK: u64 = 114;
     let record = w::Watching {
@@ -6381,9 +6381,6 @@ fn piece_findings_and_red_history_require_the_exact_picked_project() {
         }),
     };
     let watch = wire::watching(&record);
-    let record =
-        w::Reading { read: w::Read::RedHistory(w::RedHistoryRead { project: PROJECT, task: TASK, cursor: None }) };
-    let read = wire::reading(&record);
     let window = jig_domain_core::documents::Window { rows: 0, after: None };
     for scope in [
         people::ApplicationScope::Own,
@@ -6400,15 +6397,6 @@ fn piece_findings_and_red_history_require_the_exact_picked_project() {
             window,
             scope,
         });
-        let read = forge_exchange(kit::ToApplication::Read {
-            reply: REPLY,
-            sign_in: 3,
-            family: wire::FORGE,
-            version: wire::CLIENT_VERSION,
-            record: read.clone(),
-            window,
-            scope,
-        });
         if scope == people::ApplicationScope::Project(PROJECT) {
             let Ok(root::Event::Party(root::PartyInput::Watch { subject, .. })) = watch else { panic!("scoped watch") };
             assert_eq!(
@@ -6419,19 +6407,9 @@ fn piece_findings_and_red_history_require_the_exact_picked_project() {
                     subject: Token::new((1 << 62) | (1 << 43) | TASK),
                 }
             );
-            let Ok(root::Event::Party(root::PartyInput::ForgeRead { query, scope: read_scope, .. })) = read else {
-                panic!("scoped read")
-            };
-            assert_eq!(read_scope, scope);
-            assert_eq!(query, root::ForgeRead::RedHistory { project: PROJECT, task: TASK, cursor: None });
         } else {
             let kit::Event::WatchRefused { .. } = *watch.expect_err("watch outside its project") else {
                 panic!("scope refusal for watch")
-            };
-            let kit::Event::Application(kit::FromApplication::Read { record: None, .. }) =
-                *read.expect_err("read outside its project")
-            else {
-                panic!("empty read outside its project")
             };
         }
     }

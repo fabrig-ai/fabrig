@@ -516,13 +516,6 @@ Reason: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Receipted: ceilings encoded=2068 decoded=2048; at_most(3) encoded=23 decoded=3
 RecipeChanged: ceilings encoded=57 decoded=32; at_most(3) encoded=28 decoded=3
 Red: ceilings encoded=262308 decoded=262656; at_most(3) encoded=57 decoded=57
-RedEvent: ceilings encoded=18 decoded=0; at_most(3) encoded=18 decoded=0
-RedEventKind: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
-RedFiled: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
-RedHistory: ceilings encoded=622 decoded=768; at_most(3) encoded=100 decoded=72
-RedHistoryAnswer: ceilings encoded=625 decoded=768; at_most(3) encoded=103 decoded=72
-RedHistoryRead: ceilings encoded=54 decoded=0; at_most(3) encoded=54 decoded=0
-RedHistoryResult: ceilings encoded=623 decoded=768; at_most(3) encoded=101 decoded=72
 Refused: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 RefusedGate: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 RefusedTrain: ceilings encoded=3443 decoded=3392; at_most(3) encoded=96 decoded=57

@@ -416,15 +416,6 @@ record HistoryGone { from: u64 first: option u64 }
 enum HistoryReply { page: HistoryPage, gone: HistoryGone, busy }
 versioned record HistoryAnswer { result: HistoryReply }
 
-# Red events on a piece or an exact change (temper/docs/design/domain/red-findings.md, 10.1).
-record RedHistoryRead { project: u32 task: u64 cursor: option fixed 41 }
-record RedFiled { tests: option u32 }
-enum RedEventKind { filed: RedFiled, cleared }
-record RedEvent { finding: u32 at: u64 kind: RedEventKind }
-record RedHistory { events: list 32 RedEvent next: option fixed 41 }
-enum RedHistoryResult { page: RedHistory, stale, refused }
-versioned record RedHistoryAnswer { result: RedHistoryResult }
-
 # A milestone's totals (temper/docs/design/domain/milestones.md, 7).
 record MilestoneRead { project: u32 task: u64 }
 record MilestoneLanding { at: u64 goal: u64 change: u64 }
@@ -459,7 +450,7 @@ enum CopySince { base, turn }
 record CopyChangesRead { task: u64 since: CopySince path: option bytes 4096 = none diff: bool = false }
 record ChatsRead { project: option u32 }
 record HandedFileRead { task: u64 number: u64 from: u32 }
-enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, chats: ChatsRead, copy_changes: CopyChangesRead, handed_file: HandedFileRead, red_history: RedHistoryRead }
+enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, chats: ChatsRead, copy_changes: CopyChangesRead, handed_file: HandedFileRead }
 versioned record Reading { read: Read }
 
 # temper/docs/design/domain/copies/README.md, 6: no readable copy is no record.

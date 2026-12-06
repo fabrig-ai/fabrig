@@ -10,7 +10,6 @@ pub use temper_engine_domain_forge_vocabulary::findings::*;
 pub(crate) mod backstop;
 mod escalating;
 pub(crate) mod judging;
-mod red_history;
 mod repairing;
 static NO_FINDINGS: Map<(u32, u32), Finding> = Map::with_capacity(0);
 impl Domain {
@@ -529,7 +528,7 @@ impl Domain {
         out.push(Request::Save { record: Stored::Finding(row.clone()), release: None, read_afresh: None });
         backstop::replace(self, previous, due);
         mark_findings(project, out);
-        self.mark_blame_subjects(project, &subjects, out);
+        mark_blame_subjects(&subjects, out);
     }
 
     pub fn commit_finding(&mut self, limits: &Limits, write: FindingWrite, out: &mut Queue<Request>) {
@@ -575,29 +574,27 @@ impl Domain {
         self.keep_finding_row(limits, row.clone());
         out.push(Request::Save { record: Stored::Finding(row), release: None, read_afresh: None });
         mark_findings(project, out);
-        self.mark_blame_subjects(project, &subjects, out);
+        mark_blame_subjects(&subjects, out);
         for (task, ()) in &part_tasks {
             out.push(Request::PartMarked { task: *task });
         }
     }
+}
 
-    fn mark_blame_subjects(&mut self, project: u32, subjects: &Map<u64, ()>, out: &mut Queue<Request>) {
-        let mut batch = List::with_capacity(crate::MARKED);
-        for (subject, ()) in subjects {
-            if let Some(FindingsFilter::Piece(task)) = findings_filter(*subject, project) {
-                self.red_history_marks.remove(&(project, task));
-            }
-            batch.push(*subject).expect("bounded marks batch");
-            if batch.len() == crate::MARKED {
-                out.push(Request::Marked { tasks: batch.into_boxed() });
-                batch = List::with_capacity(crate::MARKED);
-            }
-        }
-        if !batch.is_empty() {
+fn mark_blame_subjects(subjects: &Map<u64, ()>, out: &mut Queue<Request>) {
+    let mut batch = List::with_capacity(crate::MARKED);
+    for (subject, ()) in subjects {
+        batch.push(*subject).expect("bounded marks batch");
+        if batch.len() == crate::MARKED {
             out.push(Request::Marked { tasks: batch.into_boxed() });
+            batch = List::with_capacity(crate::MARKED);
         }
     }
+    if !batch.is_empty() {
+        out.push(Request::Marked { tasks: batch.into_boxed() });
+    }
 }
+
 fn confirmed_landing(blame: &FindingBlame, commit: skein_forge::api::Commit) -> Option<&BlamedLanding> {
     match blame.strength {
         BlameStrength::Owned | BlameStrength::Moved => {
@@ -702,7 +699,7 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
         d.findings = None;
     }
     mark_findings(project, out);
-    d.mark_blame_subjects(project, &subjects, out);
+    mark_blame_subjects(&subjects, out);
 }
 
 pub(crate) fn areas_bytes(revision: &crate::DotTemperRevision) -> Option<&[u8]> {
