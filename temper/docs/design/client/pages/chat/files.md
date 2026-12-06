@@ -22,8 +22,9 @@ part; the terminal's draws on the same state.
 - **Downloaded** (3): a handed file read in pieces, its SHA-256
   checked, then handed to the host as the root's `Save`.
 - **The browser** (4): Attach asks the root's `Pick` in the press's
-  turn; skein's files part picks, takes drops and pastes; the shell
-  saves a download as the browser's own, never drawing it.
+  turn; skein's files part picks, and takes drops and pastes, which
+  reach the root once a page draws the composer's files (4.1); the
+  shell saves a download as the browser's own, never drawing it.
 
 ## 2. The composer's files
 
@@ -33,8 +34,9 @@ part; the terminal's draws on the same state.
   name and either its bytes, read whole, or why it has none, past the
   composer's bound with its size, or unread; and how many more were
   given past the bound's number, unread. The browser's shell gives each
-  pick, drop and paste of skein's files part (4.1); the terminal's host
-  gives what it reads, by its own design.
+  pick of skein's files part, and each drop and paste once a page draws
+  the composer's files (4.1); the terminal's host gives what it reads,
+  by its own design.
 - **Taken** by the chat's page alone, for a chat in its own copy whose
   composer stands: its copy watch answered a copy
   (`../../tui/pages/copy.md`, 2), the chat open, and the composer
@@ -116,10 +118,14 @@ part; the terminal's draws on the same state.
 
 - **skein's files part** (skein's `ui/web/effects.md`, 2, *Files*), its
   first application, made at the start with the composer's bound (5):
-  its `Picked`, `Dropped` and `Pasted` each given to the root as
-  `Files`, each file `Whole`, `Past` or `Unread` as the part reported
-  it; a pick `Refused`, the person's cancel among them, is dropped, and
-  nothing changes.
+  its `Picked` given to the root as `Files`, each file `Whole`, `Past`
+  or `Unread` as the part reported it; a pick `Refused`, the person's
+  cancel among them, is dropped, and nothing changes. Its `Dropped`
+  and `Pasted` are dropped too while no page draws the composer's
+  files (7): the part's listeners stand on the whole document from the
+  start, so a file dropped or pasted anywhere on the page would
+  otherwise be attached unseen and sent at the next Send (the user,
+  2026-12-06). They are given as `Picked` is once the page draws them.
 - **The root's `Pick { files, bytes }`,** asked in the turn of a
   person's press (the composer's Attach), carried by the part's pick
   in that turn, so that the act's event opens the browser's picker.
