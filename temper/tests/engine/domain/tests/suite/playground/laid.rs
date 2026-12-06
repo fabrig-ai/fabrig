@@ -18,6 +18,7 @@ const CURSOR: &[u8] = b"cursor";
 const CURSOR_PATH: &[u8] = b"board";
 const CURSOR_BYTES: &[u8] = b"stable cursor\n";
 const SLOW: &[u8] = b"slow";
+const MAIN: &[u8] = b"main";
 const PROJECT: u32 = 1; // The world's ordinary seeded project.
 const PERSON: u64 = 1; // The first sign-in, by the configured owner.
 // Four outer allotments share the world's ordinary project period of 1,000.
@@ -629,15 +630,222 @@ fn a_laid_change_lands_when_its_check_ends() {
 }
 
 fn main_tip(driver: &mut Driver, repository: api::Repository) -> api::Commit {
-    let api::Answer::Commit(tip) = driver
-        .forge
-        .as_mut()
-        .expect("fake forge")
-        .read(repository, api::Read::Branch { branch: b"main".as_slice().into() })
-    else {
-        panic!("main exists on the forge")
+    branch_tip(driver, repository, MAIN)
+}
+
+#[test]
+fn answering_the_laid_question_lands_its_goal_and_runs_its_dependent() {
+    use super::{arrival, history};
+
+    const PATCH: &[u8] = b"Keep both offline edits and flag conflicts";
+    const PATCH_FILE: &[u8] = b"offline-merges"; // Disjoint from cursor's pending edit to board.
+    const WORKER_SLOTS: u32 = 4; // Goal, chat, implementer and reviewer.
+    let (mut driver, numbers) = lay_and_open(&small_seed());
+    driver.keep_work_home(PROJECT);
+    let merge = task(&numbers, MERGE);
+    let presence = task(&numbers, PRESENCE);
+    driver.sign_in();
+    driver.settle();
+    review_goal_changes(&mut driver);
+    history::connect_worker(&mut driver, WORKER_SLOTS);
+    assert!(!driver.delivered.iter().any(|out| matches!(out, Delivery::Assigned { .. })));
+
+    let [credit] = driver.task(merge).expect("asking goal").questions.as_ref() else {
+        panic!("the laid goal owes one answer");
+    };
+    let question = credit.number;
+    let answer = jig_domain_contract::ops::Op::Message {
+        task: task(&numbers, PLAN),
+        kind: jig_domain_contract::ops::MessageKind::Answer { question },
+        words: CHOICES[1].into(),
+    };
+    person_act(&mut driver, 96, answer);
+    let run = arrival::assignment(&driver, |a| a.task == merge);
+    let answer = run
+        .messages
+        .iter()
+        .find(|word| word.kind == t::MessageKind::Answer { question })
+        .expect("assignment carries the answer");
+    assert_eq!(answer.words.as_ref(), CHOICES[1]);
+
+    let inner = arrival::start_change(&mut driver, merge, 1, "recipe", PATCH);
+    let row = driver.root.forge().change(inner).expect("inner change");
+    let repository = row.repository;
+    let branch = row.base.clone();
+    assert_ne!(branch.as_ref(), MAIN);
+    let main = main_tip(&mut driver, repository);
+    let before = branch_tip(&mut driver, repository, &branch);
+    arrival::produce_file(&mut driver, inner, PATCH, PATCH_FILE, api::Check::Passed);
+    assert_eq!(branch_tip(&mut driver, repository, &branch), before, "the patch waits for review");
+    arrival::approve(&mut driver, inner);
+    let tip = branch_tip(&mut driver, repository, &branch);
+    assert_landing(&driver, repository, &branch, tip, inner);
+    assert_eq!(main_tip(&mut driver, repository), main);
+    assert_waiting(&driver, presence);
+
+    // The branch merge has its own check, distinct from the implementer's head.
+    arrival::publish_ci(&mut driver, repository, tip, api::Check::Passed);
+    // The closer and its reviewer read in a fresh forge request window.
+    let window = driver.env.limits.forge.client.window;
+    driver.advance_to(driver.env.now.saturating_add(window));
+    report_goal(&mut driver, &run, answer.number, inner);
+    let landing = close_change(&driver, merge, &branch);
+    assert_waiting(&driver, presence);
+    assert_eq!(main_tip(&mut driver, repository), main, "main still waits for close review");
+    arrival::approve(&mut driver, landing);
+
+    let head = main_tip(&mut driver, repository);
+    assert_landing(&driver, repository, MAIN, head, landing);
+    let file = driver.forge.as_mut().expect("fake forge").read(
+        repository,
+        api::Read::File { head, path: PATCH_FILE.into(), max_bytes: u32::try_from(PATCH.len()).expect("patch fits") },
+    );
+    assert!(matches!(file, api::Answer::File { bytes, truncated: false, .. } if bytes.as_ref() == PATCH));
+    assert_dependent_started_after_goal_ended(&driver, merge, presence);
+
+    // Teardown: the unrelated pending pull would rejudge its moved base on
+    // the oracle's restart. Close it without continuing the cursor story.
+    person_act(
+        &mut driver,
+        97,
+        jig_domain_contract::ops::Op::Cancel {
+            task: task(&numbers, CURSOR),
+            reason: b"Answer story observed".as_slice().into(),
+            grace: None,
+        },
+    );
+}
+
+fn assert_landing(driver: &Driver, repository: api::Repository, branch: &[u8], head: api::Commit, task: u64) {
+    let log = driver.root.forge().landing_log(repository).expect("landing log");
+    assert!(
+        log.landings.iter().any(|entry| {
+            entry.branch.as_ref() == branch && entry.commit == head && entry.changes.iter().any(|row| row.task == task)
+        }),
+        "T{task} landed at the tip of {}",
+        String::from_utf8_lossy(branch)
+    );
+}
+
+fn close_change(driver: &Driver, merge: u64, branch: &[u8]) -> u64 {
+    let goal = driver.task(merge).expect("goal waiting for its closer");
+    let closer = goal.closer.unwrap_or_else(|| panic!("goal closer: {:?}, {:?}", goal.phase, goal.escalation));
+    let landing = driver.root.forge().closer(closer).expect("closer row").closer.landing.expect("closer's landing");
+    let row = driver.root.forge().change(landing).expect("landing change");
+    assert_eq!((row.goal, row.branch.as_ref(), row.base.as_ref()), (Some(merge), branch, MAIN));
+    landing
+}
+
+fn assert_dependent_started_after_goal_ended(driver: &Driver, goal: u64, dependent: u64) {
+    use engine::{Record, Write};
+
+    let ended = driver
+        .transactions
+        .iter()
+        .position(|writes| {
+            writes.iter().any(|write| {
+                matches!(write, Write::Save(Record::Core(core::Record::Tasks(t::Stored::Ended(row))))
+            if row.number == goal && matches!(row.phase, t::Phase::Ended(t::Ending::Done(_))))
+            })
+        })
+        .expect("goal ended successfully");
+    let claim = driver
+        .transactions
+        .iter()
+        .position(|writes| {
+            writes.iter().any(|write| {
+                matches!(write, Write::Save(Record::Core(core::Record::Tasks(t::Stored::Live(row))))
+            if row.number == dependent && row.open_attempt().is_some())
+            })
+        })
+        .expect("dependent's first claim");
+    assert!(ended <= claim, "the first assignment cannot be released before the goal's successful end commits");
+    let run = super::arrival::assignment(driver, |a| a.task == dependent);
+    assert_eq!(driver.task(dependent).expect("running dependent").attempt, run.attempt);
+}
+
+fn review_goal_changes(driver: &mut Driver) {
+    use forge::settings::{LandingRule, RuleGate, Value};
+    use temper_engine_domain_world::kinds;
+
+    // The stock inner recipe has no reviewer of its own. Give the held branch
+    // a review rule, as a project can, without changing the stock goal way.
+    let rule = LandingRule {
+        sets: Box::new([]),
+        pattern: forge::GatePattern {
+            segments: Box::new([b"branch".as_slice().into(), b"temper".as_slice().into()]),
+            last: forge::GateLast::Open(Box::new([])),
+        },
+        enforce: true,
+        ci: true,
+        up_to_date: false,
+        gates: Box::new([RuleGate { number: 1, blocking: true, freshness: forge::JudgeFreshness::Clean }]),
+        approvals: Box::new([]),
+    };
+    let against = kinds::revision(&driver.store.rows);
+    let items = Box::new([kinds::item(2, PROJECT, 2, &Value::Rule(rule))]);
+    driver.send(kinds::change(driver.session(), against, 94, items));
+    driver.settle();
+    assert_eq!(kinds::revision(&driver.store.rows), against + 1, "project review rule");
+}
+
+fn person_act(driver: &mut Driver, key: u8, op: jig_domain_contract::ops::Op) {
+    use jig_domain_contract::ops::{Act, Actor};
+    use jig_domain_contract::requests::ApplicationScope;
+
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(Act::one(
+            Actor::Party { reply: ReplyTo::new(Token::new(u64::from(key))), sign_in: driver.session(), key: [key; 16] },
+            ApplicationScope::Project(PROJECT),
+            op,
+        )),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
+    }));
+    driver.settle();
+}
+
+fn assert_waiting(driver: &Driver, presence: u64) {
+    assert_eq!(driver.task(presence).expect("live dependent").phase, t::Phase::Waiting);
+    assert!(
+        !driver
+            .delivered
+            .iter()
+            .any(|out| { matches!(out, Delivery::Assigned { assignment, .. } if assignment.task == presence) })
+    );
+}
+
+fn branch_tip(driver: &mut Driver, repository: api::Repository, branch: &[u8]) -> api::Commit {
+    let peer = driver.forge.as_mut().expect("fake forge");
+    let api::Answer::Commit(tip) = peer.read(repository, api::Read::Branch { branch: branch.into() }) else {
+        panic!("{} has a tip", String::from_utf8_lossy(branch));
     };
     tip
+}
+
+fn report_goal(driver: &mut Driver, run: &engine::Assignment, answer: u64, inner: u64) {
+    use temper_engine_domain_world::{host_tool::host_tool, protocol};
+
+    const REPORT: &str = "Offline edits are kept and conflicts are flagged.";
+    let result = driver
+        .task(run.task)
+        .expect("goal waiting for its change")
+        .inbox
+        .iter()
+        .find(|word| word.from == t::Party::Task(inner) && matches!(word.kind, t::MessageKind::Result(_)))
+        .expect("goal received its change's result")
+        .number;
+    // A committed turn takes the answer and the delegate's result before finishing.
+    driver.send(protocol::turn(super::history::CHANNEL, run.task, run.attempt, 1, 0, Some(result), REPORT.as_bytes()));
+    driver.settle();
+    let input = serde_json::json!({
+        "scope": {"kind": "goal", "project": PROJECT, "goal": run.task},
+        "description": "report", "body": REPORT, "records": [answer],
+    });
+    let (answer, error) = host_tool(driver, run, 2, b"note", input.to_string().as_bytes());
+    assert!(!error, "goal report: {}", String::from_utf8_lossy(&answer));
+    super::arrival::finish_run(driver, run, t::TaskResult::Report { words: REPORT.as_bytes().into() });
 }
 
 fn task(numbers: &Numbers, name: &[u8]) -> u64 {
