@@ -33,15 +33,8 @@ fn file_ask(root: &f::Harness, call: u32) -> w::Request {
 }
 
 fn sent(root: &mut f::Harness, call: u32, number: u64, received: usize, admitted: bool) {
-    root.answer_file_request(
-        call,
-        w::Outcome::FileSent(w::FileSent {
-            task: f::TASK,
-            number,
-            received: u32::try_from(received).expect("fixture file size"),
-            admitted,
-        }),
-    );
+    let received = u32::try_from(received).expect("fixture file size");
+    root.answer_file_request(call, w::Outcome::FileSent(w::FileSent { task: f::TASK, number, received, admitted }));
 }
 
 #[test]
@@ -156,36 +149,31 @@ fn read_piece(root: &mut f::Harness, call: u32, from: usize, result: w::HandedFi
         panic!("a handed file read")
     };
     assert_eq!((record.family, record.version), (wire::FORGE, wire::CLIENT_VERSION));
-    assert_eq!(
-        wire::decode_reading(&record.bytes, &w::CEILINGS),
-        Some(w::Reading {
-            read: w::Read::HandedFile(w::HandedFileRead {
-                task: f::TASK,
-                number: FIRST,
-                from: u32::try_from(from).unwrap()
-            }),
-        })
-    );
+    let from = u32::try_from(from).unwrap();
+    let read = w::Read::HandedFile(w::HandedFileRead { task: f::TASK, number: FIRST, from });
+    assert_eq!(wire::decode_reading(&record.bytes, &w::CEILINGS), Some(w::Reading { read }));
     let record = w::HandedFileAnswer { result }.encode(&w::CEILINGS).expect("fixture answer");
     root.serve_readout(call, Readout::Family { family: wire::FORGE, record: Some(record) });
 }
 
-fn piece(from: usize, bytes: &[u8]) -> w::HandedFilePiece {
-    w::HandedFilePiece {
-        name: NAME.into(),
-        size: u32::try_from(SIZE).unwrap(),
-        sha256: SHA,
-        from: u32::try_from(from).unwrap(),
-        bytes: bytes.into(),
+fn piece(file: &[u8], sha256: [u8; 32], from: usize, end: usize) -> w::HandedFileResult {
+    let size = u32::try_from(file.len()).unwrap();
+    let bytes = file[from..end].into();
+    let from = u32::try_from(from).unwrap();
+    w::HandedFileResult::Piece(w::HandedFilePiece { name: NAME.into(), size, sha256, from, bytes })
+}
+
+fn read_three_pieces(argv: &[&str], sha256: [u8; 32]) -> (f::Harness, u32) {
+    let (mut root, call) = f::read_call(argv);
+    for (from, end) in ENDS {
+        read_piece(&mut root, call, from, piece(FILE, sha256, from, end));
     }
+    (root, call)
 }
 
 #[test]
 fn a_handed_file_is_read_whole_to_raw_stdout() {
-    let (mut root, call) = f::read_call(FILE_READ);
-    for (from, end) in ENDS {
-        read_piece(&mut root, call, from, w::HandedFileResult::Piece(piece(from, &FILE[from..end])));
-    }
+    let (mut root, call) = read_three_pieces(FILE_READ, SHA);
     let printed = root.answer(call).expect("whole file");
     assert_eq!((printed.status, printed.stdout.as_ref()), (0, FILE));
 }
@@ -206,11 +194,7 @@ fn a_missing_handed_file_explains_why_with_no_bytes() {
 #[test]
 fn a_file_with_a_wrong_digest_writes_nothing() {
     const WRONG_SHA: [u8; 32] = [0; 32];
-    let (mut root, call) = f::read_call(FILE_OUT);
-    for (from, end) in ENDS {
-        let wrong = w::HandedFilePiece { sha256: WRONG_SHA, ..piece(from, &FILE[from..end]) };
-        read_piece(&mut root, call, from, w::HandedFileResult::Piece(wrong));
-    }
+    let (mut root, call) = read_three_pieces(FILE_OUT, WRONG_SHA);
     let printed = root.answer(call).expect("a digest refusal");
     assert_eq!(printed.file, crate::jig::FileEnd::Keep);
     assert_eq!(
@@ -235,16 +219,8 @@ fn two_piece_read(argv: &[&str]) -> (f::Harness, u32) {
     let mut root = f::signed_in(f::PARTY);
     root.limits.tools.wait = SHORT_WAIT;
     let call = root.submit(argv);
-    read_piece(&mut root, call, START, two_piece(START, PIECE));
+    read_piece(&mut root, call, START, piece(TWO_PIECE_FILE, TWO_PIECE_SHA, START, PIECE));
     (root, call)
-}
-
-fn two_piece(from: usize, end: usize) -> w::HandedFileResult {
-    w::HandedFileResult::Piece(w::HandedFilePiece {
-        size: u32::try_from(TWO_PIECE_SIZE).unwrap(),
-        sha256: TWO_PIECE_SHA,
-        ..piece(from, &TWO_PIECE_FILE[from..end])
-    })
 }
 
 fn fire_at(root: &mut f::Harness, call: u32, since_start: Duration) {
@@ -274,7 +250,7 @@ fn a_busy_later_piece_retries_at_the_same_offset() {
     assert_eq!(retry.1, second_read.1);
     assert!(root.answer(call).is_none(), "nothing printed before the final piece");
 
-    read_piece(&mut root, call, PIECE, two_piece(PIECE, TWO_PIECE_SIZE));
+    read_piece(&mut root, call, PIECE, piece(TWO_PIECE_FILE, TWO_PIECE_SHA, PIECE, TWO_PIECE_SIZE));
     let printed = root.answer(call).expect("whole file");
     assert_eq!((printed.status, printed.stdout.as_ref()), (0, TWO_PIECE_FILE));
 }
