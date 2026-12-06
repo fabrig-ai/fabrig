@@ -2,6 +2,7 @@
 use super::*;
 use forge_top::findings::{FindingHeard, FindingHolding, HoldingState};
 use skein_lib::Wall;
+use temper_engine_domain_world::starting::{HELD_MAIN_GOAL, REPORT_GOAL};
 
 const CHANNEL: Token = Token::new(7);
 const PROJECT: u32 = 2;
@@ -11,6 +12,11 @@ const PACE: Duration = Duration::from_secs(30 * 60);
 const HORIZON: Duration = Duration::from_secs(6 * 60 * 60);
 const MESSAGE_FINDING: u8 = 174;
 const MESSAGE_WHY: &str = "grouping with 2/162";
+const GOAL_FINDING: u8 = 1;
+const ROUTED_GENERATION: u64 = 2; // The triager's holding is the first generation.
+const FINISH_DELAY: Duration = Duration::from_secs(3 * 60 * 60);
+const LANDED_PATH: &[u8] = b"fix.txt";
+const LANDED_CONTENT: &[u8] = b"Correction for the routed finding";
 
 #[test]
 fn a_finding_deferred_by_message_keeps_its_reason_and_wakes_owed_when_met() {
@@ -171,7 +177,7 @@ fn an_unmet_task_watch_returns_an_unheard_finding_to_the_reminder_pace() {
 
 #[test]
 fn finding_deferral_refusals_leave_both_halves_unchanged() {
-    let (mut world, triager) = red_findings::project_two_triager_with_goal();
+    let (mut world, triager) = red_findings::project_two_triager_with_goal(REPORT_GOAL);
     let triager = file_and_offer(&mut world, &triager);
     hear(&mut world, &triager);
     let goal = goal(&mut world);
@@ -207,16 +213,51 @@ fn finding_deferral_refusals_leave_both_halves_unchanged() {
 
 #[test]
 fn a_goal_can_defer_the_finding_routed_to_it() {
-    let (mut world, triager) = red_findings::project_two_triager_with_goal();
-    file(&mut world, 1);
-    let goal = goal(&mut world);
-    route(&mut world, &triager, 1, forge_top::Triage::Route(goal.task));
-    assert_eq!(finding_holding(&world, 1).holder, Some(goal.task));
+    let (mut world, triager) = red_findings::project_two_triager_with_goal(REPORT_GOAL);
+    let (goal, at) = defer_routed_finding(&mut world, &triager, HOUR);
     assert_eq!(live_task(&world, triager.task).connector_holdings(), []);
-    let at = later(&world, HOUR);
-    defer_at(&mut world, &goal, at, 1);
-    assert_admitted(&world, &goal, 2, tasks::DeferUntil::At { at }, None);
+    assert_admitted(&world, &goal, ROUTED_GENERATION, tasks::DeferUntil::At { at }, None);
     world.close();
+}
+
+#[test]
+fn a_goal_lands_before_its_routed_findings_deferral_is_due() {
+    let (mut world, triager) = red_findings::project_two_triager_with_goal(HELD_MAIN_GOAL);
+    let (goal, at) = defer_routed_finding(&mut world, &triager, FINISH_DELAY);
+    let branch = goal.workspace.repositories[0].push.as_deref().expect("writable goal branch");
+    let head = world.run_push_edit(&goal, branch, LANDED_PATH, LANDED_CONTENT, 1);
+    goal_landing::status(&mut world, head, raw::Check::Passed);
+    // A real turn takes the route's news so it cannot ask for another run before the closer.
+    world.scripted_read_inbox(&goal);
+    goal_landing::finish_goal(&mut world, &goal);
+
+    assert!(world.env.wall < at, "the deferral did not fire before the landing");
+    let main = goal_branch::branch_tip(&mut world, b"main");
+    assert_eq!(
+        world.fake.object(main).expect("landed tree").tree.get(LANDED_PATH).map(Box::as_ref),
+        Some(LANDED_CONTENT)
+    );
+    let holding = finding_holding(&world, u32::from(GOAL_FINDING));
+    assert_eq!(
+        (holding.holder, holding.generation, &holding.state, holding.due),
+        (None, ROUTED_GENERATION, &HoldingState::Settled, None)
+    );
+    let ended = goal_landing::ended(&world, goal.task).expect("goal ended through its closer");
+    assert_eq!(ended.connector_holdings(), []);
+    world.close();
+}
+
+fn defer_routed_finding(
+    world: &mut World,
+    triager: &engine::Assignment,
+    delay: Duration,
+) -> (engine::Assignment, Wall) {
+    file(world, GOAL_FINDING);
+    let goal = goal(world);
+    route(world, triager, u32::from(GOAL_FINDING), forge_top::Triage::Route(goal.task));
+    let at = later(world, delay);
+    defer_at(world, &goal, at, 1);
+    (goal, at)
 }
 
 fn file(world: &mut World, number: u8) {
