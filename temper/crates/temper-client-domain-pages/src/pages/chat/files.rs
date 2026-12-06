@@ -1,6 +1,7 @@
 //! The chat's composer and file transfers (temper/docs/design/client/pages/chat/files.md, 2, 3 and 5).
 mod download;
 mod upload;
+pub(super) use upload::AfterUpload;
 
 use super::{Chat, Copy, Sending, allowed};
 use crate::{Limits, pages::Request};

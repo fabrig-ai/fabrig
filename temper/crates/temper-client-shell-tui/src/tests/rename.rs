@@ -26,7 +26,7 @@ fn no_send(duties: &Duties) {
     assert_eq!(sent_ask(duties), []);
 }
 
-fn row_tasks(title: &[u8], ended: bool) -> w::Tasks {
+pub(super) fn row_tasks(title: &[u8], ended: bool) -> w::Tasks {
     let chip = close::task_with_title(NEWEST, title, ended, None).chip;
     let mut line = records::task_line_record_with_chip(chip);
     line.project = PROJECT;
@@ -53,7 +53,7 @@ fn drafted_row() -> (Host, u64) {
     (host, watched)
 }
 
-fn replace_name(host: &mut Host, words: &[u8]) {
+pub(super) fn replace_name(host: &mut Host, words: &[u8]) {
     no_send(&key(host, Key::Control(b'e')));
     no_send(&key(host, Key::Control(b'u')));
     no_send(&key(host, Key::Paste(words.into())));
@@ -101,7 +101,7 @@ fn edit(host: &mut Host, words: &[u8]) {
     assert_eq!(host.event_of(&Key::Enter), Some(Event::Send));
 }
 
-fn save(host: &mut Host, task: u64, words: &[u8]) -> skein_lib::Token {
+pub(super) fn save(host: &mut Host, task: u64, words: &[u8]) -> skein_lib::Token {
     let duties = key(host, Key::Enter);
     let mut duties = stored(host, duties);
     if sent_ask(&duties).is_empty() {
@@ -193,6 +193,12 @@ fn ctrl_k_clears_the_prefilled_chat_name_in_one_key() {
     save(&mut host, CHAT, LEDGER);
 }
 
+pub(super) fn amended(host: &mut Host, exchange: skein_lib::Token, task: u64) -> Duties {
+    let value = w::DocumentOutcome::Amended(w::OutcomeAmended { task });
+    let outcome = w::Outcome::Document(w::OutcomeDocument { value });
+    reply(host, exchange, final_bytes(&w::Final::Done(w::Done { outcome })))
+}
+
 #[test]
 fn a_launchpad_rename_keeps_the_row_picked_and_draws_the_answered_name() {
     let (mut host, watched) = drafted_row();
@@ -200,9 +206,7 @@ fn a_launchpad_rename_keeps_the_row_picked_and_draws_the_answered_name() {
     assert_eq!(field_value(&host, host.view.row_name_node()), LEDGER);
     assert_eq!(field_value(&host, host.view.box_node()), ROW_DRAFT);
     let exchange = save(&mut host, NEWEST, LEDGER);
-    let value = w::DocumentOutcome::Amended(w::OutcomeAmended { task: NEWEST });
-    let outcome = w::Outcome::Document(w::OutcomeDocument { value });
-    reply(&mut host, exchange, final_bytes(&w::Final::Done(w::Done { outcome })));
+    amended(&mut host, exchange, NEWEST);
     assert!(host.root.pages().chat_name().is_none());
     assert!(text(&mut host).contains("❯ Rename the billing tables  "));
 

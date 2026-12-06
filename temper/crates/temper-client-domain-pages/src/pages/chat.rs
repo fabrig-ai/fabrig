@@ -70,6 +70,26 @@ pub enum Sending {
     Seen,
     Close,
 }
+
+/// What keeps Enter from sending this chat's composer (temper/docs/design/client/tui/pages/chat.md, 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SendBlock {
+    Reading,
+    LastMessage,
+    Uploading,
+    TaskRefused,
+    NoMessage,
+    NoFiles,
+    Over { over: u64 },
+    InvalidWords,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SendMode {
+    Composer,
+    Files,
+    Supplied,
+}
 /// Each card's read follows the conversation's waits (client/pages/README.md, client/pages/settings.md, 2).
 #[derive(Debug)]
 struct CardRead {
@@ -164,6 +184,7 @@ pub struct Chat {
     departures: List<c::ObjectKey>,
     pub closing: Option<c::Ask>,
     pub final_task: Option<Box<c::Task>>,
+    reading_final_task: bool,
 }
 impl Chat {
     /// The first message's bytes and whether they are whole (client/view.md, 4).
@@ -378,6 +399,7 @@ impl Chat {
             departures: List::with_capacity(limits.client.domain.reads),
             closing: None,
             final_task: None,
+            reading_final_task: false,
         }
     }
     pub fn fire(&mut self, now: Time, out: &mut Queue<Request>) -> bool {
@@ -627,9 +649,11 @@ impl Chat {
             Told::Ended { handle, why: jig_client::Why::SubjectEnded | jig_client::Why::Unknown }
                 if handle == self.document =>
             {
+                self.reading_final_task = true;
                 read(handle, Some(c::Read::Task { task: self.task }), out);
             }
             Told::Page { handle, page } if handle == self.document => {
+                self.reading_final_task = false;
                 if let Some(task) = page_task(page, self.task) {
                     self.activity_moved(&task, out);
                     if self.talking.is_none() {
@@ -1753,7 +1777,8 @@ impl Chat {
                     }
                 }
             }
-            Act::Send => self.send_composer(env, client, serial, out),
+            Act::Send => self.send_composer(env, client, files::AfterUpload::SendComposer, serial, out),
+            Act::UploadFiles => self.send_composer(env, client, files::AfterUpload::LeaveComposer, serial, out),
             Act::Attach => self.pick_files(client, out),
             Act::Detach { name } => self.detach_file(client, &name),
             Act::Download { number } => self.download_file(number, out),
@@ -1876,6 +1901,66 @@ impl Chat {
             })),
         }));
     }
+    #[must_use]
+    pub fn send_block(&self, client: &Client, words: &[u8], beyond: u64) -> Option<SendBlock> {
+        // A refused document can leave its previous value drawable, but not current.
+        if self.task_refusal(client).is_some() {
+            return Some(SendBlock::TaskRefused);
+        }
+        let mode = if self.attachments().is_empty() { SendMode::Composer } else { SendMode::Files };
+        self.check_send(client, words, beyond, mode).err()
+    }
+
+    fn check_send<'a>(
+        &'a self,
+        client: &'a Client,
+        words: &[u8],
+        beyond: u64,
+        mode: SendMode,
+    ) -> Result<&'a c::Task, SendBlock> {
+        let Some(task) = self.task(client) else {
+            let ended = match client.document(self.document) {
+                Some(doc) => doc.state == jig_client::State::Ended,
+                None => false,
+            };
+            return Err(if self.task_refusal(client).is_some() || (ended && !self.reading_final_task) {
+                SendBlock::TaskRefused
+            } else {
+                SendBlock::Reading
+            });
+        };
+        // A file-only send needs no words allowance.
+        let me = sending_me(client);
+        if me.is_none() && (mode != SendMode::Files || !words.is_empty() || beyond != 0) {
+            return Err(SendBlock::Reading);
+        }
+        if self.sending(Sending::Message) {
+            return Err(SendBlock::LastMessage);
+        }
+        if self.sending_files() {
+            return Err(SendBlock::Uploading);
+        }
+        let message = if self.talking.is_some() { c::ActKind::Talk } else { c::ActKind::Message };
+        if !allowed(task, message) {
+            return Err(SendBlock::NoMessage);
+        }
+        if mode == SendMode::Files && !self.takes_files(client) {
+            return Err(SendBlock::NoFiles);
+        }
+        if mode != SendMode::Supplied
+            && let Some(me) = me
+        {
+            let over = super::composer::over(words, beyond, me.words_bytes);
+            if over != 0 {
+                return Err(SendBlock::Over { over });
+            }
+        }
+        if !skein_lib::bytes::is_utf8(words) {
+            return Err(SendBlock::InvalidWords);
+        }
+        Ok(task)
+    }
+
     fn send(
         &mut self,
         env: &Env<Limits>,
@@ -1886,23 +1971,22 @@ impl Chat {
         out: &mut Queue<Request>,
     ) {
         let message = supplied.unwrap_or(&self.words);
-        let Some(task) = self.task(client) else { return };
-        let me = match latest(client, super::me_handle()) {
-            Some(Latest::Jig(c::Delivery::Me(me))) => Some(me.as_ref()),
-            Some(Latest::Jig(_) | Latest::Family(_)) | None => None,
+        let task = if kind == Sending::Message {
+            let mode = if supplied.is_some() { SendMode::Supplied } else { SendMode::Composer };
+            let Ok(task) = self.check_send(client, message, self.beyond, mode) else { return };
+            task
+        } else {
+            let Some(task) = self.task(client) else { return };
+            task
         };
-        let message_act = if self.talking.is_some() { c::ActKind::Talk } else { c::ActKind::Message };
+        let me = sending_me(client);
         let resumes = self.talking.is_none()
             && match me {
                 Some(me) => paused(&task.chip, me) && allowed(task, c::ActKind::Release),
                 None => false,
             };
         let words = match kind {
-            Sending::Message if !message.is_empty() && allowed(task, message_act) => {
-                let Some(me) = me else { return };
-                if supplied.is_none() && super::composer::over(&self.words, self.beyond, me.words_bytes) > 0 {
-                    return;
-                }
+            Sending::Message if !message.is_empty() => {
                 let Ok(words) = c::Text::new(message.into(), env.limits.client.domain.long_text) else { return };
                 Some(words)
             }
@@ -1942,10 +2026,8 @@ impl Chat {
             Sending::Stop if allowed(task, c::ActKind::Stop) => super::task::pause(task.project, self.task),
             Sending::Stop | Sending::Resume | Sending::Seen | Sending::Close => return,
         };
-        for (_, pending) in &self.pending {
-            if *pending == kind {
-                return;
-            }
+        if kind != Sending::Message && self.sending(kind) {
+            return;
         }
         *serial = serial.checked_add(1).expect("chat keys fit");
         let key = Key { asker: Owner::Pages.asker(), number: *serial };
@@ -2066,6 +2148,13 @@ pub fn allowed(task: &c::Task, act: c::ActKind) -> bool {
         Some(c::Admission::Proposed { .. } | c::Admission::Refused(_)) | None => false,
     }
 }
+fn sending_me(client: &Client) -> Option<&c::Me> {
+    match latest(client, super::me_handle()) {
+        Some(Latest::Jig(c::Delivery::Me(me))) => Some(me.as_ref()),
+        Some(Latest::Jig(_) | Latest::Family(_)) | None => None,
+    }
+}
+
 fn latest(client: &Client, handle: Handle) -> Option<&Latest> {
     client.document(handle)?.latest
 }
