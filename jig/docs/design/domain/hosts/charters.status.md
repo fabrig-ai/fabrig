@@ -1,6 +1,6 @@
 # charters: status
 
-2026-12-05. Where the tree's code lags or departs from [charters.md](charters.md).
+2026-12-06. Where the tree's code lags or departs from [charters.md](charters.md).
 
 
 - **Not yet:**  the inline capability remains `README.status.md`, 3, 5.2 and 9.  held-assignment answers remain `README.status.md`, 4.
@@ -23,3 +23,4 @@
   `jig_protocol_charter::message`, because they render other words
   (`temper/docs/design/domain/agent/README.md`, 4) and the request keeps
   behaviour unchanged; `inbox_sender` starts from `Party::sender`.
+- **Not yet:** 2: jig's own host tools declare `subscribe` and `unsubscribe` [in flight: change 37640]

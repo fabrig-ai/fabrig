@@ -4,3 +4,4 @@
 
 - **Not yet:**
   - 2: a standing task: no `NothingAwaited` notice, a finish parked, its `standing` ending (`standing.md`, section 2).
+- **Not yet:** 2, *Nothing left to await*: a forced result no fence took is not counted [in flight: change 37638]

@@ -61,6 +61,7 @@ belongs in each start, not beside batch: way``, as `change`'s `changes`
 | `agree` | `true`: the agent asks its requester to agree its plan first | an agent's start |
 | `repository` | owner/name | a change's start; a role's, too, where its way's start holds a branch |
 | `name`, `after`, `merge`, `repairs`, `producer`, `llm`, `questions` | as `change`'s same members (`tools-change.md`, 1) | a change's start; `name` any start's |
+| `wake` | `true`: the task this start makes is marked `wake`, its result waking the caller whatever its policy; left out, `false`; a start answered with a proposal marks nothing (jig's `domain/tasks/messages.md`, 3; `declarations.md`, 4, *Version 27*) | any start's |
 
 - **No `landing` and no `branch`:** a way's recipe says where its change
   lands and from what branch (`../ways/README.md`, 6), and neither

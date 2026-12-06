@@ -1,6 +1,6 @@
 # areas: status
 
-2026-12-03. Where temper's code lags or departs from [areas.md](areas.md).
+2026-12-06. Where temper's code lags or departs from [areas.md](areas.md).
 
 
 
@@ -12,3 +12,4 @@
 - **Not yet:** 6, *A way names it*: Draft first's kind 15, `charter 14`, and its triager started by the way's act [in flight: change 748].
 - **Not yet:** 7, *Through*: `temper ctl`'s `finding` group [in flight: change 749].
 - **Not yet:** 7, *Through*: the agents' `finding` tool [in flight: change 750].
+- **Not yet:** 7: `defer` admits a time and any task its watch admits [in flight: change 37640]

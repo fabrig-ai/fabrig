@@ -56,7 +56,8 @@ the triager first, are charters 14 to 16
   6), so that its runs work in sessions: its shared instructions say
   what a standing role is and does (section 5) and that it writes its Now
   before every park; a part on `first` has its first session read its
-  spec, subscribe to what concerns its work and set its timers; and a part
+  spec, what wakes it following from its work, its cadence and the
+  topics it names (jig's `domain/model.md`, 12); and a part
   on every other kind that chooses parts covers its work, so that after
   its first session every session is offered whatever wakes it. Its wake
   policy wakes it at once on words and notices, on questions, answers,
@@ -293,10 +294,9 @@ From `../../draft/standing-roles.md`, section 7.
   (`../../client/ctl/tools-reads.md`, 1).
 - **Its cadence needs no tool:** it is data its template and `role
   start` set, and its person's `task amend --cadence` changes (section
-  2). The timers and subscriptions it makes itself still need the
-  subscribe family, which the stock's policy gives to a project's people
-  (`../../protocol/configuration/stock.md`), as section 2 has its first
-  part do.
+  2). It sets no timer and subscribes to nothing itself: the subscribe
+  family is declared to no agent (jig's `domain/model.md`, 12), and the
+  topics it names are the core's to keep (`../forge/topics.md`, 1.4).
 - **What Home's brief reads:** the status agent's words carry each live
   standing role's Now (`../forge/attention.md`, 3), which is all it reads
   of a role's area; its instructions and Home's page are unchanged.
@@ -315,7 +315,7 @@ From `../../draft/standing-roles.md`, section 7.
   and printed.
 - **Focused, its talk and reports:** charter 13's instructions holding
   the talk's guidance, the Now's opening line and the weekly report, and
-  the stock's policy the subscribe family; in the client's joined world,
+  no stock charter or policy giving the subscribe family; in the client's joined world,
   a person's `role talk` reaching a role started from template 7, its
   scripted run replying and proposing a rule with `propose_settings`,
   the reply printed; the person accepting it with `proposal decide`,
