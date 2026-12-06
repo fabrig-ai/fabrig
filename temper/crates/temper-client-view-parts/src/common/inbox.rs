@@ -7,18 +7,18 @@ pub use temper_client_domain::pages::inbox::waiting_since;
 #[must_use]
 pub fn task_title(page: &ReadValue) -> Option<&[u8]> {
     if let ReadValue::Question(question) = page {
-        return Some(super::chat::display_title(&question.task));
+        return Some(question.task.title.bytes());
     }
 
     if let ReadValue::Escalation(held) = page {
-        return Some(super::chat::display_title(&held.task.chip));
+        return Some(held.task.chip.title.bytes());
     }
 
     if let ReadValue::PersonTask(task) = page {
-        return Some(super::chat::display_title(&task.task));
+        return Some(task.task.title.bytes());
     }
     if let ReadValue::Task(task) = page {
-        return Some(super::chat::display_title(&task.chip));
+        return Some(task.chip.title.bytes());
     }
     None
 }

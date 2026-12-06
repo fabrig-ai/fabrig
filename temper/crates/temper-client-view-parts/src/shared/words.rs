@@ -10,7 +10,7 @@ use skein_lib::Wall;
 use temper_client_domain::{
     Domain,
     pages::{
-        all_home,
+        all_home, chat_name,
         home::Facts,
         needs::Need,
         terminal::{Command, Note},
@@ -25,15 +25,6 @@ pub fn too_large_details(w: &Words, subject: &[u8], too_large: jig_client::TooLa
         crate::words::Word::PartTooLargeReason,
         &[Hole::Name(subject.into()), Hole::Name(too_large.field.as_bytes().into()), Hole::Number(too_large.bound)],
     )
-}
-
-/// A chat's whole name, or its short heading, for the rename field.
-#[must_use]
-pub fn name_to_edit(chip: &c::Chip) -> Box<[u8]> {
-    match &chip.name {
-        Some(name) => name.bytes().into(),
-        None => heading(chip.title.bytes()),
-    }
 }
 
 /// A terminal phrase (temper/docs/design/client/pages/README.md, A chat's terminal).
@@ -158,30 +149,24 @@ pub fn closed_line(root: &Domain, task: Option<&c::Task>, w: &Words) -> Box<[u8]
 pub fn heading(title: &[u8]) -> Box<[u8]> {
     crate::common::chat::short_title(title)
 }
-/// A chat's short heading, using its name where it has one.
+/// A chat's short heading.
 #[must_use]
 pub fn chat_heading(chip: &c::Chip) -> Box<[u8]> {
-    chat_heading_parts(chip).0
+    heading(chip.title.bytes())
 }
-/// A chat's short heading and its whole words for the accessible name and hint
+/// A chat's short heading, whole title for its accessible name, and hint when shortened
 /// (temper/docs/design/client/pages/chat/README.md, 1).
 #[must_use]
-pub fn chat_heading_parts(chip: &c::Chip) -> (Box<[u8]>, &[u8]) {
-    match &chip.name {
-        Some(name) => {
-            let whole = name.bytes();
-            (crate::common::chat::cut_title(whole, crate::common::chat::SHORT_TITLE, true), whole)
-        }
-        None => {
-            let whole = chip.title.bytes();
-            (heading(whole), whole)
-        }
-    }
+pub fn chat_heading_parts(chip: &c::Chip) -> (Box<[u8]>, &[u8], Option<&[u8]>) {
+    let whole = chip.title.bytes();
+    let short = chat_heading(chip);
+    let hint = if short.as_ref() == whole { None } else { Some(whole) };
+    (short, whole, hint)
 }
-/// A chat's name or title cut to the row bound (temper/docs/design/client/pages/chat/README.md, 1).
+/// Start a rename with the same short title as the heading (client/pages/chat/README.md, 1).
 #[must_use]
-pub fn chat_row_title(chip: &c::Chip) -> Box<[u8]> {
-    row_title(crate::common::chat::display_title(chip))
+pub fn open_chat_rename(project: u32, chip: &c::Chip) -> chat_name::Act {
+    chat_name::Act::Open { project, task: chip.task, words: chat_heading(chip) }
 }
 /// A task's title on a line (temper/docs/design/client/pages/shared-behaviour.md, 1).
 #[must_use]
@@ -190,13 +175,13 @@ pub fn row_title(title: &[u8]) -> Box<[u8]> {
 }
 /// Whether a task's words are only its title (temper/docs/design/client/pages/shared-behaviour.md, 1).
 #[must_use]
-pub fn only_title(words: &c::DocumentText) -> bool {
-    crate::common::chat::only_title(words)
+pub fn only_title(words: &c::DocumentText, title: &[u8]) -> bool {
+    crate::common::chat::only_title(words, title)
 }
 /// The words after a title named by a card's from line (client/pages/needs-you.md, 1).
 #[must_use]
-pub fn after_title(words: &c::DocumentText) -> &[u8] {
-    crate::common::chat::after_title(words)
+pub fn after_title<'a>(words: &'a c::DocumentText, title: &[u8]) -> &'a [u8] {
+    crate::common::chat::after_title(words, title)
 }
 /// Why a task is held, as one sentence (client/pages/needs-you.md, 1).
 #[must_use]

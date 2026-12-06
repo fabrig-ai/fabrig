@@ -88,7 +88,7 @@ pub(super) fn root_state(
     draft: bool,
     state: TaskState,
 ) -> Domain {
-    root_state_with_name(project, picker, chat, delegate, draft, state, None)
+    root_state_with_title(project, picker, chat, delegate, draft, state, None)
 }
 #[expect(
     clippy::fn_params_excessive_bools,
@@ -98,14 +98,14 @@ pub(super) fn root_state(
     clippy::too_many_lines,
     reason = "one fixture supplies the chat owner and its draft through their public events"
 )]
-fn root_state_with_name(
+fn root_state_with_title(
     project: bool,
     picker: bool,
     chat: bool,
     delegate: bool,
     draft: bool,
     state: TaskState,
-    name: Option<c::Text>,
+    title: Option<c::Text>,
 ) -> Domain {
     let mut me = f::me(if project { &[b"Demo"] } else { &[] });
     if let Some(project) = me.projects.get_mut(0) {
@@ -193,7 +193,9 @@ fn root_state_with_name(
             jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), &link)
                 .unwrap();
         task.chip.task = 9;
-        task.chip.name = name;
+        if let Some(title) = title {
+            task.chip.title = c::DocumentText::complete(title);
+        }
         task.project = 1;
         task.label = 7;
         task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
@@ -3259,12 +3261,12 @@ fn the_places_before_their_first_words_are_empty_chats() {
 }
 
 #[test]
-fn the_box_rule_cuts_the_chat_name_at_twenty() {
-    let name = text(b"Away mode. Part two runs later");
-    let root = root_state_with_name(true, true, true, false, false, TaskState::Idle, Some(name));
+fn the_box_rule_cuts_the_chat_title_at_twenty() {
+    let title = text(b"Away mode: Part two runs later");
+    let root = root_state_with_title(true, true, true, false, false, TaskState::Idle, Some(title));
     let part = foot::read(&root, &Tui::new(f::ADDRESS), &f::words(), f::NOW);
     let view = draw(part);
-    assert!(has(view.tree(), look::RULE_TITLE, "Away mode. Part two…".as_bytes()));
+    assert!(has(view.tree(), look::RULE_TITLE, "Away mode: Part two…".as_bytes()));
 }
 
 #[test]

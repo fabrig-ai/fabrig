@@ -53,12 +53,11 @@ pub fn main(
     {
         let refused = chat.task_refusal(root.client());
         let subject = words.say(Word::Chat, &[Hole::Number(chat.task)]);
-        let (short, title) = crate::shared::chat_heading_parts(&task.chip);
+        let (short, title, hint) = crate::shared::chat_heading_parts(&task.chip);
         let whole =
             words.say(Word::ChatTitle, &[Hole::Number(chat.task), Hole::Name(skein_lib::bytes::copy_of(title))]);
         let numbered =
             words.say(Word::ChatTitle, &[Hole::Number(chat.task), Hole::Name(skein_lib::bytes::copy_of(&short))]);
-        let hint = if short.as_ref() == title { None } else { Some(title) };
         if terminal {
             let draft = if !asking {
                 super::terminal::Draft::None
@@ -348,11 +347,7 @@ fn bar_actions(b: &mut Builder, root: &Domain, task: &c::Task, words: &Words, bi
             bindings,
             Role::Button,
             &words.say(Word::Rename, &[]),
-            Act::ChatName(chat_name::Act::Open {
-                project: task.project,
-                task: task.chip.task,
-                words: crate::shared::name_to_edit(&task.chip),
-            }),
+            Act::ChatName(crate::shared::open_chat_rename(task.project, &task.chip)),
         );
     }
     if is_paused(root, task) {

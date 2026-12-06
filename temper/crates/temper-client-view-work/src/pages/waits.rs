@@ -118,7 +118,7 @@ fn draw_row(
     row: &c::WaitRow,
 ) {
     let task = row.chip.task;
-    let title = crate::common::chat::display_title(&row.chip);
+    let title = row.chip.title.bytes();
     let title = if title.is_empty() {
         words.say(Word::DelegateNumber, &[Hole::Number(task)])
     } else {

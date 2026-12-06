@@ -71,14 +71,14 @@ fn existing(
         if let Some(question) = question {
             ask::text(b, Role::Paragraph, &question, look::ASK_QUESTION);
         }
-        if let needs::Need::Card(card) = need
-            && let Some(ReadValue::Escalation(held)) = &card.page
-            && held.task.chip.name.is_some()
-        {
-            b.open(Role::Slot);
-            b.style(look::ASK_CONTEXT);
-            crate::cards::specification_words(b, &held.task.spec, &held.task.chip, w, false);
-            b.close();
+        if let needs::Need::Card(card) = need {
+            if let Some(ReadValue::Escalation(held)) = &card.page {
+                task_words(b, &held.task.spec.specification.words, held.task.chip.title.bytes(), w);
+            } else if let Some(ReadValue::PersonTask(task)) = &card.page
+                && crate::common::ask::person_in_words(card).is_none()
+            {
+                task_words(b, &task.spec.specification.words, task.task.title.bytes(), w);
+            }
         }
         super::needs::path_line(b, root, w, *need);
         if let needs::Need::Card(card) = need
@@ -126,6 +126,16 @@ fn existing(
         if let needs::Need::Card(card) = need {
             ask::held_output(b, card, w, bindings);
         }
+        b.close();
+    }
+}
+
+fn task_words(b: &mut Builder, text: &jig_client::contract::DocumentText, title: &[u8], w: &Words) {
+    let body = crate::shared::after_title(text, title);
+    if !body.is_empty() || text.cut {
+        b.open(Role::Slot);
+        b.style(look::ASK_CONTEXT);
+        crate::cards::specification_words(b, text, body, w);
         b.close();
     }
 }

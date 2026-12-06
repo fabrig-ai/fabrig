@@ -37,10 +37,7 @@ impl TaskRow {
             return None;
         };
         Some(Self {
-            name: forge::ChangeFrom {
-                task: task.chip.number,
-                title: fit(task.chip.name.as_deref().unwrap_or(&task.chip.title.bytes)),
-            },
+            name: forge::ChangeFrom { task: task.chip.number, title: fit(&task.chip.title.bytes) },
             project: task.project,
             requester: task.requester,
             executor: task.executor,

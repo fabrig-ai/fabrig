@@ -230,31 +230,20 @@ pub fn specification(b: &mut Builder, value: &c::SpecificationDocument, words: &
     document(b, &value.specification.words);
     specification_facts(b, value, words);
 }
-/// A card keeps its spec under a supplied name, or when it adds to the title (client/pages/shared-behaviour.md, 1).
+/// A card keeps its spec unless it only repeats the title (client/pages/shared-behaviour.md, 1).
 pub fn specification_after_title(b: &mut Builder, value: &c::SpecificationDocument, chip: &c::Chip, words: &Words) {
-    specification_body(b, &value.specification.words, chip, false);
+    let text = &value.specification.words;
+    if !crate::shared::only_title(text, chip.title.bytes()) {
+        document(b, text);
+    }
     specification_facts(b, value, words);
 }
-/// Card words omit a repeated title in their from line, but not under a supplied name.
+/// Draw a task's selected body and its cut notice.
 /// temper/docs/design/client/pages/needs-you.md, 1, Its title once.
-pub fn specification_words(
-    b: &mut Builder,
-    value: &c::SpecificationDocument,
-    chip: &c::Chip,
-    words: &Words,
-    title_in_from: bool,
-) {
-    let text = &value.specification.words;
-    specification_body(b, text, chip, title_in_from);
+pub fn specification_words(b: &mut Builder, text: &c::DocumentText, body: &[u8], words: &Words) {
+    skein_ui::markdown::read(body, 3, b);
     if text.cut {
         status(b, words, P::Cut, &[]);
-    }
-}
-fn specification_body(b: &mut Builder, text: &c::DocumentText, chip: &c::Chip, title_in_from: bool) {
-    if title_in_from {
-        skein_ui::markdown::read(crate::shared::after_title(text), 3, b);
-    } else if chip.name.is_some() || !crate::shared::only_title(text) {
-        document(b, text);
     }
 }
 pub fn specification_facts(b: &mut Builder, value: &c::SpecificationDocument, words: &Words) {
@@ -313,7 +302,7 @@ pub fn value(b: &mut Builder, result: &c::ResultValue, _words: &Words) {
     }
 }
 pub fn result(b: &mut Builder, result: &c::Result, words: &Words) {
-    text(b, Role::Heading { level: 3 }, &crate::shared::chat_row_title(&result.task));
+    text(b, Role::Heading { level: 3 }, &crate::shared::row_title(result.task.title.bytes()));
     ending(b, &result.ending, words);
     if let Some(result) = &result.value {
         value(b, result, words);

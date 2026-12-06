@@ -1348,16 +1348,6 @@ fn item_lines(view: &crate::View) -> List<Box<[u8]>> {
     lines
 }
 #[test]
-fn chats_uses_the_chats_name() {
-    let mut row = line(CHAT, b"Disconnected status", BRIEF_AT, false);
-    row.chip.name = Some(c::Text::new(b"Away mode".as_slice().into(), c::TASK_NAME_BYTES).unwrap());
-    let root = home(None, &[row]);
-    let view = build(&root, &Tui::new(f::ADDRESS));
-    let lines = item_lines(&view);
-    assert!(lines.get(0).expect("named chat row").starts_with(b"Away mode  "));
-}
-
-#[test]
 fn chats_are_ordered_and_not_capped_at_three() {
     let root = work_home(
         &[

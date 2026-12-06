@@ -75,15 +75,6 @@ fn a_chats_row_links_to_its_chat_by_number() {
 }
 
 #[test]
-fn a_named_chat_row_shows_the_name_not_the_title() {
-    let mut row = line();
-    row.chip.name = Some(fixtures::delegation::text(b"Away mode"));
-    let root = listed(&[row], &[], false);
-    let view = fixtures::browser_page_view(&root);
-    assert!(fixtures::find(view.tree(), Role::Paragraph, b"Away mode").is_some());
-}
-
-#[test]
 fn chats_have_one_list_or_the_empty_sentence() {
     let empty = fixtures::page_view(&fixtures::chats_root());
     assert!(fixtures::find(empty.tree(), Role::Heading { level: 1 }, b"Talk to an agent.").is_some());

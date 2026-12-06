@@ -201,38 +201,6 @@ fn the_session_heading_keeps_its_name_and_shows_the_title_in_the_browser() {
     }
 }
 
-fn assert_named_chat_heading(name: &[u8], accessible: &[u8], shown: &[u8], hint: Option<&[u8]>) {
-    const NAMED: u64 = 4;
-    let (mut root, _, watch) =
-        fixtures::root_at(temper_client_domain::Address::Chat { task: NAMED }, &fixtures::domain_limits());
-    let mut task = asking_task();
-    task.chip.task = NAMED;
-    task.chip.name = Some(fixtures::first_run::text(name));
-    deliver_chat(&mut root, watch.unwrap(), c::Delivery::Task(Box::new(task)));
-    let view = fixtures::browser_page_view(&root);
-    let tree = view.tree();
-    let heading = named_position(tree.nodes(), Role::Heading { level: 1 }, Some(accessible))
-        .expect("accessible heading has the whole name");
-    assert_eq!(fixtures::node_text(tree, heading).as_ref(), shown);
-    assert_eq!(tree.nodes()[heading].hint.as_deref(), hint);
-}
-
-#[test]
-fn a_chat_heading_shows_a_short_name_without_a_hint() {
-    assert_named_chat_heading(b"Away mode", "T4 · Away mode".as_bytes(), b"Away mode", None);
-}
-
-#[test]
-fn a_cut_chat_heading_hints_with_its_whole_name() {
-    let name = b"Away mode. Part two keeps the dashboard and the notifications quiet through Friday";
-    assert_named_chat_heading(
-        name,
-        "T4 · Away mode. Part two keeps the dashboard and the notifications quiet through Friday".as_bytes(),
-        "Away mode. Part two keeps the dashboard and the notifications quiet…".as_bytes(),
-        Some(name),
-    );
-}
-
 #[test]
 fn a_chat_proposal_is_named_from_its_source_task() {
     let view = fixtures::page_view(&proposal_root());
@@ -2374,7 +2342,7 @@ fn a_running_chat_says_pause_and_close() {
 const OTHER_REQUESTER: u64 = 74;
 const CHAT_TITLE: &[u8] = b"Ship it! Then rest.";
 const SHORT_TITLE: &[u8] = b"Ship it!";
-const CHAT_NAME: &[u8] = b"Release chat";
+const RENAMED_CHAT_TITLE: &[u8] = b"Login fix. Then the docs";
 
 fn renamable_task(paused: bool) -> c::Task {
     let mut task = pause_task(paused, true, true);
@@ -2445,12 +2413,9 @@ fn rename_act(act: temper_client_domain::pages::chat_name::Act) -> temper_client
 fn the_chat_rename_form_binds_its_field_save_and_escape() {
     use skein_ui::Act;
     use temper_client_domain::{Address, pages::chat_name::Act as R};
-    for (name, initial) in [(Some(CHAT_NAME), CHAT_NAME), (None, SHORT_TITLE)] {
+    for (title, initial) in [(RENAMED_CHAT_TITLE, b"Login fix.".as_slice()), (CHAT_TITLE, SHORT_TITLE)] {
         let mut task = renamable_task(false);
-        task.chip.name = match name {
-            Some(name) => Some(c::Text::new(name.into(), c::TASK_NAME_BYTES).unwrap()),
-            None => None,
-        };
+        task.chip.title = fixtures::delegation::document(title);
         let mut root = bar_root(Address::Chat { task: TASK }, task);
         let mut view = open_chat_rename(&mut root);
         assert_eq!(skein_ui::outline::check(view.tree()), None);

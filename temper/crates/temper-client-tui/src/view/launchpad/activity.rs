@@ -121,7 +121,7 @@ fn open(row: &c::TaskLine, project: u32, tui: &Tui) -> bool {
 }
 
 fn chat(line: &c::TaskLine, task: u64, closed: bool, me: &c::Me, words: &Words, wall: Wall) -> Activity {
-    read(line, Row::Chat { task }, shared::chat_row_title(&line.chip), closed, me, words, wall)
+    read(line, Row::Chat { task }, shared::row_title(line.chip.title.bytes()), closed, me, words, wall)
 }
 
 fn delegate_wait(line: &c::TaskLine, root: &Domain, me: &c::Me, words: &Words) -> Option<Box<[u8]>> {

@@ -131,10 +131,7 @@ fn header(
     text(
         b,
         Role::Heading { level: 1 },
-        &words.say(
-            Word::ChatTitle,
-            &[Hole::Number(task.chip.task), Hole::Name(copy_of(crate::common::chat::display_title(&task.chip)))],
-        ),
+        &words.say(Word::ChatTitle, &[Hole::Number(task.chip.task), Hole::Name(copy_of(task.chip.title.bytes()))]),
     );
     super::task::state(b, task::header_state(task, me), words);
     b.close();
@@ -186,7 +183,7 @@ fn brief(b: &mut Builder, task: &c::Task, me: Option<&c::Me>, words: &Words, bin
     b.style(look::AGENT_BRIEF);
     b.name(&words.say(Word::TaskBrief, &[]));
     text(b, Role::Heading { level: 2 }, &words.say(Word::TaskBrief, &[]));
-    if task.chip.name.is_some() || !crate::common::chat::only_title(&task.spec.specification.words) {
+    if !crate::common::chat::only_title(&task.spec.specification.words, task.chip.title.bytes()) {
         skein_ui::markdown::read(task.spec.specification.words.bytes(), 3, b);
     }
     super::task::requester(b, task.requester, me, words);
@@ -208,7 +205,7 @@ fn lineage(b: &mut Builder, task: &c::Task, words: &Words, bindings: &mut Bindin
     if let Some(parent) = task.lineage_chips.as_slice().last() {
         b.open(Role::Slot);
         super::task::task_link(b, parent.task, words, bindings);
-        let title = crate::common::chat::row_title(crate::common::chat::display_title(parent));
+        let title = crate::common::chat::row_title(parent.title.bytes());
         text(b, Role::Paragraph, &title);
         b.close();
     } else if let c::Requester::Task(parent) = task.requester {
@@ -218,7 +215,7 @@ fn lineage(b: &mut Builder, task: &c::Task, words: &Words, bindings: &mut Bindin
     }
     b.open(Role::Slot);
     text(b, Role::Paragraph, &words.say(Word::Task, &[Hole::Number(task.chip.task)]));
-    let title = crate::common::chat::row_title(crate::common::chat::display_title(&task.chip));
+    let title = crate::common::chat::row_title(task.chip.title.bytes());
     text(b, Role::Paragraph, &title);
     b.close();
     b.close();
@@ -270,7 +267,7 @@ fn composer(
             b.open(Role::Paragraph);
             b.style(look::AGENT_STEER);
             if talking {
-                words.text(b, Word::TalkNote, &[Hole::Name(copy_of(crate::common::chat::display_title(&task.chip)))]);
+                words.text(b, Word::TalkNote, &[Hole::Name(copy_of(task.chip.title.bytes()))]);
             } else {
                 words.text(b, Word::SteerNote, &[]);
             }
@@ -281,10 +278,7 @@ fn composer(
             b.open(Role::TextArea);
             b.name(&words.say(label, &[]));
             if talking {
-                b.placeholder(&words.say(
-                    Word::TalkPlaceholder,
-                    &[Hole::Name(copy_of(crate::common::chat::display_title(&task.chip)))],
-                ));
+                b.placeholder(&words.say(Word::TalkPlaceholder, &[Hole::Name(copy_of(task.chip.title.bytes()))]));
             }
             if page.composer_focus != 0 && root.pages().switcher().renaming().is_none() {
                 b.focus(page.composer_focus);

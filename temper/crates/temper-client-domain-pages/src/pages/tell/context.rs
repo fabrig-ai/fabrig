@@ -68,17 +68,13 @@ pub(in crate::pages) fn remember(pages: &mut Pages, client: &Client) {
         | Address::ConnectModel { .. }
         | Address::Welcome { .. } => (None, None),
     };
-    let (title, name) = if let Some(task) = task {
+    let title = if let Some(task) = task {
         project = project.or(Some(task.project));
-        let name = match &task.chip.name {
-            Some(name) => Some(name.bytes().into()),
-            None => None,
-        };
-        (Some(task.chip.title.bytes().into()), name)
+        Some(task.chip.title.bytes().into())
     } else {
-        (title, None)
+        title
     };
-    pages.was_on = Some(Context { about: About { address: pages.address.clone(), title }, project, name });
+    pages.was_on = Some(Context { about: About { address: pages.address.clone(), title }, project });
 }
 pub(in crate::pages) fn outcome(pages: &mut Pages, now: Time) {
     let Some(tell) = pages.tell.last() else { return };

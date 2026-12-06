@@ -1000,10 +1000,10 @@ pub fn reply_excess(pages: &Pages, client: &Client, card: &Card) -> u64 {
 }
 fn words_title(page: &ReadValue) -> Option<&[u8]> {
     match page {
-        ReadValue::Question(question) => Some(super::chat::display_title(&question.task)),
+        ReadValue::Question(question) => Some(question.task.title.bytes()),
         ReadValue::PersonTask(task) => {
             if crate::question::in_words(task) {
-                Some(super::chat::display_title(&task.task))
+                Some(task.task.title.bytes())
             } else {
                 None
             }

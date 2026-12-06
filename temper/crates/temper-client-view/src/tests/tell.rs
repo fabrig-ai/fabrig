@@ -298,21 +298,21 @@ fn tell_region_follows_decided_and_files_the_kept_page() {
 }
 
 #[test]
-fn tell_displays_the_chat_name_but_files_its_title() {
+fn tell_displays_and_files_the_same_task_title() {
     let mut task = task();
-    task.chip.name = Some(f::delegation::text(b"CI investigation"));
+    task.chip.title = f::delegation::document(b"CI investigation");
     for (previous, address, line, filed) in [
         (
             Address::Task { task: task.chip.task },
             filtered(),
             "About shop · the page you were on, CI investigation · goes to tests's owner",
-            b"The flake is back\n\nPage: /tasks/52 (Prover)".as_slice(),
+            b"The flake is back\n\nPage: /tasks/52 (CI investigation)".as_slice(),
         ),
         (
             Address::Talk { project: task.project, task: task.chip.task },
             Address::Tell { project: task.project },
             "About shop · the page you were on, CI investigation",
-            b"The flake is back\n\nPage: /shop/talk/52 (Prover)".as_slice(),
+            b"The flake is back\n\nPage: /shop/talk/52 (CI investigation)".as_slice(),
         ),
     ] {
         let mut root = fixture_from(address, previous, &findings(), &task);

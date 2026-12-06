@@ -1750,10 +1750,10 @@ impl Host {
         }
         let Some((project, chip)) = tui::rename_target(&self.root, self.state()) else { return };
         let task = chip.task;
-        let words = shared::name_to_edit(chip);
+        let open = shared::open_chat_rename(project, chip);
         // Consume the command, not the underlying composer draft.
         self.pressed(tui::Own::Rename.name());
-        self.act(Act::ChatName(chat_name::Act::Open { project, task, words }));
+        self.act(Act::ChatName(open));
         if self.root.pages().chat().is_some() {
             self.tell(Told::ReplacedBox);
         } else {
@@ -1819,7 +1819,7 @@ impl Host {
         let pages = self.root.pages();
         let jig_client::contract::ObjectKey::Task(task) = pages.confirmation()?.object else { return None };
         let line = pages.live_chat(self.root.client(), task)?;
-        let title = shared::chat_row_title(&line.chip);
+        let title = shared::row_title(line.chip.title.bytes());
         Some(tui::Closing {
             task,
             project: line.project,
@@ -1840,7 +1840,7 @@ impl Host {
                 return None;
             }
             let task = chat.task(self.root.client())?;
-            let title = shared::chat_row_title(&task.chip);
+            let title = shared::row_title(task.chip.title.bytes());
             Some(tui::Closing {
                 task: chat.task,
                 project: task.project,

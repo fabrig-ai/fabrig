@@ -17,10 +17,7 @@ pub(super) fn of(forge: &forge::Domain, line: &TaskLine, facts: &TaskFacts) -> O
     let mut requester = None;
     let mut milestone = None;
     let mut goal = None;
-    let mut child = ChangeFrom {
-        task: line.chip.number,
-        title: title(line.chip.name.as_deref().unwrap_or(&line.chip.title.bytes)),
-    };
+    let mut child = ChangeFrom { task: line.chip.number, title: title(&line.chip.title.bytes) };
     for parent in &facts.requester_chain {
         if parent.ended_at.is_some() {
             break;
@@ -101,7 +98,7 @@ fn relayed_asker(open: &change::Open, repairs: &[u64], resolutions: &[u64]) -> O
 }
 
 fn name(row: &RelatedTask) -> ChangeFrom {
-    ChangeFrom { task: row.number, title: title(row.name.as_deref().unwrap_or(&row.title.bytes)) }
+    ChangeFrom { task: row.number, title: title(&row.title.bytes) }
 }
 
 fn title(bytes: &[u8]) -> Box<[u8]> {

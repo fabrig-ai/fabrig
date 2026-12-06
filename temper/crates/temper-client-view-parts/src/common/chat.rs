@@ -4,7 +4,6 @@ use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_ui::phrases::Hole;
 use temper_client_domain::Domain;
-pub use temper_client_domain::pages::chat::display_title;
 
 /// The line under a composer past what one message holds (temper/docs/design/client/view.md, 4).
 pub fn composer_over(b: &mut skein_ui::Builder, words: &Words, characters: u64) {
@@ -79,7 +78,7 @@ pub fn task_row_title(chip: &c::Chip, words: &Words) -> Box<[u8]> {
         c::ChipExecutor::Agent { .. }
         | c::ChipExecutor::Procedure { .. }
         | c::ChipExecutor::Party { .. }
-        | c::ChipExecutor::Role { .. } => row_title(display_title(chip)),
+        | c::ChipExecutor::Role { .. } => row_title(chip.title.bytes()),
     }
 }
 
@@ -100,33 +99,30 @@ fn job_title(kind: u32, words: &Words) -> Box<[u8]> {
 
 /// Whether complete words contain only their title and trailing blanks (client/pages/shared-behaviour.md, 1).
 #[must_use]
-pub fn only_title(words: &c::DocumentText) -> bool {
-    if words.cut {
-        return false;
-    }
-    let Some(end) = skein_lib::bytes::find(words.bytes(), b"\n") else { return true };
-    for byte in words.bytes().get(end..).expect("line feed is within the words") {
-        if !title_space(*byte) {
-            return false;
-        }
-    }
-    true
+pub fn only_title(words: &c::DocumentText, title: &[u8]) -> bool {
+    !words.cut && words_past_title(words.bytes(), title) == Some(b"".as_slice())
 }
 
-/// Words past the title named in a card's from line (client/pages/needs-you.md, 1).
+/// Card words with their first line omitted only if the card already names that title (client/pages/needs-you.md, 1).
 #[must_use]
-pub fn after_title(words: &c::DocumentText) -> &[u8] {
-    after_title_bytes(words.bytes())
+pub fn after_title<'a>(words: &'a c::DocumentText, title: &[u8]) -> &'a [u8] {
+    words_past_title(words.bytes(), title).unwrap_or(words.bytes())
 }
-pub(crate) fn after_title_bytes(words: &[u8]) -> &[u8] {
-    let Some(end) = skein_lib::bytes::find(words, b"\n") else { return b"" };
+
+pub(crate) fn words_past_title<'a>(words: &'a [u8], title: &[u8]) -> Option<&'a [u8]> {
+    let Some(end) = skein_lib::bytes::find(words, b"\n") else {
+        return if words == title { Some(b"") } else { None };
+    };
+    if words.get(..end).expect("first line is within the words") != title {
+        return None;
+    }
     let rest = words.get(end.checked_add(1).expect("line feed within words")..).expect("past first line");
     for byte in rest {
         if !title_space(*byte) {
-            return rest;
+            return Some(rest);
         }
     }
-    b""
+    Some(b"")
 }
 
 /// Cut at a word to a character bound, including the ellipsis (client/pages/work.md, 1).

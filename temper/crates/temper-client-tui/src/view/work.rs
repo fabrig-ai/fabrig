@@ -44,7 +44,7 @@ pub(crate) fn running(root: &Domain) -> Running {
             && works(&task.chip, &task.waits_on, task.run_wait.as_ref(), project, me)
         {
             found.count = 1;
-            found.title = Some(copy_of(temper_client_view_parts::common::chat::display_title(&task.chip)));
+            found.title = Some(copy_of(task.chip.title.bytes()));
         }
     }
     let open_works = found.count > 0;
@@ -62,7 +62,7 @@ pub(crate) fn running(root: &Domain) -> Running {
                 };
                 if !open_works && later {
                     newest = Some(line.last_activity);
-                    found.title = Some(copy_of(temper_client_view_parts::common::chat::display_title(&line.chip)));
+                    found.title = Some(copy_of(line.chip.title.bytes()));
                 }
             }
         }
