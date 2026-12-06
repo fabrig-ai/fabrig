@@ -266,9 +266,10 @@ impl App for Temper {
                 request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Erase { key } },
             } => Duty::Store(StoreWrite::Erase(key)),
             Request::Unlinked { request: jig_client::UnlinkedRequest::SignOut } | Request::SignOut => Duty::SignOut,
-            Request::Client { .. } | Request::Unlinked { .. } => Duty::Wire(request),
+            Request::Client { .. } | Request::Unlinked { .. } | Request::Save { .. } => Duty::Wire(request),
             Request::Show { address, replace } => Duty::Show { address, replace },
-            Request::Copy { .. }
+            Request::Pick { .. }
+            | Request::Copy { .. }
             | Request::Screen { .. }
             | Request::KeepLook { .. }
             | Request::KeepSignIn { .. }
@@ -321,6 +322,8 @@ impl App for Temper {
                     },
             }
             | Request::Copy { .. }
+            | Request::Pick { .. }
+            | Request::Save { .. }
             | Request::Show { .. }
             | Request::Screen { .. }
             | Request::KeepLook { .. }
@@ -364,6 +367,8 @@ impl App for Temper {
             Some(
                 domain::Event::Push(_)
                 | domain::Event::Copied { .. }
+                | domain::Event::Files { .. }
+                | domain::Event::Saved { .. }
                 | domain::Event::Launchpad
                 | domain::Event::Projects { .. }
                 | domain::Event::StatusTab { .. }
@@ -512,6 +517,8 @@ impl App for Temper {
             Request::Client { .. }
             | Request::Unlinked { .. }
             | Request::Copy { .. }
+            | Request::Pick { .. }
+            | Request::Save { .. }
             | Request::Show { .. }
             | Request::Screen { .. }
             | Request::KeepLook { .. }
@@ -538,6 +545,8 @@ impl App for Temper {
             domain::Event::SignedOut => vec![Receipt::Parked],
             domain::Event::Push(_)
             | domain::Event::Copied { .. }
+            | domain::Event::Files { .. }
+            | domain::Event::Saved { .. }
             | domain::Event::Start { .. }
             | domain::Event::Went { .. }
             | domain::Event::Returned { .. }

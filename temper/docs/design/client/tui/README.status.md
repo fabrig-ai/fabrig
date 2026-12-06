@@ -25,14 +25,12 @@ after an accent "❯" where none answered, and the palette has no `sel`;
 the launchpad's list takes Up from its box and its own keys before
 skein's key reader; `/effort` is offered
 on the launchpad wherever `/model` is; `tui-bullets` draws a Markdown
-bullet "•"; and a chat's title, cut to 20 characters, its number and the
-place lie in the rule above the box, the top line, `tui-chat-top` and
-`tui-star` gone. View, theme, place, host and golden rows cover each, in
-both schemes and with and without a band. `launchpad-chat` shows the rule
-with its address as the place, under the person's opening question
-(`journeys.md`, section 9). The real-terminal look
-of each, "box" among them, is `../README.md`, section 5's after-landing check, owned by
-temper/tui.
+bullet "•"; and a chat's title, cut to 20 characters, stands in the rule
+above the box, the top line, `tui-chat-top` and `tui-star` gone. The rule
+adds only the context figure when known, not the task number or place
+(`pages/chat.md`, 1). View, theme, place, host and golden rows cover the
+TUI's rules in both schemes and with and without a band. The real-terminal
+look is `../README.md`, section 5's after-landing check, owned by temper/tui.
 
 `host.md`, section 1 and `pages/README.md` and `theme.md` and `README.md`, section 4 and `box.md`'s parts from the user's requests of 2026-11-09
 have no known implementation gap but the two entries below. Typed

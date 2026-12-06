@@ -740,6 +740,8 @@ fn history() -> (temper_client_domain::Domain, skein_lib::Queue<temper_client_do
             | Request::Dropped { .. }
             | Request::Screen { .. }
             | Request::KeepLook { .. }
+            | Request::Pick { .. }
+            | Request::Save { .. }
             | Request::KeepSignIn { .. }
             | Request::Tab { .. }
             | Request::Copy { .. }

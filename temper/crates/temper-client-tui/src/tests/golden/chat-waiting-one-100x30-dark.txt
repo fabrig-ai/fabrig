@@ -24,7 +24,7 @@
 
 
 ◷ Waiting on a goal: Check the release notes · Running · 2 min                  Ctrl-g or ↑ shows it
-─────────────────────────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
+──────────────────────────────────────────────────────────────────────────────────── What landed… ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model
@@ -55,7 +55,7 @@ c...............................................................................
 ....................................................................................................
 ....................................................................................................
 ddddddddddddddddddddd.......................eeedddddddeeeddddd..................dddddddddddddddddddd
-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffffffffffffdddddddddddddddddddddeee
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffffffffffffeee
 cceeeeeeeeeeeeeeeeeeeee.............................................................................
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 .ggggggeeedddddeeeddddddddddddddddd.................................................................

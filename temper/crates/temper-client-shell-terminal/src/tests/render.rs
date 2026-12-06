@@ -199,6 +199,8 @@ fn no_project_reads_the_same_in_the_terminal() {
             | Request::Show { .. }
             | Request::Screen { .. }
             | Request::KeepLook { .. }
+            | Request::Pick { .. }
+            | Request::Save { .. }
             | Request::KeepSignIn { .. }
             | Request::Tab { .. }
             | Request::Leave { .. }

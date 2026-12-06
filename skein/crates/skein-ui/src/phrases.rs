@@ -6,7 +6,7 @@
 //! No domain vocabulary, platform language or application is known here.
 
 use alloc::boxed::Box;
-use skein_lib::{Decimal, Duration, List, Map, Wall, Writer, usize_of};
+use skein_lib::{Decimal, Duration, List, Map, Wall, WideDecimal, Writer, usize_of};
 
 /// A phrase in an owner's closed vocabulary.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -24,6 +24,8 @@ impl PhraseId {
 pub enum HoleKind {
     /// An unsigned count.
     Number,
+    /// A count wider than `u64`, without plural selection.
+    WideNumber,
     /// An amount in the owner's units.
     Amount,
     /// A duration.
@@ -44,6 +46,8 @@ pub enum HoleKind {
 pub enum Hole {
     /// An unsigned count.
     Number(u64),
+    /// A count wider than `u64`.
+    WideNumber(u128),
     /// An amount in the owner's units.
     Amount(u64),
     /// A duration.
@@ -59,6 +63,7 @@ impl Hole {
     fn has_kind(&self, kind: HoleKind) -> bool {
         let own = match self {
             Hole::Number(_) => HoleKind::Number,
+            Hole::WideNumber(_) => HoleKind::WideNumber,
             Hole::Amount(_) => HoleKind::Amount,
             Hole::Span(_) => HoleKind::Span,
             Hole::Wall(_) => HoleKind::Wall,
@@ -67,7 +72,12 @@ impl Hole {
         };
         match kind {
             HoleKind::Wall | HoleKind::Date | HoleKind::Moment => own == HoleKind::Wall,
-            HoleKind::Number | HoleKind::Amount | HoleKind::Span | HoleKind::Name | HoleKind::Reference => own == kind,
+            HoleKind::Number
+            | HoleKind::WideNumber
+            | HoleKind::Amount
+            | HoleKind::Span
+            | HoleKind::Name
+            | HoleKind::Reference => own == kind,
         }
     }
 }
@@ -365,7 +375,7 @@ impl Phrasebook {
                         return Err(Invalid::Values { id });
                     }
                 }
-                Hole::Number(_) | Hole::Amount(_) | Hole::Span(_) | Hole::Wall(_) => {}
+                Hole::Number(_) | Hole::WideNumber(_) | Hole::Amount(_) | Hole::Span(_) | Hole::Wall(_) => {}
             }
         }
         let language = self.languages.get(usize::from(language)).ok_or(Invalid::Language)?;
@@ -373,7 +383,12 @@ impl Phrasebook {
             Some(index) => {
                 let count = match values.get(usize::from(index)).expect("plural index was checked") {
                     Hole::Number(count) => *count,
-                    Hole::Amount(_) | Hole::Span(_) | Hole::Wall(_) | Hole::Name(_) | Hole::Reference { .. } => {
+                    Hole::WideNumber(_)
+                    | Hole::Amount(_)
+                    | Hole::Span(_)
+                    | Hole::Wall(_)
+                    | Hole::Name(_)
+                    | Hole::Reference { .. } => {
                         return Err(Invalid::Values { id });
                     }
                 };
@@ -418,7 +433,12 @@ impl Phrasebook {
                                 .push(ReferenceSpan { start, end, number: *number })
                                 .expect("references fit the declared holes");
                         }
-                        Hole::Number(_) | Hole::Amount(_) | Hole::Span(_) | Hole::Wall(_) | Hole::Name(_) => {}
+                        Hole::Number(_)
+                        | Hole::WideNumber(_)
+                        | Hole::Amount(_)
+                        | Hole::Span(_)
+                        | Hole::Wall(_)
+                        | Hole::Name(_) => {}
                     }
                 }
             }
@@ -563,6 +583,7 @@ fn form_capacity(shape: &PhraseShape, language: &Language, form: &Form) -> Resul
                             20
                         }
                     }
+                    HoleKind::WideNumber => WideDecimal::DIGITS,
                     HoleKind::Amount => 20,
                     HoleKind::Name | HoleKind::Reference => hole.bytes,
                     HoleKind::Span => {
@@ -585,6 +606,7 @@ fn form_capacity(shape: &PhraseShape, language: &Language, form: &Form) -> Resul
 fn measure(hole: &Hole, kind: HoleKind, language: &Language) -> u32 {
     match hole {
         Hole::Number(value) | Hole::Amount(value) => width(*value),
+        Hole::WideNumber(value) => crate::tree::length(WideDecimal::of(*value).as_bytes()),
         Hole::Span(value) => {
             width(value.as_nanos().checked_div(language.span_unit.divisor()).expect("duration unit is nonzero"))
         }
@@ -596,7 +618,12 @@ fn measure(hole: &Hole, kind: HoleKind, language: &Language) -> u32 {
                 WallFormat::Seconds => width(value.as_secs()),
                 WallFormat::Clock => 5,
             },
-            HoleKind::Number | HoleKind::Amount | HoleKind::Span | HoleKind::Name | HoleKind::Reference => {
+            HoleKind::Number
+            | HoleKind::WideNumber
+            | HoleKind::Amount
+            | HoleKind::Span
+            | HoleKind::Name
+            | HoleKind::Reference => {
                 unreachable!("wall kind was checked")
             }
         },
@@ -609,6 +636,9 @@ fn decimal(value: u64, writer: &mut Writer) {
 fn write(hole: &Hole, kind: HoleKind, language: &Language, writer: &mut Writer) {
     match hole {
         Hole::Number(value) | Hole::Amount(value) => decimal(*value, writer),
+        Hole::WideNumber(value) => {
+            writer.put(WideDecimal::of(*value).as_bytes()).expect("wide decimal fits the measured saying");
+        }
         Hole::Span(value) => decimal(
             value.as_nanos().checked_div(language.span_unit.divisor()).expect("duration unit is nonzero"),
             writer,
@@ -625,7 +655,12 @@ fn write(hole: &Hole, kind: HoleKind, language: &Language, writer: &mut Writer) 
                 WallFormat::Seconds => decimal(value.as_secs(), writer),
                 WallFormat::Clock => clock(*value, writer),
             },
-            HoleKind::Number | HoleKind::Amount | HoleKind::Span | HoleKind::Name | HoleKind::Reference => {
+            HoleKind::Number
+            | HoleKind::WideNumber
+            | HoleKind::Amount
+            | HoleKind::Span
+            | HoleKind::Name
+            | HoleKind::Reference => {
                 unreachable!("wall kind was checked")
             }
         },

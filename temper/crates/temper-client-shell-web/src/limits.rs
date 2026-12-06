@@ -8,7 +8,13 @@
     clippy::wildcard_enum_match_arm
 )]
 use skein_lib::{Duration, RequestLimits};
-use temper_client_domain as client;
+use temper_client_domain::{
+    self as client,
+    pages::chat::files::{COMPOSER_FILES, FILE_BYTES},
+};
+/// Drop and paste bounds for the chat composer (temper/docs/design/client/pages/chat/files.md, 5).
+pub const CHAT_FILES: skein_ui_web::files::Bound =
+    skein_ui_web::files::Bound { files: COMPOSER_FILES, bytes: FILE_BYTES };
 /// Concurrent HTTP exchanges, beside the event stream.
 pub const EXCHANGES: u32 = 8;
 /// Whole small-store and HTTP response bodies.

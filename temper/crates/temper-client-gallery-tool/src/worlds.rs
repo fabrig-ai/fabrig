@@ -2114,6 +2114,7 @@ fn turn_line(source: &List<c::Block>, number: u32, read: Option<u64>, mut cut: b
         c::TurnName { attempt: 1, number },
         c::TurnRead::Decoded(c::Turn {
             messages,
+            kind: c::TurnKind::Ordinary,
             used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },
             spent: 0,
             read_through: read,

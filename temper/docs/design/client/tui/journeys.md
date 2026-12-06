@@ -699,9 +699,8 @@ As the browser's (`../web/journeys.md`, section 7), on the TUI's print:
 - **Both schemes on one page:** a page draws one scheme. Default: one;
   a key that swaps `tui-dark` for `tui-light` is a request's.
 - **The place "box" in a journey:** the world's TUI is not on a box and
-  reads no engine's link file (`../journey-walks.md`, 3.3), so no walk
-  draws "box" in the rule above a chat's composer (`pages/chat.md`, 1,
-  *The rule above the box*). Default: the service's address, until a
-  walk can sign in by the engine's link file or run in front of a box.
+  reads no engine's link file (`../journey-walks.md`, 3.3). The launchpad
+  header names the service's address, not a local box (`pages/README.md`,
+  3). A conversation's composer rule does not name either.
 - **A resize in a walk:** a recording keeps it and replays it as a
   report; a walk has no line for it until a journey needs one.

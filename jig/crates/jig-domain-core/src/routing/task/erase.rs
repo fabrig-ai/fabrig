@@ -351,6 +351,12 @@ fn erase_ended_indexes(core: &mut Core, record: &tasks::TaskSummary, out: &mut Q
         tasks::Party::Deployment { .. } => {}
     }
     erase_project_index(record, out);
+    if record.work == record.number {
+        core.ended_work_changed(record.project);
+        let index =
+            tasks::EndedWorkByProject { project: record.project, ended_at: record.ended_at, task: record.number };
+        out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(index.key())))));
+    }
 }
 
 fn erase_project_index(record: &tasks::TaskSummary, out: &mut Queue<Output>) {

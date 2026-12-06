@@ -889,6 +889,7 @@ fn live_save(request: &Request) -> Option<crate::Key> {
         | crate::Stored::Result(_)
         | crate::Stored::EndedByParty(_)
         | crate::Stored::EndedByProject(_)
+        | crate::Stored::EndedWorkByProject(_)
         | crate::Stored::EndedDelegate(_)
         | crate::Stored::Delegate(_)
         | crate::Stored::Activity(_)

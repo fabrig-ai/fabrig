@@ -105,6 +105,7 @@ fn referenced(row: &d::Stored) -> u64 {
         | d::Stored::Result(_)
         | d::Stored::EndedByParty(_)
         | d::Stored::EndedByProject(_)
+        | d::Stored::EndedWorkByProject(_)
         | d::Stored::EndedDelegate(_)
         | d::Stored::Delegate(_)
         | d::Stored::Activity(_)

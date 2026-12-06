@@ -161,6 +161,8 @@ pub fn sent(root: &mut d::Domain, act: M) -> skein_lib::Token {
             | d::Request::Dropped { .. }
             | d::Request::Screen { .. }
             | d::Request::KeepLook { .. }
+            | d::Request::Pick { .. }
+            | d::Request::Save { .. }
             | d::Request::KeepSignIn { .. }
             | d::Request::Tab { .. }
             | d::Request::Copy { .. }
@@ -287,6 +289,8 @@ pub fn opened(out: &skein_lib::Queue<d::Request>, subject: &c::Subject) -> skein
             } if found == subject => Some(*watch),
             d::Request::Screen { .. }
             | d::Request::KeepLook { .. }
+            | d::Request::Pick { .. }
+            | d::Request::Save { .. }
             | d::Request::KeepSignIn { .. }
             | d::Request::Tab { .. }
             | d::Request::Client { .. }
@@ -355,6 +359,8 @@ pub fn program_root_with_line(address: d::Address, line: Option<&[u8]>) -> (d::D
             } if wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read == w::Read::Deployment => Some(*read),
             d::Request::Screen { .. }
             | d::Request::KeepLook { .. }
+            | d::Request::Pick { .. }
+            | d::Request::Save { .. }
             | d::Request::KeepSignIn { .. }
             | d::Request::Tab { .. }
             | d::Request::Client { .. }

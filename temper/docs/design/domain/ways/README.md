@@ -293,7 +293,8 @@ as well, every time.
   creation it asks for, a leaf's included (`../copies/README.md`, 4).
   Its run is Finite in conversation, and its `finish` parks it (jig's
   `domain/hosts/charters.md`, 4). Its charter is 5's, the stock's
-  `chat`, or a project's file of `[chat]`'s agent's name.
+  `chat`, or a project's file of `[chat]`'s agent's name. Its model is
+  its start's (`../copies/README.md`, 6).
 - **A gathering holding a branch** (`../milestones.md`, 12): template
   8's shape with the gathering's executor named, ended by the goal
   closer as a goal's template is, and its resources naming *its own

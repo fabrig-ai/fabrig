@@ -311,6 +311,11 @@ Each within skein's suites' budgets (../../../foundation/testing-strategy.md, se
   - presses a drawing's mark, which the person cannot: the kit's press
     at the mark's point on the drawing's figure (`svg.md`, section 1;
     ../../testing/browser-vocabulary.md, section 1, and ../../testing/browser-operations.md, section 1);
+  - **gives files,** each a name, a media type and bytes, as a person
+    gives them: to the page's next file chooser, which takes them
+    without a dialog, or none as a cancel; dropped on a target the face
+    finds; or pasted into a target, focused first
+    (../../testing/browser-vocabulary.md, section 1);
   - **stops the server binary and starts it again** at the address it
     had, which its arguments name, so that a page sees its server go and
     come back;
@@ -499,6 +504,17 @@ parts carry, so that its tier tests each once.
   through the page's own path writes in the act's event and gets one
   report; `?at-start` writes with no press, and is refused; `?no-clipboard`,
   as on plain http, is refused at once.
+- **Files,** in its test build alone, at `/test/files` (`effects.md`,
+  section 2), its part bound at two files of 16 bytes each, its page
+  listing each report it hears, each file by its name, type and size and
+  whether it was whole, past the bound or unread, and how many more: a
+  press picks one file, then two in their order, and three, the third
+  counted; a file of 17 bytes is past the bound; a cancel is refused,
+  and `?at-start` picks with no press and is refused; a file dropped on
+  the page and one pasted into it are listed the same way. Which drags
+  and pastes the part takes, by their data's types, is host code, held
+  on the host: files alone taken; text, a link, or files beside
+  `text/plain` in a paste, left to the browser.
 - **Reading a log,** in its test build alone, at the addresses under
   `/test/reading/` (`patches.md`, section 1): a short log reads each page once until no
   more remains; the words stay within a pixel across a read above, with
@@ -535,8 +551,8 @@ parts carry, so that its tier tests each once.
   the body's text area that grows (step 6), calling one function of a
   JavaScript snippet of at most 10 lines, so that the bundler and the
   policy carry an application's JavaScript (step 7). It serves no root
-  file (step 5) and replaces no part (step 8); it takes the file picker
-  when that comes (`README.md`, section 12).
+  file (step 5) and replaces no part (step 8); it takes the files part
+  (`effects.md`, section 2) at `/test/files`, above.
 
 ## 4. Later
 

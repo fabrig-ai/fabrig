@@ -320,7 +320,7 @@ pub(crate) fn literals_text(literals: &[&[u8]], holes: &[Hole], out: &mut Text) 
             Some(Hole::Number(n)) => out.number(*n),
             Some(Hole::Name(bytes)) => out.put(bytes),
             None => {}
-            Some(Hole::Amount(_) | Hole::Span(_) | Hole::Wall(_) | Hole::Reference { .. }) => {
+            Some(Hole::WideNumber(_) | Hole::Amount(_) | Hole::Span(_) | Hole::Wall(_) | Hole::Reference { .. }) => {
                 unreachable!("forge holes are names and numbers")
             }
         }

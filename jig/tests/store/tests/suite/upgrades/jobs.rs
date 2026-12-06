@@ -5,6 +5,8 @@ use jig_store_world::{
     upgrade_fixtures::{self, BASE, Records, SETS},
 };
 
+mod ended_work;
+
 #[test]
 fn pending_job_upgrades_once_at_equal_levels() {
     let records = Records::story();
@@ -47,8 +49,12 @@ fn a_pending_decider_job_repairs_a_live_row_once_without_moving_levels() {
             OwnerSet { jobs: &[], ..jig_protocol_accounts::JIG_SET },
         ],
     };
-    const NOW: OwnerSets = OwnerSets {
-        sets: &[jig_protocol_store::SKEIN_SET, jig_protocol_store::SMITH_SET, jig_protocol_accounts::JIG_SET],
+    let now = OwnerSets {
+        sets: Box::leak(Box::new([
+            jig_protocol_store::SKEIN_SET,
+            jig_protocol_store::SMITH_SET,
+            OwnerSet { jobs: &jig_protocol_accounts::JIG_SET.jobs[..1], ..jig_protocol_accounts::JIG_SET },
+        ])),
     };
     let mut world = World::unopened(907);
     world.owner_sets(upgrade_fixtures::current(BEFORE));
@@ -73,7 +79,7 @@ fn a_pending_decider_job_repairs_a_live_row_once_without_moving_levels() {
         Some(1)
     );
     world.crash(908);
-    world.owner_sets(upgrade_fixtures::current(NOW));
+    world.owner_sets(upgrade_fixtures::current(now));
     let last = world.open().expect("decider job opens copy");
     assert!(world.pending);
     assert_eq!(world.ran().len(), 1);

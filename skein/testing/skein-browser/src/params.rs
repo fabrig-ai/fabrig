@@ -5,10 +5,18 @@ use alloc::boxed::Box;
 
 use skein_json::writer::{Encoder, Limits as JsonLimits};
 
+use crate::upload::{Action, Files};
+
 #[derive(Debug)]
 pub(crate) enum Params<'a> {
     Empty,
     Network,
+    InterceptChooser,
+    GiveFiles {
+        object: &'a [u8],
+        action: Action,
+        files: &'a Files,
+    },
     FetchEnable,
     FetchAnswer {
         id: &'a [u8],
@@ -87,12 +95,20 @@ pub(crate) enum Params<'a> {
 }
 
 impl Params<'_> {
-    pub(crate) fn encode(&self, limit: u32) -> Option<Box<[u8]>> {
-        let limits = JsonLimits { depth: 4, length: limit };
-        let mut measure = Encoder::measure(&limits);
+    fn limits(&self, length: u32) -> JsonLimits {
+        let depth = if let Params::GiveFiles { .. } = self { 5 } else { 4 };
+        JsonLimits { depth, length }
+    }
+
+    pub(crate) fn measured(&self, limit: u32) -> Option<u32> {
+        let mut measure = Encoder::measure(&self.limits(limit));
         self.write(&mut measure);
-        let len = measure.measured().ok()?;
-        let mut writer = Encoder::write(len, &limits);
+        measure.measured().ok()
+    }
+
+    pub(crate) fn encode(&self, limit: u32) -> Option<Box<[u8]>> {
+        let len = self.measured(limit)?;
+        let mut writer = Encoder::write(len, &self.limits(limit));
         self.write(&mut writer);
         Some(writer.finish())
     }
@@ -109,6 +125,15 @@ impl Params<'_> {
                 json.unsigned(0);
                 json.key(b"maxPostDataSize");
                 json.unsigned(0);
+            }
+            Params::InterceptChooser => {
+                json.key(b"enabled");
+                json.boolean(true);
+            }
+            Params::GiveFiles { object, action, files } => {
+                json.key(b"objectId");
+                json.string(object);
+                files.arguments(*action, json);
             }
             Params::FetchEnable => {
                 json.key(b"patterns");

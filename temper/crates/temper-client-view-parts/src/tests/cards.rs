@@ -66,6 +66,39 @@ fn hold_sentences_keep_the_first_clause_or_the_reason_and_dependency_question() 
             false,
             "Forge could not release this task's resources.",
         ),
+        (
+            Some("forge could not release this task's resources. More detail."),
+            false,
+            "Forge could not release this task's resources.",
+        ),
+        (Some("build.rs was missing. The same check could not run."), false, "Build.rs was missing."),
+        (Some("waiting? More."), false, "Waiting?"),
+        (
+            Some(
+                "An effect failed for good. Held since 2026-12-06T00:41Z. Release it for its executor to decide afresh.",
+            ),
+            false,
+            "One of its steps failed and won't be retried on its own.",
+        ),
+        (
+            Some(
+                "An effect failed for good at entry 3: forge could not release this task's resources. More detail. Held since 2026-12-06T00:41Z. Release it for its executor to decide afresh.",
+            ),
+            false,
+            "Forge could not release this task's resources.",
+        ),
+        (
+            Some(
+                "An effect failed for good: forge could not release this task's resour… Held since 2026-12-06T00:41Z. Release it for its executor to decide afresh.",
+            ),
+            true,
+            "Forge could not release this task's resour…",
+        ),
+        (
+            Some("An effect failed for good at entry 3"),
+            true,
+            "One of its steps failed and won't be retried on its own.",
+        ),
         (Some("waiting\nraw account"), true, "Waiting."),
         (Some("waiting"), true, "Waiting…"),
         (Some("waiting...; more"), false, "Waiting..."),
@@ -73,10 +106,10 @@ fn hold_sentences_keep_the_first_clause_or_the_reason_and_dependency_question() 
         (Some("waiting!; more"), false, "Waiting!"),
         (Some("waiting?; more"), false, "Waiting?"),
         (Some("waiting…; more"), false, "Waiting…"),
-        (Some("; more"), false, "An effect failed permanently."),
-        (Some("\nmore"), true, "An effect failed permanently."),
-        (Some(""), false, "An effect failed permanently."),
-        (None, false, "An effect failed permanently."),
+        (Some("; more"), false, "One of its steps failed and won't be retried on its own."),
+        (Some("\nmore"), true, "One of its steps failed and won't be retried on its own."),
+        (Some(""), false, "One of its steps failed and won't be retried on its own."),
+        (None, false, "One of its steps failed and won't be retried on its own."),
     ] {
         task.hold.as_mut().unwrap().words = match input {
             Some(s) => Some(c::DocumentText { bytes: c::Text::new(s.as_bytes().into(), 512).unwrap(), cut }),
@@ -89,18 +122,107 @@ fn hold_sentences_keep_the_first_clause_or_the_reason_and_dependency_question() 
         );
     }
     task.hold.as_mut().unwrap().reason = c::HoldCategory::Stalled;
-    assert_eq!(
-        crate::shared::hold_sentence(Some(&task), &w, c::Budgets::On).as_ref(),
-        b"The executor stopped progressing."
-    );
+    assert_eq!(crate::shared::hold_sentence(Some(&task), &w, c::Budgets::On).as_ref(), b"It stopped making progress.");
+    let account = c::Part {
+        connector: temper_client_protocol_wire::FORGE,
+        kind: c::PartKind::Hold,
+        key: c::PartKey::Number(task.chip.task),
+    };
+    task.hold.as_mut().unwrap().words = Some(fixtures::needs::words("the forge did not answer; more detail"));
+    for (account, expected) in [(None, "It stopped making progress."), (Some(account), "The forge did not answer.")] {
+        task.hold.as_mut().unwrap().account = account;
+        assert_eq!(crate::shared::hold_sentence(Some(&task), &w, c::Budgets::On).as_ref(), expected.as_bytes());
+    }
     task.hold.as_mut().unwrap().reason = c::HoldCategory::Dependency { task: 5 };
     assert_eq!(
         crate::shared::hold_sentence(Some(&task), &w, c::Budgets::On),
         crate::cards::proposal::dependency_question(&task, &w).unwrap()
     );
     task.hold = None;
-    assert_eq!(crate::shared::hold_sentence(Some(&task), &w, c::Budgets::On).as_ref(), b"This task is held.");
-    assert_eq!(crate::shared::hold_sentence(None, &w, c::Budgets::On).as_ref(), b"This task is held.");
+    assert_eq!(crate::shared::hold_sentence(Some(&task), &w, c::Budgets::On).as_ref(), b"This task is stuck.");
+    assert_eq!(crate::shared::hold_sentence(None, &w, c::Budgets::On).as_ref(), b"This task is stuck.");
+}
+
+#[test]
+fn a_stuck_sentence_uses_each_typed_reason_and_its_own_failure_count() {
+    use c::HoldCategory as H;
+    let mut escalation = fixtures::needs::held(Some(H::Stalled));
+    let task = &mut escalation.task;
+    let hold = task.hold.as_mut().unwrap();
+    hold.words = None;
+    hold.tries.run = 13;
+    hold.tries.permanent = 4;
+    let w = fixtures::words();
+    for (reason, expected) in [
+        (H::Exceeded(c::Exceeded { bound: c::Bound::Answer, value: 2048 }), "It reached a limit."),
+        (H::Failures { class: c::HoldFailure::Run }, "It failed 13 times in a row."),
+        (H::Failures { class: c::HoldFailure::Permanent }, "It failed 4 times in a row."),
+        (H::Stalled, "It stopped making progress."),
+        (
+            H::Dependency { task: 518 },
+            "task 9 is held: task 518, which it waits on, ended. Drop or replace that dependency, then release it.",
+        ),
+        (H::Stopped, "It was stopped."),
+        (H::Placed { hold: 51 }, "Someone paused it."),
+        (H::Drift, "A resource it needs changed."),
+        (H::Effects, "One of its steps failed and won't be retried on its own."),
+        (H::EffectFailed, "One of its steps failed and won't be retried on its own."),
+        (H::Uncertain { entry: 37 }, "One of its steps may or may not have happened."),
+        (H::Budget, "It ran out of budget."),
+        (H::Deadline, "It ran past its deadline."),
+        (H::HoldsWaited, "It waited too long for resources."),
+        (H::Circle, "Its tasks are waiting on each other."),
+        (H::Waited, "It waited too long."),
+        (H::ResourceUnavailable, "It is waiting for a resource it can't get."),
+        (H::ResourceAccess, "It can't access a resource it needs."),
+        (H::PoolLost { pool: 59 }, "It lost its slot."),
+        (H::Procedure, "One of its steps asked for a decision."),
+    ] {
+        task.hold.as_mut().unwrap().reason = reason;
+        if let H::Dependency { .. } = reason {
+            task.chip.task = 9;
+            task.chip.title = fixtures::needs::words("");
+        }
+        assert_eq!(
+            crate::shared::hold_sentence(Some(task), &w, c::Budgets::On).as_ref(),
+            expected.as_bytes(),
+            "{reason:?}"
+        );
+    }
+    let hold = task.hold.as_mut().unwrap();
+    hold.reason = H::Failures { class: c::HoldFailure::Lost };
+    assert_eq!(crate::shared::hold_sentence(Some(task), &w, c::Budgets::On).as_ref(), b"It stopped after a failure.");
+    task.hold.as_mut().unwrap().tries.lost = 1;
+    assert_eq!(crate::shared::hold_sentence(Some(task), &w, c::Budgets::On).as_ref(), b"It failed once and stopped.");
+
+    let hold = task.hold.as_mut().unwrap();
+    hold.reason = H::Drift;
+    hold.account = Some(c::Part { connector: 1, kind: c::PartKind::Hold, key: c::PartKey::Number(task.chip.task) });
+    hold.source = Some(c::Part {
+        connector: 1,
+        kind: c::PartKind::Resource,
+        key: c::PartKey::Path(List::from_boxed(Box::new([Box::from(b"main".as_slice())]))),
+    });
+    hold.words = Some(fixtures::needs::words(
+        "A resource drifted: connector 1/main. Held since 2026-12-06T00:41Z. Release it as the connector directs.",
+    ));
+    assert_eq!(crate::shared::hold_sentence(Some(task), &w, c::Budgets::On).as_ref(), b"A resource it needs changed.");
+
+    let hold = task.hold.as_mut().unwrap();
+    hold.reason = H::HoldsWaited;
+    hold.source = None;
+    hold.words = Some(fixtures::needs::words(
+        "Its resource queue reached its bound after queuing since 2026-12-06T00:39Z: resource connector 1/main (held by task 2): branch main in example/work is taken by holder 2. Held since 2026-12-06T00:41Z. Release it to queue again, or amend it to drop the holdings.",
+    ));
+    assert_eq!(
+        crate::shared::hold_sentence(Some(task), &w, c::Budgets::On).as_ref(),
+        b"Branch main in example/work is taken by holder 2."
+    );
+
+    let hold = task.hold.as_mut().unwrap();
+    hold.reason = H::Budget;
+    hold.words = Some(fixtures::needs::words("No money is left."));
+    assert_eq!(crate::shared::hold_sentence(Some(task), &w, c::Budgets::Off).as_ref(), b"This task is stuck.");
 }
 
 #[test]
@@ -362,7 +484,7 @@ fn a_budget_held_card_names_the_task_to_amend_and_explains_release() {
     for words in [fixtures::words(), fixtures::browser_words()] {
         for (budgets, sentence, budget) in [
             (c::Budgets::On, b"Insufficient activation budget. A release alone holds it again: if a proposal to give task 12 more budget waits for you, accept it, then release it; otherwise close it, and start the work again once your pool has room: closing an open chat makes some.".as_slice(), true),
-            (c::Budgets::Off, b"This task is held.", false),
+            (c::Budgets::Off, b"This task is stuck.", false),
         ] {
             let mut builder = Builder::new(&fixtures::tree_limits());
             crate::cards::proposal(&mut builder, &page, &words, ROWS, budgets);

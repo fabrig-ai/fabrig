@@ -99,6 +99,55 @@ fn a_task_query_rejects_live_and_ended_cursors_for_the_other_selector() {
     }
 }
 #[test]
+fn the_listed_work_cursor_still_decodes_but_only_the_work_key_can_resume() {
+    use crate::translate::{cursor, reads as wire_reads};
+    use jig_domain_core_vocabulary::{Key, reads};
+
+    // A previous request body: project 3, work_roots on, number order, no live
+    // cursor. The held v2 owner cursor has a listed key for label 5 at time 30.
+    let previous = b"\x00\x01\x00\x00\x00\x03\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\
+        \x00\x01\x00\x00\x00\x63\x00\x02\
+        \x9b\x3d\x7f\xc1\x92\xdb\x7f\xcf\x0d\xee\x9a\xe2\x0b\x39\x90\x20\
+        \xf0\x5a\x80\xe5\xec\x3e\x2d\x99\x32\x67\x30\x93\xd2\x5b\x72\xe2\
+        \x00\x01\x0f\x01\x00\x00\x00\x03\x00\x00\x00\x00\x00\x00\x00\
+        \x00\x00\x00\x00\x00\x00\x00\x00\x01\x01\x00\x00\x00\x00\x23\
+        \x01\x01\x14\x00\x00\x00\x00\x00\x00\x00\x03\x00\x00\x00\x00\x00\x00\x00\x05\
+        \xff\xff\xff\xff\xff\xff\xff\xe1\x00\x00\x00\x00\x00\x00\x00\x08";
+    let query = d::TaskQuery {
+        parts: skein_lib::List::with_capacity(0),
+        project: Some(QUERY_PROJECT),
+        requester: None,
+        root: None,
+        parent: None,
+        label: None,
+        phase: None,
+        executor: None,
+        tracked: None,
+        work_roots: true,
+        order: d::QueryOrder::Number,
+    };
+    let listed =
+        Key::Tasks(t::Key::EndedByProject { project: QUERY_PROJECT, label: 5, ended_at: t::Newest::of(30), task: 8 });
+    let scope = reads::Scope::Tasks { query: query.clone() };
+    let old = reads::Cursor::Store { scope: scope.clone(), after: Some(reads::Position::Owner(listed.clone())) };
+    assert_eq!(
+        wire_reads::decode(previous, &w::CEILINGS),
+        Ok(reads::Read::Tasks { query: query.clone(), live: None, ended: Some(old.clone()) })
+    );
+    assert!(!reads::ended::position(&query, &listed), "the core rejects the position, not the wire decoder");
+
+    let key = Key::Tasks(t::Key::EndedWorkByProject { project: QUERY_PROJECT, ended_at: t::Newest::of(30), task: 8 });
+    assert!(reads::ended::position(&query, &key));
+    let work = reads::Cursor::Store { scope, after: Some(reads::Position::Owner(key)) };
+    let old = cursor::encode(&old, w::CEILINGS.cursor_value).unwrap();
+    let new = cursor::encode(&work, w::CEILINGS.cursor_value).unwrap();
+    let header = size_of::<u16>() + crate::cursor_v2::LAYOUT.len();
+    assert_eq!(old.as_ref(), &previous[previous.len() - old.len()..]);
+    assert_eq!(new[..header], old[..header]);
+    assert_eq!(cursor::decode(&new), Some(work));
+}
+
+#[test]
 fn a_task_query_without_the_key_converts_to_default_off() {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},

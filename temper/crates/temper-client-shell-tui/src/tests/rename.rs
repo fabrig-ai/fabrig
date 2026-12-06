@@ -209,7 +209,8 @@ fn escape_from_a_chat_rename_restores_the_message_without_stopping_the_turn() {
     assert!(host.root.pages().chat_name().is_none());
     assert_eq!(host.words(), DRAFT);
     assert_eq!(host.focus.node, host.view.box_node());
-    assert!(text(&mut host).contains("A name. All of it T4"));
+    let shown = text(&mut host);
+    assert!(shown.contains(" A name. All of it ──"), "{shown}");
 }
 
 #[test]

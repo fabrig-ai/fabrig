@@ -6,6 +6,7 @@ pub use copy::{ACCEPTS, Accept, Accepted, Copy};
 pub mod document;
 pub mod doing;
 mod ended;
+pub mod files;
 mod request;
 mod talking;
 #[cfg(test)]
@@ -124,6 +125,7 @@ pub struct Chat {
     opening_history: bool,
     earlier_failed: bool,
     pub words: Box<[u8]>,
+    files: files::Files,
     pub beyond: u64,
     pub composer_focus: u64,
     /// The proposal "Change something" was pressed on, until something is sent or it is decided (client/pages/settings.md, 2).
@@ -315,6 +317,7 @@ impl Chat {
             thread,
             to_end: 0,
             words: Box::default(),
+            files: files::Files::new(),
             beyond: 0,
             composer_focus: 0,
             change_asked: None,
@@ -339,6 +342,7 @@ impl Chat {
         self.request.fire(now, out);
         self.views.fire(now, out);
         self.fire_copy_changes(now, out);
+        self.files.download.fire(self.task, now, out);
         for read in self.card_reads.iter_mut() {
             read.asking.fire(now, read.handle, out);
         }
@@ -350,6 +354,7 @@ impl Chat {
         at = super::activity::earliest(at, self.request.next_deadline());
         at = super::activity::earliest(at, self.views.next_deadline());
         at = super::activity::earliest(at, self.copy_changes_deadline());
+        at = super::activity::earliest(at, self.files.download.next_deadline());
         at = super::activity::earliest(at, self.doing.deadline());
         for read in &self.card_reads {
             at = super::activity::earliest(at, read.asking.next_deadline());
@@ -369,6 +374,7 @@ impl Chat {
         }
         self.request.leave(out);
         self.leave_copy(out);
+        self.files.download.leave(out);
         if let Some(ended) = &self.ended {
             ended.leave(out);
         }
@@ -664,6 +670,7 @@ impl Chat {
             | Told::Ended { .. }
             | Told::Page { .. } => return false,
         }
+        self.observe_file_close(client);
         if self.run.is_none() && self.thread.loaded >= self.thread.committed {
             self.thread.end_run();
         }
@@ -1624,7 +1631,7 @@ impl Chat {
                 {
                     return;
                 }
-                if self.sending(Sending::Message) {
+                if self.sending(Sending::Message) || self.sending_files() {
                     return;
                 }
                 if self.mode == Mode::Chat {
@@ -1639,10 +1646,10 @@ impl Chat {
                     }
                 }
             }
-            Act::Send => {
-                self.send(env, client, Sending::Message, None, serial, out);
-                self.composer_focus = self.composer_focus.checked_add(1).expect("focus count fits");
-            }
+            Act::Send => self.send_composer(env, client, serial, out),
+            Act::Attach => self.pick_files(client, out),
+            Act::Detach { name } => self.detach_file(client, &name),
+            Act::Download { number } => self.download_file(number, out),
             Act::Stop => self.send(env, client, Sending::Stop, None, serial, out),
             Act::Resume => self.send(env, client, Sending::Resume, None, serial, out),
             Act::Switcher(_)

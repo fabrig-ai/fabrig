@@ -11,6 +11,7 @@ pub mod command;
 mod find;
 pub mod limits;
 mod params;
+mod upload;
 pub mod wire;
 
 pub use boundary::{Below, Down, Ending, Event, Request};

@@ -431,7 +431,8 @@ fn owner_history_normal_selected_language_checks_all_holes_and_nested_tree_bindi
                 skein_ui::phrases::HoleKind::Wall
                 | skein_ui::phrases::HoleKind::Date
                 | skein_ui::phrases::HoleKind::Moment => Hole::Wall(Wall::from_nanos(u64::MAX)),
-                skein_ui::phrases::HoleKind::Amount
+                skein_ui::phrases::HoleKind::WideNumber
+                | skein_ui::phrases::HoleKind::Amount
                 | skein_ui::phrases::HoleKind::Span
                 | skein_ui::phrases::HoleKind::Name
                 | skein_ui::phrases::HoleKind::Reference => unreachable!(),

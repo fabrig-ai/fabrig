@@ -238,6 +238,8 @@ fn a_made_project_is_opened_on_its_home_page() {
                 Request::Push(_)
                 | Request::Screen { .. }
                 | Request::KeepLook { .. }
+                | Request::Pick { .. }
+                | Request::Save { .. }
                 | Request::Client(_)
                 | Request::Replace { .. }
                 | Request::OpenTab { .. } => {}

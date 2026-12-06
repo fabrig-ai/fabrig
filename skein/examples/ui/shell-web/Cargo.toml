@@ -8,7 +8,6 @@ rust-version.workspace = true
 publish.workspace = true
 
 [lib]
-test = false
 doctest = false
 crate-type = ["cdylib", "rlib"]
 
@@ -16,6 +15,9 @@ crate-type = ["cdylib", "rlib"]
 skein-ui-example-view.workspace = true
 skein-lib.workspace = true
 skein-ui-web.workspace = true
+
+[dev-dependencies]
+skein-ui.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 skein-ui.workspace = true

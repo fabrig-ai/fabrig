@@ -152,39 +152,96 @@ fn indexed(task: &tasks::TaskRecord, summary: Option<Box<tasks::TaskSummary>>) -
         ended_at: task.ended_at.unwrap(),
         task: task.number,
     };
+    joined(tasks::Stored::EndedByProject(index), task, summary)
+}
+
+fn joined(
+    index: tasks::Stored,
+    task: &tasks::TaskRecord,
+    summary: Option<Box<tasks::TaskSummary>>,
+) -> crate::reads::Row {
     let owner = if summary.is_none() { Some(task.clone()) } else { None };
-    let mut row = stored_row(Record::Tasks(tasks::Stored::EndedByProject(index)), owner);
+    let mut row = stored_row(Record::Tasks(index), owner);
     row.summary = summary;
     row
 }
 
 #[test]
-fn the_ended_project_index_selects_the_work_root_not_its_member_in_both_retained_forms() {
+fn ended_work_roots_do_not_need_kept_recipe_names_in_either_retained_form() {
     let (mut core, limits) = tree_core();
     core.people = watch_core().0.people;
     let names = original();
     work(&mut core, &limits, &names, None);
+    // A detached member shares the root's requester index, not its work identity.
+    detach_member(&mut core, &limits);
     let (member, member_summary) = end(&mut core, &limits, MEMBER);
-    let (root, root_summary) = end(&mut core, &limits, ROOT);
+    let (mut root, mut root_summary) = end(&mut core, &limits, ROOT);
+    assert_eq!(member.requester, PARTY);
+    root.kept_recipes = None;
+    root_summary.kept_recipes = None;
     assert!(core.work(ROOT).is_none());
 
     for summary_only in [false, true] {
-        for work_roots in [false, true] {
-            let query = TaskQuery { work_roots, phase: Some(PhaseClass::Ended), ..all() };
-            let raw = Box::new([
-                indexed(&root, if summary_only { Some(root_summary.clone()) } else { None }),
-                indexed(&member, if summary_only { Some(member_summary.clone()) } else { None }),
-            ]);
+        let root_summary = if summary_only { Some(root_summary.clone()) } else { None };
+        let member_summary = if summary_only { Some(member_summary.clone()) } else { None };
+        let cases: [(Option<tasks::Party>, bool, Box<[crate::reads::Row]>); 3] = [
+            (None, true, Box::new([by_work(&root, root_summary.clone())])),
+            (
+                Some(PARTY),
+                true,
+                Box::new([by_party(&root, root_summary.clone()), by_party(&member, member_summary.clone())]),
+            ),
+            (None, false, Box::new([indexed(&root, root_summary), indexed(&member, member_summary)])),
+        ];
+        for (requester, work_roots, raw) in cases {
+            let query = TaskQuery { requester, work_roots, phase: Some(PhaseClass::Ended), ..all() };
             let read = Read::Tasks { query, live: None, ended: None };
-            let Answer::Tasks(page) = retained(&mut core, &limits, read, raw) else { panic!("query page") };
+            let answer = retained(&mut core, &limits, read, raw);
+            let Answer::Tasks(page) = answer else { panic!("query page: {answer:?}") };
             let EndedGroup::Rows { rows, next: None, cut: false } = page.ended else { panic!("ended rows") };
-            assert_eq!(rows.len(), if work_roots { 1 } else { 2 });
+            assert_eq!(rows.len(), if work_roots { 1 } else { 2 }, "summary={summary_only} requester={requester:?}");
             let line = rows.get(0).unwrap();
-            assert_eq!((line.chip.number, line.recipes.as_ref()), (ROOT, Some(&names)));
+            assert_eq!((line.chip.number, line.work, line.recipes.as_ref()), (ROOT, ROOT, None));
             if !work_roots {
                 assert_eq!(rows.get(1).unwrap().chip.number, MEMBER);
             }
         }
+    }
+}
+
+fn by_work(task: &tasks::TaskRecord, summary: Option<Box<tasks::TaskSummary>>) -> crate::reads::Row {
+    let index =
+        tasks::EndedWorkByProject { project: task.project, ended_at: task.ended_at.unwrap(), task: task.number };
+    joined(tasks::Stored::EndedWorkByProject(index), task, summary)
+}
+
+fn by_party(task: &tasks::TaskRecord, summary: Option<Box<tasks::TaskSummary>>) -> crate::reads::Row {
+    let index =
+        tasks::EndedByParty { party: 1, label: task.label, ended_at: task.ended_at.unwrap(), task: task.number };
+    joined(tasks::Stored::EndedByParty(index), task, summary)
+}
+
+#[test]
+fn project_work_queries_respect_the_ended_index_selection_order() {
+    use crate::reads::ended::{EndedPart, ended_part};
+    let work = TaskQuery { label: Some(9), work_roots: true, ..all() };
+    for (query, expected) in [
+        (work.clone(), EndedPart::WorkByProject { project: 1 }),
+        (TaskQuery { phase: Some(PhaseClass::Working), ..work.clone() }, EndedPart::None),
+        (
+            TaskQuery { requester: Some(PARTY), parent: Some(ROOT), ..work.clone() },
+            EndedPart::ByParty { party: 1, label: Some(9) },
+        ),
+        (
+            TaskQuery { requester: Some(tasks::Party::Task(ROOT)), parent: Some(MEMBER), ..work.clone() },
+            EndedPart::Delegates { requester: ROOT },
+        ),
+        (TaskQuery { requester: Some(tasks::Party::Deployment { project: 1 }), ..work.clone() }, EndedPart::None),
+        (TaskQuery { parent: Some(ROOT), ..work.clone() }, EndedPart::Delegates { requester: ROOT }),
+        (TaskQuery { project: None, ..work.clone() }, EndedPart::None),
+        (TaskQuery { work_roots: false, ..work }, EndedPart::ByProject { project: 1, label: Some(9) }),
+    ] {
+        assert_eq!(ended_part(&query), expected, "{query:?}");
     }
 }
 
@@ -194,8 +251,8 @@ fn ended_line(
     root: &tasks::TaskRecord,
     summary: Option<Box<tasks::TaskSummary>>,
 ) -> TaskLine {
-    let query = TaskQuery { phase: Some(PhaseClass::Ended), ..all() };
-    let rows = Box::new([indexed(root, summary)]);
+    let query = TaskQuery { phase: Some(PhaseClass::Ended), work_roots: true, ..all() };
+    let rows = Box::new([by_work(root, summary)]);
     let Answer::Tasks(page) = retained(core, limits, Read::Tasks { query, live: None, ended: None }, rows) else {
         panic!("query page")
     };
@@ -238,15 +295,10 @@ fn restore_member(core: &mut Core, limits: &Limits) {
     assert_eq!(core.tasks.restore_failure(), None, "restore detached member");
 }
 
-#[test]
-fn ended_root_reads_and_lines_use_live_names_then_the_names_kept_at_its_end() {
-    let (mut core, limits) = tree_core();
-    core.people = watch_core().0.people;
-    let initial = original();
-    let mut set = work(&mut core, &limits, &initial, None);
+fn detach_member(core: &mut Core, limits: &Limits) {
     send_task(
-        &mut core,
-        &limits,
+        core,
+        limits,
         tasks::Event::Move {
             operation: tasks::Move { task: MEMBER, reason: Box::new([]) },
             reply_to: ReplyTo::new(Token::new(1)),
@@ -256,6 +308,15 @@ fn ended_root_reads_and_lines_use_live_names_then_the_names_kept_at_its_end() {
             period_budget: 1000,
         },
     );
+}
+
+#[test]
+fn ended_root_reads_and_lines_use_live_names_then_the_names_kept_at_its_end() {
+    let (mut core, limits) = tree_core();
+    core.people = watch_core().0.people;
+    let initial = original();
+    let mut set = work(&mut core, &limits, &initial, None);
+    detach_member(&mut core, &limits);
     let (root, summary) = end(&mut core, &limits, ROOT);
     let newer = tasks::WorkRecipes {
         name: b"newer".as_slice().into(),

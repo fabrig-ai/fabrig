@@ -712,6 +712,11 @@ fn each_index_row_reads_back() {
             ended_at: Wall::from_nanos(41),
             task: PROJECT_INDEX_TASK,
         }),
+        domain::Stored::EndedWorkByProject(domain::EndedWorkByProject {
+            project: u32::MAX,
+            ended_at: Wall::from_nanos(u64::MAX),
+            task: PROJECT_INDEX_TASK,
+        }),
     ] {
         assert_eq!(saved_tasks(&row), Ok(row));
     }

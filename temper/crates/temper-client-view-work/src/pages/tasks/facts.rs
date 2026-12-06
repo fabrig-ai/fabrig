@@ -9,7 +9,7 @@ use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{Duration, Wall, bytes::copy_of};
 use skein_ui::{Style, phrases::Hole};
-use temper_client_domain::pages::tasks::Phase;
+use temper_client_domain::pages::tasks::{Phase, phase};
 
 pub(super) const fn phase_label(phase: Phase) -> Word {
     match phase {
@@ -86,32 +86,67 @@ pub(super) struct Wait<'a> {
 }
 
 pub(super) fn row_why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: Wall, title: &[u8]) -> Box<[u8]> {
-    let w = view.words;
+    if let c::ChipPhase::Held { reason, .. } = chip.details.phase
+        && phase(chip) == Some(Phase::Stuck)
+    {
+        return in_piece(view, chip, title, stuck(view, chip, reason, chip.details.details.hold.as_ref(), None));
+    }
     match chip.executor {
         c::ChipExecutor::Job { kind } => match job_kind(kind) {
-            Some(name) => w.say(name, &[]),
-            None => w.say(Word::Job, &[Hole::Number(u64::from(kind))]),
+            Some(name) => view.words.say(name, &[]),
+            None => view.words.say(Word::Job, &[Hole::Number(u64::from(kind))]),
         },
-        c::ChipExecutor::Agent { .. } => {
-            let why = phase_why(view, chip, wait, wall, false);
-            let Some(piece) = view.piece_title(chip.task) else { return why };
-            if piece.as_ref() == title {
-                return why;
-            }
-            let within = w.say(Word::TasksIn, &[Hole::Name(piece)]);
-            if why.is_empty() {
-                return within;
-            }
-            join(&[&why, &w.say(Word::ToolSeparator, &[]), &within])
-        }
+        c::ChipExecutor::Agent { .. } => in_piece(view, chip, title, phase_why(view, chip, wait, wall, false)),
         c::ChipExecutor::Procedure { .. } | c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } => {
             Box::default()
         }
     }
 }
 
-pub(super) fn why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: Wall) -> Box<[u8]> {
+fn in_piece(view: &Census<'_>, chip: &c::Chip, title: &[u8], why: Box<[u8]>) -> Box<[u8]> {
+    let Some(piece) = view.piece_title(chip.task) else { return why };
+    if piece.as_ref() == title {
+        return why;
+    }
+    let within = view.words.say(Word::TasksIn, &[Hole::Name(piece)]);
+    if why.is_empty() {
+        return within;
+    }
+    join(&[&why, &view.words.say(Word::ToolSeparator, &[]), &within])
+}
+
+pub(super) fn why(view: &Census<'_>, task: &c::Task, wait: Wait<'_>, wall: Wall) -> Box<[u8]> {
+    let chip = &task.chip;
+    if let c::ChipPhase::Held { reason, .. } = chip.details.phase
+        && phase(chip) == Some(Phase::Stuck)
+    {
+        let hold = match task.hold.as_deref() {
+            Some(hold) if hold.reason == reason => Some(hold),
+            Some(_) | None => chip.details.details.hold.as_ref(),
+        };
+        return stuck(view, chip, reason, hold, Some(task));
+    }
     phase_why(view, chip, wait, wall, true)
+}
+
+fn stuck(
+    view: &Census<'_>,
+    chip: &c::Chip,
+    reason: c::HoldCategory,
+    hold: Option<&c::ChipHold>,
+    task: Option<&c::Task>,
+) -> Box<[u8]> {
+    if let c::HoldCategory::Dependency { task: dependency } = reason {
+        let known =
+            if let Some(task) = task { crate::cards::proposal::dependency_chip(task, dependency) } else { None };
+        return crate::cards::proposal::dependency_line(
+            chip,
+            dependency,
+            known.or(view.tasks.related_task(dependency)),
+            view.words,
+        );
+    }
+    crate::common::hold::sentence(reason, hold, view.words, super::super::budgets(view.me))
 }
 
 fn phase_why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: Wall, show_generic_running: bool) -> Box<[u8]> {
@@ -153,7 +188,7 @@ fn phase_why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: Wall, show
             },
             &[],
         ),
-        c::ChipPhase::Held { reason, .. } => hold(view, chip, reason),
+        c::ChipPhase::Held { reason, .. } => paused(view, chip, reason),
         c::ChipPhase::Ended | c::ChipPhase::Person { .. } => Box::default(),
     }
 }
@@ -268,12 +303,8 @@ fn dependency(view: &Census<'_>, task: u64) -> Box<[u8]> {
     after
 }
 
-fn hold(view: &Census<'_>, chip: &c::Chip, cause: &c::HoldCategory) -> Box<[u8]> {
+fn paused(view: &Census<'_>, chip: &c::Chip, cause: &c::HoldCategory) -> Box<[u8]> {
     let w = view.words;
-    let budgets = match view.me {
-        Some(me) => me.budgets,
-        None => c::Budgets::Off,
-    };
     if let Some(hold) = &chip.details.details.hold
         && &hold.reason == cause
     {
@@ -287,25 +318,14 @@ fn hold(view: &Census<'_>, chip: &c::Chip, cause: &c::HoldCategory) -> Box<[u8]>
             };
             return w.say(Word::TasksPausedBy, &[Hole::Name(by), Hole::Name(w.turn_clock(placed.placed_at))]);
         }
-        if !crate::cards::hides_hold_reason(cause, budgets)
-            && let Some(words) = &hold.words
-        {
+        if let Some(words) = &hold.words {
             let line = one_line(words.bytes());
             if !line.is_empty() {
                 return line;
             }
         }
     }
-    let why = crate::cards::hold_phrase(chip.task, cause, w, budgets);
-    if let c::HoldCategory::Dependency { task } = cause
-        && let Some(known) = view.tasks.related_task(*task)
-    {
-        let name = crate::common::chat::row_title(known.title.bytes());
-        if !name.is_empty() {
-            return join(&[&why, &w.say(Word::ToolSeparator, &[]), &name]);
-        }
-    }
-    why
+    crate::cards::hold_phrase(chip.task, cause, w, super::super::budgets(view.me))
 }
 
 pub(super) fn requester(

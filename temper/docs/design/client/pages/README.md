@@ -73,6 +73,7 @@ few seconds; what they find unchanged moves nothing.
 - `chat/composer.md`: a chat's composer.
 - `chat/conversation.md`: a chat's conversation.
 - `chat/document.md`: an Ask temper chat's document.
+- `chat/files.md`: a chat's files: sending them and downloading those it hands.
 - `chat/terminal.md`: a chat's terminal.
 - `goal.md`: a goal's page.
 - `milestone.md`: a milestone on the pages.

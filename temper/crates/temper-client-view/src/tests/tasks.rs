@@ -561,8 +561,8 @@ fn tasks_draws_one_keyed_list_in_state_kind_and_number_order() {
     skein_ui_text::render(terminal.tree(), b"temper", None, &mut print);
     let text = print.text.as_slice();
     let statements = [
-        "alpha · Task 19, untitled · The executor stopped progressing · stuck · 40 s\n",
-        "zebra · Bumped · The executor stopped progressing · stuck · 47 s\n",
+        "alpha · Task 19, untitled · It stopped making progress. · stuck · 40 s\n",
+        "zebra · Bumped · It stopped making progress. · stuck · 47 s\n",
         "alpha · Other agent · running · 40 s\n",
         "alpha · First agent · writing · running · 20 s\n",
         "job · Close: settle the branch before it lands · close · running · 40 s\n",
@@ -703,6 +703,27 @@ fn initial_activity_in(w: &mut World, task: c::Task, raw: bool) -> Token {
     let out = w.deliver(watch, c::Delivery::Task(Box::new(task)));
     assert_eq!(out.len(), 1, "running task starts the committed reader, not a live run watch");
     take_read(&out, &c::Read::Activity { task: 19, before: None, thinking: true })
+}
+
+#[test]
+fn tasks_detail_uses_the_stuck_sentence_without_the_generated_account() {
+    let mut w = World::new();
+    let watch = detail_watch(&w.go(tasks_address(Some(19))));
+    let mut task = document(true);
+    let mut hold = f::needs::held(Some(c::HoldCategory::EffectFailed)).task.hold.unwrap();
+    hold.words = Some(f::needs::words(
+        "An effect failed for good at entry 34. Held since 2026-12-06T00:41Z. Release it for its executor to decide afresh.",
+    ));
+    f::task::phase(&mut task, c::ChipPhase::Held { reason: hold.reason, revision: hold.revision });
+    task.hold = Some(hold);
+    w.deliver(watch, c::Delivery::Task(Box::new(task)));
+    for view in [f::page_view(&w.root), f::browser_page_view(&w.root)] {
+        let tree = view.tree();
+        assert!(contains(tree, b"One of its steps failed and won't be retried on its own."));
+        for technical in [b"An effect failed for good".as_slice(), b"Held since", b"executor"] {
+            assert!(!contains(tree, technical));
+        }
+    }
 }
 
 #[test]

@@ -54,6 +54,8 @@ fn opened(role: bool) -> (d::Domain, Token, Option<Token>) {
         | d::Request::Dropped { .. }
         | d::Request::Screen { .. }
         | d::Request::KeepLook { .. }
+        | d::Request::Pick { .. }
+        | d::Request::Save { .. }
         | d::Request::KeepSignIn { .. }
         | d::Request::Tab { .. }
         | d::Request::Copy { .. }
@@ -430,6 +432,8 @@ fn a_linked_refusal_is_under_its_worker_not_the_add_form() {
             | d::Request::Push(_)
             | d::Request::Screen { .. }
             | d::Request::KeepLook { .. }
+            | d::Request::Pick { .. }
+            | d::Request::Save { .. }
             | d::Request::KeepSignIn { .. }
             | d::Request::Tab { .. }
             | d::Request::Copy { .. }
@@ -469,6 +473,8 @@ fn a_linked_refusal_is_under_its_worker_not_the_add_form() {
             | d::Request::Push(_)
             | d::Request::Screen { .. }
             | d::Request::KeepLook { .. }
+            | d::Request::Pick { .. }
+            | d::Request::Save { .. }
             | d::Request::KeepSignIn { .. }
             | d::Request::Tab { .. }
             | d::Request::Copy { .. }

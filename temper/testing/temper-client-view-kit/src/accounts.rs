@@ -154,6 +154,8 @@ pub fn sign_in_address(address: &[u8]) -> d::Domain {
             | d::Request::Dropped { .. }
             | d::Request::Screen { .. }
             | d::Request::KeepLook { .. }
+            | d::Request::Pick { .. }
+            | d::Request::Save { .. }
             | d::Request::KeepSignIn { .. }
             | d::Request::Tab { .. }
             | d::Request::Copy { .. }

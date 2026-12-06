@@ -35,6 +35,8 @@ mod milestone;
 mod multiple;
 pub(crate) use multiple::seeded_multiple_exits;
 
+#[path = "copies/preparation.rs"]
+mod preparation;
 #[path = "copies/watch.rs"]
 mod watch;
 #[path = "copies/ways.rs"]

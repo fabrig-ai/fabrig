@@ -21,6 +21,9 @@ pub enum Request {                                       // from the test
     Compose { page: Token, op: Token, node: Node, text: Box<[u8]> },  // an IME composition, left open
     Keys   { page: Token, op: Token, node: Node, text: Box<[u8]> },  // each character a key: a native date or time field
     Key    { page: Token, op: Token, key: Key, shift: bool },  // Enter, Escape, Tab, Backspace, arrows, select-all, a letter
+    Choose { page: Token, op: Token, files: List<Upload> },  // the page's next file chooser takes them; none: cancelled
+    Drop   { page: Token, op: Token, node: Node, files: List<Upload> },  // dropped on the node's box's centre
+    Paste  { page: Token, op: Token, node: Node, files: List<Upload> },  // pasted into the node, focused first
     Viewport { page: Token, op: Token, width: u32, height: u32 }, // Done or Refused; desktop input
     Address { page: Token, op: Token },                  // the current address, from the history
     Tabs   { page: Token, op: Token },                   // the tabs its person holds that the kit did not open
@@ -73,7 +76,17 @@ pub enum Read    { NoElement, NoAttribute, Value(Box<[u8]>) }  // Value: whole, 
 pub struct Tab   { url: Box<[u8]>, title: Box<[u8]>, opener: bool }  // opener: it can still reach the page that opened it
 pub struct Element  { node: Node, depth: u32, name: Box<[u8]> }  // depth: 0, the root element; name: its local name
 pub struct Property { name: Box<[u8]>, value: Box<[u8]> }       // as Chromium writes it
+pub struct Upload   { name: Box<[u8]>, kind: Box<[u8]>, bytes: Box<[u8]> }  // a file a person gives: name, media type, bytes
 ```
+
+- **A person's files are given, never found on disk:** each `Upload`
+  is its name, its media type, perhaps empty, and its bytes, within
+  `Limits::message` with the command that carries them. `Choose` arms
+  the page: the next file chooser the page opens takes the files, no
+  dialog shown, or is cancelled where the list is empty; `Done` once
+  armed, and a chooser the page opens with none armed is its `Trouble`.
+  `Drop` and `Paste` give them to a node at once, `Done` once the
+  page's listeners have run.
 
 - **A person is a browser context,** with its own cookies and storage.
   Two pages of one person share sign-ins and local storage, and each has

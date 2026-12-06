@@ -157,7 +157,11 @@
   it needs a decision. A hold keeps whatever the task had: its result
   while closing, its inbox, its attempt number. A failure that came from
   preparing keeps its reason on the retry notice and, past its tries, on
-  the hold, whose words say it (../engine/briefs.md, 1.1). A classified activation
+  the hold, whose words say it (../engine/briefs.md, 1.1). A required
+  workspace that cannot be prepared holds at once for `Effects`, with
+  bounded UTF-8 words in `HoldSource::Preparation`. Its hold names the
+  workspace instead of a failed effect (../engine/preparation.md, 3).
+  A classified activation
   failure may carry `End::FailedWithReason { class, reason }`: the same
   retry policy as `End::Failed(class)`, with a UTF-8 reason within
   `REASON_BYTES` (128 bytes), retained on its retry notice and its

@@ -108,6 +108,7 @@ EndedBy: ceilings encoded=7 decoded=0; at_most(3) encoded=7 decoded=0
 EndedByParty: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 EndedByProject: ceilings encoded=24 decoded=0; at_most(3) encoded=24 decoded=0
 EndedLine: ceilings encoded=4327 decoded=4480; at_most(3) encoded=63 decoded=60
+EndedWorkByProject: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
 Ending: ceilings encoded=2097188 decoded=2097152; at_most(3) encoded=53 decoded=9
 Endings: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 Escalation: ceilings encoded=524310 decoded=524288; at_most(3) encoded=115 decoded=3

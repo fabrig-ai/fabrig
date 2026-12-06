@@ -304,6 +304,7 @@ impl Life {
                 | Report::Fetch(_)
                 | Report::TabRefused
                 | Report::Copied(_)
+                | Report::File(_)
                 | Report::Push(_)
                 | Report::Screen(_)
                 | Report::Carried(..)

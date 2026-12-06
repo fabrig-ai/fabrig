@@ -21,7 +21,7 @@ Illustrative, at 100 columns, one delegate, then three, then the list:
 Worked for 45 s · 14:19
 
 ◷ Waiting on a goal: Get the after-landing test suite green · Running · 2 min    Ctrl-g shows it
-─────────────────────────────────────────────────────────── talking with triager on dev.fabrig.ai ──
+──────────────────────────────────────────────────────────────────────────── talking with triager ──
 ```
 
 ```
@@ -36,7 +36,7 @@ Waiting on                                                         Enter opens o
 Ended
   question   Does this test question look right on the…      Completed · Looks right   14:05
   milestone  Fuzz targets for skein's HTTP machines and…     Completed                 12:41
-─────────────────────────────────────────────────────────── talking with triager on dev.fabrig.ai ──
+──────────────────────────────────────────────────────────────────────────── talking with triager ──
 ❯
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · fabrig · triager                                              ↑↓ moves · Esc closes

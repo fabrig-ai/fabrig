@@ -65,7 +65,8 @@ impl Recorder {
         }
         let mut lines = Vec::new();
         match &report {
-            Report::Push(_) | Report::Screen(_) => {}
+            // File effects are outside the recording format.
+            Report::Push(_) | Report::Screen(_) | Report::File(_) => {}
             Report::Start => lines.push(Line::Start),
             Report::Copied { token, written } => lines.push(Line::Copied { token: *token, written: *written }),
             Report::Due => lines.push(Line::Due),

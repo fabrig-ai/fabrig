@@ -191,6 +191,41 @@ fn retention_keys_sort_by_stage_then_wall_time_then_number() {
 }
 
 #[test]
+fn ended_work_keys_sort_by_project_then_newest_then_task() {
+    use jig_domain_tasks::EndedWorkByProject;
+    use skein_lib::Wall;
+
+    let mut previous = keys::encode(&Key::Tasks(jig_domain_tasks::Key::Work(u64::MAX)), fixtures::KEY_LIMIT).unwrap();
+    let (mut work, mut index) = (None, None);
+    for family in &crate::STORE_FAMILIES {
+        if family.name == "jig-store-tasks" {
+            for ty in family.types {
+                match ty.number {
+                    24 => work = ty.keys.first(),
+                    25 => {
+                        assert_eq!(ty.variant, Some("ended_work_by_project"));
+                        index = ty.keys.first();
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    let index = index.expect("ended-work range registered as type 25");
+    assert_eq!(index.from, &[1, 1, 0x21]);
+    assert_eq!(work.expect("work range registered as type 24").to, index.from);
+    assert_eq!(crate::census::name(index.from, crate::Keyspaces::NONE), "tasks.ended-work-by-project");
+    for (project, at, task) in [(1, 90, 8), (1, 90, 9), (1, 80, 2), (2, 95, 1)] {
+        let key = Key::Tasks(EndedWorkByProject { project, ended_at: Wall::from_nanos(at), task }.key());
+        let bytes = keys::encode(&key, fixtures::KEY_LIMIT).unwrap();
+        assert!(bytes.starts_with(index.from));
+        assert!(previous < bytes, "project {project}, time {at}, task {task}");
+        assert_eq!(keys::decode(&bytes), Some(key));
+        previous = bytes;
+    }
+}
+
+#[test]
 fn tasks_keys_sort_as_bytes_as_they_derive() {
     let mut rng = Rng::new(0x5701_e014);
     for _ in samples() {

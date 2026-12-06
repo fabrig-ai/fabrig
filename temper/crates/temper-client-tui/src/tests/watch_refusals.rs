@@ -129,6 +129,13 @@ fn chat_refusals_leave_the_reply_box_and_draft() {
     let task = notice(nodes, b"T2: Owned.record passes its bound of 16.");
     let composer = named(nodes, Role::TextArea, b"Message").expect("reply box");
     assert!(task < composer);
+    let mut fallback = false;
+    for node in nodes {
+        if node.styles.as_slice() == [crate::look::NAME, crate::look::RULE_TITLE] {
+            fallback |= f::text(view.tree(), node).as_ref() == b"T2";
+        }
+    }
+    assert!(fallback, "the unreadable task's rule uses just its number");
     notice(&nodes[composer..], b"Goal: Owned.record passes its bound of 16.");
     assert!(!contains(nodes, chat::REQUEST));
     assert!(!contains(nodes, GOAL_PREFIX));

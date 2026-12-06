@@ -210,7 +210,13 @@ Each is a named limit in temper's stock, its figure the stock's
 The user designs both, as for the chat's other parts
 (`one-door.execution.md`, 2, *C5 to C7 follow the user's design*).
 The engine's part (10, F1) comes first, reachable through `temper ctl`
-alone. Starting points for that design:
+alone. Then the foundation alone is built (the user, 2026-12-06: "just
+build the foundation [...] the engine part and the common client part,
+that only takes care of the mechanics, no actual final user-facing
+TUI/web-UI work yet"): the chat page's state both clients share, for
+attaching, sending and downloading; skein's file picker part; and each
+host's answer to a pick and a save. Nothing is drawn in the terminal or
+the browser until the user designs it. Starting points for that design:
 
 - **The terminal:**
   - *sending:* a paste that is one existing file's path, as a terminal
@@ -300,10 +306,16 @@ Focused and fuzzy suites only while it is built.
     the decision that records it sent, a handed file is removed from
     `to-hand` only once the engine kept it, and the kept files stay
     within their bounds.
-- **F2, the terminal:** the user's design (7). Its tiers' terminal
-  story sends a file to a chat and downloads the one it hands.
-- **F3, the web:** on the chat's page, drawn plainly until the user's
-  design of the web's chat (7), with skein's file picker part.
+- **F2 and F3, the clients' foundation** (7): the chat page's state
+  both clients share, files attached, sent in pieces before the words
+  and downloaded in pieces, checked; skein's file picker part, with its
+  drop and paste; the browser's host saving a download, and the
+  terminal's host giving files from a path and writing a download.
+  Checked by the client world and the focused suites; browser stories
+  written and compiled. Nothing drawn.
+- **Later, the clients' drawing:** the terminal's and the web's parts
+  of 7, from the user's design, each with its tier's story sending a
+  file to a chat and downloading the one it hands.
 
 ## 11. Later
 

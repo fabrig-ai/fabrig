@@ -404,13 +404,6 @@ the application that needs it.
   unavailable or refused lock. Default: the browser's full-screen and
   keyboard-lock handling; host checks of reports and feature detection
   do not establish what a real key does in each browser.
-- **The file picker,** an effect's part: asked in the turn of a person's
-  act (`effects.md`, section 2), it opens the platform's picker through an
-  `<input type="file">` of its own, within the act's event, and reports
-  the file's name, type and bytes within the effect's bound; refused
-  when the person cancels, or past the bound, never cut (../README.md,
-  section 11). It waits for its first application; the example takes it
-  then (`testing.md`, 3).
 - **Parts for other effects** (a share sheet): an application's own code
   until a second application writes the same.
 - **Focus after a keyboard press to a log's end** (`patches.md`, section 1): the pointer

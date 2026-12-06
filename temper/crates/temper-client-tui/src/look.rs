@@ -24,7 +24,6 @@ pub const DOWN: Style = Style { owner: OWNER, token: 4 };
 pub const REFUSED: Style = Style { owner: OWNER, token: 5 };
 pub const NAME: Style = Style { owner: OWNER, token: 6 };
 pub const FAINT: Style = Style { owner: OWNER, token: 7 };
-pub const ADDRESS: Style = Style { owner: OWNER, token: 8 };
 pub const BYLINE: Style = Style { owner: OWNER, token: 9 };
 pub const HEAD: Style = Style { owner: OWNER, token: 10 };
 pub const SIGNAL: Style = Style { owner: OWNER, token: 11 };
@@ -94,7 +93,7 @@ pub const WAY_5: Style = Style { owner: OWNER, token: 71 };
 pub const WAY_6: Style = Style { owner: OWNER, token: 72 };
 pub const WARN: Style = Style { owner: OWNER, token: 73 };
 pub const THINKING: Style = Style { owner: OWNER, token: 74 };
-pub(crate) const THINKING_MARK: Style = Style { owner: OWNER, token: 75 };
+pub(crate) const THINKING_MARK: Style = Style { owner: OWNER, token: 8 };
 pub(crate) const POINT_INSET: Region = Region { owner: OWNER, number: 12 };
 pub const WAITS_ON: Region = Region { owner: OWNER, number: 13 };
 /// The points' inset inside `tui-sections`, in addition to the list mark and its gap.
@@ -111,7 +110,7 @@ pub const NAMES: Names<'static> = Names {
         b"tui-refused",
         b"tui-name",
         b"tui-faint",
-        b"tui-address",
+        b"tui-thinking-mark",
         b"tui-byline",
         b"tui-head",
         b"tui-signal",
@@ -178,7 +177,6 @@ pub const NAMES: Names<'static> = Names {
         b"tui-way-6",
         b"tui-warn",
         b"tui-thinking",
-        b"tui-thinking-mark",
     ],
     regions: &[
         b"tui-top",

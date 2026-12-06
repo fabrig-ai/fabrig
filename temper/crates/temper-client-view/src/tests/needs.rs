@@ -1100,8 +1100,8 @@ fn closed_rows_say_short_without_repeating_the_title() {
                     NeedKey::Task { task: 9, at: Some(TaskNeed::Proposal(proposal_number)) },
                 ),
                 (
-                    "held",
-                    "The Ready page waits for this decision.",
+                    "stuck",
+                    "It stopped making progress.",
                     "Ready page",
                     NeedKey::Task { task: 12, at: Some(TaskNeed::Held) },
                 ),
@@ -1277,8 +1277,11 @@ fn needs_arrives_as_work_rows_and_links_keep_the_list_filter() {
         );
         assert!(head.iter().any(|n| n.name.as_deref() == Some(b"oldest first")));
         assert!(f::find(view.tree(), Role::Button, b"In temper serve").is_none());
+        let list = styled_nodes(&view, look::WORK_ROWS);
+        assert_eq!(list[0].role, Role::Slot);
         let rows = closed_rows(&view);
         assert_eq!(rows.len(), 3);
+        assert!(rows.iter().all(|id| list.iter().any(|node| node.id == *id)));
         for (i, id) in rows.iter().enumerate() {
             let at = view.tree().nodes().iter().position(|n| n.id == *id).unwrap();
             let row = super::inbox::subtree(view.tree(), at);
@@ -1834,7 +1837,7 @@ fn held_person_and_funds_cards_cut_titles_before_joining_lines() {
     let mut person = person();
     person.task.title = words(&long);
     for (row, heading) in [
-        (held_row(held), Some("The Ready page waits for this decision.")),
+        (held_row(held), Some("It stopped making progress.")),
         (held_row(funds), Some("31 of 40 used.")),
         (
             (
@@ -2153,18 +2156,15 @@ fn held_parts_release_leave_held_and_missing_hold() {
         ordered(&view);
         assert_eq!(
             styled(&view, look::FLOW_Q).name.as_deref(),
-            Some(if reason.is_some() {
-                b"The Ready page waits for this decision.".as_slice()
-            } else {
-                b"This task is held."
-            })
+            Some(if reason.is_some() { b"It stopped making progress.".as_slice() } else { b"This task is stuck." })
         );
         assert!(!has(&view, b"Both halves of the store task run."));
-        assert_eq!(has(&view, b"The Ready page waits"), reason.is_some());
-        assert!(skein_lib::bytes::find(styled(&view, look::NEED_KIND).name.as_ref().unwrap(), b"held").is_some());
+        assert_eq!(has(&view, b"It stopped making progress."), reason.is_some());
+        assert!(!has(&view, b"The Ready page waits"));
+        assert!(skein_lib::bytes::find(styled(&view, look::NEED_KIND).name.as_ref().unwrap(), b"stuck").is_some());
         assert_eq!(styled(&view, look::RECOMMENDED).name.as_deref(), Some(b"Release".as_slice()));
-        assert!(f::find(view.tree(), Role::Disclosure, b"Leave held").is_some());
-        for (name, act) in [(b"Release".as_slice(), c::ActKind::Release), (b"Leave held", c::ActKind::LeaveHeld)] {
+        assert!(f::find(view.tree(), Role::Disclosure, b"Leave it").is_some());
+        for (name, act) in [(b"Release".as_slice(), c::ActKind::Release), (b"Leave it", c::ActKind::LeaveHeld)] {
             assert_eq!(press(&mut view, name), d::Action::Pages(pages::Act::Decide { object, revision, act }));
         }
         assert_eq!(
@@ -2225,9 +2225,57 @@ fn a_held_agents_card_has_no_output_link() {
 }
 
 #[test]
+fn a_need_checks_an_unknown_outcome_before_offering_to_repeat_it() {
+    let mut escalation = held(Some(c::HoldCategory::Uncertain { entry: 87 }));
+    let hold = escalation.task.hold.as_mut().unwrap();
+    hold.words = Some(words(
+        "Effect entry 87 may or may not have happened on its system: the forge lost the reply. The request was to close the branch; resolve this reason, then task release 9 --hold 3. Held since 2026-12-06T00:41Z. Look at the system, then release it, making the effect again or not.",
+    ));
+    hold.account = Some(c::Part {
+        connector: temper_client_protocol_wire::FORGE,
+        kind: c::PartKind::Hold,
+        key: c::PartKey::Number(escalation.task.chip.task),
+    });
+    let object = c::ObjectKey::Escalation(escalation.task.chip.task);
+    let revision = Some(hold.revision());
+    let uncertain = Some(c::Effect::Release(c::ReleaseEffect::Uncertain));
+    for (admission, effect, can_choose) in [
+        (c::Admission::Allowed, None, false),
+        (c::Admission::Refused(c::Refusal::NotOffered), uncertain, false),
+        (c::Admission::Allowed, uncertain, true),
+    ] {
+        let allowed = admission == c::Admission::Allowed;
+        escalation.acts = List::from_boxed(Box::new([c::Offered { act: c::ActKind::Release, admission, effect }]));
+        let root = at_first(kinds(&[held_row(escalation.clone())]));
+        let mut view = f::browser_page_view(&root);
+        let heading = b"The forge lost the reply.";
+        assert_eq!(styled(&view, look::FLOW_Q).name.as_deref(), Some(heading.as_slice()));
+        let context = f::nodes_text(card_part(&view, look::ASK_CONTEXT));
+        assert!(skein_lib::bytes::find(&context, b"It stopped at entry 87 on the forge.").is_some());
+        assert!(skein_lib::bytes::find(&context, b"The request was to close the branch").is_some());
+        assert!(
+            skein_lib::bytes::find(&context, b"Check what happened on the system before releasing this task.")
+                .is_some()
+        );
+        let repeat = b"Release lets you choose whether to repeat the step.";
+        assert_eq!(skein_lib::bytes::find(&context, repeat).is_some(), can_choose);
+        for hidden in [heading.as_slice(), b"Effect entry", b"Held since", b"task release", b"--hold"] {
+            assert!(skein_lib::bytes::find(&context, hidden).is_none(), "{hidden:?}");
+        }
+        assert_eq!(f::find(view.tree(), Role::Button, b"Release").is_some(), allowed);
+        if allowed {
+            assert_eq!(
+                press(&mut view, b"Release"),
+                d::Action::Pages(pages::Act::Decide { object, revision, act: c::ActKind::Release })
+            );
+        }
+    }
+}
+
+#[test]
 fn held_and_funds_cards_keep_the_question_words_and_acts_without_raw_hold_facts() {
     for (reason, question) in [
-        (c::HoldCategory::EffectFailed, "Forge could not release this task's resources."),
+        (c::HoldCategory::EffectFailed, "One of its steps failed and won't be retried on its own."),
         (c::HoldCategory::Budget, "31 of 40 used."),
     ] {
         let mut held = held(Some(reason));
@@ -2237,18 +2285,36 @@ fn held_and_funds_cards_keep_the_question_words_and_acts_without_raw_hold_facts(
             c::ParameterDocument::Number { name: 1, value: 2 },
             c::ParameterDocument::Number { name: 2, value: 6765 },
         ]));
-        held.task.hold.as_mut().unwrap().words = Some(words(
-            "forge could not release this task's resources; resolve this reason, then task release 6978 --hold 1; or task cancel 6978 REASON",
+        let facts = held.task.hold.as_mut().unwrap();
+        facts.words = Some(words(
+            "An effect failed for good at entry 31. Held since 2026-12-06T00:41Z. Release it for its executor to decide afresh.",
         ));
-        let root = at_first(kinds(&[held_row(held)]));
+        facts.source = Some(c::Part {
+            connector: temper_client_protocol_wire::FORGE,
+            kind: c::PartKind::Outbox,
+            key: c::PartKey::Number(31),
+        });
+        let root = kinds(&[held_row(held)]);
+        let list = f::browser_page_view(&root);
+        let row_question = if reason == c::HoldCategory::Budget { "31 of 40 used" } else { question };
+        assert_eq!(styled(&list, look::NEED_ROW_TITLE).name.as_deref(), Some(row_question.as_bytes()));
+        let root = at_first(root);
         for (view, browser) in [(f::browser_page_view(&root), true), (f::page_view(&root), false)] {
             let card = super::inbox::subtree(
                 view.tree(),
                 super::inbox::styled(view.tree(), if browser { look::NEED_BOX } else { look::CARD }),
             );
             let drawn = f::nodes_text(card);
-            for hidden in [b"Parameter 1".as_slice(), b"Parameter 2", b"task release", b"task cancel", b"Hold revision"]
-            {
+            for hidden in [
+                b"Parameter 1".as_slice(),
+                b"Parameter 2",
+                b"task release",
+                b"task cancel",
+                b"Hold revision",
+                b"Held since",
+                b"executor",
+                b"An effect failed for good",
+            ] {
                 assert!(skein_lib::bytes::find(&drawn, hidden).is_none(), "{hidden:?}");
             }
             assert!(skein_lib::bytes::find(&drawn, b"It waits on CI.").is_some());
@@ -2257,18 +2323,21 @@ fn held_and_funds_cards_keep_the_question_words_and_acts_without_raw_hold_facts(
                 .iter()
                 .position(|n| n.text.iter().any(|run| skein_lib::bytes::find(&run.text, b"It waits on CI.").is_some()))
                 .unwrap();
-            let release = card
-                .iter()
-                .position(|n| {
-                    n.role == Role::Button
-                        && n.name.as_deref() == Some(if browser { b"Release".as_slice() } else { b"Release task" })
-                })
-                .unwrap();
+            let release =
+                card.iter().position(|n| n.role == Role::Button && n.name.as_deref() == Some(b"Release")).unwrap();
             assert!(q < body && body < release);
             assert!(card.iter().any(|n| n.role == (if browser { Role::Disclosure } else { Role::Button })
-                && n.name.as_deref() == Some(b"Leave held")));
+                && n.name.as_deref() == Some(b"Leave it")));
             if browser {
                 assert_eq!(styled(&view, look::FLOW_Q).name.as_deref(), Some(question.as_bytes()));
+                assert!(skein_lib::bytes::find(&drawn, b"Asked").is_some());
+                if reason == c::HoldCategory::EffectFailed {
+                    assert!(skein_lib::bytes::find(&drawn, b"It stopped at entry 31 on the forge.").is_some());
+                    assert!(
+                        skein_lib::bytes::find(&drawn, b"Release lets the task continue and decide how to proceed.")
+                            .is_some()
+                    );
+                }
                 let from = card_part(&view, look::NEED_FACT_WIDE);
                 assert!(skein_lib::bytes::find(&f::nodes_text(from), b"Release the runner").is_some());
                 let context = super::inbox::subtree(view.tree(), super::inbox::styled(view.tree(), look::ASK_CONTEXT));
@@ -2283,7 +2352,7 @@ fn held_and_funds_cards_keep_the_question_words_and_acts_without_raw_hold_facts(
                 ));
             }
             assert_eq!(
-                skein_lib::bytes::find(&drawn, b"Insufficient activation budget.").is_some(),
+                skein_lib::bytes::find(&drawn, b"If a proposal for more budget is waiting").is_some(),
                 reason == c::HoldCategory::Budget
             );
         }
@@ -2343,7 +2412,7 @@ fn closed_held_rows_show_the_sentence_and_person_rows_only_the_from_line() {
         .collect();
     assert_eq!(rows.len(), 3);
     let held = f::nodes_text(rows[1]);
-    assert!(skein_lib::bytes::find(&held, b"The Ready page waits for this decision.").is_some());
+    assert!(skein_lib::bytes::find(&held, b"It stopped making progress.").is_some());
     assert_eq!(held.windows(b"Release the runner".len()).filter(|s| *s == b"Release the runner").count(), 1);
     assert!(!rows[2].iter().any(|n| n.styles.as_slice().contains(&look::ASK_QUESTION)));
     let person = f::nodes_text(rows[2]);
@@ -2360,11 +2429,7 @@ fn funds_use_budget_reason_plain_numbers_and_held_acts() {
         let funds = reason == c::HoldCategory::Budget;
         assert!(has(
             &view,
-            if funds {
-                b"money past a budget always waits for you"
-            } else {
-                b"a held task always waits for whoever may release it"
-            }
+            if funds { b"money past a budget always waits for you" } else { b"It can't go on until you decide." }
         ));
         assert_eq!(
             styled(&view, look::FLOW_Q).name.as_deref(),
@@ -2375,7 +2440,7 @@ fn funds_use_budget_reason_plain_numbers_and_held_acts() {
             funds
         );
         assert!(f::find(view.tree(), Role::Button, b"Release").is_some());
-        assert!(f::find(view.tree(), Role::Button, b"Leave held").is_some());
+        assert!(f::find(view.tree(), Role::Button, b"Leave it").is_some());
         assert!(!has(&view, b"$"));
         assert!(f::find(view.tree(), Role::Button, b"Add $10").is_none());
     }
@@ -2387,26 +2452,24 @@ fn a_budget_escalation_is_an_ordinary_hold_when_budgets_are_off() {
     escalation.task.spec.specification.words = words("first-run-projects\nBoth halves of the store task run.");
     let mut root = at_first(kinds(&[held_row(escalation)]));
     for (budgets, question, funds) in
-        [(c::Budgets::On, b"31 of 40 used.".as_slice(), true), (c::Budgets::Off, b"This task is held.", false)]
+        [(c::Budgets::On, b"31 of 40 used.".as_slice(), true), (c::Budgets::Off, b"This task is stuck.", false)]
     {
         f::set_fixture_budgets(&mut root, budgets);
-        for (view, release) in
-            [(f::page_view(&root), b"Release task".as_slice()), (f::browser_page_view(&root), b"Release")]
-        {
+        for view in [f::page_view(&root), f::browser_page_view(&root)] {
             assert!(has(&view, question));
             for fact in [
                 b"31 of 40 used.".as_slice(),
                 b"money past a budget always waits for you",
-                b"Insufficient activation budget.",
+                b"If a proposal for more budget is waiting",
             ] {
                 assert_eq!(has(&view, fact), funds, "{fact:?}");
             }
             assert!(!has(&view, b"The Ready page waits for this decision."));
             assert!(has(&view, b"Both halves of the store task run."));
-            assert!(f::find(view.tree(), Role::Button, release).is_some());
+            assert!(f::find(view.tree(), Role::Button, b"Release").is_some());
             assert!(
-                f::find(view.tree(), Role::Button, b"Leave held").is_some()
-                    || f::find(view.tree(), Role::Disclosure, b"Leave held").is_some()
+                f::find(view.tree(), Role::Button, b"Leave it").is_some()
+                    || f::find(view.tree(), Role::Disclosure, b"Leave it").is_some()
             );
         }
     }
@@ -2454,7 +2517,7 @@ fn mixed_kinds_keep_each_short_and_later_order() {
         (c::ObjectKey::PersonTask(12), c::Read::PersonTask { task: 12 }, c::ReadValue::PersonTask(Box::new(person))),
     ];
     let mut root = kinds(&rows);
-    let expectations = ["Accept the plan.", "first-run-projects", "31 of 40 used", "Review the plan"];
+    let expectations = ["Accept the plan.", "It stopped making progress.", "31 of 40 used", "Review the plan"];
     for (row, short) in rows.iter().zip(expectations) {
         let needs::Need::Card(card) =
             root.pages().needs().shown(root.pages().inbox().unwrap(), root.forge().approvals()).unwrap()
@@ -2479,7 +2542,7 @@ fn deciding_reasons_keep_their_value_and_confirmation_over_the_page() {
     for (row, name, act_kind, dialog) in [
         (&p, b"Reject".as_slice(), c::ActKind::Reject, Some(b"Reject this proposal?".as_slice())),
         (&p, b"Accept", c::ActKind::Accept, Some(b"Accept this proposal?".as_slice())),
-        (&h, b"Leave held", c::ActKind::LeaveHeld, None),
+        (&h, b"Leave it", c::ActKind::LeaveHeld, None),
         (&h, b"Release", c::ActKind::Release, Some(b"Release this task?".as_slice())),
     ] {
         let mut root = kinds(core::slice::from_ref(row));

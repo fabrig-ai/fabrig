@@ -243,6 +243,7 @@ fn activity(positions: &[u64], before: Option<c::Cursor>) -> Readout {
                             parts: List::with_capacity(0),
                         })])),
                     }])),
+                    kind: c::TurnKind::Ordinary,
                     used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },
                     spent: 0,
                     read_through: None,

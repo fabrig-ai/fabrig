@@ -18,7 +18,7 @@ main at 7c1e2a0.                        │ from main at 7c1e2a0 · 3 files
                                         │
                                         │
                                         │
-─────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
+──────────────────────────────────────────────────────────────── What landed… ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · vsr · the default model        pane: half · Ctrl-o widens · Esc folds
@@ -43,7 +43,7 @@ fgggggggggggggggggggggggggggggggggggggggb.......................................
 ........................................b.......................................
 ........................................b.......................................
 ........................................b.......................................
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbccccccccccccaaaaaaaaaaaaaaaaaaaaabbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbccccccccccccbbb
 eebbbbbbbbbbbbbbbbbbbbb.........................................................
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 .ddddddbbbaaabbbaaaaaaaaaaaaaaaaa........aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.

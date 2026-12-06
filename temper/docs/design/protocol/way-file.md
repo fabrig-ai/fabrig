@@ -439,7 +439,7 @@ chat start` starts, holding a copy, whose exits are the project's ways
 (4.4; `../domain/copies/README.md`). It is no way: it has no file of its
 own, no `start`, no `[reaches]` and no name a start can give.
 
-- **Its members** are an agent recipe's (3, 3.1): `executor`,
+- **Its members** are an agent recipe's (3, 3.1; its model a start's, `../domain/copies/README.md`, 6): `executor`,
   `contract`, `holds`, `conversation`, `wakes`, `budget` and `deadline`.
   `holds = ["copy"]` and `conversation = true` are required, and
   `contract` is `"report"` where written. Any other member of 3 is a

@@ -313,6 +313,7 @@ fn golden_check_with(directory: &Path, configuration: temper_playground::documen
                 ran,
                 [
                     "escalation-deciders",
+                    super::ENDED_WORK,
                     "test-ids-landing",
                     "test-ids-receipt",
                     "test-ids-tier",

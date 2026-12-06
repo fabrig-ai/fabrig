@@ -175,7 +175,7 @@ and a typed code with no tab:
   no field, since a deployment elsewhere prints no link the person
   holds (`../../../protocol/sign-in.md`, 2.3). The first line names the
   place, "Sign in this terminal to PLACE", `place(origin, false)`
-  (`chat.md`, 1, *The place*).
+  (`../directory.md`, 1, *Naming the place*).
 - **It asks** as on loopback, once each time the screen opens signed
   out (`../../sign-in.md`, 1.1, *The TUI's flow*): at its start with no
   credential kept, after a sign-out or a kept credential the engine

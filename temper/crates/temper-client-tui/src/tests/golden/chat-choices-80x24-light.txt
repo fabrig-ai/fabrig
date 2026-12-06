@@ -16,7 +16,7 @@
 
 
 
-─────────────────────────────────────── Move the cluster T2 on 127.0.0.1:8367 ──
+──────────────────────────────────────────────────────────── Move the cluster ──
 ❯
 ────────────────────────────────────────────────────────────────────────────────
 ❯ 1. Move it at once          no mixed state
@@ -41,10 +41,10 @@ c...............................................................................
 ................................................................................
 ................................................................................
 ................................................................................
-ddddddddddddddddddddddddddddddddddddddddeeeeeeeeeeeeeeeefffffffffffffffffffffddd
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddeeeeeeeeeeeeeeeeddd
 cc..............................................................................
 dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaagggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaffffffffffffffgggggggggggggggggggggggggggggggggggg
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeee..................................................
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeee..................................................
 --
@@ -53,7 +53,6 @@ b: back #EBEAE9
 c: fore #B8664E
 d: fore #B5AEA3
 e: bold
-f: fore #7A736A
-g: fore #B8664E back #EBEAE9
-h: back #EBEAE9 bold
+f: fore #B8664E back #EBEAE9
+g: back #EBEAE9 bold
 cursor 19 2

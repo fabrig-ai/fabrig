@@ -156,6 +156,12 @@ fn retention_finishes_kept_and_forgotten_records_with_a_history_drop() {
         let out = page(&mut core, &limits, &out, Box::new([Record::Tasks(tasks::Stored::Retention(row))]), None);
         let mut record = fixtures::ended_report(9, tasks::Party::Person(99));
         record.flags.retention = if whole { tasks::Retention::ForgottenOnceRead } else { tasks::Retention::Kept };
+        record.work = record.number;
+        let index = tasks::EndedWorkByProject {
+            project: record.project,
+            ended_at: record.ended_at.unwrap(),
+            task: record.number,
+        };
         let out =
             page(&mut core, &limits, &out, Box::new([Record::Tasks(tasks::Stored::Ended(Box::new(record)))]), None);
         let out = page(&mut core, &limits, &out, Box::new([]), None);
@@ -166,6 +172,7 @@ fn retention_finishes_kept_and_forgotten_records_with_a_history_drop() {
         assert!(drops_history(&last));
         assert!(erases(&last).contains(&Key::Tasks(tasks::Key::Ended(9))));
         assert_eq!(erases(&last).contains(&Key::Tasks(tasks::Key::Summary(9))), whole);
+        assert_eq!(erases(&cleanup).contains(&Key::Tasks(index.key())), whole);
         let mut summary = false;
         for request in &last {
             if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Retention(row))))) = request {
@@ -210,6 +217,7 @@ fn an_ended_task_is_erased_whole_and_its_record_last() {
     let (mut core, limits) = make_tree();
     let mut record = fixtures::ended_report(9, tasks::Party::Person(1));
     record.flags.listed = true;
+    record.work = record.number;
     let out = ended(&mut core, &limits, record.clone());
     assert_eq!(load(&out).1.scope, crate::reads::Scope::TaskRows { task: 9 });
     let values = Box::new([

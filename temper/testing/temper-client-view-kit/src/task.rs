@@ -344,6 +344,8 @@ pub fn agent_root_for(
             | Request::Dropped { .. }
             | Request::Screen { .. }
             | Request::KeepLook { .. }
+            | Request::Pick { .. }
+            | Request::Save { .. }
             | Request::KeepSignIn { .. }
             | Request::Tab { .. }
             | Request::Copy { .. }
@@ -388,6 +390,7 @@ pub fn activity(conversation: bool) -> c::ActivityPage {
             c::TurnName { attempt: RUN_ATTEMPT, number: 1 },
             c::TurnRead::Decoded(c::Turn {
                 messages,
+                kind: c::TurnKind::Ordinary,
                 used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },
                 spent: 0,
                 read_through: None,
