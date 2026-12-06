@@ -1,7 +1,6 @@
 //! Ended task summaries and their next retention stage (protocol/store/retention.md, 3–4).
 use crate::{
-    Active, Domain, Ending, Executor, ExecutorPart, Flags, Funder, Numbers, Party, Phase, Status, TaskPurpose,
-    TaskRecord, TaskResult,
+    Ending, Executor, ExecutorPart, Flags, Funder, Numbers, Party, Phase, Status, TaskPurpose, TaskRecord, TaskResult,
 };
 use alloc::boxed::Box;
 use jig_domain_contract::parts::OrdinaryDelegates;
@@ -196,7 +195,9 @@ impl TaskSummary {
     }
 }
 impl SummaryEndings {
-    fn ordinary_delegates(self) -> OrdinaryDelegates {
+    /// The ordinary-delegate tally before any live delegates are counted.
+    #[must_use]
+    pub fn ordinary_delegates(self) -> OrdinaryDelegates {
         OrdinaryDelegates { done: self.done, total: self.done.saturating_add(self.failed), ..OrdinaryDelegates::ZERO }
     }
 }
@@ -211,33 +212,6 @@ impl TaskRecord {
             Status::Cancelled => return,
         }
         self.ordinary_endings = Some(endings);
-    }
-}
-
-impl Domain {
-    /// Direct ordinary delegates of a live or retained task, excluding cancelled ones.
-    #[must_use]
-    pub fn ordinary_delegates(&self, row: &TaskRecord) -> OrdinaryDelegates {
-        let mut counts = row.ordinary_ended_delegates().ordinary_delegates();
-        for &number in &row.delegates {
-            let Some(child) = self.task(number) else { continue };
-            if child.is_closer() {
-                continue;
-            }
-            let count = match child.phase {
-                Phase::Active(Active::Due | Active::Preparing | Active::Claimed { .. } | Active::Running { .. }) => {
-                    &mut counts.running
-                }
-                Phase::Waiting
-                | Phase::Held { .. }
-                | Phase::Closing(_)
-                | Phase::Active(Active::Idle | Active::BackingOff { .. }) => &mut counts.waiting,
-                Phase::Ended(_) => continue,
-            };
-            *count = count.saturating_add(1);
-            counts.total = counts.total.saturating_add(1);
-        }
-        counts
     }
 }
 

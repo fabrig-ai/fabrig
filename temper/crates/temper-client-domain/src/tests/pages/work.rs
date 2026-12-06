@@ -658,6 +658,7 @@ impl Fixture {
             project: f::PROJECT,
             landing: b"main".as_slice().into(),
             queues: list(&[w::ChangesQueue {
+                batch: List::with_capacity(0),
                 waiting: 0,
                 home: false,
                 way: w::Way::Queue,
@@ -1220,8 +1221,10 @@ fn piece(task: u64, parent: Option<u64>) -> c::TaskLine {
         row.requester = c::Requester::Task(parent);
         row.work = parent;
     }
-    row.delegates_total = 7; // Three live, two done, two failed.
-    row.delegates_done = 2;
+    // Three ordinary delegates live, two done, two failed; a closer also ran.
+    row.ordinary_delegates = c::OrdinaryDelegates { total: 7, done: 2, running: 3, waiting: 0 };
+    row.delegates_total = 8;
+    row.delegates_done = 3;
     row.chip.details.details.live_delegates = 3;
     row
 }
@@ -1260,7 +1263,8 @@ fn expansion_at(address: Address) -> Fixture {
     f.up(Up::WatchEnded { watch: f.needs, end: c::WatchEnd::NotAllowed });
     f.offer_ways(f::PROJECT);
     let mut milestone = piece(OPEN_MILESTONE, None);
-    milestone.delegates_total = 9;
+    milestone.ordinary_delegates = c::OrdinaryDelegates { total: 9, done: 2, running: 2, waiting: 3 };
+    milestone.delegates_total = 10;
     milestone.chip.details.details.live_delegates = 5;
     milestone.parts = list(&[row_part(
         w::WorkPart {
@@ -1269,7 +1273,7 @@ fn expansion_at(address: Address) -> Fixture {
             reds_owed: 0,
             closing: w::GoalClosing::None,
             live_tasks: None,
-            waiting_tasks: 3,
+            waiting_tasks: 1, // The ordinary tally, not the retained part, decides the split.
         }
         .encode(&w::CEILINGS)
         .unwrap(),
@@ -1279,6 +1283,42 @@ fn expansion_at(address: Address) -> Fixture {
         &[milestone, piece(OPEN_GOAL, None), piece(OTHER_GOAL, None), piece(NESTED_GOAL, Some(OPEN_MILESTONE))],
     );
     f
+}
+
+#[test]
+fn a_moving_change_root_uses_its_change_part_until_the_row_goes_away() {
+    use work::Doing::{Building, InReview, Repairing, Resolving, Running};
+
+    let mut f = expansion_at(Address::WorkOverview { project: f::PROJECT });
+    let roots = f.roots.unwrap();
+    let mut change = piece(OPEN_GOAL, None);
+    change.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+    for (step, expected) in [
+        (None, Running),
+        (Some(w::ChangeStep::Repairing), Repairing),
+        (Some(w::ChangeStep::Resolving), Resolving),
+        (Some(w::ChangeStep::Reviewing), InReview),
+        (Some(w::ChangeStep::Building), Building),
+    ] {
+        let part = w::ChangePart { recipe: None, attention: None, step, goal_branch_landing: None };
+        change.parts = list(&[c::RowPart::Nothing, row_part(part.encode(&w::CEILINGS).unwrap())]);
+        f.live(roots, core::slice::from_ref(&change));
+        assert_eq!(change_root_doing(&f), Some(expected));
+    }
+
+    change.parts = list(&[c::RowPart::Nothing, c::RowPart::Unknown]);
+    f.live(roots, core::slice::from_ref(&change));
+    assert_eq!(change_root_doing(&f), Some(Building));
+    f.live(roots, &[]);
+    f.live(roots, &[change]);
+    assert_eq!(change_root_doing(&f), Some(Running));
+}
+
+fn change_root_doing(f: &Fixture) -> Option<work::Doing> {
+    let flight = work::flight(&f.root, f::PROJECT).unwrap();
+    let [piece] = flight.pieces.as_slice() else { panic!("one change root") };
+    assert_eq!(piece.state, work::WorkState::Moving);
+    piece.doing
 }
 
 fn toggle(fixture: &mut Fixture, project: u32, task: u64) -> List<Down> {
@@ -1344,13 +1384,20 @@ fn task(parent: u64, number: u64, state: work::DirectTaskState, clock_goal: Opti
     row.chip.phase = match state {
         State::Landed | State::Done => c::Phase::Done,
         State::Closed => c::Phase::Failed,
-        State::Running => c::Phase::Running,
-        State::Waiting => c::Phase::Waiting,
+        State::Live(state) => {
+            if state.waits() {
+                c::Phase::Waiting
+            } else {
+                c::Phase::Running
+            }
+        }
     };
     row.chip.details.phase = match state {
         State::Landed | State::Done | State::Closed => c::ChipPhase::Ended,
-        State::Running => c::ChipPhase::Active(c::RunStage::Running { attempt: 1 }),
-        State::Waiting => c::ChipPhase::Waiting { dependencies: List::uncapped(), more: false, holds: false },
+        State::Live(_) if row.chip.phase == c::Phase::Waiting => {
+            c::ChipPhase::Waiting { dependencies: List::uncapped(), more: false, holds: false }
+        }
+        State::Live(_) => c::ChipPhase::Active(c::RunStage::Running { attempt: 1 }),
     };
     row.chip.details.details.ending = match state {
         State::Landed => Some(c::ChipEnding::Done(c::ResultValue::Change {
@@ -1360,7 +1407,7 @@ fn task(parent: u64, number: u64, state: work::DirectTaskState, clock_goal: Opti
         })),
         State::Done => Some(c::ChipEnding::Done(c::ResultValue::Words(words))),
         State::Closed => Some(c::ChipEnding::Failed(words)),
-        State::Running | State::Waiting => None,
+        State::Live(_) => None,
     };
     if row.chip.details.details.ending.is_some() {
         row.ended_at = Some(FINISHED);
@@ -1369,6 +1416,7 @@ fn task(parent: u64, number: u64, state: work::DirectTaskState, clock_goal: Opti
     let change = w::ChangePart {
         recipe: None,
         attention: None,
+        step: None,
         goal_branch_landing: match clock_goal {
             Some(goal) => Some(w::GoalBranchLanding { goal, at: OBSERVED.as_nanos() }),
             None => None,
@@ -1396,7 +1444,7 @@ fn delegate_page(ended_mark: u64, rows: &[c::TaskLine]) -> c::ReadValue {
 
 fn shown_tasks(fixture: &Fixture, task: u64) -> List<(u64, work::DirectTaskState, Option<Wall>)> {
     let tasks = fixture.root.pages().work_direct_tasks(task).expect("goal open");
-    let rows = tasks.rows(fixture.root.client());
+    let rows = tasks.rows(&fixture.root);
     let mut summary = List::with_capacity(rows.len());
     for row in &rows {
         summary.push((row.task, row.state, row.landed_at)).unwrap();
@@ -1406,7 +1454,9 @@ fn shown_tasks(fixture: &Fixture, task: u64) -> List<(u64, work::DirectTaskState
 
 #[test]
 fn dashboard_delegates_open_independently_and_merge_by_number() {
-    use work::DirectTaskState::{Closed, Done, Landed, Running, Waiting};
+    use work::DirectTaskState::{Closed, Done, Landed, Live};
+    let running = Live(work::RowState::Live(work::Doing::Running));
+    let waiting = Live(work::RowState::Waiting);
     let mut f = dashboard();
     open_goal(&mut f, OPEN_MILESTONE);
     assert!(f.root.pages().work_row_open(OPEN_MILESTONE));
@@ -1424,8 +1474,12 @@ fn dashboard_delegates_open_independently_and_merge_by_number() {
     let named = |task_number, state, jig: Option<Box<[u8]>>| {
         let mut row = task(OPEN_GOAL, task_number, state, None);
         row.recipe = jig;
-        let change =
-            w::ChangePart { recipe: Some(b"qualify".as_slice().into()), attention: None, goal_branch_landing: None };
+        let change = w::ChangePart {
+            recipe: Some(b"qualify".as_slice().into()),
+            attention: None,
+            goal_branch_landing: None,
+            step: None,
+        };
         row.parts = list(&[row_part(change.encode(&w::CEILINGS).unwrap())]);
         row
     };
@@ -1439,21 +1493,21 @@ fn dashboard_delegates_open_independently_and_merge_by_number() {
     ];
     f.answer(a_read, delegate_page(0, &ended));
     let live = [
-        task(OPEN_GOAL, WAITING_TASK, Waiting, None),
-        task(RUNNING_TASK, GRANDCHILD, Running, None),
-        task(OPEN_GOAL, RUNNING_TASK, Running, None),
+        task(OPEN_GOAL, WAITING_TASK, waiting, None),
+        task(RUNNING_TASK, GRANDCHILD, running, None),
+        task(OPEN_GOAL, RUNNING_TASK, running, None),
     ];
     f.live(a, &live);
     let expected = [
         (LANDED_TASK, Landed, Some(OBSERVED)),
-        (RUNNING_TASK, Running, None),
+        (RUNNING_TASK, running, None),
         (DONE_TASK, Done, None),
-        (WAITING_TASK, Waiting, None),
+        (WAITING_TASK, waiting, None),
         (CLOSED_TASK, Closed, None),
         (OLD_TASK, Landed, None),
     ];
     assert_eq!(shown_tasks(&f, OPEN_GOAL).as_slice(), &expected);
-    let rows = f.root.pages().work_direct_tasks(OPEN_GOAL).unwrap().rows(f.root.client());
+    let rows = f.root.pages().work_direct_tasks(OPEN_GOAL).unwrap().rows(&f.root);
     for row in &rows {
         let expected = match row.task {
             CLOSED_TASK => Some(b"declared".as_slice()),
@@ -1606,9 +1660,7 @@ fn folded_work_uses_whole_direct_progress_without_reads() {
     assert_eq!(progress(&f, OPEN_GOAL), Some(work::Progress { total: 7, done: 2, live: 3, waiting: 0 }));
     assert_eq!(progress(&f, OPEN_MILESTONE), Some(work::Progress { total: 9, done: 2, live: 2, waiting: 3 }));
     let mut no_children = piece(OPEN_GOAL, None);
-    no_children.delegates_total = 0;
-    no_children.delegates_done = 0;
-    no_children.chip.details.details.live_delegates = 0;
+    no_children.ordinary_delegates = c::OrdinaryDelegates::ZERO;
     f.live(f.roots.unwrap(), &[no_children]);
     assert_eq!(progress(&f, OPEN_GOAL), None);
     assert_eq!(wire_requests(&f.out).as_slice(), &[]);
@@ -1715,6 +1767,8 @@ fn ask_more(fixture: &mut Fixture, project: u32) -> Queue<Request> {
 
 #[test]
 fn only_work_opens_the_bare_ended_work_roots_query() {
+    use temper_client_domain_forge::parts::asks;
+
     for (address, reads) in [(Address::Home { project: f::PROJECT }, 0), (history_address(), 1)] {
         let fixture = Fixture::at(false, address);
         assert_eq!(history_reads(&fixture.out).len(), reads);
@@ -1737,7 +1791,7 @@ fn only_work_opens_the_bare_ended_work_roots_query() {
                 }
             }
         }
-        assert_eq!(roots, Some((Some(f::PROJECT), list(&[temper_client_domain_forge::parts::asks(wire::WORK_PART)]))));
+        assert_eq!(roots, Some((Some(f::PROJECT), list(&[asks(wire::WORK_PART), asks(wire::CHANGE_PART)]))));
         assert_eq!(needs, Some(fixture.needs));
         assert_eq!(changes, crate::forge::changes::watch(f::PROJECT, &work_limits().forge));
         if reads > 0 {

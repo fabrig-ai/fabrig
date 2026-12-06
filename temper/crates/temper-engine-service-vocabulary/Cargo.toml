@@ -41,6 +41,7 @@ smith-transcript.workspace = true
 temper-box-machine.workspace = true
 temper-client-protocol-wire.workspace = true
 temper-engine-domain.workspace = true
+temper-engine-domain-boundary.workspace = true
 temper-engine-domain-forge.workspace = true
 temper-engine-domain-forge-change.workspace = true
 temper-engine-domain-forge-issues.workspace = true

@@ -487,7 +487,7 @@ record Forge { number: u16 kind: ForgeKind mode: ForgeMode state: ForgeState pla
 record ForgeNumber { last: u16 }
 enum ResetStep { project, forge, account }
 record Resetting { step: ResetStep }
-enum PlaygroundState { starting, running, resetting: Resetting }
+enum PlaygroundState { starting, running, resetting: Resetting, laid }
 record Playground { state: PlaygroundState forge: u16 project: option u32 account: option u32 }
 # Family 20: the forge's kinds (temper/docs/design/protocol/store.md, 2).
 enum PatternLast { exact: Segment, open: Segment }

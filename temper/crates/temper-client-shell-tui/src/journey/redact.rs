@@ -84,6 +84,7 @@ pub fn fields_mut(line: &mut Line) -> Vec<(&mut Box<[u8]>, Framing)> {
                 | Key::PageDown
                 | Key::Escape
                 | Key::Control(_)
+                | Key::ControlUnderscore
                 | Key::Alt(_) => Vec::new(),
             };
             fields.extend(event.iter_mut().map(|bytes| (bytes, Text)));

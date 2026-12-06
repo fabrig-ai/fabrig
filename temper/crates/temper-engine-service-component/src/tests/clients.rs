@@ -75,22 +75,24 @@ fn with_secrets(local_secret: Option<skein_lib::Secret>) -> crate::Service {
 }
 
 fn before_start_with_secrets(local_secret: Option<skein_lib::Secret>) -> crate::Service {
+    let seeds = crate::settings::Seeds { link_secret: Some(given_secret()), local_secret, ..super::fixtures::seeds() };
+    before_start_with_client_seeds(&seeds)
+}
+
+fn before_start_with_client_seeds(seeds: &crate::settings::Seeds) -> crate::Service {
     let mut service = super::fixtures::started();
     let settings = super::fixtures::engine();
-    let mut seeds = super::fixtures::seeds();
-    seeds.link_secret = Some(given_secret());
-    seeds.local_secret = local_secret;
     *service.engine.as_mut().expect("engine").clients = crate::clients::Clients::new(
         &jig_protocol_config::Directories::working(),
         &settings.jig,
         &settings.clients,
-        &seeds,
+        seeds,
         &settings.limits,
         None,
         None,
         &[],
     )
-    .expect("clients with a given secret");
+    .expect("clients with the startup seeds");
     service
 }
 
@@ -117,6 +119,16 @@ fn local_link(service: &mut crate::Service) -> Box<[u8]> {
 fn link_route(link: &[u8]) -> &[u8] {
     let query = skein_lib::bytes::find(link, b"?").expect("link query");
     link.get(..query).expect("link route")
+}
+
+#[test]
+fn absent_first_link_seeds_start_clients_without_printed_link() {
+    let seeds = crate::settings::Seeds { first_link: kit::FirstLink::Absent, ..super::fixtures::seeds() };
+    let mut service = before_start_with_client_seeds(&seeds);
+    super::fixtures::restart(&mut service);
+
+    assert!(service.local_links().pop().is_some(), "local sign-in remains enabled");
+    assert!(service.links().is_empty(), "startup emits no printed link");
 }
 
 #[test]

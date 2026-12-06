@@ -1,5 +1,58 @@
 use super::*;
 
+fn edit(host: &mut Host, key: Key) {
+    host.frame();
+    empty(&host.report(Report::Key(key)));
+}
+
+#[test]
+fn undo_restores_each_edit_and_its_caret_without_changing_yank() {
+    let mut host = left_off_host();
+    typed(&mut host, "aλb".as_bytes());
+    edit(&mut host, Key::End);
+    edit(&mut host, Key::Left);
+    assert_eq!(host.focus.caret, 3);
+    edit(&mut host, Key::Control(b'w'));
+    assert_eq!(host.words(), b"b");
+    edit(&mut host, Key::Char('x'));
+    edit(&mut host, Key::End);
+
+    host.frame();
+    assert_eq!(host.event_of(&Key::ControlUnderscore), Some(Event::Typed { value: b"b".as_slice().into() }));
+    assert_eq!(host.words(), b"xb");
+    assert_eq!(host.focus.caret, 2);
+    edit(&mut host, Key::ControlUnderscore);
+    assert_eq!(host.words(), b"b");
+    assert_eq!(host.focus.caret, 0);
+    edit(&mut host, Key::ControlUnderscore);
+    assert_eq!(host.words(), "aλb".as_bytes());
+    assert_eq!(host.focus.caret, 3);
+
+    edit(&mut host, Key::Home);
+    assert_eq!(host.event_of(&Key::ControlUnderscore), None);
+    edit(&mut host, Key::ControlUnderscore);
+    assert_eq!(host.words(), "aλb".as_bytes());
+    assert_eq!(host.focus.caret, 0);
+    edit(&mut host, Key::Control(b'y'));
+    assert_eq!(host.words(), "aλaλb".as_bytes());
+}
+
+#[test]
+fn undo_does_not_leave_the_list_or_edit_its_draft() {
+    let mut host = left_off_host();
+    edit(&mut host, Key::Char('x'));
+    edit(&mut host, Key::Down);
+    assert_eq!(host.state().picked(), Some((Row::Chat { task: NEWEST }, true)));
+    assert_eq!(host.event_of(&Key::ControlUnderscore), None);
+    edit(&mut host, Key::ControlUnderscore);
+    assert_eq!(host.state().picked(), Some((Row::Chat { task: NEWEST }, true)));
+    assert_eq!(host.words(), b"x");
+
+    edit(&mut host, Key::Escape);
+    edit(&mut host, Key::ControlUnderscore);
+    assert_eq!(host.words(), b"");
+}
+
 #[test]
 fn shell_edits_still_act_at_the_end_of_the_box_after_leaving_the_list() {
     let mut host = left_off_host();

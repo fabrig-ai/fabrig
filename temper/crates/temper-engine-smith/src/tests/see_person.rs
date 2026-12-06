@@ -705,6 +705,7 @@ fn changes() -> Box<temper_engine_domain_forge::Document> {
         landed_more: 0,
         queues: Box::new([
             f::ChangesQueue {
+                batch: Box::new([]),
                 waiting: 0,
                 home: false,
                 way: temper_engine_domain_forge_change::Way::Queue,
@@ -734,6 +735,7 @@ fn changes() -> Box<temper_engine_domain_forge::Document> {
                 ]),
             },
             f::ChangesQueue {
+                batch: Box::new([]),
                 waiting: 0,
                 home: false,
                 way: temper_engine_domain_forge_change::Way::Queue,

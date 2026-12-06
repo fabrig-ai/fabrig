@@ -375,6 +375,7 @@ pub(super) fn work(
 struct Saved {
     landing: Option<forge::GoalBranchLanding>,
     fact: Option<ChangeFact>,
+    step: Option<w::ChangeStep>,
     close: Option<CloseMark>,
     project: u32,
     goal: Option<u64>,
@@ -404,10 +405,12 @@ impl Marks {
 fn saved(
     forge: &forge::Domain,
     row: &forge::ChangeRow,
-    fact: Option<ChangeFact>,
+    change: &change::Change,
     close: Option<CloseMark>,
 ) -> Option<Saved> {
-    if fact.is_none() && close.is_none() && row.goal_branch_landing.is_none() {
+    let fact = encode::fact(change);
+    let step = encode::display_step(&change.state);
+    if fact.is_none() && step.is_none() && close.is_none() && row.goal_branch_landing.is_none() {
         return None;
     }
     let task = row.task;
@@ -423,6 +426,7 @@ fn saved(
     Some(Saved {
         landing: row.goal_branch_landing,
         fact,
+        step,
         close,
         project,
         goal: row.goal,
@@ -451,9 +455,7 @@ fn close_mark(
 pub fn restored(memory: &mut Memory, forge: &forge::Domain) {
     let mut marks = Marks::new();
     for (task, row) in forge.changes() {
-        if let Some(kept) =
-            saved(forge, row, encode::fact(&row.change), close_mark(&row.change, row.close_at, row.close_refresh))
-        {
+        if let Some(kept) = saved(forge, row, &row.change, close_mark(&row.change, row.close_at, row.close_refresh)) {
             marks.saved.insert(*task, kept).expect("retained change attention");
         }
     }
@@ -468,9 +470,7 @@ pub fn change_saved(
     hot: &forge::ChangeHot,
 ) -> Option<List<u64>> {
     let next = match forge.change(hot.task) {
-        Some(row) => {
-            saved(forge, row, encode::fact(&hot.change), close_mark(&hot.change, hot.close_at, hot.close_refresh))
-        }
+        Some(row) => saved(forge, row, &hot.change, close_mark(&hot.change, hot.close_at, hot.close_refresh)),
         None => None,
     };
     changed(&mut memory.attention, forge.procedure_context(hot.task), depth, hot.task, next)

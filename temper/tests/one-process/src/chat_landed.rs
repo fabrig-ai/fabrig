@@ -359,14 +359,16 @@ pub fn run() {
     machine::lay_handover(&mut disk, b"/setup/forgejo-admin.token", &token);
     let root = disk.reopen_root(2);
     let machine = Machine::new(disk);
-    let parameters = programs::Parameters {
-        deployment: document.into(),
+    let parameters = programs::Parameters::new(
+        document.into(),
         seed,
-        links: Links::Keep,
-        forge: transport.clone(),
-        route: Some(forge::git_limits().git()),
-        disk: machine.0.clone(),
-    };
+        Links::Keep,
+        transport.clone(),
+        Some(forge::git_limits().git()),
+        machine.0.clone(),
+        None,
+        false,
+    );
     let outcome = programs::with(parameters, || {
         let mut world = skein_world::World::new_controlled(
             seed,

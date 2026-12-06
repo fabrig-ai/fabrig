@@ -281,7 +281,9 @@ does for the client:
   (`../protocol/setup/playground.md`): none with no row, and otherwise its
   forge, its project once made, its model's LLM provider, its
   repository's owner and name, its state, starting, running or
-  resetting, and its `llm.asked` cues in order.
+  resetting, a row laid and not yet opened read as starting
+  (`../protocol/setup/playground-laying.md`, 4), and its `llm.asked`
+  cues in order.
 - **The playground's start and reset, answered**
   (`../protocol/setup/playground.md`): the root admits `StartPlayground` and
   `EndPlayground` by key, of the deployment's scope, as `SetUp`; the

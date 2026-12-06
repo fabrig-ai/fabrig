@@ -17,7 +17,7 @@ A goal turns a request or a draft into landed work, its own way: task by task, p
 Choose the provider.
 [11] Refresh token handling · 2 / 4 · running
 Two tasks landed; the rest runs.
-[12] Write release notes · planning
+[12] Write release notes · running
 Planning from the draft.
 [13] Keyboard navigation · 3 / 3 · landed 01:12
 The keyboard pass landed.

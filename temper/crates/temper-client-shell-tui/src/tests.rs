@@ -1899,7 +1899,7 @@ fn deliver_work_documents(host: &mut Host, duties: &Duties, project: u32) {
     back::family(host, back::family_watch(duties, &changes), wire::changes_panel(&empty_changes(project)));
 }
 
-fn deliver_milestone(host: &mut Host, watch: u64, project: u32) {
+fn milestone_row(project: u32) -> w::TaskLine {
     use f::Record as _;
     use temper_client_protocol_wire::{self as wire, v1 as f};
     let mut row = records::task_line_record_with_chip(chat_chip(NEWEST, MILESTONE_TITLE));
@@ -1922,26 +1922,92 @@ fn deliver_milestone(host: &mut Host, watch: u64, project: u32) {
         waiting_tasks: 0,
         source_chat: Some(b"Plan a walk through the playground".as_slice().into()),
     };
-    row.parts = List::from_boxed(Box::new([w::RowPart::Value(w::Owned {
-        owner: w::Owner::Family(w::Family { number: wire::FORGE }),
-        version: wire::CLIENT_VERSION,
-        record: part.encode(&f::CEILINGS).unwrap(),
-    })]));
-    let tasks = w::Tasks { rows: pieces(&[row.encode(&w::CEILINGS).unwrap()]), ..back::empty_tasks() };
+    row.parts = List::from_boxed(Box::new([
+        w::RowPart::Value(w::Owned {
+            owner: w::Owner::Family(w::Family { number: wire::FORGE }),
+            version: wire::CLIENT_VERSION,
+            record: part.encode(&f::CEILINGS).unwrap(),
+        }),
+        w::RowPart::Nothing, // The work-roots watch also asks for ChangePart.
+    ]));
+    row
+}
+
+fn deliver_work_rows(host: &mut Host, watch: u64, rows: &[w::TaskLine]) {
+    let encoded: Vec<_> = rows.iter().map(|row| row.encode(&w::CEILINGS).unwrap()).collect();
+    let tasks = w::Tasks { rows: pieces(&encoded), ..back::empty_tasks() };
     let arrived = delivery(host, watch, &w::DeliveryValue::Tasks(tasks));
     admit(host, arrived);
 }
 
-fn milestone_host() -> Host {
-    const PROJECT: u32 = 3;
+fn deliver_milestone(host: &mut Host, watch: u64, project: u32) {
+    deliver_work_rows(host, watch, &[milestone_row(project)]);
+}
+
+fn status_with_work_open(project: u32) -> (Host, u64) {
     let (mut host, _, _, _) = back::answered_home();
     host.report(Report::Key(Key::BackTab));
     let opened = host.report(Report::Key(Key::BackTab));
     let duties = admit(&mut host, opened);
     deliver_brief(&mut host, &duties);
-    deliver_work_documents(&mut host, &duties, PROJECT);
-    deliver_milestone(&mut host, work_watch(&duties, PROJECT).expect("the Status tab's work roots"), PROJECT);
+    deliver_work_documents(&mut host, &duties, project);
+    (host, work_watch(&duties, project).expect("the Status tab's work roots"))
+}
+
+fn milestone_host() -> Host {
+    const PROJECT: u32 = 3;
+    let (mut host, roots) = status_with_work_open(PROJECT);
+    deliver_milestone(&mut host, roots, PROJECT);
     host
+}
+
+fn work_change_chip(task: u64, title: &[u8]) -> w::Chip {
+    let w::Fact::Chip(mut root) = records::chip_root_fact() else { panic!("a chip root") };
+    let connector = temper_client_protocol_wire::FORGE;
+    root.value.task = task;
+    root.value.title = records::wire_text(title);
+    root.value.executor = w::ChipExecutor::Procedure(w::ChipExecutorProcedure { connector, kind: 2 });
+    root.value.phase = w::Phase::Idle;
+    let phase = w::ChipPhase::Active(w::ChipPhaseActive { value: w::RunStage::Idle });
+    let mut details = records::wire_owner_chip_details_row();
+    details.value.executor = w::Executor::Procedure(w::ExecutorProcedure { connector, code: 2 });
+    records::chip_from_rows(&[
+        w::Fact::Chip(root),
+        w::Fact::ChipPhase(w::ChipPhaseRow { parent: Some(0), value: w::ChipPhaseOwnerFields { phase, details: 2 } }),
+        w::Fact::ChipDetails(Box::new(details)),
+    ])
+}
+
+#[test]
+fn launchpad_work_counts_ordinary_parts_but_never_change_jobs() {
+    const PROJECT: u32 = 3;
+    const CHANGE: u64 = 10;
+    const TITLE: &[u8] = b"Fix coverage";
+    const WORK_PARTS: u32 = 4; // Three finished ordinary delegates and one still running.
+    const DONE: u32 = 3;
+    const CLOSERS: u32 = 1;
+    const WRITERS: u32 = 1;
+    let (mut host, roots) = status_with_work_open(PROJECT);
+    let mut milestone = milestone_row(PROJECT);
+    let mut change = milestone.clone();
+    milestone.delegates_total = WORK_PARTS + CLOSERS;
+    milestone.delegates_done = DONE + CLOSERS;
+    milestone.ordinary_delegates = Some(w::OrdinaryDelegates { done: DONE, running: 1, waiting: 0, total: WORK_PARTS });
+    change.chip = work_change_chip(CHANGE, TITLE);
+    change.work = CHANGE;
+    change.recipes.as_mut().unwrap().name = b"change".as_slice().into();
+    change.delegates_total = WRITERS;
+    change.delegates_done = 0;
+    change.ordinary_delegates = Some(w::OrdinaryDelegates { done: 0, running: WRITERS, waiting: 0, total: WRITERS });
+    deliver_work_rows(&mut host, roots, &[milestone, change]);
+
+    let page = text(&mut host);
+    let work = page.split_once(WORK_HEADING).expect("Your work in flight is shown").1;
+    let milestone = work.lines().find(|line| line.trim_start().starts_with("milestone")).expect("milestone row");
+    let change = work.lines().find(|line| line.trim_start().starts_with("change")).expect("change row");
+    assert!(milestone.contains("3 of 4"), "{milestone}");
+    assert!(change.contains("running"), "{change}");
+    assert!(!change.contains(" of "), "{change}");
 }
 
 #[test]

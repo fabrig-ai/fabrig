@@ -7,7 +7,7 @@ use crate::{
 };
 use alloc::{format, vec::Vec};
 use core::fmt::{self, Debug};
-use skein_io::kernel::{Fd, Submit};
+use skein_io::kernel::{Exit, Fd, Submit};
 use skein_lib::{Queue, Time};
 use skein_sim::{Config, Faults, Handle, Pid, Sim};
 use skein_sim_world::Turns;
@@ -86,6 +86,11 @@ impl<P: Host, R: Referee<P>, M: Machine> World<P, R, M> {
     /// root paths (testing/simulator.md, 3.3).
     pub fn spawn_restartable(&mut self, roots: Vec<StartupRoot>, make: fn(&Inherited) -> P) -> usize {
         self.inner.spawn_restartable(roots, make)
+    }
+
+    /// Start a restartable root again on the same machine after a planned exit.
+    pub fn restart_on_exit(&mut self, host: usize, exit: Exit) {
+        self.inner.restart_on_exit(host, exit);
     }
 
     /// Cuts `host` once before its zero-based `before`th submission.

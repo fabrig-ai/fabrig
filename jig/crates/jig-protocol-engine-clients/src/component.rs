@@ -1,6 +1,6 @@
 //! Calls, exchanges, and durable sign-in sequencing (protocol/client/sign-in.md).
 use crate::{
-    Event, Kept, Limits, Request, SecretOwner, SecretsAnswer, SecretsRequest, Settings,
+    Event, FirstLink, Kept, Limits, Request, SecretOwner, SecretsAnswer, SecretsRequest, Settings,
     exchange::Exchange,
     routes::{self, Route},
     sign_in::{self, Link, LinkKind, Past, Pending, Reservation, Slot, Waiting, Which},
@@ -86,7 +86,7 @@ impl Component {
             return Err(Unusable::Limits);
         }
         if let Some(secret) = &given
-            && secret.expose().len() != crate::LINK_SECRET_BYTES
+            && (settings.first_link == FirstLink::Absent || secret.expose().len() != crate::LINK_SECRET_BYTES)
         {
             return Err(Unusable::LinkSecret);
         }
@@ -153,7 +153,7 @@ impl Component {
             && value.settings.link.is_some()
         {
             value.printed.live = Some(Link { secret, until: env.now.saturating_add(env.limits.link_span) });
-        } else {
+        } else if value.settings.first_link == FirstLink::Drawn {
             value.fresh_link(Which::Printed, env, out);
         }
         if let Some(secret) = local_given
@@ -277,6 +277,7 @@ impl Component {
             Event::Secrets(SecretsAnswer::Kept { owner: SecretOwner::PublicNames }) => self.public_kept(),
             Event::Secrets(answer) => self.secrets(env, answer, out),
             Event::Public { reply, answer } => self.public_answer(env, reply.into_token(), answer, out),
+            Event::Application(crate::FromApplication::Drained) => self.application_drained(),
             Event::Application(crate::FromApplication::Undecodable { to }) => {
                 let exchange = to.into_token();
                 self.pending.exchanges.remove(&exchange);

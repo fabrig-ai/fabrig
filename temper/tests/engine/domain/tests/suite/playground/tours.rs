@@ -19,7 +19,7 @@ const DEPLOYMENT: family::Deployment =
 
 fn fixture() -> Demo {
     let source = temper_fake::whiteboard::load().expect("Whiteboard story");
-    let mut demo = demo(Story { prelude: Box::new([]), arrival: Arrival::default(), ..source.story().clone() });
+    let mut demo = demo(source.story().clone());
     demo.cues = Box::new([b"the tourless fixture's cue".as_slice().into()]);
     demo
 }
@@ -323,7 +323,7 @@ fn a_tour_reaches_only_on_its_persons_first_successful_matching_chat() {
     let demo = fixture();
     let (mut d, sign_in) = history::history_driver(&demo);
     let (owner, repository, _) = demo.story.repository();
-    d.forge = Some(ForgeStand::with(&[(owner, repository, 2), (b"org", b"repo", 3)]));
+    d.forge = Some(ForgeStand::with(&[(owner, repository, 1), (b"org", b"repo", 3)]));
     start(&mut d, sign_in);
     let project = row(&d).expect("playground").project.expect("project");
     let other = other_home(&mut d, sign_in);

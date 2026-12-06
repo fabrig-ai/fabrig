@@ -16,9 +16,9 @@ looks for.
  it again. The walk keeps its own checks and writes the log when asked;
  the replays run by hand after recording.
 
-- **Not yet:** 5.1: the screenplay holds the acts and marks of arrival,
-  not each piece's state, and temper-fake makes no typed arrival
-  `[in flight: change 36671]`.
+- **Not yet:** 1, 2, 4, 5.2 and 9: the world plays Whiteboard's history to its arrival and answers at adoption; its service neither lays nor is started again, and the arrival's timing is the played history's `[in flight: change 36824]`.
+- **Not yet:** 9: the kept arrival log, and the walks outside `tests/playground`, start from the played start `[in flight: change 36826]`.
+- **Not yet:** 5.1: the engine's typed story still carries the derived prelude and arrival marks `[in flight: change 36827]`.
 - **Not yet:** 9: the hosted walk's fake forge starts fresh on each
   Start over `[in flight: change 35728]`.
 - **Not yet:** 9: Whiteboard's two-client terminal tour walk, through

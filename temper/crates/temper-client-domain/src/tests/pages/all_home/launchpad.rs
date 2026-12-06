@@ -62,7 +62,10 @@ fn work_subjects(fixture: &Across, project: u32) -> [Watchable; 3] {
                 tracked: None,
                 work_roots: true,
                 order: c::QueryOrder::Number,
-                parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(wire::WORK_PART)])),
+                parts: List::from_boxed(Box::new([
+                    temper_client_domain_forge::parts::asks(wire::WORK_PART),
+                    temper_client_domain_forge::parts::asks(wire::CHANGE_PART),
+                ])),
             },
             window: fixture.limits.client.domain.rows,
         }),
@@ -423,6 +426,7 @@ fn work_changes(fixture: &mut Across, watch: Token, landing: Option<u64>) {
     if let Some(task) = landing {
         queues
             .push(w::ChangesQueue {
+                batch: List::with_capacity(0),
                 waiting: 0,
                 home: false,
                 way: w::Way::Queue,

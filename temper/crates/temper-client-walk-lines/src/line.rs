@@ -307,6 +307,7 @@ fn key(fields: &mut Fields) -> Result<Key, String> {
         b"right" => Key::Right,
         b"control-left" => Key::ControlLeft,
         b"control-right" => Key::ControlRight,
+        b"control-underscore" => Key::ControlUnderscore,
         b"alt-left" => Key::AltLeft,
         b"alt-right" => Key::AltRight,
         b"home" => Key::Home,

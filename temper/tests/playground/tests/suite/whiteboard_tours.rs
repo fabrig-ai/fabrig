@@ -143,6 +143,7 @@ fn copy_offer(domain: &Domain, chat: u64, tour: &Tour) -> CopyOffer {
 
 fn start(page: &mut Page<()>, tour: &Tour) -> u64 {
     press(page, format!("Start {}", tour.title).as_bytes());
+    page.wait_for_playground_ways(BOUND).expect("the service has read the laid project's ways");
     let send = find(page, &Find::exactly_named(Role::Button, b"Send"));
     assert!(
         matches!(

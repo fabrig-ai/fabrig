@@ -73,8 +73,10 @@ fn press(front: &mut Joint, root: &mut Root, name: &[u8]) {
 fn try_run_and_leave_the_playground_through_its_banner() {
     let (mut front, mut root) = accounts::playground_fixture(f::SEED, false);
     assert!(has(&root, Role::Button, b"Try the playground"));
+    let reads = front.playground_reads;
     press(&mut front, &mut root, b"Try the playground");
     assert_eq!(front.playground_starts.len(), 1);
+    assert!(front.playground_reads > reads, "the lost start answer is followed by a read");
     assert_eq!(root.person().pages().project(), Some(1));
     go(&mut front, &mut root, f::chats_page());
     assert!(has(&root, Role::Region, b"Playground"));

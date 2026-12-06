@@ -29,6 +29,10 @@ A short chat reads back to its opening automatically. Your opening question
 stays above the answer after the agent finishes. PgUp and PgDn read back
 through the conversation's visible rows.
 
+In the prompt, Ctrl+Shift+- (Ctrl+_) undoes the last draft edit when your
+terminal sends that key. Press it again to undo earlier edits. It can
+restore a deleted paste, but it does not undo a send.
+
 On the launchpad, Esc or Ctrl-g takes you from the box to the list,
 as does Left when the box is empty. Down from the box picks the first
 row; Up picks the last. In the list, Enter opens the picked row. On a chat's

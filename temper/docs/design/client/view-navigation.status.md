@@ -1,6 +1,6 @@
 # view-navigation: status
 
-2026-12-05. Where the tree's code lags or departs from [view-navigation.md](view-navigation.md).
+2026-12-06. Where the tree's code lags or departs from [view-navigation.md](view-navigation.md).
 
 
 - **Not yet:** 1: the rename's form asks the focus, and so does an open reply:

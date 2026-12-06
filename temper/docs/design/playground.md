@@ -15,9 +15,11 @@ desktop browsers are well supported (the user, 10-26).
 - **The box's playground, with no box.** The playground a person meets
   in `temper box` runs in the visitor's browser: "Try the playground"
   makes its ordinary records, the Playground forge, the Scripted model
-  and the project `whiteboard` with `playground/whiteboard` adopted. A
-  prelude makes the project's work before arrival; reset removes the
-  project, account and forge (`protocol/setup/playground.md`).
+  and the project `whiteboard`. Its arrival, `playground/whiteboard`
+  adopted and the project's work already done, is laid in memory, and
+  the world's service started again on it; reset removes the project,
+  account and forge (`protocol/setup/playground.md`;
+  `protocol/setup/playground-laying.md`).
   Nothing to install, no account, no server, no real model.
 - **Product code on fakes, with no fake branch.** The engine, the
   worker, the store, the agents and the client are the shipped crates.
@@ -51,12 +53,12 @@ desktop browsers are well supported (the user, 10-26).
   following the printed link: signed in as the deployment's owner, on
   the welcome. The visitor chooses "Try the playground", which sends
   `StartPlayground`: the playground's ordinary records are made, the
-  fake forge's, the scripted account and the project `whiteboard`, with
-  `playground/whiteboard` adopted when the fake forge connects
-  (`protocol/setup/playground.md`). The person finds a project already at
-  work. The seven landings and in-flight work show in the same project
-  reads as any other project. The browser may show the last pieces
-  arriving if its start answers at adoption.
+  fake forge's, the scripted account and the project `whiteboard`, and
+  its arrival is laid, `playground/whiteboard` adopted among it
+  (`protocol/setup/playground.md`, 2). The page shows Starting while the
+  world's service lays and starts again, and reconnects. The person
+  finds a project already at work: the seven landings and in-flight
+  work show in the same project reads as any other project.
 - **Only what the deployment can do is offered.** While the playground
   runs, its pages offer nothing to add, no forge and no model, as on
   any deployment (`client/forge/family.md`, 7). The playground's world can
@@ -130,6 +132,14 @@ desktop browsers are well supported (the user, 10-26).
   endpoint (`protocol/setup/playground.md`). `StartPlayground` asks no group
   of a pipe: the fake forge connects as its process answers, and its
   reset removes no group.
+- **Laid, then started again:** the world's service lays the arrival
+  on the world's forge domain, in memory, which the fake forge then
+  serves as laid, and on its store, jig's durable store on the world's
+  in-memory disk; then it ends, and the world starts its process again
+  on the same disk, as often as the visitor starts the playground, and
+  the engine opens on the laid rows
+  (`protocol/setup/playground-laying.md`, 5). The fakes and the visitor
+  run on; the page reconnects as after any loss of its connection.
 - **Calm at every layer:** no fault in the simulator, the fake LLM or the
   fake forge.
 - **One seed:** every seed of the world (the simulator's, the
@@ -164,8 +174,8 @@ desktop browsers are well supported (the user, 10-26).
   no project or adopted forge. A story needs no generated files.
 - **The settings boundary:** the box and the browser worker carry the
   screenplay. They give the engine the same typed story: project and
-  repository, ordered prelude and arrival marks derived from the
-  arrival's facts, and tour descriptions and steps. It gets neither
+  repository, and tour descriptions and steps; and their service's
+  laying the same seed, the arrival's facts. The engine gets neither
   fake documents nor scripts. The same identity
   names the seeded repository, the adoption and the playground read.
   The page and the client do not link the screenplay. The old Widget
@@ -200,10 +210,10 @@ desktop browsers are well supported (the user, 10-26).
   in the seed is built or run. The fake owns each CI verdict.
 - **A project already at work:** seven pieces landed, three in flight,
   one conflict question, four chats, the standing Triager and a brief.
-  The story makes them through ordinary admissions, work and landings
-  (the prelude in `protocol/setup/playground.md`, 2). The scripted
-  turns and CI of the history are immediate except for the cursor fix
-  and translations still in flight at arrival.
+  They are laid, as their ordinary admissions, work and landings would
+  leave them (`protocol/setup/playground-laying.md`); the cursor fix's
+  and the translations' CI is pending at arrival and ends at the
+  story's pace.
 - **Two requests for further work:** snap shapes to a grid in the pair
   tour; add comments to boards in the milestone tour. The screenplay
   carries both, with a reviewer asking for one change in the pair,
@@ -311,7 +321,7 @@ desktop browsers are well supported (the user, 10-26).
 
 - **Its documents bound it:** the engine's and worker's memory, jig's
   capacities, smith's windows and the fakes' limits. Size Whiteboard for
-  the prelude and both tours in either order, including retained tasks,
+  its laid arrival and both tours in either order, including retained tasks,
   branches and items, two concurrent goals with their agents and checkouts,
   and the largest edited tree. The box uses its own deployment limits.
   Whiteboard's world sets the forge client's `forge.client.rate` to 800
@@ -368,13 +378,14 @@ desktop browsers are well supported (the user, 10-26).
      see the same state. The original clients see the new project through
      their ordinary watches and reads.
 - **Arrival timing:** start at the signed-in visitor's Try the playground
-  and stop when the arrival marks first all hold. Measure the native
-  walk and the browser worker's world composition at 1×, reporting host
-  elapsed separately from simulated time. Wake, sign-in and drain are
-  not part of arrival. Select an adoption-time browser answer when the
-  production browser world's simulated arrival takes over about fifteen
-  seconds; do not skip making or checking the history. A native run of
-  the worker's world measures that world, not a browser tab's wall time.
+  and stop at the page's first read of the arrival on Home, the
+  playground *running*. Measure the native walk and the browser
+  worker's world composition at 1×, reporting host elapsed separately
+  from simulated time, and within it the laying's layers, the
+  service's start again and its open
+  (`protocol/setup/playground-laying.md`, 6). Wake, sign-in and drain
+  are not part of arrival. A native run of the worker's world measures
+  that world, not a browser tab's wall time.
 - **Native work timing:** measure a scripted stock goal and a standalone
   scripted change from identical ready worlds, with zero injected model
   and CI delay. Use a fixed seed and the same small edit. Stop the change's
@@ -423,8 +434,9 @@ desktop browsers are well supported (the user, 10-26).
 The calm-start check keeps the service, the fake model peer and the fake
 forge running. A hosted git command may have ended successfully, including
 the worker's startup version probe: the world retains completed programs.
-Every other process end, and a git command's nonzero exit, signal or kill,
-fails this check. Calm does not require a successful command to remain
+The service's end at its laying, the world starting it again, is no
+process end it counts. Every other process end, and a git command's
+nonzero exit, signal or kill, fails this check. Calm does not require a successful command to remain
 running (decided 2026-11-03).
 
 ## 10. Its bar for v0.1.0

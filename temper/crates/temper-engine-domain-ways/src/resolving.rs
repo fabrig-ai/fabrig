@@ -83,7 +83,7 @@ impl WorkValues {
         Self { budget: None, deadline: None, priority: None, llm: None, ci: None, up_to_date: None, approvals: None };
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Resolved {
     pub recipes: Recipes,
     pub start: Name,

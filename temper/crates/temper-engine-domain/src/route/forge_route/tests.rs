@@ -2114,6 +2114,7 @@ fn a_changes_saved_pull_replaces_its_base_watch_within_two_names() {
             forge::Event::Restore { record: forge::Stored::Change(Box::new(held)) },
             &mut out,
         );
+        temper_engine_domain_views::parts::restored(&mut domain.parts, &domain.forge);
         out.push(forge::Request::Save {
             record: forge::Stored::ChangeHot(Box::new(row.split().1)),
             release: None,

@@ -1073,6 +1073,7 @@ impl World {
                 | engine::Request::Unsettled(_)
                 | engine::Request::Store(engine::StoreRequest::Checkpoint { .. })
                 | engine::Request::Restarting { .. }
+                | engine::Request::LayPlayground(_)
                 | engine::Request::Drained
                 | engine::Request::Forge { .. }) => panic!("unexpected walking output {other:?}"),
             }

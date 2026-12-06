@@ -1682,6 +1682,11 @@ pub fn playground_start_answer(
     None
 }
 
+/// Recover the start after laying: the restarted service no longer knows its answer.
+pub fn playground_start_after_restart(root: &mut temper_client_domain::Domain, attempt: Token) -> Option<Token> {
+    playground_start_answer(root, attempt, w::Outcome::Unknown)
+}
+
 /// A forge flow that can receive subsequent watch deliveries.
 #[must_use]
 pub fn forge_root_watch(

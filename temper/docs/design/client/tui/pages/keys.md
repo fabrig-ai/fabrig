@@ -103,6 +103,14 @@ holding words:
   type. The list takes from it only Esc while no list stands, Ctrl-g,
   and Left and `?` on an empty box (6), besides Up, Down, Ctrl-p and
   Ctrl-n into the list, as before.
+- **Undo in the prompt:** Ctrl+Shift+- (Ctrl+_, when the terminal sends
+  it) restores the words and caret before the last edit. Press it again
+  to undo earlier edits. A paste is one edit; undo also restores the
+  pasted text behind a deleted placeholder (`paste.md`, 1). A send or a
+  switch to another draft ends the history, not just moving the caret
+  or taking the focus to a list. Undo does nothing outside the prompt,
+  including in the sign-in or rename field. Ctrl-y still yanks the last
+  shell deletion. The host keeps the history (`../host.md`, 1, *A key*).
 - **Ctrl-b on a chat's empty box,** or a talk's, goes back as Left does
   there (`README.md`, 1, *← at its start*): to the launchpad, the box's
   words kept, `Back` on a chat and `Leave` on a talk, with the same
@@ -147,9 +155,8 @@ row in focus, and none types: the box's words never change from there.
 - **Any other key** does nothing, and gives no notice: Left and Ctrl-g;
   the caret's and a shell's editing keys, Ctrl-b, Ctrl-f, Alt-b,
   Alt-f, Ctrl-← and →, Alt-← and →, Alt-Backspace, Alt-d, Ctrl-w,
-  Ctrl-k, Ctrl-u, Ctrl-d and Ctrl-y, which went back to the box and
-  acted there before the user's request; Delete and Backspace on a row
-  they don't close (3).
+  Ctrl-k, Ctrl-u, Ctrl-d and Ctrl-y; Ctrl+_ does not undo in the list
+  either. Delete and Backspace do nothing on a row they don't close (3).
 
 ## 3. A row's keys
 

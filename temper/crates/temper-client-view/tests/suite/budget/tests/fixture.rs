@@ -226,8 +226,12 @@ fn wire_line(line: &c::TaskLine) -> Box<[u8]> {
     };
     record.parts = List::with_capacity(line.parts.len());
     for part in &line.parts {
-        let c::RowPart::Value(value) = part else { panic!("fixture part") };
-        record.parts.push(w::RowPart::Value(owned(value.bytes.clone(), Some(value.family)))).expect("part");
+        let part = match part {
+            c::RowPart::Value(value) => w::RowPart::Value(owned(value.bytes.clone(), Some(value.family))),
+            c::RowPart::Nothing => w::RowPart::Nothing,
+            c::RowPart::Unknown | c::RowPart::NotServed(_) | c::RowPart::Failed(_) => panic!("fixture part"),
+        };
+        record.parts.push(part).expect("part");
     }
     record.work = line.work;
     record.recipes = line.recipes.as_ref().map(|ways| w::WorkRecipes {
@@ -240,7 +244,7 @@ fn wire_line(line: &c::TaskLine) -> Box<[u8]> {
     record.encode(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture encoding")
 }
 fn chat_parts(document: Option<&[u8]>) -> List<c::RowPart> {
-    let bytes = f::ChangePart { attention: None, goal_branch_landing: None, recipe: None }
+    let bytes = f::ChangePart { attention: None, goal_branch_landing: None, recipe: None, step: None }
         .encode(&f::CEILINGS)
         .expect("change part");
     List::from_boxed(Box::new([
@@ -284,7 +288,7 @@ impl Project {
             needs: vec![(1, 100)],
             extra_needs: 0,
             left_off: Vec::new(),
-            status: status(),
+            status: status(changes),
             full_rail: false,
             ended_mark: 0,
             beginning: false,
@@ -380,8 +384,9 @@ impl Project {
                 .expect("landed window");
         }
         panel.queues = List::from_boxed(Box::new([f::ChangesQueue {
-            waiting: 0,
-            home: false,
+            batch: List::with_capacity(0),
+            waiting: changes,
+            home: true,
             repository: b"shop/widget".as_slice().into(),
             branch: b"main".as_slice().into(),
             red: false,
@@ -414,11 +419,14 @@ impl Project {
                     live_tasks: None,
                     waiting_tasks: 0,
                 };
-                row.parts = List::from_boxed(Box::new([c::RowPart::Value(jig_client::Family {
-                    family: wire::FORGE,
-                    version: wire::CLIENT_VERSION,
-                    bytes: part.encode(&f::CEILINGS).unwrap(),
-                })]));
+                row.parts = List::from_boxed(Box::new([
+                    c::RowPart::Value(jig_client::Family {
+                        family: wire::FORGE,
+                        version: wire::CLIENT_VERSION,
+                        bytes: part.encode(&f::CEILINGS).unwrap(),
+                    }),
+                    c::RowPart::Nothing, // The fixture's roots are goals and milestones, not changes.
+                ]));
                 row
             })
     }
@@ -493,8 +501,9 @@ impl Project {
                         let (rows, ended_mark) = if tasks.query.work_roots {
                             assert_eq!(tasks.window, limits().client.domain.rows);
                             assert_eq!(tasks.query.label, None);
-                            assert_eq!(tasks.query.parts.len(), 1);
+                            assert_eq!(tasks.query.parts.len(), 2);
                             assert_eq!(tasks.query.parts.get(0).unwrap().kind, wire::WORK_PART);
+                            assert_eq!(tasks.query.parts.get(1).unwrap().kind, wire::CHANGE_PART);
                             (pieces(self.work_roots().map(|row| wire_line(&row))), 0)
                         } else {
                             assert!(tasks.window == 1 || tasks.window == limits().client.domain.rows);
@@ -737,7 +746,7 @@ impl Project {
     }
 }
 
-pub fn status() -> f::ProjectStatus {
+fn status(queued: u32) -> f::ProjectStatus {
     f::ProjectStatus {
         project: PROJECT,
         landed: 9,
@@ -764,7 +773,7 @@ pub fn status() -> f::ProjectStatus {
         previous: Some(RECENT - 1),
         seen: 2,
         seen_main: 2,
-        queued: 3,
+        queued,
         red: false,
         branch: b"main".as_slice().into(),
         unpaid: false,

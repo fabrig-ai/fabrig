@@ -23,6 +23,7 @@ the most bytes of a paste:
 | `ESC [ H`, `ESC [ 1 ~`, `ESC O H`; `ESC [ F`, `ESC [ 4 ~`, `ESC O F` | `Home`; `End` |
 | `ESC [ 5 ~`; `ESC [ 6 ~` | `PageUp`; `PageDown` |
 | `0x01` to `0x1a` but the above | `Control` and its letter |
+| `0x1f` | `ControlUnderscore` |
 | `ESC` and a printable character | `Alt` and the character |
 | `ESC` alone at the end of a read | `Escape` |
 | `ESC [ 200 ~` ... `ESC [ 201 ~` | `Paste` and the bytes between, as one key; past the most, `PasteTooLong` |
@@ -59,7 +60,8 @@ the most bytes of a paste:
 from one key, the view's last tree, the shell's focus, the last deletion
 (*The last deletion*) and skein-ui's limits, one command: an act on a
 node (skein-ui's `Act`), the focus or the scroll moved, closing, or
-nothing. Pure, step code under the subset.
+nothing. Pure, step code under the subset. `ControlUnderscore` is left
+for the application and makes no command here.
 
 | Key | With the focus | Does |
 |---|---|---|

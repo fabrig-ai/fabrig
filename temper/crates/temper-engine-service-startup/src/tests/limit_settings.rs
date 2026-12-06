@@ -36,6 +36,7 @@ pub(super) fn inputs_for(is_box: bool) -> startup::LimitInputs {
         installation: [2; 16],
         seed: 3,
         crypto: Secret::new(Box::new([4; 32])),
+        first_link: settings::FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
     };

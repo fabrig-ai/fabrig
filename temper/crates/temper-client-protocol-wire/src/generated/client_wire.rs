@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x32, 0xcf, 0xd4, 0x6b, 0x7e, 0xef, 0x7d, 0xf2, 0x16, 0x25, 0xa0, 0xe4, 0x33, 0x53, 0x99, 0x64, 0x33, 0xd3, 0x84,
-    0x6f, 0x1e, 0x4e, 0xe3, 0xe1, 0x8f, 0xf2, 0x4e, 0x2a, 0x2a, 0xa0, 0x17, 0x78,
+    0x08, 0xbc, 0xb8, 0x7e, 0xff, 0x35, 0x57, 0xa7, 0x03, 0xf5, 0x62, 0x2a, 0xb4, 0xdd, 0x78, 0x2d, 0xf3, 0x76, 0x2e,
+    0xd6, 0x69, 0xd8, 0xd0, 0x42, 0xaf, 0x9e, 0x81, 0x6a, 0x68, 0x90, 0xee, 0x83,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -157,7 +157,6 @@ pub struct Limits {
     pub send_file_name: u32,
     pub file_piece_bytes: u32,
     pub group_failed_why: u32,
-    pub prelude_failed_act: u32,
     pub set_up_failed_why: u32,
     pub connected_login: u32,
     pub stopped_reason: u32,
@@ -394,6 +393,7 @@ pub struct Limits {
     pub changes_queue_repository: u32,
     pub changes_queue_branch: u32,
     pub changes_queue_changes: u32,
+    pub changes_queue_batch: u32,
     pub changes_signed_name_some: u32,
     pub changes_landed_signed: u32,
     pub changes_landed_title: u32,
@@ -665,7 +665,6 @@ pub const CEILINGS: Limits = Limits {
     send_file_name: 128,
     file_piece_bytes: 65_536,
     group_failed_why: 256,
-    prelude_failed_act: 256,
     set_up_failed_why: 256,
     connected_login: 1_024,
     stopped_reason: 1_024,
@@ -902,6 +901,7 @@ pub const CEILINGS: Limits = Limits {
     changes_queue_repository: 2_048,
     changes_queue_branch: 1_024,
     changes_queue_changes: 32,
+    changes_queue_batch: 32,
     changes_signed_name_some: 256,
     changes_landed_signed: 8,
     changes_landed_title: 256,
@@ -1173,7 +1173,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "send_file_name",
     "file_piece_bytes",
     "group_failed_why",
-    "prelude_failed_act",
     "set_up_failed_why",
     "connected_login",
     "stopped_reason",
@@ -1410,6 +1409,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "changes_queue_repository",
     "changes_queue_branch",
     "changes_queue_changes",
+    "changes_queue_batch",
     "changes_signed_name_some",
     "changes_landed_signed",
     "changes_landed_title",
@@ -1685,7 +1685,6 @@ impl Limits {
             self.send_file_name,
             self.file_piece_bytes,
             self.group_failed_why,
-            self.prelude_failed_act,
             self.set_up_failed_why,
             self.connected_login,
             self.stopped_reason,
@@ -1922,6 +1921,7 @@ impl Limits {
             self.changes_queue_repository,
             self.changes_queue_branch,
             self.changes_queue_changes,
+            self.changes_queue_batch,
             self.changes_signed_name_some,
             self.changes_landed_signed,
             self.changes_landed_title,
@@ -2198,7 +2198,6 @@ impl Limits {
             send_file_name: self.send_file_name.min(most),
             file_piece_bytes: self.file_piece_bytes.min(most),
             group_failed_why: self.group_failed_why.min(most),
-            prelude_failed_act: self.prelude_failed_act.min(most),
             set_up_failed_why: self.set_up_failed_why.min(most),
             connected_login: self.connected_login.min(most),
             stopped_reason: self.stopped_reason.min(most),
@@ -2435,6 +2434,7 @@ impl Limits {
             changes_queue_repository: self.changes_queue_repository.min(most),
             changes_queue_branch: self.changes_queue_branch.min(most),
             changes_queue_changes: self.changes_queue_changes.min(most),
+            changes_queue_batch: self.changes_queue_batch.min(most),
             changes_signed_name_some: self.changes_signed_name_some.min(most),
             changes_landed_signed: self.changes_landed_signed.min(most),
             changes_landed_title: self.changes_landed_title.min(most),
@@ -2719,7 +2719,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::SEND_FILE_NAME,
     paths::FILE_PIECE_BYTES,
     paths::GROUP_FAILED_WHY,
-    paths::PRELUDE_FAILED_ACT,
     paths::SET_UP_FAILED_WHY,
     paths::CONNECTED_LOGIN,
     paths::STOPPED_REASON,
@@ -2956,6 +2955,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHANGES_QUEUE_REPOSITORY,
     paths::CHANGES_QUEUE_BRANCH,
     paths::CHANGES_QUEUE_CHANGES,
+    paths::CHANGES_QUEUE_BATCH,
     paths::CHANGES_SIGNED_NAME,
     paths::CHANGES_LANDED_SIGNED,
     paths::CHANGES_LANDED_TITLE,
@@ -3718,8 +3718,6 @@ pub mod paths {
     pub const START_REFUSED_TAIL: Path = Path::new("StartRefused (tail)");
     pub const GROUP_FAILED_WHY: Path = Path::new("GroupFailed.why");
     pub const GROUP_FAILED_TAIL: Path = Path::new("GroupFailed (tail)");
-    pub const PRELUDE_FAILED_ACT: Path = Path::new("PreludeFailed.act");
-    pub const PRELUDE_FAILED_TAIL: Path = Path::new("PreludeFailed (tail)");
     pub const START_FAILURE_TAG: Path = Path::new("StartFailure (tag)");
     pub const START_FAILED_WHY: Path = Path::new("StartFailed.why");
     pub const START_FAILED_TAIL: Path = Path::new("StartFailed (tail)");
@@ -4778,6 +4776,7 @@ pub mod paths {
     pub const CHANGES_QUEUE_IN_FLIGHT: Path = Path::new("ChangesQueue.in_flight");
     pub const CHANGES_QUEUE_WAITING: Path = Path::new("ChangesQueue.waiting");
     pub const CHANGES_QUEUE_HOME: Path = Path::new("ChangesQueue.home");
+    pub const CHANGES_QUEUE_BATCH: Path = Path::new("ChangesQueue.batch");
     pub const CHANGES_QUEUE_TAIL: Path = Path::new("ChangesQueue (tail)");
     pub const CHANGES_SIGNED_PARTY: Path = Path::new("ChangesSigned.party");
     pub const CHANGES_SIGNED_HEAD: Path = Path::new("ChangesSigned.head");
@@ -4909,9 +4908,11 @@ pub mod paths {
     pub const GOAL_BRANCH_LANDING_GOAL: Path = Path::new("GoalBranchLanding.goal");
     pub const GOAL_BRANCH_LANDING_AT: Path = Path::new("GoalBranchLanding.at");
     pub const GOAL_BRANCH_LANDING_TAIL: Path = Path::new("GoalBranchLanding (tail)");
+    pub const CHANGE_STEP_TAG: Path = Path::new("ChangeStep (tag)");
     pub const CHANGE_PART_ATTENTION: Path = Path::new("ChangePart.attention");
     pub const CHANGE_PART_GOAL_BRANCH_LANDING: Path = Path::new("ChangePart.goal_branch_landing");
     pub const CHANGE_PART_RECIPE: Path = Path::new("ChangePart.recipe");
+    pub const CHANGE_PART_STEP: Path = Path::new("ChangePart.step");
     pub const CHANGE_PART_VERSION: Path = Path::new("ChangePart (version)");
     pub const CHANGE_PART_TAIL: Path = Path::new("ChangePart (tail)");
     pub const NEED_NODE_KIND_TAG: Path = Path::new("NeedNodeKind (tag)");
@@ -17559,56 +17560,6 @@ impl Record for GroupFailed {
     }
 }
 
-// Type: PreludeFailed.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct PreludeFailed {
-    pub act: Box<[u8]>,
-}
-
-// Record: PreludeFailed.
-impl PreludeFailed {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, prelude_failed_act) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 4;
-}
-
-impl Record for PreludeFailed {
-    type Limits = Limits;
-    const TAIL: Path = paths::PRELUDE_FAILED_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PreludeFailed")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PreludeFailed")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Bytes { limit: limits.prelude_failed_act.min(CEILINGS.prelude_failed_act) }, &self.act, limits, out, paths::PRELUDE_FAILED_ACT)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            act: field::read(field::Bytes { limit: limits.prelude_failed_act.min(CEILINGS.prelude_failed_act) }, limits, reader, paths::PRELUDE_FAILED_ACT)?,
-        })
-    }
-}
-
 // Type: StartFailure.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum StartFailure {
@@ -17616,8 +17567,6 @@ pub enum StartFailure {
     Account,
     Adoption,
     NotConnected,
-    Prelude(PreludeFailed),
-    History,
 }
 
 // Record: StartFailure.
@@ -17627,9 +17576,7 @@ impl StartFailure {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Named("PreludeFailed"),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5] },
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -17663,8 +17610,6 @@ impl Record for StartFailure {
             Self::Account => field::put(out, &[1], paths::START_FAILURE_TAG),
             Self::Adoption => field::put(out, &[2], paths::START_FAILURE_TAG),
             Self::NotConnected => field::put(out, &[3], paths::START_FAILURE_TAG),
-            Self::Prelude(value) => { field::put(out, &[4], paths::START_FAILURE_TAG)?; value.write(limits, out) },
-            Self::History => field::put(out, &[5], paths::START_FAILURE_TAG),
         }
     }
 
@@ -17675,9 +17620,7 @@ impl Record for StartFailure {
             1 => Ok(Self::Account),
             2 => Ok(Self::Adoption),
             3 => Ok(Self::NotConnected),
-            4 => Ok(Self::Prelude(PreludeFailed::read(limits, reader)?)),
-            5 => Ok(Self::History),
-            6..=u8::MAX => Err(Problem { path: paths::START_FAILURE_TAG, reason: skein_codec::Reason::Tag }),
+            4..=u8::MAX => Err(Problem { path: paths::START_FAILURE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -37314,6 +37257,7 @@ pub struct ChangesQueue {
     pub in_flight: Option<TrainLanding>,
     pub waiting: u32,
     pub home: bool,
+    pub batch: List<ChangesQueued>,
 }
 
 // Record: ChangesQueue.
@@ -37329,11 +37273,13 @@ impl ChangesQueue {
         skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 8, 9] },
+        skein_codec::bounds::Node::Named("ChangesQueued"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, changes_queue_batch), item: 10, size: size_of::<ChangesQueued>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 8, 9, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 133;
+    pub const ENCODED_AT_ZERO: u64 = 137;
 }
 
 impl Record for ChangesQueue {
@@ -37366,6 +37312,7 @@ impl Record for ChangesQueue {
         field::write(field::Optional { item: field::Nested }, &self.in_flight, limits, out, paths::CHANGES_QUEUE_IN_FLIGHT)?;
         field::write(field::U32, &self.waiting, limits, out, paths::CHANGES_QUEUE_WAITING)?;
         field::write(field::Boolean, &self.home, limits, out, paths::CHANGES_QUEUE_HOME)?;
+        field::write(field::Sequence { limit: limits.changes_queue_batch.min(CEILINGS.changes_queue_batch), minimum: 24, item: field::Nested }, &self.batch, limits, out, paths::CHANGES_QUEUE_BATCH)?;
         Ok(())
     }
 
@@ -37379,6 +37326,7 @@ impl Record for ChangesQueue {
             in_flight: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGES_QUEUE_IN_FLIGHT)?,
             waiting: field::read(field::U32, limits, reader, paths::CHANGES_QUEUE_WAITING)?,
             home: field::read(field::Boolean, limits, reader, paths::CHANGES_QUEUE_HOME)?,
+            batch: field::read(field::Sequence { limit: limits.changes_queue_batch.min(CEILINGS.changes_queue_batch), minimum: 24, item: field::Nested }, limits, reader, paths::CHANGES_QUEUE_BATCH)?,
         })
     }
 }
@@ -39696,12 +39644,78 @@ impl Record for GoalBranchLanding {
     }
 }
 
+// Type: ChangeStep.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ChangeStep {
+    Building,
+    Repairing,
+    Resolving,
+    Reviewing,
+}
+
+// Record: ChangeStep.
+impl ChangeStep {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for ChangeStep {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHANGE_STEP_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangeStep")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangeStep")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Building => field::put(out, &[0], paths::CHANGE_STEP_TAG),
+            Self::Repairing => field::put(out, &[1], paths::CHANGE_STEP_TAG),
+            Self::Resolving => field::put(out, &[2], paths::CHANGE_STEP_TAG),
+            Self::Reviewing => field::put(out, &[3], paths::CHANGE_STEP_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::CHANGE_STEP_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Building),
+            1 => Ok(Self::Repairing),
+            2 => Ok(Self::Resolving),
+            3 => Ok(Self::Reviewing),
+            4..=u8::MAX => Err(Problem { path: paths::CHANGE_STEP_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: ChangePart.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ChangePart {
     pub attention: Option<Attention>,
     pub goal_branch_landing: Option<GoalBranchLanding>,
     pub recipe: Option<Box<[u8]>>,
+    pub step: Option<ChangeStep>,
 }
 
 // Record: ChangePart.
@@ -39713,11 +39727,13 @@ impl ChangePart {
         skein_codec::bounds::Node::Option { item: 2 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_part_recipe_some) },
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5] },
+        skein_codec::bounds::Node::Named("ChangeStep"),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 46;
+    pub const ENCODED_AT_ZERO: u64 = 48;
 }
 
 impl Record for ChangePart {
@@ -39746,6 +39762,7 @@ impl Record for ChangePart {
         field::write(field::Optional { item: field::Nested }, &self.attention, limits, out, paths::CHANGE_PART_ATTENTION)?;
         field::write(field::Optional { item: field::Nested }, &self.goal_branch_landing, limits, out, paths::CHANGE_PART_GOAL_BRANCH_LANDING)?;
         field::write(field::Optional { item: field::Text { limit: limits.change_part_recipe_some.min(CEILINGS.change_part_recipe_some) } }, &self.recipe, limits, out, paths::CHANGE_PART_RECIPE)?;
+        field::write(field::Optional { item: field::Nested }, &self.step, limits, out, paths::CHANGE_PART_STEP)?;
         Ok(())
     }
 
@@ -39755,6 +39772,7 @@ impl Record for ChangePart {
             attention: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PART_ATTENTION)?,
             goal_branch_landing: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PART_GOAL_BRANCH_LANDING)?,
             recipe: field::read(field::Optional { item: field::Text { limit: limits.change_part_recipe_some.min(CEILINGS.change_part_recipe_some) } }, limits, reader, paths::CHANGE_PART_RECIPE)?,
+            step: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PART_STEP)?,
         })
     }
 }
@@ -40283,7 +40301,7 @@ impl Record for ChangesPanel {
         field::put(out, &VERSION.to_be_bytes(), paths::CHANGES_PANEL_VERSION)?;
         field::write(field::U32, &self.project, limits, out, paths::CHANGES_PANEL_PROJECT)?;
         field::write(field::Bytes { limit: limits.changes_panel_landing.min(CEILINGS.changes_panel_landing) }, &self.landing, limits, out, paths::CHANGES_PANEL_LANDING)?;
-        field::write(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 20, item: field::Nested }, &self.queues, limits, out, paths::CHANGES_PANEL_QUEUES)?;
+        field::write(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 24, item: field::Nested }, &self.queues, limits, out, paths::CHANGES_PANEL_QUEUES)?;
         field::write(field::U32, &self.more, limits, out, paths::CHANGES_PANEL_MORE)?;
         field::write(field::Sequence { limit: limits.changes_panel_landed.min(CEILINGS.changes_panel_landed), minimum: 61, item: field::Nested }, &self.landed, limits, out, paths::CHANGES_PANEL_LANDED)?;
         field::write(field::U32, &self.landed_more, limits, out, paths::CHANGES_PANEL_LANDED_MORE)?;
@@ -40301,7 +40319,7 @@ impl Record for ChangesPanel {
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_PROJECT)?,
             landing: field::read(field::Bytes { limit: limits.changes_panel_landing.min(CEILINGS.changes_panel_landing) }, limits, reader, paths::CHANGES_PANEL_LANDING)?,
-            queues: field::read(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 20, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_QUEUES)?,
+            queues: field::read(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 24, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_QUEUES)?,
             more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_MORE)?,
             landed: field::read(field::Sequence { limit: limits.changes_panel_landed.min(CEILINGS.changes_panel_landed), minimum: 61, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_LANDED)?,
             landed_more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_LANDED_MORE)?,
@@ -47566,6 +47584,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ChangeFrom", nodes: ChangeFrom::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangePanel", nodes: ChangePanel::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangePart", nodes: ChangePart::SHAPE },
+    skein_codec::bounds::Declaration { name: "ChangeStep", nodes: ChangeStep::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeSubject", nodes: ChangeSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeWait", nodes: ChangeWait::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangesAttending", nodes: ChangesAttending::SHAPE },
@@ -47991,7 +48010,6 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "PlaygroundTour", nodes: PlaygroundTour::SHAPE },
     skein_codec::bounds::Declaration { name: "PrefixGate", nodes: PrefixGate::SHAPE },
     skein_codec::bounds::Declaration { name: "PrefixJudgement", nodes: PrefixJudgement::SHAPE },
-    skein_codec::bounds::Declaration { name: "PreludeFailed", nodes: PreludeFailed::SHAPE },
     skein_codec::bounds::Declaration { name: "ProgramEnvironmentAnswer", nodes: ProgramEnvironmentAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "ProjectAreas", nodes: ProjectAreas::SHAPE },
     skein_codec::bounds::Declaration { name: "ProjectClasses", nodes: ProjectClasses::SHAPE },
@@ -48337,7 +48355,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.send_file_name,
     CEILINGS.file_piece_bytes,
     CEILINGS.group_failed_why,
-    CEILINGS.prelude_failed_act,
     CEILINGS.set_up_failed_why,
     CEILINGS.connected_login,
     CEILINGS.stopped_reason,
@@ -48574,6 +48591,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.changes_queue_repository,
     CEILINGS.changes_queue_branch,
     CEILINGS.changes_queue_changes,
+    CEILINGS.changes_queue_batch,
     CEILINGS.changes_signed_name_some,
     CEILINGS.changes_landed_signed,
     CEILINGS.changes_landed_title,

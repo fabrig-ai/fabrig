@@ -1122,6 +1122,7 @@ impl CommittedChat {
             let chat = w::ChangeFrom { task: LANDING_CHAT, title: b"Update README".as_slice().into() };
             // Another change from the same chat is waiting to land.
             let queues = skein_lib::List::from_boxed(Box::new([w::ChangesQueue {
+                batch: skein_lib::List::with_capacity(0),
                 repository: b"Widget".as_slice().into(),
                 branch: b"main".as_slice().into(),
                 red: false,

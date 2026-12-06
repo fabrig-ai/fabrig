@@ -6,7 +6,7 @@ use crate::{
     limits::{Limits, Unfit},
     lines::{self, Lines, Output},
     logs::{Logs, Piece},
-    machine::{Input, Machine, Order, Outcome, Relay, Said},
+    machine::{Input, Machine, Order, Outcome, PLANNED_RESTART, Relay, Said},
     pipe::{self, Command, Line, Reader},
     ready::Ready,
     records::Records,
@@ -130,8 +130,8 @@ impl Pipe {
         self.token.is_none() && self.lines.is_empty()
     }
 }
-#[derive(Clone, Copy, Debug)]
-enum SourceEnd {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ChildEnd {
     Exited(Exit),
     NotStarted,
 }
@@ -150,7 +150,7 @@ struct Child {
     ready_wall: Wall,
     tail: Tail,
     source: Option<Source>,
-    source_ending: Option<SourceEnd>,
+    ending: Option<ChildEnd>,
     source_said: Option<Source>,
     restarting: bool,
 }
@@ -169,7 +169,7 @@ impl Child {
             ready_wall: Wall::EPOCH,
             tail: Tail::new(tail_lines),
             source: None,
-            source_ending: None,
+            ending: None,
             source_said: None,
             restarting: false,
             ready: match step.ready() {
@@ -561,7 +561,7 @@ impl Service {
             Event::Exited { owner, exit } => {
                 for (step, state) in self.children.iter_mut().enumerate() {
                     if state.owner == Some(owner) {
-                        state.source_ending = Some(SourceEnd::Exited(exit));
+                        state.ending = Some(ChildEnd::Exited(exit));
                         if self.steps.get(step).expect("step").step.name() == self.settings.serve.as_ref() {
                             self.retire_control();
                         }
@@ -629,7 +629,7 @@ impl Service {
                             Input::NotStarted { step }
                         };
                         if input == (Input::NotStarted { step }) {
-                            state.source_ending = Some(SourceEnd::NotStarted);
+                            state.ending = Some(ChildEnd::NotStarted);
                         }
                         state.owner = None;
                         state.secret = None;
@@ -928,9 +928,9 @@ impl Service {
     fn source_ending(&mut self, step: usize, forge: u16, wall: Wall) -> Box<[u8]> {
         let state = self.children.get_mut(step).expect("source child");
         if state.source.is_none() {
-            let why = match state.source_ending {
-                Some(SourceEnd::Exited(exit)) => pipe::exited(b"source", exit),
-                Some(SourceEnd::NotStarted) => pipe::not_started(b"source"),
+            let why = match state.ending {
+                Some(ChildEnd::Exited(exit)) => pipe::exited(b"source", exit),
+                Some(ChildEnd::NotStarted) => pipe::not_started(b"source"),
                 None => b"source ended without an outcome".as_slice().into(),
             };
             state.source = Some(Source::Failed(why));
@@ -1361,7 +1361,10 @@ impl Service {
                 state.spawn = false;
                 state.tail.reset();
                 state.source = None;
-                state.source_ending = None;
+                let serve = description.name() == self.settings.serve.as_ref();
+                // Consume the previous child's ending at its replacement's spawn.
+                let ending = state.ending.take();
+                let no_first_link = serve && ending == Some(ChildEnd::Exited(PLANNED_RESTART));
                 self.serial = self.serial.checked_add(1).expect("spawn serial");
                 let owner = Token::new(self.serial);
                 state.owner = Some(owner);
@@ -1375,7 +1378,7 @@ impl Service {
                     state.pipes.get_mut(0).expect("stdout").lines.hold();
                     state.hold = false;
                 }
-                let secret = description.name() == self.settings.serve.as_ref() && self.settings.first_link.is_some();
+                let secret = serve && self.settings.first_link.is_some();
                 if secret {
                     let first = self.settings.first_link.take().expect("first serve spawn");
                     state.secret = Some(match first.local {
@@ -1390,7 +1393,7 @@ impl Service {
                     spawn: kernel::Spawn {
                         reach: None,
                         program: self.settings.program.clone(),
-                        args: spawn_arguments(&self.settings, description.arguments()),
+                        args: spawn_arguments(&self.settings, description.arguments(), no_first_link),
                         env: spawn_environment(&self.settings.environment, description.listeners().len()),
                         root: self.settings.root,
                         dir: Box::new([]),
@@ -2004,18 +2007,25 @@ fn adopt_listeners(
     listeners
 }
 /// The same exec boundary preserves each step's descriptors, environment and process group (protocol/setup/box.md, 1).
-fn spawn_arguments(settings: &Settings, arguments: &[Box<[u8]>]) -> Box<[Box<[u8]>]> {
-    let Some(parent) = settings.parent else { return Box::from(arguments) };
-    let mut args = List::uncapped();
-    for argument in [b"internal".as_slice(), b"forge-child", b"--parent"] {
-        args.push(Box::from(argument)).expect("uncapped arguments");
+fn spawn_arguments(settings: &Settings, arguments: &[Box<[u8]>], no_first_link: bool) -> Box<[Box<[u8]>]> {
+    if settings.parent.is_none() && !no_first_link {
+        return Box::from(arguments);
     }
-    args.push(Box::from(Decimal::of(u64::from(parent)).as_bytes())).expect("uncapped arguments");
-    for argument in [b"--signal".as_slice(), b"terminate", b"--", &settings.program] {
-        args.push(Box::from(argument)).expect("uncapped arguments");
+    let mut args = List::uncapped();
+    if let Some(parent) = settings.parent {
+        for argument in [b"internal".as_slice(), b"forge-child", b"--parent"] {
+            args.push(Box::from(argument)).expect("uncapped arguments");
+        }
+        args.push(Box::from(Decimal::of(u64::from(parent)).as_bytes())).expect("uncapped arguments");
+        for argument in [b"--signal".as_slice(), b"terminate", b"--", &settings.program] {
+            args.push(Box::from(argument)).expect("uncapped arguments");
+        }
     }
     for argument in arguments {
         args.push(argument.clone()).expect("uncapped arguments");
+    }
+    if no_first_link {
+        args.push(Box::from(b"--no-first-link".as_slice())).expect("uncapped arguments");
     }
     args.into_boxed()
 }

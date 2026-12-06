@@ -1,13 +1,9 @@
 //! In-process playground start and reset act continuations.
-pub mod arrival;
 pub mod laying;
 pub mod person;
-mod prelude;
 pub mod tours;
 
 const BRANCH_PREFIX: &[u8] = b"temper/";
-
-pub use prelude::{Action, ArrivalAttempt, History, Stage};
 
 use alloc::boxed::Box;
 use jig_domain_contract::{
@@ -45,8 +41,6 @@ pub enum Reply {
     Account,
     Project,
     Uses,
-    Adoption,
-    Prelude,
     Reset { key: [u8; 16], act: forge::ResetAct },
 }
 
@@ -55,8 +49,7 @@ pub enum Reply {
 pub enum StartReply {
     Account,
     Project { account: u32, project: u32 },
-    Adopt,
-    Prelude(Option<people::Outcome>),
+    Lay,
     Failed(forge::StartFailure),
 }
 
@@ -149,13 +142,11 @@ impl Calls {
             }
             Reply::Uses => {
                 if let Some(Outcome::AccountChanged) = outcome {
-                    StartReply::Adopt
+                    StartReply::Lay
                 } else {
                     StartReply::Failed(forge::StartFailure::Account)
                 }
             }
-            Reply::Adoption => StartReply::Failed(forge::StartFailure::Adoption),
-            Reply::Prelude => StartReply::Prelude(outcome),
             Reply::Reset { .. } => unreachable!("people start reply"),
         };
         Some(next)
@@ -169,9 +160,7 @@ impl Calls {
     pub fn reply_to(&mut self, phase: Reply) -> ReplyTo {
         let token = self.next_reply("playground reply sequence");
         let request = match phase {
-            Reply::Account | Reply::Project | Reply::Uses | Reply::Adoption | Reply::Prelude => {
-                Some(self.start.as_ref().expect("active start").request)
-            }
+            Reply::Account | Reply::Project | Reply::Uses => Some(self.start.as_ref().expect("active start").request),
             Reply::Reset { .. } => None,
         };
         self.replies.insert(token, (request, phase)).expect("bounded playground replies");
@@ -250,18 +239,24 @@ pub fn chat_grace(facts: &jig_domain_contract::settings::Facts) -> Option<Durati
     None
 }
 
-#[must_use]
-pub fn adoption(project: u32, forge: u16, host: Box<[u8]>, story: &forge::playground_story::Story) -> forge::Adoption {
+fn adoption_at(
+    project: u32,
+    forge: u16,
+    host: Box<[u8]>,
+    owner: Box<[u8]>,
+    name: Box<[u8]>,
+    landing: Box<[u8]>,
+) -> forge::Adoption {
     forge::Adoption {
         project,
         home: true,
         forge,
         host,
-        owner: story.owner.clone(),
-        name: story.name.clone(),
+        owner,
+        name,
         prefix: Box::from(BRANCH_PREFIX),
         role: forge::Role::Owned,
-        landing: story.landing.clone(),
+        landing,
         ci: true,
         checks: Box::new([]),
     }
@@ -300,7 +295,7 @@ pub fn acted(
     let (_, phase) = calls.replies.remove(&token).expect("reset reply");
     let (key, act) = match phase {
         Reply::Reset { key, act } => (key, act),
-        Reply::Account | Reply::Project | Reply::Uses | Reply::Adoption | Reply::Prelude => {
+        Reply::Account | Reply::Project | Reply::Uses => {
             unreachable!("reset act reply")
         }
     };

@@ -1,6 +1,6 @@
 # parts: status
 
-2026-12-03. Where the tree's code lags or departs from [parts.md](parts.md).
+2026-12-06. Where the tree's code lags or departs from [parts.md](parts.md).
 
 
 

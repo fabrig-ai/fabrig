@@ -356,7 +356,7 @@ fn each_state_of_the_table_reads() {
         (funds, true, true, 1, State::Needs { funds: true }),
         (paused.clone(), true, false, 0, State::Needs { funds: false }),
         (paused.clone(), false, false, 0, State::Paused),
-        (base.clone(), false, false, 0, State::Planning),
+        (base.clone(), false, false, 0, State::Running),
         (base.clone(), false, true, 0, State::Running),
         (base.clone(), false, false, 1, State::Running),
     ] {
@@ -367,14 +367,12 @@ fn each_state_of_the_table_reads() {
         (&[12, 13, 14][..], false, true, State::Waits(Wait { first: 12, second: Some(13), count: 3, more: false })),
         (&[][..], true, true, State::Waits(Wait { first: 0, second: None, count: 0, more: true })),
         (&[][..], false, true, State::WaitsForRoom),
-        (&[][..], false, false, State::Planning),
+        (&[][..], false, false, State::Running),
     ] {
         let mut chip = base.clone();
         phase(&mut chip, c::ChipPhase::Waiting { dependencies: List::from_boxed(dependencies.into()), more, holds });
         cases.push((chip.clone(), false, false, 0, expected)).unwrap();
-        if expected != State::Planning {
-            cases.push((chip.clone(), false, true, 1, expected)).unwrap();
-        }
+        cases.push((chip.clone(), false, true, 1, expected)).unwrap();
         cases.push((chip, true, false, 0, State::Needs { funds: false })).unwrap();
     }
     for (ending, expected) in [
@@ -415,9 +413,7 @@ fn each_state_of_the_table_reads() {
         assert_eq!(state, *expected, "phase {:?}, needs {needs}", chip.details.phase);
         let filters = match expected {
             State::Needs { .. } => [true, true, false, false],
-            State::Planning | State::Paused | State::Waits(_) | State::WaitsForRoom | State::Running => {
-                [true, false, true, false]
-            }
+            State::Paused | State::Waits(_) | State::WaitsForRoom | State::Running => [true, false, true, false],
             State::Landed | State::Closed | State::Failed => [true, false, false, true],
         };
         for (filter, selected) in
@@ -856,7 +852,6 @@ fn pages_with_goals_ask_the_list_before_the_fact() {
     for address in [
         Address::Home { project: fixtures::PROJECT },
         Address::Goals { project: fixtures::PROJECT, filter: GoalsFilter::All },
-        Address::Changes { project: fixtures::PROJECT },
     ] {
         let mut h = FactHarness::at(me(), address.clone());
         let (watch, read) = list_requests(&h.take());
@@ -882,6 +877,21 @@ fn pages_with_goals_ask_the_list_before_the_fact() {
             result: Readout::Jig(c::ReadResult::Value(page_at(&[line(GOAL, Wall::EPOCH)], false, 1))),
         });
         assert!(h.root.has_goals(fixtures::PROJECT), "the list's ended row supplies the fact");
+        h.take();
+        h.go(Address::Changes { project: fixtures::PROJECT });
+        let moved = h.take();
+        assert!(moved.contains(&Down::Close { watch }));
+        assert!(h.root.pages().goals().is_none());
+        for request in moved {
+            if let Down::Open { subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
+            | Down::Read { what: Readable::Jig(c::Read::Tasks { query, .. }), .. } = request
+            {
+                assert_ne!(query.label, Some(LABEL), "Changes asks for neither the list nor its fact");
+            }
+        }
+        h.go(address);
+        let (reopened, _) = list_requests(&h.take());
+        assert_ne!(reopened, watch);
     }
 }
 
@@ -975,8 +985,7 @@ fn home_and_work_keep_one_project_needs_watch_until_leaving() {
     deliver(&mut h, watch);
     deliver(&mut h, rail);
     no_inbox_traffic(&h.take());
-    for address in [Address::Goals { project, filter: GoalsFilter::Needs }, Address::Changes { project }, home.clone()]
-    {
+    for address in [Address::Goals { project, filter: GoalsFilter::Needs }, home.clone()] {
         h.go(address);
         let traffic = h.take();
         no_inbox_traffic(&traffic);
@@ -986,9 +995,22 @@ fn home_and_work_keep_one_project_needs_watch_until_leaving() {
             no_inbox_traffic(&h.take());
         }
     }
+    h.go(Address::Changes { project });
+    let moved = h.take();
+    assert!(moved.contains(&Down::Close { watch }), "Changes releases the project watch");
+    assert!(project_needs_watch(&moved, project).is_none());
+    assert!(!moved.contains(&Down::Close { watch: rail }), "Changes keeps the rail watch");
+    settle_opens_and_closes(&mut h, &moved);
+    h.go(home.clone());
+    let returned = h.take();
+    let reopened = project_needs_watch(&returned, project).expect("Home reopens project needs after Changes");
+    assert_ne!(reopened, watch);
+    settle_opens_and_closes(&mut h, &returned);
+    deliver(&mut h, reopened);
+    assert!(h.take().is_empty());
     h.go(Address::Home { project: other });
     let opened = h.take();
-    assert!(opened.contains(&Down::Close { watch }), "old project watch closes");
+    assert!(opened.contains(&Down::Close { watch: reopened }), "old project watch closes");
     let Some(new) = project_needs_watch(&opened, other) else { panic!("new project's watch: {opened:?}") };
     settle_opens_and_closes(&mut h, &opened);
     deliver(&mut h, new);

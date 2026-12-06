@@ -14,22 +14,27 @@ use skein_fake_llm_domain::{self as model, api as m};
 use skein_fake_peers::forge::Forge;
 use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};
 use temper_engine_domain_forge_vocabulary::playground_story::{
-    Act, ChatKind, PieceState, Requester, Seed, SeedCheck, SeedPiece, SeedResult, TourPoint as P, TourWhen as W,
+    ChatKind, PieceState, Requester, Seed, SeedCheck, SeedPiece, SeedResult, TourPoint as P, TourWhen as W,
 };
 
 const REPO: &[u8] = b"playground/whiteboard";
 const MAIN: &[u8] = b"main";
+const FORGE_SEED: u64 = 13;
 const CONFIG: &[u8] = br#"{"listen":{"socket":"127.0.0.1:0"},"key":"/whiteboard/model-key","tls":null,"models":[{"name":"demo","window":1048576,"output":8192}],"cued":[],"asked":[],"otherwise":[],"pace":{"reply_ms":1200}}"#;
 
 pub(super) fn document(story: &Screenplay) -> llm::Document {
     llm::Document::decode_with_scripts(CONFIG, Some(story.scripts())).expect("browser document").with_strict(true)
 }
 
-pub(super) fn seeded(story: &Screenplay) -> Forge {
+fn forge_document(story: &Screenplay) -> forge::Document {
     let listen = "[::1]:8765".parse().expect("loopback");
     let doc = story.forge(listen, b"/whiteboard/admin-token").expect("forge document");
     assert_eq!(doc.listen(), listen);
-    doc.seed(13).0
+    doc
+}
+
+pub(super) fn seeded(story: &Screenplay) -> Forge {
+    forge_document(story).seed(FORGE_SEED).0
 }
 
 #[test]
@@ -76,66 +81,12 @@ fn names(values: &[Box<[u8]>]) -> Vec<&[u8]> {
     values.iter().map(Box::as_ref).collect()
 }
 
-// The part of the old screenplay the hosts played, written as before the facts
-// replaced it. The acts' resolved words, dependencies and goals are also pinned.
-const PLAYED: &str = r#"{
-  "prelude": [
-    {"chat":"slow-board-chat","request":"Why does a big board load slowly?","ask_temper":true},
-    {"work":"svg","way":"goal","words":"Export a board as SVG\nExport board coordinates, independent of the viewport.","after":[]},
-    {"work":"viewers","way":"change","words":"Show who's viewing a board\nList connected peers beside the share button.","after":[]},
-    {"work":"undo","way":"goal","words":"Undo across reconnects\nKeep operation inverses across a socket reconnect.","after":["svg"]},
-    {"chat":"dependencies-chat","request":"Bump dependencies","ask_temper":false},
-    {"accept":"dependencies","chat":"dependencies-chat","way":"land","goals":[]},
-    {"chat":"offline-chat","request":"Plan offline mode","ask_temper":false},
-    {"accept":"offline","chat":"offline-chat","way":"milestone","goals":["queue","storage","backoff","conflict","offline-peers"]},
-    {"triager":"triager","words":"Triage Whiteboard's open issues"},
-    {"chat":"japanese-chat","request":"Add Japanese translations","ask_temper":false},
-    {"await":["svg","viewers","undo","dependencies","queue","storage","backoff"]},
-    {"accept":"japanese","chat":"japanese-chat","way":"land","goals":[]}
-  ],
-  "arrival": {"landed":["svg","viewers","undo","dependencies","queue","storage","backoff"],
-    "question":"conflict","triager":"triager","checking":{"role":"triager","title":"Fix cursor jitter at high zoom"},
-    "landing":"japanese","brief":true}
-}"#;
-
 fn utf8(bytes: &[u8]) -> &str {
     core::str::from_utf8(bytes).expect("authored text")
 }
 
 fn texts(values: &[Box<[u8]>]) -> Vec<&str> {
     values.iter().map(|value| utf8(value)).collect()
-}
-
-#[test]
-fn whiteboard_facts_derive_the_same_played_story() {
-    let play = load().expect("Whiteboard");
-    let story = play.story();
-    let prelude: Vec<_> = story
-        .prelude
-        .iter()
-        .map(|act| match act {
-            Act::Chat { name, words, ask_temper } => {
-                json!({"chat":utf8(name),"request":utf8(words),"ask_temper":ask_temper})
-            }
-            Act::Work { name, way, words, after } => {
-                json!({"work":utf8(name),"way":utf8(way),"words":utf8(words),"after":texts(after)})
-            }
-            Act::Accept { name, chat, way, goals } => {
-                json!({"accept":utf8(name),"chat":utf8(chat),"way":utf8(way),"goals":texts(goals)})
-            }
-            Act::Triager { name, words } => json!({"triager":utf8(name),"words":utf8(words)}),
-            Act::Await { landed } => json!({"await":texts(landed)}),
-        })
-        .collect();
-    let marks = &story.arrival;
-    let checking =
-        marks.checking.as_ref().map(|change| json!({"role":utf8(&change.role), "title":utf8(&change.title)}));
-    let actual = json!({"prelude":prelude, "arrival":{
-        "landed":texts(&marks.landed), "question":marks.question.as_deref().map(utf8),
-        "triager":marks.triager.as_deref().map(utf8), "checking":checking,
-        "landing":marks.landing.as_deref().map(utf8), "brief":marks.brief,
-    }});
-    assert_eq!(actual, serde_json::from_str::<Value>(PLAYED).expect("old screenplay literal"));
 }
 
 fn piece<'a>(seed: &'a Seed, name: &str) -> &'a SeedPiece {
@@ -890,6 +841,26 @@ fn whiteboard_review_reads_each_heads_content_and_only_repairs_centre_snapping()
     assert!(changes.iter().any(|(tool, args)| *tool == b"write"
         && args["content"].as_str().expect("replacement lines").contains("snap(pointer - offset)")));
     assert_eq!(one(&step(&doc, &repair, &["file written", "file written"], true), b"finish")["form"], "change");
+}
+
+#[test]
+fn the_laying_host_and_peer_share_whiteboards_seed() {
+    let screenplay = load().expect("Whiteboard screenplay");
+    let document = forge_document(&screenplay);
+    let (domain, config) = document.seed_domain(FORGE_SEED);
+    let token = crate::credential::credential(FORGE_SEED, crate::credential::ADMIN_TOKEN);
+    let (_peer, shared) = forge::peer(&document, &token, FORGE_SEED).expect("ordinary forge peer");
+    let peer = shared.borrow();
+    assert_eq!(config, peer.config);
+    assert_eq!(domain.metadata(REPO).expect("seed repository"), peer.domain.metadata(REPO).expect("peer repository"));
+    assert_eq!(domain.branch(REPO, MAIN), Some(1));
+    assert_eq!(domain.branch(REPO, MAIN), peer.domain.branch(REPO, MAIN));
+    // Whiteboard's issues precede any laid pull requests.
+    for number in [12, 13, 14] {
+        let query = f::Read::Item { number, after: 0, since: None };
+        let issue = domain.inspect(&config, REPO, &query).expect("seed issue");
+        assert_eq!(issue, peer.domain.inspect(&peer.config, REPO, &query).expect("peer issue"));
+    }
 }
 
 #[test]

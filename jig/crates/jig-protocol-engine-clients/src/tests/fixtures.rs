@@ -46,6 +46,7 @@ pub fn settings() -> Settings {
         addresses: Box::new([]),
         deployment_provider: 2,
         link: None,
+        first_link: FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
         approval: false,

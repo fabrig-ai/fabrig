@@ -71,6 +71,10 @@ impl Part {
         let c::OrdinaryDelegates { done, running: live, waiting, total } = self.line.ordinary_delegates;
         work::Progress { total, done, live, waiting }
     }
+    #[must_use]
+    pub fn state(&self) -> Option<work::RowState> {
+        work::row_state(&self.line, self.change.as_ref(), self.waiting_on_you)
+    }
     pub(super) fn waiting(&self, me: Option<&c::Me>, needs: &[Need], tree: &[c::TreeRow]) -> bool {
         if line_end(&self.line).is_some() {
             return false;
@@ -171,23 +175,12 @@ pub(super) fn progress(parts: &[Part]) -> Progress {
                 }
             }
             Some(End { state: Ending::SetAside | Ending::Failed | Ending::Closed | Ending::Ended, .. }) => {}
-            None => match part.line.chip.phase {
-                c::Phase::Due | c::Phase::Preparing | c::Phase::Claimed | c::Phase::Running => {
-                    shares.live = shares.live.checked_add(1).expect("ordinary part count fits");
+            None => {
+                if let Some(state) = part.state() {
+                    let share = if state.waits() { &mut shares.waiting } else { &mut shares.live };
+                    *share = share.checked_add(1).expect("ordinary part count fits");
                 }
-                c::Phase::Idle
-                | c::Phase::Waiting
-                | c::Phase::Held
-                | c::Phase::BackingOff
-                | c::Phase::Active
-                | c::Phase::Closing
-                | c::Phase::Ended
-                | c::Phase::Done
-                | c::Phase::Failed
-                | c::Phase::Cancelled => {
-                    shares.waiting = shares.waiting.checked_add(1).expect("ordinary part count fits");
-                }
-            },
+            }
         }
     }
     Progress { shares, landed }

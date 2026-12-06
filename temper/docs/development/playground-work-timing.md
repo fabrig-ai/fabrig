@@ -108,28 +108,111 @@ done
 Use the `timing change` and `timing goal` lines, not nextest's whole-test
 elapsed. The `setup`, `proof` and `drain` lines report the excluded phases.
 
-## Whiteboard's arrival
+## Whiteboard laid
 
-Measured on 2026-12-05 by the Whiteboard walk in `tests/playground`, at
-seed 7 and 1×, following [playground testing](../design/playground.md#9-testing):
-from the signed-in person's Try the playground to the first answer, and to
-the first observation with every arrival mark holding. World construction,
-sign-in and drain are outside it. Host time is the native monotonic clock;
-simulated time is the world's. Neither is a browser tab's wall time.
+### Browser
 
-| Composition and boundary | Simulated | Host, native |
-|---|---:|---:|
-| Native web host, waiting: answer and full arrival | 52.513 s | 80.883 s |
-| Worker's world, waiting for the comparison: answer and full arrival | 52.513 s | 83.843 s |
-| Shipped worker: answer at adoption | 0 s | 0.166 s |
-| Shipped worker: full arrival | 52.513 s | 79.009 s |
+Seed 7 at 1×, measured natively on Linux on 2026-12-06 using the optimized
+`release` profile. The native web host uses the native walk's composition
+with a numbered forge peer; the worker measurement drives the shipped
+worker's composition through the same page host. Neither is browser-tab
+wall time. Timings use the host's monotonic clock. Every sampled world
+boundary below, including the first clone, occurred at **0 ns simulated
+elapsed**; 1× does not advance the clock through ready work.
 
-Past about fifteen seconds in the browser's world, so the shipped worker
-answers at adoption (`../design/protocol/setup/playground.md`, 2). At the
-first full arrival the translations' landing is checking its own head,
-CI required and pending, before its main turn; the cursor change is
-checking its head too.
+| From Try the playground to the first Home brief | Native web host | Worker world |
+| --- | ---: | ---: |
+| Press to first laying step (start acts, drain, header read) | 2.81 ms | 3.26 ms |
+| Expand arrival | 3.58 ms | 3.73 ms |
+| Number arrival | 0.03 ms | 0.03 ms |
+| Lay forge and read adoption facts | 0.39 ms | 0.42 ms |
+| Render conversations | 2.99 ms | 3.09 ms |
+| Build rows | 0.63 ms | 0.61 ms |
+| Rows built to service submission (including encoding) | 4.16 ms | 3.83 ms |
+| Submission through durable commit and service end | 7.33 ms | 7.81 ms |
+| End through admission of the replacement process | 7.70 ms | 7.74 ms |
+| Admission through the engine reporting ready | 16.34 ms | 14.13 ms |
+| Ready through forge connection and `running` | 31.70 ms | 16.39 ms |
+| `Running` through the page's first Home brief | 40.33 ms | 31.37 ms |
+| **Total** | **118.00 ms** | **92.41 ms** |
 
-Both waiting compositions peaked at 417 forge calls sent in a rolling 10 s
-window and 607 request debits in a stock 10 s window, under Whiteboard's
-`forge.client.rate` of 800 (`../design/playground.md`, 8).
+For the first run, the person adds words to the laid Bump dependencies
+chat. From Send to the successful remote clone's exit was **12.22 ms**
+in the native world and **12.73 ms** in the worker's. The interval from
+the Git program's first turn to its exit was 3.89 and 4.38 ms,
+respectively. The longer span includes dispatch and checkout preparation.
+World construction, sign-in and final teardown are outside the table.
+
+The shared drain repair removes the wait for the originating client's
+30 s exchange timeout. With that repair alone, the page still waited
+861 ms of simulated time to reopen the stream. A start in progress now
+retries the stream promptly once; a failed retry still backs off.
+
+From the repository root, take one sample of each composition (the ignored
+diagnostics report boundaries, with no timing assertion):
+
+```sh
+TEMPER_BUNDLE=none TEMPER_INTERNAL_BUNDLE=none tools/tiers/test --release \
+  -p temper-playground-world --test suite \
+  -E 'test(=walk::whiteboard::timing::native_arrival_and_clone) | test(=walk::whiteboard::timing::worker_arrival_and_clone)' \
+  --run-ignored only --no-capture </dev/null
+```
+
+### Box
+
+The ignored `whiteboard_box_laying_timing` diagnostic samples the stock
+box with fresh directories and its own scripted model and forge. It
+records the ctl dispatch just before the runner launches ctl, the host
+handoff and laying stages in serve, the planned restart and group facts,
+and the engine's first open and connected passes. The harness enables
+serve's timing marks with the
+[playground timing test switch](../../testing/temper-test-env/reference/test-env.md#temper_test_playground_timing).
+The group and exit facts are observations of the box and serve logs,
+sampled every 2 ms. The first chat's clone is observed when the landed
+TypeScript version appears in its new working tree; this span includes
+ctl dispatch and worker preparation, not just the git request. No secret
+is sampled.
+
+To take one sample from the repository root:
+
+```sh
+TEMPER_BUNDLE=none TEMPER_INTERNAL_BUNDLE=none tools/tiers/test \
+  -p temper-box --test process -E 'test(=whiteboard_box_laying_timing)' \
+  --run-ignored only --ignore-default-filter --no-capture
+```
+
+One successful sample on 2026-12-06, Linux, debug build without a
+browser. Build, initial box startup, sign-in and final teardown are
+outside these figures.
+
+| From `ctl playground start` to `running` | Elapsed |
+| --- | ---: |
+| Dispatch through start acts, drain and header read to the offer | 52.299 ms |
+| Host offer to synced image | 74.921 ms |
+| Synced image through durable commit, close and observed exit | 118.115 ms |
+| Observed exit to box's next start | 8.002 ms |
+| Start again through restored engine open | 348.922 ms |
+| Open to fake group start | 6.196 ms |
+| Group start until the fake serves | 94.207 ms |
+| Fake serving through reconcile and connection | 162.689 ms |
+| Connected to ctl's `running` | 13.422 ms |
+| **Total** | **878.775 ms** |
+
+| Inside the 74.921 ms host handoff | Elapsed |
+| --- | ---: |
+| Read place, expand forge document, seed domain | 28.014 ms |
+| Expand arrival | 21.581 ms |
+| Number arrival | 0.342 ms |
+| Lay forge and read adoption facts | 2.029 ms |
+| Render conversations | 18.459 ms |
+| Build rows | 2.615 ms |
+| Encode image (180,390 bytes) | 0.700 ms |
+| Write, sync, rename and sync directory | 1.056 ms |
+
+The first chat's dispatch through its cloned checkout took **1,548.456
+ms** after arrival. Reopening serve was the largest start layer in this
+sample (about 40%); neither the image nor the planned restart dominated.
+Before the shared client-drain repair, `take_lay` arrived only after the
+caller's 30 s link timeout: an unanswered exchange held the old serve
+open. The shared stop now closes that exchange without waiting for an
+answer from the root that just drained.

@@ -304,6 +304,7 @@ pub const PLAYGROUND_END: Tool = Tool {
 mod lifecycle;
 
 use crate::{
+    demo,
     jig::{
         self,
         call::{Value, number, value},
@@ -322,6 +323,7 @@ use temper_client_domain_forge::{
         forges::{
             self as domain, Connection, First, FirstState, Offer, Row, SetUpAnswer, SetUpOutcome, SetUpRefusal, Step,
         },
+        playground::StartAnswer,
         words,
     },
     owner::Owner,
@@ -331,6 +333,7 @@ use temper_client_domain_forge::{
 pub(crate) struct Forges {
     waiting: BTreeMap<u32, Called>,
     pending: BTreeMap<Key, SettingUp>,
+    playground_reads: demo::Reads,
     watches: BTreeMap<Handle, Watching>,
     adopting: BTreeMap<Key, Adopting>,
     starting: BTreeMap<Key, Starting>,
@@ -377,6 +380,7 @@ impl Forges {
         Self {
             waiting: BTreeMap::new(),
             pending: BTreeMap::new(),
+            playground_reads: demo::Reads::new(),
             watches: BTreeMap::new(),
             adopting: BTreeMap::new(),
             starting: BTreeMap::new(),
@@ -400,6 +404,8 @@ impl Forges {
             .expect("bounded calls")
             .checked_add(self.pending.len())
             .expect("bounded calls")
+            .checked_add(self.playground_reads.len())
+            .expect("bounded calls")
             .checked_add(self.starting.len())
             .expect("bounded calls")
             .checked_add(self.adopting.len())
@@ -410,8 +416,11 @@ impl Forges {
     pub(crate) fn kept_json(&mut self, json: bool) {
         self.json = json;
     }
+    pub(crate) fn playground_read_pending(&self) -> bool {
+        self.playground_reads.pending()
+    }
     pub(crate) fn next_deadline(&self) -> Option<Time> {
-        let mut next = lifecycle::next_deadline(self);
+        let mut next = lifecycle::next_deadline(self).into_iter().chain(self.playground_reads.next_deadline()).min();
         for watch in self.watches.values() {
             if let Some(deadline) = watch.deadline {
                 next = Some(match next {
@@ -457,6 +466,7 @@ pub(crate) fn ready(state: &mut Forges, client: &Client, env: &Env<Limits>, out:
     if !live(client) {
         return;
     }
+    state.playground_reads.ready(out);
     for _ in 0..state.waiting.len() {
         let Some((_, called)) = state.waiting.pop_first() else { break };
         send(state, client, env, called, out);
@@ -611,7 +621,22 @@ pub(crate) fn told(state: &mut Forges, client: &Client, env: &Env<Limits>, told:
             };
             let printed = match &pending.intent {
                 Some(intent) => setup_print(intent.forge, outcome, json, pending.called.is_none(), &env.limits),
-                None => crate::demo::print(outcome, json, pending.called.is_none(), &env.limits),
+                None => {
+                    let answer = demo::answer(outcome, &env.limits);
+                    // Jig already reconnects and retries the kept key. If the engine no
+                    // longer has the answer, only its playground row can settle the call.
+                    if answer == Some(StartAnswer::Unknown)
+                        && let Some(called) = pending.called
+                    {
+                        state.playground_reads.start(*key, called, live(client), out);
+                        return;
+                    }
+                    let kept = pending.called.is_none();
+                    match answer {
+                        Some(answer) => demo::print(&answer, json, kept, &env.limits),
+                        None => demo::unanswered(outcome, json, kept, &env.limits),
+                    }
+                }
             };
             match pending.called {
                 Some(called) if printed.status == 0 && pending.intent.is_some() => {
@@ -638,13 +663,13 @@ pub(crate) fn told(state: &mut Forges, client: &Client, env: &Env<Limits>, told:
             let printed = render::failure(why, watch.called.json, status);
             finish(watch.called, printed, out);
         }
+        Told::Page { handle, page } => state.playground_reads.page(*handle, page, client, env, out),
         Told::Link { .. }
         | Told::Dropped { .. }
         | Told::Pending { .. }
         | Told::Changed { .. }
         | Told::Ended { .. }
-        | Told::Text { .. }
-        | Told::Page { .. } => {}
+        | Told::Text { .. } => {}
     }
 }
 fn restore(state: &mut Forges, env: &Env<Limits>, key: Key, request: &jig_client::Ask) {
@@ -826,6 +851,7 @@ fn complete(state: &mut Forges, handle: Handle, printed: jig::Printed, out: &mut
 }
 pub(crate) fn fire(state: &mut Forges, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>) {
     lifecycle::fire(state, env, out);
+    state.playground_reads.fire(env.now, live(client), out);
     let mut next = None;
     for _ in 0..state.watches.len() {
         let entry = match next {

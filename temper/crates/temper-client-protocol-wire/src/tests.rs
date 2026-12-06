@@ -842,28 +842,19 @@ fn forge_login_and_stop_reason_round_trip_at_schema_ceilings() {
 #[test]
 fn playground_start_outcomes_round_trip_at_each_boundary() {
     let limits = v1::CEILINGS;
-    let mut outcomes = List::with_capacity(12);
+    let mut outcomes = List::with_capacity(8);
     for outcome in
         [v1::Outcome::Running, v1::Outcome::StartRefused(v1::StartRefused { why: v1::StartRefusal::NotOffered })]
     {
         outcomes.push(outcome).expect("outcome room");
     }
-    for why in [
-        v1::StartFailure::Account,
-        v1::StartFailure::Adoption,
-        v1::StartFailure::NotConnected,
-        v1::StartFailure::History,
-    ] {
+    for why in [v1::StartFailure::Account, v1::StartFailure::Adoption, v1::StartFailure::NotConnected] {
         outcomes.push(v1::Outcome::StartFailed(v1::StartFailed { why })).expect("outcome room");
     }
     for length in [0, 1, 256] {
         let group = v1::GroupFailed { why: skein_lib::bytes::zeroed(length) };
         outcomes
             .push(v1::Outcome::StartFailed(v1::StartFailed { why: v1::StartFailure::Group(group) }))
-            .expect("outcome room");
-        let prelude = v1::PreludeFailed { act: skein_lib::bytes::zeroed(length) };
-        outcomes
-            .push(v1::Outcome::StartFailed(v1::StartFailed { why: v1::StartFailure::Prelude(prelude) }))
             .expect("outcome room");
     }
     for outcome in outcomes.into_boxed() {
@@ -874,21 +865,32 @@ fn playground_start_outcomes_round_trip_at_each_boundary() {
         assert!(reader.is_empty());
     }
     (v1::GroupFailed { why: skein_lib::bytes::zeroed(257) }).encode(&limits).expect_err("past ceiling");
-    (v1::PreludeFailed { act: skein_lib::bytes::zeroed(257) }).encode(&limits).expect_err("past ceiling");
-    for why in [
-        v1::StartFailure::Group(v1::GroupFailed { why: skein_lib::bytes::zeroed(256) }),
-        v1::StartFailure::Prelude(v1::PreludeFailed { act: skein_lib::bytes::zeroed(256) }),
-    ] {
-        let record = v1::Answer { outcome: v1::Outcome::StartFailed(v1::StartFailed { why }) };
-        let bytes = crate::answer(&record);
-        // Version (2), Outcome (1), StartFailure (1), then the bounded payload's u32 length.
-        let mut writer = skein_lib::Writer::new(bytes.len().checked_add(1).expect("extra byte"));
-        writer.put(&bytes[..4]).expect("header");
-        writer.put(&257_u32.to_be_bytes()).expect("length");
-        writer.put(&bytes[8..]).expect("payload");
-        writer.put(b"x").expect("extra byte");
-        let bytes = writer.finish();
-        v1::Answer::decode(&limits, &mut Reader::new(&bytes)).expect_err("past ceiling on decode");
+    let why = v1::StartFailure::Group(v1::GroupFailed { why: skein_lib::bytes::zeroed(256) });
+    let record = v1::Answer { outcome: v1::Outcome::StartFailed(v1::StartFailed { why }) };
+    let bytes = crate::answer(&record);
+    // Version (2), Outcome (1), StartFailure (1), then the bounded payload's u32 length.
+    let mut writer = skein_lib::Writer::new(bytes.len().checked_add(1).expect("extra byte"));
+    writer.put(&bytes[..4]).expect("header");
+    writer.put(&257_u32.to_be_bytes()).expect("length");
+    writer.put(&bytes[8..]).expect("payload");
+    writer.put(b"x").expect("extra byte");
+    let bytes = writer.finish();
+    v1::Answer::decode(&limits, &mut Reader::new(&bytes)).expect_err("past ceiling on decode");
+}
+
+#[test]
+fn playground_start_rejects_retired_failure_tags() {
+    let limits = v1::CEILINGS;
+    let record =
+        v1::Answer { outcome: v1::Outcome::StartFailed(v1::StartFailed { why: v1::StartFailure::NotConnected }) };
+    let bytes = crate::answer(&record);
+    // The version and outcome are unchanged. Former tag 4 carried a length and
+    // bytes (empty here); former tag 5 was a tag alone.
+    for failure in [&[4, 0, 0, 0, 0][..], &[5]] {
+        let old = skein_lib::bytes::concat(&[&bytes[..3], failure]);
+        let problem = v1::Answer::decode(&limits, &mut Reader::new(&old)).expect_err("retired start failure");
+        assert_eq!(problem.reason, skein_codec::Reason::Tag);
+        assert_eq!(problem.path.name(), "StartFailure (tag)");
     }
 }
 
@@ -1359,6 +1361,74 @@ fn through_earlier_changes_layout(panel: &v1::ChangesPanel, earlier_source: &[u8
     assert!(work.fit(&read_old));
     read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
     crate::decode_changes_panel(current.as_slice(), &v1::CEILINGS).unwrap()
+}
+
+fn changes_batch(count: u32) -> v1::ChangesPanel {
+    const FIRST: u64 = 101;
+    let mut batch = List::with_capacity(count);
+    for index in 0..count {
+        batch
+            .push(v1::ChangesQueued {
+                task: FIRST + 1 + u64::from(index),
+                title: b"A batch member".as_slice().into(),
+                ready_since: 10,
+                checks_since: None,
+                goal: None,
+                chat: None,
+                milestone: None,
+            })
+            .unwrap();
+    }
+    let mut panel = empty_changes_panel();
+    panel.queues = List::from_boxed(Box::new([v1::ChangesQueue {
+        repository: b"owner/repo".as_slice().into(),
+        branch: b"main".as_slice().into(),
+        red: false,
+        changes: List::with_capacity(0),
+        way: v1::Way::Turn,
+        in_flight: Some(v1::TrainLanding {
+            task: 61,
+            member: FIRST,
+            round: 1,
+            step: v1::LandingStep::Proving,
+            title: b"Head of the batch".as_slice().into(),
+            ready_since: 8,
+            probe: None,
+            goal: None,
+            chat: None,
+            milestone: None,
+            members: u16::try_from(count.checked_add(1).unwrap()).unwrap(),
+            since: 20,
+        }),
+        waiting: 0,
+        home: true,
+        batch,
+    }]));
+    panel
+}
+
+#[test]
+fn an_earlier_changes_layout_defaults_the_batch_to_empty() {
+    let (prefix, field) = crate::CLIENT_SCHEMA.split_once(" batch: list 32 ChangesQueued").unwrap();
+    let (_, suffix) = field.split_once(" }").unwrap();
+    let old_source = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }", suffix.as_bytes()]);
+    let mut panel = changes_batch(1);
+    let converted = through_earlier_changes_layout(&panel, &old_source);
+    panel.queues.get_mut(0).unwrap().batch.clear();
+    assert_eq!(converted, panel);
+}
+
+#[test]
+fn the_wire_accepts_thirty_two_batch_rows_but_no_more() {
+    const ROWS: u32 = 32; // ChangesQueue's per-landing wire bound.
+    let panel = changes_batch(ROWS);
+    let bytes = crate::changes_panel(&panel);
+    assert_eq!(crate::decode_changes_panel(&bytes, &v1::CEILINGS), Some(panel));
+    let refusal = v1::paths::CHANGES_QUEUE_BATCH.problem(skein_codec::Reason::Bound);
+    let smaller = v1::Limits { changes_queue_batch: ROWS - 1, ..v1::CEILINGS };
+    assert_eq!(v1::ChangesPanel::decode(&smaller, &mut Reader::new(&bytes)), Err(refusal));
+    let larger = v1::Limits { changes_queue_batch: ROWS + 1, ..v1::CEILINGS };
+    assert_eq!(changes_batch(ROWS + 1).measure(&larger), Err(refusal));
 }
 
 #[test]

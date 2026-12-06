@@ -121,7 +121,8 @@ fn open(row: &c::TaskLine, project: u32, tui: &Tui) -> bool {
 }
 
 fn chat(line: &c::TaskLine, task: u64, closed: bool, me: &c::Me, words: &Words, wall: Wall) -> Activity {
-    read(line, Row::Chat { task }, shared::row_title(line.chip.title.bytes()), closed, me, words, wall)
+    let state = if closed { (Box::default(), look::CHAT_CLOSED, None) } else { chat_state(line, me, words, wall) };
+    read(line, Row::Chat { task }, shared::row_title(line.chip.title.bytes()), state, words, wall)
 }
 
 fn delegate_wait(line: &c::TaskLine, root: &Domain, me: &c::Me, words: &Words) -> Option<Box<[u8]>> {
@@ -143,15 +144,29 @@ fn delegate_wait(line: &c::TaskLine, root: &Domain, me: &c::Me, words: &Words) -
 }
 
 pub(super) fn piece(piece: work::Piece, line: &c::TaskLine, me: &c::Me, words: &Words, wall: Wall) -> Activity {
-    let mut entry = read(line, Row::Goal { task: piece.task }, piece.title, false, me, words, wall);
+    let state = if piece.is_change { change_state(piece.state, words) } else { chat_state(line, me, words, wall) };
+    let mut entry = read(line, Row::Goal { task: piece.task }, piece.title, state, words, wall);
     entry.tag = Some(tag(piece.way, piece.place));
-    if line.delegates_total > 0 {
-        entry.delegates = words.say(
-            Word::DirectTasks,
-            &[Hole::Number(u64::from(line.delegates_done)), Hole::Number(u64::from(line.delegates_total))],
-        );
+    if let Some(progress) = piece.progress {
+        entry.delegates = words
+            .say(Word::DirectTasks, &[Hole::Number(u64::from(progress.done)), Hole::Number(u64::from(progress.total))]);
     }
     entry
+}
+
+fn change_state(state: work::WorkState, words: &Words) -> (Box<[u8]>, Style, Option<Wall>) {
+    use work::WorkState::{Failed, Landing, Moving, NeedsYou, Paused, Repairing, Stuck, Waiting};
+    let (word, paint) = match state {
+        NeedsYou => (Shared::HomeWorkNeedsYou, look::CHAT_WAITING),
+        Stuck => (Shared::HomeWorkStuck, look::DOWN),
+        Failed => (Shared::HomeWorkFailed, look::DOWN),
+        Repairing => (Shared::HomeWorkRepairing, look::CHAT_WORKING),
+        Landing => (Shared::HomeWorkLanding, look::LIVE),
+        Moving => (Shared::Running, look::CHAT_WORKING),
+        Waiting => (Shared::HomeWorkWaiting, look::CHAT_IDLE),
+        Paused => (Shared::HomeWorkPaused, look::CHAT_IDLE),
+    };
+    (words.view().say(word, &[]), paint, None)
 }
 
 fn tag(way: Box<[u8]>, place: u32) -> Tag {
@@ -207,26 +222,25 @@ fn read(
     line: &c::TaskLine,
     row: Row,
     title: Box<[u8]>,
-    closed: bool,
-    me: &c::Me,
+    state: (Box<[u8]>, Style, Option<Wall>),
     words: &Words,
     wall: Wall,
 ) -> Activity {
     let (at, mut tick) = words.view().time(TimeForm::Dated, line.last_activity, wall);
-    let (state, paint) = if closed {
-        (Box::default(), look::CHAT_CLOSED)
-    } else {
-        let (words, class) = shared::chat_state_with_class(line, me, words.view());
-        match class {
-            ChatState::Waiting => (words, look::CHAT_WAITING),
-            ChatState::Working => {
-                add_tick(&mut tick, working::twinkle(wall));
-                (concat(&[working::frame(wall), b" ", &words]), look::CHAT_WORKING)
-            }
-            ChatState::Idle => (words, look::CHAT_IDLE),
-        }
-    };
+    let (state, paint, state_tick) = state;
+    add_tick(&mut tick, state_tick);
     Activity { row, title, tag: None, state, paint, delegates: Box::default(), at, tick, closable: false }
+}
+
+fn chat_state(line: &c::TaskLine, me: &c::Me, words: &Words, wall: Wall) -> (Box<[u8]>, Style, Option<Wall>) {
+    let (words, class) = shared::chat_state_with_class(line, me, words.view());
+    match class {
+        ChatState::Waiting => (words, look::CHAT_WAITING, None),
+        ChatState::Working => {
+            (concat(&[working::frame(wall), b" ", &words]), look::CHAT_WORKING, working::twinkle(wall))
+        }
+        ChatState::Idle => (words, look::CHAT_IDLE, None),
+    }
 }
 
 #[derive(Clone, Copy)]

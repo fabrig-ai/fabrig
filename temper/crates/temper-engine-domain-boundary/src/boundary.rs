@@ -966,6 +966,8 @@ pub enum Request {
     Restarting {
         wait: skein_lib::Duration,
     },
+    /// Lay the playground after draining this root.
+    LayPlayground(Box<crate::Site>),
     /// Every commit before the drain is durable (jig's `domain/engine/restart.md`, 5).
     Drained,
     Stop,

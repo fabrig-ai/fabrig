@@ -940,6 +940,7 @@ pub enum Word {
     WorkGoalTag,
     WorkChangeTag,
     WorkChatTag,
+    WorkNoPartsYet,
     WorkRedOne,
     WorkRedMany,
     WorkFromChat,
@@ -975,7 +976,6 @@ pub enum Word {
     GoalWaitingPair,
     GoalWaitingMore,
     GoalWaitingSentence,
-    GoalPlanning,
     GoalLanded,
     GoalDoneAt,
     GoalLandedAlone,
@@ -994,31 +994,43 @@ pub enum Word {
     GoalLandWholeLine,
     Changes,
     ChangesKicker,
-    ChangesNone,
-    ChangesOne,
-    ChangesMany,
+
     ChangesLanding,
-    ChangesItsBranch,
-    ChangesLede,
+
     ChangesQueued,
     ChangesLast,
     ChangesMoved,
     ChangesNothingQueued,
     ChangesNothingLanded,
     ChangesRed,
-    ChangesQueue,
-    ChangesQueueNamed,
-    ChangesLanded,
-    ChangesEmpty,
+
     ChangesMore,
     ChangesChecking,
-    ChangesChecks,
-    ChangesPlace,
-    ChangesOrdinalSt,
-    ChangesOrdinalNd,
-    ChangesOrdinalRd,
-    ChangesOrdinalTh,
-    ChangesChat,
+
+    ChangesOtherLists,
+    ChangesOnWay,
+    ChangesNothingOnWay,
+    ChangesQueueSection,
+    ChangesLandingOrder,
+    ChangesIntoBranch,
+    ChangesInsideGoals,
+    ChangesInsideOrder,
+    ChangesInsideMore,
+    ChangesGoalBranch,
+    ChangesNow,
+    ChangesWaiting,
+    ChangesPreparing,
+    ChangesSearching,
+    ChangesHeld,
+    ChangesLeaving,
+    ChangesLandingState,
+    ChangesCheckingHint,
+    ChangesLandingHint,
+    ChangesWaitingHint,
+    ChangesPreparingHint,
+    ChangesSearchingHint,
+    ChangesHeldHint,
+    ChangesLeavingHint,
     ChangesTwo,
     ChangesThree,
     ChangesFour,
@@ -1339,6 +1351,8 @@ pub enum Word {
     HomeUnpaid,
     HomeTryStopped,
     HomeLanding,
+    HomeOnTheWay,
+    HomeNothingOnTheWay,
     HomeChatsSentence,
     LookedMinute,
     LookedMinutes,
@@ -2202,8 +2216,6 @@ pub enum Word {
     PlaygroundAccountFailed,
     PlaygroundAdoptionFailed,
     PlaygroundNotConnected,
-    PlaygroundPreludeFailed,
-    PlaygroundHistoryFailed,
     PlaygroundTryAgain,
 
     SuggestedRequests,
@@ -2933,6 +2945,10 @@ pub enum Word {
     PieceRed,
     PieceRedClearedTitle,
     PieceRedCleared,
+    WorkBuilding,
+    WorkResolving,
+    WorkInReview,
+    PieceAfter,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -3024,7 +3040,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3632;
+const PHRASES: u32 = 3641;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3064,10 +3080,10 @@ const PHRASES: u32 = 3632;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6820;
+const SEGMENTS: u32 = 6799;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 82795;
-const ALL: [Word; 2830] = [
+const ENGLISH_BYTES: u32 = 82990;
+const ALL: [Word; 2842] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3947,6 +3963,7 @@ const ALL: [Word; 2830] = [
     Word::WorkGoalTag,
     Word::WorkChangeTag,
     Word::WorkChatTag,
+    Word::WorkNoPartsYet,
     Word::WorkRedOne,
     Word::WorkRedMany,
     Word::WorkFromChat,
@@ -3980,7 +3997,6 @@ const ALL: [Word; 2830] = [
     Word::GoalWaitingPair,
     Word::GoalWaitingMore,
     Word::GoalWaitingSentence,
-    Word::GoalPlanning,
     Word::GoalLanded,
     Word::GoalDoneAt,
     Word::GoalLandedAlone,
@@ -3999,31 +4015,39 @@ const ALL: [Word; 2830] = [
     Word::GoalLandWholeLine,
     Word::Changes,
     Word::ChangesKicker,
-    Word::ChangesNone,
-    Word::ChangesOne,
-    Word::ChangesMany,
     Word::ChangesLanding,
-    Word::ChangesItsBranch,
-    Word::ChangesLede,
     Word::ChangesQueued,
     Word::ChangesLast,
     Word::ChangesMoved,
     Word::ChangesNothingQueued,
     Word::ChangesNothingLanded,
     Word::ChangesRed,
-    Word::ChangesQueue,
-    Word::ChangesQueueNamed,
-    Word::ChangesLanded,
-    Word::ChangesEmpty,
     Word::ChangesMore,
     Word::ChangesChecking,
-    Word::ChangesChecks,
-    Word::ChangesPlace,
-    Word::ChangesOrdinalSt,
-    Word::ChangesOrdinalNd,
-    Word::ChangesOrdinalRd,
-    Word::ChangesOrdinalTh,
-    Word::ChangesChat,
+    Word::ChangesOtherLists,
+    Word::ChangesOnWay,
+    Word::ChangesNothingOnWay,
+    Word::ChangesQueueSection,
+    Word::ChangesLandingOrder,
+    Word::ChangesIntoBranch,
+    Word::ChangesInsideGoals,
+    Word::ChangesInsideOrder,
+    Word::ChangesInsideMore,
+    Word::ChangesGoalBranch,
+    Word::ChangesNow,
+    Word::ChangesWaiting,
+    Word::ChangesPreparing,
+    Word::ChangesSearching,
+    Word::ChangesHeld,
+    Word::ChangesLeaving,
+    Word::ChangesLandingState,
+    Word::ChangesCheckingHint,
+    Word::ChangesLandingHint,
+    Word::ChangesWaitingHint,
+    Word::ChangesPreparingHint,
+    Word::ChangesSearchingHint,
+    Word::ChangesHeldHint,
+    Word::ChangesLeavingHint,
     Word::ChangesTwo,
     Word::ChangesThree,
     Word::ChangesFour,
@@ -4340,6 +4364,8 @@ const ALL: [Word; 2830] = [
     Word::HomeUnpaid,
     Word::HomeTryStopped,
     Word::HomeLanding,
+    Word::HomeOnTheWay,
+    Word::HomeNothingOnTheWay,
     Word::HomeChatsSentence,
     Word::LookedMinute,
     Word::LookedMinutes,
@@ -5181,8 +5207,6 @@ const ALL: [Word; 2830] = [
     Word::PlaygroundAccountFailed,
     Word::PlaygroundAdoptionFailed,
     Word::PlaygroundNotConnected,
-    Word::PlaygroundPreludeFailed,
-    Word::PlaygroundHistoryFailed,
     Word::PlaygroundTryAgain,
     Word::SuggestedRequests,
     Word::DelegationOpen,
@@ -5898,6 +5922,10 @@ const ALL: [Word; 2830] = [
     Word::PieceRed,
     Word::PieceRedClearedTitle,
     Word::PieceRedCleared,
+    Word::WorkBuilding,
+    Word::WorkResolving,
+    Word::WorkInReview,
+    Word::PieceAfter,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -6700,6 +6728,7 @@ impl Word {
             Self::WorkGoalTag => 4669,
             Self::WorkChangeTag => 4670,
             Self::WorkChatTag => 4671,
+            Self::WorkNoPartsYet => 10419,
             Self::WorkRedOne => 10400,
             Self::WorkRedMany => 10401,
             Self::WorkFromChat => 10402,
@@ -6857,7 +6886,7 @@ impl Word {
             Self::GoalWaitingPair => 3292,
             Self::GoalWaitingMore => 3293,
             Self::GoalWaitingSentence => 3294,
-            Self::GoalPlanning => 3257,
+            // 3257 is reserved.
             Self::GoalLanded => 3258,
             Self::GoalDoneAt => 4115,
             Self::GoalLandedAlone => 3259,
@@ -6876,31 +6905,43 @@ impl Word {
             Self::GoalLandWholeLine => 3270,
             Self::Changes => 3208,
             Self::ChangesKicker => 3209,
-            Self::ChangesNone => 3210,
-            Self::ChangesOne => 3211,
-            Self::ChangesMany => 3212,
+
             Self::ChangesLanding => 3213,
-            Self::ChangesItsBranch => 3214,
-            Self::ChangesLede => 3215,
+
             Self::ChangesQueued => 3216,
             Self::ChangesLast => 3217,
             Self::ChangesMoved => 3218,
             Self::ChangesNothingQueued => 3219,
             Self::ChangesNothingLanded => 3220,
             Self::ChangesRed => 3221,
-            Self::ChangesQueue => 3222,
-            Self::ChangesQueueNamed => 3223,
-            Self::ChangesLanded => 3224,
-            Self::ChangesEmpty => 3225,
+
             Self::ChangesMore => 3226,
             Self::ChangesChecking => 3227,
-            Self::ChangesChecks => 3228,
-            Self::ChangesPlace => 3229,
-            Self::ChangesOrdinalSt => 3230,
-            Self::ChangesOrdinalNd => 3231,
-            Self::ChangesOrdinalRd => 3232,
-            Self::ChangesOrdinalTh => 3233,
-            Self::ChangesChat => 3234,
+
+            Self::ChangesOtherLists => 12355,
+            Self::ChangesOnWay => 12356,
+            Self::ChangesNothingOnWay => 12357,
+            Self::ChangesQueueSection => 12358,
+            Self::ChangesLandingOrder => 12359,
+            Self::ChangesIntoBranch => 12360,
+            Self::ChangesInsideGoals => 12361,
+            Self::ChangesInsideOrder => 12362,
+            Self::ChangesInsideMore => 12363,
+            Self::ChangesGoalBranch => 12364,
+            Self::ChangesNow => 12365,
+            Self::ChangesWaiting => 12367,
+            Self::ChangesPreparing => 12368,
+            Self::ChangesSearching => 12369,
+            Self::ChangesHeld => 12370,
+            Self::ChangesLeaving => 12371,
+            Self::ChangesLandingState => 12372,
+            Self::ChangesCheckingHint => 12373,
+            Self::ChangesLandingHint => 12374,
+            Self::ChangesWaitingHint => 12375,
+            Self::ChangesPreparingHint => 12376,
+            Self::ChangesSearchingHint => 12377,
+            Self::ChangesHeldHint => 12378,
+            Self::ChangesLeavingHint => 12379,
             Self::ChangesTwo => 3235,
             Self::ChangesThree => 3236,
             Self::ChangesFour => 3237,
@@ -7221,6 +7262,8 @@ impl Word {
             Self::HomeUnpaid => 4540,
             Self::HomeTryStopped => 3876,
             Self::HomeLanding => 3625,
+            Self::HomeOnTheWay => 10283,
+            Self::HomeNothingOnTheWay => 10284,
             Self::HomeChatsSentence => 3626,
             Self::LookedMinute => 3627,
             Self::LookedMinutes => 3670,
@@ -8139,10 +8182,7 @@ impl Word {
             Self::PlaygroundAccountFailed => 1903,
             Self::PlaygroundAdoptionFailed => 1904,
             Self::PlaygroundNotConnected => 1905,
-            Self::PlaygroundPreludeFailed => 1920,
-            Self::PlaygroundHistoryFailed => 1921,
             Self::PlaygroundTryAgain => 1906,
-
             Self::SuggestedRequests => 192,
             // 194 is DeadlineMoment; 200..=267 and 280..=281 are card words.
             Self::DelegationOpen => 2300,
@@ -8773,6 +8813,10 @@ impl Word {
             Self::PieceRed => 11589,
             Self::PieceRedClearedTitle => 11590,
             Self::PieceRedCleared => 11591,
+            Self::WorkBuilding => 11592,
+            Self::WorkResolving => 11593,
+            Self::WorkInReview => 11594,
+            Self::PieceAfter => 11595,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -9073,19 +9117,12 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     if word == Word::AnsweredReply {
         return Ok(temper_client_protocol_wire::CUE_BYTES);
     }
-    // Changes names the wire's complete repository and branch (client/forge/records.md).
-    if word == Word::ChangesQueueNamed {
-        return Ok(if last {
-            temper_client_protocol_wire::v1::CEILINGS.changes_queue_branch
-        } else {
-            temper_client_protocol_wire::v1::CEILINGS.changes_queue_repository
-        });
-    }
-    if [Word::ChangesNone, Word::ChangesOne, Word::ChangesMany].contains(&word) && last
-        || [Word::ChangesLede, Word::ChangesRed].contains(&word)
-        || word == Word::ChangesMoved && !last
-    {
+    // Changes names the wire's complete branch (client/forge/records.md, 9).
+    if [Word::ChangesRed, Word::ChangesIntoBranch].contains(&word) || word == Word::ChangesMoved && !last {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.changes_panel_landing);
+    }
+    if word == Word::ChangesCheckingHint {
+        return Ok(temper_client_protocol_wire::v1::CEILINGS.changes_queue_branch);
     }
 
     // Offer text keeps the whole wire value, including any UTF-8 replacements.
@@ -9964,6 +10001,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkGoalTag => (&[b"goal"], &[]),
         Word::WorkChangeTag => (&[b"change"], &[]),
         Word::WorkChatTag => (&[b"chat"], &[]),
+        Word::WorkNoPartsYet => (&[b"no parts yet"], &[]),
         Word::WorkRedOne => (&[b"1 red"], &[]),
         Word::WorkRedMany => (&[b"", b" reds"], &[Number]),
         Word::WorkFromChat => (&[b" \xc2\xb7 from your chat \xe2\x80\x9c", b"\xe2\x80\x9d"], &[Name]),
@@ -10111,7 +10149,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::GoalWaitingPair => (&[b"waits on ", b" and ", b""], &[Name, Name]),
         Word::GoalWaitingMore => (&[b"waits on ", b"+ tasks"], &[Number]),
         Word::GoalWaitingSentence => (&[b"", b"."], &[Name]),
-        Word::GoalPlanning => (&[b"planning"], &[]),
         Word::GoalLanded => (&[b"landed ", b""], &[Name]),
         Word::GoalDoneAt => (&[b"done ", b""], &[Name]),
         Word::GoalLandedAlone => (&[b"landed"], &[]),
@@ -10129,32 +10166,47 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::GoalLandWhole => (&[b"Plan, tasks, land whole"], &[]),
         Word::GoalLandWholeLine => (&[b"A plan, its tasks on a goal branch, landed as one change once all are checked."], &[]),
         Word::Changes => (&[b"Changes"], &[]),
-        Word::ChangesKicker => (&[b"", b" \xc2\xb7 landing"], &[Name]),
-        Word::ChangesNone => (&[b"Nothing is on the way to ", b"."], &[Name]),
-        Word::ChangesOne => (&[b"One change is on the way to ", b"."], &[Name]),
-        Word::ChangesMany => (&[b"", b" changes are on the way to ", b"."], &[Name, Name]),
+        Word::ChangesKicker => (&[b"", b" \xc2\xb7 Changes"], &[Name]),
+
         Word::ChangesLanding => (&[b"landing"], &[]),
-        Word::ChangesItsBranch => (&[b"its branch"], &[]),
-        Word::ChangesLede => (&[b"Each change is checked on top of ", b" before it lands."], &[Name]),
+
+
         Word::ChangesQueued => (&[b"", b" queued"], &[Number]),
         Word::ChangesLast => (&[b"last landed ", b""], &[Name]),
         Word::ChangesMoved => (&[b"", b" last moved ", b""], &[Name, Name]),
         Word::ChangesNothingQueued => (&[b"nothing queued"], &[]),
         Word::ChangesNothingLanded => (&[b"nothing has landed yet"], &[]),
         Word::ChangesRed => (&[b"", b" red"], &[Name]),
-        Word::ChangesQueue => (&[b"Queue"], &[]),
-        Word::ChangesQueueNamed => (&[b"Queue \xc2\xb7 ", b" ", b""], &[Name, Name]),
-        Word::ChangesLanded => (&[b"Landed recently"], &[]),
-        Word::ChangesEmpty => (&[b"Empty."], &[]),
+
+
         Word::ChangesMore => (&[b"and ", b" more"], &[Number]),
         Word::ChangesChecking => (&[b"checking"], &[]),
-        Word::ChangesChecks => (&[b" \xc2\xb7 checks started ", b""], &[Name]),
-        Word::ChangesPlace => (&[b"queued ", b""], &[Name]),
-        Word::ChangesOrdinalSt => (&[b"", b"st"], &[Number]),
-        Word::ChangesOrdinalNd => (&[b"", b"nd"], &[Number]),
-        Word::ChangesOrdinalRd => (&[b"", b"rd"], &[Number]),
-        Word::ChangesOrdinalTh => (&[b"", b"th"], &[Number]),
-        Word::ChangesChat => (&[b"chat T", b""], &[Number]),
+
+
+        Word::ChangesOtherLists => (&[b"Other lists"], &[]),
+        Word::ChangesOnWay => (&[b"", b" on the way."], &[Number]),
+        Word::ChangesNothingOnWay => (&[b"Nothing on the way."], &[]),
+        Word::ChangesQueueSection => (&[b"On the way \xc2\xb7 ", b""], &[Number]),
+        Word::ChangesLandingOrder => (&[b"in landing order"], &[]),
+        Word::ChangesIntoBranch => (&[b"into ", b", newest first"], &[Name]),
+        Word::ChangesInsideGoals => (&[b"Landed inside goals"], &[]),
+        Word::ChangesInsideOrder => (&[b"each into its goal's branch, newest first"], &[]),
+        Word::ChangesInsideMore => (&[b"", b" more"], &[Number]),
+        Word::ChangesGoalBranch => (&[b"its goal's branch"], &[]),
+        Word::ChangesNow => (&[b"now"], &[]),
+        Word::ChangesWaiting => (&[b"queued"], &[]),
+        Word::ChangesPreparing => (&[b"preparing"], &[]),
+        Word::ChangesSearching => (&[b"searching"], &[]),
+        Word::ChangesHeld => (&[b"held"], &[]),
+        Word::ChangesLeaving => (&[b"leaving"], &[]),
+        Word::ChangesLandingState => (&[b"landing"], &[]),
+        Word::ChangesCheckingHint => (&[b"its tests run on top of ", b"; it lands when they pass."], &[Name]),
+        Word::ChangesLandingHint => (&[b"it passed; it is going into its branch."], &[]),
+        Word::ChangesWaitingHint => (&[b"it waits for the change ahead of it."], &[]),
+        Word::ChangesPreparingHint => (&[b"it is being put on top of its branch to be checked."], &[]),
+        Word::ChangesSearchingHint => (&[b"its batch failed; temper is finding which change broke it."], &[]),
+        Word::ChangesHeldHint => (&[b"it stopped and waits for someone to look at it."], &[]),
+        Word::ChangesLeavingHint => (&[b"it is leaving the train."], &[]),
         Word::ChangesTwo => (&[b"Two"], &[]),
         Word::ChangesThree => (&[b"Three"], &[]),
         Word::ChangesFour => (&[b"Four"], &[]),
@@ -10267,6 +10319,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PieceRed => (&[b"Tests failed after landing."], &[]),
         Word::PieceRedClearedTitle => (&[b"The red after ", b" landed cleared."], &[Reference]),
         Word::PieceRedCleared => (&[b"The red after landing cleared."], &[]),
+        Word::WorkBuilding => (&[b"building"], &[]),
+        Word::WorkResolving => (&[b"resolving"], &[]),
+        Word::WorkInReview => (&[b"in review"], &[]),
+        Word::PieceAfter => (&[b"after "], &[]),
         Word::PlaygroundSetUp => (&[b"set up temper"], &[]),
         Word::BannerSetUp => (&[b"Set up temper"], &[]),
         Word::PublicBoardHeld => (&[b"Work that ended before this project went public, or before temper last restarted, isn't shown."], &[]),
@@ -10854,6 +10910,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeBeingGrouped => (&[b"Being grouped"], &[]),
         Word::HomeUnpaid => (&[b"No brief: no account pays for your work here."], &[]),
         Word::HomeLanding => (&[b"Landing: "], &[]),
+        Word::HomeOnTheWay => (&[b"", b" on the way"], &[Number]),
+        Word::HomeNothingOnTheWay => (&[b"nothing on the way"], &[]),
         Word::HomeChatsSentence => (&[b"A chat suits one change."], &[]),
         Word::LookedMinute => (&[b"a minute"], &[]),
         Word::LookedMinutes => (&[b"", b" minutes"], &[Number]),
@@ -12306,8 +12364,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PlaygroundAccountFailed => (&[b"The playground did not start: the scripted model's account was refused."], &[]),
         Word::PlaygroundAdoptionFailed => (&[b"The playground did not start: ", b"/", b" was not adopted."], &[Name, Name]),
         Word::PlaygroundNotConnected => (&[b"The playground did not start: Playground forge did not connect."], &[]),
-        Word::PlaygroundPreludeFailed => (&[b"The playground did not start: the prelude act ", b" was refused."], &[Name]),
-        Word::PlaygroundHistoryFailed => (&[b"The playground did not start: its history did not finish."], &[]),
         Word::PlaygroundTryAgain => (&[b"Try again"], &[]),
         Word::SuggestedRequests => (&[b"Suggested requests"], &[]),
         Word::Accept => (&[b"Accept"], &[]),

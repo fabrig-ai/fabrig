@@ -37,6 +37,17 @@ use support::forge_land::{
 use support::boxed::BOX_DEADLINE;
 
 #[test]
+fn a_first_run_lays_whiteboard_starts_over_and_leaves() {
+    support::playground::first_run(temper_client_bundle::FILES.is_empty());
+}
+
+#[test]
+#[ignore = "diagnostic timings, not a process-tier assertion"]
+fn whiteboard_box_laying_timing() {
+    support::playground::whiteboard_box_laying_timing();
+}
+
+#[test]
 fn an_adopt_cut_by_a_signal_is_made_once() {
     use support::ctl::{Call, PROJECT, Step, Story, json};
     let scratch = support::Scratch::new("ctl_cut");

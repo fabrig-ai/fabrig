@@ -1,4 +1,4 @@
-== temper == Live
+== 1 on the way. == Live
 First:
   [1] temper
   [2] First (pressed)
@@ -13,17 +13,25 @@ First:
   [10] New change
   [11] Deployment
   * Pat
-First · Work
-1 queued · last landed just now
-Work's filters:
-  [12] All
-  [13] Changes (current)
-  [14] Waits
-## One change is on the way to main.
-Each change is checked on top of main before it lands.
-Queue:
-  ## Queue
-  - [15] Store: policy record · checking · checks started just now
-Landed recently:
-  ## Landed recently
-  - [16] A landed change · 00:00
+First · Changes
+Other lists:
+  [12] Goals
+  [13] Waits
+main last moved just now
+On the way · 1:
+  ## On the way · 1
+  in landing order
+  [14] Store: policy record
+  now
+  checking
+Landed, last 24 h · 1:
+  ## Landed, last 24 h · 1
+  into main, newest first
+  - ✓ 00:00
+    A landed change
+    abababa
+Landed inside goals:
+  ## Landed inside goals
+  each into its goal's branch, newest first
+  - ✓ 00:00
+    A change inside a goal in A goal

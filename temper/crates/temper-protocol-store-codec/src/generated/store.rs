@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xc1, 0x79, 0x1e, 0x11, 0x14, 0x3e, 0xd8, 0x4b, 0x9f, 0x21, 0x32, 0x9e, 0x67, 0x86, 0x6a, 0x9c, 0x8f, 0x29, 0xdc,
-    0x58, 0xa4, 0xcd, 0xfe, 0xc0, 0x1e, 0xab, 0xec, 0x30, 0x6e, 0x99, 0x87, 0xb7,
+    0x3a, 0xca, 0x33, 0xbe, 0x67, 0x21, 0x64, 0xe4, 0x5f, 0x80, 0x95, 0x09, 0xbf, 0x38, 0xb3, 0x2a, 0x91, 0x83, 0x16,
+    0xa0, 0x31, 0xae, 0xe3, 0x95, 0x9e, 0x9a, 0xb1, 0x1a, 0xc4, 0x17, 0x95, 0x51,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -33596,6 +33596,7 @@ pub enum PlaygroundState {
     Starting,
     Running,
     Resetting(Resetting),
+    Laid,
 }
 
 // Record: PlaygroundState.
@@ -33604,7 +33605,8 @@ impl PlaygroundState {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("Resetting"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -33637,6 +33639,7 @@ impl Record for PlaygroundState {
             Self::Starting => field::put(out, &[0], paths::PLAYGROUND_STATE_TAG),
             Self::Running => field::put(out, &[1], paths::PLAYGROUND_STATE_TAG),
             Self::Resetting(value) => { field::put(out, &[2], paths::PLAYGROUND_STATE_TAG)?; value.write(limits, out) },
+            Self::Laid => field::put(out, &[3], paths::PLAYGROUND_STATE_TAG),
         }
     }
 
@@ -33646,7 +33649,8 @@ impl Record for PlaygroundState {
             0 => Ok(Self::Starting),
             1 => Ok(Self::Running),
             2 => Ok(Self::Resetting(Resetting::read(limits, reader)?)),
-            3..=u8::MAX => Err(Problem { path: paths::PLAYGROUND_STATE_TAG, reason: skein_codec::Reason::Tag }),
+            3 => Ok(Self::Laid),
+            4..=u8::MAX => Err(Problem { path: paths::PLAYGROUND_STATE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

@@ -18,7 +18,7 @@ pub const SERVED: Served<Fetch> = Served {
     is_empty: Fetch::is_empty,
     shutdown: Fetch::shutdown,
     ending: |service, _, _, _, _| (String::new(), u8::from(service.figures().is_none())),
-    handover: |_| {},
+    handover: |_, _| {},
     listening: |_, _| None,
     note: |service, binary| service.notes().pop().map(|note| crate::lines::note_line(binary, note)),
     link: |_| None,

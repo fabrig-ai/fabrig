@@ -28,6 +28,7 @@ pub enum Key {
     PageDown,
     Escape,
     Control(u8),
+    ControlUnderscore,
     Alt(char),
 }
 
@@ -152,7 +153,8 @@ impl Decoder {
                 self.state = State::Escape;
                 return;
             }
-            0x00 | 0x1c..=0x1f => return,
+            0x1f => Key::ControlUnderscore,
+            0x00 | 0x1c..=0x1e => return,
             0x20..=0x7e | 0x80..=0xff => {
                 self.character(byte, false, keys);
                 return;

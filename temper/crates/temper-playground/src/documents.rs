@@ -357,7 +357,7 @@ pub fn agent_configuration_at(
 ) -> smith_agent_service::Config {
     let mut config = smith::configuration_with_limits(skein_llm::Provider::OpenAi, &smith::derive_limits());
     config.limits = agent_limits_for(profile);
-    config.channel_endpoints = channel::endpoints();
+    config.channel_endpoints = channel::endpoints(b"fake");
     let (destinations, _) = config.llm_endpoints.into_parts();
     let mut destination = destinations.into_boxed().into_vec().pop().expect("one LLM endpoint");
     destination.limits = config.limits.llm.translation.client;
@@ -442,7 +442,7 @@ pub fn agent_from_configuration(
         run_limits: limits.domain.run,
         tool_payload: profile.declared.tool_payload,
         programs: Box::new([]),
-        endpoints: channel::endpoints(),
+        endpoints: configuration.channel_endpoints.clone(),
         limits: protocol,
         bounds,
         host_limits,
@@ -612,6 +612,7 @@ impl Seeds {
             deployment: self.deployment,
             installation: self.installation,
             crypto: self.crypto.clone(),
+            first_link: temper_service::settings::FirstLink::Drawn,
             link_secret: None,
             local_secret: None,
         }

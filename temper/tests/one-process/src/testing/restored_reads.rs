@@ -185,14 +185,16 @@ impl Place {
         let root = self.disk.reopen_root(2);
         let machine = Machine::new(std::mem::replace(&mut self.disk, machine::fresh()));
         let (transport, peer) = fake_forge(self.forge.as_deref());
-        let parameters = programs::Parameters {
+        let parameters = programs::Parameters::new(
             deployment,
-            seed: fixtures::SEED,
-            links: Links::Keep,
-            forge: transport,
-            route: Some(fakes::forge_limits().git()),
-            disk: machine.0.clone(),
-        };
+            fixtures::SEED,
+            Links::Keep,
+            transport,
+            Some(fakes::forge_limits().git()),
+            machine.0.clone(),
+            None,
+            false,
+        );
         let outcome = programs::with(parameters, || {
             let mut world = skein_world::World::new_controlled(
                 fixtures::SEED,

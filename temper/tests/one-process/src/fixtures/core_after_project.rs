@@ -834,14 +834,16 @@ fn phase(
     let clients = (!crate::worker_openings::active()).then(|| (disk.reopen_root(2), disk.reopen_root(2)));
     let machine = Machine::new(disk);
     let seen = Rc::new(RefCell::new(Outcome::default()));
-    let parameters = programs::Parameters {
-        deployment: inputs.deployment.clone().into(),
-        seed: fixtures::SEED,
-        links: temper_playground::Links::Keep,
-        forge: transport.clone(),
-        route: None,
-        disk: machine.0.clone(),
-    };
+    let parameters = programs::Parameters::new(
+        inputs.deployment.clone().into(),
+        fixtures::SEED,
+        temper_playground::Links::Keep,
+        transport.clone(),
+        None,
+        machine.0.clone(),
+        None,
+        false,
+    );
     CONTEXT.with(|at| *at.borrow_mut() = Some((parameters.clone(), inputs.clone())));
     let outcome = programs::with(parameters, || {
         let mut simulation = skein_world::World::new_controlled(

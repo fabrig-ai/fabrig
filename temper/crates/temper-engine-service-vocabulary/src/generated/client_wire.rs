@@ -1351,10 +1351,6 @@ pub fn start_failure_to_record(value: &temper_engine_domain_forge::StartFailure)
         temper_engine_domain_forge::StartFailure::Account => temper_client_protocol_wire::v1::StartFailure::Account,
         temper_engine_domain_forge::StartFailure::Adoption => temper_client_protocol_wire::v1::StartFailure::Adoption,
         temper_engine_domain_forge::StartFailure::NotConnected => temper_client_protocol_wire::v1::StartFailure::NotConnected,
-        temper_engine_domain_forge::StartFailure::Prelude { act: field_000000 } => temper_client_protocol_wire::v1::StartFailure::Prelude(temper_client_protocol_wire::v1::PreludeFailed {
-            act: field_000000.clone()
-        }),
-        temper_engine_domain_forge::StartFailure::History => temper_client_protocol_wire::v1::StartFailure::History,
     }
 }
 
@@ -3975,7 +3971,7 @@ pub fn changes_queued_to_record(value: &temper_engine_domain_forge::ChangesQueue
 }
 
 pub fn changes_queue_to_record(value: &temper_engine_domain_forge::ChangesQueue) -> Result<temper_client_protocol_wire::v1::ChangesQueue, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::ChangesQueue { repository: field_000000, branch: field_000001, red: field_000002, changes: field_000003, way: field_000004, in_flight: field_000005, waiting: field_000006, home: field_000007 } = value;
+    let temper_engine_domain_forge::ChangesQueue { repository: field_000000, branch: field_000001, red: field_000002, changes: field_000003, way: field_000004, in_flight: field_000005, waiting: field_000006, home: field_000007, batch: field_000008 } = value;
     Ok(temper_client_protocol_wire::v1::ChangesQueue {
         repository: field_000000.clone(),
         branch: field_000001.clone(),
@@ -3999,7 +3995,17 @@ pub fn changes_queue_to_record(value: &temper_engine_domain_forge::ChangesQueue)
             None => None,
         },
         waiting: *field_000006,
-        home: *field_000007
+        home: *field_000007,
+        batch: {
+            let source = field_000008;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::CHANGES_QUEUE_BATCH.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = changes_queued_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
     })
 }
 
