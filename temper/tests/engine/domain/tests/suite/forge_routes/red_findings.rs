@@ -434,11 +434,15 @@ fn an_outside_landings_red_is_the_project_triagers_finding() {
 }
 
 fn cleared_mode_red() -> (World, u64, engine::Assignment) {
+    cleared_mode_red_with(b"suite.alpha\n")
+}
+
+fn cleared_mode_red_with(failures: &[u8]) -> (World, u64, engine::Assignment) {
     let (mut world, triager) = world();
     tiers::sign_in(&mut world);
     let milestone = milestones::milestone(&mut world, b"Repair after landing");
     let goal = milestones::goal_with_words(&mut world, milestone, false, b"R3 Repair my landing");
-    tiers::produce(&mut world, &goal, 94, b"failures", b"suite.alpha\n");
+    tiers::produce(&mut world, &goal, 94, b"failures", failures);
     filtered::judged(&mut world, 2);
     (world, triager, goal)
 }
@@ -492,6 +496,54 @@ fn a_landed_goal_returns_its_red_after_the_next_judgment() {
     let [hand] = words.as_slice() else { panic!("one hand-off: {words:?}") };
     assert_eq!(std::str::from_utf8(&hand.words).unwrap().lines().nth(2), Some(format!("Back: {why}").as_str()));
     world.close();
+}
+
+fn unsuccessful_claim(end_goal: bool) {
+    let (mut world, triager, goal) = cleared_mode_red_with(tier_runs::FAILURES);
+    let number = findings(&world)[0].number;
+    let words = format!("Attempt repair\n\nFixes-finding: {number}");
+    let answer = change_tool::change(&mut world, &goal, 95, None, words.as_bytes());
+    let change = tier_runs::produce_delegated(&mut world, answer, b"main", b"repair", b"attempted repair");
+    let integrated = tier_runs::merge(&world, change);
+    let row = findings(&world)[0];
+    assert_eq!((row.state, row.goal, row.claims), (forge_top::FindingState::Claimed, Some(goal.task), 1));
+    assert_eq!(row.claim.as_ref().and_then(|claim| claim.integrated).expect("integrated claim").commit, integrated);
+    let why = if end_goal {
+        finish_goal_with_landings(&mut world, &goal);
+        assert_eq!(
+            findings(&world)[0].repair.as_ref().expect("goal end judgement").judging,
+            Some(forge_top::RepairJudging::Landing(integrated))
+        );
+        format!("task {} ended and slow run 3 still fails 2 of its tests", goal.task)
+    } else {
+        "slow run 3 still fails 2 of its tests after its claim #1".to_owned()
+    };
+    assert_eq!(news(&world, triager), [] as [&tasks::Word; 0]);
+    filtered::judged(&mut world, 3);
+    let rows = findings(&world);
+    let [back] = rows.as_slice() else { panic!("the same red came back: {rows:?}") };
+    assert_eq!((back.number, back.state, back.goal, back.cleared), (number, forge_top::FindingState::New, None, None));
+    assert_eq!((back.claim.as_ref(), back.why.as_deref()), (None, Some(why.as_bytes())));
+    let words = news(&world, triager);
+    let [hand] = words.as_slice() else { panic!("one hand-off: {words:?}") };
+    assert_eq!(
+        std::str::from_utf8(&hand.words).expect("UTF-8 news").lines().nth(2),
+        Some(format!("Back: {why}").as_str())
+    );
+    if !end_goal {
+        finish_goal_with_landings(&mut world, &goal);
+    }
+    world.close();
+}
+
+#[test]
+fn a_claimed_red_that_still_fails_goes_back_to_its_owner() {
+    unsuccessful_claim(false);
+}
+
+#[test]
+fn a_goals_end_takes_precedence_over_the_same_runs_claim_judgement() {
+    unsuccessful_claim(true);
 }
 
 #[test]

@@ -404,6 +404,7 @@ fn tier_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
         })
     };
     let mut tier = forge::TierRow {
+        whole_run: None,
         many: None,
         posting: None,
         hold: None,

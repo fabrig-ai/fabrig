@@ -360,6 +360,21 @@ fn show(text: &mut Text, project: u32, finding: &f::FindingAnswer) -> Result<(),
     if let Some(claim) = &finding.row.claim {
         show_claim(text, claim)?;
     }
+    if let Some(proved) = &finding.row.proved {
+        match &proved.evidence {
+            f::ProofEvidence::Run(run) => {
+                text.add(b"\nproved: by ")?;
+                text.literal(&run.source)?;
+                text.add(b" run ")?;
+                text.number(run.run)?;
+                text.add(b", test ")?;
+                text.literal(&run.test)?;
+                text.add(b", at ")?;
+                crate::red::date(text, proved.at.as_nanos())?;
+            }
+            f::ProofEvidence::Trials(_) | f::ProofEvidence::Person(_) => {}
+        }
+    }
     text.add(b"\nfiler: ")?;
     holder(
         text,

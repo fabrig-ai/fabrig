@@ -9,6 +9,8 @@ use temper_engine_domain_world::tier_runs::{
 pub(super) use temper_engine_domain_world::tier_task_show as task_show;
 #[path = "tiers/post.rs"]
 mod post;
+#[path = "tiers/proofs.rs"]
+mod proofs;
 
 fn chat_world(turn: bool, options: Tier) -> (World, engine::Assignment) {
     start_chat(tier_runs::world(turn, options))

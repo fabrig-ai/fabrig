@@ -9,7 +9,7 @@ use skein_lib::{Decimal, Env, List, Queue, bytes};
 use temper_engine_domain_forge_tiers::Format;
 
 const CLAIM_COMMITS: u32 = 4;
-const CLAIM_SOURCES: u32 = 32;
+pub(crate) const CLAIM_SOURCES: u32 = 32;
 
 /// Record the claim changes in the first decision that keeps this merge.
 pub(crate) fn landed(
@@ -141,7 +141,13 @@ fn forget_claim(finding: &mut Finding) {
     finding.trials = None;
 }
 
-fn send_back(d: &mut Domain, limits: &Limits, mut finding: Finding, why: Box<[u8]>, out: &mut Queue<Request>) {
+pub(crate) fn send_back(
+    d: &mut Domain,
+    limits: &Limits,
+    mut finding: Finding,
+    why: Box<[u8]>,
+    out: &mut Queue<Request>,
+) {
     returned(&mut finding, why);
     // Later members of this turn must see the new claim count before the root assigns the holding.
     d.keep_finding_row(limits, finding.clone());

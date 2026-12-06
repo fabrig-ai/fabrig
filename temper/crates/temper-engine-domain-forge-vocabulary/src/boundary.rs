@@ -4534,6 +4534,8 @@ pub enum TierHeld {
 /// Family 28's policy and task (temper/docs/design/domain/after-landing-storage.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TierRow {
+    /// Forge id of the whole workflow run, not the rerun or probe.
+    pub whole_run: Option<u64>,
     /// The judged run's whole report's names, retained until the next run starts.
     pub many: Option<temper_engine_domain_forge_tiers::ManyTests>,
     /// Observed execution identities awaiting or replaying the task projection across restart.

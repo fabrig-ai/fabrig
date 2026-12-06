@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xc6, 0x48, 0x9c, 0xa0, 0x8a, 0xc2, 0x92, 0x04, 0x56, 0x7e, 0x83, 0xcb, 0x5b, 0xa1, 0x9a, 0xca, 0x9e, 0xdc, 0x7e,
-    0x76, 0xbc, 0x47, 0x0a, 0x74, 0x82, 0x0c, 0x2c, 0xe3, 0xb3, 0xee, 0xe9, 0x64,
+    0x49, 0x50, 0x98, 0x2c, 0x88, 0x36, 0x35, 0xf1, 0xee, 0xe2, 0x38, 0x2b, 0xd4, 0xfe, 0x66, 0x38, 0xc0, 0x45, 0x84,
+    0x49, 0x74, 0xa3, 0x5d, 0x77, 0x4f, 0x46, 0xb0, 0x50, 0x31, 0xc7, 0x03, 0x40,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -5816,6 +5816,7 @@ pub mod paths {
     pub const TIER_ROW_GOAL: Path = Path::new("TierRow.goal");
     pub const TIER_ROW_STARTED: Path = Path::new("TierRow.started");
     pub const TIER_ROW_STALLED: Path = Path::new("TierRow.stalled");
+    pub const TIER_ROW_WHOLE_RUN: Path = Path::new("TierRow.whole_run");
     pub const TIER_ROW_TAIL: Path = Path::new("TierRow (tail)");
     pub const FINDING_PROJECT: Path = Path::new("Finding.project");
     pub const FINDING_NUMBER: Path = Path::new("Finding.number");
@@ -50927,6 +50928,7 @@ pub struct TierRow {
     pub goal: Option<u64>,
     pub started: Option<u64>,
     pub stalled: Option<Box<[u8]>>,
+    pub whole_run: Option<u64>,
 }
 
 // Record: TierRow.
@@ -50974,11 +50976,13 @@ impl TierRow {
         skein_codec::bounds::Node::Option { item: 38 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, tier_row_stalled_some) },
         skein_codec::bounds::Node::Option { item: 40 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 14, 16, 18, 19, 21, 23, 25, 26, 28, 30, 32, 33, 35, 37, 39, 41] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 42 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 14, 16, 18, 19, 21, 23, 25, 26, 28, 30, 32, 33, 35, 37, 39, 41, 43] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 812;
+    pub const ENCODED_AT_ZERO: u64 = 821;
 }
 
 impl Record for TierRow {
@@ -51029,6 +51033,7 @@ impl Record for TierRow {
         field::write(field::Optional { item: field::U64 }, &self.goal, limits, out, paths::TIER_ROW_GOAL)?;
         field::write(field::Optional { item: field::U64 }, &self.started, limits, out, paths::TIER_ROW_STARTED)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.tier_row_stalled_some.min(CEILINGS.tier_row_stalled_some) } }, &self.stalled, limits, out, paths::TIER_ROW_STALLED)?;
+        field::write(field::Optional { item: field::U64 }, &self.whole_run, limits, out, paths::TIER_ROW_WHOLE_RUN)?;
         Ok(())
     }
 
@@ -51060,6 +51065,7 @@ impl Record for TierRow {
             goal: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TIER_ROW_GOAL)?,
             started: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TIER_ROW_STARTED)?,
             stalled: field::read(field::Optional { item: field::Bytes { limit: limits.tier_row_stalled_some.min(CEILINGS.tier_row_stalled_some) } }, limits, reader, paths::TIER_ROW_STALLED)?,
+            whole_run: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TIER_ROW_WHOLE_RUN)?,
         })
     }
 }

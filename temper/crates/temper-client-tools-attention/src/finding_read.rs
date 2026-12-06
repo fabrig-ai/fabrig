@@ -192,12 +192,68 @@ fn ask_json(ask: Option<&w::FindingAskRow>, out: &mut Encoder) {
     out.object_end();
 }
 
-fn proved_person(proved: Option<&w::FindingProvedRow>) -> Option<(&w::FindingProvedRow, u64)> {
-    let proved = proved?;
+fn proved_text(proved: &w::FindingProvedRow, out: &mut Text) {
     match &proved.evidence {
-        w::FindingEvidence::Person(person) => Some((proved, person.party)),
-        w::FindingEvidence::Run(_) | w::FindingEvidence::Trials(_) => None,
+        w::FindingEvidence::Run(run) => {
+            out.put(b"proved: by ");
+            out.put(&run.source);
+            out.put(b" run ");
+            out.number(run.run);
+            out.put(b", test ");
+            out.put(&run.test);
+            out.put(b", at ");
+        }
+        w::FindingEvidence::Person(person) => {
+            out.put(b"proved: by party ");
+            out.number(person.party);
+            out.put(b" at ");
+        }
+        w::FindingEvidence::Trials(_) => return,
     }
+    jig::render::document::clock::minute(skein_lib::Wall::from_nanos(proved.at), out);
+    out.put(b"\n");
+}
+
+fn proved_json(proved: Option<&w::FindingProvedRow>, out: &mut Encoder) {
+    let Some(proved) = proved else {
+        out.null();
+        return;
+    };
+    let kind = match &proved.evidence {
+        w::FindingEvidence::Run(_) => b"run".as_slice(),
+        w::FindingEvidence::Person(_) => b"person",
+        w::FindingEvidence::Trials(_) => {
+            out.null();
+            return;
+        }
+    };
+    out.object_start();
+    out.key(b"claim");
+    out.unsigned(u64::from(proved.claim));
+    out.key(b"at");
+    out.unsigned(proved.at);
+    out.key(b"evidence");
+    out.object_start();
+    out.key(kind);
+    out.object_start();
+    match &proved.evidence {
+        w::FindingEvidence::Run(run) => {
+            out.key(b"source");
+            out.string(&run.source);
+            out.key(b"run");
+            out.unsigned(run.run);
+            out.key(b"test");
+            out.string(&run.test);
+        }
+        w::FindingEvidence::Person(person) => {
+            out.key(b"party");
+            out.unsigned(person.party);
+        }
+        w::FindingEvidence::Trials(_) => unreachable!("undisplayed evidence"),
+    }
+    out.object_end();
+    out.object_end();
+    out.object_end();
 }
 
 /// Write the full text readout of one finding.
@@ -260,12 +316,8 @@ pub fn show_text(project: u32, detail: &w::FindingDetail, out: &mut Text) {
     if let Some(ask) = &detail.row.ask {
         asked_text(ask, out);
     }
-    if let Some((proved, party)) = proved_person(detail.row.proved.as_ref()) {
-        out.put(b"proved: by party ");
-        out.number(party);
-        out.put(b" at ");
-        jig::render::document::clock::minute(skein_lib::Wall::from_nanos(proved.at), out);
-        out.put(b"\n");
+    if let Some(proved) = &detail.row.proved {
+        proved_text(proved, out);
     }
     out.put(b"\n");
     out.put(&detail.body);
@@ -432,24 +484,7 @@ pub fn show_json(project: u32, detail: &w::FindingDetail, out: &mut Encoder) {
     out.key(b"ask");
     ask_json(detail.row.ask.as_ref(), out);
     out.key(b"proved");
-    if let Some((proved, party)) = proved_person(detail.row.proved.as_ref()) {
-        out.object_start();
-        out.key(b"claim");
-        out.unsigned(u64::from(proved.claim));
-        out.key(b"at");
-        out.unsigned(proved.at);
-        out.key(b"evidence");
-        out.object_start();
-        out.key(b"person");
-        out.object_start();
-        out.key(b"party");
-        out.unsigned(party);
-        out.object_end();
-        out.object_end();
-        out.object_end();
-    } else {
-        out.null();
-    }
+    proved_json(detail.row.proved.as_ref(), out);
     out.key(b"blame");
     blame_json(detail.blame.as_ref(), out);
     out.key(b"body");
