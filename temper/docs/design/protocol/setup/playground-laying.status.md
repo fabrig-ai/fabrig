@@ -13,3 +13,4 @@
 - **Not yet:** 6: Whiteboard is not laid in `tests/engine`'s world, nor checked against the arrival and the forge `[in flight: change 36675]`.
 - **Not yet:** 6: no continuation runs from the laid Whiteboard `[in flight: change 36681]`.
 - **Not yet:** 6: the tours start from a played start, not the laid arrival `[in flight: change 36682]`.
+- **Not yet:** 6: a tour is not armed, bound or read on the laid arrival: the laid Whiteboard has no running playground row to arm it on (4), so `tests/engine` walks both tours' work from the laid arrival without the tour's steps, and the played-start tests keep the steps. The hosts' browser and terminal walks still start from a played start. Both are the hosts' milestone's (`../../draft/playground-seed.md`, 6, its fourth).
