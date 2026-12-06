@@ -92,7 +92,7 @@ impl TimelineProgress {
         Self { last: 0, started: Some(false), delegated: Some(false), open: Box::new([]) }
     }
 
-    fn legacy() -> Self {
+    fn earlier() -> Self {
         Self { last: 0, started: None, delegated: None, open: Box::new([]) }
     }
 }
@@ -133,7 +133,7 @@ fn titled_fact(
     also: Box<[u64]>,
     out: &mut Queue<Request>,
 ) {
-    let progress = task.timeline.get_or_insert(TimelineProgress::legacy());
+    let progress = task.timeline.get_or_insert(TimelineProgress::earlier());
     progress.last = progress.last.checked_add(1).expect("task timeline identity room");
     let number = progress.last;
     out.push(Request::Save {
@@ -158,9 +158,9 @@ fn direct(task: &TaskRecord) -> Box<[u64]> {
 }
 
 pub(crate) fn started(task: &mut TaskRecord, at: Wall, out: &mut Queue<Request>) {
-    let progress = task.timeline.get_or_insert(TimelineProgress::legacy());
-    // An accepted start on a legacy first attempt is provably its first. Later
-    // legacy claims alone cannot distinguish prior starts from refusals.
+    let progress = task.timeline.get_or_insert(TimelineProgress::earlier());
+    // An accepted start on a earlier first attempt is provably its first. Later
+    // earlier claims alone cannot distinguish prior starts from refusals.
     if progress.started.unwrap_or(task.attempt != 1) {
         return;
     }
@@ -200,7 +200,7 @@ pub(crate) fn delegated(
         no_old_batch &= Some(member) == closer;
     }
     let task = &mut domain::task_mut(domain, number).expect("admitted parent live").record;
-    let progress = task.timeline.get_or_insert(TimelineProgress::legacy());
+    let progress = task.timeline.get_or_insert(TimelineProgress::earlier());
     let first = !progress.delegated.unwrap_or(!no_old_batch);
     progress.delegated = Some(true);
     own(task, at, TimelineKind::Delegated { first, members: members.into_boxed() }, out);
@@ -260,9 +260,9 @@ pub(crate) fn source(domain: &Domain, creator: Party, actor: Party) -> Option<Ti
 }
 
 /// Older map records prove a making clock but do not record who initiated it.
-/// Keep legacy identities apart from the source owner's forward sequence.
+/// Keep earlier identities apart from the source owner's forward sequence.
 #[must_use]
-pub fn legacy_made(task: TimelineTask, at: Wall, requester: Party, unchanged: bool) -> TimelineFact {
+pub fn earlier_made(task: TimelineTask, at: Wall, requester: Party, unchanged: bool) -> TimelineFact {
     let requester = match requester {
         Party::Task(_) | Party::Deployment { .. } => Some(requester),
         Party::Person(_) if unchanged => Some(requester),
@@ -281,7 +281,7 @@ pub fn legacy_made(task: TimelineTask, at: Wall, requester: Party, unchanged: bo
 
 /// The map summary proves settlement, not an earlier start or the outcome of an attempt.
 #[must_use]
-pub fn legacy_ended(task: &crate::TaskSummary) -> TimelineFact {
+pub fn earlier_ended(task: &crate::TaskSummary) -> TimelineFact {
     let ending = match task.ending {
         crate::SummaryEnding::Done => TimelineEnding::Done,
         crate::SummaryEnding::Failed => TimelineEnding::Failed,

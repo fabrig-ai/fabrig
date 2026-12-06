@@ -3170,7 +3170,7 @@ fn dashboard_lists_work_below_tiles_without_an_extra_chart() {
         &mut browser,
         Role::Link,
         b"Live preferences",
-        d::pages::Act::Go { address: Address::Task { task: TILE_WORK } },
+        d::pages::Act::Go { address: Address::Work { task: TILE_WORK } },
     );
     assert_action(&mut browser, Role::Link, b"Changes", d::pages::Act::Go { address: QUEUE_ADDRESS });
     let terminal = home_view_at(&root, false, DASHBOARD_WALL);

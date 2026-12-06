@@ -23,13 +23,13 @@ pub(super) fn page(page: &JobPage, store: &mut Store) -> Result<JobAnswer, JobRe
             // Commit routing constructs these writes; charge the same fixed-width
             // locators here so the whole fact fits the job's commit room.
             logs::timeline::indexed(store, 0, &fact, true, &mut indices)
-                .or(Err(refusal(&row.key, "cannot index legacy timeline")))?;
+                .or(Err(refusal(&row.key, "cannot index earlier timeline")))?;
             let mut cost = super::JobRoom { writes: 0, bytes: 0 };
             for index in indices.into_boxed() {
                 charge(&mut cost, &write(index, &row.key)?, &row.key)?;
             }
             let payload = logs::timeline::put(store, tasks::Stored::Timeline(Box::new(fact)))
-                .or(Err(refusal(&row.key, "cannot encode legacy timeline")))?;
+                .or(Err(refusal(&row.key, "cannot encode earlier timeline")))?;
             let payload = write(payload, &row.key)?;
             charge(&mut cost, &payload, &row.key)?;
             if remaining.bytes < cost.bytes || remaining.writes < cost.writes {
@@ -61,7 +61,7 @@ fn proved(store: &mut Store, row: &JobRow) -> Result<Option<TimelineFact>, JobRe
             if !retained_end(store, task, &row.key)? || hidden(store, task, summary.project, &row.key)? {
                 return Ok(None);
             }
-            Ok(Some(timeline::legacy_ended(&summary)))
+            Ok(Some(timeline::earlier_ended(&summary)))
         }
         Some(Key::Tasks(_) | Key::Core(_) | Key::Notes(_) | Key::People(_) | Key::Accounts(_)) | None => {
             Err(refusal(&row.key, "not a task's map row"))
@@ -79,7 +79,7 @@ fn made(store: &mut Store, task: u64, origin: &[u8]) -> Result<Option<TimelineFa
     if hidden(store, task, row.project, origin)? {
         return Ok(None);
     }
-    Ok(Some(timeline::legacy_made(
+    Ok(Some(timeline::earlier_made(
         timeline::TimelineTask { task, title: row.title },
         row.created_at,
         row.requester,
@@ -131,7 +131,7 @@ fn live(store: &mut Store, row: &JobRow, task: u64) -> Result<Option<TimelineFac
         wire::Party::Task(value) => tasks::Party::Task(value.value),
         wire::Party::Deployment(value) => tasks::Party::Deployment { project: value.project },
     };
-    Ok(Some(timeline::legacy_made(
+    Ok(Some(timeline::earlier_made(
         timeline::TimelineTask::of_words(task, &cold.spec.words),
         Wall::from_nanos(hot.history.created_at),
         requester,
@@ -187,7 +187,7 @@ fn key(store: &Store, key: tasks::Key, origin: &[u8]) -> Result<Box<[u8]>, JobRe
 fn read(store: &mut Store, key: &[u8]) -> Result<Option<Box<[u8]>>, JobRefusal> {
     let found = store
         .job_read(skein_kv::Range::prefix(key), None, 1)
-        .or(Err(refusal(key, "cannot read legacy timeline context")))?;
+        .or(Err(refusal(key, "cannot read earlier timeline context")))?;
     Ok(match found.rows.into_iter().next() {
         Some(row) if row.key.as_ref() == key => Some(row.value),
         Some(_) | None => None,

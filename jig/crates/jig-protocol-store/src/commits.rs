@@ -92,16 +92,6 @@ pub(crate) fn operations(
             Write::DropHistory { task } => {
                 let log = crate::logs::history(task).ok_or(Refusal::Check(CommitCheck::Capacity))?;
                 history_drops.push(task);
-                ops.push(
-                    crate::logs::timeline::erase(
-                        store,
-                        &jig_domain_core_vocabulary::Key::Tasks(jig_domain_core_vocabulary::tasks::Key::TimelineSeal(
-                            task,
-                        )),
-                    )
-                    .or(Err(Refusal::Check(CommitCheck::Encoding)))?,
-                )
-                .or(Err(Refusal::Check(CommitCheck::Capacity)))?;
                 ops.push(skein_kv::Op::Drop { log }).ok().ok_or(Refusal::Check(CommitCheck::Capacity))?;
                 let op = match operation(store, Write::DropHistory { task }) {
                     Ok(op) => op,

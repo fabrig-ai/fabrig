@@ -46,7 +46,11 @@ fn suspected_and_many_verdicts_name_only_the_released_landing() {
             Some(FindingBlame {
                 moved: None,
                 strength,
-                landings: Box::new([BlamedLanding { members: Box::new([]), commit: LAST, goals: Box::new([]) }])
+                landings: Box::new([BlamedLanding {
+                    members: Box::new([BlamedMember { change: SECOND, piece: None }]),
+                    commit: LAST,
+                    goals: Box::new([]),
+                }])
             })
         );
         assert_eq!(call.signature.many, many);
@@ -134,6 +138,7 @@ fn repaired_cleared_unjudged_and_cleared_policy_release_file_nothing() {
 fn only_the_last_release_files_once_with_change_rows_when_the_log_is_gone() {
     let mut d = switched(policy::Blame::Owns(failures(&[b"x", b"y"])));
     d.landing_logs.remove(&REPO);
+    d.changes.get_mut(&CHANGE).unwrap().change.state = change::State::Landed { merge: LAST, since: env().wall };
     let row = d.changes.get_mut(&SECOND).unwrap();
     row.work = Some(WorkLanding { piece: ChangeFrom { task: 800, title: b"Fix".as_slice().into() }, inside: None });
     row.goal = Some(91);

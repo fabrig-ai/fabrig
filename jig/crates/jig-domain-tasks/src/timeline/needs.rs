@@ -126,7 +126,7 @@ impl Domain {
         let also = ancestry(self, row);
         let task = domain::task_mut(self, asker).expect("live need owner");
         let title = TimelineTask::from_record(&task.record);
-        let progress = task.record.timeline.get_or_insert(TimelineProgress::legacy());
+        let progress = task.record.timeline.get_or_insert(TimelineProgress::earlier());
         let count = u32::try_from(progress.open.len()).expect("bounded exposed needs");
         let mut open = List::with_capacity(count.checked_add(1).expect("one new exposed need"));
         for exposure in core::mem::replace(&mut progress.open, Box::new([])) {

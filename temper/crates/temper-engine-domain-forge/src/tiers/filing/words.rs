@@ -25,41 +25,69 @@ pub(super) fn members(d: &Domain, row: &TierRow, commit: Commit) -> Box<[LoggedC
             }
         }
     }
-    let mut members = List::uncapped();
-    if let Some(verification) = d.landing_verification(row.repository, &commit) {
-        for task in &verification.changes {
-            let member = match d.change(*task) {
-                Some(change) => LoggedChange {
-                    work: change.work.clone(),
-                    fixes: Box::new([]),
-                    task: *task,
-                    pull: change.pull,
-                    title: change.title.clone(),
-                    signed: Box::new([]),
-                    goal: change.goal,
-                    milestone: change.milestone,
-                    person: change.person,
-                    goal_title: change.goal_title.clone(),
-                    draft: change.draft.clone(),
-                },
-                None => LoggedChange {
-                    work: None,
-                    fixes: Box::new([]),
-                    task: *task,
-                    pull: None,
-                    title: Box::new([]),
-                    signed: Box::new([]),
-                    goal: None,
-                    milestone: None,
-                    person: None,
-                    goal_title: None,
-                    draft: None,
-                },
-            };
-            members.push(member).expect("retained landing members");
+    let Some(verification) = d.landing_verification(row.repository, &commit) else { return Box::new([]) };
+    let mut tasks = List::uncapped();
+    for &task in &verification.changes {
+        tasks.push(task).expect("retained verification members");
+    }
+    if let Some(&last) = verification.changes.first()
+        && d.change_waits_landed(last)
+        && let Some(change) = d.change(last)
+    {
+        // A release removes the change from Verification, not from its
+        // retained change row. Recover only members proved by that row when
+        // switching without the landing log.
+        for (&task, member) in d.changes() {
+            if member.repository == row.repository
+                && member.base == change.base
+                && crate::domain::landed_commit(&member.change.state) == Some(commit)
+                && !verification.changes.contains(&task)
+            {
+                tasks.push(task).expect("bounded change rows");
+            }
         }
     }
+    let count = tasks.len();
+    let mut tasks = tasks.into_boxed();
+    if tasks.len() != verification.changes.len() {
+        tasks.sort_unstable();
+    }
+    let mut members = List::with_capacity(count);
+    for task in tasks {
+        members.push(unlogged_member(task, d.change(task))).expect("one row per retained member");
+    }
     members.into_boxed()
+}
+
+fn unlogged_member(task: u64, change: Option<&crate::ChangeRow>) -> LoggedChange {
+    match change {
+        Some(change) => LoggedChange {
+            work: change.work.clone(),
+            fixes: Box::new([]),
+            task,
+            pull: change.pull,
+            title: change.title.clone(),
+            signed: Box::new([]),
+            goal: change.goal,
+            milestone: change.milestone,
+            person: change.person,
+            goal_title: change.goal_title.clone(),
+            draft: change.draft.clone(),
+        },
+        None => LoggedChange {
+            work: None,
+            fixes: Box::new([]),
+            task,
+            pull: None,
+            title: Box::new([]),
+            signed: Box::new([]),
+            goal: None,
+            milestone: None,
+            person: None,
+            goal_title: None,
+            draft: None,
+        },
+    }
 }
 fn goal_name(d: &Domain, row: &TierRow, landing: &crate::findings::BlamedLanding) -> Box<[u8]> {
     let Some(first) = landing.goals.first() else { return short(&landing.commit) };

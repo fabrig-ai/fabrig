@@ -105,7 +105,7 @@ fn a_failed_closer_and_its_replacement_never_count_as_ordinary_delegates() {
 }
 
 #[test]
-fn a_legacy_live_closer_is_restored_from_its_requester_link() {
+fn an_earlier_live_closer_is_restored_from_its_requester_link() {
     let mut h = fixture();
     let Stored::Live(saved) = h.stored.get_mut(&Key::Live(CLOSER)).unwrap() else { panic!("saved closer") };
     saved.purpose = TaskPurpose::Ordinary;

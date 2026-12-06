@@ -4,7 +4,7 @@ use skein_lib::{Duration, Time};
 
 const FORGE_CUT: [u8; 17] = [8; 17];
 const RED_CUT: [u8; 41] = [7; 41];
-const JIG_CUT: &[u8] = &[6; 24];
+const CUT: &[u8] = &[6; 24];
 const PART_TITLE: &[u8] = b"Files on the engine";
 const LEAF_TITLE: &[u8] = b"Record attention";
 const DEEP_TITLE: &[u8] = b"Close the remaining work";
@@ -233,7 +233,7 @@ fn a_timeline_joins_ordered_heads_and_groups_first_starts_across_a_cut() {
             own(240, 18, j::TimelineKind::Held(j::TimelineHeld { actor: None, why: j::HoldCategory::Stalled })),
             jig_event(named(PART_A, PART_TITLE), 140, 2, j::TimelineKind::FirstStart),
         ],
-        Some(JIG_CUT),
+        Some(CUT),
     );
     assert!(first.is_empty(), "the other owners have not sent a head");
     let cut = history(&mut world, forge, &[], Some(FORGE_CUT));
@@ -256,7 +256,7 @@ fn a_timeline_joins_ordered_heads_and_groups_first_starts_across_a_cut() {
             None,
         ),
     );
-    let jig = timeline_read(&out, Some(JIG_CUT));
+    let jig = timeline_read(&out, Some(CUT));
     jpage(
         &mut world,
         jig,

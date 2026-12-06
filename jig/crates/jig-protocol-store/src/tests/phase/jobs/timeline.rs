@@ -8,7 +8,7 @@ use skein_lib::Wall;
 use tasks::timeline::{TimelineEnding, TimelineKind};
 
 #[test]
-fn a_legacy_task_pages_only_the_making_and_settlement_proved_by_its_map() {
+fn an_earlier_task_pages_only_the_making_and_settlement_proved_by_its_map() {
     const TASK: u64 = 7;
     const READER: u64 = 11;
     let mut disk = Disk::new(&[]);

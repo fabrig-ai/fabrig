@@ -240,6 +240,7 @@ fn task_rows(
         Phase::Record => {
             assert!(rows.is_empty() && next.is_none(), "rows gone before owner");
             out.push(Output::Port(Request::Write(Write::DropHistory { task: number })));
+            out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(tasks::Key::TimelineSeal(number))))));
             if let Mode::Whole | Mode::Record { .. } = task.mode {
                 out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(tasks::Key::Ended(number))))));
                 unname(core, number, out);
