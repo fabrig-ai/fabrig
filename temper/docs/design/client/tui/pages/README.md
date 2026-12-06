@@ -318,9 +318,9 @@ chat and a talk, the working row over them.
   (section 3); then, where the quiet line's two halves, two spaces between them and its
   padding are wider than the window's columns, it leaves out "Tab"
   and its " · ", on a chat or a talk "every call shown" and "Ctrl-t
-  hides them" together, or "Ctrl-t shows every call", on a chat the pane's key
-  words, Ctrl-o's then its scroll's, each with its " · " (`design-session.md`, section 1), then the closed line
-  and its " · ", and skein cuts what
+  hides them" together, or "Ctrl-t shows every call", on a chat the pane's Ctrl-o
+  words then its scroll words, each with its " · " (`design-session.md`,
+  1), then the closed line and its " · ", and skein cuts what
   still does not fit from the left half's end, so the link's state, at
   its start, stands until the window is narrower than it. The rule above a
   conversation's box leaves out the context figure first (`chat.md`, section 1,
