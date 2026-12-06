@@ -1,6 +1,7 @@
 //! The copy's offers and changes (temper/docs/design/client/tui/pages/copy.md, 4–7 and 10).
 use super::*;
 use root::pages::chat::document::Mode;
+use skein_ui_screen::Focus;
 use temper_client_protocol_wire::{self as wire, v1 as f};
 
 pub(super) const CHAT: u64 = 12;
@@ -278,6 +279,10 @@ fn changes_answer(copy: &f::CopyAnswer, path: &str, added: u32, diff: bool) -> w
         diff,
         diff_cut: None,
     };
+    span_answer(changes)
+}
+
+fn span_answer(changes: f::CopyChanges) -> w::ReadAnswer {
     let record = f::CopyChangesAnswer { result: f::CopyChangesShown::Changes(changes) }.encode(&f::CEILINGS).unwrap();
     w::ReadAnswer::Value(w::Owned {
         owner: w::Owner::Family(w::Family { number: wire::FORGE }),
@@ -369,10 +374,7 @@ fn paging_back_restores_the_folded_copy_hint() {
 
 fn reply_changes(host: &mut Host, answers: &[(ReplySlot, w::ReadAnswer)]) {
     for (slot, answer) in answers {
-        let mut out = Writer::new(usize::try_from(answer.measure(&w::CEILINGS).unwrap()).unwrap());
-        answer.write(&w::CEILINGS, &mut out).unwrap();
-        let duties = reply_slot(host, *slot, out.finish());
-        admit_watches(host, duties);
+        reply_span(host, *slot, answer);
     }
     for (index, (slot, _)) in answers.iter().enumerate() {
         if slot.member.is_some() && !answers.iter().take(index).any(|(earlier, _)| earlier.exchange == slot.exchange) {
@@ -380,6 +382,13 @@ fn reply_changes(host: &mut Host, answers: &[(ReplySlot, w::ReadAnswer)]) {
             admit_watches(host, duties);
         }
     }
+}
+
+fn reply_span(host: &mut Host, slot: ReplySlot, answer: &w::ReadAnswer) {
+    let mut out = Writer::new(usize::try_from(answer.measure(&w::CEILINGS).unwrap()).unwrap());
+    answer.write(&w::CEILINGS, &mut out).unwrap();
+    let duties = reply_slot(host, slot, out.finish());
+    admit_watches(host, duties);
 }
 
 fn retry_at(host: &mut Host, at: Time) -> Duties {
@@ -451,4 +460,178 @@ fn a_copy_pane_at_all_starts_at_its_head() {
     assert!(text(&mut host).starts_with("Its copy"));
     assert_eq!(host.focus.scroll, 0);
     assert!(!host.focus.follow);
+}
+
+const PANE_SIZE: Size = Size { columns: 110, rows: 32 };
+const PANE_DIFF: u32 = 120; // Several pages at half and at all.
+
+fn half_columns(host: &mut Host) -> (String, String) {
+    let mut chat = String::new();
+    let mut pane = String::new();
+    for (left, right) in text(host).lines().filter_map(|line| line.split_once('│')) {
+        chat.push_str(left);
+        chat.push('\n');
+        pane.push_str(right);
+        pane.push('\n');
+    }
+    (chat, pane)
+}
+
+fn press_pane_page(host: &mut Host, key: Key) {
+    assert_eq!(host.event_of(&key), None, "no event for {key:?}");
+    empty(&host.report(Report::Key(key)));
+}
+
+#[test]
+fn a_copy_pane_pages_at_half_and_at_all() {
+    let (mut host, watch, _) = copy_host_with_history(&copy_history(), Box::default());
+    host.report(Report::Resize(PANE_SIZE));
+    let copy = f::CopyAnswer { offer: None, ..copy(&[]) };
+    deliver_copy(&mut host, watch, &copy);
+    host.frame();
+    let duties = host.report(Report::Key(Key::Control(b'o')));
+    let [base, turn] = diff_reads(&admit_watches(&mut host, duties));
+    reply_changes(
+        &mut host,
+        &[(base, diff_answer(&copy, BASE_PATH, PANE_DIFF)), (turn, diff_answer(&copy, TURN_PATH, PANE_DIFF))],
+    );
+    host.frame();
+    host.report(Report::Key(Key::PageUp));
+    let at_head = half_columns(&mut host);
+    let initial = host.focus;
+    let page = u32::from(initial.side_rows - 1);
+    assert_eq!(host.view.pane_mode(), Some(Mode::Split));
+    assert!(at_head.1.contains("The last turn"), "{}", at_head.1);
+
+    for down in [Key::ControlAlt(b'v'), Key::AltPageDown] {
+        press_pane_page(&mut host, down);
+        let now = half_columns(&mut host);
+        assert_eq!(now.0, at_head.0);
+        assert_ne!(now.1, at_head.1);
+        assert!(now.1.contains("+ a diff line") && !now.1.contains("The last turn"), "{}", now.1);
+        assert_eq!(host.focus, Focus { side_scroll: page, ..initial });
+        press_pane_page(&mut host, Key::AltPageUp);
+        assert_eq!(half_columns(&mut host), at_head);
+    }
+    press_pane_page(&mut host, Key::AltPageDown);
+    let scrolled = half_columns(&mut host);
+    host.report(Report::Key(Key::PageDown));
+    let after_body_page = half_columns(&mut host);
+    assert_ne!(after_body_page.0, scrolled.0);
+    assert_eq!(after_body_page.1, scrolled.1);
+
+    empty(&host.report(Report::Key(Key::Escape)));
+    let folded = host.frame().print();
+    for key in [Key::AltPageDown, Key::AltPageUp, Key::ControlAlt(b'v')] {
+        press_pane_page(&mut host, key);
+        assert!(host.frame().print() == folded, "other-window keys must leave the folded frame alone");
+    }
+    host.report(Report::Key(Key::Control(b'o')));
+    assert_eq!(half_columns(&mut host).1, at_head.1);
+    press_pane_page(&mut host, Key::AltPageDown);
+    host.frame();
+    host.report(Report::Key(Key::Control(b'o')));
+    let all_head = host.frame().print();
+    assert_eq!(host.view.pane_mode(), Some(Mode::Draft));
+    assert_eq!((host.focus.scroll, host.focus.side_scroll, host.focus.side_rows), (0, 0, 0));
+    empty(&host.report(Report::Key(Key::PageDown)));
+    let all_page = host.frame().print();
+    assert!(all_page != all_head, "PgDn must move the full-width pane");
+    empty(&host.report(Report::Key(Key::PageUp)));
+    assert!(host.frame().print() == all_head, "PgUp must return to the same full-width frame");
+    for down in [Key::ControlAlt(b'v'), Key::AltPageDown] {
+        press_pane_page(&mut host, down);
+        assert!(host.frame().print() == all_page, "the other window's down page must match PgDn at all");
+        press_pane_page(&mut host, Key::AltPageUp);
+        assert!(host.frame().print() == all_head, "Alt-PgUp must match PgUp at all");
+    }
+}
+
+#[test]
+fn a_growing_turn_diff_keeps_its_place_at_half() {
+    let (mut host, watch, mut copy, duties) = split_copy_host();
+    host.report(Report::Resize(PANE_SIZE));
+    let [base, turn] = diff_reads(&duties);
+    reply_changes(
+        &mut host,
+        &[(base, diff_answer(&copy, BASE_PATH, PANE_DIFF)), (turn, diff_answer(&copy, TURN_PATH, PANE_DIFF))],
+    );
+    host.frame();
+    press_pane_page(&mut host, Key::AltPageDown);
+    let (_, before) = half_columns(&mut host);
+    let start = host.focus.side_scroll;
+    assert!(start > 0);
+    assert!(before.contains("+ a diff line") && !before.contains(TURN_PATH), "{before}");
+
+    copy.head = [2; 32];
+    let duties = copy_delivery(&mut host, watch, &copy);
+    let [base, turn] = diff_reads(&admit_watches(&mut host, duties));
+    reply_changes(
+        &mut host,
+        &[(base, diff_answer(&copy, BASE_PATH, PANE_DIFF)), (turn, diff_answer(&copy, TURN_PATH, PANE_DIFF + 10))],
+    );
+    assert_eq!(half_columns(&mut host).1, before);
+    assert_eq!(host.focus.side_scroll, start);
+    press_pane_page(&mut host, Key::AltPageUp);
+    assert!(half_columns(&mut host).1.contains("+130"), "the larger diff is now held");
+}
+
+#[test]
+fn the_turn_diff_arriving_keeps_the_place_reached_while_loading() {
+    let (mut host, _, copy, duties) = split_copy_host();
+    host.report(Report::Resize(PANE_SIZE));
+    let [base, turn] = diff_reads(&duties);
+    let files = (1..=38)
+        .map(|number| f::CopyChangedFile {
+            path: format!("src/file-{number:02}.c").into_bytes().into(),
+            change: f::CopyFileChange::Added,
+            lines: f::CopyLines::Counted(f::CopyLineCounts { added: 1, removed: 0 }),
+        })
+        .collect::<Vec<_>>();
+    let answer = span_answer(f::CopyChanges {
+        from: copy.base,
+        to: copy.head,
+        files: List::from_boxed(files.into_boxed_slice()),
+        cut: None,
+        diff: Box::default(),
+        diff_cut: None,
+    });
+    // Leave the turn read open even if base and turn share a batch.
+    reply_span(&mut host, base, &answer);
+    let (_, head) = half_columns(&mut host);
+    assert!(!head.contains("Loading the diff") && !head.contains("file-38.c"), "{head}");
+    press_pane_page(&mut host, Key::ControlAlt(b'v'));
+    let (_, loading) = half_columns(&mut host);
+    let start = host.focus.side_scroll;
+    assert!(start > 0 && loading.contains("file-38.c"), "{loading}");
+    let (before_row, _) = loading.split_once("Loading the diff").expect("the loading row is now visible");
+    let (stable, _) = before_row.rsplit_once('\n').expect("rows above the loading row");
+
+    reply_changes(&mut host, &[(turn, diff_answer(&copy, TURN_PATH, PANE_DIFF))]);
+    let (_, arrived) = half_columns(&mut host);
+    assert_eq!(host.focus.side_scroll, start);
+    assert!(arrived.starts_with(stable), "{arrived}");
+    assert!(arrived.contains(TURN_PATH) && !arrived.contains("Loading the diff"), "{arrived}");
+}
+
+#[test]
+fn the_other_window_keys_page_an_ask_temper_draft_at_half() {
+    let document = draft_note(format!("# Draft\n\n{}", "line\n\n".repeat(72)).into_bytes().into());
+    let mut host = reply_host_with_draft(Some(document));
+    host.report(Report::Resize(PANE_SIZE));
+    host.frame();
+    host.report(Report::Key(Key::Control(b'o')));
+    let draft = half_columns(&mut host);
+    assert_eq!(host.view.pane_mode(), Some(Mode::Split));
+    assert!(draft.1.contains("draft.md"), "{}", draft.1);
+    let initial = host.focus;
+    for down in [Key::ControlAlt(b'v'), Key::AltPageDown] {
+        press_pane_page(&mut host, down);
+        let scrolled = half_columns(&mut host);
+        assert_eq!(scrolled.0, draft.0);
+        assert!(scrolled.1.contains("line") && !scrolled.1.contains("draft.md"), "{}", scrolled.1);
+        assert_eq!(host.focus, Focus { side_scroll: u32::from(initial.side_rows - 1), ..initial });
+        press_pane_page(&mut host, Key::AltPageUp);
+        assert_eq!(half_columns(&mut host), draft);
+    }
 }

@@ -4,7 +4,7 @@ mod upload;
 pub(super) use upload::AfterUpload;
 
 use super::{Chat, Copy, Sending, allowed};
-use crate::{Limits, pages::Request};
+use crate::{Limits, forge::files, pages::Request};
 use alloc::boxed::Box;
 pub use download::{DownloadFailure, DownloadNotice, DownloadProgress};
 use jig_client::{Client, Told, contract as c};
@@ -13,7 +13,6 @@ use temper_client_protocol_wire::v1 as w;
 
 pub const COMPOSER_FILES: u32 = 4;
 pub const FILE_BYTES: u32 = 1_048_576;
-const PIECE: u32 = 65_536;
 
 #[derive(Debug)]
 pub enum Given {
@@ -31,11 +30,27 @@ pub enum Saved {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum AttachmentNotice {
-    Past { name: Box<[u8]>, size: u64 },
-    Unread { name: Box<[u8]> },
-    Full { name: Box<[u8]> },
-    More { count: u32 },
-    NotSent { name: Box<[u8]>, why: Box<[u8]> },
+    /// A name the engine would refuse, with the words of [`files::NAME_RULE`].
+    Name {
+        name: Box<[u8]>,
+    },
+    Past {
+        name: Box<[u8]>,
+        size: u64,
+    },
+    Unread {
+        name: Box<[u8]>,
+    },
+    Full {
+        name: Box<[u8]>,
+    },
+    More {
+        count: u32,
+    },
+    NotSent {
+        name: Box<[u8]>,
+        why: Box<[u8]>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,6 +133,11 @@ impl Files {
         };
         for file in files.into_boxed() {
             match file {
+                Given::Whole { name, .. } | Given::Past { name, .. } | Given::Unread { name }
+                    if !files::named(&name) =>
+                {
+                    self.say(AttachmentNotice::Name { name });
+                }
                 Given::Whole { name, bytes } => self.attach(first, name, bytes),
                 Given::Past { name, size } => self.say(AttachmentNotice::Past { name, size }),
                 Given::Unread { name } => self.say(AttachmentNotice::Unread { name }),

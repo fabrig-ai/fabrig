@@ -104,15 +104,15 @@ pub enum Own {
     Ask,
     Project,
     Waiting,
-    Open,
+    Web,
     Rename,
     Close,
-    Web,
+    SignIn,
     Theme,
 }
 impl Own {
     pub const ALL: [Own; 9] =
-        [Own::Talk, Own::Ask, Own::Project, Own::Waiting, Own::Open, Own::Rename, Own::Close, Own::Web, Own::Theme];
+        [Own::Talk, Own::Ask, Own::Project, Own::Waiting, Own::Web, Own::Rename, Own::Close, Own::SignIn, Own::Theme];
     #[must_use]
     pub const fn name(self) -> &'static [u8] {
         match self {
@@ -120,10 +120,10 @@ impl Own {
             Self::Ask => b"/ask",
             Self::Project => b"/project",
             Self::Waiting => b"/waiting",
-            Self::Open => b"/open",
+            Self::Web => b"/web",
             Self::Rename => b"/rename",
             Self::Close => b"/close",
-            Self::Web => b"/web",
+            Self::SignIn => b"/sign-in",
             Self::Theme => b"/theme",
         }
     }

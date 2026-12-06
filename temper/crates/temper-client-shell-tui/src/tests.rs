@@ -2196,7 +2196,7 @@ fn a_milestones_row_opens_its_task_on_the_web() {
 }
 
 fn check_typed_open(host: &mut Host, size: Size, address: &[u8]) {
-    key_words(host, "/open");
+    key_words(host, "/web");
     let duties = host.report(Report::Key(Key::Enter));
     assert_eq!(duties.open.as_deref(), Some(address), "{size:?}: focused page");
     host.report(Report::Opened { opened: false });
@@ -2207,7 +2207,7 @@ fn check_typed_open(host: &mut Host, size: Size, address: &[u8]) {
 
 #[test]
 fn launchpad_selection_clears_after_command_composition() {
-    for (words, key) in [("/open", Key::Delete), ("/", Key::Escape), ("/open", Key::Escape), ("/new", Key::Enter)] {
+    for (words, key) in [("/web", Key::Delete), ("/", Key::Escape), ("/web", Key::Escape), ("/new", Key::Enter)] {
         let mut host = left_off_host();
         host.frame();
         host.report(Report::Key(Key::Down));
@@ -2930,17 +2930,17 @@ fn no_project_composer_accepts_commands() {
 fn a_command_prefix_moves_and_acts_only_on_matching_rows() {
     for keys in [&[][..], &[Key::Down, Key::Down, Key::Up][..]] {
         let mut host = left_off_host();
-        key_words(&mut host, "/o");
+        key_words(&mut host, "/w");
         for key in keys {
             empty(&host.report(Report::Key(key.clone())));
-            assert_command_focus(&mut host, "/open");
+            assert_command_focus(&mut host, "/web");
         }
         empty(&host.report(Report::Key(Key::Tab)));
-        assert_eq!(host.words(), b"/open");
+        assert_eq!(host.words(), b"/web");
     }
     let mut host = left_off_host();
-    key_words(&mut host, "/o");
-    assert_command_focus(&mut host, "/open");
+    key_words(&mut host, "/w");
+    assert_command_focus(&mut host, "/web");
     assert!(host.report(Report::Key(Key::Enter)).open.is_some());
     assert_eq!(host.root.pages().listing(), None);
     assert_eq!(host.words(), b"");
@@ -2948,7 +2948,7 @@ fn a_command_prefix_moves_and_acts_only_on_matching_rows() {
 
 fn assert_command_focus(host: &mut Host, command: &str) {
     let frame = text(host);
-    assert!(frame.lines().any(|line| line == "❯ /o"), "the composer keeps focus\n{frame}");
+    assert!(frame.lines().any(|line| line == "❯ /w"), "the composer keeps focus\n{frame}");
     assert!(frame.lines().any(|line| line.starts_with(&format!("❯ {command} "))), "active {command}\n{frame}");
 }
 
@@ -3135,7 +3135,9 @@ fn quit_before_sign_in_closes_or_stops_the_box() {
 
 #[test]
 fn other_words_wait_for_sign_in() {
-    for (front, words) in [(false, "/log"), (false, "/new"), (false, "/x"), (true, "/web"), (true, "/theme x")] {
+    for (front, words) in
+        [(false, "/log"), (false, "/new"), (false, "/x"), (true, "/web"), (true, "/sign-in"), (true, "/theme x")]
+    {
         let mut host = host();
         assert!(start_local(&mut host, front, true, None, None).local);
         if front {
@@ -3605,7 +3607,7 @@ fn the_launchpad_takes_its_own_words() {
         (b"/", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
         (b"/ask", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
         (b"/a", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
-        (b"/open", LaunchAt::Home, LaunchWant::Opened),
+        (b"/web", LaunchAt::Home, LaunchWant::Opened),
         (
             b"/ask Please help",
             LaunchAt::Home,

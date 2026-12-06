@@ -277,7 +277,7 @@ pub enum Told {
     Window {
         first: usize,
     },
-    /// The forges document's printed-link sign-in (client/tui/box.md, `/web`).
+    /// The forges document's printed-link sign-in (client/tui/box-web.md, 1).
     Linked {
         linked: bool,
     },

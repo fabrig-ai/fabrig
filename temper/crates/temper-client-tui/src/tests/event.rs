@@ -109,8 +109,17 @@ fn an_opened_picker_keeps_the_empty_boxs_back_keys() {
 
 #[test]
 fn the_own_commands_have_their_names() {
-    let names =
-        [b"/talk".as_slice(), b"/ask", b"/project", b"/waiting", b"/open", b"/rename", b"/close", b"/web", b"/theme"];
+    let names = [
+        b"/talk".as_slice(),
+        b"/ask",
+        b"/project",
+        b"/waiting",
+        b"/web",
+        b"/rename",
+        b"/close",
+        b"/sign-in",
+        b"/theme",
+    ];
     assert_eq!(names.len(), crate::Own::ALL.len());
     for (command, name) in crate::Own::ALL.into_iter().zip(names) {
         assert_eq!(command.name(), name, "{command:?}");

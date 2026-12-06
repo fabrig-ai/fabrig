@@ -26,8 +26,11 @@ pub enum Key {
     End,
     PageUp,
     PageDown,
+    AltPageUp,
+    AltPageDown,
     Escape,
     Control(u8),
+    ControlAlt(u8),
     ControlUnderscore,
     Alt(char),
 }
@@ -135,28 +138,30 @@ impl Decoder {
 
     fn text(&mut self, byte: u8, alt: bool, keys: &mut Queue<Key>) {
         self.state = State::Text;
-        if alt {
-            if byte == 0x08 || byte == 0x7f {
-                keys.push(Key::AltBackspace);
-            } else if byte >= b' ' {
-                self.character(byte, true, keys);
-            }
-            return;
-        }
         let key = match byte {
-            b'\r' | b'\n' => Key::Enter,
-            b'\t' => Key::Tab,
-            0x08 | 0x7f => Key::Backspace,
-            0x01..=0x1a => Key::Control(b'a'.saturating_add(byte.saturating_sub(1))),
-            0x1b => {
+            b'\r' | b'\n' if !alt => Key::Enter,
+            b'\t' if !alt => Key::Tab,
+            b'\r' | b'\n' | b'\t' => return,
+            0x08 | 0x7f => {
+                if alt {
+                    Key::AltBackspace
+                } else {
+                    Key::Backspace
+                }
+            }
+            0x01..=0x1a => {
+                let letter = b'a'.saturating_add(byte.saturating_sub(1));
+                if alt { Key::ControlAlt(letter) } else { Key::Control(letter) }
+            }
+            0x1b if !alt => {
                 self.partial.push(byte).expect("escape fits");
                 self.state = State::Escape;
                 return;
             }
-            0x1f => Key::ControlUnderscore,
-            0x00 | 0x1c..=0x1e => return,
+            0x1f if !alt => Key::ControlUnderscore,
+            0x00 | 0x1b..=0x1f => return,
             0x20..=0x7e | 0x80..=0xff => {
-                self.character(byte, false, keys);
+                self.character(byte, alt, keys);
                 return;
             }
         };
@@ -214,6 +219,8 @@ impl Decoder {
                 b"\x1b[3~" => Some(Key::Delete),
                 b"\x1b[5~" => Some(Key::PageUp),
                 b"\x1b[6~" => Some(Key::PageDown),
+                b"\x1b[5;3~" => Some(Key::AltPageUp),
+                b"\x1b[6;3~" => Some(Key::AltPageDown),
                 b"\x1b[200~" => {
                     self.state = State::Paste;
                     self.partial.clear();

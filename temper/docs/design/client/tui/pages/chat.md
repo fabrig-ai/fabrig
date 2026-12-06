@@ -41,7 +41,7 @@ which a frame's text doesn't show.
   top line, freeing the screen's first row for the conversation. No
   "✦", task number, engine place or project; when the task read is
   refused, its number "TN" stands as the title. The quiet line names
-  the project, and `/open` reaches the chat on the web with its number.
+  the project, and `/web` reaches the chat on the web with its number.
   - *The title:* the chat's short heading as the browser's bar shows it,
     of jig's one title, a renamed chat's name (`../../pages/chat/README.md`, 1, *A
     chat's heading is short*, *A chat's name*; `shared::heading`), cut to at
@@ -520,8 +520,8 @@ which a frame's text doesn't show.
     above the box*).
 - **Its commands** (`README.md`, section 2, *Offered*), each where
   offered: `/model`, `/effort`, `/speed`, `/pause`, `/close` and
-  `/start-over`, then `/new`, "Start a new chat", `/waiting`, `/open`,
-  `/rename`, `/web` in front of a box, `/theme`, `/help` and `/quit`;
+  `/start-over`, then `/new`, "Start a new chat", `/waiting`, `/web`,
+  `/rename`, `/sign-in` in front of a box, `/theme`, `/help` and `/quit`;
   no `/chats` and no `/tell` (the user's request of 2026-12-05).
 - **Leaving and stopping** (the user's word of 2026-11-27): Left at the
   box's start goes to the launchpad as `/new` does, the box's words

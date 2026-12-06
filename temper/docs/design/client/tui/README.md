@@ -305,7 +305,7 @@ Its tests are `../testing.md`'s; its later passes, `../README.md`, section 5's.
   Status, Chats with its closed chats, each
   mark under Needs you and its walk from a need's row, words starting a chat and
   `/ask` with words, Down from the box to a chat's row and Enter opening
-  it, and `/open` opening the browser on the
+  it, and `/web` opening the browser on the
   page in focus; and a reply's views printed in a chat beside the web's
   drawing of them (`../../draft/surfaces.md`, 11.1, 11.4 and 11.5). The
   user takes the recorded frames, `launchpad-drawn`'s among them, and
@@ -319,9 +319,9 @@ Its tests are `../testing.md`'s; its later passes, `../README.md`, section 5's.
   in a real terminal, Linux and macOS, and check the foreground taken
   and given back, Ctrl+C with and without work, a restart and a give up
   on the quiet line, `/log`, and the welcome's link copied whole from
-  its wrapped rows; on a box set up before, `/web` opening the browser
-  signed in, then the web's Home, and over SSH its note's link copied
-  whole through a tunnel; the look request `tui-box-front` is checked against
+  its wrapped rows; on a box set up before, `/sign-in` opening the browser
+  signed in and `/web` opening the focused page, and over SSH `/sign-in`'s
+  note's link copied whole through a tunnel; the look request `tui-box-front` is checked against
   its frames, the light theme among them (`../web/look-requests.md`,
   sections 4 and 5). The user's requests of 2026-11-09 are checked
   there too, in emacs vterm at 150 by 39 on a brand-new box: keys typed
@@ -335,22 +335,20 @@ Its tests are `../testing.md`'s; its later passes, `../README.md`, section 5's.
   show the one last said; a box over SSH is the person's tunnel, with
   no front of its own. Default: so, until the user asks otherwise on a
   recorded frame.
-- **`/web` and a sign-in it doesn't see** (`box.md`, *`/web`, temper in
-  the browser*): the TUI reads a sign-in by the printed link as the
-  forges document's `linked` turning true, and `linked` says whether
-  the printed link signed anyone in since the engine started
-  (`../forge/records.md`), so a sign-in by a fresh link printed while it
-  already reads true is not seen: `/web` then opens that spent link,
-  whose page says a fresh one is in the terminal, and the fresh `link`
-  line makes `/web` open the fresh one. And once the link is spent,
-  `/web` opens the web's Home, so a browser that holds no sign-in, a
-  sign-in ended or another browser, lands on the sign-in page with no
-  link from the TUI. Default: so, the request's own reading; an engine
+- **`/sign-in` and a sign-in it doesn't see** (`box-web.md`, 1): the
+  TUI reads a sign-in by the printed link as the forges document's
+  `linked` turning true, and `linked` says whether the printed link
+  signed anyone in since the engine started (`../forge/records.md`).
+  A sign-in by a fresh link printed while `linked` already reads true
+  is not seen: `/sign-in` then opens that spent link, whose page says a
+  fresh one is in the terminal. The fresh `link` line makes `/sign-in`
+  open the fresh one. When the TUI knows the link is spent, it does not
+  offer `/sign-in`. `/web` opens only the page address, so a browser
+  with no sign-in may land on the sign-in page. Default: so; an engine
   that says each `LinkSignedIn` to its clients, `linked` reset as a
-  fresh printed link is drawn or counted, or `/web` asking a link of its
-  own (jig's `protocol/client/sign-in.md`, the asked links) for a
-  browser with no sign-in, waits for the user's word. Owner:
-  temper/tui.
+  fresh printed link is drawn or counted, or `/sign-in` asking a link of
+  its own (jig's `protocol/client/sign-in.md`, the asked links) for a
+  browser with no sign-in, waits for the user's word. Owner: temper/tui.
 
 - **The TUI's focus in reverse video** (`theme.md`): the mark and the accent
   show the focus. Default: so; reverse video is the fallback if the

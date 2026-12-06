@@ -44,6 +44,7 @@ pub fn alias(key: &Key, tree: &Tree, focus: &Focus) -> Option<Key> {
         Key::Control(b'n') => return Some(Key::Down),
         Key::Control(b'v') => return Some(Key::PageDown),
         Key::Alt('v') => return Some(Key::PageUp),
+        Key::ControlAlt(b'v') => return Some(Key::AltPageDown),
         Key::Control(b'a') => Key::Home,
         Key::Control(b'e') => Key::End,
         Key::Control(b'b') => Key::Left,
@@ -71,8 +72,11 @@ pub fn alias(key: &Key, tree: &Tree, focus: &Focus) -> Option<Key> {
         | Key::End
         | Key::PageUp
         | Key::PageDown
+        | Key::AltPageUp
+        | Key::AltPageDown
         | Key::Escape
         | Key::Control(_)
+        | Key::ControlAlt(_)
         | Key::Alt(_) => return None,
     };
     focused_field(tree, focus.node)?;
@@ -91,6 +95,12 @@ pub fn command(key: &Key, tree: &Tree, focus: &mut Focus, deleted: &mut Box<[u8]
     }
     let aliased = alias(key, tree, focus);
     let key = aliased.as_ref().unwrap_or(key);
+    if *key == Key::AltPageUp || *key == Key::AltPageDown {
+        if focus.side_rows == 0 {
+            return Command::Nothing;
+        }
+        return page(&mut focus.side_scroll, focus.side_rows, *key == Key::AltPageDown);
+    }
     let node = match focus.node {
         Some(id) => tree.find(id),
         None => None,
@@ -98,7 +108,6 @@ pub fn command(key: &Key, tree: &Tree, focus: &mut Focus, deleted: &mut Box<[u8]
     if let Some(command) = option_command(key, tree, focus, limits) {
         return command;
     }
-    let page = u32::from(focus.rows.saturating_sub(1).max(1));
     match key {
         Key::Control(b'c') => Command::Close,
         Key::Tab | Key::Down => move_focus(tree, focus, true),
@@ -106,10 +115,10 @@ pub fn command(key: &Key, tree: &Tree, focus: &mut Focus, deleted: &mut Box<[u8]
         Key::PageUp => {
             let followed = focus.follow;
             focus.follow = false;
-            let moved = scroll(focus, focus.scroll.saturating_sub(page));
+            let moved = page(&mut focus.scroll, focus.rows, false);
             if followed { Command::Moved } else { moved }
         }
-        Key::PageDown => scroll(focus, focus.scroll.saturating_add(page)),
+        Key::PageDown => page(&mut focus.scroll, focus.rows, true),
         Key::Escape => escape(tree, focus.node),
         Key::Control(letter) => control(*letter, tree, focus, deleted, limits),
         Key::Alt(letter) => {
@@ -162,7 +171,13 @@ pub fn command(key: &Key, tree: &Tree, focus: &mut Focus, deleted: &mut Box<[u8]
             let Some(node) = node else { return Command::Nothing };
             caret(key, tree, node, focus)
         }
-        Key::AltLeft | Key::AltRight | Key::PasteTooLong | Key::ControlUnderscore => Command::Nothing,
+        Key::AltLeft
+        | Key::AltRight
+        | Key::AltPageUp
+        | Key::AltPageDown
+        | Key::PasteTooLong
+        | Key::ControlUnderscore
+        | Key::ControlAlt(_) => Command::Nothing,
     }
 }
 
@@ -208,6 +223,7 @@ fn option_command(key: &Key, tree: &Tree, focus: &mut Focus, limits: &Limits) ->
         }
         Key::Char(_)
         | Key::Control(_)
+        | Key::ControlAlt(_)
         | Key::Alt(_)
         | Key::Paste(_)
         | Key::PasteTooLong
@@ -226,6 +242,8 @@ fn option_command(key: &Key, tree: &Tree, focus: &mut Focus, limits: &Limits) ->
         | Key::End
         | Key::PageUp
         | Key::PageDown
+        | Key::AltPageUp
+        | Key::AltPageDown
         | Key::Escape => None,
     }
 }
@@ -319,11 +337,13 @@ fn move_focus(tree: &Tree, focus: &mut Focus, forward: bool) -> Command {
     focus.caret = caret;
     Command::Moved
 }
-fn scroll(focus: &mut Focus, to: u32) -> Command {
-    if focus.scroll == to {
+fn page(scroll: &mut u32, rows: u16, down: bool) -> Command {
+    let page = u32::from(rows.saturating_sub(1).max(1));
+    let to = if down { scroll.saturating_add(page) } else { scroll.saturating_sub(page) };
+    if *scroll == to {
         return Command::Nothing;
     }
-    focus.scroll = to;
+    *scroll = to;
     Command::Moved
 }
 fn shortcut(tree: &Tree, ch: char, modifier: Modifier) -> Command {
@@ -507,8 +527,11 @@ fn caret(key: &Key, tree: &Tree, node: &Node, focus: &mut Focus) -> Command {
         | Key::Down
         | Key::PageUp
         | Key::PageDown
+        | Key::AltPageUp
+        | Key::AltPageDown
         | Key::Escape
         | Key::Control(_)
+        | Key::ControlAlt(_)
         | Key::Alt(_) => return Command::Nothing,
     };
     let to = u32::try_from(to).expect("value length fits u32");

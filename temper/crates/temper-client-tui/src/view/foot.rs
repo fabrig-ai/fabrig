@@ -515,7 +515,8 @@ fn file_refusal(chat: Option<&chat::Chat>, words: &Words) -> Option<Box<[u8]>> {
             chat::files::AttachmentNotice::NotSent { name, why } => {
                 return Some(words.say(Word::FileSendRefused, &[Hole::Name(name.clone()), Hole::Name(why.clone())]));
             }
-            chat::files::AttachmentNotice::Past { .. }
+            chat::files::AttachmentNotice::Name { .. }
+            | chat::files::AttachmentNotice::Past { .. }
             | chat::files::AttachmentNotice::Unread { .. }
             | chat::files::AttachmentNotice::Full { .. }
             | chat::files::AttachmentNotice::More { .. } => {}
@@ -671,13 +672,16 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
                 chat::document::Mode::Split => (Word::PaneHalf, Word::PaneWidens),
                 chat::document::Mode::Draft => (Word::PaneAll, Word::PaneEitherFolds),
             };
+            right.push((words.say(state, &[]), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
             let key = words.say(key, &[]);
             let keys = if mode == chat::document::Mode::Split {
+                right
+                    .push((words.say(Word::PaneScroll, &[]), look::HINT, QuietPart::PaneScroll))
+                    .expect("quiet line parts fit");
                 concat(&[&key, &separator, &words.say(Word::PaneEscFolds, &[])])
             } else {
                 key
             };
-            right.push((words.say(state, &[]), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
             right.push((keys, look::HINT, QuietPart::PaneKey)).expect("quiet line parts fit");
         }
         if let Some(session) = &part.talk_session {

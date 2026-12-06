@@ -616,7 +616,9 @@ fn an_empty_span_says_what_nothing_changed_since() {
 
 #[test]
 fn the_quiet_line_words_copy_states_and_counts() {
-    // Room for the model, change and scroll hint, but not the pane keys.
+    // 32 columns of status, 4 of spacing, 16 of change and 64 of half-pane hints.
+    const FULL_HINTS: Size = Size { columns: 116, ..WIDE };
+    // Room for the full pane's scroll hint, but not its fold hint.
     const SCROLL_ONLY: Size = Size { columns: 96, ..HALF };
     let mut copy = held();
     in_change(&mut copy, w::CopyState::Landing);
@@ -629,7 +631,14 @@ fn the_quiet_line_words_copy_states_and_counts() {
         (Some(single), Mode::Chat, WIDE, "1 file changed · Ctrl-o"),
         (Some(base(&copy)), Mode::Chat, WIDE, "3 files changed · Ctrl-o"),
         (Some(cut), Mode::Chat, WIDE, "more than 3 files changed · Ctrl-o"),
-        (Some(base(&copy)), Mode::Split, WIDE, "pane: half · Ctrl-o widens · Esc folds"),
+        (
+            Some(base(&copy)),
+            Mode::Split,
+            FULL_HINTS,
+            "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds",
+        ),
+        (Some(base(&copy)), Mode::Split, WIDE, "pane: half · Alt-PgUp PgDn scroll it"),
+        (Some(base(&copy)), Mode::Split, HALF, "pane: half"),
         (Some(base(&copy)), Mode::Draft, WIDE, "since main · PgUp PgDn scroll · Ctrl-o or Esc folds"),
         (Some(base(&copy)), Mode::Draft, SCROLL_ONLY, "since main · PgUp PgDn scroll"),
     ] {

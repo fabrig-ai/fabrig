@@ -189,10 +189,12 @@ is told from a browser's by its first fact after `clocks`, `screen`.
   `backtab`, `backspace`, `delete`, `up`, `down`, `left`, `right`,
   `home`, `end`, `pageup`, `pagedown`, `escape`, and, two words in
   kebab case as a message's kind is, `alt-backspace`, `control-left`,
-  `control-right`, `control-underscore`, `alt-left`, `alt-right`; or a
+  `control-right`, `control-underscore`, `alt-left`, `alt-right`,
+  `alt-pageup`, `alt-pagedown`; or a
   word and its bytes: `char` and the character's UTF-8, `paste` and the pasted bytes,
-  `control` and the letter, `alt` and the character
-  (`skein_ui_screen_terminal::Key`).
+  `control` and the letter, `control-alt` and the letter, `alt` and the
+  character (`skein_ui_screen_terminal::Key`). The added words move no
+  version: a file without them reads as before.
 - **A message's kind,** `jig_client::Message`'s variant in kebab case:
   `authorize`, `approval-ask`, `approval-read`, `approval-decide`,
   `sign-in-approval`, `request`, `read`, `watch`, `batch`, `unwatch`,
@@ -488,7 +490,7 @@ pages (`../journey-writer.md`, 7). The suites are:
   frames and checks that later saves extend a whole file.
   `journey::redact::tests` and `journey::scan::tests` hold the originals,
   the approval code exception, grants, pasted and found links, and the
-  welcome and `/web` link across wrapped rows. `run::tests` holds the
+  welcome and `/sign-in` link across wrapped rows. `run::tests` holds the
   recording keys and the start facts handed to the recorder.
 - **`temper-client-walk-lines`, library binary
   `temper_client_walk_lines`:** `walk::tests` reads version-2 lines and
@@ -609,10 +611,10 @@ and print the saved file with 6.1's recording command.
 
 - **The printed link:** the host hears the box's `link` line as a
   `Front` report, recorded as `box-line`. Its secret is a *link*
-  original, as is a handed local link (section 5). `/web`'s `browse`
+  original, as is a handed local link (section 5). `/sign-in`'s `browse`
   holds the same secret in the printed link's URL.
 - **The welcome's link, wrapped:** at 80 columns the welcome and
-  `/web`'s note draw the link across rows. Redaction and the last scan
+  `/sign-in`'s note draw the link across rows. Redaction and the last scan
   seek its URL-base64 across row breaks and indentation, keeping that
   whitespace while replacing the secret. A redacted recording can
   prove against the live frames across the wrap; this needs no change
