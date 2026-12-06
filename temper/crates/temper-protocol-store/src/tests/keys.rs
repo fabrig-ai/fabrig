@@ -505,14 +505,16 @@ fn history_keys_have_their_assigned_families_and_jig_fields() {
         (Key::HistoryChange { project: 3, change: 5, number: 7 }, 129, &[3, 5, 7][..]),
         (Key::HistoryLanding { project: 3, landing: 11, number: 7 }, 130, &[3, 11, 7][..]),
         (Key::HistoryLast { project: 3, number: 7, change: 5 }, 131, &[3, 7, 5][..]),
+        (Key::HistoryWall { project: 3, change: 5, wall_order: !40, number: 7 }, 133, &[3, 5, !40, 7][..]),
     ] {
-        let mut expected = skein_kv::KeyWriter::new(25);
+        let bytes = u32::try_from(1 + size_of_val(numbers)).unwrap();
+        let mut expected = skein_kv::KeyWriter::new(bytes);
         expected.tag(family);
         for number in numbers {
             expected.u64(*number);
         }
         let expected = expected.finish().unwrap();
-        assert_eq!(keys::encode(&key, 25), Some(expected.clone()));
+        assert_eq!(keys::encode(&key, bytes), Some(expected.clone()));
         assert_eq!(keys::decode(&expected, &fixtures::LIMITS), Some(key.clone()));
         assert_eq!(keys::encode(&key, u32::try_from(expected.len()).unwrap() - 1), None);
         let tagged = jig_protocol_store::keys::application(&expected, u32::MAX).unwrap();

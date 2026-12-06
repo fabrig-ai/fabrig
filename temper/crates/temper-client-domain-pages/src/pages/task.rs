@@ -508,7 +508,7 @@ impl Task {
             | Act::AskLine { .. }
             | Act::AskWith { .. }
             | Act::ChatWords { .. }
-            | Act::AskHow
+            | Act::AskQuestion(_)
             | Act::StartChat
             | Act::StartCopyChat
             | Act::AcceptOffer { .. }
@@ -516,7 +516,6 @@ impl Task {
             | Act::Detach { .. }
             | Act::Download { .. }
             | Act::Attend { .. }
-            | Act::WayStop { .. }
             | Act::WaysEdit { .. }
             | Act::Home(_)
             | Act::SkipToBegin
@@ -536,6 +535,7 @@ impl Task {
             | Act::DelegateFate { .. }
             | Act::ClosedChats
             | Act::MoreGoals
+            | Act::ShowEarlierWork { .. }
             | Act::MoreEndedWork { .. }
             | Act::MoreWaits
             | Act::RefreshWaits
@@ -668,7 +668,7 @@ impl Task {
             | Act::AskLine { .. }
             | Act::AskWith { .. }
             | Act::ChatWords { .. }
-            | Act::AskHow
+            | Act::AskQuestion(_)
             | Act::StartChat
             | Act::StartCopyChat
             | Act::AcceptOffer { .. }
@@ -676,7 +676,6 @@ impl Task {
             | Act::Detach { .. }
             | Act::Download { .. }
             | Act::Attend { .. }
-            | Act::WayStop { .. }
             | Act::WaysEdit { .. }
             | Act::Home(_)
             | Act::SkipToBegin
@@ -703,6 +702,7 @@ impl Task {
             | Act::ShowProcess { .. }
             | Act::ClosedChats
             | Act::MoreGoals
+            | Act::ShowEarlierWork { .. }
             | Act::MoreEndedWork { .. }
             | Act::MoreWaits
             | Act::RefreshWaits
@@ -749,35 +749,14 @@ impl Task {
             Shape::Unknown | Shape::HeaderAndPlan => false,
         };
         let ask = match kind {
-            Sending::Message
-                if (self.shape == Shape::Agent || self.shape == Shape::Tracked)
-                    && task.chip.details.phase != c::ChipPhase::Ended
-                    && !self.words.is_empty()
-                    && super::chat::allowed(task, if talks(task) { c::ActKind::Talk } else { c::ActKind::Message }) =>
-            {
-                let me = reader?;
-                if super::composer::over(&self.words, self.beyond, me.words_bytes) > 0 {
-                    return None;
-                }
-                let Ok(words) = c::Text::new(self.words.clone(), env.limits.client.domain.long_text) else {
-                    return None;
-                };
-                if talks(task) {
-                    c::Ask::Talk { project: task.project, task: self.number, words }
-                } else {
-                    c::Ask::Message { project: task.project, task: self.number, words }
-                }
+            Sending::Message if self.shape == Shape::Agent || self.shape == Shape::Tracked => {
+                message(task, talks(task), &self.words, self.beyond, reader?, &env.limits)?
             }
             Sending::Leave if self.shape == Shape::Agent && can_leave(task, reader) => {
                 c::Ask::Leave { project: task.project, task: self.number }
             }
             Sending::Stop | Sending::Resume => control(task, kind, paused)?,
-            Sending::Cancel if super::chat::allowed(task, c::ActKind::Cancel) => c::Ask::Cancel {
-                project: task.project,
-                task: self.number,
-                reason: close_reason(self.shape),
-                grace: None,
-            },
+            Sending::Cancel => cancel(task, close_reason(self.shape))?,
             Sending::Amend if super::chat::allowed(task, c::ActKind::Amend) => {
                 let Some(open) = &self.amending else { return None };
                 if open.done || open.draft.moved(task) {
@@ -795,7 +774,7 @@ impl Task {
                     reason: c::Text::new(Box::from(*b"Amended from its page"), u32::MAX).expect("page reason fits"),
                 }
             }
-            Sending::Message | Sending::Leave | Sending::Cancel | Sending::Amend => return None,
+            Sending::Message | Sending::Leave | Sending::Amend => return None,
         };
         for (_, pending) in &self.pending {
             if *pending == kind {
@@ -1392,12 +1371,43 @@ fn latest(client: &Client, handle: Handle) -> Option<&Latest> {
     client.document(handle)?.latest
 }
 
-fn close_reason(shape: Shape) -> c::Text {
+pub(super) fn close_reason(shape: Shape) -> c::Text {
     let words = match shape {
         Shape::Tracked | Shape::Agent | Shape::Milestone => b"Closed from its page".as_slice(),
         Shape::Unknown | Shape::HeaderAndPlan => b"Cancelled from its page".as_slice(),
     };
     c::Text::new(Box::from(words), u32::MAX).expect("page cancellation reason fits")
+}
+
+pub(super) fn admits_message(task: &c::Task, role_turn: bool) -> bool {
+    task.chip.details.phase != c::ChipPhase::Ended
+        && super::chat::allowed(task, if role_turn { c::ActKind::Talk } else { c::ActKind::Message })
+}
+
+pub(super) fn message(
+    task: &c::Task,
+    role_turn: bool,
+    words: &[u8],
+    beyond: u64,
+    me: &c::Me,
+    limits: &Limits,
+) -> Option<c::Ask> {
+    if words.is_empty() || !admits_message(task, role_turn) || super::composer::over(words, beyond, me.words_bytes) > 0
+    {
+        return None;
+    }
+    let words = c::Text::new(Box::from(words), limits.client.domain.long_text).ok()?;
+    let project = task.project;
+    let task = task.chip.task;
+    if role_turn { Some(c::Ask::Talk { project, task, words }) } else { Some(c::Ask::Message { project, task, words }) }
+}
+
+pub(super) fn cancel(task: &c::Task, reason: c::Text) -> Option<c::Ask> {
+    if super::chat::allowed(task, c::ActKind::Cancel) {
+        Some(c::Ask::Cancel { project: task.project, task: task.chip.task, reason, grace: None })
+    } else {
+        None
+    }
 }
 
 pub(super) fn pause(project: u32, task: u64) -> c::Ask {

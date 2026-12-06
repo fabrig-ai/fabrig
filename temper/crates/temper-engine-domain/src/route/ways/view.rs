@@ -128,6 +128,7 @@ pub(crate) fn answered(
         | reads::Answer::Revisions(_)
         | reads::Answer::Setting(_)
         | reads::Answer::TaskText(_)
+        | reads::Answer::Timeline(_)
         | reads::Answer::Tasks(_)
         | reads::Answer::Waits(_)
         | reads::Answer::Processes(_)

@@ -1012,7 +1012,7 @@ fn work_reads_the_real_index_in_newest_ended_order() {
 
     let mut world =
         World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
-    let person = world.client_with(fixtures::PARTY, Address::Work { project: FIRST }, client_limits(), browser);
+    let person = world.client_with(fixtures::PARTY, Address::WorkOverview { project: FIRST }, client_limits(), browser);
     run(&mut world, person, vec![see(Find::exactly_named(Role::Region, b"Ended"))]);
     let history = work::history(world.root(person).person(), FIRST).expect("settled indexed history");
     let indexed = history

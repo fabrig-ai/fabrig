@@ -6,6 +6,7 @@ use alloc::collections::VecDeque;
 use skein_codec::Record as _;
 
 mod ended_work;
+mod timeline;
 
 const UPSTREAM_JOB: Job = Job {
     counts: &[],

@@ -145,23 +145,25 @@ fn started_owner() -> Driver {
 
 #[test]
 fn a_fresh_engine_refuses_a_name_reserved_by_temper() {
-    const REQUEST: u8 = 1;
     let mut driver = started_owner();
-    ask(
-        &mut driver,
-        REQUEST,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Deployment,
-            jig_domain_contract::ops::Op::MakeProject { name: "Needs".into(), policy: 1, maker: None },
-        ),
-    );
-    assert_eq!(
-        reply(&driver, REQUEST),
-        &people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
-            at: 0,
-            why: people::Malformed::Name(people::NameRule::Reserved),
-        }))
-    );
+    for (request, name) in [(1, "Needs"), (2, "Work")] {
+        ask(
+            &mut driver,
+            request,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MakeProject { name: name.into(), policy: 1, maker: None },
+            ),
+        );
+        assert_eq!(
+            reply(&driver, request),
+            &people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
+                at: 0,
+                why: people::Malformed::Name(people::NameRule::Reserved),
+            })),
+            "{name}"
+        );
+    }
 }
 
 #[test]

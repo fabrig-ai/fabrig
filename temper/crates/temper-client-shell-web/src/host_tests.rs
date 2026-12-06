@@ -551,7 +551,7 @@ fn a_flow_or_path_draws_on_temper_page_and_keeps_its_fallback() {
         if flow {
             skein_ui::markdown::read(HOW_HELLO_WORKS, 1, &mut builder);
         } else {
-            paths::path(&mut builder, b"The way a change goes", &stops, None).expect("bounded path");
+            paths::path(&mut builder, b"The way a change goes", &stops).expect("bounded path");
         }
         builder.close();
         builder.close();
@@ -637,6 +637,8 @@ fn the_github_rows_external_web_link_has_its_address_and_noopener() {
                 pictures: &[],
                 components: &[],
                 elements: temper_client_view::look::ELEMENTS,
+                decorative_text: &[temper_client_view::look::PIECE_DOT],
+                button_labels: temper_client_view::look::ASK_BUTTON_LABELS,
                 wrapped_disclosure_names: &[],
                 draw: |_, _, _, _, _| false,
             },
@@ -884,7 +886,7 @@ fn named_me(host: &mut Host, name: &[u8]) {
 fn named_starts_replace_with_the_resolved_page_or_the_roots_home() {
     let goals = Address::Goals { project: 1, filter: root::GoalsFilter::All };
     let home = Address::Home { project: 1 };
-    let work = Address::Work { project: 1 };
+    let work = Address::WorkOverview { project: 1 };
     for (start, name, address, canonical) in [
         (b"/Fabrig/goals".as_slice(), b"fabrig".as_slice(), &goals, b"/fabrig/goals".as_slice()),
         (b"/nobody", b"fabrig", &home, b"/fabrig"),
@@ -1445,8 +1447,10 @@ fn dashboard_work_link_pushes_work_and_both_entries_restore_on_back() {
     assert_eq!(host.href(tile).as_deref(), Some(WORK));
     host.act(tile, Act::Press);
     assert_eq!(host.report(Report::Start).show, Some((WORK.into(), false)));
-    assert_eq!(host.root.pages().address(), &Address::Work { project: PROJECT });
-    for (path, address) in [(HOME, Address::Home { project: PROJECT }), (WORK, Address::Work { project: PROJECT })] {
+    assert_eq!(host.root.pages().address(), &Address::WorkOverview { project: PROJECT });
+    for (path, address) in
+        [(HOME, Address::Home { project: PROJECT }), (WORK, Address::WorkOverview { project: PROJECT })]
+    {
         let returned = host.report(Report::Place { path: path.into() });
         assert_eq!(returned.show, None);
         assert_eq!(returned.viewport, Some(Viewport::Restore));

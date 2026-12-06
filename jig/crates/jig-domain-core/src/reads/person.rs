@@ -39,6 +39,7 @@ pub(crate) fn admitted(read: &Read, project: u32) -> Admission {
         | Read::ActivityBeside { task, .. }
         | Read::Turn { task, .. }
         | Read::EndedDelegates { task, .. }
+        | Read::Timeline { task, .. }
         | Read::History { task, .. }
         | Read::Result { task }
         | Read::Reply { task, .. }
@@ -96,6 +97,7 @@ pub(super) fn run(
             None => {
                 if let Read::Activity { .. }
                 | Read::ActivityBeside { .. }
+                | Read::Timeline { .. }
                 | Read::History { .. }
                 | Read::EndedDelegates { .. } = &read
                 {
@@ -202,7 +204,10 @@ pub(super) fn owner_loaded(
             super::rows::person_owner(core, &env.limits, &range, &rows, next.as_ref(), project)
         }
         engine_store::Answer::Rows(
-            engine_store::Rows::Records { .. } | engine_store::Rows::Turns { .. } | engine_store::Rows::Start { .. },
+            engine_store::Rows::Timeline(_)
+            | engine_store::Rows::Records { .. }
+            | engine_store::Rows::Turns { .. }
+            | engine_store::Rows::Start { .. },
         )
         | engine_store::Answer::Cut { .. }
         | engine_store::Answer::Output(_)

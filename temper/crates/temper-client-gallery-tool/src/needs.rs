@@ -578,6 +578,7 @@ fn finding() -> temper_client_protocol_wire::v1::Findings {
         holder: Some(holder.clone()),
     };
     w::Findings {
+        reds_owed: 0,
         project: FINDING.project,
         rows: List::from_boxed(Box::new([row])),
         areas: List::from_boxed(Box::new([area])),

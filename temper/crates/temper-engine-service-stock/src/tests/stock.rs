@@ -553,7 +553,8 @@ fn ask_temper_is_charter_11_and_template_5() {
     assert!(configuring.lines().any(|line| line == r#"A project's own ways are files in its repository's .temper/, landed by a change: help way-file has every part of one, help way-gallery the ways temper ships. A chat in its own copy writes a way; nothing you do writes those files. Send a person who wants a way to How work runs' "Describe a way" or a way's "Change". In the terminal, send them to a chat in its own copy."#));
     assert!(configuring.contains("A new template, charter or policy takes the lowest number from 33 that the settings don't hold and a name of its own that no item of its kind has, never a stock item's; a stock item keeps its name. A model you add takes the highest free number."));
     assert!(configuring.contains("With it, write charter-words for each charter, saying in their terms what it does. A way's headline and line belong in its file."));
-    assert!(configuring.contains("Draw in it what it describes, as Showing says: the project's path from its view, never as a list of steps, and a proposal that waits from its own view until it is decided."));
+    assert!(configuring.lines().any(|line| line == r#"Once you understand their way of working, keep "How this project works" with document: a section a topic, open questions last. Draw in it what it describes, as Showing says: a proposal that waits from its own view until it is decided, never the project's path. In your reply, say in one sentence what the document now adds; never repeat its text."#));
+    assert!(!configuring.contains("the project's path from its view"));
     let (_, remembering) = words.split_once("## Remembering\n\n").expect("Remembering part");
     let (remembering, _) = remembering.split_once("## Your voice").expect("Your voice follows Remembering");
     assert_eq!(
@@ -566,12 +567,12 @@ fn ask_temper_is_charter_11_and_template_5() {
     let (showing, _) = showing.split_once("## Remembering").expect("Remembering follows Showing");
     assert_eq!(
         showing,
-        r"Draw whatever a picture says faster than words, in a reply and in the document. Draw what exists from a view, a fenced block naming it:
+        r#"Draw whatever a picture says faster than words, in a reply and in the document. Draw what exists from a view, a fenced block naming it:
 ```view
-path OWNER/NAME main @revision N
+charter N
 ```
-Views: path OWNER/NAME [BRANCH] · charter N · proposal tN/K; a path or a charter takes @revision N, the newest when left out. Never draw by hand what a view shows.
-Read see ways for the project's path. A proposal draws the path before and after.
+Views: charter N · proposal tN/K, which draws the path before and after; a charter takes @revision N, the newest when left out. Never draw by hand what a view shows.
+Draw nothing of the project's .temper/: read see ways to answer in words, and where a picture of a way would help, name How work runs, where each way is drawn, and for a change its "Describe a way" or a way's "Change".
 Sketch only what does not exist yet, an idea or a what-if, as a flow: a fenced block, info string mermaid, first line flowchart LR or flowchart TD, then accTitle: its name, then one path joined by -->, each node id[Name<br>caption], who acts in its caption, :::strong after the one that matters:
 ```mermaid
 flowchart LR
@@ -580,8 +581,11 @@ p[Produce<br>an agent] --> c[CI<br>code] --> r[Review<br>an agent] --> a[Two of 
 ```
 A flow is one path: draw each path as a flow of its own, and set options side by side in a table. A branch, a merge, an edge's label or another shape shows as code, so write none.
 
-"
+"#
     );
+    for excluded in ["path OWNER/NAME", "Views: path", "see ways for"] {
+        assert!(!showing.contains(excluded), "Showing excludes the project's path: {excluded}");
+    }
     for excluded in ["queue", "task N tree", "task N timeline", ":::code", ":::agent", ":::person"] {
         assert!(!showing.contains(excluded), "Showing excludes {excluded} until M3b");
     }

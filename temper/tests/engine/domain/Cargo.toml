@@ -76,6 +76,8 @@ smith-domain-tools.workspace = true
 temper-protocol-ways.workspace = true
 
 [dev-dependencies]
+skein-shell.workspace = true
+temper-engine-domain-settings.workspace = true
 sha2.workspace = true
 jig-domain-core-vocabulary.workspace = true
 jig-protocol-worker-agents.workspace = true

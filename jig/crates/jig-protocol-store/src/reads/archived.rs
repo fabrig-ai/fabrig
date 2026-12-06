@@ -26,7 +26,9 @@ pub(super) fn read(
     }
     let after = match &range.after {
         Some(reads::Position::Owner(core::Key::Tasks(tasks::Key::Ended(task)))) => Some(*task),
-        Some(reads::Position::Owner(_) | reads::Position::Inbox { .. }) => return Err(Failure::Corrupt),
+        Some(reads::Position::Owner(_) | reads::Position::Inbox { .. } | reads::Position::Timeline(_)) => {
+            return Err(Failure::Corrupt);
+        }
         None => None,
     };
     let (candidates, mut more) = candidates(store, after, spent.rows.saturating_add(1))?;

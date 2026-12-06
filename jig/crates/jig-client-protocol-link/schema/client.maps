@@ -372,6 +372,8 @@ record ReadWords
 record ReadPersonTask
 record ReadResult
 record ReadEnded
+record ReadTimeline
+
 record ReadHistory
 record ReadActivity
 enum ActivitySide = c::Side to record
@@ -583,6 +585,7 @@ record Wait = c::Wait { since via s::wall }
 record Nearest = c::Nearest { at via s::wall }
 # Check row part envelopes before the chip and structured wait.
 record WorkRecipes = c::WorkRecipes
+record OrdinaryDelegates = c::OrdinaryDelegates
 record TaskLine by hand
 record NoteAuthorParty
 record NoteAuthorTask
@@ -598,6 +601,27 @@ record InboxObjectEscalation
 record InboxObjectTurn
 record InboxObjectResult
 enum InboxObject = c::InboxObject { turn = Reply }
+record TimelineTask = c::TimelineTask
+record TimelineMade
+record TimelineDelegated { members slice }
+record TimelineCancelled
+enum TimelineEnding = c::TimelineEnding
+record TimelineEnded
+record TimelineWords
+record TimelineActor
+record TimelineHeld
+record TimelineNeedKey by hand
+enum TimelinePersonForm = c::TimelinePersonForm
+record TimelineQuestionWords
+record TimelineQuestionPersonTask
+record TimelineQuestionProposal
+record TimelineQuestionEscalation
+enum TimelineQuestion = c::TimelineQuestion
+record TimelineNeedAsked
+record TimelineNeedAnswered
+enum TimelineKind = c::TimelineKind
+record TimelineEvent = c::TimelineEvent { at via s::wall }
+record TimelinePage by hand
 record InboxCursorNumber
 record InboxCursorInbox
 enum InboxCursor = c::InboxCursor { inbox { at via s::wall } }
@@ -992,3 +1016,4 @@ enum SettingOrigin = c::SettingOrigin { default tuple, change tuple }
 enum ReviewValue = c::ReviewValue { value tuple, too_large tuple }
 record ApplicationReview = c::ApplicationReview
 record ReviewItem = c::ReviewItem
+

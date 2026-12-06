@@ -1,4 +1,4 @@
-//! Hand-made ways documents and page presses (temper/docs/design/client/web/gallery.md, 2).
+//! Hand-made ways documents (temper/docs/design/client/web/gallery.md, 2).
 use super::{Address, Domain, Event, FirstRun, List, Queue, Request, Then, c, doc, step, world_in_layout};
 use skein_lib::{Token, bytes};
 use temper_client_domain::{Action, pages::Act};
@@ -12,7 +12,7 @@ const SIGN_NOTE: &str =
 pub(super) fn world(name: &str) -> Domain {
     world_in_layout(
         if is_draft(name) || name == "how-team" { super::Reference } else { FirstRun { step: 7 } },
-        if is_how(name) { Address::Settings { project: PROJECT } } else { Address::Ask { project: PROJECT } },
+        Address::Settings { project: PROJECT },
         Then::Shown,
         false,
         None,
@@ -72,12 +72,9 @@ fn reaches(name: Option<&str>) -> Classes {
 }
 
 pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Option<&str>, out: &mut Queue<Request>) {
-    let yours = matches!(
-        name,
-        Some("ask-ways-yours" | "ask-ways-yours-bare" | "how-yours" | "how-rules" | "how-rules-card" | "how-team")
-    );
+    let yours = matches!(name, Some("how-yours" | "how-rules" | "how-rules-card" | "how-team"));
     let path_fixture = match name {
-        Some("how-approve" | "ask-ways-card-person") => 0,
+        Some("how-approve") => 0,
         Some("how-draft" | "how-reaches" | "how-rules" | "how-rules-card" | "how-follows") => 2,
         _ => 1,
     };
@@ -96,7 +93,7 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Optio
         rules: rules(name),
         project,
         own: path,
-        may_change: name != Some("ask-ways-member"),
+        may_change: true,
         files: files(name),
         offered,
         gallery: List::with_capacity(0),
@@ -344,20 +341,6 @@ pub(super) fn roles(root: &mut Domain, read: Token, team: bool, out: &mut Queue<
 
 fn act(root: &mut Domain, action: Act, out: &mut Queue<Request>) {
     step(root, Event::Act { action: Action::Pages(action) }, out);
-}
-
-pub(super) fn press(root: &mut Domain, name: &str, out: &mut Queue<Request>) {
-    let stop = match name {
-        "ask-ways-card" => Some(w::PathStep::Review),
-        "ask-ways-card-person" => Some(w::PathStep::Approve),
-        _ => None,
-    };
-    if let Some(stop) = stop {
-        let ways = root.pages().project_ways().expect("ways page");
-        let stop =
-            ways.path().expect("shown path").stops.iter().position(|value| value.step == stop).expect("card stop");
-        act(root, Act::WayStop { project: PROJECT, stop: u32::try_from(stop).expect("bounded stops") }, out);
-    }
 }
 
 fn fact(label: &str, value: &str) -> w::Fact {

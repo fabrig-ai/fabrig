@@ -1,5 +1,6 @@
 //! A composition's typed playground story (temper/docs/design/playground.md, 5.1).
 use alloc::boxed::Box;
+use skein_lib::Duration;
 
 /// A screenplay-local binding, not a task ID.
 pub type Name = Box<[u8]>;
@@ -65,6 +66,83 @@ pub enum Act {
     Await {
         landed: Box<[Name]>,
     },
+}
+
+/// Facts at arrival (temper/docs/design/protocol/setup/playground-laying.md, 2).
+/// Allocation visits chats first, then pieces, in the order of each slice.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Seed {
+    pub chats: Box<[SeedChat]>,
+    pub pieces: Box<[SeedPiece]>,
+}
+
+/// The bodies of committed worker turns, in conversation order.
+pub type Conversation = Box<[Box<[u8]>]>;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SeedChat {
+    pub name: Name,
+    pub kind: ChatKind,
+    pub words: Box<[u8]>,
+    pub offer: Option<SeedOffer>,
+    pub conversation: Conversation,
+    pub times: SeedTimes,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ChatKind {
+    AskTemper,
+    Copy,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SeedOffer {
+    pub way: Box<[u8]>,
+    pub title: Box<[u8]>,
+    pub words: Box<[u8]>,
+    pub accepted: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SeedPiece {
+    pub name: Name,
+    pub way: Box<[u8]>,
+    pub title: Box<[u8]>,
+    pub words: Box<[u8]>,
+    pub requester: Requester,
+    pub after: Box<[Name]>,
+    pub spend: Option<u64>,
+    pub conversation: Conversation,
+    pub times: SeedTimes,
+    pub state: PieceState,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Requester {
+    Person,
+    Chat(Name),
+    Piece(Name),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum PieceState {
+    Asking { question: Box<[u8]>, choices: Box<[Box<[u8]>]> },
+    Waiting,
+    Running,
+    Checking { files: Box<[SeedFile]>, ci_left: Duration },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SeedFile {
+    pub path: Box<[u8]>,
+    pub content: Box<[u8]>,
+}
+
+/// Offsets before the start, not wall readings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SeedTimes {
+    pub created: Duration,
+    pub activity: Duration,
 }
 
 /// Marks bind to typed receipts of the same attempt. An empty set does not wait.

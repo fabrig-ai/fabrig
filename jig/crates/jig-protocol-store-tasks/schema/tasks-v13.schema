@@ -327,6 +327,36 @@ record Update { party: u64 at: u64 task: u64 object: UpdateObject }
 record ResultRow { party: u64 position: u64 task: u64 }
 record Edge { requester: u64 task: u64 }
 record TranscriptState { ever_turned: bool }
+enum NeedObject { question: Number, person_task, proposal: Number, escalation: Number }
+record NeedIdentity { task: u64 object: NeedObject }
+record NeedScope { project: u32 audience: list 128 PersonAddress }
+record Exposure { need: NeedIdentity title: bytes 256 also: list 128 Number scope: NeedScope }
+record TimelineProgress { last: u64 started: option bool delegated: option bool open: list 133 Exposure = [] }
+record TimelineTask { task: u64 title: bytes 256 }
+record TimelineSource { task: TimelineTask person: u64 project: u32 }
+record TimelineMade { actor: option Party requester: option Party source: option TimelineSource }
+# A timeline event keeps an entire admitted batch, like TaskInterests.result_followups.
+record TimelineDelegated { first: bool members: list 1024 TimelineTask }
+record TimelineCancelled { by: Party }
+enum TimelineEnding { done, failed, cancelled: TimelineCancelled }
+record TimelineEnded { ending: TimelineEnding }
+record TimelineWords { sender: u64 snippet: option bytes 256 }
+record TimelineActor { actor: Party }
+record TimelineHeld { actor: option Party why: Hold }
+record NeedText { bytes: bytes 4096 cut: bool }
+enum PersonForm { words, choice, approval }
+record TimelineQuestionWords { words: NeedText }
+record TimelineQuestionPersonTask { words: NeedText form: PersonForm }
+record TimelineQuestionProposal { reason: NeedText kind: ProposalKind }
+record TimelineQuestionEscalation { why: Hold }
+enum NeedQuestion { question: TimelineQuestionWords, person_task: TimelineQuestionPersonTask, proposal: TimelineQuestionProposal, escalation: TimelineQuestionEscalation }
+record TimelineNeedAsked { need: NeedIdentity question: NeedQuestion scope: NeedScope }
+record TimelineNeedAnswered { need: NeedIdentity actor: Party choice: option bytes 256 scope: NeedScope }
+enum TimelineKind { made: TimelineMade, delegated: TimelineDelegated, first_start, ended: TimelineEnded, words: TimelineWords, amended: TimelineActor, held: TimelineHeld, released: TimelineActor, need_asked: TimelineNeedAsked, need_answered: TimelineNeedAnswered }
+record TimelineEvent { number: u64 at: u64 task: TimelineTask kind: TimelineKind }
+record TimelineFact { event: TimelineEvent also: list 128 Number }
+record TimelineIndex { address: u64 at: u64 source: u64 number: u64 commit: u64 }
+record TimelineSeal { task: u64 epoch: u64 hidden: bool }
 record TaskHistory {
     last_activity: u64
     ended_below: Endings
@@ -350,6 +380,7 @@ record TaskHistory {
     ended_at: option u64
     revision: u64
     composed_scope: option CharterComposed = none
+    timeline: option TimelineProgress = none
 }
 record NewsWait { since: u64 quiet_wakes: u32 }
 record TaskRun {
@@ -435,7 +466,8 @@ record TaskOutcome {
 }
 record Talk { party: u64 opened: u64 last: u64 }
 record Session { first: u64 reasons: u32 last: u64 }
-record BeforeTalk { activation_open: bool session: option Session closer: option u64 history: TaskHistory run: TaskRun definition: TaskDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 words_woken: u64 = 0 held_since: option u64 = none }
+record SummaryEndings { done: u32 failed: u32 }
+record BeforeTalk { activation_open: bool session: option Session closer: option u64 history: TaskHistory run: TaskRun definition: TaskDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 words_woken: u64 = 0 held_since: option u64 = none generated_closer: bool = false ordinary_endings: option SummaryEndings = none }
 record Concluded { by: u64 at: u64 }
 record TaskRecord { record: BeforeTalk talk: option Talk concluded: option Concluded = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] }
 record HotHistory {
@@ -460,6 +492,7 @@ record HotHistory {
     ended_at: option u64
     revision: u64
     composed_scope: option CharterComposed = none
+    timeline: option TimelineProgress = none
 }
 record HotDefinition {
     label: u32 flags: Flags
@@ -481,7 +514,7 @@ record HotDefinition {
     name: option text 256 = none
     effort_names: option list 130 SavedEffort = none
 }
-record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] }
+record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] generated_closer: bool = false ordinary_endings: option SummaryEndings = none }
 record LiveCold { spec: Spec contract: Contract authority: Authority instructions: option bytes 524288 }
 record EndedByParty { party: u64 label: u32 ended_at: u64 task: u64 }
 record EndedByProject { project: u32 label: u32 ended_at: u64 task: u64 }
@@ -497,7 +530,6 @@ record SummaryVerdict { code: u32 }
 record SummaryChange { connector: u16 kind: u16 resource: u64 }
 enum SummaryResultKind { job, approved, report, verdict: SummaryVerdict, change: SummaryChange, no_change, failed }
 record SummaryResult { kind: SummaryResultKind words: bytes 256 }
-record SummaryEndings { done: u32 failed: u32 }
 record TaskSummary {
     number: u64 root: u64 depth: u32 requester: Party project: u32 label: u32
     flags: Flags tracked: option u32 executor: Executor title: bytes 256
@@ -507,13 +539,14 @@ record TaskSummary {
     attempt: u64 activity: u64 result_position: u64 last_reply: u64
     name: option text 256 = none
     work: u64 = 0 recipe: option bytes 32 = none recipes: option WorkRecipes = none
+    generated_closer: bool = false ordinary_endings: option SummaryEndings = none
 }
 enum RetentionStage { turns, record, summary, forgotten, proposal }
 record RetentionRow { stage: RetentionStage since: u64 number: u64 }
 
 record EndedWorkByProject { project: u32 ended_at: u64 task: u64 }
 
-enum Value { ledger: FundingRecord, closed_ledger: FundingRecord, writer: WriterSlot, pool: PoolSlots, history: boxed History, person_proposal: PersonProposal, decided_proposal: PersonProposal, activity: ActivityLine, ended: BeforeTalk, stub: Stub, update: Update, result: ResultRow, ended_delegate: Edge, delegate: Edge, ended_by_party: EndedByParty, ended_by_project: EndedByProject, placed_hold: PlacedHold, ended_talk: TaskRecord, attempt: AttemptRow, hold: HoldRow, live_hot: LiveHot, live_cold: LiveCold, summary: boxed TaskSummary, retention: RetentionRow, work: boxed WorkRecord, ended_work_by_project: EndedWorkByProject }
+enum Value { ledger: FundingRecord, closed_ledger: FundingRecord, writer: WriterSlot, pool: PoolSlots, history: boxed History, person_proposal: PersonProposal, decided_proposal: PersonProposal, activity: ActivityLine, ended: BeforeTalk, stub: Stub, update: Update, result: ResultRow, ended_delegate: Edge, delegate: Edge, ended_by_party: EndedByParty, ended_by_project: EndedByProject, placed_hold: PlacedHold, ended_talk: TaskRecord, attempt: AttemptRow, hold: HoldRow, live_hot: LiveHot, live_cold: LiveCold, summary: boxed TaskSummary, retention: RetentionRow, work: boxed WorkRecord, ended_work_by_project: EndedWorkByProject, timeline: boxed TimelineFact, timeline_index: TimelineIndex, timeline_seal: TimelineSeal }
 record ModelName { value: text 4096 }
 versioned record Row { value: Value models: list 64 ModelName }
 record CapacityActionBatch { first: option u64 members: u32 }

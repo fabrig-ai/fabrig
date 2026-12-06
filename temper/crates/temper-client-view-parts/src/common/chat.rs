@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_ui::phrases::Hole;
 use temper_client_domain::Domain;
+pub use temper_client_domain::pages::chat::display_title;
 
 /// The line under a composer past what one message holds (temper/docs/design/client/view.md, 4).
 pub fn composer_over(b: &mut skein_ui::Builder, words: &Words, characters: u64) {
@@ -78,7 +79,7 @@ pub fn task_row_title(chip: &c::Chip, words: &Words) -> Box<[u8]> {
         c::ChipExecutor::Agent { .. }
         | c::ChipExecutor::Procedure { .. }
         | c::ChipExecutor::Party { .. }
-        | c::ChipExecutor::Role { .. } => row_title(chip.title.bytes()),
+        | c::ChipExecutor::Role { .. } => row_title(display_title(chip)),
     }
 }
 

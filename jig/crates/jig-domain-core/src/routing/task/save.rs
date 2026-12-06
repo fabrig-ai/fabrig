@@ -1,6 +1,8 @@
 //! Task records, their projections, and the people entries they update
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
+mod needs;
+
 use crate::engine::Request;
 use crate::{
     Core, CoreRecord, Limits, Output, Record, Write,
@@ -83,6 +85,9 @@ pub(crate) fn save(
         if let Some(crate::start::Phase::RestoreConnector { .. }) = core.start_phase() {
             core.project(&env.limits, people::RestoreProjection::Waiting { source, entries, first_questions });
         } else {
+            if let people::NeedSource::Task(task) = source {
+                needs::projected(core, env, task, &entries, pending);
+            }
             append_people(core, env, people::Event::Waiting { source, entries, first_questions }, out);
         }
     }
@@ -158,6 +163,9 @@ fn prepare_record(core: &mut Core, env: &Env<Limits>, record: tasks::Stored, out
         }
         tasks::Stored::Live(_)
         | tasks::Stored::Attempt(_)
+        | tasks::Stored::Timeline(_)
+        | tasks::Stored::TimelineIndex(_)
+        | tasks::Stored::TimelineSeal(_)
         | tasks::Stored::Hold(_)
         | tasks::Stored::Activity(_)
         | tasks::Stored::Writer(_)
@@ -210,6 +218,9 @@ fn task_saved(
                 tasks::Stored::Ended(_) => false,
                 tasks::Stored::Activity(_)
                 | tasks::Stored::Attempt(_)
+                | tasks::Stored::Timeline(_)
+                | tasks::Stored::TimelineIndex(_)
+                | tasks::Stored::TimelineSeal(_)
                 | tasks::Stored::Hold(_)
                 | tasks::Stored::PersonProposal(_)
                 | tasks::Stored::History(_)
@@ -300,6 +311,9 @@ fn touch_record(core: &mut Core, env: &Env<Limits>, record: &tasks::Stored) {
         | tasks::Stored::Pool(_)
         | tasks::Stored::History(_)
         | tasks::Stored::Attempt(_)
+        | tasks::Stored::Timeline(_)
+        | tasks::Stored::TimelineIndex(_)
+        | tasks::Stored::TimelineSeal(_)
         | tasks::Stored::Hold(_)
         | tasks::Stored::Activity(_)
         | tasks::Stored::PlacedHold(_)
@@ -345,6 +359,9 @@ fn waiting(
         | tasks::Stored::ClosedLedger(_)
         | tasks::Stored::History(_)
         | tasks::Stored::Attempt(_)
+        | tasks::Stored::Timeline(_)
+        | tasks::Stored::TimelineIndex(_)
+        | tasks::Stored::TimelineSeal(_)
         | tasks::Stored::Hold(_)
         | tasks::Stored::Activity(_)
         | tasks::Stored::PlacedHold(_)
@@ -398,7 +415,10 @@ fn history(core: &mut Core, env: &Env<Limits>, record: &tasks::Stored, out: &mut
             },
             out,
         ),
-        tasks::Stored::Attempt(_)
+        tasks::Stored::Timeline(_)
+        | tasks::Stored::TimelineSeal(_)
+        | tasks::Stored::TimelineIndex(_)
+        | tasks::Stored::Attempt(_)
         | tasks::Stored::Activity(_)
         | tasks::Stored::Live(_)
         | tasks::Stored::PersonProposal(_)

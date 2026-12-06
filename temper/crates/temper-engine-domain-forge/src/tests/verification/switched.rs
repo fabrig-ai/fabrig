@@ -46,7 +46,11 @@ fn suspected_and_many_verdicts_name_only_the_released_landing() {
             Some(FindingBlame {
                 moved: None,
                 strength,
-                landings: Box::new([BlamedLanding { commit: LAST, goals: Box::new([]) }])
+                landings: Box::new([BlamedLanding {
+                    members: Box::new([BlamedMember { change: SECOND, piece: None }]),
+                    commit: LAST,
+                    goals: Box::new([]),
+                }])
             })
         );
         assert_eq!(call.signature.many, many);
@@ -97,7 +101,7 @@ fn a_switch_keeps_the_many_landing_finding_even_after_it_has_taken_ids() {
             blame: Some(FindingBlame {
                 moved: None,
                 strength: BlameStrength::Suspected,
-                landings: Box::new([BlamedLanding { commit: LAST, goals: Box::new([]) }]),
+                landings: Box::new([BlamedLanding { members: Box::new([]), commit: LAST, goals: Box::new([]) }]),
             }),
             follow: None,
         },
@@ -134,7 +138,9 @@ fn repaired_cleared_unjudged_and_cleared_policy_release_file_nothing() {
 fn only_the_last_release_files_once_with_change_rows_when_the_log_is_gone() {
     let mut d = switched(policy::Blame::Owns(failures(&[b"x", b"y"])));
     d.landing_logs.remove(&REPO);
+    d.changes.get_mut(&CHANGE).unwrap().change.state = change::State::Landed { merge: LAST, since: env().wall };
     let row = d.changes.get_mut(&SECOND).unwrap();
+    row.work = Some(WorkLanding { piece: ChangeFrom { task: 800, title: b"Fix".as_slice().into() }, inside: None });
     row.goal = Some(91);
     row.goal_title = Some(b"R2 Reds blamed".as_slice().into());
     row.milestone = Some(81);
@@ -148,6 +154,10 @@ fn only_the_last_release_files_once_with_change_rows_when_the_log_is_gone() {
     let calls = release(&mut d, SECOND);
     let [call] = calls.as_ref() else { panic!("one final filing: {calls:?}") };
     assert_eq!(call.title.as_ref(), b"2 tests fail in browser since R2 landed");
+    assert_eq!(
+        call.blame.as_ref().unwrap().landings[0].members.as_ref(),
+        [BlamedMember { change: CHANGE, piece: None }, BlamedMember { change: SECOND, piece: Some(800) },]
+    );
     assert_eq!(
         call.blame.as_ref().unwrap().landings[0].goals.as_ref(),
         [BlamedGoal { goal: 91, milestone: Some(81), person: Some(44) }]

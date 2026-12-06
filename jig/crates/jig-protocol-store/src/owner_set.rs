@@ -19,6 +19,17 @@ pub const JIG_STORE_SET: OwnerSet = OwnerSet {
             converts: None,
             counts: &[],
         },
+        Job {
+            name: crate::jobs::TIMELINE,
+            keys: &[
+                KeyRange { from: &[0, 10], to: &[0, 11] },
+                KeyRange { from: &[1, 1, 0], to: &[1, 1, 1] },
+                KeyRange { from: &[1, 1, 6], to: &[1, 1, 7] },
+                KeyRange { from: &[1, 1, 30], to: &[1, 1, 31] },
+            ],
+            converts: None,
+            counts: &[],
+        },
     ],
     owner: Owner::Jig,
     name: "jig",
@@ -31,6 +42,7 @@ pub(crate) const TASKS_FAMILY: &str = "jig-store-tasks";
 pub(crate) const RETENTION_TYPE: u16 = 23;
 pub(crate) const WORK_TYPE: u16 = 24;
 pub(crate) const ENDED_WORK_BY_PROJECT_TYPE: u16 = 25;
+pub(crate) const TIMELINE_TYPE: u16 = 26;
 
 /// Every store-owned family, in owner-set order.
 pub const STORE_FAMILIES: [KeptFamily; 10] = [
@@ -43,6 +55,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
         keys: &[
             Keys { from: &[0, 1], to: &[0, 2], root: "Transcript" },
             Keys { from: &[0, 2], to: &[0, 3], root: "Attempt" },
+            Keys { from: &[0, 10], to: &[0, 11], root: "HistoryLog" },
         ],
         frames: None,
         output: None,
@@ -289,7 +302,13 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
                 number: ENDED_WORK_BY_PROJECT_TYPE,
                 root: "Row",
                 variant: Some("ended_work_by_project"),
-                keys: &[KeyRange { from: &[1, 1, 33], to: &[1, 2] }],
+                keys: &[KeyRange { from: &[1, 1, 33], to: &[1, 1, 34] }],
+            },
+            ValueType {
+                number: TIMELINE_TYPE,
+                root: "Row",
+                variant: None,
+                keys: &[KeyRange { from: &[1, 1, 34], to: &[1, 2] }],
             },
         ],
         name: TASKS_FAMILY,

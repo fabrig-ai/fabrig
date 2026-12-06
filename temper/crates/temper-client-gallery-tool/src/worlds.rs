@@ -724,7 +724,7 @@ fn world_in_layout(
     let view = goals.filter(|name| name.starts_with("chat-view-"));
     let how = settings.is_some_and(ways::is_how);
     let to_begin = (how && !settings.is_some_and(|name| ways::is_draft(name) || name == "how-team"))
-        || settings.is_some_and(|name| name == "ask-first-run" || name.starts_with("ask-ways-"));
+        || settings.is_some_and(|name| name == "ask-first-run");
     let picker = goals.filter(|name| picker::is_state(name));
     let role_talk = goals == Some("role-talk");
     let agent_work = goals == Some("agent-work");
@@ -766,10 +766,6 @@ fn world_in_layout(
         }
         if settings_chat.is_some() {
             settings_chat_frame(&mut me);
-        }
-        if settings == Some("ask-ways-member") {
-            me.projects.get_mut(0).expect("ways project").role = c::HeldRole::Member;
-            me.deployment_role = None;
         }
         if let Then::Hosts { role: false, .. } = then {
             me.deployment_role = None;
@@ -1080,6 +1076,7 @@ fn world_in_layout(
                         }
                         v1::Read::Finding(_)
                         | v1::Read::History(_)
+                        | v1::Read::RedHistory(_)
                         | v1::Read::Milestone(_)
                         | v1::Read::RevisionSetting(_)
                         | v1::Read::ProposalItems(_)
@@ -1284,9 +1281,6 @@ fn world_in_layout(
         && !name.starts_with("ask-chat-proposal")
     {
         finish_settings_proposal(&mut root, settings_chat_watch.expect("settings chat watch"), name, &mut out);
-    }
-    if let Some(name) = settings.filter(|name| name.starts_with("ask-ways-") || ways::is_how(name)) {
-        ways::press(&mut root, name, &mut out);
     }
     (root, accounts_watch)
 }
@@ -1796,6 +1790,8 @@ fn task_line(t: c::Task) -> c::TaskLine {
         phases: c::PhaseCounts::ZERO,
         delegates_done: 0,
         delegates_total: 0,
+        closer: false,
+        ordinary_delegates: jig_client::contract::OrdinaryDelegates::ZERO,
         held_below: 0,
         conversation: None,
     }
@@ -2081,6 +2077,7 @@ fn read_value(w: World, what: &c::Read, then: Then, goals: Option<&str>) -> Opti
         | c::Read::Result { .. }
         | c::Read::Ended { .. }
         | c::Read::History { .. }
+        | c::Read::Timeline { .. }
         | c::Read::Spend { .. }
         | c::Read::Project { .. }
         | c::Read::Waits { .. }

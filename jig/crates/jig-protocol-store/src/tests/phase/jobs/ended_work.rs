@@ -37,7 +37,7 @@ fn commit(disk: &mut Disk, store: &mut Store, number: u64, writes: Box<[Write]>)
 fn begin() -> (Disk, Store, Box<[Event]>) {
     let mut disk = Disk::new(&[]);
     // The decider job is already done; only the ended-work job is pending.
-    let jig = crate::JIG_STORE_SET;
+    let jig = OwnerSet { jobs: &crate::JIG_STORE_SET.jobs[..2], ..crate::JIG_STORE_SET };
     let mut source = jig_store(&disk, OwnerSet { jobs: &jig.jobs[..1], ..jig });
     assert_opened(&disk.open(&mut source), 0);
     let policy = Record::People(people::Stored::Policy {

@@ -48,6 +48,8 @@ impl FlatTask {
             activation_open,
             session,
             closer,
+            generated_closer,
+            ordinary_endings,
             history,
             run,
             definition,
@@ -108,6 +110,8 @@ impl FlatTask {
             activation_open,
             session,
             closer,
+            generated_closer,
+            ordinary_endings,
             history,
             run,
             definition,
@@ -153,6 +157,7 @@ fn split_history(history: wire::TaskHistory) -> (wire::HotHistory, Option<Box<[u
         retry_notice,
         ended_at,
         revision,
+        timeline,
     } = history;
     let hot = wire::HotHistory {
         last_activity,
@@ -176,6 +181,7 @@ fn split_history(history: wire::TaskHistory) -> (wire::HotHistory, Option<Box<[u
         retry_notice,
         ended_at,
         revision,
+        timeline,
     };
     (hot, instructions)
 }

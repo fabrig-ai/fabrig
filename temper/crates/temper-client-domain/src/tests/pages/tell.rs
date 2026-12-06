@@ -173,6 +173,7 @@ fn document() -> w::Findings {
             .unwrap();
     }
     w::Findings {
+        reds_owed: 0,
         project: 1,
         rows: List::with_capacity(0),
         areas,

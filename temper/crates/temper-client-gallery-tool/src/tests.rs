@@ -404,10 +404,12 @@ fn asking_gallery_states_list_the_template_and_send_readiness() {
             .find(|n| n.role == Role::Button && n.name.as_deref() == Some(b"Send"))
             .expect("send");
         assert_eq!(send.states.as_slice().contains(&skein_ui::State::Disabled), disabled, "{name}");
-        let how = find(view.tree(), Role::Button, "How does temper work?", name);
-        let how = view.tree().find(how).expect("how button");
-        assert_eq!(how.states.as_slice().contains(&skein_ui::State::Disabled), sending, "{name}");
-        assert!(has_text(view.tree(), "How a change is produced and lands in Hello."), "{name}");
+        for question in ["How does temper work?", "What can I configure here?"] {
+            let id = find(view.tree(), Role::Button, question, name);
+            let button = view.tree().find(id).expect("question button");
+            assert_eq!(button.states.as_slice().contains(&skein_ui::State::Disabled), sending, "{name}");
+        }
+        assert!(has_text(view.tree(), "Ask how temper works, or tell it how to set itself up for Hello."), "{name}");
     }
 }
 
@@ -700,6 +702,8 @@ fn the_chat_log_follows_its_end_until_the_person_scrolls_away() {
             pictures: &[],
             components: &[],
             elements: temper_client_view::look::ELEMENTS,
+            decorative_text: &[temper_client_view::look::PIECE_DOT],
+            button_labels: temper_client_view::look::ASK_BUTTON_LABELS,
             wrapped_disclosure_names: &[],
             draw,
         },
@@ -1006,155 +1010,95 @@ fn role_talk_shows_provers_open_talk_sent_words_reply_and_leave() {
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the overlay table holds the shared head's declarations and each page's scope"
-)]
-fn asking_ways_head_keeps_the_requested_overlay_rules() {
-    let css = fs::read_to_string(MAIN_CSS).unwrap();
-    let scope = "#app > .temper-session ";
-    let rules = [
-        (".temper-starter > .temper-way", "margin-top:18px;", None),
+fn ask_opening_buttons_render_their_label_and_caption_as_children() {
+    let sample = samples::samples().into_iter().find(|s| s.name == "ask-first-run").expect("Ask temper sample");
+    let html = page(&sample, &skein_ui_bundle::Digest(*b"0123456789abcdef"));
+    for (selector, label, caption, hint) in [
         (
-            ".temper-way-head",
-            "width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px16px;",
-            None,
+            "temper-ask-explain",
+            "How does temper work?",
+            "Its path from your ask to main, briefly.",
+            "Sends: Briefly, how does temper work, from my ask to main?",
         ),
         (
-            ".temper-way-line",
-            "flex:11auto;min-width:0;margin:0;font-size:15px;line-height:1.55;color:var(--gf-ink-2);",
-            None,
+            "temper-ask-configure",
+            "What can I configure here?",
+            "What temper changes for you, and what lives in .temper/.",
+            "Sends: What can I configure through you, and what is set in Hello's .temper/ files instead?",
         ),
-        (".temper-way-acts", "display:flex;gap:8px;margin-left:auto;", None),
-        (
-            ".temper-way-acts > button",
-            "min-height:34px;min-width:84px;padding:4px14px;border:1pxsolidvar(--gf-line-2);border-radius:8px;background:var(--gf-surface);color:var(--gf-ink);font:50013.5px/1.6var(--gf-sans);white-space:nowrap;cursor:pointer;box-shadow:none;",
-            None,
-        ),
-        (
-            ".temper-way-acts > .temper-ways-use",
-            "border-color:var(--gf-ink);background:var(--gf-ink);color:var(--gf-paper);",
-            None,
-        ),
-        (".temper-way-pick", "position:relative;", None),
-        (
-            ".temper-way-pick > button[aria-haspopup=menu]",
-            "min-height:34px;padding:4px12px4px14px;border:1pxsolidvar(--gf-line-2);border-radius:8px;background:var(--gf-surface);font:50013.5px/1.6var(--gf-sans);white-space:nowrap;cursor:pointer;box-shadow:none;display:inline-flex;align-items:center;gap:10px;color:var(--gf-ink);",
-            None,
-        ),
-        (
-            ".temper-way-pick > button[aria-haspopup=menu]::after",
-            "content:''/'';width:6px;height:6px;margin-top:-3px;border:solidvar(--gf-muted);border-width:01.5px1.5px0;transform:rotate(45deg);",
-            None,
-        ),
-        (".temper-way-pick > button[aria-haspopup=menu][aria-expanded=true]", "background:var(--gf-hover);", None),
-        (
-            ".temper-way-menu",
-            "position:absolute;top:calc(100%+6px);right:0;z-index:10;min-width:100%;width:max-content;margin:0;padding:6px;list-style:none;border:1pxsolidvar(--gf-line);border-radius:12px;background:var(--gf-surface);box-shadow:012px32pxvar(--gf-menu-shadow);",
-            None,
-        ),
-        (
-            ".temper-way-menu [role=menuitem]",
-            "display:flex;align-items:center;gap:16px;width:100%;min-height:0;margin:0;padding:6px10px;border:0;border-radius:8px;background:transparent;color:var(--gf-ink);font:40014px/1.5var(--gf-sans);text-align:left;cursor:pointer;box-shadow:none;",
-            None,
-        ),
-        (".temper-way-menu [role=menuitem]:hover", "background:var(--gf-hover);", None),
-        (".temper-way-menu [role=menuitem][aria-selected=true]", "font-weight:500;", None),
-        (
-            ".temper-way-menu [role=menuitem][aria-selected=true]::after",
-            "content:'✓'/'';margin-left:auto;color:var(--gf-good,var(--gf-control-good));",
-            None,
-        ),
-        (".temper-way > .temper-ways-panel", "margin-top:14px;", None),
-        (
-            ".temper-way-ask",
-            "width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px10px;margin:22px00;padding-top:16px;border-top:1pxsolidvar(--gf-line);font-size:14px;line-height:1.55;color:var(--gf-ink-2);",
-            None,
-        ),
-        (".temper-way-ask-mark", "flex:none;color:var(--gf-ink);", None),
-        (".temper-way-acts", "margin-left:0;", Some("@media (max-width: 760px)")),
-        (
-            ".temper-way-menu [role=menuitem] > [id^=\"skein-ui-description-\"]",
-            "margin-left:auto;color:var(--gf-faint);font-size:12.5px;",
-            None,
-        ),
-        (
-            ".temper-way-menu [role=menuitem][aria-selected=true]:has(> [id^=\"skein-ui-description-\"])::after",
-            "margin-left:10px;",
-            None,
-        ),
-        (".temper-starter:has(> .temper-ways)", "position:relative;", None),
-        (".temper-starter:has(> .temper-ways) > .temper-ways-lede", "padding-right:260px;", None),
-        (".temper-starter > .temper-ways .temper-way-acts", "position:absolute;top:-3px;right:0;margin:0;", None),
-        (
-            ".temper-starter:has(> .temper-ways) > .temper-ways-lede",
-            "padding-right:0;",
-            Some("@media (max-width: 760px)"),
-        ),
-        (".temper-starter > .temper-ways .temper-way-acts", "position:static;", Some("@media (max-width: 760px)")),
-    ];
-    let mut found = vec![false; rules.len()];
-    let mut parents = Vec::new();
-    let mut start = 0;
-    for (at, character) in css.char_indices() {
-        match character {
-            '{' => {
-                let selector = css[start..at].rsplit("*/").next().unwrap().trim();
-                parents.push(selector);
-                start = at + 1;
-            }
-            '}' => {
-                let selector = parents.pop().unwrap();
-                let declarations = css[start..at].split_whitespace().collect::<String>();
-                for (index, (suffix, expected, parent)) in rules.iter().enumerate() {
-                    let ask = format!("{scope}{suffix}");
-                    if selector.split(',').any(|s| s.trim() == ask) && parents.last().copied() == *parent {
-                        if !matches!(
-                            *suffix,
-                            ".temper-starter > .temper-way" | ".temper-way-ask" | ".temper-way-ask-mark"
-                        ) {
-                            let how_suffix = match *suffix {
-                                ".temper-way > .temper-ways-panel" => ".temper-ways-panel",
-                                ".temper-starter:has(> .temper-ways)" => {
-                                    ".temper-settings-section:has(> .temper-way-head)"
-                                }
-                                ".temper-starter:has(> .temper-ways) > .temper-ways-lede" => {
-                                    ".temper-settings-section:has(> .temper-way-head) > .temper-settings-section-head"
-                                }
-                                ".temper-starter > .temper-ways .temper-way-acts" => {
-                                    ".temper-settings-section > .temper-way-head > .temper-way-acts"
-                                }
-                                _ => suffix,
-                            };
-                            let how = format!("#app > .temper-settings {how_suffix}");
-                            if suffix.starts_with(".temper-starter") && parent.is_none() {
-                                let expected_how = expected.replace("top:-3px", "top:-6px");
-                                let start = css.find(&format!("{how} {{")).expect("How work runs' rule");
-                                let body = css[start..].split_once('{').unwrap().1.split_once('}').unwrap().0;
-                                assert_eq!(body.split_whitespace().collect::<String>(), expected_how, "{how}");
-                            } else {
-                                assert!(selector.split(',').any(|s| s.trim() == how), "shared head rule: {selector}");
-                            }
-                        }
-                        assert!(!found[index], "one rule for {selector} under {parent:?}");
-                        found[index] = true;
-                        assert_eq!(declarations, *expected, "{selector}");
-                    }
-                }
-                start = at + 1;
-            }
-            _ => {}
+    ] {
+        let (_, tail) = html.split_once(&format!("class=\"{selector}\"")).expect("question class");
+        let (children, _) = tail.split_once("</button>").expect("button end");
+        let from = html.len() - tail.len();
+        let to = from + children.len();
+        let open = html[..from].rfind("<button").expect("button start");
+        let (attrs, content) = html[open..to].split_once('>').expect("button content");
+        assert!(attrs.contains(&format!("aria-label=\"{label}\"")), "{attrs}");
+        assert!(attrs.contains(&format!("title=\"{hint}\"")), "{attrs}");
+        let mut rest = content;
+        for (class, expected) in [("temper-ask-icon", ""), ("temper-ask-q", label), ("temper-ask-d", caption)] {
+            let span = rest.strip_prefix("<span ").expect("span child");
+            let (attrs, text) = span.split_once('>').expect("span attributes");
+            assert!(attrs.contains(&format!("class=\"{class}\"")), "{attrs}");
+            let (text, after) = text.split_once("</span>").expect("span end");
+            assert_eq!(text, expected);
+            rest = after;
         }
+        assert_eq!(rest, "", "only three span children");
     }
-    for ((suffix, _, parent), found) in rules.iter().zip(found) {
-        assert!(found, "missing {scope}{suffix} under {parent:?}");
+}
+
+#[test]
+fn ask_opening_keeps_the_requested_overlay_and_icons() {
+    let css = fs::read_to_string(MAIN_CSS).unwrap();
+    let overlay = r"#app > .temper-session .temper-starter > .temper-ask-line { margin: 0; font-size: 15px; line-height: 1.55; color: var(--gf-ink-2); text-align: center; }
+#app > .temper-session .temper-starter > .temper-ask-line > span { overflow-wrap: anywhere; }
+#app > .temper-session .temper-starter > .temper-ask-cards { width: min(600px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 6px 0 0; padding: 0; list-style: none; }
+#app > .temper-session .temper-ask-cards > li { display: flex; }
+#app > .temper-session .temper-ask-cards button { width: 100%; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; row-gap: 1px; align-content: start; padding: 13px 14px 14px; border: 1px solid var(--gf-line); border-radius: 10px; background: var(--gf-surface); color: var(--gf-ink); font: 400 14px/1.5 var(--gf-sans); text-align: left; cursor: pointer; box-shadow: 0 1px 2px rgba(24, 24, 27, .04); }
+#app > .temper-session .temper-ask-cards button:hover { background: var(--gf-hover); }
+#app > .temper-session .temper-ask-cards button:disabled { color: var(--gf-faint); background: var(--gf-surface); cursor: default; }
+#app > .temper-session .temper-ask-cards button:disabled .temper-ask-d { color: inherit; }
+#app > .temper-session .temper-ask-icon { grid-row: 1 / span 2; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: #dbe9fc; color: #26538b; }
+#app > .temper-session .temper-ask-icon::before { content: ''; width: 18px; height: 18px; background: currentColor; mask: url(files/ask-question.svg) center / contain no-repeat; }
+#app > .temper-session .temper-ask-configure .temper-ask-icon { background: #d2eef0; color: #006369; }
+#app > .temper-session .temper-ask-configure .temper-ask-icon::before { mask-image: url(files/ask-sliders.svg); }
+#app > .temper-session .temper-ask-q { font-weight: 500; }
+#app > .temper-session .temper-ask-d { font-size: 13px; line-height: 1.45; color: var(--gf-muted); }
+:root[data-night] #app > .temper-session .temper-ask-icon { background: rgba(88, 148, 224, .2); color: #b8d7ff; }
+:root[data-night] #app > .temper-session .temper-ask-configure .temper-ask-icon { background: rgba(0, 169, 177, .2); color: #a1e2e5; }
+:root[data-night] #app > .temper-session .temper-ask-cards button { box-shadow: none; }
+@media (max-width: 760px) {
+  #app > .temper-session .temper-starter > .temper-ask-cards { grid-template-columns: minmax(0, 1fr); }
+}";
+    assert!(css.contains(overlay));
+    for gone in [
+        ".temper-starter-lede",
+        ".temper-starter-ways",
+        ".temper-ways-lede",
+        ".temper-ways-foot",
+        ".temper-ways-panel",
+        ".temper-ways-legend",
+        ".temper-ways-zoom",
+        ".temper-ways-acts",
+        ".temper-way-head",
+        ".temper-way-ask",
+        ".temper-ways-halo",
+        ".temper-ways-caret",
+    ] {
+        assert!(!css.contains(gone), "unused selector {gone}");
     }
-    assert!(!css.contains("#app > .temper-session .temper-ways-tabs"));
-    assert!(!css.contains("#app > .temper-session .temper-ways-acts > .temper-ways-use"));
-    assert!(!css.contains(".temper-ways-tabs"));
-    assert!(!css.contains(".temper-ways-axis"));
-    assert!(!css.contains(".temper-ways-now"));
-    assert!(!css.contains("#app > .temper-settings .temper-ways-acts"));
-    assert!(css.contains("html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-use"));
-    assert!(css.contains("html:root[data-night] #app > .temper-session .temper-way-acts > .temper-ways-use"));
+    let files = std::path::Path::new(MAIN_CSS).parent().unwrap().join("files");
+    for (file, svg) in [
+        (
+            "ask-question.svg",
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M6.1 6.3a1.95 1.95 0 1 1 2.75 1.8c-.55.25-.85.65-.85 1.2v.3"/><path d="M8 11.4v.05"/></svg>"##,
+        ),
+        (
+            "ask-sliders.svg",
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 5h3.5M10 5h3.5M2.5 11h6.5M13 11h.5"/><circle cx="8" cy="5" r="1.75"/><circle cx="11" cy="11" r="1.75"/></svg>"##,
+        ),
+    ] {
+        assert_eq!(fs::read(files.join(file)).unwrap(), svg.as_bytes(), "{file}");
+    }
 }

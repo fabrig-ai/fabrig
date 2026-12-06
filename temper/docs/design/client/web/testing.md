@@ -93,6 +93,13 @@ behaviour brings its story with it: `ConnectModel`'s sign-in, a tab of
 its own sent to the provider's address while the page stays
 (`../pages/README.md`).
 
+**From Home into a piece.** On the signed-in playground, open Dashboard,
+follow a work title to `/work/<task>`, then a tracked or delegating part
+to its own Work. Details keeps the part's identity at `/tasks/<task>`;
+Back returns to its Work. The content and depth cases belong to the
+client world's focused tests (`../pages/piece.md`, 5). The story is
+`browser_pages::work::home_opens_work_and_its_part`.
+
 **`ConnectModel`'s sign-in, in a new tab.** What only a browser shows:
 a press opening a tab within its gesture, the answer pointing it, the
 provider's redirect followed to the engine's listener in that tab, and

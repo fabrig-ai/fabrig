@@ -267,6 +267,7 @@ pub(super) fn turn(task: u64, attempt: u64, turn: u32, answer: &Answer, lines: &
         | Answer::Waits(_)
         | Answer::Processes(_)
         | Answer::Output(_)
+        | Answer::Timeline(_)
         | Answer::RunText(_)
         | Answer::RelatedTaskText(_)
         | Answer::Models(_)

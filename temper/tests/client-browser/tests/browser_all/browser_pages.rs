@@ -13,6 +13,7 @@ use temper_client_browser_world::{
 
 mod serve;
 mod tasks;
+mod work;
 use serve::ReadingSteps;
 
 /// Sending keeps the focus in the composer, by a press or a key (client/pages/README.md).

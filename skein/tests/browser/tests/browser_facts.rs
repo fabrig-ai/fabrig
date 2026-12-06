@@ -109,6 +109,8 @@ fn mapped(row: &Row, id: NodeId, description: Option<&[u8]>) -> Element {
         pictures: &[],
         draw: no_drawing,
         elements: &[],
+        decorative_text: &[],
+        button_labels: &[],
         wrapped_disclosure_names: &[],
     };
     let mut element = mapping::element(&made, &look, b"/", Primary::Control, &Words::ENGLISH);
@@ -241,6 +243,8 @@ fn completed_and_placeholder() -> Element {
         pictures: &[],
         draw: no_drawing,
         elements: &[],
+        decorative_text: &[],
+        button_labels: &[],
         wrapped_disclosure_names: &[],
     };
     let mapped = |node: &skein_ui::Node, offset: u32| {

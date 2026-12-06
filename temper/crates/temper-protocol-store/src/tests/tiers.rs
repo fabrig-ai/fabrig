@@ -491,7 +491,7 @@ fn tier_family_bounds_follow_the_forge_and_full_row_measure() {
     let row = records::encode(&d::Stored::Tier(full));
     // A stalled row cannot also carry the old runner fault's payload byte.
     assert_eq!(skein_lib::len_u64(row.len()), crate::v25::TierRow::encoded_bound(l).unwrap() + 2);
-    assert_eq!(row.len(), 3_996_107);
+    assert_eq!(row.len(), 6_232_523);
 }
 
 #[test]

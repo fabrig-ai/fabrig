@@ -709,6 +709,7 @@ fn opening_value(
         | forge::Stored::HistoryChange(_)
         | forge::Stored::HistoryLanding(_)
         | forge::Stored::HistoryLast(_)
+        | forge::Stored::HistoryWall(_)
         | forge::Stored::PendingDocumentsChange(_)
         | forge::Stored::PendingOfferDocuments(_)
         | forge::Stored::Writes(_) => return Err(()),

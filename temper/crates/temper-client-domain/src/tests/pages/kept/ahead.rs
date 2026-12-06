@@ -91,6 +91,7 @@ impl Launchpad {
             findings,
             wire::findings(&w::Findings {
                 project: f::PROJECT,
+                reds_owed: 0,
                 rows: List::with_capacity(0),
                 areas: List::with_capacity(0),
                 triager: None,

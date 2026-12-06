@@ -39,6 +39,13 @@ pub fn read(read: &c::Read) -> w::Read {
         c::Read::PersonTask { task } => w::Read::PersonTask(w::ReadPersonTask { task: *task }),
         c::Read::Result { task } => w::Read::Result(w::ReadResult { task: *task }),
         c::Read::Ended { task, after } => w::Read::Ended(w::ReadEnded { task: *task, after: cursor(after.as_ref()) }),
+        c::Read::Timeline { task, after } => w::Read::Timeline(w::ReadTimeline {
+            task: *task,
+            after: match after {
+                Some(value) => Some(w::Cursor { value: value.clone() }),
+                None => None,
+            },
+        }),
         c::Read::History { task, subtree, after } => {
             w::Read::History(w::ReadHistory { task: *task, subtree: *subtree, after: cursor(after.as_ref()) })
         }
@@ -182,6 +189,21 @@ pub(crate) fn value_selected(bytes: &[u8], limits: &Limits, thinking: bool) -> R
         w::ReadValue::PersonTask(record) => c::ReadValue::PersonTask(Box::new(objects::person_task(record, limits)?)),
         w::ReadValue::Result(record) => c::ReadValue::Result(Box::new(objects::result(record, limits)?)),
         w::ReadValue::EndedPage(record) => c::ReadValue::EndedPage(Box::new(pages::ended_page(record, limits)?)),
+        w::ReadValue::Timeline(record) => {
+            let next = match record.next {
+                Some(next) => Some(next.value),
+                None => None,
+            };
+            let mut events = skein_lib::List::with_capacity(record.events.len());
+            for event in record.events.into_boxed() {
+                let event = match client::timeline_event_to_domain(event, limits) {
+                    Ok(event) => event,
+                    Err(problem) => return Err(super::classify(problem)),
+                };
+                events.push(event).expect("wire's counted history");
+            }
+            c::ReadValue::Timeline(Box::new(c::TimelinePage { events, next }))
+        }
         w::ReadValue::History(record) => c::ReadValue::History(Box::new(pages::history_page(record, limits)?)),
         w::ReadValue::Processes(record) => match output::processes(record, limits) {
             Ok(page) => c::ReadValue::Processes(Box::new(page)),

@@ -172,7 +172,7 @@ fn stock_box_with(account: OneAccount, written: WrittenStock, with_home: bool) -
         1,
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Deployment,
-            jig_domain_contract::ops::Op::MakeProject { name: "Work".into(), policy: 1, maker: None },
+            jig_domain_contract::ops::Op::MakeProject { name: "Studio".into(), policy: 1, maker: None },
         ),
     );
     world.ask(

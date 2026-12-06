@@ -109,11 +109,12 @@ pub use devices::{
 pub use dismissed::{DISMISSED_SUBJECT, DismissAnswer, PersonFact};
 pub use findings::{
     AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because, BlameAct, BlameMove, BlameStrength,
-    BlamedGoal, BlamedLanding, CheckFlake, Delivery, EscalateAct, Escalation, FileFinding, FileFindingAnswer, Filer,
-    Finding, FindingAnswer, FindingBlame, FindingCleared, FindingClearing, FindingDone, FindingHolding, FindingKind,
-    FindingRefusal, FindingRepair, FindingReply, FindingRow, FindingSignature, FindingState, FindingWrite, Findings,
-    FindingsFilter, HandFinding, HandFindingAnswer, Holder, HoldingState, HoldingView, RepairAct, RepairJudging,
-    Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling, findings_subject, owner,
+    BlamedGoal, BlamedLanding, BlamedMember, CheckFlake, Delivery, EscalateAct, Escalation, FileFinding,
+    FileFindingAnswer, Filer, Finding, FindingAnswer, FindingBlame, FindingCleared, FindingClearing, FindingDone,
+    FindingHolding, FindingKind, FindingRefusal, FindingRepair, FindingReply, FindingRow, FindingSignature,
+    FindingState, FindingWrite, Findings, FindingsFilter, HandFinding, HandFindingAnswer, Holder, HoldingState,
+    HoldingView, RepairAct, RepairJudging, Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling,
+    findings_subject, owner,
 };
 pub use follows::{
     FollowAct, FollowCommit, FollowEntry, FollowLag, FollowParity, FollowQuestion, FollowRefusal, FollowRow,
@@ -388,6 +389,7 @@ pub fn stored_key(row: &Stored) -> Key {
             Key::HistoryLanding { project: row.project, landing: row.landing, number: row.number }
         }
         Stored::HistoryLast(row) => Key::HistoryLast { project: row.project, number: row.number, change: row.change },
+        Stored::HistoryWall(row) => row.key(),
         Stored::Forge(row) => Key::Forge(row.number),
         Stored::PersonLink(row) => Key::PersonLink { forge: row.forge, person: row.person },
         Stored::WaitingFile(row) => Key::WaitingFile { task: row.task, number: row.number },
@@ -1021,6 +1023,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
         | Stored::HistoryLast(_)
+        | Stored::HistoryWall(_)
         | Stored::RedNumber { .. }
         | Stored::RefusedSetting(_)
         | Stored::Dial(_)

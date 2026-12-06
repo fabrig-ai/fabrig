@@ -901,6 +901,7 @@ fn read_value(what: &contract::Read) -> Option<contract::ReadValue> {
         | Read::Result { .. }
         | Read::Ended { .. }
         | Read::History { .. }
+        | Read::Timeline { .. }
         | Read::Spend { .. }
         | Read::Tasks { .. }
         | Read::Waits { .. }

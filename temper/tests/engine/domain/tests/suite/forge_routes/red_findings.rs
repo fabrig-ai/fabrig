@@ -325,6 +325,7 @@ fn a_landing_ended_before_verification_posts_red_from_the_log_and_files_once_wit
             moved: None,
             strength: forge_top::BlameStrength::Owned,
             landings: Box::new([forge_top::BlamedLanding {
+                members: Box::new([forge_top::BlamedMember { change: number, piece: Some(milestone) }]),
                 commit,
                 goals: Box::new([forge_top::BlamedGoal {
                     goal: goal.task,
@@ -404,7 +405,7 @@ fn an_outside_landings_red_is_the_project_triagers_finding() {
         Some(forge_top::FindingBlame {
             moved: None,
             strength: forge_top::BlameStrength::Owned,
-            landings: Box::new([forge_top::BlamedLanding { commit, goals: Box::new([]) }]),
+            landings: Box::new([forge_top::BlamedLanding { members: Box::new([]), commit, goals: Box::new([]) }]),
         })
     );
     let body = std::str::from_utf8(&finding.body).expect("red words");

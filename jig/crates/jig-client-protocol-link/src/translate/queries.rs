@@ -41,6 +41,15 @@ pub(crate) fn line_from_record(value: w::TaskLine, limits: &Limits) -> Result<c:
         phases: documents::phase_counts_fields(&value.phases),
         delegates_done: value.delegates_done,
         delegates_total: value.delegates_total,
+        closer: value.closer,
+        ordinary_delegates: match value.ordinary_delegates {
+            Some(counts) => client::ordinary_delegates_to_domain(counts),
+            None => c::OrdinaryDelegates {
+                done: value.delegates_done,
+                total: value.delegates_total,
+                ..c::OrdinaryDelegates::ZERO
+            },
+        },
         held_below: value.held_below,
         conversation: match &value.conversation {
             None => None,

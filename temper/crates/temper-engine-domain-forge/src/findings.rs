@@ -10,6 +10,7 @@ pub use temper_engine_domain_forge_vocabulary::findings::*;
 pub(crate) mod backstop;
 mod escalating;
 pub(crate) mod judging;
+mod red_history;
 mod repairing;
 static NO_FINDINGS: Map<(u32, u32), Finding> = Map::with_capacity(0);
 impl Domain {
@@ -160,23 +161,7 @@ impl Domain {
     fn reds_owed_by(&self, project: u32, filter: FindingsFilter) -> u32 {
         let mut count = 0u32;
         for (_, finding) in self.findings(project) {
-            if !finding.uncleared_red() {
-                continue;
-            }
-            let Some(blame) = &finding.blame else { continue };
-            let mut blamed = false;
-            for landing in &blame.landings {
-                for goal in &landing.goals {
-                    blamed |= match filter {
-                        FindingsFilter::Goal(task) => goal.goal == task,
-                        FindingsFilter::Milestone(task) => goal.milestone == Some(task),
-                        FindingsFilter::Triage { .. } => {
-                            unreachable!("count reds for a blamed task")
-                        }
-                    };
-                }
-            }
-            if blamed {
+            if finding.uncleared_red() && finding.blamed_on(filter) {
                 count = count.saturating_add(1);
             }
         }
@@ -291,6 +276,7 @@ impl Domain {
                 goal: None,
                 reason: None,
                 signature: None,
+                filed_tests: None,
                 seen: None,
                 blame: None,
                 repair: None,
@@ -338,6 +324,9 @@ impl Domain {
                 body: filing.body.clone(),
             },
         )?;
+        if filing.kind == FindingKind::Red && !filing.signature.many {
+            write.row.filed_tests = u32::try_from(filing.signature.ids.len()).ok();
+        }
         write.row.signature = Some(filing.signature.clone());
         write.row.blame.clone_from(&filing.blame);
         if filing.kind == FindingKind::Flake {
@@ -443,7 +432,11 @@ impl Domain {
         let before = row.blame.as_ref()?;
         let unchanged = match moved.landings.as_ref() {
             [] => before.landings.is_empty(),
-            [landing] => confirmed_landing(before, landing.commit) == Some(landing),
+            // The escalation confirms the landing and its goal attribution, not added piece provenance.
+            [landing] => match confirmed_landing(before, landing.commit) {
+                Some(confirmed) => confirmed.goals == landing.goals,
+                None => false,
+            },
             [_, _, ..] => false,
         };
         unchanged.then_some(task)
@@ -531,9 +524,12 @@ impl Domain {
         let previous = backstop::key(row);
         row.holding = Some(holding);
         let due = backstop::key(row);
+        let mut subjects = Map::uncapped();
+        piece_marks(row, &mut subjects);
         out.push(Request::Save { record: Stored::Finding(row.clone()), release: None, read_afresh: None });
         backstop::replace(self, previous, due);
         mark_findings(project, out);
+        self.mark_blame_subjects(project, &subjects, out);
     }
 
     pub fn commit_finding(&mut self, limits: &Limits, write: FindingWrite, out: &mut Queue<Request>) {
@@ -579,8 +575,18 @@ impl Domain {
         self.keep_finding_row(limits, row.clone());
         out.push(Request::Save { record: Stored::Finding(row), release: None, read_afresh: None });
         mark_findings(project, out);
+        self.mark_blame_subjects(project, &subjects, out);
+        for (task, ()) in &part_tasks {
+            out.push(Request::PartMarked { task: *task });
+        }
+    }
+
+    fn mark_blame_subjects(&mut self, project: u32, subjects: &Map<u64, ()>, out: &mut Queue<Request>) {
         let mut batch = List::with_capacity(crate::MARKED);
-        for (subject, ()) in &subjects {
+        for (subject, ()) in subjects {
+            if let Some(FindingsFilter::Piece(task)) = findings_filter(*subject, project) {
+                self.red_history_marks.remove(&(project, task));
+            }
             batch.push(*subject).expect("bounded marks batch");
             if batch.len() == crate::MARKED {
                 out.push(Request::Marked { tasks: batch.into_boxed() });
@@ -589,9 +595,6 @@ impl Domain {
         }
         if !batch.is_empty() {
             out.push(Request::Marked { tasks: batch.into_boxed() });
-        }
-        for (task, ()) in &part_tasks {
-            out.push(Request::PartMarked { task: *task });
         }
     }
 }
@@ -605,7 +608,8 @@ fn confirmed_landing(blame: &FindingBlame, commit: skein_forge::api::Commit) -> 
     }
 }
 
-/// Filing and moves retain each goal once in member order (domain/red-findings.md, 3).
+/// Filing and moves retain the landing members and each goal once in member order (domain/red-findings.md, 3 and 10).
+#[expect(clippy::manual_map, reason = "retain only the named work piece, not its enclosure")]
 pub(crate) fn blamed_landing(
     commit: skein_forge::api::Commit,
     members: &[crate::LoggedChange],
@@ -623,10 +627,36 @@ pub(crate) fn blamed_landing(
             goals.push(BlamedGoal { goal, milestone: member.milestone, person: member.person }).expect("goal room");
         }
     }
-    BlamedLanding { commit, goals: goals.into_boxed() }
+    let mut blamed_members = List::with_capacity(64);
+    for member in members.iter().take(64) {
+        blamed_members
+            .push(BlamedMember {
+                change: member.task,
+                piece: match &member.work {
+                    Some(work) => Some(work.piece.task),
+                    None => None,
+                },
+            })
+            .expect("bounded landing members");
+    }
+    BlamedLanding { commit, goals: goals.into_boxed(), members: blamed_members.into_boxed() }
 }
-/// Union the old, written and evicted blames; one finding can name a goal more than once.
+fn piece_marks(row: &Finding, subjects: &mut Map<u64, ()>) {
+    let Some(blame) = &row.blame else { return };
+    for landing in &blame.landings {
+        for member in &landing.members {
+            for task in [Some(member.change), member.piece].into_iter().flatten() {
+                if let Some(subject) = findings_subject(row.project, FindingsFilter::Piece(task)) {
+                    subjects.insert(subject, ()).expect("piece blame subjects");
+                }
+            }
+        }
+    }
+}
+
+/// Union the old, written and evicted blames; one finding can name a subject more than once.
 fn blame_marks(row: &Finding, subjects: &mut Map<u64, ()>, part_tasks: &mut Map<u64, ()>) {
+    piece_marks(row, subjects);
     let Some(blame) = &row.blame else { return };
     for landing in &blame.landings {
         for goal in &landing.goals {
@@ -660,8 +690,10 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
     if numbers.is_empty() {
         return;
     }
+    let mut subjects = Map::uncapped();
     for number in numbers.into_boxed() {
         if let Some(mut row) = d.remove_finding_row(project, number) {
+            piece_marks(&row, &mut subjects);
             retire_holding(&mut row, out);
         }
         out.push(Request::Erase { key: Key::Finding { project, number } });
@@ -670,6 +702,7 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
         d.findings = None;
     }
     mark_findings(project, out);
+    d.mark_blame_subjects(project, &subjects, out);
 }
 
 pub(crate) fn areas_bytes(revision: &crate::DotTemperRevision) -> Option<&[u8]> {

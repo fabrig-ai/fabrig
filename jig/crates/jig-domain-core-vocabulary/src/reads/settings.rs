@@ -54,6 +54,7 @@ impl SettingsAnswer {
             | Answer::Processes(_)
             | Answer::Output(_)
             | Answer::Ended(_)
+            | Answer::Timeline(_)
             | Answer::Page(_) => return None,
         })
     }
@@ -95,6 +96,7 @@ impl ProposalRead {
             | Answer::Waits(_)
             | Answer::Processes(_)
             | Answer::Output(_)
+            | Answer::Timeline(_)
             | Answer::Page(_) => return None,
         })
     }

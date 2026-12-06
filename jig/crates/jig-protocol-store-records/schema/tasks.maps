@@ -1,6 +1,7 @@
 # Tasks translation (skein/docs/design/data/codec/maps.md, 2–5).
 records crate::tasks_v13
 use d = jig_domain_core_vocabulary::tasks
+use tl = jig_domain_core_vocabulary::tasks::timeline
 use s = skein_codec::convert
 use h = crate::codec::tasks
 by hand crate::codec::tasks
@@ -361,6 +362,36 @@ record Update = d::Update { at via s::wall }
 record ResultRow = d::ResultRow
 record Edge = d::Edge
 record TranscriptState stands for ever_turned
+enum NeedObject = tl::NeedObject { question { value = message }, proposal { value = number }, escalation { value = revision } }
+record NeedIdentity = tl::NeedIdentity
+record NeedScope = tl::NeedScope { audience slice }
+record Exposure = tl::Exposure { also slice }
+record TimelineProgress = tl::TimelineProgress { open slice }
+record TimelineTask = tl::TimelineTask
+record TimelineSource = tl::TimelineSource
+record TimelineMade
+record TimelineDelegated { members slice }
+record TimelineCancelled
+enum TimelineEnding = tl::TimelineEnding
+record TimelineEnded
+record TimelineWords
+record TimelineActor
+record TimelineHeld
+record NeedText = tl::NeedText
+enum PersonForm = tl::PersonForm
+record TimelineQuestionWords
+record TimelineQuestionPersonTask
+record TimelineQuestionProposal
+record TimelineQuestionEscalation
+enum NeedQuestion = tl::NeedQuestion
+record TimelineNeedAsked
+record TimelineNeedAnswered
+enum TimelineKind = tl::TimelineKind
+record TimelineEvent = tl::TimelineEvent { at via s::wall }
+record TimelineFact = tl::TimelineFact { also slice }
+record TimelineIndex = tl::TimelineIndex { at via s::wall }
+record TimelineSeal = tl::TimelineSeal
+
 record TaskHistory by hand # part of the flat TaskRecord
 record TaskRun by hand # part of the flat TaskRecord
 record Added = d::Added { at via s::wall }
@@ -373,6 +404,7 @@ record RoomWait = d::RoomWait
 record TaskOutcome by hand # part of the flat TaskRecord
 record Talk = d::Talk { opened via s::wall, last via s::wall }
 record Session = d::Session { reasons via h::reasons, last via s::wall }
+record SummaryEndings = d::SummaryEndings
 record BeforeTalk by hand # flat TaskRecord without talk or conclusion
 record Concluded = d::Concluded { at via s::wall }
 record TaskRecord by hand # joins BeforeTalk, talk and conclusion
@@ -393,7 +425,6 @@ record SummaryVerdict
 record SummaryChange
 enum SummaryResultKind = d::SummaryResultKind
 record SummaryResult by hand # words_cut lives in the parent summary bit set
-record SummaryEndings = d::SummaryEndings
 record TaskSummary by hand # cuts packs three domain booleans
 enum RetentionStage = d::RetentionStage
 record RetentionRow = d::RetentionRow { since via s::wall }
@@ -465,3 +496,4 @@ enum End = d::End { failed tuple, exceeded tuple, suspended tuple }
 record EndRecord stands for value
 record PhaseRecord stands for value
 record ChangeRecord stands for value
+

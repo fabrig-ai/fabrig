@@ -48,6 +48,13 @@ pub(crate) fn read(value: w::Read) -> Option<reads::Read> {
         w::Read::PersonTask(value) => reads::Read::PersonTask { task: value.task },
         w::Read::Result(value) => reads::Read::Result { task: value.task },
         w::Read::Ended(value) => read_ended(value)?,
+        w::Read::Timeline(value) => reads::Read::Timeline {
+            task: value.task,
+            after: match value.after {
+                Some(after) => Some(super::timeline::position(after)?),
+                None => None,
+            },
+        },
         w::Read::History(value) => read_history(value)?,
         w::Read::Activity(value) => read_activity(value)?,
         w::Read::Processes(value) => reads::Read::Processes { task: value.task, after: decode_cursor(value.after)? },
@@ -160,6 +167,7 @@ pub(crate) fn answer(
             };
             super::waits::page(page, *query, limits)?
         }
+        reads::Answer::Timeline(page) => super::timeline::page(page, limits)?,
         reads::Answer::Page(page) => pages::page(models, read, page, private, limits)?,
         reads::Answer::Document(_) | reads::Answer::Ended(_) => objects::document(answer, models, private, limits)?,
     };
@@ -176,7 +184,8 @@ pub(crate) fn decode(bytes: &[u8], limits: &w::Limits) -> Result<reads::Read, re
     if !reader.is_empty() {
         return Err(reads::Why::Unknown);
     }
-    let why = if let w::Read::Waits(_) = &value { reads::Why::Malformed } else { reads::Why::Unknown };
+    let why =
+        if let w::Read::Waits(_) | w::Read::Timeline(_) = &value { reads::Why::Malformed } else { reads::Why::Unknown };
     read(value).ok_or(why)
 }
 

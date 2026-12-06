@@ -129,6 +129,7 @@ pub(crate) fn shared(project_key: bool) -> Shared {
     ] {
         rows.push(Record::Forge {
             row: Box::new(forge_top::Stored::Finding(forge_top::Finding {
+                filed_tests: None,
                 escalation: None,
                 holding: None,
                 project: PROJECT,

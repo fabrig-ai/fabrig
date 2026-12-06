@@ -117,7 +117,8 @@ enum FindingState = f::FindingState both ways
 record FindingsTriage
 record FindingsGoal stands for goal
 record FindingsMilestone stands for milestone
-enum FindingsFilter = f::FindingsFilter to domain { goal tuple, milestone tuple }
+record FindingsPiece stands for task
+enum FindingsFilter = f::FindingsFilter to domain { goal tuple, milestone tuple, piece tuple }
 enum Holder = f::Holder { task tuple, party tuple, role tuple }
 record FindingNotYours stands for holder
 enum Filer = f::Filer { task tuple, party tuple }
@@ -134,7 +135,8 @@ enum FindingDelivery = f::Delivery to record { held tuple }
 record FindingRow = f::FindingRow { at via s::wall }
 enum BlameStrength = f::BlameStrength
 record BlamedGoal = f::BlamedGoal
-record BlamedLanding = f::BlamedLanding { goals slice }
+record BlamedMember = f::BlamedMember
+record BlamedLanding = f::BlamedLanding { goals slice, members slice }
 record FindingBlame by hand
 record FindingDetail = f::FindingAnswer
 record FindingRepair = f::RepairAct to domain { more slice }
@@ -260,7 +262,7 @@ record HistoryLeftChange
 record HistoryBlamed
 enum HistoryLeave by hand
 record HistoryTask stands for task
-enum HistoryOf = history::Of to domain { change tuple, landing tuple }
+enum HistoryOf = history::Of to domain { change tuple, landing tuple, change_wall tuple }
 record HistoryRead = history::Query to domain { since via s::wall, until via s::wall, after via h::history_cursor }
 record HistoryInLanding = history::InLanding
 enum HistoryUnready = history::Unready
@@ -314,6 +316,7 @@ enum HistoryAfterVerdict = history::AfterVerdict
 record HistoryAfter
 record HistoryUnreadyStep
 enum HistoryWhat = history::What { formed { members slice }, proved { proofs slice } }
+record HistoryDestination = history::Destination
 record HistoryEvent = history::Event { at via s::wall, source_at via s::wall }
 record HistoryPage { events slice, after via h::history_cursor, whole_since via s::wall }
 record HistoryGone

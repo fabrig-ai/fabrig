@@ -70,10 +70,11 @@ pub(crate) fn shown(root: &Domain, tui: &Tui) -> bool {
         | Address::ConnectModel { .. }
         | Address::Welcome { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
-        | Address::Work { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Settings { .. }
         | Address::Models { .. }

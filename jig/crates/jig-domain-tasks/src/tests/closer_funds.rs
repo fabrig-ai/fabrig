@@ -6,6 +6,8 @@ use crate::{
 };
 use skein_lib::Queue;
 
+mod census;
+
 const TASK: u64 = 1;
 const CLOSER: u64 = 2;
 const ENDED: u64 = 3;

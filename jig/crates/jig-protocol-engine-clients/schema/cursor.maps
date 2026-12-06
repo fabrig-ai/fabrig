@@ -6,8 +6,6 @@ use p = jig_domain_core_vocabulary::people
 use s = skein_codec::convert
 use h = crate::translate::cursor
 by hand h
-refuses h::owner_key_to_record
-refuses h::owner_key_to_domain
 refuses h::requester_to_record
 refuses h::phase_to_domain
 refuses h::executor_to_domain
@@ -15,6 +13,8 @@ refuses h::tracked_to_domain
 refuses h::order_to_domain
 refuses h::scope_to_record
 refuses h::scope_to_domain
+refuses h::position_to_record
+refuses h::position_to_domain
 
 record Number stands for value
 record Project
@@ -32,7 +32,7 @@ record InboxCursor { at via s::wall }
 enum DocumentCursor = d::Cursor { number { value = number } }
 record OwnerKey by hand
 record InboxPosition { at via s::wall }
-enum Position = r::Position { owner tuple }
+enum Position by hand
 enum Group = r::Group
 record Filter = r::Filter
 record Inbox by hand

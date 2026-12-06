@@ -154,6 +154,7 @@ mod settings;
 mod settings_moves;
 mod standing;
 mod summary;
+pub mod timeline;
 pub use summary::{
     RetentionRow, RetentionStage, SUMMARY_TEXT, SummaryEnding, SummaryEndings, SummaryResult, SummaryResultKind,
     TaskSummary,
@@ -190,8 +191,8 @@ pub use boundary::{
     ProcedureTakes, QuestionAnswerer, QuestionCredit, QuestionNotice, QuestionOffer, QuestionRelay, RecurringOverlap,
     RecurringState, RecurringTemplate, Refusal, ReplyHint, Request, ResourceAccess, ResultField, ResultFollowups,
     ResultKind, ResultsWake, Revisions, RunContext, SavedResource, SettingsRevision, Spec, Stage, Status, StepEnd,
-    Stored, Stub, Subscription, SubscriptionKind, SuspendWhy, Suspended, Suspension, TaskRecord, TaskResult, Verdict,
-    WakePolicy, WakeRule, Was, Word, Writer, WriterSlot,
+    Stored, Stub, Subscription, SubscriptionKind, SuspendWhy, Suspended, Suspension, TaskPurpose, TaskRecord,
+    TaskResult, Verdict, WakePolicy, WakeRule, Was, Word, Writer, WriterSlot,
 };
 pub use boundary::{
     Hint, MessageFamily, Separate, Slot, Spoken, WAIT_WORDS, finish_requested, message_family, procedure_input,

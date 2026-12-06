@@ -146,6 +146,7 @@ pub struct Pages {
     chat: Option<chat::Chat>,
     chat_name: Option<Box<chat_name::ChatName>>,
     task: Option<task::Task>,
+    piece: Option<Box<work::piece::Piece>>,
     accounts: accounts::Accounts,
     builders: builders::Builders,
     members: Option<members::Members>,
@@ -156,8 +157,7 @@ pub struct Pages {
     roles: roles::Roles,
     team: team::Team,
     tell: tell::Store,
-    was_on: Option<tell::About>,
-    was_on_project: Option<u32>,
+    was_on: Option<tell::Context>,
     tell_words: Box<[u8]>,
     tell_said: u64,
     models: models::Models,
@@ -279,13 +279,8 @@ pub enum Act {
         chat: u64,
         leave: bool,
     },
-    /// Start Ask temper with its explanation, leaving the composer alone.
-    AskHow,
-    /// Open, move or close a stop's card under the shown path.
-    WayStop {
-        project: u32,
-        stop: u32,
-    },
+    /// Start Ask temper with a suggested question, leaving the composer alone.
+    AskQuestion(chats::Question),
     WaysEdit {
         project: u32,
         act: project_ways::Act,
@@ -359,6 +354,10 @@ pub enum Act {
     },
     ClosedChats,
     MoreGoals,
+    /// Reveal the next window of the open piece's public timeline.
+    ShowEarlierWork {
+        task: u64,
+    },
     MoreEndedWork {
         project: u32,
     },
@@ -539,6 +538,7 @@ impl Pages {
             chat: None,
             chat_name: None,
             task: None,
+            piece: None,
             accounts: accounts::Accounts::default(),
             builders: builders::Builders::default(),
             members: None,
@@ -550,7 +550,6 @@ impl Pages {
             team: team::Team::default(),
             tell: tell::Store::new(),
             was_on: None,
-            was_on_project: None,
             tell_words: Box::default(),
             tell_said: 0,
             models: models::Models::new(),
@@ -589,11 +588,18 @@ impl Pages {
     }
     #[must_use]
     pub const fn was_on(&self) -> Option<&tell::About> {
-        self.was_on.as_ref()
+        match &self.was_on {
+            Some(context) => Some(context.about()),
+            None => None,
+        }
+    }
+    #[must_use]
+    pub fn tell_context(&self, project: u32) -> Option<&tell::Context> {
+        self.was_on.as_ref()?.for_project(project)
     }
     #[must_use]
     pub fn tell_about(&self, project: u32) -> Option<&tell::About> {
-        if self.was_on_project == Some(project) { self.was_on() } else { None }
+        Some(self.tell_context(project)?.about())
     }
     #[must_use]
     pub fn tell_words(&self) -> &[u8] {
@@ -781,6 +787,10 @@ impl Pages {
     }
     pub fn task_mut(&mut self) -> Option<&mut task::Task> {
         self.task.as_mut()
+    }
+    #[must_use]
+    pub fn piece(&self) -> Option<&work::piece::Piece> {
+        self.piece.as_deref()
     }
     #[must_use]
     pub fn cards(&self) -> Option<&List<inbox::Card>> {
@@ -1239,6 +1249,7 @@ fn step_inner(
                     | Address::Talk { .. }
                     | Address::Task { .. }
                     | Address::Work { .. }
+                    | Address::WorkOverview { .. }
                     | Address::Changes { .. }
                     | Address::Settings { .. }
                     | Address::Role { .. }
@@ -1288,14 +1299,7 @@ fn step_inner(
                 chat::attend(chat, leave, env.limits.forge, &mut pages.serial, out);
             }
         }
-        Event::Act { act: Act::AskHow } => ask_how(pages, client, out),
-        Event::Act { act: Act::WayStop { project, stop } } => {
-            if (pages.address == (Address::Ask { project }) || pages.address == (Address::Settings { project }))
-                && let Some(page) = &mut pages.project_ways
-            {
-                page.show_stop(project, stop);
-            }
-        }
+        Event::Act { act: Act::AskQuestion(question) } => ask_question(pages, client, question, out),
         Event::Act { act: Act::WaysEdit { project, act } } => {
             if pages.address == (Address::Settings { project }) {
                 use project_ways::Act as WaysAct;
@@ -1352,6 +1356,13 @@ fn step_inner(
                 page.more(&mut pages.next, out);
             }
         }
+        Event::Act { act: Act::ShowEarlierWork { task } } => {
+            if let Some(piece) = &mut pages.piece
+                && piece.number() == task
+            {
+                piece.show_earlier(&mut pages.next, out);
+            }
+        }
         Event::Act { act: Act::MoreGoals } => {
             if let Some(goals) = &mut pages.goals {
                 goals.older(out);
@@ -1359,7 +1370,7 @@ fn step_inner(
         }
         Event::Act { act: Act::MoreEndedWork { project } } => {
             if pages.project == Some(project) && client.link().state == Link::Live {
-                if pages.address == (Address::Work { project })
+                if pages.address == (Address::WorkOverview { project })
                     && let Some(roots) = &mut pages.work_roots
                 {
                     roots.more_ended(project, out);
@@ -1411,6 +1422,12 @@ fn step_inner(
                 chat.act(env, client, act, &mut pages.serial, out);
             } else if let Some(task) = &mut pages.task {
                 task.act(env, client, act, &mut pages.serial, out);
+            } else if let Some(piece) = &mut pages.piece {
+                if let Act::MessageWords { words } = act {
+                    piece.write(words, &env.limits);
+                } else if act == Act::Send {
+                    piece.send(task::Sending::Message, client, &env.limits, &mut pages.serial, out);
+                }
             }
         }
         Event::Act {
@@ -1459,6 +1476,11 @@ fn step_inner(
                 }
             }
             if pages.confirm.is_none()
+                && let Some(piece) = &mut pages.piece
+            {
+                let kind = if act == Act::Pause { task::Sending::Stop } else { task::Sending::Resume };
+                piece.send(kind, client, &env.limits, &mut pages.serial, out);
+            } else if pages.confirm.is_none()
                 && let Some(page) = &mut pages.task
                 && (page.shape == task::Shape::Tracked
                     || page.shape == task::Shape::Agent
@@ -1615,7 +1637,7 @@ fn step_inner(
                 }
                 Address::Home { .. } => out.push(Request::Show { address: Address::Home { project } }),
                 Address::Team { .. } => out.push(Request::Show { address: Address::Team { project, role: None } }),
-                Address::Work { .. } => out.push(Request::Show { address: Address::Work { project } }),
+                Address::WorkOverview { .. } => out.push(Request::Show { address: Address::WorkOverview { project } }),
                 Address::Changes { .. } => out.push(Request::Show { address: Address::Changes { project } }),
                 Address::Settings { .. } | Address::Role { .. } | Address::Rule { .. } => {
                     out.push(Request::Show { address: Address::Settings { project } });
@@ -1648,6 +1670,7 @@ fn step_inner(
                 | Address::Chat { .. }
                 | Address::Talk { .. }
                 | Address::Task { .. }
+                | Address::Work { .. }
                 | Address::Adopt { .. } => {}
             }
         }
@@ -1775,6 +1798,7 @@ fn step_inner(
     if let Some(task) = &pages.task {
         pages.next = pages.next.max(task.next);
     }
+    configure_piece(pages, client, out);
     // The rail's document read shares the page handles with growing card reads.
     if let Some(inbox) = &pages.inbox {
         pages.next = pages.next.max(inbox.next);
@@ -1824,7 +1848,7 @@ fn step_inner(
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
-            | Address::Work { .. }
+            | Address::WorkOverview { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::AllHome
@@ -1835,6 +1859,7 @@ fn step_inner(
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }
+            | Address::Work { .. }
             | Address::Told
             | Address::Remembered
             | Address::Members
@@ -2008,7 +2033,7 @@ fn configure_work_roots(
     if pages.work_roots.is_none() {
         pages.work_roots = Some(work::roots::Roots::open(project, &env.limits, &mut pages.next, out));
     }
-    if pages.address == (Address::Work { project })
+    if pages.address == (Address::WorkOverview { project })
         && let Some(roots) = &mut pages.work_roots
     {
         roots.open_history(client, &mut pages.next, out);
@@ -2142,6 +2167,11 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         } else {
             open.failed = Some(outcome.clone());
         }
+    }
+    if let Some(piece) = &mut pages.piece
+        && piece.told(client, env, &told, &mut pages.next, out)
+    {
+        return true;
     }
     if let Some(chats) = &mut pages.chats
         && chats.copy_told(&told, &pages.address, &env.limits, out)
@@ -2456,9 +2486,16 @@ pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Que
     if let Some(task) = &mut pages.task {
         task.fire(env.now, out);
     }
+    if let Some(piece) = &mut pages.piece {
+        piece.fire(env.now, &mut pages.next, out);
+    }
 }
 #[must_use]
 pub fn next_deadline(pages: &Pages) -> Option<Time> {
+    let piece = match &pages.piece {
+        Some(piece) => piece.next_deadline(),
+        None => None,
+    };
     let task = match &pages.task {
         Some(task) => task.next_deadline(),
         None => None,
@@ -2519,7 +2556,7 @@ pub fn next_deadline(pages: &Pages) -> Option<Time> {
             pages.limit_settings.next_deadline(),
         ),
         activity::earliest(
-            activity::earliest(task, chat),
+            activity::earliest(activity::earliest(task, chat), piece),
             activity::earliest(
                 activity::earliest(pages.needs.next_deadline(), home::next_deadline(pages)),
                 match &pages.tasks {
@@ -2630,7 +2667,7 @@ fn rail_chats(address: &Address) -> bool {
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
-        | Address::Work { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Welcome { .. } => false,
         Address::AllHome
@@ -2647,6 +2684,7 @@ fn rail_chats(address: &Address) -> bool {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Team { .. }
         | Address::Models { .. }
         | Address::Builders { .. }
@@ -2838,7 +2876,7 @@ fn went(
     }
     let lists = work_lists_project(&address, launchpad);
     let keep_work_lists = !returned && lists.is_some() && lists == work_lists_project(&pages.address, was_launchpad);
-    let changes_project = if let Address::Work { project } = address { Some(project) } else { lists };
+    let changes_project = if let Address::WorkOverview { project } = address { Some(project) } else { lists };
     let keep_changes = !returned
         && match &pages.changes {
             Some(changes) => changes_project == Some(changes.project),
@@ -2929,6 +2967,9 @@ fn went(
         pages.address = address;
         return;
     }
+    if !returned && pages.address == address && pages.piece.is_some() {
+        return;
+    }
     if (!pages.accounts_open
         && !pages.builders_open
         && !pages.roles_open
@@ -2943,6 +2984,7 @@ fn went(
         && pages.goals.is_none()
         && pages.chat.is_none()
         && pages.task.is_none()
+        && pages.piece.is_none()
         && pages.welcome.is_none())
         || changing
     {
@@ -2984,11 +3026,12 @@ fn went(
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }
+            | Address::Work { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
             | Address::Home { .. }
-            | Address::Work { .. }
+            | Address::WorkOverview { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Settings { .. }
@@ -3017,11 +3060,12 @@ fn went(
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }
+            | Address::Work { .. }
             | Address::Home { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
-            | Address::Work { .. }
+            | Address::WorkOverview { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Repositories { .. }
@@ -3195,11 +3239,12 @@ fn went(
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }
+            | Address::Work { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
             | Address::Home { .. }
-            | Address::Work { .. }
+            | Address::WorkOverview { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Settings { .. }
@@ -3512,6 +3557,21 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         return;
     }
     if let Act::Confirm = act
+        && let Some(piece) = &mut pages.piece
+        && let Some(open) = &mut pages.confirm
+        && open.object == jig_client::contract::ObjectKey::Task(piece.number())
+        && open.act == jig_client::contract::ActKind::Cancel
+    {
+        if open.sent.is_none() {
+            open.failed = None;
+            open.sent = piece.send(task::Sending::Cancel, client, &env.limits, &mut pages.serial, out);
+            if open.sent.is_none() {
+                pages.confirm = None;
+            }
+        }
+        return;
+    }
+    if let Act::Confirm = act
         && let Some(page) = &mut pages.task
         && let Some(open) = &pages.confirm
         && open.object == jig_client::contract::ObjectKey::Task(page.number)
@@ -3652,7 +3712,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::AskLine { .. }
         | Act::AskWith { .. }
         | Act::ChatWords { .. }
-        | Act::AskHow
+        | Act::AskQuestion(_)
         | Act::StartChat
         | Act::StartCopyChat
         | Act::AcceptOffer { .. }
@@ -3660,7 +3720,6 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::Detach { .. }
         | Act::Download { .. }
         | Act::Attend { .. }
-        | Act::WayStop { .. }
         | Act::WaysEdit { .. }
         | Act::Home(_)
         | Act::SkipToBegin
@@ -3681,6 +3740,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::ShowProcess { .. }
         | Act::GoalsFilter { .. }
         | Act::MoreGoals
+        | Act::ShowEarlierWork { .. }
         | Act::MoreEndedWork { .. }
         | Act::MoreWaits
         | Act::RefreshWaits
@@ -3697,12 +3757,21 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
 }
 
 fn task_confirmation(pages: &mut Pages, client: &Client, act: jig_client::contract::ActKind) {
-    if let Some(page) = &pages.task
-        && let Some(task) = page.document(client)
+    let task = if let Some(piece) = &pages.piece {
+        if !piece.offers(accounts::current_me(client)).close {
+            return;
+        }
+        piece.document()
+    } else if let Some(page) = &pages.task {
+        page.document(client)
+    } else {
+        None
+    };
+    if let Some(task) = task
         && chat::allowed(task, act)
     {
         pages.confirm = Some(crate::acts::Confirm {
-            object: jig_client::contract::ObjectKey::Task(page.number),
+            object: jig_client::contract::ObjectKey::Task(task.chip.task),
             revision: None,
             act,
             again: None,
@@ -3726,7 +3795,7 @@ fn work_lists_project(address: &Address, launchpad: bool) -> Option<u32> {
 }
 
 fn piece_project(address: &Address, launchpad: bool) -> Option<u32> {
-    if let Address::Work { project } = address {
+    if let Address::WorkOverview { project } = address {
         Some(*project)
     } else if let Address::Home { project } = address
         && !launchpad
@@ -3755,7 +3824,7 @@ fn leave_work_ways(pages: &mut Pages, out: &mut Queue<Request>) {
 
 fn milestones_project(address: &Address) -> Option<u32> {
     if let Address::Home { project }
-    | Address::Work { project }
+    | Address::WorkOverview { project }
     | Address::Goals { project, .. }
     | Address::Changes { project } = address
     {
@@ -3856,6 +3925,7 @@ fn me_changed(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
             }));
         }
         if pages.party.is_some() && pages.party != Some(me.party.number) {
+            leave_piece(pages, out);
             work::expand::leave(pages, out);
             leave_work_roots(pages, out);
             leave_work_ways(pages, out);
@@ -3926,6 +3996,7 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
                 chat.discard_on_leave();
             }
             pages.chat_sheet = None;
+            leave_piece(pages, out);
             work::expand::leave(pages, out);
             leave_work_roots(pages, out);
             leave_work_ways(pages, out);
@@ -3974,7 +4045,6 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             pages.needs.configure(false, limits, out);
             pages.needs = needs::Session::default();
             pages.was_on = None;
-            pages.was_on_project = None;
             pages.tell_words = Box::default();
             pages.tell = tell::Store::new();
             pages.tell_said = 0;
@@ -4006,7 +4076,7 @@ fn start_chat(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Q
     let me = pages.me(client);
     if let Some(chats) = &mut pages.chats {
         if let Address::Ask { project } | Address::Home { project } = pages.address {
-            chats.ask_chat(me, Some(project), false, &pages.choice, accounts::document(client), &mut pages.serial, out);
+            chats.ask_chat(me, project, None, &pages.choice, accounts::document(client), &mut pages.serial, out);
         } else if pages.address == Address::NewChat
             && let (Some(me), Some(project)) = (me, pages.project)
         {
@@ -4034,11 +4104,11 @@ fn start_copy_chat(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &
     }
 }
 
-fn ask_how(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
+fn ask_question(pages: &mut Pages, client: &Client, question: chats::Question, out: &mut Queue<Request>) {
     let Address::Ask { project } = pages.address else { return };
     let me = pages.me(client);
     if let Some(chats) = &mut pages.chats {
-        chats.ask_chat(me, Some(project), true, &pages.choice, accounts::document(client), &mut pages.serial, out);
+        chats.ask_chat(me, project, Some(question), &pages.choice, accounts::document(client), &mut pages.serial, out);
     }
 }
 
@@ -4071,11 +4141,12 @@ fn returned(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
         | Address::Home { .. }
-        | Address::Work { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Team { .. }
         | Address::Settings { .. }
@@ -4093,6 +4164,28 @@ fn returned(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
     out.push(Request::Replace { address: pages.address.clone() });
 }
 
+fn configure_piece(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
+    let Address::Work { task } = pages.address else { return };
+    if client.link().state == Link::SignedOut || client.link().state == Link::OutOfDate {
+        return;
+    }
+    if pages.piece.is_none() {
+        pages.piece = Some(Box::new(work::piece::Piece::open(task, &mut pages.next, out)));
+    }
+    if let Some(piece) = pages.piece()
+        && let Some(document) = piece.document()
+    {
+        choose_project(pages, client, document.project);
+    }
+}
+
+fn leave_piece(pages: &mut Pages, out: &mut Queue<Request>) {
+    if let Some(piece) = pages.piece.take() {
+        piece.leave(out);
+        pages.confirm = None;
+    }
+}
+
 fn leave_conversations(
     pages: &mut Pages,
     client: &Client,
@@ -4100,6 +4193,7 @@ fn leave_conversations(
     limits: crate::limits::KeptChats,
     out: &mut Queue<Request>,
 ) {
+    leave_piece(pages, out);
     if let Some(chat) = pages.chat.take() {
         pages.next = pages.next.max(chat.leave(out));
         if let Some(row) = row {

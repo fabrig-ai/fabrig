@@ -1,5 +1,5 @@
 //! Demand-loaded pages, never restored events (landing-history.md, 4.4 and 5.1).
-use super::{Cursor, Event, HOUR_NS, HistoryRange, Of, Query, Reply};
+use super::{Cursor, Event, HOUR_NS, HistoryRange, Mode, Of, Query, Reply, WallIndex};
 use crate::{Domain, Key, Request, Stored};
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Map, Queue, Wall};
@@ -27,6 +27,8 @@ struct Read {
     events: List<Event>,
     examined: u32,
     last: u64,
+    wall_after: Option<Key>,
+    swept: bool,
     gone: bool,
     phase: Phase,
 }
@@ -45,6 +47,12 @@ impl State {
 pub(crate) fn begin(d: &mut Domain, read: u64, query: Query, out: &mut Queue<Request>) {
     if d.history_reads.reads.len() >= READS || d.history_reads.reads.contains_key(&read) {
         out.push(Request::HistoryPage { read, answer: Reply::Busy });
+        return;
+    }
+    if let Some(cursor) = query.after
+        && cursor.mode != query.of.mode()
+    {
+        out.push(Request::HistoryPage { read, answer: Reply::Gone { from: cursor.after, first: None } });
         return;
     }
     let project = d.history_projects.get(&query.project);
@@ -79,6 +87,8 @@ pub(crate) fn begin(d: &mut Domain, read: u64, query: Query, out: &mut Queue<Req
         events: List::with_capacity(PAGE),
         examined: 0,
         last,
+        wall_after: None,
+        swept: false,
         gone: false,
         phase: if query.after.is_some() { Phase::Cursor } else { Phase::Scan },
     };
@@ -108,7 +118,7 @@ fn sweeping(d: &Domain, query: &Query, change: Option<u64>) -> bool {
         return true;
     }
     let change = match query.of {
-        Of::Change(change) => Some(change),
+        Of::Change(change) | Of::ChangeWall(change) => Some(change),
         Of::Project | Of::Landing(_) => change,
     };
     change.is_some() && project.sweeping == change
@@ -136,22 +146,26 @@ fn range(query: &Query) -> HistoryRange {
     match query.of {
         Of::Project => HistoryRange::Events { project: query.project },
         Of::Change(change) => HistoryRange::Change { project: query.project, change },
+        Of::ChangeWall(change) => HistoryRange::ChangeWall { project: query.project, change },
         Of::Landing(landing) => HistoryRange::Landing { project: query.project, landing },
     }
 }
-fn position(query: &Query, number: u64) -> Key {
-    match query.of {
-        Of::Project => Key::HistoryEvent { project: query.project, number },
-        Of::Change(change) => Key::HistoryChange { project: query.project, change, number },
-        Of::Landing(landing) => Key::HistoryLanding { project: query.project, landing, number },
-    }
+fn position(state: &Read) -> Option<Key> {
+    let project = state.query.project;
+    let number = state.last;
+    Some(match state.query.of {
+        Of::Project => Key::HistoryEvent { project, number },
+        Of::Change(change) => Key::HistoryChange { project, change, number },
+        Of::Landing(landing) => Key::HistoryLanding { project, landing, number },
+        Of::ChangeWall(_) => return state.wall_after.clone(),
+    })
 }
 fn scan(d: &mut Domain, read: u64, out: &mut Queue<Request>) {
     let state = d.history_reads.reads.get_mut(&read).expect("live read");
     let remaining = ROWS.saturating_sub(state.examined);
     let rows = match state.query.of {
         Of::Project => remaining,
-        Of::Change(_) | Of::Landing(_) => remaining / 2,
+        Of::Change(_) | Of::Landing(_) | Of::ChangeWall(_) => remaining / 2,
     };
     let most = rows.min(state.events.room());
     if most == 0 {
@@ -160,7 +174,7 @@ fn scan(d: &mut Domain, read: u64, out: &mut Queue<Request>) {
     }
     state.phase = Phase::Scan;
     let range = range(&state.query);
-    let after = Some(position(&state.query, state.last));
+    let after = position(state);
     issue(d, read, range, after, most, out);
 }
 
@@ -168,6 +182,18 @@ pub(crate) fn unloaded(d: &mut Domain, load: u64, out: &mut Queue<Request>) {
     match d.history_reads.loads.remove(&load) {
         Some(Purpose::Read { read }) => busy(d, read, out),
         Some(Purpose::Sweep { .. }) | None => {}
+    }
+}
+/// A load already taken by the root can answer after an entire sweep page committed.
+pub(super) fn swept(d: &mut Domain, project: u32, change: u64) {
+    let mut reads = List::with_capacity(READS);
+    for (read, state) in &d.history_reads.reads {
+        if state.query.project == project && state.query.of == Of::ChangeWall(change) {
+            reads.push(*read).expect("bounded history reads");
+        }
+    }
+    for read in reads.into_boxed() {
+        d.history_reads.reads.get_mut(&read).expect("live wall read").swept = true;
     }
 }
 fn busy(d: &mut Domain, read: u64, out: &mut Queue<Request>) {
@@ -197,26 +223,25 @@ pub(crate) fn loaded(
         None => return,
     };
     let Some(mut state) = d.history_reads.reads.remove(&read) else { return };
+    let wall = state.query.of.mode() == Mode::Wall;
+    if wall && (state.swept || sweeping(d, &state.query, None)) {
+        let answer = match state.query.after {
+            Some(cursor) => Reply::Gone { from: cursor.after, first: None },
+            None => Reply::Busy,
+        };
+        out.push(Request::HistoryPage { read, answer });
+        return;
+    }
     let phase = core::mem::replace(&mut state.phase, Phase::Scan);
     if let Phase::Cursor = phase {
-        let mut present = false;
-        for row in rows {
-            if let Stored::HistoryEvent(event) = row {
-                present |= event.number == state.last
-                    && belongs(&state.query, &event)
-                    && !sweeping(d, &state.query, Some(event.change));
-            }
-        }
-        state.examined = 1;
-        state.gone = !present;
+        check_anchor(d, &mut state, rows);
         d.history_reads.reads.insert(read, state).expect("read slot retained");
         scan(d, read, out);
         return;
     }
-    let indexed = match (state.query.of, &phase) {
-        (Of::Change(_) | Of::Landing(_), Phase::Scan) => true,
-        (Of::Project, Phase::Scan | Phase::Cursor | Phase::Numbers { .. })
-        | (Of::Change(_) | Of::Landing(_), Phase::Cursor | Phase::Numbers { .. }) => false,
+    let indexed = match phase {
+        Phase::Scan => state.query.of != Of::Project,
+        Phase::Cursor | Phase::Numbers { .. } => false,
     };
     let (continuation, mut ended, number_page) = match phase {
         Phase::Numbers { next: continuation, ended, range } => (continuation, ended, Some((range, next))),
@@ -231,6 +256,18 @@ pub(crate) fn loaded(
                 Some((index.number, index.change))
             } else if let Stored::HistoryLanding(index) = &row {
                 Some((index.number, index.change))
+            } else if let Stored::HistoryWall(index) = &row {
+                state.wall_after = Some(index.key());
+                // A missing anchor restarts at the first retained wall key, not after its event number.
+                if state.gone {
+                    gone(read, &state, Some(index.number), out);
+                    return;
+                }
+                state.last = index.number;
+                if index.number > state.upper || !since(&state.query, index.at) || at_end(&state.query, index.at) {
+                    continue;
+                }
+                Some((index.number, index.change))
             } else {
                 None
             };
@@ -238,7 +275,7 @@ pub(crate) fn loaded(
                 out.push(Request::HistoryPage { read, answer: Reply::Busy });
                 return;
             };
-            if !state.gone && number > state.upper {
+            if !wall && !state.gone && number > state.upper {
                 ended = true;
                 break;
             }
@@ -251,7 +288,7 @@ pub(crate) fn loaded(
                 out.push(Request::HistoryPage { read, answer: Reply::Busy });
                 return;
             };
-            if !state.gone && (event.number > state.upper || at_end(&state.query, event.at)) {
+            if !wall && !state.gone && (event.number > state.upper || at_end(&state.query, event.at)) {
                 ended = true;
                 break;
             }
@@ -262,13 +299,7 @@ pub(crate) fn loaded(
                 continue;
             }
             if state.gone {
-                out.push(Request::HistoryPage {
-                    read,
-                    answer: Reply::Gone {
-                        from: state.query.after.expect("gone cursor").after,
-                        first: Some(event.number),
-                    },
-                });
+                gone(read, &state, Some(event.number), out);
                 return;
             }
             if belongs(&state.query, &event) && since(&state.query, event.at) {
@@ -295,7 +326,7 @@ pub(crate) fn loaded(
             return;
         }
     }
-    ended |= continuation.is_none() || (!state.gone && state.last >= state.upper);
+    ended |= continuation.is_none() || (!wall && !state.gone && state.last >= state.upper);
     let cut = state.examined >= ROWS || state.events.room() == 0;
     d.history_reads.reads.insert(read, state).expect("read slot retained");
     if ended || cut {
@@ -304,11 +335,31 @@ pub(crate) fn loaded(
         scan(d, read, out);
     }
 }
+fn check_anchor(d: &Domain, state: &mut Read, rows: Box<[Stored]>) {
+    state.examined = 1;
+    state.gone = true;
+    for row in rows {
+        if let Stored::HistoryEvent(event) = row
+            && event.number == state.last
+            && belongs(&state.query, &event)
+            && !sweeping(d, &state.query, Some(event.change))
+        {
+            state.gone = false;
+            if state.query.of.mode() == Mode::Wall {
+                state.wall_after = Some(WallIndex::from_event(&event).key());
+            }
+        }
+    }
+}
+fn gone(read: u64, state: &Read, first: Option<u64>, out: &mut Queue<Request>) {
+    let from = state.query.after.expect("gone cursor").after;
+    out.push(Request::HistoryPage { read, answer: Reply::Gone { from, first } });
+}
 fn belongs(query: &Query, event: &Event) -> bool {
     event.project == query.project
         && match query.of {
             Of::Project => true,
-            Of::Change(change) => event.change == change,
+            Of::Change(change) | Of::ChangeWall(change) => event.change == change,
             Of::Landing(landing) => match event.landing {
                 Some(value) => value.task == landing,
                 None => false,
@@ -337,11 +388,34 @@ fn finish(d: &mut Domain, read: u64, more: bool, out: &mut Queue<Request>) {
         }
     } else {
         Reply::Page {
-            events: state.events.into_boxed(),
+            events: events(state.events, state.query.of.mode()),
             upper: state.upper,
             whole_since: state.whole_since,
-            after: if more { Some(Cursor { upper: state.upper, after: state.last }) } else { None },
+            after: if more {
+                Some(Cursor { mode: state.query.of.mode(), upper: state.upper, after: state.last })
+            } else {
+                None
+            },
         }
     };
     out.push(Request::HistoryPage { read, answer });
+}
+
+// Numbers loads return in event-number order, even when the index held wall order.
+fn events(events: List<Event>, mode: Mode) -> Box<[Event]> {
+    if mode == Mode::Forward {
+        return events.into_boxed();
+    }
+    let mut ordered = Map::with_capacity(events.len());
+    for event in events.into_boxed() {
+        let key = (!event.at.as_nanos(), event.number);
+        ordered.insert(key, event).expect("one entry per page event");
+    }
+    let mut page = List::with_capacity(ordered.len());
+    for _ in 0..ordered.len() {
+        let (key, _) = ordered.first().expect("remaining page event");
+        let key = *key;
+        page.push(ordered.remove(&key).expect("first event")).expect("bounded page");
+    }
+    page.into_boxed()
 }

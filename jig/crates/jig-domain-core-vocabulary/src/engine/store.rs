@@ -115,6 +115,7 @@ pub enum OutputAnswer {
 
 #[derive(Hash, Debug)]
 pub enum Rows {
+    Timeline(Box<reads::TimelineRows>),
     Records {
         records: Box<[Record]>,
         more: bool,

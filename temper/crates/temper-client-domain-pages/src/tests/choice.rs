@@ -70,7 +70,7 @@ fn start_ask(draft: &Draft, me: &c::Me, accounts: Option<&c::Accounts>) -> Box<[
     chats.write(Box::from(*b"Hello"), &limits);
     let mut out = Queue::with_capacity(OUTPUTS);
     let mut serial = SERIAL;
-    chats.ask_chat(Some(me), Some(PROJECT), false, draft, accounts, &mut serial, &mut out);
+    chats.ask_chat(Some(me), PROJECT, None, draft, accounts, &mut serial, &mut out);
     fixtures::acts::sent(&mut out)
 }
 fn suggest(draft: &Draft, me: &c::Me, words: &[u8]) -> Queue<crate::pages::Request> {

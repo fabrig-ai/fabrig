@@ -48,6 +48,7 @@ pub fn offers(page: &ReadValue) -> &[Offered] {
         | ReadValue::Result(_)
         | ReadValue::EndedPage(_)
         | ReadValue::History(_)
+        | ReadValue::Timeline(_)
         | ReadValue::Turn(_)
         | ReadValue::Activity(_)
         | ReadValue::Inbox(_)
@@ -86,6 +87,7 @@ pub fn revision(page: &ReadValue) -> Option<contract::Revision> {
         | ReadValue::Result(_)
         | ReadValue::EndedPage(_)
         | ReadValue::History(_)
+        | ReadValue::Timeline(_)
         | ReadValue::Turn(_)
         | ReadValue::Activity(_)
         | ReadValue::Inbox(_)
@@ -176,7 +178,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::AskLine { .. }
         | Act::AskWith { .. }
         | Act::ChatWords { .. }
-        | Act::AskHow
+        | Act::AskQuestion(_)
         | Act::StartChat
         | Act::StartCopyChat
         | Act::AcceptOffer { .. }
@@ -184,7 +186,6 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::Detach { .. }
         | Act::Download { .. }
         | Act::Attend { .. }
-        | Act::WayStop { .. }
         | Act::WaysEdit { .. }
         | Act::Home(_)
         | Act::SkipToBegin
@@ -194,6 +195,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::Playground
         | Act::Suggest { .. }
         | Act::MoreGoals
+        | Act::ShowEarlierWork { .. }
         | Act::MoreEndedWork { .. }
         | Act::MoreWaits
         | Act::RefreshWaits
@@ -351,6 +353,7 @@ fn send(pages: &mut Pages, open: Confirm, out: &mut Queue<Request>) -> Option<Ke
                 | ReadValue::Result(_)
                 | ReadValue::EndedPage(_)
                 | ReadValue::History(_)
+                | ReadValue::Timeline(_)
                 | ReadValue::Turn(_)
                 | ReadValue::Activity(_)
                 | ReadValue::Inbox(_)

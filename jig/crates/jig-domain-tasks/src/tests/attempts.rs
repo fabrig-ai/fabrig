@@ -548,3 +548,58 @@ fn opening_an_attempt_saves_its_prepared_sources() {
         })
     );
 }
+
+#[test]
+fn timeline_first_start_is_accepted_once_not_claimed_or_retried() {
+    use crate::{Message, MessageKind, Party, Word, timeline::TimelineKind};
+    let mut h = Harness::new();
+    h.make([task(1, &[])].into());
+    let first = |h: &Harness| {
+        let mut rows = skein_lib::List::with_capacity(2);
+        for row in h.stored.values() {
+            if let Stored::Timeline(fact) = row
+                && fact.event.kind == TimelineKind::FirstStart
+            {
+                rows.push(fact.event.at.as_nanos()).unwrap();
+            }
+        }
+        rows
+    };
+    claim(&mut h, 1, 10);
+    start(&mut h, 2, 11);
+    assert_eq!(first(&h).as_slice(), &[]);
+    start(&mut h, 1, 12);
+    start(&mut h, 1, 13);
+    end(&mut h, 1, 15, End::Parked);
+    h.send(Event::Message {
+        reply_to: to(),
+        project: 1,
+        operation: Message {
+            task: 1,
+            word: Word {
+                number: 10,
+                from: Party::Person(9),
+                kind: MessageKind::Words,
+                words: Box::from(&b"continue"[..]),
+                at: h.env.wall,
+                hits: 1,
+                eligible: false,
+                each: false,
+                passed: None,
+            },
+        },
+    });
+    claim(&mut h, 2, 20);
+    start(&mut h, 2, 21);
+    assert_eq!(h.domain.task(1).unwrap().phase, Phase::Active(Active::Running { attempt: 2 }));
+    assert_eq!(first(&h).as_slice(), &[12]);
+    let mut heard = false;
+    for row in h.stored.values() {
+        if let Stored::Timeline(fact) = row
+            && fact.event.kind == (TimelineKind::Words { sender: 9, snippet: Some(Box::from(&b"continue"[..])) })
+        {
+            heard = true;
+        }
+    }
+    assert!(heard);
+}

@@ -473,6 +473,7 @@ record WaitDeferral = waits::WaitDeferral { since via s::wall }
 record Wait by hand
 record Nearest = waits::Nearest { at via s::wall }
 record WorkRecipes = d::task_tree::WorkRecipes
+record OrdinaryDelegates = d::OrdinaryDelegates
 record TaskLine by hand
 record NoteAuthorParty
 record NoteAuthorTask

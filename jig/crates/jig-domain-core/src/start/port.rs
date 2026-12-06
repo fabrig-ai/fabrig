@@ -70,7 +70,10 @@ pub(crate) fn store(core: &mut Core, env: &Env<Limits>, input: store::In, out: &
             match result {
                 store::Answer::Rows(store::Rows::Start { items, next }) => page(core, env, items, next, out),
                 store::Answer::Rows(
-                    store::Rows::Records { .. } | store::Rows::Read { .. } | store::Rows::Turns { .. },
+                    store::Rows::Timeline(_)
+                    | store::Rows::Records { .. }
+                    | store::Rows::Read { .. }
+                    | store::Rows::Turns { .. },
                 )
                 | store::Answer::Cut { .. }
                 | store::Answer::Output(_)

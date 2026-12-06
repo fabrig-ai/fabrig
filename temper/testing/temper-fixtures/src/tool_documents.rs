@@ -353,6 +353,8 @@ pub fn task_line(task: c::Task, long_words: u32) -> c::TaskLine {
         },
         delegates_done: 0,
         delegates_total: 0,
+        closer: false,
+        ordinary_delegates: c::OrdinaryDelegates::ZERO,
         held_below: 0,
         conversation: None,
     }

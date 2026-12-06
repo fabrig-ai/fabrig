@@ -1,11 +1,8 @@
-//! Stops, their acts and their words (temper/docs/design/client/pages/chat/conversation.md, 3).
+//! Stops and their words (temper/docs/design/client/pages/chat/conversation.md, 3).
 
-use super::{Decoded, Layout, Position, judgement};
+use super::{Layout, Position, judgement};
 use crate::{
-    look::{
-        WAYS_AGENT, WAYS_CODE, WAYS_END, WAYS_HALO, WAYS_HIT, WAYS_LANDING, WAYS_MAIN, WAYS_MAYBE, WAYS_OPEN,
-        WAYS_PERSON, WAYS_STOP, WAYS_WHY, WAYS_WORDS,
-    },
+    look::{WAYS_AGENT, WAYS_CODE, WAYS_END, WAYS_LANDING, WAYS_MAIN, WAYS_MAYBE, WAYS_PERSON, WAYS_WHY, WAYS_WORDS},
     paths::{Mark, Stop},
 };
 use skein_ui::scene::{Anchor, Command, Point, Scene};
@@ -15,34 +12,12 @@ pub(super) fn draw(
     index: u32,
     end: bool,
     at: Position,
-    data: &Decoded<'_>,
     layout: &Layout,
     scene: &mut Scene,
 ) -> Option<()> {
     let bar = stop.mark == Mark::Bar;
-    let open = data.open == Some(index);
     if bar && !end && !scene.group(Point { x: 0, y: 0 }, 2, &[WAYS_LANDING]) {
         return None;
-    }
-    if data.pressed && !bar {
-        if !scene.group(
-            Point { x: 0, y: 0 },
-            (if open { 4_u32 } else { 3 }).checked_add(u32::from(!stop.over.is_empty()))?,
-            &[WAYS_STOP],
-        ) {
-            return None;
-        }
-        let act = [u8::try_from(index).ok()?];
-        if !scene.act(&act) {
-            return None;
-        }
-        hit(at, judgement(stop.mark), layout.across, scene)?;
-        if !scene.act(&act) {
-            return None;
-        }
-        if open && !scene.circle(at.point()?, 15, &[WAYS_HALO]) {
-            return None;
-        }
     }
     mark(stop, at, layout.across, scene)?;
     let (words, anchor) = if layout.across {
@@ -73,13 +48,7 @@ pub(super) fn draw(
             if upper { Anchor::Start } else { Anchor::End },
         )
     };
-    let styles = if open {
-        &[WAYS_WORDS, WAYS_OPEN][..]
-    } else if bar {
-        &[WAYS_WORDS, WAYS_END][..]
-    } else {
-        &[WAYS_WORDS][..]
-    };
+    let styles = if bar { &[WAYS_WORDS, WAYS_END][..] } else { &[WAYS_WORDS][..] };
     if !scene.text(words.point()?, anchor, stop.words, styles) {
         return None;
     }
@@ -94,26 +63,6 @@ pub(super) fn draw(
         }
     }
     Some(())
-}
-
-fn hit(at: Position, upper: bool, across: bool, scene: &mut Scene) -> Option<()> {
-    let (corner, size) = if across {
-        // Scene coordinates are unsigned: clip the first hit area at the box's left edge.
-        let left = at.x.saturating_sub(3000);
-        (
-            Position { x: left, y: if upper { 600 } else { 9400 } },
-            Point {
-                x: u16::try_from(at.x.checked_add(3000)?.checked_sub(left)?.checked_div(100)?).ok()?,
-                y: if upper { 52 } else { 44 },
-            },
-        )
-    } else {
-        (
-            Position { x: at.x.checked_sub(if upper { 1200 } else { 14000 })?, y: at.y.checked_sub(1400)? },
-            Point { x: if upper { 150 } else { 152 }, y: 28 },
-        )
-    };
-    scene.rect(corner.point()?, size, 0, &[WAYS_HIT]).then_some(())
 }
 
 fn mark(stop: Stop<'_>, at: Position, across: bool, scene: &mut Scene) -> Option<()> {

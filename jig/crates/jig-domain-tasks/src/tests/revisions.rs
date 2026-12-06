@@ -2311,3 +2311,79 @@ fn a_bound_creation_checks_and_records_the_effective_executor_without_changing_i
         assert_eq!(asked.charter.as_ref(), Some(&reference));
     }
 }
+
+#[test]
+fn timeline_keeps_the_admitted_batches_not_their_walls_or_retries() {
+    use crate::timeline::TimelineKind;
+    let mut h = Harness::new();
+    h.make(vec![task(1, &[])]);
+    let child = |number| {
+        let mut row = task(number, &[]);
+        row.funder = Funder::Task(1);
+        row.numbers.budget = 10;
+        row.authority.budget.spend = 10;
+        row
+    };
+    for batch in [vec![child(2), child(3)], vec![child(3)], vec![child(4)]] {
+        h.send(Event::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply_to: to(),
+            creator: Party::Task(1),
+            batch: batch.into_boxed_slice(),
+        });
+    }
+    h.amend(3, amendment());
+    let amended = h.stored.values().find(|row| {
+        let Stored::Timeline(fact) = row else { return false };
+        fact.event.kind == TimelineKind::Amended { actor: Party::Person(9) }
+    });
+    let Some(Stored::Timeline(amended)) = amended else { panic!("has accepted amendment") };
+    assert_eq!(amended.event.task.task, 3);
+    assert!(amended.also.is_empty());
+    let seen: Vec<_> = h
+        .stored
+        .values()
+        .filter_map(|row| {
+            let Stored::Timeline(row) = row else { return None };
+            let TimelineKind::Delegated { first, members } = &row.event.kind else { return None };
+            assert_eq!(row.event.task.task, 1);
+            assert!(row.also.is_empty());
+            Some((*first, members.iter().map(|member| member.task).collect::<Vec<_>>()))
+        })
+        .collect();
+    assert_eq!(seen, [(true, vec![2, 3]), (false, vec![4])]);
+    let mut grandchild = child(5);
+    grandchild.funder = Funder::Task(2);
+    grandchild.numbers.budget = 2;
+    grandchild.authority.budget.spend = 2;
+    h.send(Event::Make {
+        reads_project: false,
+        maker: None,
+        places: Box::new([]),
+        reply_to: to(),
+        creator: Party::Task(2),
+        batch: Box::new([grandchild]),
+    });
+    assert!(h.domain.task(5).is_some());
+    for (number, parent) in [(5, 2), (2, 1)] {
+        h.send(Event::Cancel {
+            reply_to: to(),
+            by: Party::Person(9),
+            operation: Cancel { task: number, reason: Box::from(&b"Ended"[..]), grace: None, message: None },
+        });
+        h.send(Event::EffectsSettled { task: number });
+        h.send(Event::Settled { task: number });
+        let ending = h.stored.values().find(|row| {
+            let Stored::Timeline(fact) = row else { return false };
+            fact.event.task.task == number
+                && fact.event.kind
+                    == TimelineKind::Ended {
+                        ending: crate::timeline::TimelineEnding::Cancelled { by: Party::Person(9) },
+                    }
+        });
+        let Some(Stored::Timeline(ending)) = ending else { panic!("settled ending is retained") };
+        assert_eq!(ending.also.as_ref(), [parent]);
+    }
+}

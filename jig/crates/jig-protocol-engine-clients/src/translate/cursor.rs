@@ -74,6 +74,7 @@ pub(crate) fn scope_to_record(value: &reads::Scope) -> Result<c::Scope, c::Probl
         | reads::Scope::ProposalRemains { .. }
         | reads::Scope::TaskOwnRows { .. }
         | reads::Scope::TaskRows { .. }
+        | reads::Scope::Timeline { .. }
         | reads::Scope::SettingsHistory { .. } => return Err(c::paths::SCOPE_TAG.problem(Reason::Tag)),
         reads::Scope::Task { task } => c::Scope::Task(c::Number { value: *task }),
         reads::Scope::Proposal { proposer, proposal } => {
@@ -225,3 +226,34 @@ pub(crate) fn order_to_domain(value: u32) -> Result<QueryOrder, Reason> {
 
 #[cfg(test)]
 mod tests;
+
+pub(crate) fn position_to_record(value: &reads::Position) -> Result<c::Position, c::Problem> {
+    Ok(match value {
+        reads::Position::Owner(key) => c::Position::Owner(owner_key_to_record(key)?),
+        reads::Position::Inbox { at, task, object, key } => c::Position::Inbox(c::InboxPosition {
+            at: match at {
+                Some(at) => Some(at.as_nanos()),
+                None => None,
+            },
+            task: *task,
+            object: map::inbox_object_to_record(object),
+            key: owner_key_to_record(key)?,
+        }),
+        reads::Position::Timeline(_) => return Err(c::paths::POSITION_TAG.problem(Reason::Tag)),
+    })
+}
+
+pub(crate) fn position_to_domain(value: c::Position) -> Result<reads::Position, c::Problem> {
+    Ok(match value {
+        c::Position::Owner(key) => reads::Position::Owner(owner_key_to_domain(key)?),
+        c::Position::Inbox(value) => reads::Position::Inbox {
+            at: match value.at {
+                Some(at) => Some(skein_lib::Wall::from_nanos(at)),
+                None => None,
+            },
+            task: value.task,
+            object: map::inbox_object_to_domain(value.object),
+            key: owner_key_to_domain(value.key)?,
+        },
+    })
+}

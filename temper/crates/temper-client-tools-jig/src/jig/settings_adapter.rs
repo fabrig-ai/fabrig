@@ -1504,6 +1504,7 @@ pub fn form_read_value(v: &c::ReadValue) -> n::ReadValue {
         | c::ReadValue::PersonTask(_)
         | c::ReadValue::Result(_)
         | c::ReadValue::EndedPage(_)
+        | c::ReadValue::Timeline(_)
         | c::ReadValue::History(_)
         | c::ReadValue::Activity(_)
         | c::ReadValue::Inbox(_)

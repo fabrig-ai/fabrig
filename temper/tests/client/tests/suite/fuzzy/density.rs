@@ -157,6 +157,7 @@ impl World {
 
     fn findings(&mut self, project: u32) {
         let document = w::Findings {
+            reds_owed: 0,
             project,
             rows: List::with_capacity(0),
             areas: List::with_capacity(0),

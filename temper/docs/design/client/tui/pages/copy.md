@@ -374,7 +374,9 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
     watch holds a copy and as each of the chat's runs ends (its
     `RunEnded` taken into the thread), never as the head moves while a
     run works. No diff is read while folded: the counts alone, until
-    Ctrl-o.
+    Ctrl-o. A turn's row reads none either: nothing is read ahead, since
+    a diff can't be read in part yet and diffs can be large (the user,
+    2026-12-06).
   - *Each run's:* a turn span's answer that stands (below) and is taken
     while no run of the chat works is the latest ended run's, kept by
     that run's attempt for the page's life (2), the latest such answer
@@ -391,6 +393,15 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
     of the latest read is taken as it comes. A read whose end is
     transient is asked again, as the chat's views are, from 1 s,
     doubling to 30 s; any other end leaves what is held.
+  - *A diff on its way:* a span's diff is loading while the span's
+    latest read asks a diff and has not ended, asked and not yet
+    answered or ended transient and waiting to be asked again, and the
+    answer held for the span was taken from a read that asked none, or
+    none is held. The root says so for each span
+    (`Chat::copy_diff_loading`), for the pane to say it (*Loading the
+    diff*, below). An answer held with its diff, for a head or a base
+    since moved, stays drawn while the next is read, and the diff is not
+    loading meanwhile.
   - *A busy forge* is such an end, never a refusal (the user's report of
     2026-12-05: the pane drew "connector admission busy", the forge
     client's words for its admission full, and read nothing more until
@@ -455,9 +466,12 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
   - *its heading,* "The last turn" (`tui-head`), or "This turn, so far"
     while the chat works (its working row active, `working-row.md`,
     1), the turn span's counts at its end as the head's;
-  - *its diff* (below), the turn span's;
+  - *its diff* (below), the turn span's; while it loads, *Loading the
+    diff* (below) in its place, under the heading, which keeps the
+    counts it holds;
   - *no answer held,* while its read is asked or asked again: the
-    heading alone, with no counts;
+    heading alone, with no counts, and *Loading the diff* under it
+    while the diff loads;
   - *no file:* "The last turn changed no file." or "This turn has
     changed no file yet." (`tui-hint`) under the heading;
   - *not known yet,* the turn span refused as
@@ -467,7 +481,9 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
     engine's words (`tui-hint`) under it.
 - **At all,** the whole change: the head on one line and its lines, the
   files, a blank row, and the base span's diff (below), each hunk's
-  lines with a gutter. The body scrolls as at all for a draft
+  lines with a gutter; while it loads, *Loading the diff* (below) in
+  its place, after the files' blank row, or after the head's where no
+  answer is held. The body scrolls as at all for a draft
   (`design-session.md`, 1, *The body as the state changes*): from its
   first row on entering, PgUp and PgDn paging it while the box keeps
   the focus.
@@ -496,6 +512,40 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
     renames, which never hold text;
   - *the diff's cut:* "The diff stops in PATH." (`tui-faint`), PATH the
     answer's `diff_cut`; the files after it are not named above.
+- **Loading the diff** (the user's finding of 2026-12-06: Ctrl-o on a
+  turn's row of two files opened the pane at half with "The last turn
+  +237" and nothing under it, at all with the files and nothing under
+  them, for the 7.2 s its read took, nothing saying a diff was coming):
+  while the span whose diff the state draws, the turn span at half and
+  the base span at all, has its diff loading (*Its reads*, *A diff on
+  its way*), one row stands in the diff's place.
+  - *Its place,* the row the diff's first row will take: at half under
+    "The last turn" heading, which keeps the counts it holds; at all
+    after the files and their blank row. With no answer held, the rest
+    is drawn as before and the row goes where the diff would: under the
+    heading alone at half, after the head's blank row at all. A held
+    answer that lists no file, or a refusal, has no diff's place: its
+    words stand as above, with no such row.
+  - *Its words,* "Loading the diff…" (`tui-hint`); from a second after
+    the TUI first saw that span's diff loading, "Loading the diff ·
+    TIME" (`tui-hint`), TIME in the run's words for a time (`chat.md`,
+    1, *The working row*, *Its time*): whole seconds from "1 s" under a
+    minute, then whole minutes. As for the working row, the TUI's state
+    keeps when it first saw it, until that span's diff no longer loads
+    or the pane folds; nothing is stored.
+  - *Its tick:* while the row stands, the chat's view ticks at each
+    whole second since the TUI first saw that span's diff loading.
+  - *Gone with the answer:* the row goes as the diff is drawn, the
+    diff's first row on the row it held, so nothing above it moves.
+  - *No bar* (the user, 2026-12-06: "never a bar that guesses"): a bar,
+    or "N KB so far", needs what has arrived of the answer, and the
+    terminal holds none until it is whole. The engine answers once
+    every forge read it makes is in (`../../../domain/copies/changes.md`,
+    5), and jig's client hands up each read's answer only whole, a
+    batch's member as one complete part: the finding's two answers, 14
+    KB each, came 33 ms apart after 7.2 s, nothing before them. The
+    counts tell how many lines are coming, not how many have come. So
+    the time waited, which is true, stands where a bar would.
 - **A turn's changes in the conversation** (the user's request of
   2026-12-05: "we should somehow clearly show that diff is available",
   picked as Claude Code and Codex end a turn in their transcripts):
@@ -551,12 +601,18 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
 - **Tests,** focused: the root's, in `temper-client-domain-pages`'s
   tests of the copy (which reads each state makes, in the terminal
   alone, no diff while folded; never opening by itself; the answer
-  that stands; each run's kept by its attempt); the
+  that stands; each run's kept by its attempt; a span's diff loading
+  while its read is asked and while it waits to be asked again, not
+  while an answer held with its diff stands); the
   terminal's, in `temper-client-tui`'s tests of the copy, with goldens
   of the three states at 80x24 and 110x32 in both themes from a
   fixture's base and turn answers, and of a turn's row with one, three
-  and seven files and in a narrow window; a busy end asked again, its
-  words never drawn, in `temper-client-shell-tui`'s tests of the copy.
+  and seven files and in a narrow window; there too, the diff loading
+  at half and at all, with counts held and with none, its row gone as
+  the answer comes and the diff's first row on it, its time from a
+  second on, moving as the clock does, and no diff read while folded
+  until Ctrl-o; a busy end asked again, its words never drawn, in
+  `temper-client-shell-tui`'s tests of the copy.
 
 ## 11. Open questions
 
@@ -581,6 +637,15 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
   row needs the body's rows in view, which skein's screen doesn't report
   yet (`skein/docs/design/ui/screen.md`, 10). Default: left out until
   skein's screen reports what is in view; the user, 2026-12-05.
+- **A diff read ahead,** its first pages read as a turn's row arrives
+  (the user's suggestion of 2026-12-06), so that Ctrl-o finds some of it
+  held. Default: read at Ctrl-o alone (10, *Its reads*), until a span's
+  diff can be read in part, by a page or a file, since diffs can be
+  large; the user, 2026-12-06.
+- **The diff's progress as a bar** (10, *Loading the diff*): once the
+  terminal can tell what has arrived of a read's answer against a
+  total, the engine answering a diff in parts or jig's client telling a
+  read's bytes in flight with their length. Default: the time waited.
 - **Files between a chat and its person** (`../../../draft/chat-files.md`,
   7, *the pane*): the chat's handed files join this pane beside the
   copy's changes. What 10 gained from the user's request of 2026-12-05

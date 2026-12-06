@@ -249,6 +249,11 @@ impl Driver {
         driver
     }
 
+    /// Reconnect the forge when the oracle reopens a home with laid work.
+    pub fn keep_work_home(&mut self, project: u32) {
+        self.work_home = Some(project);
+    }
+
     /// Play routing access for this fixture's configured fake forges.
     pub fn connect_forges(&mut self) {
         for configured in &self.restart_config.forges {
@@ -809,7 +814,7 @@ impl Driver {
     /// Start a piece of work through the party application, without filling a jig task batch.
     pub fn start_work(&mut self, key: u8, work: engine::StartWork) -> u64 {
         if self.root.project_temper_revision(work.project).is_some() {
-            self.work_home = Some(work.project);
+            self.keep_work_home(work.project);
         }
         let reply = Token::new(u64::from(key));
         self.send(engine::Event::Party(engine::PartyInput::Application {

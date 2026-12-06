@@ -60,11 +60,12 @@ impl Roles {
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }
+            | Address::Work { .. }
             | Address::Home { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
-            | Address::Work { .. }
+            | Address::WorkOverview { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Repositories { .. }
@@ -196,11 +197,12 @@ fn view_address(address: &Address) -> Box<[u8]> {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Home { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
-        | Address::Work { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Team { .. }
         | Address::Repositories { .. }

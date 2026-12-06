@@ -312,3 +312,12 @@ mechanical once the task's work is done (temper's `domain/forge/branches-closer.
 - **Closed with the task:** a task that closes otherwise (a cancel, a
   failure past its tries) closes its closer as any delegate (1). Restart takes the closer as any task, and the task's record its
   number.
+- **Its identity is retained.** A generated closer is marked as a closer
+  when it is made. That fact stays on its task and ended summary even if
+  the parent clears its live link or creates a replacement. A parent's
+  ordinary-delegate tally counts live and non-cancelled ended delegates,
+  omitting closers. The existing all-delegate counts and dependency rules
+  are unchanged. The client can read both the marker and the ordinary
+  tally on task lines. A retained parent link can establish the fact for
+  an older live closer; where older storage kept no evidence, it does
+  not supply the fact. No title, recipe, or executor proves a closer.

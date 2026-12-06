@@ -1,6 +1,8 @@
 //! A landing's red wakes its subscribed goals (temper/docs/design/domain/after-landing.md, 7).
 use super::*;
-use crate::findings::{BlameStrength, BlamedLanding, FindingBlame, FindingCleared, FindingSignature, VerdictFiling};
+use crate::findings::{
+    BlameStrength, BlamedLanding, BlamedMember, FindingBlame, FindingCleared, FindingSignature, VerdictFiling,
+};
 use core::fmt::Write;
 
 const GOAL: u64 = 91;
@@ -165,7 +167,7 @@ fn filings(out: &[Request]) -> Vec<(Option<u64>, &VerdictFiling)> {
         })
         .collect()
 }
-fn expected_finding() -> VerdictFiling {
+fn expected_finding(changes: &[u64]) -> VerdictFiling {
     VerdictFiling {
         project: 5,
         kind: FindingKind::Red,
@@ -180,7 +182,11 @@ fn expected_finding() -> VerdictFiling {
         },
         blame: Some(FindingBlame {
             strength: BlameStrength::Owned,
-            landings: Box::new([BlamedLanding { commit: NEXT_TIP, goals: Box::new([]) }]),
+            landings: Box::new([BlamedLanding {
+                members: changes.iter().map(|task| BlamedMember { change: *task, piece: None }).collect(),
+                commit: NEXT_TIP,
+                goals: Box::new([]),
+            }]),
             moved: None,
         }),
         title: b"Red after landing on main: tier browser".as_slice().into(),
@@ -484,7 +490,7 @@ fn a_red_without_a_subscribed_goal_still_judges() {
     let out = finish_with_logs(&mut d);
     assert_eq!(news(&out).len(), 0);
     assert!(row(&d).record.run.is_none());
-    assert_eq!(filings(&out), [(None, &expected_finding())]);
+    assert_eq!(filings(&out), [(None, &expected_finding(&[CHANGE, SECOND_CHANGE]))]);
     assert_eq!(
         d.verifications.get(&(REPO, NEXT_TIP)).unwrap().tiers[0].verdict,
         Some(TierVerdict { run: 1, blame: p::Blame::Owns(failures(&[FIRST_TEST])) })
@@ -498,7 +504,7 @@ fn a_landing_temper_did_not_make_asks_to_file_its_red() {
     let out = finish_with_logs(&mut d);
     assert_eq!(news(&out).len(), 0);
     assert!(row(&d).record.run.is_none());
-    assert_eq!(filings(&out), [(None, &expected_finding())]);
+    assert_eq!(filings(&out), [(None, &expected_finding(&[]))]);
 }
 
 #[test]
@@ -570,7 +576,7 @@ fn a_red_names_the_lowest_kept_member_follow() {
         outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(change)) });
     }
     let out = finish_with_logs(&mut d);
-    let mut expected = expected_finding();
+    let mut expected = expected_finding(&[THIRD_CHANGE, CHANGE, SECOND_CHANGE, 1]);
     expected.follow = Some(4);
     assert_eq!(filings(&out), [(None, &expected)]);
 }
@@ -605,7 +611,7 @@ fn a_landing_red_files_to_the_lowest_goal_told() {
         }
         let out = finish_with_logs(&mut d);
         assert_eq!(news(&out).len(), told);
-        assert_eq!(filings(&out), [(Some(lowest), &expected_finding())]);
+        assert_eq!(filings(&out), [(Some(lowest), &expected_finding(&[CHANGE, SECOND_CHANGE]))]);
         let mut red_outputs = out.iter().filter(|request| {
             matches!(request, Request::News { news: News::Red(_), .. } | Request::FileRedFinding { .. })
         });
@@ -626,7 +632,7 @@ fn each_suspect_has_its_own_suspected_red_finding() {
     let [older, newer] = blames.as_slice() else { panic!("a filing per suspect: {blames:?}") };
     for (blame, commit) in [(older, LAST_TIP), (newer, NEXT_TIP)] {
         assert_eq!(blame.strength, BlameStrength::Suspected);
-        assert_eq!(blame.landings.as_ref(), [BlamedLanding { commit, goals: Box::new([]) }]);
+        assert_eq!(blame.landings.as_ref(), [BlamedLanding { members: Box::new([]), commit, goals: Box::new([]) }]);
     }
 }
 

@@ -295,6 +295,7 @@ forge, temper adds:
   - `protocol/setup/box-front.md`: the box beneath its terminal front.
   - `protocol/setup/owned-repositories.md`: the first repository and later makes or copies.
   - `protocol/setup/owned-sign-in.md`: signing in through temper to an owned forge.
+  - `protocol/setup/playground-laying.md`: the playground's arrival laid from its seed and opened by the restart.
   - `protocol/setup/webhooks.md`: webhook delivery on a box.
   - `protocol/setup/crate-layout.md`: the setup crates and their dependencies.
 - **`client/`:** temper's client on `jig-client`. Its `README.md` is the
@@ -361,6 +362,7 @@ forge, temper adds:
   - `client/journey-walks-world.md`: executing a walk in a world.
   - `client/pages/README.md`: the pages' overview, reads and deferred checks.
   - `client/pages/address-contracts.md`: the pages' addresses, watches, reads and acts.
+  - `client/pages/piece.md`: a piece's browser page, with its parts and timeline.
   - `client/pages/shared-behaviour.md`: task titles and terminal approval across pages.
   - `client/pages/needs-you.md`: the browser's needs and Only you.
   - `client/pages/needs-you-terminal.md`: the terminal inbox and its cards.

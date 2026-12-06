@@ -16,9 +16,10 @@ use std::{
 /// Pending production jobs upgrade the second build without moving any owner's level.
 pub(super) const JOB: &str = "deleted-repository-forge-rows";
 const ENDED_WORK: &str = "ended-work-by-project";
-pub(super) const JOBS: [&str; 9] = [
+pub(super) const JOBS: [&str; 11] = [
     "escalation-deciders",
     ENDED_WORK,
+    "timeline",
     "test-ids-landing",
     "test-ids-receipt",
     "test-ids-tier",
@@ -26,9 +27,10 @@ pub(super) const JOBS: [&str; 9] = [
     JOB,
     "landed-drafts",
     "away-dial",
+    "history-wall",
 ];
 pub(super) fn job_owner(name: &str) -> Owner {
-    if matches!(name, "escalation-deciders" | ENDED_WORK) { Owner::Jig } else { Owner::Application }
+    if matches!(name, "escalation-deciders" | ENDED_WORK | "timeline") { Owner::Jig } else { Owner::Application }
 }
 pub(super) const CURRENT_SETS: OwnerSets = temper_engine_service::store::OWNER_SETS;
 
@@ -487,9 +489,9 @@ fn registry_orders(before: &maps::Maps, after: &maps::Maps, layouts: &BTreeSet<V
                 matches!(
                     (family.as_ref(), number),
                     ("jig-store-core", 10)
-                        | ("jig-store-tasks", 25) // EndedWorkByProject.
+                        | ("jig-store-tasks", 25 | 26) // EndedWorkByProject and Timeline.
                         | ("jig-store-settings", 7)
-                        | ("temper-store", 54 | 56..=59 | 62..=65)
+                        | ("temper-store", 54 | 56..=59 | 62..=66)
                         | ("temper-worker-wire", 0)
                 ),
                 "only a new type has no order: {family} {number}"
@@ -537,6 +539,7 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "hold"),    // Catch-up tip defaults to none.
     (Owner::Application, "temper-store", "landing"),
     (Owner::Application, "temper-store", "history_event"), // A history event can be settled.
+    (Owner::Application, "temper-store", "history_change"), // The wall locator is optional.
     // A forge's client ID defaults to none; people's own links have their own type.
     (Owner::Application, "temper-store", "forge"),
     (Owner::Application, "temper-store", "person_link"),
@@ -566,6 +569,7 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "waiting_piece"),
     (Owner::Application, "temper-store", "handed_file"),
     (Owner::Application, "temper-store", "handed_piece"),
+    (Owner::Application, "temper-store", "history_wall"),
 ];
 
 struct RegistryType {

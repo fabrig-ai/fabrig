@@ -353,7 +353,7 @@ What waits is section 12.
   - `FindingBlame { strength: BlameStrength, landings: Box<[BlamedLanding]> }`,
     `BlameStrength { Owned, Suspected, Unblamed }` (the record's
     `owned`, `suspected` and `none`), `BlamedLanding { commit: Commit,
-    goals: Box<[BlamedGoal]> }`, `BlamedGoal { goal: u64, milestone:
+    goals: Box<[BlamedGoal]>, members: Box<[BlamedMember]> }`, `BlamedGoal { goal: u64, milestone:
     Option<u64>, person: Option<u64> }` and `FindingCleared { run: u64,
     at: Wall }`; `Finding`'s `blame: Option<FindingBlame>` and
     `cleared: Option<FindingCleared>`, `FindingSignature`'s `many:
@@ -373,11 +373,12 @@ What waits is section 12.
     `LoggedChange` `fixes: Box<[u32]>`, and `TierRow` `waiting:
     Box<[VerdictFiling]>` and `unkept: u32`;
   - for section 10: `FindingsFilter { Triage { state:
-    Option<FindingState>, mine: bool }, Goal(u64), Milestone(u64) }`,
+    Option<FindingState>, mine: bool }, Goal(u64), Milestone(u64), Piece(u64) }`,
     `findings_subject(project: u32, filter: FindingsFilter) ->
     Option<u64>` and `findings_filter(subject: u64, project: u32) ->
     Option<FindingsFilter>`, a goal's key `(1 << 62) | (1 << 41) |
-    goal` and a milestone's `(1 << 62) | (1 << 42) | milestone`, a
+    goal`, a milestone's `(1 << 62) | (1 << 42) | milestone`, and a
+    piece's `(1 << 62) | (1 << 43) | task`, a
     number at or past `1 << 41` having none, so that its watch is
     answered as a subject the forge doesn't serve;
     `FindingRow` gains `goal: Option<u64>`, `reason: Option<Box<[u8]>>`
@@ -391,34 +392,46 @@ What waits is section 12.
     added field, empty by default, in the client's next layout,
     unbridged (`../protocol/wires.md`, section 9).
 
-## 10. Shown on its goals and milestones
+## 10. Shown on its work
 
-From `../draft/after-landing-repairs.md`, section 6. A red finding's
-blame says which goals and milestones it is shown on; nothing else is
-kept of it, so a blame moved (the draft's section 7) moves where it is
-shown, and every count follows at its next read.
+A red finding's blame says which work it is shown on. Moving its blame
+moves that association and its counts. The goal and milestone filters
+serve their existing views; the piece filter serves any task by number.
 
 - **Blamed on a goal** where a landing its blame names has that goal
   among its goals (section 3), whatever its strength, owned or
   suspected; **on a milestone** where one of those goals' `milestone`
   is it. A finding with no blame, or one whose landings name no goal,
   is blamed on none.
-- **The forge's `findings` subject, filtered** by a goal or a milestone
+- **Blamed on a piece or a part** where one of its blamed landing's members
+  is that change task, or names that task as `work.piece` in the landing log.
+  The blame retains the member's change task and optional work piece as
+  `BlamedMember { change: u64, piece: Option<u64> }`, independent of log
+  retention. Neither an enclosing work piece (`inside`) nor a routed repair
+  confers blame. Older blame without retained member evidence has no such
+  attribution; no lookup of a goal or title substitutes for it.
+- **The forge's `findings` subject, filtered** by a goal, milestone or piece
   (`../client/forge/records.md`, *A project's findings*): its rows are
   the findings of its project blamed on it, in every state, cleared or
   not, newest first, at most 128 as any of its rows, with `cut`. Every
   row of the subject carries what says where it stands: the goal it was
   routed to, a drop's reason, and its clearing, the tier (its
-  signature's source), the run and the time. A filter by goal or
-  milestone takes no state and no `mine`.
-- **Its key and marks:** a filtered subject's key holds the goal's or
-  the milestone's number alone, since task numbers are the
+  signature's source), the run and the time. These filters take no state
+  and no `mine`. The piece filter supplies the exact count of matching
+  uncleared red findings before cutting rows. For Work's timeline, an
+  independent piece-red read pages filing and clearing from the full matching
+  set, wall newest first even when a clearing belongs to an old finding. The
+  client takes no facts from titles or bodies. See section 10.1.
+- **Its key and marks:** a filtered subject's key holds the task number
+  within the filter's kind, since task numbers are the
   deployment's, never reused, and its document is made in its watch's
   project scope. A decision that writes a finding marks the subject of
   each goal and each milestone its blame names, before the write and
   after it, beside the project's ten (`findings.md`, section 9), and
   marks the parts of each such milestone, as a change of its forge row
-  does (`../client/forge/parts.md`, 4).
+  does (`../client/forge/parts.md`, 4). Piece subjects for both member IDs
+  follow the same rule, including old and evicted findings; mark only once
+  per subject in a decision.
 - **A goal's reds:** its page (`../client/pages/goal.md`, section 2) and
   `temper ctl goal show` (`../client/ctl/findings.md`) list the findings
   blamed on it, the uncleared first, each group newest first: each its
@@ -459,6 +472,21 @@ shown, and every count follows at its next read.
 - **The agents' `finding` tool** keeps its acts and filters: the
   triager's acts on a red are the draft's sections 7 and 8, which move
   the host tools' contract once for them.
+
+### 10.1 Work's red events
+
+Read by project and `Piece(task)`, in the same scope as the filtered watch.
+The page carries at most 32 events. Each gives the finding identity, wall,
+filing or clearing, the typed tests count where applicable, and the task
+that matched. For a piece use the piece itself for the title; for a change
+use that change. A finding produces at most one event of each kind per
+subject. Older data lacking a count still give a red event, not an invented
+count. An exclusive cursor is bound to the subject and its findings mark,
+with order by descending wall and ascending finding number and kind; a
+changed mark makes a continuation stale rather than silently skipping or
+repeating an event. This projection scans the bounded project's findings
+and needs no second copy of the finding or tests. The watch's mark refreshes
+this stream independently of task activity.
 
 ## 11. The world
 

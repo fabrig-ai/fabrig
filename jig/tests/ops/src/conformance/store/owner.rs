@@ -58,6 +58,7 @@ pub(super) fn page(store: &Store, range: &core::reads::Range) -> engine::Answer 
             | core::reads::Scope::Turn { .. }
             | core::reads::Scope::EndedDelegates { .. }
             | core::reads::Scope::History { .. }
+            | core::reads::Scope::Timeline { .. }
             | core::reads::Scope::Activity { .. }
             | core::reads::Scope::Inbox { .. }
             | core::reads::Scope::Notes { .. }

@@ -382,6 +382,7 @@ fn finding_answers_use_the_tools_words_and_mark_refusals_as_errors() {
 fn finding_list_and_show_name_a_tier_no_longer_run() {
     let retired = f::FindingRow { no_longer_run: Some(b"nightly".as_slice().into()), ..row(12) };
     let listed = answer(&engine::CallAnswer::Finding(Box::new(Answer::List(f::Findings {
+        reds_owed: 0,
         project: 3,
         rows: Box::new([retired.clone(), row(11)]),
         areas: Box::new([]),
@@ -428,6 +429,7 @@ fn finding_show_separates_the_body_and_outlook() {
 fn finding_show_distinguishes_current_blame_from_the_filing_body() {
     const CULPRIT: u64 = 91;
     let landing = f::BlamedLanding {
+        members: Box::new([]),
         commit: [0xab; 32],
         goals: Box::new([f::BlamedGoal { goal: CULPRIT, milestone: None, person: None }]),
     };
@@ -454,6 +456,7 @@ fn finding_show_distinguishes_current_blame_from_the_filing_body() {
 fn finding_list_prints_a_named_charter_owner_as_written() {
     let owner = f::settings::AreaOwner::CharterNamed(b"triager".as_slice().into());
     let answer = engine::CallAnswer::Finding(Box::new(Answer::List(f::Findings {
+        reds_owed: 0,
         project: 3,
         rows: Box::new([]),
         areas: Box::new([f::AreaRow {
@@ -476,6 +479,7 @@ fn finding_list_prints_a_named_charter_owner_as_written() {
 #[expect(clippy::disallowed_methods, reason = "the test checks that bounded replies preserve UTF-8")]
 fn finding_list_fits_whole_lines_and_counts_every_omitted_entry() {
     let doc = f::Findings {
+        reds_owed: 0,
         project: 3,
         rows: Box::new([row(12), row(11), row(10)]),
         areas: Box::new([f::AreaRow {
@@ -575,6 +579,7 @@ fn repair_reads_the_number_of_the_answered_question() {
 #[test]
 fn finding_tool_list_names_a_file_area_without_an_owner() {
     let answer = engine::CallAnswer::Finding(Box::new(Answer::List(f::Findings {
+        reds_owed: 0,
         project: 3,
         rows: Box::default(),
         areas: Box::new([f::AreaRow {
@@ -674,6 +679,7 @@ fn finding_show_and_list_print_every_delivery_state() {
         );
         assert_eq!(core::str::from_utf8(show.text()).unwrap(), expected);
         let list = answer(&engine::CallAnswer::Finding(Box::new(Answer::List(f::Findings {
+            reds_owed: 0,
             project: 2,
             rows: Box::new([row]),
             areas: Box::new([]),

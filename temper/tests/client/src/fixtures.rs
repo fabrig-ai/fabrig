@@ -1250,6 +1250,7 @@ pub fn task_budget(front: &mut Joint, task: u64) -> jig_domain_core::documents::
                 | reads::Answer::Revision(_)
                 | reads::Answer::Revisions(_)
                 | reads::Answer::TaskText(_)
+                | reads::Answer::Timeline(_)
                 | reads::Answer::Tasks(_)
                 | reads::Answer::Waits(_)
                 | reads::Answer::Processes(_)

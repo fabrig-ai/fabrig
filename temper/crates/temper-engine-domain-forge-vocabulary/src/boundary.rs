@@ -2797,6 +2797,7 @@ pub enum Stored {
     HistoryChange(crate::history::ChangeIndex),
     HistoryLanding(crate::history::LandingIndex),
     HistoryLast(crate::history::Last),
+    HistoryWall(crate::history::WallIndex),
     Writes(crate::writes::Writes),
 }
 /// One durable limit hold; `room` is the operation's additional occupancy
@@ -2910,6 +2911,7 @@ pub enum Key {
     HistoryLanding { project: u32, landing: u64, number: u64 },
     HistoryLast { project: u32, number: u64, change: u64 },
     HandedPiece { task: u64, number: u64, index: u32 },
+    HistoryWall { project: u32, change: u64, wall_order: u64, number: u64 },
 }
 pub use jig_domain_contract::lifecycle::RestartStage;
 /// Volatile connection information, rebuilt from routing at every start (domain/forge/adoption-connection.md, 1).

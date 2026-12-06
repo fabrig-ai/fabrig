@@ -11,7 +11,7 @@ use crate::{
     tests::goldens::{self, Golden},
 };
 use jig_client::{Down, Readable, UnlinkedRequest, Up, contract as j};
-use skein_lib::{Duration, Wall};
+use skein_lib::{Duration, Token, Wall};
 use temper_client_domain::{self as d, pages::chat::document::Mode};
 
 const HOME: Option<(&[u8], Option<&[u8]>)> = Some((b"vsr", Some(b"main")));
@@ -74,6 +74,10 @@ fn opened(input: c::Input, copy: w::CopyAnswer, spans: [Option<w::CopyChangesSho
     let mut fixture = c::CopyFixture::new(c::CopyRead::Held(Box::new(copy)), HOME);
     fixture.base = base.map(Box::new);
     fixture.turn = turn.map(Box::new);
+    opened_fixture(input, fixture)
+}
+
+fn opened_fixture(input: c::Input, fixture: c::CopyFixture) -> CopyChat {
     let limits = c::chat_limits();
     let input = c::Input { copy: Some(fixture), ..input };
     let (root, watches) = c::root_watching(&input, &limits);
@@ -338,14 +342,190 @@ fn refused(words: &str) -> w::CopyChangesShown {
     w::CopyChangesShown::Refused(w::CopyChangesRefusal { words: words.as_bytes().into() })
 }
 
+fn pane_lines(drawn: &str, mode: Mode) -> Vec<&str> {
+    if mode == Mode::Split {
+        drawn.lines().filter_map(|line| line.split_once('│').map(|(_, pane)| pane.trim())).collect()
+    } else {
+        drawn.lines().map(str::trim).collect()
+    }
+}
+
+const LOADING: &str = "Loading the diff…";
+
 #[test]
-fn a_turn_without_an_answer_draws_only_its_heading() {
+fn a_diff_replaces_its_loading_row_without_moving_the_rows_above() {
+    for (mode, above, first) in [
+        (
+            Mode::Split,
+            ["", "The last turn                                    +37"],
+            "─ tests/integration/uring_faults.c · line 140 ",
+        ),
+        (Mode::Draft, ["● tests/integration/uring_faults.c   +37", ""], "─ src/io/store.c · line 22 "),
+    ] {
+        let mut chat = samples(); // Only its folded reads have answered; the fixture strips their diffs.
+        let reads = chat.act(Act::Mode { mode });
+        let before = view(&mut chat, WIDE);
+        assert!(before.tree().nodes().iter().any(|node| {
+            node.role == skein_ui::Role::Text
+                && node.styles.as_slice() == [look::HINT]
+                && f::text(before.tree(), node).as_ref() == LOADING.as_bytes()
+        }));
+        let drawn = shown(&frame(&before, WIDE));
+        let lines = pane_lines(&drawn, mode);
+        let row = lines.iter().position(|line| *line == LOADING).unwrap();
+        assert!(lines[..row].ends_with(&above), "{drawn}");
+
+        answer_changes(&mut chat, reads);
+        let answered = view(&mut chat, WIDE);
+        let after = shown(&frame(&answered, WIDE));
+        let after_lines = pane_lines(&after, mode);
+        assert_eq!(after_lines[..row], lines[..row]);
+        assert!(after_lines[row].starts_with(first), "{after}");
+        assert!(!after.contains("Loading the diff"), "{after}");
+        assert_eq!(answered.tick(), None);
+    }
+}
+
+#[test]
+fn a_diff_loading_before_any_answer_has_its_place_even_without_counts() {
+    for (mode, expected) in [
+        (Mode::Split, &["The last turn", LOADING][..]),
+        (Mode::Draft, &["Its copy of vsr · from main at 7c1e2a0", "", LOADING][..]),
+    ] {
+        let mut chat = opened(c::Input::empty(), held(), [None, None]);
+        chat.act(Act::Mode { mode });
+        let drawn = shown(&frame(&view(&mut chat, WIDE), WIDE));
+        let lines = pane_lines(&drawn, mode);
+        assert!(lines.windows(expected.len()).any(|rows| rows == expected), "{drawn}");
+    }
+}
+
+#[test]
+fn a_held_empty_span_or_refusal_keeps_its_words_while_the_diff_is_read() {
+    let copy = held();
+    let empty = w::CopyChangesShown::Changes(span(&copy, Box::default(), b""));
+    let refusal = "The read was refused.";
+    for (mode, index, since, empty_words) in [
+        (Mode::Split, 1, w::CopySince::Turn, "The last turn changed no file."),
+        (Mode::Draft, 0, w::CopySince::Base, "Nothing changed since main."),
+    ] {
+        for (answer, words) in [(empty.clone(), empty_words), (refused(refusal), refusal)] {
+            let mut spans = [None, None];
+            spans[index] = Some(answer);
+            let mut chat = opened(c::Input::empty(), copy.clone(), spans);
+            chat.act(Act::Mode { mode });
+            assert!(chat.root.pages().chat().unwrap().copy_diff_loading(since.clone()));
+            let view = view(&mut chat, WIDE);
+            let drawn = shown(&frame(&view, WIDE));
+            assert!(drawn.contains(words), "{drawn}");
+            assert!(!drawn.contains("Loading the diff"), "{drawn}");
+            assert_eq!(view.tick(), None);
+        }
+    }
+}
+
+fn at(millis: u64) -> Wall {
+    Wall::from_nanos(Duration::from_millis(millis).as_nanos())
+}
+
+fn advance(view: &mut View, chat: &CopyChat, millis: u64) -> String {
+    crate::build(view, &chat.tui, &chat.root, at(millis), &mut Queue::uncapped());
+    shown(&frame(view, WIDE))
+}
+
+#[test]
+fn a_loading_diff_ticks_at_each_second_from_when_first_drawn() {
+    let mut chat = samples();
+    chat.act(Act::Mode { mode: Mode::Split });
+    chat.tui.step(Told::Size { columns: WIDE.columns });
+    let mut view = super::super::chat::view();
+    for (now, label, tick) in [
+        (250, LOADING, 1_250),
+        (1_249, LOADING, 1_250),
+        (1_250, "Loading the diff · 1 s", 2_250),
+        (7_450, "Loading the diff · 7 s", 8_250),
+        (61_250, "Loading the diff · 1 min", 62_250),
+    ] {
+        let drawn = advance(&mut view, &chat, now);
+        assert!(pane_lines(&drawn, Mode::Split).contains(&label), "{drawn}");
+        assert_eq!(view.tick(), Some(at(tick)));
+    }
+}
+
+#[test]
+fn loading_times_belong_to_each_span_and_folding_resets_them() {
+    let mut chat = samples();
+    chat.act(Act::Mode { mode: Mode::Split });
+    let mut view = view(&mut chat, WIDE);
+    chat.act(Act::Mode { mode: Mode::Draft });
+    assert!(advance(&mut view, &chat, 4_000).contains(LOADING));
+    assert_eq!(view.tick(), Some(at(5_000)));
+    // Return to half while both reads are still pending.
+    chat.act(Act::Mode { mode: Mode::Split });
+    assert!(advance(&mut view, &chat, 5_000).contains("Loading the diff · 5 s"));
+    chat.act(Act::Mode { mode: Mode::Chat });
+    assert!(!advance(&mut view, &chat, 6_000).contains("Loading the diff"));
+    assert_eq!(view.tick(), None);
+    chat.act(Act::Mode { mode: Mode::Split });
+    assert!(advance(&mut view, &chat, 8_000).contains(LOADING));
+    assert_eq!(view.tick(), Some(at(9_000)));
+}
+
+#[test]
+fn a_folded_turn_summary_reads_no_diff_until_ctrl_o() {
+    let copy = held();
+    let mut fixture = c::CopyFixture::new(c::CopyRead::Waiting, HOME);
+    fixture.base = Some(Box::new(w::CopyChangesShown::Changes(base(&copy))));
+    fixture.turn = Some(Box::new(w::CopyChangesShown::Changes(turn(&copy))));
+    let end = j::Activity::RunEnded {
+        attempt: c::ATTEMPT,
+        end: j::RunEnd::Finished,
+        spent: 0,
+        bound: None,
+        cut: List::with_capacity(0),
+    };
+    let input = c::Input { rows: Box::new([c::line(1, end)]), ..c::Input::empty() };
+    let mut chat = opened_fixture(input, fixture);
+    let reads = deliver_copy(&mut chat, &copy);
+    let folded: Vec<_> = reads.into_boxed().into_iter().filter_map(changes_read).collect();
+    let asked: Vec<_> = folded.iter().map(|(_, read)| (read.since.clone(), read.diff)).collect();
+    assert_eq!(asked, [(w::CopySince::Base, false), (w::CopySince::Turn, false)]);
+    for (read, request) in folded {
+        let shown = chat.changes.as_ref().unwrap().span(request.since.clone()).unwrap();
+        chat.up(c::copy_changes_up(read, &request, shown));
+    }
+    let view = view(&mut chat, WIDE);
+    let drawn = shown(&frame(&view, WIDE));
+    assert!(drawn.contains("± Changed 1 file: uring_faults.c +37"), "{drawn}");
+    assert_eq!(view.pane_mode(), Some(Mode::Chat));
+    let Some(Event::Act { act }) = pane_key(&view) else { panic!("Ctrl-o opens the pane") };
+    let reads: Vec<_> = chat
+        .act(act)
+        .into_boxed()
+        .into_iter()
+        .filter_map(changes_read)
+        .map(|(_, read)| (read.since, read.diff))
+        .collect();
+    assert_eq!(reads, [(w::CopySince::Base, true), (w::CopySince::Turn, true)]);
+}
+
+#[test]
+fn a_turn_read_ending_without_an_answer_leaves_only_its_heading() {
     for (working, title) in [(false, "The last turn"), (true, "This turn, so far")] {
         let copy = held();
         let spans = [Some(w::CopyChangesShown::Changes(base(&copy))), None];
         let mut chat = opened(c::Input { working, ..c::Input::empty() }, copy, spans);
-        let drawn = shown(&painted(&mut chat, Mode::Split, WIDE));
-        let pane: Vec<_> = drawn.lines().filter_map(|line| line.split_once('│').map(|(_, pane)| pane.trim())).collect();
+        let reads = chat.act(Act::Mode { mode: Mode::Split });
+        let (read, _) = reads
+            .into_boxed()
+            .into_iter()
+            .filter_map(changes_read)
+            .find(|(_, read)| read.since == w::CopySince::Turn)
+            .unwrap();
+        let result = jig_client::Readout::Jig(j::ReadResult::None(j::ReadNone::Gone));
+        chat.up(Up::ReadDone { read, result });
+        let drawn = shown(&frame(&view(&mut chat, WIDE), WIDE));
+        let pane = pane_lines(&drawn, Mode::Split);
         assert!(pane.windows(2).any(|lines| lines == ["", title]), "{drawn}");
         let title_row = pane.iter().position(|line| *line == title).unwrap();
         assert!(pane.iter().skip(title_row + 1).all(|line| line.is_empty()), "{drawn}");
@@ -468,19 +648,7 @@ fn a_new_head_has_the_newer_base_answer() {
     let mut copy = held();
     copy.head = [2; 32];
     let newer = w::CopyChangesShown::Changes(span(&copy, Box::new([counted(b"src/replacement.c", 2, 0)]), b""));
-    let requests = c::chat_event_under(
-        &mut chat.root,
-        d::Event::Client {
-            event: jig_client::Event::Up {
-                up: Up::FamilyDelivered {
-                    watch: chat.watch,
-                    record: super::family(w::Record::encode(&copy, &w::CEILINGS).unwrap()),
-                    digest: [0; 32],
-                },
-            },
-        },
-        &chat.limits,
-    );
+    let requests = deliver_copy(&mut chat, &copy);
     chat.changes.as_mut().unwrap().base = Some(Box::new(newer));
     answer_changes(&mut chat, requests);
     let drawn = shown(&painted(&mut chat, Mode::Split, WIDE));
@@ -488,13 +656,38 @@ fn a_new_head_has_the_newer_base_answer() {
     assert!(!drawn.contains("src/io/store.c"), "{drawn}");
 }
 
+fn deliver_copy(chat: &mut CopyChat, copy: &w::CopyAnswer) -> Queue<d::Request> {
+    c::chat_event_under(
+        &mut chat.root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: Up::FamilyDelivered {
+                    watch: chat.watch,
+                    record: super::family(w::Record::encode(copy, &w::CEILINGS).unwrap()),
+                    digest: [0; 32],
+                },
+            },
+        },
+        &chat.limits,
+    )
+}
+
+fn changes_read(request: d::Request) -> Option<(Token, w::CopyChangesRead)> {
+    if let d::Request::Unlinked {
+        request: UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Family { record, .. } } },
+    } = request
+        && let Some(w::Reading { read: w::Read::CopyChanges(request) }) =
+            wire::decode_reading(&record.bytes, &w::CEILINGS)
+    {
+        Some((read, request))
+    } else {
+        None
+    }
+}
+
 fn answer_changes(chat: &mut CopyChat, mut requests: Queue<d::Request>) {
     while let Some(request) = requests.pop() {
-        if let d::Request::Unlinked {
-            request: UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Family { record, .. } } },
-        } = request
-            && let Some(w::Reading { read: w::Read::CopyChanges(request) }) =
-                wire::decode_reading(&record.bytes, &w::CEILINGS)
+        if let Some((read, request)) = changes_read(request)
             && let Some(shown) = chat.changes.as_ref().and_then(|fixture| fixture.span(request.since.clone()))
         {
             chat.up(c::copy_changes_up(read, &request, shown));

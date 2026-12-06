@@ -588,6 +588,11 @@ pub enum ForgeRead {
     },
     WaysBatch(Box<WaysBatchRead>),
     History(forge::history::Query),
+    RedHistory {
+        project: u32,
+        task: u64,
+        cursor: Option<forge::findings::RedCursor>,
+    },
     Finding {
         project: u32,
         number: u32,
@@ -693,6 +698,7 @@ pub enum ForgeReadAnswer {
     Ways(Box<WorkWays>),
     WaysBatch(Box<WaysBatchAnswer>),
     History(forge::history::Reply),
+    RedHistory(Result<forge::findings::RedHistory, forge::findings::RedHistoryRefusal>),
     /// Keep finding detail out of every journal delivery slot's inline size.
     Finding(Option<Box<forge::FindingAnswer>>),
     View(Box<temper_engine_domain_ways::View>),

@@ -26,6 +26,7 @@ mod members;
 mod milestones;
 mod parts;
 mod paste;
+mod piece;
 mod project_pages;
 mod rail;
 mod ready_adoption;
@@ -715,7 +716,7 @@ fn a_named_place_waits_and_resolves_against_me() {
     use crate::{Event, Request};
     let goals = Address::Goals { project: 7, filter: crate::GoalsFilter::All };
     let home = Address::Home { project: 7 };
-    let work = Address::Work { project: 7 };
+    let work = Address::WorkOverview { project: 7 };
     for (path, name, address, canonical) in [
         (b"/Fabrig/goals".as_slice(), b"fabrig".as_slice(), &goals, b"/fabrig/goals".as_slice()),
         (b"/nobody", b"fabrig", &home, b"/fabrig"),

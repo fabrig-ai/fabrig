@@ -378,6 +378,10 @@ fn switching_to_landed_ends_verifying_and_red_changes_and_later_posts_from_the_l
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one switch checks the same verdict through restore, release and the next run"
+)]
 fn switching_a_red_landing_files_its_verdict_once_and_holds_the_next_runs_ids() {
     let mut world = tier_runs::findings_world();
     world.adopt();
@@ -456,6 +460,7 @@ fn switching_a_red_landing_files_its_verdict_once_and_holds_the_next_runs_ids() 
             moved: None,
             strength: forge_top::BlameStrength::Owned,
             landings: Box::new([forge_top::BlamedLanding {
+                members: Box::new([forge_top::BlamedMember { change: number, piece: Some(milestone) }]),
                 commit,
                 goals: Box::new([forge_top::BlamedGoal {
                     goal: goal.task,

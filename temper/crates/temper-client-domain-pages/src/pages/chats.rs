@@ -25,6 +25,37 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 /// Ask temper's stock template (temper/docs/design/protocol/configuration/stock.md).
 pub const ASKING_TEMPLATE: u32 = 5;
 
+fn project_name(me: &Me, project: u32) -> Option<&[u8]> {
+    for row in &me.projects {
+        if row.project == project {
+            return Some(row.name.bytes());
+        }
+    }
+    None
+}
+
+/// The starters on Ask temper (temper/docs/design/client/pages/ask-temper.md, 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Question {
+    Explain,
+    Configure,
+}
+
+impl Question {
+    /// The person's first message, used in the hint as well as the request.
+    #[must_use]
+    pub fn message(self, project: &[u8]) -> Box<[u8]> {
+        match self {
+            Self::Explain => b"Briefly, how does temper work, from my ask to main?".as_slice().into(),
+            Self::Configure => skein_lib::bytes::concat(&[
+                b"What can I configure through you, and what is set in ",
+                project,
+                b"'s .temper/ files instead?",
+            ]),
+        }
+    }
+}
+
 #[derive(Debug)]
 #[expect(clippy::partial_pub_fields, reason = "the configured query is private watch bookkeeping")]
 #[expect(
@@ -302,8 +333,8 @@ impl Chats {
     pub(crate) fn ask_chat(
         &mut self,
         me: Option<&Me>,
-        project: Option<u32>,
-        how: bool,
+        project: u32,
+        question: Option<Question>,
         choice: &super::choice::Draft,
         accounts: Option<&c::Accounts>,
         serial: &mut u64,
@@ -313,12 +344,16 @@ impl Chats {
             return;
         }
         let Some(me) = me else { return };
-        let words = if how { super::chat::document::HOW_TEMPER_WORKS.into() } else { self.words.clone() };
-        let beyond = if how { 0 } else { self.beyond };
+        let (words, beyond) = match question {
+            Some(question) => {
+                let Some(name) = project_name(me, project) else { return };
+                (question.message(name), 0)
+            }
+            None => (self.words.clone(), self.beyond),
+        };
         if super::composer::over(&words, beyond, me.words_bytes) > 0 {
             return;
         }
-        let Some(project) = project else { return };
         if words.is_empty() || !choice.valid(me) || jig_client::shapes::template(me, project, ASKING_TEMPLATE).is_none()
         {
             return;
@@ -336,7 +371,7 @@ impl Chats {
                 *serial = serial.checked_add(1).expect("page keys fit");
                 let key = Key { asker: Owner::Pages.asker(), number: *serial };
                 self.start = Some(key);
-                self.keep_words = how;
+                self.keep_words = question.is_some();
                 self.refusal = None;
                 self.outcome = None;
                 out.push(Request::Client(jig_client::Event::Send {

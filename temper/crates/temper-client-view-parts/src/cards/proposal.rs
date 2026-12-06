@@ -37,6 +37,7 @@ fn batch(page: &c::ReadValue) -> Option<&skein_lib::List<c::ProposedTask>> {
         | c::ReadValue::Result(_)
         | c::ReadValue::EndedPage(_)
         | c::ReadValue::History(_)
+        | c::ReadValue::Timeline(_)
         | c::ReadValue::Turn(_)
         | c::ReadValue::Activity(_)
         | c::ReadValue::Inbox(_)
@@ -98,6 +99,7 @@ fn why(b: &mut Builder, page: &c::ReadValue) {
         | c::ReadValue::Result(_)
         | c::ReadValue::EndedPage(_)
         | c::ReadValue::History(_)
+        | c::ReadValue::Timeline(_)
         | c::ReadValue::Turn(_)
         | c::ReadValue::Activity(_)
         | c::ReadValue::Inbox(_)
@@ -166,6 +168,7 @@ pub(super) fn facts(
         | c::ReadValue::Result(_)
         | c::ReadValue::EndedPage(_)
         | c::ReadValue::History(_)
+        | c::ReadValue::Timeline(_)
         | c::ReadValue::Turn(_)
         | c::ReadValue::Activity(_)
         | c::ReadValue::Inbox(_)
@@ -291,6 +294,11 @@ pub fn dependency_line(task: &c::Chip, dependency: u64, chip: Option<&c::Chip>, 
     )
 }
 fn held_name(chip: Option<&c::Chip>, number: u64, words: &Words) -> Box<[u8]> {
+    if let Some(chip) = chip
+        && let Some(name) = &chip.name
+    {
+        return crate::common::chat::cut_title(name.bytes(), 40, false);
+    }
     if let Some(chip) = chip
         && !chip.title.bytes().is_empty()
     {

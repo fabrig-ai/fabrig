@@ -221,6 +221,22 @@ fn save_history(domain: &mut Domain, mut row: History, llm: Option<Box<crate::De
     let task = task_mut(domain, row.task).expect("history task live");
     task.record.revision = task.record.revision.checked_add(1).expect("revision preflighted");
     row.revision = task.record.revision;
+    let timeline = match row.change {
+        Change::Amended => Some(crate::timeline::TimelineKind::Amended { actor: row.by }),
+        Change::Released => Some(crate::timeline::TimelineKind::Released { actor: row.by }),
+        Change::Cancelled
+        | Change::Moved
+        | Change::Proposed
+        | Change::ProposalPassed
+        | Change::ProposalAccepted
+        | Change::ProposalRejected
+        | Change::ProposalWithdrawn
+        | Change::Concluded
+        | Change::Made => None,
+    };
+    if let Some(kind) = timeline {
+        crate::timeline::own(&mut task.record, row.at, kind, out);
+    }
     crate::activity::append(
         &mut task.record,
         row.at,

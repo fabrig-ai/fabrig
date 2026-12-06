@@ -59,6 +59,9 @@ impl Census {
                 | tasks::Key::PersonProposal(_)
                 | tasks::Key::History { .. }
                 | tasks::Key::Attempt { .. }
+                | tasks::Key::Timeline { .. }
+                | tasks::Key::TimelineIndex { .. }
+                | tasks::Key::TimelineSeal(_)
                 | tasks::Key::Hold { .. }
                 | tasks::Key::Update { .. }
                 | tasks::Key::EndedByParty { .. }

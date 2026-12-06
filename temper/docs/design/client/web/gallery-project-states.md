@@ -64,7 +64,7 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `home-begin-with-needs` | hand-made Home deliveries: To begin showing, with one question and one chat delivered and neither drawn: no Needs you and no Chats under the card |
 | `home-begin-settings-left` | hand-made Home deliveries: a way of working accepted, the repository alone left; its act stays in How work runs; its Ask temper chat delivered and not drawn: no Chats under the card |
 | `night-home` | `home-begin-ask-left` with the night switch pressed: the night look, the switch a sun (the look request `night-mode`'s page 01) |
-| `night-ask` | `ask-first-run` with the night switch pressed: Ask temper as "Start" opens it on the first run's project, template 5 listed, at night (its page 02) |
+| `night-ask` | `ask-first-run` at night: the opening line and two question cards with the night icon colours and no shadow |
 | `night-chat-split` | `ask-chat-document-split` at night: Ask temper beside its document |
 | `goals-solo` | hand-made Goals deliveries: a small project's rows, one in each state, the mock's words where the client holds its facts |
 | `goals-reference` | hand-made Goals deliveries: the reference's rows, a goal of a hundred tasks among them, and its ways in the lede |
@@ -78,23 +78,11 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `home-morning-card` | hand-made Home deliveries: three needs in the line form, the first as its card with its choices, the others as lines |
 | `home-answered` | `home-morning-card` with the first answered: its line, its toast, the next as the card |
 | `home-one-need` | one need: no lines and no "Answer in a row"; on a phone, "Answer" |
-| `ask` | the solo world's Ask temper page before its first words: its heading, the form "Ask temper" and its empty text area |
-| `ask-first-run` | the same page in the first run's world at its step 7, template 5 listed, To begin unfinished, its way of working left: the rail's Home, Ask temper, the hairline and How work runs alone, the phone's three tabs; the lede "How a change is produced and lands in PROJECT." and the ways, Agents review run and shown: the head, its line, and at the lede's right "Keep it" and the drop-down "Agents review"; its path, the foot's legend and "How does temper work?" alone; the last line; Send disabled while the words are empty |
-| `ask-ways-menu` | `ask-first-run` with the drop-down open, its menu "Stock ways": "You approve", "Agents review" ticked with "current" at its right, "Draft first" |
-| `ask-ways-approve` | `ask-first-run` with "You approve" chosen from the drop-down: its line, its path with "you approve" and no review, "Use this" and the drop-down "You approve" at the lede's right, no "Back" |
-| `ask-ways-approve-menu` | `ask-ways-approve` with the drop-down open: "You approve" ticked, "Agents review" with "current" at its right, "Draft first" |
-| `ask-ways-draft` | hand-made `ways` delivery over a repository with CI and tiers on goal branches and on main, "Draft first" chosen: its two landings, the goal branch's bar dimmer, "verify" before main |
-| `ask-ways-card` | `ask-first-run` with the review's stop pressed: its card under the path, its caret at the stop, its model, what it can do and what it is asked to |
-| `ask-ways-card-person` | `ask-ways-approve` with "you approve" pressed: a person's card, the role and what they decide |
-| `ask-ways-yours` | hand-made `ways` delivery whose project runs no stock way, with the project's words: their `lede` as the head's line, the drop-down "PROJECT's own" alone at the lede's right, its path, "How does temper work?" alone in the foot |
-| `ask-ways-yours-bare` | `ask-ways-yours` with no project words: the line "PROJECT runs settings of its own." |
-| `ask-ways-yours-menu` | `ask-ways-yours` with the drop-down open: "PROJECT's own" ticked with "current" at its right, then the three ways |
-| `ask-ways-refused` | `ask-ways-approve` with "Use this" refused for too few approvers: the forge, the role, how many it asks and how many can, under the foot |
-| `ask-ways-member` | a member's page: the line and the path, the drop-down alone at the lede's right, "How does temper work?" alone in the foot |
-| `ask-ways-kept` | after "Keep it": its toast naming the revision, Agents review shown with the drop-down "Agents review" alone at the lede's right, To begin's first step done |
-| `ask-typing` | words entered; Send enabled; the rail and tabs as `ask-first-run`'s |
-| `ask-sending` | the Ask temper start out; Send and "How does temper work?" disabled, words kept; the rail and tabs as `ask-first-run`'s |
-| `ask-refused` | the start refused; jig's words below the composer, the words kept; the rail and tabs as `ask-first-run`'s |
+| `ask` | the solo world’s Ask temper page before its first words: the project-named opening line and two question cards above the form "Ask temper" and its empty text area |
+| `ask-first-run` | the same page in the first run's world at step 7, template 5 listed, To begin unfinished: the rail's Home, Ask temper, hairline and How work runs, and the phone's three tabs; the centred line "Ask how temper works, or tell it how to set itself up for PROJECT." and two question cards, "How does temper work?" and "What can I configure here?"; the cards are enabled while Send is disabled with the composer empty |
+| `ask-typing` | words entered; Send and both question cards enabled; the rail and tabs as `ask-first-run`'s |
+| `ask-sending` | the Ask temper start out; Send and both question cards disabled, words kept; the rail and tabs as `ask-first-run`'s |
+| `ask-refused` | the start refused; jig's words below the composer, the words kept, both question cards enabled; the rail and tabs as `ask-first-run`'s |
 | `ask-chat` | the solo world’s T10 as an Ask temper chat, conversation and proposal in its layout, its path through Ask temper |
 | `ask-chat-proposal` | `ask-chat` with a pending proposal of settings: its title, lines, items and "Accept" |
 | `ask-chat-proposal-deployment` | that proposal of the deployment's settings: "How temper will run your projects" and "Accept" |

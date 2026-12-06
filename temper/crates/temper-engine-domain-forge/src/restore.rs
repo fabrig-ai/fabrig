@@ -777,6 +777,7 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
         | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
         | Stored::HistoryLast(_)
+        | Stored::HistoryWall(_)
         | Stored::WaitingFile(_)
         | Stored::WaitingPiece { .. }
         | Stored::HandedFile(_)

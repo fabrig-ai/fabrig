@@ -31,6 +31,7 @@ fn event(what: What) -> Event {
         operation: 17,
         attempt: 2,
         what,
+        destination: None,
     }
 }
 fn kinds() -> Box<[What]> {
@@ -85,6 +86,7 @@ fn kinds() -> Box<[What]> {
     ])
 }
 #[test]
+#[expect(clippy::too_many_lines, reason = "checks kinds and the complete set of indexed history rows")]
 fn history_records_round_trip_every_kind_and_interval() {
     for what in kinds() {
         check(Stored::HistoryEvent(event(what)));
@@ -175,10 +177,17 @@ fn history_records_round_trip_every_kind_and_interval() {
         removing: false,
     }));
     for landing in [None, Some(29)] {
-        check(Stored::HistoryChange(ChangeIndex { project: 3, change: 9, number: 7, landing }));
+        check(Stored::HistoryChange(ChangeIndex {
+            project: 3,
+            change: 9,
+            number: 7,
+            landing,
+            at: Some(Wall::from_nanos(31)),
+        }));
     }
     check(Stored::HistoryLanding(LandingIndex { project: 3, landing: 29, number: 7, change: 9 }));
     check(Stored::HistoryLast(Last { project: 3, number: 7, change: 9, at: Wall::from_nanos(31) }));
+    check(Stored::HistoryWall(WallIndex { project: 3, change: 9, number: 7, at: Wall::from_nanos(31) }));
     check_change_history_rows();
     assert_eq!(v25::CEILINGS.history_project_marks, MARKS);
     assert_eq!(v25::CEILINGS.history_hold_reason, REASON_BYTES);
@@ -186,6 +195,14 @@ fn history_records_round_trip_every_kind_and_interval() {
         crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap().limits().history_formed_members,
         fixtures::LIMITS.landing_members
     );
+}
+
+#[test]
+fn history_destination_round_trips_classification_and_absence() {
+    for landing_branch in [None, Some(false), Some(true)] {
+        let destination = Some(Destination { branch: b"work/5".as_slice().into(), landing_branch });
+        check(Stored::HistoryEvent(Event { destination, ..event(What::Landed) }));
+    }
 }
 
 #[test]

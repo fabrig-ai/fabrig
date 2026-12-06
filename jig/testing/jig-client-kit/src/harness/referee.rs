@@ -459,6 +459,7 @@ impl Checks {
             | ReadValue::Words(_)
             | ReadValue::Question(_)
             | ReadValue::Result(_)
+            | ReadValue::Timeline(_)
             | ReadValue::History(_)
             | ReadValue::Activity(_)
             | ReadValue::Turn(_)

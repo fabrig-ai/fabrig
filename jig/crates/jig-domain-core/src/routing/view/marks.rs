@@ -147,7 +147,9 @@ fn touch_task_views(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) {
         };
         if touched {
             core.watches.mark_subject(binding.subject);
-        } else if crate::reads::parts::goal::changed(core, &binding.goal_inputs, row) {
+        } else if crate::reads::parts::origin::changed(&binding.work_origins, row)
+            || crate::reads::parts::goal::changed(core, &binding.goal_inputs, row)
+        {
             core.watches.mark_watch(name.token());
         }
     }

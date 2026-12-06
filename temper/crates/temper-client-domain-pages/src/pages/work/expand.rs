@@ -38,23 +38,25 @@ pub struct DirectTasks {
     clocks: Map<u64, Wall>,
 }
 
+pub(super) fn parts_query(project: u32, task: u64) -> c::TaskQuery {
+    c::TaskQuery {
+        project: Some(project),
+        requester: None,
+        root: None,
+        parent: Some(task),
+        label: None,
+        phase: None,
+        executor: None,
+        tracked: None,
+        work_roots: false,
+        order: c::QueryOrder::Number,
+        parts: List::from_boxed(Box::new([parts::asks(temper_client_protocol_wire::CHANGE_PART)])),
+    }
+}
+
 impl DirectTasks {
     fn open(project: u32, task: u64, window: u32, next: &mut u64, out: &mut Queue<Request>) -> Self {
-        let mut asks = List::with_capacity(1);
-        asks.push(parts::asks(temper_client_protocol_wire::CHANGE_PART)).expect("one part");
-        let query = c::TaskQuery {
-            project: Some(project),
-            requester: None,
-            root: None,
-            parent: Some(task),
-            label: None,
-            phase: None,
-            executor: None,
-            tracked: None,
-            work_roots: false,
-            order: c::QueryOrder::Number,
-            parts: asks,
-        };
+        let query = parts_query(project, task);
         let mut goal = Self {
             task,
             live: handle(next),
@@ -170,7 +172,7 @@ impl DirectTasks {
             let Some(state) = direct_task_state(row.chip) else { continue };
             rows.push(DirectTask {
                 task: *task,
-                title: copy_of(row.chip.title.bytes()),
+                title: copy_of(crate::pages::chat::display_title(row.chip)),
                 recipe: match row.task_line {
                     Some(line) => recipe(line),
                     None => None,
@@ -249,7 +251,7 @@ pub(in crate::pages) fn toggle(
 }
 
 fn visible_project(pages: &Pages) -> Option<u32> {
-    if let Address::Work { project } = pages.address {
+    if let Address::WorkOverview { project } = pages.address {
         return Some(project);
     }
     if let Address::Home { project } = pages.address {

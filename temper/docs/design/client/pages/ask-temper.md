@@ -8,8 +8,8 @@
   the person's newest Ask temper chat open in the project, as `Chats`
   reads them, or else `Ask { project }` (1). Home's steps offer no route
   of their own to it (`home-to-begin.md`, 1). The chat starts with the person's own words, typed,
-  or the opening's "How does temper work?" pressed, its fixed words sent
-  as theirs (the look request `ask-opening`, 2026-11-12); temper never
+  or one of the opening's two questions pressed, its words sent as theirs
+  (the look request `ask-opening`, the user, 2026-12-06); temper never
   starts it with words of its own. Neither Settings nor the Chats page makes the offer.
 - **Ask temper's page** (the mock's `chat.html?id=new&configure=1`, in
   the project's frame, out of Settings as the look request
@@ -31,66 +31,43 @@
     provider's account beside another's model; with no usable account the
     composer says what `accounts-words.md`, 1 says then, and there is no picker.
   - *The conversation,* a region named "Conversation", its opening a
-    page as `Home` is, starting 28 pixels from the conversation's top,
-    with no kicker and no heading, so that the ways have the room (the
-    look request `ask-temper-ways`, the user, 2026-11-08). Every path,
-    mark, way's word and card in it comes from the project's `ways` read
-    (`../forge/records.md`, 13), none written by hand; a way's words are
-    the read's. Until the read answers, the ways' region holds nothing; if
-    its watch ends, it says, muted, "The ways can't be read now.". It shows
-    the project's own path, with no preset menu or act. In this order:
-    - *the lede,* in ink, "How a change is produced and lands in PROJECT.",
-      PROJECT the project's name;
-    - *the ways,* a region named "How work runs", 18 pixels under the
-      lede, holding the head, the path and the last line;
-    - *the head:* “PROJECT runs settings of its own.”, the line in
-      ink-2. A long project name wraps the lede under itself.
-    - *its path,* a group named "How work runs": temper's drawing
-      (`chat/conversation.md`, 3), named "The way a change goes", its
-      fallback a stop a line; while a stop is open, its card (below); then
-      its foot, the legend at its left, a line named "An agent, an agent
-      when needed, a person, code; no merge tool above the dotted line",
-      small, faint and in mono, "agent", "when needed", "person", "code"
-      and "no merge tool above", each after its mark, and "How does temper
-      work?" alone at its right, so that the foot is the same height in
-      every state;
-    - *"How does temper work?",* in the foot, at the legend's right,
-      a button in the foot's outlined look
-      (`.temper-ways-acts > button`), its hint "Sends: Briefly, how does
-      temper work, from my ask to main? And how do these three differ?".
-      Pressed, it starts the chat as "Send" does (below), its first message
-      those fixed words, "Briefly, how does temper work, from my ask to
-      main? And how do these three differ?", the person's own message,
-      shown in the chat as any other; the composer's words are neither
-      sent nor changed. It is disabled while "Send" can't start a chat
-      (no template 5, or a start out), and goes with the opening once the
-      chat opens (the look request `ask-opening`, 2026-11-12).
-    - *the last line,* under a rule, "✦", in ink, then "Change anything by
-      asking temper below.", in ink-2.
-    - *a stop's card:* a stop pressed, in the drawing or as its line in
-      the fallback, opens its card under the path, the drawing's caret
-      at the stop (`chat/conversation.md`, 3); pressed again it closes, another stop moves
-      it. The open stop is the page's state, in no address. It
-      is the stop's `card` from the read, framed as the tabs are: a
-      level-3 heading, the stop's words with a capital ("Review"), its
-      `who` beside it in grey ("an agent · holds a change until it
-      approves"), and, where the stop opens a charter, a gate or a rule,
-      a link "Open NAME ›" at its right, NAME the card's `name` ("the
-      reviewer"), to what it opens: a charter's role,
-      `Role { project, charter }`, a gate's its reviews' charter's role,
-      the gate's `charter`, and a rule's page, `Rule { project, kind,
-      number }` (`settings.md`, 1, *A role's or a rule's page*); then its `facts`, each label
-      small, faint and in mono over against its value ("Model", "Can",
-      "Asked to"; a person's role and what they decide; code's checks,
-      the queue or the turn). A bar opens no card.
+    line and two questions, centred in the column as New chat's opening
+    is, with no kicker and no heading. It reads nothing of the project's
+    ways: a project's ways are files of its `.temper/`, which How work
+    runs draws (`settings-workflow.md`, 1), and this page is where temper
+    explains and configures itself (the look request `ask-opening`, the
+    user, 2026-12-06). In this order:
+    - *the line,* centred, 15 pixels, in ink-2: "Ask how temper works, or
+      tell it how to set itself up for PROJECT.", PROJECT the project's
+      name. A long name wraps it, still centred.
+    - *the questions,* a list named "Suggested questions" under the line:
+      two cards side by side, at most 600 pixels together, each a button
+      in the look of Home's tiles (`home.md`, 1, *Its tiles*): an
+      18-pixel icon on a 32-pixel square in the request's blue or teal,
+      after the way tags of places 1 and 3 (`work.md`, 1), the question
+      at 500 in ink, and a muted line under it. A card's hint is
+      "Sends: " and the words it sends:
+      - "How does temper work?": a question mark on the blue; its line
+        "Its path from your ask to main, briefly."; it sends "Briefly,
+        how does temper work, from my ask to main?".
+      - "What can I configure here?": sliders on the teal; its line "What
+        temper changes for you, and what lives in .temper/."; it sends
+        "What can I configure through you, and what is set in PROJECT's
+        .temper/ files instead?", PROJECT the project's name.
 
-    On a phone the lede takes the width and the
-    path runs down the page (`chat/conversation.md`, 3); the card has no
-    caret and its facts stack, each label over its value. At 1366 by 745
-    the opening fits the conversation with no scrolling. The terminal
-    prints the line, the path one stop a line, the open card, the legend,
-    "How does temper work?" and the last line. The opening goes after a
-    first message, as the chat it starts opens in its place.
+      Pressed, a question starts the chat as "Send" does (below), its
+      words the first message, the person's own, shown in the chat as any
+      other; the composer's words are neither sent nor changed. Both are
+      disabled while "Send" can't start a chat (no template 5, or a start
+      out), their words faint and with no hover. Hovered, a card's ground
+      is the hover's, as a Home tile's is. At night the squares take the
+      way tags' night colours of places 1 and 3, and the cards no shadow.
+
+    On a phone, under 760 pixels, the cards stack, one a row, the
+    column's width. The terminal prints the line, then the two questions
+    as New chat's suggested requests print there, each pressed as a
+    button. The opening goes after a first message, as the chat it starts
+    opens in its place.
   - *The composer,* a form named "Ask temper", at the
     foot, focused as the page opens: its text area "Ask temper, or tell it
     how you work", that its placeholder too, its text 14
@@ -117,9 +94,8 @@
   shifted by half a scrollbar where the platform's scrollbars take room. On
   a phone
   neither keeps a gutter and both stand 16 pixels in, the conversation
-  scrolling with no scrollbar drawn, the opening 20 pixels from the top.
-  At 1366 by 680 the opening, with no stop's card open, and the composer
-  show with no scrolling.
+  scrolling with no scrollbar drawn. At 1366 by 680 the opening and the
+  composer show with no scrolling.
 
   "Send" starts the chat, its words the first message: one act, one
   request (`../root.md`, 1.6), from template 5 (`../../protocol/configuration/stock.md`),
@@ -129,10 +105,10 @@
   do the rail and the tab bar offer it (`../view-navigation.md`, 1). While it is out, "Send" is
   disabled and the words stay; made, the chat's page opens: it is a chat
   like any other there; refused, jig's words stay under the composer, the
-  words kept. "How does temper work?" is the same act with its fixed
-  words in place of the composer's: one request, the same template,
-  model and refusal, its refusal under the composer, the composer's own
-  words left as they were. The chat names no repository.
+  words kept. A question pressed is the same act with its words in
+  place of the composer's: one request, the same template, model and
+  refusal, its refusal under the composer, the composer's own words left
+  as they were. The chat names no repository.
   On How work runs, Change prefills this composer with the way's name
   and a request, leaving the send to the person (`settings-workflow.md`, 1).
 - **temper's own way,** the stock page `how-temper-builds-temper`
@@ -157,35 +133,15 @@
 
 ## 2. Open questions
 
-- **Ask temper's ways after landing** (1, *Ask temper's page*; `settings.md`, 2;
-  `chat/conversation.md`, 3): temper/ui compares the look request `ask-temper-ways` with main
-  at 1440, 1000 and 420 px (`../web/look-requests.md`, 4): the project's
-  path, a stop's card open on an agent, a person and code, at night, and
-  the terminal's print. With them, the repairs of its first render check: the path's marks and labels with no outline
-  (`../web/look.md`), the path at 1000 px 658 by 127.94, the open card
-  14 px under it at every width, the gallery's print at 420 down the page
-  (`../web/gallery.md`, 1), the reviewer's "Asked to" whole and CI's checks;
-  then `look-round-25`'s: the open card at 1000 px and on a phone, four
-  tabs two by two at 760 px and under, a stop made only when needed
-  outlined with its small words over it, the agent's star and its rises
-  in ink, each rise's fade, CI's card naming the workflows, and How work
-  runs drawing the same path, with Roles under it (`settings.md`, 2); and a walk
-  from each card's "Open NAME ›" to its role's or rule's page
-  (`settings.md`, 1, *A role's or a rule's page*), which no request draws and no gallery
-  state prints. Owner: temper/ui. Default: each difference a finding
-  filed back under the request's trailer.
-- **Ask temper's head after landing** (1, *Ask temper's page*): check
-  that the project path and its stop cards fit the column and the phone
-  layout without the retired menu. Default: the current project path.
-
-- **A way of the project's own, its words** (1, *Ask temper's page*,
-  *the head*): Ask temper's charter already asks for project words with
-  a proposal that leaves the project on, or moves it to, a way of its own
-  (stock `ask.txt`); the request's recorded proposal carried the landing
-  rule alone, so the line falls back to "PROJECT runs settings of its
-  own.". Whether its proposals carry them is the agent's, not the page's.
-  Owner: temper/ui, in the small chat's trial below. Default: the
-  fallback line.
+- **Ask temper's opening after landing** (1, *Ask temper's page*): no
+  journey prints the opening and the request's page is hand-made, so no
+  render check compares it (`../web/look-requests.md`, 4). temper/ui reads
+  the landed opening beside the request's page, on the forge's
+  `docs/look/ask-opening`, at 1440, 1000 and 420 px: the two cards side by
+  side and stacked, one hovered and both disabled, at night, a long
+  project name, and the terminal's print; and tries each question on a
+  real Ask temper chat. Owner: temper/ui. Default: each difference a
+  finding filed back under the request's trailer.
 - **Ask temper after landing** (`README.md`, `../view-navigation.md`, 1): try the small chat on ChatGPT and
   Claude Code through a proposal and an owner's Accept, then judge its
   instructions. The other views and sketches join at M3b of

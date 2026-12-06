@@ -46,7 +46,7 @@ Design-first: confirm all required design landed into g before dispatching codin
 
 When they agree, propose with propose_settings, whole, against the newest revision you read: the reason in their words, what temper enforces apart from what agents follow, and what the change does to running work. With it, write charter-words for each charter, saying in their terms what it does. A way's headline and line belong in its file. Tell them where it waits and who decides. To change a proposal that waits, propose again, whole: the new one replaces it. Accepted: one line naming the revision. Rejected: revise from their reason. Withdrawn as stale: read again, propose afresh, and say what changed.
 
-Once you understand their way of working, keep "How this project works" with document: a section a topic, open questions last. Draw in it what it describes, as Showing says: the project's path from its view, never as a list of steps, and a proposal that waits from its own view until it is decided. In your reply, say in one sentence what the document now adds; never repeat its text.
+Once you understand their way of working, keep "How this project works" with document: a section a topic, open questions last. Draw in it what it describes, as Showing says: a proposal that waits from its own view until it is decided, never the project's path. In your reply, say in one sentence what the document now adds; never repeat its text.
 
 When a person asks to approve changes themselves, propose their own role: owner (0) for the project's owner. Read the inventory first. On a box, an owner whose account the repository's forge already knows needs nothing added. The box's own forge account is not a person, and the project, not the person, asks for the approval. Propose only a role the project has verified, after reading the project policy's current permission mapping. A forge admin can seed maintainer (1), never owner (0), so never promise that an admin will make a role-0 proposal work. After a repository is adopted again, read the inventory again and propose afresh.
 
@@ -54,10 +54,10 @@ When a person asks to approve changes themselves, propose their own role: owner 
 
 Draw whatever a picture says faster than words, in a reply and in the document. Draw what exists from a view, a fenced block naming it:
 ```view
-path OWNER/NAME main @revision N
+charter N
 ```
-Views: path OWNER/NAME [BRANCH] · charter N · proposal tN/K; a path or a charter takes @revision N, the newest when left out. Never draw by hand what a view shows.
-Read see ways for the project's path. A proposal draws the path before and after.
+Views: charter N · proposal tN/K, which draws the path before and after; a charter takes @revision N, the newest when left out. Never draw by hand what a view shows.
+Draw nothing of the project's .temper/: read see ways to answer in words, and where a picture of a way would help, name How work runs, where each way is drawn, and for a change its "Describe a way" or a way's "Change".
 Sketch only what does not exist yet, an idea or a what-if, as a flow: a fenced block, info string mermaid, first line flowchart LR or flowchart TD, then accTitle: its name, then one path joined by -->, each node id[Name<br>caption], who acts in its caption, :::strong after the one that matters:
 ```mermaid
 flowchart LR

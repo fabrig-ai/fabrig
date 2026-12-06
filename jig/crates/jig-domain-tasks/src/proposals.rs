@@ -753,7 +753,9 @@ pub(crate) fn decide(
         match release_plan(domain, env, &proposal, by) {
             Ok(Some(plan)) => {
                 // Keep the accepted proposal in this step while the lift withdraws its siblings.
-                drop(task_mut(domain, proposer).expect("pending proposer").record.proposal.take());
+                let task = &mut task_mut(domain, proposer).expect("pending proposer").record;
+                record_decision(task, number, by, ProposalOutcome::Accepted, env.wall, out);
+                drop(task.proposal.take());
                 crate::control::apply_release(domain, env, by, plan, out);
             }
             Ok(None) => {}
@@ -782,6 +784,7 @@ pub(crate) fn decide(
         }
     };
     let task = task_mut(domain, proposer).expect("pending proposer live");
+    record_decision(&mut task.record, number, by, outcome, env.wall, out);
     task.record.proposal = match passed {
         Some(_) => Some(Box::new(proposal.clone())),
         None => None,
@@ -828,6 +831,22 @@ pub(crate) fn decide(
         wake_holder(domain, env, &pending, out);
     }
     out.push(Request::ProposalDecided { reply_to: to, proposer, number, outcome });
+}
+
+fn record_decision(
+    task: &mut TaskRecord,
+    number: u64,
+    by: Party,
+    outcome: ProposalOutcome,
+    at: Wall,
+    out: &mut Queue<Request>,
+) {
+    let choice = match outcome {
+        ProposalOutcome::Accepted => b"Accept".as_slice(),
+        ProposalOutcome::Rejected => b"Reject".as_slice(),
+        ProposalOutcome::Passed | ProposalOutcome::Withdrawn | ProposalOutcome::Stale => return,
+    };
+    crate::timeline::answered(task, crate::timeline::NeedObject::Proposal { number }, by, Some(choice), at, out);
 }
 
 fn holder_is(state: ProposalState, by: Party) -> bool {
@@ -974,7 +993,9 @@ pub(crate) fn decide_settings(
             (ProposalOutcome::Withdrawn, Change::ProposalWithdrawn)
         }
     };
-    task_mut(domain, proposer).expect("settings proposer live").record.proposal = None;
+    let task = &mut task_mut(domain, proposer).expect("settings proposer live").record;
+    record_decision(task, number, by, terminal, env.wall, out);
+    task.proposal = None;
     crate::positions::history(domain, env, proposal, by, change, out);
     publish(domain, env, proposer, out);
     domain.proposal_alarms.cancel(proposer);

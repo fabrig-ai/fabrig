@@ -563,6 +563,7 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: &d::Limits) -> (Dom
                         holder: Some(holder.clone()),
                     }]));
                     let value = w::Findings {
+                        reds_owed: 0,
                         project: 1,
                         rows: List::with_capacity(0),
                         areas,

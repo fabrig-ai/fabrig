@@ -96,6 +96,7 @@ pub struct View {
     tick: Option<Wall>,
     work_seen: Option<working::FirstSeen>,
     kept_work: working::KeptRow,
+    diff_seen: Option<pane::changes::FirstSeen>,
     shown: u64,
     binds: Binds,
     escape: Option<Event>,
@@ -131,6 +132,7 @@ impl View {
             tick: None,
             work_seen: None,
             kept_work: working::KeptRow::new(),
+            diff_seen: None,
             shown: 0,
             binds: Binds { events: List::with_capacity(limits.bindings) },
             escape: None,
@@ -680,6 +682,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     let refused = refused(root, tui);
     let start_ended = if refused || sign_in_drawn(root, tui) {
         view.work_seen = None;
+        view.diff_seen = None;
         view.back = None;
         view.reply = Box::default();
         view.show_offers = None;
@@ -724,7 +727,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         view.render.finish(b, view.shown, out);
         false
     } else {
-        let body = if tui.place().is_some() {
+        let mut body = if tui.place().is_some() {
             Body::Place(foot::read_notes(root, tui, &view.words))
         } else if starting::shown(root, tui) {
             Body::Starting(starting::read(root, tui, &view.words, wall))
@@ -751,10 +754,11 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                 | Address::ConnectModel { .. }
                 | Address::Welcome { .. }
                 | Address::Task { .. }
+                | Address::Work { .. }
                 | Address::Goals { .. }
                 | Address::Waits { .. }
                 | Address::Tasks { .. }
-                | Address::Work { .. }
+                | Address::WorkOverview { .. }
                 | Address::Changes { .. }
                 | Address::Settings { .. }
                 | Address::Models { .. }
@@ -812,7 +816,12 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         if !tui.calls_shown() && body.has_run() {
             foot.calls = foot::Calls::Folded;
         }
+        let pane = if let Body::Chat(part) = &mut body { part.pane.as_mut() } else { None };
+        let diff_tick = pane::load_diff(pane, root.pages().chat(), &mut view.diff_seen, wall);
         signed(view, &Signed { body, foot }, root, out);
+        if let Some(tick) = diff_tick {
+            view.tick = Some(view.tick.unwrap_or(tick).min(tick));
+        }
         start_ended
     };
     view.built = Some((root_shown, revision));

@@ -68,6 +68,7 @@ impl Offers {
             | ReadValue::PersonTask(_)
             | ReadValue::Result(_)
             | ReadValue::Ended(_)
+            | ReadValue::Timeline(_)
             | ReadValue::History(_)
             | ReadValue::Activity(_)
             | ReadValue::Turn(_)
