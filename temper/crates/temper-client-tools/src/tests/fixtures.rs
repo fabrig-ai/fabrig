@@ -397,6 +397,30 @@ impl Harness {
         };
         self.submit_prepared(call, json, value)
     }
+    pub fn submit_message_files(&mut self, words: &[&str], files: Box<[Box<[u8]>]>) -> u32 {
+        let crate::jig::call::Parsed::Call { call, json } = parse(words).expect("message call") else {
+            panic!("parsed message call")
+        };
+        self.next = self.next.checked_add(1).expect("fixture calls fit");
+        if json {
+            self.json_calls.insert(self.next);
+        }
+        self.event(root::Event::MessageFiles { number: self.next, call, json, files });
+        self.next
+    }
+    pub fn answer_file_request(&mut self, call: u32, outcome: temper_client_protocol_wire::v1::Outcome) {
+        let (attempt, _, _) = self.sends.remove(&call).expect("file request in flight");
+        self.serving = Some(call);
+        self.client(client::Event::Up {
+            up: client::Up::Answer {
+                attempt,
+                envelope: skein_lib::RequestEnvelope::Final,
+                answer: Some(family_answer(outcome)),
+                why: None,
+            },
+        });
+        self.serving = None;
+    }
     pub fn submit_prepared(
         &mut self,
         call: crate::jig::call::Call,
@@ -444,6 +468,7 @@ impl Harness {
                 | crate::jig::rows::PROPOSAL_AT
                 | crate::jig::rows::TASK_TEXT_AT
                 | crate::jig::rows::TASK_OUTPUT_AT
+                | crate::table::TASK_FILE_AT
                 | crate::jig::rows::TASK_NOTES_AT
                 | crate::jig::rows::DEPLOYMENT_CENSUS_AT
                 | crate::jig::rows::WORKER_LIST_AT..=crate::jig::rows::WORKER_REMOVE_AT

@@ -17,6 +17,7 @@ const READS: &[&[&str]] = &[
     &["task", "activity", "41", "--limit", "32"],
     &["task", "turn", "41", "3.7", "--part", "2", "--from", "16384"],
     &["task", "run", "41"],
+    &["task", "file", "41", "1", "--out", "output.bin"],
     &["account", "list"],
     &["model", "list"],
     &["model", "list", "--project", "shop"],
@@ -64,6 +65,10 @@ fn an_unknown_tool_or_argument_is_a_usage_error() {
 const MISSING: &[(&[&str], Usage)] = &[
     (&["task", "list"], Usage::Missing { tool: 2, form: 0, argument: 0 }),
     (&["task", "show"], Usage::Missing { tool: 3, form: 0, argument: 0 }),
+    (
+        &["task", "message", "41", "--key", "attach"],
+        Usage::Missing { tool: crate::jig::rows::MESSAGE_AT, form: 0, argument: 1 },
+    ),
     (&["task", "measure", "41"], Usage::Missing { tool: crate::jig::rows::MEASURE_AT, form: 0, argument: 1 }),
     (&["task", "turn", "41"], Usage::Missing { tool: 6, form: 0, argument: 1 }),
     (&["inbox", "--root"], Usage::Missing { tool: 1, form: 0, argument: 2 }),

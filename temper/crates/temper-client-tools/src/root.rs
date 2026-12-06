@@ -28,6 +28,7 @@ pub struct Root {
     forges: crate::forges::Forges,
     changes: crate::change::Changes,
     documents: crate::documents::Documents,
+    files: crate::chat_files::Files,
     accepts: crate::change::accept::Accepts,
     landings: crate::landing::Landings,
     devices: crate::push::Devices,
@@ -46,8 +47,22 @@ pub struct Root {
 }
 #[derive(Debug)]
 pub enum Event {
-    Client { event: jig_client::Event },
-    Call { number: u32, call: jig::call::Call, json: bool, value: Option<skein_lib::Secret> },
+    Client {
+        event: jig_client::Event,
+    },
+    Call {
+        number: u32,
+        call: jig::call::Call,
+        json: bool,
+        value: Option<skein_lib::Secret>,
+    },
+    /// The host has read all of this message's file arguments in argv order.
+    MessageFiles {
+        number: u32,
+        call: jig::call::Call,
+        json: bool,
+        files: Box<[Box<[u8]>]>,
+    },
 }
 #[derive(Debug)]
 pub enum Request {
@@ -104,6 +119,7 @@ impl Root {
             forges: crate::forges::Forges::new(),
             changes: crate::change::Changes::new(),
             documents: crate::documents::Documents::new(),
+            files: crate::chat_files::Files::new(rows),
             accepts: crate::change::accept::Accepts::new(),
             landings: crate::landing::Landings::new(),
             devices: crate::push::Devices::new(),
@@ -215,7 +231,12 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
             };
             out.push(Request::Printed { number, printed });
         }
-        Event::Call { number, call, json, value } => {
+        event @ (Event::Call { .. } | Event::MessageFiles { .. }) => {
+            let (number, call, json, value, files) = match event {
+                Event::Call { number, call, json, value } => (number, call, json, value, None),
+                Event::MessageFiles { number, call, json, files } => (number, call, json, None, Some(files)),
+                Event::Client { .. } => unreachable!("call events"),
+            };
             let active = root
                 .runner
                 .calls()
@@ -241,7 +262,8 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                 .saturating_add(root.tiers.calls())
                 .saturating_add(root.accepts.calls())
                 .saturating_add(root.ways.calls())
-                .saturating_add(root.documents.calls());
+                .saturating_add(root.documents.calls())
+                .saturating_add(root.files.calls());
             if active >= usize::try_from(env.limits.tools.rows).expect("rows fit") {
                 let mut printed = jig::render::failure(b"call limit", json, 1);
                 if call.tool == jig::rows::EXPORT_AT {
@@ -255,7 +277,12 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                 let table = crate::table::TOOLS;
                 let name = table.get(usize::from(call.tool)).expect("parsed tool").name;
                 let called = runner::Called { number, call_number, call, json, value };
-                if crate::push::owns(&called.call) {
+                if called.call.tool == crate::table::TASK_FILE_AT
+                    || crate::chat_files::paths(&called.call).is_some()
+                    || files.is_some()
+                {
+                    crate::chat_files::call(&mut root.files, env, called, files, &mut child);
+                } else if crate::push::owns(&called.call) {
                     crate::push::call(&mut root.devices, &root.client, env, called, &mut child);
                 } else if crate::attention::owns(name) {
                     crate::attention::call(
@@ -418,7 +445,8 @@ fn drain(
                     out.push(Request::WaitingForWays { until, line });
                 }
                 runner::Out::Progress { line } => out.push(Request::Progress { line }),
-                runner::Out::Printed { number, printed } => {
+                runner::Out::Printed { number, mut printed } => {
+                    root.files.finish(number, &mut printed);
                     let mut finished = List::with_capacity(env.limits.tools.rows);
                     for (prefix, (call, _)) in &root.patience {
                         if *call == number {
@@ -603,6 +631,9 @@ fn route_owner(
             crate::follow::told(&mut root.follows, &root.client, env, &told, child);
             crate::landing::told(&mut root.landings, &root.client, env, &told, child);
             crate::documents::told(&mut root.documents, &root.client, env, &told, child);
+            if let Some(words) = crate::chat_files::told(&mut root.files, &root.client, env, &told, child) {
+                runner::call(&mut root.runner, &root.client, &tools_env(env), words, child);
+            }
             crate::change::told(&mut root.changes, &root.client, env, &told, child);
             crate::forges::told(&mut root.forges, &root.client, env, &told, child);
             crate::change::accept::told(&mut root.accepts, &root.client, env, &told, child);

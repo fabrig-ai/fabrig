@@ -9,6 +9,7 @@ use std::collections::VecDeque;
 pub(crate) struct Output {
     streams: [Token; 2],
     pending: [VecDeque<Box<[u8]>>; 2],
+    sent: [usize; 2],
     waiting: [bool; 2],
     room: u32,
 }
@@ -20,6 +21,7 @@ impl Output {
                 io.adopt_write_pipe(stderr, None).expect("stderr slot"),
             ],
             pending: Default::default(),
+            sent: [0; 2],
             waiting: [false; 2],
             room,
         }
@@ -35,17 +37,22 @@ impl Output {
         let index = self.streams.iter().position(|stream| *stream == owner)?;
         match up {
             Up::Room => {
-                let bytes = self.pending[index].pop_front().expect("output demand has a line");
-                let end = bytes.len().min(usize::try_from(self.room).expect("u32 fits"));
-                let chunk = bytes[..end].into();
-                if end < bytes.len() {
-                    self.pending[index].push_front(bytes[end..].into());
+                let bytes = self.pending[index].front().expect("output demand has bytes");
+                let start = self.sent[index];
+                let end = start.saturating_add(usize::try_from(self.room).expect("u32 fits")).min(bytes.len());
+                let chunk = bytes[start..end].into();
+                if end == bytes.len() {
+                    let _finished = self.pending[index].pop_front();
+                    self.sent[index] = 0;
+                } else {
+                    self.sent[index] = end;
                 }
                 self.waiting[index] = false;
                 Some(io::Request::Stream { stream: owner, down: Down::Send(chunk) })
             }
             Up::Failed(_) | Up::End => {
                 self.pending[index].clear();
+                self.sent[index] = 0;
                 self.waiting[index] = false;
                 None
             }

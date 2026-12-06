@@ -1636,7 +1636,7 @@ pub fn call(words: &[&[u8]]) -> crate::app::Event {
         }
     }
 }
-pub fn give(world: &mut World<Temper, Joint>, agent: jig_client_kit::harness::ClientId, words: &[&[u8]]) -> u32 {
+pub fn agent_ready(world: &mut World<Temper, Joint>, agent: jig_client_kit::harness::ClientId) {
     use jig_client_kit::harness::Until;
     let start = world.now();
     for _ in 0..ANSWER_STEPS {
@@ -1647,6 +1647,9 @@ pub fn give(world: &mut World<Temper, Joint>, agent: jig_client_kit::harness::Cl
     }
     assert!(world.now() <= start.saturating_add(WITHIN), "agent ready within world time");
     assert!(world.root(agent).agent().ready() && world.root(agent).agent().kept() == 0, "agent ready before call");
+}
+pub fn give(world: &mut World<Temper, Joint>, agent: jig_client_kit::harness::ClientId, words: &[&[u8]]) -> u32 {
+    agent_ready(world, agent);
     let number = world.root(agent).agent().calls() + 1;
     let crate::app::Event::Call { call, json, .. } = call(words) else { unreachable!() };
     world.event(agent, crate::app::Event::Call { number, call, json, value: None });
@@ -1668,17 +1671,8 @@ pub fn give_with_loaded_file(
     words: &[&[u8]],
     input: &temper_client_tools::jig::call::Value,
 ) -> u32 {
-    use jig_client_kit::harness::Until;
     use temper_client_tools::jig::call::{Value, Values};
-    let start = world.now();
-    for _ in 0..ANSWER_STEPS {
-        if world.root(agent).agent().ready() && world.root(agent).agent().kept() == 0 {
-            break;
-        }
-        world.run(Until::Steps(2));
-    }
-    assert!(world.now() <= start.saturating_add(WITHIN), "agent ready within world time");
-    assert!(world.root(agent).agent().ready() && world.root(agent).agent().kept() == 0, "agent ready before call");
+    agent_ready(world, agent);
     let number = world.root(agent).agent().calls() + 1;
     let crate::app::Event::Call { mut call, json, .. } = call(words) else { unreachable!() };
     let mut files = 0;

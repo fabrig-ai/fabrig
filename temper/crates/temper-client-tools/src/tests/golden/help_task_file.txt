@@ -1,0 +1,10 @@
+task file TASK NUMBER [--out PATH]
+  TASK (task): a number from 1 to 18446744073709551615; required. The chat's task number
+  NUMBER (number): a number from 1 to 18446744073709551615; required. The handed file's number from task show
+  --out PATH: text, at most 1048576 bytes; optional. Write to this path instead of stdout; it must not exist
+Download a file handed by a chat
+Prints: The file's bytes, or `wrote PATH: NAME, SIZE bytes` with --out
+--json: the record handed-file.
+Key: none.
+Checks the whole file's SHA-256 before writing any bytes. Without --out,
+stdout is the file itself, even with --json.

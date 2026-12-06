@@ -29,6 +29,11 @@ pub enum FileEnd {
     WriteNew {
         file: Box<FileCopy>,
     },
+    /// A checked download; the host publishes it without replacing the destination.
+    Download {
+        path: Box<[u8]>,
+        bytes: Box<[u8]>,
+    },
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileCopy {

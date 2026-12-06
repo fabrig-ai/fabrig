@@ -2,6 +2,7 @@ use jig_client_protocol_wire::Record as _;
 mod activity;
 mod charter;
 mod chat;
+mod chat_files;
 mod deadline;
 pub(crate) mod fixtures;
 mod link;

@@ -14,6 +14,11 @@ A task is one numbered piece of work in a project, done by an agent, a procedure
   or `documents: none`. On a chat, each standing offer names its documents
   commit. Use `documents show TASK`, `documents versions TASK` or
   `documents change TASK FROM [TO]` to read the files and their changes.
+- **Its chat files:** a chat in its own copy lists the files it handed and
+  the files you sent. `task file TASK NUMBER` reads a handed file's bytes
+  on stdout; add `--out PATH` to write a new file without replacing one.
+  `task message TASK [WORDS] --file PATH --key KEY` sends a file to a
+  chat. Repeated `--file` flags are sent in order before any words.
 - **A person task** prints `taken by:` naming its holder, or `none`.
   Once an answer has ended the task, `answered by:` takes its place.
   A closing person task with no holder prints neither line.

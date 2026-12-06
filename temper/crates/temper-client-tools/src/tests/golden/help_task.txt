@@ -8,8 +8,8 @@ task turn TASK TURN [--part PART] [--from OFFSET]
   Read one turn of a task's run, part by part
 task run TASK [--since DIGEST] [--until CONDITION] [--timeout DURATION]
   Read a task's live run: its attempt, its call in flight, its words so far
-task message TASK TEXT --key KEY
-  Send words to a task
+task message TASK [WORDS] [--file PATH]... --key KEY
+  Send words to a task or files to a chat
 task answer TASK QUESTION TEXT [--key KEY]
 task answer TASK --rev REV CHOICE TEXT [--key KEY]
 task answer TASK --rev REV TEXT [--key KEY]
@@ -44,3 +44,5 @@ task accept TASK OFFER --key KEY (--budget AMOUNT | --as-allowed)
   Accept an offer of your chat
 task output TASK [--process A.P] [--after CURSOR] [--from OFFSET]
   Read a task's processes and a page of their kept output
+task file TASK NUMBER [--out PATH]
+  Download a file handed by a chat

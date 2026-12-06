@@ -359,9 +359,14 @@ impl Frame {
         assert_eq!(read.owner, w::Owner::Family(w::Family { number: wire::FORGE }));
         assert_eq!(read.version, wire::CLIENT_VERSION);
         let family = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&read.record)).expect("family read");
-        assert_eq!(family.scope, w::Scope::Project(w::ScopeProject { value: PROJECT }));
         assert_eq!(family.window, w::Window { rows: 1, after: None });
         let reading = wire::decode_reading(&family.record, &f::CEILINGS).expect("temper read");
+        if let f::Read::HandedFile(file) = reading.read {
+            assert_eq!(family.scope, w::Scope::Deployment);
+            self.serve_download(fd, read, &file);
+            return;
+        }
+        assert_eq!(family.scope, w::Scope::Project(w::ScopeProject { value: PROJECT }));
         if let f::Read::TaskDetails(details) = reading.read {
             assert_eq!(details.task, TASK_RECORD_NUMBER);
             // The ordinary fixture task holds neither a copy nor documents.

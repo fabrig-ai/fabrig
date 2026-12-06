@@ -22,7 +22,7 @@ pub const GROUPS: &[Group] = &[
     Group { name: b"me", line: b"Read your party: its projects, what it may start, and what waits on it" },
     Group { name: b"inbox", line: b"Read what waits on your party, then its updates" },
     Group { name: rows::WAITS.name, line: rows::WAITS.line },
-    Group { name: b"task", line: b"Tasks: read one and its parts, and act on it" },
+    Group { name: b"task", line: b"Tasks: read one and its parts, exchange chat files, and act on it" },
     Group { name: b"documents", line: b"Documents: read a task's files, their versions and their changes" },
     Group { name: b"chat", line: b"Chats: start, read, attend or close one" },
     Group { name: b"offer", line: b"Offers: read your chats' standing offers" },
@@ -212,7 +212,11 @@ pub const TOOLS: &[&Tool] = &[
     &crate::dial::SHOW,
     &crate::dial::SET,
     &rows::TASK_OUTPUT,
+    &crate::chat_files::FILE,
 ];
+
+/// The handed-file download row.
+pub const TASK_FILE_AT: u8 = 141;
 
 #[cfg(test)]
 pub(crate) const DIAL_SHOW_AT: u8 = 138;

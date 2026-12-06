@@ -274,7 +274,7 @@ pub const TASK: Tool = Tool {
     ]],
     keyed: Keyed::Never,
     area: 1,
-    notes: b"`acts:` lists the calls the engine offers your party, ready to copy.\nAn act marked `(no tool)` has no tool here yet; one followed by a\ncolon and a reason is refused as it stands; one marked `proposed\nto` asks another party first. A change task adds `next:` and the\ncall that reads its change. An ended task prints its result.\nA model choice with a named speed ends with `at SPEED`.\nText reads and waits fill `asked:` from the specification within their output\nbounds. If words remain, `task text TASK --field specification --from OFFSET`\nreads on from the first undisplayed byte. JSON keeps the bounded overview\nand its digest.\n",
+    notes: b"`acts:` lists the calls the engine offers your party, ready to copy.\nAn act marked `(no tool)` has no tool here yet; one followed by a\ncolon and a reason is refused as it stands; one marked `proposed\nto` asks another party first. A change task adds `next:` and the\ncall that reads its change. An ended task prints its result.\nA model choice with a named speed ends with `at SPEED`.\nA chat in its own copy lists handed and sent files after its documents.\nText reads and waits fill `asked:` from the specification within their output\nbounds. If words remain, `task text TASK --field specification --from OFFSET`\nreads on from the first undisplayed byte. JSON keeps the bounded overview\nand its digest.\n",
 };
 pub const CHAT: Tool = Tool {
     name: b"chat show",
@@ -520,16 +520,20 @@ Then task show TASK --until replied.
 };
 pub const MESSAGE: Tool = Tool {
     name: b"task message",
-    line: b"Send words to a task",
-    prints: b"`done: task N, message`, where N is the task that took the words",
+    line: b"Send words to a task or files to a chat",
+    prints: b"Each `sent file K: NAME, SIZE bytes`, then `done: task N, message` if it took words",
     result: b"message",
     forms: &[&[
         positional(b"task", b"TASK", Kind::Number, Required, b"The task's number"),
-        positional(b"text", b"TEXT", Kind::Text, Required, b"The words"),
+        positional(b"text", b"WORDS", Kind::Text, Optional, b"The words; required when there is no --file"),
+        super::table::repeated(b"file", b"PATH", Kind::Literal, 16, b"A regular file to send to a chat in its own copy"),
     ]],
     keyed: Keyed::Required,
     area: 1,
-    notes: b"Words to a change reach its producer when the producer is active or held while active.
+    notes: b"All paths must be readable regular files, each at most 1048576 bytes locally.
+Files are sent in order, then the words, if any. If a file is refused, files
+already admitted stay waiting and the words aren't sent.
+Words to a change reach its producer when the producer is active or held while active.
 An act that is not offered exits 2: task message: task N takes no words; to direct it, amend it: task amend N --spec FILE REASON
 ",
 };

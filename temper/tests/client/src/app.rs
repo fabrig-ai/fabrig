@@ -57,6 +57,7 @@ pub enum View {
 pub enum Event {
     Root(domain::Event),
     Call { number: u32, call: temper_client_tools::jig::call::Call, json: bool, value: Option<skein_lib::Secret> },
+    MessageFiles { number: u32, call: temper_client_tools::jig::call::Call, json: bool, files: Box<[Box<[u8]>]> },
     Start { address: Address, kept: List<skein_lib::RequestRecord<jig_client::Held>> },
 }
 impl From<domain::Event> for Event {
@@ -69,7 +70,7 @@ impl Event {
     pub fn root(&self) -> Option<&domain::Event> {
         match self {
             Self::Root(event) => Some(event),
-            Self::Start { .. } | Self::Call { .. } => None,
+            Self::Start { .. } | Self::Call { .. } | Self::MessageFiles { .. } => None,
         }
     }
 }
@@ -130,7 +131,7 @@ impl App for Temper {
             }
         };
         match event {
-            Event::Call { .. } => panic!("person received agent call"),
+            Event::Call { .. } | Event::MessageFiles { .. } => panic!("person received agent call"),
             Event::Root(event) => domain::step(root, env, event, out),
             Event::Start { address, kept } => {
                 domain::step(
@@ -483,7 +484,7 @@ impl App for Temper {
         let Some(event) = event.root() else {
             return match event {
                 Event::Start { .. } => vec![Receipt::Started],
-                Event::Call { .. } => vec![],
+                Event::Call { .. } | Event::MessageFiles { .. } => vec![],
                 Event::Root(_) => unreachable!(),
             };
         };

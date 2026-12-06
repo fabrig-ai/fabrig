@@ -623,3 +623,56 @@ fn task_show_prints_whether_the_copy_is_attended() {
         }
     }
 }
+
+#[test]
+fn task_show_lists_chat_files_below_the_documents() {
+    const REPORT_BYTES: u32 = 3_120;
+    const SHOT_BYTES: u32 = 150_000;
+    const ONE_PIECE: u32 = 65_536; // copies/files.md, 3.1
+    const A_BYTES: u32 = 12;
+    const LOG_BYTES: u32 = 900;
+    const DIGEST: [u8; 32] = [0xab; 32];
+    const HAND_RUN: u64 = 7;
+    const SENT_RUN: u64 = 6;
+    const REPORT: u64 = 2;
+    const SHOT: u64 = 3;
+    const A: u64 = 2;
+    const LOG: u64 = 1;
+    let mut copy = copy_record(w::CopySaveOutcome::Landed);
+    copy.handed_files = List::from_boxed(Box::new([w::HandedFileLine {
+        number: REPORT,
+        name: b"report.csv".as_slice().into(),
+        size: REPORT_BYTES,
+        sha256: DIGEST,
+        at: AT,
+        run: HAND_RUN,
+    }]));
+    copy.sent_files = List::from_boxed(Box::new([
+        chat_file(
+            SHOT,
+            b"shot.png",
+            SHOT_BYTES,
+            DIGEST,
+            w::SentFileState::Incoming(w::SentIncoming { received: ONE_PIECE }),
+        ),
+        chat_file(A, b"a.txt", A_BYTES, DIGEST, w::SentFileState::Waiting),
+        chat_file(LOG, b"log.txt", LOG_BYTES, DIGEST, w::SentFileState::Sent(w::SentReached { run: SENT_RUN })),
+    ]));
+    for (json, lines) in [
+        (false, b"documents: none\nhanded file 2: report.csv, 3120 bytes, run 7\nsent file 3: shot.png, 150000 bytes, incoming, 65536 bytes so far\nsent file 2: a.txt, 12 bytes, waiting\nsent file 1: log.txt, 900 bytes, in run 6's workspace\n".as_slice()),
+        (true, concat!(
+            r#""documents":null,"handed_files":[{"number":2,"name":"report.csv","size":3120,"sha256":"abababababababababababababababababababababababababababababababab","at":36120000000000,"run":7}],"#,
+            r#""sent_files":[{"number":3,"name":"shot.png","size":150000,"sha256":"abababababababababababababababababababababababababababababababab","at":36120000000000,"state":"incoming","received":65536},"#,
+            r#"{"number":2,"name":"a.txt","size":12,"sha256":"abababababababababababababababababababababababababababababababab","at":36120000000000,"state":"waiting"},"#,
+            r#"{"number":1,"name":"log.txt","size":900,"sha256":"abababababababababababababababababababababababababababababababab","at":36120000000000,"state":"sent","run":6}]"#,
+        ).as_bytes()),
+    ] {
+        let mut root = task_show(page(Some(&copy)), json);
+        let printed = root.answer(root.next).expect("joined task details");
+        assert!(skein_lib::bytes::find(&printed.stdout, lines).is_some(), "{printed:?}");
+    }
+}
+
+fn chat_file(number: u64, name: &[u8], size: u32, sha256: [u8; 32], state: w::SentFileState) -> w::SentFileLine {
+    w::SentFileLine { number, name: name.into(), size, sha256, at: AT, state }
+}
