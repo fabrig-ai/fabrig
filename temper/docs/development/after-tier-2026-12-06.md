@@ -184,3 +184,145 @@ The supplied findings report 1 blamed and 28 inherited for after run 221 (`e572f
 | `temper-client-world::suite` | `chat_files::the_copy_chat_page_uploads_files_before_message_words` | Fails |
 | `temper-client-world::suite` | `chat_files::the_copy_chat_page_saves_bytes_handed_by_the_chat` | Fails |
 | `temper-real-loop-world::suite` | `fuzzy::case_5_4::a_pushed_change_is_cancelled_under_its_closed_pull_and_an_overlapping_landing_wakes_b_after_release` | Fails; named as a flake in run 220 and passes alone here |
+
+## 5. The candidate's run
+
+The clean checkout measured was `8dac5eab0a267fac85942fe6b15ec4071f8dad1c` (`git rev-parse HEAD`). Its tree (`git rev-parse HEAD^{tree}`), `469d6685ae1ac84ee30a84955a539a85227a9863`, equals the tree of the goal branch tip `c01af9e74a66af39962d88a13de84507ca665e9c`. Before running, `git merge-base --is-ancestor` confirmed that the baseline base, the baseline record landing (37507, `1308efa0f932`), and all seven repair landings listed in section 6 are ancestors of the measured commit.
+
+The run started at `2026-12-06T22:47:54Z` and ended at `2026-12-06T23:11:25Z` (`date -u`). The sixteen pairs ran sequentially, unfiltered, in section 1 order, using the same two commands and bundle settings as the baseline. Each pair used a fresh CPU directory. No live pairs or campaigns ran.
+
+**All 16 pairs passed: 5,576 selected, 5,576 passed, zero failed, zero not run.** Nextest reported 16,604 skipped outside the selection. Every selected test had one accounted attempt; none was starved, unobserved, leaked, or incomplete. Exit is the tier runner’s status; every `cpu-summary` exited 0. Load is the 1-, 5-, and 15-minute average at pair start. Test wall time is the collector’s measurement; pair wall time also includes builds and prerequisites.
+
+| Pair | Start (UTC) | Cores | Load (1 / 5 / 15 min) | Exit | Selected | Passed | Failed | Skipped | Not run | Test wall s | Pair wall s | CPU s | CPU verdict |
+|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `browser-temper` | 22:47:54Z | 8 | 6.24 / 7.75 / 8.81 | 0 | 15 | 15 | 0 | 0 | 0 | 62.22 | 271.29 | 189.90 | Within budget |
+| `real-skein` | 22:52:25Z | 8 | 4.57 / 5.94 / 7.75 | 0 | 328 | 328 | 0 | 46 | 0 | 4.01 | 11.70 | 4.75 | No pair budget; real-loop warning |
+| `real-smith` | 22:52:37Z | 8 | 4.61 / 5.87 / 7.70 | 0 | 66 | 66 | 0 | 0 | 0 | 6.37 | 24.66 | 10.68 | No budget set |
+| `real-jig` | 22:53:02Z | 8 | 4.80 / 5.82 / 7.63 | 0 | 7 | 7 | 0 | 0 | 0 | 0.45 | 11.06 | 0.84 | No budget set |
+| `real-temper` | 22:53:13Z | 8 | 6.01 / 6.04 / 7.68 | 0 | 234 | 234 | 0 | 18 | 0 | 77.32 | 136.44 | 204.72 | No budget set |
+| `real-hearth` | 22:55:30Z | 8 | 4.91 / 6.21 / 7.56 | 0 | 15 | 15 | 0 | 1 | 0 | 0.36 | 6.83 | 0.56 | No budget set |
+| `browser-jig` | 22:55:37Z | 8 | 4.85 / 6.15 / 7.53 | 0 | 6 | 6 | 0 | 0 | 0 | 2.51 | 17.34 | 9.79 | Within budget |
+| `browser-skein` | 22:55:54Z | 8 | 5.52 / 6.24 / 7.54 | 0 | 74 | 74 | 0 | 0 | 0 | 44.64 | 52.48 | 80.71 | Within budget |
+| `process-temper` | 22:56:47Z | 8 | 8.46 / 7.01 / 7.73 | 0 | 50 | 50 | 0 | 12 | 0 | 245.03 | 253.84 | 361.01 | Within budget |
+| `fuzzy-skein` | 23:01:00Z | 8 | 7.62 / 7.53 / 7.82 | 0 | 203 | 203 | 0 | 2275 | 0 | 39.06 | 52.19 | 137.01 | No budget set |
+| `fuzzy-smith` | 23:01:53Z | 8 | 9.97 / 8.32 / 8.08 | 0 | 63 | 63 | 0 | 1641 | 0 | 9.67 | 25.40 | 34.55 | No budget set |
+| `fuzzy-jig` | 23:02:18Z | 8 | 9.53 / 8.36 / 8.10 | 0 | 189 | 189 | 0 | 3900 | 0 | 41.92 | 84.67 | 155.65 | No budget set |
+| `fuzzy-temper` | 23:03:43Z | 8 | 8.25 / 8.33 / 8.12 | 0 | 193 | 193 | 0 | 8139 | 0 | 91.08 | 170.97 | 321.04 | No budget set |
+| `fuzzy-hearth` | 23:06:34Z | 8 | 10.08 / 9.16 / 8.48 | 0 | 71 | 71 | 0 | 433 | 0 | 26.01 | 30.44 | 82.26 | No budget set |
+| `worlds-jig` | 23:07:05Z | 8 | 10.41 / 9.31 / 8.55 | 0 | 1292 | 1292 | 0 | 54 | 0 | 26.19 | 30.36 | 91.86 | No budget set |
+| `worlds-temper` | 23:07:35Z | 8 | 11.36 / 9.64 / 8.68 | 0 | 2770 | 2770 | 0 | 85 | 0 | 224.00 | 229.30 | 760.91 | No budget set |
+
+All four configured pair budgets passed. The `browser-temper` suite used the authorized 205 CPU s ceiling in `tools/tiers/budgets.toml`; its per-test and wall ceilings were unchanged.
+
+| Pair | Suite CPU s / limit | Peak test CPU s / limit | Test wall s / hard limit |
+|---|---:|---:|---:|
+| `browser-temper` | 189.90 / 205 | 39.84 / 60 | 62.22 / 300 |
+| `browser-jig` | 9.79 / 25 | 2.01 / 60 | 2.51 / 300 |
+| `browser-skein` | 80.71 / 217.5 | 2.94 / 60 | 44.64 / 435 |
+| `process-temper` | 361.01 / 540 | 53.04 / 60 | 245.03 / 1080 |
+
+`real-skein` again reported an advisory real-loop layer warning, not a pair budget failure. All other real layer comparisons stayed within their advisory figures. Fuzzy and worlds pairs reported no pair budgets.
+
+## 6. Reconciliation
+
+The tables identify each test by pair, binary, and exact name. Candidate results are the success lines from the unfiltered run in section 5, checked against its JUnit reports. A single passing run does not by itself rule out future flakes. Where sections 3 and 4 name the same test, one row covers both; the four isolated passes in section 3.5 are marked below.
+
+### `browser-temper` — `temper-client-browser-world::browser_all`
+
+Owner: 37521. Fixing commit on the goal branch: `613e3b276f3d`. Selects the Widget seed for the native Widget executable, observes the project catalogue before submitting work, presents the typed unread refusal, and makes the stories drive or observe playground arrival and restart explicitly.
+
+| Test id | Baseline result | Candidate result |
+|---|---|---|
+| `browser_pages::enter_starts_one_chat_and_the_composer_keeps_the_focus` | Failed; failed alone | `PASS [6.740s] (7/15)` |
+| `browser_pages::history_keeps_the_chat_focus_and_filter_across_reload_and_back` | Failed; failed alone | `PASS [12.945s] (9/15)` |
+| `browser_pages::work::home_opens_work_and_its_part` | Failed; failed alone; historical flake in run 212 | `PASS [5.367s] (10/15)` |
+| `browser_public::public_board_and_task_lines_are_readable_at_desktop_and_phone_widths` | Failed; failed alone | `PASS [6.426s] (13/15)` |
+| `browser_pages::a_chat_opens_at_its_end_and_reads_back_keeping_its_place` | Failed; passed alone (flake) | `PASS [25.832s] (12/15)` |
+| `browser_pages::tasks::tasks_transcript_scrolls_in_its_own_box` | Failed; failed alone; historical flake in run 216 | `PASS [12.447s] (11/15)` |
+| `browser_playground::whiteboard_walks_the_pair_tour_in_the_built_playground` | Failed; passed alone (flake) | `PASS [38.317s] (15/15)` |
+
+### `process-temper` — `temper-box::process`
+
+Owner: 37522. Fixing commit on the goal branch: `e65f14a09064`. Pages the Whiteboard reads without conflating work and conversations and reloads the same signed-in client after reset. The PTY story waits for stock ways, retains accepted work until quit, and uses the corrected native fake Git index check.
+
+| Test id | Baseline result | Candidate result |
+|---|---|---|
+| `a_first_run_lays_whiteboard_starts_over_and_leaves` | Failed; failed alone | `PASS [4.060s] (4/50)` |
+| `tui_box::temper_box_signs_in_on_its_pty_and_quitting_stops_its_box_and_steps` | Failed; failed alone | `PASS [14.311s] (49/50)` |
+
+### `real-temper` — `temper-real-loop-world::suite`
+
+Owner: 37614. Fixing commit on the goal branch: `c01af9e74a66`. Wakes the judge for placement only when a reply is held at `cluster-placed`, and for lock bookkeeping only on queued updates or a removal needing restoration.
+
+| Test id | Baseline result | Candidate result |
+|---|---|---|
+| `fuzzy::case_4_1_4_3::the_opener_and_the_two_hour_check_run_on_three_workers` | Failed; passed alone (flake) | `PASS [13.446s] (208/234)` |
+| `fuzzy::case_5_4::a_pushed_change_is_cancelled_under_its_closed_pull_and_an_overlapping_landing_wakes_b_after_release` | Failed; passed alone (flake); historical flake in run 220 | `PASS [18.330s] (224/234)` |
+
+### `worlds-jig` — `jig-core-world::suite`
+
+Owner: 37512. Fixing commit on the goal branch: `e841e2678603`. Allows a forgotten task’s own timeline to disappear during the remains walk and drives the scoped-note fixture to the examined-key bound.
+
+| Test id | Baseline result | Candidate result |
+|---|---|---|
+| `forgetting::a_conversation_forgotten_once_read_leaves_no_row_once_read` | Failed; failed alone | `PASS [0.055s] (226/1292)` |
+| `forgetting::a_conversation_read_before_a_restart_is_forgotten_by_its_results_mark` | Failed; failed alone | `PASS [0.127s] (229/1292)` |
+| `forgetting::a_forgettable_conversation_read_in_the_other_order_is_forgotten` | Failed; failed alone | `PASS [0.093s] (228/1292)` |
+| `forgetting::a_results_mark_forgets_in_the_commit_that_moves_its_position` | Failed; failed alone | `PASS [0.065s] (230/1292)` |
+| `forgetting::a_results_mark_is_busy_while_a_conversation_loads` | Failed; failed alone | `PASS [0.067s] (231/1292)` |
+| `forgetting::a_seen_mark_and_its_waiter_wait_for_the_atomic_forgetting_commit` | Failed; failed alone | `PASS [0.072s] (232/1292)` |
+| `forgetting::seen_forgetting_restores_only_the_committed_position_and_absence_at_both_crash_cuts` | Failed; failed alone | `PASS [0.110s] (236/1292)` |
+| `oracle::a_forgotten_chats_remains_can_disappear_on_restart` | Failed; failed alone | `PASS [0.058s] (445/1292)` |
+| `reads::a_forgotten_chats_result_leaves_the_updates_index` | Failed; failed alone | `PASS [0.061s] (714/1292)` |
+| `row_parts::forgetting_and_retention_advance_the_ended_mark_when_the_index_rows_go` | Failed; failed alone | `PASS [0.094s] (826/1292)` |
+| `row_parts::project_work_marks_follow_unlisted_puts_and_erases` | Failed; failed alone | `PASS [0.147s] (840/1292)` |
+| `read_filters::scoped_description_search_pages_durable_notes_after_restart` | Failed; failed alone | `PASS [0.119s] (701/1292)` |
+| `retention::reading_a_forgettable_result_erases_its_work_key_even_if_absent` | Old name absent, not run; current name passed at base in 37512’s isolated checks (unchanged) | `retention::forgetting_erases_both_project_keys_even_if_absent`: `PASS [0.113s] (804/1292)` |
+
+### `worlds-temper` — `temper-client-world::suite`
+
+Owner: 37515. Fixing commit on the goal branch: `36665a770b73`. Registers the forge family in the joined copy-chat fixture, asserts upload and saved bytes through the settled client flow, and matches the documented terminal reading label.
+
+| Test id | Baseline result | Candidate result |
+|---|---|---|
+| `call_line::a_terminal_shows_and_times_the_read_under_way` | Failed; failed alone | `PASS [0.147s] (82/2770)` |
+| `chat_files::the_copy_chat_page_uploads_files_before_message_words` | Failed; failed alone | `PASS [0.180s] (132/2770)` |
+| `chat_files::the_copy_chat_page_saves_bytes_handed_by_the_chat` | Failed; failed alone | `PASS [0.156s] (131/2770)` |
+| `asking_chat::the_page_starts_the_asking_chat` | Passed at base; no repair | `PASS [0.140s] (76/2770)` |
+
+### `worlds-temper` — `temper-engine-domain-world::suite`
+
+Owner: 37513. Fixing commit on the goal branch: `937bd2852879`. Stores replay lines at exact length without reducing what the counted heap test measures.
+
+| Test id | Baseline result | Candidate result |
+|---|---|---|
+| `memory::real_root_state_and_complete_walking_handoffs_fit_the_declared_counted_bound` | Failed; failed alone | `PASS [0.104s] (2169/2770)` |
+| `root_routes::a_missing_current_proof_refuses_before_any_restored_closing_effect_or_result` | Passed at base; no repair | `PASS [0.093s] (2363/2770)` |
+| `root_routes::release_rejudges_a_still_expired_deadline_and_escalates_the_new_hold` | Passed at base; no repair | `PASS [0.098s] (2501/2770)` |
+| `root_routes::restored_rejection_reaches_jigs_link_pass_after_temper_loads_it` | Passed at base; no repair | `PASS [0.071s] (2506/2770)` |
+| `root_routes::restored_waiting_keeps_its_committed_holder_despite_current_membership` | Passed at base; no repair | `PASS [0.159s] (2512/2770)` |
+| `root_routes::root_restore_loads_linked_task_shapes_and_refuses_a_missing_charter` | Passed at base; no repair | `PASS [0.136s] (2513/2770)` |
+
+### `worlds-temper` — `temper-one-process-world::suite`
+
+Owner: 37514. Fixing commit on the goal branch: `4a06a31b5b0a`. Follows the planned playground restart, aligns checks with store ownership and tracked-task backfill, and regenerates the current settled image.
+
+| Test id | Baseline result | Candidate result |
+|---|---|---|
+| `golden::floor_making_story_stops_a_whole_deployment` | Failed; failed alone | `PASS [12.637s] (2704/2770)` |
+| `upgrade::configured_accounts_rehearsal_starts_only_the_store_and_reaches_its_report` | Failed; failed alone | `PASS [0.484s] (2743/2770)` |
+| `upgrade::deployment_rehearsal_with_remote_workers_and_forge_starts_only_the_store` | Failed; failed alone | `PASS [0.438s] (2744/2770)` |
+| `upgrade::golden_rehearsal_decodes_every_record_and_restores_without_pending_work` | Failed; failed alone | `PASS [0.531s] (2750/2770)` |
+| `upgrade::every_golden_key_has_exactly_one_owner_family_or_a_reserved_component_row` | Failed; failed alone | `PASS [0.059s] (2745/2770)` |
+| `upgrade::a_killed_services_in_flight_write_recovers_through_the_upgrade_once` | Failed; failed alone | `PASS [5.375s] (2753/2770)` |
+| `upgrade::the_settled_image_matches_the_story` | Failed; failed alone | `PASS [4.172s] (2767/2770)` |
+| `golden::dev_image_opens_and_serves_on_this_build` | Passed at base; no repair | `PASS [2.235s] (2689/2770)` |
+| `golden::floor_golden_store_opens_and_serves_the_kept_person` | Passed at base; no repair | `PASS [0.889s] (2685/2770)` |
+
+### CPU findings
+
+| Pair / comparison | Owner and fixing commit | Baseline | Candidate |
+|---|---|---|---|
+| `real-skein` / real-loop layer | 37507 (measurement); no repair, advisory only | 3.89 / 3.70 CPU s, warning | 4.71 / 3.70 CPU s, warning; 328 / 328 passed |
+| `browser-temper` / pair budget | 37521, `613e3b276f3d` includes the authorized 205 s suite ceiling | Within budget at 78.53 / 140 CPU s; seven tests failed | Within budget at 189.90 / 205 CPU s; 15 / 15 passed |
+| `process-temper` / pair budget | 37522; no budget change needed | Within budget at 366.62 / 540 CPU s; two tests failed | Within budget at 361.01 / 540 CPU s; 50 / 50 passed |
