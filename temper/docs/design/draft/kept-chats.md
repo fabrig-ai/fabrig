@@ -10,8 +10,9 @@ so by the time the user open them, the content is there", and "after
 visiting a chat and going back to the launchpad, caching up to N pages
 of the transcript so when I open again the same chat it's already
 there, 0 lag", evicted least recently used, within "10 megabytes of
-extra memory". This draft makes both one store, filled two ways. Its
-open questions await the user (section 9).
+extra memory". This draft makes both one store, filled two ways. The
+user settled each of its questions that day, in the TUI alone for now
+(section 9).
 
 ## 1. In one page
 
@@ -245,10 +246,12 @@ the plan's to check against that section.
 - What a chat draws, its lead and its reading back.
 - The browser, whose figures are zero.
 
-## 9. Open questions
+## 9. Later
 
-1. **The browser.** Recommended: not now, its figures zero. The store
-   is the root's, so keeping on leaving is a figure there. Reading ahead
-   would run while Home stands, from its Chats region
-   (`../client/pages/home.md`, 1), within the browser's 33 handles, and
-   the browser tier would need stories of its own.
+- **The browser** (the user's choice of 2026-12-06: the TUI alone for
+  now, its figures zero in the browser). It was chosen over keeping
+  chats on leaving in the browser too, and over both parts there. The
+  store is the root's, so keeping on leaving is a figure there. Reading
+  ahead would run while Home stands, from its Chats region
+  (`../client/pages/home.md`, 1), within the browser's 33 handles, and
+  the browser tier would need stories of its own.
