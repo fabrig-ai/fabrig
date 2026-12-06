@@ -190,7 +190,7 @@ fn need_prompts_say_each_kind() {
             Box::new([need_value(
                 c::ObjectKey::Escalation(f::INBOX_TASK),
                 NeedMark::Other,
-                b"first-run-projects: first-run-projects",
+                b"first-run-projects: It stopped making progress.",
                 NeedAction::Web,
             )]),
         ),

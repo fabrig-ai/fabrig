@@ -34,7 +34,9 @@ This document holds the terminal inbox, split from [`needs-you.md`](needs-you.md
   (`../view.md`, 6), then "overdue" where it is: its bound *overdue* and
   passed by the view's clock (jig's `client/domain/contract/documents.md`,
   1, *an inbox*; `../../draft/bounded-waits.md`, 8). A proposal holds no proposing task's title, so its line stops at
-  TN; questions, held tasks and person tasks use their documents' titles.
+  TN; questions, stuck tasks and person tasks use their documents' titles.
+  A stuck task's tag is "stuck" and its sentence comes from `needs-you.md`,
+  1, *Why it's held*.
   Every TITLE a card draws, on this page, on Home and in the inbox, its
   milestone's and goal's in the from line among them, is cut past 80
   characters (`shared-behaviour.md`, 1, *A task's title on a line*).

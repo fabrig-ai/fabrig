@@ -147,7 +147,7 @@ impl Detail<'_> {
             && let Some(Phase::Queued | Phase::Waiting | Phase::Paused | Phase::Stuck) = phase
         {
             let wait = facts::Wait { first: task.waits.get(0).or(task.wait.as_ref()), on: &task.waits_on };
-            let why = facts::why(self.view, &task.chip, wait, self.wall);
+            let why = facts::why(self.view, task, wait, self.wall);
             if !why.is_empty() {
                 text(
                     b,

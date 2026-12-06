@@ -131,13 +131,15 @@ pub(super) fn need_when_at(
     }
 }
 fn when_kind(card: &Card, budgets: Budgets) -> Word {
-    if let Some(ReadValue::Escalation(held)) = &card.page
-        && funds(&held.task, budgets).is_some()
-    {
-        Word::NeedsKindFunds
-    } else {
-        card_kind(card)
+    if card.group == InboxGroup::Escalations {
+        if let Some(ReadValue::Escalation(held)) = &card.page
+            && funds(&held.task, budgets).is_some()
+        {
+            return Word::NeedsKindFunds;
+        }
+        return Word::NeedKindStuck;
     }
+    card_kind(card)
 }
 #[must_use]
 pub fn answered_label(w: &Words, label: &needs::Label) -> Box<[u8]> {

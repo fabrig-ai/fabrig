@@ -201,6 +201,27 @@ fn need(w: &Words) -> [Row; 2] {
         Row { name: "need kind", shared: Value::Kind(line.kind), browser: Value::Kind(shared::NeedKind::Question) },
     ]
 }
+#[test]
+fn a_stuck_prompt_keeps_the_same_sentence_as_the_home_card() {
+    let mut held = f::needs::held(Some(c::HoldCategory::EffectFailed));
+    held.task.hold.as_mut().unwrap().words = Some(f::needs::words(
+        "An effect failed for good. Held since 2026-12-06T00:41Z. Release it for its executor to decide afresh.",
+    ));
+    let task = held.task.chip.task;
+    let root = f::needs::kinds(&[(
+        c::ObjectKey::Escalation(task),
+        c::Read::Escalation { task },
+        c::ReadValue::Escalation(Box::new(held)),
+    )]);
+    let prompts = shared::need_prompts(&root, &f::words());
+    assert_eq!(prompts.len(), 1);
+    assert_eq!(
+        prompts[0].line.words.as_ref(),
+        b"first-run-projects: One of its steps failed and won't be retried on its own."
+    );
+    assert_eq!(prompts[0].why.as_deref(), Some(b"It can't go on until you decide.".as_slice()));
+}
+
 fn heading(w: &Words) -> Row {
     let root = terminal_root(false);
     let task = root.pages().chat().unwrap().task(root.client()).unwrap();

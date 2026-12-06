@@ -265,7 +265,7 @@ fn filters(b: &mut Builder, root: &Domain, filter: Filter, words: &Words, bindin
                 match kind {
                     Kind::Proposal => Word::Proposal,
                     Kind::Question => Word::Question,
-                    Kind::Held => Word::Held,
+                    Kind::Held => Word::TasksStuck,
                     Kind::PersonTask => Word::PersonTask,
                     Kind::Finding => Word::Finding,
                 },
@@ -279,7 +279,7 @@ fn filters(b: &mut Builder, root: &Domain, filter: Filter, words: &Words, bindin
         (None, Word::AllKinds),
         (Some(Kind::Proposal), Word::Proposal),
         (Some(Kind::Question), Word::Question),
-        (Some(Kind::Held), Word::Held),
+        (Some(Kind::Held), Word::TasksStuck),
         (Some(Kind::PersonTask), Word::PersonTask),
         (Some(Kind::Finding), Word::Finding),
     ] {
@@ -337,6 +337,13 @@ fn entry(
     b.key(card_key(card.object));
     b.style(look::CARD);
     let (kind, style) = group_kind(card.group);
+    let kind = if let Some(ReadValue::Escalation(held)) = &card.page
+        && crate::common::ask::funds(&held.task, crate::shared::budgets(root)).is_some()
+    {
+        Word::NeedsKindFunds
+    } else {
+        kind
+    };
     b.name(&card_name(root, card.object, kind, words));
     b.style(style);
     let update = card.group == InboxGroup::Results || card.group == InboxGroup::Replies;
@@ -418,7 +425,7 @@ fn entry(
             }
         }
         super::needs::limit_hold(b, root, words, bindings, card);
-        crate::confirm::card_controls(b, root, card, words, bindings);
+        crate::confirm::inbox_controls(b, root, card, words, bindings);
         if (card.group == InboxGroup::Proposals || card.group == InboxGroup::Questions)
             && let Some(task) = source_task(card.object)
         {
@@ -426,7 +433,7 @@ fn entry(
             control(b, bindings, Role::Link, &name, Act::Go { address: Address::Task { task } });
         }
     } else if !update {
-        crate::confirm::card_controls(b, root, card, words, bindings);
+        crate::confirm::inbox_controls(b, root, card, words, bindings);
         super::needs::why_line(b, root, words, needs::Need::Card(card));
     } else if update && let Some(task) = source_task(card.object) {
         b.open(Role::Heading { level: 3 });
@@ -453,7 +460,7 @@ fn group_kind(group: InboxGroup) -> (Word, skein_ui::Style) {
         InboxGroup::Proposals => (Word::Proposal, look::KIND_PROPOSAL),
         InboxGroup::Words => (Word::Message, look::KIND_REPLY),
         InboxGroup::Questions => (Word::Question, look::KIND_QUESTION),
-        InboxGroup::Escalations => (Word::Held, look::KIND_HELD),
+        InboxGroup::Escalations => (Word::NeedKindStuck, look::KIND_HELD),
         InboxGroup::PersonTasks => (Word::PersonTask, look::KIND_PERSON_TASK),
         InboxGroup::Results => (Word::InboxUpdates, look::KIND_RESULT),
         InboxGroup::Replies => (Word::Reply, look::KIND_REPLY),
@@ -624,7 +631,7 @@ fn body(b: &mut Builder, page: &ReadValue, words: &Words, budgets: jig_client::c
                     &words.say(Word::NeedsFundsUsed, &[Hole::Number(numbers.spent), Hole::Number(numbers.budget)]),
                 );
                 crate::cards::specification_words(b, &held.task.spec, words, false);
-                crate::cards::hold(b, held.task.chip.task, &jig_client::contract::HoldCategory::Budget, words, budgets);
+                crate::common::hold::funds_guidance(b, words);
             } else {
                 text(b, Role::Paragraph, &crate::shared::hold_sentence(Some(&held.task), words, budgets));
                 crate::cards::specification_words(b, &held.task.spec, words, false);
