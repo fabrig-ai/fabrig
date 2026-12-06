@@ -332,7 +332,8 @@ record TimelineProgress { last: u64 started: option bool delegated: option bool 
 record TimelineTask { task: u64 title: bytes 256 }
 record TimelineSource { task: TimelineTask person: u64 project: u32 }
 record TimelineMade { actor: option Party requester: option Party source: option TimelineSource }
-record TimelineDelegated { first: bool members: list 128 TimelineTask }
+# A timeline event keeps an entire admitted batch, like TaskInterests.result_followups.
+record TimelineDelegated { first: bool members: list 1024 TimelineTask }
 record TimelineCancelled { by: Party }
 enum TimelineEnding { done, failed, cancelled: TimelineCancelled }
 record TimelineEnded { ending: TimelineEnding }

@@ -31,7 +31,8 @@ impl Disk {
         // EndedWorkByProject adds its layout and order rows (sharing the tasks schema text)
         // and the ended-work-by-project job's done row.
         // HistoryWall adds layout and order rows, plus the history-wall job's done row.
-        const FIRST_COMMIT_OPS: u32 = 260 + 3 + 2 + 4 * 2 + 3 + 3;
+        // Timeline adds layout and order rows, plus the timeline job's done row.
+        const FIRST_COMMIT_OPS: u32 = 260 + 3 + 2 + 4 * 2 + 3 + 3 + 3;
         let mut limits = jig_protocol_config_fixtures::small().store;
         limits.store.budget = 4_194_304;
         limits.store.ops = FIRST_COMMIT_OPS;

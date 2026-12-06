@@ -42,7 +42,8 @@ pub fn registered_store_limits() -> crate::Limits {
     let mut limits = store_limits();
     limits.store.budget = 2_097_152;
     // The first commit includes the map and frame registries, plus the root's writes.
-    limits.store.ops = 144;
+    // Timeline adds its layout and order rows and its job's done row.
+    limits.store.ops = 144 + 3;
     limits
 }
 

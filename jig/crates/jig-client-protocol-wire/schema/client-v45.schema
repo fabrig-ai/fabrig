@@ -757,7 +757,8 @@ record InboxObjectResult { position: u64 }
 enum InboxObject { question: InboxObjectQuestion, proposal: InboxObjectProposal, escalation: InboxObjectEscalation, person_task, turn: InboxObjectTurn, result: InboxObjectResult, words: InboxObjectWords }
 record TimelineTask { task: u64 title: bytes 256 }
 record TimelineMade { actor: option Actor requester: option Actor source: option TimelineTask }
-record TimelineDelegated { first: bool members: list 128 TimelineTask }
+# Carry every member of the admitted batch kept by the Tasks store.
+record TimelineDelegated { first: bool members: list 1024 TimelineTask }
 record TimelineCancelled { by: Actor }
 enum TimelineEnding { done, failed, cancelled: TimelineCancelled }
 record TimelineEnded { ending: TimelineEnding }

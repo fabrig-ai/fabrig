@@ -118,9 +118,15 @@ pub fn task_line_record_with_chip(chip: w::Chip) -> w::TaskLine {
         changed: 29,
     }
 }
+fn current_task_line_record() -> w::TaskLine {
+    w::TaskLine {
+        ordinary_delegates: Some(w::OrdinaryDelegates { done: 9, running: 0, waiting: 0, total: 11 }),
+        ..task_line_record()
+    }
+}
 #[must_use]
 pub fn tasks_rows_record() -> w::Tasks {
-    let row = task_line_record();
+    let row = current_task_line_record();
     w::Tasks {
         live_tail: None,
         ended_mark: 0,
@@ -180,7 +186,7 @@ pub fn inbox_both_groups_record() -> w::Inbox {
         parts: List::with_capacity(0),
         card: None,
         projects: List::with_capacity(0),
-        reply: Some(task_line_record()),
+        reply: Some(current_task_line_record()),
         task: stored_link_record(),
         project: Some(7),
         object: w::InboxObject::Turn(w::InboxObjectTurn { message: 11 }),
