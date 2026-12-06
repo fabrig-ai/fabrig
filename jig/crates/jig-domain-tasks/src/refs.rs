@@ -81,6 +81,7 @@ pub(crate) fn introduce(
 }
 
 pub(crate) fn end(domain: &mut Domain, env: &Env<Limits>, ended: u64, out: &mut Queue<Request>) {
+    crate::questions::holdings::escalation::task_ended(domain, ended, env.wall);
     let ending = record(domain, ended).expect("ending task still indexed");
     let procedure = match ending.executor() {
         crate::Executor::Procedure { .. } => true,

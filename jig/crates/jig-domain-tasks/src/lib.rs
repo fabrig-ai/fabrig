@@ -107,7 +107,7 @@ mod words;
 pub use words::directing_words;
 mod decision_holdings;
 pub use decision_holdings::DecisionRef;
-pub use jig_domain_contract::ops::{Deferral, Heard, HoldingState, SavedEffort};
+pub use jig_domain_contract::ops::{AskedAbove, Deferral, Heard, HoldingState, SavedEffort};
 mod deferrals;
 pub use deferrals::DEFERRAL_WORDS;
 mod index;

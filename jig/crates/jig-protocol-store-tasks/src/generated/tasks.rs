@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0xc8, 0xaa, 0x49, 0x03, 0xef, 0xda, 0x33, 0x6f, 0xa9, 0xf9, 0x3e, 0xb3, 0x6b, 0x1b, 0x8c, 0x64, 0x93, 0xb1, 0x6d,
-    0xbc, 0x7d, 0x0f, 0x01, 0x6d, 0x03, 0x76, 0xbf, 0x19, 0x9b, 0x3d, 0xf9, 0x8e,
+    0x07, 0xa9, 0xbe, 0x75, 0xe1, 0x1f, 0x5b, 0x2b, 0x38, 0x2e, 0xd1, 0x0b, 0x76, 0xc6, 0x0b, 0xd5, 0xc5, 0xd9, 0xa5,
+    0xa9, 0x76, 0xab, 0x36, 0x0f, 0x9d, 0x27, 0x58, 0x60, 0xc3, 0x5d, 0xc8, 0x95,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -1541,12 +1541,15 @@ pub mod paths {
     pub const HEARD_ATTEMPT: Path = Path::new("Heard.attempt");
     pub const HEARD_AT: Path = Path::new("Heard.at");
     pub const HEARD_TAIL: Path = Path::new("Heard (tail)");
+    pub const ASKED_ABOVE_TAG: Path = Path::new("AskedAbove (tag)");
     pub const HOLDING_STATE_SEEN: Path = Path::new("HoldingState.seen");
     pub const HOLDING_STATE_REMINDER: Path = Path::new("HoldingState.reminder");
     pub const HOLDING_STATE_REMINDED: Path = Path::new("HoldingState.reminded");
     pub const HOLDING_STATE_DEFERRAL: Path = Path::new("HoldingState.deferral");
     pub const HOLDING_STATE_HEARD: Path = Path::new("HoldingState.heard");
     pub const HOLDING_STATE_MARK: Path = Path::new("HoldingState.mark");
+    pub const HOLDING_STATE_ESCALATED: Path = Path::new("HoldingState.escalated");
+    pub const HOLDING_STATE_RECOUNT: Path = Path::new("HoldingState.recount");
     pub const HOLDING_STATE_TAIL: Path = Path::new("HoldingState (tail)");
     pub const PENDING_PROPOSAL_HOLDER: Path = Path::new("PendingProposal.holder");
     pub const PENDING_PROPOSAL_SINCE: Path = Path::new("PendingProposal.since");
@@ -11313,6 +11316,63 @@ impl Record for Heard {
     }
 }
 
+// Type: AskedAbove.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum AskedAbove {
+    Question(Number),
+    Task(Number),
+}
+
+// Record: AskedAbove.
+impl AskedAbove {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Number"),
+        skein_codec::bounds::Node::Named("Number"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for AskedAbove {
+    type Limits = Limits;
+    const TAIL: Path = paths::ASKED_ABOVE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AskedAbove")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AskedAbove")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Question(value) => { field::put(out, &[0], paths::ASKED_ABOVE_TAG)?; value.write(limits, out) },
+            Self::Task(value) => { field::put(out, &[1], paths::ASKED_ABOVE_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::ASKED_ABOVE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Question(Number::read(limits, reader)?)),
+            1 => Ok(Self::Task(Number::read(limits, reader)?)),
+            2..=u8::MAX => Err(Problem { path: paths::ASKED_ABOVE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: HoldingState.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct HoldingState {
@@ -11322,6 +11382,8 @@ pub struct HoldingState {
     pub deferral: Option<Deferral>,
     pub heard: Option<Heard>,
     pub mark: Option<u64>,
+    pub escalated: Option<AskedAbove>,
+    pub recount: Option<u64>,
 }
 
 // Record: HoldingState.
@@ -11337,11 +11399,15 @@ impl HoldingState {
         skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 7, 9] },
+        skein_codec::bounds::Node::Named("AskedAbove"),
+        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 12 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 7, 9, 11, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 77;
+    pub const ENCODED_AT_ZERO: u64 = 96;
 }
 
 impl Record for HoldingState {
@@ -11372,6 +11438,8 @@ impl Record for HoldingState {
         field::write(field::Optional { item: field::Nested }, &self.deferral, limits, out, paths::HOLDING_STATE_DEFERRAL)?;
         field::write(field::Optional { item: field::Nested }, &self.heard, limits, out, paths::HOLDING_STATE_HEARD)?;
         field::write(field::Optional { item: field::U64 }, &self.mark, limits, out, paths::HOLDING_STATE_MARK)?;
+        field::write(field::Optional { item: field::Nested }, &self.escalated, limits, out, paths::HOLDING_STATE_ESCALATED)?;
+        field::write(field::Optional { item: field::U64 }, &self.recount, limits, out, paths::HOLDING_STATE_RECOUNT)?;
         Ok(())
     }
 
@@ -11383,6 +11451,8 @@ impl Record for HoldingState {
             deferral: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOLDING_STATE_DEFERRAL)?,
             heard: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOLDING_STATE_HEARD)?,
             mark: field::read(field::Optional { item: field::U64 }, limits, reader, paths::HOLDING_STATE_MARK)?,
+            escalated: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOLDING_STATE_ESCALATED)?,
+            recount: field::read(field::Optional { item: field::U64 }, limits, reader, paths::HOLDING_STATE_RECOUNT)?,
         })
     }
 }
@@ -11406,7 +11476,7 @@ impl PendingProposal {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 95;
+    pub const ENCODED_AT_ZERO: u64 = 114;
 }
 
 impl Record for PendingProposal {
@@ -11570,7 +11640,7 @@ impl ProposalState {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 96;
+    pub const ENCODED_AT_ZERO: u64 = 115;
 }
 
 impl Record for ProposalState {
@@ -12638,7 +12708,7 @@ impl Proposal {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 346;
+    pub const ENCODED_AT_ZERO: u64 = 365;
 }
 
 impl Record for Proposal {
@@ -12962,7 +13032,7 @@ impl History {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 788;
+    pub const ENCODED_AT_ZERO: u64 = 807;
 }
 
 impl Record for History {
@@ -15298,7 +15368,7 @@ impl Word {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 149;
+    pub const ENCODED_AT_ZERO: u64 = 168;
 }
 
 impl Record for Word {
@@ -16099,7 +16169,7 @@ impl HeardMessage {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 149;
+    pub const ENCODED_AT_ZERO: u64 = 168;
 }
 
 impl Record for HeardMessage {
@@ -16151,7 +16221,7 @@ impl NotifiedMessage {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 158;
+    pub const ENCODED_AT_ZERO: u64 = 177;
 }
 
 impl Record for NotifiedMessage {
@@ -17454,7 +17524,7 @@ impl Line {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 159;
+    pub const ENCODED_AT_ZERO: u64 = 178;
 }
 
 impl Record for Line {
@@ -17539,7 +17609,7 @@ impl ActivityLine {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 183;
+    pub const ENCODED_AT_ZERO: u64 = 202;
 }
 
 impl Record for ActivityLine {
@@ -18104,7 +18174,7 @@ impl WaitingEscalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 111;
+    pub const ENCODED_AT_ZERO: u64 = 130;
 }
 
 impl Record for WaitingEscalation {
@@ -18287,7 +18357,7 @@ impl Escalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 112;
+    pub const ENCODED_AT_ZERO: u64 = 131;
 }
 
 impl Record for Escalation {
@@ -18713,7 +18783,7 @@ impl ConnectorHolding {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 113;
+    pub const ENCODED_AT_ZERO: u64 = 132;
 }
 
 impl Record for ConnectorHolding {
@@ -18788,7 +18858,7 @@ impl QuestionOffer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 152;
+    pub const ENCODED_AT_ZERO: u64 = 171;
 }
 
 impl Record for QuestionOffer {
@@ -18858,7 +18928,7 @@ impl QuestionCredit {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 197;
+    pub const ENCODED_AT_ZERO: u64 = 216;
 }
 
 impl Record for QuestionCredit {
@@ -19555,7 +19625,7 @@ impl QuestionLine {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 170;
+    pub const ENCODED_AT_ZERO: u64 = 189;
 }
 
 impl Record for QuestionLine {
@@ -21593,7 +21663,7 @@ impl TaskRun {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 690;
+    pub const ENCODED_AT_ZERO: u64 = 728;
 }
 
 impl Record for TaskRun {
@@ -21897,7 +21967,7 @@ impl InboxItem {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 198;
+    pub const ENCODED_AT_ZERO: u64 = 217;
 }
 
 impl Record for InboxItem {
@@ -22523,7 +22593,7 @@ impl BeforeTalk {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1631;
+    pub const ENCODED_AT_ZERO: u64 = 1669;
 }
 
 impl Record for BeforeTalk {
@@ -22667,7 +22737,7 @@ impl TaskRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1718;
+    pub const ENCODED_AT_ZERO: u64 = 1756;
 }
 
 impl Record for TaskRecord {
@@ -22697,7 +22767,7 @@ impl Record for TaskRecord {
         field::write(field::Optional { item: field::Nested }, &self.concluded, limits, out, paths::TASK_RECORD_CONCLUDED)?;
         field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::TASK_RECORD_WORK)?;
         field::write(field::Boolean, &self.application_delegate, limits, out, paths::TASK_RECORD_APPLICATION_DELEGATE)?;
-        field::write(field::Sequence { limit: limits.task_record_connector_holdings.min(CEILINGS.task_record_connector_holdings), minimum: 34, item: field::Nested }, &self.connector_holdings, limits, out, paths::TASK_RECORD_CONNECTOR_HOLDINGS)?;
+        field::write(field::Sequence { limit: limits.task_record_connector_holdings.min(CEILINGS.task_record_connector_holdings), minimum: 36, item: field::Nested }, &self.connector_holdings, limits, out, paths::TASK_RECORD_CONNECTOR_HOLDINGS)?;
         Ok(())
     }
 
@@ -22708,7 +22778,7 @@ impl Record for TaskRecord {
             concluded: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECORD_CONCLUDED)?,
             work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECORD_WORK)?,
             application_delegate: field::read(field::Boolean, limits, reader, paths::TASK_RECORD_APPLICATION_DELEGATE)?,
-            connector_holdings: field::read(field::Sequence { limit: limits.task_record_connector_holdings.min(CEILINGS.task_record_connector_holdings), minimum: 34, item: field::Nested }, limits, reader, paths::TASK_RECORD_CONNECTOR_HOLDINGS)?,
+            connector_holdings: field::read(field::Sequence { limit: limits.task_record_connector_holdings.min(CEILINGS.task_record_connector_holdings), minimum: 36, item: field::Nested }, limits, reader, paths::TASK_RECORD_CONNECTOR_HOLDINGS)?,
         })
     }
 }
@@ -23056,7 +23126,7 @@ impl LiveHot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1634;
+    pub const ENCODED_AT_ZERO: u64 = 1672;
 }
 
 impl Record for LiveHot {
@@ -23098,7 +23168,7 @@ impl Record for LiveHot {
         field::write(field::Optional { item: field::Nested }, &self.parked_result, limits, out, paths::LIVE_HOT_PARKED_RESULT)?;
         field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::LIVE_HOT_WORK)?;
         field::write(field::Boolean, &self.application_delegate, limits, out, paths::LIVE_HOT_APPLICATION_DELEGATE)?;
-        field::write(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 34, item: field::Nested }, &self.connector_holdings, limits, out, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?;
+        field::write(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 36, item: field::Nested }, &self.connector_holdings, limits, out, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?;
         field::write(field::Boolean, &self.generated_closer, limits, out, paths::LIVE_HOT_GENERATED_CLOSER)?;
         field::write(field::Optional { item: field::Nested }, &self.ordinary_endings, limits, out, paths::LIVE_HOT_ORDINARY_ENDINGS)?;
         Ok(())
@@ -23123,7 +23193,7 @@ impl Record for LiveHot {
             parked_result: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_PARKED_RESULT)?,
             work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_WORK)?,
             application_delegate: field::read(field::Boolean, limits, reader, paths::LIVE_HOT_APPLICATION_DELEGATE)?,
-            connector_holdings: field::read(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 34, item: field::Nested }, limits, reader, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?,
+            connector_holdings: field::read(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 36, item: field::Nested }, limits, reader, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?,
             generated_closer: field::read(field::Boolean, limits, reader, paths::LIVE_HOT_GENERATED_CLOSER)?,
             ordinary_endings: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_ORDINARY_ENDINGS)?,
         })
@@ -24475,7 +24545,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1719;
+    pub const ENCODED_AT_ZERO: u64 = 1757;
 }
 
 impl Record for Value {
@@ -24635,7 +24705,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1725;
+    pub const ENCODED_AT_ZERO: u64 = 1763;
 }
 
 impl Record for Row {
@@ -27780,7 +27850,7 @@ impl ResultFollowupsProposal {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 346;
+    pub const ENCODED_AT_ZERO: u64 = 365;
 }
 
 impl Record for ResultFollowupsProposal {
@@ -27833,7 +27903,7 @@ impl ResultFollowups {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 347;
+    pub const ENCODED_AT_ZERO: u64 = 366;
 }
 
 impl Record for ResultFollowups {
@@ -27944,7 +28014,7 @@ impl EndFinishedWithFollowups {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 368;
+    pub const ENCODED_AT_ZERO: u64 = 387;
 }
 
 impl Record for EndFinishedWithFollowups {
@@ -28227,7 +28297,7 @@ impl End {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 369;
+    pub const ENCODED_AT_ZERO: u64 = 388;
 }
 
 impl Record for End {
@@ -28298,7 +28368,7 @@ impl EndRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 371;
+    pub const ENCODED_AT_ZERO: u64 = 390;
 }
 
 impl Record for EndRecord {
@@ -28459,6 +28529,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Approval", nodes: Approval::SHAPE },
     skein_codec::bounds::Declaration { name: "ApprovalMessage", nodes: ApprovalMessage::SHAPE },
     skein_codec::bounds::Declaration { name: "Approved", nodes: Approved::SHAPE },
+    skein_codec::bounds::Declaration { name: "AskedAbove", nodes: AskedAbove::SHAPE },
     skein_codec::bounds::Declaration { name: "AttemptRow", nodes: AttemptRow::SHAPE },
     skein_codec::bounds::Declaration { name: "Authority", nodes: Authority::SHAPE },
     skein_codec::bounds::Declaration { name: "AuthorityExecutor", nodes: AuthorityExecutor::SHAPE },

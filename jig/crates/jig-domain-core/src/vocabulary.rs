@@ -350,6 +350,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::CancelQuestion { .. }
         | tasks::Event::TakeWords { .. }
         | tasks::Event::PassQuestion { .. }
+        | tasks::Event::RecheckQuestionLinks { .. }
         | tasks::Event::Restore { .. }
         | tasks::Event::Check
         | tasks::Event::ReleaseBudgetHolds

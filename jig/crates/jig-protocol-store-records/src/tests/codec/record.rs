@@ -393,6 +393,7 @@ fn question_positions_and_offers_round_trip_their_holdings_and_context() {
             reminded: true,
             deferral: Some(deferral.clone()),
             mark: Some(SINCE),
+            ..domain::HoldingState::EMPTY
         };
         record.question_lines = Box::new([domain::QuestionLine {
             message: QUESTION,

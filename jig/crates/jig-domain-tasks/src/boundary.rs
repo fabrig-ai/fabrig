@@ -1477,6 +1477,10 @@ pub enum Event {
         question: u64,
         offer: QuestionOffer,
     },
+    /// A wait alarm found a link whose target is no longer live.
+    RecheckQuestionLinks {
+        asker: u64,
+    },
     /// Core-admitted answer at a party placement, including a role's holder.
     AnswerOfferedQuestion {
         reply_to: ReplyTo,

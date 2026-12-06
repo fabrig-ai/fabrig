@@ -134,6 +134,7 @@ fn holding(until: tasks::DeferUntil, condition: u64, met: Option<u64>) -> tasks:
             condition: Some(condition),
             met,
         }),
+        ..tasks::HoldingState::EMPTY
     }
 }
 

@@ -1103,9 +1103,8 @@ mod tests {
             holding: Some(tasks::HoldingState {
                 heard: Some(tasks::Heard { attempt: 1, at: Wall::EPOCH }),
                 mark: Some(Wall::EPOCH),
-                reminder: None,
-                reminded: false,
                 deferral: Some(deferred),
+                ..tasks::HoldingState::EMPTY
             }),
             context: Some(context),
         };

@@ -17,6 +17,7 @@ use super::job_specs::JobSpecs;
 use crate::generated::tasks as mapped;
 use crate::tasks_v13::{self as wire, Record};
 use alloc::boxed::Box;
+use jig_domain_contract::ops::AskedAbove;
 use jig_domain_core_vocabulary::tasks as domain;
 pub use jig_protocol_store_tasks::admitted_limits;
 pub const JOB_SPEC_CEILING: u32 = wire::CEILINGS.job_spec_bytes;
@@ -854,6 +855,15 @@ pub fn holding_state_to_record(value: &domain::HoldingState) -> wire::HoldingSta
             Some(mark) => Some(mark.as_nanos()),
             None => None,
         },
+        escalated: match value.escalated {
+            Some(AskedAbove::Question(value)) => Some(wire::AskedAbove::Question(wire::Number { value })),
+            Some(AskedAbove::Task(value)) => Some(wire::AskedAbove::Task(wire::Number { value })),
+            None => None,
+        },
+        recount: match value.recount {
+            Some(at) => Some(at.as_nanos()),
+            None => None,
+        },
     }
 }
 
@@ -874,6 +884,15 @@ pub fn holding_state_to_domain(record: wire::HoldingState) -> domain::HoldingSta
         },
         mark: match record.mark {
             Some(mark) => Some(skein_lib::Wall::from_nanos(mark)),
+            None => None,
+        },
+        escalated: match record.escalated {
+            Some(wire::AskedAbove::Question(question)) => Some(AskedAbove::Question(question.value)),
+            Some(wire::AskedAbove::Task(task)) => Some(AskedAbove::Task(task.value)),
+            None => None,
+        },
+        recount: match record.recount {
+            Some(at) => Some(skein_lib::Wall::from_nanos(at)),
             None => None,
         },
     }

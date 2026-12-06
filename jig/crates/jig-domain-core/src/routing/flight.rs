@@ -496,6 +496,7 @@ fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::Reply
         | tasks::Event::QuestionOwedNotice { .. }
         | tasks::Event::TakeWords { .. }
         | tasks::Event::PassQuestion { .. }
+        | tasks::Event::RecheckQuestionLinks { .. }
         | tasks::Event::ReleaseQuestion { .. }
         | tasks::Event::HoldingEntries { .. }
         | tasks::Event::RecheckStuck

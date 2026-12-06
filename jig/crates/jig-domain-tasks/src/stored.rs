@@ -411,6 +411,7 @@ pub(crate) fn restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<R
     crate::wake::restore(domain, env);
     let numbers = snapshot(domain, env.limits.tasks);
     for number in numbers.into_boxed() {
+        crate::questions::holdings::escalation::recheck(domain, number, env.wall);
         crate::grace::schedule(domain, env, number);
         crate::questions::holds::restore(domain, env, number);
         crate::questions::holdings::pace::published(domain, number);

@@ -50,19 +50,9 @@ pub(crate) fn defer(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, act: Ac
         Err(problem) => return crate::capacity::refused(domain, env, to, *problem, out),
     };
     let row = credit(domain, act.asker, act.question).expect("admitted live question");
-    let first = row.offer.is_none();
     let old = condition_number(domain, act.asker, row);
     let condition = replace_condition(domain, env, act.task, old, subscription);
-    let place = if first {
-        first_holding_mut(domain, act.task, act.question).expect("first holder keeps the question's position")
-    } else {
-        &mut credit_mut(domain, act.asker, act.question)
-            .expect("admitted live credit")
-            .offer
-            .as_mut()
-            .expect("current offered holding")
-            .holding
-    };
+    let (place, owner) = holding_slot(domain, act.task, act.asker, act.question).expect("admitted current holding");
     let holding = place.get_or_insert(HoldingState::EMPTY);
     holding.deferral = Some(Deferral {
         until: act.until,
@@ -72,8 +62,11 @@ pub(crate) fn defer(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, act: Ac
         condition,
         met: None,
     });
-    crate::questions::changed(domain, if first { act.task } else { act.asker });
+    crate::questions::changed(domain, owner);
     crate::questions::holdings::pace::changed(domain, act.task);
+    if let Some(target) = crate::questions::holdings::escalation::deferred_to(domain, act.task, act.until) {
+        domain.link_question(act.task, act.asker, act.question, target);
+    }
     out.push(Request::Deferred { reply_to: to, message: act.question, subject: None });
 }
 
@@ -265,6 +258,24 @@ pub(crate) fn credit_mut(domain: &mut Domain, asker: u64, question: u64) -> Opti
     None
 }
 
+/// The current holding's slot and the task that saves it.
+pub(crate) fn holding_slot(
+    domain: &mut Domain,
+    holder: u64,
+    asker: u64,
+    question: u64,
+) -> Option<(&mut Option<HoldingState>, u64)> {
+    let credit = credit(domain, asker, question)?;
+    if credit.ticket(asker).current_task() != Some(holder) {
+        return None;
+    }
+    if credit.offer.is_none() {
+        return Some((first_holding_mut(domain, holder, question)?, holder));
+    }
+    let offer = credit_mut(domain, asker, question)?.offer.as_mut()?;
+    Some((&mut offer.holding, asker))
+}
+
 fn first_holding_mut(domain: &mut Domain, holder: u64, question: u64) -> Option<&mut Option<HoldingState>> {
     for line in &mut task_mut(domain, holder)?.record.question_lines {
         if line.message == question && line.answer.is_none() {
@@ -278,18 +289,32 @@ impl Domain {
     /// The deferral in the question's current holding, not its pass-up context.
     #[must_use]
     pub fn question_deferral(&self, asker: u64, question: u64) -> Option<&Deferral> {
-        current_deferral(self, asker, credit(self, asker, question)?)
+        self.question_holding(asker, question)?.deferral.as_ref()
+    }
+
+    /// State of a question's current task holding, not its pass-up context.
+    #[must_use]
+    pub fn question_holding(&self, asker: u64, question: u64) -> Option<&HoldingState> {
+        current_holding(self, asker, credit(self, asker, question)?)
     }
 }
 
 fn current_deferral<'a>(domain: &'a Domain, asker: u64, credit: &'a QuestionCredit) -> Option<&'a Deferral> {
+    current_holding(domain, asker, credit)?.deferral.as_ref()
+}
+
+pub(crate) fn current_holding<'a>(
+    domain: &'a Domain,
+    asker: u64,
+    credit: &'a QuestionCredit,
+) -> Option<&'a HoldingState> {
     let task = credit.ticket(asker).current_task()?;
     if let Some(offer) = &credit.offer {
-        return offer.holding.as_ref()?.deferral.as_ref();
+        return offer.holding.as_ref();
     }
     for line in &record(domain, task)?.question_lines {
         if line.message == credit.number && line.answer.is_none() {
-            return line.holding.as_ref()?.deferral.as_ref();
+            return line.holding.as_ref();
         }
     }
     None

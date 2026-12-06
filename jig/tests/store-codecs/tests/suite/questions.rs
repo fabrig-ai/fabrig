@@ -92,6 +92,48 @@ fn a_question_holds_its_instant_in_the_current_layout_and_drops_it_in_the_older_
 }
 
 #[test]
+fn a_holding_keeps_its_link_and_recount_with_defaults_for_old_rows() {
+    use skein_codec::{layout, schema};
+    use skein_lib::{Buffer, Wall};
+
+    const LINK: &str = " droppable escalated: option AskedAbove = none droppable recount: option u64 = none";
+    const RECOUNTED: Wall = Wall::from_nanos(70_000_000_000);
+    const ABOVE: u64 = 41;
+    let current_text = super::values::TASKS;
+    let (before, after) = current_text.split_once(LINK).expect("defaulted escalation fields");
+    let older = schema::parse(format!("{before}{after}").as_bytes()).expect("previous holding layout");
+    let current = schema::parse(current_text.as_bytes()).expect("current holding layout");
+    let old = older.root(b"HoldingState", None).expect("previous holding");
+    let new = current.root(b"HoldingState", None).expect("current holding");
+    let upgrade = layout::Plan::derive(&older, old, &[], &current, new, &[]).expect("add the two defaults");
+    let downgrade =
+        layout::Plan::between(layout::Mode::Keep, &current, new, &[], &older, old, &[]).expect("drop the two fields");
+    assert!(!downgrade.refuses());
+
+    for escalated in [tasks::AskedAbove::Question(ABOVE), tasks::AskedAbove::Task(ABOVE)] {
+        let holding =
+            tasks::HoldingState { escalated: Some(escalated), recount: Some(RECOUNTED), ..tasks::HoldingState::EMPTY };
+        let record = codec::tasks::holding_state_to_record(&holding);
+        let bytes = record.encode(&wire::CEILINGS).expect("holding with link and recount");
+        let decode = |bytes: &[u8]| {
+            let record = wire::HoldingState::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("holding");
+            codec::tasks::holding_state_to_domain(record)
+        };
+        assert_eq!(decode(&bytes), holding);
+
+        let limit = u32::try_from(bytes.len()).expect("small holding");
+        let mut work = layout::Workspace::new();
+        let mut previous = Buffer::with_capacity(limit);
+        assert!(work.fit(&downgrade));
+        downgrade.convert(&bytes, &mut previous, &mut work).expect("write previous layout");
+        let mut upgraded = Buffer::with_capacity(limit);
+        assert!(work.fit(&upgrade));
+        upgrade.convert(previous.as_slice(), &mut upgraded, &mut work).expect("read previous layout");
+        assert_eq!(decode(upgraded.as_slice()), tasks::HoldingState::EMPTY);
+    }
+}
+
+#[test]
 fn a_credit_without_an_offer_reads_at_its_original_holder() {
     const ASKED: u64 = 21;
     const QUESTION: u64 = 41;

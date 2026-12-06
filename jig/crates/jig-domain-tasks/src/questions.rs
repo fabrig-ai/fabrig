@@ -592,7 +592,7 @@ pub(crate) fn settle(
         out,
     );
     crate::deferrals::leave(domain, &env.limits, heard.task, credit);
-    holdings::conditions::answer_met(domain, heard.task, answer.question, out);
+    holdings::conditions::answer_met(domain, heard.task, answer.question, env.wall, out);
     let ticket = credit.ticket(heard.task);
     let Some(row) = record(domain, ticket.asked) else { return };
     let hears_answer_notice = hears_answer_notice(domain, ticket, row);

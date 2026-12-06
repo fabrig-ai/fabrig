@@ -754,6 +754,7 @@ impl World {
             | Event::PersonQuestionAnswer { .. }
             | Event::ApplicationQuestionAnswer { .. }
             | Event::PassQuestion { .. }
+            | Event::RecheckQuestionLinks { .. }
             | Event::AnswerOfferedQuestion { .. }
             | Event::Talk { .. }
             | Event::AuthorizedMessage { .. }
@@ -901,6 +902,7 @@ impl World {
             | Event::Unsubscribe { .. }
             | Event::MetNotice { .. }
             | Event::RecheckStuck
+            | Event::RecheckQuestionLinks { .. }
             | Event::CancelQuestion { .. }
             | Event::PersonStallNotice { .. }
             | Event::ReadingLost { .. }

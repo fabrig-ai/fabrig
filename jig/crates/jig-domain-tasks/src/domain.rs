@@ -1190,6 +1190,9 @@ fn step_with_facts(
         Event::ReleaseQuestion { conversation, question } => {
             crate::questions::holds::release(domain, conversation, question);
         }
+        Event::RecheckQuestionLinks { asker } => {
+            crate::questions::holdings::escalation::recheck(domain, asker, env.wall);
+        }
         Event::PassQuestion { asker, question, offer } => {
             crate::questions::pass(domain, env, asker, question, offer, out);
         }

@@ -175,7 +175,8 @@ record DeferAt { at: u64 }
 enum DeferUntil { answer: AnswerMessage, task: DeferTask, at: DeferAt }
 record Deferral was QuestionDeferral { until: DeferUntil words: bytes 200 since: u64 attempt: u32 condition: option u64 met: option u64 }
 record Heard { attempt: u32 at: u64 }
-record HoldingState was QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option Deferral droppable heard: option Heard = none droppable mark: option u64 = none }
+enum AskedAbove { question: Number, task: Number }
+record HoldingState was QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option Deferral droppable heard: option Heard = none droppable mark: option u64 = none droppable escalated: option AskedAbove = none droppable recount: option u64 = none }
 record PendingProposal { holder: ProposalHolder since: u64 droppable holding: option HoldingState = none }
 record AcceptedProposal { by: Party }
 record RejectedProposal { by: Party reason: bytes 524288 }

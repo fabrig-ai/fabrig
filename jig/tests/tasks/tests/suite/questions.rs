@@ -1581,10 +1581,6 @@ fn a_deferred_delivery_does_not_wake_even_with_an_escalation_waiting() {
         let Some(Stored::Live(row)) = world.records.get_mut(&Key::Live(REQUESTER)) else { panic!("live requester") };
         row.wake.words = WakeRule::Never;
         row.question_lines[0].holding = Some(HoldingState {
-            heard: None,
-            mark: None,
-            reminder: None,
-            reminded: false,
             deferral: Some(Deferral {
                 until: DeferUntil::At { at: Wall::from_nanos(1_000_000) },
                 words: b"wait for the result".as_slice().into(),
@@ -1593,6 +1589,7 @@ fn a_deferred_delivery_does_not_wake_even_with_an_escalation_waiting() {
                 condition: None,
                 met: None,
             }),
+            ..HoldingState::EMPTY
         });
         if holding_escalation {
             world.make(PERSON_PARTY, vec![task(COVERING_TASK, &[])]);

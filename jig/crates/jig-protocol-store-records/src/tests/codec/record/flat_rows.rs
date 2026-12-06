@@ -438,6 +438,8 @@ fn agent() -> [Field; 15] {
                     deferral: None,
                     heard: None,
                     mark: None,
+                    escalated: None,
+                    recount: None,
                 },
             }]);
         }),
