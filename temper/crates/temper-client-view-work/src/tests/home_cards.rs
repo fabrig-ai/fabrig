@@ -143,7 +143,7 @@ fn home_held_cards_say_why_and_person_cards_name_the_title_only_in_from() {
     let mut held = f::needs::held(Some(c::HoldCategory::EffectFailed));
     held.task.chip.title = f::needs::words("Release the runner");
     held.task.hold.as_mut().unwrap().words = Some(f::needs::words(
-        "forge could not release this task's resources; task release 6978 --hold 1; or task cancel 6978 REASON",
+        "An effect failed for good. Held since 2026-12-06T00:41Z. Release it for its executor to decide afresh.",
     ));
     let person = f::needs::person();
     let root = f::needs::kinds(&[
@@ -160,6 +160,7 @@ fn home_held_cards_say_why_and_person_cards_name_the_title_only_in_from() {
     ]);
     let cards = root.pages().inbox().unwrap().cards.as_slice();
     let needs = [Need::Card(&cards[0]), Need::Card(&cards[1])];
+    let reason = "One of its steps failed and won't be retried on its own.";
     for w in [f::browser_words(), f::words()] {
         let (tree, _) = draw(&root, &needs, false, &w);
         let parts: Vec<_> = tree
@@ -170,22 +171,25 @@ fn home_held_cards_say_why_and_person_cards_name_the_title_only_in_from() {
             .map(|(at, _)| super::inbox::subtree(&tree, at))
             .collect();
         assert_eq!(parts.len(), 2);
-        assert_eq!(text(styled_nodes(&tree, look::ASK_QUESTION)), "Forge could not release this task's resources.");
+        assert_eq!(text(styled_nodes(&tree, look::ASK_QUESTION)), reason);
+        assert!(text(parts[0]).contains("stuck"));
+        assert!(text(parts[0]).contains("It can't go on until you decide."));
         assert!(!parts[1].iter().any(|n| n.styles.as_slice().contains(&look::ASK_QUESTION)));
         for (part, title) in parts.iter().zip(["Release the runner", "Review the plan"]) {
             assert_eq!(text(part).matches(title).count(), 1);
-            for hidden in ["Hold revision", "task release", "task cancel", "Parameter"] {
+            for hidden in ["Hold revision", "task release", "task cancel", "Parameter", "Held since", "executor"] {
                 assert!(!text(part).contains(hidden));
             }
         }
-        for (need, title) in needs.iter().zip(["Release the runner", "Review the plan"]) {
+        for (need, title, short) in
+            [(&needs[0], "Release the runner", reason), (&needs[1], "Review the plan", "Review the plan")]
+        {
             let (more, _) = draw_all(&root, &[d::pages::findings::Need::Existing(*need); 4], &w);
-            assert!(text(styled_nodes(&more, look::HOME_MORE)).contains(title));
-            assert!(
-                core::str::from_utf8(&crate::shared::need_line(need, &w, c::Budgets::On).words)
-                    .unwrap()
-                    .contains(title)
-            );
+            assert!(text(styled_nodes(&more, look::HOME_MORE)).contains(short));
+            let line = crate::shared::need_line(need, &w, c::Budgets::On);
+            let line = core::str::from_utf8(&line.words).unwrap();
+            assert!(line.contains(title));
+            assert!(line.contains(short));
         }
     }
 }
@@ -579,7 +583,7 @@ fn proposals_held_tasks_and_approvals_keep_their_acts() {
     }
     for (root, group, expected) in [
         (&proposal_root, c::InboxGroup::Proposals, ["Accept", "Reject"]),
-        (&held_root, c::InboxGroup::Escalations, ["Release", "Leave held"]),
+        (&held_root, c::InboxGroup::Escalations, ["Release", "Leave it"]),
     ] {
         let card = root.pages().inbox().unwrap().cards.iter().find(|c| c.group == group).unwrap();
         for w in [f::words(), f::browser_words()] {
@@ -623,7 +627,7 @@ fn home_shows_a_hold_in_place_of_its_funds_card() {
         c::ReadValue::Escalation(Box::new(held)),
     )]);
     for (budgets, question, funds) in
-        [(c::Budgets::On, b"31 of 40 used.".as_slice(), true), (c::Budgets::Off, b"This task is held.", false)]
+        [(c::Budgets::On, b"31 of 40 used.".as_slice(), true), (c::Budgets::Off, b"This task is stuck.", false)]
     {
         f::set_fixture_budgets(&mut root, budgets);
         let card = root.pages().inbox().unwrap().cards.iter().find(|c| c.group == c::InboxGroup::Escalations).unwrap();
@@ -634,7 +638,7 @@ fn home_shows_a_hold_in_place_of_its_funds_card() {
             for fact in [b"31 of 40 used.".as_slice(), b"money past a budget always waits for you.", b"funds"] {
                 assert_eq!(skein_lib::bytes::find(&said, fact).is_some(), funds, "{fact:?}");
             }
-            for act in [b"Release".as_slice(), b"Leave held"] {
+            for act in [b"Release".as_slice(), b"Leave it"] {
                 assert!(f::find(&tree, Role::Button, act).is_some());
             }
         }
@@ -1099,7 +1103,7 @@ fn plural_reason_words_cover_the_domains_reasons() {
         (Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Always, ..base } }, "These reached you because their goals always ask you.".into()),
         (Why::Direct, "These reached you because they were asked of you directly.".into()),
         (Why::Proposal, "These reached you because proposals always wait for whoever may accept them.".into()),
-        (Why::Held, "These reached you because held tasks always wait for whoever may release them.".into()),
+        (Why::Held, "They can't go on until you decide.".into()),
         (Why::Funds, "These reached you because money past a budget always waits for you.".into()),
         (Why::Finding { project: f::PROJECT, holds: Holds::Area { name: b"store".as_slice().into() } }, "These reached you as store’s owner.".into()),
         (Why::Finding { project: f::PROJECT, holds: Holds::Triager }, "These reached you as Shop’s triager: findings that no area owns come to you.".into()),

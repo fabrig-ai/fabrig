@@ -92,13 +92,22 @@ pub fn card_controls(b: &mut Builder, root: &Domain, card: &Card, words: &Words,
     controls_at(b, root, card, words, bindings, Controls::Card);
 }
 
+pub fn inbox_controls(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings) {
+    controls_at(b, root, card, words, bindings, Controls::Inbox);
+}
+
 /// Browser card acts share the terminal's admissions, reasons and outcomes (client/pages/README.md).
 pub fn needs_controls(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings) {
     controls_at(b, root, card, words, bindings, Controls::Needs);
 }
+pub fn band_controls(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings) {
+    controls_at(b, root, card, words, bindings, Controls::Band);
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Controls {
+    Band,
     Card,
+    Inbox,
     Needs,
 }
 fn controls_at(
@@ -109,7 +118,9 @@ fn controls_at(
     bindings: &mut Bindings,
     controls: Controls,
 ) {
-    let needs = controls != Controls::Card;
+    let needs = controls == Controls::Needs || controls == Controls::Band;
+    let escalation = controls == Controls::Inbox && card.group == jig_client::contract::InboxGroup::Escalations;
+    let leave_it = escalation || controls == Controls::Needs;
     let sheet = showing(root, card.object);
     if !sheet && let Some(outcome) = &card.outcome {
         outcome_words(b, words, outcome);
@@ -144,8 +155,8 @@ fn controls_at(
                     b.name(&words.say(
                         if answering {
                             Word::AnswerInWords
-                        } else if needs && act == ActKind::LeaveHeld {
-                            Word::LeaveHeld
+                        } else if act == ActKind::LeaveHeld {
+                            if leave_it { Word::NeedsLeaveIt } else { Word::LeaveHeld }
                         } else {
                             Word::Reject
                         },
@@ -162,8 +173,10 @@ fn controls_at(
                 if act == ActKind::Answer || act == ActKind::Reject || act == ActKind::LeaveHeld {
                     act_words(b, root, card, words, bindings, answering);
                 }
-                let word = if needs && act == ActKind::Release {
+                let word = if (needs || escalation) && act == ActKind::Release {
                     Word::NeedsRelease
+                } else if leave_it && act == ActKind::LeaveHeld {
+                    Word::NeedsLeaveIt
                 } else if rejecting {
                     Word::RejectProposal
                 } else {

@@ -2415,7 +2415,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             PROJECT_NEEDS,
             Part::Named { role: Role::Button, name: "Release" },
-            Part::Named { role: Role::Disclosure, name: "Leave held" },
+            Part::Named { role: Role::Disclosure, name: "Leave it" },
             Part::Named { role: Role::TextArea, name: "Reason" },
             Part::Named { role: Role::Button, name: "Open" },
             Part::Absent { role: Role::Button, name: "Later" },
@@ -2427,7 +2427,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             PROJECT_NEEDS,
             Part::Named { role: Role::Button, name: "Release" },
-            Part::Named { role: Role::Disclosure, name: "Leave held" },
+            Part::Named { role: Role::Disclosure, name: "Leave it" },
             Part::Named { role: Role::TextArea, name: "Reason" },
             Part::Named { role: Role::Button, name: "Open" },
             Part::Absent { role: Role::Button, name: "Later" },

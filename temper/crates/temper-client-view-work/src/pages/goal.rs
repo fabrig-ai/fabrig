@@ -232,7 +232,7 @@ fn band_controls(
             b.close();
         }
     } else if funds_offered(asked) {
-        crate::confirm::needs_controls(b, root, card, w, bindings);
+        crate::confirm::band_controls(b, root, card, w, bindings);
     } else {
         let word = match asked.kind {
             Kind::Question | Kind::PersonTask => Word::Answer,

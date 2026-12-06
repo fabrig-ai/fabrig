@@ -749,13 +749,8 @@ fn context(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, ro
     b.style(look::ASK_CONTEXT);
     let budgets = crate::shared::budgets(root);
     if let jig_client::contract::ReadValue::Escalation(held) = page {
+        crate::common::hold::account(b, held, w, budgets);
         crate::cards::specification_words(b, &held.task.spec, w, ask::title_in_from(asked.card));
-        match asked.kind {
-            ask::Kind::Funds { .. } => {
-                crate::cards::hold(b, held.task.chip.task, &jig_client::contract::HoldCategory::Budget, w, budgets);
-            }
-            ask::Kind::Question | ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::PersonTask => {}
-        }
     }
     if let jig_client::contract::ReadValue::PersonTask(task) = page {
         if ask::title_in_from(asked.card) {

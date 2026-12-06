@@ -255,16 +255,24 @@ fn owns(page: &c::ReadValue) -> bool {
 #[must_use]
 pub fn dependency_question(task: &c::Task, words: &Words) -> Option<Box<[u8]>> {
     let c::HoldCategory::Dependency { task: dependency } = task.hold.as_ref()?.reason else { return None };
-    let mut chip = None;
+    Some(dependency_line(&task.chip, dependency, dependency_chip(task, dependency), words))
+}
+
+#[must_use]
+pub fn dependency_chip(task: &c::Task, dependency: u64) -> Option<&c::Chip> {
     for link in &task.dependencies {
         match link {
-            c::TaskLink::Live(value) | c::TaskLink::Retained { chip: value, .. } if value.task == dependency => {
-                chip = Some(value);
-                break;
+            c::TaskLink::Live(chip) | c::TaskLink::Retained { chip, .. } if chip.task == dependency => {
+                return Some(chip);
             }
             c::TaskLink::Live(_) | c::TaskLink::Retained { .. } | c::TaskLink::Stored { .. } => {}
         }
     }
+    None
+}
+
+#[must_use]
+pub fn dependency_line(task: &c::Chip, dependency: u64, chip: Option<&c::Chip>, words: &Words) -> Box<[u8]> {
     let ending = match chip {
         Some(chip) => match &chip.details.details.ending {
             Some(c::ChipEnding::Failed(_)) => Word::GoalFailed,
@@ -273,14 +281,14 @@ pub fn dependency_question(task: &c::Task, words: &Words) -> Option<Box<[u8]>> {
         },
         None => Word::PublicEnded,
     };
-    Some(words.say(
+    words.say(
         Word::NeedsDependency,
         &[
-            Hole::Name(held_name(Some(&task.chip), task.chip.task, words)),
+            Hole::Name(held_name(Some(task), task.task, words)),
             Hole::Name(held_name(chip, dependency, words)),
             Hole::Name(words.say(ending, &[])),
         ],
-    ))
+    )
 }
 fn held_name(chip: Option<&c::Chip>, number: u64, words: &Words) -> Box<[u8]> {
     if let Some(chip) = chip
