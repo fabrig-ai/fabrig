@@ -42,6 +42,8 @@ pub fn alias(key: &Key, tree: &Tree, focus: &Focus) -> Option<Key> {
     let alias = match key {
         Key::Control(b'p') => return Some(Key::Up),
         Key::Control(b'n') => return Some(Key::Down),
+        Key::Control(b'v') => return Some(Key::PageDown),
+        Key::Alt('v') => return Some(Key::PageUp),
         Key::Control(b'a') => Key::Home,
         Key::Control(b'e') => Key::End,
         Key::Control(b'b') => Key::Left,

@@ -17,3 +17,9 @@
   lists no commands: it is the commands a word after "/" begins
   (`README.md`, 2, *The list*). The goal's designer's choice,
   2026-12-05.
+- **Design departs:** 6: Moving names the page keys' Emacs aliases on a
+  row of their own, "Alt-v ^v   scroll" under "PgUp PgDn  scroll",
+  where the request of 2026-12-06 suggests "PgUp/Alt-v PgDn/Ctrl-v":
+  at 22 columns that passes the screen's eleven-column key and, with its
+  words, its 26-column group. "^v" is Ctrl-v as the screen writes Ctrl-p
+  "^p". The goal's designer's choice, 2026-12-06.

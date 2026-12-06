@@ -1480,7 +1480,7 @@ impl Word {
             Self::KeysNotice => (&[b"? for keys"], &[]),
             Self::KeysHead => (&[b"Keys"], &[]),
             Self::KeysClose => (&[b"? or Esc closes"], &[]),
-            Self::KeysMoving => (&[b"Moving\nmove\nscroll\nfirst, last\nthe box"], &[]),
+            Self::KeysMoving => (&[b"Moving\nmove\nscroll\nscroll\nfirst, last\nthe box"], &[]),
             Self::KeysChat => (&[b"On a chat\nopen\nrename\nclose\non the web\nnew chat\nclosed chats"], &[]),
             Self::KeysBox => (&[b"The box\nto the list\nto the list\nlist, if empty\nkeys, if empty\ncommands\nits commands"], &[]),
             Self::KeysTabs => (&[b"Tabs\nnext, back\nChats \xe2\x80\xa6 Config\nchange, on Config"], &[]),

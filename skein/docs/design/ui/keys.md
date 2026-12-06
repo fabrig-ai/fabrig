@@ -87,6 +87,7 @@ nothing. Pure, step code under the subset.
 | `Control` `u` | a text field or area | `Input` of its value without the text from its start, in a text area its line's start, to the caret |
 | `Control` `y` | a text field or area | as `Paste` of the last deletion; nothing while it is empty |
 | `Control` `p`; `Control` `n` | anywhere | as `Up`; as `Down`, in each row above that takes those keys |
+| `Control` `v`; `Alt` `v` | anywhere | as `PageDown`; as `PageUp` |
 | `Char` a letter or a digit | none, or not a field | `Press` of the first enabled node naming it as a shortcut with no modifier (README.md, 6.1) |
 | `Control`, `Alt` and a letter or a digit | anywhere | `Press` of the first enabled node naming it with the primary modifier or with Alt (README.md, 6.1) |
 | `Escape` | anywhere | `Press` as README.md, 6.1 says of Escape |
@@ -105,11 +106,16 @@ nothing. Pure, step code under the subset.
   Control and Alt on every platform (`screen.md`, section 11).
 - **Emacs's keys,** Control and `a`, `e`, `p` or `n`, which Claude Code
   and Codex take as a terminal sends them, Emacs's vterm among them (the
-  user's word of 2026-11-27), and a shell's editing keys, as readline
-  and Emacs take them (the user's word of 2026-12-02): each is read
+  user's word of 2026-11-27), a shell's editing keys, as readline
+  and Emacs take them (the user's word of 2026-12-02), and Emacs's
+  pages, `Control` `v` down and `Alt` `v` up (the user's word of
+  2026-12-06): each is read
   before any other row, so that it never reaches a node's shortcut; all
-  but `Control` `p` and `n` are so only while a text field or area has
-  the focus, and shortcuts' letters, or nothing, elsewhere.
+  but `Control` `p`, `n` and `v` and `Alt` `v` are so only while a text
+  field or area has the focus, and shortcuts' letters, or nothing,
+  elsewhere. A page key's alias is that key under another name, never a
+  scroll of its own: it moves the body's scroll and its follow
+  (`Focus::follow`) exactly as `PageDown` or `PageUp` does.
   `skein_ui_screen_terminal::alias(key: &Key, tree: &Tree, focus:
   &Focus) -> Option<Key>`, pure, gives the key one stands for in the
   rows above, and `None` for any other key, those with no key of their

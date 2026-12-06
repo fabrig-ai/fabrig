@@ -390,8 +390,9 @@ which a frame's text doesn't show.
   (`copy.md`, 3 and 5).
 - **Every call shown:** Ctrl-t shows every run's calls, each with its
   result whole, as `every-call.md`, 1 draws them.
-- **Reading back:** PgUp and PgDn page the body by its rows while the
-  box keeps the focus (skein's `ui/keys.md`, 2); the body follows the
+- **Reading back:** PgUp and PgDn, or Alt-v and Ctrl-v as in Emacs,
+  page the body by its rows while the box keeps the focus (skein's
+  `ui/keys.md`, 2); the body follows the
   conversation's end as it grows, until the person pages up, and again
   once they page down to it (`../../view.md`, 2 there). There is no
   "Latest ↓" (`../../README.md`, section 5).
@@ -531,8 +532,10 @@ which a frame's text doesn't show.
   bar offers Rename (`../../pages/chat/README.md`, 1, *Renaming a
   chat*), pressed or sent whole, opens the root's rename of the chat, as
   the browser's Rename does: the box holds the chat's name to edit, its
-  heading's short form of its title, the caret at its
-  end, and while the box is empty its placeholder says "New name for TN
+  heading's short form of its title, drawn whole, the caret before its
+  first character, so that Ctrl-k clears it in one key for a fresh name
+  while the old one is still there to edit, as on a row (`keys.md`, 4,
+  *Its caret*), and while the box is empty its placeholder says "New name for TN
   · Enter renames · Esc keeps it", TN the chat's number. The words the
   box held are kept aside and come back after, as leaving a box keeps
   them (`README.md`, 1, *Its words kept*).
@@ -544,8 +547,9 @@ which a frame's text doesn't show.
     stops. Leaving the screen ends it, sending nothing.
   - *Answered renamed,* the rename ends, the box has its words back, and
     the rule above the box draws the new title once the chat's chip
-    brings it. *Refused,* the rename stays, the box keeping the words,
-    and the notice says why, the refusal in the view's words
+    brings it. *Refused,* the rename stays, the box keeping the words
+    and the caret where the person left it, and the notice says why,
+    the refusal in the view's words
     (`chats::outcome_text`).
   - The same rename runs on the launchpad on a chat's row, the row's
     title its field (`keys.md`, 4).

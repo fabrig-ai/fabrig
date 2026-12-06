@@ -263,17 +263,28 @@ fn the_keys_screen_ignores_list_and_box_keys() {
 #[test]
 fn page_keys_scroll_the_keys_screen_not_the_list() {
     const NARROW: Size = Size { columns: 40, rows: 12 };
-    let mut host = left_off_host();
-    host.report(Report::Resize(NARROW));
-    empty(&press(&mut host, Key::Down));
-    empty(&press(&mut host, Key::Char('?')));
-    let top = text(&mut host);
-    empty(&press(&mut host, Key::PageDown));
-    assert_ne!(text(&mut host), top);
-    assert!(host.focus.scroll > 0);
-    empty(&press(&mut host, Key::PageUp));
-    assert_eq!(text(&mut host), top);
-    assert_eq!(host.view.picked(), Some((FIRST, true)));
+    let mut pages = left_off_host();
+    let mut aliases = left_off_host();
+    for host in [&mut pages, &mut aliases] {
+        host.report(Report::Resize(NARROW));
+        empty(&press(host, Key::Down));
+        empty(&press(host, Key::Char('?')));
+    }
+    let top = pages.frame().print();
+    assert_eq!(aliases.frame().print(), top);
+    for (page, alias, at_top) in [(Key::PageDown, Key::Control(b'v'), false), (Key::PageUp, Key::Alt('v'), true)] {
+        for (host, key) in [(&mut pages, page), (&mut aliases, alias)] {
+            assert_eq!(host.event_of(&key), None, "{key:?}");
+            empty(&press(host, key));
+            assert!(host.view.keys_shown());
+            assert_eq!(host.view.picked(), Some((FIRST, true)));
+        }
+        let shown = pages.frame().print();
+        assert_eq!(shown == top, at_top);
+        assert_eq!(aliases.frame().print(), shown);
+        assert_eq!(pages.focus.scroll == 0, at_top);
+        assert_eq!(aliases.focus.scroll, pages.focus.scroll);
+    }
 }
 
 #[test]

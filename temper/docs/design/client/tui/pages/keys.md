@@ -120,9 +120,10 @@ row in focus, and none types: the box's words never change from there.
 - **Moving:** Up and Down, Ctrl-p and Ctrl-n, a row at a time within
   the open tab, the window following; Up at the first row and Down
   past the last go back to the box (1). Home and End pick the tab's
-  first row and its last. PgUp and PgDn scroll: the pick moves by as
-  many rows as the window shows, at most to the first row or the last,
-  never out of the list.
+  first row and its last. PgUp and PgDn scroll, and so do Alt-v and
+  Ctrl-v, as in Emacs, the same keys under other names (skein's
+  `ui/keys.md`, 2): the pick moves by as many rows as the window shows,
+  at most to the first row or the last, never out of the list.
 - **Tabs:** Tab opens the next tab, Config's next being Chats, and
   Shift-Tab the one before, Chats' being Config; `1`, `2`, `3`, `4`
   and `5` open Chats, Needs you, Team, Status and Config (`config.md`).
@@ -252,7 +253,8 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
 
 ## 4. Renaming on its row
 
-The row's title the field, its caret at the end:
+The row's title the field, its old name cleared with Ctrl-k and a new
+one typed:
 
 ```
  Chats 12   Needs you 3   Team 4   Status                          Tab switches
@@ -275,10 +277,10 @@ The row's title the field, its caret at the end:
   chat as a chat's `/rename` does (`chat.md`, 1, *Renaming*): the
   root's rename opens on the chat's name to edit, the short form of its
   title (`../../pages/chat/README.md`, 1, *Renaming a chat*). On the
-  launchpad it stands on the row
-  itself: a text field (`tui-field`) takes the row's place in the
-  list, its value that name and its caret at the end, holding the
-  focus, its own mark `❯`, the focus's, where the row's mark stood, so
+  launchpad it stands on the row itself: a text field (`tui-field`)
+  takes the row's place in the list, its value that short title and
+  its caret at its start (*Its caret*, below), holding the focus,
+  its own mark `❯`, the focus's, where the row's mark stood, so
   that the row's title reads as the field; no state, no time and no
   picked band are drawn while it stands, a field drawing its own mark
   and none of an item's (skein's `ui/screen.md`, 3). The box is
@@ -293,12 +295,27 @@ The row's title the field, its caret at the end:
   name, or one unchanged, sends nothing and ends it. Esc keeps the
   name, ending it and sending nothing. Up, Down, Tab and the list's
   keys do nothing while it stands.
+- **Its caret** (the user's request of 2026-12-06): a rename opens with
+  its caret before the name's first character, the name drawn whole,
+  on the row's field and in a chat's box alike (`chat.md`, 1,
+  *Renaming*), however it was opened: `r` on a row, `/rename` sent
+  whole or pressed from the list. So Ctrl-k clears the name in one key
+  for a fresh one, while the old name is still there to edit: typed
+  words go in before it, Ctrl-e or End goes to its end, and Ctrl-u at
+  the start does nothing, every key as a field takes it. Only the
+  opening places the caret, and only a rename's: the box, the words
+  coming back to it, `/` from the list, a completion and every other
+  field keep their caret at the end, as a focus request puts it
+  (skein's `ui/screen.md`, 5.4). The host places the rename's itself as
+  it opens it, honouring the field's focus request with the caret at
+  0, and skein's focus request is unchanged.
 - **Its end:** answered renamed, it ends, and the row draws the new
   title once the chat's row brings it; refused, it stays, the field
-  keeping the words, and the notice says why (`chat.md`, 1,
-  *Renaming*). Ended any way, the row stays picked and the list holds
-  the focus. A row no longer drawn, the chat ended or closed
-  elsewhere, ends it as Esc does, and the focus is in the box.
+  keeping the words and the caret where the person left it, and the
+  notice says why (`chat.md`, 1, *Renaming*). Ended any way, the row
+  stays picked and the list holds the focus. A row no longer drawn,
+  the chat ended or closed elsewhere, ends it as Esc does, and the
+  focus is in the box.
 - **Its state** is the root's, as a chat's rename is: on the launchpad
   the rename the root holds is drawn on its chat's row, the TUI
   keeping nothing of its own for it.
@@ -334,9 +351,9 @@ row*).
  Moving                    On a chat                 The box
  ↑ ↓ ^p ^n  move           Enter      open           Esc        to the list
  PgUp PgDn  scroll         r          rename         ^g         to the list
- Home End   first, last    d ⌫ Del    close          ←          list, if empty
- Esc        the box        o          on the web     ?          keys, if empty
-                           n          new chat       /          commands
+ Alt-v ^v   scroll         d ⌫ Del    close          ←          list, if empty
+ Home End   first, last    o          on the web     ?          keys, if empty
+ Esc        the box        n          new chat       /          commands
                            c          closed chats   / a word   its commands
 
  Tabs
@@ -365,10 +382,15 @@ row*).
   stand side by side, each 26 columns wide from the row's second
   column, and Tabs under them after a blank row; narrower, each group
   under the one before, a blank row between, in the order Moving,
-  Tabs, On a chat, The box.
+  Tabs, On a chat, The box. Moving's "Alt-v ^v" names the page keys'
+  Emacs aliases (skein's `ui/keys.md`, 2) on a row of their own, in
+  PgUp's and PgDn's order, as "^p ^n" follows "↑ ↓". This screen alone
+  names them: the quiet line's "PgUp PgDn scroll" (`copy.md`, 10) and
+  `/help`'s "PgUp and PgDn read back" (`README.md`, 2, *`/help`'s note*)
+  keep their words and their width.
 - **Its keys:** `?` or Esc closes it, and the launchpad is drawn again
-  as it stood, the focus where it was; PgUp and PgDn page it where it
-  passes the body; every other key does nothing while it stands, but
+  as it stood, the focus where it was; PgUp and PgDn, Alt-v and Ctrl-v,
+  page it where it passes the body; every other key does nothing while it stands, but
   Ctrl+C, which closes the TUI.
 - **`/help`** names it once: on the launchpad with a project its key
   lines say "? shows the keys" (`README.md`, 2, *`/help`'s note*).
@@ -377,7 +399,8 @@ row*).
 
 - **The host** reads these keys before skein's key reader (`../host.md`,
   1, *A key*), each as the key skein's `alias` says it stands for, so
-  Ctrl-p and Ctrl-n as Up and Down. The view says what each makes, the
+  Ctrl-p and Ctrl-n as Up and Down, and Ctrl-v and Alt-v as PgDn and
+  PgUp. The view says what each makes, the
   events of `../host.md`, 1: `Picked { row }` into the list, along it
   and out of it, `n` and `/` among the ways out; `Tab { tab }`;
   `ClosedChats { shown }`; `Own { command }`, `Rename` for `r` and
