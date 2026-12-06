@@ -7,9 +7,9 @@ Findings: file, read, hand on and triage them.
 ## finding list
 
 ```
-finding list --project PROJECT [--state new|routed|backlog|dropped] [--mine] [--goal TASK] [--milestone TASK]
+finding list --project PROJECT [--state new|routed|backlog|dropped|claimed] [--mine] [--goal TASK] [--milestone TASK]
   --project PROJECT: a project's name or number; required. The project
-  --state new|routed|backlog|dropped: one of new, routed, backlog or dropped; optional. Only this state
+  --state new|routed|backlog|dropped|claimed: one of new, routed, backlog, dropped or claimed; optional. Only this state
   --mine: a switch. Only findings held by you or a role you hold
   --goal TASK: a number; optional. Blamed on this goal; not with --milestone, --state or --mine
   --milestone TASK: a number; optional. Blamed on this milestone's goals; not with --goal, --state or --mine

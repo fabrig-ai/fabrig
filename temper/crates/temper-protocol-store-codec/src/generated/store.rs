@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xe9, 0x9b, 0xbd, 0x43, 0x4e, 0xaf, 0x51, 0xb3, 0xa9, 0x45, 0x9b, 0x11, 0x09, 0xdf, 0x3c, 0xee, 0x8d, 0x62, 0xfd,
-    0xae, 0x4d, 0xb0, 0xee, 0xcf, 0xe5, 0xf8, 0x9b, 0x48, 0x60, 0xa8, 0xf6, 0x72,
+    0x52, 0x12, 0xb1, 0x83, 0x04, 0xed, 0x94, 0xca, 0x8d, 0xde, 0xf5, 0x46, 0x37, 0x78, 0xb4, 0xea, 0xfb, 0x63, 0x6a,
+    0xf1, 0xec, 0xfd, 0xa6, 0x41, 0x65, 0x81, 0xd6, 0xe3, 0xee, 0x98, 0x7a, 0x65,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -472,6 +472,18 @@ pub struct Limits {
     pub agent_endpoint_limits_endpoint: u32,
     pub agent_figures_profile: u32,
     pub agent_figures_endpoints: u32,
+    pub finding_proof_choice_why_some: u32,
+    pub claim_test_id: u32,
+    pub missed_source_source: u32,
+    pub finding_claim_branch: u32,
+    pub finding_claim_commits: u32,
+    pub finding_claim_sources: u32,
+    pub finding_claim_sources_item: u32,
+    pub finding_claim_missed: u32,
+    pub flake_trials_log_some: u32,
+    pub finding_ask_why_some: u32,
+    pub proved_run_source: u32,
+    pub proved_run_test: u32,
     pub blamed_landing_goals: u32,
     pub blamed_landing_members: u32,
     pub blame_move_why: u32,
@@ -982,6 +994,18 @@ pub const CEILINGS: Limits = Limits {
     agent_endpoint_limits_endpoint: 64,
     agent_figures_profile: 128,
     agent_figures_endpoints: 64,
+    finding_proof_choice_why_some: 200,
+    claim_test_id: 512,
+    missed_source_source: 64,
+    finding_claim_branch: 4_096,
+    finding_claim_commits: 4,
+    finding_claim_sources: 32,
+    finding_claim_sources_item: 64,
+    finding_claim_missed: 32,
+    flake_trials_log_some: 2_048,
+    finding_ask_why_some: 200,
+    proved_run_source: 64,
+    proved_run_test: 512,
     blamed_landing_goals: 64,
     blamed_landing_members: 64,
     blame_move_why: 200,
@@ -1492,6 +1516,18 @@ pub const LIMIT_NAMES: &[&str] = &[
     "agent_endpoint_limits_endpoint",
     "agent_figures_profile",
     "agent_figures_endpoints",
+    "finding_proof_choice_why_some",
+    "claim_test_id",
+    "missed_source_source",
+    "finding_claim_branch",
+    "finding_claim_commits",
+    "finding_claim_sources",
+    "finding_claim_sources_item",
+    "finding_claim_missed",
+    "flake_trials_log_some",
+    "finding_ask_why_some",
+    "proved_run_source",
+    "proved_run_test",
     "blamed_landing_goals",
     "blamed_landing_members",
     "blame_move_why",
@@ -2006,6 +2042,18 @@ impl Limits {
             self.agent_endpoint_limits_endpoint,
             self.agent_figures_profile,
             self.agent_figures_endpoints,
+            self.finding_proof_choice_why_some,
+            self.claim_test_id,
+            self.missed_source_source,
+            self.finding_claim_branch,
+            self.finding_claim_commits,
+            self.finding_claim_sources,
+            self.finding_claim_sources_item,
+            self.finding_claim_missed,
+            self.flake_trials_log_some,
+            self.finding_ask_why_some,
+            self.proved_run_source,
+            self.proved_run_test,
             self.blamed_landing_goals,
             self.blamed_landing_members,
             self.blame_move_why,
@@ -2521,6 +2569,18 @@ impl Limits {
             agent_endpoint_limits_endpoint: self.agent_endpoint_limits_endpoint.min(most),
             agent_figures_profile: self.agent_figures_profile.min(most),
             agent_figures_endpoints: self.agent_figures_endpoints.min(most),
+            finding_proof_choice_why_some: self.finding_proof_choice_why_some.min(most),
+            claim_test_id: self.claim_test_id.min(most),
+            missed_source_source: self.missed_source_source.min(most),
+            finding_claim_branch: self.finding_claim_branch.min(most),
+            finding_claim_commits: self.finding_claim_commits.min(most),
+            finding_claim_sources: self.finding_claim_sources.min(most),
+            finding_claim_sources_item: self.finding_claim_sources_item.min(most),
+            finding_claim_missed: self.finding_claim_missed.min(most),
+            flake_trials_log_some: self.flake_trials_log_some.min(most),
+            finding_ask_why_some: self.finding_ask_why_some.min(most),
+            proved_run_source: self.proved_run_source.min(most),
+            proved_run_test: self.proved_run_test.min(most),
             blamed_landing_goals: self.blamed_landing_goals.min(most),
             blamed_landing_members: self.blamed_landing_members.min(most),
             blame_move_why: self.blame_move_why.min(most),
@@ -3044,6 +3104,18 @@ const LIMIT_PATHS: &[Path] = &[
     paths::AGENT_ENDPOINT_LIMITS_ENDPOINT,
     paths::AGENT_FIGURES_PROFILE,
     paths::AGENT_FIGURES_ENDPOINTS,
+    paths::FINDING_PROOF_CHOICE_WHY,
+    paths::CLAIM_TEST_ID,
+    paths::MISSED_SOURCE_SOURCE,
+    paths::FINDING_CLAIM_BRANCH,
+    paths::FINDING_CLAIM_COMMITS,
+    paths::FINDING_CLAIM_SOURCES,
+    paths::FINDING_CLAIM_SOURCES,
+    paths::FINDING_CLAIM_MISSED,
+    paths::FLAKE_TRIALS_LOG,
+    paths::FINDING_ASK_WHY,
+    paths::PROVED_RUN_SOURCE,
+    paths::PROVED_RUN_TEST,
     paths::BLAMED_LANDING_GOALS,
     paths::BLAMED_LANDING_MEMBERS,
     paths::BLAME_MOVE_WHY,
@@ -5590,6 +5662,65 @@ pub mod paths {
     pub const FINDING_KIND_TAG: Path = Path::new("FindingKind (tag)");
     pub const SEVERITY_TAG: Path = Path::new("Severity (tag)");
     pub const FINDING_STATE_TAG: Path = Path::new("FindingState (tag)");
+    pub const FINDING_PROOF_TAG: Path = Path::new("FindingProof (tag)");
+    pub const FINDING_PROOF_CHOICE_PROOF: Path = Path::new("FindingProofChoice.proof");
+    pub const FINDING_PROOF_CHOICE_WHY: Path = Path::new("FindingProofChoice.why");
+    pub const FINDING_PROOF_CHOICE_TAIL: Path = Path::new("FindingProofChoice (tail)");
+    pub const CLAIM_TEST_REPOSITORY: Path = Path::new("ClaimTest.repository");
+    pub const CLAIM_TEST_ID: Path = Path::new("ClaimTest.id");
+    pub const CLAIM_TEST_TAIL: Path = Path::new("ClaimTest (tail)");
+    pub const CLAIM_INTEGRATION_COMMIT: Path = Path::new("ClaimIntegration.commit");
+    pub const CLAIM_INTEGRATION_AT: Path = Path::new("ClaimIntegration.at");
+    pub const CLAIM_INTEGRATION_TAIL: Path = Path::new("ClaimIntegration (tail)");
+    pub const MISSED_SOURCE_SOURCE: Path = Path::new("MissedSource.source");
+    pub const MISSED_SOURCE_RUN: Path = Path::new("MissedSource.run");
+    pub const MISSED_SOURCE_TAIL: Path = Path::new("MissedSource (tail)");
+    pub const FINDING_CLAIM_NUMBER: Path = Path::new("FindingClaim.number");
+    pub const FINDING_CLAIM_CHANGE: Path = Path::new("FindingClaim.change");
+    pub const FINDING_CLAIM_PULL: Path = Path::new("FindingClaim.pull");
+    pub const FINDING_CLAIM_REPOSITORY: Path = Path::new("FindingClaim.repository");
+    pub const FINDING_CLAIM_BRANCH: Path = Path::new("FindingClaim.branch");
+    pub const FINDING_CLAIM_COMMITS: Path = Path::new("FindingClaim.commits");
+    pub const FINDING_CLAIM_TEST: Path = Path::new("FindingClaim.test");
+    pub const FINDING_CLAIM_INTEGRATED: Path = Path::new("FindingClaim.integrated");
+    pub const FINDING_CLAIM_SOURCES: Path = Path::new("FindingClaim.sources");
+    pub const FINDING_CLAIM_MISSED: Path = Path::new("FindingClaim.missed");
+    pub const FINDING_CLAIM_TAIL: Path = Path::new("FindingClaim (tail)");
+    pub const FLAKE_RATE_FAILED: Path = Path::new("FlakeRate.failed");
+    pub const FLAKE_RATE_OPPORTUNITIES: Path = Path::new("FlakeRate.opportunities");
+    pub const FLAKE_RATE_FROZEN: Path = Path::new("FlakeRate.frozen");
+    pub const FLAKE_RATE_TAIL: Path = Path::new("FlakeRate (tail)");
+    pub const FLAKE_TRIALS_CLAIM: Path = Path::new("FlakeTrials.claim");
+    pub const FLAKE_TRIALS_PINNED: Path = Path::new("FlakeTrials.pinned");
+    pub const FLAKE_TRIALS_COUNT: Path = Path::new("FlakeTrials.count");
+    pub const FLAKE_TRIALS_PASSED: Path = Path::new("FlakeTrials.passed");
+    pub const FLAKE_TRIALS_CPU_MS: Path = Path::new("FlakeTrials.cpu_ms");
+    pub const FLAKE_TRIALS_JOB: Path = Path::new("FlakeTrials.job");
+    pub const FLAKE_TRIALS_WAITED: Path = Path::new("FlakeTrials.waited");
+    pub const FLAKE_TRIALS_LOG: Path = Path::new("FlakeTrials.log");
+    pub const FLAKE_TRIALS_TAIL: Path = Path::new("FlakeTrials (tail)");
+    pub const FINDING_ASK_CLAIM: Path = Path::new("FindingAsk.claim");
+    pub const FINDING_ASK_ASKED: Path = Path::new("FindingAsk.asked");
+    pub const FINDING_ASK_SINCE: Path = Path::new("FindingAsk.since");
+    pub const FINDING_ASK_DUE: Path = Path::new("FindingAsk.due");
+    pub const FINDING_ASK_RAISED: Path = Path::new("FindingAsk.raised");
+    pub const FINDING_ASK_WHY: Path = Path::new("FindingAsk.why");
+    pub const FINDING_ASK_TAIL: Path = Path::new("FindingAsk (tail)");
+    pub const PROVED_RUN_SOURCE: Path = Path::new("ProvedRun.source");
+    pub const PROVED_RUN_RUN: Path = Path::new("ProvedRun.run");
+    pub const PROVED_RUN_TEST: Path = Path::new("ProvedRun.test");
+    pub const PROVED_RUN_TAIL: Path = Path::new("ProvedRun (tail)");
+    pub const PROVED_TRIALS_COUNT: Path = Path::new("ProvedTrials.count");
+    pub const PROVED_TRIALS_COMMIT: Path = Path::new("ProvedTrials.commit");
+    pub const PROVED_TRIALS_CPU_MS: Path = Path::new("ProvedTrials.cpu_ms");
+    pub const PROVED_TRIALS_TAIL: Path = Path::new("ProvedTrials (tail)");
+    pub const PROVED_PERSON_PARTY: Path = Path::new("ProvedPerson.party");
+    pub const PROVED_PERSON_TAIL: Path = Path::new("ProvedPerson (tail)");
+    pub const PROOF_EVIDENCE_TAG: Path = Path::new("ProofEvidence (tag)");
+    pub const FINDING_PROVED_CLAIM: Path = Path::new("FindingProved.claim");
+    pub const FINDING_PROVED_AT: Path = Path::new("FindingProved.at");
+    pub const FINDING_PROVED_EVIDENCE: Path = Path::new("FindingProved.evidence");
+    pub const FINDING_PROVED_TAIL: Path = Path::new("FindingProved (tail)");
     pub const FILER_TAG: Path = Path::new("Filer (tag)");
     pub const BLAME_STRENGTH_TAG: Path = Path::new("BlameStrength (tag)");
     pub const BLAMED_GOAL_GOAL: Path = Path::new("BlamedGoal.goal");
@@ -5691,6 +5822,13 @@ pub mod paths {
     pub const FINDING_ESCALATION: Path = Path::new("Finding.escalation");
     pub const FINDING_HOLDING: Path = Path::new("Finding.holding");
     pub const FINDING_FILED_TESTS: Path = Path::new("Finding.filed_tests");
+    pub const FINDING_PROOF: Path = Path::new("Finding.proof");
+    pub const FINDING_CLAIMS: Path = Path::new("Finding.claims");
+    pub const FINDING_CLAIM: Path = Path::new("Finding.claim");
+    pub const FINDING_RATE: Path = Path::new("Finding.rate");
+    pub const FINDING_TRIALS: Path = Path::new("Finding.trials");
+    pub const FINDING_ASK: Path = Path::new("Finding.ask");
+    pub const FINDING_PROVED: Path = Path::new("Finding.proved");
     pub const FINDING_TAIL: Path = Path::new("Finding (tail)");
     pub const ESCALATION_TASK: Path = Path::new("Escalation.task");
     pub const ESCALATION_PROJECT: Path = Path::new("Escalation.project");
@@ -48889,6 +49027,7 @@ pub enum FindingState {
     Routed,
     Backlog,
     Dropped,
+    Claimed,
 }
 
 // Record: FindingState.
@@ -48898,7 +49037,8 @@ impl FindingState {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -48932,6 +49072,7 @@ impl Record for FindingState {
             Self::Routed => field::put(out, &[1], paths::FINDING_STATE_TAG),
             Self::Backlog => field::put(out, &[2], paths::FINDING_STATE_TAG),
             Self::Dropped => field::put(out, &[3], paths::FINDING_STATE_TAG),
+            Self::Claimed => field::put(out, &[4], paths::FINDING_STATE_TAG),
         }
     }
 
@@ -48942,8 +49083,877 @@ impl Record for FindingState {
             1 => Ok(Self::Routed),
             2 => Ok(Self::Backlog),
             3 => Ok(Self::Dropped),
-            4..=u8::MAX => Err(Problem { path: paths::FINDING_STATE_TAG, reason: skein_codec::Reason::Tag }),
+            4 => Ok(Self::Claimed),
+            5..=u8::MAX => Err(Problem { path: paths::FINDING_STATE_TAG, reason: skein_codec::Reason::Tag }),
         }
+    }
+}
+
+// Type: FindingProof.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum FindingProof {
+    Runs,
+    Test,
+    Person,
+}
+
+// Record: FindingProof.
+impl FindingProof {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for FindingProof {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINDING_PROOF_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingProof")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingProof")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Runs => field::put(out, &[0], paths::FINDING_PROOF_TAG),
+            Self::Test => field::put(out, &[1], paths::FINDING_PROOF_TAG),
+            Self::Person => field::put(out, &[2], paths::FINDING_PROOF_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::FINDING_PROOF_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Runs),
+            1 => Ok(Self::Test),
+            2 => Ok(Self::Person),
+            3..=u8::MAX => Err(Problem { path: paths::FINDING_PROOF_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: FindingProofChoice.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FindingProofChoice {
+    pub proof: FindingProof,
+    pub why: Option<Box<[u8]>>,
+}
+
+// Record: FindingProofChoice.
+impl FindingProofChoice {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("FindingProof"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, finding_proof_choice_why_some) },
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 6;
+}
+
+impl Record for FindingProofChoice {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINDING_PROOF_CHOICE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingProofChoice")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingProofChoice")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.proof, limits, out, paths::FINDING_PROOF_CHOICE_PROOF)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.finding_proof_choice_why_some.min(CEILINGS.finding_proof_choice_why_some) } }, &self.why, limits, out, paths::FINDING_PROOF_CHOICE_WHY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            proof: field::read(field::Nested, limits, reader, paths::FINDING_PROOF_CHOICE_PROOF)?,
+            why: field::read(field::Optional { item: field::Bytes { limit: limits.finding_proof_choice_why_some.min(CEILINGS.finding_proof_choice_why_some) } }, limits, reader, paths::FINDING_PROOF_CHOICE_WHY)?,
+        })
+    }
+}
+
+// Type: ClaimTest.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ClaimTest {
+    pub repository: Repository,
+    pub id: Box<[u8]>,
+}
+
+// Record: ClaimTest.
+impl ClaimTest {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Repository"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, claim_test_id) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 10;
+}
+
+impl Record for ClaimTest {
+    type Limits = Limits;
+    const TAIL: Path = paths::CLAIM_TEST_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClaimTest")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClaimTest")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.repository, limits, out, paths::CLAIM_TEST_REPOSITORY)?;
+        field::write(field::Bytes { limit: limits.claim_test_id.min(CEILINGS.claim_test_id) }, &self.id, limits, out, paths::CLAIM_TEST_ID)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            repository: field::read(field::Nested, limits, reader, paths::CLAIM_TEST_REPOSITORY)?,
+            id: field::read(field::Bytes { limit: limits.claim_test_id.min(CEILINGS.claim_test_id) }, limits, reader, paths::CLAIM_TEST_ID)?,
+        })
+    }
+}
+
+// Type: ClaimIntegration.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ClaimIntegration {
+    pub commit: [u8; 32],
+    pub at: u64,
+}
+
+// Record: ClaimIntegration.
+impl ClaimIntegration {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 40;
+}
+
+impl Record for ClaimIntegration {
+    type Limits = Limits;
+    const TAIL: Path = paths::CLAIM_INTEGRATION_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClaimIntegration")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClaimIntegration")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Fixed::<32>, &self.commit, limits, out, paths::CLAIM_INTEGRATION_COMMIT)?;
+        field::write(field::U64, &self.at, limits, out, paths::CLAIM_INTEGRATION_AT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            commit: field::read(field::Fixed::<32>, limits, reader, paths::CLAIM_INTEGRATION_COMMIT)?,
+            at: field::read(field::U64, limits, reader, paths::CLAIM_INTEGRATION_AT)?,
+        })
+    }
+}
+
+// Type: MissedSource.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct MissedSource {
+    pub source: Box<[u8]>,
+    pub run: Option<u64>,
+}
+
+// Record: MissedSource.
+impl MissedSource {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, missed_source_source) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 13;
+}
+
+impl Record for MissedSource {
+    type Limits = Limits;
+    const TAIL: Path = paths::MISSED_SOURCE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "MissedSource")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "MissedSource")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.missed_source_source.min(CEILINGS.missed_source_source) }, &self.source, limits, out, paths::MISSED_SOURCE_SOURCE)?;
+        field::write(field::Optional { item: field::U64 }, &self.run, limits, out, paths::MISSED_SOURCE_RUN)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            source: field::read(field::Bytes { limit: limits.missed_source_source.min(CEILINGS.missed_source_source) }, limits, reader, paths::MISSED_SOURCE_SOURCE)?,
+            run: field::read(field::Optional { item: field::U64 }, limits, reader, paths::MISSED_SOURCE_RUN)?,
+        })
+    }
+}
+
+// Type: FindingClaim.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FindingClaim {
+    pub number: u32,
+    pub change: u64,
+    pub pull: Option<u64>,
+    pub repository: Repository,
+    pub branch: Box<[u8]>,
+    pub commits: List<[u8; 32]>,
+    pub test: Option<ClaimTest>,
+    pub integrated: Option<ClaimIntegration>,
+    pub sources: List<Box<[u8]>>,
+    pub missed: List<MissedSource>,
+}
+
+// Record: FindingClaim.
+impl FindingClaim {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Named("Repository"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, finding_claim_branch) },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, finding_claim_commits), item: 6, size: size_of::<[u8; 32]>() },
+        skein_codec::bounds::Node::Named("ClaimTest"),
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Named("ClaimIntegration"),
+        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, finding_claim_sources_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, finding_claim_sources), item: 12, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Named("MissedSource"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, finding_claim_missed), item: 14, size: size_of::<MissedSource>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 5, 7, 9, 11, 13, 15] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 95;
+}
+
+impl Record for FindingClaim {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINDING_CLAIM_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingClaim")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingClaim")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.number, limits, out, paths::FINDING_CLAIM_NUMBER)?;
+        field::write(field::U64, &self.change, limits, out, paths::FINDING_CLAIM_CHANGE)?;
+        field::write(field::Optional { item: field::U64 }, &self.pull, limits, out, paths::FINDING_CLAIM_PULL)?;
+        field::write(field::Nested, &self.repository, limits, out, paths::FINDING_CLAIM_REPOSITORY)?;
+        field::write(field::Bytes { limit: limits.finding_claim_branch.min(CEILINGS.finding_claim_branch) }, &self.branch, limits, out, paths::FINDING_CLAIM_BRANCH)?;
+        field::write(field::Sequence { limit: limits.finding_claim_commits.min(CEILINGS.finding_claim_commits), minimum: 32, item: field::Fixed::<32> }, &self.commits, limits, out, paths::FINDING_CLAIM_COMMITS)?;
+        field::write(field::Optional { item: field::Nested }, &self.test, limits, out, paths::FINDING_CLAIM_TEST)?;
+        field::write(field::Optional { item: field::Nested }, &self.integrated, limits, out, paths::FINDING_CLAIM_INTEGRATED)?;
+        field::write(field::Sequence { limit: limits.finding_claim_sources.min(CEILINGS.finding_claim_sources), minimum: 4, item: field::Bytes { limit: limits.finding_claim_sources_item.min(CEILINGS.finding_claim_sources_item) } }, &self.sources, limits, out, paths::FINDING_CLAIM_SOURCES)?;
+        field::write(field::Sequence { limit: limits.finding_claim_missed.min(CEILINGS.finding_claim_missed), minimum: 5, item: field::Nested }, &self.missed, limits, out, paths::FINDING_CLAIM_MISSED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            number: field::read(field::U32, limits, reader, paths::FINDING_CLAIM_NUMBER)?,
+            change: field::read(field::U64, limits, reader, paths::FINDING_CLAIM_CHANGE)?,
+            pull: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FINDING_CLAIM_PULL)?,
+            repository: field::read(field::Nested, limits, reader, paths::FINDING_CLAIM_REPOSITORY)?,
+            branch: field::read(field::Bytes { limit: limits.finding_claim_branch.min(CEILINGS.finding_claim_branch) }, limits, reader, paths::FINDING_CLAIM_BRANCH)?,
+            commits: field::read(field::Sequence { limit: limits.finding_claim_commits.min(CEILINGS.finding_claim_commits), minimum: 32, item: field::Fixed::<32> }, limits, reader, paths::FINDING_CLAIM_COMMITS)?,
+            test: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_CLAIM_TEST)?,
+            integrated: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_CLAIM_INTEGRATED)?,
+            sources: field::read(field::Sequence { limit: limits.finding_claim_sources.min(CEILINGS.finding_claim_sources), minimum: 4, item: field::Bytes { limit: limits.finding_claim_sources_item.min(CEILINGS.finding_claim_sources_item) } }, limits, reader, paths::FINDING_CLAIM_SOURCES)?,
+            missed: field::read(field::Sequence { limit: limits.finding_claim_missed.min(CEILINGS.finding_claim_missed), minimum: 5, item: field::Nested }, limits, reader, paths::FINDING_CLAIM_MISSED)?,
+        })
+    }
+}
+
+// Type: FlakeRate.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FlakeRate {
+    pub failed: u32,
+    pub opportunities: u32,
+    pub frozen: bool,
+}
+
+// Record: FlakeRate.
+impl FlakeRate {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for FlakeRate {
+    type Limits = Limits;
+    const TAIL: Path = paths::FLAKE_RATE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FlakeRate")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FlakeRate")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.failed, limits, out, paths::FLAKE_RATE_FAILED)?;
+        field::write(field::U32, &self.opportunities, limits, out, paths::FLAKE_RATE_OPPORTUNITIES)?;
+        field::write(field::Boolean, &self.frozen, limits, out, paths::FLAKE_RATE_FROZEN)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            failed: field::read(field::U32, limits, reader, paths::FLAKE_RATE_FAILED)?,
+            opportunities: field::read(field::U32, limits, reader, paths::FLAKE_RATE_OPPORTUNITIES)?,
+            frozen: field::read(field::Boolean, limits, reader, paths::FLAKE_RATE_FROZEN)?,
+        })
+    }
+}
+
+// Type: FlakeTrials.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FlakeTrials {
+    pub claim: u32,
+    pub pinned: Option<[u8; 32]>,
+    pub count: u32,
+    pub passed: u32,
+    pub cpu_ms: u64,
+    pub job: Option<u64>,
+    pub waited: bool,
+    pub log: Option<Box<[u8]>>,
+}
+
+// Record: FlakeTrials.
+impl FlakeTrials {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, flake_trials_log_some) },
+        skein_codec::bounds::Node::Option { item: 9 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 4, 5, 7, 8, 10] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 68;
+}
+
+impl Record for FlakeTrials {
+    type Limits = Limits;
+    const TAIL: Path = paths::FLAKE_TRIALS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FlakeTrials")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FlakeTrials")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.claim, limits, out, paths::FLAKE_TRIALS_CLAIM)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.pinned, limits, out, paths::FLAKE_TRIALS_PINNED)?;
+        field::write(field::U32, &self.count, limits, out, paths::FLAKE_TRIALS_COUNT)?;
+        field::write(field::U32, &self.passed, limits, out, paths::FLAKE_TRIALS_PASSED)?;
+        field::write(field::U64, &self.cpu_ms, limits, out, paths::FLAKE_TRIALS_CPU_MS)?;
+        field::write(field::Optional { item: field::U64 }, &self.job, limits, out, paths::FLAKE_TRIALS_JOB)?;
+        field::write(field::Boolean, &self.waited, limits, out, paths::FLAKE_TRIALS_WAITED)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.flake_trials_log_some.min(CEILINGS.flake_trials_log_some) } }, &self.log, limits, out, paths::FLAKE_TRIALS_LOG)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            claim: field::read(field::U32, limits, reader, paths::FLAKE_TRIALS_CLAIM)?,
+            pinned: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::FLAKE_TRIALS_PINNED)?,
+            count: field::read(field::U32, limits, reader, paths::FLAKE_TRIALS_COUNT)?,
+            passed: field::read(field::U32, limits, reader, paths::FLAKE_TRIALS_PASSED)?,
+            cpu_ms: field::read(field::U64, limits, reader, paths::FLAKE_TRIALS_CPU_MS)?,
+            job: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FLAKE_TRIALS_JOB)?,
+            waited: field::read(field::Boolean, limits, reader, paths::FLAKE_TRIALS_WAITED)?,
+            log: field::read(field::Optional { item: field::Bytes { limit: limits.flake_trials_log_some.min(CEILINGS.flake_trials_log_some) } }, limits, reader, paths::FLAKE_TRIALS_LOG)?,
+        })
+    }
+}
+
+// Type: FindingAsk.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FindingAsk {
+    pub claim: u32,
+    pub asked: Option<u64>,
+    pub since: u64,
+    pub due: Option<u64>,
+    pub raised: bool,
+    pub why: Option<Box<[u8]>>,
+}
+
+// Record: FindingAsk.
+impl FindingAsk {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, finding_ask_why_some) },
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 6, 8] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 36;
+}
+
+impl Record for FindingAsk {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINDING_ASK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingAsk")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingAsk")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.claim, limits, out, paths::FINDING_ASK_CLAIM)?;
+        field::write(field::Optional { item: field::U64 }, &self.asked, limits, out, paths::FINDING_ASK_ASKED)?;
+        field::write(field::U64, &self.since, limits, out, paths::FINDING_ASK_SINCE)?;
+        field::write(field::Optional { item: field::U64 }, &self.due, limits, out, paths::FINDING_ASK_DUE)?;
+        field::write(field::Boolean, &self.raised, limits, out, paths::FINDING_ASK_RAISED)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.finding_ask_why_some.min(CEILINGS.finding_ask_why_some) } }, &self.why, limits, out, paths::FINDING_ASK_WHY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            claim: field::read(field::U32, limits, reader, paths::FINDING_ASK_CLAIM)?,
+            asked: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FINDING_ASK_ASKED)?,
+            since: field::read(field::U64, limits, reader, paths::FINDING_ASK_SINCE)?,
+            due: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FINDING_ASK_DUE)?,
+            raised: field::read(field::Boolean, limits, reader, paths::FINDING_ASK_RAISED)?,
+            why: field::read(field::Optional { item: field::Bytes { limit: limits.finding_ask_why_some.min(CEILINGS.finding_ask_why_some) } }, limits, reader, paths::FINDING_ASK_WHY)?,
+        })
+    }
+}
+
+// Type: ProvedRun.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ProvedRun {
+    pub source: Box<[u8]>,
+    pub run: u64,
+    pub test: Box<[u8]>,
+}
+
+// Record: ProvedRun.
+impl ProvedRun {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, proved_run_source) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, proved_run_test) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for ProvedRun {
+    type Limits = Limits;
+    const TAIL: Path = paths::PROVED_RUN_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ProvedRun")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ProvedRun")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.proved_run_source.min(CEILINGS.proved_run_source) }, &self.source, limits, out, paths::PROVED_RUN_SOURCE)?;
+        field::write(field::U64, &self.run, limits, out, paths::PROVED_RUN_RUN)?;
+        field::write(field::Bytes { limit: limits.proved_run_test.min(CEILINGS.proved_run_test) }, &self.test, limits, out, paths::PROVED_RUN_TEST)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            source: field::read(field::Bytes { limit: limits.proved_run_source.min(CEILINGS.proved_run_source) }, limits, reader, paths::PROVED_RUN_SOURCE)?,
+            run: field::read(field::U64, limits, reader, paths::PROVED_RUN_RUN)?,
+            test: field::read(field::Bytes { limit: limits.proved_run_test.min(CEILINGS.proved_run_test) }, limits, reader, paths::PROVED_RUN_TEST)?,
+        })
+    }
+}
+
+// Type: ProvedTrials.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ProvedTrials {
+    pub count: u32,
+    pub commit: [u8; 32],
+    pub cpu_ms: u64,
+}
+
+// Record: ProvedTrials.
+impl ProvedTrials {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 44;
+}
+
+impl Record for ProvedTrials {
+    type Limits = Limits;
+    const TAIL: Path = paths::PROVED_TRIALS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ProvedTrials")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ProvedTrials")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.count, limits, out, paths::PROVED_TRIALS_COUNT)?;
+        field::write(field::Fixed::<32>, &self.commit, limits, out, paths::PROVED_TRIALS_COMMIT)?;
+        field::write(field::U64, &self.cpu_ms, limits, out, paths::PROVED_TRIALS_CPU_MS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            count: field::read(field::U32, limits, reader, paths::PROVED_TRIALS_COUNT)?,
+            commit: field::read(field::Fixed::<32>, limits, reader, paths::PROVED_TRIALS_COMMIT)?,
+            cpu_ms: field::read(field::U64, limits, reader, paths::PROVED_TRIALS_CPU_MS)?,
+        })
+    }
+}
+
+// Type: ProvedPerson.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ProvedPerson {
+    pub party: u64,
+}
+
+// Record: ProvedPerson.
+impl ProvedPerson {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for ProvedPerson {
+    type Limits = Limits;
+    const TAIL: Path = paths::PROVED_PERSON_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ProvedPerson")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ProvedPerson")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.party, limits, out, paths::PROVED_PERSON_PARTY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            party: field::read(field::U64, limits, reader, paths::PROVED_PERSON_PARTY)?,
+        })
+    }
+}
+
+// Type: ProofEvidence.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ProofEvidence {
+    Run(ProvedRun),
+    Trials(ProvedTrials),
+    Person(ProvedPerson),
+}
+
+// Record: ProofEvidence.
+impl ProofEvidence {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ProvedRun"),
+        skein_codec::bounds::Node::Named("ProvedTrials"),
+        skein_codec::bounds::Node::Named("ProvedPerson"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 45;
+}
+
+impl Record for ProofEvidence {
+    type Limits = Limits;
+    const TAIL: Path = paths::PROOF_EVIDENCE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ProofEvidence")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ProofEvidence")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Run(value) => { field::put(out, &[0], paths::PROOF_EVIDENCE_TAG)?; value.write(limits, out) },
+            Self::Trials(value) => { field::put(out, &[1], paths::PROOF_EVIDENCE_TAG)?; value.write(limits, out) },
+            Self::Person(value) => { field::put(out, &[2], paths::PROOF_EVIDENCE_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::PROOF_EVIDENCE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Run(ProvedRun::read(limits, reader)?)),
+            1 => Ok(Self::Trials(ProvedTrials::read(limits, reader)?)),
+            2 => Ok(Self::Person(ProvedPerson::read(limits, reader)?)),
+            3..=u8::MAX => Err(Problem { path: paths::PROOF_EVIDENCE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: FindingProved.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FindingProved {
+    pub claim: u32,
+    pub at: u64,
+    pub evidence: ProofEvidence,
+}
+
+// Record: FindingProved.
+impl FindingProved {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("ProofEvidence"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 57;
+}
+
+impl Record for FindingProved {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINDING_PROVED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingProved")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingProved")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.claim, limits, out, paths::FINDING_PROVED_CLAIM)?;
+        field::write(field::U64, &self.at, limits, out, paths::FINDING_PROVED_AT)?;
+        field::write(field::Nested, &self.evidence, limits, out, paths::FINDING_PROVED_EVIDENCE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            claim: field::read(field::U32, limits, reader, paths::FINDING_PROVED_CLAIM)?,
+            at: field::read(field::U64, limits, reader, paths::FINDING_PROVED_AT)?,
+            evidence: field::read(field::Nested, limits, reader, paths::FINDING_PROVED_EVIDENCE)?,
+        })
     }
 }
 
@@ -49993,6 +51003,13 @@ pub struct Finding {
     pub escalation: Option<u64>,
     pub holding: Option<FindingHolding>,
     pub filed_tests: Option<u32>,
+    pub proof: Option<FindingProofChoice>,
+    pub claims: Option<u32>,
+    pub claim: Option<FindingClaim>,
+    pub rate: Option<FlakeRate>,
+    pub trials: Option<FlakeTrials>,
+    pub ask: Option<FindingAsk>,
+    pub proved: Option<FindingProved>,
 }
 
 // Record: Finding.
@@ -50033,11 +51050,25 @@ impl Finding {
         skein_codec::bounds::Node::Option { item: 31 },
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Option { item: 33 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34] },
+        skein_codec::bounds::Node::Named("FindingProofChoice"),
+        skein_codec::bounds::Node::Option { item: 35 },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 37 },
+        skein_codec::bounds::Node::Named("FindingClaim"),
+        skein_codec::bounds::Node::Option { item: 39 },
+        skein_codec::bounds::Node::Named("FlakeRate"),
+        skein_codec::bounds::Node::Option { item: 41 },
+        skein_codec::bounds::Node::Named("FlakeTrials"),
+        skein_codec::bounds::Node::Option { item: 43 },
+        skein_codec::bounds::Node::Named("FindingAsk"),
+        skein_codec::bounds::Node::Option { item: 45 },
+        skein_codec::bounds::Node::Named("FindingProved"),
+        skein_codec::bounds::Node::Option { item: 47 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 269;
+    pub const ENCODED_AT_ZERO: u64 = 551;
 }
 
 impl Record for Finding {
@@ -50084,6 +51115,13 @@ impl Record for Finding {
         field::write(field::Optional { item: field::U64 }, &self.escalation, limits, out, paths::FINDING_ESCALATION)?;
         field::write(field::Optional { item: field::Nested }, &self.holding, limits, out, paths::FINDING_HOLDING)?;
         field::write(field::Optional { item: field::U32 }, &self.filed_tests, limits, out, paths::FINDING_FILED_TESTS)?;
+        field::write(field::Optional { item: field::Nested }, &self.proof, limits, out, paths::FINDING_PROOF)?;
+        field::write(field::Optional { item: field::U32 }, &self.claims, limits, out, paths::FINDING_CLAIMS)?;
+        field::write(field::Optional { item: field::Nested }, &self.claim, limits, out, paths::FINDING_CLAIM)?;
+        field::write(field::Optional { item: field::Nested }, &self.rate, limits, out, paths::FINDING_RATE)?;
+        field::write(field::Optional { item: field::Nested }, &self.trials, limits, out, paths::FINDING_TRIALS)?;
+        field::write(field::Optional { item: field::Nested }, &self.ask, limits, out, paths::FINDING_ASK)?;
+        field::write(field::Optional { item: field::Nested }, &self.proved, limits, out, paths::FINDING_PROVED)?;
         Ok(())
     }
 
@@ -50111,6 +51149,13 @@ impl Record for Finding {
             escalation: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FINDING_ESCALATION)?,
             holding: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_HOLDING)?,
             filed_tests: field::read(field::Optional { item: field::U32 }, limits, reader, paths::FINDING_FILED_TESTS)?,
+            proof: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_PROOF)?,
+            claims: field::read(field::Optional { item: field::U32 }, limits, reader, paths::FINDING_CLAIMS)?,
+            claim: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_CLAIM)?,
+            rate: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_RATE)?,
+            trials: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_TRIALS)?,
+            ask: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_ASK)?,
+            proved: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_PROVED)?,
         })
     }
 }
@@ -52453,7 +53498,7 @@ pub enum Value {
     LandedDraft(LandedDraft),
     Follow(Box<FollowRow>),
     Device(Device),
-    Finding(Finding),
+    Finding(Box<Finding>),
     HistoryProject(HistoryProject),
     HistoryEvent(HistoryEvent),
     HistoryChange(HistoryChange),
@@ -52528,6 +53573,7 @@ impl Value {
         skein_codec::bounds::Node::Boxed { item: 38, size: size_of::<FollowRow>() },
         skein_codec::bounds::Node::Named("Device"),
         skein_codec::bounds::Node::Named("Finding"),
+        skein_codec::bounds::Node::Boxed { item: 41, size: size_of::<Finding>() },
         skein_codec::bounds::Node::Named("HistoryProject"),
         skein_codec::bounds::Node::Named("HistoryEvent"),
         skein_codec::bounds::Node::Named("HistoryChange"),
@@ -52537,16 +53583,16 @@ impl Value {
         skein_codec::bounds::Node::Named("RedNumber"),
         skein_codec::bounds::Node::Named("RedPass"),
         skein_codec::bounds::Node::Named("ChangeCold"),
-        skein_codec::bounds::Node::Boxed { item: 50, size: size_of::<ChangeCold>() },
+        skein_codec::bounds::Node::Boxed { item: 51, size: size_of::<ChangeCold>() },
         skein_codec::bounds::Node::Named("ChangeHot"),
-        skein_codec::bounds::Node::Boxed { item: 52, size: size_of::<ChangeHot>() },
+        skein_codec::bounds::Node::Boxed { item: 53, size: size_of::<ChangeHot>() },
         skein_codec::bounds::Node::Named("MilestoneRow"),
         skein_codec::bounds::Node::Named("PersonBrief"),
         skein_codec::bounds::Node::Named("LimitHold"),
         skein_codec::bounds::Node::Named("Writes"),
         skein_codec::bounds::Node::Named("DotTemperRevision"),
         skein_codec::bounds::Node::Named("CopyRecord"),
-        skein_codec::bounds::Node::Boxed { item: 59, size: size_of::<CopyRecord>() },
+        skein_codec::bounds::Node::Boxed { item: 60, size: size_of::<CopyRecord>() },
         skein_codec::bounds::Node::Named("KeptDocuments"),
         skein_codec::bounds::Node::Named("Documents"),
         skein_codec::bounds::Node::Named("PendingDocumentsChange"),
@@ -52558,7 +53604,7 @@ impl Value {
         skein_codec::bounds::Node::Named("ChatFilePiece"),
         skein_codec::bounds::Node::Named("HandedFileRecord"),
         skein_codec::bounds::Node::Named("ChatFilePiece"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71] },
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 42, 43, 44, 45, 46, 47, 48, 49, 50, 52, 54, 55, 56, 57, 58, 59, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -52696,7 +53742,7 @@ impl Record for Value {
             34 => Ok(Self::LandedDraft(LandedDraft::read(limits, reader)?)),
             35 => Ok(Self::Follow(Box::new(FollowRow::read(limits, reader)?))),
             36 => Ok(Self::Device(Device::read(limits, reader)?)),
-            37 => Ok(Self::Finding(Finding::read(limits, reader)?)),
+            37 => Ok(Self::Finding(Box::new(Finding::read(limits, reader)?))),
             38 => Ok(Self::HistoryProject(HistoryProject::read(limits, reader)?)),
             39 => Ok(Self::HistoryEvent(HistoryEvent::read(limits, reader)?)),
             40 => Ok(Self::HistoryChange(HistoryChange::read(limits, reader)?)),
@@ -52864,6 +53910,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CiRecheck", nodes: CiRecheck::SHAPE },
     skein_codec::bounds::Declaration { name: "CiState", nodes: CiState::SHAPE },
     skein_codec::bounds::Declaration { name: "CiTopic", nodes: CiTopic::SHAPE },
+    skein_codec::bounds::Declaration { name: "ClaimIntegration", nodes: ClaimIntegration::SHAPE },
+    skein_codec::bounds::Declaration { name: "ClaimTest", nodes: ClaimTest::SHAPE },
     skein_codec::bounds::Declaration { name: "ClassAct", nodes: ClassAct::SHAPE },
     skein_codec::bounds::Declaration { name: "ClassItem", nodes: ClassItem::SHAPE },
     skein_codec::bounds::Declaration { name: "ClassSubject", nodes: ClassSubject::SHAPE },
@@ -52987,7 +54035,9 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Finding", nodes: Finding::SHAPE },
     skein_codec::bounds::Declaration { name: "FindingAnswerCondition", nodes: FindingAnswerCondition::SHAPE },
     skein_codec::bounds::Declaration { name: "FindingAreas", nodes: FindingAreas::SHAPE },
+    skein_codec::bounds::Declaration { name: "FindingAsk", nodes: FindingAsk::SHAPE },
     skein_codec::bounds::Declaration { name: "FindingBlame", nodes: FindingBlame::SHAPE },
+    skein_codec::bounds::Declaration { name: "FindingClaim", nodes: FindingClaim::SHAPE },
     skein_codec::bounds::Declaration { name: "FindingCleared", nodes: FindingCleared::SHAPE },
     skein_codec::bounds::Declaration { name: "FindingCount", nodes: FindingCount::SHAPE },
     skein_codec::bounds::Declaration { name: "FindingDeferUntil", nodes: FindingDeferUntil::SHAPE },
@@ -52998,6 +54048,9 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "FindingHolding", nodes: FindingHolding::SHAPE },
     skein_codec::bounds::Declaration { name: "FindingHoldingState", nodes: FindingHoldingState::SHAPE },
     skein_codec::bounds::Declaration { name: "FindingKind", nodes: FindingKind::SHAPE },
+    skein_codec::bounds::Declaration { name: "FindingProof", nodes: FindingProof::SHAPE },
+    skein_codec::bounds::Declaration { name: "FindingProofChoice", nodes: FindingProofChoice::SHAPE },
+    skein_codec::bounds::Declaration { name: "FindingProved", nodes: FindingProved::SHAPE },
     skein_codec::bounds::Declaration { name: "FindingRefusal", nodes: FindingRefusal::SHAPE },
     skein_codec::bounds::Declaration { name: "FindingRefused", nodes: FindingRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "FindingRepair", nodes: FindingRepair::SHAPE },
@@ -53011,6 +54064,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "FindingsTopic", nodes: FindingsTopic::SHAPE },
     skein_codec::bounds::Declaration { name: "FinishHook", nodes: FinishHook::SHAPE },
     skein_codec::bounds::Declaration { name: "FirstIntent", nodes: FirstIntent::SHAPE },
+    skein_codec::bounds::Declaration { name: "FlakeRate", nodes: FlakeRate::SHAPE },
+    skein_codec::bounds::Declaration { name: "FlakeTrials", nodes: FlakeTrials::SHAPE },
     skein_codec::bounds::Declaration { name: "Flight", nodes: Flight::SHAPE },
     skein_codec::bounds::Declaration { name: "Follow", nodes: Follow::SHAPE },
     skein_codec::bounds::Declaration { name: "FollowAct", nodes: FollowAct::SHAPE },
@@ -53250,6 +54305,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "MilestoneOutcome", nodes: MilestoneOutcome::SHAPE },
     skein_codec::bounds::Declaration { name: "MilestoneRow", nodes: MilestoneRow::SHAPE },
     skein_codec::bounds::Declaration { name: "MilestoneStart", nodes: MilestoneStart::SHAPE },
+    skein_codec::bounds::Declaration { name: "MissedSource", nodes: MissedSource::SHAPE },
     skein_codec::bounds::Declaration { name: "ModelEffort", nodes: ModelEffort::SHAPE },
     skein_codec::bounds::Declaration { name: "Name", nodes: Name::SHAPE },
     skein_codec::bounds::Declaration { name: "NamePast", nodes: NamePast::SHAPE },
@@ -53309,9 +54365,13 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ProjectWays", nodes: ProjectWays::SHAPE },
     skein_codec::bounds::Declaration { name: "ProjectWords", nodes: ProjectWords::SHAPE },
     skein_codec::bounds::Declaration { name: "Projected", nodes: Projected::SHAPE },
+    skein_codec::bounds::Declaration { name: "ProofEvidence", nodes: ProofEvidence::SHAPE },
     skein_codec::bounds::Declaration { name: "ProposedEffect", nodes: ProposedEffect::SHAPE },
     skein_codec::bounds::Declaration { name: "Protection", nodes: Protection::SHAPE },
     skein_codec::bounds::Declaration { name: "ProtectionAnswer", nodes: ProtectionAnswer::SHAPE },
+    skein_codec::bounds::Declaration { name: "ProvedPerson", nodes: ProvedPerson::SHAPE },
+    skein_codec::bounds::Declaration { name: "ProvedRun", nodes: ProvedRun::SHAPE },
+    skein_codec::bounds::Declaration { name: "ProvedTrials", nodes: ProvedTrials::SHAPE },
     skein_codec::bounds::Declaration { name: "Provenance", nodes: Provenance::SHAPE },
     skein_codec::bounds::Declaration { name: "Pull", nodes: Pull::SHAPE },
     skein_codec::bounds::Declaration { name: "PullFilesAnswer", nodes: PullFilesAnswer::SHAPE },
@@ -53983,6 +55043,18 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.agent_endpoint_limits_endpoint,
     CEILINGS.agent_figures_profile,
     CEILINGS.agent_figures_endpoints,
+    CEILINGS.finding_proof_choice_why_some,
+    CEILINGS.claim_test_id,
+    CEILINGS.missed_source_source,
+    CEILINGS.finding_claim_branch,
+    CEILINGS.finding_claim_commits,
+    CEILINGS.finding_claim_sources,
+    CEILINGS.finding_claim_sources_item,
+    CEILINGS.finding_claim_missed,
+    CEILINGS.flake_trials_log_some,
+    CEILINGS.finding_ask_why_some,
+    CEILINGS.proved_run_source,
+    CEILINGS.proved_run_test,
     CEILINGS.blamed_landing_goals,
     CEILINGS.blamed_landing_members,
     CEILINGS.blame_move_why,

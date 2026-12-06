@@ -282,7 +282,7 @@ fn a_full_finding_reaches_its_bound_without_growing_the_application_row() {
     let row = forge::Stored::Finding(forge::Finding {
         escalation: Some(u64::MAX),
         holding: Some(holding),
-        ..fixtures::finding()
+        ..super::finding_proof::with_full_proof(fixtures::finding())
     });
     let meter = skein_world::domain::heap::Meter::new();
     meter.start();
@@ -291,7 +291,7 @@ fn a_full_finding_reaches_its_bound_without_growing_the_application_row() {
     assert_eq!(
         forge::stored_bytes(&cloned),
         Some(held),
-        "blame, move words, repair ids and deferral words are owned bytes"
+        "blame, move words, repair ids, deferral words and proof payloads are owned bytes"
     );
     let encoded = records::encode(&row);
     let limits = records::limits(&fixtures::LIMITS).unwrap();

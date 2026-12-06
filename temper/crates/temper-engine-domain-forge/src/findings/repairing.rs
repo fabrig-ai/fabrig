@@ -60,6 +60,7 @@ impl Domain {
                     FindingState::Routed => b"routed",
                     FindingState::Backlog => b"backlog",
                     FindingState::Dropped => b"dropped",
+                    FindingState::Claimed => b"claimed",
                 };
                 return Err(FindingRefusal::Words(crate::tiers::joined(&[
                     &address(project, row.number),

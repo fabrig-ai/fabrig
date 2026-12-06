@@ -362,6 +362,13 @@ pub(in crate::parts) fn blamed_red(row: &TaskLine) -> forge::findings::Finding {
     use forge::findings as f;
     f::Finding {
         filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         project: row.project,
         number: 1,
         kind: f::FindingKind::Red,

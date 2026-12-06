@@ -79,6 +79,8 @@ Ci: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 CiRecheck: ceilings encoded=58 decoded=0; at_most(3) encoded=58 decoded=0
 CiState: ceilings encoded=39 decoded=0; at_most(3) encoded=39 decoded=0
 CiTopic: ceilings encoded=38 decoded=0; at_most(3) encoded=38 decoded=0
+ClaimIntegration: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
+ClaimTest: ceilings encoded=522 decoded=512; at_most(3) encoded=13 decoded=3
 ClassAct: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ClassItem: ceilings encoded=165 decoded=152; at_most(3) encoded=19 decoded=6
 ClassSubject: ceilings encoded=38 decoded=32; at_most(3) encoded=9 decoded=3
@@ -199,10 +201,12 @@ Failures: ceilings encoded=1052677 decoded=1064960; at_most(3) encoded=26 decode
 File: ceilings encoded=3145742 decoded=3145728; at_most(3) encoded=23 decoded=9
 FileAnswer: ceilings encoded=2097193 decoded=2097152; at_most(3) encoded=47 decoded=6
 Filer: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-Finding: ceilings encoded=786973 decoded=1146640; at_most(3) encoded=845 decoded=1005
+Finding: ceilings encoded=799627 decoded=1160032; at_most(3) encoded=1307 decoded=1284
 FindingAnswerCondition: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 FindingAreas: ceilings encoded=580 decoded=768; at_most(3) encoded=25 decoded=57
+FindingAsk: ceilings encoded=236 decoded=200; at_most(3) encoded=39 decoded=3
 FindingBlame: ceilings encoded=714971 decoded=1073352; at_most(3) encoded=529 decoded=867
+FindingClaim: ceilings encoded=9471 decoded=10368; at_most(3) encoded=266 decoded=264
 FindingCleared: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 FindingCount: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 FindingDeferUntil: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
@@ -213,6 +217,9 @@ FindingHolder: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 FindingHolding: ceilings encoded=262 decoded=200; at_most(3) encoded=65 decoded=3
 FindingHoldingState: ceilings encoded=214 decoded=200; at_most(3) encoded=17 decoded=3
 FindingKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+FindingProof: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+FindingProofChoice: ceilings encoded=206 decoded=200; at_most(3) encoded=9 decoded=3
+FindingProved: ceilings encoded=605 decoded=576; at_most(3) encoded=57 decoded=6
 FindingRefusal: ceilings encoded=1029 decoded=1024; at_most(3) encoded=26 decoded=57
 FindingRefused: ceilings encoded=1029 decoded=1024; at_most(3) encoded=26 decoded=57
 FindingRepair: ceilings encoded=33083 decoded=33792; at_most(3) encoded=80 decoded=57
@@ -226,6 +233,8 @@ FindingWords: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 FindingsTopic: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 FinishHook: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 FirstIntent: ceilings encoded=8271 decoded=8448; at_most(3) encoded=26 decoded=57
+FlakeRate: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+FlakeTrials: ceilings encoded=2116 decoded=2048; at_most(3) encoded=71 decoded=3
 Flight: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 Follow: ceilings encoded=75344 decoded=78368; at_most(3) encoded=84 decoded=72
 FollowAct: ceilings encoded=8229 decoded=8192; at_most(3) encoded=101 decoded=96
@@ -465,6 +474,7 @@ MilestoneLanding: ceilings encoded=24 decoded=0; at_most(3) encoded=24 decoded=0
 MilestoneOutcome: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 MilestoneRow: ceilings encoded=327 decoded=256; at_most(3) encoded=74 decoded=3
 MilestoneStart: ceilings encoded=78989 decoded=82976; at_most(3) encoded=364 decoded=516
+MissedSource: ceilings encoded=77 decoded=64; at_most(3) encoded=16 decoded=3
 ModelEffort: ceilings encoded=40 decoded=32; at_most(3) encoded=11 decoded=3
 Name: ceilings encoded=65547 decoded=65536; at_most(3) encoded=15 decoded=3
 NamePast: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
@@ -524,9 +534,13 @@ ProjectTriager: ceilings encoded=37 decoded=32; at_most(3) encoded=9 decoded=3
 ProjectWays: ceilings encoded=0 decoded=0; at_most(3) encoded=0 decoded=0
 ProjectWords: ceilings encoded=0 decoded=0; at_most(3) encoded=0 decoded=0
 Projected: ceilings encoded=17464 decoded=24576; at_most(3) encoded=107 decoded=72
+ProofEvidence: ceilings encoded=593 decoded=576; at_most(3) encoded=45 decoded=6
 ProposedEffect: ceilings encoded=11606973 decoded=11607093; at_most(3) encoded=245 decoded=126
 Protection: ceilings encoded=3145746 decoded=3145728; at_most(3) encoded=24 decoded=6
 ProtectionAnswer: ceilings encoded=3145747 decoded=3145728; at_most(3) encoded=25 decoded=6
+ProvedPerson: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+ProvedRun: ceilings encoded=592 decoded=576; at_most(3) encoded=22 decoded=6
+ProvedTrials: ceilings encoded=44 decoded=0; at_most(3) encoded=44 decoded=0
 Provenance: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Pull: ceilings encoded=2621561 decoded=2621440; at_most(3) encoded=151 decoded=30
 PullFilesAnswer: ceilings encoded=2097190 decoded=2097152; at_most(3) encoded=41 decoded=3

@@ -517,6 +517,7 @@ pub enum Word {
     GoalRedRepairing,
     GoalRedBacklog,
     GoalRedDropped,
+    GoalRedClaimed,
     GoalHowTitle,
     GoalDecidedTitle,
     GoalAlwaysAsks,
@@ -3024,7 +3025,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3632;
+const PHRASES: u32 = 3633;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3064,10 +3065,10 @@ const PHRASES: u32 = 3632;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6820;
+const SEGMENTS: u32 = 6821;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 82795;
-const ALL: [Word; 2830] = [
+const ENGLISH_BYTES: u32 = 82802;
+const ALL: [Word; 2831] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3528,6 +3529,7 @@ const ALL: [Word; 2830] = [
     Word::GoalRedRepairing,
     Word::GoalRedBacklog,
     Word::GoalRedDropped,
+    Word::GoalRedClaimed,
     Word::GoalHowTitle,
     Word::GoalDecidedTitle,
     Word::GoalAlwaysAsks,
@@ -6219,6 +6221,7 @@ impl Word {
             Self::GoalRedRepairing => 9906,
             Self::GoalRedBacklog => 9907,
             Self::GoalRedDropped => 9908,
+            Self::GoalRedClaimed => 9911,
             Self::GoalHowTitle => 3502,
             Self::GoalDecidedTitle => 3503,
             Self::GoalAlwaysAsks => 3504,
@@ -9881,6 +9884,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::GoalRedRepairing => (&[b"being repaired"], &[]),
         Word::GoalRedBacklog => (&[b"in the backlog"], &[]),
         Word::GoalRedDropped => (&[b"dropped: ", b""], &[Name]),
+        Word::GoalRedClaimed => (&[b"claimed"], &[]),
         Word::GoalHowTitle => (&[b"How it runs"], &[]),
         Word::GoalDecidedTitle => (&[b"Decided by the goal"], &[]),
         Word::GoalAlwaysAsks => (&[b"", b" \xc2\xb7 always asks you"], &[Name]),

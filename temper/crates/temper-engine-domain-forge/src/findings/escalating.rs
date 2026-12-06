@@ -148,6 +148,7 @@ pub(super) const fn state_words(state: FindingState) -> &'static [u8] {
         FindingState::Routed => b"routed",
         FindingState::Backlog => b"backlog",
         FindingState::Dropped => b"dropped",
+        FindingState::Claimed => b"claimed",
     }
 }
 

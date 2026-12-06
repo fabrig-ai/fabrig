@@ -1,11 +1,17 @@
 //! Findings (temper/docs/design/domain/findings.md, 2, 6, 9; domain/areas.md, 3 to 7;
-//! domain/red-findings.md, 3, 6, 7, 9; domain/red-repairs.md, 3, 8).
+//! domain/red-findings.md, 3, 6, 7, 9; domain/red-repairs.md, 3, 8;
+//! domain/finding-proofs.md, 7, 14).
 use crate::{Request, settings::AreaOwner};
 use alloc::boxed::Box;
 use skein_lib::{List, Queue, Wall};
 
 mod escalation;
 pub use escalation::valid_escalation;
+mod proof;
+pub use proof::{
+    ClaimIntegration, ClaimTest, FindingAsk, FindingClaim, FindingProof, FindingProved, FlakeRate, FlakeTrials,
+    MissedSource, ProofChoice, ProofEvidence, ProvedPerson, ProvedRun, ProvedTrials,
+};
 mod repair_words;
 mod words;
 pub use jig_domain_contract::ops::DeferUntil;
@@ -44,12 +50,13 @@ pub enum FindingState {
     Routed,
     Backlog,
     Dropped,
+    Claimed,
 }
 impl FindingState {
     #[must_use]
     pub const fn ended(self) -> bool {
         match self {
-            Self::Routed | Self::Dropped => true,
+            Self::Routed | Self::Dropped | Self::Claimed => true,
             Self::New | Self::Backlog => false,
         }
     }
@@ -73,6 +80,13 @@ pub struct Finding {
     pub signature: Option<FindingSignature>,
     /// Number of enumerated tests at filing, before any subsequent verdict.
     pub filed_tests: Option<u32>,
+    pub proof: Option<ProofChoice>,
+    pub claims: u32,
+    pub claim: Option<FindingClaim>,
+    pub rate: Option<FlakeRate>,
+    pub trials: Option<FlakeTrials>,
+    pub ask: Option<FindingAsk>,
+    pub proved: Option<FindingProved>,
     pub seen: Option<u32>,
     pub blame: Option<FindingBlame>,
     pub cleared: Option<FindingCleared>,
@@ -224,6 +238,19 @@ impl FindingHolding {
 
 impl Finding {
     #[must_use]
+    pub fn proof(&self) -> FindingProof {
+        match &self.proof {
+            Some(choice) => choice.proof,
+            None => FindingProof::default_for(self.kind),
+        }
+    }
+
+    #[must_use]
+    pub fn closed(&self) -> bool {
+        self.proved.is_some() || self.cleared.is_some()
+    }
+
+    #[must_use]
     pub fn uncleared_red(&self) -> bool {
         self.kind == FindingKind::Red && self.blame.is_some() && self.cleared.is_none()
     }
@@ -233,7 +260,7 @@ impl Finding {
     }
     #[must_use]
     pub fn needs_no_triage(&self) -> bool {
-        self.cleared.is_some()
+        self.closed() || self.state == FindingState::Claimed
     }
 }
 /// Blame kept by a landing tier's red finding (temper/docs/design/domain/red-findings.md, 2–3).
@@ -549,7 +576,16 @@ pub enum FindingsFilter {
     Milestone(u64),
     Piece(u64),
 }
-/// Filters are part of the subject identity; each write marks the ten triage keys.
+const TRIAGE_STATES: [Option<FindingState>; 6] = [
+    None,
+    Some(FindingState::New),
+    Some(FindingState::Routed),
+    Some(FindingState::Backlog),
+    Some(FindingState::Dropped),
+    Some(FindingState::Claimed),
+];
+
+/// Filters are part of the subject identity; each write marks all triage keys.
 #[must_use]
 pub fn findings_subject(project: u32, filter: FindingsFilter) -> Option<u64> {
     let (state, mine) = match filter {
@@ -564,6 +600,7 @@ pub fn findings_subject(project: u32, filter: FindingsFilter) -> Option<u64> {
         Some(FindingState::Routed) => 2,
         Some(FindingState::Backlog) => 3,
         Some(FindingState::Dropped) => 4,
+        Some(FindingState::Claimed) => 5,
     };
     Some((1 << 59) | (state << 33) | (u64::from(mine) << 32) | u64::from(project))
 }
@@ -582,13 +619,7 @@ pub fn findings_filter(subject: u64, project: u32) -> Option<FindingsFilter> {
     if Some(subject) == work_subject(43, number) {
         return Some(FindingsFilter::Piece(number));
     }
-    for state in [
-        None,
-        Some(FindingState::New),
-        Some(FindingState::Routed),
-        Some(FindingState::Backlog),
-        Some(FindingState::Dropped),
-    ] {
+    for state in TRIAGE_STATES {
         for mine in [false, true] {
             let filter = FindingsFilter::Triage { state, mine };
             if Some(subject) == findings_subject(project, filter) {
@@ -599,18 +630,13 @@ pub fn findings_filter(subject: u64, project: u32) -> Option<FindingsFilter> {
     None
 }
 pub fn mark_findings(project: u32, out: &mut Queue<Request>) {
-    let mut subjects = List::with_capacity(10);
-    for state in [
-        None,
-        Some(FindingState::New),
-        Some(FindingState::Routed),
-        Some(FindingState::Backlog),
-        Some(FindingState::Dropped),
-    ] {
+    // A key per state filter with and without `mine`.
+    let mut subjects = List::with_capacity(12);
+    for state in TRIAGE_STATES {
         for mine in [false, true] {
             subjects
                 .push(findings_subject(project, FindingsFilter::Triage { state, mine }).expect("triage key"))
-                .expect("ten finding subjects");
+                .expect("room for all finding subjects");
         }
     }
     out.push(Request::Marked { tasks: subjects.into_boxed() });
@@ -791,7 +817,7 @@ impl Finding {
                 Holder::Task(_) => Some(Delivery::Unknown),
                 Holder::Party(_) | Holder::Role(_) => None,
             },
-            FindingState::Backlog | FindingState::Dropped => None,
+            FindingState::Backlog | FindingState::Dropped | FindingState::Claimed => None,
         }
     }
 }

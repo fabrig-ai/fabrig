@@ -13895,6 +13895,7 @@ pub fn finding_state_to_record(value: &temper_engine_domain_forge_vocabulary::Fi
         temper_engine_domain_forge_vocabulary::FindingState::Routed => crate::v25::FindingState::Routed,
         temper_engine_domain_forge_vocabulary::FindingState::Backlog => crate::v25::FindingState::Backlog,
         temper_engine_domain_forge_vocabulary::FindingState::Dropped => crate::v25::FindingState::Dropped,
+        temper_engine_domain_forge_vocabulary::FindingState::Claimed => crate::v25::FindingState::Claimed,
     }
 }
 
@@ -13905,6 +13906,486 @@ pub fn finding_state_to_domain(record: crate::v25::FindingState) -> temper_engin
         crate::v25::FindingState::Routed => temper_engine_domain_forge_vocabulary::FindingState::Routed,
         crate::v25::FindingState::Backlog => temper_engine_domain_forge_vocabulary::FindingState::Backlog,
         crate::v25::FindingState::Dropped => temper_engine_domain_forge_vocabulary::FindingState::Dropped,
+        crate::v25::FindingState::Claimed => temper_engine_domain_forge_vocabulary::FindingState::Claimed,
+    }
+}
+
+#[must_use]
+pub fn finding_proof_to_record(value: &temper_engine_domain_forge_vocabulary::findings::FindingProof) -> crate::v25::FindingProof {
+    match value {
+        temper_engine_domain_forge_vocabulary::findings::FindingProof::Runs => crate::v25::FindingProof::Runs,
+        temper_engine_domain_forge_vocabulary::findings::FindingProof::Test => crate::v25::FindingProof::Test,
+        temper_engine_domain_forge_vocabulary::findings::FindingProof::Person => crate::v25::FindingProof::Person,
+    }
+}
+
+#[must_use]
+pub fn finding_proof_to_domain(record: crate::v25::FindingProof) -> temper_engine_domain_forge_vocabulary::findings::FindingProof {
+    match record {
+        crate::v25::FindingProof::Runs => temper_engine_domain_forge_vocabulary::findings::FindingProof::Runs,
+        crate::v25::FindingProof::Test => temper_engine_domain_forge_vocabulary::findings::FindingProof::Test,
+        crate::v25::FindingProof::Person => temper_engine_domain_forge_vocabulary::findings::FindingProof::Person,
+    }
+}
+
+#[must_use]
+pub fn finding_proof_choice_to_record(value: &temper_engine_domain_forge_vocabulary::findings::ProofChoice) -> crate::v25::FindingProofChoice {
+    let temper_engine_domain_forge_vocabulary::findings::ProofChoice { proof: field_000000, why: field_000001 } = value;
+    crate::v25::FindingProofChoice {
+        proof: finding_proof_to_record(field_000000),
+        why: match field_000001 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn finding_proof_choice_to_domain(record: crate::v25::FindingProofChoice) -> temper_engine_domain_forge_vocabulary::findings::ProofChoice {
+    let crate::v25::FindingProofChoice { proof: field_000000, why: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::findings::ProofChoice {
+        proof: finding_proof_to_domain(field_000000),
+        why: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn claim_test_to_record(value: &temper_engine_domain_forge_vocabulary::findings::ClaimTest) -> crate::v25::ClaimTest {
+    let temper_engine_domain_forge_vocabulary::findings::ClaimTest { repository: field_000000, id: field_000001 } = value;
+    crate::v25::ClaimTest {
+        repository: repository_to_record(field_000000),
+        id: field_000001.clone()
+    }
+}
+
+#[must_use]
+pub fn claim_test_to_domain(record: crate::v25::ClaimTest) -> temper_engine_domain_forge_vocabulary::findings::ClaimTest {
+    let crate::v25::ClaimTest { repository: field_000000, id: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::findings::ClaimTest {
+        repository: repository_to_domain(field_000000),
+        id: field_000001
+    }
+}
+
+#[must_use]
+pub fn claim_integration_to_record(value: &temper_engine_domain_forge_vocabulary::findings::ClaimIntegration) -> crate::v25::ClaimIntegration {
+    let temper_engine_domain_forge_vocabulary::findings::ClaimIntegration { commit: field_000000, at: field_000001 } = value;
+    crate::v25::ClaimIntegration {
+        commit: *field_000000,
+        at: skein_codec::convert::wall_to_record(field_000001)
+    }
+}
+
+#[must_use]
+pub fn claim_integration_to_domain(record: crate::v25::ClaimIntegration) -> temper_engine_domain_forge_vocabulary::findings::ClaimIntegration {
+    let crate::v25::ClaimIntegration { commit: field_000000, at: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::findings::ClaimIntegration {
+        commit: field_000000,
+        at: skein_codec::convert::wall_to_domain(field_000001)
+    }
+}
+
+#[must_use]
+pub fn missed_source_to_record(value: &temper_engine_domain_forge_vocabulary::findings::MissedSource) -> crate::v25::MissedSource {
+    let temper_engine_domain_forge_vocabulary::findings::MissedSource { source: field_000000, run: field_000001 } = value;
+    crate::v25::MissedSource {
+        source: field_000000.clone(),
+        run: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn missed_source_to_domain(record: crate::v25::MissedSource) -> temper_engine_domain_forge_vocabulary::findings::MissedSource {
+    let crate::v25::MissedSource { source: field_000000, run: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::findings::MissedSource {
+        source: field_000000,
+        run: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+pub fn finding_claim_to_record(value: &temper_engine_domain_forge_vocabulary::findings::FindingClaim) -> Result<crate::v25::FindingClaim, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::findings::FindingClaim { number: field_000000, change: field_000001, pull: field_000002, repository: field_000003, branch: field_000004, commits: field_000005, test: field_000006, integrated: field_000007, sources: field_000008, missed: field_000009 } = value;
+    Ok(crate::v25::FindingClaim {
+        number: *field_000000,
+        change: *field_000001,
+        pull: match field_000002 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        repository: repository_to_record(field_000003),
+        branch: field_000004.clone(),
+        commits: {
+            let source = field_000005;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::FINDING_CLAIM_COMMITS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = *item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        test: match field_000006 {
+            Some(item) => {
+                let converted = claim_test_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        integrated: match field_000007 {
+            Some(item) => {
+                let converted = claim_integration_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        sources: {
+            let source = field_000008;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::FINDING_CLAIM_SOURCES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = item.clone();
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        missed: {
+            let source = field_000009;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::FINDING_CLAIM_MISSED.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = missed_source_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+#[must_use]
+pub fn finding_claim_to_domain(record: crate::v25::FindingClaim) -> temper_engine_domain_forge_vocabulary::findings::FindingClaim {
+    let crate::v25::FindingClaim { number: field_000000, change: field_000001, pull: field_000002, repository: field_000003, branch: field_000004, commits: field_000005, test: field_000006, integrated: field_000007, sources: field_000008, missed: field_000009 } = record;
+    temper_engine_domain_forge_vocabulary::findings::FindingClaim {
+        number: field_000000,
+        change: field_000001,
+        pull: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        repository: repository_to_domain(field_000003),
+        branch: field_000004,
+        commits: {
+            let source = field_000005;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        test: match field_000006 {
+            Some(item) => {
+                let converted = claim_test_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        integrated: match field_000007 {
+            Some(item) => {
+                let converted = claim_integration_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        sources: {
+            let source = field_000008;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        missed: {
+            let source = field_000009;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = missed_source_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    }
+}
+
+#[must_use]
+pub fn flake_rate_to_record(value: &temper_engine_domain_forge_vocabulary::findings::FlakeRate) -> crate::v25::FlakeRate {
+    let temper_engine_domain_forge_vocabulary::findings::FlakeRate { failed: field_000000, opportunities: field_000001, frozen: field_000002 } = value;
+    crate::v25::FlakeRate {
+        failed: *field_000000,
+        opportunities: *field_000001,
+        frozen: *field_000002
+    }
+}
+
+#[must_use]
+pub fn flake_rate_to_domain(record: crate::v25::FlakeRate) -> temper_engine_domain_forge_vocabulary::findings::FlakeRate {
+    let crate::v25::FlakeRate { failed: field_000000, opportunities: field_000001, frozen: field_000002 } = record;
+    temper_engine_domain_forge_vocabulary::findings::FlakeRate {
+        failed: field_000000,
+        opportunities: field_000001,
+        frozen: field_000002
+    }
+}
+
+#[must_use]
+pub fn flake_trials_to_record(value: &temper_engine_domain_forge_vocabulary::findings::FlakeTrials) -> crate::v25::FlakeTrials {
+    let temper_engine_domain_forge_vocabulary::findings::FlakeTrials { claim: field_000000, pinned: field_000001, count: field_000002, passed: field_000003, cpu_ms: field_000004, job: field_000005, waited: field_000006, log: field_000007 } = value;
+    crate::v25::FlakeTrials {
+        claim: *field_000000,
+        pinned: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        count: *field_000002,
+        passed: *field_000003,
+        cpu_ms: *field_000004,
+        job: match field_000005 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        waited: *field_000006,
+        log: match field_000007 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn flake_trials_to_domain(record: crate::v25::FlakeTrials) -> temper_engine_domain_forge_vocabulary::findings::FlakeTrials {
+    let crate::v25::FlakeTrials { claim: field_000000, pinned: field_000001, count: field_000002, passed: field_000003, cpu_ms: field_000004, job: field_000005, waited: field_000006, log: field_000007 } = record;
+    temper_engine_domain_forge_vocabulary::findings::FlakeTrials {
+        claim: field_000000,
+        pinned: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        count: field_000002,
+        passed: field_000003,
+        cpu_ms: field_000004,
+        job: match field_000005 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        waited: field_000006,
+        log: match field_000007 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn finding_ask_to_record(value: &temper_engine_domain_forge_vocabulary::findings::FindingAsk) -> crate::v25::FindingAsk {
+    let temper_engine_domain_forge_vocabulary::findings::FindingAsk { claim: field_000000, asked: field_000001, since: field_000002, due: field_000003, raised: field_000004, why: field_000005 } = value;
+    crate::v25::FindingAsk {
+        claim: *field_000000,
+        asked: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        since: skein_codec::convert::wall_to_record(field_000002),
+        due: match field_000003 {
+            Some(item) => {
+                let converted = skein_codec::convert::wall_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        raised: *field_000004,
+        why: match field_000005 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn finding_ask_to_domain(record: crate::v25::FindingAsk) -> temper_engine_domain_forge_vocabulary::findings::FindingAsk {
+    let crate::v25::FindingAsk { claim: field_000000, asked: field_000001, since: field_000002, due: field_000003, raised: field_000004, why: field_000005 } = record;
+    temper_engine_domain_forge_vocabulary::findings::FindingAsk {
+        claim: field_000000,
+        asked: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        since: skein_codec::convert::wall_to_domain(field_000002),
+        due: match field_000003 {
+            Some(item) => {
+                let converted = skein_codec::convert::wall_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        raised: field_000004,
+        why: match field_000005 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn proved_run_to_record(value: &temper_engine_domain_forge_vocabulary::findings::ProvedRun) -> crate::v25::ProvedRun {
+    let temper_engine_domain_forge_vocabulary::findings::ProvedRun { source: field_000000, run: field_000001, test: field_000002 } = value;
+    crate::v25::ProvedRun {
+        source: field_000000.clone(),
+        run: *field_000001,
+        test: field_000002.clone()
+    }
+}
+
+#[must_use]
+pub fn proved_run_to_domain(record: crate::v25::ProvedRun) -> temper_engine_domain_forge_vocabulary::findings::ProvedRun {
+    let crate::v25::ProvedRun { source: field_000000, run: field_000001, test: field_000002 } = record;
+    temper_engine_domain_forge_vocabulary::findings::ProvedRun {
+        source: field_000000,
+        run: field_000001,
+        test: field_000002
+    }
+}
+
+#[must_use]
+pub fn proved_trials_to_record(value: &temper_engine_domain_forge_vocabulary::findings::ProvedTrials) -> crate::v25::ProvedTrials {
+    let temper_engine_domain_forge_vocabulary::findings::ProvedTrials { count: field_000000, commit: field_000001, cpu_ms: field_000002 } = value;
+    crate::v25::ProvedTrials {
+        count: *field_000000,
+        commit: *field_000001,
+        cpu_ms: *field_000002
+    }
+}
+
+#[must_use]
+pub fn proved_trials_to_domain(record: crate::v25::ProvedTrials) -> temper_engine_domain_forge_vocabulary::findings::ProvedTrials {
+    let crate::v25::ProvedTrials { count: field_000000, commit: field_000001, cpu_ms: field_000002 } = record;
+    temper_engine_domain_forge_vocabulary::findings::ProvedTrials {
+        count: field_000000,
+        commit: field_000001,
+        cpu_ms: field_000002
+    }
+}
+
+#[must_use]
+pub fn proved_person_to_record(value: &temper_engine_domain_forge_vocabulary::findings::ProvedPerson) -> crate::v25::ProvedPerson {
+    let temper_engine_domain_forge_vocabulary::findings::ProvedPerson { party: field_000000 } = value;
+    crate::v25::ProvedPerson {
+        party: *field_000000
+    }
+}
+
+#[must_use]
+pub fn proved_person_to_domain(record: crate::v25::ProvedPerson) -> temper_engine_domain_forge_vocabulary::findings::ProvedPerson {
+    let crate::v25::ProvedPerson { party: field_000000 } = record;
+    temper_engine_domain_forge_vocabulary::findings::ProvedPerson {
+        party: field_000000
+    }
+}
+
+#[must_use]
+pub fn proof_evidence_to_record(value: &temper_engine_domain_forge_vocabulary::findings::ProofEvidence) -> crate::v25::ProofEvidence {
+    match value {
+        temper_engine_domain_forge_vocabulary::findings::ProofEvidence::Run(held) => crate::v25::ProofEvidence::Run(proved_run_to_record(held)),
+        temper_engine_domain_forge_vocabulary::findings::ProofEvidence::Trials(held) => crate::v25::ProofEvidence::Trials(proved_trials_to_record(held)),
+        temper_engine_domain_forge_vocabulary::findings::ProofEvidence::Person(held) => crate::v25::ProofEvidence::Person(proved_person_to_record(held)),
+    }
+}
+
+#[must_use]
+pub fn proof_evidence_to_domain(record: crate::v25::ProofEvidence) -> temper_engine_domain_forge_vocabulary::findings::ProofEvidence {
+    match record {
+        crate::v25::ProofEvidence::Run(held) => temper_engine_domain_forge_vocabulary::findings::ProofEvidence::Run(proved_run_to_domain(held)),
+        crate::v25::ProofEvidence::Trials(held) => temper_engine_domain_forge_vocabulary::findings::ProofEvidence::Trials(proved_trials_to_domain(held)),
+        crate::v25::ProofEvidence::Person(held) => temper_engine_domain_forge_vocabulary::findings::ProofEvidence::Person(proved_person_to_domain(held)),
+    }
+}
+
+#[must_use]
+pub fn finding_proved_to_record(value: &temper_engine_domain_forge_vocabulary::findings::FindingProved) -> crate::v25::FindingProved {
+    let temper_engine_domain_forge_vocabulary::findings::FindingProved { claim: field_000000, at: field_000001, evidence: field_000002 } = value;
+    crate::v25::FindingProved {
+        claim: *field_000000,
+        at: skein_codec::convert::wall_to_record(field_000001),
+        evidence: proof_evidence_to_record(field_000002)
+    }
+}
+
+#[must_use]
+pub fn finding_proved_to_domain(record: crate::v25::FindingProved) -> temper_engine_domain_forge_vocabulary::findings::FindingProved {
+    let crate::v25::FindingProved { claim: field_000000, at: field_000001, evidence: field_000002 } = record;
+    temper_engine_domain_forge_vocabulary::findings::FindingProved {
+        claim: field_000000,
+        at: skein_codec::convert::wall_to_domain(field_000001),
+        evidence: proof_evidence_to_domain(field_000002)
     }
 }
 

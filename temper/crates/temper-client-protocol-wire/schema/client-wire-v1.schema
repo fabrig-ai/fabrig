@@ -131,7 +131,7 @@ versioned record Devices { rows: list 8 DeviceRow }
 enum FindingKind { qa, flake, red, review, feedback }
 enum Severity { low, medium, high }
 record FileFinding { project: u32 kind: FindingKind severity: Severity area: option text 32 title: text 200 body: text 4096 }
-enum FindingState { new, routed, backlog, dropped }
+enum FindingState { new, routed, backlog, dropped, claimed }
 record FindingsTriage { state: option FindingState mine: bool }
 record FindingsGoal { goal: u64 }
 record FindingsMilestone { milestone: u64 }

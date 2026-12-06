@@ -247,6 +247,9 @@ fn triage_kept(
     party: u64,
     roster: Option<&Roster>,
 ) -> bool {
+    if only_mine && row.needs_no_triage() {
+        return false;
+    }
     if only_mine
         && let Some(holding) = &row.holding
         && holding.holder.is_some()
@@ -257,7 +260,7 @@ fn triage_kept(
         Some(state) => state == row.state,
         None => true,
     };
-    state_kept && (!only_mine || (!row.needs_no_triage() && mine(roster, party, held)))
+    state_kept && (!only_mine || mine(roster, party, held))
 }
 
 #[must_use]

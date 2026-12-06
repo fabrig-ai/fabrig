@@ -196,6 +196,7 @@ fn row(text: &mut Text, project: u32, row: &f::FindingRow, list: bool) -> Result
         f::FindingState::Routed => b"routed",
         f::FindingState::Backlog => b"backlog",
         f::FindingState::Dropped => b"dropped",
+        f::FindingState::Claimed => b"claimed",
     })?;
     text.add(b" ")?;
     text.add(match row.kind {

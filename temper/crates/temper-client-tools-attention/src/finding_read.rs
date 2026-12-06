@@ -33,6 +33,7 @@ fn state(value: &w::FindingState) -> &'static [u8] {
         w::FindingState::Routed => b"routed",
         w::FindingState::Backlog => b"backlog",
         w::FindingState::Dropped => b"dropped",
+        w::FindingState::Claimed => b"claimed",
     }
 }
 fn kind(value: &w::FindingKind) -> &'static [u8] {
