@@ -1,6 +1,8 @@
 # home: status
 
-2026-12-05. Where the tree's code lags or departs from [home.md](home.md).
+2026-12-06. Where the tree's code lags or departs from [home.md](home.md).
+
+- **Not yet:** 1.2, *In the TUI*: Home's picker previews Ask temper's template, 5, while its box starts a chat in its own copy, so the launchpad's foot can name a model that chat never runs on [in flight: change 36095].
 
 
 

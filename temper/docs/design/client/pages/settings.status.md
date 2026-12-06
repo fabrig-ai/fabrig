@@ -1,6 +1,8 @@
 # settings: status
 
-2026-11-19. Where the tree's code lags or departs from [settings.md](settings.md).
+2026-12-06. Where the tree's code lags or departs from [settings.md](settings.md).
+
+- **Not yet:** 1, *A row per offered model*: the model " · the default" marks isn't the one a new chat starts on where its person picks none, which takes its own charter's first usable [in flight: change 36096].
 
 
 

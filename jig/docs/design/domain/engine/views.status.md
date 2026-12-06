@@ -1,6 +1,8 @@
 # views: status
 
-2026-12-05. Where the tree's code lags or departs from [views.md](views.md).
+2026-12-06. Where the tree's code lags or departs from [views.md](views.md).
+
+- **Not yet:** 1, *A resolved default beside intent*: the preview reads the template's executor charter unbound, not as a task made from it in the project is bound, and a project's newest set taken moves no `me` [in flight: change 36097].
 
 
 

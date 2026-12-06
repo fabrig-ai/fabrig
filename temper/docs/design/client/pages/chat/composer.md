@@ -168,6 +168,15 @@
 
 ## 2. Open questions
 
+- **A chat whose charter doesn't offer its default** (1, *Its closed line*;
+  the finding of 2026-12-06): a project's `[chat]` naming another agent or
+  `settings` runs by a charter the chat template's preview doesn't read, and
+  where that charter doesn't offer the default, the start drops it, says so
+  in its answer, and the chat takes its charter's first usable model
+  (`../../../domain/copies/README.md`, 6). Previewing it would take jig the
+  project's `[chat]`, its charter and models by name, with its charter set.
+  Default: so, the start's answer saying it.
+
 - **Run-wait words after landing** (`../README.md`, `../accounts-words.md`, 1; the request
   `ui-wait-words`): temper/qa checks a charter grown past its admitted
   worker's bounds on the page and in the terminal, alongside ctl's
