@@ -15,6 +15,27 @@ The reasons behind `external-agents.md`, by its sections.
   unchanged: `skein-mcp`'s requests and replies, the tools derived from
   the table, a call per request.
 
+## The review (4, 6, 7)
+
+- An independent review of the first version, on another model, on
+  2026-12-06, found two blockers and nine major points. The blockers:
+  ctl's class of a call took every unkeyed tool for a read, so the
+  first version's `read` would have served `forge link-client` and
+  `forge link`, which change things; and refusing file arguments alone
+  left authorization flows, their addresses and codes, in the model's
+  context. Sections 6.2 and 7 answer them.
+- Its other points made the dual-era routing a table (4.2), gave each
+  legacy revision its shapes (4.4: 2025-03-26 has batches, structured
+  results start at 2025-06-18), made cancels reach the call even when
+  admission is full (4.6, 5, 6.7), pinned the sign-in (6.1), required a
+  key on every act (6.3), made an unmet wait a result (6.5), and
+  bounded admission and answers (4.7, 6.8).
+- It also asked that the opening's quotation and the user's dated
+  decisions move to the notes. They stay: temper's drafts open with the
+  session that asked for them and name who decided what, as
+  `claude-api.md` does, and `DESIGN.md`, section 2 asks a draft's status
+  to say who decided.
+
 ## Both eras (2, 4, 5)
 
 - The specification gives a legacy client no way forward: a modern-only
@@ -24,19 +45,58 @@ The reasons behind `external-agents.md`, by its sections.
   Whether it speaks 2026-07-28 too is not recorded in the repository.
 - The specification lets one stdio process serve both: a request with
   modern `_meta` is served statelessly, an `initialize` selects legacy
-  for the process.
+  for the process. Only the protocol field marks a modern request,
+  since a legacy request may carry a `_meta` of its own.
+- smith's four legacy revisions stay served, so 2025-03-26's batches
+  are decoded: dropping that revision would change what smith answers
+  today.
 
-## A call per request (6)
+## The layer owns no policy (4.1)
+
+- smith's schema rule, an object at the top with no combinator beside
+  it, is Claude Code's need, not MCP's: MCP takes any 2020-12 schema.
+  So each server checks its own, and the layer encodes what it is
+  given.
+
+## A call per request (6.4)
 
 - ctl's one-shot host already makes each call whole: sign in, send the
   kept requests, run, end the stream (`temper/docs/design/client/ctl/command-line.md`,
   1.2). Running each `tools/call` that way keeps the lock and the kept
   requests' rules as they are, and gives the statelessness 2026-07-28
-  asks for, at no new design.
+  asks for.
 - One client signed in for the process's life was weighed: it saves a
   sign-in per call but holds DIRECTORY's lock, or a new rule for it,
   for as long as the program runs, and every other ctl call on that
   DIRECTORY would wait on it.
+
+## Reach on each row (6.2)
+
+- A list kept beside the table would miss a row added later; a field
+  every row must name fails to compile when one is missing, and the
+  stories prove what each read row sends.
+- Authorization flows are the shell's because their addresses and codes
+  sign someone in: the model would hold them in its context, and in
+  whatever its program logs.
+
+## A key on every act (6.3)
+
+- An MCP request's id names one request on one stream; ctl's key names
+  the work across calls, processes and directories. A model that
+  retries after a lost answer, a cancel or its program's timeout sends
+  a new call: only the key makes it the same request.
+
+## The pin (6.1)
+
+- A read takes no lock and reads `address` and `token` apart, so a
+  shell's sign-in during a call could mix two sign-ins. Pinning the
+  party and the address at the start, and the advice of a DIRECTORY for
+  each agent, keep the server's calls one party's.
+
+## An unmet wait is a result (6.5)
+
+- ctl's status 3 is an answer, the document and its digest, not a
+  failure; as an error the model would read it as a call to mend.
 
 ## Three tools (6)
 
