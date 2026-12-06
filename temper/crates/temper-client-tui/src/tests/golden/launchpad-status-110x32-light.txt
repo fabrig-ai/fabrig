@@ -10,7 +10,7 @@
   • csv-export is two of three tasks in; one waits on you.
   • Project URLs now use names, and you can choose how work runs without losing the conversation you already
     opened.
-  • The Whiteboard walkthrough is waiting for its prelude.
+  • The Whiteboard walkthrough is ready to begin.
                                                                          Written by the status agent at 07:42
 
  Your work in flight

@@ -581,7 +581,7 @@ fn open(laid: Laid) -> (Driver, Numbers) {
 pub(super) const OPEN_DEADLINE: Duration = Duration::from_secs(10);
 
 pub(super) fn playground_config(story: Story) -> forge::PlaygroundConfig {
-    forge::PlaygroundConfig { provider: 1, deadline: OPEN_DEADLINE, story, wait_for_arrival: true }
+    forge::PlaygroundConfig { provider: 1, deadline: OPEN_DEADLINE, story }
 }
 
 pub(super) fn restart(

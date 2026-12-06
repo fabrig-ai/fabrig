@@ -349,8 +349,6 @@ pub enum StartFailure {
     Account,
     Adoption,
     NotConnected,
-    Prelude { act: Box<[u8]> },
-    History,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StartAnswer {

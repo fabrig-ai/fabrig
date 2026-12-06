@@ -12,10 +12,7 @@ use jig_domain_core as core;
 use jig_domain_people as people;
 use skein_lib::{Duration, ReplyTo, Token};
 use temper_engine_domain::{self as engine, Delivery};
-use temper_engine_domain_forge::{
-    self as forge,
-    playground_story::{Arrival, Story},
-};
+use temper_engine_domain_forge::{self as forge, playground_story::Story};
 use temper_engine_domain_world::{direct::Driver, fixtures, forge_stand::ForgeStand, store::Store, walking};
 use temper_engine_service_vocabulary::{settings::Demo, system::playground_config};
 
@@ -27,13 +24,7 @@ fn place() -> forge::Place {
     }
 }
 fn demo(story: Story) -> Demo {
-    Demo {
-        provider: 1,
-        key_file: b"demo/llm.key".as_slice().into(),
-        cues: Box::new([]),
-        story,
-        wait_for_arrival: false,
-    }
+    Demo { provider: 1, key_file: b"demo/llm.key".as_slice().into(), cues: Box::new([]), story }
 }
 fn widget() -> Demo {
     demo(Story::widget())
@@ -203,8 +194,7 @@ fn a_start_adds_the_account_makes_the_project_sets_its_uses_and_lays_its_adoptio
     let widget = widget();
     let answer = read_playground(&d, sign_in, &widget);
     assert_eq!((answer.owner.as_ref(), answer.name.as_ref()), (b"playground".as_slice(), b"widget".as_slice()));
-    assert!(widget.story.prelude.is_empty() && widget.story.tours.is_empty());
-    assert_eq!(widget.story.arrival, Arrival::default());
+    assert!(widget.story.tours.is_empty());
     end(&mut d, sign_in);
 }
 
@@ -297,8 +287,6 @@ fn a_configured_story_names_the_project_seed_adoption_and_public_read() {
         owner: b"studio".as_slice().into(),
         name: b"canvas".as_slice().into(),
         landing: b"stable".as_slice().into(),
-        prelude: Box::new([]),
-        arrival: Arrival::default(),
         tours: Box::new([]),
     });
     let (mut d, sign_in) = driver_with(true, true, &demo, seeded_peer(&demo.story));

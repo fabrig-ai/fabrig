@@ -249,7 +249,7 @@ impl core::ops::DerefMut for Configuration {
 const WHITEBOARD_INBOX: u32 = 24;
 const WHITEBOARD_MESSAGE_BYTES: u32 = 8 << 10;
 
-/// Whiteboard's limits, sized for its prelude and both tours (temper/docs/design/playground.md, 8).
+/// Whiteboard's limits, sized for its laid arrival and both tours (temper/docs/design/playground.md, 8).
 #[must_use]
 pub(crate) fn whiteboard(document: Value, address: core::net::SocketAddr) -> Configuration {
     // Goal and change pairs from two ready milestone goals plus cursor and

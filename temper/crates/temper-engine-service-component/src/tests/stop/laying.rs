@@ -44,7 +44,6 @@ fn settings(screenplay: &whiteboard::Screenplay) -> crate::settings::Engine {
         key_file: b"demo/llm.key".as_slice().into(),
         story: screenplay.story().clone(),
         cues: Box::new([]),
-        wait_for_arrival: false,
     });
     fixtures::fill_files(&mut settings);
     settings

@@ -91,7 +91,6 @@ pub(crate) fn reply(
             domain.work.push(work);
         }
         Some(playground::StartReply::Lay) => lay(domain, env),
-        Some(playground::StartReply::Prelude(_)) => unreachable!("no prelude routed by the root"),
         Some(playground::StartReply::Failed(why)) => fail(domain, why),
     }
 }

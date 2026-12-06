@@ -2341,7 +2341,6 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             child(d, env, skein_forge_client::Event::Settle, out);
         }
         Event::Bind { request, address, subject } => bind(d, request, address, subject, out),
-        Event::PlaygroundAdopted { .. } | Event::PlaygroundMade { .. } => {}
         Event::PlaygroundFailed { request, why } => crate::playground::failed(d, request, why, out),
         Event::ResetActAnswered { key, keep } => crate::playground::act_answered(d, key, keep, out),
         Event::BoxClosed => {

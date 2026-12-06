@@ -19,7 +19,7 @@ const DEPLOYMENT: family::Deployment =
 
 fn fixture() -> Demo {
     let source = temper_fake::whiteboard::load().expect("Whiteboard story");
-    let mut demo = demo(Story { prelude: Box::new([]), arrival: Arrival::default(), ..source.story().clone() });
+    let mut demo = demo(source.story().clone());
     demo.cues = Box::new([b"the tourless fixture's cue".as_slice().into()]);
     demo
 }

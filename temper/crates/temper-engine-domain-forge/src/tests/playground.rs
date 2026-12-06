@@ -37,7 +37,6 @@ fn deployment(under_box: bool) -> Domain {
         provider: 1,
         deadline: Duration::from_secs(10),
         story: playground_story::Story::widget(),
-        wait_for_arrival: true,
     }));
     d
 }

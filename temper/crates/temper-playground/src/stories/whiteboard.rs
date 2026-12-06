@@ -45,7 +45,6 @@ fn configure(bytes: &[u8], screenplay: &Screenplay) -> (documents::Configuration
         provider,
         key_file: llm.key().into(),
         story: screenplay.story().clone(),
-        wait_for_arrival: false,
         cues: llm.asked().iter().map(|script| script.cue.clone()).collect(),
     });
     (deployment, llm)
@@ -87,7 +86,7 @@ fn forge_peer(
     let wire = documents::configuration::whiteboard_forge_wire(deployment.limits.checkout.workspaces);
     let mut bounds = forge::limits().limits;
     // The checked seed holds 56 files; the union of both tours and the
-    // prelude already has 64 paths, before generated goal and review files.
+    // seed already has 64 paths, before generated goal and review files.
     bounds.files = 96;
     // Checked against the Git wire's worst-case base64 tree. Whiteboard's
     // 12 KiB tool payloads and the screenplay's files fit under this cap.

@@ -33,7 +33,7 @@ impl Domain {
         self.playground.as_ref()
     }
 
-    /// The attempt allowed to advance, including after an early answer.
+    /// The active start attempt, if one is under way.
     #[must_use]
     pub const fn playground_request(&self) -> Option<Token> {
         self.playground_request
@@ -51,7 +51,6 @@ fn retire(d: &mut Domain) {
 }
 
 fn remember_answer(d: &mut Domain, token: Token, answer: Answered) {
-    // A later start can take Running while the early answer and its history are still live.
     if d.playground_answers.len() == d.playground_answers.capacity() {
         let oldest = *d.playground_answers.first().expect("full answers").0;
         d.playground_answers.remove(&oldest);
