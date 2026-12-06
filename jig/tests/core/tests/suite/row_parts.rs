@@ -831,11 +831,15 @@ fn ended_work_query() -> d::TaskQuery {
 fn project_work_marks_follow_unlisted_puts_and_erases() {
     const WATCH: u64 = 600;
     const READ: u64 = 500;
+    const SEED: u64 = 1228;
+    const OTHER_PROJECT: u32 = 2;
     for (indexed, forgotten) in [(true, true), (true, false), (false, true)] {
-        let mut w = if indexed {
-            crate::retention::work_world(1228, forgotten)
+        let mut w = if !forgotten {
+            crate::retention::work_world_in_two_projects(SEED)
+        } else if indexed {
+            crate::retention::work_world(SEED, forgotten)
         } else {
-            crate::retention::world(1228, forgotten)
+            crate::retention::world(SEED, forgotten)
         };
         w.client_peer = Some(ClientPeer::default());
         let query = ended_work_query();
@@ -855,25 +859,64 @@ fn project_work_marks_follow_unlisted_puts_and_erases() {
         ack(&mut w, WATCH);
         assert_eq!(after_put, lines(&w, WATCH).ended_mark);
         assert_eq!(after_put > before, indexed);
-        assert_eq!(all_rows(page(&w, READ)).len(), usize::from(indexed));
+        let rows = all_rows(page(&w, READ));
+        assert_eq!(rows.len(), usize::from(indexed));
+        let full = rows.first().map(|line| (**line).clone());
         read(&mut w, READ, listed.clone());
         assert_eq!(page(&w, READ).ended_mark, listed_before);
 
         crate::retention::read(&mut w, &record);
-        if !forgotten {
+        let before_erase = if forgotten {
+            ack(&mut w, WATCH);
+            after_put
+        } else {
+            let full = full.expect("indexed work root before shrink");
+            assert!(!full.summary_only);
+            ack(&mut w, WATCH);
+            let own = jig_test_profile::fixtures::own_tasks();
+            read(&mut w, READ, own.clone());
+            let own_before = page(&w, READ).ended_mark;
+            let other = d::TaskQuery { project: Some(OTHER_PROJECT), ..query.clone() };
+            read(&mut w, READ, other.clone());
+            let other_before = page(&w, READ).ended_mark;
+
             crate::retention::at(&mut w, &record, 31);
             crate::retention::pass(&mut w);
+            assert!(!crate::retention::has(&w, record.number));
             assert!(w.store.rows.contains_key(&index), "the summary is still indexed");
+            let after_shrink = lines(&w, WATCH).ended_mark;
+            assert!(after_shrink > after_put, "watch reports the shrink before the next page read");
             read(&mut w, READ, query.clone());
-            assert_eq!(all_rows(page(&w, READ))[0].chip.number, record.number);
+            assert_eq!(page(&w, READ).ended_mark, after_shrink);
+            let rows = all_rows(page(&w, READ));
+            let [summary] = rows.as_slice() else { panic!("one indexed work root after shrink") };
+            assert!(summary.summary_only);
+            assert_eq!(summary.chip.number, record.number);
+            assert_eq!(summary.chip.title, full.chip.title);
+            assert_eq!(summary.chip.details.ending, full.chip.details.ending);
+            assert_eq!(summary.ended_at, full.ended_at);
+            assert_summary_line_on_wire(summary);
+            read(&mut w, READ, own);
+            assert!(page(&w, READ).ended_mark > own_before, "the requester group also changes");
+            let rows = all_rows(page(&w, READ));
+            let [own_line] = rows.as_slice() else { panic!("one indexed task for the requester") };
+            assert!(own_line.summary_only);
+            read(&mut w, READ, listed.clone());
+            assert_eq!(page(&w, READ).ended_mark, listed_before);
+            read(&mut w, READ, other.clone());
+            assert_eq!(page(&w, READ).ended_mark, other_before);
+
+            ack(&mut w, WATCH);
             crate::retention::at(&mut w, &record, 366);
             crate::retention::pass(&mut w);
-        }
+            read(&mut w, READ, other);
+            assert_eq!(page(&w, READ).ended_mark, other_before);
+            after_shrink
+        };
         assert!(!w.store.rows.contains_key(&index));
         read(&mut w, READ, query);
         let after_erase = page(&w, READ).ended_mark;
-        ack(&mut w, WATCH);
-        assert!(after_erase > after_put, "erase advances the work mark, even for an absent key");
+        assert!(after_erase > before_erase, "erase advances the work mark, even for an absent key");
         assert_eq!(after_erase, lines(&w, WATCH).ended_mark);
         let no_rows: [&d::TaskLine; 0] = [];
         assert_eq!(all_rows(page(&w, READ)), no_rows);
@@ -883,6 +926,17 @@ fn project_work_marks_follow_unlisted_puts_and_erases() {
         }
         close(&mut w, WATCH);
     }
+}
+
+fn assert_summary_line_on_wire(line: &d::TaskLine) {
+    use jig_client_protocol_wire::{self as wire, Record as _};
+    let encoded = jig_protocol_engine_clients::translate::task_line(line, &wire::CEILINGS)
+        .expect("summary translates")
+        .encode(&wire::CEILINGS)
+        .expect("summary encodes");
+    let decoded =
+        wire::TaskLine::decode(&wire::CEILINGS, &mut skein_lib::Reader::new(&encoded)).expect("summary decodes");
+    assert!(decoded.summary_only);
 }
 
 #[test]

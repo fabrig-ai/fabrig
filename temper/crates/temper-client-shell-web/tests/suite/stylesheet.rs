@@ -1209,3 +1209,15 @@ fn work_flight_paints_each_share_and_keeps_state_and_night_tag_colours() {
     assert_eq!(property_values(".temper-flight-way-other", "box-shadow"), ["inset 0 0 0 1px var(--gf-line-2)"]);
     assert_eq!(property_values(".temper-flight-recipe", "flex"), ["0 0 58px"]);
 }
+
+#[test]
+fn work_history_aligns_both_grids_and_keeps_age_on_phones() {
+    assert_eq!(
+        property_values(".temper-work-history .temper-flight-rows", "grid-template-columns"),
+        ["76px minmax(0, 1fr) 100px 52px 64px", "76px minmax(0, 1fr) 44px 64px",]
+    );
+    let age = ".temper-work-history .temper-work-ended-rows .temper-flight-count";
+    assert_eq!(property_values(age, "grid-column"), ["3"]);
+    assert_eq!(property_values(age, "display"), ["block"]);
+    assert_eq!(property_values(".temper-work-history .temper-flight-tag", "text-overflow"), ["ellipsis"]);
+}

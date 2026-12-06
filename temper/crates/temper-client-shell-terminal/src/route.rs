@@ -23,10 +23,11 @@ pub enum Down {
     Duty(Duty),
     Notice(Notice),
 }
-/// Navigation, authentication and facts stay in the host.
+/// Navigation, local effects, authentication and facts stay in the host.
 #[derive(Debug)]
 pub enum Duty {
     Copy { token: u32 },
+    Save { task: u64, number: u64, name: Box<[u8]>, bytes: Box<[u8]> },
     Show { address: client::Address, replace: bool },
     SignOut,
     Fact(client::Fact),
@@ -42,8 +43,8 @@ pub fn down(request: client::Request) -> Down {
         | client::Request::Screen { .. }
         | client::Request::KeepLook { .. }
         | client::Request::Pick { .. }
-        | client::Request::Save { .. }
         | client::Request::KeepSignIn { .. } => Down::Notice(Notice::Unasked),
+        client::Request::Save { task, number, name, bytes } => Down::Duty(Duty::Save { task, number, name, bytes }),
         client::Request::Tab { tab } => match tab {
             client::Tab::Point { to } | client::Tab::PointOnOrigin { to } => Down::Notice(Notice::Leave { to }),
             client::Tab::Open { .. } | client::Tab::Close => Down::Notice(Notice::Unasked),

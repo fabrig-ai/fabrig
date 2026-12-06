@@ -3,16 +3,27 @@ use super::*;
 use root::pages::chat::document::Mode;
 use temper_client_protocol_wire::{self as wire, v1 as f};
 
-const CHAT: u64 = 12;
+pub(super) const CHAT: u64 = 12;
 const PROJECT: u32 = 3;
 const ONE: &str = "An offer · Enter accepts it";
 const TWO: &str = "Two offers · Enter accepts the one picked";
 
 fn copy_host() -> (Host, u64) {
-    copy_host_with_history(&[])
+    copy_host_with_history(&[], Box::default())
 }
 
-fn copy_host_with_history(rows: &[w::DecodedActivityLine]) -> (Host, u64) {
+pub(super) fn composing_copy_host() -> Host {
+    composing_copy_with_files(&[])
+}
+
+pub(super) fn composing_copy_with_files(handed_files: &[f::HandedFileLine]) -> Host {
+    let (mut host, watch) = copy_host_with_history(&[], close::offers(&[w::ActKind::Message]));
+    let answer = f::CopyAnswer { offer: None, handed_files: List::from_boxed(handed_files.into()), ..copy(&[]) };
+    deliver_copy(&mut host, watch, &answer);
+    host
+}
+
+fn copy_host_with_history(rows: &[w::DecodedActivityLine], acts: Box<[u8]>) -> (Host, u64) {
     let (mut host, _, _) = signed_host(true);
     let duties = give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: CHAT } } });
     let duties = admit_watches(&mut host, duties);
@@ -26,6 +37,7 @@ fn copy_host_with_history(rows: &[w::DecodedActivityLine]) -> (Host, u64) {
     task.result = None;
     task.delegates = Box::default();
     task.waits_on = w::WaitsOn::News;
+    task.acts = acts;
     let duties = delivery(&mut host, watch, &w::DeliveryValue::Task(Box::new(task)));
     admit(&mut host, duties);
     follow::read_activity(&mut host, activity, rows);
@@ -318,7 +330,7 @@ fn copy_history() -> [w::DecodedActivityLine; 2] {
 }
 
 fn folded_with_summary() -> Host {
-    let (mut host, watch) = copy_host_with_history(&copy_history());
+    let (mut host, watch) = copy_host_with_history(&copy_history(), Box::default());
     let mut copy = copy(&[]);
     copy.offer = None;
     let duties = copy_delivery(&mut host, watch, &copy);

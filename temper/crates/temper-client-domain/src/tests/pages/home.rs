@@ -3312,7 +3312,7 @@ fn named_dashboard_entries_keep_their_mode_when_an_unread_brief_arrives() {
     let read = forge::status::ask_act(f::PROJECT, w::LookAct::Read, &f::limits().forge).unwrap();
     let status = crate::tests::fixtures::status::document(6, 3, Some(6));
     for (path, expected) in [
-        (b"/Fabrig/work?show=drafts".as_slice(), Mode::Dashboard),
+        (b"/Fabrig?view=dashboard&show=drafts".as_slice(), Mode::Dashboard),
         (href.as_ref(), Mode::Dashboard),
         (b"/Fabrig", Mode::Brief),
         (b"/nonmember?view=dashboard", Mode::Brief),

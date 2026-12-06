@@ -467,6 +467,15 @@ impl NativeClient {
                     Duty::Copy { token } => {
                         self.event(domain::Event::Copied { token, written: domain::copy::Written::Refused });
                     }
+                    Duty::Save { task, number, .. } => {
+                        self.event(domain::Event::Saved {
+                            task,
+                            number,
+                            saved: domain::Saved::Failed {
+                                why: b"the line shell cannot save downloads".as_slice().into(),
+                            },
+                        });
+                    }
                     Duty::Show { address, .. } => {
                         if self.address != address {
                             self.go(address);

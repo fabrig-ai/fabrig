@@ -1,10 +1,12 @@
 //! Work places each item by its own facts (temper/docs/design/client/pages/work.md, 1).
 
 pub(super) mod expand;
+mod history;
 pub mod recent;
 pub(super) mod roots;
 mod state;
 pub use expand::{DirectTask, DirectTaskState, DirectTasks};
+pub use history::{EndedPiece, History, Outcome, history};
 pub use roots::{Flight, Piece, flight, flight_refusals};
 pub use state::WorkState;
 

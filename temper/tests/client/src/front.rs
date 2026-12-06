@@ -143,6 +143,7 @@ enum LandingMode {
     StockChange,
     Work { second_subject: u64 },
     CopyChat,
+    DelegatedChange,
     Settings,
     Goal,
     GoalWithClose,
@@ -1604,6 +1605,11 @@ impl Joint {
     pub fn with_copy_chat_landing(seed: u64, limits: &client::Limits) -> Self {
         Self::change_landing(seed, limits, None, LandingMode::CopyChat, false, None, None)
     }
+    /// The chat accepts a delegate exit; the change runs its producer and the review gate.
+    #[must_use]
+    pub fn with_delegated_change_landing(seed: u64, limits: &client::Limits) -> Self {
+        Self::change_landing(seed, limits, None, LandingMode::DelegatedChange, false, None, None)
+    }
     /// Hold-card stories can shorten execution's unknown grace below the fixture's sign-in lifetime.
     #[must_use]
     pub fn with_change_grace(seed: u64, limits: &client::Limits, grace: Duration) -> Self {
@@ -1658,8 +1664,9 @@ impl Joint {
         let settings = matches!(mode, LandingMode::Settings);
         let close = matches!(mode, LandingMode::GoalWithClose);
         let goal = matches!(mode, LandingMode::Goal | LandingMode::GoalWithClose);
+        let delegated = matches!(mode, LandingMode::DelegatedChange);
         let slots = if goal { 2 } else { 1 };
-        let tree_tasks = CHANGE_DESCENDANTS + if goal { 2 } else { 1 };
+        let tree_tasks = CHANGE_DESCENDANTS + if goal || delegated { 2 } else { 1 };
         let [(bootstrap, engine_limits), (config, _)] = std::array::from_fn(|_| {
             let (mut config, mut limits) = Self::procedure_config(seed);
             if let LandingMode::Work { second_subject } = mode {
@@ -1767,7 +1774,10 @@ impl Joint {
             limits.tasks.tree_tasks = tree_tasks;
             limits.tasks.depth = rules.ceiling.delegation.depth;
             limits.tasks.parameters = 5;
-            if goal || matches!(mode, LandingMode::Change | LandingMode::StockChange | LandingMode::Work { .. }) {
+            if goal
+                || delegated
+                || matches!(mode, LandingMode::Change | LandingMode::StockChange | LandingMode::Work { .. })
+            {
                 fixtures::configure_work_ways(&mut config, &mut limits);
                 limits.tasks.holdings = limits.tasks.holdings.max(3);
                 limits.authority.writes = limits.authority.writes.max(2);
@@ -1796,7 +1806,16 @@ impl Joint {
             if matches!(mode, LandingMode::CopyChat) {
                 fixtures::configure_copy_chat(&mut config, &mut limits);
             }
-            limits.tasks.authority_grants = if goal { 11 } else { 7 };
+            if delegated {
+                config.core.parts = temper_engine_domain_forge::parts::kinds(connector);
+            }
+            limits.tasks.authority_grants = if goal {
+                11
+            } else if delegated {
+                9
+            } else {
+                7
+            };
             limits.tasks.authority_segments = 9;
             limits.tasks.authority_bytes = if goal { 1024 } else { 512 };
             limits.tasks.inbox_bytes = 1024;

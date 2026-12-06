@@ -227,8 +227,10 @@
   - *Its tiles,* Dashboard's area, `temper-home-tiles`: Work, Tasks,
     Landing queue and Landed, last 24 h, in that order. Blocked is no longer a
     tile: the pieces that need a decision are in Work, the held worker
-    tasks in Tasks. The Work tile is a readout, not a link; the other
-    tiles are links. Each is on `--gf-surface`, with a 10 px
+    tasks in Tasks. The Work tile links to the project's Work page
+    (`work.md`, 1, *The Work page*), without changing its readout. Like
+    the other linked tiles, it takes their hover fill. Each is on
+    `--gf-surface`, with a 10 px
     radius, 1 px `--gf-line` border and 13 px 14 px 12 px padding
     (14 px at the top on a phone). No tile's place gives it a colour.
     At 1366 x 745 they remain 181 x 205 px and 12 px apart; under

@@ -175,6 +175,7 @@ pub enum Word {
     NeedRowKeys,
     RoleRowKeys,
     GoalRowKeys,
+    ShowMoreEndedKeys,
     PreferenceRowKeys,
     KeysNotice,
     KeysHead,
@@ -409,7 +410,7 @@ pub enum Word {
     WaitingOnUnnamedCommand,
     WaitingOnCommands,
 }
-pub(crate) const ALL: [Word; 390] = [
+pub(crate) const ALL: [Word; 391] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::StatusTab,
@@ -569,6 +570,7 @@ pub(crate) const ALL: [Word; 390] = [
     Word::NeedRowKeys,
     Word::RoleRowKeys,
     Word::GoalRowKeys,
+    Word::ShowMoreEndedKeys,
     Word::PreferenceRowKeys,
     Word::KeysNotice,
     Word::KeysHead,
@@ -1051,6 +1053,7 @@ impl Word {
             Self::NeedRowKeys => 428,
             Self::RoleRowKeys => 429,
             Self::GoalRowKeys => 430,
+            Self::ShowMoreEndedKeys => 536,
             Self::PreferenceRowKeys => 482,
             Self::KeysNotice => 431,
             Self::KeysHead => 445,
@@ -1452,6 +1455,7 @@ impl Word {
             Self::NeedRowKeys => (&[b"Enter walks \xc2\xb7 o on the web \xc2\xb7 ? keys"], &[]),
             Self::RoleRowKeys => (&[b"Enter talks \xc2\xb7 o on the web \xc2\xb7 ? keys"], &[]),
             Self::GoalRowKeys => (&[b"Enter opens on the web \xc2\xb7 ? keys"], &[]),
+            Self::ShowMoreEndedKeys => (&[b"Enter shows more \xc2\xb7 ? keys"], &[]),
             Self::PreferenceRowKeys => (&[b"Enter or Space changes \xc2\xb7 ? keys"], &[]),
             Self::KeysNotice => (&[b"? for keys"], &[]),
             Self::KeysHead => (&[b"Keys"], &[]),

@@ -102,6 +102,7 @@ fn message(b: &mut Builder, address: &Address, words: &Words, reading: bool) {
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
+        | Address::Work { .. }
         | Address::Changes { .. }
         | Address::Team { .. }
         | Address::Settings { .. }

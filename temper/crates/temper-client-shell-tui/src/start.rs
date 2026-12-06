@@ -1,7 +1,7 @@
 //! The TUI's arguments and start (temper/docs/design/client/tui/README.md, 1, and temper/docs/design/client/tui/directory.md, 1).
 use crate::{
     limits,
-    run::{Front, PreparedOrigin, Run, Settings},
+    run::{AttachmentRoot, Front, PreparedOrigin, Run, Settings},
 };
 use skein_io::{
     file::Expect,
@@ -446,6 +446,10 @@ fn start(
             version: version.into(),
             boxed,
             link_file: link_file.map(|path| path.as_os_str().as_bytes().into()),
+            attachment_root: skein_shell::open_root(Path::new("/"))
+                .ok()
+                .map(|root| AttachmentRoot { root, working: working.into() }),
+            download_directory: None,
             note,
             project,
             files: Some(files),

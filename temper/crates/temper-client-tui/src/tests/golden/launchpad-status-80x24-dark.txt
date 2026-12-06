@@ -17,7 +17,7 @@
    milestone  A lived-in…           waiting on 3 delegates  0 of 3  today 07:39
    goal       Fuzz HTTP parsers     ✦ Working               2 of 4  today 07:42
    change     Named project URLs    Closing                         today 07:41
-   land       Group the keys        waiting on you                  today 07:40
+   ↓ 4 more
 ────────────────────────────────────────────────────────────────────────────────
 ❯ What do you want to do in Hello?  / for commands
 ────────────────────────────────────────────────────────────────────────────────
@@ -42,11 +42,11 @@
 ...hhhhhhhhhhh......................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
 ...iiiiiiiiiii......................jjjjjjjjjjjjjjjjjjjjjjjjeeeeeeeeeeeeeeeeeee.
 ...kkkkkkkkkkk......................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
-...eeeeeeeeeee......................lllllllllllllllllllllllleeeeeeeeeeeeeeeeeee.
-mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-llmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm..............................
-mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-.jjjjjjmmmeeeeemmmeeeeeeeeeeeeeeeeeeeeee......................lllllllllllmmmeee.
+.eeeeeeeeee.....................................................................
+llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+mmllllllllllllllllllllllllllllllllllllllllllllllll..............................
+llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+.jjjjjjllleeeeellleeeeeeeeeeeeeeeeeeeeee......................mmmmmmmmmmmllleee.
 --
 a: fore #1B76FD
 b: fore #00C4FE
@@ -59,6 +59,6 @@ h: fore #A9C8FF
 i: fore #CBBDFD
 j: fore #8FC28F
 k: fore #CBD5E1
-l: fore #B1B9F9
-m: fore #6A655C
+l: fore #6A655C
+m: fore #B1B9F9
 cursor 21 2

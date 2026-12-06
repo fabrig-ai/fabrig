@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    super::work::{history_page, history_reads, next_history},
+    *,
+};
 use crate::pages::findings::Counted;
 use jig_client::{Readable, shapes};
 use temper_client_protocol_wire::v1::Record;
@@ -520,6 +523,143 @@ fn status_tab_places_only_the_persons_work_in_flight() {
     assert_eq!(tab.line(fixture.root.client(), MILESTONE), Some(&milestone));
     assert!(tab.line(fixture.root.client(), CHAT).is_none(), "not on the roots list");
     assert!(tab.line(fixture.root.client(), CONVERSATION).is_none(), "a chat is not a piece");
+}
+
+const ENDED_MARK: u64 = 10;
+const NEW_ENDS: u64 = 11;
+const NEWEST_END: u64 = 130;
+const OLDER_END: u64 = 129;
+const FRESH_END: u64 = 131;
+
+fn history_cursor() -> c::Cursor {
+    c::Cursor::new(Box::from(b"older work".as_slice()), 32).unwrap()
+}
+
+fn ended_work(project: u32, task: u64, at: u64) -> c::TaskLine {
+    let mut row = work_row(task, b"change");
+    row.project = project;
+    row.requester = c::Requester::Person(f::PARTY + 1);
+    row.chip.phase = c::Phase::Done;
+    row.chip.details.phase = c::ChipPhase::Ended;
+    row.ended_at = Some(Wall::from_nanos(at));
+    row.chip.details.details.ended_at = row.ended_at;
+    row
+}
+
+fn ended_mark(watch: Token, mark: u64) -> Up {
+    Up::Watched {
+        watch,
+        event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+            ended_mark: mark,
+            live_tail: None,
+            rows: List::with_capacity(0),
+            more: false,
+        }))),
+    }
+}
+
+fn history_tasks(fixture: &Across, project: u32) -> Box<[u64]> {
+    let history = pages::launchpad::history(&fixture.root, project).expect("settled Status history");
+    let mut tasks = List::with_capacity(history.pieces.len());
+    for piece in &history.pieces {
+        tasks.push(piece.task).unwrap();
+    }
+    tasks.into_boxed()
+}
+
+#[test]
+fn status_tab_pages_project_history_and_refreshes_it_while_away() {
+    use pages::launchpad::history;
+
+    let (mut fixture, entry) = picker_home(&[FIRST, SECOND], true);
+    assert!(history_reads(&entry).is_empty());
+    assert!(history(&fixture.root, FIRST).is_none());
+    let opened = fixture.event(Event::StatusTab { shown: true });
+    let first = next_history(&opened, FIRST, None);
+    let [roots, ways, _] = work_subjects(&fixture, FIRST).map(|subject| fixture.watch(subject));
+    assert!(history(&fixture.root, FIRST).is_none());
+    fixture.up(ended_mark(roots, ENDED_MARK));
+    work_ways(&mut fixture, ways);
+
+    let cursor = history_cursor();
+    let newest = ended_work(FIRST, NEWEST_END, 2);
+    fixture.up(value(first, history_page(ENDED_MARK, &[newest], Some(cursor.clone()))));
+    let page = history(&fixture.root, FIRST).unwrap();
+    let [piece] = page.pieces.as_slice() else { panic!("one project-wide piece") };
+    assert_eq!((piece.task, piece.way.as_deref(), piece.place), (NEWEST_END, Some(b"change".as_slice()), 3));
+    assert!(page.more && !page.reading);
+    assert!(history(&fixture.root, SECOND).is_none());
+
+    let more = Act::MoreEndedWork { project: FIRST };
+    fixture.event(Event::StatusTab { shown: false });
+    assert!(history_reads(&fixture.act(more.clone())).is_empty(), "the act is for visible Status only");
+    assert!(history_reads(&fixture.event(Event::StatusTab { shown: true })).is_empty());
+    let older = next_history(&fixture.act(more.clone()), FIRST, Some(cursor));
+    assert!(history_reads(&fixture.act(more.clone())).is_empty(), "one read pending");
+    fixture.up(value(older, history_page(ENDED_MARK, &[ended_work(FIRST, OLDER_END, 1)], None)));
+    assert_eq!(history_tasks(&fixture, FIRST).as_ref(), [NEWEST_END, OLDER_END]);
+    assert!(history_reads(&fixture.act(more)).is_empty(), "no continuation remains");
+
+    fixture.go(Address::Chat { task: f::acts::TASK });
+    assert!(history(&fixture.root, FIRST).is_none(), "no foreground history in the chat");
+    let latest = next_history(&fixture.up(ended_mark(roots, NEW_ENDS)), FIRST, None);
+    fixture.up(value(latest, history_page(NEW_ENDS, &[ended_work(FIRST, FRESH_END, 3)], None)));
+    let returned = fixture.go(Address::Home { project: FIRST });
+    assert!(history_reads(&returned).is_empty());
+    assert!(history_reads(&fixture.event(Event::StatusTab { shown: true })).is_empty());
+    assert_eq!(
+        history_tasks(&fixture, FIRST).as_ref(),
+        [FRESH_END],
+        "the refresh replaced the whole prefix while away"
+    );
+}
+
+#[test]
+fn status_tab_closes_history_on_project_or_reader_change() {
+    for (reader, away) in [(false, true), (true, false), (true, true)] {
+        let (mut fixture, _) = picker_home(&[FIRST, SECOND], true);
+        let old = next_history(&fixture.event(Event::StatusTab { shown: true }), FIRST, None);
+        let watched = work_subjects(&fixture, FIRST).map(|subject| fixture.watch(subject));
+        fixture.ack();
+        let [roots, ways, _] = watched;
+        fixture.up(ended_mark(roots, ENDED_MARK));
+        work_ways(&mut fixture, ways);
+        fixture.up(value(old, history_page(ENDED_MARK, &[ended_work(FIRST, NEWEST_END, 2)], Some(history_cursor()))));
+        assert_eq!(history_tasks(&fixture, FIRST).as_ref(), [NEWEST_END]);
+        let pending = next_history(&fixture.act(Act::MoreEndedWork { project: FIRST }), FIRST, Some(history_cursor()));
+        if away {
+            fixture.go(Address::Chat { task: f::acts::TASK });
+        }
+        let (project, changed) = if reader {
+            let mut me = fixture.root.pages().me(fixture.root.client()).unwrap().clone();
+            me.party.number = me.party.number.checked_add(1).unwrap();
+            (FIRST, fixture.frame_me(me))
+        } else {
+            (SECOND, fixture.go(Address::Home { project: SECOND }))
+        };
+        let closed = closes(&changed);
+        for watch in watched {
+            assert!(closed.contains(&watch), "old Status watch {watch:?} closed (reader changed: {reader})");
+        }
+        assert!(pages::launchpad::history(&fixture.root, project).is_none());
+        let first = if reader && !away {
+            next_history(&changed, project, None)
+        } else {
+            assert!(history_reads(&changed).is_empty(), "wait until Status shows for the new reader or project");
+            if reader {
+                assert!(history_reads(&fixture.go(Address::Home { project })).is_empty());
+            }
+            next_history(&fixture.event(Event::StatusTab { shown: true }), project, None)
+        };
+        let [roots, ways, _] = work_subjects(&fixture, project).map(|subject| fixture.watch(subject));
+        fixture.up(ended_mark(roots, ENDED_MARK));
+        fixture.family(ways, wire::ways_panel(&offered_ways(project, &[b"change"])));
+        // Even a late row that names the new project cannot enter the new read.
+        fixture.up(value(pending, history_page(ENDED_MARK, &[ended_work(project, OLDER_END, 1)], None)));
+        assert!(pages::launchpad::history(&fixture.root, project).is_none());
+        fixture.up(value(first, history_page(ENDED_MARK, &[ended_work(project, FRESH_END, 3)], None)));
+        assert_eq!(history_tasks(&fixture, project).as_ref(), [FRESH_END]);
+    }
 }
 
 #[test]

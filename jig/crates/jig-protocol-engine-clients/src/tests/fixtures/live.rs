@@ -68,6 +68,7 @@ pub fn tasks_document() -> d::Lines {
         },
         lines: List::from_boxed(Box::new([d::TaskLine {
             parts: List::with_capacity(0),
+            summary_only: false,
             work: 0,
             recipe: None,
             recipes: None,

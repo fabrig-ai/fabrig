@@ -239,8 +239,9 @@
   command's end (1.12), and is no turn either; one that does not read,
   or names no command the run knows, is a notice.
   A notice before the first init, fresh or resumed, is skipped
-  without moving the startup deadline. No assistant, result, tool or
-  other state-changing record is admitted before a valid init.
+  without moving the startup deadline. Before a valid init, a failed
+  result can end the attempt as in 1.6. Assistant messages, successful
+  results, tool records and other conversation records require a valid init.
 - **An unknown top-level `type`** in a well-formed record is also a
   notice, skipped without changing conversation state. It does not end
   a turn, discard an outstanding call or result, or advance a completion.
@@ -349,6 +350,10 @@
   transient failure (../domain/session.md, section 4), the window's first
   call resuming the program's session (1.8); past those retries the run
   fails with it, for its host to retry as an outage.
+  A result with `is_error: true` before the first `system/init` takes the
+  same classification, including login and usage limits. Its operator
+  detail names the startup phase. It settles the attempt as a failure
+  without admitting the program or advancing the conversation.
 - **A start that fails,** the program missing, a check that failed, no
   `system/init` within the start's deadline, or one that lacks what the
   run needs or lists a built-in tool not granted, fails the run as its

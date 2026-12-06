@@ -2576,6 +2576,9 @@ body:has(#app > .temper-terminal) { overflow: hidden; }
 .temper-work-section-head > h2 { margin: 0; font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: normal; color: var(--gf-ink); }
 .temper-work-section-head > :is(p, a) { margin: 0; font-size: 13px; color: var(--gf-muted); }
 .temper-flight-rows { display: grid; grid-template-columns: max-content minmax(0, 1fr) 100px 52px max-content; column-gap: 12px; }
+#app > .temper-work-history { gap: 32px; }
+.temper-work-history .temper-flight-rows { grid-template-columns: 76px minmax(0, 1fr) 100px 52px 64px; }
+.temper-work-history .temper-flight-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .temper-flight-line,
 .temper-flight-detail { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-width: 0; }
 .temper-flight-line { padding-block: 9px; border-bottom: 1px solid var(--gf-line); font: 14px/20px var(--gf-sans); }
@@ -2598,7 +2601,7 @@ button.temper-flight-tag[aria-expanded=true] { box-shadow: inset 0 0 0 1px curre
 .temper-flight-link,
 .temper-flight-count,
 .temper-flight-state { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.temper-flight-link:hover { text-decoration: underline; }
+a.temper-flight-link:hover { text-decoration: underline; }
 .temper-flight-reds,
 .temper-flight-mark { flex: none; white-space: nowrap; }
 .temper-flight-reds { font: 12px/20px var(--gf-mono); color: var(--gf-signal); }
@@ -2634,6 +2637,12 @@ button.temper-flight-tag[aria-expanded=true] { box-shadow: inset 0 0 0 1px curre
 @media (max-width: 760px) {
   #app > .temper-work-page { padding: 8px 20px 112px; gap: 32px; }
   .temper-work-headline { min-height: 1.3em; font-size: 25px; line-height: 1.3; letter-spacing: -.015em; }
+  .temper-work-history .temper-flight-rows { grid-template-columns: 76px minmax(0, 1fr) 44px 64px; }
+  .temper-work-history .temper-flight-line { padding-block: 11px; }
+  .temper-work-history .temper-flight-count { display: none; }
+  .temper-work-history .temper-work-ended-rows .temper-flight-count { display: block; grid-column: 3; }
+  .temper-work-history .temper-flight-state { grid-column: 4; }
+  .temper-work-history .temper-flight-detail .temper-flight-name { grid-column: 1 / 4; }
 }
 @media (width < 760px) {
   .temper-flight-rows { grid-template-columns: max-content minmax(0, 1fr) 44px max-content; }

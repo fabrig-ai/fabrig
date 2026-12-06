@@ -30,7 +30,9 @@ impl Correction {
             return Self::None;
         }
         let port = region(document);
-        let before = if motion == Motion::FollowTail { port.as_ref().map(position) } else { None };
+        // A mode change keeps the entry's offset, even when it was at the tail.
+        let check_tail = motion == Motion::FollowTail || (motion == Motion::MaintainTail && !in_place);
+        let before = if check_tail { port.as_ref().map(position) } else { None };
         match motion.placement(before) {
             Placement::Tail => Self::Tail,
             Placement::Keep if in_place => {

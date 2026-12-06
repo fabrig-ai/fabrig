@@ -2,13 +2,15 @@
 //! forge and LLM endpoint are unreached, or the box's first-run demo with its own fakes, serving the
 //! bundle scripts/browser.sh builds. Its helpers are jig's
 //! `tests/client-browser/src/lib.rs`'s, for temper's binary and bundle.
-use skein_fake_person::{Find, Step as PersonStep};
+use skein_fake_person::{Face, Find, Found, Next, Step as PersonStep};
 use skein_fake_person_browser::{
-    Setup, Step,
-    harness::{Names, Output, Printed},
+    BrowserFace, Play, Script, Setup, Step,
+    harness::{Asked, Names, Output, Printed, ServerAction},
 };
-use skein_ui::Role;
+use skein_lib::Time;
+use skein_ui::{Act, Role};
 use std::{
+    collections::VecDeque,
     ffi::OsString,
     fs,
     net::TcpListener,
@@ -223,20 +225,196 @@ fn playground_button(button: &[u8]) -> Vec<Step> {
     steps
 }
 
+const PLAYGROUND_GUIDE: &[u8] = b"This is the playground";
+
 /// The arrival dialog opens in each fresh client in the running playground
 /// (temper/docs/design/client/pages/welcome.md, 2).
 #[must_use]
 pub fn dismiss_playground_guide() -> [Step; 3] {
-    const GUIDE: &[u8] = b"This is the playground";
-    let dialog = Find::exactly_named(Role::Dialog, GUIDE);
+    let dialog = Find::exactly_named(Role::Dialog, PLAYGROUND_GUIDE);
     let close = Find::exactly_named(Role::Button, b"Close playground guide")
-        .within(Box::new([skein_fake_person::Target::ExactRole { role: Role::Dialog, name: GUIDE.into() }]));
+        .within(Box::new([skein_fake_person::Target::ExactRole { role: Role::Dialog, name: PLAYGROUND_GUIDE.into() }]));
     [
         Step::Person(PersonStep::See { find: dialog.clone(), within: WITHIN }),
         Step::Person(PersonStep::Press { find: close }),
         Step::Person(PersonStep::Gone { find: dialog, within: ABSENT }),
     ]
 }
+
+/// Browser scripts separated by checks for a history arrival's guide
+/// (temper/docs/design/client/pages/welcome.md, 2).
+#[derive(Default)]
+pub struct PlaygroundHistory {
+    parts: VecDeque<HistoryPart>,
+    done: u32,
+}
+
+enum HistoryPart {
+    Run(Box<Script>),
+    Guide(HistoryGuide),
+}
+
+struct HistoryGuide {
+    after: &'static str,
+    until: Option<Time>,
+    retry: Option<Time>,
+    look: GuideLook,
+}
+
+#[derive(Clone, Copy)]
+enum GuideLook {
+    Dialog,
+    Owner,
+    Tag,
+}
+
+enum Arrival {
+    GuideOpen,
+    GuideClosed,
+}
+
+impl HistoryGuide {
+    fn observe(&mut self, face: &mut BrowserFace<'_>, now: Time) -> Option<Arrival> {
+        self.until.get_or_insert(now.saturating_add(WITHIN));
+        if self.retry.is_some_and(|at| now < at) {
+            return None;
+        }
+        self.retry = None;
+        let find = match self.look {
+            GuideLook::Dialog => Find::exactly_named(Role::Dialog, PLAYGROUND_GUIDE),
+            // Look for the signed-in rail, then for the running playground's
+            // accessible, enabled tag. On these private project pages a fresh
+            // client's member and running-playground facts open its guide in
+            // the same domain step, before painting the tag. A modal guide
+            // makes the rail and tag unavailable to accessibility queries.
+            GuideLook::Owner => live(),
+            GuideLook::Tag => {
+                Find::exactly_named(Role::Button, "Playground · scripted model, in-memory forge".as_bytes())
+            }
+        };
+        match (self.look, face.find(&find)) {
+            (_, Found::Pending) => {}
+            (GuideLook::Dialog, Found::Node(_)) => return Some(Arrival::GuideOpen),
+            (GuideLook::Dialog, Found::Absent) => self.look = GuideLook::Owner,
+            (GuideLook::Owner, Found::Node(_)) => self.look = GuideLook::Tag,
+            (GuideLook::Tag, Found::Node(node)) if face.allows(node, &Act::Press) => return Some(Arrival::GuideClosed),
+            (GuideLook::Owner, Found::Absent) | (GuideLook::Tag, Found::Absent | Found::Node(_)) => {
+                self.retry = face.look_again_at(&find);
+                self.look = GuideLook::Dialog;
+            }
+        }
+        None
+    }
+}
+
+impl PlaygroundHistory {
+    /// Append ordinary steps without changing their order or assertions.
+    pub fn steps(&mut self, steps: impl IntoIterator<Item = Step>) {
+        self.parts.push_back(HistoryPart::Run(Box::new(Script::new(steps.into_iter().collect()))));
+    }
+
+    /// Check a history landing that can either restore the same client or load a new one.
+    pub fn after_history(&mut self, after: &'static str) {
+        self.parts.push_back(HistoryPart::Guide(HistoryGuide {
+            after,
+            until: None,
+            retry: None,
+            look: GuideLook::Dialog,
+        }));
+    }
+
+    fn script(&mut self) -> Option<&mut Script> {
+        match self.parts.front_mut()? {
+            HistoryPart::Run(script) => Some(script),
+            HistoryPart::Guide(_) => None,
+        }
+    }
+}
+
+impl Play for PlaygroundHistory {
+    fn next(&mut self, face: &mut BrowserFace<'_>, now: Time) -> Next<Box<[u8]>> {
+        let Some(part) = self.parts.front_mut() else { return Next::Done };
+        let dismiss = match part {
+            HistoryPart::Run(script) => match script.next(face, now) {
+                Next::Done => {
+                    self.done += script.at();
+                    false
+                }
+                Next::Failed { step, why } => return Next::Failed { step: self.done + step, why },
+                next => return next,
+            },
+            HistoryPart::Guide(guide) => {
+                let Some(arrival) = guide.observe(face, now) else { return Next::Wait { until: None } };
+                let (branch, dismiss) = match arrival {
+                    Arrival::GuideOpen => ("guide open; dismissing", true),
+                    Arrival::GuideClosed => ("settled with guide closed; no dismissal", false),
+                };
+                eprintln!("history step {} after {}: {branch}", self.done, guide.after);
+                self.done += 1;
+                dismiss
+            }
+        };
+        self.parts.pop_front();
+        if dismiss {
+            self.parts.push_front(HistoryPart::Run(Box::new(Script::new(Box::new(dismiss_playground_guide())))));
+        }
+        if self.parts.is_empty() { Next::Done } else { Next::Wait { until: None } }
+    }
+
+    fn next_wake(&self, face: &BrowserFace<'_>, now: Time, runnable: bool) -> Option<Time> {
+        match self.parts.front()? {
+            HistoryPart::Run(script) => script.next_wake(face, now, runnable),
+            HistoryPart::Guide(guide) => {
+                let due = runnable.then(|| guide.retry.unwrap_or(now));
+                guide.until.into_iter().chain(due).min()
+            }
+        }
+    }
+
+    fn check_deadline(&mut self, face: &mut BrowserFace<'_>, now: Time) {
+        match self.parts.front_mut() {
+            Some(HistoryPart::Run(script)) => script.check_deadline(face, now),
+            Some(HistoryPart::Guide(guide)) if guide.until.is_some_and(|until| now >= until) => {
+                face.expire(
+                    WITHIN,
+                    format!("after {}: neither the playground guide nor the ready tag appeared", guide.after),
+                );
+            }
+            Some(HistoryPart::Guide(_)) | None => {}
+        }
+    }
+
+    fn at(&self) -> u32 {
+        self.done
+            + match self.parts.front() {
+                Some(HistoryPart::Run(script)) => script.at(),
+                Some(HistoryPart::Guide(_)) | None => 0,
+            }
+    }
+
+    fn expected(&self) -> Vec<Box<[u8]>> {
+        self.parts
+            .iter()
+            .flat_map(|part| match part {
+                HistoryPart::Run(script) => script.expected(),
+                HistoryPart::Guide(_) => Vec::new(),
+            })
+            .collect()
+    }
+
+    fn request(&mut self) -> Option<Asked> {
+        self.script()?.request()
+    }
+
+    fn answered(&mut self, status: u16) {
+        self.script().expect("a request was made by the active script").answered(status);
+    }
+
+    fn server_action(&mut self) -> Option<ServerAction> {
+        self.script()?.server_action()
+    }
+}
+
 /// From the ready playground, start a chat with `words` and accept the CSV offer, if requested.
 #[must_use]
 pub fn playground_chat(words: &[u8]) -> Vec<Step> {

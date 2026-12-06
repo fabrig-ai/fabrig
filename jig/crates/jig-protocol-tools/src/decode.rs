@@ -269,7 +269,8 @@ fn settings(value: json::Node<'_>, limits: &Limits) -> Result<Decoded, Problem> 
     Ok(Decoded::Settings {
         against: value.required(b"against")?.small()?,
         set: bytes.into_boxed(),
-        reason: value.required(b"reason")?.text()?,
+        // JSON admission bounds the bytes; the core decides the people.words refusal.
+        reason: skein_lib::bytes::copy_of(value.required(b"reason")?.string()?),
     })
 }
 fn hex(byte: u8) -> Result<u8, Problem> {

@@ -11,6 +11,7 @@ pub mod start;
 
 #[doc(hidden)]
 pub mod testing {
+    pub use crate::run::testing::save;
     pub use crate::start::testing::origin;
     pub mod quit;
 }

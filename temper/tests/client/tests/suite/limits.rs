@@ -179,7 +179,7 @@ fn release(world: &mut Clients, person: ClientId) {
         world,
         person,
         vec![
-            Step::Press { find: Find::exactly_named(Role::Button, b"Release task") },
+            Step::Press { find: Find::exactly_named(Role::Button, b"Release") },
             Step::Press {
                 find: Find::exactly_named(Role::Button, b"Release")
                     .within(Box::new([skein_fake_person::Target::Role { role: Role::Dialog, name: Box::new([]) }])),

@@ -451,7 +451,7 @@ fn every_box_pins_the_chosen_scripted_listener_in_its_fixed_provider_and_worker(
     let config = prepared.engine_component().domain().playground_config().expect("engine's playground");
     assert_eq!(config.provider, demo.provider());
     assert_eq!(&config.story, demo.story());
-    assert!(config.wait_for_arrival, "the stock box answers only after arrival");
+    assert!(!config.wait_for_arrival, "the stock box answers at adoption");
     drop(prepared);
     crate::close(owned);
     let actual: serde_json::Value =

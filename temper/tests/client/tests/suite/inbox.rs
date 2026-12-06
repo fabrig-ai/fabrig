@@ -217,8 +217,8 @@ fn a_held_chats_escalation_released_from_the_inbox() {
     world.person(
         person,
         vec![
-            Step::See { find: Find::exactly_named(Role::Button, b"Release task"), within: fixtures::WITHIN },
-            Step::Press { find: Find::exactly_named(Role::Button, b"Release task") },
+            Step::See { find: Find::exactly_named(Role::Button, b"Release"), within: fixtures::WITHIN },
+            Step::Press { find: Find::exactly_named(Role::Button, b"Release") },
             Step::Press {
                 find: Find::named(Role::Button, b"Release")
                     .within(Box::new([skein_fake_person::Target::Role { role: Role::Dialog, name: Box::new([]) }])),
@@ -238,8 +238,8 @@ fn releasing_says_what_releasing_does_before_it_is_sent() {
     world.person(
         person,
         vec![
-            Step::See { find: Find::exactly_named(Role::Button, b"Release task"), within: fixtures::WITHIN },
-            Step::Press { find: Find::exactly_named(Role::Button, b"Release task") },
+            Step::See { find: Find::exactly_named(Role::Button, b"Release"), within: fixtures::WITHIN },
+            Step::Press { find: Find::exactly_named(Role::Button, b"Release") },
             Step::See {
                 find: Find::text(b"The next run resumes its conversation; tries count again from zero"),
                 within: fixtures::WITHIN,

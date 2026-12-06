@@ -411,6 +411,52 @@ fn named_offer() -> CopyPush {
     CopyPush { offer: Some(facts()), rewind: false, exit: Some(Box::new(land_exit(1))) }
 }
 
+#[test]
+fn the_ending_copy_writers_fresh_read_settles_an_offer_at_the_unchanged_tip() {
+    use crate::writes::WriteState;
+
+    let mut d = ready_copy(None);
+    claim_copy(&mut d, ATTEMPT, None);
+    let mut out = Queue::uncapped();
+    let offer = name(OFFER);
+    let admitted = admit_land(&mut d, (TIP, TIP), &mut out);
+    assert_eq!(admitted.number, 1);
+    assert_eq!(d.observe(&offer, Some(TIP), Actor::Writer, env().wall, &mut out), Seen::Current);
+    assert!(d.copy(HOLDER).unwrap().offer.is_none(), "a keep at the same tip doesn't settle the offer");
+
+    outputs(&mut d, Event::Finished { task: HOLDER, attempt: ATTEMPT, lost: false });
+    outputs(&mut d, Event::Lost { task: HOLDER, attempt: ATTEMPT });
+    // Other reads fill the client after the ending writer's reads were admitted.
+    // The separate write readback then gets Busy, even though it asks for the same branch.
+    for serial in 0..CLIENT.pending - 2 {
+        outputs(
+            &mut d,
+            Event::Client(skein_forge_client::Event::Read {
+                owner: root_read(u64::from(serial)).expect("background read owner"),
+                repository: REPO,
+                read: Read::Branch { branch: format!("other/{serial}").into_bytes().into_boxed_slice() },
+            }),
+        );
+    }
+    assert!(!d.client.has_room(), "no room for the separate write readback");
+    let mut ending = None;
+    for request in ready(&mut d) {
+        if let Request::Call { call, op: Op::Read(Read::Branch { branch }), .. } = request
+            && branch.as_ref() == OFFER
+        {
+            assert!(ending.replace(call).is_none(), "one read of the offer ref");
+        }
+    }
+    let answered = fixtures::answer(&mut d, ending.expect("ending writer's read"), Ok(Answer::Commit(TIP)));
+    assert!(d.hold(&offer).unwrap().writer.is_none(), "the ending writer's read released its slot");
+    marked_copy(&answered);
+    let written = d.nearest_write(&offer).unwrap();
+    assert_eq!(written.state, WriteState::Confirmed);
+    assert!(!d.inspection_write_readback(&offer, written.order), "no second read is needed to settle it");
+    let standing = d.copy(HOLDER).unwrap().offer.as_ref().expect("visible standing offer");
+    assert_eq!((standing.number, standing.state, standing.commit), (1, CopyOfferState::Standing, TIP));
+}
+
 fn land_exit(revision: u64) -> OfferExit {
     OfferExit {
         landing: None,

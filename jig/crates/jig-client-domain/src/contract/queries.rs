@@ -116,6 +116,8 @@ pub struct TaskLine {
     pub work: u64,
     pub recipe: Option<Box<[u8]>>,
     pub recipes: Option<super::WorkRecipes>,
+    /// Built from the retained summary after the full task record was erased.
+    pub summary_only: bool,
 }
 
 /// A query's ended index, or no index for its keys.

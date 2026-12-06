@@ -61,9 +61,22 @@ pub enum Preference {
 pub enum Row {
     Chat { task: u64 },
     Goal { task: u64 },
+    EndedSummary { task: u64 },
+    ShowMoreEnded { project: u32 },
     Need { object: jig_client::contract::ObjectKey },
     Role { project: u32, task: u64 },
     Preference { preference: Preference },
+}
+
+impl Row {
+    pub(crate) const fn blocks_open(self) -> bool {
+        match self {
+            Self::EndedSummary { .. } | Self::ShowMoreEnded { .. } => true,
+            Self::Chat { .. } | Self::Goal { .. } | Self::Need { .. } | Self::Role { .. } | Self::Preference { .. } => {
+                false
+            }
+        }
+    }
 }
 
 /// A seat in a conversation's waiting list; the task survives a move to Ended.

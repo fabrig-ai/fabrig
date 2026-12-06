@@ -176,9 +176,11 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
   talks with it, `Act::Go` to its `Talk { project, task }`, as
   `/talk`'s choice does (`README.md`, 2, *`/talk`*); `o` opens it on
   the web. The person's own row, "You", is none of the list.
-- **A piece's row** (Status, `launchpad.md`, 3, *Your work in flight*):
-  a milestone's, a goal's, a change's or a land's, whatever its way:
-  Enter, Right and `o` open its page on the web.
+- **A piece's row** (Status, `launchpad.md`, 3): for live and full
+  ended pieces, Enter, Right and `o` open its page on the web. A
+  summary-only piece has no opener. On Status's "Show more" row,
+  Enter or Right reads the next ended page, and the quiet line says
+  "Enter shows more · ? keys". These acts leave the box's words alone.
 - **A preference's row** (Config, `config.md`): Enter, Right and Space
   change it to its next value (`config.md`, 2); it has no page, so `o`
   does nothing.
@@ -379,7 +381,8 @@ row*).
   and out of it, `n` and `/` among the ways out; `Tab { tab }`;
   `ClosedChats { shown }`; `Own { command }`, `Rename` for `r` and
   `Close` for `d`, Delete and Backspace; `Open { address }` for a
-  row's page; and `Keys { shown }` for the keys screen.
+  row's page; the page act `MoreEndedWork` for Status's paging row;
+  and `Keys { shown }` for the keys screen.
 - **`Tui`'s state** keeps whether the keys stand, lowered when the
   launchpad is left; the notice "? for keys" is the notice's
   (`README.md`, 1, *The notice*); the row picked, whether the list

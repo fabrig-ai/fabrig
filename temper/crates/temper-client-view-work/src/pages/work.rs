@@ -1,4 +1,4 @@
-//! Dashboard sections and the shared Goals and Changes heading (temper/docs/design/client/pages/work.md, 1).
+//! Work, Dashboard sections and the Goals and Changes heading (temper/docs/design/client/pages/work.md, 1).
 mod flight;
 mod last_day;
 pub(super) use flight::Rows;
@@ -10,7 +10,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use skein_lib::List;
-use skein_ui::{Builder, Role, Run, Style, phrases::Hole};
+use skein_ui::{Builder, Role, Run, State as LookState, Style, phrases::Hole};
 use temper_client_domain::{
     Address, ChatsFilter, Domain, GoalsFilter, WaitsFilter,
     pages::{
@@ -21,6 +21,54 @@ use temper_client_domain::{
 };
 use temper_client_protocol_wire::v1 as w;
 
+/// Work uses the same complete In flight list as Dashboard, followed by the ended index.
+pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, project: u32, times: &mut Times) {
+    let flight = work::flight(root, project);
+    let name = super::project_name(root.pages().me(root.client()), project)
+        .unwrap_or(words.say(Word::Project, &[Hole::Number(u64::from(project))]));
+    b.open(Role::Main);
+    b.style(look::MAIN);
+    b.style(look::WORK_PAGE);
+    b.style(look::WORK_HISTORY);
+    b.open(Role::Slot);
+    b.style(look::WORK_INTRO);
+    text(b, Role::Paragraph, look::WORK_KICKER, &words.say(Word::WorkKicker, &[Hole::Name(name)]));
+    if let Some(flight) = &flight
+        && flight.usable
+    {
+        let count = Hole::Number(u64::from(flight.pieces.len()));
+        text(b, Role::Heading { level: 1 }, look::WORK_HEADLINE, &words.say(Word::WorkInFlight, &[count]));
+    } else {
+        held_heading(b, words, 1, look::WORK_HEADLINE);
+    }
+    b.close();
+    if let Some(changes) = root.pages().changes()
+        && let Some(refused) = changes.too_large(root.client())
+    {
+        crate::common::too_large::part(b, words, &words.say(Word::Changes, &[]), refused);
+    }
+    let mut rows = Rows { root, words, bindings, times, project };
+    rows.in_flight(b, flight.as_ref());
+    if let Some(history) = work::history(root, project)
+        && (!history.pieces.is_empty() || history.more)
+    {
+        section(b, words, &words.say(Word::WorkEndedSection, &[]), Some(Word::WorkNewestFirst));
+        rows.ended(b, history.pieces.as_slice());
+        if history.more {
+            b.open(Role::Button);
+            b.style(look::GOALS_MORE);
+            b.name(&words.say(Word::WorkShowMore, &[]));
+            b.bind(rows.bindings.insert(Act::MoreEndedWork { project }));
+            if history.reading {
+                b.state(LookState::Disabled);
+            }
+            b.close();
+        }
+        b.close();
+    }
+    b.close();
+}
+
 impl Rows<'_> {
     /// Draw Dashboard sections once their inputs and the preceding section's inputs have answered.
     pub(in crate::pages) fn sections(
@@ -29,21 +77,26 @@ impl Rows<'_> {
         flight: Option<&work::Flight>,
         landed: Option<&recent::Landings<'_>>,
     ) {
-        if let Some(flight) = flight
-            && !flight.pieces.is_empty()
-        {
-            section(b, self.words, Word::WorkFlightSection, flight.pieces.len(), Some(Word::WorkNewest));
-            flight_refusals(b, self.root, self.words, self.project);
-            self.draw(b, flight.pieces.as_slice());
-            b.close();
-        } else {
-            flight_refusals(b, self.root, self.words, self.project);
-        }
+        self.in_flight(b, flight);
         if flight.is_some()
             && let Some(landed) = landed
             && !landed.rows.is_empty()
         {
             last_day::draw(b, self.words, self.bindings, self.project, self.times, landed);
+        }
+    }
+
+    fn in_flight(&mut self, b: &mut Builder, flight: Option<&work::Flight>) {
+        if let Some(flight) = flight
+            && !flight.pieces.is_empty()
+        {
+            let name = self.words.say(Word::WorkFlightSection, &[Hole::Number(u64::from(flight.pieces.len()))]);
+            section(b, self.words, &name, Some(Word::WorkNewest));
+            flight_refusals(b, self.root, self.words, self.project);
+            self.draw(b, flight.pieces.as_slice());
+            b.close();
+        } else {
+            flight_refusals(b, self.root, self.words, self.project);
         }
     }
 }
@@ -230,14 +283,13 @@ fn goals_current(address: &Address, project: u32) -> bool {
 }
 
 // With a right-side link, the caller closes the head after adding it.
-fn section(b: &mut Builder, words: &Words, word: Word, count: u32, quiet: Option<Word>) {
-    let name = words.say(word, &[Hole::Number(u64::from(count))]);
+fn section(b: &mut Builder, words: &Words, name: &[u8], quiet: Option<Word>) {
     b.open(Role::Region);
-    b.name(&name);
+    b.name(name);
     b.style(look::WORK_SECTION);
     b.open(Role::Slot);
     b.style(look::WORK_SECTION_HEAD);
-    text(b, Role::Heading { level: 2 }, look::GOALS_SECTION_TITLE, &name);
+    text(b, Role::Heading { level: 2 }, look::GOALS_SECTION_TITLE, name);
     if let Some(quiet) = quiet {
         text(b, Role::Paragraph, look::WORK_BYLINE, &words.say(quiet, &[]));
         b.close();

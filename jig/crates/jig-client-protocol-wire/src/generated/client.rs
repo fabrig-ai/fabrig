@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0xb7, 0xce, 0x87, 0xa0, 0x7b, 0x38, 0x11, 0xbd, 0xc7, 0x05, 0x04, 0xc7, 0x4b, 0x66, 0xdd, 0x07, 0x8a, 0xde, 0xcd,
-    0xc2, 0xf2, 0xc3, 0x08, 0x93, 0x24, 0x34, 0x91, 0xbe, 0x20, 0x88, 0x96, 0x30,
+    0x2a, 0xff, 0xc9, 0x5c, 0xd6, 0x84, 0xd0, 0x1f, 0xc5, 0xd6, 0x16, 0x54, 0xb9, 0x58, 0xfe, 0xf4, 0x5f, 0x3d, 0xc0,
+    0x81, 0x13, 0xc9, 0x91, 0x78, 0xc7, 0x05, 0xcb, 0x94, 0xb8, 0x6f, 0x02, 0x2d,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4688,6 +4688,7 @@ pub mod paths {
     pub const TASK_LINE_WORK: Path = Path::new("TaskLine.work");
     pub const TASK_LINE_RECIPE: Path = Path::new("TaskLine.recipe");
     pub const TASK_LINE_RECIPES: Path = Path::new("TaskLine.recipes");
+    pub const TASK_LINE_SUMMARY_ONLY: Path = Path::new("TaskLine.summary_only");
     pub const TASK_LINE_TAIL: Path = Path::new("TaskLine (tail)");
     pub const NOTE_AUTHOR_PARTY_PARTY: Path = Path::new("NoteAuthorParty.party");
     pub const NOTE_AUTHOR_PARTY_TAIL: Path = Path::new("NoteAuthorParty (tail)");
@@ -47888,6 +47889,7 @@ pub struct TaskLine {
     pub work: u64,
     pub recipe: Option<Box<[u8]>>,
     pub recipes: Option<WorkRecipes>,
+    pub summary_only: bool,
 }
 
 // Record: TaskLine.
@@ -47923,11 +47925,12 @@ impl TaskLine {
         skein_codec::bounds::Node::Option { item: 26 },
         skein_codec::bounds::Node::Named("WorkRecipes"),
         skein_codec::bounds::Node::Option { item: 28 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 14, 16, 17, 18, 19, 20, 22, 24, 25, 27, 29] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 14, 16, 17, 18, 19, 20, 22, 24, 25, 27, 29, 30] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 368;
+    pub const ENCODED_AT_ZERO: u64 = 369;
 }
 
 impl Record for TaskLine {
@@ -47974,6 +47977,7 @@ impl Record for TaskLine {
         field::write(field::U64, &self.work, limits, out, paths::TASK_LINE_WORK)?;
         field::write(field::Optional { item: field::Text { limit: limits.task_line_recipe_some.min(CEILINGS.task_line_recipe_some) } }, &self.recipe, limits, out, paths::TASK_LINE_RECIPE)?;
         field::write(field::Optional { item: field::Nested }, &self.recipes, limits, out, paths::TASK_LINE_RECIPES)?;
+        field::write(field::Boolean, &self.summary_only, limits, out, paths::TASK_LINE_SUMMARY_ONLY)?;
         Ok(())
     }
 
@@ -48001,6 +48005,7 @@ impl Record for TaskLine {
             work: field::read(field::U64, limits, reader, paths::TASK_LINE_WORK)?,
             recipe: field::read(field::Optional { item: field::Text { limit: limits.task_line_recipe_some.min(CEILINGS.task_line_recipe_some) } }, limits, reader, paths::TASK_LINE_RECIPE)?,
             recipes: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_LINE_RECIPES)?,
+            summary_only: field::read(field::Boolean, limits, reader, paths::TASK_LINE_SUMMARY_ONLY)?,
         })
     }
 }
@@ -53872,7 +53877,7 @@ impl InboxEntry {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1664;
+    pub const ENCODED_AT_ZERO: u64 = 1665;
 }
 
 impl Record for InboxEntry {

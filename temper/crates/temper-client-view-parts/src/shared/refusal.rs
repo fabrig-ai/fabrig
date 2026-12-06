@@ -214,6 +214,7 @@ pub fn composer_refusals(root: &Domain, w: &Words) -> List<Feedback> {
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
+            | Address::Work { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Settings { .. }

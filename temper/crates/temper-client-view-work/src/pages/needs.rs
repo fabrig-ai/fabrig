@@ -323,13 +323,6 @@ fn detail_page(
     let kicker = kicker(root, w, filter);
     crate::bindings::link(b, &kicker, bindings.insert(Act::Go { address: Address::Inbox { filter } }));
     b.style(look::WORK_KICKER);
-    let confirmation = match inbox {
-        Some(inbox) => confirmation_takes_escape(root, inbox),
-        None => false,
-    };
-    if !confirmation {
-        b.shortcut(Shortcut::ESCAPE);
-    }
     b.text(Run::Plain, &kicker);
     b.close();
     b.open(Role::Slot);
@@ -386,17 +379,6 @@ fn detail_page(
     b.close();
     crate::confirm::main(b, root, w, bindings, rows);
     b.close();
-}
-
-fn confirmation_takes_escape(root: &Domain, inbox: &Inbox) -> bool {
-    let Some(open) = root.pages().confirmation() else { return false };
-    for card in &inbox.cards {
-        if card.object == open.object {
-            // Withdraw also has a dialog when the card's read was refused.
-            return card.page.is_some() || open.act == jig_client::contract::ActKind::Withdraw;
-        }
-    }
-    false
 }
 
 fn position(open: &[MergedNeed<'_>], selected: MergedNeed<'_>) -> Option<usize> {

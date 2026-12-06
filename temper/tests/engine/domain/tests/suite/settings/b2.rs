@@ -513,15 +513,13 @@ fn no_settings_or_message_tools(run: &engine::Assignment) {
     assert_eq!(run.run.authority.tools.0 & core::ToolFamilies::JIG.settings, 0);
     assert_eq!(run.run.authority.tools.0 & core::ToolFamilies::JIG.message.0, 0);
     let charter = temper_engine_smith::charter(run);
-    assert_eq!(charter.grants.host_tools.len(), 5);
-    for tool in &charter.grants.host_tools {
-        assert!(
-            tool.name.as_ref() != b"settings"
-                && tool.name.as_ref() != b"propose_settings"
-                && tool.name.as_ref() != b"message"
-                && tool.name.as_ref() != b"introduce"
-        );
+    let mut names: Vec<_> =
+        charter.grants.host_tools.iter().map(|tool| std::str::from_utf8(&tool.name).expect("host tool name")).collect();
+    for forbidden in ["settings", "propose_settings", "message", "introduce"] {
+        assert!(!names.contains(&forbidden), "host tool {forbidden} must not be offered");
     }
+    names.sort_unstable();
+    assert_eq!(names, ["read_ci", "read_docs", "read_forge", "read_issues", "read_task", "read_ways"]);
 }
 
 fn asking_declarations() {

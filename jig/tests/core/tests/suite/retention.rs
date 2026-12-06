@@ -21,7 +21,11 @@ pub(super) fn world_with_sign_in(seed: u64, forgotten: bool, lifetime: Duration)
 }
 
 fn setup(seed: u64, forgotten: bool, lifetime: Duration) -> Setup {
-    let (mut config, mut limits) = fixture(seed, false);
+    setup_with(seed, forgotten, lifetime, fixture(seed, false))
+}
+
+fn setup_with(seed: u64, forgotten: bool, lifetime: Duration, fixture: (root::Config, root::Limits)) -> Setup {
+    let (mut config, mut limits) = fixture;
     limits.engine.documents.rows = 1;
     limits.engine.people.sign_in_lifetime = lifetime;
     limits.engine.people.requests = 16;
@@ -42,12 +46,20 @@ fn make_work_chat(world: &mut World, forgotten: bool, key: u8, revision: u64) {
 }
 
 pub(super) fn work_world(seed: u64, forgotten: bool) -> World {
+    start_work(setup(seed, forgotten, Duration::from_nanos(800 * DAY)), forgotten)
+}
+
+pub(super) fn work_world_in_two_projects(seed: u64) -> World {
+    let roots = jig_core_world::fixtures::two_projects(seed);
+    start_work(setup_with(seed, false, Duration::from_nanos(800 * DAY), roots), false)
+}
+
+fn start_work(mut setup: Setup, forgotten: bool) -> World {
     // Sign in without the usual initial task. The application supplies the recipes in its keyed part.
     let initial = people::PartyIntent::one(
         jig_domain_contract::requests::ApplicationScope::Own,
         jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: 0 } },
     );
-    let mut setup = setup(seed, forgotten, Duration::from_nanos(800 * DAY));
     // Keep room for the work, both requester marks and the ended rows mark.
     setup.limits.engine.tasks.tasks = 4;
     let mut world = World::new(Setup { initial: Some(initial), require_assignment: false, ..setup });

@@ -356,6 +356,9 @@ pub enum Act {
     },
     ClosedChats,
     MoreGoals,
+    MoreEndedWork {
+        project: u32,
+    },
     MoreWaits,
     RefreshWaits,
     TasksEarlier,
@@ -1230,6 +1233,7 @@ fn step_inner(
                     | Address::Chat { .. }
                     | Address::Talk { .. }
                     | Address::Task { .. }
+                    | Address::Work { .. }
                     | Address::Changes { .. }
                     | Address::Settings { .. }
                     | Address::Role { .. }
@@ -1346,6 +1350,17 @@ fn step_inner(
         Event::Act { act: Act::MoreGoals } => {
             if let Some(goals) = &mut pages.goals {
                 goals.older(out);
+            }
+        }
+        Event::Act { act: Act::MoreEndedWork { project } } => {
+            if pages.project == Some(project) && client.link().state == Link::Live {
+                if pages.address == (Address::Work { project })
+                    && let Some(roots) = &mut pages.work_roots
+                {
+                    roots.more_ended(project, out);
+                } else if pages.on_launchpad() && pages.address == (Address::Home { project }) {
+                    launchpad::more_ended(pages, project, out);
+                }
             }
         }
         Event::Act { act: Act::GoalsFilter { filter } } => {
@@ -1595,6 +1610,7 @@ fn step_inner(
                 }
                 Address::Home { .. } => out.push(Request::Show { address: Address::Home { project } }),
                 Address::Team { .. } => out.push(Request::Show { address: Address::Team { project, role: None } }),
+                Address::Work { .. } => out.push(Request::Show { address: Address::Work { project } }),
                 Address::Changes { .. } => out.push(Request::Show { address: Address::Changes { project } }),
                 Address::Settings { .. } | Address::Role { .. } | Address::Rule { .. } => {
                     out.push(Request::Show { address: Address::Settings { project } });
@@ -1799,6 +1815,7 @@ fn step_inner(
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
+            | Address::Work { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::AllHome
@@ -1867,14 +1884,14 @@ fn step_inner(
     // Wait for me so the ways watch joins the opening batch, even with kept requests on reload.
     if signed_in
         && !pages.on_launchpad()
-        && let Some(project) = home::entry_project(pages)
+        && let Some(project) = home::entry_project(pages).or(piece_project(&pages.address, false))
     {
         watch_project_ways(pages, project, env, out);
     }
-    configure_work_roots(pages, env, signed_in, out);
+    configure_work_roots(pages, env, client, signed_in, out);
     // Home's project watches join the opening batch after the hello, beside the lists.
-    if let (Some(me), Some(home)) = (work_me, &mut pages.home) {
-        home.configure(me, &mut pages.next, &env.limits, out);
+    if signed_in && let Some(home) = &mut pages.home {
+        home.configure(client, &mut pages.next, &env.limits, out);
     }
     launchpad::configure_projects(pages, env, client, out);
     launchpad::Kept::configure(pages, env, client, out);
@@ -1964,7 +1981,13 @@ fn watch_project_ways(pages: &mut Pages, project: u32, env: &Env<Limits>, out: &
     }
 }
 
-fn configure_work_roots(pages: &mut Pages, env: &Env<Limits>, signed_in: bool, out: &mut Queue<Request>) {
+fn configure_work_roots(
+    pages: &mut Pages,
+    env: &Env<Limits>,
+    client: &Client,
+    signed_in: bool,
+    out: &mut Queue<Request>,
+) {
     let Some(project) = piece_project(&pages.address, pages.on_launchpad()) else { return };
     if !signed_in || pages.project != Some(project) {
         leave_work_roots(pages, out);
@@ -1972,6 +1995,11 @@ fn configure_work_roots(pages: &mut Pages, env: &Env<Limits>, signed_in: bool, o
     }
     if pages.work_roots.is_none() {
         pages.work_roots = Some(work::roots::Roots::open(project, &env.limits, &mut pages.next, out));
+    }
+    if pages.address == (Address::Work { project })
+        && let Some(roots) = &mut pages.work_roots
+    {
+        roots.open_history(client, &mut pages.next, out);
     }
 }
 
@@ -2590,6 +2618,7 @@ fn rail_chats(address: &Address) -> bool {
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
+        | Address::Work { .. }
         | Address::Changes { .. }
         | Address::Welcome { .. } => false,
         Address::AllHome
@@ -2758,6 +2787,9 @@ fn went(
     }
     if changing {
         work::expand::leave(pages, out);
+        if let Some(roots) = &mut pages.work_roots {
+            roots.close_history(out);
+        }
         pages.chat_sheet = None;
     }
     if returned || piece_project(&address, launchpad) != piece_project(&pages.address, was_launchpad) {
@@ -2794,9 +2826,10 @@ fn went(
     }
     let lists = work_lists_project(&address, launchpad);
     let keep_work_lists = !returned && lists.is_some() && lists == work_lists_project(&pages.address, was_launchpad);
+    let changes_project = if let Address::Work { project } = address { Some(project) } else { lists };
     let keep_changes = !returned
         && match &pages.changes {
-            Some(changes) => lists == Some(changes.project),
+            Some(changes) => changes_project == Some(changes.project),
             None => false,
         };
     if let Some(mut page) = pages.waits.take() {
@@ -2942,6 +2975,7 @@ fn went(
             | Address::Waits { .. }
             | Address::Tasks { .. }
             | Address::Home { .. }
+            | Address::Work { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Settings { .. }
@@ -2974,6 +3008,7 @@ fn went(
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
+            | Address::Work { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Repositories { .. }
@@ -3064,7 +3099,7 @@ fn went(
                 pages.next = pages.next.checked_add(3).expect("rail chat handles fit");
             }
         }
-        if let Some(project) = lists
+        if let Some(project) = changes_project
             && pages.changes.is_none()
         {
             pages.changes = Some(changes::Changes::new(project));
@@ -3150,6 +3185,7 @@ fn went(
             | Address::Waits { .. }
             | Address::Tasks { .. }
             | Address::Home { .. }
+            | Address::Work { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Settings { .. }
@@ -3631,6 +3667,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::ShowProcess { .. }
         | Act::GoalsFilter { .. }
         | Act::MoreGoals
+        | Act::MoreEndedWork { .. }
         | Act::MoreWaits
         | Act::RefreshWaits
         | Act::TasksEarlier
@@ -3675,7 +3712,9 @@ fn work_lists_project(address: &Address, launchpad: bool) -> Option<u32> {
 }
 
 fn piece_project(address: &Address, launchpad: bool) -> Option<u32> {
-    if let Address::Home { project } = address
+    if let Address::Work { project } = address {
+        Some(*project)
+    } else if let Address::Home { project } = address
         && !launchpad
     {
         Some(*project)
@@ -3701,7 +3740,11 @@ fn leave_work_ways(pages: &mut Pages, out: &mut Queue<Request>) {
 }
 
 fn milestones_project(address: &Address) -> Option<u32> {
-    if let Address::Home { project } | Address::Goals { project, .. } | Address::Changes { project } = address {
+    if let Address::Home { project }
+    | Address::Work { project }
+    | Address::Goals { project, .. }
+    | Address::Changes { project } = address
+    {
         Some(*project)
     } else {
         None
@@ -3802,10 +3845,9 @@ fn me_changed(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
             work::expand::leave(pages, out);
             leave_work_roots(pages, out);
             leave_work_ways(pages, out);
-            if let Some(home) = &mut pages.home
-                && !home.launchpad
-            {
-                home.reset_status(out);
+            launchpad::Kept::reset_status_reader(pages, out);
+            if let Some(home) = &mut pages.home {
+                home.reset_status_reader(true, out);
             }
         }
         if pages.party != Some(me.party.number) {
@@ -3873,9 +3915,7 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             leave_task_detail(pages, out);
             if let Some(home) = &mut pages.home {
                 home.pause_looks();
-                if !home.launchpad {
-                    home.reset_status(out);
-                }
+                home.reset_status_reader(false, out);
             }
             pages.live_me_digest = None;
             if let Some(page) = &mut pages.waits {
@@ -4017,6 +4057,7 @@ fn returned(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
         | Address::Waits { .. }
         | Address::Tasks { .. }
         | Address::Home { .. }
+        | Address::Work { .. }
         | Address::Changes { .. }
         | Address::Team { .. }
         | Address::Settings { .. }

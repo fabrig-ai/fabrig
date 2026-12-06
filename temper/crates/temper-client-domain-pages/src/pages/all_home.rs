@@ -317,6 +317,7 @@ fn reads(root: &dyn Root) -> Option<&AllHome> {
         | crate::Address::Chat { .. }
         | crate::Address::Talk { .. }
         | crate::Address::Task { .. }
+        | crate::Address::Work { .. }
         | crate::Address::Changes { .. }
         | crate::Address::Settings { .. }
         | crate::Address::Role { .. }
