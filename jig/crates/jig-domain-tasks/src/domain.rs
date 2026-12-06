@@ -130,8 +130,7 @@ pub struct Domain {
     pub(crate) charters: Box<[crate::CharterModels]>,
     pub(crate) kept_starts: Box<[crate::KeptStart]>,
     procedure_takes: Box<[crate::ProcedureTakes]>,
-    /// Each catalogue model's declared effort names in order, by catalogue position.
-    pub(crate) efforts: Box<[crate::EffortLevels]>,
+    pub(crate) catalogue: Box<[crate::CatalogueModel]>,
     pub(crate) rng: Rng,
     facts: Queue<Fact>,
     lost: u64,
@@ -308,10 +307,10 @@ impl Domain {
         seed: u64,
         newest: u32,
         charters: Box<[crate::CharterModels]>,
-        efforts: Box<[crate::EffortLevels]>,
+        catalogue: Box<[crate::CatalogueModel]>,
     ) -> Domain {
         assert!(crate::valid(limits, kept), "task limits are valid");
-        validate_charters(limits, kept, &charters, &efforts);
+        validate_charters(limits, kept, &charters, &catalogue);
         let timer_capacity = crate::limits::timer_capacity(limits).expect("timer room");
         Domain {
             budgets: jig_domain_contract::settings::Budgets::On,
@@ -369,7 +368,7 @@ impl Domain {
             charters,
             kept_starts: Box::new([]),
             procedure_takes: Box::new([]),
-            efforts,
+            catalogue,
             rng: Rng::new(seed),
             facts: Queue::with_capacity(limits.facts),
             lost: 0,
@@ -909,11 +908,11 @@ fn step_with_facts(
         Event::CloseProject { project } => crate::close_project::close_project(domain, project, out),
         Event::MoveToNewest { from } => crate::settings_moves::move_tasks(domain, env, from, out),
         Event::ModelsMoved { moves, moving } => crate::settings_moves::models_moved(domain, env, moves, moving, out),
-        Event::Charters { newest, charters, efforts } => {
-            validate_charters(&env.limits, domain.kept, &charters, &efforts);
+        Event::Charters { newest, charters, catalogue } => {
+            validate_charters(&env.limits, domain.kept, &charters, &catalogue);
             domain.newest = newest;
             domain.charters = charters;
-            domain.efforts = efforts;
+            domain.catalogue = catalogue;
         }
         Event::Compound { reply_to, by, project, operations, period, pool_budget, period_budget } => {
             crate::compound::compound(
@@ -2347,7 +2346,7 @@ fn validate_charters(
     limits: &Limits,
     kept: crate::Kept,
     charters: &[crate::CharterModels],
-    efforts: &[crate::EffortLevels],
+    catalogue: &[crate::CatalogueModel],
 ) {
     assert!(
         charters.len()
@@ -2355,7 +2354,10 @@ fn validate_charters(
         "charter versions fit"
     );
     let models = skein_lib::length::usize_of(crate::MODELS);
-    assert!(efforts.len() <= models, "configured models fit");
+    assert!(catalogue.len() <= models, "configured models fit");
+    for model in catalogue {
+        assert!(model.name.len() <= skein_lib::length::usize_of(crate::MODEL_NAME_BYTES), "configured model name fits");
+    }
     for (at, charter) in charters.iter().enumerate() {
         for earlier in charters.iter().take(at) {
             assert!(
@@ -2367,7 +2369,7 @@ fn validate_charters(
         assert!(configured.len() <= models, "a charter's models fit");
         assert!(configured.len() == charter.efforts.len(), "effort declarations align with offered models");
         for (index, model) in configured.iter().enumerate() {
-            assert!(usize::from(*model) < efforts.len(), "a charter's models are configured");
+            assert!(usize::from(*model) < catalogue.len(), "a charter's models are configured");
             for earlier in configured.iter().take(index) {
                 assert!(earlier != model, "a charter lists each model once");
             }

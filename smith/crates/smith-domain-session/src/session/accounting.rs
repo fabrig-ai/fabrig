@@ -250,6 +250,8 @@ pub(super) fn receive_completion(
     assert!(cost <= credit, "ordinary provider completion and its result skeleton fit its attempt's receiving credit");
     let fits = charge(conversation, Some(cost), limits);
     assert!(fits, "the provider completion consumes only its own reserved history room");
+    // No further request can be sent before this accepted answer's turn is told.
+    compaction::forget_model(conversation);
     conversation.window.completed(
         conversation.cursor.pending.expect("ordinary completion usage retained"),
         conversation.output,

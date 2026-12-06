@@ -53,6 +53,21 @@ pub(crate) fn efforts() -> Box<[crate::EffortLevels]> {
     Box::new([crate::EffortLevels::empty()])
 }
 
+pub(crate) fn catalogue() -> Box<[crate::CatalogueModel]> {
+    catalogue_with(efforts())
+}
+
+pub(crate) fn catalogue_with(efforts: Box<[crate::EffortLevels]>) -> Box<[crate::CatalogueModel]> {
+    let mut models = skein_lib::List::with_capacity(u32::try_from(efforts.len()).expect("fixture model count"));
+    for (efforts, index) in efforts.into_iter().zip(0_u64..) {
+        let number = skein_lib::Decimal::of(index);
+        models
+            .push(crate::CatalogueModel { name: skein_lib::bytes::concat(&[b"model-", number.as_bytes()]), efforts })
+            .expect("one per fixture model");
+    }
+    models.into_boxed()
+}
+
 /// One configured charter, number 1, with the one configured model, which declares no effort.
 pub(crate) fn charters() -> Box<[crate::CharterModels]> {
     Box::new([crate::CharterModels {
@@ -167,7 +182,7 @@ fn valid_refuses_each_unrepresentable_limit() {
 fn revision_holders_are_sized_by_the_core_retention() {
     // Four retained revisions plus the newest (domain/engine/settings.md, 8).
     const HOLDERS: u32 = 5;
-    let domain = crate::Domain::new(&revisions::LIMITS, KEPT, 91, 1, charters(), efforts());
+    let domain = crate::Domain::new(&revisions::LIMITS, KEPT, 91, 1, charters(), catalogue());
     assert_eq!(domain.holders.capacity(), HOLDERS);
 }
 

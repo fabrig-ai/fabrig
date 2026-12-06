@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x65, 0x0d, 0x04, 0x4b, 0xf9, 0x9c, 0xf6, 0xa5, 0x93, 0x87, 0x16, 0xe0, 0xbb, 0x5b, 0xd9, 0xe0, 0xb4, 0x96, 0x1e,
-    0xd4, 0x95, 0x5c, 0x3b, 0x73, 0x70, 0x22, 0xd0, 0xeb, 0x3c, 0xde, 0x5f, 0xda,
+    0x2a, 0xff, 0xc9, 0x5c, 0xd6, 0x84, 0xd0, 0x1f, 0xc5, 0xd6, 0x16, 0x54, 0xb9, 0x58, 0xfe, 0xf4, 0x5f, 0x3d, 0xc0,
+    0x81, 0x13, 0xc9, 0x91, 0x78, 0xc7, 0x05, 0xcb, 0x94, 0xb8, 0x6f, 0x02, 0x2d,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4118,6 +4118,7 @@ pub mod paths {
     pub const ACTIVITY_DECIDED_PROPOSAL_TAIL: Path = Path::new("ActivityDecidedProposal (tail)");
     pub const ACTIVITY_DECIDED_REVISION: Path = Path::new("ActivityDecided.revision");
     pub const ACTIVITY_DECIDED_PROPOSAL: Path = Path::new("ActivityDecided.proposal");
+    pub const ACTIVITY_DECIDED_LLM: Path = Path::new("ActivityDecided.llm");
     pub const ACTIVITY_DECIDED_TAIL: Path = Path::new("ActivityDecided (tail)");
     pub const ACTIVITY_MILESTONE_POSITION: Path = Path::new("ActivityMilestone.position");
     pub const ACTIVITY_MILESTONE_TAIL: Path = Path::new("ActivityMilestone (tail)");
@@ -36902,6 +36903,7 @@ impl Record for ActivityDecidedProposal {
 pub struct ActivityDecided {
     pub revision: u64,
     pub proposal: Option<ActivityDecidedProposal>,
+    pub llm: Option<LlmChoice>,
 }
 
 // Record: ActivityDecided.
@@ -36910,11 +36912,13 @@ impl ActivityDecided {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("ActivityDecidedProposal"),
         skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+        skein_codec::bounds::Node::Named("LlmChoice"),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 18;
+    pub const ENCODED_AT_ZERO: u64 = 61;
 }
 
 impl Record for ActivityDecided {
@@ -36941,6 +36945,7 @@ impl Record for ActivityDecided {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.revision, limits, out, paths::ACTIVITY_DECIDED_REVISION)?;
         field::write(field::Optional { item: field::Nested }, &self.proposal, limits, out, paths::ACTIVITY_DECIDED_PROPOSAL)?;
+        field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::ACTIVITY_DECIDED_LLM)?;
         Ok(())
     }
 
@@ -36948,6 +36953,7 @@ impl Record for ActivityDecided {
         Ok(Self {
             revision: field::read(field::U64, limits, reader, paths::ACTIVITY_DECIDED_REVISION)?,
             proposal: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ACTIVITY_DECIDED_PROPOSAL)?,
+            llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ACTIVITY_DECIDED_LLM)?,
         })
     }
 }

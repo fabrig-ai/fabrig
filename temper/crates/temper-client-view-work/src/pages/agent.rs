@@ -76,14 +76,13 @@ pub(crate) fn main(
             (rows, page.thread.limits.text),
             super::chat::speakers(task, me),
             (
-                match task::run(task) {
-                    Some(task::Run::Live { .. }) => super::chat::Drawn::AgentRun {
-                        current: page.current_call(),
-                        refused: run_refusal(page, root.client()),
+                super::chat::Drawn::Agent {
+                    root,
+                    project: task.project,
+                    run: match task::run(task) {
+                        Some(task::Run::Live { .. }) => Some((page.current_call(), run_refusal(page, root.client()))),
+                        Some(task::Run::Waiting { .. } | task::Run::Ended { .. } | task::Run::NoRun) | None => None,
                     },
-                    Some(task::Run::Waiting { .. } | task::Run::Ended { .. } | task::Run::NoRun) | None => {
-                        super::chat::Drawn::Lines
-                    }
                 },
                 None,
             ),

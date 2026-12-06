@@ -472,11 +472,11 @@ fn failed_startup_results_keep_the_typed_failure_and_status() {
         let mut result = json!({"type":"result","is_error":true,"result":"private startup text"});
         result.as_object_mut().expect("result object").extend(fields.as_object().expect("fields").clone());
         feed(&mut backend, result, &mut up, &mut below);
-        let Some(ToDomain::Failed { owner, failure: actual, evidence, detail, report }) = up.pop() else {
+        let Some(ToDomain::Failed { owner, failure: got, evidence, detail, report }) = up.pop() else {
             panic!("startup failure {fields}")
         };
         assert_eq!(owner, COMPLETION);
-        assert_eq!(actual, failure, "{fields}");
+        assert_eq!(got, failure, "{fields}");
         assert_eq!(evidence, llm::Evidence::Unsent);
         assert_eq!(detail.as_ref(), b"smith: the program reported a failed result before system/init");
         assert_eq!(report, llm::Report { status, ..llm::Report::none() });

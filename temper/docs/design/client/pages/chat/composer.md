@@ -33,7 +33,11 @@
     the terminal and the fake person read "Model: LINE" and find its content
     whole. On a phone the hint goes and the picker stays.
   - *Its closed line* says the model, effort and speed Create or the next run would
-    take, with no account: the draft's LLM choice, or with none the supplied
+    take, then the account, who it is (*An account*, `../accounts-words.md`, 1), where
+    that model's provider has more than one account in the offer: "GPT-6.2
+    Sol · high · alice@example.com" (the user's request of 2026-12-06). The
+    account is the choice's, else the task's kept account, else the default
+    account (below). The model is the draft's LLM choice, or with none the supplied
     `resolved_default` of the chat's template (jig's `client/domain/contract/documents.md`,
     1), an Ask temper chat's its charter's template, 5, any other's template 1;
     "the default model" where neither names one. The launchpad's and the web's
@@ -55,6 +59,19 @@
     model's default speed in the offer, follows the effort only where it isn't
     standard (the user's request of 2026-12-02). What a task holds stays its own: a model the offer
     leaves out is still named, and its wait says why (`../accounts-words.md`, 1).
+  - *The default account* (the user's request of 2026-12-06: every chat
+    starts on an account named, never one to be decided): of the model
+    the closed line names, where its provider has more than one account in
+    the offer, the first of that model's `accounts`, in the offer's order,
+    that the accounts document holds usable now, a source of it `usable`
+    (`../accounts-words.md`, 1), else its first; with one account, that one. A
+    choice naming no account takes it. Create always sends the model, its
+    effort and that account, with the speed where the choice names one:
+    Ask temper's `Create` and a new chat's `StartChat` alike
+    (`../../../domain/copies/README.md`, 6), so the chat's LLM choice names its
+    account from the start (jig's `domain/tasks/README.md`, section 3). A
+    model with no accounts, the playground's, sends none; with no model
+    shown, Create sends no choice.
   - *With no composer,* a closed chat, one with a result or ended, says it in its
     bar instead, in the bar's muted form where the number was: "T2 · GPT-6 Astra ·
     high", in the closed line's shown names, in the browser and the terminal
@@ -83,7 +100,8 @@
       with no accounts, the playground's, goes under its provider's name.
     - Under each, a button per model `picker` shows, by its shown name, pressed
       where it is the choice, which draws a tick; "default", muted, on the model
-      `resolved_default` names, under its first account. Pressing one takes it at
+      `resolved_default` names, under the default account, the choice
+      wherever the person chose none. Pressing one takes it at
       its default effort, keeping the choice's speed where the model declares it,
       and `standard` where it declares any; any other speed goes, so that the
       model's default speed is taken (the user's request of 2026-12-02). Where its provider has two accounts, it also prefers
@@ -110,7 +128,23 @@
         model's first) pays as "your subscription", " · from usage credits beyond
         your plan", since fast mode there is paid from those
         (`../../../draft/archive/model-speeds.md`, 9).
-    - "All models" and how many the offer holds, where the picker shows fewer.
+    - "All models" and how many the menu may hold, where the picker shows fewer.
+  - *A chat that has run* (the user, 2026-12-06: carrying a conversation to
+    another provider or account, above all past a subscription's limit,
+    may be against the providers' terms) changes model only within its
+    provider and on its account. Once its conversation holds a run or its
+    task document keeps an account (`kept_account`, jig's
+    `domain/accounts-uses.md`, 1.3), the menu, *All models* and the
+    terminal's `/model` hold only the models of its main model's provider
+    under the one heading of the account it runs on, its kept account,
+    else its choice's account, and no other provider's line; with neither
+    account, that provider's models under each heading of it. A row's
+    model keeps its place in the offer, and a press outside them changes
+    nothing. Before its first run a chat's menu holds every model and
+    account, as a new chat's does. This is the clients' rule alone: jig
+    still takes another provider's or account's amendment
+    (jig's `domain/tasks/changes.md`, 1), a removed account's chats still
+    choose again, and a limited account's still wait.
   - *All models* takes the menu's place: "‹ Models", back to it; a field "Find a
     model", matching any part of a shown name or a name, in any case; every model
     of the offer, by account as above; and "Choose what the list shows, in Deployment",
@@ -119,22 +153,27 @@
     section 2). A model whose `new_until`
     is later than now has `.temper-model-tag`, "new", beside its shown name.
   - *A started chat:* the menu opens with "A change applies from the next turn."
-    One press of a model, an effort or a speed applies it, an amendment or, where the task
-    offers only that, a proposal. While it is sent that line says "Changing…";
+    One press of a model, an effort or a speed applies it, an amendment of
+    the LLM choice alone or, where the task offers only that, a proposal,
+    and the closed line names the new choice at once. While it is sent that line says "Changing…";
     refused, it says why, and the choice is the chat's own again.
-    An accepted amendment changing only the LLM choice sends no message and
-    starts no run. A turn under way keeps its choice; the person's next words
+    An accepted amendment changing only the LLM choice sends no message,
+    wakes nothing and starts no run, a chat in its own copy's as any: one
+    waiting on its person's words still waits, and its conversation draws
+    the change as a line of its own (`conversation.md`, 1). A turn under way keeps its choice; the person's next words
     stop a live run behind the choice and start the next on the new choice,
-    with those words retained and no try spent (jig's `domain/tasks/changes.md`
-    ).
-    A model change in a resumable window first asks the saved window's model,
-    when configured, for a summary, then the new model for the answer.
+    with those words retained and no try spent (jig's
+    `domain/tasks/changes.md`, 1).
+    A model change in a resumable window keeps the window where the new
+    model takes it as it is, the conversation going on as it was; only one
+    the new model's would not hold first asks the saved window's model
+    for a summary, then the new model for the answer.
     A changed effort alone keeps the window. Across an endpoint, dialect,
     account or backend boundary, or without the saved program session, the
     conversation's text, calls and results carry over, with opaque replay
     dropped and the summary on the new model (smith's `domain/session-context.md`,
-    1.2). A provider change chooses an account again (jig's `domain/tasks/changes.md`
-    ). A smaller window follows the same compaction rules. If the
+    1.2). A provider change, before a chat's first run, chooses an account
+    again (jig's `domain/tasks/changes.md`, 1). A smaller window follows the same compaction rules. If the
     conversation still cannot fit, the chat is held with its transcript kept
     and nothing cut: "the run no longer fits the model's window of N tokens"
     (jig's `client/domain/contract/documents.md`, 5). The person can choose another

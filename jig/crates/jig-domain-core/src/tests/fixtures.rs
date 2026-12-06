@@ -237,7 +237,7 @@ pub(crate) fn fresh_tasks(core: &Core, limits: &Limits) -> tasks::Domain {
         17,
         core.settings.current().newest(),
         charters::models(core.settings.current(), core.settings.configured(), limits),
-        charters::efforts(core.settings.configured()),
+        charters::catalogue(core.settings.configured()),
     )
 }
 

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x86, 0x9e, 0xee, 0x01, 0xc0, 0x2e, 0x3a, 0xe4, 0xaa, 0xad, 0x74, 0xd6, 0x35, 0x51, 0x83, 0xc9, 0x04, 0x1e, 0xc8,
-    0x1e, 0xc8, 0xe1, 0xa0, 0xf2, 0xe8, 0x62, 0x0d, 0x83, 0x4b, 0x04, 0xef, 0x4c,
+    0x88, 0xcb, 0x53, 0x74, 0xf3, 0x5e, 0x0e, 0xf4, 0xba, 0x0b, 0x6f, 0x23, 0x0d, 0x12, 0xaa, 0xbf, 0x8c, 0x70, 0x44,
+    0xf2, 0xae, 0x39, 0x04, 0x1d, 0x8c, 0x65, 0x16, 0x4f, 0xd2, 0x5b, 0xd3, 0x92,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -117,6 +117,11 @@ pub struct Limits {
     pub activity_words_words: u32,
     pub ended_line_cut: u32,
     pub ended_line_cut_item: u32,
+    pub decided_model_model: u32,
+    pub decided_model_effort_some: u32,
+    pub decided_model_speed_some: u32,
+    pub decided_llm_later_subagents: u32,
+    pub decided_llm_subagents: u32,
     pub kept_line_pending: u32,
     pub now_written_line_line: u32,
     pub stood_line_words: u32,
@@ -280,6 +285,11 @@ pub const CEILINGS: Limits = Limits {
     activity_words_words: 524_288,
     ended_line_cut: 16,
     ended_line_cut_item: 256,
+    decided_model_model: 4_096,
+    decided_model_effort_some: 32,
+    decided_model_speed_some: 32,
+    decided_llm_later_subagents: 64,
+    decided_llm_subagents: 64,
     kept_line_pending: 64,
     now_written_line_line: 512,
     stood_line_words: 512,
@@ -443,6 +453,11 @@ pub const LIMIT_NAMES: &[&str] = &[
     "activity_words_words",
     "ended_line_cut",
     "ended_line_cut_item",
+    "decided_model_model",
+    "decided_model_effort_some",
+    "decided_model_speed_some",
+    "decided_llm_later_subagents",
+    "decided_llm_subagents",
     "kept_line_pending",
     "now_written_line_line",
     "stood_line_words",
@@ -610,6 +625,11 @@ impl Limits {
             self.activity_words_words,
             self.ended_line_cut,
             self.ended_line_cut_item,
+            self.decided_model_model,
+            self.decided_model_effort_some,
+            self.decided_model_speed_some,
+            self.decided_llm_later_subagents,
+            self.decided_llm_subagents,
             self.kept_line_pending,
             self.now_written_line_line,
             self.stood_line_words,
@@ -778,6 +798,11 @@ impl Limits {
             activity_words_words: self.activity_words_words.min(most),
             ended_line_cut: self.ended_line_cut.min(most),
             ended_line_cut_item: self.ended_line_cut_item.min(most),
+            decided_model_model: self.decided_model_model.min(most),
+            decided_model_effort_some: self.decided_model_effort_some.min(most),
+            decided_model_speed_some: self.decided_model_speed_some.min(most),
+            decided_llm_later_subagents: self.decided_llm_later_subagents.min(most),
+            decided_llm_subagents: self.decided_llm_subagents.min(most),
             kept_line_pending: self.kept_line_pending.min(most),
             now_written_line_line: self.now_written_line_line.min(most),
             stood_line_words: self.stood_line_words.min(most),
@@ -954,6 +979,11 @@ const LIMIT_PATHS: &[Path] = &[
     paths::ACTIVITY_WORDS_WORDS,
     paths::ENDED_LINE_CUT,
     paths::ENDED_LINE_CUT,
+    paths::DECIDED_MODEL_MODEL,
+    paths::DECIDED_MODEL_EFFORT,
+    paths::DECIDED_MODEL_SPEED,
+    paths::DECIDED_LLM_LATER_SUBAGENTS,
+    paths::DECIDED_LLM_SUBAGENTS,
     paths::KEPT_LINE_PENDING,
     paths::NOW_WRITTEN_LINE_LINE,
     paths::STOOD_LINE_WORDS,
@@ -1757,8 +1787,21 @@ pub mod paths {
     pub const DECIDED_PROPOSAL_NUMBER: Path = Path::new("DecidedProposal.number");
     pub const DECIDED_PROPOSAL_MADE: Path = Path::new("DecidedProposal.made");
     pub const DECIDED_PROPOSAL_TAIL: Path = Path::new("DecidedProposal (tail)");
+    pub const DECIDED_MODEL_MODEL: Path = Path::new("DecidedModel.model");
+    pub const DECIDED_MODEL_EFFORT: Path = Path::new("DecidedModel.effort");
+    pub const DECIDED_MODEL_SPEED: Path = Path::new("DecidedModel.speed");
+    pub const DECIDED_MODEL_TAIL: Path = Path::new("DecidedModel (tail)");
+    pub const DECIDED_LLM_LATER_MAIN: Path = Path::new("DecidedLlmLater.main");
+    pub const DECIDED_LLM_LATER_SUBAGENTS: Path = Path::new("DecidedLlmLater.subagents");
+    pub const DECIDED_LLM_LATER_TAIL: Path = Path::new("DecidedLlmLater (tail)");
+    pub const DECIDED_LLM_ACCOUNT: Path = Path::new("DecidedLlm.account");
+    pub const DECIDED_LLM_MAIN: Path = Path::new("DecidedLlm.main");
+    pub const DECIDED_LLM_SUBAGENTS: Path = Path::new("DecidedLlm.subagents");
+    pub const DECIDED_LLM_LATER: Path = Path::new("DecidedLlm.later");
+    pub const DECIDED_LLM_TAIL: Path = Path::new("DecidedLlm (tail)");
     pub const DECIDED_LINE_REVISION: Path = Path::new("DecidedLine.revision");
     pub const DECIDED_LINE_PROPOSAL: Path = Path::new("DecidedLine.proposal");
+    pub const DECIDED_LINE_LLM: Path = Path::new("DecidedLine.llm");
     pub const DECIDED_LINE_TAIL: Path = Path::new("DecidedLine (tail)");
     pub const MILESTONE_LINE_POSITION: Path = Path::new("MilestoneLine.position");
     pub const MILESTONE_LINE_TAIL: Path = Path::new("MilestoneLine (tail)");
@@ -16547,11 +16590,192 @@ impl Record for DecidedProposal {
     }
 }
 
+// Type: DecidedModel.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DecidedModel {
+    pub model: Box<[u8]>,
+    pub effort: Option<Box<[u8]>>,
+    pub speed: Option<Box<[u8]>>,
+}
+
+// Record: DecidedModel.
+impl DecidedModel {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, decided_model_model) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, decided_model_effort_some) },
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, decided_model_speed_some) },
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 14;
+}
+
+impl Record for DecidedModel {
+    type Limits = Limits;
+    const TAIL: Path = paths::DECIDED_MODEL_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DecidedModel")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DecidedModel")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.decided_model_model.min(CEILINGS.decided_model_model) }, &self.model, limits, out, paths::DECIDED_MODEL_MODEL)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.decided_model_effort_some.min(CEILINGS.decided_model_effort_some) } }, &self.effort, limits, out, paths::DECIDED_MODEL_EFFORT)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.decided_model_speed_some.min(CEILINGS.decided_model_speed_some) } }, &self.speed, limits, out, paths::DECIDED_MODEL_SPEED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            model: field::read(field::Text { limit: limits.decided_model_model.min(CEILINGS.decided_model_model) }, limits, reader, paths::DECIDED_MODEL_MODEL)?,
+            effort: field::read(field::Optional { item: field::Bytes { limit: limits.decided_model_effort_some.min(CEILINGS.decided_model_effort_some) } }, limits, reader, paths::DECIDED_MODEL_EFFORT)?,
+            speed: field::read(field::Optional { item: field::Bytes { limit: limits.decided_model_speed_some.min(CEILINGS.decided_model_speed_some) } }, limits, reader, paths::DECIDED_MODEL_SPEED)?,
+        })
+    }
+}
+
+// Type: DecidedLlmLater.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DecidedLlmLater {
+    pub main: DecidedModel,
+    pub subagents: List<DecidedModel>,
+}
+
+// Record: DecidedLlmLater.
+impl DecidedLlmLater {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("DecidedModel"),
+        skein_codec::bounds::Node::Named("DecidedModel"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, decided_llm_later_subagents), item: 1, size: size_of::<DecidedModel>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 18;
+}
+
+impl Record for DecidedLlmLater {
+    type Limits = Limits;
+    const TAIL: Path = paths::DECIDED_LLM_LATER_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DecidedLlmLater")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DecidedLlmLater")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.main, limits, out, paths::DECIDED_LLM_LATER_MAIN)?;
+        field::write(field::Sequence { limit: limits.decided_llm_later_subagents.min(CEILINGS.decided_llm_later_subagents), minimum: 6, item: field::Nested }, &self.subagents, limits, out, paths::DECIDED_LLM_LATER_SUBAGENTS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            main: field::read(field::Nested, limits, reader, paths::DECIDED_LLM_LATER_MAIN)?,
+            subagents: field::read(field::Sequence { limit: limits.decided_llm_later_subagents.min(CEILINGS.decided_llm_later_subagents), minimum: 6, item: field::Nested }, limits, reader, paths::DECIDED_LLM_LATER_SUBAGENTS)?,
+        })
+    }
+}
+
+// Type: DecidedLlm.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DecidedLlm {
+    pub account: Option<u32>,
+    pub main: DecidedModel,
+    pub subagents: List<DecidedModel>,
+    pub later: Option<DecidedLlmLater>,
+}
+
+// Record: DecidedLlm.
+impl DecidedLlm {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 0 },
+        skein_codec::bounds::Node::Named("DecidedModel"),
+        skein_codec::bounds::Node::Named("DecidedModel"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, decided_llm_subagents), item: 3, size: size_of::<DecidedModel>() },
+        skein_codec::bounds::Node::Named("DecidedLlmLater"),
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 42;
+}
+
+impl Record for DecidedLlm {
+    type Limits = Limits;
+    const TAIL: Path = paths::DECIDED_LLM_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DecidedLlm")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DecidedLlm")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::U32 }, &self.account, limits, out, paths::DECIDED_LLM_ACCOUNT)?;
+        field::write(field::Nested, &self.main, limits, out, paths::DECIDED_LLM_MAIN)?;
+        field::write(field::Sequence { limit: limits.decided_llm_subagents.min(CEILINGS.decided_llm_subagents), minimum: 6, item: field::Nested }, &self.subagents, limits, out, paths::DECIDED_LLM_SUBAGENTS)?;
+        field::write(field::Optional { item: field::Nested }, &self.later, limits, out, paths::DECIDED_LLM_LATER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            account: field::read(field::Optional { item: field::U32 }, limits, reader, paths::DECIDED_LLM_ACCOUNT)?,
+            main: field::read(field::Nested, limits, reader, paths::DECIDED_LLM_MAIN)?,
+            subagents: field::read(field::Sequence { limit: limits.decided_llm_subagents.min(CEILINGS.decided_llm_subagents), minimum: 6, item: field::Nested }, limits, reader, paths::DECIDED_LLM_SUBAGENTS)?,
+            later: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DECIDED_LLM_LATER)?,
+        })
+    }
+}
+
 // Type: DecidedLine.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct DecidedLine {
     pub revision: u64,
     pub proposal: Option<DecidedProposal>,
+    pub llm: Option<DecidedLlm>,
 }
 
 // Record: DecidedLine.
@@ -16560,11 +16784,13 @@ impl DecidedLine {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("DecidedProposal"),
         skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+        skein_codec::bounds::Node::Named("DecidedLlm"),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 18;
+    pub const ENCODED_AT_ZERO: u64 = 61;
 }
 
 impl Record for DecidedLine {
@@ -16591,6 +16817,7 @@ impl Record for DecidedLine {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.revision, limits, out, paths::DECIDED_LINE_REVISION)?;
         field::write(field::Optional { item: field::Nested }, &self.proposal, limits, out, paths::DECIDED_LINE_PROPOSAL)?;
+        field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::DECIDED_LINE_LLM)?;
         Ok(())
     }
 
@@ -16598,6 +16825,7 @@ impl Record for DecidedLine {
         Ok(Self {
             revision: field::read(field::U64, limits, reader, paths::DECIDED_LINE_REVISION)?,
             proposal: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DECIDED_LINE_PROPOSAL)?,
+            llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DECIDED_LINE_LLM)?,
         })
     }
 }
@@ -26841,6 +27069,9 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Deadline", nodes: Deadline::SHAPE },
     skein_codec::bounds::Declaration { name: "DeadlineSpan", nodes: DeadlineSpan::SHAPE },
     skein_codec::bounds::Declaration { name: "DecidedLine", nodes: DecidedLine::SHAPE },
+    skein_codec::bounds::Declaration { name: "DecidedLlm", nodes: DecidedLlm::SHAPE },
+    skein_codec::bounds::Declaration { name: "DecidedLlmLater", nodes: DecidedLlmLater::SHAPE },
+    skein_codec::bounds::Declaration { name: "DecidedModel", nodes: DecidedModel::SHAPE },
     skein_codec::bounds::Declaration { name: "DecidedProposal", nodes: DecidedProposal::SHAPE },
     skein_codec::bounds::Declaration { name: "DeciderKind", nodes: DeciderKind::SHAPE },
     skein_codec::bounds::Declaration { name: "DecisionMessage", nodes: DecisionMessage::SHAPE },
@@ -27256,6 +27487,11 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.activity_words_words,
     CEILINGS.ended_line_cut,
     CEILINGS.ended_line_cut_item,
+    CEILINGS.decided_model_model,
+    CEILINGS.decided_model_effort_some,
+    CEILINGS.decided_model_speed_some,
+    CEILINGS.decided_llm_later_subagents,
+    CEILINGS.decided_llm_subagents,
     CEILINGS.kept_line_pending,
     CEILINGS.now_written_line_line,
     CEILINGS.stood_line_words,

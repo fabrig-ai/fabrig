@@ -5389,7 +5389,11 @@ fn settings_activity(name: &str) -> c::ActivityPage {
         let made = documents::line(
             1,
             Wall::EPOCH,
-            c::Activity::Decided { revision: 1, proposal: Some(c::DecidedProposal { number: key.number, made: true }) },
+            c::Activity::Decided {
+                revision: 1,
+                proposal: Some(c::DecidedProposal { number: key.number, made: true }),
+                llm: None,
+            },
         );
         let call = c::Block::Call(c::Call {
             number: key.number,

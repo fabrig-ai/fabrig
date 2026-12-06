@@ -91,6 +91,8 @@ pub struct Chat {
     asked_at: Option<Wall>,
     writing_tool: Option<c::Text>,
     run_began: Option<Wall>,
+    // Keep run evidence even after paging moves it out of the conversation window.
+    ran: bool,
     doing: doing::Held,
     pub wanted: bool,
     pub shown: Option<u32>,
@@ -285,6 +287,7 @@ impl Chat {
             asked_at: None,
             writing_tool: None,
             run_began: None,
+            ran: false,
             doing: doing::Held::new(),
             wanted: false,
             shown: None,
@@ -813,6 +816,10 @@ impl Chat {
         }
         None
     }
+    pub(super) const fn has_run(&self) -> bool {
+        self.ran || self.thread.attempt.is_some()
+    }
+
     fn activity_page(&mut self, now: Time, client: &Client, page: Readout, out: &mut Queue<Request>) {
         if let Readout::Jig(c::ReadResult::None(why)) = &page {
             self.last_read_none = Some(*why);
@@ -820,6 +827,17 @@ impl Chat {
         let why = super::activity::read_end(client, &page);
         if let Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(page))) = page {
             self.asking.answered();
+            if !self.ran {
+                for row in &page.rows {
+                    if row.source.task == self.task
+                        && let c::Activity::RunBegan { .. } | c::Activity::RunEnded { .. } | c::Activity::Turn { .. } =
+                            &row.source.line
+                    {
+                        self.ran = true;
+                        break;
+                    }
+                }
+            }
             let read = match self.opening {
                 Opening::Weight => self.accept_activity(*page),
                 Opening::Tail => self.accept_tail(*page),

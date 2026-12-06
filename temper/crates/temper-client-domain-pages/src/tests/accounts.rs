@@ -24,7 +24,7 @@ fn deliver(client: &mut Client, watch: u64, delivery: c::Delivery) {
         },
     );
 }
-fn document(uses: Option<List<c::AccountUse>>) -> c::Accounts {
+pub(super) fn document(uses: Option<List<c::AccountUse>>) -> c::Accounts {
     c::Accounts {
         accounts: List::from_boxed(Box::new([c::AccountLine {
             number: 1,

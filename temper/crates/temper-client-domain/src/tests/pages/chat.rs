@@ -3160,7 +3160,11 @@ fn making_lines(f: &mut f::Fixture, numbers: &[u64]) {
     for (index, number) in numbers.iter().enumerate() {
         rows.push(owner_activity(
             u64::try_from(index).unwrap().checked_add(1).unwrap(),
-            c::Activity::Decided { revision: 1, proposal: Some(c::DecidedProposal { number: *number, made: true }) },
+            c::Activity::Decided {
+                revision: 1,
+                proposal: Some(c::DecidedProposal { number: *number, made: true }),
+                llm: None,
+            },
         ))
         .unwrap();
     }

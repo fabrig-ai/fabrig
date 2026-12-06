@@ -94,9 +94,12 @@ fn owner(row: &c::ActivityLine, out: &mut Text) {
             turn::name(c::TurnName { attempt: *attempt, number: *number }, out);
             out.put(b" unreadable");
         }
-        c::Activity::Decided { revision, .. } => {
+        c::Activity::Decided { revision, llm, .. } => {
             out.put(b"decision ");
             out.number(*revision);
+            if let Some(choice) = llm {
+                decision_choice(choice, out);
+            }
         }
         c::Activity::NowWritten { line, .. } => {
             out.put(b"Updated its status: ");
@@ -164,6 +167,39 @@ pub(super) fn unreadable_suffix(why: Option<&str>, out: &mut Text) {
         out.put(why.as_bytes());
     }
 }
+fn decision_choice(choice: &c::LlmChoice, out: &mut Text) {
+    out.put(b" \xc2\xb7 model ");
+    decision_model(&choice.main, out);
+    for subagent in &choice.subagents {
+        out.put(b" \xc2\xb7 sub-agent model ");
+        decision_model(subagent, out);
+    }
+    if let Some(later) = &choice.later {
+        out.put(b" \xc2\xb7 later model ");
+        decision_model(&later.main, out);
+        for subagent in &later.subagents {
+            out.put(b" \xc2\xb7 later sub-agent model ");
+            decision_model(subagent, out);
+        }
+    }
+    if let Some(account) = choice.account {
+        out.put(b" \xc2\xb7 account ");
+        out.number(u64::from(account));
+    }
+}
+
+fn decision_model(model: &c::ModelEffort, out: &mut Text) {
+    out.words(model.model.bytes());
+    if let Some(effort) = &model.effort {
+        out.put(b" ");
+        out.words(effort.bytes());
+    }
+    if let Some(speed) = &model.speed {
+        out.put(b" at ");
+        out.words(speed.bytes());
+    }
+}
+
 fn message_words(kind: &c::MessageKind, words: &c::Text, out: &mut Text) {
     if let c::MessageKind::Result(c::WordResult::Verdict { code, .. }) = kind {
         out.put(b"verdict ");
@@ -308,4 +344,39 @@ mod tests {
             assert_eq!(out.finish().as_ref(), expected);
         }
     }
+}
+
+#[cfg(test)]
+pub(super) fn model_decision() -> c::ActivityLine {
+    let name = |name: &[u8]| c::Text::new(name.into(), 32).unwrap();
+    c::ActivityLine {
+        task: 1,
+        position: 11,
+        at: skein_lib::Wall::EPOCH,
+        line: c::Activity::Decided {
+            revision: 2,
+            proposal: None,
+            llm: Some(c::LlmChoice {
+                account: None,
+                main: c::ModelEffort { model: name(b"gpt-6.2-sol"), effort: Some(name(b"high")), speed: None },
+                subagents: skein_lib::List::with_capacity(0),
+                later: None,
+            }),
+        },
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn plain_activity_names_the_new_model_after_the_decision() {
+    const TEXT_BYTES: u32 = 512;
+    let row = model_decision();
+    let mut structural = Text::measure();
+    owner(&row, &mut structural);
+    let structural = structural.structural();
+    let mut measure = Text::bounded(TEXT_BYTES, structural);
+    owner(&row, &mut measure);
+    let mut out = measure.writing(TEXT_BYTES, structural);
+    owner(&row, &mut out);
+    assert_eq!(out.finish().as_ref(), "11 · decision 2 · model gpt-6.2-sol high\n".as_bytes());
 }

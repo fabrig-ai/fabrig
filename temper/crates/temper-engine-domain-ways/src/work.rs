@@ -55,12 +55,13 @@ pub struct StartChat {
     pub after: Box<[u64]>,
 }
 
-/// Names as given by the starter, including values that are not offered.
+/// Model flags and account number as given by the starter, including values that are not offered.
 #[derive(Clone, Hash, Debug, PartialEq, Eq)]
 pub struct WorkLlm {
     pub model: Option<Box<[u8]>>,
     pub effort: Option<Box<[u8]>>,
     pub speed: Option<Box<[u8]>>,
+    pub account: Option<u32>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

@@ -13,7 +13,7 @@ pub mod trace;
 pub mod work_lineage;
 mod world;
 pub use world::{
-    Frozen, LIMITS, RETRY, Reply, World, authority, charters, domain, efforts, run_story, run_story_choices,
+    Frozen, LIMITS, RETRY, Reply, World, authority, catalogue, charters, domain, efforts, run_story, run_story_choices,
     run_story_facts, run_story_traced, task,
 };
 

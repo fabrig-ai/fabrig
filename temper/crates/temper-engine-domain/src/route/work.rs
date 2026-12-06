@@ -14,7 +14,7 @@ use jig_domain_contract::{
     ops::Op,
     requests::{self, PartyIntent},
 };
-use jig_domain_core::engine::application;
+use jig_domain_core::{documents, engine::application};
 use skein_lib::{Decimal, Duration, Queue, Token, bytes};
 use temper_engine_domain_settings::work::resolution::{Selection, StartRecipe, resolution_current as current};
 use temper_engine_domain_ways::{Resolved, WorkValues};
@@ -22,7 +22,7 @@ use temper_protocol_temper_dir::{self as method, Way};
 
 pub(super) use temper_engine_domain_procedures::{work_members::CreatingOffer, work_opening::creating_offer};
 use temper_engine_domain_procedures::{
-    work_members::takes_repository,
+    work_members::{self, takes_repository},
     work_opening::{self, Prepared, description, keep_branch_repository},
 };
 use temper_engine_domain_ways::work::accept::DelegateExit;
@@ -146,7 +146,9 @@ fn start(
     let catalog = catalog(domain, project)?;
     if let Some(parent) = call.into {
         let context = named(named_tasks, parent).ok_or(Refusal::Core(people::Refusal::Unknown))?;
-        let Member { delegate, symbols, ignored } = gather(domain, env.wall, context, values)?;
+        let project_offer = start_account_offer(domain, env, decision, person, &call);
+        let inputs = members::inputs(domain).with_model_offer(project_offer.as_ref());
+        let Member { delegate, symbols, ignored } = work_members::gather(inputs, env.wall, context, values)?;
         let description = description(context.recipes.as_deref().expect("member of a work"), ignored, false);
         let batch = Box::new([party(delegate, symbols)?]);
         return Ok(Prepared {
@@ -160,7 +162,9 @@ fn start(
     let direct = work_opening::direct(members::inputs(domain), env, &call, &catalog)?;
     let origin = catalog.origin();
     forge_route::project_charters::ensure(domain, env, decision, project, origin.revision);
-    direct.prepare(members::inputs(domain), env, values, person, origin, facts.roster.as_ref())
+    let project_offer = start_account_offer(domain, env, decision, person, &call);
+    let inputs = members::inputs(domain).with_model_offer(project_offer.as_ref());
+    direct.prepare(inputs, env, values, person, origin, facts.roster.as_ref())
 }
 
 fn start_chat(
@@ -186,39 +190,76 @@ fn start_chat(
     call.values.deadline = chat.deadline;
     call.after = chat.after;
     forge_route::project_charters::ensure(domain, env, decision, project, selection.origin.revision);
-    call.llm = match chat.llm {
-        Some(llm) => Some(llm),
-        None => chat_default(domain, env, decision, person, project),
+    let project_offer = match &chat.llm {
+        Some(llm) if llm.account.is_none() => None,
+        Some(_) | None => start_project(domain, env, decision, person, project),
     };
+    call.llm = chat_flags(&domain.models, project_offer.as_ref(), chat.llm);
     let values = Making {
         call: &call,
         requester: Requester::Person(person),
         offer: facts.creating_offer.as_deref(),
         caller: None,
     };
-    work_opening::chat(members::inputs(domain), env, values, &selection)
+    let inputs = members::inputs(domain).with_model_offer(project_offer.as_ref());
+    work_opening::chat(inputs, env, values, &selection)
 }
 
-/// The same preview `me` serves, taken as this start's model flags (domain/copies/README.md, 6).
-fn chat_default(
+fn start_account_offer(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    person: u64,
+    call: &Start,
+) -> Option<documents::FrameProjectRole> {
+    call.llm.as_ref()?.account?;
+    start_project(domain, env, decision, person, call.project)
+}
+
+#[expect(clippy::manual_find, reason = "the step uses a loop without closures")]
+fn start_project(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
     person: u64,
     project: u32,
+) -> Option<documents::FrameProjectRole> {
+    let frame = super::page_reads::frame_for(domain, env, decision, person)?;
+    for row in frame.projects.into_boxed() {
+        if row.project == project {
+            return Some(row);
+        }
+    }
+    None
+}
+
+fn chat_flags(
+    catalogue: &[jig_domain_core::Model],
+    project: Option<&documents::FrameProjectRole>,
+    named: Option<WorkLlm>,
+) -> Option<WorkLlm> {
+    let Some(mut named) = named else { return chat_default(catalogue, project) };
+    if named.account.is_some()
+        && named.model.is_none()
+        && let Some(default) = chat_default(catalogue, project)
+    {
+        named.model = default.model;
+        named.effort = named.effort.or(default.effort);
+        named.speed = named.speed.or(default.speed);
+    }
+    Some(named)
+}
+
+/// The same preview `me` serves, taken as this start's model flags (domain/copies/README.md, 6).
+fn chat_default(
+    catalogue: &[jig_domain_core::Model],
+    project: Option<&documents::FrameProjectRole>,
 ) -> Option<WorkLlm> {
     const CHAT_TEMPLATE: u32 = 1;
-    let frame = super::page_reads::frame_for(domain, env, decision, person)?;
-    for row in &frame.projects {
-        if row.project != project {
-            continue;
+    for (template, choice) in &project?.defaults {
+        if *template == CHAT_TEMPLATE {
+            return chat_model_flags(catalogue, choice.main);
         }
-        for (template, choice) in &row.defaults {
-            if *template == CHAT_TEMPLATE {
-                return chat_model_flags(&domain.models, choice.main);
-            }
-        }
-        break;
     }
     None
 }
@@ -228,7 +269,7 @@ fn chat_model_flags(catalogue: &[jig_domain_core::Model], choice: tasks::ModelEf
     if model.is_hole() {
         return None;
     }
-    let mut flags = WorkLlm { model: Some(model.name.clone()), effort: None, speed: None };
+    let mut flags = WorkLlm { model: Some(model.name.clone()), effort: None, speed: None, account: None };
     let effort = if let Some(position) = choice.effort {
         let Some(name) = model.efforts.get(usize::from(position)) else { return Some(flags) };
         Some(name.clone())

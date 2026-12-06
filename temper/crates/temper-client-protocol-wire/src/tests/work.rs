@@ -62,7 +62,12 @@ fn start(deadline: w::WorkDeadline, after: List<u64>) -> w::Requesting {
             budget: Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: Some(40) })),
             deadline: Some(deadline),
             priority: Some(2),
-            llm: Some(w::WorkLlm { model: Some(b"sample-model".as_slice().into()), effort: None, speed: None }),
+            llm: Some(w::WorkLlm {
+                model: Some(b"sample-model".as_slice().into()),
+                effort: None,
+                speed: None,
+                account: None,
+            }),
             ci: Some(false),
             up_to_date: Some(true),
             approvals: Some(List::from_boxed(Box::new([]))),
@@ -84,6 +89,15 @@ fn work_start_round_trips_after_with_all_four_deadlines() {
         let encoded = record.encode(limits).unwrap();
         assert_eq!(crate::decode_requesting(&encoded, limits), Some(record));
     }
+}
+
+#[test]
+fn work_start_round_trips_a_named_account() {
+    let mut record = start(w::WorkDeadline::Named, List::with_capacity(0));
+    let w::Request::StartWork(work) = &mut record.request else { unreachable!("work start fixture") };
+    work.llm.as_mut().expect("model flags").account = Some(41);
+    let encoded = record.encode(&w::CEILINGS).unwrap();
+    assert_eq!(crate::decode_requesting(&encoded, &w::CEILINGS), Some(record));
 }
 
 #[test]
@@ -128,7 +142,7 @@ fn work_start_enforces_the_source_bounds_on_write_and_read() {
 }
 
 #[test]
-fn chat_start_round_trips_as_its_own_request() {
+fn chat_start_round_trips_as_its_own_request_with_a_named_account() {
     let limits = &w::CEILINGS;
     let request = w::Requesting {
         request: w::Request::StartChat(w::StartChat {
@@ -136,7 +150,12 @@ fn chat_start_round_trips_as_its_own_request() {
             words: b"Can we simplify this?".as_slice().into(),
             budget: Some(w::WorkBudget::Amount(w::WorkBudgetAmount { amount: 40 })),
             deadline: Some(w::WorkDeadline::None),
-            llm: Some(w::WorkLlm { model: Some(b"sample-model".as_slice().into()), effort: None, speed: None }),
+            llm: Some(w::WorkLlm {
+                model: Some(b"sample-model".as_slice().into()),
+                effort: None,
+                speed: None,
+                account: Some(41),
+            }),
             after: List::from_boxed(Box::new([9])),
         }),
     };

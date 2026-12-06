@@ -2103,9 +2103,20 @@ fn a_closed_chat_says_what_it_ran_on() {
 #[test]
 fn a_closed_chat_ends_on_one_line() {
     use temper_client_domain::{Action, Address, Event, pages::Act};
-    let mut rows = List::with_capacity(1);
-    rows.push(crate::tests::documents::line(1, Wall::EPOCH, c::Activity::Decided { revision: 1, proposal: None }))
-        .unwrap();
+    let mut rows = List::with_capacity(2);
+    let llm = model_choice("GPT-6.2 Sol", Some("high"));
+    rows.push(crate::tests::documents::line(
+        1,
+        Wall::EPOCH,
+        c::Activity::Decided { revision: 1, proposal: None, llm: Some(llm) },
+    ))
+    .unwrap();
+    rows.push(crate::tests::documents::line(
+        2,
+        Wall::EPOCH,
+        c::Activity::Decided { revision: 2, proposal: None, llm: None },
+    ))
+    .unwrap();
     let activity = c::ActivityPage { rows, before: None, after: None, cut: false };
     let (mut root, _, watch, _, _) = fixtures::root_at_with_activity(
         Address::Chat { task: TASK },
@@ -2117,7 +2128,7 @@ fn a_closed_chat_ends_on_one_line() {
     );
     let source = messaging_root();
     let mut task = source.pages().chat().unwrap().task(source.client()).unwrap().clone();
-    task.activity = 1;
+    task.activity = 2;
     task.requester = c::Requester::Person(PARTY);
     let watch = watch.unwrap();
     deliver_chat(&mut root, watch, c::Delivery::Task(Box::new(task.clone())));
@@ -2167,6 +2178,10 @@ fn a_closed_chat_ends_on_one_line() {
     let text = fixtures::text(tree);
     assert!(skein_lib::bytes::find(&text, b"Applied").is_none());
     assert!(skein_lib::bytes::find(&text, b"Decision made").is_none());
+    assert_eq!(
+        skein_lib::bytes::count(&text, "Model changed to GPT-6.2 Sol · high, from the next turn.".as_bytes(), u32::MAX),
+        1
+    );
 }
 
 #[test]

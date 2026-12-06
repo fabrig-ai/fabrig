@@ -555,7 +555,7 @@ enum RunBound { turns: RunBoundTurns, time: RunBoundTime, spend: RunBoundSpend }
 record ActivityRunEnded { attempt: u64 end: RunEnd spent: u64 bound: option RunBound = none cut: list 16 text 256 = [] }
 record ActivityTurn { reply: u64 attempt: u64 turn: u32 read: option u64 }
 record ActivityDecidedProposal { number: u64 made: bool }
-record ActivityDecided { revision: u64 proposal: option ActivityDecidedProposal }
+record ActivityDecided { revision: u64 proposal: option ActivityDecidedProposal llm: option LlmChoice = none }
 record ActivityMilestone { position: u64 }
 record ActivityKept { attempt: u64 pending: list 32 u64 question: option u64 }
 record ActivityNowWritten { attempt: u64 line: text 512 }

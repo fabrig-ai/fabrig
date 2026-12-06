@@ -287,7 +287,7 @@ fn another_payers_readiness_does_not_decide_this_payers() {
 }
 #[test]
 fn the_provider_keeps_its_supplied_name() {
-    assert!(text(&task_root()).contains("Supplied Provider"));
+    assert!(text(&unrun_task_root().0).contains("Supplied Provider"));
 }
 #[test]
 fn the_accounts_banner_is_a_named_region() {
@@ -309,7 +309,7 @@ fn the_picker_is_on_the_composers_hint_row() {
 
 #[test]
 fn changing_is_said_in_the_menu() {
-    let mut root = task_root();
+    let (mut root, _) = unrun_task_root();
     edit(&mut root, d::pages::choice::Act::Model { index: 1, account: None });
     assert!(text(&root).contains("Changing…"));
     assert_eq!(using_text(&root), "chosen");
@@ -395,7 +395,7 @@ fn a_program_line_uses_its_first_usable_sources_name() {
 
 #[test]
 fn the_model_disclosure_holds_its_rows_and_folds_away() {
-    let view = fixtures::page_view(&task_root());
+    let view = fixtures::page_view(&unrun_task_root().0);
     let nodes = chooser_nodes(&view);
     assert!(!nodes[0].states.as_slice().contains(&skein_ui::State::Expanded));
     for name in [b"chosen".as_slice(), b"second"] {
@@ -434,14 +434,10 @@ fn a_live_chat_without_message_keeps_the_line_and_chooser() {
 
 #[test]
 fn choice_feedback_is_in_the_menu_and_waits_stay_above() {
-    let (mut root, me_watch, watch, _, _) =
-        fixtures::root_at_full(Address::Chat { task: 9 }, &fixtures::limits(), b"Shop");
-    let template = task_root();
-    let me = d::pages::accounts::current_me(template.client()).unwrap().clone();
-    let mut task = template.pages().chat().unwrap().task(template.client()).unwrap().clone();
+    let (mut root, watch) = unrun_task_root();
+    let mut task = root.pages().chat().unwrap().task(root.client()).unwrap().clone();
     task.run_wait = Some(c::TaskRunWait::Credential);
-    delivered(&mut root, me_watch, c::Delivery::Me(Box::new(me)));
-    delivered(&mut root, watch.unwrap(), c::Delivery::Task(Box::new(task)));
+    delivered(&mut root, watch, c::Delivery::Task(Box::new(task)));
     let mut out = start_model_press(&mut root);
     let pending = fixtures::page_view(&root);
     assert!(fixtures::find(pending.tree(), Role::Disclosure, b"Model").is_some());
@@ -779,6 +775,47 @@ fn a_new_chats_picker_says_what_create_would_use() {
     assert_eq!(default.main.model.bytes(), b"claude-opus-5-5");
     assert!(root.pages().choice().requested.is_none());
 }
+pub(super) fn with_later_usable_account(two: bool) -> d::Domain {
+    let (mut root, _, watch) = picker_fixture(two, false, false);
+    if two {
+        let mut doc = d::pages::accounts::document(root.client()).unwrap().clone();
+        doc.accounts.get_mut(0).unwrap().sources.get_mut(0).unwrap().usable = false;
+        doc.accounts.get_mut(1).unwrap().facts = super::accounts::email_facts(Some(b"bob@example.com"));
+        delivered(&mut root, watch, c::Delivery::Accounts(Box::new(doc)));
+    }
+    root
+}
+
+#[test]
+fn the_default_row_is_pressed_under_the_usable_account() {
+    let root = with_later_usable_account(true);
+    let view = fixtures::browser_page_view(&root);
+    let nodes = chooser_nodes(&view);
+    let mut heading = None;
+    let mut rows = Vec::new();
+    for (at, node) in nodes.iter().enumerate() {
+        let end = at + usize::try_from(node.size).unwrap();
+        if node.styles.as_slice().contains(&crate::look::MODEL_FROM) {
+            heading = Some(fixtures::nodes_text(&nodes[at..end]));
+        }
+        if node.role == Role::Button && node.name.as_deref() == Some(b"Opus 5.5") {
+            let pressed = node.states.as_slice().contains(&skein_ui::State::Pressed);
+            let marked = (at..end).any(|i| {
+                nodes[i].styles.as_slice().contains(&crate::look::MODEL_TAG)
+                    && fixtures::nodes_text(&nodes[i..i + usize::try_from(nodes[i].size).unwrap()]).as_ref()
+                        == b"default"
+            });
+            rows.push((heading.clone().unwrap(), pressed, marked));
+        }
+    }
+    assert_eq!(
+        rows.iter()
+            .map(|(heading, pressed, marked)| (core::str::from_utf8(heading).unwrap(), *pressed, *marked))
+            .collect::<Vec<_>>(),
+        [("ClaudePersonal", false, false), ("Claudebob@example.com", true, true)]
+    );
+}
+
 #[test]
 fn a_heading_says_what_pays() {
     for (provider, kind, held, expected) in [
@@ -1052,6 +1089,60 @@ fn the_browsers_terminal_lists_speeds_for_slash_speed() {
         Some(d::Action::Pages(d::pages::Act::Choice(d::pages::choice::Act::Speed { index: Some(0) })))
     );
 }
+fn model_headings(view: &crate::View) -> Vec<String> {
+    let nodes = chooser_nodes(view);
+    nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| node.styles.as_slice().contains(&crate::look::MODEL_FROM))
+        .map(|(at, node)| {
+            let end = at.checked_add(usize::try_from(node.size).unwrap()).unwrap();
+            utf8(&fixtures::nodes_text(&nodes[at..end]))
+        })
+        .collect()
+}
+
+#[test]
+fn a_run_keeps_one_heading_across_both_model_menus() {
+    let (mut root, _) = fixtures::choice::chat_picker_fixture(true);
+    for (act, sonnet, all) in
+        [(d::pages::choice::Act::Back, false, Some("All models · 3")), (d::pages::choice::Act::All, true, None)]
+    {
+        edit(&mut root, act);
+        let view = fixtures::page_view(&root);
+        assert_eq!(model_headings(&view), ["ClaudePersonal"]);
+        for (name, shown) in [("Opus 5.5", true), ("Haiku 5.5", true), ("Sonnet 5.5", sonnet), ("GPT-6.1 Sol", false)] {
+            assert_eq!(fixtures::find(view.tree(), Role::Button, name.as_bytes()).is_some(), shown, "{name}");
+        }
+        assert!(fixtures::find(view.tree(), Role::Link, b"Connect a plan or key \xe2\x80\xba").is_none());
+        let tag = view.tree().nodes().iter().position(|node| node.name.as_deref() == Some(b"All models"));
+        assert_eq!(tag.map(|at| utf8(&fixtures::node_text(view.tree(), at))), all.map(String::from));
+    }
+}
+
+#[test]
+fn before_a_run_the_menu_keeps_every_heading() {
+    let (root, _) = fixtures::choice::chat_picker_fixture(false);
+    let view = fixtures::page_view(&root);
+    assert_eq!(
+        model_headings(&view),
+        ["ClaudePersonal", "ClaudeOther", "OpenAIyour ChatGPT plan", "geminiConnect a plan or key ›"]
+    );
+}
+
+#[test]
+fn the_browser_terminals_model_menu_stays_on_the_account() {
+    use d::pages::terminal;
+    let (mut root, _) = fixtures::choice::chat_picker_fixture(true);
+    for act in [terminal::Act::Enter, terminal::Act::Run { command: terminal::Command::Model }] {
+        fixtures::root_event(&mut root, d::Event::Act { action: d::Action::Pages(d::pages::Act::Terminal(act)) });
+    }
+    let view = super::terminal::view(&root, crate::words::Shell::Browser);
+    let items: Vec<_> = view.tree().nodes().iter().filter(|n| n.role == Role::MenuItem).collect();
+    let names: Vec<_> = items.iter().map(|n| utf8(n.name.as_deref().unwrap())).collect();
+    assert_eq!(names, ["Opus 5.5", "Haiku 5.5"]);
+}
+
 #[test]
 fn all_models_shows_where_the_picker_shows_fewer() {
     for hidden in [false, true] {
@@ -1235,7 +1326,7 @@ fn answer_model_press(root: &mut d::Domain, out: &mut skein_lib::Queue<d::Reques
 
 #[test]
 fn a_refusal_says_why_in_the_menu() {
-    let mut root = task_root();
+    let (mut root, _) = unrun_task_root();
     let mut out = start_model_press(&mut root);
     answer_model_press(&mut root, &mut out, c::Answer::Refused { refusal: c::Refusal::NotOffered, at: None });
     let view = fixtures::page_view(&root);
@@ -1299,6 +1390,11 @@ pub(crate) fn banner(usable: Option<bool>) -> (d::Domain, Token) {
 
 pub(crate) fn task_root() -> d::Domain {
     account_readiness(None)
+}
+
+fn unrun_task_root() -> (d::Domain, Token) {
+    let (root, _, watch, _) = line_fixture(None, List::with_capacity(0), Some(1), None, None, true);
+    (root, watch.unwrap())
 }
 
 pub(crate) fn account_readiness(ready: Option<c::PayerReadiness>) -> d::Domain {

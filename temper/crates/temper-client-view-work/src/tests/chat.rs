@@ -1746,7 +1746,11 @@ fn place_made(position: u64, at: u64, key: c::ProposalKey) -> c::DecodedActivity
     let mut line = super::documents::line(
         position,
         turn_wall(at),
-        c::Activity::Decided { revision: 1, proposal: Some(c::DecidedProposal { number: key.number, made: true }) },
+        c::Activity::Decided {
+            revision: 1,
+            proposal: Some(c::DecidedProposal { number: key.number, made: true }),
+            llm: None,
+        },
     );
     line.source.task = TASK;
     line
@@ -1790,20 +1794,28 @@ fn place_root(
     rows: &[c::DecodedActivityLine],
     pages: &[(c::ProposalKey, c::ReadValue)],
 ) -> temper_client_domain::Domain {
-    place_read_root(rows, pages, false)
+    place_read_root(rows, pages, false, None)
 }
 
 fn place_read_root(
     rows: &[c::DecodedActivityLine],
     pages: &[(c::ProposalKey, c::ReadValue)],
     gone: bool,
+    model: Option<c::MeModel>,
 ) -> temper_client_domain::Domain {
     use temper_client_domain::{Address, Event, Place, Request};
     let mut limits = fixtures::domain_limits();
     limits.client.domain.rows = PLACE_ROWS;
     limits.client.domain.turn_text = PLACE_TEXT;
     let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: fixtures::NOW, limits };
-    let (mut root, _, _) = fixtures::root_at(Address::Settings { project: fixtures::PROJECT }, &limits);
+    let (mut root, me_watch, _) = fixtures::root_at(Address::Settings { project: fixtures::PROJECT }, &limits);
+    let mut task = fixtures::task::document();
+    if let Some(model) = model {
+        task.project = fixtures::PROJECT;
+        let mut me = root.pages().me(root.client()).unwrap().clone();
+        me.projects.get_mut(0).unwrap().models = List::from_boxed(Box::new([model]));
+        fixtures::choice::delivered(&mut root, me_watch, c::Delivery::Me(Box::new(me)));
+    }
     let mut out = skein_lib::Queue::uncapped();
     temper_client_domain::step(
         &mut root,
@@ -1811,7 +1823,6 @@ fn place_read_root(
         Event::Went { place: Place::Address(Address::Chat { task: TASK }) },
         &mut out,
     );
-    let mut task = fixtures::task::document();
     task.chip.task = TASK;
     task.activity = match rows.last() {
         Some(row) => row.source.position,
@@ -2110,7 +2121,7 @@ fn a_making_line_draws_no_decision_row() {
         (Some(c::DecidedProposal { number: FIRST_CARD.number, made: false }), 1),
         (None, 1),
     ] {
-        let line = super::documents::line(1, Wall::EPOCH, c::Activity::Decided { revision: 1, proposal });
+        let line = super::documents::line(1, Wall::EPOCH, c::Activity::Decided { revision: 1, proposal, llm: None });
         let thread = timed_thread(&[(1, line)]);
         for projected in [true, false] {
             let browser = reading_tree(&thread, projected).0;
@@ -2120,6 +2131,41 @@ fn a_making_line_draws_no_decision_row() {
             }
         }
     }
+}
+
+#[test]
+fn a_chat_draws_the_committed_model_change_between_turns() {
+    const LINE: &[u8] = "Model changed to GPT-6.2 Sol · high, from the next turn.".as_bytes();
+    const BEFORE: &[u8] = b"Before the change";
+    const AFTER: &[u8] = b"After the change";
+    const MODEL: &str = "gpt-6.2-sol";
+    let choice = fixtures::chat_helpers::model_choice(MODEL, Some("high"));
+    let mut offered = fixtures::choice::offer_row(MODEL.as_bytes(), None);
+    offered.shown = Some(temper_fixtures::first_run::text(b"GPT-6.2 Sol"));
+    let root = place_read_root(
+        &[
+            place_turn(1, 1, BEFORE),
+            super::documents::line(
+                2,
+                Wall::EPOCH,
+                c::Activity::Decided { revision: 1, proposal: None, llm: Some(choice) },
+            ),
+            place_turn(3, 2, AFTER),
+        ],
+        &[],
+        false,
+        Some(offered),
+    );
+    let tree = place_tree(&root, &root.pages().chat().unwrap().thread, crate::words::Shell::Browser);
+    let at = place_text(&tree, LINE);
+    assert!(place_text(&tree, BEFORE) < at && at < place_text(&tree, AFTER));
+    let muted = styled(&tree, crate::look::META);
+    assert_eq!(tree.nodes()[muted].role, Role::Paragraph);
+    assert_eq!(fixtures::node_text(&tree, muted).as_ref(), LINE);
+    let text = fixtures::text(&tree);
+    assert_eq!(skein_lib::bytes::count(&text, LINE, u32::MAX), 1);
+    assert!(skein_lib::bytes::find(&text, b"Decision made").is_none());
+    assert_eq!(named_count(&tree, Role::Paragraph, b"You"), 0);
 }
 
 #[test]
@@ -2202,7 +2248,7 @@ fn a_row_stays_where_no_card_stands() {
     for (root, rows) in [
         (Box::new(place_root(&decision, &[])), decision.as_slice()),
         (Box::new(place_root(&made, &pages)), decision.as_slice()),
-        (Box::new(place_read_root(&made, &pages, true)), made.as_slice()),
+        (Box::new(place_read_root(&made, &pages, true, None)), made.as_slice()),
     ] {
         let mut thread = Thread::new(
             TASK,

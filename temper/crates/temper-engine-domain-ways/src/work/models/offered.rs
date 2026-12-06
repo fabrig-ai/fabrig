@@ -161,6 +161,10 @@ impl<'a> Offer<'a> {
         at(self.models, self.entry.model)
     }
 
+    pub(super) fn alternative(self, index: usize) -> Option<&'a Model> {
+        Some(at(self.models, *self.entry.alternatives.get(index)?))
+    }
+
     pub(super) fn model_named(self, name: &[u8]) -> Option<&'a Model> {
         let main = self.model();
         if main.name.as_ref() == name {

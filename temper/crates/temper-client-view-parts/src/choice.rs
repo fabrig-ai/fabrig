@@ -1,5 +1,6 @@
 //! Supplied next-run choices and account waits (client/pages/README.md and client/pages/accounts-words.md, 1).
 use crate::cards::CardWords as _;
+pub mod decision;
 pub mod picker;
 pub use crate::words::MODEL_SHOWN;
 pub(crate) use crate::words::shown;

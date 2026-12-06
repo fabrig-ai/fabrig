@@ -257,7 +257,7 @@ fn recurring_and_accepted_creation_revisions_are_checked_by_the_world_referee() 
     world.send(Event::Charters {
         newest: 2,
         charters: jig_tasks_world::charters(),
-        efforts: jig_tasks_world::efforts(),
+        catalogue: jig_tasks_world::catalogue(),
     });
     world.open_period(1, 1000);
     batch(&mut world, 9, 1, 10);
@@ -294,7 +294,7 @@ fn recurring_and_accepted_creation_revisions_are_checked_by_the_world_referee() 
     world.send(Event::Charters {
         newest: 3,
         charters: jig_tasks_world::charters(),
-        efforts: jig_tasks_world::efforts(),
+        catalogue: jig_tasks_world::catalogue(),
     });
     // The scripted parent applies the accepted action before deciding the proposal.
     let reply_to = world.to();

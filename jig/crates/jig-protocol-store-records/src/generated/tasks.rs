@@ -3586,6 +3586,145 @@ pub fn decided_proposal_to_domain(record: crate::tasks_v13::DecidedProposal) -> 
 }
 
 #[must_use]
+pub fn decided_model_to_record(value: &jig_domain_core_vocabulary::tasks::DecidedModel) -> crate::tasks_v13::DecidedModel {
+    let jig_domain_core_vocabulary::tasks::DecidedModel { model: field_000000, effort: field_000001, speed: field_000002 } = value;
+    crate::tasks_v13::DecidedModel {
+        model: field_000000.clone(),
+        effort: match field_000001 {
+            Some(item) => {
+                let converted = crate::codec::tasks::effort_name_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        speed: match field_000002 {
+            Some(item) => {
+                let converted = crate::codec::convert::speed_name_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+pub fn decided_model_to_domain(record: crate::tasks_v13::DecidedModel) -> Result<jig_domain_core_vocabulary::tasks::DecidedModel, crate::tasks_v13::Problem> {
+    let crate::tasks_v13::DecidedModel { model: field_000000, effort: field_000001, speed: field_000002 } = record;
+    Ok(jig_domain_core_vocabulary::tasks::DecidedModel {
+        model: field_000000,
+        effort: match field_000001 {
+            Some(item) => {
+                let converted = match crate::codec::tasks::effort_name_to_domain(item) { Ok(value) => value, Err(reason) => return Err(crate::tasks_v13::paths::DECIDED_MODEL_EFFORT.problem(reason)) };
+                Some(converted)
+            }
+            None => None,
+        },
+        speed: match field_000002 {
+            Some(item) => {
+                let converted = match crate::codec::convert::speed_name_to_domain(item) { Ok(value) => value, Err(reason) => return Err(crate::tasks_v13::paths::DECIDED_MODEL_SPEED.problem(reason)) };
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+pub fn decided_llm_later_to_record(value: &jig_domain_core_vocabulary::tasks::DecidedLlmLater) -> Result<crate::tasks_v13::DecidedLlmLater, crate::tasks_v13::Problem> {
+    let jig_domain_core_vocabulary::tasks::DecidedLlmLater { main: field_000000, subagents: field_000001 } = value;
+    Ok(crate::tasks_v13::DecidedLlmLater {
+        main: decided_model_to_record(field_000000),
+        subagents: {
+            let source = field_000001;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::DECIDED_LLM_LATER_SUBAGENTS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = decided_model_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+pub fn decided_llm_later_to_domain(record: crate::tasks_v13::DecidedLlmLater) -> Result<jig_domain_core_vocabulary::tasks::DecidedLlmLater, crate::tasks_v13::Problem> {
+    let crate::tasks_v13::DecidedLlmLater { main: field_000000, subagents: field_000001 } = record;
+    Ok(jig_domain_core_vocabulary::tasks::DecidedLlmLater {
+        main: decided_model_to_domain(field_000000)?,
+        subagents: {
+            let source = field_000001;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = decided_model_to_domain(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    })
+}
+
+pub fn decided_llm_to_record(value: &jig_domain_core_vocabulary::tasks::DecidedLlm) -> Result<crate::tasks_v13::DecidedLlm, crate::tasks_v13::Problem> {
+    let jig_domain_core_vocabulary::tasks::DecidedLlm { account: field_000000, main: field_000001, subagents: field_000002, later: field_000003 } = value;
+    Ok(crate::tasks_v13::DecidedLlm {
+        account: match field_000000 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        main: decided_model_to_record(field_000001),
+        subagents: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::DECIDED_LLM_SUBAGENTS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = decided_model_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        later: match field_000003 {
+            Some(item) => {
+                let converted = decided_llm_later_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+pub fn decided_llm_to_domain(record: crate::tasks_v13::DecidedLlm) -> Result<jig_domain_core_vocabulary::tasks::DecidedLlm, crate::tasks_v13::Problem> {
+    let crate::tasks_v13::DecidedLlm { account: field_000000, main: field_000001, subagents: field_000002, later: field_000003 } = record;
+    Ok(jig_domain_core_vocabulary::tasks::DecidedLlm {
+        account: match field_000000 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        main: decided_model_to_domain(field_000001)?,
+        subagents: {
+            let source = field_000002;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = decided_model_to_domain(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        later: match field_000003 {
+            Some(item) => {
+                let converted = decided_llm_later_to_domain(item)?;
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+#[must_use]
 pub fn session_end_to_record(value: &jig_domain_core_vocabulary::tasks::SessionEnd) -> crate::tasks_v13::SessionEnd {
     match value {
         jig_domain_core_vocabulary::tasks::SessionEnd::Quiet => crate::tasks_v13::SessionEnd::Quiet,
@@ -3673,11 +3812,18 @@ pub fn line_to_record(value: &jig_domain_core_vocabulary::tasks::Line, context: 
                 None => None,
             }
         }),
-        jig_domain_core_vocabulary::tasks::Line::Decided { revision: field_000000, proposal: field_000001 } => crate::tasks_v13::Line::Decided(crate::tasks_v13::DecidedLine {
+        jig_domain_core_vocabulary::tasks::Line::Decided { revision: field_000000, proposal: field_000001, llm: field_000002 } => crate::tasks_v13::Line::Decided(crate::tasks_v13::DecidedLine {
             revision: *field_000000,
             proposal: match field_000001 {
                 Some(item) => {
                     let converted = decided_proposal_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            },
+            llm: match field_000002 {
+                Some(item) => {
+                    let converted = decided_llm_to_record(item)?;
                     Some(converted)
                 }
                 None => None,
@@ -3807,12 +3953,19 @@ pub fn line_to_domain(record: crate::tasks_v13::Line, context: &mut crate::codec
             }
         },
         crate::tasks_v13::Line::Decided(held) => {
-            let crate::tasks_v13::DecidedLine { revision: field_000000, proposal: field_000001 } = held;
+            let crate::tasks_v13::DecidedLine { revision: field_000000, proposal: field_000001, llm: field_000002 } = held;
             jig_domain_core_vocabulary::tasks::Line::Decided {
                 revision: field_000000,
                 proposal: match field_000001 {
                     Some(item) => {
                         let converted = decided_proposal_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                },
+                llm: match field_000002 {
+                    Some(item) => {
+                        let converted = Box::new(decided_llm_to_domain(item)?);
                         Some(converted)
                     }
                     None => None,

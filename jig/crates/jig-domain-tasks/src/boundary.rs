@@ -1117,7 +1117,7 @@ pub enum Event {
     Charters {
         newest: u32,
         charters: Box<[crate::CharterModels]>,
-        efforts: Box<[crate::EffortLevels]>,
+        catalogue: Box<[crate::CatalogueModel]>,
     },
     /// One project's party operations, admitted in order and made whole.
     Compound {

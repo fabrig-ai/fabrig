@@ -58,6 +58,27 @@ fn disabled(node: &Node) -> bool {
 }
 
 #[test]
+fn the_closed_line_names_an_account_only_with_multiple_accounts() {
+    for (two, line) in [(false, "Claude Opus 5.5 · high"), (true, "Claude Opus 5.5 · high · bob@example.com")] {
+        let root = super::choice::with_later_usable_account(two);
+        let view = f::browser_page_view(&root);
+        assert_eq!(named(view.tree(), Role::Disclosure, b"Model").description.as_deref(), Some(line.as_bytes()));
+    }
+}
+
+#[test]
+fn the_closed_line_names_the_picked_account() {
+    const PERSONAL: u32 = 1; // The picker's first offered account.
+    let mut root = super::choice::with_later_usable_account(true);
+    input(&mut root, pages::Act::Choice(pages::choice::Act::Model { index: 0, account: Some(PERSONAL) }));
+    let view = f::browser_page_view(&root);
+    assert_eq!(
+        named(view.tree(), Role::Disclosure, b"Model").description.as_deref(),
+        Some("Claude Opus 5.5 · high · Personal".as_bytes())
+    );
+}
+
+#[test]
 fn session_parts_follow_the_requested_order_in_both_shells() {
     let root = root();
     for view in [f::page_view(&root), f::browser_page_view(&root)] {

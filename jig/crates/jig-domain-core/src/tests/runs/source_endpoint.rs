@@ -565,8 +565,8 @@ fn chosen_policy_reads_the_prepared_model_after_a_return() {
     core.settings.current_mut().test_charter_mut(CHARTER).policy.alternatives = Box::new([own.clone()]);
     let settings = core.settings.configured();
     let charter = charters::one_models(core.charter(CHARTER).unwrap(), HELD, settings);
-    let efforts = charters::efforts(settings);
-    send_task(&mut core, &limits, tasks::Event::Charters { newest: HELD, charters: Box::new([charter]), efforts });
+    let catalogue = charters::catalogue(settings);
+    send_task(&mut core, &limits, tasks::Event::Charters { newest: HELD, charters: Box::new([charter]), catalogue });
     let mut row = new_row(&core, WITH_SET, tasks::Funder::Period { project: 1, period: 1 }, None);
     row.llm = Some(tasks::LlmChoice {
         main: tasks::ModelEffort { model: OWN, effort: Some(OWN_ONLY_EFFORT), speed: None },
@@ -588,8 +588,12 @@ fn chosen_policy_reads_the_prepared_model_after_a_return() {
     core.settings.configured_mut().models = Box::new([original_main, Model::hole(), stock]);
     let settings = core.settings.configured();
     let charter = charters::one_models(core.charter(CHARTER).unwrap(), HELD, settings);
-    let efforts = charters::efforts(settings);
-    send_task(&mut core, &limits, tasks::Event::Charters { newest: HELD + 1, charters: Box::new([charter]), efforts });
+    let catalogue = charters::catalogue(settings);
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Charters { newest: HELD + 1, charters: Box::new([charter]), catalogue },
+    );
     send_task(
         &mut core,
         &limits,

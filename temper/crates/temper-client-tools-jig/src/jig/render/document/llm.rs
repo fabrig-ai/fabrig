@@ -25,14 +25,7 @@ pub(super) fn encode_task(value: &c::Task, out: &mut Encoder, cut: &mut Cut) {
             out.object_start();
             out.key(b"account");
             number(choice.account, out);
-            out.key(b"main");
-            model(&choice.main, out, cut);
-            out.key(b"subagents");
-            out.array_start();
-            for entry in &choice.subagents {
-                model(entry, out, cut);
-            }
-            out.array_end();
+            models(&choice.main, &choice.subagents, out, cut);
             out.object_end();
         }
     }
@@ -41,6 +34,34 @@ pub(super) fn encode_task(value: &c::Task, out: &mut Encoder, cut: &mut Cut) {
     out.key(b"run_wait");
     encode_run_wait(value.run_wait, out);
 }
+pub(super) fn encode_decision_choice(choice: &c::LlmChoice, out: &mut Encoder, cut: &mut Cut) {
+    out.object_start();
+    out.key(b"account");
+    number(choice.account, out);
+    models(&choice.main, &choice.subagents, out, cut);
+    out.key(b"later");
+    match &choice.later {
+        Some(later) => {
+            out.object_start();
+            models(&later.main, &later.subagents, out, cut);
+            out.object_end();
+        }
+        None => out.null(),
+    }
+    out.object_end();
+}
+
+fn models(main: &c::ModelEffort, subagents: &skein_lib::List<c::ModelEffort>, out: &mut Encoder, cut: &mut Cut) {
+    out.key(b"main");
+    model(main, out, cut);
+    out.key(b"subagents");
+    out.array_start();
+    for entry in subagents {
+        model(entry, out, cut);
+    }
+    out.array_end();
+}
+
 pub(super) fn encode_run_wait(value: Option<c::TaskRunWait>, out: &mut Encoder) {
     match value {
         None => out.null(),

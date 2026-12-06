@@ -212,18 +212,19 @@ pub(crate) fn history(
     save_history(
         domain,
         History { task: number, revision: 0, by, change, reason: reason.into(), proposal: None, at, amendment: None },
+        None,
         out,
     );
 }
 
-fn save_history(domain: &mut Domain, mut row: History, out: &mut Queue<Request>) {
+fn save_history(domain: &mut Domain, mut row: History, llm: Option<Box<crate::DecidedLlm>>, out: &mut Queue<Request>) {
     let task = task_mut(domain, row.task).expect("history task live");
     task.record.revision = task.record.revision.checked_add(1).expect("revision preflighted");
     row.revision = task.record.revision;
     crate::activity::append(
         &mut task.record,
         row.at,
-        crate::Line::Decided { revision: row.revision, proposal: None },
+        crate::Line::Decided { revision: row.revision, proposal: None, llm },
         out,
     );
     out.push(Request::Save { record: Stored::History(row) });
@@ -613,14 +614,12 @@ fn check_amend_fields(
         return Err(Refusal::State);
     }
     let attempt = if stop_run { crate::run::run_attempt(&old.phase) } else { None };
-    let llm_changed = old.flags.ended_by == crate::EndedBy::Requester
-        && crate::run::run_attempt(&old.phase).is_some()
-        && effort_names.is_some();
+    let llm_changed = old.flags.conversation && crate::run::run_attempt(&old.phase).is_some() && effort_names.is_some();
     let name_only = amendment.name.is_some()
         && amendment.spec_fields_omitted()
         && amendment.tracked.is_none()
         && amendment.release.is_none();
-    let llm_only = old.flags.ended_by == crate::EndedBy::Requester
+    let llm_only = old.flags.conversation
         && amendment.llm.is_some()
         && amendment.tracked.is_none()
         && amendment.addressed.is_none()
@@ -816,6 +815,7 @@ pub(crate) fn apply_amend(
         crate::session::end(&mut task.record, env.wall, crate::SessionEnd::Rules, out);
         task.record.agent_mut().expect("instructions admitted for an agent").instructions = Some(instructions);
     }
+    let replaced_choice = effort_names.is_some();
     if let Some(llm) = amendment.llm {
         let agent = task.record.agent_mut().expect("LLM choice admitted for an agent");
         if crate::llm::replaces_account(agent.kept_account, &llm) {
@@ -869,7 +869,9 @@ pub(crate) fn apply_amend(
     if was_queued && !queued {
         crate::holds::leave(domain, number);
     }
-    let after = settings(record(domain, number).expect("amendment task live"));
+    let row = record(domain, number).expect("amendment task live");
+    let after = settings(row);
+    let llm = if replaced_choice { Some(crate::llm::decided_choice(domain, row)) } else { None };
     save_history(
         domain,
         History {
@@ -882,6 +884,7 @@ pub(crate) fn apply_amend(
             at: env.wall,
             amendment: Some(Box::new(AmendmentHistory { before, after })),
         },
+        llm,
         out,
     );
     crate::closing::prune_stubs(domain, env, out);

@@ -23,20 +23,42 @@ fn compaction_world(
 }
 
 #[test]
-fn each_compactions_window_turn_names_the_charters_llm() {
+fn each_turn_names_the_charters_llm_after_a_compaction_or_a_kept_model_change() {
     struct Case {
         name: &'static str,
         world: Scripted,
+        summarizes: bool,
         expected: Window,
     }
     let rows = [
-        Case { name: "threshold", world: threshold_compaction(), expected: expected_window(b"model") },
-        Case { name: "model change", world: model_change_compaction(), expected: expected_window(NEXT_MODEL) },
+        Case {
+            name: "threshold",
+            world: threshold_compaction(),
+            summarizes: true,
+            expected: expected_window(b"model"),
+        },
+        Case {
+            name: "model change",
+            world: model_change(MODEL_WINDOW),
+            summarizes: false,
+            expected: Window {
+                kind: record::Kind::Ordinary,
+                endpoint: Some(ENDPOINT),
+                dialect: DIALECT,
+                model: NEXT_MODEL.into(),
+            },
+        },
     ];
     for row in rows {
         let mut world = row.world;
+        assert_eq!(
+            matches!(world.prompts.last().expect("request").purpose, llm::Purpose::Compaction { .. }),
+            row.summarizes,
+            "{}",
+            row.name,
+        );
         summarise(&mut world);
-        assert_eq!(window(world.turns.last().expect("window turn")), row.expected, "{}", row.name);
+        assert_eq!(window(world.turns.last().expect("turn")), row.expected, "{}", row.name);
         world.close();
     }
 }
@@ -60,8 +82,9 @@ fn threshold_compaction() -> Scripted {
     threshold
 }
 
-fn model_change_compaction() -> Scripted {
-    let saved = same_window();
+fn model_change(window: u32) -> Scripted {
+    let mut saved = same_window();
+    saved.turns.last_mut().expect("saved turn").usage.input_tokens = Some(2_000);
     compaction_world(
         Some(saved),
         Some(record::Llm {
@@ -72,8 +95,8 @@ fn model_change_compaction() -> Scripted {
             output: 128,
             prices: recorded::PRICES,
         }),
-        MODEL_WINDOW,
-        b"another-model",
+        window,
+        NEXT_MODEL,
     )
 }
 
@@ -291,8 +314,10 @@ fn a_resume_after_a_carry_over_does_not_compact_again() {
 
 #[test]
 fn a_same_window_with_another_model_compacts_on_its_own_model() {
-    let mut world = model_change_compaction();
-    assert_eq!(world.prompts.first().expect("old model compaction").model.as_ref(), b"model");
+    let mut world = model_change(2_000);
+    let prompt = world.prompts.first().expect("old model compaction");
+    assert!(matches!(prompt.purpose, llm::Purpose::Compaction { .. }));
+    assert_eq!(prompt.model.as_ref(), b"model");
     summarise(&mut world);
     assert_eq!(window(world.turns.first().expect("new model window")), expected_window(NEXT_MODEL));
     world.close();

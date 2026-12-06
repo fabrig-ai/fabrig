@@ -69,6 +69,20 @@ fn a_resume_names_the_window_s_session() {
 }
 
 #[test]
+fn a_resume_uses_the_new_model_and_the_saved_program_session() {
+    let mut backend = launchable();
+    let id = backend.startup.session();
+    let mut request = history(&backend);
+    let FromDomain::Complete { prompt, .. } = &mut request else { panic!("complete") };
+    prompt.model = b"new-model".as_slice().into();
+    fixtures::retain_request(request, &mut backend);
+    let spawn = backend.launch_spec().expect("resume spawn");
+    let value = |flag: &[u8]| spawn.args.iter().skip_while(|word| word.as_ref() != flag).nth(1).map(AsRef::as_ref);
+    assert_eq!(value(b"--resume"), Some(id.as_slice()));
+    assert_eq!(value(b"--model"), Some(b"new-model".as_slice()));
+}
+
+#[test]
 fn the_tail_goes_as_one_user_message() {
     let mut backend = launchable();
     backend.launch_spec().expect("resume spawn");

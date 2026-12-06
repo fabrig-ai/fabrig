@@ -191,7 +191,7 @@ enum WorkBudget { amount: WorkBudgetAmount, as_allowed: WorkBudgetAllowed }
 record WorkDeadlineSpan { span: duration = 0 }
 record WorkDeadlineAt { at: u64 = 0 }
 enum WorkDeadline { named, span: WorkDeadlineSpan, at: WorkDeadlineAt, none }
-record WorkLlm { model: option text 4096 = none effort: option text 32 = none speed: option text 32 = none }
+record WorkLlm { model: option text 4096 = none effort: option text 32 = none speed: option text 32 = none account: option u32 = none }
 enum WorkFreshness { exact, clean }
 record WorkApproval { role: u32 = 0 people: u32 = 0 freshness: WorkFreshness = clean }
 record WorkFrom { branch: bytes 1024 at: option bytes 64 }

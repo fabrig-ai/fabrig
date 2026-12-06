@@ -143,12 +143,7 @@ pub fn closed_choice<'a>(
     });
     // Ready has no choice context; it previews the same chat template.
     choice.or(match (me, root.pages().project()) {
-        (Some(me), Some(project)) => match jig_client::shapes::template(me, project, jig_client::shapes::CHAT) {
-            Some(template) => {
-                template.llm.as_ref().or(jig_client::shapes::resolved_default(me, project, jig_client::shapes::CHAT))
-            }
-            None => None,
-        },
+        (Some(me), Some(project)) => choice::template_preview(me, project, jig_client::shapes::CHAT),
         (Some(_), None) | (None, _) => None,
     })
 }
@@ -182,16 +177,34 @@ pub fn closed_line(root: &Domain, task: Option<&c::Task>, w: &Words) -> Box<[u8]
         Some(model) => model.effort.as_ref(),
         None => None,
     });
-    let line = shown_line(root, selected, choice.main.model.bytes(), effort, w);
+    let mut line = shown_line(root, selected, choice.main.model.bytes(), effort, w);
     let speed = current_speed(Some(choice), selected);
-    if speed == choice::STANDARD {
-        return line;
+    if speed != choice::STANDARD {
+        line = crate::accounts::words::join(&[&line, " · ".as_bytes(), &shown(speed, w)]);
     }
-    crate::accounts::words::join(&[&line, " · ".as_bytes(), &shown(speed, w)])
+    let kept = match task {
+        Some(task) => task.kept_account,
+        None => None,
+    };
+    if let Some(model) = selected
+        && let Some(models) = models
+        && multiple_accounts(models, model.provider)
+        && let Some(number) = choice
+            .account
+            .or(kept)
+            .or(choice::default_account(model, temper_client_domain::pages::accounts::document(root.client())))
+        && let Some(row) = account_row(root, number)
+    {
+        let who = account_who(row, w);
+        if !who.is_empty() {
+            line = crate::accounts::words::join(&[&line, " · ".as_bytes(), &who]);
+        }
+    }
+    line
 }
 /// The current speed: the choice's, else the model's default in the offer, else standard
 /// (temper/docs/design/client/pages/chat/composer.md, 1, "Speed").
-fn current_speed<'a>(chosen: Option<&'a c::LlmChoice>, model: Option<&'a c::MeModel>) -> &'a [u8] {
+pub(super) fn current_speed<'a>(chosen: Option<&'a c::LlmChoice>, model: Option<&'a c::MeModel>) -> &'a [u8] {
     if let Some(chosen) = chosen
         && let Some(speed) = &chosen.main.speed
     {
@@ -224,12 +237,22 @@ fn shown_line(
     effort: Option<&c::Text>,
     w: &Words,
 ) -> Box<[u8]> {
+    shown_choice(Some(root), offered, model, effort, w)
+}
+
+pub(super) fn shown_choice(
+    root: Option<&Domain>,
+    offered: Option<&c::MeModel>,
+    model: &[u8],
+    effort: Option<&c::Text>,
+    w: &Words,
+) -> Box<[u8]> {
     let mut name = match offered {
         Some(model) => model_shown(model, w),
         None => shown(&w.model_name(model), w),
     };
     let mut playground = false;
-    if let Some(model) = offered {
+    if let (Some(model), Some(root)) = (offered, root) {
         playground = model.provider.is_some() && model.provider == root.forge().playground_provider();
         if let Some(me) = temper_client_domain::pages::accounts::current_me(root.client()) {
             for provider in &me.providers {
@@ -299,9 +322,14 @@ fn menu(b: &mut Builder, root: &Domain, task: Option<&c::Task>, w: &Words, bindi
     speeds_at(b, root, w, bindings);
     let Some(me) = temper_client_domain::pages::accounts::current_me(root.client()) else { return };
     let Some(models) = choice::offer(me, draft.project().expect("picker has project")) else { return };
+    let mut count = 0_u64;
     let mut fewer = false;
-    for model in models {
-        fewer |= !model.picker;
+    for (model, index) in models.iter().zip(0_u32..) {
+        let account = draft.model_account().or(model.accounts.get(0).copied());
+        if draft.allows_model(me, index, account) {
+            count = count.saturating_add(1);
+            fewer |= !model.picker;
+        }
     }
     if fewer {
         b.open(Role::Button);
@@ -314,7 +342,7 @@ fn menu(b: &mut Builder, root: &Domain, task: Option<&c::Task>, w: &Words, bindi
         }
         b.open(Role::Slot);
         b.style(look::MODEL_TAG);
-        b.text(Run::Plain, skein_lib::Decimal::of(u64::from(models.len())).as_bytes());
+        b.text(Run::Plain, skein_lib::Decimal::of(count).as_bytes());
         b.close();
         b.close();
     }
@@ -396,11 +424,14 @@ fn payer(
             && clause == pays(root, *other, provider, w)
             && let Some(row) = account_row(root, account)
         {
-            clause = shown(crate::accounts::words::who(row.email(), row.display.bytes()), w);
+            clause = account_who(row, w);
             break;
         }
     }
     clause
+}
+fn account_who(row: &c::AccountLine, w: &Words) -> Box<[u8]> {
+    shown(crate::accounts::words::who(row.email(), row.display.bytes()), w)
 }
 fn heading(
     b: &mut Builder,
@@ -439,7 +470,7 @@ fn groups(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, al
     let Some(me) = temper_client_domain::pages::accounts::current_me(root.client()) else { return };
     let draft = root.pages().choice();
     let Some(models) = choice::offer(me, draft.project().expect("picker has project")) else { return };
-    for group in &model_groups(models) {
+    for group in &model_groups(draft, me, models) {
         let accounts = group_accounts(models, group.0);
         heading(b, root, group.0, group.1, &accounts, w);
         rows(b, root, *group, accounts.len() > 1, all, w, bindings);
@@ -448,7 +479,11 @@ fn groups(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, al
 }
 fn provider_lines(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, terminal: bool) {
     let Some(me) = temper_client_domain::pages::accounts::current_me(root.client()) else { return };
-    let Some(project) = root.pages().choice().project() else { return };
+    let draft = root.pages().choice();
+    if draft.models_limited() {
+        return;
+    }
+    let Some(project) = draft.project() else { return };
     let Some(models) = choice::offer(me, project) else { return };
     let ways = temper_client_domain::pages::accounts::ways(
         &me.providers,
@@ -486,12 +521,13 @@ fn rows(
     let Some(models) = choice::offer(me, draft.project().expect("picker has project")) else { return };
     b.open(Role::List);
     for (model, index) in models.iter().zip(0u32..) {
-        let fits = match group.1 {
-            Some(account) => model.accounts.as_slice().contains(&account),
-            None => model.accounts.is_empty(),
-        };
-        if model.provider == group.0 && fits && (all || model.picker) && (!all || draft.finds(model)) {
-            row(b, root, model, index, if multi { group.1 } else { None }, group.1, w, bindings, all);
+        if model.provider == group.0
+            && (all || model.picker)
+            && (!all || draft.finds(model))
+            && draft.allows_model(me, index, group.1)
+        {
+            let preference = model_preference(draft, group.1, multi);
+            row(b, root, model, index, preference, group.1, w, bindings, all);
         }
     }
     b.close();
@@ -510,10 +546,7 @@ fn row(
 ) {
     let Some(me) = temper_client_domain::pages::accounts::current_me(root.client()) else { return };
     let draft = root.pages().choice();
-    let chosen = match draft.chosen(me) {
-        Some(choice) => choice.account.or(model.accounts.get(0).copied()),
-        None => None,
-    };
+    let accounts = temper_client_domain::pages::accounts::document(root.client());
     b.open(Role::Item);
     b.open(Role::Button);
     b.name(&model_shown(model, w));
@@ -521,13 +554,13 @@ fn row(
     if draft.pending.is_some() {
         b.state(State::Disabled);
     }
-    if draft.selected(me) == Some(index) && chosen == account {
+    if draft.selected(me) == Some(index) && row_account(draft, me, model, accounts) == account {
         b.state(State::Pressed);
     }
     if w.shell == crate::words::Shell::Terminal {
         b.text(Run::Plain, &model_shown(model, w));
     }
-    if draft.default_row(me) == Some(index) && account == model.accounts.get(0).copied() {
+    if draft.is_default_row(me, index, account, accounts) {
         b.open(Role::Slot);
         b.style(look::MODEL_TAG);
         if w.shell == crate::words::Shell::Terminal {
@@ -628,23 +661,38 @@ fn speeds_at(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings)
     b.close();
 }
 
+fn row_account(draft: &choice::Draft, me: &c::Me, model: &c::MeModel, accounts: Option<&c::Accounts>) -> Option<u32> {
+    draft.model_account().or(match draft.chosen(me) {
+        Some(choice) => choice.account.or(choice::default_account(model, accounts)),
+        None => None,
+    })
+}
+
+fn model_preference(draft: &choice::Draft, heading: Option<u32>, multi: bool) -> Option<u32> {
+    if multi || draft.model_account().is_some() { heading } else { None }
+}
+
 // Account groups follow their first appearance in the offer (client/pages/README.md, The work's account and model).
-fn model_groups(models: &skein_lib::List<c::MeModel>) -> skein_lib::List<(Option<u32>, Option<u32>)> {
+fn model_groups(
+    draft: &choice::Draft,
+    me: &c::Me,
+    models: &skein_lib::List<c::MeModel>,
+) -> skein_lib::List<(Option<u32>, Option<u32>)> {
     let mut capacity = models.len();
     for model in models {
         capacity = capacity.checked_add(model.accounts.len()).expect("wire offer fits");
     }
     let mut groups = skein_lib::List::with_capacity(capacity);
-    for model in models {
+    for (model, index) in models.iter().zip(0_u32..) {
         if model.accounts.is_empty() {
             let group = (model.provider, None);
-            if !groups.as_slice().contains(&group) {
+            if !groups.as_slice().contains(&group) && draft.allows_model(me, index, None) {
                 groups.push(group).expect("offer groups bounded");
             }
         } else {
             for account in &model.accounts {
                 let group = (model.provider, Some(*account));
-                if !groups.as_slice().contains(&group) {
+                if !groups.as_slice().contains(&group) && draft.allows_model(me, index, Some(*account)) {
                     groups.push(group).expect("offer groups bounded");
                 }
             }
@@ -652,7 +700,21 @@ fn model_groups(models: &skein_lib::List<c::MeModel>) -> skein_lib::List<(Option
     }
     groups
 }
-fn group_accounts(models: &skein_lib::List<c::MeModel>, provider: Option<u32>) -> skein_lib::List<u32> {
+fn multiple_accounts(models: &skein_lib::List<c::MeModel>, provider: Option<u32>) -> bool {
+    let mut first = None;
+    for model in models {
+        if model.provider == provider {
+            for account in &model.accounts {
+                if first.is_some() && first != Some(*account) {
+                    return true;
+                }
+                first = Some(*account);
+            }
+        }
+    }
+    false
+}
+pub(super) fn group_accounts(models: &skein_lib::List<c::MeModel>, provider: Option<u32>) -> skein_lib::List<u32> {
     let mut capacity = 0_u32;
     for model in models {
         capacity = capacity.checked_add(model.accounts.len()).expect("wire offer fits");
@@ -680,25 +742,18 @@ pub(crate) fn model_choices(root: &Domain, w: &Words) -> Box<[crate::shared::Cho
         capacity = capacity.checked_add(model.accounts.len()).expect("wire offer fits");
     }
     let mut choices = skein_lib::List::with_capacity(capacity);
-    for group in &model_groups(models) {
+    let doc = temper_client_domain::pages::accounts::document(root.client());
+    for group in &model_groups(draft, me, models) {
         let accounts = group_accounts(models, group.0);
         for (model, index) in models.iter().zip(0_u32..) {
-            let fits = match group.1 {
-                Some(account) => model.accounts.as_slice().contains(&account),
-                None => model.accounts.is_empty(),
-            };
-            if model.provider != group.0 || !fits || !model.picker {
+            if model.provider != group.0 || !model.picker || !draft.allows_model(me, index, group.1) {
                 continue;
             }
-            let chosen = match draft.chosen(me) {
-                Some(choice) => choice.account.or(model.accounts.get(0).copied()),
-                None => None,
-            };
             let mut description = match group.1 {
                 Some(account) => payer(root, account, provider(root, model.provider), &accounts, w),
                 None => Box::default(),
             };
-            if draft.default_row(me) == Some(index) && group.1 == model.accounts.get(0).copied() {
+            if draft.is_default_row(me, index, group.1, doc) {
                 description = if description.is_empty() {
                     w.say(W::ModelDefault, &[])
                 } else {
@@ -709,8 +764,8 @@ pub(crate) fn model_choices(root: &Domain, w: &Words) -> Box<[crate::shared::Cho
                 .push(crate::shared::Choice {
                     name: model_shown(model, w),
                     words: description,
-                    selected: draft.selected(me) == Some(index) && chosen == group.1,
-                    act: Act::Choice(C::Model { index, account: if accounts.len() > 1 { group.1 } else { None } }),
+                    selected: draft.selected(me) == Some(index) && row_account(draft, me, model, doc) == group.1,
+                    act: Act::Choice(C::Model { index, account: model_preference(draft, group.1, accounts.len() > 1) }),
                 })
                 .expect("choices fit offered account rows");
         }

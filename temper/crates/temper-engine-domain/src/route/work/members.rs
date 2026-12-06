@@ -10,6 +10,7 @@ pub(in crate::route) fn inputs(domain: &Domain) -> Inputs<'_> {
         forge: &domain.forge,
         settings: &domain.work_settings,
         models: &domain.models,
+        model_offer: &[],
         connector: domain.config.forge_connector,
     }
 }

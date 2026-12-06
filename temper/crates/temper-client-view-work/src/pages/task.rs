@@ -1106,7 +1106,8 @@ pub(crate) fn owner_activity(b: &mut Builder, event: &c::Activity, words: &Words
                 b.text(Run::Plain, &line);
             }
         }
-        c::Activity::Decided { .. } => words.text(b, Word::DecisionMade, &[]),
+        c::Activity::Decided { llm: Some(choice), .. } => model_decision(b, choice, words, None),
+        c::Activity::Decided { llm: None, .. } => words.text(b, Word::DecisionMade, &[]),
         c::Activity::Turn { .. } => words.text(b, Word::UnreadTurn, &[]),
         c::Activity::NowWritten { line, .. } => {
             let headline = temper_client_domain::pages::calls::first_line(line.bytes());
@@ -1143,6 +1144,23 @@ pub(crate) fn owner_activity(b: &mut Builder, event: &c::Activity, words: &Words
         }
         c::Activity::Milestone { position } => words.text(b, Word::Milestone, &[Hole::Number(*position)]),
     }
+}
+
+pub(crate) fn model_decision(
+    b: &mut Builder,
+    choice: &c::LlmChoice,
+    words: &Words,
+    model_context: Option<(&Domain, u32)>,
+) {
+    let (root, project) = match model_context {
+        Some((root, project)) => (Some(root), Some(project)),
+        None => (None, None),
+    };
+    let line = crate::choice::decision::line(root, project, choice, words);
+    b.open(Role::Paragraph);
+    b.style(look::META);
+    b.text(Run::Plain, &line);
+    b.close();
 }
 
 fn run_ended(

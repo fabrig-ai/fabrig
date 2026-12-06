@@ -338,6 +338,29 @@ fn task_model(value: d::task_tree::TaskModel, models: &[Model]) -> Result<w::Mod
     })
 }
 
+/// A decision already carries its own model and effort names, even if they left the catalogue.
+pub(super) fn decided_choice(value: Option<&t::DecidedLlm>) -> Option<w::LlmChoice> {
+    let value = value?;
+    let first = decided_group(&value.main, &value.subagents);
+    let later = match &value.later {
+        Some(later) => Some(decided_group(&later.main, &later.subagents)),
+        None => None,
+    };
+    Some(w::LlmChoice { account: value.account, main: first.main, subagents: first.subagents, later })
+}
+
+fn decided_group(main: &t::DecidedModel, selections: &[t::DecidedModel]) -> w::LlmLater {
+    let mut subagents = List::with_capacity(u32::try_from(selections.len()).expect("bounded sub-agents"));
+    for selection in selections {
+        subagents.push(decided_model(selection)).expect("one per selection");
+    }
+    w::LlmLater { main: decided_model(main), subagents }
+}
+
+fn decided_model(value: &t::DecidedModel) -> w::ModelEffort {
+    w::ModelEffort { model: value.model.clone(), effort: name_bytes(value.effort), speed: name_bytes(value.speed) }
+}
+
 /// A positional preview or proposed choice by its names in the current catalogue.
 pub fn choice(value: Option<&t::LlmChoice>, models: &[Model]) -> Result<Option<w::LlmChoice>, w::Problem> {
     let Some(value) = value else {

@@ -1773,6 +1773,7 @@ pub enum Word {
     ModelSubscription,
     ModelChanging,
     ModelNextTurn,
+    ModelChanged,
     ModelsAccounts,
     FindModel,
     ModelsBack,
@@ -2773,7 +2774,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3381;
+const PHRASES: u32 = 3382;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2813,10 +2814,10 @@ const PHRASES: u32 = 3381;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6294;
+const SEGMENTS: u32 = 6297;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 78760;
-const ALL: [Word; 2579] = [
+const ENGLISH_BYTES: u32 = 78798;
+const ALL: [Word; 2580] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4509,6 +4510,7 @@ const ALL: [Word; 2579] = [
     Word::ModelSubscription,
     Word::ModelChanging,
     Word::ModelNextTurn,
+    Word::ModelChanged,
     Word::ModelsAccounts,
     Word::FindModel,
     Word::ModelsBack,
@@ -7179,6 +7181,7 @@ impl Word {
             Self::ModelSubscription => 3960,
             Self::ModelChanging => 3959,
             Self::ModelNextTurn => 3958,
+            Self::ModelChanged => 12050,
             Self::ModelsAccounts => 3957,
             Self::FindModel => 3956,
             Self::ModelsBack => 3955,
@@ -8437,6 +8440,10 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
         return names.checked_add(12).ok_or(Invalid::Overflow);
     }
     let model_name = joined.min(MODEL_SHOWN);
+    if word == Word::ModelChanged && kind == HoleKind::Name {
+        // Four shown names, the Claude prefix and three UTF-8 separators.
+        return model_name.checked_mul(4).ok_or(Invalid::Overflow)?.checked_add(19).ok_or(Invalid::Overflow);
+    }
     if word == Word::ModelEffort {
         // The closed line prefixes an Anthropic shown name with "Claude ".
         return model_name.checked_add(7).ok_or(Invalid::Overflow);
@@ -10397,6 +10404,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::FindModel => (&[b"Find a model"], &[]),
         Word::ModelsAccounts => (&[b"Choose what the list shows, in Deployment"], &[]),
         Word::ModelNextTurn => (&[b"A change applies from the next turn."], &[]),
+        Word::ModelChanged => (&[b"Model changed to ", b", from the next turn."], &[Name]),
         Word::ModelChanging => (&[b"Changing\xe2\x80\xa6"], &[]),
         Word::ModelSubscription => (&[b"your subscription"], &[]),
         Word::ModelPlan => (&[b"your "], &[]),

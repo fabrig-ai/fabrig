@@ -128,7 +128,7 @@ fn hold_origin_admission_checks_semantics_and_restore_checks_bytes() {
         };
         let mut cold = Harness::new();
         cold.domain =
-            Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::efforts());
+            Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::catalogue());
 
         let mut refused = false;
         for request in cold.send(Event::Restore { record: Stored::Live(Box::new(broken)) }) {

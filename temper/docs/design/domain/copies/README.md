@@ -319,10 +319,21 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   `--speed` do (`../ways/README.md`, 3): over `[chat]`'s own, whose
   `sub_agents` and `later` stay, dropped and said where the chat's
   charter doesn't offer them. With no default reported, it names none,
-  as before. A client's start sends none where its person chose none
-  (`../../client/tui/pages/copy.md`, 1): the default is the engine's to
-  take, from the one place `me` reads it, and a client never turns the
-  preview into a choice (jig's `client/domain/contract/documents.md`, 1).
+  as before. `ctl` sends none where its person chose none.
+- **Its account** (the user's request of 2026-12-06: every chat starts
+  on an account named, never one to be decided): the web and the TUI
+  always send `llm`, the model, effort and account their picker shows,
+  the person's choice or the default with its default account
+  (`../../client/pages/chat/composer.md`, 1, *The default account*;
+  `../../client/tui/pages/copy.md`, 1). `WorkLlm`'s `account`, a
+  runtime account's number, becomes the chat's LLM choice's account
+  preference (jig's `domain/tasks/README.md`, section 3), as a creation
+  naming one in jig's form does, so that the chat's first run takes that
+  account (jig's `domain/accounts-uses.md`, 1.3); an account its person's
+  `me` doesn't list among the accounts of the model the chat starts on
+  is dropped and said, as a model the
+  charter doesn't offer is (`../ways/README.md`, 3), and the chat's run
+  chooses as for none. A `StartWork` naming one takes it the same way.
 - **Its record,** made with it as a way's work's is
   (`../ways/README.md`, 6): jig's recipes named `chat`, a name no way's
   file may take (`../../protocol/way-file.md`, 2), with their source and

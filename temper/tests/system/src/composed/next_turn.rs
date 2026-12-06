@@ -1,4 +1,4 @@
-//! Picker amendments cross both roots to the next Open activation.
+//! Picker amendments cross both roots to the chat's next activation.
 //! Contract: jig/docs/design/domain/tasks/changes.md; smith/docs/design/domain/session-context.md, 1.2.
 use super::{Duration, Key, ReplyTo, Script, Token, World, engine, parties, people, tasks};
 
@@ -6,8 +6,7 @@ const PICK: Token = Token::new(950);
 // The composed world's bounded settling loop, with one millisecond per tick.
 const STEPS: u32 = 10000;
 
-fn config(seed: u64) -> engine::Config {
-    let mut config = super::open_config(seed);
+fn two_models(mut config: engine::Config) -> engine::Config {
     let charter = &mut config.core.defaults.charters[0];
     charter.policy.model.efforts = Box::new([b"low".as_slice().into(), b"high".as_slice().into()]);
     charter.policy.model.effort = Some(b"low".as_slice().into());
@@ -30,7 +29,17 @@ impl World {
     /// An Open chat whose charter allows `fake-1` and `fake-2`.
     #[must_use]
     pub fn chat_on_two_models(seed: u64, script: Script) -> Self {
-        let mut world = Self::configured_limits(seed, script, false, config, |_| {});
+        Self::two_model_chat(seed, script, super::open_config(seed))
+    }
+
+    /// A result-ended conversation whose charter allows `fake-1` and `fake-2`.
+    #[must_use]
+    pub fn result_chat_on_two_models(seed: u64, script: Script) -> Self {
+        Self::two_model_chat(seed, script, super::config(seed))
+    }
+
+    fn two_model_chat(seed: u64, script: Script, config: engine::Config) -> Self {
+        let mut world = Self::configured_values(seed, script, false, two_models(config), |_| {});
         world.lanes[0].process.clocked = true;
         world
     }
@@ -141,7 +150,7 @@ impl World {
         let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task)))) =
             self.store.rows.get(&key)
         else {
-            panic!("the Open chat remains live")
+            panic!("the chat remains live")
         };
         task
     }
