@@ -806,9 +806,27 @@ fn activity_weight(activity: &super::Activity) -> u64 {
         | super::Activity::RunBegan { .. }
         | super::Activity::RunEnded { .. }
         | super::Activity::Turn { .. }
-        | super::Activity::Decided { .. }
+        | super::Activity::Decided { llm: None, .. }
         | super::Activity::Milestone { .. } => 0,
+        super::Activity::Decided { llm: Some(choice), .. } => decision_choice_weight(choice),
     }
+}
+fn decision_choice_weight(choice: &super::LlmChoice) -> u64 {
+    let mut weight = decision_models_weight(&choice.main, choice.subagents.as_slice());
+    if let Some(later) = &choice.later {
+        weight = weight.saturating_add(decision_models_weight(&later.main, later.subagents.as_slice()));
+    }
+    weight
+}
+fn decision_models_weight(main: &super::ModelEffort, subagents: &[super::ModelEffort]) -> u64 {
+    let mut total = 0_u64;
+    for selection in core::iter::once(main).chain(subagents) {
+        total = total.saturating_add(u64::from(LINE_ROOM)).saturating_add(byte_weight(selection.model.bytes()));
+        for name in [&selection.effort, &selection.speed].into_iter().flatten() {
+            total = total.saturating_add(byte_weight(name.bytes()));
+        }
+    }
+    total
 }
 fn kind_weight(kind: &super::MessageKind) -> u64 {
     match kind {

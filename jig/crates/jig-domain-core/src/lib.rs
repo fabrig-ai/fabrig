@@ -331,7 +331,7 @@ impl Core {
                     config.seed,
                     settings.current().newest(),
                     charters::models(settings.current(), settings.configured(), limits),
-                    charters::efforts(settings.configured()),
+                    charters::catalogue(settings.configured()),
                 )
                 .with_project_charter_capacity(limits.authority.projects);
                 tasks.set_kept_starts(config.kept_starts);

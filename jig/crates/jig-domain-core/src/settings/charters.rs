@@ -120,7 +120,10 @@ pub(crate) fn stamp(current: &mut Current, items: &[Item], revision: u32) -> Lis
 }
 
 const _: () = assert!(fleet::CATALOGUE_MODELS == tasks::MODELS, "fleet evidence prices the model catalogue");
-const _: () = assert!(fleet::CATALOGUE_NAME_BYTES == crate::MODEL_NAME_BYTES, "fleet evidence prices model names");
+const _: () = assert!(
+    fleet::CATALOGUE_NAME_BYTES == crate::MODEL_NAME_BYTES && tasks::MODEL_NAME_BYTES == crate::MODEL_NAME_BYTES,
+    "fleet evidence prices model names"
+);
 
 pub(crate) fn assert_catalogue(settings: &Settings) {
     assert!(settings.models.len() <= skein_lib::length::usize_of(tasks::MODELS), "model count");
@@ -235,13 +238,15 @@ fn declared_speeds(index: u8, model: &crate::Model, out: &mut List<tasks::Declar
     }
 }
 
-/// The effort names each catalogue row declares, by number (domain/tasks/README.md, 3).
-pub(crate) fn efforts(settings: &Settings) -> Box<[tasks::EffortLevels]> {
-    let mut efforts = List::with_capacity(u32::try_from(settings.models.len()).expect("model count"));
+/// The model and effort names each catalogue position denotes (domain/tasks/README.md, 3).
+pub(crate) fn catalogue(settings: &Settings) -> Box<[tasks::CatalogueModel]> {
+    let mut catalogue = List::with_capacity(u32::try_from(settings.models.len()).expect("model count"));
     for model in &settings.models {
-        efforts.push(tasks::EffortLevels::new(&model.efforts)).expect("model count");
+        catalogue
+            .push(tasks::CatalogueModel { name: model.name.clone(), efforts: tasks::EffortLevels::new(&model.efforts) })
+            .expect("model count");
     }
-    efforts.into_boxed()
+    catalogue.into_boxed()
 }
 
 /// Whether `model`'s effort, if any, is one it declares (domain/tasks/README.md, 3).

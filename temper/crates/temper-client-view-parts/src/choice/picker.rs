@@ -191,7 +191,7 @@ pub fn closed_line(root: &Domain, task: Option<&c::Task>, w: &Words) -> Box<[u8]
 }
 /// The current speed: the choice's, else the model's default in the offer, else standard
 /// (temper/docs/design/client/pages/chat/composer.md, 1, "Speed").
-fn current_speed<'a>(chosen: Option<&'a c::LlmChoice>, model: Option<&'a c::MeModel>) -> &'a [u8] {
+pub(super) fn current_speed<'a>(chosen: Option<&'a c::LlmChoice>, model: Option<&'a c::MeModel>) -> &'a [u8] {
     if let Some(chosen) = chosen
         && let Some(speed) = &chosen.main.speed
     {
@@ -224,12 +224,22 @@ fn shown_line(
     effort: Option<&c::Text>,
     w: &Words,
 ) -> Box<[u8]> {
+    shown_choice(Some(root), offered, model, effort, w)
+}
+
+pub(super) fn shown_choice(
+    root: Option<&Domain>,
+    offered: Option<&c::MeModel>,
+    model: &[u8],
+    effort: Option<&c::Text>,
+    w: &Words,
+) -> Box<[u8]> {
     let mut name = match offered {
         Some(model) => model_shown(model, w),
         None => shown(&w.model_name(model), w),
     };
     let mut playground = false;
-    if let Some(model) = offered {
+    if let (Some(model), Some(root)) = (offered, root) {
         playground = model.provider.is_some() && model.provider == root.forge().playground_provider();
         if let Some(me) = temper_client_domain::pages::accounts::current_me(root.client()) {
             for provider in &me.providers {
@@ -674,7 +684,7 @@ fn model_groups(
     }
     groups
 }
-fn group_accounts(models: &skein_lib::List<c::MeModel>, provider: Option<u32>) -> skein_lib::List<u32> {
+pub(super) fn group_accounts(models: &skein_lib::List<c::MeModel>, provider: Option<u32>) -> skein_lib::List<u32> {
     let mut capacity = 0_u32;
     for model in models {
         capacity = capacity.checked_add(model.accounts.len()).expect("wire offer fits");

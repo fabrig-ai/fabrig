@@ -68,12 +68,12 @@ fn home() -> Harness {
     h.send(Event::Charters {
         newest: OLD,
         charters: Box::new([charter(OLD, OWN, OWN_LEVELS, Some(fast()))]),
-        efforts: Box::new([
+        catalogue: crate::tests::catalogue_with(Box::new([
             effort_levels(OTHER_LEVELS),
             crate::EffortLevels::empty(),
             crate::EffortLevels::empty(),
             effort_levels(OWN_LEVELS),
-        ]),
+        ])),
     });
     h
 }
@@ -86,7 +86,7 @@ fn return_in_order(h: &mut Harness, mapping: [Option<u8>; 2]) -> Vec<Request> {
     h.send(Event::Charters {
         newest: NEWEST,
         charters: Box::new([charter(OLD, STOCK, OWN_LEVELS, None), charter(NEWEST, STOCK, STOCK_LEVELS, Some(fast()))]),
-        efforts: Box::new([effort_levels(OTHER_LEVELS), effort_levels(STOCK_LEVELS)]),
+        catalogue: crate::tests::catalogue_with(Box::new([effort_levels(OTHER_LEVELS), effort_levels(STOCK_LEVELS)])),
     });
     h.send(Event::ModelsMoved {
         moves: Box::new(ModelMoves {
@@ -142,12 +142,12 @@ fn a_return_saves_live_choices_that_their_version_takes() {
             charter(OLD, OWN, OWN_LEVELS, Some(fast())),
             charter(REORDERED, OWN, reordered, Some(fast())),
         ]),
-        efforts: Box::new([
+        catalogue: crate::tests::catalogue_with(Box::new([
             effort_levels(OTHER_LEVELS),
             crate::EffortLevels::empty(),
             crate::EffortLevels::empty(),
             effort_levels(reordered),
-        ]),
+        ])),
     });
 
     let out = return_in_order(&mut h, [Some(FALLBACK), Some(SAME_NAME_AT_STOCK)]);
@@ -199,7 +199,7 @@ fn a_same_number_return_to_no_levels_predicts_and_commits_the_same_holders() {
     h.send(Event::Charters {
         newest: REORDERED,
         charters: h.domain.charters().into(),
-        efforts: h.domain.efforts.clone(),
+        catalogue: h.domain.catalogue.clone(),
     });
     h.make(vec![member(MOVING, OWN, OWN_ONLY, BEFORE)]);
     let mut stock = charter(NEWEST, OWN, &[], None);
@@ -221,12 +221,12 @@ fn a_same_number_return_to_no_levels_predicts_and_commits_the_same_holders() {
     h.send(Event::Charters {
         newest: NEWEST,
         charters: versions,
-        efforts: Box::new([
+        catalogue: crate::tests::catalogue_with(Box::new([
             crate::EffortLevels::empty(),
             crate::EffortLevels::empty(),
             crate::EffortLevels::empty(),
             crate::EffortLevels::empty(),
-        ]),
+        ])),
     });
     let out = h.send(Event::ModelsMoved { moves, moving: true });
     assert!(out.contains(&Request::MovedToNewest { moved: 1, stayed: 1 }));

@@ -561,9 +561,9 @@ fn a_move_requires_an_authorized_model_and_counts_incompatibility() {
     let held = charters::one_models(&charter, 1, settings);
     charter.policy.alternatives = charter.policy.alternatives[..1].into();
     let newest = charters::one_models(&charter, 2, settings);
-    let efforts = charters::efforts(settings);
+    let catalogue = charters::catalogue(settings);
     assert_eq!(core.tasks.incompatible_charters(core::slice::from_ref(&newest), 1), (Box::<[u64]>::from([TASK]), 0));
-    send_task(&mut core, &limits, tasks::Event::Charters { newest: 2, charters: Box::new([held, newest]), efforts });
+    send_task(&mut core, &limits, tasks::Event::Charters { newest: 2, charters: Box::new([held, newest]), catalogue });
     assert!(!core.tasks.may_move(TASK));
     send_task(&mut core, &limits, tasks::Event::MoveToNewest { from: None });
     assert_eq!(core.tasks.task(TASK).unwrap().settings.task, 1);

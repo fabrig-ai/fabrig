@@ -156,7 +156,7 @@ fn owner_activity_all_nine_lines_keep_task_commit_clock_and_exact_variant_facts(
             cut: List::with_capacity(0),
         },
         Activity::Turn { reply: u64::MAX, attempt: u64::MAX, turn: u32::MAX, read: Some(u64::MAX) },
-        Activity::Decided { revision: u64::MAX, proposal: None },
+        Activity::Decided { revision: u64::MAX, proposal: None, llm: None },
         Activity::Milestone { position: u64::MAX },
         Activity::Kept { attempt: u64::MAX, pending: List::with_capacity(0), question: None },
     ]);
@@ -309,7 +309,7 @@ fn owner_activity_archive_read_none_zero_and_max_are_distinct_without_decoding_o
     let first = ActivityLine {
         position: 9,
         at: Wall::from_nanos(100),
-        ..activity(Activity::Decided { revision: 3, proposal: None })
+        ..activity(Activity::Decided { revision: 3, proposal: None, llm: None })
     };
     let later = ActivityLine { position: 10, at: Wall::from_nanos(0), ..first.clone() };
     goldens.check(&build(&first, normal_words()));

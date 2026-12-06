@@ -816,7 +816,7 @@ fn a_move_keeps_the_prepared_run_on_its_revision_until_the_next_preparation() {
 #[test]
 fn the_world_observes_settings_moves_separately_from_requester_moves() {
     use jig_domain_tasks::Event;
-    use jig_tasks_world::{LIMITS, World, charters, efforts, task};
+    use jig_tasks_world::{LIMITS, World, catalogue, charters, task};
     let mut world = World::new(713, LIMITS);
     world.make(Party::Person(1), vec![task(1, &[])]);
     world.claim_task(1);
@@ -826,7 +826,7 @@ fn the_world_observes_settings_moves_separately_from_requester_moves() {
         charter.revision = 2;
     }
     versions.extend(newest);
-    world.send(Event::Charters { newest: 2, charters: versions.into_boxed_slice(), efforts: efforts() });
+    world.send(Event::Charters { newest: 2, charters: versions.into_boxed_slice(), catalogue: catalogue() });
     world.send(Event::MoveToNewest { from: Some(1) });
     assert_eq!(world.record(1).settings, SettingsRevision { task: 2, run: Some(1) });
     world.make(Party::Person(1), vec![task(2, &[])]);

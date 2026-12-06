@@ -614,13 +614,80 @@ fn an_activity_line_of_each_kind_reads_back() {
             cut: Box::new([]),
         },
         domain::Line::Turn { reply: 37, attempt: 3, turn: 5, read: Some(5) },
-        domain::Line::Decided { revision: 3, proposal: Some(domain::DecidedProposal { number: 7, made: true }) },
+        domain::Line::Decided {
+            revision: 3,
+            proposal: Some(domain::DecidedProposal { number: 7, made: true }),
+            llm: None,
+        },
         domain::Line::Milestone { position: 13 },
     ] {
         let row = activity(line);
         assert_eq!(saved_tasks(&row), Ok(row));
     }
 }
+#[test]
+fn a_stored_decision_keeps_its_choice_when_present() {
+    use skein_lib::Name;
+    const REVISION: u64 = 3;
+    const ACCOUNT: u32 = 17;
+    let model = |name: &[u8]| domain::DecidedModel { model: name.into(), effort: None, speed: None };
+    let choice = domain::DecidedLlm {
+        account: Some(ACCOUNT),
+        main: domain::DecidedModel {
+            effort: Name::from_checked(b"high"),
+            speed: Name::from_checked(b"fast"),
+            ..model(b"archived")
+        },
+        subagents: Box::new([model(b"helper")]),
+        later: Some(domain::DecidedLlmLater { main: model(b"later"), subagents: Box::new([model(b"later-helper")]) }),
+    };
+    for llm in [None, Some(Box::new(choice))] {
+        let row = activity(domain::Line::Decided { revision: REVISION, proposal: None, llm });
+        assert_eq!(saved_tasks(&row), Ok(row));
+    }
+}
+
+#[test]
+fn an_older_stored_decision_has_no_choice() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::{Buffer, Reader, Writer};
+    const RECORD: &[u8] = b"DecidedLine";
+    const PREVIOUS: &[u8] = b"family jig-store-tasks 13\n\
+        record DecidedProposal { number: u64 made: bool }\n\
+        record DecidedLine { revision: u64 proposal: option DecidedProposal }\n";
+    const REVISION: u64 = 3;
+    const PROPOSAL: u64 = 7;
+    const OLD_BYTES: usize = 2 * size_of::<u64>() + 2 * size_of::<u8>();
+    let old = schema::parse(PREVIOUS).unwrap();
+    let new = schema::parse(jig_protocol_store_tasks::SCHEMA.as_bytes()).unwrap();
+    let before = old.root(RECORD, None).unwrap();
+    let after = new.root(RECORD, None).unwrap();
+    let plan = Plan::between(Mode::Read, &old, before, &[], &new, after, &[]).expect("old decisions take the default");
+    let mut previous = Writer::new(OLD_BYTES);
+    previous.put(&REVISION.to_be_bytes()).unwrap();
+    previous.put(&[1]).unwrap(); // Present proposal.
+    previous.put(&PROPOSAL.to_be_bytes()).unwrap();
+    previous.put(&[1]).unwrap(); // Making line.
+    let limits = tasks_limits();
+    let mut bytes = Buffer::with_capacity(u32::try_from(wire::DecidedLine::encoded_bound(&limits).unwrap()).unwrap());
+    let mut work = Workspace::new();
+    assert!(work.fit(&plan));
+    plan.convert(&previous.finish(), &mut bytes, &mut work).unwrap();
+    let mut reader = Reader::new(bytes.as_slice());
+    assert_eq!(
+        wire::DecidedLine::decode(&limits, &mut reader),
+        Ok(wire::DecidedLine {
+            revision: REVISION,
+            proposal: Some(wire::DecidedProposal { number: PROPOSAL, made: true }),
+            llm: None,
+        })
+    );
+    assert_eq!(reader.remaining(), 0);
+}
+
 #[test]
 fn older_stored_run_ends_default_to_no_bound_or_commands() {
     use skein_codec::{

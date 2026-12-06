@@ -97,6 +97,62 @@ fn idle_choice_is_silent(flags: Flags) {
 }
 
 #[test]
+fn each_amended_choice_keeps_its_names_at_that_decision() {
+    const FIRST_MODEL: u8 = 0;
+    const HIGH: u8 = 1;
+    const SECOND_MODEL: u8 = 1;
+    const PREFERENCE: u32 = 7;
+    const STANDARD: &[u8] = b"standard";
+    let mut w = listening(OPEN);
+    let mut first = choice(FIRST_MODEL, Some(HIGH));
+    first.main.speed = Some(skein_lib::Name::from_checked(STANDARD).unwrap());
+    first.account = Some(PREFERENCE);
+    first.subagents = Box::new([choice(SECOND_MODEL, None).main]);
+    amend(&mut w, first, None);
+    amend(&mut w, choice(SECOND_MODEL, None), None);
+
+    let decisions = decision_choices(&w);
+    assert_eq!(
+        decisions,
+        [
+            Some(&tasks::DecidedLlm {
+                account: Some(PREFERENCE),
+                main: decided_model(b"model-0", Some(b"high"), Some(STANDARD)),
+                subagents: Box::new([decided_model(b"model-1", None, None)]),
+                later: None,
+            }),
+            Some(&tasks::DecidedLlm {
+                account: None,
+                main: decided_model(b"model-1", None, None),
+                subagents: Box::default(),
+                later: None,
+            }),
+        ]
+    );
+}
+
+fn decided_model(model: &[u8], effort: Option<&[u8]>, speed: Option<&[u8]>) -> tasks::DecidedModel {
+    tasks::DecidedModel {
+        model: model.into(),
+        effort: effort.and_then(skein_lib::Name::from_checked),
+        speed: speed.and_then(skein_lib::Name::from_checked),
+    }
+}
+
+fn decision_choices(w: &World) -> Vec<Option<&tasks::DecidedLlm>> {
+    w.records
+        .values()
+        .filter_map(|row| match row {
+            Stored::Activity(row) => match &row.line {
+                Line::Decided { llm, .. } => Some(llm.as_deref()),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
 fn a_new_choice_on_a_listening_chat_reaches_no_run() {
     listening_choice_is_silent(OPEN);
 }
@@ -214,6 +270,7 @@ fn changed_choice(next: LlmChoice) {
 fn an_amendment_naming_the_held_choice_marks_nothing() {
     let mut w = listening(OPEN);
     amend(&mut w, choice(0, Some(0)), None);
+    assert_eq!(decision_choices(&w), [None]);
     assert!(!w.record(1).agent().expect("agent task").llm_changed);
     assert!(w.relays.is_empty());
     assert_eq!(say(&mut w, 2), Reply::Done);

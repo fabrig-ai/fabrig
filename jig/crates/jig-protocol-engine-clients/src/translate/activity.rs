@@ -53,12 +53,13 @@ pub(crate) fn activity_to_record(value: &t::Line) -> Result<w::Activity, w::Prob
         t::Line::Turn { reply, attempt, turn, read } => {
             w::Activity::Turn(w::ActivityTurn { reply: *reply, attempt: *attempt, turn: *turn, read: *read })
         }
-        t::Line::Decided { revision, proposal } => w::Activity::Decided(w::ActivityDecided {
+        t::Line::Decided { revision, proposal, llm } => w::Activity::Decided(w::ActivityDecided {
             revision: *revision,
             proposal: match proposal {
                 Some(value) => Some(mapped::activity_decided_proposal_to_record(value)),
                 None => None,
             },
+            llm: super::llm::decided_choice(llm.as_deref()),
         }),
         t::Line::NowWritten { attempt, line } => {
             w::Activity::NowWritten(w::ActivityNowWritten { attempt: *attempt, line: line.clone() })

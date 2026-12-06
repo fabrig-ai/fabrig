@@ -843,10 +843,11 @@ pub enum Drawn<'a> {
         request: Option<&'a c::SpecificationDocument>,
         delegations: Option<(&'a Chat, &'a jig_client::Client)>,
     },
-    /// An agent's page while a run is out (client/pages/task.md, 2).
-    AgentRun {
-        current: Option<&'a c::CurrentCall>,
-        refused: Option<TooLarge>,
+    /// An agent's page, with its offer and optional live-run facts (client/pages/task.md, 2).
+    Agent {
+        root: &'a Domain,
+        project: u32,
+        run: Option<(Option<&'a c::CurrentCall>, Option<TooLarge>)>,
     },
     Lines,
 }
@@ -856,6 +857,7 @@ struct Drawing<'a> {
     request: Option<(&'a [u8], bool)>,
     delegations: Option<(&'a Chat, &'a jig_client::Client)>,
     proposals: Option<&'a Domain>,
+    model_context: Option<(&'a Domain, u32)>,
     agent_run: bool,
     refused: Option<TooLarge>,
     current: Option<&'a c::CurrentCall>,
@@ -870,6 +872,10 @@ fn drawing(drawn: Drawn<'_>) -> Drawing<'_> {
             },
             delegations: Some((root.pages().chat().expect("chat page"), root.client())),
             proposals: Some(root),
+            model_context: match root.pages().chat().expect("chat page").task(root.client()) {
+                Some(task) => Some((root, task.project)),
+                None => None,
+            },
             agent_run: false,
             refused: root.pages().chat().expect("chat page").run_refusal(root.client()),
             current: None,
@@ -884,25 +890,31 @@ fn drawing(drawn: Drawn<'_>) -> Drawing<'_> {
                 request,
                 delegations,
                 proposals: None,
+                model_context: None,
                 agent_run: false,
                 refused: None,
                 current: None,
             }
         }
-        Drawn::AgentRun { current, refused } => Drawing {
-            projected: false,
-            request: None,
-            delegations: None,
-            proposals: None,
-            agent_run: true,
-            refused,
-            current,
-        },
+        Drawn::Agent { root, project, run } => {
+            let (current, refused) = run.unwrap_or((None, None));
+            Drawing {
+                projected: false,
+                request: None,
+                delegations: None,
+                proposals: None,
+                model_context: Some((root, project)),
+                agent_run: run.is_some(),
+                refused,
+                current,
+            }
+        }
         Drawn::Lines => Drawing {
             projected: false,
             request: None,
             delegations: None,
             proposals: None,
+            model_context: None,
             agent_run: false,
             refused: None,
             current: None,
@@ -1018,8 +1030,16 @@ pub(crate) fn conversation_lines(
     bindings: &mut Bindings,
 ) {
     let (rows, _) = limits;
-    let Drawing { projected, request, delegations, proposals, agent_run, refused, current: agent_current } =
-        drawing(drawn);
+    let Drawing {
+        projected,
+        request,
+        delegations,
+        proposals,
+        model_context,
+        agent_run,
+        refused,
+        current: agent_current,
+    } = drawing(drawn);
     let terminal = match proposals {
         Some(root) => super::terminal::shown(root, words),
         None => false,
@@ -1172,7 +1192,15 @@ pub(crate) fn conversation_lines(
             Line::Provisional { text, .. } => provisional(b, text, words),
             Line::Undecoded { why, .. } => undecoded(b, why, words, clock.as_deref()),
             Line::Activity { line } => {
-                owner_line(b, &line.source.line, projected, speakers.person, words, clock.as_deref(), proposals);
+                owner_line(
+                    b,
+                    &line.source.line,
+                    projected,
+                    speakers.person,
+                    words,
+                    clock.as_deref(),
+                    (proposals, model_context),
+                );
             }
         }
         b.close();
@@ -1401,8 +1429,12 @@ fn owner_line(
     person: Option<u64>,
     words: &Words,
     clock: Option<&[u8]>,
-    root: Option<&Domain>,
+    (root, model_context): (Option<&Domain>, Option<(&Domain, u32)>),
 ) {
+    if let c::Activity::Decided { llm: Some(choice), .. } = line {
+        super::task::model_decision(b, choice, words, model_context);
+        return;
+    }
     if projected && let c::Activity::Heard(c::Word { kind: c::MessageKind::QuestionAnswered { question }, .. }) = line {
         text(b, Role::Paragraph, &words.say(Word::QuestionAnswered, &[Hole::Number(*question)]));
         return;
@@ -1435,12 +1467,12 @@ fn hidden_line(
 ) -> bool {
     match line {
         Line::Activity { line } => {
-            if let c::Activity::Decided { proposal: Some(proposal), .. } = line.source.line
+            if let c::Activity::Decided { proposal: Some(proposal), llm: None, .. } = line.source.line
                 && standing.contains(&proposal.number)
             {
                 return true;
             }
-            if let c::Activity::Decided { .. } = line.source.line
+            if let c::Activity::Decided { llm: None, .. } = line.source.line
                 && let Some((chat, client)) = delegations
                 && let Some(task) = chat.task(client)
             {
@@ -1965,7 +1997,9 @@ fn hidden(event: &c::DecodedActivityLine, projected: bool, delegations: Option<(
         let c::DecodedActivityLine { source, .. } = event;
         match &source.line {
             c::Activity::Milestone { .. }
-            | c::Activity::Decided { proposal: Some(c::DecidedProposal { made: true, .. }), .. } => return true,
+            | c::Activity::Decided { proposal: Some(c::DecidedProposal { made: true, .. }), llm: None, .. } => {
+                return true;
+            }
             c::Activity::RunBegan { .. } | c::Activity::RunEnded { .. } => {
                 if projected {
                     return true;

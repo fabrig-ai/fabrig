@@ -21,7 +21,19 @@ use jig_domain_contract::settings::{EFFORT_BYTES, EFFORTS};
 use skein_lib::{List, Name, Reader, Writer, usize_of};
 
 use crate::domain::Domain;
-use crate::{Authority, Executor, Models, Refusal, SAVED_EFFORTS, SavedEffort};
+use crate::{
+    Authority, DecidedLlm, DecidedLlmLater, DecidedModel, Executor, Models, Refusal, SAVED_EFFORTS, SavedEffort,
+};
+
+/// The bound of a model's configured name (domain/engine/settings-catalogue.md, 1).
+pub const MODEL_NAME_BYTES: u32 = 4096;
+
+/// The names a catalogue position denotes in new choices. Charter versions keep their own declarations.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CatalogueModel {
+    pub name: Box<[u8]>,
+    pub efforts: EffortLevels,
+}
 
 /// Most catalogue rows, the bits of `Models` (`../../../docs/design/protocol/configuration-engine.md`, section 1). A
 /// choice's sub-agents name at most this many.
@@ -289,7 +301,7 @@ fn fits(
 }
 
 pub(crate) fn catalogue_efforts(domain: &Domain, model: u8) -> Option<&EffortLevels> {
-    domain.efforts.get(usize::from(model))
+    Some(&domain.catalogue.get(usize::from(model))?.efforts)
 }
 
 fn fresh_effort(catalogue: &EffortLevels, chosen: ModelEffort) -> Result<Option<SavedEffort>, LlmFault> {
@@ -332,6 +344,47 @@ pub(crate) fn bind(domain: &Domain, choice: &LlmChoice) -> Box<[SavedEffort]> {
         }
     }
     names.into_boxed()
+}
+
+/// Freeze the task document's choice while this amendment's binding and catalogue are still current.
+pub(crate) fn decided_choice(domain: &Domain, row: &crate::TaskRecord) -> Box<DecidedLlm> {
+    let agent = row.agent().expect("only an agent has a new LLM choice");
+    let choice = agent.llm.as_ref().expect("the amendment just set a choice");
+    let names = agent.effort_names.as_deref().expect("the amendment bound its effort names");
+    let (main, subagents, later) = choice.for_run(
+        agent.run.reasons.meets(crate::Reasons::FIRST),
+        version(&domain.charters, agent.charter, row.settings.task).expect("the amendment checked its charter").resumes,
+    );
+    let (main, subagents) = decided_group(domain, names, main, subagents);
+    let later = match later {
+        Some(later) => {
+            let (main, subagents) = decided_group(domain, names, later.main, &later.subagents);
+            Some(DecidedLlmLater { main, subagents })
+        }
+        None => None,
+    };
+    Box::new(DecidedLlm { account: choice.account, main, subagents, later })
+}
+
+fn decided_group(
+    domain: &Domain,
+    names: &[SavedEffort],
+    main: ModelEffort,
+    subagents: &[ModelEffort],
+) -> (DecidedModel, Box<[DecidedModel]>) {
+    let mut selected = List::with_capacity(u32::try_from(subagents.len()).expect("bounded sub-agents"));
+    for item in subagents {
+        selected.push(decided_model(domain, names, *item)).expect("one per selection");
+    }
+    (decided_model(domain, names, main), selected.into_boxed())
+}
+
+fn decided_model(domain: &Domain, names: &[SavedEffort], chosen: ModelEffort) -> DecidedModel {
+    DecidedModel {
+        model: domain.catalogue.get(usize::from(chosen.model)).expect("admitted model").name.clone(),
+        effort: name(names, chosen),
+        speed: chosen.speed,
+    }
 }
 
 pub(crate) fn remember(names: &mut List<SavedEffort>, chosen: ModelEffort, saved: SavedEffort) {

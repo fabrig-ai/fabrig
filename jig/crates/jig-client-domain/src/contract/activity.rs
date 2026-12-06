@@ -22,7 +22,7 @@ pub enum Activity {
     RunBegan { attempt: u64, why: RunWhy, resumed: bool, fresh: Option<RunFresh> },
     RunEnded { attempt: u64, end: RunEnd, spent: u64, bound: Option<RunBound>, cut: List<Text> },
     Turn { reply: u64, attempt: u64, turn: u32, read: Option<u64> },
-    Decided { revision: u64, proposal: Option<DecidedProposal> },
+    Decided { revision: u64, proposal: Option<DecidedProposal>, llm: Option<super::LlmChoice> },
     Milestone { position: u64 },
     NowWritten { attempt: u64, line: Text },
     Stood { attempt: u64, words: Text },

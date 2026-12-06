@@ -195,7 +195,7 @@ fn an_agent_or_party_requester_does_not_tell_a_procedure() {
 fn restoration_exposes_the_delegates_phase_without_telling_a_move() {
     let mut h = one_child();
     h.send(Event::HoldTask { task: CHILD, why: Hold::Budget });
-    let mut restored = Domain::new(&LIMITS, super::KEPT, 91, 1, super::charters(), crate::tests::efforts());
+    let mut restored = Domain::new(&LIMITS, super::KEPT, 91, 1, super::charters(), crate::tests::catalogue());
     let mut out = Queue::uncapped();
     for key in [Key::Live(PARENT), Key::Live(CHILD), Key::Ledger(Funder::Period { project: 1, period: 0 })] {
         let record = h.stored.get(&key).expect("saved fixture row").clone();

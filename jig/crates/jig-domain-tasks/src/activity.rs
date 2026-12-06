@@ -58,6 +58,7 @@ pub enum Line {
     Decided {
         revision: u64,
         proposal: Option<DecidedProposal>,
+        llm: Option<Box<DecidedLlm>>,
     },
     Milestone {
         position: u64,
@@ -108,6 +109,28 @@ pub const NOW_HEADLINE: u32 = 80;
 pub struct DecidedProposal {
     pub number: u64,
     pub made: bool,
+}
+
+/// An amendment's choice named at the decision, independent of later catalogue edits.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DecidedLlm {
+    pub account: Option<u32>,
+    pub main: DecidedModel,
+    pub subagents: Box<[DecidedModel]>,
+    pub later: Option<DecidedLlmLater>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DecidedLlmLater {
+    pub main: DecidedModel,
+    pub subagents: Box<[DecidedModel]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DecidedModel {
+    pub model: Box<[u8]>,
+    pub effort: Option<skein_lib::Name<32>>,
+    pub speed: Option<skein_lib::Name<32>>,
 }
 
 pub use jig_domain_contract::ops::DueReason as Why;
@@ -183,9 +206,12 @@ pub fn line_bytes_limit(limits: &crate::Limits) -> Option<u64> {
     let notice = len_u64(crate::ANSWER_NOTICE_BYTES);
     let cut = u64::from(crate::RunStop::COMMANDS)
         .checked_mul(len_u64(size_of::<Box<[u8]>>()).checked_add(u64::from(crate::RunStop::DESCRIPTION_BYTES))?)?;
+    let named_choice = len_u64(size_of::<DecidedLlm>())
+        .checked_add(u64::from(crate::SAVED_EFFORTS).checked_mul(u64::from(crate::MODEL_NAME_BYTES))?)?
+        .checked_add(u64::from(crate::MODELS).checked_mul(2)?.checked_mul(len_u64(size_of::<DecidedModel>()))?)?;
     u64::try_from(size_of::<ActivityLine>())
         .ok()?
-        .checked_add(caller.max(notice).max(cut).max(u64::from(STOOD_WORDS)).max(u64::from(NOW_LINE)))
+        .checked_add(caller.max(notice).max(cut).max(u64::from(STOOD_WORDS)).max(u64::from(NOW_LINE)).max(named_choice))
 }
 
 /// Whole-decision line ceiling: admission, decisions and lifecycle cascades,

@@ -1305,6 +1305,18 @@ pub struct LlmChoice {
 }
 
 impl LlmChoice {
+    /// A non-resuming run after the first activation presents only the later group.
+    #[must_use]
+    pub fn for_run(&self, first: bool, resumes: bool) -> (ModelEffort, &[ModelEffort], Option<&LlmLater>) {
+        if !first
+            && !resumes
+            && let Some(later) = &self.later
+        {
+            return (later.main, &later.subagents, None);
+        }
+        (self.main, &self.subagents, self.later.as_ref())
+    }
+
     /// The groups in encounter order, preserving an absent later group.
     #[must_use]
     pub fn groups(&self) -> [Option<LlmGroup<'_>>; 2] {

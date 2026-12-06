@@ -34,8 +34,8 @@ fn next_run_and_document_take_later_after_the_first_activation() {
         core.settings.current_mut().test_charter_mut(1).policy.resume = false;
         let settings = core.settings.configured();
         let charter = charters::one_models(core.charter(1).unwrap(), 1, settings);
-        let efforts = charters::efforts(settings);
-        send_task(&mut core, &limits, tasks::Event::Charters { newest: 1, charters: Box::new([charter]), efforts });
+        let catalogue = charters::catalogue(settings);
+        send_task(&mut core, &limits, tasks::Event::Charters { newest: 1, charters: Box::new([charter]), catalogue });
         let mut new = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);
         new.llm = Some(given);
         fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([new]));

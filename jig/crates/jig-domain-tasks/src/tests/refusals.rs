@@ -296,8 +296,14 @@ fn restoring_a_job_checks_its_spec_contract_and_creator() {
     assert_eq!(admission(&mut h, Party::Task(1), job(2)), None);
     let row = h.domain.task(2).unwrap().clone();
     let mut cold = Harness::new();
-    cold.domain =
-        crate::Domain::new(&h.env.limits, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::efforts());
+    cold.domain = crate::Domain::new(
+        &h.env.limits,
+        crate::tests::KEPT,
+        91,
+        1,
+        crate::tests::charters(),
+        crate::tests::catalogue(),
+    );
     cold.send(Event::Restore { record: crate::Stored::Live(Box::new(row.clone())) });
     assert!(cold.domain.restore_failure().is_none());
     for fault in 0_u8..7 {
@@ -318,13 +324,19 @@ fn restoring_a_job_checks_its_spec_contract_and_creator() {
             91,
             1,
             crate::tests::charters(),
-            crate::tests::efforts(),
+            crate::tests::catalogue(),
         );
         cold.send(Event::Restore { record: crate::Stored::Live(Box::new(bad)) });
         assert!(cold.domain.restore_failure().is_some());
     }
-    let mut cold =
-        crate::Domain::new(&h.env.limits, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::efforts());
+    let mut cold = crate::Domain::new(
+        &h.env.limits,
+        crate::tests::KEPT,
+        91,
+        1,
+        crate::tests::charters(),
+        crate::tests::catalogue(),
+    );
     let mut out = skein_lib::Queue::uncapped();
     for stored in h.stored.values() {
         if !stored.key().live() {

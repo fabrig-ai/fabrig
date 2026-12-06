@@ -21,7 +21,7 @@ fn goal_with(mut parent: New, limits: &Limits, resumes: bool) -> World {
     if resumes {
         let mut charters = jig_tasks_world::charters();
         charters[0].resumes = true;
-        world.send(Event::Charters { newest: 1, charters, efforts: jig_tasks_world::efforts() });
+        world.send(Event::Charters { newest: 1, charters, catalogue: jig_tasks_world::catalogue() });
     }
     parent.numbers.budget = 1_000;
     parent.authority.budget.spend = 1_000;

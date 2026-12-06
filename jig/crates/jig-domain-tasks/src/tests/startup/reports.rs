@@ -15,7 +15,7 @@ const CHARTER: u32 = 1;
 
 fn fresh() -> (Domain, Env<crate::Limits>, Queue<Request>) {
     (
-        Domain::new(&LIMITS, crate::tests::KEPT, SEED, INITIAL_REVISION, charters(), crate::tests::efforts()),
+        Domain::new(&LIMITS, crate::tests::KEPT, SEED, INITIAL_REVISION, charters(), crate::tests::catalogue()),
         Env { now: Time::ZERO, wall: Wall::EPOCH, limits: LIMITS },
         Queue::uncapped(),
     )
@@ -134,7 +134,7 @@ fn capacity_refusals_account_for_zero_full_or_available_room() {
     {
         let limits = crate::Limits { room_refusals: room, ..LIMITS };
         let mut domain =
-            Domain::new(&limits, crate::tests::KEPT, SEED, INITIAL_REVISION, charters(), crate::tests::efforts());
+            Domain::new(&limits, crate::tests::KEPT, SEED, INITIAL_REVISION, charters(), crate::tests::catalogue());
         domain.remember_capacity(Wall::EPOCH, request);
         assert_eq!(domain.capacity_mark(), 1);
         assert_eq!(domain.capacity_refusals().len(), first_held);
@@ -159,7 +159,7 @@ fn configure(domain: &mut Domain, env: &Env<crate::Limits>, out: &mut Queue<Requ
     step(
         domain,
         env,
-        Event::Charters { newest: NEXT_REVISION, charters: charters(), efforts: crate::tests::efforts() },
+        Event::Charters { newest: NEXT_REVISION, charters: charters(), catalogue: crate::tests::catalogue() },
         out,
     );
     assert_eq!(domain.newest(), NEXT_REVISION);
