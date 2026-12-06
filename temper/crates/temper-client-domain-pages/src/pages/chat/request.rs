@@ -109,6 +109,10 @@ impl Reader {
             self.asking.fire(now, handle, out);
         }
     }
+    pub(super) const fn reading(&self) -> bool {
+        self.asking.reading()
+    }
+
     pub(super) const fn next_deadline(&self) -> Option<Time> {
         self.asking.next_deadline()
     }

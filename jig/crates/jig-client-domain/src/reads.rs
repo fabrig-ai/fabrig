@@ -12,6 +12,12 @@ pub(crate) struct PendingRead {
 }
 
 impl Domain {
+    /// Whether the handle has a read awaiting its terminal page.
+    #[must_use]
+    pub fn reading(&self, handle: Handle) -> bool {
+        self.reads.contains_key(&handle)
+    }
+
     /// Whether this token still owns a current read, before a queued transport admission.
     #[must_use]
     pub fn has_read(&self, read: Token) -> bool {

@@ -425,7 +425,7 @@ fn load(part: &mut Launchpad, root: &Domain, tui: &Tui, words: &Words, number: u
     if part.tab == Some(Tab::Status) {
         status::read(part, root, me, number, count, words);
     } else if part.tab == Some(Tab::Config) {
-        config::read(part, tui);
+        config::read(part, root, tui, number);
     }
 }
 

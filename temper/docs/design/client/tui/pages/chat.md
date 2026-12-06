@@ -329,7 +329,8 @@ which a frame's text doesn't show.
     (`Word::WorkedFor`), " · " and the clock. One stands for each run
     end, on a chat's conversation and a talk's alike, as long as the
     thread holds it, so a chat reopened or read back keeps every one.
-    Illustrative:
+    A run that changed a copy's files has its row before it (`copy.md`,
+    10). Illustrative:
 
     ```
     ✦ Three changes landed between 22:10 and 06:40.
@@ -461,44 +462,54 @@ which a frame's text doesn't show.
 - **Reading back:** PgUp and PgDn page the body by its rows while the
   box keeps the focus (skein's `ui/keys.md`, 2); the body follows the
   conversation's end as it grows, until the person pages up, and again
-  once they page down to it (`../../view.md`, 2 there). The window is the one the
-  chat's page reads as it opens: earlier pages are not read as the head
-  nears, since skein's screen reports no log edge yet (its section 10),
-  and there is no "Latest ↓" (`../../README.md`, section 5).
-  - *It opens whole* (draft-11's report of 2026-12-02: a chat reopened
-    after its box restarted drew neither its request nor its earlier
-    turns): the TUI's chat page asks the domain for its opening whole,
-    so its reads go on past a screen and a half to the history's start,
-    and stop only at the window's row or byte bound, a lasting read
-    failure or a cursor that does not advance
-    (`../../pages/chat/conversation.md`, 2, *Opening history*). A chat
-    reopened then reads as it did: its request first, then every turn
-    and reply in order, the window a TUI holds that followed the chat
-    from its start, and no more. So does a role's talk (`talk.md`), the same chat
-    page: it reads back to its thread's start within the window, and
-    draws the lines after its opening alone.
+  once they page down to it (`../../view.md`, 2 there). There is no
+  "Latest ↓" (`../../README.md`, section 5).
+  - *It opens at its end* (the user's request of 2026-12-05, on a slow
+    link: "load the end of the conversation and draw it immediately, in
+    the background keep downloading some more, say a few pages"): the
+    page reads its history from the end, one page a read, the engine's
+    page, `documents.rows` activity rows within `core.load_bytes`, 2
+    rows and at most 131,072 bytes where temper sets the engine up
+    (`../../../protocol/setup/init.md`, 4), a turn of a few kilobytes a
+    row as a rule; the TUI asks no size. Its lines are drawn at their
+    end in one frame once they fill the body or hold the chat's start,
+    so that no page lands under a short first one; the head and the box
+    stand meanwhile. Nothing else is waited on or asked first: not the
+    copy's reads, Needs you or the launchpad's documents.
+  - *The lead,* read behind it: earlier pages, one at a time, while
+    fewer than three screens of rows lie above the body's top row, the
+    host's `Focus::scroll` against three times its `Focus::rows`
+    (skein's screen reports no log edge yet, its `ui/screen.md`, 10),
+    each asked only while no other read of the page is out, so that the
+    lines in view have their views and cards first. A PgUp, a scroll or
+    a resize that eats into the lead reads on until it is whole again.
+    Reading stops at the chat's start, the window's bound (1,048,576
+    bytes, `../../view.md`, 4), a lasting failure or a cursor that does
+    not advance (`../../pages/chat/conversation.md`, 2, *Opening
+    history*). Three screens, as a page costs a read's round trip and
+    a few kilobytes, and PgUp moves a screen less a row: a person
+    paging back meets lines already read.
+  - *Loading earlier turns…:* while an earlier page remains, the
+    conversation's first row says so (`tui-hint`), seen only once the
+    person pages past what has come; "Couldn't load earlier turns."
+    after a lasting failure. With the chat's start held, its request
+    heads it.
   - *Its place kept* (the user's report of 2026-12-05: "when returning
     to a chat, the transcript jumps a bit around"): nothing drawn moves
-    unless the person pages or new lines arrive at the end. The
-    conversation's lines are drawn once its opening's reads have ended
-    (above), so a chat or a talk opens at its end in one frame, never
-    page by page as earlier pages land above, nor a talk's lines
-    dropped once its opening is read; its head, and the box, stand
-    meanwhile. Once drawn, each entry is a keyed item (skein's
-    `ui/tree.md`, 1.4), keyed by its first line's position in the
-    thread, and while the person reads back skein's screen keeps the
-    entry at the body's top row on that row as rows above it are
-    added, grow or shrink (skein's `ui/screen.md`, 5.2, *A place read
-    back*): a later page read, the head's status read again. A
+    unless the person pages or new lines arrive at the end. Each entry
+    is a keyed item (skein's `ui/tree.md`, 1.4), keyed by its first
+    line's position in the thread, and while the person reads back
+    skein's screen keeps the entry at the body's top row on that row as
+    rows above it are added, grow or shrink (skein's `ui/screen.md`,
+    5.2, *A place read back*): a page landing above, the head's status
+    read again, a resize by a row, as Emacs's echo area makes one;
+    following the end, the last rows stand. A page landing under the
+    person's eyes lies above what they read, the loading row going. A
     document that arrives again unchanged draws the same frame.
-  - *Past its window,* a chat of more than its window (1,048,576
-    bytes; no box's chat reaches it, `../../view.md`, 4), or one whose
-    earlier read lastingly fails, opens at its latest lines without its
-    request, as the browser's does until it reads back.
-  - *Why not the request alone:* drawing the request above a window
-    that lacks the chat's start would set it over replies to later
-    words, with the turns between them unseen; a window read whole
-    keeps the thread's order, which the browser's terminal draws.
+  - *Past its window,* a chat of more than its window, or one whose
+    earlier read lastingly fails, shows its latest lines without its
+    request, as the browser's does: a request drawn above a window
+    lacking the chat's start would set it over replies to later words.
   - *The prompt pinned* (the user's request of 2026-12-05, as Codex
     0.169 keeps a prompt that scrolled off on the top row): once the
     person's words an answer replies to have scrolled above the

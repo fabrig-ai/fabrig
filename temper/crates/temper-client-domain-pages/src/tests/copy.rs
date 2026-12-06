@@ -30,7 +30,15 @@ const OWN_WAY: &[u8] = b"way land t7";
 const OTHER_WAY: &[u8] = b"way land t9";
 const WAY_ADDRESSES: &[&[u8]] = &[OWN_WAY, OTHER_WAY];
 const TURN_START: [u8; 32] = [9; 32];
-const FOLDED: &[(w::CopySince, bool)] = &[(Base, false)];
+const FOLDED: &[(w::CopySince, bool)] = &[(Base, false), (Turn, false)];
+const BASE_COUNTS: &[(w::CopySince, bool)] = &[(Base, false)];
+const TURN_COUNTS: &[(w::CopySince, bool)] = &[(Turn, false)];
+const BASE_DIFF: &[(w::CopySince, bool)] = &[(Base, true)];
+const TURN_DIFF: &[(w::CopySince, bool)] = &[(Turn, true)];
+const SECOND_ATTEMPT: u64 = f::ATTEMPT + 1;
+// One ending per run, at two consecutive positions in the copy chat's history.
+const FIRST_END: u64 = 1;
+const SECOND_END: u64 = 2;
 const HALF: &[(w::CopySince, bool)] = &[(Base, true), (Turn, true)];
 const ALL: &[(w::CopySince, bool)] = &[(Base, true), (Turn, false)];
 
@@ -204,6 +212,17 @@ impl Harness {
         self.step(Event::Told { told: Told::Page { handle, page } });
     }
 
+    fn activity(&mut self, rows: Box<[c::DecodedActivityLine]>) {
+        self.page(self.chat().activity, activity(rows));
+    }
+
+    fn task_at(&mut self, activity: u64, stage: c::RunStage) {
+        let mut task = f::task();
+        task.activity = activity;
+        f::phase(&mut task, c::ChipPhase::Active(stage));
+        self.page(self.chat().document, Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(task)))));
+    }
+
     fn fire(&mut self, now: Time) {
         self.now = now;
         let mut env = fixtures::env(&fixtures::limits());
@@ -336,8 +355,12 @@ fn way_reply(addresses: &[&[u8]]) -> Readout {
     let mut row = temper_fixtures::client_documents::turn(f::POSITION, Wall::EPOCH, name, c::TurnRead::Decoded(turn));
     row.source.task = WAY_TASK;
     row.decoded.as_mut().unwrap().task = WAY_TASK;
+    activity(Box::new([row]))
+}
+
+fn activity(rows: Box<[c::DecodedActivityLine]>) -> Readout {
     Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(Box::new(c::ActivityPage {
-        rows: List::from_boxed(Box::new([row])),
+        rows: List::from_boxed(rows),
         before: None,
         after: None,
         cut: false,
@@ -374,6 +397,20 @@ fn changes(from: [u8; 32], to: [u8; 32], nonempty: bool) -> w::CopyChangesShown 
             .unwrap();
     }
     w::CopyChangesShown::Changes(w::CopyChanges { from, to, files, cut: None, diff: Box::default(), diff_cut: None })
+}
+
+fn run_ended(position: u64, attempt: u64) -> c::DecodedActivityLine {
+    let mut row = temper_fixtures::client_documents::line(
+        position,
+        Wall::EPOCH,
+        c::Activity::RunEnded { attempt, end: c::RunEnd::Finished, spent: 0, bound: None, cut: List::with_capacity(0) },
+    );
+    row.source.task = f::TASK;
+    row
+}
+
+fn two_ended_runs() -> Box<[c::DecodedActivityLine]> {
+    Box::new([run_ended(FIRST_END, f::ATTEMPT), run_ended(SECOND_END, SECOND_ATTEMPT)])
 }
 
 fn refusal() -> w::CopyChangesShown {
@@ -533,45 +570,117 @@ fn only_the_terminal_reads_changes_when_a_copy_answers() {
 }
 
 #[test]
-fn the_first_nonempty_base_opens_half_only_once() {
+fn a_nonempty_base_answer_leaves_the_pane_folded() {
     let (mut h, watch, mut copy) = Harness::with_copy(true);
-    let empty = h.changes_reads(FOLDED)[0];
-    h.changes_answer(empty, &changes(copy.base, copy.head, false));
-    assert_eq!(h.chat().mode, Mode::Chat);
-    h.changes_reads(&[]);
-
-    copy.head = NEXT_HEAD;
-    h.deliver(watch, Some(&copy));
-    let first = h.changes_reads(FOLDED)[0];
-    let nonempty = changes(copy.base, copy.head, true);
-    h.changes_answer(first, &nonempty);
-    assert_eq!(h.chat().mode, Mode::Split);
-    assert_eq!(h.chat().copy_changes(Base), Some(&nonempty));
-    h.changes_reads(HALF);
-
-    h.mode(Mode::Chat);
-    copy.base = NEXT_BASE;
-    h.deliver(watch, Some(&copy));
-    let again = h.changes_reads(FOLDED)[0];
-    h.changes_answer(again, &changes(copy.base, copy.head, true));
-    assert_eq!(h.chat().mode, Mode::Chat);
-    h.changes_reads(&[]);
+    let mut handle = h.changes_reads(FOLDED)[0];
+    for next in [NEXT_HEAD, LATER_HEAD] {
+        let nonempty = changes(copy.base, copy.head, true);
+        h.changes_answer(handle, &nonempty);
+        assert_eq!(h.chat().mode, Mode::Chat);
+        assert_eq!(h.chat().copy_changes(Base), Some(&nonempty));
+        h.changes_reads(&[]);
+        copy.head = next;
+        h.deliver(watch, Some(&copy));
+        handle = h.changes_reads(BASE_COUNTS)[0];
+    }
 }
 
 #[test]
-fn choosing_folded_manually_disables_automatic_opening() {
-    let (mut h, _, copy) = Harness::with_copy(true);
-    let base = h.changes_reads(FOLDED)[0];
-    h.mode(Mode::Chat);
-    h.changes_answer(base, &changes(copy.base, copy.head, true));
-    assert_eq!(h.chat().mode, Mode::Chat);
-    h.changes_reads(&[]);
+fn a_folded_working_turn_reads_only_its_base_moves() {
+    let (mut h, watch, mut copy) = Harness::with_copy(true);
+    h.changes_reads(FOLDED);
+    h.task_at(FIRST_END, c::RunStage::Running { attempt: f::ATTEMPT });
+    copy.head = NEXT_HEAD;
+    h.deliver(watch, Some(&copy));
+    h.changes_reads(BASE_COUNTS);
+}
+
+fn first_run_ended() -> (Harness, Token, w::CopyAnswer, Handle) {
+    let (mut h, watch, copy) = Harness::with_copy(true);
+    h.changes_reads(FOLDED);
+    h.activity(Box::new([run_ended(FIRST_END, f::ATTEMPT)]));
+    let [turn] = *h.changes_reads(TURN_COUNTS) else { panic!("one turn read at its end") };
+    (h, watch, copy, turn)
+}
+
+#[test]
+fn ended_runs_keep_separate_answers_even_at_one_head() {
+    let (mut h, _, copy, first_read) = first_run_ended();
+    let first = changes(TURN_START, copy.head, true);
+    h.changes_answer(first_read, &first);
+    h.task_at(SECOND_END, c::RunStage::Idle);
+    h.activity(two_ended_runs());
+    let [second_read] = *h.changes_reads(TURN_COUNTS) else { panic!("one turn read at its end") };
+    let second = changes(copy.head, copy.head, false);
+    h.changes_answer(second_read, &second);
+    assert_eq!(h.chat().copy_run_changes(f::ATTEMPT), Some(&first));
+    assert_eq!(h.chat().copy_run_changes(SECOND_ATTEMPT), Some(&second));
+}
+
+#[test]
+fn a_live_answer_does_not_replace_an_ended_runs_answer() {
+    let (mut h, _, copy, read) = first_run_ended();
+    let first = changes(TURN_START, copy.head, true);
+    h.changes_answer(read, &first);
+    h.task_at(FIRST_END, c::RunStage::Running { attempt: SECOND_ATTEMPT });
+    h.mode(Mode::Split);
+    let live = h.changes_reads(HALF)[1];
+    let current = changes(copy.head, copy.head, false);
+    h.changes_answer(live, &current);
+    assert_eq!(h.chat().copy_changes(Turn), Some(&current));
+    assert_eq!(h.chat().copy_run_changes(f::ATTEMPT), Some(&first));
+    assert_eq!(h.chat().copy_run_changes(SECOND_ATTEMPT), None);
+}
+
+#[test]
+fn a_turn_answer_crossing_a_new_run_is_not_kept() {
+    let (mut h, _, copy, pending) = first_run_ended();
+    h.task_at(FIRST_END, c::RunStage::Running { attempt: SECOND_ATTEMPT });
+    h.changes_answer(pending, &changes(TURN_START, copy.head, true));
+    assert_eq!(h.chat().copy_run_changes(f::ATTEMPT), None);
+}
+
+#[test]
+fn a_late_head_refreshes_an_unmatched_ended_turn_read() {
+    let (mut h, watch, mut copy, pending) = first_run_ended();
+    let answer = changes(TURN_START, NEXT_HEAD, true);
+    h.changes_answer(pending, &answer);
+    copy.head = NEXT_HEAD;
+    h.deliver(watch, Some(&copy));
+    let turn = h.changes_reads(FOLDED)[1];
+    h.changes_answer(turn, &answer);
+    assert_eq!(h.chat().copy_run_changes(f::ATTEMPT), Some(&answer));
+}
+
+#[test]
+fn a_later_standing_answer_replaces_the_same_runs_answer() {
+    let (mut h, _, copy, read) = first_run_ended();
+    h.changes_answer(read, &changes(TURN_START, copy.head, true));
+    h.mode(Mode::Split);
+    let read = h.changes_reads(HALF)[1];
+    let replacement = refusal();
+    h.changes_answer(read, &replacement);
+    assert_eq!(h.chat().copy_run_changes(f::ATTEMPT), Some(&replacement));
+}
+
+#[test]
+fn reopening_keeps_only_the_latest_ended_runs_answer() {
+    let mut h = Harness::new(true, CHAT);
+    let (_, watch) = h.open_copy();
+    h.activity(two_ended_runs());
+    let copy = record();
+    h.deliver(watch, Some(&copy));
+    let turn = h.changes_reads(FOLDED)[1];
+    let last = changes(TURN_START, copy.head, true);
+    h.changes_answer(turn, &last);
+    assert_eq!(h.chat().copy_run_changes(f::ATTEMPT), None);
+    assert_eq!(h.chat().copy_run_changes(SECOND_ATTEMPT), Some(&last));
 }
 
 #[test]
 fn mode_changes_ask_only_for_missing_spans_and_diffs() {
     for (opened, reads, next, extra) in
-        [(Mode::Draft, ALL, Mode::Split, &[(Turn, true)][..]), (Mode::Split, HALF, Mode::Draft, &[][..])]
+        [(Mode::Draft, BASE_DIFF, Mode::Split, TURN_DIFF), (Mode::Split, HALF, Mode::Draft, &[][..])]
     {
         let (mut h, _, _) = Harness::with_copy(true);
         h.changes_reads(FOLDED);
@@ -597,7 +706,7 @@ fn a_chat_without_a_copy_still_ignores_mode() {
 #[test]
 fn spans_refresh_on_either_commit_but_not_other_updates() {
     for (mode, on_mode, on_commit) in
-        [(Mode::Chat, &[][..], FOLDED), (Mode::Split, HALF, HALF), (Mode::Draft, ALL, ALL)]
+        [(Mode::Chat, &[][..], BASE_COUNTS), (Mode::Split, HALF, HALF), (Mode::Draft, BASE_DIFF, ALL)]
     {
         let (mut h, watch, mut copy) = Harness::with_copy(true);
         h.changes_reads(FOLDED);
@@ -620,10 +729,10 @@ fn matching_answers_of_superseded_reads_are_dropped() {
     let (mut h, watch, mut copy, held) = Harness::with_base_answer();
     copy.head = NEXT_HEAD;
     h.deliver(watch, Some(&copy));
-    let superseded = h.changes_reads(FOLDED)[0];
+    let superseded = h.changes_reads(BASE_COUNTS)[0];
     copy.base = NEXT_BASE;
     h.deliver(watch, Some(&copy));
-    let latest = h.changes_reads(FOLDED)[0];
+    let latest = h.changes_reads(BASE_COUNTS)[0];
     let current = changes(copy.base, copy.head, true);
     h.changes_answer(superseded, &current);
     assert_eq!(h.chat().copy_changes(Base), Some(&held));
@@ -639,7 +748,7 @@ fn base_answers_naming_other_commits_leave_the_held_answer() {
         copy.head = NEXT_HEAD;
         copy.base = NEXT_BASE;
         h.deliver(watch, Some(&copy));
-        let latest = h.changes_reads(FOLDED)[0];
+        let latest = h.changes_reads(BASE_COUNTS)[0];
         h.changes_answer(latest, &changes(from, to, true));
         assert_eq!(h.chat().copy_changes(Base), Some(&held));
     }
@@ -648,9 +757,9 @@ fn base_answers_naming_other_commits_leave_the_held_answer() {
 #[test]
 fn the_latest_turn_keeps_its_own_start_or_refusal() {
     let (mut h, watch, mut copy) = Harness::with_copy(true);
-    h.changes_reads(FOLDED);
+    let first = h.changes_reads(FOLDED)[1];
     h.mode(Mode::Draft);
-    let first = h.changes_reads(ALL)[1];
+    h.changes_reads(BASE_DIFF);
     let turn = changes(TURN_START, copy.head, true);
     h.changes_answer(first, &turn);
     assert_eq!(h.chat().copy_changes(Turn), Some(&turn));
@@ -667,7 +776,7 @@ fn only_transient_ends_retry_and_keep_the_held_answer() {
     let (mut h, watch, mut copy, held) = Harness::with_base_answer();
     copy.head = NEXT_HEAD;
     h.deliver(watch, Some(&copy));
-    let mut pending = h.changes_reads(FOLDED)[0];
+    let mut pending = h.changes_reads(BASE_COUNTS)[0];
     // The conversation's reads double from one second up to thirty.
     for seconds in [1, 2, 4, 8, 16, 30, 30] {
         h.page(pending, Readout::Limit);
@@ -677,7 +786,7 @@ fn only_transient_ends_retry_and_keep_the_held_answer() {
         h.fire(h.now);
         h.changes_reads(&[]);
         h.fire(due);
-        pending = h.changes_reads(FOLDED)[0];
+        pending = h.changes_reads(BASE_COUNTS)[0];
     }
     h.page(pending, Readout::Jig(c::ReadResult::None(c::ReadNone::Gone)));
     assert_eq!(h.chat().next_deadline(), None);

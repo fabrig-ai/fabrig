@@ -48,6 +48,11 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
                 crate::pages::home::look(&mut Routed { root, out }, env);
             }
         }
+        Event::Config => {
+            let mut requests = Queue::uncapped();
+            crate::pages::launchpad::config(&mut root.pages, &env.limits, &mut requests);
+            route_pages(root, env, &mut requests, out);
+        }
         Event::ScreenLeft => pages(
             root,
             env,
@@ -625,12 +630,9 @@ fn page_needs_model(root: &Domain) -> bool {
             && crate::pages::welcome::forge_kept(root);
     }
     match root.pages.address() {
-        Address::Welcome { .. }
-        | Address::ConnectModel { .. }
-        | Address::NewChat
-        | Address::Chat { .. }
-        | Address::Talk { .. }
-        | Address::Task { .. } => true,
+        Address::Welcome { .. } | Address::ConnectModel { .. } | Address::NewChat => true,
+        // These terminal pages do not draw setup's deployment model line.
+        Address::Chat { .. } | Address::Talk { .. } | Address::Task { .. } => !root.pages.launchpad_enabled(),
         Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }

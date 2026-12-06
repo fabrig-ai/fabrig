@@ -708,6 +708,21 @@ pub fn status_tab(pages: &mut Pages, env: &Env<Limits>, client: &Client, shown: 
     pages.shown = pages.shown.checked_add(1).expect("pages shown count fits");
 }
 
+/// Open Config's dial watch on its first frame, and keep it with Home.
+pub fn config(pages: &mut Pages, limits: &Limits, out: &mut Queue<Request>) {
+    let Some(home) = &mut pages.home else { return };
+    if !home.launchpad || home.dial.is_some() {
+        return;
+    }
+    if let Some(inbox) = &pages.inbox {
+        pages.next = pages.next.max(inbox.next);
+    }
+    home.dial = super::how::DialWatch::open(&mut pages.next, limits.forge, out);
+    if let Some(inbox) = &mut pages.inbox {
+        inbox.next = pages.next;
+    }
+}
+
 /// The launchpad's close uses the page's common confirmation but has no open Chat.
 #[derive(Debug)]
 pub(super) enum RowClose {

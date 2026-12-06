@@ -459,6 +459,11 @@ impl Pages {
     pub fn launchpad_status_tab(&self) -> Option<&launchpad::StatusTab> {
         self.home.as_ref()?.status_tab.as_ref()
     }
+    /// Take the dial's toast so the terminal can give it as a notice once.
+    #[must_use]
+    pub fn take_dial_toast(&mut self) -> Option<needs::Toasted> {
+        self.needs.take_dial_toast()
+    }
     /// The look a person chose (client/pages/README.md, A chat's terminal).
     #[must_use]
     pub const fn look(&self) -> terminal::Look {

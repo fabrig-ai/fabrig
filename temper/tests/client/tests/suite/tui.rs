@@ -421,7 +421,8 @@ fn reopening_an_idle_role_talk_does_not_repeat_seen_or_documents() {
     let opened = tui.traffic.take().expect("observed traffic while opening");
     let limits = temper_client_shell_tui::limits::tui().native.client.client.domain;
     let link = jig_client_protocol_link::Limits::new(limits, limits.requests.requests).expect("link limits");
-    let task_documents = opened.documents.iter().filter_map(|delivery| {
+    let task_documents = opened.documents.iter().filter_map(|record| {
+        let delivery = &record.delivery;
         if delivery.document.owner != wire::Owner::Jig {
             return None;
         }
@@ -816,7 +817,7 @@ fn a_playground_the_browser_starts_shows_in_the_tuis_header_and_quiet_line() {
     assert!(tui.status().ends_with("playground"));
     assert!(!text.contains("This is the playground"), "the banner belongs to the Status tab, not Chats: {text}");
 
-    tui.press(&mut world, vec![Key::BackTab]);
+    tui.press(&mut world, vec![Key::BackTab, Key::BackTab]);
     let text = tui.text();
     let words = text.lines().map(|line| line.trim_matches(['│', ' '])).collect::<Vec<_>>().join(" ");
     assert!(words.contains("This is the playground: a scripted model and in-memory forge. Set temper up in your browser when you're ready to leave it."), "{text}");

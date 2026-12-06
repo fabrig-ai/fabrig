@@ -1,6 +1,7 @@
 //! The launchpad tabs, laid with the measured body rows of the window.
 use super::{
-    BRIEF_AT, CHAT, FOUR_POINTS, MINUTE, NOW, PROJECT, editing_name, f, home_team, line, on, piece, project_needs, team,
+    BRIEF_AT, CHAT, FOUR_POINTS, MINUTE, NOW, PROJECT, editing_name, f, family, home_team, line, on, piece,
+    project_needs, team,
 };
 use crate::{
     Preference, Row, Scheme, Tab, Told, Tui,
@@ -9,11 +10,12 @@ use crate::{
         launchpad::{self, Entry, NeedRow},
     },
 };
-use jig_client::contract as c;
-use skein_lib::{List, Queue};
+use jig_client::{Down, Up, contract as c};
+use skein_lib::{List, Queue, Token};
 use skein_ui::Role;
 use skein_ui_screen::{Focus, Frame, Size, render};
-use temper_client_domain::{Address, Domain, pages::needs::Count};
+use temper_client_domain::{self as d, Address, Domain, Event, Request, pages::needs::Count};
+use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_client_view_parts::shared::NeedMark;
 
 const FULL: Size = Size { columns: 80, rows: 24 };
@@ -351,11 +353,40 @@ fn the_launchpads_are_their_goldens() {
     row_name_golden(&mut normal);
 }
 
+fn config_root() -> (Domain, Token) {
+    // The unlinked fixture allocates its Me watch first.
+    const ME: Token = Token::new(0);
+    let mut root = root(false);
+    let mut me = root.pages().me(root.client()).unwrap().clone();
+    me.projects.get_mut(0).unwrap().name =
+        c::DocumentText::complete(c::Text::new(b"fabrig".as_slice().into(), 32).unwrap());
+    f::deliver(&mut root, ME, me);
+    let subject = d::forge::dial::watch(&f::limits().forge).unwrap();
+    let out = f::event(&mut root, Event::Config);
+    for request in &out {
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject: opened, .. } },
+        } = request
+            && *opened == subject
+        {
+            return (root, *watch);
+        }
+    }
+    panic!("the Config dial watch")
+}
+
+fn deliver_default_dial(root: &mut Domain, watch: Token) {
+    let record = family(wire::dials(&w::Dials { rows: List::with_capacity(0) }));
+    f::client(root, jig_client::Event::Up { up: Up::FamilyDelivered { watch, record, digest: [0; 32] } });
+}
+
 #[test]
 #[expect(clippy::disallowed_macros, reason = "the golden table embeds its reviewed prints")]
 fn config_draws_the_preference_rows() {
     const SHORT: Size = Size { columns: 64, rows: 24 };
-    let root = root(false);
+    const EXAMPLE: Size = Size { columns: 100, rows: 24 };
+    let (mut root, watch) = config_root();
+    deliver_default_dial(&mut root, watch);
     for (name, scheme, size, shown, expected) in [
         (
             "launchpad-config-80x24-dark",
@@ -370,6 +401,20 @@ fn config_draws_the_preference_rows() {
             FULL,
             false,
             include_bytes!("../golden/launchpad-config-80x24-light.txt").as_slice(),
+        ),
+        (
+            "launchpad-config-100x24-dark",
+            Scheme::Dark,
+            EXAMPLE,
+            false,
+            include_bytes!("../golden/launchpad-config-100x24-dark.txt").as_slice(),
+        ),
+        (
+            "launchpad-config-100x24-light",
+            Scheme::Light,
+            EXAMPLE,
+            false,
+            include_bytes!("../golden/launchpad-config-100x24-light.txt").as_slice(),
         ),
         (
             "launchpad-config-110x32-dark",
@@ -408,6 +453,45 @@ fn config_draws_the_preference_rows() {
             want: expected,
         }]);
     }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test finds each Config row by its name")]
+fn config_draws_only_local_preferences_without_a_dial_document() {
+    for end in [None, Some(c::WatchEnd::NotAllowed), Some(c::WatchEnd::SubjectEnded)] {
+        let (mut root, watch) = config_root();
+        if let Some(end) = end {
+            deliver_default_dial(&mut root, watch);
+            f::client(&mut root, jig_client::Event::Up { up: Up::WatchEnded { watch, end } });
+        }
+        let mut tui = on(Tab::Config);
+        tui.step(Told::Size { columns: FULL.columns });
+        let view = laid(&root, &mut tui, Scheme::Dark, FULL, false);
+        let tree = view.tree();
+        for (name, shown) in [(b"Thinking".as_slice(), true), (b"Theme", true), (b"Your dial", false)] {
+            assert_eq!(tree.nodes().iter().any(|node| f::text(tree, node).as_ref() == name), shown);
+        }
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test locates the dial value by its text")]
+fn config_dims_the_asked_position_while_a_write_is_out() {
+    let (mut root, watch) = config_root();
+    deliver_default_dial(&mut root, watch);
+    f::event(
+        &mut root,
+        Event::Act {
+            action: d::Action::Pages(d::pages::Act::SetDial { project: PROJECT, position: w::ReachDial::HandsOff }),
+        },
+    );
+    let mut tui = on(Tab::Config);
+    tui.step(Told::Size { columns: FULL.columns });
+    tui.step(Told::Picked { row: Some(Row::Preference { preference: Preference::Dial }), in_list: true });
+    let view = laid(&root, &mut tui, Scheme::Dark, FULL, false);
+    let tree = view.tree();
+    let value = tree.nodes().iter().find(|node| f::text(tree, node).as_ref() == b"hands-off").expect("dial value");
+    assert_eq!(value.styles.as_slice(), [crate::look::HINT]);
 }
 
 #[expect(clippy::disallowed_macros, reason = "the golden embeds its reviewed print")]

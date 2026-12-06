@@ -2,6 +2,7 @@
 
 2026-12-05. Where the tree's code lags or departs from [config.md](config.md).
 
+
 - **Design departs:** 1: the request's mock draws "❯" before the
   picked row; the tab's rows keep every tab's look, the row picked in
   the picked paint with a space for its mark (`launchpad.md`, 1,

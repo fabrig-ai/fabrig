@@ -45,6 +45,10 @@ impl Talking {
     pub fn now(&self) -> Option<&team::Now> {
         self.now.as_ref()
     }
+    pub(super) const fn reading(&self) -> bool {
+        self.reading.is_some()
+    }
+
     pub(super) fn leave(&self, out: &mut Queue<Request>) {
         if let Some(handle) = self.reading {
             unwatch(handle, out);
