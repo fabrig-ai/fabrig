@@ -165,6 +165,8 @@ Which builder, the envelope and the wall are the user's figures still (status, *
 
 ## 7. Findings
 
+Narrowed by `temper/docs/design/draft/waits-and-proofs.md`, 7: a finding is closed by its proof, never by a landing that names it.
+
 ### 7.1 What a finding is
 
 - **A failing case at its commit:** its test, its seed, the configuration it ran (the gate's or a campaign's), and its failure's first line.

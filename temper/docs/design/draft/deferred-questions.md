@@ -42,6 +42,8 @@ It replaces the pause `jig/docs/design/domain/tasks/messages.md` 3 specifies for
   - `{"answer": Q}`: the answer to Q, an open question this task asked. It is met when Q's credit is settled, also after Q passes up, and dead when Q ends unanswered. This is the coordinator's case: it passed the question up, or asked its own requester.
   - `{"task": T}`: task T's end. The act installs a watch of T owned by the deferral, admitted by the watch's own rule: a live target, read access by reference or the project's role, and room for the subscription and its notice (`jig/docs/design/domain/tasks/messages.md`, 4). Each failing check names itself in the refusal. A delegate's result, a person task's answer and a change landing are all a task's end. It is dead when the watch ends unreadable.
   - `{"at": TIME}`: an instant after now and before the question's bound. The act installs a timer owned by the deferral.
+
+  `waits-and-proofs.md`, 6 withdraws `at` and narrows `task` to the holder's own work: itself, its delegates, or a task the asker's `after` names.
 - **No circle of deferrals.** A deferral is refused where it closes a circle, such as A deferring its question until B's answer while B defers B's until A's. It is checked as dependencies are when made (`jig/docs/design/domain/tasks/holds.md`, 7). A circle closed later by another edge ends the deferral dead (5).
 - **One deferral a question in a holding.** A later `defer` of the same question replaces the earlier one. Its condition is disarmed in the same commit, so a late completion of the old one can't end the new.
 - **Kept with the holding** (3): the `until`, the reason, the *since*, the attempt that made it, its condition's identity, and whether it was met.
@@ -81,11 +83,15 @@ It replaces the pause `jig/docs/design/domain/tasks/messages.md` 3 specifies for
 
 ## 9. The stock charters
 
+Narrowed by `temper/docs/design/draft/waits-and-proofs.md`, 6 and 9: no charter offers a deferral until a time, or until a task outside the holder's work.
+
 - **The coordinator's and the goal's:** "A question you can't answer yet: defer it, with `message`'s `defer` form to its asker, naming what you wait for (the answer to the question you passed up, a task, or a time) and why. Never leave a question open without answering or deferring it." This is beside the line that has a coordinator answer a dependency's failure only once it lands (`temper/crates/temper-engine-service-stock/charters/coordinator.md`), which then defers until that task.
 - **fabrig's implementer's** "Never keep a question open, or call `wait` with nothing asked, to stay alive" stays. It is about the implementer's own questions.
 - **Within room.** The lines are measured on charter 5's and charter 2's first wakes against the brief's floor, with fabrig's lines over the stock, before they land (`../domain/agent/room.md`, 4.3).
 
 ## 10. Tests
+
+Narrowed by `temper/docs/design/draft/waits-and-proofs.md`, 6: no case defers until a time; one checks that such a deferral is refused.
 
 Focused and fuzzy suites only.
 

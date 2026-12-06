@@ -56,6 +56,8 @@ role of the project's people.
 
 ## 2. What a standing role is
 
+Narrowed by `temper/docs/design/draft/waits-and-proofs.md`, 5 and 6: a role's weekly wake is its cadence and its topics are named at its start; it sets no timer and subscribes to nothing itself.
+
 - **Its rules:** a charter, as every agent has (`../protocol/configuration/stock.md`
   ): instructions for its area's work, in parts by why a run runs
   (`per-wake.md`, section 3), its models and efforts, its tools and its
@@ -229,6 +231,8 @@ role of the project's people.
   starts is its own.
 
 ## 7. Reports
+
+Narrowed by `temper/docs/design/draft/waits-and-proofs.md`, 5: the weekly report is woken by the role's cadence, not a timer it sets.
 
 - **Its Now on Team** (`surfaces.md`, section 6), with when it was written and
   by which session; and its sessions this week, a line each: when, how long,

@@ -150,6 +150,8 @@ stock's follow is settled with that plan's owner.
 
 ## 7. Wakes
 
+Narrowed by `temper/docs/design/draft/waits-and-proofs.md`, 6: a result the goal must hear while other changes live is marked `wake` on its delegate, never subscribed to.
+
 The goal's charter takes `results: last_or_failure` (jig's
 `domain/tasks/messages.md`, 3): the pipeline's designer is never woken by a result.
 
