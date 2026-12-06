@@ -1182,6 +1182,9 @@ fn copy_close(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits) -> Prepa
     let mut delegates = List::with_capacity(task.delegates.len());
     let mut moves = List::with_capacity(task.delegates.len());
     for delegate in &task.delegates {
+        if temper_client_domain_forge::parts::copy_person_delegate(delegate) {
+            continue;
+        }
         let task = delegate.chip.task;
         delegates.push(shapes::Delegate { task, fate: shapes::Fate::Move }).expect("one per delegate");
         moves.push(task).expect("one per delegate");

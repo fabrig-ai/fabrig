@@ -164,7 +164,7 @@ pub fn detail(
         facts(b, root, w, bindings, times, filter, &row);
         if row.overturned {
             text(b, Role::Status, &w.say(Word::DecisionOverturned, &[]), Some(look::WORK_BYLINE));
-        } else if can_overturn(&row) {
+        } else if row.can_overturn() {
             b.open(Role::Slot);
             b.style(look::DECISION_ACT);
             overturn(b, w, bindings, &row, root.pages().overturn_busy(), look::HOME_SMALL);
@@ -335,9 +335,6 @@ pub(crate) fn decision(
     b.close();
     b.close();
 }
-fn can_overturn(row: &DecisionLine) -> bool {
-    row.state == DecisionTask::Live && !row.overturned
-}
 fn overturn(
     b: &mut Builder,
     w: &Words,
@@ -346,7 +343,7 @@ fn overturn(
     busy: bool,
     style: skein_ui::Style,
 ) {
-    if can_overturn(row) {
+    if row.can_overturn() {
         button(
             b,
             bindings,

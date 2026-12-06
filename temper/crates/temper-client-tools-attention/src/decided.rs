@@ -41,7 +41,7 @@ pub const OVERTURN: Tool = Tool {
     ]],
     keyed: Keyed::Optional,
     area: 1,
-    notes: b"A chat's answer is overturned to the work that asked, even if the chat ended. If the message is refused, the row stays overturned.\n",
+    notes: b"A chat's answer is overturned to the chat while it lives, otherwise to the work that asked. If the message is refused, the row stays overturned.\n",
 };
 
 #[derive(Debug)]
@@ -244,7 +244,7 @@ fn prepare(
         return;
     }
     let target = decided::overturn_target(row);
-    let Ok(words) = c::Text::new(decided::overturn_words(&row.question, &row.took, row.goal), message_bytes) else {
+    let Ok(words) = c::Text::new(decided::overturn_words(row), message_bytes) else {
         fail(called, b"overturn message does not fit", 2, out);
         return;
     };

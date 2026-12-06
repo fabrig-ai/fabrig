@@ -1014,18 +1014,23 @@ fn attend_and_leave_use_the_persons_scope_from_any_page() {
 }
 
 #[test]
-fn close_moves_two_copy_delegates_but_cancels_the_ordinary_chats_delegates() {
+fn close_moves_copy_work_and_leaves_the_card_to_the_root_cancel() {
     for held in [true, false] {
         let mut h = Harness::new(true, CHAT);
         let (_, watch) = h.open_copy();
         let mut task = f::task();
         task.acts = fixtures::acts::offered(c::ActKind::Cancel, c::Admission::Allowed);
-        let mut delegates = List::with_capacity(2);
+        let mut delegates = List::with_capacity(3);
         for number in [WORK, OTHER_WORK] {
             let mut chip = task.chip.clone();
             chip.task = number;
             delegates.push(c::LiveDelegate { chip, takeover_budget: 7 }).unwrap();
         }
+        let mut chip = task.chip.clone();
+        chip.task = 800;
+        chip.details.details.executor =
+            c::Executor::Person(c::PersonAddress::Party(fixtures::chats::me().party.number));
+        delegates.push(c::LiveDelegate { chip, takeover_budget: 0 }).unwrap();
         task.delegates = delegates;
         f::deliver(&mut h.fixture.client, h.fixture.watch, task);
         let handle = h.chat().document;
@@ -1037,9 +1042,13 @@ fn close_moves_two_copy_delegates_but_cancels_the_ordinary_chats_delegates() {
         let [(_, Ask::Jig(ask))] = requests.as_ref() else { panic!("one close: {requests:?}") };
         let c::Ask::Compound { project, operations } = ask.as_ref() else { panic!("compound close: {ask:?}") };
         assert_eq!(*project, PROJECT);
-        let [first, second, close] = operations.as_slice() else {
-            panic!("two delegates and the chat: {operations:?}")
-        };
+        assert_eq!(operations.len(), if held { 3 } else { 4 });
+        if !held {
+            let Some(c::Operation::Cancel { task: 800, .. }) = operations.get(2) else {
+                panic!("ordinary close cancels the person delegate")
+            };
+        }
+        let [first, second] = &operations.as_slice()[..2] else { panic!("two delegates and the chat: {operations:?}") };
         let reason = fixtures::acts::text(b"Chat closed");
         for (operation, task) in [(first, WORK), (second, OTHER_WORK)] {
             let expected = if held {
@@ -1051,7 +1060,10 @@ fn close_moves_two_copy_delegates_but_cancels_the_ordinary_chats_delegates() {
         }
         let me = fixtures::chats::me();
         let grace = jig_client::shapes::template(&me, PROJECT, jig_client::shapes::CHAT).unwrap().grace;
-        assert_eq!(*close, c::Operation::Cancel { project: PROJECT, task: f::TASK, reason, grace });
+        assert_eq!(
+            *operations.as_slice().last().unwrap(),
+            c::Operation::Cancel { project: PROJECT, task: f::TASK, reason, grace }
+        );
     }
 }
 

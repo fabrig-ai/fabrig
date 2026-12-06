@@ -195,6 +195,25 @@ fn overturn_tells_the_asker_of_an_ended_chat() {
 }
 
 #[test]
+fn overturn_tells_the_live_chat() {
+    let mut root = f::signed_in(f::PARTY);
+    let call = root.submit(OVERTURN_CHAT);
+    let mut live = document();
+    live.rows.get_mut(0).unwrap().facts.as_mut().unwrap().ended = None;
+    deliver(&mut root, call, &live);
+    assert_eq!(root.reads[&call].1, c::Read::Task { task: f::TASK });
+    root.serve(call, f::task_result(f::goal(f::TASK, c::WaitsOn::Nothing)));
+    root.adoption_answer(call, w::Outcome::Overturned);
+    assert_eq!(f::act_ask(&root, call), &c::Ask::Message {
+        project: f::PROJECT,
+        task: f::TASK,
+        words: c::Text::new(b"I overturn your decision. Use a socket? You took Use a socket. Tell task 42, which asked it as question 17, in your own words.".as_slice().into(), f::LONG_WORDS).unwrap(),
+    });
+    sent_message(&mut root, call, f::TASK);
+    assert_eq!(root.answer(call).unwrap().stdout.as_ref(), b"overturned: row 1, told task 41\n");
+}
+
+#[test]
 fn overturn_tells_an_ordinary_decision_task() {
     let mut root = f::signed_in(f::PARTY);
     let argv = f::extended(OVERTURN_ORDINARY, f::JSON_FLAG);

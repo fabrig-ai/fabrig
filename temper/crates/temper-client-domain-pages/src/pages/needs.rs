@@ -17,7 +17,7 @@ use jig_client::{
     contract::{self, ActKind, ObjectKey, ReadValue, Text},
 };
 use skein_lib::{Duration, Env, List, Map, Queue, Time, Wall};
-use temper_client_protocol_wire::v1::{Asked, Decisions, NeedNode, NeedNodeKind};
+use temper_client_protocol_wire::v1::{Asked, Decisions, NeedCard, NeedNode, NeedNodeKind, NeedPart};
 use temper_protocol_reaches::Reach;
 
 pub const HOLD: Duration = Duration::from_secs(5);
@@ -155,13 +155,43 @@ pub enum Judgement {
     Asked { reach: Reach },
 }
 
-fn nodes(root: &dyn Root, card: &Card) -> Option<List<NeedNode>> {
+/// The original question a chat's person task asks about.
+#[must_use]
+pub fn chat_card(root: &dyn Root, need: Need<'_>) -> Option<NeedCard> {
+    let Need::Card(card) = need else { return None };
+    if let ObjectKey::PersonTask(_) = card.object { part(root, card)?.card } else { None }
+}
+
+/// An inline card must still be a need of the current chat's person.
+#[must_use]
+pub fn inline_card(root: &dyn Root, card: &Card) -> bool {
+    use super::chat::Copy;
+    let Some(chat) = root.pages().chat() else { return false };
+    let ObjectKey::PersonTask(number) = card.object else { return false };
+    let Some(page @ ReadValue::PersonTask(task)) = &card.page else { return false };
+    if let Copy::Held(_) = chat.copy() {
+        task.requester == contract::Requester::Task(chat.task)
+            && crate::question::in_words(task)
+            && acts::allowed(page, ActKind::Answer)
+            && (chat.has_card(number) || chat_card(root, Need::Card(card)).is_some())
+    } else {
+        false
+    }
+}
+
+fn part(root: &dyn Root, card: &Card) -> Option<NeedPart> {
     let inbox = root.pages().inbox()?;
     if let Some(origin) = &card.launchpad
         && let Some(project) = &root.pages().needs().project
         && inbox.entries == project.handle
     {
-        return Some(project.parts.get(&origin.cursor())?.path.clone());
+        return project.parts.get(&origin.cursor()).cloned();
+    }
+    if let Some(row) = inbox.need_row(card.object)
+        && row.project == card.project
+        && let Some(part) = temper_client_domain_forge::parts::need(row)
+    {
+        return Some(part);
     }
     // Filtered reads do not request parts. Use the same need's row on the
     // watch, not a row for another question held under the same chat.
@@ -170,7 +200,7 @@ fn nodes(root: &dyn Root, card: &Card) -> Option<List<NeedNode>> {
     };
     for row in &watched.needs {
         if row.card_key() == card.object && row.project == card.project {
-            return Some(temper_client_domain_forge::parts::need(row)?.path);
+            return temper_client_domain_forge::parts::need(row);
         }
     }
     None
@@ -198,11 +228,21 @@ fn chat_asked<'a>(document: &'a Decisions, nodes: &[NeedNode], question: u64) ->
 #[must_use]
 pub fn path(root: &dyn Root, need: Need<'_>) -> Option<Path> {
     let Need::Card(card) = need else { return None };
-    let Some(ReadValue::Question(question)) = &card.page else { return None };
-    let nodes = nodes(root, card)?;
+    let part = part(root, card)?;
+    let nodes = part.path;
     if nodes.is_empty() {
         return None;
     }
+    if let ObjectKey::PersonTask(_) = card.object
+        && let Some(card) = part.card
+    {
+        let judgement = match temper_protocol_reaches::reach_from(&card.reach) {
+            Some(reach) => Judgement::Asked { reach },
+            None => Judgement::Unknown,
+        };
+        return Some(Path { nodes, judgement });
+    }
+    let Some(ReadValue::Question(question)) = &card.page else { return None };
     let judgement = match root.pages().decisions(card.project?) {
         super::decided::Document::Delivered(document) => {
             if let Some(row) = chat_asked(document, nodes.as_slice(), question.message) {
@@ -247,17 +287,21 @@ fn asking(card: &Card) -> Option<(Option<u64>, Option<Wall>)> {
 #[must_use]
 pub fn why(root: &dyn Root, need: Need<'_>) -> Option<Why> {
     let Need::Card(card) = need else { return None };
+    if let Some(link) = chat_card(root, need) {
+        let reach = temper_protocol_reaches::reach_from(&link.reach)?;
+        return if reach.decided() { None } else { Some(Why::Reach { project: card.project?, reach }) };
+    }
     if let Some((task, since)) = asking(card) {
         let project = card.project?;
         let super::decided::Document::Delivered(document) = root.pages().decisions(project) else { return None };
         let mut asking_task = task;
         let mut chat = None;
         if let Some(ReadValue::Question(question)) = &card.page
-            && let Some(nodes) = nodes(root, card)
-            && let Some(first) = nodes.get(0)
+            && let Some(part) = part(root, card)
+            && let Some(first) = part.path.get(0)
         {
             asking_task = Some(first.task);
-            chat = chat_asked(document, nodes.as_slice(), question.message);
+            chat = chat_asked(document, part.path.as_slice(), question.message);
         }
         let asked = match chat {
             Some(row) => Some(row),
@@ -312,7 +356,8 @@ fn newest_asked(document: &Decisions, task: Option<u64>, since: Option<Wall>) ->
 #[must_use]
 pub fn ready(root: &dyn Root, need: Need<'_>) -> bool {
     let Need::Card(card) = need else { return true };
-    if (asking(card).is_some() || card.group == contract::InboxGroup::Questions)
+    if chat_card(root, need).is_none()
+        && (asking(card).is_some() || card.group == contract::InboxGroup::Questions)
         && let Some(project) = card.project
         && let super::decided::Document::Unknown = root.pages().decisions(project)
     {
@@ -410,10 +455,10 @@ pub(super) struct Project {
     pub(super) number: u32,
     pub(super) handle: Handle,
     pub(super) ended: bool,
-    pub(super) parts: Map<contract::InboxCursor, temper_client_protocol_wire::v1::NeedPart>,
+    pub(super) parts: Map<contract::InboxCursor, NeedPart>,
 }
 pub(super) fn part_asks() -> List<contract::PartAsk> {
-    List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(temper_client_protocol_wire::NEED_PART)]))
+    temper_client_domain_forge::parts::need_asks()
 }
 
 impl Project {

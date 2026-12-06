@@ -8,7 +8,11 @@ use crate::{
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{List, Wall};
-use temper_client_domain::{Domain, forge::approvals::Yours, pages::needs::Need};
+use temper_client_domain::{
+    Domain,
+    forge::approvals::Yours,
+    pages::needs::{self, Need},
+};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum NeedMark {
@@ -62,9 +66,13 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
                     ask::Kind::Funds { .. } => NeedMark::Money,
                     ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::PersonTask => NeedMark::Other,
                 };
-                let act = match for_card(card, w, budgets) {
-                    Some(question) => NeedAct::Answer(question),
-                    None => NeedAct::Web,
+                let act = if card.group == c::InboxGroup::Questions || needs::chat_card(root, *need).is_some() {
+                    match for_card(card, w, budgets) {
+                        Some(question) => NeedAct::Answer(question),
+                        None => NeedAct::Web,
+                    }
+                } else {
+                    NeedAct::Web
                 };
                 (card.object, card.project, mark, act)
             }
@@ -101,7 +109,7 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
         };
         let path = super::path(root, w, *need);
         let why = super::why(root, w, *need);
-        let ready = path.is_none() || temper_client_domain::pages::needs::ready(root, *need);
+        let ready = path.is_none() || needs::ready(root, *need);
         prompts
             .push(NeedPrompt {
                 object,

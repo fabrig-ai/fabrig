@@ -1597,10 +1597,7 @@ impl Host {
         if !self.fits_message(&value) {
             return;
         }
-        if self.root.pages().chat().is_some()
-            && let Some(question) = shared::question(&self.root, self.view.words().view())
-        {
-            let object = question.object;
+        if let Some(object) = self.chat_reply() {
             self.act(Act::Needs(needs::Act::OpenReply { object }));
             self.act(Act::CardWords { object, words: value });
             self.act(Act::Needs(needs::Act::SendReply { object }));
@@ -1615,6 +1612,22 @@ impl Host {
             self.send_composer(value, Act::StartChat);
         }
         self.tell(Told::Cleared);
+    }
+
+    fn chat_reply(&self) -> Option<jig_client::contract::ObjectKey> {
+        use jig_client::contract::ObjectKey;
+        self.root.pages().chat()?;
+        if let Some(object @ ObjectKey::PersonTask(_)) = self.state().aside() {
+            let inbox = self.root.pages().inbox()?;
+            for card in &self.root.pages().needs().open(inbox) {
+                if card.object == object && needs::inline_card(&self.root, card) {
+                    return Some(object);
+                }
+            }
+            return None;
+        }
+        let question = shared::question(&self.root, self.view.words().view())?;
+        if let ObjectKey::Question { .. } = question.object { Some(question.object) } else { None }
     }
 
     fn beyond(&self) -> u64 {

@@ -466,7 +466,7 @@ fn task_page(page: &Readout, task: u64) -> Option<&c::Task> {
     None
 }
 
-fn question_page(page: &Readout, task: u64, message: u64) -> Option<&c::Question> {
+pub(in crate::pages) fn question_page(page: &Readout, task: u64, message: u64) -> Option<&c::Question> {
     let Readout::Jig(c::ReadResult::Value(value)) = page else { return None };
     if let c::ReadValue::Question(value) = value
         && value.task.task == task

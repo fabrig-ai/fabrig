@@ -1246,6 +1246,25 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
     Holds {
+        name: "chat-view-card",
+        heading: "Export checksums",
+        parts: &[
+            Part::Named { role: Role::Region, name: "Asks you" },
+            Part::Named { role: Role::Region, name: "Offers" },
+            Part::Named { role: Role::Heading { level: 2 }, name: "Which checksum should it use?" },
+            Part::Named { role: Role::Button, name: "Use SHA-256" },
+            Part::Named { role: Role::Button, name: "Use BLAKE3" },
+        ],
+    },
+    Holds {
+        name: "chat-view-card-answered",
+        heading: "Export checksums",
+        parts: &[
+            Part::Absent { role: Role::Region, name: "Asks you" },
+            Part::Named { role: Role::Region, name: "Offers" },
+        ],
+    },
+    Holds {
         name: "chat-view-proposal",
         heading: "T10 · How changes land",
         parts: &[
@@ -1436,6 +1455,16 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Named { role: Role::Form, name: "Ask temper" },
             Part::Value { role: Role::TextArea, name: "Ask temper, or tell it how you work", value: "" },
+        ],
+    },
+    Holds {
+        name: "chat-terminal-card",
+        heading: "T805 · Export checksums",
+        parts: &[
+            Part::Named { role: Role::Menu, name: "Which checksum should it use?" },
+            Part::Named { role: Role::MenuItem, name: "Use SHA-256" },
+            Part::Named { role: Role::MenuItem, name: "Use BLAKE3" },
+            Part::Named { role: Role::MenuItem, name: "Tell it something else" },
         ],
     },
     Holds {
@@ -2404,7 +2433,11 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Which checksum should it use?",
         parts: &[
             PROJECT_NEEDS,
-            Part::AskedPath { tasks: &[3, 2, 1] },
+            Part::AskedPath { tasks: &[812, 811, 805] },
+            Part::Text { text: "build → change 811 → your chat 805: asks you (dependency)" },
+            Part::Named { role: Role::Link, name: "Question 7 from task 811" },
+            Part::Named { role: Role::Button, name: "Use SHA-256" },
+            Part::Named { role: Role::Button, name: "Use BLAKE3" },
             Part::Text { text: "Why you" },
             Part::Text { text: "it adds a dependency, which asks you unless your dial is hands-off" },
         ],
@@ -4875,7 +4908,9 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
 ];
-const SPENDS: [(&str, Role, &str); 49] = [
+const SPENDS: [(&str, Role, &str); 51] = [
+    ("chat-view-card", Role::Paragraph, "0 spent · of 40"),
+    ("chat-view-card-answered", Role::Paragraph, "0 spent · of 40"),
     ("chat-view-proposal", Role::Paragraph, "0 spent · of 40"),
     ("chat-view-charter", Role::Paragraph, "0 spent · of 40"),
     ("chat-view-way", Role::Paragraph, "0 spent · of 40"),
@@ -4927,7 +4962,10 @@ const SPENDS: [(&str, Role, &str); 49] = [
     ("chats-solo", Role::Paragraph, "1 spent"),
 ];
 fn each_chat_reads_its_allotment(sample: &Sample, view: &temper_client_view::View) {
-    if matches!(sample.name, "chat-terminal-commands" | "chat-terminal-model" | "chat-terminal-question") {
+    if matches!(
+        sample.name,
+        "chat-terminal-commands" | "chat-terminal-model" | "chat-terminal-question" | "chat-terminal-card"
+    ) {
         assert!(
             !view.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&temper_client_view::look::TERMINAL_LINE)),
             "a list replaces the quiet line and spend"
@@ -5195,6 +5233,23 @@ fn states(project_home: bool) {
         let root = samples::domain(&sample);
         let (mut view, bounds, _) = built_root(&sample, inputs, &root);
         let tree = view.tree();
+        if sample.name == "chat-view-card" {
+            let nodes = tree.nodes();
+            let position = |role, name: &[u8]| {
+                nodes
+                    .iter()
+                    .position(|node| node.role == role && node.name.as_deref() == Some(name))
+                    .unwrap_or_else(|| panic!("{}: missing {role:?} {}", sample.name, String::from_utf8_lossy(name)))
+            };
+            assert!(position(Role::Region, b"Asks you") < position(Role::Region, b"Offers"));
+            assert!(position(Role::Button, b"Use SHA-256") < position(Role::Button, b"Use BLAKE3"));
+        }
+        if sample.name == "chat-terminal-card" {
+            let nodes = descendants(tree, Role::Menu, "Which checksum should it use?", sample.name);
+            let first = nodes.iter().find(|node| node.role == Role::MenuItem).expect("first choice");
+            assert!(first.name.as_deref().expect("choice name").ends_with(b"Use SHA-256"));
+        }
+
         if matches!(sample.name, "home-decided" | "how" | "how-approve" | "how-reaches" | "night-how-reaches") {
             assert!(
                 !tree.nodes().iter().any(|node| {

@@ -228,7 +228,7 @@ fn chat_with_delegates() -> c::Task {
 }
 
 #[test]
-fn closing_a_copy_chat_moves_all_live_delegates_then_cancels() {
+fn closing_a_copy_chat_moves_the_work_but_not_its_card() {
     for (argv, reason, grace) in [
         (f::ACT_CALLS[7], b"finished".as_slice(), f::CHAT_SPAN),
         (&["task", "cancel", "41", "finished", "--grace", "0s"][..], b"finished", Duration::ZERO),
@@ -241,7 +241,13 @@ fn closing_a_copy_chat_moves_all_live_delegates_then_cancels() {
     ] {
         let mut root = f::chat_root(f::CHAT_BUDGET, f::SEED);
         let call = root.submit(argv);
-        serve_copy(&mut root, call, chat_with_delegates(), copy_page(w::CopySaveOutcome::Landed));
+        let mut task = chat_with_delegates();
+        task.delegates.raise(3);
+        let mut card = task.chip.clone();
+        card.task = 78;
+        card.details.details.executor = c::Executor::Person(c::PersonAddress::Party(f::PARTY));
+        task.delegates.push(c::LiveDelegate { chip: card, takeover_budget: 0 }).unwrap();
+        serve_copy(&mut root, call, task, copy_page(w::CopySaveOutcome::Landed));
         assert_eq!(
             f::close_operations(&root, call).as_slice(),
             &[

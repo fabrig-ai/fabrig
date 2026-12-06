@@ -2762,11 +2762,14 @@ fn the_message_says_question_and_took() {
     );
     let question = [b'q'; 400];
     let took = [b't'; 120];
-    let words = forge::decided::overturn_words(&question, &took, None);
+    let mut row =
+        w::Decision { question: question.as_slice().into(), took: took.as_slice().into(), goal: None, ..original };
+    let words = forge::decided::overturn_words(&row);
     assert_eq!(words.len(), 512);
     c::Text::new(words, 512).expect("maximum overturn fits the deployed message bound");
     let unicode = "é".repeat(200);
-    let words = forge::decided::overturn_words(unicode.as_bytes(), &took, None);
+    row.question = unicode.as_bytes().into();
+    let words = forge::decided::overturn_words(&row);
     assert!(words.len() <= 512);
     assert!(skein_lib::bytes::is_utf8(&words));
     assert!(words.ends_with(&skein_lib::bytes::concat(&[
@@ -2777,11 +2780,12 @@ fn the_message_says_question_and_took() {
 #[test]
 fn overturning_a_titled_repair_quotes_its_question() {
     const GOAL: u64 = 41;
-    let words = forge::decided::overturn_words(
-        b"Repair 10 tests that broke when handed-work tracking landed?",
-        b"A repair goal",
-        Some(GOAL),
-    );
+    let words = forge::decided::overturn_words(&w::Decision {
+        question: b"Repair 10 tests that broke when handed-work tracking landed?".as_slice().into(),
+        took: b"A repair goal".as_slice().into(),
+        goal: Some(GOAL),
+        ..decision(1, 0)
+    });
     assert_eq!(
         words.as_ref(),
         b"I overturn your decision. Repair 10 tests that broke when handed-work tracking landed? You took A repair goal. Cancel task 41 if it is still live; its findings come back to you, and their next repair asks me."

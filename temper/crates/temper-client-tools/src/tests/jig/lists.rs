@@ -634,3 +634,59 @@ fn inbox_proposal_titles_are_serial_and_unavailable_documents_keep_their_rows() 
         assert!(skein_lib::bytes::find(&answer.stdout, b"inbox --kind proposals --after 001122").is_some());
     }
 }
+
+#[test]
+fn inbox_prints_the_question_a_chat_card_asks_about() {
+    use skein_lib::{List, Wall};
+    use temper_client_protocol_wire::v1 as w;
+    use temper_fixtures::client_documents as documents;
+
+    let (mut root, call) = fixtures::read_call(&["inbox", "--kind", "person-tasks"]);
+    let row = documents::entry(c::ObjectKey::PersonTask(815), fixtures::PROJECT, 1, Wall::EPOCH, None);
+    let page = c::InboxPage {
+        rows: List::from_boxed(Box::new([row.clone()])),
+        before: None,
+        after: None,
+        cut: false,
+        selection: None,
+    };
+    root.serve(call, c::ReadResult::Value(c::ReadValue::Inbox(Box::new(page))));
+    let mut watched = row;
+    watched.parts = List::from_boxed(Box::new([documents::need_part(&w::NeedPart {
+        requester: None,
+        milestone: None,
+        goal: None,
+        path: List::with_capacity(0),
+        card: Some(w::NeedCard {
+            asker: 811,
+            question: 7,
+            reach: w::Reach {
+                kind: w::ReachKind::Dependency,
+                class: w::ReachClass::Ask,
+                reason: w::ReachReason::Kind,
+                under: 0,
+                sets: 0,
+                matched: 0,
+                dial: w::ReachDial::AsSet,
+                words: Box::default(),
+            },
+        }),
+    })]));
+    root.deliver_subject(
+        &jig_client::Watchable::Jig(c::Subject::Inbox {
+            window: crate::limits::ROWS,
+            project: None,
+            parts: temper_client_domain_forge::parts::need_asks(),
+        }),
+        c::Delivery::Inbox(Box::new(documents::inbox(
+            List::from_boxed(Box::new([watched])),
+            1,
+            c::Count { value: 0, limited: false },
+            0,
+            false,
+        ))),
+    );
+    let answer = root.answer(call).expect("inbox with parts");
+    assert_eq!(answer.status, 0);
+    assert!(answer.stdout.ends_with(b"  asks about task 811's question 7\nno more\n"), "{answer:?}");
+}
