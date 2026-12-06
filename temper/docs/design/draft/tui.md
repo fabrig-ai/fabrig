@@ -68,7 +68,7 @@ its journeys. The reasons are `tui.notes.md`.
   frame (`../client/pages/README.md`, *A chat's terminal*). The TUI is a
   program of its own, with pages of its own; where both draw a chat,
   they draw it alike.
-- **Hand-offs both ways** (section 7): `/open` opens the object in
+- **Hand-offs both ways** (section 7): `/web` opens the object in
   focus on the web; a chat's or a goal's page there gives the terminal
   command to copy; a chat begun in the TUI is an ordinary chat on the
   web.

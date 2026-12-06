@@ -23,6 +23,10 @@ pub(crate) fn member_to_record(member: &domain::Member, limits: &wire::Limits) -
             Some(reference) => Some(mapped::charter_ref_to_record(reference)),
             None => None,
         },
+        cadence: match &member.cadence {
+            Some(cadence) => Some(mapped::cadence_to_record(cadence)),
+            None => None,
+        },
         llm: match &member.llm {
             Some(value) => Some(mapped::llm_choice_to_record(value)?),
             None => None,
@@ -66,6 +70,7 @@ pub(crate) fn member_to_domain(member: wire::Member, limits: &wire::Limits) -> R
         label,
         flags,
         llm,
+        cadence,
     } = member;
     let mut decoded_symbols = List::with_capacity(symbols.len());
     for symbol in symbols.into_boxed() {
@@ -80,6 +85,10 @@ pub(crate) fn member_to_domain(member: wire::Member, limits: &wire::Limits) -> R
         recipe: None,
         recipes: None,
         symbols: decoded_symbols.into_boxed(),
+        cadence: match cadence {
+            Some(cadence) => Some(mapped::cadence_to_domain(cadence)),
+            None => None,
+        },
         llm: match llm {
             Some(value) => Some(mapped::llm_choice_to_domain(value)?),
             None => None,

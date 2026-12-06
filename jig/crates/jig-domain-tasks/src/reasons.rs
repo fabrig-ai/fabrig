@@ -50,6 +50,7 @@ pub fn offered(word: &Word, offered: Reasons) -> bool {
         | MessageKind::Notice { .. }
         | MessageKind::NothingAwaited
         | MessageKind::News { .. }
-        | MessageKind::Timer { .. } => offered.meets(Reasons::of(&word.kind)),
+        | MessageKind::Timer { .. }
+        | MessageKind::Cadence { .. } => offered.meets(Reasons::of(&word.kind)),
     }
 }

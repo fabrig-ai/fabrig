@@ -666,6 +666,7 @@ fn amendment_release_checks_the_named_hold_separately_from_the_spec() {
                     revision: Some(Revision { value: if stale_hold { 1 } else { 2 } }),
 
                     change: Box::new(Amendment {
+                        cadence: None,
                         name: None,
                         llm: None,
                         addressed: None,

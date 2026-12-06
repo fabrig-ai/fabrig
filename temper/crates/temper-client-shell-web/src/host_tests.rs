@@ -1154,6 +1154,7 @@ fn playground_me(client: &jig_client::DomainLimits) -> w::Me {
             grace: None,
             llm: None,
             resources: List::with_capacity(0),
+            cadence: None,
         };
         wire_piece(&mut templates, &template.encode(&w::CEILINGS).expect("box template"));
     }

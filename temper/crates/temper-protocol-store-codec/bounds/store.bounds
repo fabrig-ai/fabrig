@@ -639,7 +639,7 @@ StatusPurpose: ceilings encoded=216 decoded=208; at_most(3) encoded=35 decoded=2
 StatusRunning: ceilings encoded=66 decoded=0; at_most(3) encoded=66 decoded=0
 StatusesAnswer: ceilings encoded=2097158 decoded=2097152; at_most(3) encoded=9 decoded=3
 Step: ceilings encoded=1048584 decoded=1048576; at_most(3) encoded=11 decoded=3
-Subscriber: ceilings encoded=4726829 decoded=4739072; at_most(3) encoded=118 decoded=84
+Subscriber: ceilings encoded=4726830 decoded=4739072; at_most(3) encoded=119 decoded=84
 Suggestion: ceilings encoded=1153 decoded=1216; at_most(3) encoded=33 decoded=60
 Summary: ceilings encoded=5242923 decoded=5242880; at_most(3) encoded=55 decoded=12
 SupersededOffer: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0

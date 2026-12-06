@@ -510,6 +510,7 @@ impl Continuation {
                                     recipes: None,
                                     symbols: Box::new([]),
                                     charter: None,
+                                    cadence: None,
                                     charter_scope: tasks::CharterScope::Project,
                                     deadline: jig_domain_tasks::Deadline::Named,
                                     label: 0,

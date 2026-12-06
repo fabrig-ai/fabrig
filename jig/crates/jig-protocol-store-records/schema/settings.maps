@@ -119,6 +119,7 @@ record ModelEffort = t::ModelEffort { speed via crate::codec::convert::speed_nam
 record LlmLater = t::LlmLater { subagents slice }
 record LlmChoice = t::LlmChoice { subagents slice }
 record Symbol = p::Symbol
+record Cadence = t::Cadence { anchor via s::wall }
 record Template = c::Template { name = shown, resources slice, setting_name = name }
 record Override = v::Override
 record LimitsValue by hand

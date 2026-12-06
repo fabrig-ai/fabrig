@@ -77,6 +77,10 @@ pub(crate) fn amendment_fields(value: &w::Amendment, limits: &Limits) -> Result<
         None => None,
     };
     Ok(c::Amendment {
+        cadence: match &value.cadence {
+            Some(value) => Some(client::cadence_to_domain(value.clone())),
+            None => None,
+        },
         addressed: opt0,
         spec: opt1,
         wake: opt2,

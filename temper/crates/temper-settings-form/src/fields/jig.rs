@@ -1,5 +1,22 @@
 use super::{Bound, Choice, Field, Form, Limit, Shape, Value, Width, Word};
-pub static FORMS: [Form; 96] = [
+use crate::view::REASON_NAMES;
+
+const CHARTER_PART_REASONS: ([Word; REASON_NAMES.len()], Bound) = {
+    let mut words = [const { Word { word: b"", line: b"" } }; REASON_NAMES.len()];
+    let mut slots = words.as_mut_slice();
+    let mut names = REASON_NAMES.as_slice();
+    let mut count = 0_u32;
+    while let Some((name, remaining)) = names.split_first() {
+        let (word, rest) = slots.split_first_mut().expect("one word slot per reason");
+        word.word = name;
+        slots = rest;
+        names = remaining;
+        count = count.checked_add(1).expect("reason count fits u32");
+    }
+    (words, Bound::Most(count))
+};
+
+pub static FORMS: [Form; 97] = [
     Form { shape: Shape::File, name: b"file", choice: Choice::Every, line: b"`settings apply`/`settings propose` file." },
     Form { shape: Shape::Item, name: b"item", choice: Choice::Every, line: b"`setting` plus exactly one `set`/`edit`/`overlay`/`remove`/`reset`." },
     Form { shape: Shape::Setting, name: b"setting", choice: Choice::Every, line: b"Kind and number; project for project settings." },
@@ -21,6 +38,7 @@ pub static FORMS: [Form; 96] = [
     Form { shape: Shape::WakeRule, name: b"wake_rule", choice: Choice::One { words: &[Word { word: b"never", line: b"It waits for the task's next run." }, Word { word: b"immediate", line: b"It wakes the task at once." }] }, line: b"Wake by message kind: a word or one-member object." },
     Form { shape: Shape::WakeBatch, name: b"wake_batch", choice: Choice::Every, line: b"Message batch waking a task once." },
     Form { shape: Shape::Template, name: b"template", choice: Choice::Every, line: b"Executor and defaults for new tasks." },
+    Form { shape: Shape::Cadence, name: b"cadence", choice: Choice::Every, line: b"Fixed turns from a UTC anchor." },
     Form { shape: Shape::Symbol, name: b"symbol", choice: Choice::Every, line: b"Resource resolved at creation." },
     Form { shape: Shape::Text, name: b"text", choice: Choice::Every, line: b"text, whole." },
     Form {
@@ -130,7 +148,7 @@ pub static FORMS: [Form; 96] = [
     Form { shape: Shape::TemperLimits, name: b"temper-limits", choice: Choice::List { item: Shape::LimitOverride, bound: Bound::Most(256) }, line: b"Application kind 22; as limits." },
     Form { shape: Shape::LimitOverride, name: b"limit-override", choice: Choice::Every, line: b"Reasoned override." },
 ];
-pub static FIELDS: [Field; 369] = [
+pub static FIELDS: [Field; 372] = [
     Field {
         shape: Shape::File,
         name: b"items",
@@ -322,7 +340,7 @@ pub static FIELDS: [Field; 369] = [
     },
     Field { shape: Shape::Overlay, name: b"parts", value: Value::Shape(Shape::CharterPart), list: Some(Bound::Limit(Limit::CharterParts)), null: false, line: b"Optional; added text; absent=empty; excludes charters." },
     Field { shape: Shape::Overlay, name: b"charters", value: Value::Text(Bound::Most(u32::MAX)), list: Some(Bound::Most(u32::MAX)), null: false, line: b"Optional nonempty settings-file-relative directories replace instructions/parts; charters 5/2 only. Markdown counts in file bound." },
-    Field { shape: Shape::CharterPart, name: b"on", value: Value::Words(&[Word { word: b"first", line: b"" }, Word { word: b"question", line: b"" }, Word { word: b"question_answered", line: b"" }, Word { word: b"question_ended", line: b"" }, Word { word: b"question_owed", line: b"" }, Word { word: b"escalation", line: b"" }, Word { word: b"proposal", line: b"" }, Word { word: b"person_stalled", line: b"" }, Word { word: b"result", line: b"" }, Word { word: b"notice", line: b"" }, Word { word: b"nothing_awaited", line: b"" }, Word { word: b"news", line: b"" }, Word { word: b"timer", line: b"" }, Word { word: b"words", line: b"" }]), list: Some(Bound::Most(14)), null: false, line: b"Nonempty unique names; refuses those offered to every run." },
+    Field { shape: Shape::CharterPart, name: b"on", value: Value::Words(&CHARTER_PART_REASONS.0), list: Some(CHARTER_PART_REASONS.1), null: false, line: b"Nonempty unique names; refuses those offered to every run." },
     Field { shape: Shape::CharterPart, name: b"instructions", value: Value::Text(Bound::Limit(Limit::CharterPartInstructions)), list: None, null: false, line: b"Append after shared instructions when chosen." },
     Field { shape: Shape::Document, name: b"forge", value: Value::Text(Bound::Limit(Limit::DocumentSegment)), list: None, null: false, line: b"Resource `host`:port from `see settings`/`project repositories` or `temper ctl DIR forge list`, not a forge number/web address." },
     Field { shape: Shape::Document, name: b"repository", value: Value::Text(Bound::Limit(Limit::DocumentRepository)), list: None, null: false, line: b"OWNER/NAME; if no project adopts it, the section says so." },
@@ -609,6 +627,9 @@ pub static FIELDS: [Field; 369] = [
     },
     Field { shape: Shape::Template, name: b"grace", value: Value::Nanoseconds, list: None, null: true, line: b"Chat closing time/null; unfinished runs cancel then. Beyond deployment limit: `grace` refusal." },
     Field { shape: Shape::Template, name: b"llm", value: Value::Shape(Shape::Llm), list: None, null: true, line: b"Asked models; null: charter's default." },
+    Field { shape: Shape::Template, name: b"cadence", value: Value::Shape(Shape::Cadence), list: None, null: true, line: b"Optional; only with `flags.ended_by` standing; absent or null: none." },
+    Field { shape: Shape::Cadence, name: b"anchor_ms", value: Value::Integer(Width::U64), list: None, null: false, line: b"Anchor in Unix milliseconds." },
+    Field { shape: Shape::Cadence, name: b"period_ms", value: Value::Integer(Width::U64), list: None, null: false, line: b"Period in milliseconds, 3600000 to 31622400000 inclusive." },
     Field { shape: Shape::Symbol, name: b"connector", value: Value::Integer(Width::U16), list: None, null: false, line: b"Symbol resolver; 1: forge." },
     Field { shape: Shape::Symbol, name: b"symbol", value: Value::Integer(Width::U16), list: None, null: false, line: b"The connector's resource symbol; the forge's 1 is its own goal branch." },
     Field {

@@ -70,6 +70,7 @@ fn raise(world: &mut World, closer: u64, mut authority: people::Authority) {
             revision,
             change: Amending::People {
                 amendment: Box::new(people::Amendment {
+                    cadence: None,
                     name: None,
                     tracked: None,
                     addressed: None,

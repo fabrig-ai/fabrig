@@ -36,11 +36,16 @@ fn amendment_to_record(
         llm,
         reason,
         name,
+        cadence,
     } = source;
     if name.is_some() {
         return Err(wire::paths::AMENDMENT_TAIL.problem(skein_codec::Reason::Bound));
     }
     Ok(wire::Amendment {
+        cadence: match cadence {
+            Some(value) => Some(mapped::cadence_to_record(value)),
+            None => None,
+        },
         tracked: match tracked {
             Some(value) => Some(mapped::tracking_to_record(value)),
             None => None,
@@ -80,9 +85,24 @@ fn amendment_to_record(
 }
 
 fn amendment_to_domain(source: wire::Amendment, context: &mut Context<'_>) -> Result<domain::Amendment, wire::Problem> {
-    let wire::Amendment { tracked, addressed, instructions, release, spec, wake, dependencies, authority, llm, reason } =
-        source;
+    let wire::Amendment {
+        tracked,
+        addressed,
+        instructions,
+        release,
+        spec,
+        wake,
+        dependencies,
+        authority,
+        llm,
+        reason,
+        cadence,
+    } = source;
     Ok(domain::Amendment {
+        cadence: match cadence {
+            Some(value) => Some(mapped::cadence_to_domain(value)),
+            None => None,
+        },
         tracked: match tracked {
             Some(value) => Some(mapped::tracking_to_domain(value)),
             None => None,

@@ -327,6 +327,7 @@ fn chat(call: &Call, me: &c::Me, limits: &Limits) -> Prepared {
     }
     let creating = creating.ok_or(Failed::Fixed(b"chat not offered"))?;
     let draft = shapes::GoalDraft {
+        cadence: None,
         words: task.spec.words.clone(),
         executor: task.executor,
         budget: task.authority.spend,

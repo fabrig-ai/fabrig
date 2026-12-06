@@ -20,6 +20,7 @@ pub struct Amendment {
     /// Replace the agent task's LLM choice from its next run (jig/docs/design/domain/tasks/README.md, 3).
     pub llm: Option<LlmChoice>,
     pub reason: Box<[u8]>,
+    pub cadence: Option<crate::ops::Cadence>,
     /// Replace the requester-given name; `None` keeps it.
     pub name: Option<Box<[u8]>>,
 }

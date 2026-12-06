@@ -82,8 +82,11 @@ pub fn fields_mut(line: &mut Line) -> Vec<(&mut Box<[u8]>, Framing)> {
                 | Key::End
                 | Key::PageUp
                 | Key::PageDown
+                | Key::AltPageUp
+                | Key::AltPageDown
                 | Key::Escape
                 | Key::Control(_)
+                | Key::ControlAlt(_)
                 | Key::ControlUnderscore
                 | Key::Alt(_) => Vec::new(),
             };
@@ -346,7 +349,7 @@ fn decimal(bytes: &[u8]) -> Box<[u8]> {
 impl EncodedForm {
     pub(super) fn occurrences(&self, field: &[u8]) -> Vec<(usize, usize)> {
         if !self.decimal {
-            // The welcome and /web note wrap links at their own column
+            // The welcome and /sign-in note wrap links at their own column
             // (temper/docs/design/client/tui/journeys.md, 8.3).
             let mut joined = Vec::new();
             let mut positions = Vec::new();

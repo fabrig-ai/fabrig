@@ -1,8 +1,36 @@
 //! Private-file byte forms (configuration.md, 9); startup owns reading them.
-use crate::What;
+use crate::{Path, Problems, What, check};
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::tasks::Cadence;
 use skein_io::digest::Digest;
-use skein_lib::{Secret, bytes};
+use skein_json::{Document, document::Kind, writer::Encoder};
+use skein_lib::{Duration, Secret, Wall, bytes};
+
+pub(crate) fn read_cadence(document: &Document, at: u32, path: &Path, problems: &mut Problems) -> Option<Cadence> {
+    if document.token(at)?.kind == Kind::Null {
+        return None;
+    }
+    let mut object = check::object(document, at, path, problems, "cadence")?;
+    let anchor = check::duration(&mut object, document, b"anchor_ms", path, problems);
+    let period = check::duration(&mut object, document, b"period_ms", path, problems);
+    object.finish(document, path, problems);
+    Some(Cadence { anchor: Wall::from_nanos(anchor?.as_nanos()), period: period? })
+}
+
+/// Write the cadence member's value, in the configuration's millisecond precision.
+pub fn write_cadence(value: Option<Cadence>, writer: &mut Encoder) {
+    let Some(value) = value else {
+        writer.null();
+        return;
+    };
+    writer.object_start();
+    writer.key(b"anchor_ms");
+    writer.unsigned(Duration::from_nanos(value.anchor.as_nanos()).as_millis());
+    writer.key(b"period_ms");
+    writer.unsigned(value.period.as_millis());
+    writer.object_end();
+}
+
 pub fn digest(input: &[u8]) -> Result<Digest, What> {
     let digits = input.strip_suffix(b"\n").unwrap_or(input);
     if digits.len() != 64 {

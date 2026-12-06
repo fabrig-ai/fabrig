@@ -59,6 +59,7 @@ pub(crate) fn refusal(value: p::Refusal, limits: &w::Limits) -> Result<w::Refusa
                 p::Malformed::Conversation => w::Malformed::ConversationNotAgent,
 
                 p::Malformed::EndedBy => w::Malformed::EndedBy,
+                p::Malformed::Cadence => w::Malformed::Cadence,
                 p::Malformed::Cycle => w::Malformed::Cycle,
                 p::Malformed::ProposedAsAllowed => w::Malformed::ProposedAsAllowed,
             },

@@ -49,12 +49,13 @@ impl render::Parts for Parts {
     fn phrasebook(&self, text: u32) -> skein_ui::phrases::Phrasebook {
         document::phrasebook(text)
     }
-    fn role_grant_words(
+    fn role_words(
         &self,
         _text: c::Text,
         _ways: &[Value],
         _may_set: &[Value],
         _may_tighten: &[Value],
+        _hears: &[Value],
         _words_limit: u32,
     ) -> Result<c::Text, crate::jig::runner::acts::Failed> {
         unreachable!("charter preview does not start roles")

@@ -16,6 +16,7 @@ jig-client-protocol-wire.workspace = true
 temper-client-protocol-wire.workspace = true
 
 [dev-dependencies]
+jig-client-domain.workspace = true
 skein-codegen.workspace = true
 skein-scratch.workspace = true
 temper-test-env.workspace = true

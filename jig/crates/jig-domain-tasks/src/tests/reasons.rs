@@ -34,6 +34,7 @@ fn reasons_classify_every_kind_and_its_offering() {
         ),
         (M::NothingAwaited, Party::Task(SOURCE), R::NOTHING_AWAITED, false, true),
         (M::News { subscription: MESSAGE, class: NewsClass::Wakes }, Party::Task(SOURCE), R::NEWS, false, true),
+        (M::Cadence { turn: Wall::EPOCH }, Party::Deployment { project: 1 }, R::CADENCE, false, true),
         (M::Timer { subscription: MESSAGE }, Party::Task(SOURCE), R::TIMER, false, true),
         (M::Words, Party::Task(SOURCE), R::WORDS, false, true),
         (M::Words, Party::Person(SOURCE), R::WORDS, true, true),
@@ -81,6 +82,7 @@ fn reasons_classify_every_kind_and_its_offering() {
         R::NEWS,
         R::TIMER,
         R::WORDS,
+        R::CADENCE,
     ]) {
         assert_eq!(R::named(name), Some(bit), "{name:?}: name");
     }
@@ -91,5 +93,5 @@ fn reasons_classify_every_kind_and_its_offering() {
     assert!(R::ALL.contains(R::WORDS));
     assert!(!R::FIRST.meets(R::QUESTION));
     assert!(R::EMPTY.is_empty());
-    assert!(!R(1 << 14).is_known(), "bit 14 is outside the stored vocabulary");
+    assert!(!R(1 << 15).is_known(), "bit 15 is outside the stored vocabulary");
 }

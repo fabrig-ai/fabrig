@@ -89,6 +89,9 @@ pub enum What {
     Budget {
         charter: u32,
     },
+    Cadence {
+        template: u32,
+    },
     Grace {
         template: u32,
     },
@@ -236,6 +239,7 @@ impl Problem {
             | What::Reserve { .. }
             | What::Budget { .. }
             | What::Grace { .. }
+            | What::Cadence { .. }
             | What::Operations { .. }
             | What::Message
             | What::Silence

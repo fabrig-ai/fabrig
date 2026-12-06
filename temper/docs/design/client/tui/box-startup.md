@@ -279,8 +279,7 @@ first rows at 150 by 39, dark; and 02, after):
     (the user's request `tui-16`, 2026-11-15); the box's row is cut, as
     it says, never wrapped. The welcome
     opens nothing by itself: the person opens the link, in a browser on
-    this machine, or has `/web` give it to the opener (*`/web`, temper
-    in the browser*).
+    this machine, or has `/sign-in` give it to the opener (`box-web.md`, 1).
   - "In the browser" (`tui-head`), two spaces, then on the same line the
     welcome's four steps, numbered, none started, joined by " · ", "1
     Welcome · 2 Forge · 3 Model · 4 Ready" (`tui-hint`), their labels

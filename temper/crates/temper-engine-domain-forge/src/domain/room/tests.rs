@@ -252,6 +252,7 @@ fn dropping_erases_task_accounts_and_late_reads_cannot_recreate_them() {
     assert_eq!(d.steps.len(), 1, "a change step is in flight");
     let step_owner = *d.steps.iter().next().unwrap().0;
     let subscriber = Subscriber {
+        named: false,
         task: 70,
         number: 1,
         topic: Topic::Landings { repository: fixtures::opening_row().repository, branch: b"main".as_slice().into() },
@@ -428,6 +429,7 @@ fn erased_change_stays_while_a_landing_names_it() {
 fn absent_goal_changes_are_over_not_unknown_for_overlap() {
     let (mut d, env) = full();
     let subscriber = Subscriber {
+        named: false,
         task: 70,
         number: 1,
         topic: Topic::Landings { repository: fixtures::opening_row().repository, branch: b"main".as_slice().into() },

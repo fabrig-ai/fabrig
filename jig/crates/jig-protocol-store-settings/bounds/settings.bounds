@@ -5,6 +5,7 @@ Approval: ceilings encoded=557100 decoded=557184; at_most(3) encoded=36 decoded=
 AsAllowed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Authority: ceilings encoded=2362487 decoded=2372096; at_most(3) encoded=286 decoded=768
 Budget: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
+Cadence: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 CatalogueModel: ceilings encoded=10071 decoded=10432; at_most(3) encoded=328 decoded=462
 Change: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Changed: ceilings encoded=24450297 decoded=24563456; at_most(3) encoded=1746 decoded=5287
@@ -107,7 +108,7 @@ SizedSet: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Span: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Speed: ceilings encoded=145 decoded=128; at_most(3) encoded=58 decoded=41
 Symbol: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-Template: ceilings encoded=8459725 decoded=8461792; at_most(3) encoded=256 decoded=291
+Template: ceilings encoded=8459742 decoded=8461792; at_most(3) encoded=273 decoded=291
 TemplateBudget: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 TemplateCharter: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 TemplateDeadline: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0

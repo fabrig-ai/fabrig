@@ -248,6 +248,7 @@ fn follow_up(world: &mut World) {
                         authority: None,
                         llm: None,
                         reason: b"Continue this chat from its document.".as_slice().into(),
+                        cadence: None,
                     }),
                     release: None,
                 },

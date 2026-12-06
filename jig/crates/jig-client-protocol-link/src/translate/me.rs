@@ -22,6 +22,13 @@ pub(crate) fn templates(bytes: &[u8], limits: &Limits) -> Result<List<c::Templat
     let bound = limits.client().rows;
     let mut reader = Reader::new(bytes);
     let mut rows = List::with_capacity(bound);
+    // The frame is immutable. Use only its template slots without changing which refusal comes first.
+    if skein_lib::length::len_u64(bytes.len()) <= limits.client().document_bytes
+        && let Some(count) = template_count(Reader::new(bytes), bound)
+    {
+        rows = List::allocated(count);
+        rows.raise(bound);
+    }
     let mut sum = 0_u64;
     for _ in 0..=bound {
         let Some(item) = crate::translate::next_piece(&mut reader, &mut sum, limits)? else { return Ok(rows) };
@@ -32,6 +39,20 @@ pub(crate) fn templates(bytes: &[u8], limits: &Limits) -> Result<List<c::Templat
         }
     }
     Err(too_large())
+}
+
+fn template_count(mut reader: Reader<'_>, bound: u32) -> Option<u32> {
+    for count in 0..=bound {
+        if reader.is_empty() {
+            return Some(count);
+        }
+        if count == bound {
+            return None;
+        }
+        let length = reader.u32()?;
+        reader.skip(length)?;
+    }
+    None
 }
 
 #[cfg(test)]

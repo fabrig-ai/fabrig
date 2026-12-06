@@ -35,6 +35,7 @@ pub enum JigPhrase {
     SettingFaultRules,
     SettingFaultBudget,
     SettingFaultGrace,
+    SettingFaultCadence,
     SettingFaultOwner,
     SettingFaultLinked,
     SettingFaultAccounts,
@@ -68,6 +69,7 @@ pub enum JigPhrase {
     RefusedWorkerAt,
     RefusedEngineAt,
     MalformedEndedBy,
+    MalformedCadence,
 
     DependencyParked,
     KeptUntil,
@@ -1165,6 +1167,8 @@ impl JigPhrase {
             Self::RefusedWorkerAt => 7821,
             Self::RefusedEngineAt => 7822,
             Self::MalformedEndedBy => 7823,
+            Self::MalformedCadence => 7999,
+            Self::SettingFaultCadence => 8000,
             Self::Word(word) => return word.id(),
             Self::DependencyParked => 7815,
             Self::KeptUntil => 7800,
@@ -1838,6 +1842,7 @@ impl JigPhrase {
             | Self::SettingFaultReference
             | Self::SettingFaultRules
             | Self::SettingFaultBudget
+            | Self::SettingFaultCadence
             | Self::SettingFaultGrace
             | Self::SettingFaultOwner
             | Self::SettingFaultAccounts
@@ -2279,6 +2284,7 @@ impl JigPhrase {
             | Self::SettingTemplate
             | Self::SettingPolicy
             | Self::MalformedEndedBy
+            | Self::MalformedCadence
             | Self::TurnUnreadVersion
             | Self::FrameResultsSeen
             | Self::PolicyEditRole
@@ -2508,7 +2514,7 @@ impl JigPhrase {
     }
 }
 /// Every jig phrase; loading checks this whole contract.
-pub const ALL: [JigPhrase; 676] = [
+pub const ALL: [JigPhrase; 678] = [
     JigPhrase::TooLinked,
     JigPhrase::SettingsChanged,
     JigPhrase::SettingProjectPolicy,
@@ -2538,6 +2544,7 @@ pub const ALL: [JigPhrase; 676] = [
     JigPhrase::SettingFaultRules,
     JigPhrase::SettingFaultBudget,
     JigPhrase::SettingFaultGrace,
+    JigPhrase::SettingFaultCadence,
     JigPhrase::SettingFaultOwner,
     JigPhrase::SettingFaultLinked,
     JigPhrase::SettingFaultAccounts,
@@ -2569,6 +2576,7 @@ pub const ALL: [JigPhrase; 676] = [
     JigPhrase::RefusedWorkerAt,
     JigPhrase::RefusedEngineAt,
     JigPhrase::MalformedEndedBy,
+    JigPhrase::MalformedCadence,
     JigPhrase::DependencyParked,
     JigPhrase::KeptUntil,
     JigPhrase::DependencyRemoved,

@@ -110,6 +110,7 @@ impl Core {
         }
         let role = self.people.role(person, project).ok_or(people::Refusal::Role { held: None })?;
         let member = people::Member {
+            cadence: None,
             charter: None,
             recipe: None,
             recipes: None,

@@ -173,7 +173,7 @@ fn the_trees_fit_their_limits() {
         (Word::ClosedChatRowKeys, &[][..], "Enter opens · ? keys".as_bytes()),
         (Word::MoneyNeed, &[][..], "$".as_bytes()),
         (Word::SignOffNeed, &[][..], "✓".as_bytes()),
-        (Word::OpenCommand, &[][..], "Open this on the web".as_bytes()),
+        (Word::WebCommand, &[][..], "Open this on the web".as_bytes()),
         (Word::NewChat, &[][..], b"New chat".as_slice()),
         (Word::NeedsTab, &[][..], b"Tab".as_slice()),
         (Word::NewChatNotice, &[][..], b"Type here to start a new chat.".as_slice()),

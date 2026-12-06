@@ -286,6 +286,7 @@ fn deployment_root(world: &mut World, source: u64) -> u64 {
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: tasks::CharterScope::Project,
         number,
         project: PROJECT,

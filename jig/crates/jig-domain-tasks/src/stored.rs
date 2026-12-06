@@ -412,6 +412,7 @@ pub(crate) fn restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<R
     let numbers = snapshot(domain, env.limits.tasks);
     for number in numbers.into_boxed() {
         crate::grace::schedule(domain, env, number);
+        crate::cadence::arm(domain, env, number);
         crate::questions::holds::restore(domain, env, number);
         crate::questions::holdings::pace::published(domain, number);
         let row = record(domain, number).expect("restored name exists");

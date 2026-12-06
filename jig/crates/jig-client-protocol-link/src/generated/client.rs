@@ -1365,6 +1365,24 @@ pub fn tracking_to_domain(record: jig_client_protocol_wire::v44::Tracking) -> ji
 }
 
 #[must_use]
+pub fn cadence_to_record(value: &jig_client_domain::contract::Cadence) -> jig_client_protocol_wire::v44::Cadence {
+    let jig_client_domain::contract::Cadence { anchor: field_000000, period: field_000001 } = value;
+    jig_client_protocol_wire::v44::Cadence {
+        anchor: skein_codec::convert::wall_to_record(field_000000),
+        period: *field_000001
+    }
+}
+
+#[must_use]
+pub fn cadence_to_domain(record: jig_client_protocol_wire::v44::Cadence) -> jig_client_domain::contract::Cadence {
+    let jig_client_protocol_wire::v44::Cadence { anchor: field_000000, period: field_000001 } = record;
+    jig_client_domain::contract::Cadence {
+        anchor: skein_codec::convert::wall_to_domain(field_000000),
+        period: field_000001
+    }
+}
+
+#[must_use]
 pub fn seen_through_to_record(value: &jig_client_domain::contract::SeenThrough) -> jig_client_protocol_wire::v44::SeenThrough {
     match value {
         jig_client_domain::contract::SeenThrough::Results { through: field_000000 } => jig_client_protocol_wire::v44::SeenThrough::Results(jig_client_protocol_wire::v44::SeenResults {
@@ -2872,6 +2890,12 @@ pub fn message_kind_to_domain(record: jig_client_protocol_wire::v44::MessageKind
         },
         jig_client_protocol_wire::v44::MessageKind::QuestionOwed => jig_client_domain::contract::MessageKind::QuestionOwed,
         jig_client_protocol_wire::v44::MessageKind::NothingAwaited => jig_client_domain::contract::MessageKind::NothingAwaited,
+        jig_client_protocol_wire::v44::MessageKind::Cadence(held) => {
+            let jig_client_protocol_wire::v44::MessageKindCadence { turn: field_000000 } = held;
+            jig_client_domain::contract::MessageKind::Cadence {
+                turn: skein_codec::convert::wall_to_domain(field_000000)
+            }
+        },
     })
 }
 
@@ -4519,7 +4543,7 @@ pub fn needs_to_domain(record: jig_client_protocol_wire::v44::Needs) -> jig_clie
 }
 
 pub fn template_to_domain(record: jig_client_protocol_wire::v44::Template, context: &crate::Limits) -> Result<jig_client_domain::contract::Template, jig_client_protocol_wire::v44::Problem> {
-    let jig_client_protocol_wire::v44::Template { number: field_000000, shown: field_000001, executor: field_000002, contract: field_000003, shallower: field_000004, budget: field_000005, deadline: field_000006, tracked: field_000007, flags: field_000008, label: field_000009, grace: field_000010, llm: field_000011, resources: field_000012, name: field_000013 } = record;
+    let jig_client_protocol_wire::v44::Template { number: field_000000, shown: field_000001, executor: field_000002, contract: field_000003, shallower: field_000004, budget: field_000005, deadline: field_000006, tracked: field_000007, flags: field_000008, label: field_000009, grace: field_000010, llm: field_000011, resources: field_000012, name: field_000013, cadence: field_000014 } = record;
     Ok(jig_client_domain::contract::Template {
         number: field_000000,
         shown: crate::translate::client::document_text_to_domain(field_000001, context)?,
@@ -4564,6 +4588,13 @@ pub fn template_to_domain(record: jig_client_protocol_wire::v44::Template, conte
         name: match field_000013 {
             Some(item) => {
                 let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        cadence: match field_000014 {
+            Some(item) => {
+                let converted = cadence_to_domain(item);
                 Some(converted)
             }
             None => None,
@@ -7247,6 +7278,7 @@ pub fn setting_fault_to_domain(record: jig_client_protocol_wire::v44::SettingFau
         jig_client_protocol_wire::v44::SettingFault::Accounts => jig_client_domain::contract::SettingFault::Accounts,
         jig_client_protocol_wire::v44::SettingFault::Range => jig_client_domain::contract::SettingFault::Range,
         jig_client_protocol_wire::v44::SettingFault::Name => jig_client_domain::contract::SettingFault::Name,
+        jig_client_protocol_wire::v44::SettingFault::Cadence => jig_client_domain::contract::SettingFault::Cadence,
     }
 }
 
@@ -7778,6 +7810,7 @@ pub fn malformed_to_domain(record: jig_client_protocol_wire::v44::Malformed) -> 
         jig_client_protocol_wire::v44::Malformed::Settings(held) => jig_client_domain::contract::Malformed::Settings(malformed_settings_to_domain(held)),
         jig_client_protocol_wire::v44::Malformed::SettingsUnchanged => jig_client_domain::contract::Malformed::SettingsUnchanged,
         jig_client_protocol_wire::v44::Malformed::Running => jig_client_domain::contract::Malformed::Running,
+        jig_client_protocol_wire::v44::Malformed::Cadence => jig_client_domain::contract::Malformed::Cadence,
     }
 }
 

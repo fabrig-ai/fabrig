@@ -102,6 +102,7 @@ fn amendment() -> tasks::Amend {
         message: AMENDMENT,
         stop_run: false,
         amendment: Box::new(tasks::Amendment {
+            cadence: None,
             name: None,
             tracked: None,
             addressed: None,

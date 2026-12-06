@@ -102,6 +102,7 @@ pub fn funded_task(number: u64, project: u32, executor: tasks::Executor, authori
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: tasks::CharterScope::Project,
         number,
         project,

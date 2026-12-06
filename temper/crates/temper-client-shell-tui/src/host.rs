@@ -429,7 +429,9 @@ impl Host {
             }
             Report::Key(key) => {
                 let key = self.page_alias(&key).unwrap_or(key);
-                if let Some(event) = self.key_before_reader(&key) {
+                if matches!(key, Key::AltPageUp | Key::AltPageDown) {
+                    self.page_pane(&key);
+                } else if let Some(event) = self.key_before_reader(&key) {
                     self.event(event, &mut duties);
                 } else if self.view.waiting_focused() {
                     if key == Key::Control(b'c') {
@@ -1266,24 +1268,17 @@ impl Host {
                 self.tell(Told::ThemeList { open: true });
                 self.focus.active = None;
             }
-            tui::Own::Web => {
-                self.act(Act::Terminal(terminal::Act::Dismiss));
-                self.tell(Told::Cleared);
+            tui::Own::SignIn => {
                 if let Some(link) = self.state().live_link() {
                     duties.open = Some(link.expose().into());
                     self.opens.push(Opening::Link);
-                } else {
-                    let path = self.root.pages().project().and_then(|project| {
-                        root::address::print(&Address::Home { project }, self.root.pages().me(self.root.client()))
-                    });
-                    let address =
-                        skein_lib::bytes::concat(&[&self.state().address().print(), path.as_deref().unwrap_or(b"/")]);
-                    self.open(address, duties);
+                    self.act(Act::Terminal(terminal::Act::Dismiss));
+                    self.tell(Told::Cleared);
                 }
             }
             tui::Own::Rename => self.rename(),
             tui::Own::Close => self.prepare_row_close(),
-            tui::Own::Open => {
+            tui::Own::Web => {
                 if let Some(address) = tui::focus(&self.view) {
                     let address = address.into();
                     self.act(Act::Terminal(terminal::Act::Dismiss));
@@ -2538,8 +2533,25 @@ impl Host {
         self.view.tree()
     }
 
+    fn page_pane(&mut self, key: &Key) {
+        use root::pages::chat::document::Mode;
+        let key = match self.view.pane_mode() {
+            Some(Mode::Split) => key,
+            Some(Mode::Draft) if *key == Key::AltPageUp => &Key::PageUp,
+            Some(Mode::Draft) => &Key::PageDown,
+            Some(Mode::Chat) | None => return,
+        };
+        let result = command(key, self.view.tree(), &mut self.focus, &mut self.deleted, &self.bounds);
+        assert!(matches!(result, Command::Moved | Command::Nothing), "page keys only scroll");
+        if result == Command::Moved && matches!(key, Key::PageUp | Key::PageDown) {
+            self.view.release_catch_up_space();
+        }
+    }
+
     fn page_alias(&self, key: &Key) -> Option<Key> {
-        if let Some(page @ (Key::PageUp | Key::PageDown)) = alias(key, self.view.tree(), &self.focus) {
+        if let Some(page @ (Key::PageUp | Key::PageDown | Key::AltPageUp | Key::AltPageDown)) =
+            alias(key, self.view.tree(), &self.focus)
+        {
             Some(page)
         } else {
             None
@@ -2553,6 +2565,9 @@ impl Host {
         }
         let page = self.page_alias(key);
         let key = page.as_ref().unwrap_or(key);
+        if matches!(key, Key::AltPageUp | Key::AltPageDown) {
+            return None;
+        }
         if let Some(event) = self.key_before_reader(key) {
             return Some(event);
         }
@@ -2647,8 +2662,11 @@ impl Host {
             | Key::ControlRight
             | Key::AltLeft
             | Key::AltRight
+            | Key::AltPageUp
+            | Key::AltPageDown
             | Key::Escape
             | Key::Control(_)
+            | Key::ControlAlt(_)
             | Key::ControlUnderscore
             | Key::Alt(_) => return None,
         };

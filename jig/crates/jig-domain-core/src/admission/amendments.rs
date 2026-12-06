@@ -326,5 +326,6 @@ pub(crate) fn translate(
         llm: crate::runs::llm::choice(value.llm.as_ref()),
         reason: value.reason,
         name: value.name,
+        cadence: value.cadence,
     })
 }

@@ -131,6 +131,9 @@ fn shell_editing_key_words_print_in_journey_pages() {
         (Key::ControlUnderscore, "control-underscore"),
         (Key::AltLeft, "alt-left"),
         (Key::AltRight, "alt-right"),
+        (Key::AltPageUp, "alt-pageup"),
+        (Key::AltPageDown, "alt-pagedown"),
+        (Key::ControlAlt(b'v'), "control-alt v"),
         (Key::PasteTooLong, "paste-too-long"),
     ] {
         let files = pages("keys", Scheme::Light, &[marked(Some(key)), marked(None)]);

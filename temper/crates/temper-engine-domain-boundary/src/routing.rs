@@ -67,6 +67,11 @@ pub enum Work {
         context: Option<Box<jig_domain_contract::projections::ProjectionGoalContext>>,
     },
     GoalSubscribe(forge::Subscriber),
+    /// Reconcile a standing role's named topics at the handoff of its run.
+    RoleTopics {
+        task: u64,
+        attempt: u64,
+    },
     /// Let `GoalSubscribe` queue its forge subscription before the terminal.
     DocumentsAnswered(Box<forge::Event>),
     AgreedGoal(Box<GoalWords>),

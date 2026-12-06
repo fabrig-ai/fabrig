@@ -139,6 +139,7 @@ default-filter = """
       | test(=forge_routes::roots_close::a_restored_stock_goal_catches_up_and_lands_into_its_recipe_base)
       | test(/^forge_routes::roots_tools::/)
       | test(/^forge_routes::restored_starts::/)
+      | test(=forge_routes::role_topics::a_standing_role_hears_only_its_named_and_manual_topics_after_amending)
     ))
     | binary_id(=temper-one-process-world::suite)
     | (binary_id(=temper-client-world::suite) & not (

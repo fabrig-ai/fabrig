@@ -94,6 +94,7 @@ fn release() -> Stored {
 }
 fn subscription() -> Stored {
     Stored::Subscription(Subscriber {
+        named: false,
         task: TASK,
         number: 1,
         topic: Topic::Ci { repository: REPO, head: [3; 32] },

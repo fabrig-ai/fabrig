@@ -47,8 +47,9 @@ its Chats tab open, the box holding the focus:
   *The foot*). The user's request of 2026-12-05, agreed with its mocks:
   the sections stacked on one screen didn't scale, so the body becomes
   one tab at a time, as Codex's agent list and Claude Code's agents
-  panel are, and Start goes, `/ask`, `/talk` and `/web` staying
-  commands (`README.md`, 2).
+  panel are, and Start goes. Its actions stay in the commands' list:
+  `/ask`, `/talk`, and `/sign-in` on a box with a live link
+  (`README.md`, 2).
 - **The tab row,** the region `tui-tabs` under the header and the blank
   row the header keeps under it (`header.md`), on every tab, which
   stays in view whatever the open tab holds (`../theme.md`, *Its regions*):
@@ -464,7 +465,7 @@ ended work. Illustrative, at 80 columns:
   "N of M" (`tui-hint`), its `delegates_done` and `delegates_total`,
   where it has direct tasks; and its last activity, dated, at the row's
   end. Enter, Right or `o` on one opens its page on the web
-  (`/tasks/T`), as `/open` does (7, *The list*). Left out with none and
+  (`/tasks/T`), as `/web` does (7, *The list*). Left out with none and
   until its reads answer; refused as too large, the refusal's line under
   the head.
 - **Ended** is the project's history below Your work in flight, not a

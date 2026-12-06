@@ -352,6 +352,45 @@ fn golden_frames_lay_bands_text_fields_scroll_and_roles() {
     assert!(failures.is_empty(), "{failures}");
 }
 
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the fixture's side frames are compared to committed prints")]
+#[expect(clippy::disallowed_types, reason = "lossy strings make the golden's failed byte comparison readable")]
+fn a_side_region_scrolls_clamps_and_reopens_at_its_head() {
+    let side = fixtures::side(true);
+    let folded = fixtures::side(false);
+    let theme = fixtures::theme();
+    let mut frame = Frame::new(SIDE);
+    let node = Some(fixtures::id(&side, b"Draft"));
+    let mut focus = Focus { node, ..Focus::default() };
+    render(&side, &theme, SIDE, &mut focus, &mut frame);
+    let first = frame.print();
+    let at_head = focus;
+    assert_eq!(at_head.side_rows, 12);
+    for (before, after, print) in [
+        (5, 5, include_bytes!("golden/side-scrolled.txt").as_slice()),
+        (u32::MAX, 9, include_bytes!("golden/side-clamped.txt").as_slice()),
+    ] {
+        focus.side_scroll = before;
+        render(&side, &theme, SIDE, &mut focus, &mut frame);
+        assert_eq!(focus, Focus { side_scroll: after, ..at_head });
+        assert_eq!(String::from_utf8_lossy(&frame.print()), String::from_utf8_lossy(print));
+    }
+    for (tree, size) in [
+        (&folded, SIDE),
+        (&side, NO_ROWS),
+        (&side, NO_COLUMNS),
+        (&side, NARROW),
+        (&side, Size { columns: 60, rows: 1 }),
+    ] {
+        focus.side_scroll = 5;
+        render(tree, &theme, size, &mut focus, &mut frame);
+        assert_eq!((focus.side_scroll, focus.side_rows), (0, 0), "{size:?}");
+        focus.node = node;
+        render(&side, &theme, SIDE, &mut focus, &mut frame);
+        assert_eq!(frame.print(), first, "reopened after {size:?}");
+    }
+}
+
 fn markdown_tree(input: &[u8]) -> Tree {
     // One level for the table or links and one for the fixture's inline markup.
     let limits = skein_ui::Limits { markdown_depth: 2, ..LIMITS };
@@ -555,7 +594,15 @@ fn rendering_honours_focus_paints_scroll_and_frame_bounds() {
             Focus { node: Some(draft), ..Focus::default() },
             SIDE,
             SIDE,
-            Focus { node: Some(draft), scroll: 20, rows: 12, follow: true, ended: 1, ..Focus::default() },
+            Focus {
+                node: Some(draft),
+                scroll: 20,
+                rows: 12,
+                follow: true,
+                ended: 1,
+                side_rows: 12,
+                ..Focus::default()
+            },
             Some(Position { row: 3, column: 41 }),
         ),
         (
@@ -564,7 +611,15 @@ fn rendering_honours_focus_paints_scroll_and_frame_bounds() {
             Focus { node: Some(later), ..Focus::default() },
             SIDE,
             SIDE,
-            Focus { node: Some(later), scroll: 20, rows: 12, follow: true, ended: 1, ..Focus::default() },
+            Focus {
+                node: Some(later),
+                scroll: 20,
+                rows: 12,
+                follow: true,
+                ended: 1,
+                side_rows: 12,
+                ..Focus::default()
+            },
             None,
         ),
         (

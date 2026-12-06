@@ -108,6 +108,7 @@ pub(super) fn make_in_decision(
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: tasks::Deadline::Named,
         label: 0,
@@ -208,6 +209,7 @@ pub(super) fn amend_in_decision(
             message,
             stop_run: false,
             amendment: Box::new(tasks::Amendment {
+                cadence: None,
                 name: None,
                 tracked: tracking,
                 spec,

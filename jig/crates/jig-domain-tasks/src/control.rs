@@ -253,6 +253,7 @@ pub(crate) struct AmendPlan {
     pub(crate) amendment: Amendment,
     /// A replacement by meaning; an equal request retains the old choice and its tokens.
     pub(crate) effort_names: Option<Box<[crate::SavedEffort]>>,
+    pub(crate) cadence: Option<crate::CadenceState>,
     pub(crate) changed: bool,
     pub(crate) person_changed: bool,
     pub(crate) attempt: Option<u64>,
@@ -490,6 +491,19 @@ fn check_amend_fields(
             return Err(Refusal::Spec);
         }
     }
+    let cadence = match amendment.cadence {
+        Some(cadence) => {
+            match by {
+                Party::Person(_) if cadence.fits(old.flags.ended_by) => {}
+                Party::Person(_) | Party::Task(_) | Party::Deployment { .. } => return Err(Refusal::Cadence),
+            }
+            if old.cadence.is_none() && !crate::inbox::room_staged(domain, staged, &env.limits, number, 1, 0) {
+                return Err(Refusal::Busy);
+            }
+            Some(crate::CadenceState { cadence, last_turn: env.wall })
+        }
+        None => None,
+    };
     if crate::batch::matches_job(old.executor) {
         return Err(Refusal::Executor);
     }
@@ -595,7 +609,8 @@ fn check_amend_fields(
         Some(dependencies) => dependencies.as_ref() != old.dependencies,
         None => false,
     };
-    let changed = spec_changed
+    let changed = cadence.is_some()
+        || spec_changed
         || match &amendment.instructions {
             Some(instructions) => old.instructions != Some(instructions.as_ref()),
             None => false,
@@ -693,6 +708,7 @@ fn check_amend_fields(
         message,
         amendment,
         effort_names,
+        cadence,
         changed,
         person_changed,
         attempt,
@@ -725,6 +741,7 @@ fn drops_failed_dependencies(domain: &Domain, before: &[u64], amendment: &Amendm
         || amendment.authority.is_some()
         || amendment.llm.is_some()
         || amendment.name.is_some()
+        || amendment.cadence.is_some()
     {
         return false;
     }
@@ -792,6 +809,7 @@ pub(crate) fn apply_amend(
         message,
         mut amendment,
         effort_names,
+        cadence,
         changed,
         person_changed,
         attempt,
@@ -830,6 +848,9 @@ pub(crate) fn apply_amend(
     if let Some(instructions) = amendment.instructions {
         crate::session::end(&mut task.record, env.wall, crate::SessionEnd::Rules, out);
         task.record.agent_mut().expect("instructions admitted for an agent").instructions = Some(instructions);
+    }
+    if let Some(cadence) = cadence {
+        task.record.agent_mut().expect("cadence admitted for a standing agent").cadence = Some(cadence);
     }
     let replaced_choice = effort_names.is_some();
     if let Some(llm) = amendment.llm {
@@ -919,6 +940,9 @@ pub(crate) fn apply_amend(
     }
     if let Some(release) = release {
         apply_release(domain, env, by, release, out);
+    }
+    if cadence.is_some() {
+        crate::cadence::arm(domain, env, number);
     }
     crate::closer::take_available(domain, env, number, out);
 }

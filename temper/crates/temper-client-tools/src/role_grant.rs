@@ -1,8 +1,9 @@
-//! Read and write a standing role's grant (temper/docs/design/protocol/way-file.md, 7.2).
+//! Read and write a role's grant and topics (temper/docs/design/protocol/way-file.md, 7.2;
+//! temper/docs/design/domain/forge/topics.md, 1.4).
 use crate::jig::{call::Value, runner::acts::Failed};
 use jig_client::contract as c;
-use skein_lib::{Decimal, Overflow, Writer, bytes};
-use temper_protocol_ways::{Fault, read_grant, write_grant};
+use skein_lib::{Decimal, List, Overflow, Writer, bytes};
+use temper_protocol_ways::{Fault, HEARS_LIMIT, read_grant, read_heard_topic, read_hears, write_grant, write_hears};
 
 const GRANT_ONCE: &[u8] = b"give the grant once: use flags or grant lines in TEXT, not both";
 
@@ -11,8 +12,50 @@ pub(crate) fn words(
     ways: &[Value],
     may_set: &[Value],
     may_tighten: &[Value],
+    hears: &[Value],
     words_limit: u32,
 ) -> Result<c::Text, Failed> {
+    let (text, has_grant) = grant_words(text, ways, may_set, may_tighten, words_limit)?;
+    hears_words(text, has_grant, hears, words_limit)
+}
+
+fn hears_words(text: c::Text, has_grant: bool, hears: &[Value], words_limit: u32) -> Result<c::Text, Failed> {
+    let inline = read_hears(text.bytes());
+    if let Some(fault) = inline.fault {
+        return Err(line_fault(fault.line, fault.why, b"", b"", b""));
+    }
+    if hears.is_empty() {
+        return Ok(text);
+    }
+    if !inline.topics.is_empty() {
+        return Err(Failed::Fixed(b"give topics once: use --hears or Hears: lines in TEXT, not both"));
+    }
+    let base = without_final_feeds(text.bytes());
+    let gap: &[u8] = if has_grant { b"\n" } else { b"\n\n" };
+    let preceding = bytes::count(base, b"\n", u32::MAX).saturating_add(u32::try_from(gap.len()).expect("line feeds"));
+    let mut topics = List::with_capacity(HEARS_LIMIT);
+    for value in hears {
+        let topic = match read_heard_topic(flag_entry(value)) {
+            Ok(topic) => topic,
+            Err(why) => {
+                return Err(line_fault(preceding.saturating_add(topics.len()).saturating_add(1), why, b"", b"", b""));
+            }
+        };
+        if topics.push(topic).is_err() {
+            return Err(Failed::Fixed(b"at most four --hears flags"));
+        }
+    }
+    c::Text::new(bytes::concat(&[base, gap, &write_hears(topics.as_slice())]), words_limit)
+        .or(Err(Failed::Fixed(b"text limit")))
+}
+
+fn grant_words(
+    text: c::Text,
+    ways: &[Value],
+    may_set: &[Value],
+    may_tighten: &[Value],
+    words_limit: u32,
+) -> Result<(c::Text, bool), Failed> {
     let lines =
         [(b"Ways:".as_slice(), ways), (b"May set:".as_slice(), may_set), (b"May tighten:".as_slice(), may_tighten)];
     let mut has_flags = false;
@@ -21,8 +64,8 @@ pub(crate) fn words(
     }
     match read_grant(text.bytes()) {
         Err(faults) => return Err(fault(&faults, 0, has_flags)),
-        Ok(Some(_)) => return if has_flags { Err(Failed::Fixed(GRANT_ONCE)) } else { Ok(text) },
-        Ok(None) if !has_flags => return Ok(text),
+        Ok(Some(_)) => return if has_flags { Err(Failed::Fixed(GRANT_ONCE)) } else { Ok((text, true)) },
+        Ok(None) if !has_flags => return Ok((text, false)),
         Ok(None) => {}
     }
 
@@ -46,8 +89,9 @@ pub(crate) fn words(
         Ok(None) => unreachable!("at least one grant line was written"),
         Err(faults) => return Err(fault(&faults, offset, false)),
     };
-    c::Text::new(bytes::concat(&[base, b"\n\n", &write_grant(&grant)]), words_limit)
-        .or(Err(Failed::Fixed(b"text limit")))
+    let text = c::Text::new(bytes::concat(&[base, b"\n\n", &write_grant(&grant)]), words_limit)
+        .or(Err(Failed::Fixed(b"text limit")))?;
+    Ok((text, true))
 }
 
 fn flag_entry(value: &Value) -> &[u8] {
@@ -81,11 +125,15 @@ fn without_final_feeds(text: &[u8]) -> &[u8] {
 
 fn fault(faults: &[Fault], offset: u32, conflict: bool) -> Failed {
     let first = faults.first().expect("an unread grant has a fault");
-    let line = Decimal::of(u64::from(first.line.saturating_add(offset)));
     // An unknown entry can echo the input. Keep even its JSON escaping under the error bound.
     let why = bytes::utf8_prefix(&first.why, 640);
     let tail = if why.len() < first.why.len() { b"...".as_slice() } else { b"" };
     let advice = if conflict { GRANT_ONCE } else { b"" };
     let split = if conflict { b"; ".as_slice() } else { b"" };
+    line_fault(first.line.saturating_add(offset), why, tail, split, advice)
+}
+
+fn line_fault(line: u32, why: &[u8], tail: &[u8], split: &[u8], advice: &[u8]) -> Failed {
+    let line = Decimal::of(u64::from(line));
     Failed::Detail(bytes::concat(&[b"line ", line.as_bytes(), b": ", why, tail, split, advice]))
 }

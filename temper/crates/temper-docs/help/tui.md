@@ -40,10 +40,14 @@ row, `r` renames it there, `d` closes it, `o` opens it on the web,
 `n` starts a new chat and `c` shows the closed chats. `?` shows the keys
 from the list or the empty box; `?` or Esc closes that screen.
 Esc returns from the list to the box. A slash command keeps the row
-picked while you type; `/open` opens its page in your browser, or the
+picked while you type; `/web` opens its page in your browser, or the
 project's Home with no row picked. If no browser opens, temper prints
 the page's address. Ordinary message text and leaving the launchpad
 clear the pick.
+
+In `temper box`, `/sign-in` opens the one-time owner sign-in link when
+one is available, or shows it to copy if no browser opens. On the box
+welcome screen, `/web` opens the site’s home page, not the sign-in link.
 
 ## Acting on it
 

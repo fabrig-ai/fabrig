@@ -55,6 +55,7 @@ fn merge_key(kind: &MessageKind) -> Option<(u8, u64)> {
         MessageKind::Amendment { .. } => Some((0, 0)),
         MessageKind::Met { .. } | MessageKind::NothingAwaited => Some((2, 0)),
         MessageKind::QuestionOwed => Some((3, 0)),
+        MessageKind::Cadence { .. } => Some((4, 0)),
         MessageKind::FinishRequested { .. }
         | MessageKind::EffectNotMade { .. }
         | MessageKind::Words
@@ -161,7 +162,8 @@ pub(crate) fn prepare_staged(
                 MessageFamily::Hint(
                     Hint::News { class: NewsClass::Kept | NewsClass::Dropped, .. }
                     | Hint::Notice { .. }
-                    | Hint::Timer { .. },
+                    | Hint::Timer { .. }
+                    | Hint::Cadence,
                 )
                 | MessageFamily::Spoken(_)
                 | MessageFamily::Slot(_)
@@ -272,7 +274,9 @@ fn room_after_disarming(
         return false;
     };
     let total_count = total_count.saturating_sub(waiting.extra_count).saturating_sub(waiting.disarmed);
+    let cadence_count = crate::cadence::credit(record.cadence, record.inbox);
     let Some(total_count) = total_count.checked_add(subscription_count) else { return false };
+    let Some(total_count) = total_count.checked_add(cadence_count) else { return false };
     let Some(total_count) = total_count.checked_add(skein_lib::length::usize_of(count)) else {
         return false;
     };

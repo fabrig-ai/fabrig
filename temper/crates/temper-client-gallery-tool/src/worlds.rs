@@ -4288,6 +4288,7 @@ fn base_frame(person: &str, project: &str) -> c::Me {
     let mut templates = List::with_capacity(1);
     templates
         .push(c::Template {
+            cadence: None,
             name: None,
             resources: List::with_capacity(0),
             number: 1,

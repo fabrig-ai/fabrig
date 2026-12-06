@@ -1140,6 +1140,7 @@ fn circle_cut(why: &Refusal) -> bool {
         | Refusal::Spec
         | Refusal::Concluded { .. }
         | Refusal::Contract
+        | Refusal::Cadence
         | Refusal::AuthorityShape
         | Refusal::Inputs
         | Refusal::State

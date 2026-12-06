@@ -314,12 +314,14 @@ fn key(fields: &mut Fields) -> Result<Key, String> {
         b"end" => Key::End,
         b"pageup" => Key::PageUp,
         b"pagedown" => Key::PageDown,
+        b"alt-pageup" => Key::AltPageUp,
+        b"alt-pagedown" => Key::AltPageDown,
         b"escape" => Key::Escape,
         b"char" => Key::Char(character(fields)?),
         b"alt" => Key::Alt(character(fields)?),
         b"paste" => Key::Paste(bytes(fields, "key's pasted bytes")?),
         b"paste-too-long" => Key::PasteTooLong,
-        b"control" => {
+        kind @ (b"control" | b"control-alt") => {
             let letter = bytes(fields, "control key's ASCII letter")?;
             let [letter] = letter.as_ref() else {
                 return Err("control key needs one ASCII letter".into());
@@ -327,7 +329,7 @@ fn key(fields: &mut Fields) -> Result<Key, String> {
             if !letter.is_ascii_alphabetic() {
                 return Err("control key needs one ASCII letter".into());
             }
-            Key::Control(*letter)
+            if kind == b"control" { Key::Control(*letter) } else { Key::ControlAlt(*letter) }
         }
         other => return Err(format!("unknown key {:?}", String::from_utf8_lossy(other))),
     })

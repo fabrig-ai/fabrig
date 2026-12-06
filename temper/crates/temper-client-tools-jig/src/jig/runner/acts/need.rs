@@ -45,6 +45,7 @@ pub(super) fn ask(call: &Call, me: &c::Me, limits: &Limits) -> Prepared {
         None => c::PersonAddress::Role(u32::try_from(number(call, 2).unwrap_or(0)).expect("role fits")),
     };
     let task = c::NewTask {
+        cadence: None,
         symbols: List::with_capacity(0),
         executor: c::Executor::Person(address),
         spec: c::Specification { words, parameters, inputs: List::with_capacity(0), asks: false },

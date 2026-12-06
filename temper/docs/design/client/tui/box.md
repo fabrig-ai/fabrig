@@ -142,9 +142,8 @@ start and stop are this section's own.
   after the credential's write and before the transport's events. The
   TUI's state keeps the printed link, the last lines, the step
   restarting, the step given up and the groups starting, in memory alone; of them the printed
-  link alone is a secret, drawn on the welcome and in `/web`'s note and
-  given to the opener by `/web`, nowhere else (*`/web`, temper in the
-  browser*).
+  link alone is a secret, drawn on the welcome and in `/sign-in`'s note and
+  given to the opener by `/sign-in`, nowhere else (`box-web.md`, 1).
 - **The box's end:** the box's exit, read by the run with the lines'
   pipe's end, is told as `Ended`, with its exit code or its signal.
   Asked for (*Quitting*), it closes the TUI; unasked, the TUI stays open
@@ -370,7 +369,7 @@ The header says "temper box" in its stead (`pages/header.md`).
   the printed link, and whether it is live; the forges
   document's `linked` as last told; the box's last lines; the
   step restarting; the step given up; the groups starting; whether the
-  quit question stands; and whether `/log`'s note and `/web`'s stand.
+  quit question stands; and whether `/log`'s note and `/sign-in`'s stand.
   `Tui::box_state` says running, starting, restarting, stopping, given
   up or stopped, given up winning, then stopped, then stopping, then
   restarting, then starting.
@@ -445,10 +444,10 @@ The header says "temper box" in its stead (`pages/header.md`).
   `box-line` record's `link` a *link* original (`journeys.md`, 3.2 and
   5); and the record `box-stage`, the stage as `BoxStage::print` prints
   it. The handed link is never recorded: its sign-in is the host's
-  `local` duty answered, as any. `/web`'s duty `open` is recorded as any,
+  `local` duty answered, as any. `/sign-in`'s duty `open` is recorded as any,
   a `browse` holding the printed link's URL, whose secret is the same
   *link* original, its URL-base64 replaced in every field
-  (`journeys.md`, 5), and `/web`'s note wraps the link as the welcome
+  (`journeys.md`, 5), and `/sign-in`'s note wraps the link as the welcome
   does, redacted across its rows (`journeys.md`, 8.3, *The welcome's
   link, wrapped*). The front host and what a journey
   driver still needs are `journeys.md`, 8.3.
@@ -540,24 +539,23 @@ The header says "temper box" in its stead (`pages/header.md`).
   TUI keeping "Working" drawn a while, a change of what a person sees
   for a story's sake. The idle and killed sittings need no hold: no work
   runs in them.
-- **`/web`'s tests** (*`/web`, temper in the browser*), focused: rows of
+- **`/sign-in`'s tests** (`box-web.md`, 1), focused: rows of
   the state for the printed link's life (a `link` line live; `linked`
   told false then true spending it; true told again spending nothing; a
   `link` line after it live again; a restart's false, a restarted
   serve's line, then true spending that one; none read as false); of
-  the view for `/web` offered in front alone, on the launchpad, the
-  welcome, a chat, a talk and a place not yet started, and not on the
-  starting screen, the sign-in screen, out of front, or once the box
-  stops, has stopped or gave up, at its place in the commands' list and
-  `/help`'s note and as Start's last row; golden frames at 80 by 24,
-  dark, of the launchpad with Start's `/web` row and of `/web`'s note
-  with the link wrapped; of the host for `/web` pressed and sent whole
-  with the link live, its duty `open` the link's URL, and spent, the
-  project's Home and on the welcome `/`, nothing reaching the root, the
-  opener's failure for the link raising the note and for a Home
-  `/open`'s, a fresh `link` line making `/web` open the fresh one, and
+  the view for `/sign-in` offered with a live link alone, on the
+  launchpad, the welcome, a chat, a talk and a place not yet started,
+  and not on the starting screen, the sign-in screen, out of front, or
+  once the box stops, has stopped or gave up, at its place in the
+  commands' list and `/help`'s note; a golden frame at 80 by 24, dark,
+  of `/sign-in`'s note with the link wrapped; of the host for the link
+  opened by `/sign-in` pressed and sent whole, but not when known
+  spent, and the page opened by `/web` regardless of the link,
+  nothing reaching the root, the opener's failure raising the note
+  that fits the command, a fresh `link` line offering `/sign-in` again, and
   the forges document's `linked` told as it changes; and of the
-  recording, `/web`'s `browse` and its note's wrapped link redacted and
+  recording, `/sign-in`'s `browse` and its note's wrapped link redacted and
   replayed with the first replay's proof holding.
 - **Lending's tests** (*Lending its terminal*): golden frames at 80 by
   24, dark, of the welcome back with each of the three notices, and with

@@ -762,6 +762,7 @@ fn owner_records() -> [crate::Record; 3] {
 fn put_landing_after(r: &mut Round, dependency: u64) {
     const AMEND: Token = Token::new(1);
     let amendment = people::Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: None,

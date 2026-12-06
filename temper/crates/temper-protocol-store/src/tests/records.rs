@@ -4686,6 +4686,7 @@ fn findings_round_trip_full_rows_options_and_topic_and_refuse_wrong_keys() {
         }
     }
     let row = forge::Stored::Subscription(forge::Subscriber {
+        named: false,
         task: 1,
         number: 2,
         topic: forge::Topic::Findings { project: u32::MAX },
@@ -4696,6 +4697,35 @@ fn findings_round_trip_full_rows_options_and_topic_and_refuse_wrong_keys() {
     assert_eq!(records::decode(&records::encode(&row), &bounds), Ok(row));
     let row = forge::Stored::Finding(forge::Finding { title: Box::default(), ..fixtures::finding() });
     assert_eq!(records::decode(&records::encode(&row), &bounds), Err(crate::Undecodable::Malformed));
+}
+
+#[test]
+fn named_subscriptions_round_trip_and_default_at_the_previous_layout() {
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let mut row = forge::Subscriber {
+        task: 1,
+        number: 2,
+        topic: forge::Topic::Landings {
+            repository: skein_forge::api::Repository { forge: 1, repository: 2 },
+            branch: Box::from(b"main".as_slice()),
+        },
+        own_change: None,
+        goal_tasks: None,
+        paths: Box::new([Box::from(b"src/".as_slice())]),
+        named: true,
+    };
+    let named = forge::Stored::Subscription(row.clone());
+    let encoded = records::encode(&named);
+    assert_eq!(records::decode(&encoded, &bounds), Ok(named));
+
+    let current = fixtures::layouts::BINARY;
+    let old = current.replace("paths: list 1024 bytes 4096 named: bool = false }", "paths: list 1024 bytes 4096 }");
+    assert_ne!(current, old);
+    let mut layout = super::dev_layouts::Dev::with_layout(&old);
+    row.named = false;
+    let unnamed = forge::Stored::Subscription(row);
+    let earlier = layout.row(&unnamed, "subscription");
+    assert_eq!(layout.read(&earlier, "subscription"), unnamed);
 }
 
 #[test]

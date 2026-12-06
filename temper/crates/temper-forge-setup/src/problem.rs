@@ -69,6 +69,7 @@ impl Problems {
                 | config::What::Digest
                 | config::What::Reserve { .. }
                 | config::What::Budget { .. }
+                | config::What::Cadence { .. }
                 | config::What::Grace { .. }
                 | config::What::Operations { .. }
                 | config::What::Capacity { .. }

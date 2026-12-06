@@ -182,7 +182,7 @@ pub fn decode(table: &[&Tool], kind: Kind, bounds: Bound, word: &[u8]) -> Option
             b"priority" => QueryOrder::Priority,
             _ => return None,
         }),
-        Kind::Duration => Value::Duration(duration(word)?),
+        Kind::Duration => Value::Duration(duration(word, false)?),
         Kind::Proposal => {
             let (tag, rest) = word.split_first()?;
             let mut slash = None;
@@ -446,12 +446,14 @@ fn valid_text(spec: &Argument, value: &Value, argument: u8, limits: &Limits) -> 
     Ok(())
 }
 
-fn duration(word: &[u8]) -> Option<Duration> {
+pub(super) fn duration(word: &[u8], cadence_period: bool) -> Option<Duration> {
     let (digits, unit) = match word.last()? {
-        b's' => (word.get(..word.len().checked_sub(1)?)?, 1_u64),
+        b's' if !cadence_period => (word.get(..word.len().checked_sub(1)?)?, 1_u64),
         b'm' => (word.get(..word.len().checked_sub(1)?)?, 60),
         b'h' => (word.get(..word.len().checked_sub(1)?)?, 3600),
-        _ => (word, 1),
+        b'd' if cadence_period => (word.get(..word.len().checked_sub(1)?)?, 86_400),
+        _ if !cadence_period => (word, 1),
+        _ => return None,
     };
     Some(Duration::from_nanos(number(digits)?.checked_mul(unit)?.checked_mul(1_000_000_000)?))
 }

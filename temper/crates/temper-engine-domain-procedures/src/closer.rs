@@ -114,6 +114,7 @@ pub fn short_refusal(why: tasks::Refusal, left: u64, minimum: u64, room: u32) ->
         | Refusal::Executor
         | Refusal::Spec
         | Refusal::Contract
+        | Refusal::Cadence
         | Refusal::AuthorityShape
         | Refusal::Inputs
         | Refusal::State

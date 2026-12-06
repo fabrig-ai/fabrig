@@ -313,3 +313,22 @@ fn a_model_choice_at_the_previous_layout_has_no_speed() {
         assert_eq!(converted.as_slice(), CURRENT, "{family}");
     }
 }
+
+#[test]
+fn a_standing_templates_cadence_round_trips_in_the_settings_store() {
+    let mut template = super::settings::template();
+    template.flags.ended_by = core::tasks::EndedBy::Standing;
+    template.flags.conversation = false;
+    template.tracked = None;
+    template.cadence = Some(core::tasks::Cadence {
+        anchor: Wall::from_nanos(1_796_623_200_000_000_000),
+        period: skein_lib::Duration::from_secs(604_800),
+    });
+    let expected = s::Record::Changed {
+        setting: s::Setting::Template(template.number),
+        changed: s::Changed { value: Some(s::Value::Template(Box::new(template))), revision: 10 },
+    };
+    let (limits, catalogue) = named_settings_codec();
+    let bytes = codec::settings::encode(&expected, &limits, &catalogue).unwrap();
+    assert_eq!(codec::settings::decode(&expected.key(), &bytes, &limits, &catalogue), Ok(expected));
+}

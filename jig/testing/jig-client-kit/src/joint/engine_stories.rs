@@ -190,6 +190,7 @@ fn a_large_document_and_a_large_goal_cross_the_wire() {
     let mut spec = note.body.bytes().to_vec();
     spec.resize(PERSON_WORDS_BYTES, b's');
     let draft = jig_client::shapes::GoalDraft {
+        cadence: None,
         words: client::Text::new(spec.clone().into_boxed_slice(), LONG_TEXT).unwrap(),
         executor: client::Executor::Agent { charter: DOCUMENT_CHARTER },
         budget: 1,

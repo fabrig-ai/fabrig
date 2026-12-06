@@ -222,6 +222,7 @@ fn escalation(w: &mut World, before_hold: fn(&mut World)) {
 
 fn amendment(dependencies: &[u64], release: Option<u64>) -> Amendment {
     Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: None,

@@ -3,6 +3,8 @@ use crate::settings::{Changed, Current, Edit, Failure, Fault, Item, Setting, Val
 use crate::tests::*;
 use tasks::Reasons;
 
+const FIRST_UNKNOWN_REASON: Reasons = Reasons(Reasons::ALL.0 + 1);
+
 fn repeated_parts(count: u32) -> Box<[CharterPart]> {
     let mut parts = List::with_capacity(count);
     for _ in 0..count {
@@ -53,7 +55,7 @@ fn charter_parts_keep_their_shape_at_change_start_and_restore() {
         ("at count", repeated_parts(count), false, None, None),
         ("past count", repeated_parts(count.checked_add(1).unwrap()), false, Some(Fault::Count), None),
         ("empty on", Box::new([part(Reasons::EMPTY, 1)]), false, Some(Fault::Shape), None),
-        ("unknown on", Box::new([part(Reasons(1 << 14), 1)]), false, Some(Fault::Shape), None),
+        ("unknown on", Box::new([part(FIRST_UNKNOWN_REASON, 1)]), false, Some(Fault::Shape), None),
         ("resume", Box::new([part(Reasons::FIRST, 1)]), true, None, None),
         ("at run bytes", Box::new([part(Reasons::FIRST, at_bytes)]), false, None, None),
         ("past run bytes", past_parts, false, Some(Fault::Shape), past_detail),
@@ -158,7 +160,7 @@ fn overlay_parts_are_checked_with_the_defaults_policy_and_parts() {
         ("past bytes", Box::new([part(Reasons::FIRST, room + 1)]), false, Some(Fault::Shape)),
         ("combined count", repeated_parts(limits.tasks.charter_parts), false, Some(Fault::Count)),
         ("resume", repeated_parts(1), true, Some(Fault::Shape)),
-        ("unknown reason", Box::new([part(Reasons(1 << 14), 0)]), false, Some(Fault::Shape)),
+        ("unknown reason", Box::new([part(FIRST_UNKNOWN_REASON, 0)]), false, Some(Fault::Shape)),
     ] {
         let overlay = Overlay { parts, resume: Some(resume), ..Overlay::empty() };
         let value = Value::Overlay(Box::new(overlay.clone()));
