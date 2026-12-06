@@ -7,6 +7,7 @@ use skein_json::{Document, writer};
 use skein_lib::Decimal;
 use temper_engine_domain_forge_vocabulary::playground_story::{Seed, Story};
 
+mod conversations;
 mod model;
 mod source;
 #[cfg(test)]
@@ -19,6 +20,7 @@ const WHITEBOARD: &[u8] = include_bytes!("../stories/whiteboard.json");
 pub struct Screenplay {
     story: Story,
     forge: source::ForgeSource,
+    repository: forge::Repository,
     arrival: Seed,
     scripts: Box<[u8]>,
 }
@@ -41,7 +43,13 @@ fn expand(bytes: &[u8]) -> Result<Screenplay, Refusal> {
     )?;
     let repo = doc.repositories().first().expect("Whiteboard has one repository");
     source::check_ci(&source.pieces, repo.ci.as_ref())?;
-    Ok(Screenplay { story: source.story, forge: source.forge, arrival: source.arrival, scripts })
+    Ok(Screenplay {
+        story: source.story,
+        forge: source.forge,
+        repository: repo.clone(),
+        arrival: source.arrival,
+        scripts,
+    })
 }
 
 impl Screenplay {

@@ -123,6 +123,13 @@ impl Numbers {
         self
     }
 
+    /// The project and person supplied by the composition, if it has adopted a site.
+    #[must_use]
+    pub fn conversation_site(&self) -> Option<(u32, u64)> {
+        let site = self.site.as_ref()?;
+        Some((site.project, site.person))
+    }
+
     /// The header read before allocation and the one that must commit with the rows.
     #[must_use]
     pub const fn deployments(&self) -> (Deployment, Deployment) {

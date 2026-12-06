@@ -21,11 +21,11 @@ const REPO: &[u8] = b"playground/whiteboard";
 const MAIN: &[u8] = b"main";
 const CONFIG: &[u8] = br#"{"listen":{"socket":"127.0.0.1:0"},"key":"/whiteboard/model-key","tls":null,"models":[{"name":"demo","window":1048576,"output":8192}],"cued":[],"asked":[],"otherwise":[],"pace":{"reply_ms":1200}}"#;
 
-fn document(story: &Screenplay) -> llm::Document {
+pub(super) fn document(story: &Screenplay) -> llm::Document {
     llm::Document::decode_with_scripts(CONFIG, Some(story.scripts())).expect("browser document").with_strict(true)
 }
 
-fn seeded(story: &Screenplay) -> Forge {
+pub(super) fn seeded(story: &Screenplay) -> Forge {
     let listen = "[::1]:8765".parse().expect("loopback");
     let doc = story.forge(listen, b"/whiteboard/admin-token").expect("forge document");
     assert_eq!(doc.listen(), listen);

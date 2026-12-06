@@ -19,12 +19,13 @@ const OFFER: Take = Take::conversation(b"offer", b"offer ", b", way `");
 const NOW: Take = Take::conversation(b"now", b"Note ", b" revision ");
 const REVISION: Take = Take::conversation(b"revision", b" revision ", b": now\n");
 
-const REVIEW_TITLE: &[u8] = b"Its pull request's title, supporting evidence: ";
+pub(super) const REVIEW_TITLE: &[u8] = b"Its pull request's title, supporting evidence: ";
 const PULL: Take = Take::system(b"pull", b"\nPull request: #", b"\n");
 const GOALS_PATH: &[u8] = b"/documents/goals.md";
 const POLICY: Take = Take::system(b"policy", b"\nChosen policy: ", b"\n");
 const DELEGATED: &[u8] = b"Delegated tasks: ";
 const NOTE_WRITTEN: &[u8] = b" written \xc2\xb7 ";
+pub(super) const TURNS: u32 = 16;
 
 pub(super) fn expand(source: &Source) -> Result<Text, Refusal> {
     let mut cued = List::with_capacity(crate::llm::SCRIPT_COUNT);
@@ -131,14 +132,18 @@ fn toured(source: &Source, piece: &Piece) -> bool {
     false
 }
 
-fn task_cue(title: &[u8]) -> Text {
+pub(super) fn task_cue(title: &[u8]) -> Text {
     // Stock work briefs put the complete words immediately after the heading.
     read::joined(&[b"## Task\n\n", title, b"\n"])
 }
 
+pub(super) fn chat_cue(request: &[u8]) -> Text {
+    read::joined(&[b"## Task\n\n", request, b"\n[Report: at most "])
+}
+
 fn expand_chat(source: &Source, chat: &Chat) -> Result<Script, Refusal> {
     const ASKER: Take = Take::conversation(b"asker", b"Question from task ", b" (passed from task ");
-    let cue = read::joined(&[b"## Task\n\n", &chat.request, b"\n[Report: at most "]);
+    let cue = chat_cue(&chat.request);
     let mut script = Script::new(&cue, chat.toured);
     let Some(offer) = &chat.offer else {
         script.add(b"", Turn::say(chat.say.as_deref().expect("words-only chat")));
@@ -546,7 +551,7 @@ struct Script {
 
 impl Script {
     fn new(cue: &[u8], toured: bool) -> Self {
-        Self { cue: cue.into(), toured, turns: List::with_capacity(16), inputs: List::with_capacity(16) }
+        Self { cue: cue.into(), toured, turns: List::with_capacity(TURNS), inputs: List::with_capacity(TURNS) }
     }
 
     fn counted(&mut self, turn: Turn) {
