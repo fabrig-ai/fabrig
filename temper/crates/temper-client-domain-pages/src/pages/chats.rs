@@ -326,11 +326,14 @@ impl Chats {
         self.copy_refusal = None;
         match ask {
             Ok(mut ask) => {
-                if let Some(picked) = choice.picked_choice(me)
-                    && let c::Ask::Create { tasks, .. } = &mut ask
+                if let c::Ask::Create { tasks, .. } = &mut ask
                     && let Some(task) = tasks.get_mut(0)
                 {
-                    task.llm = Some(picked.clone());
+                    if let Some(super::choice::Context::Template { template: ASKING_TEMPLATE, .. }) = choice.context {
+                        task.llm.clone_from(&choice.requested);
+                    } else if let Some(picked) = choice.picked_choice(me) {
+                        task.llm = Some(picked.clone());
+                    }
                 }
                 *serial = serial.checked_add(1).expect("page keys fit");
                 let key = Key { asker: Owner::Pages.asker(), number: *serial };
