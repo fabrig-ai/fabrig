@@ -271,6 +271,9 @@ pub enum Act {
     AcceptOffer {
         offer: u32,
     },
+    ReadHandedFile {
+        number: u64,
+    },
     Attend {
         chat: u64,
         leave: bool,
@@ -1216,6 +1219,14 @@ fn step_inner(
                 && chat.task == task
             {
                 chat.accept_offer(offer, client, env.limits.forge, &mut pages.serial, out);
+            }
+        }
+        Event::Act { act: Act::ReadHandedFile { number } } => {
+            if let Address::Chat { task } = pages.address
+                && let Some(chat) = &mut pages.chat
+                && chat.task == task
+            {
+                chat.read_handed_file(number, out);
             }
         }
         Event::Act { act: Act::Attend { chat, leave } } => {
@@ -3550,6 +3561,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::StartChat
         | Act::StartCopyChat
         | Act::AcceptOffer { .. }
+        | Act::ReadHandedFile { .. }
         | Act::Attend { .. }
         | Act::WayStop { .. }
         | Act::WaysEdit { .. }

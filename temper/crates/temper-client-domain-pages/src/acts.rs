@@ -180,6 +180,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::StartChat
         | Act::StartCopyChat
         | Act::AcceptOffer { .. }
+        | Act::ReadHandedFile { .. }
         | Act::Attend { .. }
         | Act::WayStop { .. }
         | Act::WaysEdit { .. }

@@ -2,7 +2,7 @@
 //! (temper/docs/design/client/pages/README.md and temper/docs/design/client/pages/chat/conversation.md, 2).
 mod copy;
 pub(super) use copy::attend;
-pub use copy::{ACCEPTS, Accept, Accepted, Copy};
+pub use copy::{ACCEPTS, Accept, Accepted, Copy, HandedRead};
 pub mod document;
 pub mod doing;
 mod ended;
@@ -338,7 +338,7 @@ impl Chat {
         self.draft_asking.fire(now, self.draft_read, out);
         self.request.fire(now, out);
         self.views.fire(now, out);
-        self.fire_copy_changes(now, out);
+        self.fire_copy(now, out);
         for read in self.card_reads.iter_mut() {
             read.asking.fire(now, read.handle, out);
         }
@@ -349,7 +349,7 @@ impl Chat {
         let mut at = super::activity::earliest(self.asking.next_deadline(), self.draft_asking.next_deadline());
         at = super::activity::earliest(at, self.request.next_deadline());
         at = super::activity::earliest(at, self.views.next_deadline());
-        at = super::activity::earliest(at, self.copy_changes_deadline());
+        at = super::activity::earliest(at, self.copy_deadline());
         at = super::activity::earliest(at, self.doing.deadline());
         for read in &self.card_reads {
             at = super::activity::earliest(at, read.asking.next_deadline());
@@ -1684,6 +1684,7 @@ impl Chat {
             | Act::StartChat
             | Act::StartCopyChat
             | Act::AcceptOffer { .. }
+            | Act::ReadHandedFile { .. }
             | Act::Attend { .. }
             | Act::WayStop { .. }
             | Act::WaysEdit { .. }

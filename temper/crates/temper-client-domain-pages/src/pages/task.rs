@@ -512,6 +512,7 @@ impl Task {
             | Act::StartChat
             | Act::StartCopyChat
             | Act::AcceptOffer { .. }
+            | Act::ReadHandedFile { .. }
             | Act::Attend { .. }
             | Act::WayStop { .. }
             | Act::WaysEdit { .. }
@@ -668,6 +669,7 @@ impl Task {
             | Act::StartChat
             | Act::StartCopyChat
             | Act::AcceptOffer { .. }
+            | Act::ReadHandedFile { .. }
             | Act::Attend { .. }
             | Act::WayStop { .. }
             | Act::WaysEdit { .. }

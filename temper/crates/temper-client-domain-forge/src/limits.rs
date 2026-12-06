@@ -9,6 +9,9 @@ pub const AUTHORITY_ENTRIES: u32 = jig_client_protocol_wire::CEILINGS.delegation
 /// What a view draws of one document (temper/docs/design/client/view.md, 4).
 pub const DRAW_DOCUMENT_BYTES: u64 = 1_048_576;
 
+/// One file held or read by a chat (temper/docs/design/client/pages/chat/files.md, 2 and 4).
+pub const CHAT_FILE_BYTES: u32 = 1_048_576;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     pub forge: forge::Limits,

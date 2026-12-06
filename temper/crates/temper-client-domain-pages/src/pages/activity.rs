@@ -6,6 +6,12 @@ use skein_lib::{Duration, Queue, Time};
 pub(super) const READ_FIRST: Duration = Duration::from_secs(1);
 pub(super) const READ_MOST: Duration = Duration::from_secs(30);
 
+pub(super) fn retry_after(now: Time, wait: &mut Duration) -> Time {
+    let at = now.saturating_add(*wait);
+    *wait = wait.saturating_mul(2).min(READ_MOST);
+    at
+}
+
 /// A conversation's activity read, asked again after a transient end
 /// while its page is open (temper/docs/design/client/pages/README.md).
 #[derive(Debug)]
@@ -41,8 +47,7 @@ impl Asking {
     /// A transient end: the same read at `now + wait`, the wait doubling to its most.
     pub(crate) fn ended(&mut self, now: Time) {
         if self.asked.is_some() {
-            self.retry_at = Some(now.saturating_add(self.wait));
-            self.wait = self.wait.saturating_mul(2).min(READ_MOST);
+            self.retry_at = Some(retry_after(now, &mut self.wait));
         }
     }
     /// When due, asks the remembered read again.

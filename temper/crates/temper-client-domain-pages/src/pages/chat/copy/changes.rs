@@ -3,7 +3,7 @@ use super::{Request, handle, unwatch};
 use crate::{
     forge,
     pages::{
-        activity::{READ_FIRST, READ_MOST, earliest, read_end},
+        activity::{READ_FIRST, earliest, read_end, retry_after},
         chat::document::Mode,
     },
 };
@@ -145,8 +145,7 @@ impl Spans {
                 continue;
             }
             if read_end(client, page).transient() {
-                latest.state = State::Retry(now.saturating_add(latest.wait));
-                latest.wait = latest.wait.saturating_mul(2).min(READ_MOST);
+                latest.state = State::Retry(retry_after(now, &mut latest.wait));
                 return true;
             }
             latest.state = State::Ended;

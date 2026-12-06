@@ -1,8 +1,10 @@
 //! A chat's copy, accepts and attendance (temper/docs/design/client/tui/pages/copy.md, 2, 5 and 8).
 mod changes;
+mod handed;
 use super::{Chat, Request, document::Mode, handle, unwatch};
-use crate::{Limits, forge, owner::Owner};
+use crate::{Limits, forge, owner::Owner, pages::activity::earliest};
 use alloc::boxed::Box;
+pub use handed::HandedRead;
 use jig_client::{Client, Family, Handle, Key, Latest, Told, Watchable, contract as c};
 use skein_lib::{Env, List, Queue, Time};
 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -63,6 +65,7 @@ pub(super) struct Watching {
     accepts: List<Accept>,
     pending: Option<Key>,
     changes: Option<changes::Spans>,
+    handed: handed::Download,
 }
 
 impl Chat {
@@ -84,6 +87,12 @@ impl Chat {
             Some(copy) => copy.accepts.as_slice(),
             None => &[],
         }
+    }
+
+    /// The latest handed file read, kept for the life of this page or until replaced.
+    #[must_use]
+    pub fn handed_read(&self) -> Option<&HandedRead> {
+        self.copy.as_ref()?.handed.shown()
     }
 
     /// The last answer taken for this span, kept while a newer one is read.
@@ -113,6 +122,7 @@ impl Chat {
                 Some(limits) => Some(changes::Spans::new(self.task, limits)),
                 None => None,
             },
+            handed: handed::Download::new(),
         });
         let bytes = wire::watching(&w::Watching { watch: w::Watch::Copy(w::CopySubject { task: self.task }) });
         out.push(Request::Client(jig_client::Event::Watch {
@@ -127,13 +137,17 @@ impl Chat {
 
     pub(super) fn copy_reading(&self) -> bool {
         let Some(copy) = &self.copy else { return false };
-        let Some(changes) = &copy.changes else { return false };
-        changes.reading()
+        copy.handed.reading()
+            || match &copy.changes {
+                Some(changes) => changes.reading(),
+                None => false,
+            }
     }
 
     pub(super) fn leave_copy(&self, out: &mut Queue<Request>) {
         if let Some(copy) = &self.copy {
             unwatch(copy.handle, out);
+            copy.handed.leave(out);
             if let Some(changes) = &copy.changes {
                 changes.leave(out);
             }
@@ -194,19 +208,20 @@ impl Chat {
         Some(ended)
     }
 
-    pub(super) fn fire_copy_changes(&mut self, now: Time, out: &mut Queue<Request>) {
-        if let Some(copy) = &mut self.copy
-            && copy.read.held().is_some()
+    pub(super) fn fire_copy(&mut self, now: Time, out: &mut Queue<Request>) {
+        let Some(copy) = &mut self.copy else { return };
+        copy.handed.fire(now, out);
+        if copy.read.held().is_some()
             && let Some(changes) = &mut copy.changes
         {
             changes.fire(self.mode, now, out);
         }
     }
 
-    pub(super) fn copy_changes_deadline(&self) -> Option<Time> {
+    pub(super) fn copy_deadline(&self) -> Option<Time> {
         let copy = self.copy.as_ref()?;
-        copy.read.held()?;
-        copy.changes.as_ref()?.next_deadline()
+        let changes = copy.changes_deadline();
+        earliest(copy.handed.next_deadline(), changes)
     }
 
     pub(in crate::pages) fn accept_offer(
@@ -240,6 +255,14 @@ impl Chat {
             }
         }
         copy.pending = Some(send(request, serial, out));
+    }
+
+    pub(in crate::pages) fn read_handed_file(&mut self, number: u64, out: &mut Queue<Request>) {
+        if let Some(copy) = &mut self.copy
+            && copy.read.held().is_some()
+        {
+            copy.handed.start(self.task, number, &mut self.next, out);
+        }
     }
 
     pub(in crate::pages) fn copy_told(
@@ -276,6 +299,9 @@ impl Chat {
                 true
             }
             Told::Page { handle, page } => {
+                if copy.handed.page(env.now, client, *handle, page, &mut self.next, out) {
+                    return true;
+                }
                 let Some(changes) = &mut copy.changes else { return false };
                 changes.page(env.now, client, *handle, page, copy.read.held(), ended)
             }
@@ -303,6 +329,11 @@ impl Chat {
 }
 
 impl Watching {
+    fn changes_deadline(&self) -> Option<Time> {
+        self.read.held()?;
+        self.changes.as_ref()?.next_deadline()
+    }
+
     fn sync_changes(&mut self, mode: Mode, ended: Option<u64>, next: &mut u64, out: &mut Queue<Request>) {
         if let Some(changes) = &mut self.changes
             && let Some(copy) = self.read.held()
