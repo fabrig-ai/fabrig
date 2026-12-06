@@ -120,7 +120,10 @@ task, its owner hearing `ended` (`holdings.md`, 2), so an owner may keep
 a holding at such a task until its end; and a watch of the task's own
 end that hears no hold, as a deferral until that end installs
 (`deferrals.md`, 3), since only the end its closer brings can meet it.
-A hold watch of itself, and a watch of any other task, still count.
+Nor is what a deferral installs, its watch or its timer, whatever it
+waits for: what the deferral defers is awaited as itself
+(`lifecycle-endings.md`, 3). A hold watch of itself, and any other
+watch or timer, one the task's runs made, still count.
 
 **A heard question left open is reminded.** After the ordinary
 unread-message wake rules, an agent task whose run parks idle while a

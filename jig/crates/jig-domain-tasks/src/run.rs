@@ -1084,7 +1084,7 @@ fn exceeded(domain: &mut Domain, number: u64, exceeded: crate::Exceeded) -> Phas
 pub(crate) const NOTHING_AWAITED_WORDS: &[u8] =
     b"Nothing more will come: your delegates have ended and no question waits. Finish with your result.";
 
-/// A connector holding waits for the task's end, not the other way round for a closer
+/// A closer awaits work itself, not its deferral's condition or a holding that ends with the task
 /// (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NothingAwaitedFor {
@@ -1113,18 +1113,27 @@ pub(crate) fn nothing_awaited(domain: &Domain, row: &crate::TaskRecord, rule: No
             | crate::ProposalState::Withdrawn => {}
         }
     }
+    let mut deferrals = None;
     for subscription in &row.subscriptions {
         match subscription.kind {
-            // Only the end its closer brings can meet this watch (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+            // Only the end its closer brings can meet this watch.
             crate::SubscriptionKind::Task { target, held: false, .. }
-                if rule == NothingAwaitedFor::Closer && target == row.number => {}
-            crate::SubscriptionKind::Task { target, .. } => {
-                if record(domain, target).is_some() {
-                    return false;
-                }
+                if rule == NothingAwaitedFor::Closer && target == row.number =>
+            {
+                continue;
             }
-            crate::SubscriptionKind::Timer { .. } => return false,
-            crate::SubscriptionKind::Topic { .. } => {}
+            crate::SubscriptionKind::Topic { .. } => continue,
+            crate::SubscriptionKind::Task { target, .. } if record(domain, target).is_none() => continue,
+            crate::SubscriptionKind::Task { .. } | crate::SubscriptionKind::Timer { .. } => {}
+        }
+        if rule == NothingAwaitedFor::Notice {
+            return false;
+        }
+        if deferrals.is_none() {
+            deferrals = Some(crate::questions::holdings::conditions::unmet_subscriptions(domain, row));
+        }
+        if !deferrals.as_ref().expect("deferrals collected").contains(&subscription.number) {
+            return false;
         }
     }
     true

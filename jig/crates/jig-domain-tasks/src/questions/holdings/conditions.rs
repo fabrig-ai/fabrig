@@ -1,8 +1,11 @@
 //! Arrivals and losses at current holdings (jig/docs/design/domain/tasks/deferrals.md, 3–5).
 use super::{Location, credit_for, first_asker, slot};
 use crate::domain::{record, task_mut};
-use crate::{DeferUntil, Domain, Heard, HoldingEntry, HoldingEntryKind, HoldingRef, HoldingState, Limits, Request};
-use skein_lib::{Env, List, Map, Queue, Wall};
+use crate::{
+    DeferUntil, Deferral, Domain, Heard, HoldingEntry, HoldingEntryKind, HoldingRef, HoldingState, Limits, Request,
+    TaskRecord,
+};
+use skein_lib::{Env, List, Map, Queue, Set, Wall};
 
 #[derive(Clone, Copy)]
 enum Condition {
@@ -13,11 +16,7 @@ enum Condition {
 
 impl Condition {
     fn matches(self, holding: Option<&HoldingState>) -> bool {
-        let Some(holding) = holding else { return false };
-        let Some(deferral) = &holding.deferral else { return false };
-        if deferral.met.is_some() {
-            return false;
-        }
+        let Some(deferral) = unmet_deferral(holding) else { return false };
         match self {
             Self::Answer(number) => deferral.until == (DeferUntil::Answer { question: number }),
             Self::Subscription(number) => deferral.condition == Some(number),
@@ -26,6 +25,44 @@ impl Condition {
                 None => false,
             },
         }
+    }
+}
+
+fn unmet_deferral(holding: Option<&HoldingState>) -> Option<&Deferral> {
+    let deferral = holding?.deferral.as_ref()?;
+    if deferral.met.is_none() { Some(deferral) } else { None }
+}
+
+/// The subscriptions installed by current unmet deferrals (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+pub(crate) fn unmet_subscriptions(domain: &Domain, row: &TaskRecord) -> Set<u64> {
+    let mut subscriptions = Set::with_capacity(u32::MAX);
+    for position in &row.question_lines {
+        if position.answer.is_none() && first_asker(domain, row.number, position.message).is_some() {
+            include_subscription(&mut subscriptions, position.holding.as_ref());
+        }
+    }
+    for (&(_, number), &asker) in domain.passed_questions.range((row.number, 0)..=(row.number, u64::MAX)) {
+        let credit = credit_for(domain, asker, number).expect("indexed passed question");
+        let offer = credit.offer.as_ref().expect("passed question retains offer");
+        include_subscription(&mut subscriptions, offer.holding.as_ref());
+    }
+    for holding in row.connector_holdings() {
+        include_subscription(&mut subscriptions, Some(&holding.state));
+    }
+    for message in row.unrecorded() {
+        include_subscription(&mut subscriptions, Some(&message.state));
+    }
+    for &wait in &crate::decision_holdings::for_holder(domain, row.number) {
+        include_subscription(&mut subscriptions, wait.state(domain));
+    }
+    subscriptions
+}
+
+fn include_subscription(subscriptions: &mut Set<u64>, holding: Option<&HoldingState>) {
+    if let Some(deferral) = unmet_deferral(holding)
+        && let Some(number) = deferral.condition
+    {
+        subscriptions.insert(number).expect("deferrals are bounded by the holder's records");
     }
 }
 

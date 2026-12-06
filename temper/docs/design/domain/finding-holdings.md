@@ -122,7 +122,7 @@ generation and the record says settled:
 - **a routed goal's end:** jig ends the goal's holding with the goal and
   tells the owner `ended` (`jig/docs/design/domain/tasks/holdings.md`,
   2), and the record says settled; the holding never holds off the
-  goal's closer, nor does its deferral until the goal's own end (6)
+  goal's closer, nor does its deferral (6), whatever it waits for
   (`jig/docs/design/domain/tasks/lifecycle-endings.md`, 3), so the goal
   closes and lands with it; the goal's tier then judges a red
   (`red-repairs.md`, 5), and one sent back starts again at its holder
