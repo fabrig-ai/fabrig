@@ -107,11 +107,26 @@ fn frame(text: &str, next: Option<&str>) -> Option<String> {
     token
 }
 
+fn check_list_words(line: &str, seed: u64, text: &str, error: bool) {
+    if line == "ways" {
+        assert!(!error && text.starts_with("The way a change goes\n"), "seed {seed}: {line:?}: {text}");
+    }
+    let last_ended_page = line.starts_with("more goals+ended@0.e");
+    if line == "goals ended" || last_ended_page {
+        assert!(!error && text.lines().any(|row| row.starts_with("goal ")), "seed {seed}: {text}");
+    }
+    if last_ended_page {
+        assert!(text.contains("\nthe list ends here.\n"), "seed {seed}: {text}");
+    }
+}
+
 #[test]
 fn seeded_addresses_stay_bounded_framed_and_in_their_project() {
     // Reads commit nothing and do not advance time: every call checks this same snapshot.
     // Five live tasks in this project, across at least three pages.
-    let mut person = asking_person::world(2);
+    // A three-row startup batch keeps the cold restart within the direct world's step bound.
+    let mut person = asking_person::world(2, 3);
+    person.seed_ended_goals();
     let before = person.world.driver.store.rows.clone();
     let mut completion = 0;
     let mut check = |person: &mut PersonWorld, seed, line: &str, next| {
@@ -134,9 +149,7 @@ fn seeded_addresses_stay_bounded_framed_and_in_their_project() {
         assert!(body.len() <= usize::try_from(allowance).unwrap(), "seed {seed}: {line:?}: answer allowance");
         assert!(!text.contains("ELSEWHERE"), "seed {seed}: {line:?}: other project: {text}");
         assert_eq!(person.world.driver.store.rows, before, "seed {seed}: {line:?}: reads commit nothing");
-        if line == "ways" {
-            assert!(!error && text.starts_with("The way a change goes\n"), "seed {seed}: {line:?}: {text}");
-        }
+        check_list_words(line, seed, text, error);
         if error { None } else { frame(text, next) }
     };
 
@@ -182,7 +195,12 @@ fn seeded_addresses_stay_bounded_framed_and_in_their_project() {
         let mut random = Rng::new(seed + 8_410);
         let (form, following) = FORMS[usize::try_from(seed).unwrap() % FORMS.len()];
         let line = fill(form, &numbers[at(&mut random, numbers.len())], &pairs[at(&mut random, pairs.len())]);
-        check(&mut person, seed, &line, Some(following));
+        let more = check(&mut person, seed, &line, Some(following));
+        if form == "goals ended" {
+            let token = more.expect("ended goals fill more than one page");
+            assert!(token.starts_with("goals+ended@0.e"), "seed {seed}: {token}");
+            assert_eq!(check(&mut person, seed, &format!("more {token}"), Some(following)), None);
+        }
         // The first 60 seeds cross every numeric person address with every number class.
         let (form, following) = FORMS[numeric[usize::try_from(seed % 5).unwrap()]];
         let number = &numbers[usize::try_from(seed / 5).unwrap() % numbers.len()];

@@ -7,6 +7,7 @@ use temper_engine_domain_world::{direct::Driver, protocol, store::Store, walking
 
 pub(super) const CHAT: u32 = 17;
 pub(super) const CHAT_TEMPLATE: u32 = 1;
+pub(super) const GOAL_TEMPLATE: u32 = 2;
 pub(super) const ASK_CHARTER: u32 = 11;
 pub(super) const ASK_TEMPLATE: u32 = 5;
 pub(super) use temper_engine_domain_world::forge_routes::SETTINGS_CHARTER;
@@ -583,9 +584,13 @@ impl World {
     pub fn chat(&mut self, template: u32, session: u64, key: u8) -> engine::Assignment {
         self.chat_words(template, session, key, b"Explain how our work runs")
     }
+    pub(super) fn template(&self, number: u32) -> &core::Template {
+        self.templates.iter().find(|value| value.number == number).expect("stock template")
+    }
+
     /// Start a stock chat with the person's opening words.
     pub fn chat_words(&mut self, template: u32, session: u64, key: u8, words: &[u8]) -> engine::Assignment {
-        let template = self.templates.iter().find(|value| value.number == template).expect("stock template");
+        let template = self.template(template);
         let mut ask = self.driver.chat_ask(PROJECT, words);
         let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
             ask.ops.get_mut(0)
