@@ -16,6 +16,8 @@ mod talk;
 #[path = "tests/own.rs"]
 mod own;
 
+#[path = "tests/chat_send.rs"]
+mod chat_send;
 #[path = "tests/editing.rs"]
 mod editing;
 #[path = "tests/events.rs"]

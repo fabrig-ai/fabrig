@@ -422,6 +422,13 @@ pub(super) fn picker_model(speeds: List<w::SettingSpeed>) -> w::MeModel {
 
 pub(super) fn picker_host_with_catalogue(models: &List<w::MeModel>, defaults: &List<w::MeDefault>) -> Host {
     let (mut host, watch, _) = signed_host(true);
+    let me = catalogue_me(models, defaults);
+    let duties = delivery(&mut host, watch, &w::DeliveryValue::Me(me));
+    admit(&mut host, duties);
+    host
+}
+
+pub(super) fn catalogue_me(models: &List<w::MeModel>, defaults: &List<w::MeDefault>) -> w::Me {
     let mut me = launchpad_me(true);
     let mut projects = Vec::new();
     let mut reader = Reader::new(&me.projects);
@@ -432,9 +439,7 @@ pub(super) fn picker_host_with_catalogue(models: &List<w::MeModel>, defaults: &L
         projects.push(project_bytes(&project));
     }
     me.projects = pieces(&projects);
-    let duties = delivery(&mut host, watch, &w::DeliveryValue::Me(me));
-    admit(&mut host, duties);
-    host
+    me
 }
 
 #[test]

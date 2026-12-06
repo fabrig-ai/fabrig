@@ -533,6 +533,39 @@ which a frame's text doesn't show.
   "/new starts another chat, or ← to leave.", and words that are
   no command note "This chat is closed. /new starts another.", the
   root's note (`../../pages/chat/terminal.md`, 1, *The box*).
+- **Enter on the box** (the user's finding of 2026-12-06: on a chat in
+  its own copy, Enter left the words in the box, with nothing sent and
+  nothing said): Enter on words that are no command, and no answer to
+  the chat's question (section 2), sends them as the chat's message, as
+  the browser's Send does, and clears the box. No Enter is silent: where
+  the words can't go now, the box keeps them, its caret where it was,
+  and the notice (`README.md`, section 1, *The notice*) says why, in the
+  TUI's words (`tui-signal`), the first reason that holds:
+  - *A reason that passes on its own* waits instead of refusing: the
+    chat's task, or the person's own record, not read yet, "Sending
+    once this chat is read."; a message of the chat's still out, its
+    answer not come, "Sending once the last message is sent."; its
+    files still being sent, "Sending once the files are sent." The
+    words wait in the box and go, as Enter sends them, once the reason
+    passes; a reason found then waits or refuses in its turn. Typing
+    in the box or leaving the chat ends the wait, sending nothing;
+    Enter again while it waits says its reason again.
+  - *A reason that doesn't* refuses, "Not sent: " and why: the chat's
+    task read refused, "Not sent: this chat couldn't be read."; the
+    chat's task, as read, not offering the person its message, "Not
+    sent: this chat doesn't take messages now."; files attached where
+    the chat takes none, "Not sent: this chat doesn't take files.";
+    words past what one message holds, as before (`paste.md`, 1).
+  - *Its reason is the chat page's own:* the TUI reads it from the
+    root's chat (`pages().chat()`), from the checks its send makes, so
+    that what the notice says and what the send does can't part. A
+    send answered with a refusal draws it under the box in the view's
+    words, as before (`shared::refusal`), and the notice adds nothing.
+    An empty box sends nothing and says nothing.
+  - *Its model:* the quiet line names the chat's model and effort, its
+    task's as read (`Task.llm`) where no pick is drawn, never the
+    launchpad's; until the task is read, the title is "TN" (*The rule
+    above the box*).
 - **Its commands** (`README.md`, section 2, *Offered*), each where
   offered: `/model`, `/effort`, `/speed`, `/pause`, `/close` and
   `/start-over`, then `/new`, "Start a new chat", `/waiting`, `/web`,
