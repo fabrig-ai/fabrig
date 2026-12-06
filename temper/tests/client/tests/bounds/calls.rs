@@ -62,8 +62,9 @@ fn a_long_current_call_draws_and_keeps_the_link_live() {
 
     let mut screen = fixtures::terminal::Screen::chat();
     let page = screen.printed(&world, person);
+    let phrase = format!("Reading task {task}…");
     let branch = format!("└  task {task}");
-    let mut rows = page.lines().skip_while(|row| !row.ends_with("read_task…"));
+    let mut rows = page.lines().skip_while(|row| !row.ends_with(&phrase));
     assert!(rows.next().is_some(), "{page}");
     assert_eq!(rows.next().map(str::trim_start), Some(branch.as_str()), "{page}");
 

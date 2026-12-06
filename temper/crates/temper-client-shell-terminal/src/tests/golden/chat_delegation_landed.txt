@@ -39,12 +39,12 @@ Conversation:
       - CI passed (completed)
       - Landed (completed)
     [15] Task 2 ↗
-  wait:
+  Waited:
     `wait`
   Temper
   00:00
   CSV export is available from widget’s table. The change landed on Playground forge. This was a scripted change.
-  wait:
+  Waited:
     `wait`
   Message:
     * ✦ waiting on your words

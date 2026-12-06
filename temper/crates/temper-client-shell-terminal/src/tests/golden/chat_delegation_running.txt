@@ -35,7 +35,7 @@ Conversation:
       - CI passed
       - Landed
     [14] Task 2 ↗
-  wait:
+  Waited:
     `wait`
   Message:
     * ✦ waiting on 1 delegate

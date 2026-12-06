@@ -36,7 +36,7 @@ Conversation:
       - CI passed
       - Landed
     [15] Task 2 ↗
-  wait:
+  Waited:
     `wait`
   the default model
 Close this chat?

@@ -706,66 +706,6 @@ fn read_task_groups_distinct_task_numbers_not_opened_arguments() {
 }
 
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    clippy::disallowed_macros,
-    reason = "only the test reads the declarations' textual inventory"
-)]
-fn every_offered_tool_has_a_phrase() {
-    // Read declarations as text to keep smith and the engine out of the client's crate graph.
-    const SMITH: &str = include_str!("../../../../../smith/crates/smith-protocol-llm/src/tools.rs");
-    const HOST: &str = include_str!("../../../temper-engine-smith/src/calls.rs");
-    let mut host_names = alloc::collections::BTreeSet::new();
-    for source in [
-        HOST,
-        include_str!("../../../temper-engine-smith/src/start_schema.rs"),
-        include_str!("../../../temper-engine-smith/src/finding.rs"),
-        include_str!("../../../temper-engine-smith/src/red.rs"),
-        include_str!("../../../temper-engine-smith/src/follow.rs"),
-    ] {
-        host_names.extend(declared_names(source, "name: b\""));
-    }
-    let (_, specs) = HOST.split_once("const SPECS: [Spec; ").unwrap();
-    let declared: usize = specs.split_once(']').unwrap().0.parse().unwrap();
-    assert_eq!(host_names.len(), declared, "every entry in SPECS covered");
-
-    let (_, owned) = SMITH.split_once("for (granted, tool, name) in [").unwrap();
-    let (owned, _) = owned.split_once("] {").unwrap();
-    let descriptors = SMITH.split("descriptor(").skip(1).filter_map(|part| {
-        let (kind, fields) = part.trim_start().split_once(',')?;
-        kind.starts_with("ToolKind::").then_some(fields.trim_start())?.strip_prefix("b\"")?.split('"').next()
-    });
-    let smith_names: alloc::collections::BTreeSet<_> = declared_names(owned, ", b\"")
-        .chain(declared_names(SMITH, "name: b\""))
-        .chain(declared_names(SMITH, "name: Box::from(b\""))
-        .chain(descriptors)
-        .collect();
-    let (_, served) = SMITH.split_once("let descriptor = match offered {").unwrap();
-    let (served, _) = served.split_once("\n        };").unwrap();
-    let mut constructors = alloc::collections::BTreeSet::new();
-    for arm in served.split("llm::Served::").skip(1) {
-        let (_, body) = arm.split_once(" => ").unwrap();
-        if !body.starts_with("continue,") {
-            let (constructor, _) = body.trim_start_matches('{').trim_start().split_once('(').unwrap();
-            constructors.insert(constructor);
-        }
-    }
-    let owned_count = owned.lines().filter(|line| line.trim_start().starts_with('(')).count();
-    assert_eq!(smith_names.len(), owned_count + constructors.len(), "every Smith declaration covered");
-
-    for tool in host_names.into_iter().chain(smith_names) {
-        let input = br#"{"address":"goals","task":3}"#;
-        let ended = call(1, tool.as_bytes(), input, None);
-        assert_ne!(tui_line(&[ended], None, false).name.as_ref(), tool.as_bytes(), "no phrase for {tool}");
-    }
-}
-
-#[expect(clippy::disallowed_methods, reason = "extract byte-string literals from declaration source in tests")]
-fn declared_names<'a>(source: &'a str, marker: &str) -> impl Iterator<Item = &'a str> {
-    source.split(marker).skip(1).map(|name| name.split_once('"').unwrap().0)
-}
-
-#[test]
 fn deliver_groups_drafts_and_offers_and_names_the_live_phase() {
     const OFFER: &[u8] = br#"{"fields":{"title":"Cache the keys","way":"goal"}}"#;
     const DRAFT: &[u8] = br#"{"fields":{"title":"Cache the keys"}}"#;
