@@ -1,5 +1,7 @@
 use crate::tests::fixtures as f;
 use jig_client::{Ask, Readable, Readout, contract as c};
+use skein_lib::{Duration, List};
+use temper_client_domain_forge::forge::files;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use w::Record;
 
@@ -18,6 +20,7 @@ const NAME: &[u8] = b"shot.png";
 const FIRST: u64 = 1;
 const SECOND: u64 = 2;
 const FIRST_MESSAGE: u64 = 1;
+const FILE_OUT: &[&str] = &["task", "file", "41", "1", "--out", "output.png"];
 const FILE_READ: &[&str] = &["task", "file", "41", "1"];
 const FILES_ONLY: &[&str] = &["task", "message", "41", "--file", "one/a.txt", "--file", "two/b.txt", "--key", "files"];
 
@@ -120,6 +123,34 @@ fn a_refused_file_keeps_prior_receipts_and_stops_words() {
     assert!(!root.reads.contains_key(&call) && !root.sends.contains_key(&call), "no subsequent act");
 }
 
+#[test]
+fn invalid_names_refuse_before_sending_even_the_first_file() {
+    const TASK: &str = "5";
+    const HIDDEN: &str = "dir/.hidden";
+    const CONTROL: &str = "dir/a\u{85}b";
+    const OVER_NAME_BYTES: usize = 129; // One past the engine's 128-byte name limit.
+    let long = "a".repeat(OVER_NAME_BYTES);
+    for paths in [&[HIDDEN][..], &["one/a.txt", HIDDEN], &["one/a.txt", &long], &["one/a.txt", CONTROL]] {
+        let mut root = f::signed_in(f::PARTY);
+        let mut argv = List::uncapped();
+        for word in ["task", "message", TASK, "--key", "files"] {
+            argv.push(word).expect("message arguments");
+        }
+        let mut data = List::uncapped();
+        for &path in paths {
+            argv.push("--file").expect("file flag");
+            argv.push(path).expect("file path");
+            data.push(b"file data".as_slice().into()).expect("file data");
+        }
+        let call = root.submit_message_files(argv.as_slice(), data.into_boxed());
+        assert!(root.nothing_sent() && root.reads.is_empty() && root.family_reads.is_empty(), "{paths:?}");
+        let printed = root.answer(call).expect("invalid name ends the call");
+        assert_eq!(printed.status, 1, "{paths:?}");
+        assert!(printed.stdout.is_empty(), "{paths:?}");
+        assert_eq!(printed.stderr.strip_suffix(b"\n"), Some(files::NAME_RULE), "{paths:?}");
+    }
+}
+
 fn read_piece(root: &mut f::Harness, call: u32, from: usize, result: w::HandedFileResult) {
     let (_, Readable::Family { record, scope: c::Scope::Deployment, .. }) = &root.family_reads[&call] else {
         panic!("a handed file read")
@@ -175,7 +206,7 @@ fn a_missing_handed_file_explains_why_with_no_bytes() {
 #[test]
 fn a_file_with_a_wrong_digest_writes_nothing() {
     const WRONG_SHA: [u8; 32] = [0; 32];
-    let (mut root, call) = f::read_call(&["task", "file", "41", "1", "--out", "output.png"]);
+    let (mut root, call) = f::read_call(FILE_OUT);
     for (from, end) in ENDS {
         let wrong = w::HandedFilePiece { sha256: WRONG_SHA, ..piece(from, &FILE[from..end]) };
         read_piece(&mut root, call, from, w::HandedFileResult::Piece(wrong));
@@ -186,4 +217,95 @@ fn a_file_with_a_wrong_digest_writes_nothing() {
         (printed.status, printed.stdout.as_ref(), printed.stderr.as_ref()),
         (2, b"".as_slice(), b"handed file 1's bytes don't match its SHA-256\n".as_slice())
     );
+}
+
+// One full piece and a short tail. SHA-256 of TWO_PIECE_SIZE bytes of 0xa5.
+const TWO_PIECE_SIZE: usize = 70_000;
+const TWO_PIECE_FILE: &[u8] = &[0xa5; TWO_PIECE_SIZE];
+const TWO_PIECE_SHA: [u8; 32] = [
+    0x13, 0x94, 0x98, 0x76, 0x02, 0x95, 0x49, 0xcf, 0x4a, 0x1e, 0x23, 0x73, 0xdd, 0xb9, 0xe4, 0x07, 0xb8, 0x34, 0xf1,
+    0x50, 0xb1, 0x8a, 0x90, 0xfc, 0xe6, 0x43, 0x77, 0x52, 0x9d, 0x89, 0x78, 0xfb,
+];
+const RETRY_DELAY: Duration = Duration::from_secs(1); // copies/files.md, 5.3
+const JUST_BEFORE_RETRY: Duration = Duration::from_millis(999); // 1 ms before the retry.
+const SHORT_WAIT: Duration = Duration::from_millis(1_500); // Room for just one retry.
+const BUSY: Readout = Readout::Jig(c::ReadResult::None(c::ReadNone::Busy));
+
+fn two_piece_read(argv: &[&str]) -> (f::Harness, u32) {
+    let mut root = f::signed_in(f::PARTY);
+    root.limits.tools.wait = SHORT_WAIT;
+    let call = root.submit(argv);
+    read_piece(&mut root, call, START, two_piece(START, PIECE));
+    (root, call)
+}
+
+fn two_piece(from: usize, end: usize) -> w::HandedFileResult {
+    w::HandedFileResult::Piece(w::HandedFilePiece {
+        size: u32::try_from(TWO_PIECE_SIZE).unwrap(),
+        sha256: TWO_PIECE_SHA,
+        ..piece(from, &TWO_PIECE_FILE[from..end])
+    })
+}
+
+fn fire_at(root: &mut f::Harness, call: u32, since_start: Duration) {
+    root.now = skein_lib::Time::ZERO.saturating_add(since_start);
+    root.serving = Some(call);
+    root.fire();
+    root.serving = None;
+}
+
+fn no_read(root: &f::Harness, call: u32) -> bool {
+    !root.family_reads.contains_key(&call) && !root.reads.contains_key(&call)
+}
+
+#[test]
+fn a_busy_later_piece_retries_at_the_same_offset() {
+    let (mut root, call) = two_piece_read(FILE_READ);
+    let second_read = root.family_reads[&call].clone();
+    root.serve_readout(call, BUSY);
+    assert!(root.answer(call).is_none() && no_read(&root, call), "no output or read on busy");
+    assert_eq!(crate::root::next_deadline(&root.root), root.now.checked_add(RETRY_DELAY));
+
+    fire_at(&mut root, call, JUST_BEFORE_RETRY);
+    assert!(root.answer(call).is_none() && no_read(&root, call), "no early output or read");
+    fire_at(&mut root, call, RETRY_DELAY);
+    let retry = &root.family_reads[&call];
+    assert_ne!(retry.0, second_read.0, "retry has its own read token");
+    assert_eq!(retry.1, second_read.1);
+    assert!(root.answer(call).is_none(), "nothing printed before the final piece");
+
+    read_piece(&mut root, call, PIECE, two_piece(PIECE, TWO_PIECE_SIZE));
+    let printed = root.answer(call).expect("whole file");
+    assert_eq!((printed.status, printed.stdout.as_ref()), (0, TWO_PIECE_FILE));
+}
+
+#[test]
+fn a_busy_download_expires_without_writing_any_bytes() {
+    for argv in [FILE_READ, FILE_OUT] {
+        let (mut root, call) = two_piece_read(argv);
+        let end = root.now.checked_add(root.limits.tools.wait);
+        root.serve_readout(call, BUSY);
+        fire_at(&mut root, call, RETRY_DELAY);
+        root.serve_readout(call, BUSY);
+        assert_eq!(crate::root::next_deadline(&root.root), end, "the retry is capped at the original wait");
+        assert!(root.answer(call).is_none() && no_read(&root, call));
+
+        fire_at(&mut root, call, SHORT_WAIT);
+        let printed = root.answer(call).expect("busy ends the call at its deadline");
+        assert_eq!(printed.file, crate::jig::FileEnd::Keep);
+        assert_eq!((printed.status, printed.stdout.as_ref(), printed.stderr.as_ref()), (1, &b""[..], &b"busy\n"[..]));
+        assert!(no_read(&root, call), "no retry at the deadline");
+        assert_eq!(crate::root::next_deadline(&root.root), None);
+    }
+}
+
+#[test]
+fn a_download_read_limit_is_reported_without_waiting() {
+    let (mut root, call) = f::read_call(FILE_READ);
+    root.serve_readout(call, Readout::Limit);
+    let printed = root.answer(call).expect("local read limit ends the call");
+    assert_eq!(printed.status, 1);
+    assert!(printed.stdout.is_empty());
+    assert_eq!(printed.stderr.as_ref(), b"read table limit\n");
+    assert_eq!(crate::root::next_deadline(&root.root), None);
 }
