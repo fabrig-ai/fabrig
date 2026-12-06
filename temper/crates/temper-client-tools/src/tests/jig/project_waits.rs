@@ -75,6 +75,13 @@ fn empty_project_waits_distinguish_filters_from_continuation() {
 }
 
 #[test]
+fn an_empty_waits_page_says_to_read_on() {
+    let answer = print(FILTERED, List::with_capacity(0), Some(f::cursor()));
+    let expected = skein_lib::bytes::concat(&[HEADING, b"none on this page; ", FILTERED_MORE]);
+    assert_eq!(answer.stdout, expected);
+}
+
+#[test]
 fn project_waits_send_the_resolved_project_and_each_filter() {
     let mut root = f::signed_in(f::PARTY);
     for (word, kind) in WAIT_KINDS {

@@ -50,7 +50,7 @@ fn page_at(lines: &[c::TaskLine], more: bool, ended_mark: u64) -> c::ReadValue {
         ended: c::EndedGroup::Rows {
             rows: rows(lines),
             after: if more { Some(c::Cursor::new(b"next".as_slice().into(), 32).unwrap()) } else { None },
-            cut: false,
+            cut: lines.is_empty() && more,
         },
     }))
 }
@@ -1120,6 +1120,31 @@ fn an_ended_goal_counts() {
         &mut Queue::uncapped(),
     );
     assert!(h.root.has_goals(fixtures::PROJECT), "a valueless read keeps the known goal");
+}
+
+#[test]
+fn an_empty_ended_goal_page_keeps_the_goals_entry_while_it_has_more() {
+    for address in [
+        Address::Settings { project: fixtures::PROJECT },
+        Address::Goals { project: fixtures::PROJECT, filter: GoalsFilter::All },
+    ] {
+        let mut h = FactHarness::at(me(), address);
+        let requests = h.take();
+        let (watch, read) = if h.root.pages().goals().is_some() {
+            list_requests(&requests)
+        } else {
+            fact_requests(&requests, fixtures::PROJECT)
+        };
+        h.live(watch, &[]);
+        assert!(!h.root.has_goals(fixtures::PROJECT));
+        h.up(Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(page(&[], true))) });
+        assert!(h.root.has_goals(fixtures::PROJECT));
+        if let Some(goals) = h.root.pages().goals() {
+            assert_eq!(goals.ended(), []);
+            assert!(goals.more());
+            assert_eq!(goals.count(h.root.client()), 0);
+        }
+    }
 }
 
 #[test]

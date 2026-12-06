@@ -36,13 +36,13 @@ fn text(page: &c::HistoryPage, call: &Call, out: &mut Text) {
             attempt_text(attempt, out);
         }
     }
-    if !found {
+    if !found && page.after.is_none() {
         out.put(b"no attempts on this page\n");
     }
     if page.cut {
         out.put(b"history cut\n");
     }
-    lists::next(call, 1, page.after.as_ref(), out);
+    lists::next(call, 1, page.after.as_ref(), !found, out);
 }
 
 fn attempt_text(attempt: &c::AttemptLine, out: &mut Text) {

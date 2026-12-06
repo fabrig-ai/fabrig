@@ -238,7 +238,7 @@ pub const WAITS: Tool = Tool {
 pub const TASKS: Tool = Tool {
     name: b"task list",
     line: b"Read a project's tasks, a line each",
-    prints: b"A line per task, its number, kind and phase, then `read on with: task list ... --after CURSOR` or `no more`; the first page of live tasks ends with a digest",
+    prints: b"A line per task, its number, kind and phase, then `read on with: task list ... --after CURSOR` or `no more`. An empty page that goes on prints `none on this page; read on with: task list ... --after CURSOR`. The first page of live tasks also has a digest",
     result: b"tasks",
     forms: &[&[
         flag(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project"),

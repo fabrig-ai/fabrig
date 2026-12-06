@@ -581,7 +581,7 @@ impl Page {
                 live_after: None,
                 ended: c::EndedGroup::Rows {
                     rows: List::from_boxed(lines.into()),
-                    cut: false,
+                    cut: lines.is_empty() && more,
                     after: if more {
                         Some(c::Cursor::new(b"next".as_slice().into(), CURSOR_BYTES).unwrap())
                     } else {
@@ -1117,6 +1117,25 @@ fn a_filter_no_goal_matches_says_none() {
     page.live(&[page_line(RUNNING_TASK, State::Running)], false);
     page.filter(GoalsFilter::Needs);
     assert_eq!(styled_text(&page.tree(&fixtures::browser_words()).0, look::GOALS_EMPTY).as_ref(), b"None.");
+}
+
+#[test]
+fn an_empty_ended_goal_page_offers_more_instead_of_none() {
+    let mut page = Page::new();
+    page.live(&[], false);
+    page.ended(&[], true);
+    page.needs_empty();
+    for filter in [GoalsFilter::All, GoalsFilter::Ended] {
+        page.filter(filter);
+        for words in [fixtures::words(), fixtures::browser_words()] {
+            let (tree, bindings) = page.tree(&words);
+            assert!(row_tasks(&tree, &bindings).is_empty());
+            assert!(styled_node(&tree, look::GOALS_EMPTY).is_none());
+            assert_eq!(styled_text(&tree, look::GOALS_HEADLINE).as_ref(), b"More than 0 goals, 0 under way.");
+            let more = styled_node(&tree, look::GOALS_MORE).expect("ended goals continue");
+            assert_eq!(more.name.as_deref(), Some(b"More goals".as_slice()));
+        }
+    }
 }
 
 #[test]

@@ -148,7 +148,7 @@ fn list_text(tasks: &c::TaskPage, reading: &Reading, out: &mut Text) {
         }
         out.put(b"\n");
     }
-    super::lists::next(&reading.called.call, 1, tasks.live_after.as_ref(), out);
+    super::lists::next(&reading.called.call, 1, tasks.live_after.as_ref(), tasks.live.is_empty(), out);
 }
 fn charter(executor: &c::ChipExecutor, out: &mut Text) {
     match executor {

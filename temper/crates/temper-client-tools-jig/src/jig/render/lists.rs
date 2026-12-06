@@ -27,7 +27,7 @@ pub(super) fn tasks(page: &c::TaskPage, call: &Call, limits: &crate::jig::Limits
     if super::document::subjects::tasks_eligible(call) {
         super::document::subjects::text_digest(b"tasks", &super::Part::TaskPage(page), limits, out);
     }
-    next(call, 6, after, out);
+    next(call, 6, after, rows.is_empty(), out);
 }
 pub(super) fn task_read_on(page: &c::TaskPage, call: &Call) -> Option<Box<[u8]>> {
     Some(read_on(call, 6, task_after(page, call)?))
@@ -141,7 +141,7 @@ fn tree_cut(tree: &c::Tree, _project: Option<u32>, book: &Phrasebook, out: &mut 
         if printed {
             continue;
         }
-        out.put(b"read on with: ");
+        read_on_prefix(tree.rows.is_empty(), out);
         let values = Box::new([
             Some(Values::One(Value::Project(crate::jig::call::Project::Number(project)))),
             None,
@@ -159,14 +159,20 @@ fn tree_cut(tree: &c::Tree, _project: Option<u32>, book: &Phrasebook, out: &mut 
         out.put(b"\n");
     }
 }
-pub fn next(call: &Call, index: usize, cursor: Option<&c::Cursor>, out: &mut Text) {
+pub fn next(call: &Call, index: usize, cursor: Option<&c::Cursor>, empty: bool, out: &mut Text) {
     let Some(cursor) = cursor else {
         out.put(b"no more\n");
         return;
     };
-    out.put(b"read on with: ");
+    read_on_prefix(empty, out);
     continuation(call, index, cursor, out);
     out.put(b"\n");
+}
+pub(super) fn read_on_prefix(empty: bool, out: &mut Text) {
+    if empty {
+        out.put(b"none on this page; ");
+    }
+    out.put(b"read on with: ");
 }
 #[must_use]
 pub fn read_on(call: &Call, index: usize, cursor: &c::Cursor) -> Box<[u8]> {
@@ -244,6 +250,7 @@ pub(super) fn inboxes(
     out: &mut Text,
 ) {
     let rows = limits.rows;
+    let start = out.written();
     let updates_fit = updates_fit(reading, rows);
     let mut offers_shown = false;
     for (local, page) in &reading.pages {
@@ -285,11 +292,12 @@ pub(super) fn inboxes(
     if reading.inbox.offers_only() {
         return;
     }
+    let empty = out.written() == start;
     if super::document::subjects::inbox_eligible(&reading.called.call) {
         let normalized = crate::jig::digest::inbox(reading.documents.get(&3).expect("inbox watch"));
         super::document::subjects::text_digest(b"inbox", &normalized, limits, out);
     }
-    next(&reading.called.call, 3, inbox_cursor(reading, rows).as_ref(), out);
+    next(&reading.called.call, 3, inbox_cursor(reading, rows).as_ref(), empty, out);
 }
 fn titled_proposal(row: &c::InboxEntry, reading: &Reading, wall: skein_lib::Wall, out: &mut Text) -> bool {
     let c::InboxObject::Proposal { proposer, number } = row.object else { return false };

@@ -186,7 +186,7 @@ impl Fact {
                     if let Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(page))) = page {
                         mark = Some(page.ended_mark);
                         self.ended = match &page.ended {
-                            c::EndedGroup::Rows { rows, .. } => !rows.is_empty(),
+                            c::EndedGroup::Rows { rows, after, .. } => !rows.is_empty() || after.is_some(),
                             c::EndedGroup::None => false,
                         };
                     }
@@ -496,8 +496,8 @@ impl Goals {
         self.known(client) && self.needs_known() && milestones.known(client)
     }
     pub(super) fn has_rows(&self, client: &Client) -> Option<bool> {
-        // The rail only needs existence; a nonempty head proves it even before the walk.
-        if !self.ended_count.is_empty() {
+        // Keep the rail entry if there are ended rows or an ended page still to read.
+        if !self.ended_count.is_empty() || self.more() {
             return Some(true);
         }
         if let Some(document) = client.document(self.live)

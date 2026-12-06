@@ -204,7 +204,7 @@ fn text(reading: &Reading, me: Option<&c::Me>, parts: &dyn render::Parts, out: &
             out.put(state(&row.chip));
             out.put(b"\n");
         }
-        render::lists::next(&reading.called.call, 2, after, out);
+        render::lists::next(&reading.called.call, 2, after, rows.is_empty(), out);
         return;
     }
     show_text(reading, me, parts, out);
@@ -381,14 +381,11 @@ fn maker(maker: c::Requester, reading: &Reading, me: Option<&c::Me>, out: &mut T
 }
 fn continuations(page: &c::TaskPage, ended: &c::TaskPage, task: &c::Task, out: &mut Text) {
     if let Some(after) = &page.live_after {
-        continuation(task, false, after, out);
+        render::lists::next(&delegate_call(task, false), 6, Some(after), page.live.is_empty(), out);
     }
-    if let c::EndedGroup::Rows { after: Some(after), .. } = &ended.ended {
-        continuation(task, true, after, out);
+    if let c::EndedGroup::Rows { rows, after: Some(after), .. } = &ended.ended {
+        render::lists::next(&delegate_call(task, true), 6, Some(after), rows.is_empty(), out);
     }
-}
-fn continuation(task: &c::Task, ended: bool, after: &c::Cursor, out: &mut Text) {
-    render::lists::next(&delegate_call(task, ended), 6, Some(after), out);
 }
 fn delegate_call(task: &c::Task, ended: bool) -> Call {
     Call {

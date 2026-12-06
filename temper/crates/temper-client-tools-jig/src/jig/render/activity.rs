@@ -22,7 +22,11 @@ pub(super) fn page(page: &c::ActivityPage, call: &Call, limits: &Limits, out: &m
     }
     match read_on(page, call, limits.rows) {
         Some(next) => {
-            out.put(if call.tool == 3 { b"read with: " } else { b"read on with: " });
+            if call.tool == 3 {
+                out.put(b"read with: ");
+            } else {
+                lists::read_on_prefix(page.rows.is_empty(), out);
+            }
             out.put(&next);
             out.put(b"\n");
         }
@@ -224,6 +228,7 @@ pub(super) fn chat(thread: &Thread, asked: Option<&Specification>, call: &Call, 
 }
 
 fn chat_lines(thread: &Thread, call: &Call, limits: &Limits, out: &mut Text) {
+    let start = out.written();
     for entry in thread.lines().into_boxed() {
         match entry {
             Line::Turn { name, turn: value, .. } => {
@@ -254,12 +259,11 @@ fn chat_lines(thread: &Thread, call: &Call, limits: &Limits, out: &mut Text) {
     for part in thread.parts(limits.rows, thread.live.as_slice()).into_boxed() {
         turn::reference_text(&part, out);
     }
-    match &thread.lines.edges.after {
-        jig_client::thread::window::Edge::More(cursor) => lists::next(call, 1, Some(cursor), out),
-        jig_client::thread::window::Edge::End | jig_client::thread::window::Edge::Dropped => {
-            lists::next(call, 1, None, out);
-        }
-    }
+    let after = match &thread.lines.edges.after {
+        jig_client::thread::window::Edge::More(cursor) => Some(cursor),
+        jig_client::thread::window::Edge::End | jig_client::thread::window::Edge::Dropped => None,
+    };
+    lists::next(call, 1, after, out.written() == start, out);
 }
 pub(super) fn run(delivery: &c::Delivery, text: Option<&c::RunText>, out: &mut Text) {
     out.put(b"run: ");
