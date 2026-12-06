@@ -311,6 +311,8 @@ pub enum Act {
     },
     AddDraft,
     Send,
+    /// Upload the attachments without submitting the words the person is editing.
+    UploadFiles,
     /// Open the task page's amendment editor (client/pages/task.md, 4).
     Amend,
     /// Edit the amendment's specification (client/pages/task.md, 4).
@@ -1396,7 +1398,7 @@ fn step_inner(
                 chat.act(env, client, Act::Mode { mode }, &mut pages.serial, out);
             }
         }
-        Event::Act { act: act @ (Act::ShowSection { .. } | Act::AddDraft) } => {
+        Event::Act { act: act @ (Act::ShowSection { .. } | Act::AddDraft | Act::UploadFiles) } => {
             if let Some(chat) = &mut pages.chat {
                 chat.act(env, client, act, &mut pages.serial, out);
             }
@@ -3738,6 +3740,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::ChangeProposal { .. }
         | Act::MessageWords { .. }
         | Act::AddDraft
+        | Act::UploadFiles
         | Act::Send
         | Act::Older
         | Act::Newer
