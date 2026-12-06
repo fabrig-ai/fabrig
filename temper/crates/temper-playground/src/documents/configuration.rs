@@ -35,8 +35,15 @@ pub(crate) struct HostedAgent {
     pub address: core::net::SocketAddr,
 }
 impl HostedAgent {
+    pub fn configuration(self) -> smith_agent_service::Config {
+        let mut configuration = super::agent_configuration_at(&self.profile, self.address);
+        // The laid transcript and the worker resolve the same scripted endpoint.
+        configuration.channel_endpoints = super::channel::endpoints(b"demo");
+        configuration
+    }
+
     pub fn settings(self) -> temper_service::settings::Agent {
-        let configuration = super::agent_configuration_at(&self.profile, self.address);
+        let configuration = self.configuration();
         let mut agent = super::agent_from_configuration(&self.profile, &configuration);
         agent.bounds.message_bytes = WHITEBOARD_MESSAGE_BYTES;
         agent.bounds.inbox = WHITEBOARD_INBOX;

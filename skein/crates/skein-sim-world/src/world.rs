@@ -42,6 +42,7 @@ struct Restart<P> {
     roots: Vec<StartupRoot>,
     appends: Vec<crate::StartupAppend>,
     make: fn(&Inherited) -> P,
+    on_exit: Option<Exit>,
 }
 
 #[derive(Clone, Copy)]
@@ -235,6 +236,15 @@ impl<P: Host, M: Machine, H: Meter> World<P, M, H> {
     /// root paths (testing/simulator.md, 3.3).
     pub fn spawn_restartable(&mut self, roots: Vec<StartupRoot>, make: fn(&Inherited) -> P) -> usize {
         self.spawn_restartable_startup(roots, Vec::new(), make)
+    }
+
+    /// Start a restartable root again whenever it ends with `exit`, at the
+    /// same process index and on the same machine. The old root must have
+    /// drained, including its hosted children. This is not a cut or a kill.
+    pub fn restart_on_exit(&mut self, host: usize, exit: Exit) {
+        let restart = self.restart.get_mut(host).and_then(Option::as_mut).expect("a root restart factory");
+        assert!(restart.on_exit.is_none(), "one planned exit per root");
+        restart.on_exit = Some(exit);
     }
 
     /// Cuts `host` once before its zero-based `before`th submission.
@@ -539,6 +549,26 @@ impl<P: Host, M: Machine, H: Meter> World<P, M, H> {
             *self.finished.get_mut(at).expect("a status per process") = true;
         }
         self.serve_machine();
+        self.restart_if_planned(at, pid);
+    }
+
+    fn restart_if_planned(&mut self, at: usize, pid: Pid) {
+        let Some(exit) = self.restart.get(at).and_then(Option::as_ref).and_then(|root| root.on_exit) else { return };
+        let proc = self.procs.get(at).expect("a process at each index");
+        if proc.exit() == Some(exit) {
+            assert!(proc.is_empty(), "a normal exit drains the root");
+            self.sim.assert_quiescent(pid);
+            self.sim.assert_no_open_fds(pid);
+            assert!(
+                self.pids
+                    .iter()
+                    .zip(&self.finished)
+                    .all(|(child, finished)| *finished || self.units.get(child) != Some(&pid)),
+                "a normal exit leaves no live hosted children"
+            );
+            assert!(!self.pending_startup.keys().any(|(owner, _)| *owner == pid), "no unfinished hosted launch");
+            self.restart_root(at, pid);
+        }
     }
 
     fn drop_killed(&mut self, at: usize) {
@@ -637,20 +667,23 @@ impl<P: Host, M: Machine, H: Meter> World<P, M, H> {
                 self.signals.retain(|_, (owner, _)| *owner != old_pid);
                 continue;
             }
-            let declaration =
-                self.restart.get_mut(at).expect("a slot per process").take().expect("a factory for a cut");
-            let pid = self.sim.spawn_process();
-            let inherited = self.restart_inherited(pid, &declaration.roots, &declaration.appends);
-            let old = self.procs.remove(at);
-            let make = declaration.make;
-            let proc = self.meter.restart(at, old, || make(&inherited));
-            self.procs.insert(at, proc);
-            *self.pids.get_mut(at).expect("same process index") = pid;
-            *self.finished.get_mut(at).expect("same process index") = false;
-            self.signals.retain(|_, (owner, _)| *owner != old_pid);
-            self.signals.insert(at, (pid, inherited.signal));
-            *self.restart.get_mut(at).expect("same factory slot") = Some(declaration);
+            self.restart_root(at, old_pid);
         }
+    }
+
+    fn restart_root(&mut self, at: usize, old_pid: Pid) {
+        let declaration = self.restart.get_mut(at).expect("a slot per process").take().expect("a restart factory");
+        let pid = self.sim.spawn_process();
+        let inherited = self.restart_inherited(pid, &declaration.roots, &declaration.appends);
+        let old = self.procs.remove(at);
+        let make = declaration.make;
+        let proc = self.meter.restart(at, old, || make(&inherited));
+        self.procs.insert(at, proc);
+        *self.pids.get_mut(at).expect("same process index") = pid;
+        *self.finished.get_mut(at).expect("same process index") = false;
+        let signal = self.signals.values_mut().find(|(owner, _)| *owner == old_pid).expect("a root signal source");
+        *signal = (pid, inherited.signal);
+        *self.restart.get_mut(at).expect("same factory slot") = Some(declaration);
     }
 
     fn serve_machine(&mut self) {

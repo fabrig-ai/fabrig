@@ -30,6 +30,9 @@ fn doubled_byte_bounds(mut deployment: documents::Configuration) -> documents::C
 #[test]
 fn story_a_walks_from_the_welcome_to_the_csv_change_landed() {
     let mut page = Page::start(A.start(SEED, Wall::EPOCH), b"a").expect("story A starts");
+    let mut arrival = Person::new(stories::a_arrival());
+    assert_eq!(page.walk(&mut arrival, BOUND), Walked::Done);
+    super::wait_for_home_ways(&mut page, BOUND);
     let mut script = stories::a();
     // Landing follows green CI at the change's head. The fake also runs CI on
     // main's new head, at the story's 4-second pace (playground.md, 5.2).
@@ -43,7 +46,7 @@ fn story_a_walks_from_the_welcome_to_the_csv_change_landed() {
         "story A: world {} ns, {} world steps, {} person steps, log {} bytes, {} inputs, pace 1x",
         page.world().now().as_nanos(),
         page.world().steps(),
-        person.at(),
+        arrival.at() + person.at(),
         bytes.len(),
         read.entries.len()
     );
@@ -119,9 +122,8 @@ fn assert_main<H: programs::Harness>(
 mod whiteboard;
 
 fn arrive_and_record(page: &mut Page<()>) -> (whiteboard::Arrived, Box<[u8]>) {
-    whiteboard::arrive(page, true);
+    whiteboard::arrive(page);
     let arrival = whiteboard::assert_arrival(page.world());
-    whiteboard::read_home(page);
     (arrival, whiteboard::finish_arrival_recording(page))
 }
 

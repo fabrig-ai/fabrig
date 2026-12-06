@@ -51,7 +51,12 @@ pub(super) fn ask(
         lay,
         row,
         at,
-        t::Line::Words { message: number, by: from, kind: t::MessageKind::Question, words: Box::from(words) },
+        t::Line::Words {
+            message: number,
+            by: from,
+            kind: t::MessageKind::Question,
+            words: choice_words(words, choices),
+        },
     );
     let (asked, passed) = match through(seed, numbers, piece) {
         Some(relay) => (t::Party::Task(relay.chat), relay.passed),
@@ -92,12 +97,29 @@ pub(super) fn ask(
     }));
 }
 
+// Needs you and the task read the question's ordinary `Choice:` lines.
+fn choice_words(words: &[u8], choices: &[Box<[u8]>]) -> Box<[u8]> {
+    const PREFIX: &[u8] = b"\nChoice: ";
+    let mut length = words.len();
+    for choice in choices {
+        length = length.checked_add(PREFIX.len()).expect("checked choice prefix");
+        length = length.checked_add(choice.len()).expect("checked choice text");
+    }
+    let mut out = skein_lib::Writer::new(length);
+    out.put(words).expect("measured words");
+    for choice in choices {
+        out.put(PREFIX).expect("measured prefix");
+        out.put(choice).expect("measured choice");
+    }
+    out.finish()
+}
+
 pub(super) fn inbox(lay: &mut Laying, row: &mut t::TaskRecord, seed: &Seed, numbers: &Numbers, chat: &[u8]) {
     let mut inbox = List::uncapped();
     let mut lines = List::uncapped();
     for piece in &seed.pieces {
-        let question = match &piece.state {
-            PieceState::Asking { question, .. } => question,
+        let (question, choices) = match &piece.state {
+            PieceState::Asking { question, choices } => (question, choices),
             PieceState::Waiting
             | PieceState::Running
             | PieceState::Checking { .. }
@@ -115,7 +137,7 @@ pub(super) fn inbox(lay: &mut Laying, row: &mut t::TaskRecord, seed: &Seed, numb
             number,
             from: t::Party::Task(entry.task),
             kind: t::MessageKind::Question,
-            words: question.clone(),
+            words: choice_words(question, choices),
             at,
             hits: 1,
             eligible: false,

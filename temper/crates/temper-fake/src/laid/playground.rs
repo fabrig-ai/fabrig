@@ -24,6 +24,9 @@ pub fn playground(
     site: Site,
     now: Wall,
 ) -> Result<Laid, Refusal> {
+    if site.owner.as_ref() == b"playground" && site.name.as_ref() == b"widget" {
+        return widget(domain, env, deployment, site, now);
+    }
     let mut laying = Playground::new(*deployment, site, now);
     for _ in 0..Playground::STEPS {
         if let Some(laid) = laying.advance(domain, env)? {
@@ -31,6 +34,23 @@ pub fn playground(
         }
     }
     unreachable!("every layer advances the laying")
+}
+
+// The explicit Widget fixture has an adoption but no arrival history.
+fn widget(
+    domain: &Domain,
+    env: &Env<Config>,
+    deployment: &Deployment,
+    mut site: Site,
+    now: Wall,
+) -> Result<Laid, Refusal> {
+    let repository = concat(&[&site.owner, b"/", &site.name]);
+    site.adoption_facts = Some(adoption(domain, env, &repository, &site)?);
+    let head = domain.branch(&repository, &site.landing).expect("adoption found the home head");
+    let seed = Seed { chats: Box::new([]), pieces: Box::new([]), triager: None, brief: None };
+    let numbers = laying::number(&seed, deployment).at_site(site);
+    let forged = Forged { home: skein_fake_forge_domain::commit_bytes(head), changes: Box::new([]) };
+    Ok(Laid { rows: laying::seed_rows(&seed, &numbers, &forged, now), deployment: numbers.deployments().1 })
 }
 
 /// The same steps used by `playground`, exposed for the service's timing diagnostic.
@@ -51,7 +71,7 @@ enum Step {
 }
 
 #[doc(hidden)]
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 pub enum Layer {
     Expansion,
     Numbering,

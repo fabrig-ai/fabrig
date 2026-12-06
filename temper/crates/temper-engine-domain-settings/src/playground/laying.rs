@@ -348,6 +348,21 @@ fn build(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall, header: boo
         // The seed lays no findings, so the open findings have no mark.
         let brief = forge::brief_from_report(&brief.points, laying.before(brief.at), landed, main, None)
             .expect("the seed's brief has points");
+        // The visitor's first sitting has not seen these landings. An ordinary
+        // first look on an existing project would take its current counts.
+        laying.forge(forge::Stored::Looked(forge::Looked {
+            party: site.person,
+            project: site.project,
+            previous: None,
+            latest: now,
+            seen: 0,
+            next_seen: landed,
+            seen_main: 0,
+            next_seen_main: main,
+            read: None,
+            read_main: 0,
+            brief_deferred: Some(false),
+        }));
         laying.forge(forge::Stored::PersonBrief(forge::PersonBrief {
             party: site.person,
             project: site.project,

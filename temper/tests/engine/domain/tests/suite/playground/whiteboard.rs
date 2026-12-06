@@ -273,7 +273,8 @@ fn check_needs(driver: &mut Driver, numbers: &Numbers) {
     assert!(!question.words.cut);
     assert_eq!(
         question.words.bytes.as_ref(),
-        b"Two people moved the same shape while offline: keep the last move, or keep both and flag it?"
+        b"Two people moved the same shape while offline: keep the last move, or keep both and flag it?\n\
+          Choice: Keep the last move\nChoice: Keep both and flag it"
     );
     let forge::Document::Decisions(decisions) = watch(driver, forge::decided_subject(PROJECT)) else {
         panic!("Decisions document with the forwarded question")

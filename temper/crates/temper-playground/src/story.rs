@@ -142,14 +142,7 @@ fn compose<H: Harness, N: Meter>(start: Start, meter: N, standing_forge: bool) -
     H::prepare(&mut disk, &deployment, seed);
     let document = deployment.clone();
     let machine = Machine::new(disk);
-    let parameters = programs::Parameters {
-        deployment: deployment.into(),
-        seed,
-        links,
-        forge: fakes.forge,
-        route: route(&document),
-        disk: machine.0.clone(),
-    };
+    let disk = machine.0.clone();
     let mut config = skein_sim::Config::calm();
     config.wall = wall;
     config.trace = skein_sim::Trace::Off;
@@ -157,14 +150,20 @@ fn compose<H: Harness, N: Meter>(start: Start, meter: N, standing_forge: bool) -
     for (program, roots) in programs::programs_for::<H>(&document) {
         world.host_roots(program, roots);
     }
-    programs::with(parameters, || {
-        world.spawn_restartable(programs::service_roots(), programs::service::<H>);
-    });
-    let printer = world.printer(b"temper serve", Stream::Output);
-    let (_, _, processes) = world.parts();
-    if let Process::Service(service) = &mut processes[0] {
-        service.print_to(printer);
-    }
+    let parameters = programs::Parameters {
+        deployment: deployment.into(),
+        seed,
+        links,
+        forge: fakes.forge,
+        route: route(&document),
+        disk,
+        output: (links == Links::Print).then(|| world.printer(b"temper serve", Stream::Output)),
+        lay_attempted: std::rc::Rc::default(),
+        standing_forge,
+    };
+    let service =
+        programs::with(parameters, || world.spawn_restartable(programs::service_roots(), programs::service::<H>));
+    world.restart_on_exit(service, crate::service::LAID_EXIT);
     world.spawn_signals(|signal| {
         programs::llm_peer(fakes.llm, &Inherited { signal, pipes: vec![], roots: vec![], appends: vec![] })
     });
