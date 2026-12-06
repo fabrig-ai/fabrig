@@ -32,6 +32,7 @@ pub(super) fn as_task(value: &core::Record) -> Option<&tasks::TaskRecord> {
             | tasks::Stored::EndedByParty(_)
             | tasks::Stored::EndedByProject(_)
             | tasks::Stored::EndedWorkByProject(_)
+            | tasks::Stored::EndedTrackedByProject(_)
             | tasks::Stored::EndedDelegate(_)
             | tasks::Stored::Delegate(_),
         )

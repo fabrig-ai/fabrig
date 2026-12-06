@@ -488,6 +488,9 @@ pub fn encode_with_specs(
         domain::Stored::EndedWorkByProject(row) => {
             wire::Value::EndedWorkByProject(mapped::ended_work_by_project_to_record(row))
         }
+        domain::Stored::EndedTrackedByProject(row) => {
+            wire::Value::EndedTrackedByProject(mapped::ended_tracked_by_project_to_record(row))
+        }
         domain::Stored::Delegate(row) => wire::Value::Delegate(mapped::edge_to_record(row)),
         domain::Stored::Activity(row) => wire::Value::Activity(mapped::activity_line_to_record(row, context)?),
         domain::Stored::Live(row) => wire::Value::LiveHot(record::live_hot(row, context)?),
@@ -537,6 +540,9 @@ pub(super) fn decode_with_specs(
         wire::Value::EndedByProject(row) => domain::Stored::EndedByProject(mapped::ended_by_project_to_domain(row)),
         wire::Value::EndedWorkByProject(row) => {
             domain::Stored::EndedWorkByProject(mapped::ended_work_by_project_to_domain(row))
+        }
+        wire::Value::EndedTrackedByProject(row) => {
+            domain::Stored::EndedTrackedByProject(mapped::ended_tracked_by_project_to_domain(row))
         }
         wire::Value::Delegate(row) => domain::Stored::Delegate(mapped::edge_to_domain(row)),
         wire::Value::Activity(row) => domain::Stored::Activity(mapped::activity_line_to_domain(row, context)?),
@@ -614,6 +620,7 @@ pub fn decode_cold_with_specs(
         | wire::Value::EndedByParty(_)
         | wire::Value::EndedByProject(_)
         | wire::Value::EndedWorkByProject(_)
+        | wire::Value::EndedTrackedByProject(_)
         | wire::Value::Attempt(_)
         | wire::Value::Timeline(_)
         | wire::Value::Hold(_)
@@ -644,6 +651,7 @@ pub fn decode_live(
     decode_live_with_specs(hot, cold, limits, names, JobSpecs::Undeclared)
 }
 
+#[expect(clippy::too_many_lines, reason = "both parts classify all row variants before joining the live parts")]
 pub fn decode_live_with_specs(
     hot: &[u8],
     cold: &[u8],
@@ -676,6 +684,7 @@ pub fn decode_live_with_specs(
         | wire::Value::EndedByParty(_)
         | wire::Value::EndedByProject(_)
         | wire::Value::EndedWorkByProject(_)
+        | wire::Value::EndedTrackedByProject(_)
         | wire::Value::Attempt(_)
         | wire::Value::Timeline(_)
         | wire::Value::Hold(_)
@@ -708,6 +717,7 @@ pub fn decode_live_with_specs(
         | wire::Value::EndedByParty(_)
         | wire::Value::EndedByProject(_)
         | wire::Value::EndedWorkByProject(_)
+        | wire::Value::EndedTrackedByProject(_)
         | wire::Value::Attempt(_)
         | wire::Value::Timeline(_)
         | wire::Value::Hold(_)
@@ -734,6 +744,7 @@ pub fn decode_live_with_specs(
         | domain::Stored::EndedByParty(_)
         | domain::Stored::EndedByProject(_)
         | domain::Stored::EndedWorkByProject(_)
+        | domain::Stored::EndedTrackedByProject(_)
         | domain::Stored::EndedDelegate(_)
         | domain::Stored::Delegate(_)
         | domain::Stored::Activity(_)

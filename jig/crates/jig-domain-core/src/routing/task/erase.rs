@@ -366,6 +366,11 @@ fn erase_ended_indexes(core: &mut Core, record: &tasks::TaskSummary, out: &mut Q
             tasks::EndedWorkByProject { project: record.project, ended_at: record.ended_at, task: record.number };
         out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(index.key())))));
     }
+    if record.tracked.is_some() {
+        let index =
+            tasks::EndedTrackedByProject { project: record.project, ended_at: record.ended_at, task: record.number };
+        out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(index.key())))));
+    }
 }
 
 fn erase_project_index(record: &tasks::TaskSummary, out: &mut Queue<Output>) {

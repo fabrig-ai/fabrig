@@ -54,6 +54,7 @@ fn ledger(world: &World, funder: Funder) -> tasks::FundingRecord {
         | Stored::EndedByParty(_)
         | Stored::EndedByProject(_)
         | Stored::EndedWorkByProject(_)
+        | Stored::EndedTrackedByProject(_)
         | Stored::EndedDelegate(_)
         | Stored::Delegate(_)
         | Stored::Update(_)

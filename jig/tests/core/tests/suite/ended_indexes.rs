@@ -86,6 +86,87 @@ fn an_ended_goal_is_indexed_by_its_project_and_label() {
 }
 
 #[test]
+fn ended_tracking_ignores_labels_and_listing() {
+    use jig_core_world::world::{Setup, World};
+    use jig_domain_contract::{
+        ops::{Batch, Op},
+        requests::ApplicationScope,
+    };
+    use jig_domain_people as people;
+    use skein_lib::{Time, Wall};
+
+    const SEED: u64 = 826;
+    const PROJECT: u32 = 7;
+    const FIRST: u64 = 41;
+    const UNTRACKED: u64 = 42;
+    const LAST: u64 = 43;
+    const GOAL_END: Wall = Wall::from_nanos(10);
+    const UNTRACKED_END: Wall = Wall::from_nanos(20);
+    const MILESTONE_END: Wall = Wall::from_nanos(30);
+    const PRIORITY: u32 = 1;
+    let (mut configuration, limits) = jig_core_world::fixtures::two_projects(SEED);
+    configuration.core.seed_projects[1].number = PROJECT;
+    configuration.core.owners[1].project = PROJECT;
+    let initial =
+        people::PartyIntent::one(ApplicationScope::Own, Op::Seen { seen: people::Seen::Results { through: 0 } });
+    let mut world = World::new(Setup {
+        seed: SEED,
+        configuration: Some(configuration),
+        limits,
+        initial: Some(initial),
+        clock: Some((Time::ZERO, Wall::EPOCH)),
+        require_assignment: false,
+        ..Setup::default()
+    });
+    world.seed_task_high_water(FIRST - 1);
+    for (request, task, at, tracked, label, listed) in [
+        (61, FIRST, GOAL_END, Some(PRIORITY), jig_client_test_records::GOAL, true),
+        (62, UNTRACKED, UNTRACKED_END, None, jig_client_test_records::GOAL, true),
+        (63, LAST, MILESTONE_END, Some(PRIORITY), jig_client_test_records::CHAT, false),
+    ] {
+        let mut member = jig_test_profile::fixtures::people_member(b"indexed task", 100);
+        member.tracked = tracked;
+        member.label = label;
+        member.flags.listed = listed;
+        crate::read_support::request(
+            &mut world,
+            request,
+            people::PartyIntent::one(
+                ApplicationScope::Project(PROJECT),
+                Op::Create { batch: Batch::People(Box::new([member])) },
+            ),
+        );
+        assert_eq!(
+            world.assigned.as_ref().map(|assignment| assignment.task),
+            Some(task),
+            "creation: {:?}",
+            world.people_answers.last()
+        );
+        world.set_clock(world.clocks().0, at);
+        jig_core_world::fixtures::finish_chat(&mut world, 0, b"ended");
+    }
+    let indexed: Vec<_> = world
+        .store
+        .rows
+        .values()
+        .filter_map(|row| {
+            if let root::Record::Core(core::Record::Tasks(tasks::Stored::EndedTrackedByProject(row))) = row {
+                Some(*row)
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(
+        indexed,
+        [
+            tasks::EndedTrackedByProject { project: PROJECT, ended_at: MILESTONE_END, task: LAST },
+            tasks::EndedTrackedByProject { project: PROJECT, ended_at: GOAL_END, task: FIRST },
+        ]
+    );
+}
+
+#[test]
 fn an_ended_chat_saves_no_project_row() {
     let mut world = world(825);
     world.end(

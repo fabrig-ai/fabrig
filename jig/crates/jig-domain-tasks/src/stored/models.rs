@@ -154,6 +154,7 @@ impl crate::Stored {
             | crate::Stored::EndedByParty(_)
             | crate::Stored::EndedByProject(_)
             | crate::Stored::EndedWorkByProject(_)
+            | crate::Stored::EndedTrackedByProject(_)
             | crate::Stored::EndedDelegate(_)
             | crate::Stored::Delegate(_)
             | crate::Stored::Activity(_)

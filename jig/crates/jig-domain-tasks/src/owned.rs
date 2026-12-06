@@ -116,6 +116,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         | Stored::EndedByParty(_)
         | Stored::EndedByProject(_)
         | Stored::EndedWorkByProject(_)
+        | Stored::EndedTrackedByProject(_)
         | Stored::EndedDelegate(_)
         | Stored::Delegate(_)
         | Stored::Update(_)

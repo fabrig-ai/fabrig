@@ -487,7 +487,7 @@ fn registry_orders(before: &maps::Maps, after: &maps::Maps, layouts: &BTreeSet<V
                 matches!(
                     (family.as_ref(), number),
                     ("jig-store-core", 10)
-                        | ("jig-store-tasks", 25 | 26) // EndedWorkByProject and Timeline.
+                        | ("jig-store-tasks", 25..=27) // EndedWorkByProject, Timeline, EndedTrackedByProject.
                         | ("jig-store-settings", 7)
                         | ("temper-store", 54 | 56..=59 | 62..=65)
                         | ("temper-worker-wire", 0)

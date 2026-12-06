@@ -397,6 +397,7 @@ impl Accounting {
                             | Stored::EndedByParty(_)
                             | Stored::EndedByProject(_)
                             | Stored::EndedWorkByProject(_)
+                            | Stored::EndedTrackedByProject(_)
                             | Stored::EndedDelegate(_)
                             | Stored::Delegate(_)
                             | Stored::Update(_)
@@ -457,6 +458,7 @@ impl Accounting {
                             | Stored::EndedByParty(_)
                             | Stored::EndedByProject(_)
                             | Stored::EndedWorkByProject(_)
+                            | Stored::EndedTrackedByProject(_)
                             | Stored::EndedDelegate(_)
                             | Stored::Delegate(_)
                             | Stored::Update(_)
@@ -539,6 +541,7 @@ impl Accounting {
                 | Stored::EndedByParty(_)
                 | Stored::EndedByProject(_)
                 | Stored::EndedWorkByProject(_)
+                | Stored::EndedTrackedByProject(_)
                 | Stored::EndedDelegate(_)
                 | Stored::Delegate(_)
                 | Stored::Update(_)
@@ -576,11 +579,8 @@ impl Accounting {
 fn ended_party_indexes(rows: &BTreeMap<Key, Stored>, requests: &[Request]) -> Result<(), &'static str> {
     for request in requests {
         let Request::Save { record: Stored::Ended(task) } = request else { continue };
-        let work = jig_domain_tasks::EndedWorkByProject {
-            project: task.project,
-            ended_at: task.ended_at.ok_or("ending has no time")?,
-            task: task.number,
-        };
+        let ended_at = task.ended_at.ok_or("ending has no time")?;
+        let work = jig_domain_tasks::EndedWorkByProject { project: task.project, ended_at, task: task.number };
         let expected = Stored::EndedWorkByProject(work);
         let stored = rows.get(&work.key());
         let emitted = requests.iter().any(|request| matches!(request, Request::Save { record } if record == &expected));
@@ -591,11 +591,22 @@ fn ended_party_indexes(rows: &BTreeMap<Key, Stored>, requests: &[Request]) -> Re
         } else if stored.is_some() || emitted {
             return Err("ended task indexed as work but is not its root");
         }
+        let tracked = jig_domain_tasks::EndedTrackedByProject { project: task.project, ended_at, task: task.number };
+        let expected = Stored::EndedTrackedByProject(tracked);
+        let stored = rows.get(&tracked.key());
+        let emitted = requests.iter().any(|request| matches!(request, Request::Save { record } if record == &expected));
+        if task.tracked.is_some() {
+            if stored != Some(&expected) || !emitted {
+                return Err("ended tracked task missing its project index row in the ending decision");
+            }
+        } else if stored.is_some() || emitted {
+            return Err("ended untracked task indexed as tracked");
+        }
         if task.flags.listed {
             let row = jig_domain_tasks::EndedByProject {
                 project: task.project,
                 label: task.label,
-                ended_at: task.ended_at.ok_or("ending has no time")?,
+                ended_at,
                 task: task.number,
             };
             let expected = Stored::EndedByProject(row);
@@ -606,12 +617,7 @@ fn ended_party_indexes(rows: &BTreeMap<Key, Stored>, requests: &[Request]) -> Re
             }
         }
         let jig_domain_tasks::Party::Person(party) = task.requester else { continue };
-        let row = jig_domain_tasks::EndedByParty {
-            party,
-            label: task.label,
-            ended_at: task.ended_at.ok_or("ending has no time")?,
-            task: task.number,
-        };
+        let row = jig_domain_tasks::EndedByParty { party, label: task.label, ended_at, task: task.number };
         let expected = Stored::EndedByParty(row);
         if rows.get(&row.key()) != Some(&expected)
             || !requests.iter().any(|request| matches!(request, Request::Save { record } if record == &expected))

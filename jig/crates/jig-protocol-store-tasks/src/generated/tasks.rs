@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x31, 0x47, 0xa9, 0xca, 0xb8, 0x5e, 0x64, 0xc8, 0xa7, 0x96, 0x62, 0xa5, 0x3b, 0x0f, 0x14, 0xdc, 0xdc, 0x85, 0x7a,
-    0x26, 0xcf, 0xf4, 0xf0, 0xf5, 0x50, 0x0a, 0x6a, 0xf9, 0x0e, 0x6c, 0xd6, 0xaa,
+    0xc8, 0xaa, 0x49, 0x03, 0xef, 0xda, 0x33, 0x6f, 0xa9, 0xf9, 0x3e, 0xb3, 0x6b, 0x1b, 0x8c, 0x64, 0x93, 0xb1, 0x6d,
+    0xbc, 0x7d, 0x0f, 0x01, 0x6d, 0x03, 0x76, 0xbf, 0x19, 0x9b, 0x3d, 0xf9, 0x8e,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2393,6 +2393,10 @@ pub mod paths {
     pub const ENDED_WORK_BY_PROJECT_ENDED_AT: Path = Path::new("EndedWorkByProject.ended_at");
     pub const ENDED_WORK_BY_PROJECT_TASK: Path = Path::new("EndedWorkByProject.task");
     pub const ENDED_WORK_BY_PROJECT_TAIL: Path = Path::new("EndedWorkByProject (tail)");
+    pub const ENDED_TRACKED_BY_PROJECT_PROJECT: Path = Path::new("EndedTrackedByProject.project");
+    pub const ENDED_TRACKED_BY_PROJECT_ENDED_AT: Path = Path::new("EndedTrackedByProject.ended_at");
+    pub const ENDED_TRACKED_BY_PROJECT_TASK: Path = Path::new("EndedTrackedByProject.task");
+    pub const ENDED_TRACKED_BY_PROJECT_TAIL: Path = Path::new("EndedTrackedByProject (tail)");
     pub const VALUE_TAG: Path = Path::new("Value (tag)");
     pub const MODEL_NAME_VALUE: Path = Path::new("ModelName.value");
     pub const MODEL_NAME_TAIL: Path = Path::new("ModelName (tail)");
@@ -24341,6 +24345,64 @@ impl Record for EndedWorkByProject {
     }
 }
 
+// Type: EndedTrackedByProject.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct EndedTrackedByProject {
+    pub project: u32,
+    pub ended_at: u64,
+    pub task: u64,
+}
+
+// Record: EndedTrackedByProject.
+impl EndedTrackedByProject {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 20;
+}
+
+impl Record for EndedTrackedByProject {
+    type Limits = Limits;
+    const TAIL: Path = paths::ENDED_TRACKED_BY_PROJECT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "EndedTrackedByProject")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "EndedTrackedByProject")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::ENDED_TRACKED_BY_PROJECT_PROJECT)?;
+        field::write(field::U64, &self.ended_at, limits, out, paths::ENDED_TRACKED_BY_PROJECT_ENDED_AT)?;
+        field::write(field::U64, &self.task, limits, out, paths::ENDED_TRACKED_BY_PROJECT_TASK)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::ENDED_TRACKED_BY_PROJECT_PROJECT)?,
+            ended_at: field::read(field::U64, limits, reader, paths::ENDED_TRACKED_BY_PROJECT_ENDED_AT)?,
+            task: field::read(field::U64, limits, reader, paths::ENDED_TRACKED_BY_PROJECT_TASK)?,
+        })
+    }
+}
+
 // Type: Value.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Value {
@@ -24371,6 +24433,7 @@ pub enum Value {
     Work(Box<WorkRecord>),
     EndedWorkByProject(EndedWorkByProject),
     Timeline(Box<TimelineEvent>),
+    EndedTrackedByProject(EndedTrackedByProject),
 }
 
 // Record: Value.
@@ -24407,7 +24470,8 @@ impl Value {
         skein_codec::bounds::Node::Named("EndedWorkByProject"),
         skein_codec::bounds::Node::Named("TimelineEvent"),
         skein_codec::bounds::Node::Boxed { item: 29, size: size_of::<TimelineEvent>() },
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 27, 28, 30] },
+        skein_codec::bounds::Node::Named("EndedTrackedByProject"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 27, 28, 30, 31] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -24464,6 +24528,7 @@ impl Record for Value {
             Self::Work(value) => { field::put(out, &[24], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::EndedWorkByProject(value) => { field::put(out, &[25], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::Timeline(value) => { field::put(out, &[26], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::EndedTrackedByProject(value) => { field::put(out, &[27], paths::VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -24497,7 +24562,8 @@ impl Record for Value {
             24 => Ok(Self::Work(Box::new(WorkRecord::read(limits, reader)?))),
             25 => Ok(Self::EndedWorkByProject(EndedWorkByProject::read(limits, reader)?)),
             26 => Ok(Self::Timeline(Box::new(TimelineEvent::read(limits, reader)?))),
-            27..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            27 => Ok(Self::EndedTrackedByProject(EndedTrackedByProject::read(limits, reader)?)),
+            28..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -28489,6 +28555,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "EndedByParty", nodes: EndedByParty::SHAPE },
     skein_codec::bounds::Declaration { name: "EndedByProject", nodes: EndedByProject::SHAPE },
     skein_codec::bounds::Declaration { name: "EndedLine", nodes: EndedLine::SHAPE },
+    skein_codec::bounds::Declaration { name: "EndedTrackedByProject", nodes: EndedTrackedByProject::SHAPE },
     skein_codec::bounds::Declaration { name: "EndedWorkByProject", nodes: EndedWorkByProject::SHAPE },
     skein_codec::bounds::Declaration { name: "Ending", nodes: Ending::SHAPE },
     skein_codec::bounds::Declaration { name: "Endings", nodes: Endings::SHAPE },

@@ -130,8 +130,9 @@ pub fn funder(rng: &mut Rng) -> jig_domain_tasks::Funder {
 }
 pub fn tasks_key(rng: &mut Rng) -> jig_domain_tasks::Key {
     use jig_domain_tasks::{Key, Newest, UpdateObject};
-    match rng.below(28) {
+    match rng.below(29) {
         27 => Key::EndedWorkByProject { project: narrow(rng), ended_at: Newest::of(number(rng)), task: number(rng) },
+        28 => Key::EndedTrackedByProject { project: narrow(rng), ended_at: Newest::of(number(rng)), task: number(rng) },
         24 => Key::Summary(number(rng)),
         25 => Key::Retention {
             stage: retention_stage(rng),

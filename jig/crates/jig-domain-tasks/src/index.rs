@@ -154,6 +154,12 @@ pub enum Key {
         ended_at: Newest,
         task: u64,
     },
+    /// Ended tracked tasks by project, newest ended first.
+    EndedTrackedByProject {
+        project: u32,
+        ended_at: Newest,
+        task: u64,
+    },
 }
 
 impl Key {
@@ -185,6 +191,7 @@ impl Key {
             | Self::EndedByParty { .. }
             | Self::EndedByProject { .. }
             | Self::EndedWorkByProject { .. }
+            | Self::EndedTrackedByProject { .. }
             | Self::EndedDelegate { .. }
             | Self::Delegate { .. } => false,
         }
@@ -260,6 +267,25 @@ impl EndedWorkByProject {
     #[must_use]
     pub const fn key(self) -> Key {
         Key::EndedWorkByProject {
+            project: self.project,
+            ended_at: Newest::of(self.ended_at.as_nanos()),
+            task: self.task,
+        }
+    }
+}
+
+/// An ended tracked task indexed by its project (protocol/store/loads.md, 4).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct EndedTrackedByProject {
+    pub project: u32,
+    pub ended_at: Wall,
+    pub task: u64,
+}
+impl EndedTrackedByProject {
+    /// Its key, newest ended first within the project, then task number ascending.
+    #[must_use]
+    pub const fn key(self) -> Key {
+        Key::EndedTrackedByProject {
             project: self.project,
             ended_at: Newest::of(self.ended_at.as_nanos()),
             task: self.task,

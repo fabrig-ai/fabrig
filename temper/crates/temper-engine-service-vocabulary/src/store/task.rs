@@ -134,6 +134,7 @@ fn task_key(key: &TaskKey) -> Option<u64> {
         | TaskKey::EndedByParty { task, .. }
         | TaskKey::EndedByProject { task, .. }
         | TaskKey::EndedWorkByProject { task, .. }
+        | TaskKey::EndedTrackedByProject { task, .. }
         | TaskKey::Attempt { task, .. }
         | TaskKey::Hold { task, .. }
         | TaskKey::LiveCold(task)

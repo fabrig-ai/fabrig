@@ -49,6 +49,9 @@ fn indexes(lay: &mut Laying, mut row: t::TaskRecord, position: u64, result: t::T
     if row.work == task {
         lay.task(t::Stored::EndedWorkByProject(t::EndedWorkByProject { project, ended_at: at, task }));
     }
+    if row.tracked.is_some() {
+        lay.task(t::Stored::EndedTrackedByProject(t::EndedTrackedByProject { project, ended_at: at, task }));
+    }
     lay.task(t::Stored::Summary(Box::new(t::TaskSummary::of(&row))));
     lay.task(t::Stored::Retention(t::RetentionRow::of(&row)));
     lay.task(t::Stored::Ended(Box::new(row)));

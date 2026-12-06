@@ -52,7 +52,9 @@ pub fn naming(key: &core::Key, record: &core::Record) -> Option<r::Naming> {
             | tasks::Key::Delegate { task, .. }
             | tasks::Key::EndedDelegate { task, .. }
             | tasks::Key::EndedByParty { task, .. } => name.task = Some(*task),
-            tasks::Key::EndedByProject { project, task, .. } | tasks::Key::EndedWorkByProject { project, task, .. } => {
+            tasks::Key::EndedByProject { project, task, .. }
+            | tasks::Key::EndedWorkByProject { project, task, .. }
+            | tasks::Key::EndedTrackedByProject { project, task, .. } => {
                 name.project = Some(*project);
                 name.task = Some(*task);
             }
@@ -162,6 +164,7 @@ fn record_names(record: &core::Record, name: &mut r::Naming) {
             | tasks::Stored::EndedByParty(_)
             | tasks::Stored::EndedByProject(_)
             | tasks::Stored::EndedWorkByProject(_)
+            | tasks::Stored::EndedTrackedByProject(_)
             | tasks::Stored::EndedDelegate(_)
             | tasks::Stored::Delegate(_)
             | tasks::Stored::Activity(_)

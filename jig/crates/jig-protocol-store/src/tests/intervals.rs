@@ -75,6 +75,7 @@ fn restart_live_ranges_exclude_retained_rows() {
     use jig_domain_tasks::{Key as TaskKey, RetentionStage as Stage};
     for key in [
         TaskKey::EndedWorkByProject { project: 1, ended_at: jig_domain_tasks::Newest::of(1), task: 2 },
+        TaskKey::EndedTrackedByProject { project: 1, ended_at: jig_domain_tasks::Newest::of(1), task: 2 },
         TaskKey::Summary(0),
         TaskKey::Summary(u64::MAX),
         TaskKey::Retention { stage: Stage::Turns, since: skein_lib::Wall::EPOCH, number: 0 },

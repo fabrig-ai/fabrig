@@ -33,9 +33,10 @@ fn setup_with(seed: u64, forgotten: bool, lifetime: Duration, fixture: (root::Co
     let initial = forgotten.then(jig_test_profile::fixtures::forgettable_conversation);
     Setup { seed, configuration: Some(config), limits, initial, ..Setup::default() }
 }
-fn make_work_chat(world: &mut World, forgotten: bool, key: u8, revision: u64) {
+fn make_work_chat(world: &mut World, forgotten: bool, priority: Option<u32>, key: u8, revision: u64) {
     use jig_domain_contract::ops::{Batch, Op};
     let mut member = jig_test_profile::fixtures::conversation_member(forgotten);
+    member.tracked = priority;
     let mut recipe = crate::application_delegates::party_recipe(b"start", &member);
     recipe.template.flags.retention =
         if forgotten { tasks::Retention::ForgottenOnceRead } else { tasks::Retention::Kept };
@@ -46,15 +47,21 @@ fn make_work_chat(world: &mut World, forgotten: bool, key: u8, revision: u64) {
 }
 
 pub(super) fn work_world(seed: u64, forgotten: bool) -> World {
-    start_work(setup(seed, forgotten, Duration::from_nanos(800 * DAY)), forgotten)
+    start_work(setup(seed, forgotten, Duration::from_nanos(800 * DAY)), forgotten, None)
+}
+
+const PRIORITY: u32 = 1;
+
+pub(super) fn tracked_work_world(seed: u64, forgotten: bool, lifetime: Duration) -> World {
+    start_work(setup(seed, forgotten, lifetime), forgotten, Some(PRIORITY))
 }
 
 pub(super) fn work_world_in_two_projects(seed: u64) -> World {
     let roots = jig_core_world::fixtures::two_projects(seed);
-    start_work(setup_with(seed, false, Duration::from_nanos(800 * DAY), roots), false)
+    start_work(setup_with(seed, false, Duration::from_nanos(800 * DAY), roots), false, None)
 }
 
-fn start_work(mut setup: Setup, forgotten: bool) -> World {
+fn start_work(mut setup: Setup, forgotten: bool, priority: Option<u32>) -> World {
     // Sign in without the usual initial task. The application supplies the recipes in its keyed part.
     let initial = people::PartyIntent::one(
         jig_domain_contract::requests::ApplicationScope::Own,
@@ -63,7 +70,7 @@ fn start_work(mut setup: Setup, forgotten: bool) -> World {
     // Keep room for the work, both requester marks and the ended rows mark.
     setup.limits.engine.tasks.tasks = 4;
     let mut world = World::new(Setup { initial: Some(initial), require_assignment: false, ..setup });
-    make_work_chat(&mut world, forgotten, 73, 0);
+    make_work_chat(&mut world, forgotten, priority, 73, 0);
     world
 }
 
@@ -71,6 +78,15 @@ pub(super) fn work_index(record: &tasks::TaskRecord) -> root::Key {
     key(tasks::EndedWorkByProject {
         project: record.project,
         ended_at: record.ended_at.expect("ended work address"),
+        task: record.number,
+    }
+    .key())
+}
+
+pub(super) fn tracked_index(record: &tasks::TaskRecord) -> root::Key {
+    key(tasks::EndedTrackedByProject {
+        project: record.project,
+        ended_at: record.ended_at.expect("ended tracked task address"),
         task: record.number,
     }
     .key())
@@ -144,6 +160,7 @@ pub(super) fn indexes(world: &World, task: u64) -> usize {
             matches!(key, root::Key::Core(core::Key::Tasks(
         tasks::Key::EndedByParty { task: n, .. } | tasks::Key::EndedByProject { task: n, .. }
         | tasks::Key::EndedWorkByProject { task: n, .. }
+        | tasks::Key::EndedTrackedByProject { task: n, .. }
         | tasks::Key::EndedDelegate { task: n, .. })) if *n == task)
         })
         .count()
@@ -260,9 +277,10 @@ fn record_stage_keeps_only_summary_and_ended_indexes_at_day_thirty_one() {
 
 #[test]
 fn summary_stage_leaves_nothing_at_day_three_hundred_sixty_six() {
-    let mut w = work_world(4003, false);
+    let mut w = tracked_work_world(4003, false, Duration::from_nanos(800 * DAY));
     let record = finish(&mut w);
     let index = work_index(&record);
+    let tracked = tracked_index(&record);
     assert_eq!(record.work, record.number, "real work root");
     assert!(w.store.rows.contains_key(&index));
     read(&mut w, &record);
@@ -274,9 +292,12 @@ fn summary_stage_leaves_nothing_at_day_three_hundred_sixty_six() {
     pass(&mut w);
     assert!(summary(&w, record.number), "summary stays before horizon");
     assert!(w.store.rows.contains_key(&index), "ended work stays through ordinary shrink");
+    assert!(w.store.rows.contains_key(&tracked), "ended tracking stays through ordinary shrink");
     at(&mut w, &record, 366);
     pass(&mut w);
     assert!(!summary(&w, record.number), "summary stage erases owner");
+    assert!(w.commits.iter().any(|commit| commit.contains(&root::Write::Erase(tracked.clone()))
+        && commit.contains(&root::Write::Erase(key(tasks::Key::Summary(record.number))))));
     assert_eq!(indexes(&w, record.number), 0);
     assert_eq!(own(&w, record.number), []);
     assert!(!has(&w, record.number));
@@ -446,22 +467,32 @@ fn proposal_stage_erases_the_decided_proposal_decision_and_update() {
 }
 
 #[test]
-fn reading_a_forgettable_result_erases_its_work_key_even_if_absent() {
+fn forgetting_erases_both_project_keys_even_if_absent() {
     const SEED: u64 = 4031;
     for indexed in [false, true] {
-        let mut w = if indexed { work_world(SEED, true) } else { world(SEED, true) };
+        let mut w =
+            if indexed { tracked_work_world(SEED, true, Duration::from_nanos(800 * DAY)) } else { world(SEED, true) };
         let record = finish(&mut w);
-        let index = work_index(&record);
-        assert_eq!(w.store.rows.contains_key(&index), indexed);
+        let work = work_index(&record);
+        let tracked = tracked_index(&record);
+        assert_eq!(w.store.rows.contains_key(&work), indexed);
+        assert_eq!(w.store.rows.contains_key(&tracked), indexed);
         let before = w.commits.len();
         read(&mut w, &record);
         assert!(!has(&w, record.number));
-        assert!(!w.store.rows.contains_key(&index));
+        assert!(!w.store.rows.contains_key(&work));
+        assert!(!w.store.rows.contains_key(&tracked));
         let decision = w.commits[before..]
             .iter()
             .find(|writes| writes.contains(&root::Write::Erase(key(tasks::Key::Ended(record.number)))))
             .expect("read mark erases the ended record");
-        assert!(decision.contains(&root::Write::Erase(index)), "forget erases the key whether or not a row exists");
+        assert!(decision.contains(&root::Write::Erase(work)), "forget erases work key whether or not a row exists");
+        assert!(
+            decision.contains(&root::Write::Erase(tracked)),
+            "forget erases tracked key whether or not a row exists"
+        );
+        // Clear the queued remains before teardown takes its restart snapshot.
+        pass(&mut w);
     }
 }
 
@@ -525,7 +556,7 @@ fn leftover_retention_rows_are_erased_alone() {
 
 #[test]
 fn deletion_takes_shrunk_summaries_and_indexes_before_a_queued_pass() {
-    let mut w = work_world(4008, false);
+    let mut w = tracked_work_world(4008, false, Duration::from_nanos(800 * DAY));
     let record = finish(&mut w);
     read(&mut w, &record);
     at(&mut w, &record, 31);
@@ -533,7 +564,8 @@ fn deletion_takes_shrunk_summaries_and_indexes_before_a_queued_pass() {
     assert!(!has(&w, record.number));
     assert!(summary(&w, record.number));
     assert!(w.store.rows.contains_key(&work_index(&record)), "shrunk work still indexed");
-    make_work_chat(&mut w, false, 74, 1);
+    assert!(w.store.rows.contains_key(&tracked_index(&record)), "shrunk tracked task still indexed");
+    make_work_chat(&mut w, false, Some(PRIORITY), 74, 1);
     let recent = finish(&mut w);
     at(&mut w, &recent, 1);
     assert!(has(&w, recent.number), "the second task still has its full record");
@@ -550,7 +582,9 @@ fn deletion_takes_shrunk_summaries_and_indexes_before_a_queued_pass() {
         root::Event::Timer(core::Timer::Retention),
     ]);
     assert!(matches!(w.act_answers.last(), Some((_, people::Outcome::ProjectRemoved { project: 1 }))));
-    for task in [record.number, recent.number] {
+    for record in [record, recent] {
+        let task = record.number;
+        assert!(w.commits[before..].iter().any(|commit| commit.contains(&root::Write::Erase(tracked_index(&record)))));
         assert!(!summary(&w, task), "deletion takes both full and shrunk tasks");
         assert!(!has(&w, task));
         assert_eq!(indexes(&w, task), 0);

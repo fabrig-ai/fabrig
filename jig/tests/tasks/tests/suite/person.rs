@@ -36,6 +36,7 @@ fn notified(world: &World, task: u64) -> &tasks::ActivityLine {
             | tasks::Stored::EndedByParty(_)
             | tasks::Stored::EndedByProject(_)
             | tasks::Stored::EndedWorkByProject(_)
+            | tasks::Stored::EndedTrackedByProject(_)
             | tasks::Stored::EndedDelegate(_)
             | tasks::Stored::Delegate(_)
             | tasks::Stored::Update(_)

@@ -47,7 +47,8 @@ pub fn position(query: &TaskQuery, key: &Key) -> bool {
         }
         Key::Tasks(tasks::Key::EndedWorkByProject { project, .. }) => EndedPart::WorkByProject { project: *project },
         Key::Tasks(
-            tasks::Key::Live(_)
+            tasks::Key::EndedTrackedByProject { .. }
+            | tasks::Key::Live(_)
             | tasks::Key::Ended(_)
             | tasks::Key::Summary(_)
             | tasks::Key::Retention { .. }

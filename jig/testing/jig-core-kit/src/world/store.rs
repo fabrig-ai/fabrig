@@ -157,6 +157,14 @@ impl World {
         self.fixture_writes(vec![root::Write::Erase(key)]).unwrap_or_else(|finding| self.fail(&finding));
         prior
     }
+    /// Model gaps in task allocations before a story starts making tasks.
+    pub fn seed_task_high_water(&mut self, tasks: u64) {
+        let header = self.fixture_header();
+        assert!(tasks >= header.tasks, "fixture cannot reuse a task number");
+        self.commit_fixture_writes(Vec::new(), core::Deployment { tasks, ..header })
+            .unwrap_or_else(|finding| self.fail(&finding));
+    }
+
     /// Model an upgrade from a build with no wait floors, leaving all wait facts intact.
     pub fn clear_wait_floors_for_upgrade(&mut self) {
         let header = core::Deployment { wait_floors: None, ..self.fixture_header() };
