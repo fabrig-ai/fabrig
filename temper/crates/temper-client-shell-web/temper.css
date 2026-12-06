@@ -1520,6 +1520,10 @@ a.temper-repository-link:hover { text-decoration: underline; }
 .temper-home-points > li { min-block-size: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; list-style: none; }
 .temper-home-points > li::before { content: ''; display: inline-block; box-sizing: border-box; width: 7px; height: 7px;
   margin: 0 14px 0 1px; border-radius: 50%; vertical-align: 2px; background: var(--gf-faint); }
+.temper-home-points > li.temper-home-point-landed::before { background: var(--gf-good); }
+.temper-home-points > li.temper-home-point-moving::before { background: var(--gf-ink); }
+.temper-home-points > li.temper-home-point-trouble::before { background: none; border: 1.5px solid var(--gf-signal); }
+.temper-home-points > li.temper-home-point-needs::before { background: var(--gf-signal); }
 .temper-home-points > li:has(> .temper-home-pale)::before { content: none; }
 .temper-home-points > li > p { display: inline; margin: 0; }
 .temper-home-points > li > a { color: var(--gf-ink); text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }

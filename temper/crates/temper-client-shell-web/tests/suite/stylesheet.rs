@@ -1129,6 +1129,18 @@ fn home_writing_points_and_spinner_keep_their_look() {
 }
 
 #[test]
+fn home_brief_dots_take_the_points_tone() {
+    for (tone, background) in
+        [("landed", "var(--gf-good)"), ("moving", "var(--gf-ink)"), ("trouble", "none"), ("needs", "var(--gf-signal)")]
+    {
+        let selector = format!(".temper-home-points > li.temper-home-point-{tone}::before");
+        assert_eq!(property_values(&selector, "background"), [background], "{tone}");
+    }
+    let trouble = ".temper-home-points > li.temper-home-point-trouble::before";
+    assert_eq!(property_values(trouble, "border"), ["1.5px solid var(--gf-signal)"]);
+}
+
+#[test]
 fn pale_brief_points_have_no_dot() {
     assert_eq!(property_values(".temper-home-points > li:has(> .temper-home-pale)::before", "content"), ["none"]);
 }

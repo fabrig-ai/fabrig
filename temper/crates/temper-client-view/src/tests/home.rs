@@ -2579,6 +2579,77 @@ fn home_keeps_top_and_area_but_draws_only_its_shown_list() {
     }
 }
 
+#[test]
+fn home_brief_uses_each_points_tone_in_both_shells() {
+    use crate::look;
+    use w::PointTone::{Landed, Moving, NeedsYou, None as NoTone, Trouble};
+
+    let words = [b"Settings save now.".as_slice(), b"Four tests fail.", b"The forge is live.", b"Approve the budget."];
+    let cases = [
+        (
+            [Landed, Trouble, NoTone, NeedsYou].as_slice(),
+            [
+                Some("temper-home-point-landed"),
+                Some("temper-home-point-trouble"),
+                None,
+                Some("temper-home-point-needs"),
+            ],
+            [
+                "- landed: Settings save now.\n",
+                "- trouble: Four tests fail.\n",
+                "- The forge is live.\n",
+                "- needs you: Approve the budget.\n",
+            ],
+        ),
+        (
+            &[Moving],
+            [Some("temper-home-point-moving"), None, None, None],
+            [
+                "- moving: Settings save now.\n",
+                "- Four tests fail.\n",
+                "- The forge is live.\n",
+                "- Approve the budget.\n",
+            ],
+        ),
+        (
+            &[],
+            [None; 4],
+            ["- Settings save now.\n", "- Four tests fail.\n", "- The forge is live.\n", "- Approve the budget.\n"],
+        ),
+    ];
+    for (tones, styles, lines) in cases {
+        let mut status = brief_parts(5, BRIEF_LEDE, STATUS_NOW);
+        status.previous = None;
+        status.main = 5;
+        status.seen_main = 4;
+        let brief = status.brief.as_mut().unwrap();
+        brief.points = List::from_boxed(Box::new(words.map(Into::into)));
+        brief.tones = List::from_boxed(tones.into());
+        let mut root = status_home(status, true, false, false);
+        choose_brief(&mut root);
+
+        let browser = status_view(&root, true);
+        let tree = browser.tree();
+        let points = children(subtree(tree, styled(tree, look::HOME_POINTS).id));
+        assert_eq!(points.len(), words.len());
+        for ((point, style), words) in points.iter().zip(styles).zip(words) {
+            assert_eq!(point.role, Role::Item);
+            if let Some(class) = style {
+                assert_eq!(point.styles.as_slice().len(), 1);
+                let token = point.styles.get(0).expect("the tone's style");
+                assert_eq!(look::NAMES.style(*token), Some(class.as_bytes()));
+            } else {
+                assert_eq!(point.styles.as_slice(), []);
+            }
+            assert_eq!(f::nodes_text(subtree(tree, point.id)).as_ref(), words);
+        }
+        let output = printed(&status_view(&root, false));
+        for line in lines {
+            contains(&output, line);
+        }
+    }
+}
+
 fn progress_purpose(name: &[u8], pieces: &[u64]) -> w::StatusPurpose {
     w::StatusPurpose { name: name.into(), pieces: List::from_boxed(pieces.into()) }
 }
@@ -3300,7 +3371,7 @@ fn assert_writing_brief(view: &crate::View, browser: bool, elapsed: Option<&str>
         assert_eq!(points.len(), PALE_POINTS);
         for point in points {
             assert_eq!(point.role, Role::Item);
-            assert!(!point.styles.as_slice().contains(&look::HOME_HIDDEN));
+            assert_eq!(point.styles.as_slice(), []);
             let bars = children(subtree(tree, point.id));
             assert_eq!(bars.len(), 1);
             assert_empty_shape(bars[0], look::HOME_PALE);
@@ -3328,10 +3399,14 @@ fn home_brief_uses_the_unpaid_point_or_writing_byline() {
             absent(&text, DEFERRED_BRIEF);
             if unpaid {
                 let points = styled(view.tree(), crate::look::HOME_POINTS);
-                contains(
-                    &f::nodes_text(subtree(view.tree(), points.id)),
-                    "No brief: no account pays for your work here. Accounts",
-                );
+                let points = subtree(view.tree(), points.id);
+                let unpaid = children(points)[0];
+                assert_eq!(unpaid.role, Role::Item);
+                assert_eq!(unpaid.styles.as_slice(), []);
+                contains(&f::nodes_text(points), "No brief: no account pays for your work here. Accounts");
+                if !browser {
+                    contains(&printed(&view), "- No brief: no account pays for your work here.");
+                }
                 assert_action(&mut view, Role::Link, b"Accounts", d::pages::Act::Go { address: Address::Accounts });
                 absent(&text, WRITING_BRIEF);
                 for node in view.tree().nodes() {

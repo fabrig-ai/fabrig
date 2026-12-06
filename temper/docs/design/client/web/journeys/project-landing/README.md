@@ -27,4 +27,6 @@ walk reloads `/hello`, waits for "hello is ready." and marks it.
   switch after it. The phone's tab bar offers "Home", "Ask" and
   "Deployment".
 
-There is one mark and no act after it; the page has no next page.
+There is one mark and no act after it; the page has no next page. It
+marks To begin, not the Brief and Dashboard drawn in `brief-graphite`'s
+hand-made references (`../../journeys.md`, 9).

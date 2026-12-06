@@ -1340,6 +1340,10 @@ pub enum Word {
     HomeGrouped,
     HomeBeingGrouped,
     HomeUnpaid,
+    HomePointLanded,
+    HomePointMoving,
+    HomePointTrouble,
+    HomePointNeedsYou,
     HomeTryStopped,
     HomeLanding,
     HomeOnTheWay,
@@ -3074,7 +3078,7 @@ const PHRASES: u32 = 3641;
 const SEGMENTS: u32 = 6799;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
 const ENGLISH_BYTES: u32 = 82990;
-const ALL: [Word; 2833] = [
+const ALL: [Word; 2837] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4344,6 +4348,10 @@ const ALL: [Word; 2833] = [
     Word::HomeGrouped,
     Word::HomeBeingGrouped,
     Word::HomeUnpaid,
+    Word::HomePointLanded,
+    Word::HomePointMoving,
+    Word::HomePointTrouble,
+    Word::HomePointNeedsYou,
     Word::HomeTryStopped,
     Word::HomeLanding,
     Word::HomeOnTheWay,
@@ -7233,6 +7241,10 @@ impl Word {
             Self::HomeGrouped => 10217,
             Self::HomeBeingGrouped => 10260,
             Self::HomeUnpaid => 4540,
+            Self::HomePointLanded => 12380,
+            Self::HomePointMoving => 12381,
+            Self::HomePointTrouble => 12382,
+            Self::HomePointNeedsYou => 12383,
             Self::HomeTryStopped => 3876,
             Self::HomeLanding => 3625,
             Self::HomeOnTheWay => 10283,
@@ -10873,6 +10885,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeGrouped => (&[b"Grouped by the status agent at ", b""], &[Name]),
         Word::HomeBeingGrouped => (&[b"Being grouped"], &[]),
         Word::HomeUnpaid => (&[b"No brief: no account pays for your work here."], &[]),
+        Word::HomePointLanded => (&[b"landed: ", b""], &[Name]),
+        Word::HomePointMoving => (&[b"moving: ", b""], &[Name]),
+        Word::HomePointTrouble => (&[b"trouble: ", b""], &[Name]),
+        Word::HomePointNeedsYou => (&[b"needs you: ", b""], &[Name]),
         Word::HomeLanding => (&[b"Landing: "], &[]),
         Word::HomeOnTheWay => (&[b"", b" on the way"], &[Number]),
         Word::HomeNothingOnTheWay => (&[b"nothing on the way"], &[]),

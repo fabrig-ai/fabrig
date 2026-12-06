@@ -124,12 +124,19 @@ The documents:
   `night-home`, `night-ask` and `night-chat-split`,
   the switch in the
   folded rail open and closed and at a phone's chat bar, and the night's
-  shadows against their day values (`look.md`, *Shadows keep their colour*). Check
-  readability on every other page in the graphite night, the look request
-  `brief-graphite`'s refinement of the first palette. Run the history
-  story's phone Ask row (`testing.md`, 6, story 11) and night reload row after landing.
+  shadows against their day values (`look.md`, *Shadows keep their colour*).
+  Run the history story's phone Ask row (`testing.md`, 6, story 11) and night reload row after landing.
   Default: tokens, focused tables and gallery prints establish no
   rendered equality or browser runtime result.
+
+- **Brief and graphite night** (`../pages/home.md`, 1.1; `look.md`, 16;
+  `journeys.md`, 9): the `brief-graphite` request gives Brief and Dashboard
+  pixel-grid switch icons, Brief's points tone markers, Progress the In
+  flight grid, and every page at night the graphite palette. The render
+  comparison follows landing at 1440, 1000 and 420 px (`look-requests.md`,
+  4). Its five reference pages are hand-made; compare the journeys' prints
+  where the rules apply, not their made-up figures. Check night readability
+  across pages. The account covers the states named only in words.
 
 - **Ask temper's repaired bar and first-run gallery** (`look.md`, `gallery.md`, 2):
   temper/ui compares the `ask-temper-place` tag at 1440 and 1000 px as
