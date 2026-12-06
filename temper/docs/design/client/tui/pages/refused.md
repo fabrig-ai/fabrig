@@ -31,9 +31,9 @@ waits for nothing. Illustrative, at a name:
   its lines, and the bottom row, the link's state at its first column
   and "Ctrl+C to quit" at its right. No header, box or quiet line.
 - **Its lines,** the TUI's own words:
-  - "PLACE runs another build of temper.", PLACE the place as the rule
-    above the box names it, `place(origin, boxed)` (`chat.md`, 1, *The
-    place*): `dev.fabrig.ai`, `127.0.0.1:8367`, or "box" on a box;
+  - "PLACE runs another build of temper.", PLACE from
+    `place(origin, boxed)` (`../directory.md`, 1, *Naming the place*): `dev.fabrig.ai`,
+    `127.0.0.1:8367`, or "box" on a box;
   - "This one is temper VERSION.", VERSION `Start.version`, as the
     header's first line has it (`README.md`, 3), the line left out where
     it is empty;

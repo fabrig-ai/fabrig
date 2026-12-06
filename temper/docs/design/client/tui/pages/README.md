@@ -74,7 +74,7 @@ the foot and the commands (`../box.md`).
   (`refused.md`). At a name, while the native shell's last handshake
   failed (`../host.md`, 1, *The handshake*), the state reads
   "Offline: " and why, in place of "Offline", "Signed out" or
-  "Connecting", PLACE the place (`chat.md`, 1, *The place*): "Offline:
+  "Connecting", PLACE as `../directory.md`, 1, *Naming the place* names it: "Offline:
   PLACE's certificate isn't trusted" (`Untrusted`), "… has expired"
   (`Expired`), "… isn't valid yet" (`NotYetValid`), "… is for another
   name" (`OtherName`), and "Offline: the secure connection to PLACE
@@ -318,9 +318,9 @@ chat and a talk, the working row over them.
   words, each with its " · " (`design-session.md`, section 1), then the closed line
   and its " · ", and skein cuts what
   still does not fit from the left half's end, so the link's state, at
-  its start, stands until the window is narrower than it; the rule above a chat's
-  box leaves out the place, then the project (`chat.md`, section 1, *The rule above
-  the box*). A notice goes after the link's state, before the line's
+  its start, stands until the window is narrower than it. The rule above a
+  conversation's box leaves out the context figure first (`chat.md`, section 1,
+  *The rule above the box*). A notice goes after the link's state, before the line's
   other words (*The notice*).
 - **The notice,** the user's request of 2026-11-09: a one-line notice
   of the TUI's, at the right end of the quiet line, never in the
@@ -461,8 +461,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
     - *Drawn* as a chat before its first message: no header and no
       conversation yet, then the foot (section 1): the rule above the
       box as a chat's (`chat.md`, section 1, *The rule above the box*),
-      the project, " / ", the place's title, " on " and the engine's
-      place, with no chat's number; the box, empty, with the focus and
+      the project, " / " and the place's title alone, without a context
+      figure: there is no turn yet. The box is empty, with the focus and
       the place's placeholder, named by the place's title; and the
       quiet line of the launchpad (section 1, *The quiet line*),
       with no "Tab" and no pane parts. Its title, then
@@ -751,10 +751,8 @@ out of front, the first row blank in both:
   machine" (`tui-hint`), the TUI's own words, where the browser's
   welcome keeps "on this machine, to try it" (the user's word);
   elsewhere, the place the TUI is on, as the origin names it
-  (`tui-hint`): `HOST:PORT` on loopback, a box out of front among them,
-  and at a name NAME, `dev.fabrig.ai`, with `:PORT` where the port
-  isn't 443 (`../../../draft/tui-remote.md`, 3): `place(origin, false)`
-  (`chat.md`, 1, *The place*).
+  (`tui-hint`): `place(origin, false)`, a box out of front among them
+  (`../directory.md`, 1, *Naming the place*).
 - **What the framed top held** goes under it: on the launchpad,
   "Connecting to PLACE" (PLACE as the second line names it), out of
   date in front and a sign-in not kept (`launchpad.md`, 1, *Before a

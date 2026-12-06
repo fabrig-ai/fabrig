@@ -38,5 +38,6 @@ The walk waits for the relayed question before marking the chat, then
 for the Chats row before switching to Needs you. Every frame is 80
 columns by 24 rows, dark with no band.
 The launchpad shows temper's build `0.0.0 (000000000000)` and the service
-`127.0.0.1:10001`; the chat's rule above the composer names T2 on that
-same service. The pages belong to the journeys' writer.
+`127.0.0.1:10001`. The chat's rule above the composer shows the short
+chat title and the context figure when known. The pages belong to the
+journeys' writer.

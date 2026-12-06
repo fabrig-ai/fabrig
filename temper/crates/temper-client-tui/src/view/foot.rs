@@ -5,7 +5,7 @@ use crate::{
     words::{Word, Words},
 };
 use alloc::boxed::Box;
-use jig_client::{Link, TooLarge};
+use jig_client::{Link, TooLarge, contract as c};
 use skein_lib::{
     List, Wall,
     bytes::{concat, copy_of},
@@ -13,9 +13,12 @@ use skein_lib::{
 use skein_ui::{Binding, Builder, Role, State, Style, phrases::Hole};
 use temper_client_domain::{
     Domain,
-    pages::{Act, chat, chat_name, chats, needs::Count, terminal::Command},
+    pages::{Act, chat, chat_name, chats, choice, needs::Count, terminal::Command},
 };
-use temper_client_view_parts::shared::{self, TerminalWord};
+use temper_client_view_parts::{
+    choice::picker,
+    shared::{self, TerminalWord},
+};
 use temper_client_view_words::words::Word as Shared;
 
 pub(crate) mod lists;
@@ -104,13 +107,13 @@ pub(crate) enum Calls {
 pub(crate) struct Rule {
     pub kind: RuleKind,
     pub title: Box<[u8]>,
-    pub place: Box<[u8]>,
+    pub context: Option<Box<[u8]>>,
 }
 #[derive(Debug)]
 pub(crate) enum RuleKind {
     // /ask before its first words names a project here.
     Start { project: Box<[u8]> },
-    Chat { task: Option<u64> },
+    Chat,
     Talk,
 }
 #[derive(Debug)]
@@ -290,22 +293,23 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         },
         Some(_) | None => None,
     };
+    let picker = talking.is_none() && project.is_some() && root.pages().choice().context.is_some();
     let title = if let Some((title, _placeholder)) = place_words {
         Some((RuleKind::Start { project: project_name.clone().unwrap_or_default() }, words.say(title, &[])))
     } else if let Some(name) = &talk_name {
         Some((RuleKind::Talk, conversation::cut(name, words)))
     } else {
-        match (chat, task) {
-            (Some(chat), Some(task)) => Some(if task_refusal.is_some() {
-                (RuleKind::Chat { task: None }, words.view().say(Shared::Chat, &[Hole::Number(chat.task)]))
-            } else {
-                (RuleKind::Chat { task: Some(chat.task) }, conversation::cut(&shared::chat_heading(&task.chip), words))
-            }),
-            (Some(_), None) | (None, Some(_) | None) => None,
-        }
+        chat_title(chat, task, task_refusal.is_some(), words)
     };
     let rule = if let Some((kind, title)) = title {
-        Some(Rule { kind, title, place: crate::place(tui.address(), tui.front() || tui.boxed()) })
+        let context = match kind {
+            RuleKind::Start { .. } => None,
+            RuleKind::Chat | RuleKind::Talk => match chat {
+                Some(chat) => context(root, chat, task, project, picker, words),
+                None => None,
+            },
+        };
+        Some(Rule { kind, title, context })
     } else {
         None
     };
@@ -418,11 +422,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             Some(project) => root.pages().needs().count(root.client(), root.forge().approvals(), project),
             None => Count::default(),
         },
-        closed: if talking.is_none() && project.is_some() && root.pages().choice().context.is_some() {
-            Some(shared::closed_line(root, task, words.view()))
-        } else {
-            None
-        },
+        closed: if picker { Some(shared::closed_line(root, task, words.view())) } else { None },
         columns: tui.columns(),
         pane,
         copy_pane,
@@ -433,6 +433,51 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         list,
         reply: reply.into_boxed(),
     }
+}
+
+fn chat_title(
+    chat: Option<&chat::Chat>,
+    task: Option<&c::Task>,
+    refused: bool,
+    words: &Words,
+) -> Option<(RuleKind, Box<[u8]>)> {
+    let chat = chat?;
+    let title = if let Some(task) = task
+        && !refused
+    {
+        conversation::cut(&shared::chat_heading(&task.chip), words)
+    } else {
+        words.view().say(Shared::Chat, &[Hole::Number(chat.task)])
+    };
+    Some((RuleKind::Chat, title))
+}
+
+fn context(
+    root: &Domain,
+    chat: &chat::Chat,
+    task: Option<&c::Task>,
+    project: Option<u32>,
+    picker: bool,
+    words: &Words,
+) -> Option<Box<[u8]>> {
+    let used = chat.thread.latest_usage()?;
+    // Four u64 counts, even multiplied by 100, fit exactly in u128.
+    let used = u128::from(used.input)
+        .saturating_add(u128::from(used.cached))
+        .saturating_add(u128::from(used.cache_written))
+        .saturating_add(u128::from(used.output));
+    if used == 0 {
+        return None;
+    }
+    let me = temper_client_domain::pages::accounts::current_me(root.client())?;
+    let name = if picker {
+        &picker::closed_choice(root, Some(me), task)?.main.model
+    } else {
+        &chat.thread.latest_llm.as_ref()?.model
+    };
+    let window = picker::offered_model(choice::offer(me, project?), name)?.window;
+    let percent = used.saturating_mul(100).checked_div(u128::from(window))?;
+    Some(words.say(Word::ContextUsed, &[Hole::WideNumber(percent)]))
 }
 
 fn own_change(chat: Option<&chat::Chat>, words: &Words) -> Option<Box<[u8]>> {
@@ -480,13 +525,8 @@ pub(super) fn width(bytes: &[u8]) -> u32 {
 }
 fn rule(b: &mut Builder, part: &Foot, words: &Words) {
     let Some(rule) = &part.rule else { return };
-    let number = match rule.kind {
-        RuleKind::Chat { task: Some(task) } => concat(&[b" ", &words.view().say(Shared::Chat, &[Hole::Number(task)])]),
-        RuleKind::Chat { task: None } | RuleKind::Start { .. } | RuleKind::Talk => Box::default(),
-    };
-    let on = words.say(Word::On, &[]);
     let room = if part.columns == 0 { u32::MAX } else { u32::from(part.columns) };
-    let mut title_width = width(&rule.title).saturating_add(width(&number)).saturating_add(6);
+    let mut title_width = width(&rule.title).saturating_add(6);
     b.open(Role::Heading { level: 1 });
     match &rule.kind {
         RuleKind::Start { project } => {
@@ -502,13 +542,15 @@ fn rule(b: &mut Builder, part: &Foot, words: &Words) {
             title_width = title_width.saturating_add(width(&prefix));
             rule_part(b, &prefix, look::HINT);
         }
-        RuleKind::Chat { .. } => {}
+        RuleKind::Chat => {}
     }
     rule_part(b, &rule.title, look::NAME);
-    rule_part(b, &number, look::HINT);
-    if title_width.saturating_add(width(&on)).saturating_add(width(&rule.place)) <= room {
-        rule_part(b, &on, look::HINT);
-        rule_part(b, &rule.place, look::ADDRESS);
+    if let Some(context) = &rule.context {
+        let separator = words.say(Word::Separator, &[]);
+        if title_width.saturating_add(width(&separator)).saturating_add(width(context)) <= room {
+            rule_part(b, &separator, look::FAINT);
+            rule_part(b, context, look::HINT);
+        }
     }
     b.close();
 }

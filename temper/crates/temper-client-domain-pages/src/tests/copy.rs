@@ -347,6 +347,7 @@ fn way_reply(addresses: &[&[u8]]) -> Readout {
     }
     let turn = c::Turn {
         messages: List::from_boxed(Box::new([c::Message { speaker: c::Speaker::Assistant, blocks }])),
+        kind: c::TurnKind::Ordinary,
         used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },
         spent: 0,
         read_through: None,

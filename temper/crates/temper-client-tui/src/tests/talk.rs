@@ -78,7 +78,7 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
         );
         let view = build(&root, &tui);
         let shown = text(&view);
-        assert!(shown.contains("talking with Porter on 127.0.0.1:8367"), "{case}: {shown}");
+        assert!(shown.contains("talking with Porter"), "{case}: {shown}");
         assert!(!view.tree().nodes().iter().any(|node| node.region == Some(crate::look::TOP)));
         assert!(
             shown.contains(&format!("Porter · a standing role · owns vsr-rs · {period}")) || case == "period",
@@ -109,7 +109,7 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
     let (mut root, _) = f::live(Some(f::me(&[b"Hello"])));
     f::event(&mut root, d::Event::Went { place: d::Place::Address(Address::Talk { project: 1, task: 7 }) });
     let shown = text(&build(&root, &Tui::new(f::ADDRESS)));
-    assert!(shown.contains("talking with role T7 on 127.0.0.1:8367"), "{shown}");
+    assert!(shown.contains("talking with role T7"), "{shown}");
 }
 #[test]
 fn a_talk_keeps_only_its_own_run_times() {
@@ -297,14 +297,12 @@ fn the_talks_are_their_goldens() {
 }
 
 #[test]
-fn a_named_talk_rule_and_its_page_use_the_origin() {
+fn the_named_origin_is_used_only_by_the_talks_web_page() {
     use crate::look;
     let root = chat::talk_root("open");
     let tui = Tui::new(&super::origin::named(443));
     let view = build(&root, &tui);
-    for (words, paint) in
-        [("talking with ", look::HINT), ("Porter", look::NAME), (" on ", look::HINT), ("dev.fabrig.ai", look::ADDRESS)]
-    {
+    for (words, paint) in [("talking with ", look::HINT), ("Porter", look::NAME)] {
         // The name also appears in the head; only its rule part aligns to the end.
         assert!(
             view.tree().nodes().iter().any(|node| {
@@ -315,6 +313,7 @@ fn a_named_talk_rule_and_its_page_use_the_origin() {
             "missing rule part {words:?}"
         );
     }
+    assert!(!text(&view).contains("dev.fabrig.ai"));
     assert_eq!(crate::focus(&view), Some(b"https://dev.fabrig.ai/Hello/team?role=2".as_slice()));
 }
 
@@ -325,15 +324,15 @@ fn frame(view: &crate::View, size: Size, focus: &mut Focus) -> String {
 }
 
 #[test]
-fn a_talk_rule_drops_the_place_before_the_whole_title() {
+fn a_talk_rule_drops_the_figure_before_the_whole_title() {
     // A title uses its display width plus six columns (skein's ui/screen.md, 5.2).
-    const WITH_PLACE: u16 = 42; // "talking with Porter on dev.fabrig.ai" is 36 columns.
+    const WITH_CONTEXT: u16 = 42; // "talking with Porter · 26% of context" is 36 columns.
     const WITHOUT_PLACE: u16 = 25; // "talking with Porter" is 19 columns.
-    let root = chat::talk_root("open");
+    let root = chat::context_root(true, Some(chat::CONTEXT_USAGE), Some(1_000));
     let mut tui = Tui::new(&super::origin::named(443));
     for (columns, title) in [
-        (WITH_PLACE, "talking with Porter on dev.fabrig.ai ──"),
-        (WITH_PLACE - 1, "talking with Porter ──"),
+        (WITH_CONTEXT, "talking with Porter · 26% of context ──"),
+        (WITH_CONTEXT - 1, "talking with Porter ──"),
         (WITHOUT_PLACE, "talking with Porter ──"),
         (WITHOUT_PLACE - 1, ""),
     ] {
@@ -356,7 +355,7 @@ fn a_long_role_name_is_cut_only_in_its_rule() {
     let view = build(&root, &tui);
     let shown = self::text(&view);
     assert!(shown.contains("Porter of the replication lab · a standing role"), "{shown}");
-    assert!(shown.contains("talking with Porter of the… on box"), "{shown}");
+    assert!(shown.contains("talking with Porter of the…"), "{shown}");
 }
 
 #[test]
@@ -379,7 +378,7 @@ fn the_head_scrolls_with_the_conversation_but_the_rule_stays() {
     let end = frame(&view, SHORT, &mut focus);
     assert!(end.lines().next().unwrap().starts_with("❯ Fine. From now on"), "{end}");
     assert!(!end.contains("a standing role") && !end.contains("Status,"), "{end}");
-    assert!(end.contains("talking with Porter on 127.0.0.1:8367 ──"), "{end}");
+    assert!(end.contains("talking with Porter ──"), "{end}");
 }
 
 const HEADLINE: &str = "Waiting for CI before handing the fix back to the area owner";

@@ -24,7 +24,7 @@ Waiting on                                                              Enter op
 Ended
   question   Does this test question look right on the most recent…   Completed · Looks right  14:05
   milestone  Fuzz targets for skein's HTTP machines and their syncs   Completed                12:41
-─────────────────────────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
+──────────────────────────────────────────────────────────────────────────────────── What landed… ──
   Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model                                           ↑↓ moves · Esc closes
@@ -55,7 +55,7 @@ ffggggggggffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 ddddd...............................................................................................
 ..eeeeeeee............................................................eeeeeeeeeiiieeeeeeeeeee..eeeee
 ..eeeeeeeee...........................................................eeeeeeeee................eeeee
-iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiddddddddddddeeeeeeeeeeeeeeeeeeeeeiii
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiddddddddddddiii
 eeiiiiiiiiiiiiiiiiiiiii.............................................................................
 iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 .jjjjjjiiieeeeeiiieeeeeeeeeeeeeeeee...........................................eeeeeeeeeeeeeeeeeeeee.

@@ -172,14 +172,13 @@
   | `tui-mark-cyan` | `#00C4FE`, both themes | | the mark's cyan cells (`pages/README.md`, 3) |
   | `tui-mark-blue` | `#1B76FD`, both themes | | the mark's blue cells |
   | `tui-mark-violet` | `#8E2CF8`, both themes | | the mark's violet cells |
-  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad "Tab switches", a row's time, a need's "asked AGO", a role's areas and line, a piece's "N of M" and its tag past six or no longer offered, the lines "↑ N more" and "↓ N more" and the keys after them, "/needs", a row's keys, "Enter opens · r rename · d close · ? keys", and the box's words while its list holds the focus; the keys screen's words (`pages/keys.md`, 5 and 6); the chat's number; a delegate's start and end words and its ended state in a chat, and the waiting row's "◷", words, state, time and hint, and its list's states, times and tags with no way (`pages/waiting.md`); "talking with " in a talk's rule; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" and "Reading PROJECT's brief…" (`pages/launchpad.md`, 2 and 3); the working row's " · Esc stops it" and " · Esc folds the pane"; a turn's time in the conversation, "Worked for TIME · HH:MM" (`pages/chat.md`, 1, *a turn's time*) |
+  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad "Tab switches", a row's time, a need's "asked AGO", a role's areas and line, a piece's "N of M" and its tag past six or no longer offered, the lines "↑ N more" and "↓ N more" and the keys after them, "/needs", a row's keys, "Enter opens · r rename · d close · ? keys", and the box's words while its list holds the focus; the keys screen's words (`pages/keys.md`, 5 and 6); a delegate's start and end words and its ended state in a chat, and the waiting row's "◷", words, state, time and hint, and its list's states, times and tags with no way (`pages/waiting.md`); "talking with " in a talk's rule and the context figure in a conversation's rule; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" and "Reading PROJECT's brief…" (`pages/launchpad.md`, 2 and 3); the working row's " · Esc stops it" and " · Esc folds the pane"; a turn's time in the conversation, "Worked for TIME · HH:MM" (`pages/chat.md`, 1, *a turn's time*) |
   | `tui-live` | good | | "Live" |
   | `tui-waiting` | dim | | "Connecting", the sign-in's progress |
   | `tui-down` | alarm | | "Offline" and why (`pages/README.md`, *The link's state*), "Signed out", "Out of date", "Refused" |
   | `tui-refused` | alarm | | a refusal |
   | `tui-name` | bold | | "temper" and "temper box" in the header; the project's name, a role's name on the launchpad's Team, a chat's heading; a printed way's or card's name; an ended run's counts, and a shown call's tool (`pages/chat.md`, 1) |
   | `tui-faint` | faint | | " · " in a title and the header, and before a delegate's state on its end line, its waiting row and its list; a printed branch's bar `┃`; the "└" before a run's call under way; a command of the list whose name the box's words don't begin, name and words (`pages/README.md`, 2, *The list*) |
-  | `tui-address` | dim | aligned to the end | the place in the rule above the box |
   | `tui-byline` | dim | aligned to the end | "Written by the status agent at HH:MM" |
   | `tui-headline` | bold | | the Status tab's headline on the launchpad (`pages/launchpad.md`, 3) |
   | `tui-points` | none | the mark `•`, dim, one column in, its words a space after it and wrapping under them | the group of the Status tab's points, each an item |
@@ -218,7 +217,7 @@
   | `tui-need-money` | amber | | money's mark "$" |
   | `tui-need-sign-off` | good | | a sign-off's mark "✓" |
   | `tui-need-other` | dim | | another kind's mark "•" |
-  | `tui-rule-title` | none | aligned to the end | each part of a chat's title in the rule above the box |
+  | `tui-rule-title` | none | aligned to the end | each part of the title and context figure, with its separator, in the rule above the box |
   | `tui-code` | code | | inline code (skein's `ui/highlight.md`, 3) |
   | `tui-code-block` | none | the mark `▎`, faint, with no gap | a fenced block of code: the bar before each of its lines |
   | `tui-keyword` | keyword | | a code block's keywords (skein's `ui/highlight.md`, 2) |

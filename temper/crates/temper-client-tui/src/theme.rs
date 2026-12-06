@@ -240,7 +240,7 @@ fn styles(scheme: Scheme, palette: &[(&str, Rgb); 11], band_paint: Paint) -> Box
     styles.into_boxed()
 }
 
-fn common_styles(palette: &[(&str, Rgb); 11], band_paint: Paint) -> [StyleLook; 43] {
+fn common_styles(palette: &[(&str, Rgb); 11], band_paint: Paint) -> [StyleLook; 42] {
     let &[_, _, (_, dim), (_, faint), (_, accent), (_, good), (_, alarm), (_, amber), ..] = palette;
     let star = Some(Mark { glyph: '✦', paint: fore(accent), gap: 1 });
     let bold = Paint { bold: true, ..Paint::NONE };
@@ -256,7 +256,6 @@ fn common_styles(palette: &[(&str, Rgb); 11], band_paint: Paint) -> [StyleLook; 
         style(look::REFUSED, fore(alarm)),
         style(look::NAME, bold),
         style(look::FAINT, fore(faint)),
-        StyleLook { align: Align::End, ..style(look::ADDRESS, fore(dim)) },
         StyleLook { align: Align::End, ..style(look::BYLINE, fore(dim)) },
         style(look::HEAD, bold),
         style(look::SIGNAL, fore(accent)),

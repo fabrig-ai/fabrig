@@ -102,7 +102,7 @@ pub enum Word {
     TypeCode,
     Separator,
     Between,
-    On,
+    ContextUsed,
     LookedLandedOne,
     LookedLandedMany,
     NeedsYou,
@@ -494,7 +494,7 @@ pub(crate) const ALL: [Word; 390] = [
     Word::TypeCode,
     Word::Separator,
     Word::Between,
-    Word::On,
+    Word::ContextUsed,
     Word::LookedLandedOne,
     Word::LookedLandedMany,
     Word::NeedsYou,
@@ -815,6 +815,7 @@ enum Slot {
     Port,
     Span,
     Number,
+    ContextPercent,
     Moment,
     Clock,
     Step,
@@ -833,6 +834,7 @@ impl Slot {
     const fn kind(self) -> HoleKind {
         match self {
             Self::Number => HoleKind::Number,
+            Self::ContextPercent => HoleKind::WideNumber,
             Self::Moment => HoleKind::Moment,
             Self::Address
             | Self::State
@@ -894,6 +896,7 @@ impl Slot {
             Self::Port => 5,
             Self::Span | Self::Label => 32,
             Self::Number => 20,
+            Self::ContextPercent => skein_lib::WideDecimal::DIGITS,
             Self::Moment | Self::Clock => 13,
             Self::State => 320, // A deployment's name and the last TLS failure's words.
         }
@@ -990,7 +993,7 @@ impl Word {
             Self::ApprovalNotAskedDown => 35,
             Self::Separator => 36,
             Self::Between => 37,
-            Self::On => 60,
+            Self::ContextUsed => 535,
             Self::LookedLandedOne => 375,
             Self::LookedLandedMany => 376,
             Self::NeedsYou => 40,
@@ -1570,7 +1573,7 @@ impl Word {
             Self::KeyCloseFront => (&[b"Ctrl+C closes temper and stops the box"], &[]),
             Self::Separator => (&[b" \xc2\xb7 "], &[]),
             Self::Between => (&[b" / "], &[]),
-            Self::On => (&[b" on "], &[]),
+            Self::ContextUsed => (&[b"", b"% of context"], &[Slot::ContextPercent]),
             Self::LookedLandedOne => (&[b"One piece of work landed since you last looked."], &[]),
             Self::LookedLandedMany => (&[b"", b" pieces of work landed since you last looked."], &[Slot::Span]),
             Self::NeedsYou => (&[b"Needs you"], &[]),

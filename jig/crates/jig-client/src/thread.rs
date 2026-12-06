@@ -19,7 +19,8 @@
 use self::window::{Edge, Edges, End, TurnWindow};
 use crate::contract::{
     ActivityPage, ApplicationPart, ArchivedTurn, Block, CallIdentity, Cursor, DecodedActivityLine, LINE_ROOM, LiveCall,
-    ModelEffort, ObjectKey, ProvisionalTurnName, Read, RunState, RunText, Side, Text, TurnName, TurnRead,
+    ModelEffort, ObjectKey, ProvisionalTurnName, Read, RunState, RunText, Side, Text, TurnKind, TurnName, TurnRead,
+    Usage,
 };
 use skein_lib::{List, Map, Wall, bytes};
 mod model;
@@ -85,6 +86,12 @@ enum Thinking {
     Shown,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct Used {
+    position: u64,
+    usage: Usage,
+}
+
 /// Committed lines and page state for one task conversation.
 #[derive(Debug)]
 #[expect(clippy::partial_pub_fields, reason = "only the display owner opts into the thread's generated reads")]
@@ -106,6 +113,7 @@ pub struct Thread {
     /// The `llm` of the newest decoded turn, taken when the window reaches the live end
     /// (client/domain/client/conversations.md).
     pub latest_llm: Option<ModelEffort>,
+    used: Option<Used>,
     pub reading: Option<Reading>,
     /// Whole new-tail pages waiting to meet the held committed position.
     pub fresh: TurnWindow,
@@ -143,6 +151,7 @@ impl Thread {
             committed: 0,
             loaded: 0,
             latest_llm: None,
+            used: None,
             reading: None,
             fresh: TurnWindow::new(rows),
             opened: Map::with_capacity(rows),
@@ -237,7 +246,8 @@ impl Thread {
     /// The owner has validated its row and payload bounds before this call.
     pub fn accept(&mut self, page: ActivityPage) -> Option<Read> {
         let reading = self.reading.take()?;
-        self.clear_failed(read_end(&reading));
+        let read_end = read_end(&reading);
+        self.clear_failed(read_end);
         self.page_cut |= page.cut;
         self.words.observe(&page);
         let edges = page_edges(page.after, page.before);
@@ -322,7 +332,7 @@ impl Thread {
                 slide(&mut self.lines, rows, edges, self.limits.bytes, end, self.thinking);
             }
         }
-        self.take_latest_llm();
+        self.take_latest_turn_facts(read_end);
         // Staged pages fence live text only once their rows enter the window.
         for at in 0..self.lines.rows.len() {
             let row = self.lines.rows.get(at).expect("bounded window row exists");
@@ -333,20 +343,40 @@ impl Thread {
         self.prune_live();
         self.moved(self.committed)
     }
-    fn take_latest_llm(&mut self) {
+    /// Usage of the newest ordinary turn read at the live end, including zero counts.
+    #[must_use]
+    #[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
+    pub fn latest_usage(&self) -> Option<Usage> {
+        match self.used {
+            Some(used) => Some(used.usage),
+            None => None,
+        }
+    }
+
+    fn take_latest_turn_facts(&mut self, read_end: End) {
         if !self.lines.edges.reaches(End::Before) {
             return;
         }
+        let mut found_llm = false;
         for row in &self.lines.rows {
-            if let Some(archive) = &row.decoded {
-                match &archive.turn {
-                    TurnRead::Decoded(turn) => {
-                        if let Some(llm) = &turn.llm {
-                            self.latest_llm = Some(llm.clone());
-                            return;
-                        }
-                    }
-                    TurnRead::Undecodable { .. } => {}
+            let position = row.source.position;
+            let needs_usage = read_end == End::Before
+                && match self.used {
+                    Some(used) => position > used.position,
+                    None => true,
+                };
+            if found_llm && !needs_usage {
+                return;
+            }
+            if let Some(archive) = &row.decoded
+                && let Some(turn) = archive.turn.decoded()
+            {
+                if needs_usage && turn.kind == TurnKind::Ordinary {
+                    self.used = Some(Used { position, usage: turn.used });
+                }
+                if !found_llm && let Some(llm) = &turn.llm {
+                    self.latest_llm = Some(llm.clone());
+                    found_llm = true;
                 }
             }
         }

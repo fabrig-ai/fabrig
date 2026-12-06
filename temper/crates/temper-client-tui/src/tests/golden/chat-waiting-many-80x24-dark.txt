@@ -18,7 +18,7 @@
 
 
 ◷ Waiting on 3                                                 Ctrl-g lists them
-─────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
+──────────────────────────────────────────────────────────────── What landed… ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model
@@ -43,7 +43,7 @@ c...............................................................................
 ................................................................................
 ................................................................................
 dddddddddddddd.................................................ddddddddddddddddd
-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffffffffffffdddddddddddddddddddddeee
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffffffffffffeee
 cceeeeeeeeeeeeeeeeeeeee.........................................................
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 .ggggggeeedddddeeeddddddddddddddddd.............................................

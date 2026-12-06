@@ -1154,22 +1154,20 @@ fn quiet_states() {
 fn rule_states() {
     use skein_ui_screen::{Focus, Frame, Size, render};
     const TITLE: &str = "hello, the autonomy…";
-    const TASK: u64 = 34557;
-    const PLACE: &[u8] = b"dev.fabrig.ai";
-    const FULL: &str = "hello, the autonomy… T34557 on dev.fabrig.ai";
-    const SHORT: &str = "hello, the autonomy… T34557";
+    const CONTEXT: &str = "26% of context";
+    const FULL: &str = "hello, the autonomy… · 26% of context";
     const WIDE: u16 = 100;
-    const TITLE_AND_NUMBER: u16 = 33; // Title (20), number (7), rule's allowance (6).
-    const WITH_PLACE: u16 = 50; // Add " on " (4) and the place (13).
-    const FULL_PAINTS: &[skein_ui::Style] = &[look::NAME, look::HINT, look::HINT, look::ADDRESS];
-    const SHORT_PAINTS: &[skein_ui::Style] = &[look::NAME, look::HINT];
+    const TITLE_ALONE: u16 = 26; // Title (20), rule's allowance (6).
+    const WITH_CONTEXT: u16 = 43; // Add " · " (3) and the figure (14).
+    const FULL_PAINTS: &[skein_ui::Style] = &[look::NAME, look::FAINT, look::HINT];
+    const SHORT_PAINTS: &[skein_ui::Style] = &[look::NAME];
     let words = f::words();
     for (columns, expected, semantic) in [
         (WIDE, FULL, FULL_PAINTS),
-        (WITH_PLACE, FULL, FULL_PAINTS),
-        (WITH_PLACE.checked_sub(1).unwrap(), SHORT, SHORT_PAINTS),
-        (TITLE_AND_NUMBER, SHORT, SHORT_PAINTS),
-        (TITLE_AND_NUMBER.checked_sub(1).unwrap(), "", SHORT_PAINTS),
+        (WITH_CONTEXT, FULL, FULL_PAINTS),
+        (WITH_CONTEXT - 1, TITLE, SHORT_PAINTS),
+        (TITLE_ALONE, TITLE, SHORT_PAINTS),
+        (TITLE_ALONE - 1, "", SHORT_PAINTS),
         (0, FULL, FULL_PAINTS),
     ] {
         for list in [false, true] {
@@ -1177,19 +1175,14 @@ fn rule_states() {
             if list {
                 act(&mut root, d::pages::Act::MessageWords { words: b"/".as_slice().into() });
             }
-            let mut tui = Tui::new(&crate::Origin::Http("127.0.0.1:40691".parse().expect("fixture socket")));
+            let mut tui = Tui::new(f::ADDRESS);
             tui.step(Told::Size { columns });
-            tui.step(Told::Boxed);
             let mut part = foot::read(&root, &tui, &words, f::NOW);
-            let read = part.rule.as_ref().unwrap();
-            let foot::RuleKind::Chat { task } = read.kind else { panic!("expected a chat rule") };
-            assert_eq!(task, Some(9));
-            assert_eq!(read.place.as_ref(), b"box:40691");
             assert_eq!(part.list.is_some(), list);
             part.rule = Some(foot::Rule {
-                kind: foot::RuleKind::Chat { task: Some(TASK) },
+                kind: foot::RuleKind::Chat,
                 title: TITLE.as_bytes().into(),
-                place: PLACE.into(),
+                context: Some(CONTEXT.as_bytes().into()),
             });
             let view = draw(part);
             let tree = view.tree();
@@ -1222,14 +1215,6 @@ fn rule_states() {
             }
         }
     }
-    let root = root(true, true, true, false, false);
-    let part = foot::read(
-        &root,
-        &Tui::new(&crate::Origin::Http("127.0.0.1:40691".parse().expect("fixture socket"))),
-        &words,
-        f::NOW,
-    );
-    assert_eq!(part.rule.unwrap().place.as_ref(), b"127.0.0.1:40691");
 }
 fn question(primary: Option<usize>, empty: bool) -> shared::Question {
     shared::Question {
@@ -1923,11 +1908,10 @@ fn the_foots_are_their_goldens() {
         part.needs = d::pages::needs::Count { count: 1, cut: false };
         part.columns = size.columns;
         if *kind == 2 {
-            part.rule = Some(foot::Rule {
-                kind: foot::RuleKind::Chat { task: Some(2) },
-                title: "What landed…".as_bytes().into(),
-                place: b"box".as_slice().into(),
-            });
+            part.rule =
+                Some(foot::Rule {
+                    kind: foot::RuleKind::Chat, title: "What landed…".as_bytes().into(), context: None
+                });
             part.list = foot::lists::question_list(question(Some(1), false), None, &words);
         }
         views.push(draw(part)).unwrap();
@@ -3052,7 +3036,7 @@ fn the_places_before_their_first_words_are_empty_chats() {
         assert_eq!(rule.title.as_ref(), title.as_bytes());
         let foot::RuleKind::Start { project } = &rule.kind else { panic!("expected a start rule") };
         assert_eq!(project.as_ref(), b"Demo");
-        assert_eq!(rule.place, f::ADDRESS.authority());
+        assert!(rule.context.is_none());
         assert!(!part.launchpad);
         assert!(part.pane.is_none());
         for node in view.tree().nodes() {
@@ -3083,13 +3067,8 @@ fn the_box_rule_cuts_the_chat_name_at_twenty() {
 }
 
 #[test]
-fn a_named_chats_rule_and_walk_web_page_use_the_origin() {
-    let root = root(true, true, true, false, false);
+fn a_walks_web_page_uses_the_named_origin() {
     let mut tui = Tui::new(&super::origin::named(443));
-    let part = foot::read(&root, &tui, &f::words(), f::NOW);
-    assert_eq!(part.rule.as_ref().expect("chat rule").place.as_ref(), b"dev.fabrig.ai");
-    let view = draw(part);
-    assert!(has(view.tree(), look::ADDRESS, b"dev.fabrig.ai"));
     let root = walk_root(true);
     tui.step(Told::Walk { first: WALK_QUESTION });
     tui.step(Told::Walked { object: WALK_QUESTION });

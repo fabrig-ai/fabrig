@@ -48,8 +48,8 @@ It covers:
 - **One directory per deployment:** each deployment's token, small store
   and note kept apart, a box's among them, so that no credential is
   offered to another engine and switching signs nobody out (section 6).
-- **The place is named:** the header and the rule above the box say
-  NAME, where a box says "box" (section 3).
+- **The place is named:** the header says NAME at a deployment by name
+  (section 3). The rule above the box does not name the place.
 - **A build that doesn't match is said,** in place of a TUI that waits
   for nothing. The person keeps the laptop's build at the deployment's,
   for now (section 7).
@@ -124,9 +124,9 @@ It covers:
 - **The place named:** where a box names its place "box", a deployment
   by name names it by NAME, `dev.fabrig.ai`, with `:PORT` where the port
   isn't 443. That is the header's second line
-  (`../client/tui/pages/README.md`, 3) and the rule above the box
-  (`../client/tui/pages/chat.md`, 1). An engine on loopback that isn't a
-  box keeps `HOST:PORT`.
+  (`../client/tui/pages/README.md`, 3), not the rule above the box
+  (`../client/tui/pages/chat.md`, 1). A loopback engine keeps `HOST:PORT`
+  where the TUI doesn't name it as a box.
 - **Every address the TUI opens is the origin's:** the approval's tab
   (5.1), `/open`, and each "Open it on the web"
   (`../client/tui/host.md`, 1, *The TUI's events*). A page opens on

@@ -33,7 +33,10 @@ fn turn(value: &c::Turn) -> Result<Box<[u8]>, w::Problem> {
     };
     let turn = t::Turn {
         system: None,
-        kind: t::TurnKind::Ordinary,
+        kind: match value.kind {
+            c::TurnKind::Ordinary => t::TurnKind::Ordinary,
+            c::TurnKind::Window => t::TurnKind::Window,
+        },
         opening: None,
         endpoint: Box::new([]),
         model,
