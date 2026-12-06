@@ -99,6 +99,14 @@ impl Directory {
         serve(&mut self.machine, &mut self.sim);
         self.sim.reap(self.pid, service.completions());
     }
+    pub fn spawn_peer(&mut self) -> Pid {
+        self.sim.spawn_process()
+    }
+    pub fn turn_peer(&mut self, pid: Pid, peer: &mut impl skein_shell::Host, now: Time, wall: Wall) {
+        self.sim.reap(pid, peer.completions());
+        peer.iterate(now, wall);
+        self.sim.submit(pid, peer.submissions());
+    }
     /// Connect a separate peer that neither sends HTTP bytes nor half-closes.
     pub fn idle_client(&mut self) -> (Pid, skein_io::kernel::Fd) {
         use skein_io::kernel::{Done, Family, Op};

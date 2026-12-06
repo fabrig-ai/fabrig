@@ -90,10 +90,11 @@ impl Engine {
 }
 
 fn submit(engine: &mut Engine, previous: u64, mut laid: Laid) {
-    let Some(number) = previous.checked_add(1) else {
-        refused(engine, previous, CommitStop::Store(CommitFailure::Check(CommitCheck::Number)));
+    let number = previous.saturating_add(1);
+    if previous == u64::MAX || previous != engine.domain.commit_position() {
+        refused(engine, number, CommitStop::Store(CommitFailure::Check(CommitCheck::Number)));
         return;
-    };
+    }
     laid.deployment.commits = number;
     let mut writes = List::allocated(u32::try_from(laid.rows.len().saturating_add(1)).expect("laying rows fit"));
     for row in laid.rows {

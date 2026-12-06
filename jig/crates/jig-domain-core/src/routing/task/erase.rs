@@ -126,6 +126,12 @@ fn ask(
 pub(crate) fn loaded(core: &mut Core, env: &Env<Limits>, load: Token, result: engine_store::Answer) -> Queue<Output> {
     let range = reads::erase_range(core, load);
     let mut out = Queue::uncapped();
+    if core.stopping() {
+        // Take the load's terminal without deciding another erase or retry.
+        // The next start finds the remaining work from the kept rows.
+        core.erasures.walk = None;
+        return out;
+    }
     let (rows, next) = match result {
         engine_store::Answer::Rows(engine_store::Rows::Read { rows, next }) => (rows, next),
         engine_store::Answer::Rows(_)
