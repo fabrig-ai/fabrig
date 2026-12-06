@@ -1,6 +1,6 @@
 # ask-temper: status
 
-2026-12-05. Where the tree's code lags or departs from [ask-temper.md](ask-temper.md).
+2026-12-06. Where the tree's code lags or departs from [ask-temper.md](ask-temper.md).
 
 
 
@@ -113,3 +113,8 @@
   10,240 now; no record names the shortening a departure.
 
 - **Not yet:** 1: what Ask temper can read to size temper's own way.
+
+- **Not yet:** *Its instructions*: `ask.txt`'s Views line still names
+  `path`, its `view` example is a path, it reads `see ways` "for the
+  project's path", and its document line asks the project's path drawn
+  [in flight: change 36558].

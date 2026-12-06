@@ -1,6 +1,6 @@
 # look-ways: status
 
-2026-11-22. Where the tree's code lags or departs from [look-ways.md](look-ways.md).
+2026-12-06. Where the tree's code lags or departs from [look-ways.md](look-ways.md).
 
 
 - **Departs:** the whole document: A role's model is drawn among its opened terms, not
@@ -199,3 +199,8 @@ before publication are absent; a restart empties the ended-goal history
 (jig's `domain/people/public-reading.md`, 9). A merge from before publication can still
 show when its change is handed from a live goal's tree, as the plan's cut
 keeps it; publication is not a cutoff on a handed change's commit.
+
+- **Not yet:** 1, *A path's look*: `temper.css` still holds the rules
+  of Ask temper's former opening, `.temper-ways`, `.temper-way-*`,
+  `.temper-ways-lede` and `.temper-starter-ways`, under the session's
+  frame and Settings' [in flight: change 36557].
