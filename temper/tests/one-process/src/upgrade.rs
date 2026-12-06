@@ -491,7 +491,7 @@ fn registry_orders(before: &maps::Maps, after: &maps::Maps, layouts: &BTreeSet<V
                     ("jig-store-core", 10)
                         | ("jig-store-tasks", 25..=27) // EndedWorkByProject, Timeline, EndedTrackedByProject.
                         | ("jig-store-settings", 7)
-                        | ("temper-store", 54 | 56..=59 | 62..=65)
+                        | ("temper-store", 54 | 56..=59 | 62..=66)
                         | ("temper-worker-wire", 0)
                 ),
                 "only a new type has no order: {family} {number}"
@@ -568,6 +568,8 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "waiting_piece"),
     (Owner::Application, "temper-store", "handed_file"),
     (Owner::Application, "temper-store", "handed_piece"),
+    // Chat cards add a new keyed type, not a new family version.
+    (Owner::Application, "temper-store", "chat_card"),
 ];
 
 struct RegistryType {
