@@ -67,8 +67,13 @@ pub(crate) fn key_bytes(key: &Key) -> Vec<u8> {
         Key::End => b"\x1b[F".to_vec(),
         Key::PageUp => b"\x1b[5~".to_vec(),
         Key::PageDown => b"\x1b[6~".to_vec(),
+        Key::AltPageUp => b"\x1b[5;3~".to_vec(),
+        Key::AltPageDown => b"\x1b[6;3~".to_vec(),
         Key::Escape => b"\x1b".to_vec(),
-        Key::Control(letter) => vec![letter.to_ascii_lowercase().saturating_sub(b'a').saturating_add(1)],
+        Key::Control(letter) | Key::ControlAlt(letter) => {
+            let byte = letter.to_ascii_lowercase().saturating_sub(b'a').saturating_add(1);
+            if matches!(key, Key::ControlAlt(_)) { vec![0x1b, byte] } else { vec![byte] }
+        }
         Key::ControlUnderscore => b"\x1f".to_vec(),
         Key::Char(character) => character.to_string().into_bytes(),
         Key::Alt(character) => {
@@ -132,10 +137,14 @@ mod tests {
             (Key::End, b"\x1b[F"),
             (Key::PageUp, b"\x1b[5~"),
             (Key::PageDown, b"\x1b[6~"),
+            (Key::AltPageUp, b"\x1b[5;3~"),
+            (Key::AltPageDown, b"\x1b[6;3~"),
             (Key::Escape, b"\x1b"),
             (Key::Char('a'), b"a"),
             (Key::Char('λ'), "λ".as_bytes()),
             (Key::Control(b'c'), b"\x03"),
+            (Key::ControlAlt(b'v'), b"\x1b\x16"),
+            (Key::ControlAlt(b'a'), b"\x1b\x01"),
             (Key::Alt('M'), b"\x1bM"),
             (Key::Alt('S'), b"\x1bS"),
             (Key::Paste(b"one\ntwo".as_slice().into()), b"\x1b[200~one\ntwo\x1b[201~"),

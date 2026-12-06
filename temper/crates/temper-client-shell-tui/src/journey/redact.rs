@@ -82,8 +82,11 @@ pub fn fields_mut(line: &mut Line) -> Vec<(&mut Box<[u8]>, Framing)> {
                 | Key::End
                 | Key::PageUp
                 | Key::PageDown
+                | Key::AltPageUp
+                | Key::AltPageDown
                 | Key::Escape
                 | Key::Control(_)
+                | Key::ControlAlt(_)
                 | Key::ControlUnderscore
                 | Key::Alt(_) => Vec::new(),
             };
