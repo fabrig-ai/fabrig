@@ -1,0 +1,39 @@
+
+  ▄█▀▀   temper
+ ▄█▄█▄█  127.0.0.1:8367
+
+ Keys
+
+ Moving
+ ↑ ↓ ^p ^n  move
+ PgUp PgDn  scroll
+ Alt-v ^v   scroll
+────────────────────────────────────────
+❯ What do you want to do in Hello?  / fo
+────────────────────────────────────────
+ ● Live · Hello         ? or Esc closes
+--
+........................................
+..abbb...cccccc.........................
+.aadddd..eeeeeeeeeeeeee.................
+........................................
+.cccc...................................
+........................................
+.cccccc.................................
+............eeee........................
+............eeeeee......................
+............eeeeee......................
+ffffffffffffffffffffffffffffffffffffffff
+ggffffffffffffffffffffffffffffffffffffff
+ffffffffffffffffffffffffffffffffffffffff
+.hhhhhhfffeeeee.........eeeeeeeeeeeeeee.
+--
+a: fore #1B76FD
+b: fore #00C4FE
+c: bold
+d: fore #8E2CF8
+e: fore #9A9388
+f: fore #6A655C
+g: fore #B1B9F9
+h: fore #8FC28F
+cursor 11 2

@@ -237,14 +237,16 @@ fn held_rows(before: &str, after: &str, label: &str) {
 
 #[test]
 fn clearing_the_hint_keeps_a_full_body_in_place() {
-    let (mut host, watch) = full_kept_chat();
-    let before = text(&mut host);
-    task(&mut host, watch, w::RunStage::Idle, KEPT_AT);
-    held_rows(&before, &text(&mut host), CHECKING);
+    for key in [Key::PageDown, Key::Control(b'v')] {
+        let (mut host, watch) = full_kept_chat();
+        let before = text(&mut host);
+        task(&mut host, watch, w::RunStage::Idle, KEPT_AT);
+        held_rows(&before, &text(&mut host), CHECKING);
 
-    host.report(Report::Key(Key::PageDown));
-    let paged = text(&mut host);
-    assert_eq!(body(&paged).last_chunk(), Some(&[KEPT_CONTINUED, ""]), "{paged}");
+        host.report(Report::Key(key.clone()));
+        let paged = text(&mut host);
+        assert_eq!(body(&paged).last_chunk(), Some(&[KEPT_CONTINUED, ""]), "{key:?}:\n{paged}");
+    }
 }
 
 fn answer_without_a_drawn_line(host: &mut Host, read: ReplySlot) {

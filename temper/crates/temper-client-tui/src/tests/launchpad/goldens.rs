@@ -21,6 +21,7 @@ use temper_client_view_parts::shared::NeedMark;
 const FULL: Size = Size { columns: 80, rows: 24 };
 const WIDE: Size = Size { columns: 110, rows: 32 };
 const NARROW: Size = Size { columns: 40, rows: 12 };
+const NARROW_KEYS: Size = Size { columns: 40, rows: 14 }; // Enough body rows to show both page-key lines.
 // "Rename the billing tables" is the second of the chats numbered from 20.
 const BILLING_CHAT: u64 = 21;
 
@@ -314,6 +315,13 @@ fn the_launchpads_are_their_goldens() {
             Scheme::Dark,
             NARROW,
             include_bytes!("../golden/launchpad-keys-40x12-dark.txt").as_slice(),
+        ),
+        (
+            "launchpad-keys-40x14-dark",
+            Tab::Chats,
+            Scheme::Dark,
+            NARROW_KEYS,
+            include_bytes!("../golden/launchpad-keys-40x14-dark.txt").as_slice(),
         ),
         (
             "launchpad-none-80x24-dark",
