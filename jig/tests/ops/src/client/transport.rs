@@ -553,6 +553,7 @@ fn change_facts(change: &engine::Change, commit: u64, out: &mut Vec<Observed>) {
                 | ReadValue::Me(_)
                 | ReadValue::EndedPage(_)
                 | ReadValue::History(_)
+                | ReadValue::Timeline(_)
                 | ReadValue::Activity(_)
                 | ReadValue::Turn(_)
                 | ReadValue::Inbox(_)
@@ -589,6 +590,7 @@ fn change_facts(change: &engine::Change, commit: u64, out: &mut Vec<Observed>) {
                 | ReadValue::Question(_)
                 | ReadValue::Ended(_)
                 | ReadValue::History(_)
+                | ReadValue::Timeline(_)
                 | ReadValue::Activity(_)
                 | ReadValue::Turn(_)
                 | ReadValue::Inbox(_)
@@ -641,6 +643,7 @@ impl Scripted {
             | Read::Me
             | Read::Ended { .. }
             | Read::History { .. }
+            | Read::Timeline { .. }
             | Read::Activity { .. }
             | Read::ActivityBeside { .. }
             | Read::Turn { .. }

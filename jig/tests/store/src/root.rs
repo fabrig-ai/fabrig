@@ -390,6 +390,7 @@ pub fn live_task(number: u64) -> core::Record {
         revision: 1,
         milestone: 1,
         activity: 0,
+        timeline: None,
         due_reason: tasks::Why::Made,
         result_position: 0,
         escalation: tasks::Escalation::Unheld { revision: 0 },

@@ -268,6 +268,7 @@ pub fn ended_chat() -> Box<jig_domain_tasks::TaskRecord> {
         revisions: tasks::Revisions { hold: 0, spec: 0, person: 0 },
         milestone: 0,
         activity: 0,
+        timeline: None,
         due_reason: tasks::Why::Made,
         result_position: 0,
         escalation: tasks::Escalation::Unheld { revision: 0 },
