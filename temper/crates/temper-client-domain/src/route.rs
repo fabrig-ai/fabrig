@@ -48,6 +48,11 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
                 crate::pages::home::look(&mut Routed { root, out }, env);
             }
         }
+        Event::Config => {
+            let mut requests = Queue::uncapped();
+            crate::pages::launchpad::config(&mut root.pages, &env.limits, &mut requests);
+            route_pages(root, env, &mut requests, out);
+        }
         Event::ScreenLeft => pages(
             root,
             env,

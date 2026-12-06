@@ -121,6 +121,11 @@ impl Domain {
     pub const fn pages(&self) -> &crate::pages::Pages {
         &self.pages
     }
+    /// Take the answer the terminal will show on its quiet line.
+    #[must_use]
+    pub fn take_dial_toast(&mut self) -> Option<crate::pages::needs::Toasted> {
+        self.pages.take_dial_toast()
+    }
     #[must_use]
     pub const fn client(&self) -> &jig_client::Client {
         &self.client

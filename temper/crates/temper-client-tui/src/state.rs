@@ -226,6 +226,8 @@ pub enum Notice {
     TourUnavailable,
     TourRefused,
     Theme { choice: ThemeChoice, terminal: Option<Scheme> },
+    DialSaved { project: Box<[u8]>, position: temper_client_domain::pages::how::ReachDial },
+    DialUnchanged,
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Told {

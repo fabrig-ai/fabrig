@@ -6,7 +6,15 @@ use skein_ui::phrases::{
     Form, Hole, HoleKind, HoleShape, Invalid, Language, Phrase, PhraseId, PhraseLimits, PhraseShape, Phrasebook,
     PluralClass, PluralRule, Segment, SpanUnit, WallFormat,
 };
-use temper_client_domain::Limits;
+use temper_client_domain::{Limits, pages::how::ReachDial};
+
+pub(crate) const fn dial_position(position: &ReachDial) -> Word {
+    match position {
+        ReachDial::HandsOn => Word::DialHandsOn,
+        ReachDial::AsSet => Word::DialAsSet,
+        ReachDial::HandsOff => Word::DialHandsOff,
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Word {
@@ -23,6 +31,13 @@ pub enum Word {
     ConfigThemeLight,
     ConfigThemeDark,
     ConfigThemeHint,
+    ConfigDial,
+    DialHandsOn,
+    DialAsSet,
+    DialHandsOff,
+    ConfigDialHint,
+    DialSaved,
+    DialUnchanged,
     TabSwitches,
     MoreAbove,
     MoreBelow,
@@ -386,7 +401,7 @@ pub enum Word {
     WaitingOnUnnamedCommand,
     WaitingOnCommands,
 }
-pub(crate) const ALL: [Word; 375] = [
+pub(crate) const ALL: [Word; 382] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::BriefTab,
@@ -400,6 +415,13 @@ pub(crate) const ALL: [Word; 375] = [
     Word::ConfigThemeLight,
     Word::ConfigThemeDark,
     Word::ConfigThemeHint,
+    Word::ConfigDial,
+    Word::DialHandsOn,
+    Word::DialAsSet,
+    Word::DialHandsOff,
+    Word::ConfigDialHint,
+    Word::DialSaved,
+    Word::DialUnchanged,
     Word::TabSwitches,
     Word::MoreAbove,
     Word::MoreBelow,
@@ -878,6 +900,13 @@ impl Word {
             Self::ConfigThemeLight => 479,
             Self::ConfigThemeDark => 480,
             Self::ConfigThemeHint => 481,
+            Self::ConfigDial => 520,
+            Self::DialHandsOn => 521,
+            Self::DialAsSet => 522,
+            Self::DialHandsOff => 523,
+            Self::ConfigDialHint => 524,
+            Self::DialSaved => 525,
+            Self::DialUnchanged => 526,
             Self::TabSwitches => 416,
             Self::MoreAbove => 417,
             Self::MoreBelow => 418,
@@ -1304,6 +1333,13 @@ impl Word {
             Self::ConfigThemeLight => (&[b"light"], &[]),
             Self::ConfigThemeDark => (&[b"dark"], &[]),
             Self::ConfigThemeHint => (&[b"light or dark, or as your terminal says"], &[]),
+            Self::ConfigDial => (&[b"Your dial"], &[]),
+            Self::DialHandsOn => (&[b"hands-on"], &[]),
+            Self::DialAsSet => (&[b"as set"], &[]),
+            Self::DialHandsOff => (&[b"hands-off"], &[]),
+            Self::ConfigDialHint => (&[b"how much agents ask you on ", b""], &[Slot::Label]),
+            Self::DialSaved => (&[b"Your dial on ", b" is ", b"."], &[Slot::Label, Slot::Label]),
+            Self::DialUnchanged => (&[b"Your dial didn't change. Try again."], &[]),
             Self::TabSwitches => (&[b"Tab switches"], &[]),
             Self::MoreAbove => (&[b"\xe2\x86\x91 ", b" more"], &[Slot::Number]),
             Self::MoreBelow => (&[b"\xe2\x86\x93 ", b" more"], &[Slot::Number]),
@@ -1824,6 +1860,11 @@ impl Words {
             crate::Notice::TourPending => self.say(Word::TourPending, &[]),
             crate::Notice::TourUnavailable => self.say(Word::TourUnavailable, &[]),
             crate::Notice::TourRefused => self.say(Word::TourRefused, &[]),
+            crate::Notice::DialSaved { project, position } => self.say(
+                Word::DialSaved,
+                &[Hole::Name(project.clone()), Hole::Name(self.say(dial_position(position), &[]))],
+            ),
+            crate::Notice::DialUnchanged => self.say(Word::DialUnchanged, &[]),
             crate::Notice::Theme { choice, terminal } => {
                 let word = match choice {
                     crate::theme::ThemeChoice::Auto => match terminal {

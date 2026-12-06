@@ -49,6 +49,8 @@ pub enum Event {
     Brief {
         shown: bool,
     },
+    /// The launchpad's Config tab is shown (client/tui/pages/config.md, 3).
+    Config,
     /// Offer the terminal once, keeping its watch for the client's lifetime.
     Lends {
         terminal: u64,

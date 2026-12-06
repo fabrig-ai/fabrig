@@ -5,21 +5,23 @@ mod tour;
 use crate::limits::{self, Limits};
 use jig_client::{Link, Message, With, contract::LoginExit};
 use skein_lib::{Duration, Env, List, Queue, Secret, Set, Time, Token, Wall};
-use skein_ui::Patch;
+use skein_ui::{Patch, phrases::Hole};
 use skein_ui_screen::{Anchor, Cell, Focus, Frame, Rgb, Size, Theme};
 use skein_ui_screen_terminal::{Command, Key, alias, command};
 use temper_client_domain::{
     self as root, Address, Event, Place,
     address::Filter,
     pages::{
-        Act, chat_name, needs,
+        Act, chat_name,
+        how::{self, ReachDial},
+        needs,
         terminal::{self, Command as TuiCommand, Font, Look},
     },
 };
 use temper_client_shell_terminal::route::{self, Down, Duty};
 use temper_client_tui::theme::{THEME_KEY, ThemeChoice};
 use temper_client_tui::{self as tui, BoxKey, Local, Note, Refusal, Told};
-use temper_client_view::shared;
+use temper_client_view::{shared, words::Word as SharedWord};
 
 pub const LOCAL_READS: u8 = 3;
 pub const LOCAL_AGAIN: Duration = Duration::from_secs(1);
@@ -171,6 +173,7 @@ pub struct Host {
     #[cfg(test)]
     brief_events: Vec<bool>,
     brief_project: Option<u32>,
+    config_project: Option<u32>,
     root: root::Domain,
     state: Option<tui::Tui>,
     view: tui::View,
@@ -254,6 +257,7 @@ impl Host {
             #[cfg(test)]
             brief_events: Vec::new(),
             brief_project: None,
+            config_project: None,
             root,
             state: None,
             view: tui::View::new(&limits.view, words),
@@ -515,6 +519,7 @@ impl Host {
         }
 
         self.tour_progress();
+        self.dial_notice();
         self.keep_row_rename();
         self.rename_outcome(renaming_box);
         if self.words().is_empty() {
@@ -590,23 +595,29 @@ impl Host {
         self.state.as_ref().is_some_and(|state| tui::refused(&self.root, state))
     }
 
-    // The frame, not the selected tab, decides whether Brief is visible.
+    // The frame, not the selected tab, decides when to open a tab's reads.
     fn draw_report(&mut self, duties: &mut Duties) {
         self.draw();
-        let brief = if !self.closed && !self.stopping && self.view.tab() == Some(tui::Tab::Brief) {
-            self.shown_launchpad()
-        } else {
-            None
-        };
-        if brief == self.brief_project {
+        let project = if self.closed || self.stopping { None } else { self.shown_launchpad() };
+        let tab = self.view.tab();
+        let brief = if tab == Some(tui::Tab::Brief) { project } else { None };
+        let config = if tab == Some(tui::Tab::Config) { project } else { None };
+        let open_config = config.is_some() && config != self.config_project;
+        self.config_project = config;
+        if brief == self.brief_project && !open_config {
             return;
         }
-        if self.brief_project.is_some() {
-            self.step(Event::Brief { shown: false });
+        if brief != self.brief_project {
+            if self.brief_project.is_some() {
+                self.step(Event::Brief { shown: false });
+            }
+            self.brief_project = brief;
+            if brief.is_some() {
+                self.step(Event::Brief { shown: true });
+            }
         }
-        self.brief_project = brief;
-        if brief.is_some() {
-            self.step(Event::Brief { shown: true });
+        if open_config {
+            self.step(Event::Config);
         }
         root::settle(&mut self.root, &self.env, &mut self.out);
         self.route(duties);
@@ -1011,6 +1022,7 @@ impl Host {
                     };
                     self.keep_theme(choice, duties);
                 }
+                tui::Preference::Dial => self.change_dial(),
             },
             tui::Event::Theme { choice } => {
                 self.tell(Told::ThemeList { open: false });
@@ -1627,6 +1639,38 @@ impl Host {
             return false;
         }
         true
+    }
+
+    fn change_dial(&mut self) {
+        let Some(project) = self.shown_launchpad() else { return };
+        let Some(choice) = how::dial_choice(&self.root, project) else { return };
+        if choice.sending {
+            return;
+        }
+        let position = match choice.position {
+            ReachDial::HandsOn => ReachDial::AsSet,
+            ReachDial::AsSet => ReachDial::HandsOff,
+            ReachDial::HandsOff => ReachDial::HandsOn,
+        };
+        self.act(Act::SetDial { project, position });
+    }
+
+    fn dial_notice(&mut self) {
+        let answer = self.root.take_dial_toast();
+        if let Some(needs::Toasted::DialSaved { project, position }) = answer {
+            let name = match self
+                .root
+                .pages()
+                .me(self.root.client())
+                .and_then(|me| root::address::project_name(me, project))
+            {
+                Some(name) => name.into(),
+                None => self.view.words().view().say(SharedWord::Project, &[Hole::Number(u64::from(project))]),
+            };
+            self.notice(tui::Notice::DialSaved { project: name, position });
+        } else if let Some(needs::Toasted::DialUnchanged) = answer {
+            self.notice(tui::Notice::DialUnchanged);
+        }
     }
 
     fn notice(&mut self, notice: tui::Notice) {
