@@ -230,24 +230,31 @@ pub fn specification(b: &mut Builder, value: &c::SpecificationDocument, words: &
     document(b, &value.specification.words);
     specification_facts(b, value, words);
 }
-/// A card's words follow its title only when they add more (client/pages/shared-behaviour.md, 1).
-pub fn specification_after_title(b: &mut Builder, value: &c::SpecificationDocument, words: &Words) {
-    if !crate::common::chat::only_title(&value.specification.words) {
-        document(b, &value.specification.words);
-    }
+/// A card keeps its spec under a supplied name, or when it adds to the title (client/pages/shared-behaviour.md, 1).
+pub fn specification_after_title(b: &mut Builder, value: &c::SpecificationDocument, chip: &c::Chip, words: &Words) {
+    specification_body(b, &value.specification.words, chip, false);
     specification_facts(b, value, words);
 }
-/// Card words omit a title already named in their from line; the inbox keeps whole words.
+/// Card words omit a repeated title in their from line, but not under a supplied name.
 /// temper/docs/design/client/pages/needs-you.md, 1, Its title once.
-pub fn specification_words(b: &mut Builder, value: &c::SpecificationDocument, words: &Words, title_in_from: bool) {
+pub fn specification_words(
+    b: &mut Builder,
+    value: &c::SpecificationDocument,
+    chip: &c::Chip,
+    words: &Words,
+    title_in_from: bool,
+) {
     let text = &value.specification.words;
-    if title_in_from {
-        skein_ui::markdown::read(crate::shared::after_title(text), 3, b);
-    } else if !crate::shared::only_title(text) {
-        document(b, text);
-    }
+    specification_body(b, text, chip, title_in_from);
     if text.cut {
         status(b, words, P::Cut, &[]);
+    }
+}
+fn specification_body(b: &mut Builder, text: &c::DocumentText, chip: &c::Chip, title_in_from: bool) {
+    if title_in_from {
+        skein_ui::markdown::read(crate::shared::after_title(text), 3, b);
+    } else if chip.name.is_some() || !crate::shared::only_title(text) {
+        document(b, text);
     }
 }
 pub fn specification_facts(b: &mut Builder, value: &c::SpecificationDocument, words: &Words) {

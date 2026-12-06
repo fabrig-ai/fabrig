@@ -142,14 +142,27 @@ pub fn read_parts<'a>(card: &'a Card, w: &Words, whole: bool, budgets: Budgets) 
 #[must_use]
 pub fn title_in_from(card: &Card) -> bool {
     match card.group {
-        InboxGroup::Escalations => true,
-        InboxGroup::PersonTasks => match person_in_words(card) {
-            Some(task) => match task.requester {
-                Requester::Task(_) => false,
-                Requester::Person(_) | Requester::Deployment { .. } => true,
-            },
-            None => true,
-        },
+        InboxGroup::Escalations => {
+            if let Some(ReadValue::Escalation(held)) = &card.page {
+                held.task.chip.name.is_none()
+            } else {
+                true
+            }
+        }
+        InboxGroup::PersonTasks => {
+            if let Some(ReadValue::PersonTask(task)) = &card.page
+                && task.task.name.is_some()
+            {
+                return false;
+            }
+            match person_in_words(card) {
+                Some(task) => match task.requester {
+                    Requester::Task(_) => false,
+                    Requester::Person(_) | Requester::Deployment { .. } => true,
+                },
+                None => true,
+            }
+        }
         InboxGroup::Words
         | InboxGroup::Questions
         | InboxGroup::Proposals

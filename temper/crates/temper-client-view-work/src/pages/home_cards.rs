@@ -6,6 +6,7 @@ use crate::{
     look,
     words::{Shell, Times, Word, Words},
 };
+use jig_client::contract::ReadValue;
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
@@ -69,6 +70,15 @@ fn existing(
         };
         if let Some(question) = question {
             ask::text(b, Role::Paragraph, &question, look::ASK_QUESTION);
+        }
+        if let needs::Need::Card(card) = need
+            && let Some(ReadValue::Escalation(held)) = &card.page
+            && held.task.chip.name.is_some()
+        {
+            b.open(Role::Slot);
+            b.style(look::ASK_CONTEXT);
+            crate::cards::specification_words(b, &held.task.spec, &held.task.chip, w, false);
+            b.close();
         }
         super::needs::path_line(b, root, w, *need);
         if let needs::Need::Card(card) = need

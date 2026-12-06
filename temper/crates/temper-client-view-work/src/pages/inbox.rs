@@ -630,21 +630,21 @@ fn body(b: &mut Builder, page: &ReadValue, words: &Words, budgets: jig_client::c
                     Role::Paragraph,
                     &words.say(Word::NeedsFundsUsed, &[Hole::Number(numbers.spent), Hole::Number(numbers.budget)]),
                 );
-                crate::cards::specification_words(b, &held.task.spec, words, false);
+                crate::cards::specification_words(b, &held.task.spec, &held.task.chip, words, false);
                 crate::common::hold::funds_guidance(b, words);
             } else {
                 text(b, Role::Paragraph, &crate::shared::hold_sentence(Some(&held.task), words, budgets));
-                crate::cards::specification_words(b, &held.task.spec, words, false);
+                crate::cards::specification_words(b, &held.task.spec, &held.task.chip, words, false);
             }
         }
 
         ReadValue::PersonTask(task) => {
             title(b, crate::common::chat::display_title(&task.task));
-            crate::cards::specification_after_title(b, &task.spec, words);
+            crate::cards::specification_after_title(b, &task.spec, &task.task, words);
         }
         ReadValue::Task(task) => {
             title(b, crate::common::chat::display_title(&task.chip));
-            crate::cards::specification_after_title(b, &task.spec, words);
+            crate::cards::specification_after_title(b, &task.spec, &task.chip, words);
         }
         ReadValue::Ended(_)
         | ReadValue::Result(_)
