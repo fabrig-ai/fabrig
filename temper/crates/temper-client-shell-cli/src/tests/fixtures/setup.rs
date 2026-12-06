@@ -49,6 +49,7 @@ impl Frame {
             | f::Request::FileFinding(_)
             | f::Request::HandFinding(_)
             | f::Request::TriageFinding(_)
+            | f::Request::AnswerFinding(_)
             | f::Request::Reserved24
             | f::Request::WriteWays(_)
             | f::Request::Attend(_)
