@@ -6,7 +6,8 @@ use jig_client_kit::harness::{ClientId, Settings, Until, World};
 use jig_domain_authority as authority;
 use jig_domain_people as people;
 use skein_fake_person::{Find, Step, Target};
-use skein_lib::{Duration, ReplyTo, Token};
+use skein_forge::api;
+use skein_lib::{Duration, Queue, ReplyTo, Time, Token};
 use skein_ui::{Role, State};
 use skein_world::domain::Verdict;
 use temper_client_domain::{
@@ -35,18 +36,20 @@ fn make_client(
     limits: &temper_client_domain::Limits,
     shell: temper_client_view::words::Shell,
 ) -> (temper_client_world::app::Root, temper_client_world::app::View) {
+    (
+        temper_client_world::app::Root::Person(Box::new(temper_client_domain::unlinked(limits, seed))),
+        temper_client_world::app::View::Person(Box::new(make_view(limits, shell))),
+    )
+}
+
+fn make_view(
+    limits: &temper_client_domain::Limits,
+    shell: temper_client_view::words::Shell,
+) -> temper_client_view::View {
     let mut words = fixtures::phrasebooks(limits);
     words.shell = shell;
     let bounds = fixtures::view_bounds(limits, &words);
-    (
-        temper_client_world::app::Root::Person(Box::new(temper_client_domain::unlinked(limits, seed))),
-        temper_client_world::app::View::Person(Box::new(temper_client_view::View::new(
-            &bounds,
-            limits,
-            words,
-            fixtures::FORGE,
-        ))),
-    )
+    temper_client_view::View::new(&bounds, limits, words, fixtures::FORGE)
 }
 const FIRST: u32 = 1;
 const SECOND: u32 = 2;
@@ -373,7 +376,6 @@ fn accepted_change_names_its_task_and_only_the_accepting_party_sees_its_chat() {
     let (change, chat) = fixtures::handed_change(&mut front, BRANCH, CHANGE);
     let row = front.engine.task(change).expect("accepted change is live");
     let title = row.spec.words.split(|byte| *byte == b'\n').next().expect("task title").to_vec();
-    assert_ne!(title, CHANGE, "the task and pull have different titles");
     let address = Address::Home { project: FIRST };
     let mut world =
         World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
@@ -395,6 +397,18 @@ fn accepted_change_names_its_task_and_only_the_accepting_party_sees_its_chat() {
     assert_accepted_root(&mut world, reader, change, chat, &title, &title, None);
     assert_eq!(world.front().task_read_ends.pop_front(), Some(c::ReadNone::Busy));
     assert_eq!(world.front().note_reads, 0);
+
+    let front = world.front();
+    let row = front.engine.store.change(change).expect("accepted change's forge row");
+    let number = row.pull.expect("accepted change opened a pull request");
+    let stand = front.engine.forge.as_mut().expect("copy's forge");
+    let api::Answer::Item { item: pull, .. } =
+        stand.read(row.repository, api::Read::Item { number, after: 0, since: Time::ZERO })
+    else {
+        panic!("accepted change's pull request");
+    };
+    assert_eq!(pull.kind, api::Kind::Pull);
+    assert_eq!((title.as_slice(), pull.title.as_ref()), (CHANGE, CHANGE), "both titles come from the offer");
 }
 
 fn assert_accepted_root(
@@ -451,7 +465,6 @@ fn first_project(world: &mut ClientWorld, person: ClientId) {
             gone(filter(b"Changes")),
             gone(filter(b"Chats")),
             see(Find::named(Role::Link, FIRST_GOAL)),
-            gone(Find::named(Role::Link, CHANGE)),
             gone(Find::text(FIRST_CHAT)),
             gone(Find::text(b"draft-for-project-1")),
             gone(Find::text(SECOND_GOAL)),
@@ -467,6 +480,25 @@ fn first_project(world: &mut ClientWorld, person: ClientId) {
         .expect("the accepted change is a root, not its chat");
     let title = temper_client_view::shared::row_title(change.chip.title.bytes());
     run(world, person, vec![see(Find::named(Role::Link, &title))]);
+
+    // Decode the link without opening the task or releasing Dashboard's watches.
+    let mut view = make_view(&client_limits(), temper_client_view::words::Shell::Terminal);
+    temper_client_view::build(&mut view, world.root(person).person(), fixtures::NOW, &mut Queue::uncapped());
+    let link = view
+        .tree()
+        .nodes()
+        .iter()
+        .find(|node| {
+            node.role == Role::Link
+                && node.name.as_deref() == Some(title.as_ref())
+                && node.styles.as_slice().contains(&temper_client_view::look::FLIGHT_LINK)
+        })
+        .expect("Work link named for the change's root row");
+    let event = temper_client_view::event(&view, link.id, skein_ui::Act::Press);
+    let Some(Event::Act { action: Action::Pages(Act::Go { address }) }) = event else {
+        panic!("Work root link must navigate, got {event:?}");
+    };
+    assert_eq!(address, Address::Task { task: change.chip.task });
 }
 
 #[test]
