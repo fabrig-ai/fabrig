@@ -6,7 +6,7 @@ use temper_client_domain::pages::composer;
 const MARK: &[u8] = b"[Pasted text #";
 const INLINE: u64 = 800;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Paste {
     number: u64,
     marker: Box<[u8]>,
@@ -21,7 +21,7 @@ pub struct Edit {
     pub paste: Option<Paste>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Pastes(List<Paste>);
 
 impl Pastes {
@@ -32,6 +32,16 @@ impl Pastes {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+
+    /// Boxed bytes copied when the host keeps an undo snapshot.
+    #[must_use]
+    pub fn byte_size(&self) -> usize {
+        let mut size = 0_usize;
+        for paste in &self.0 {
+            size = size.saturating_add(paste.marker.len()).saturating_add(paste.text.len());
+        }
+        size
     }
 
     pub fn retain(&mut self, words: &[u8]) {

@@ -155,6 +155,7 @@ fn key_name(key: &Key) -> String {
         Key::Right => "right".into(),
         Key::ControlLeft => "control-left".into(),
         Key::ControlRight => "control-right".into(),
+        Key::ControlUnderscore => "control-underscore".into(),
         Key::AltLeft => "alt-left".into(),
         Key::AltRight => "alt-right".into(),
         Key::Home => "home".into(),

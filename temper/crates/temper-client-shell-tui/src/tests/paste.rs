@@ -120,6 +120,42 @@ fn backspace_takes_a_placeholder_whole_and_elsewhere_one_character() {
 }
 
 #[test]
+fn undo_restores_the_paste_payload_but_not_a_sent_draft() {
+    let mut host = chat();
+    paste(&mut host, TWO);
+    empty(&press(&mut host, Key::Backspace));
+    assert_eq!(host.words(), b"");
+    empty(&press(&mut host, Key::ControlUnderscore));
+    assert_eq!(host.words(), MARK_TWO);
+    assert_eq!(usize::try_from(host.focus.caret).unwrap(), MARK_TWO.len());
+
+    empty(&press(&mut host, Key::ControlUnderscore));
+    assert_eq!(host.words(), b"", "inserting a whole paste was one edit");
+    paste(&mut host, THREE);
+    empty(&press(&mut host, Key::Char('!')));
+    sent(&mut host, b"L1\nL2\nL3!");
+    assert_eq!(host.words(), b"");
+    host.frame();
+    assert_eq!(host.event_of(&Key::ControlUnderscore), None);
+    empty(&press(&mut host, Key::ControlUnderscore));
+    assert_eq!(host.words(), b"");
+}
+
+#[test]
+fn undo_restores_a_deleted_paste_after_its_number_was_reused() {
+    let mut host = chat();
+    paste(&mut host, TWO);
+    empty(&press(&mut host, Key::Backspace));
+    paste(&mut host, b"other\nwords");
+    assert_eq!(host.words(), MARK_TWO);
+
+    empty(&press(&mut host, Key::ControlUnderscore));
+    assert_eq!(host.words(), b"");
+    empty(&press(&mut host, Key::ControlUnderscore));
+    sent(&mut host, TWO);
+}
+
+#[test]
 fn a_paste_past_the_message_bound_changes_neither_words_nor_caret() {
     let mut host = chat();
     type_text(&mut host, "x");
@@ -155,7 +191,8 @@ fn enter_past_the_message_bound_keeps_the_placeholder() {
     empty(&press(&mut host, Key::Enter));
     assert_eq!(host.words(), shown);
     assert!(text(&mut host).contains("Not sent: that's 1 character over what one message holds."));
-    empty(&press(&mut host, Key::Backspace));
+    empty(&press(&mut host, Key::ControlUnderscore));
+    assert_eq!(host.words(), b"[Pasted text #1 +1 line]", "a refused send does not drop undo");
     sent(&mut host, &max);
 }
 
@@ -176,6 +213,8 @@ fn leaving_a_chat_keeps_the_pastes_with_its_words() {
         delivery(&mut host, watched, &w::DeliveryValue::Task(Box::new(close::task(b"Pasting into a chat", false))));
     admit(&mut host, duties);
     assert_eq!(host.words(), MARK_TWO);
+    empty(&press(&mut host, Key::ControlUnderscore));
+    assert_eq!(host.words(), MARK_TWO, "returning keeps the draft, not its undo history");
     sent(&mut host, TWO);
 }
 

@@ -272,6 +272,7 @@ fn shell_editing_key_words_write_and_read() {
         (Key::AltBackspace, b"key alt-backspace none\n".as_slice()),
         (Key::ControlLeft, b"key control-left none\n"),
         (Key::ControlRight, b"key control-right none\n"),
+        (Key::ControlUnderscore, b"key control-underscore none\n"),
         (Key::AltLeft, b"key alt-left none\n"),
         (Key::AltRight, b"key alt-right none\n"),
     ] {

@@ -51,6 +51,7 @@ fn decoding_table_holds_whole_and_at_every_split() {
         (b"\x01", Key::Control(b'a')),
         (b"\x03", Key::Control(b'c')),
         (b"\x1a", Key::Control(b'z')),
+        (b"\x1f", Key::ControlUnderscore),
         (b"\x1bx", Key::Alt('x')),
         (b"\x1b7", Key::Alt('7')),
         (b"\x1b]", Key::Alt(']')),
