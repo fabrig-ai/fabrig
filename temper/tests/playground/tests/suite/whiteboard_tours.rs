@@ -230,6 +230,26 @@ pub fn milestone(page: &mut Page<()>) {
     timed(page, &COMMENTS, |page, milestone| comments(page, milestone, deadline));
 }
 
+fn open_dashboard(page: &mut Page<()>) {
+    let dashboard = Find::exactly_named(Role::Button, b"Dashboard");
+    let button = page
+        .until(page.now().saturating_add(BOUND), |page| {
+            // Home draws its status headline only after the first status delivery.
+            // Before that delivery the mode switch cannot select Dashboard.
+            let tree = page.tree();
+            if !tree.nodes().iter().any(|row| row.role == (Role::Heading { level: 1 })) {
+                return Ok(None);
+            }
+            let mut face = TreeFace::new(tree);
+            match face.find(&dashboard) {
+                Found::Node(node) if face.allows(node, &Act::Press) => Ok(Some(node)),
+                _ => Ok(None),
+            }
+        })
+        .expect("Home's first status and its Dashboard switch");
+    page.act(button, Act::Press).expect("choose Dashboard");
+}
+
 fn expand_milestone(page: &mut Page<()>, milestone: u64) {
     let toggle = page
         .until(page.now().saturating_add(BOUND), |page| {
@@ -257,7 +277,7 @@ fn comments(page: &mut Page<()>, milestone: u64, deadline: Time) {
     let repository = domain.project_home(PROJECT).expect("project home").provider;
     press(page, b"Got it");
     go(page, HOME);
-    press(page, b"Dashboard");
+    open_dashboard(page);
     expand_milestone(page, milestone);
     page.until(page.now().saturating_add(BOUND), |page| {
         let domain = engine(page.world());
