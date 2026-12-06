@@ -5,4 +5,6 @@
 
 
 
-No gap.
+- **Not yet:** 1: *Renaming*: the box opens on the chat's name with
+  its caret before its first character, not at its end.
+  [in flight: change 36870]
