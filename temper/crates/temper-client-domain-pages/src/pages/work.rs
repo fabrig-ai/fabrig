@@ -1,6 +1,7 @@
 //! Work places each item by its own facts (temper/docs/design/client/pages/work.md, 1).
 
 pub(super) mod expand;
+pub mod piece;
 pub mod recent;
 pub(super) mod roots;
 mod state;

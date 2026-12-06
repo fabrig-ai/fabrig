@@ -429,7 +429,7 @@ fn editable(panel: &w::WaysPanel) -> bool {
     panel.may_change && panel.written_default.is_some()
 }
 
-fn panel(record: &Family, limits: Limits) -> Option<w::WaysPanel> {
+pub(super) fn panel(record: &Family, limits: Limits) -> Option<w::WaysPanel> {
     if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
         return None;
     }

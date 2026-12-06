@@ -1,0 +1,551 @@
+//! A piece at Work, without the Details reads (temper/docs/design/client/pages/piece.md, 1–3).
+mod actions;
+mod needs;
+mod parts;
+
+pub use actions::{Control, Offers};
+pub use needs::Need;
+pub use parts::{End, Ending, Part, Progress};
+
+use crate::pages::{self, Request, decided, project_ways, report, task};
+use crate::{Address, Limits};
+use alloc::boxed::Box;
+use jig_client::{Client, Family, Handle, Latest, Readable, Readout, Told, Watchable, Why, contract as c};
+use skein_lib::{List, Queue, Wall, bytes::copy_of};
+use temper_client_protocol_wire::v1 as w;
+
+#[derive(Debug)]
+pub struct TrailLink {
+    pub task: u64,
+    pub title: Box<[u8]>,
+}
+impl TrailLink {
+    #[must_use]
+    pub const fn address(&self) -> Address {
+        Address::Work { task: self.task }
+    }
+}
+
+/// Live facts use the same state policy as Home, without treating every success as a landing.
+#[derive(Debug, PartialEq, Eq)]
+pub enum State {
+    Live(pages::goals::State),
+    Ended(Ending),
+}
+
+#[derive(Debug)]
+pub struct Piece {
+    number: u64,
+    watch: Handle,
+    retained: Option<Handle>,
+    document: Option<Box<c::Task>>,
+    document_read: task::DocumentRead,
+    retained_at: Option<Wall>,
+    trail: List<TrailLink>,
+    ancestor_way: Option<Box<[u8]>>,
+    ancestor: Option<(u64, Handle)>,
+    related: Option<Related>,
+    actions: actions::Actions,
+}
+
+#[derive(Debug)]
+struct Related {
+    tree: Handle,
+    inbox: Handle,
+    report: Handle,
+    reporting: Flight,
+    headline: Option<Box<[u8]>>,
+    ways: Option<Handle>,
+    offered: List<w::WayRow>,
+    parts: parts::Parts,
+    needs: needs::Needs,
+}
+
+impl Piece {
+    pub(in crate::pages) fn open(number: u64, next: &mut u64, out: &mut Queue<Request>) -> Self {
+        let watch = watch(Watchable::Jig(c::Subject::Task { task: number }), next, out);
+        Self {
+            number,
+            watch,
+            retained: None,
+            document: None,
+            document_read: task::DocumentRead::Reading,
+            retained_at: None,
+            trail: List::uncapped(),
+            ancestor_way: None,
+            ancestor: None,
+            related: None,
+            actions: actions::Actions::new(),
+        }
+    }
+
+    #[must_use]
+    pub const fn number(&self) -> u64 {
+        self.number
+    }
+    #[must_use]
+    pub fn document(&self) -> Option<&c::Task> {
+        self.document.as_deref()
+    }
+    #[must_use]
+    pub const fn document_read(&self) -> task::DocumentRead {
+        self.document_read
+    }
+    #[must_use]
+    pub const fn details_address(&self) -> Address {
+        Address::Task { task: self.number }
+    }
+    #[must_use]
+    pub fn trail(&self) -> &[TrailLink] {
+        self.trail.as_slice()
+    }
+    #[must_use]
+    pub fn parts(&self) -> &[Part] {
+        match &self.related {
+            Some(related) => related.parts(),
+            None => &[],
+        }
+    }
+    #[must_use]
+    pub fn needs(&self) -> &[Need] {
+        match &self.related {
+            Some(related) => related.needs(),
+            None => &[],
+        }
+    }
+    #[must_use]
+    pub fn ways(&self) -> &[w::WayRow] {
+        match &self.related {
+            Some(related) => related.ways(),
+            None => &[],
+        }
+    }
+    #[must_use]
+    #[expect(clippy::manual_find, reason = "the step subset uses a loop for the retained name lookup")]
+    pub fn way(&self) -> Option<&w::WayRow> {
+        let task = self.document()?;
+        let name = if task.work == self.number { &task.recipes.as_ref()?.name } else { self.ancestor_way.as_ref()? };
+        for row in self.ways() {
+            if row.name == *name {
+                return Some(row);
+            }
+        }
+        None
+    }
+    #[must_use]
+    pub fn headline(&self) -> Option<&[u8]> {
+        self.related.as_ref()?.headline.as_deref()
+    }
+    #[must_use]
+    pub fn reds_owed(&self) -> Option<u32> {
+        self.related.as_ref()?.parts.reds(self.number)
+    }
+    #[must_use]
+    pub fn progress(&self) -> Progress {
+        parts::progress(self.parts())
+    }
+    #[must_use]
+    pub fn state(&self) -> Option<State> {
+        let task = self.document()?;
+        if let Some(end) = self.end() {
+            return Some(State::Ended(end.state));
+        }
+        Some(State::Live(pages::goals::state(
+            &task.chip,
+            !self.needs().is_empty(),
+            self.headline().is_some(),
+            self.progress().total,
+        )))
+    }
+    #[must_use]
+    pub fn since(&self) -> Option<Wall> {
+        Some(self.document()?.made)
+    }
+    #[must_use]
+    pub fn end(&self) -> Option<End> {
+        parts::task_end(self.document()?, self.retained_at)
+    }
+
+    #[must_use]
+    pub fn offers(&self, me: Option<&c::Me>) -> Offers {
+        actions::offers(self.acting_document(), me)
+    }
+    #[must_use]
+    pub fn words(&self) -> &[u8] {
+        &self.actions.words
+    }
+    #[must_use]
+    pub const fn beyond(&self) -> u64 {
+        self.actions.beyond
+    }
+    #[must_use]
+    pub const fn composer_focus(&self) -> u64 {
+        self.actions.focus
+    }
+    #[must_use]
+    pub fn outcome(&self) -> Option<&jig_client::Outcome> {
+        self.actions.outcome.as_ref()
+    }
+    #[must_use]
+    pub fn sending(&self, kind: task::Sending) -> bool {
+        self.actions.sending(kind)
+    }
+
+    pub(in crate::pages) fn write(&mut self, words: Box<[u8]>, limits: &Limits) {
+        (self.actions.words, self.actions.beyond) = pages::composer::held(words, limits.client.domain.long_text);
+    }
+    pub(in crate::pages) fn send(
+        &mut self,
+        kind: task::Sending,
+        client: &Client,
+        limits: &Limits,
+        serial: &mut u64,
+        out: &mut Queue<Request>,
+    ) -> Option<jig_client::Key> {
+        if kind == task::Sending::Message {
+            self.actions.focus = self.actions.focus.checked_add(1).expect("focus count fits");
+        }
+        if self.document_read != task::DocumentRead::Ready {
+            return None;
+        }
+        let task = self.document.as_deref()?;
+        self.actions.send(task, kind, pages::accounts::current_me(client), limits, serial, out)
+    }
+
+    fn acting_document(&self) -> Option<&c::Task> {
+        if self.document_read == task::DocumentRead::Ready { self.document() } else { None }
+    }
+
+    pub(in crate::pages) fn leave(&self, out: &mut Queue<Request>) {
+        pages::unwatch(self.watch, out);
+        if let Some(handle) = self.retained {
+            pages::unwatch(handle, out);
+        }
+        if let Some((_, handle)) = self.ancestor {
+            pages::unwatch(handle, out);
+        }
+        if let Some(related) = &self.related {
+            related.leave(out);
+        }
+    }
+
+    pub(in crate::pages) fn told(
+        &mut self,
+        client: &Client,
+        limits: &Limits,
+        told: &Told,
+        next: &mut u64,
+        out: &mut Queue<Request>,
+    ) -> bool {
+        match told {
+            Told::Changed { handle } if *handle == self.watch => {
+                if let Some(document) = client.document(*handle)
+                    && document.too_large.is_none()
+                    && let Some(Latest::Jig(c::Delivery::Task(task))) = document.latest
+                    && task.chip.task == self.number
+                {
+                    self.receive(task, None, limits, next, out);
+                }
+                return true;
+            }
+            Told::Ended { handle, why } if *handle == self.watch => {
+                if *why == Why::SubjectEnded || *why == Why::Unknown {
+                    if self.retained.is_none() {
+                        self.document_read = task::DocumentRead::Reading;
+                        self.retained = Some(pages::read(c::Read::Task { task: self.number }, next, out));
+                    }
+                } else {
+                    self.document_read = task::DocumentRead::Ended { why: watch_failure(*why), retry_at: None };
+                    if *why == Why::NotAllowed || *why == Why::SignedOut {
+                        self.document = None;
+                        self.trail.clear();
+                        self.ancestor_way = None;
+                        if let Some((_, handle)) = self.ancestor.take() {
+                            pages::unwatch(handle, out);
+                        }
+                        if let Some(related) = self.related.take() {
+                            related.leave(out);
+                        }
+                    }
+                }
+                return true;
+            }
+            Told::Page { handle, page } if Some(*handle) == self.retained => {
+                self.retained = None;
+                if let Some((task, at)) = decided::task_read(page, self.number) {
+                    self.receive(task, at, limits, next, out);
+                } else {
+                    self.document_read =
+                        task::DocumentRead::Ended { why: pages::activity::read_end(client, page), retry_at: None };
+                }
+                return true;
+            }
+            Told::Page { handle, page } if Some(*handle) == self.ancestor_handle() => {
+                let (number, _) = self.ancestor.take().expect("ancestor requested");
+                if let Some((task, _)) = decided::task_read(page, number)
+                    && let Some(document) = self.document()
+                    && task.project == document.project
+                    && task.work == document.work
+                {
+                    if task.work == number {
+                        self.ancestor_way = match &task.recipes {
+                            Some(recipes) => Some(recipes.name.clone()),
+                            None => None,
+                        };
+                    }
+                    let mut link = TrailLink { task: number, title: copy_of(task.chip.title.bytes()) };
+                    for held in self.trail.iter_mut() {
+                        core::mem::swap(held, &mut link);
+                    }
+                    self.trail.push(link).expect("one link per readable requester");
+                    self.read_ancestor(task, next, out);
+                }
+                return true;
+            }
+            Told::Answered { key, outcome } => return self.actions.answered(*key, outcome),
+            Told::Changed { .. }
+            | Told::Ended { .. }
+            | Told::Page { .. }
+            | Told::Text { .. }
+            | Told::Link { .. }
+            | Told::Pending { .. }
+            | Told::Kept { .. }
+            | Told::Dropped { .. } => {}
+        }
+        let Some(document) = &self.document else { return false };
+        let Some(related) = &mut self.related else { return false };
+        related.told(document, client, limits, told, next, out)
+    }
+
+    fn receive(&mut self, task: &c::Task, at: Option<Wall>, limits: &Limits, next: &mut u64, out: &mut Queue<Request>) {
+        let (activity, lineage) = if let Some(old) = &self.document {
+            (
+                old.last_activity != task.last_activity,
+                (old.project, old.work, old.requester) != (task.project, task.work, task.requester),
+            )
+        } else {
+            (true, true)
+        };
+        if lineage {
+            if let Some((_, handle)) = self.ancestor.take() {
+                pages::unwatch(handle, out);
+            }
+            self.trail.clear();
+            self.ancestor_way = None;
+            self.read_ancestor(task, next, out);
+        }
+        self.document = Some(Box::new(task.clone()));
+        self.document_read = task::DocumentRead::Ready;
+        self.retained_at = at;
+        if let Some(related) = &self.related
+            && related.parts.project() != task.project
+        {
+            self.related.take().expect("old project reads").leave(out);
+        }
+        if let Some(related) = &mut self.related {
+            if activity {
+                related.read_report(task, out);
+                related.needs.refresh(task, out);
+                related.parts.refresh(out);
+            }
+        } else {
+            self.related = Some(Related::open(task, limits, next, out));
+        }
+    }
+
+    fn ancestor_handle(&self) -> Option<Handle> {
+        let (_, handle) = self.ancestor?;
+        Some(handle)
+    }
+
+    fn read_ancestor(&mut self, task: &c::Task, next: &mut u64, out: &mut Queue<Request>) {
+        if task.work == 0 || task.chip.task == task.work {
+            return;
+        }
+        if let c::Requester::Task(number) = task.requester
+            && number != self.number
+        {
+            for link in &self.trail {
+                if link.task == number {
+                    return;
+                }
+            }
+            self.ancestor = Some((number, pages::read(c::Read::Task { task: number }, next, out)));
+        }
+    }
+}
+
+impl Related {
+    fn open(task: &c::Task, limits: &Limits, next: &mut u64, out: &mut Queue<Request>) -> Self {
+        let window = limits.client.domain.rows;
+        let tree = watch(Watchable::Jig(c::Subject::Tree { task: task.chip.task, window }), next, out);
+        let inbox = watch(
+            Watchable::Jig(c::Subject::Inbox { project: Some(task.project), window, parts: List::with_capacity(0) }),
+            next,
+            out,
+        );
+        let report = pages::handle(next);
+        let ways = if let Some(subject) = project_ways::watch(task.project, &limits.forge) {
+            Some(watch(subject, next, out))
+        } else {
+            None
+        };
+        let mut related = Self {
+            tree,
+            inbox,
+            report,
+            ways,
+            offered: List::with_capacity(0),
+            reporting: Flight::Idle,
+            headline: None,
+            parts: parts::Parts::open(task, limits, next, out),
+            needs: needs::Needs::open(task, next, out),
+        };
+        related.read_report(task, out);
+        related
+    }
+    fn parts(&self) -> &[Part] {
+        self.parts.rows.as_slice()
+    }
+    fn needs(&self) -> &[Need] {
+        self.needs.rows.as_slice()
+    }
+    fn ways(&self) -> &[w::WayRow] {
+        self.offered.as_slice()
+    }
+    fn read_report(&mut self, task: &c::Task, out: &mut Queue<Request>) {
+        if self.reporting.begin() {
+            read(self.report, report::read(task.project, task.chip.task), out);
+        }
+    }
+    fn told(
+        &mut self,
+        task: &c::Task,
+        client: &Client,
+        limits: &Limits,
+        told: &Told,
+        next: &mut u64,
+        out: &mut Queue<Request>,
+    ) -> bool {
+        let handled = match told {
+            Told::Changed { handle } if *handle == self.tree || *handle == self.inbox => {
+                self.needs.refresh(task, out);
+                if *handle == self.tree {
+                    self.parts.refresh(out);
+                }
+                true
+            }
+            Told::Changed { handle } if Some(*handle) == self.ways => {
+                if let Some(record) = family(client, *handle)
+                    && let Some(panel) = project_ways::panel(record, limits.forge)
+                    && panel.project == task.project
+                {
+                    self.offered = panel.offered;
+                }
+                true
+            }
+            Told::Page { handle, page } if *handle == self.report && self.reporting.active() => {
+                if let Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(notes))) = page {
+                    self.headline = match report::newest(&notes.rows) {
+                        Some(note) => Some(copy_of(report::headline(note))),
+                        None => None,
+                    };
+                }
+                if self.reporting.finish() {
+                    self.read_report(task, out);
+                }
+                true
+            }
+            Told::Changed { .. }
+            | Told::Ended { .. }
+            | Told::Page { .. }
+            | Told::Text { .. }
+            | Told::Answered { .. }
+            | Told::Link { .. }
+            | Told::Pending { .. }
+            | Told::Kept { .. }
+            | Told::Dropped { .. } => {
+                self.needs.told(task, told, next, out) || self.parts.told(client, limits, told, next, out)
+            }
+        };
+        if handled {
+            self.decorate(task, client);
+        }
+        handled
+    }
+    fn decorate(&mut self, task: &c::Task, client: &Client) {
+        let tree = match client.document(self.tree) {
+            Some(document) => match document.latest {
+                Some(Latest::Jig(c::Delivery::Tree(tree))) if document.too_large.is_none() => tree.rows.as_slice(),
+                Some(Latest::Jig(_) | Latest::Family(_)) | None => &[],
+            },
+            None => &[],
+        };
+        for part in self.parts.rows.iter_mut() {
+            part.waiting_on_you = part.waiting(pages::accounts::current_me(client), self.needs.rows.as_slice(), tree);
+        }
+        self.needs.titles(task.chip.task, tree, self.parts.rows.as_slice());
+    }
+    fn leave(&self, out: &mut Queue<Request>) {
+        for handle in [Some(self.tree), Some(self.inbox), Some(self.report), self.ways].into_iter().flatten() {
+            pages::unwatch(handle, out);
+        }
+        self.parts.leave(out);
+        self.needs.leave(out);
+    }
+}
+
+/// Coalesce marks while a read (possibly several pages) has the channel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Flight {
+    Idle,
+    Reading,
+    Again,
+}
+impl Flight {
+    fn begin(&mut self) -> bool {
+        if *self == Self::Idle {
+            *self = Self::Reading;
+            true
+        } else {
+            *self = Self::Again;
+            false
+        }
+    }
+    const fn active(self) -> bool {
+        match self {
+            Self::Idle => false,
+            Self::Reading | Self::Again => true,
+        }
+    }
+    fn finish(&mut self) -> bool {
+        core::mem::replace(self, Self::Idle) == Self::Again
+    }
+}
+
+fn watch(subject: Watchable, next: &mut u64, out: &mut Queue<Request>) -> Handle {
+    let handle = pages::handle(next);
+    out.push(Request::Client(jig_client::Event::Watch { handle, subject }));
+    handle
+}
+fn read(handle: Handle, read: c::Read, out: &mut Queue<Request>) {
+    out.push(Request::Client(jig_client::Event::Read { handle, read: Readable::Jig(read) }));
+}
+fn family(client: &Client, handle: Handle) -> Option<&Family> {
+    let document = client.document(handle)?;
+    if document.too_large.is_none()
+        && let Some(Latest::Family(record)) = document.latest
+    {
+        return Some(record);
+    }
+    None
+}
+fn watch_failure(why: Why) -> task::ReadEnd {
+    match why {
+        Why::NotServed => task::ReadEnd::NotServed,
+        Why::Unknown | Why::SubjectEnded => task::ReadEnd::Unknown,
+        Why::NotAllowed => task::ReadEnd::NotAllowed,
+        Why::SignedOut => task::ReadEnd::SignedOut,
+        Why::Limit => task::ReadEnd::Limit,
+    }
+}

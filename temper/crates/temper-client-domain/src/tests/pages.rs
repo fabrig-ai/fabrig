@@ -25,6 +25,7 @@ mod members;
 mod milestones;
 mod parts;
 mod paste;
+mod piece;
 mod project_pages;
 mod rail;
 mod ready_adoption;

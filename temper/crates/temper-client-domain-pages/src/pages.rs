@@ -143,6 +143,7 @@ pub struct Pages {
     chat: Option<chat::Chat>,
     chat_name: Option<Box<chat_name::ChatName>>,
     task: Option<task::Task>,
+    piece: Option<Box<work::piece::Piece>>,
     accounts: accounts::Accounts,
     builders: builders::Builders,
     members: Option<members::Members>,
@@ -532,6 +533,7 @@ impl Pages {
             chat: None,
             chat_name: None,
             task: None,
+            piece: None,
             accounts: accounts::Accounts::default(),
             builders: builders::Builders::default(),
             members: None,
@@ -774,6 +776,10 @@ impl Pages {
     }
     pub fn task_mut(&mut self) -> Option<&mut task::Task> {
         self.task.as_mut()
+    }
+    #[must_use]
+    pub fn piece(&self) -> Option<&work::piece::Piece> {
+        self.piece.as_deref()
     }
     #[must_use]
     pub fn cards(&self) -> Option<&List<inbox::Card>> {
@@ -1383,6 +1389,12 @@ fn step_inner(
                 chat.act(env, client, act, &mut pages.serial, out);
             } else if let Some(task) = &mut pages.task {
                 task.act(env, client, act, &mut pages.serial, out);
+            } else if let Some(piece) = &mut pages.piece {
+                if let Act::MessageWords { words } = act {
+                    piece.write(words, &env.limits);
+                } else if act == Act::Send {
+                    piece.send(task::Sending::Message, client, &env.limits, &mut pages.serial, out);
+                }
             }
         }
         Event::Act {
@@ -1431,6 +1443,11 @@ fn step_inner(
                 }
             }
             if pages.confirm.is_none()
+                && let Some(piece) = &mut pages.piece
+            {
+                let kind = if act == Act::Pause { task::Sending::Stop } else { task::Sending::Resume };
+                piece.send(kind, client, &env.limits, &mut pages.serial, out);
+            } else if pages.confirm.is_none()
                 && let Some(page) = &mut pages.task
                 && (page.shape == task::Shape::Tracked
                     || page.shape == task::Shape::Agent
@@ -1743,6 +1760,7 @@ fn step_inner(
     if let Some(task) = &pages.task {
         pages.next = pages.next.max(task.next);
     }
+    configure_piece(pages, client, out);
     // The rail's document read shares the page handles with growing card reads.
     if let Some(inbox) = &pages.inbox {
         pages.next = pages.next.max(inbox.next);
@@ -2096,6 +2114,11 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         } else {
             open.failed = Some(outcome.clone());
         }
+    }
+    if let Some(piece) = &mut pages.piece
+        && piece.told(client, &env.limits, &told, &mut pages.next, out)
+    {
+        return true;
     }
     if let Some(chats) = &mut pages.chats
         && chats.copy_told(&told, &pages.address, &env.limits, out)
@@ -2879,6 +2902,9 @@ fn went(
         pages.address = address;
         return;
     }
+    if !returned && pages.address == address && pages.piece.is_some() {
+        return;
+    }
     if (!pages.accounts_open
         && !pages.builders_open
         && !pages.roles_open
@@ -2893,6 +2919,7 @@ fn went(
         && pages.goals.is_none()
         && pages.chat.is_none()
         && pages.task.is_none()
+        && pages.piece.is_none()
         && pages.welcome.is_none())
         || changing
     {
@@ -3460,6 +3487,21 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         return;
     }
     if let Act::Confirm = act
+        && let Some(piece) = &mut pages.piece
+        && let Some(open) = &mut pages.confirm
+        && open.object == jig_client::contract::ObjectKey::Task(piece.number())
+        && open.act == jig_client::contract::ActKind::Cancel
+    {
+        if open.sent.is_none() {
+            open.failed = None;
+            open.sent = piece.send(task::Sending::Cancel, client, &env.limits, &mut pages.serial, out);
+            if open.sent.is_none() {
+                pages.confirm = None;
+            }
+        }
+        return;
+    }
+    if let Act::Confirm = act
         && let Some(page) = &mut pages.task
         && let Some(open) = &pages.confirm
         && open.object == jig_client::contract::ObjectKey::Task(page.number)
@@ -3644,12 +3686,21 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
 }
 
 fn task_confirmation(pages: &mut Pages, client: &Client, act: jig_client::contract::ActKind) {
-    if let Some(page) = &pages.task
-        && let Some(task) = page.document(client)
+    let task = if let Some(piece) = &pages.piece {
+        if !piece.offers(accounts::current_me(client)).close {
+            return;
+        }
+        piece.document()
+    } else if let Some(page) = &pages.task {
+        page.document(client)
+    } else {
+        None
+    };
+    if let Some(task) = task
         && chat::allowed(task, act)
     {
         pages.confirm = Some(crate::acts::Confirm {
-            object: jig_client::contract::ObjectKey::Task(page.number),
+            object: jig_client::contract::ObjectKey::Task(task.chip.task),
             revision: None,
             act,
             again: None,
@@ -3797,6 +3848,7 @@ fn me_changed(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
             }));
         }
         if pages.party.is_some() && pages.party != Some(me.party.number) {
+            leave_piece(pages, out);
             work::expand::leave(pages, out);
             leave_work_roots(pages, out);
             leave_work_ways(pages, out);
@@ -3864,6 +3916,7 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
     match link {
         Link::SignedOut | Link::OutOfDate => {
             pages.chat_sheet = None;
+            leave_piece(pages, out);
             work::expand::leave(pages, out);
             leave_work_roots(pages, out);
             leave_work_ways(pages, out);
@@ -4025,7 +4078,30 @@ fn returned(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
     out.push(Request::Replace { address: pages.address.clone() });
 }
 
+fn configure_piece(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
+    let Address::Work { task } = pages.address else { return };
+    if client.link().state == Link::SignedOut || client.link().state == Link::OutOfDate {
+        return;
+    }
+    if pages.piece.is_none() {
+        pages.piece = Some(Box::new(work::piece::Piece::open(task, &mut pages.next, out)));
+    }
+    if let Some(piece) = pages.piece()
+        && let Some(document) = piece.document()
+    {
+        choose_project(pages, client, document.project);
+    }
+}
+
+fn leave_piece(pages: &mut Pages, out: &mut Queue<Request>) {
+    if let Some(piece) = pages.piece.take() {
+        piece.leave(out);
+        pages.confirm = None;
+    }
+}
+
 fn leave_conversations(pages: &mut Pages, out: &mut Queue<Request>) {
+    leave_piece(pages, out);
     if let Some(chat) = pages.chat.take() {
         pages.next = pages.next.max(chat.leave(out));
     }
