@@ -1,6 +1,7 @@
 //! Dashboard sections and the shared Goals and Changes heading (temper/docs/design/client/pages/work.md, 1).
 mod flight;
 mod last_day;
+pub mod piece;
 pub(super) use flight::Rows;
 
 use crate::{

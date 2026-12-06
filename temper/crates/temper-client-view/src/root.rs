@@ -382,8 +382,19 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
     } else if let temper_client_domain::Address::Task { .. } = root.pages().address() {
         view.task_main(&mut builder, root, &mut times);
     } else if let temper_client_domain::Address::Work { .. } = root.pages().address() {
-        builder.open(Role::Main);
-        builder.close();
+        if view.forge_words.shell == crate::words::Shell::Browser {
+            crate::pages::work::piece::main(
+                &mut builder,
+                root,
+                &view.forge_words,
+                &mut view.pages,
+                view.rows,
+                &mut times,
+            );
+        } else {
+            builder.open(Role::Main);
+            builder.close();
+        }
     } else if let temper_client_domain::Address::ConnectModel { .. } = root.pages().address() {
         crate::pages::connect_model::main(
             &mut builder,

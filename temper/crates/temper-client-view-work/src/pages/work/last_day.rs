@@ -71,7 +71,8 @@ impl Rows<'_> {
         b.close();
         b.open(Role::Paragraph);
         b.style(look::WORK_DAY_TITLE);
-        link(b, self.words, self.bindings, &crate::common::chat::row_title(title), Address::Task { task });
+        let address = super::flight::piece_address(self.words.shell, task);
+        link(b, self.words, self.bindings, &crate::common::chat::row_title(title), address);
         b.close();
         if let Some(work) = &row.work
             && let Some(inside) = &work.inside

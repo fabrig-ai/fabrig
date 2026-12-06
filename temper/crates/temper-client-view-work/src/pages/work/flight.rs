@@ -117,7 +117,7 @@ impl Rows<'_> {
             self.words,
             self.bindings,
             &piece.title,
-            Address::Task { task: piece.task },
+            piece_address(self.words.shell, piece.task),
             piece.source_chat.as_deref(),
         );
     }
@@ -197,7 +197,7 @@ struct Detail<'a> {
     state: &'a [u8],
 }
 
-const fn palette(place: u32) -> Style {
+pub(super) const fn palette(place: u32) -> Style {
     match place {
         1 => look::FLIGHT_WAY_1,
         2 => look::FLIGHT_WAY_2,
@@ -206,6 +206,13 @@ const fn palette(place: u32) -> Style {
         5 => look::FLIGHT_WAY_5,
         6 => look::FLIGHT_WAY_6,
         0 | 7..=u32::MAX => look::FLIGHT_WAY_OTHER,
+    }
+}
+
+pub(super) const fn piece_address(shell: Shell, task: u64) -> Address {
+    match shell {
+        Shell::Browser => Address::Work { task },
+        Shell::Terminal => Address::Task { task },
     }
 }
 
@@ -231,7 +238,7 @@ fn name_link(
     b.close();
 }
 
-fn reds(words: &Words, owed: u32) -> Option<Box<[u8]>> {
+pub(super) fn reds(words: &Words, owed: u32) -> Option<Box<[u8]>> {
     let word = match owed {
         0 => return None,
         1 => Word::WorkRedOne,
@@ -240,11 +247,11 @@ fn reds(words: &Words, owed: u32) -> Option<Box<[u8]>> {
     Some(words.say(word, &[]))
 }
 
-fn count_words(words: &Words, done: u32, total: u32) -> Box<[u8]> {
+pub(super) fn count_words(words: &Words, done: u32, total: u32) -> Box<[u8]> {
     words.say(Word::GoalCount, &[Hole::Number(u64::from(done)), Hole::Number(u64::from(total))])
 }
 
-fn count_cell(b: &mut Builder, count: &[u8]) {
+pub(super) fn count_cell(b: &mut Builder, count: &[u8]) {
     b.open(Role::Text);
     b.style(look::FLIGHT_COUNT);
     b.hint(count);
@@ -261,7 +268,7 @@ const fn state_colour(state: WorkState) -> Option<Style> {
     }
 }
 
-fn bar(b: &mut Builder, words: &Words, progress: Progress, count: &[u8]) {
+pub(super) fn bar(b: &mut Builder, words: &Words, progress: Progress, count: &[u8]) {
     let Progress { total, done, live, waiting } = progress;
     let rest = total
         .checked_sub(done)

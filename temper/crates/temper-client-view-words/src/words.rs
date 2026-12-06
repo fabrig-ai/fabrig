@@ -2678,6 +2678,24 @@ pub enum Word {
     PlaygroundLookAround,
     PlaygroundTourRefused,
     PlaygroundCloseGuide,
+    PieceTrail,
+    PieceNeeds,
+    PieceParts,
+    PiecePartsCount,
+    PieceTell,
+    PieceTellPlaceholder,
+    PieceDetails,
+    PieceReading,
+    PieceGettingStarted,
+    PieceWaiting,
+    PiecePartsDone,
+    PiecePartsLanded,
+    PieceDoneCount,
+    PieceLandedCount,
+    PieceAskedAt,
+    PieceAside,
+    PieceClosedByYou,
+    PieceAt,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -2769,7 +2787,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3377;
+const PHRASES: u32 = 3395;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2809,10 +2827,10 @@ const PHRASES: u32 = 3377;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6288;
+const SEGMENTS: u32 = 6330;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 78723;
-const ALL: [Word; 2575] = [
+const ENGLISH_BYTES: u32 = 78976;
+const ALL: [Word; 2593] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5388,6 +5406,24 @@ const ALL: [Word; 2575] = [
     Word::PlaygroundLookAround,
     Word::PlaygroundTourRefused,
     Word::PlaygroundCloseGuide,
+    Word::PieceTrail,
+    Word::PieceNeeds,
+    Word::PieceParts,
+    Word::PiecePartsCount,
+    Word::PieceTell,
+    Word::PieceTellPlaceholder,
+    Word::PieceDetails,
+    Word::PieceReading,
+    Word::PieceGettingStarted,
+    Word::PieceWaiting,
+    Word::PiecePartsDone,
+    Word::PiecePartsLanded,
+    Word::PieceDoneCount,
+    Word::PieceLandedCount,
+    Word::PieceAskedAt,
+    Word::PieceAside,
+    Word::PieceClosedByYou,
+    Word::PieceAt,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -8008,6 +8044,24 @@ impl Word {
             Self::PlaygroundLookAround => 11355,
             Self::PlaygroundTourRefused => 11356,
             Self::PlaygroundCloseGuide => 11357,
+            Self::PieceTrail => 11500,
+            Self::PieceNeeds => 11501,
+            Self::PieceParts => 11502,
+            Self::PiecePartsCount => 11503,
+            Self::PieceTell => 11504,
+            Self::PieceTellPlaceholder => 11505,
+            Self::PieceDetails => 11506,
+            Self::PieceReading => 11507,
+            Self::PieceGettingStarted => 11508,
+            Self::PieceWaiting => 11509,
+            Self::PiecePartsDone => 11510,
+            Self::PiecePartsLanded => 11511,
+            Self::PieceDoneCount => 11512,
+            Self::PieceLandedCount => 11513,
+            Self::PieceAskedAt => 11514,
+            Self::PieceAside => 11515,
+            Self::PieceClosedByYou => 11516,
+            Self::PieceAt => 11517,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -9400,6 +9454,24 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PlaygroundLookAround => (&[b"Look around"], &[]),
         Word::PlaygroundTourRefused => (&[b"That tour couldn\xe2\x80\x99t be started. You can still look around."], &[]),
         Word::PlaygroundCloseGuide => (&[b"Close playground guide"], &[]),
+        Word::PieceTrail => (&[b"Where it is"], &[]),
+        Word::PieceNeeds => (&[b"waiting on you"], &[]),
+        Word::PieceParts => (&[b"Parts"], &[]),
+        Word::PiecePartsCount => (&[b"Parts \xc2\xb7 ", b""], &[Number]),
+        Word::PieceTell => (&[b"Tell it"], &[]),
+        Word::PieceTellPlaceholder => (&[b"Add to it, change its plan, or ask it something"], &[]),
+        Word::PieceDetails => (&[b"Details"], &[]),
+        Word::PieceReading => (&[b"Reading work\xe2\x80\xa6"], &[]),
+        Word::PieceGettingStarted => (&[b"Getting started: reading what was asked."], &[]),
+        Word::PieceWaiting => (&[b" ", b" waits on you."], &[Name]),
+        Word::PiecePartsDone => (&[b"", b" of ", b" parts done."], &[Number, Number]),
+        Word::PiecePartsLanded => (&[b"", b" of ", b" landed."], &[Number, Number]),
+        Word::PieceDoneCount => (&[b"", b" of ", b" done"], &[Number, Number]),
+        Word::PieceLandedCount => (&[b"", b" of ", b" landed"], &[Number, Number]),
+        Word::PieceAskedAt => (&[b"asked at ", b""], &[Name]),
+        Word::PieceAside => (&[b"set aside"], &[]),
+        Word::PieceClosedByYou => (&[b"closed by you"], &[]),
+        Word::PieceAt => (&[b" at ", b""], &[Name]),
         Word::PlaygroundSetUp => (&[b"set up temper"], &[]),
         Word::BannerSetUp => (&[b"Set up temper"], &[]),
         Word::PublicBoardHeld => (&[b"Work that ended before this project went public, or before temper last restarted, isn't shown."], &[]),

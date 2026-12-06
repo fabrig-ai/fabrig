@@ -2,6 +2,7 @@
 #[cfg(test)]
 mod limit_tests;
 mod lines;
+
 use super::{ask, follow_need};
 use crate::{
     bindings::Bindings,
@@ -22,6 +23,15 @@ use temper_client_domain::{
         parts,
     },
 };
+
+pub(super) fn short_question(
+    root: &Domain,
+    card: &temper_client_domain::pages::inbox::Card,
+    words: &Words,
+) -> Box<[u8]> {
+    let asked = ask::read(card, words, crate::shared::budgets(root));
+    lines::card_words(&asked, words).2
+}
 
 pub fn main(
     b: &mut Builder,

@@ -1,4 +1,5 @@
 //! Work roots, the separate filters, and both shells (client/pages/work.md, 1).
+mod piece;
 mod refusals;
 
 use super::{chats, fixtures as f};
@@ -965,7 +966,7 @@ fn compact_lines_keep_placement_and_use_homes_state_and_reds() {
     let states = styled(&tree, look::FLIGHT_STATE);
     let table = [
         (
-            Address::Task { task: M },
+            Address::Work { task: M },
             "campaign",
             "temper-flight-way-2",
             "failed",
@@ -973,7 +974,7 @@ fn compact_lines_keep_placement_and_use_homes_state_and_reds() {
             Some(look::FLIGHT_SIGNAL),
         ),
         (
-            Address::Task { task: INDEPENDENT },
+            Address::Work { task: INDEPENDENT },
             "fix",
             "temper-flight-way-3",
             "repairing",
@@ -981,14 +982,14 @@ fn compact_lines_keep_placement_and_use_homes_state_and_reds() {
             None,
         ),
         (
-            Address::Task { task: GOAL },
+            Address::Work { task: GOAL },
             "mission",
             "temper-flight-way-1",
             "waiting",
             "on other work it depends on, or for room to run.",
             Some(look::FLIGHT_MUTED),
         ),
-        (Address::Task { task: SIGN }, "sign-off", "temper-flight-way-4", "moving", "under way.", None),
+        (Address::Work { task: SIGN }, "sign-off", "temper-flight-way-4", "moving", "under way.", None),
     ];
     assert_eq!(rows.len(), table.len());
     assert_eq!(tags.len(), table.len());
@@ -999,8 +1000,8 @@ fn compact_lines_keep_placement_and_use_homes_state_and_reds() {
         assert_flight_tag_class(tag, tag_class);
         let name = title_link(&tree, &bindings, address.clone());
         assert!(subtree_contains(&tree, rows[index], name), "keep placement order");
-        if let Address::Task { task: M | GOAL | INDEPENDENT } = address {
-            let Address::Task { task } = address else { unreachable!() };
+        if let Address::Work { task: M | GOAL | INDEPENDENT } = address {
+            let Address::Work { task } = address else { unreachable!() };
             assert!(core::ptr::eq(toggle_tag(&tree, &bindings, task), tag));
             assert_eq!(tag.states.as_slice(), [State::Collapsed]);
             assert_eq!(tag.name.as_deref(), Some(tag_word.as_bytes()));
@@ -1110,7 +1111,7 @@ fn a_fix_keeps_its_own_name_and_repairs_a_refused_queue_turn() {
         }
         send_changes_panel(&mut page, &panel);
         let (tree, bindings) = page.tree(&f::browser_words());
-        let name = title_link(&tree, &bindings, Address::Task { task: INDEPENDENT });
+        let name = title_link(&tree, &bindings, Address::Work { task: INDEPENDENT });
         assert_eq!(name.name.as_deref(), Some(b"Fix my witness".as_slice()));
         let mut found = None;
         for row in styled(&tree, look::FLIGHT_LINE) {
@@ -1386,7 +1387,7 @@ fn landed_rows_use_inside_rather_than_the_legacy_milestone() {
             (*nested, PIECE, "Index the notes in Organise the archive"),
             (*independent, NO_WAY, "Change without a way"),
         ] {
-            let link = title_link(&tree, &bindings, Address::Task { task });
+            let link = title_link(&tree, &bindings, home_piece_address(words.shell, task));
             assert!(subtree_contains(&tree, row, link));
             assert_eq!(subtree_text(&tree, row).as_ref(), expected.as_bytes());
         }
@@ -1493,7 +1494,7 @@ fn work_lines_cut_only_their_titles_in_both_shells() {
         for words in [f::browser_words(), f::words()] {
             let (tree, bindings) = page.tree(&words);
             for task in [GOAL, SIGN, INDEPENDENT] {
-                let link = title_link(&tree, &bindings, Address::Task { task });
+                let link = title_link(&tree, &bindings, home_piece_address(words.shell, task));
                 assert!(skein_lib::bytes::find(link.name.as_deref().unwrap(), cut).is_some());
                 assert!(skein_lib::bytes::find(&subtree_text(&tree, link), cut).is_some());
                 if words.shell == crate::words::Shell::Browser {
@@ -1527,7 +1528,8 @@ fn milestone_groups_cut_their_from_and_goal_titles_in_both_shells() {
             let (tree, bindings) = page.tree(&words);
             let tasks: &[u64] = if words.shell == crate::words::Shell::Browser { &[M, 21] } else { &[M] };
             for &task in tasks {
-                let link = title_link(&tree, &bindings, Address::Task { task });
+                let address = if task == M { home_piece_address(words.shell, task) } else { Address::Task { task } };
+                let link = title_link(&tree, &bindings, address);
                 assert!(skein_lib::bytes::find(link.name.as_deref().unwrap(), cut).is_some());
                 assert!(skein_lib::bytes::find(&subtree_text(&tree, link), cut).is_some());
             }
@@ -1617,6 +1619,13 @@ fn changes_rows_cut_the_change_and_origin_goal_titles_in_both_shells() {
             assert_eq!(skein_lib::bytes::count(link.name.as_deref().unwrap(), cut, 3), 2);
             assert_eq!(skein_lib::bytes::count(&subtree_text(&tree, link), cut, 3), 2);
         }
+    }
+}
+
+fn home_piece_address(shell: crate::words::Shell, task: u64) -> Address {
+    match shell {
+        crate::words::Shell::Browser => Address::Work { task },
+        crate::words::Shell::Terminal => Address::Task { task },
     }
 }
 
@@ -1889,7 +1898,7 @@ fn tour_work_rings_its_exact_visible_root_and_expanded_child() {
     let rings = styled(&tree, look::PLAYGROUND_RING);
     assert_eq!(rings.len(), 1, "no ring on a folded child or any other root");
     assert!(rings[0].styles.as_slice().contains(&look::FLIGHT_LINE));
-    assert!(subtree_contains(&tree, rings[0], title_link(&tree, &bindings, Address::Task { task: M })));
+    assert!(subtree_contains(&tree, rings[0], title_link(&tree, &bindings, Address::Work { task: M })));
     page.press_tag(M, State::Collapsed);
     let (watch, read) = delegate_reads(&page, M);
     page.answer(read, ended_page(&[]));

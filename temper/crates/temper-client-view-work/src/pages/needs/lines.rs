@@ -263,7 +263,7 @@ impl<'a> Line<'a> {
     }
 }
 
-fn card_words(asked: &ask::Asked<'_>, w: &Words) -> (Word, Box<[u8]>, Box<[u8]>) {
+pub(super) fn card_words(asked: &ask::Asked<'_>, w: &Words) -> (Word, Box<[u8]>, Box<[u8]>) {
     let kind = match asked.kind {
         ask::Kind::Words => Word::NeedKindMessage,
         ask::Kind::Question => Word::NeedKindQuestion,
