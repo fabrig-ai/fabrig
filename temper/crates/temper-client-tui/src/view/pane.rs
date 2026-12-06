@@ -7,7 +7,7 @@ use crate::{
 use alloc::boxed::Box;
 use jig_client::{contract as c, thread::Line};
 use skein_lib::{
-    List,
+    List, Wall,
     bytes::{concat, copy_of},
 };
 use skein_ui::{Builder, Role};
@@ -18,6 +18,8 @@ use temper_client_domain::{
         document::{self, Mode, NoteChange},
     },
 };
+
+use temper_client_protocol_wire::v1::CopySince;
 
 pub(super) mod changes;
 
@@ -40,7 +42,7 @@ pub(crate) struct Pane {
 
 #[derive(Debug)]
 pub(crate) enum Content {
-    Copy,
+    Copy { loading: Option<u64> },
     Document(Document),
 }
 
@@ -104,7 +106,7 @@ pub(crate) fn read(chat: &Chat, columns: u16) -> Option<Pane> {
         Mode::Draft => Mode::Chat,
     };
     if changes::held(chat) {
-        return Some(Pane { mode, next, content: Content::Copy });
+        return Some(Pane { mode, next, content: Content::Copy { loading: None } });
     }
     let (name, body, writing) = match &chat.draft {
         Some(draft) => (concat(&[&document::slug(&draft.title), b".md"]), copy_of(&draft.body), false),
@@ -112,6 +114,31 @@ pub(crate) fn read(chat: &Chat, columns: u16) -> Option<Pane> {
     };
     let new = marked(&body, &writes(chat));
     Some(Pane { mode, next, content: Content::Document(Document { name, body, new, writing }) })
+}
+
+pub(super) fn load_diff(
+    pane: Option<&mut Pane>,
+    chat: Option<&Chat>,
+    seen: &mut Option<changes::FirstSeen>,
+    wall: Wall,
+) -> Option<Wall> {
+    if let Some(pane) = pane
+        && let Content::Copy { loading } = &mut pane.content
+        && let Some(chat) = chat
+    {
+        let since = match pane.mode {
+            Mode::Split => Some(CopySince::Turn),
+            Mode::Draft => Some(CopySince::Base),
+            Mode::Chat => None,
+        };
+        if let Some(since) = since {
+            let (seconds, tick) = changes::loading(seen, chat, since, wall);
+            *loading = seconds;
+            return tick;
+        }
+    }
+    *seen = None;
+    None
 }
 
 // Only the pane disables flow reading: an empty info string keeps its fenced code.
@@ -146,7 +173,7 @@ pub(super) fn draw(b: &mut Builder, pane: &Pane, root: &Domain, columns: u32, ac
         b.region(look::PANE);
     }
     match &pane.content {
-        Content::Copy => {
+        Content::Copy { loading } => {
             // The side region sets aside its divider and pads both edges of its content.
             let inset = u32::from(SIDE_PAD).saturating_mul(2).saturating_add(1);
             let available = if half {
@@ -157,7 +184,14 @@ pub(super) fn draw(b: &mut Builder, pane: &Pane, root: &Domain, columns: u32, ac
             if let Some(chat) = root.pages().chat()
                 && let Copy::Held(copy) = chat.copy()
             {
-                changes::draw(b, root, chat, copy, changes::Room { columns: available, half, active }, words);
+                changes::draw(
+                    b,
+                    root,
+                    chat,
+                    copy,
+                    changes::Room { columns: available, half, active, loading: *loading },
+                    words,
+                );
             }
         }
         Content::Document(document) => draw_document(b, document, half, words),

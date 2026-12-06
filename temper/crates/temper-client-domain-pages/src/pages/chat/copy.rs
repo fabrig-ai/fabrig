@@ -92,6 +92,14 @@ impl Chat {
         self.copy.as_ref()?.changes.as_ref()?.shown(since)
     }
 
+    /// Whether this span awaits its diff without a diff already held.
+    #[must_use]
+    pub fn copy_diff_loading(&self, since: w::CopySince) -> bool {
+        let Some(copy) = &self.copy else { return false };
+        let Some(changes) = &copy.changes else { return false };
+        changes.diff_loading(since)
+    }
+
     /// The turn span last taken for this ended run, for the life of the page.
     #[must_use]
     pub fn copy_run_changes(&self, attempt: u64) -> Option<&w::CopyChangesShown> {

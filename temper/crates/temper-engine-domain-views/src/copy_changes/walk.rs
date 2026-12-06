@@ -1,5 +1,5 @@
 //! Merge two paged tree streams in git's order, descending only into changed trees.
-use super::{Candidate, CopyChangesQuery, CopyFileRename, DIFF_BYTES, FILE_LIMIT, Files, Object, Side};
+use super::{Candidate, CopyChangesQuery, CopyFileRename, DIFF_BYTES, FILE_LIMIT, Files, Object, Side, Walked};
 use alloc::boxed::Box;
 use core::cmp::Ordering;
 use skein_forge::api::{Answer, Commit, Error, Read, TreeEntry, TreeEntryKind};
@@ -119,26 +119,33 @@ impl Walk {
         }
     }
 
-    pub(super) fn files(mut self, query: &CopyChangesQuery) -> Files {
+    pub(super) fn finish(mut self) -> Walked {
         pair_renames(&mut self.changed);
-        let mut wanted = Queue::with_capacity(FILE_LIMIT);
-        let mut seen: u32 = 0;
+        let mut candidates = List::with_capacity(FILE_LIMIT);
         for file in self.changed.into_boxed() {
             let Some(file) = file else { continue };
-            if seen == FILE_LIMIT {
-                self.cut = Some(file.path);
+            if let Err(first_past) = candidates.push(file) {
+                self.cut = Some(first_past.path);
                 break;
             }
-            seen = seen.saturating_add(1);
-            if selected(&file, query.path.as_deref()) {
-                wanted.try_push(file).expect("at most FILE_LIMIT files selected");
+        }
+        Walked { candidates: candidates.into_boxed(), cut: self.cut }
+    }
+}
+
+impl Walked {
+    pub(super) fn files(&self, query: &CopyChangesQuery) -> Files {
+        let mut wanted = Queue::with_capacity(FILE_LIMIT);
+        for file in &self.candidates {
+            if selected(file, query.path.as_deref()) {
+                wanted.try_push(file.clone()).expect("at most FILE_LIMIT files selected");
             }
         }
         Files {
             wanted,
             current: None,
             listed: List::with_capacity(FILE_LIMIT),
-            cut: self.cut,
+            cut: self.cut.clone(),
             diff: Buffer::with_capacity(if query.diff { DIFF_BYTES } else { 0 }),
             diff_cut: None,
         }

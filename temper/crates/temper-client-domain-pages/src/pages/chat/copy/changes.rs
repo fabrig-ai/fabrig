@@ -47,8 +47,14 @@ struct Span {
 
 #[derive(Debug)]
 enum Shown {
-    Span(Box<w::CopyChangesShown>),
+    Span(Box<Held>),
     Run(u64),
+}
+
+#[derive(Debug)]
+struct Held {
+    answer: w::CopyChangesShown,
+    diff: bool,
 }
 
 #[derive(Debug)]
@@ -57,7 +63,7 @@ pub(super) struct Spans {
     turn: Span,
     task: u64,
     limits: forge::Limits,
-    runs: Map<u64, Box<w::CopyChangesShown>>,
+    runs: Map<u64, Box<Held>>,
 }
 
 impl Spans {
@@ -82,19 +88,41 @@ impl Spans {
         false
     }
 
-    pub(super) fn shown(&self, since: w::CopySince) -> Option<&w::CopyChangesShown> {
-        let span = match since {
+    fn span(&self, since: &w::CopySince) -> &Span {
+        match since {
             w::CopySince::Base => &self.base,
             w::CopySince::Turn => &self.turn,
-        };
-        match span.shown.as_ref()? {
-            Shown::Span(shown) => Some(shown),
-            Shown::Run(attempt) => self.run(*attempt),
+        }
+    }
+
+    fn held(&self, since: &w::CopySince) -> Option<&Held> {
+        match self.span(since).shown.as_ref()? {
+            Shown::Span(held) => Some(held),
+            Shown::Run(attempt) => Some(self.runs.get(attempt)?.as_ref()),
+        }
+    }
+
+    pub(super) fn shown(&self, since: w::CopySince) -> Option<&w::CopyChangesShown> {
+        Some(&self.held(&since)?.answer)
+    }
+
+    pub(super) fn diff_loading(&self, since: w::CopySince) -> bool {
+        let span = self.span(&since);
+        let Some(read) = &span.latest else { return false };
+        if !read.diff {
+            return false;
+        }
+        match read.state {
+            State::Pending | State::Retry(_) => match self.held(&since) {
+                Some(held) => !held.diff,
+                None => true,
+            },
+            State::Ended => false,
         }
     }
 
     pub(super) fn run(&self, attempt: u64) -> Option<&w::CopyChangesShown> {
-        Some(self.runs.get(&attempt)?.as_ref())
+        Some(&self.runs.get(&attempt)?.answer)
     }
 
     pub(super) fn taking_turn(&self, handle: Handle) -> bool {
@@ -153,7 +181,7 @@ impl Spans {
             if let Some(shown) = answer(page, self.limits)
                 && stands(&shown, copy, &span.since)
             {
-                let shown = Box::new(shown);
+                let shown = Box::new(Held { answer: shown, diff: latest.diff });
                 span.shown = Some(
                     if let Some(attempt) = latest.ended
                         && Some(attempt) == ended
