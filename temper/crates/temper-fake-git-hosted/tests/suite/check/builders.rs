@@ -121,6 +121,7 @@ fn classification(op: &Op, command: &Command, spawn: &Spawn) -> Result<(), Refus
         | Command::BringsList { .. }
         | Command::IsAncestor { .. }
         | Command::ReadMessage { .. }
+        | Command::History(_)
         | Command::Overlay(_) => Ok(()),
     }
 }

@@ -379,8 +379,8 @@ impl Fill {
 
 #[test]
 fn retired_preparations_and_live_pushes_own_maximum_conflict_sets_within_the_heap_ceiling() {
-    // Measured peak: 156,856 bytes with retired preparations and live pushes retaining maximum conflict sets.
-    const CONFLICT_SETS_HEAP_CEILING: u64 = 160_000;
+    // Measured peak: 165,560 bytes with maximum conflict sets and the holds' landing pins.
+    const CONFLICT_SETS_HEAP_CEILING: u64 = 169_000;
     let limits = Limits { workspaces: 8, preparations: 8, repositories: 4, conflicts: 8, path_bytes: 128, ..LIMITS };
     // World bookkeeping predates the meter; only the domain and its admitted
     // ownership transfers are charged against the scenario ceiling.

@@ -10,6 +10,7 @@ pub mod change_holds;
 pub mod closer;
 pub mod delegates;
 pub mod effects;
+pub mod flake_trials;
 pub mod follow;
 pub mod goal_report;
 pub mod hold_words;

@@ -2673,6 +2673,7 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::DiffPaths { .. }
         | Op::Tracked { .. }
         | Op::Message { .. }
+        | Op::CommitMessages { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. }
         | Op::Contents { .. }

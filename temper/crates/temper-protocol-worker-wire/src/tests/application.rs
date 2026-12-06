@@ -141,7 +141,7 @@ fn temper_roots_round_trip_in_their_carried_directions() {
         "droppable outdated: bool = false }",
         "email: text 256 }",
         "record Head { head: fixed 32 }",
-        "reds: list 256 Red }",
+        "watch: list 64 bytes 512 = [] }",
     ] {
         assert_eq!(text.matches(end).count(), 1, "{end}");
         text = text.replace(end, &format!("{} worker_mark: u32 = 17 }}", end.strip_suffix(" }").unwrap()));

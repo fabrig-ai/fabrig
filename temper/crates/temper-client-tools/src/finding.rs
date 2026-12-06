@@ -18,6 +18,7 @@ use skein_lib::{Env, List, Queue};
 use temper_client_domain_forge::{forge, owner::Owner};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_client_tools_attention::finding_read;
 
 #[derive(Debug)]
 pub(crate) struct Findings {
@@ -587,7 +588,7 @@ pub(crate) fn told(state: &mut Findings, client: &Client, env: &Env<Limits>, tol
             };
             let printed = match findings {
                 Some(findings) if findings.project == pending.project => match &pending.act {
-                    Act::List => render::list(&findings, pending.json, &env.limits),
+                    Act::List => finding_read::list(&findings, pending.json, &env.limits.tools),
                     Act::File
                     | Act::Hand
                     | Act::Show
@@ -621,7 +622,7 @@ pub(crate) fn told(state: &mut Findings, client: &Client, env: &Env<Limits>, tol
             let printed = match answer {
                 Some(answer) => match &answer.result {
                     w::FindingResult::Finding(detail) if detail.row.number == pending.number => match &pending.act {
-                        Act::Show => render::show(pending.project, detail, pending.json, &env.limits),
+                        Act::Show => finding_read::show(pending.project, detail, pending.json, &env.limits.tools),
                         Act::File | Act::Hand | Act::Reject => {
                             render::acted(&pending, Some(&detail.row.holder), None, &env.limits)
                         }

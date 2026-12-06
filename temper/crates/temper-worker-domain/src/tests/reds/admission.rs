@@ -29,6 +29,11 @@ fn waiting() -> (Harness, Token, u64, u64) {
     };
     assert_eq!(branch.as_ref(), b"topic");
     let rows = h.step(Event::Done { owner: hold, done: Done::Fetched { commit: TIP } });
+    let [Request::Io { owner, op: Op::CommitMessages { pin, commit, .. }, .. }] = rows.as_ref() else {
+        panic!("read the checked delivery's messages before asking: {rows:?}")
+    };
+    assert_eq!((*owner, *pin, *commit), (hold, Commit::new([1; 32]), HEAD));
+    let rows = h.step(Event::Done { owner: hold, done: Done::CommitMessages { messages: Some(Box::new([])) } });
     let [Request::AdmitAsk { client, cookie, ask }] = rows.as_ref() else {
         panic!("just an admission question: {rows:?}")
     };
@@ -36,7 +41,7 @@ fn waiting() -> (Harness, Token, u64, u64) {
         *ask,
         wire::Ask::Admit {
             documents_parent: None,
-            claims: None,
+            claims: Some(wire::AdmitClaims { lines: Box::new([]), reverts: Box::new([]) }),
             documents: None,
             offer: None,
             rewind: false,

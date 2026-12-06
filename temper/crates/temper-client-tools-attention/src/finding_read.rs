@@ -1,5 +1,8 @@
 //! Finding rows and details (temper/docs/design/client/ctl/findings.md, 2 to 4).
 use crate::finding_delivery as delivery;
+use alloc::boxed::Box;
+mod areas;
+pub use areas::list;
 use skein_json::writer::Encoder;
 use temper_client_protocol_wire::v1 as w;
 use temper_client_tools_jig::jig::{self, render::Text};
@@ -576,4 +579,27 @@ pub fn show_json(project: u32, detail: &w::FindingDetail, out: &mut Encoder) {
     }
     out.object_end();
     out.object_end();
+}
+
+fn success(bytes: Box<[u8]>) -> jig::Printed {
+    jig::Printed { file: jig::FileEnd::Keep, status: 0, stdout: bytes, stderr: Box::default() }
+}
+#[must_use]
+pub fn show(project: u32, detail: &w::FindingDetail, json: bool, limits: &jig::Limits) -> jig::Printed {
+    if json {
+        let bounds =
+            skein_json::writer::Limits { depth: 16, length: u32::try_from(limits.result_bytes).expect("output bound") };
+        let mut measure = Encoder::measure(&bounds);
+        show_json(project, detail, &mut measure);
+        let Ok(size) = measure.measured() else { return jig::render::failure(b"result limit", true, 1) };
+        let mut out = Encoder::write(size, &bounds);
+        show_json(project, detail, &mut out);
+        success(out.finish())
+    } else {
+        let mut measure = Text::measure();
+        show_text(project, detail, &mut measure);
+        let mut out = Text::writing_exact(measure);
+        show_text(project, detail, &mut out);
+        success(out.finish())
+    }
 }

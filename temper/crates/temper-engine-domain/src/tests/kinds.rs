@@ -713,7 +713,7 @@ fn the_rules_default_carries_the_standing_requirements() {
     let mut config = resume_fixture::config(7);
     let base = config.core.defaults.rules.requirements.clone();
     // Supplying one standing requirement already must not duplicate it.
-    let standing = crate::route::policy_translate::standing_requirements(0);
+    let standing = temper_engine_domain_translate::landing_policy::standing_requirements(0);
     let mut supplied = List::uncapped();
     for requirement in &base {
         supplied.push(requirement.clone()).unwrap();

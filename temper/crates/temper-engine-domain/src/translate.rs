@@ -4,7 +4,6 @@ use crate::domain::Domain;
 use crate::limits::Limits;
 use crate::route::host_route;
 use crate::{CallAnswer, Decision};
-use jig_domain_link::JobBound;
 use skein_lib::{Env, ReplyTo};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_translate::calls::{call_answer_payload, call_payload_answer};
@@ -13,33 +12,13 @@ pub use temper_engine_domain_translate::configuration::{Config, forge_declaratio
 pub use temper_engine_domain_translate::landing_policy::{LandingRules, landing_stock};
 pub(crate) use temper_engine_domain_translate::{call_needs_input, is_core_read, tool_kind};
 
-/// What the root keeps of its configuration once its children hold theirs.
-#[derive(Hash, Debug)]
-pub(crate) struct RootConfig {
-    pub(crate) prepare_kind: Option<JobBound>,
-    pub(crate) prepare_capacity: (u32, u32),
-    pub(crate) turn_capacity: Option<&'static [u8]>,
-    pub(crate) merge_kind: Option<JobBound>,
-    pub(crate) close_kind: Option<JobBound>,
-    pub(crate) finish_kind: Option<JobBound>,
-    pub(crate) trial_kind: Option<JobBound>,
-    pub(crate) head_kind: Option<JobBound>,
-    pub(crate) write_kind: Option<JobBound>,
-    pub(crate) publish_kind: Option<JobBound>,
-    pub(crate) forge_connector: u16,
-    pub(crate) deployment_id: [u8; 16],
-    pub(crate) tool_families: jig_domain_contract::settings::ToolFamilies,
-}
+pub(crate) use temper_engine_domain_settings::startup::{RootConfig, forge_limits};
 
 /// The goal closer's attempts (temper/docs/design/protocol/configuration/engine.md).
 pub const LANDING_ATTEMPTS: u8 = 3;
 
 pub(crate) fn environment_forge(env: &Env<Limits>) -> Env<forge::Limits> {
     env.with(forge_limits(&env.limits))
-}
-
-pub(crate) const fn forge_limits(limits: &Limits) -> forge::Limits {
-    forge::Limits { waits: limits.waits, ..limits.forge }
 }
 
 pub(crate) fn checked_call(body: Call, limits: &Limits) -> Call {
