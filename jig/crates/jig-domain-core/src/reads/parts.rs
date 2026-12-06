@@ -285,6 +285,7 @@ pub(super) fn read(
         range: range(env, party, query.clone()),
         tasks: Some(page),
         parts: Some(making),
+        timeline: None,
     };
     let name = slot.insert(core, pending);
     start(core, env, name, Map::uncapped())
@@ -432,6 +433,7 @@ fn watch_page(
             },
             tasks: Some(page),
             parts: Some(making),
+            timeline: None,
         })
         .expect("admitted watch part load slot");
     start(core, env, name, Map::uncapped())

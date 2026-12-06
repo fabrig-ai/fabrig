@@ -71,18 +71,23 @@ const OTHER: u64 = 3;
 const REPLY: ReplyTo = ReplyTo::new(Token::new(90));
 const QUESTION: u64 = 21;
 
-fn history_step(core: &mut Core, limits: &Limits, at: u64, event: tasks::Event) -> Box<[TimelineRow]> {
+fn task_outputs_at(core: &mut Core, limits: &Limits, at: u64, event: tasks::Event) -> Queue<Output> {
     let env = Env { now: Time::from_nanos(at), wall: Wall::from_nanos(at), limits: *limits };
     let mut child = Queue::uncapped();
     tasks::step(&mut core.tasks, &env.with(limits.tasks), event, &mut child);
-    let mut out = crate::routing::task::tag_task_outputs(core, &env, child);
+    let out = crate::routing::task::tag_task_outputs(core, &env, child);
+    core.reclaim();
+    out
+}
+
+fn history_step(core: &mut Core, limits: &Limits, at: u64, event: tasks::Event) -> Box<[TimelineRow]> {
+    let mut out = task_outputs_at(core, limits, at, event);
     let mut facts = List::with_capacity(out.len());
     while let Some(output) = out.pop() {
         if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Timeline(fact))))) = output {
             facts.push(*fact).expect("subset of outputs");
         }
     }
-    core.reclaim();
     facts.into_boxed()
 }
 
@@ -285,39 +290,17 @@ fn cold_reads(events: &[TimelineEvent], expected: &[(u64, &[u64])]) {
     );
     finish_people(&mut cold.people, &env);
     assert!(cold.tasks.task(ASKER).is_none(), "no live asker, question or relay participates in completion");
-    let last = events.last().expect("raw page with at least one row");
-    let next = Some(reads::TimelinePosition {
-        task: ROOT,
-        at: tasks::Newest::of(last.at.as_nanos()),
-        source: last.task.task,
-        number: last.number,
-    });
+    let selected = cut_page(events);
     for (party, walls) in expected {
-        let Peer::Store(engine_store::Out::Load { load, .. }) = read_start(
-            &mut cold,
-            &limits,
-            10_u64.checked_add(*party).unwrap(),
-            reads::Read::Timeline { task: ROOT, after: None },
-        ) else {
-            panic!("retained read")
-        };
-        let answer = loaded_answer(
-            &mut cold,
-            &limits,
-            load,
-            engine_store::Answer::Rows(engine_store::Rows::Timeline(Box::new(reads::TimelineRows {
-                task: ROOT,
-                project: PROJECT,
-                page: Ok(reads::TimelinePage { events: List::from_boxed(Box::from(events)), next }),
-            }))),
-        );
-        let Some(reads::Answer::Timeline(page)) = answer else { panic!("{answer:?}") };
+        // If every row is private, not even its source's summary is requested.
+        let summaries: &[_] = if walls.is_empty() { &[] } else { &[(ASKER, SummaryReply::Missing)] };
+        let page = read_timeline(&mut cold, &limits, 10_u64.checked_add(*party).unwrap(), &selected, summaries);
         let mut visible = List::with_capacity(page.events.len());
         for event in &page.events {
             visible.push(event.at.as_nanos()).unwrap();
         }
         assert_eq!(visible.as_slice(), *walls, "party {party}");
-        assert_eq!(page.next, next, "filtered rows still advance the cursor");
+        assert_eq!(page.next, selected.next, "filtered rows still advance the cursor");
         for received in &page.events {
             assert!(events.contains(received), "completion preserves the owner payload");
         }
@@ -506,6 +489,279 @@ fn a_role_scoped_escalation_keeps_the_hold_fact_and_accepted_choice() {
     let resolved = one_need(&resolved);
     assert_resolution(resolved, key, RESOLVER, b"Leave it");
     cold_reads(&[resolved.event.clone(), asked.event.clone()], &[(FIRST, &[]), (RESOLVER, &[6, 5]), (OTHER, &[6, 5])]);
+}
+
+const SIGN_IN: u64 = 10;
+const ATTEMPT: u64 = 1;
+const RUN_BUDGET: u64 = 10;
+const NOTE: u64 = 1;
+const NOTE_TEXT: &[u8] = b"Try Safari first";
+const AMENDMENT: u64 = 2;
+const ROOT_WORDS: &[u8] = b"Fix the login page\nIt fails on Safari";
+const ROOT_TITLE: &[u8] = b"Fix the login page";
+const ROOT_NAME: &[u8] = b"Login fix";
+const PART_TITLE: &[u8] = b"Reproduce the problem";
+const PART_WORDS: &[u8] = b"Reproduce the problem\nUse Safari";
+const REVISED_PART_WORDS: &[u8] = b"Check the Safari console\nSave the output";
+const REVISED_PART_TITLE: &[u8] = b"Check the Safari console";
+const START_AT: u64 = 1;
+const WORDS_AT: u64 = 2;
+const BATCH_AT: u64 = 3;
+const AMEND_AT: u64 = 4;
+const CANCEL_AT: u64 = 5;
+
+fn history_with_a_batch() -> (Core, Limits, reads::TimelinePage) {
+    let (mut core, limits) = tree_core();
+    core.people = watch_core().0.people;
+    let mut root = new_row(&core, ROOT, tasks::Funder::Period { project: PROJECT, period: 1 }, Some(1));
+    root.spec.words = Box::from(ROOT_WORDS);
+    fixtures::make_batch(&mut core, &limits, tasks::Party::Person(FIRST), Box::new([root]));
+    send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: REPLY, task: ROOT });
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Claim {
+            task: ROOT,
+            attempt: ATTEMPT,
+            account: None,
+            resumed: false,
+            budget: RUN_BUDGET,
+            reply_to: REPLY,
+            session_end: None,
+            fresh: None,
+            reasons: tasks::Reasons::FIRST,
+            offered: tasks::Reasons::ALL,
+            writes: Box::new([]),
+            sources: None,
+        },
+    );
+    let started = history_step(&mut core, &limits, START_AT, tasks::Event::Started { task: ROOT, attempt: ATTEMPT });
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Activation {
+            reply_to: REPLY,
+            task: ROOT,
+            attempt: ATTEMPT,
+            end: tasks::End::Parked,
+            stopped: tasks::RunStop::empty(),
+            saved: None,
+            cause: tasks::Cause::Unpriced,
+            reads_project: false,
+        },
+    );
+    let words = history_step(
+        &mut core,
+        &limits,
+        WORDS_AT,
+        tasks::Event::Message {
+            reply_to: REPLY,
+            project: PROJECT,
+            operation: tasks::Message {
+                task: ROOT,
+                word: word(NOTE, tasks::Party::Person(FIRST), tasks::MessageKind::Words, NOTE_TEXT, WORDS_AT),
+            },
+        },
+    );
+    let mut part = new_row(&core, PARENT, tasks::Funder::Task(ROOT), None);
+    part.spec.words = Box::from(PART_WORDS);
+    let batch = history_step(
+        &mut core,
+        &limits,
+        BATCH_AT,
+        tasks::Event::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply_to: REPLY,
+            creator: tasks::Party::Task(ROOT),
+            batch: Box::new([part]),
+        },
+    );
+    (core, limits, cut_page(&[own_event(batch), own_event(words), own_event(started)]))
+}
+
+fn own_event(rows: Box<[TimelineRow]>) -> TimelineEvent {
+    let [row] = rows.as_ref() else { panic!("one fact written: {rows:?}") };
+    row.event.clone()
+}
+
+fn cut_page(events: &[TimelineEvent]) -> reads::TimelinePage {
+    let last = events.last().expect("raw page with at least one row");
+    let next = Some(reads::TimelinePosition {
+        task: ROOT,
+        at: tasks::Newest::of(last.at.as_nanos()),
+        source: last.task.task,
+        number: last.number,
+    });
+    reads::TimelinePage { events: List::from_boxed(Box::from(events)), next }
+}
+
+#[derive(Clone, Copy)]
+enum SummaryReply<'a> {
+    Found(&'a tasks::TaskSummary),
+    Missing,
+    Busy,
+}
+
+fn read_timeline(
+    core: &mut Core,
+    limits: &Limits,
+    sign_in: u64,
+    selected: &reads::TimelinePage,
+    summaries: &[(u64, SummaryReply<'_>)],
+) -> reads::TimelinePage {
+    let Peer::Store(engine_store::Out::Load { load, .. }) =
+        read_start(core, limits, sign_in, reads::Read::Timeline { task: ROOT, after: None })
+    else {
+        panic!("retained read")
+    };
+    let result = engine_store::Answer::Rows(engine_store::Rows::Timeline(Box::new(reads::TimelineRows {
+        task: ROOT,
+        project: PROJECT,
+        page: Ok(selected.clone()),
+    })));
+    let mut out = watch_store_outputs(core, limits, engine_store::In::Loaded { load, result });
+    for (task, summary) in summaries {
+        let [
+            Output::Port(Request::Held(Peer::Store(engine_store::Out::Load {
+                load,
+                range: engine_store::Range::Record(Key::Tasks(tasks::Key::Summary(requested))),
+            }))),
+        ] = out.as_ref()
+        else {
+            panic!("one summary load for {task}, got {out:?}");
+        };
+        assert_eq!(requested, task);
+        assert_eq!(core.loads.reads(), 1, "summary loads reuse the page's slot");
+        let completion = match summary {
+            SummaryReply::Found(row) => {
+                point_answer(*load, Some(Record::Tasks(tasks::Stored::Summary(Box::new((*row).clone())))), false)
+            }
+            SummaryReply::Missing => point_answer(*load, None, false),
+            SummaryReply::Busy => point_answer(*load, None, true),
+        };
+        out = watch_store_outputs(core, limits, completion);
+    }
+    let [
+        Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Read {
+            answer: reads::Answer::Timeline(page),
+            ..
+        }))),
+    ] = out.as_ref()
+    else {
+        panic!("one final page with no further loads, got {out:?}");
+    };
+    core.reclaim();
+    page.as_ref().clone()
+}
+
+fn amend_title(core: &mut Core, limits: &Limits, task: u64, by: tasks::Party, amendment: tasks::Amendment) {
+    history_step(
+        core,
+        limits,
+        AMEND_AT,
+        tasks::Event::Amend {
+            reads_project: true,
+            operation: tasks::Amend {
+                task,
+                message: AMENDMENT,
+                stop_run: false,
+                funder: None,
+                amendment: Box::new(amendment),
+            },
+            places: Box::new([]),
+            reply_to: REPLY,
+            by,
+        },
+    );
+}
+
+fn cancel_summary(core: &mut Core, limits: &Limits, task: u64, by: tasks::Party) -> Box<tasks::TaskSummary> {
+    send_task(
+        core,
+        limits,
+        tasks::Event::Cancel {
+            reply_to: REPLY,
+            by,
+            operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
+        },
+    );
+    send_task(core, limits, tasks::Event::EffectsSettled { task });
+    let mut out = task_outputs_at(core, limits, CANCEL_AT, tasks::Event::Settled { task });
+    while let Some(output) = out.pop() {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Summary(row))))) = output {
+            return row;
+        }
+    }
+    panic!("the cancelled task {task} writes a summary: {:?}", core.tasks.task(task));
+}
+
+fn assert_titles(page: &reads::TimelinePage, selected: &reads::TimelinePage, root: &[u8], part: &[u8]) {
+    let [batch, note, start] = page.events.as_slice() else { panic!("three events: {page:?}") };
+    let TimelineKind::Delegated { members, first: true } = &batch.kind else { panic!("first batch: {batch:?}") };
+    let [member] = members.as_ref() else { panic!("one part: {members:?}") };
+    assert_eq!((member.task, member.title.as_ref()), (PARENT, part));
+    assert_eq!(note.kind, TimelineKind::Words { sender: FIRST, snippet: Some(Box::from(NOTE_TEXT)) });
+    assert_eq!(start.kind, TimelineKind::FirstStart);
+    for (event, stored) in page.events.iter().zip(&selected.events) {
+        assert_eq!((event.task.task, event.task.title.as_ref()), (ROOT, root));
+        assert_eq!((event.number, event.at), (stored.number, stored.at));
+    }
+    assert_eq!(page.next, selected.next);
+}
+
+#[test]
+fn timeline_references_use_live_titles_then_each_cancelled_summary_once() {
+    let (mut core, limits, selected) = history_with_a_batch();
+    let unchanged = read_timeline(&mut core, &limits, SIGN_IN, &selected, &[]);
+    assert_titles(&unchanged, &selected, ROOT_TITLE, PART_TITLE);
+
+    amend_title(
+        &mut core,
+        &limits,
+        ROOT,
+        tasks::Party::Person(FIRST),
+        tasks::Amendment { name: Some(Box::from(ROOT_NAME)), ..fixtures::unchanged(b"") },
+    );
+    let mut spec = core.tasks.task(PARENT).expect("batch part").spec.clone();
+    spec.words = Box::from(REVISED_PART_WORDS);
+    amend_title(
+        &mut core,
+        &limits,
+        PARENT,
+        tasks::Party::Task(ROOT),
+        tasks::Amendment { spec: Some(spec), ..fixtures::unchanged(b"") },
+    );
+    let live = read_timeline(&mut core, &limits, SIGN_IN, &selected, &[]);
+    assert_titles(&live, &selected, ROOT_NAME, REVISED_PART_TITLE);
+
+    let part = cancel_summary(&mut core, &limits, PARENT, tasks::Party::Task(ROOT));
+    let mixed = read_timeline(&mut core, &limits, SIGN_IN, &selected, &[(PARENT, SummaryReply::Found(&part))]);
+    assert_titles(&mixed, &selected, ROOT_NAME, REVISED_PART_TITLE);
+
+    let root = cancel_summary(&mut core, &limits, ROOT, tasks::Party::Person(FIRST));
+    let ended = read_timeline(
+        &mut core,
+        &limits,
+        SIGN_IN,
+        &selected,
+        &[(ROOT, SummaryReply::Found(&root)), (PARENT, SummaryReply::Found(&part))],
+    );
+    assert_titles(&ended, &selected, ROOT_NAME, REVISED_PART_TITLE);
+}
+
+#[test]
+fn unavailable_or_foreign_summaries_leave_the_events_kept_title() {
+    const FOREIGN: u32 = PROJECT + 1;
+    let (mut core, limits, selected) = history_with_a_batch();
+    let mut wrong_project = cancel_summary(&mut core, &limits, PARENT, tasks::Party::Task(ROOT));
+    wrong_project.project = FOREIGN;
+    wrong_project.name = Some(Box::from(&b"Private title from elsewhere"[..]));
+    for reply in [SummaryReply::Missing, SummaryReply::Busy, SummaryReply::Found(&wrong_project)] {
+        let page = read_timeline(&mut core, &limits, SIGN_IN, &selected, &[(PARENT, reply)]);
+        assert_eq!(page, selected);
+    }
 }
 
 fn assert_resolution(fact: &TimelineRow, key: NeedIdentity, person: u64, label: &[u8]) {

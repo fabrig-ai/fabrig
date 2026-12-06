@@ -461,6 +461,7 @@ pub(crate) fn start_watch(core: &mut Core, env: &Env<Limits>, watcher: Token) ->
         range: range.clone(),
         tasks: None,
         parts: None,
+        timeline: None,
     };
     let Ok(load) = core.loads.insert_read(pending) else {
         return crate::routing::view::routes::retained_made(core, env, watcher, Err(views::End::Gone));
