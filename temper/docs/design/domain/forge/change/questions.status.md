@@ -26,6 +26,9 @@
   flight: change 6068].
 - **Not yet:** 1, *Passed up*: the question's label names no answer form
   [in flight: change 839].
+- **Not yet:** 1, *Passed up*: the change asks above by a plain
+  question, linking nothing, so the asker's question is offered on past
+  the change at its bound [in flight: change 37304].
 - **Not yet:** 1, *Who pushed it*: a change keeps no `last_checked_by`,
   and no delegate's item names its own delivery [in flight: change
   7044].
