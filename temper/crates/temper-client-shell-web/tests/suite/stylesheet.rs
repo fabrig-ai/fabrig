@@ -1277,3 +1277,45 @@ fn work_history_aligns_both_grids_and_keeps_age_on_phones() {
     assert_eq!(property_values(age, "display"), ["block"]);
     assert_eq!(property_values(".temper-work-history .temper-flight-tag", "text-overflow"), ["ellipsis"]);
 }
+
+#[test]
+fn tasks_question_applies_the_look_overlay_and_shared_disclosure() {
+    for rule in [
+        ".temper-tasks-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }",
+        ".temper-tasks-detail-head > .temper-tasks-kind-open { --temper-home-kind: var(--gf-signal); }",
+        ".temper-tasks-waiting { color: var(--gf-signal); }",
+        ".temper-tasks-question .temper-tasks-fact a { color: inherit; text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }",
+        ".temper-tasks-question .temper-tasks-fact a:hover { text-decoration-color: var(--gf-ink); }",
+        ".temper-tasks-answer { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 14px; border-radius: 10px; background: var(--gf-good-pale); }",
+        ".temper-tasks-answer-head { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }",
+        ".temper-tasks-answer-head::before { content: \"✓\"; color: var(--gf-good); font-weight: 600; }",
+        ".temper-tasks-answer-label { font-weight: 500; color: var(--gf-ink); }",
+        ".temper-tasks-answer-when { margin-inline-start: auto; font: 12px/20px var(--gf-mono); color: var(--gf-muted); }",
+        ".temper-tasks-answer-words { color: var(--gf-ink-2); font-size: 15px; line-height: 1.5; }",
+        ".temper-tasks-asked { line-height: 1.5; }",
+        ".temper-tasks-offered h2 { margin: 0 0 8px; font: 500 13px/20px var(--gf-sans); color: var(--gf-muted); }",
+        ".temper-tasks-offered ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }",
+        ".temper-tasks-offered li { display: flex; align-items: baseline; gap: 10px; padding: 2px 0 2px 12px; border-inline-start: 2px solid var(--gf-line); font-size: 14px; color: var(--gf-ink-2); }",
+        ".temper-tasks-offered-tag { flex: none; margin-inline-start: auto; font-size: 12px; color: var(--gf-muted); }",
+        ".temper-tasks-offered-chosen > :first-child::before { content: \"✓\"; margin-inline-end: 8px; color: var(--gf-good); font-weight: 600; }",
+    ] {
+        assert!(CSS.contains(rule), "missing Tasks question rule: {rule}");
+    }
+    let saw = ":is(.temper-need-detail, .temper-tasks-question, .temper-home) .temper-ask-saw";
+    for (selector, property, value) in [
+        (saw.to_owned(), "color", "var(--gf-muted)"),
+        (format!("{saw} summary"), "cursor", "pointer"),
+        (format!("#app > {saw} p"), "margin", "6px 0 0"),
+    ] {
+        assert_eq!(property_values(&selector, property), [value]);
+    }
+    let phone = media_blocks("@media (max-width: 760px)");
+    assert!(phone.iter().any(|css| css.contains(
+        ".temper-tasks-offered li { flex-direction: column; gap: 2px; }\n  .temper-tasks-offered-tag { margin-inline-start: 0; }"
+    )));
+    let saw_summary = "#app > :is(.temper-need-detail, .temper-tasks-question) .temper-ask-saw > summary";
+    assert!(phone.iter().any(|css| {
+        property_values_in(css, saw_summary, "position") == ["relative"]
+            && property_values_in(css, &format!("{saw_summary}::after"), "min-height") == ["44px"]
+    }));
+}

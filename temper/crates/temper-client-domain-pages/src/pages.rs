@@ -2324,7 +2324,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     {
         let document = page.is_document(*handle);
         let had_task = page.task().is_some();
-        let changed = page.told(env.now, client, told, out);
+        let changed = page.told(tasks::RowClock::new(env.wall, env.now), env.now, client, told, &mut pages.next, out);
         if changed
             && (document || (had_task && page.task().is_none()))
             && let Some(census) = &mut pages.tasks
@@ -2472,8 +2472,10 @@ pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Que
             pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
         }
     }
-    if let Some(page) = &mut pages.task_detail {
-        page.fire(env.now, out);
+    if let Some(page) = &mut pages.task_detail
+        && page.fire(env.now, out)
+    {
+        pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
     }
     if let Some(inbox) = &mut pages.inbox {
         inbox.fire(env.now, out);

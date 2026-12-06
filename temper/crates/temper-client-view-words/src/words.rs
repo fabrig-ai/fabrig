@@ -1297,6 +1297,16 @@ pub enum Word {
     TasksKindHead,
     TasksKindWrite,
     TasksPerson,
+    TasksQuestionAsked,
+    TasksWaitingOnYou,
+    TasksWaitingOn,
+    TasksAnsweredBy,
+    TasksAnswered,
+    TasksClosedAt,
+    TasksClosed,
+    TasksYourAnswer,
+    TasksTheAnswer,
+    TasksItOffered,
     HomeLandingQueue,
     HomeLandedLast24Hours,
     HomeTileNamedCount,
@@ -3058,7 +3068,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3659;
+const PHRASES: u32 = 3669;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3098,10 +3108,10 @@ const PHRASES: u32 = 3659;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6831;
+const SEGMENTS: u32 = 6847;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 83130;
-const ALL: [Word; 2860] = [
+const ENGLISH_BYTES: u32 = 83235;
+const ALL: [Word; 2870] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4328,6 +4338,16 @@ const ALL: [Word; 2860] = [
     Word::TasksKindHead,
     Word::TasksKindWrite,
     Word::TasksPerson,
+    Word::TasksQuestionAsked,
+    Word::TasksWaitingOnYou,
+    Word::TasksWaitingOn,
+    Word::TasksAnsweredBy,
+    Word::TasksAnswered,
+    Word::TasksClosedAt,
+    Word::TasksClosed,
+    Word::TasksYourAnswer,
+    Word::TasksTheAnswer,
+    Word::TasksItOffered,
     Word::HomeLandingQueue,
     Word::HomeLandedLast24Hours,
     Word::HomeTileNamedCount,
@@ -7138,6 +7158,16 @@ impl Word {
             Self::HomeWorkPausedTitle => 10368,
             Self::HomeTasks => 10338,
             Self::TasksPerson => 11100,
+            Self::TasksQuestionAsked => 11119,
+            Self::TasksWaitingOnYou => 11120,
+            Self::TasksWaitingOn => 11121,
+            Self::TasksAnsweredBy => 11122,
+            Self::TasksAnswered => 11123,
+            Self::TasksClosedAt => 11124,
+            Self::TasksClosed => 11125,
+            Self::TasksYourAnswer => 11126,
+            Self::TasksTheAnswer => 11127,
+            Self::TasksItOffered => 11128,
             Self::TasksKicker => 11000,
             Self::TasksHeadline => 11001,
             Self::TasksOneStuck => 11002,
@@ -10953,6 +10983,16 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TasksResultUnavailable => (&[b"Ended \xc2\xb7 result unavailable."], &[]),
         Word::TasksEnded => (&[b"Ended"], &[]),
         Word::TasksPerson => (&[b"person ", b""], &[Number]),
+        Word::TasksQuestionAsked => (&[b"Asked"], &[]),
+        Word::TasksWaitingOnYou => (&[b"Waiting on you"], &[]),
+        Word::TasksWaitingOn => (&[b"Waiting on ", b""], &[Name]),
+        Word::TasksAnsweredBy => (&[b"Answered by ", b""], &[Name]),
+        Word::TasksAnswered => (&[b"Answered"], &[]),
+        Word::TasksClosedAt => (&[b"\xe2\x80\x93 closed at ", b""], &[Name]),
+        Word::TasksClosed => (&[b"\xe2\x80\x93 closed"], &[]),
+        Word::TasksYourAnswer => (&[b"Your answer"], &[]),
+        Word::TasksTheAnswer => (&[b"The answer"], &[]),
+        Word::TasksItOffered => (&[b"It offered"], &[]),
         Word::HomeLandingQueue => (&[b"Landing queue"], &[]),
         Word::HomeLandedLast24Hours => (&[b"Landed, last 24 h"], &[]),
         Word::HomeTileNamedCount => (&[b"", b" ", b""], &[Name, Number]),

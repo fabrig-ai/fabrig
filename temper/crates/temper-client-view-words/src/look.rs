@@ -1861,19 +1861,19 @@ pub const NAMES: Names<'static> = Names {
         b"temper-ask-icon",
         b"temper-ask-q",
         b"temper-ask-d",
-        b"temper-reserved-1051",
-        b"temper-reserved-1052",
-        b"temper-reserved-1053",
-        b"temper-reserved-1054",
-        b"temper-reserved-1055",
-        b"temper-reserved-1056",
-        b"temper-reserved-1057",
-        b"temper-reserved-1058",
-        b"temper-reserved-1059",
-        b"temper-reserved-1060",
-        b"temper-reserved-1061",
-        b"temper-reserved-1062",
-        b"temper-reserved-1063",
+        b"temper-tasks-question",
+        b"temper-tasks-kind-open",
+        b"temper-tasks-waiting",
+        b"temper-tasks-answer",
+        b"temper-tasks-answer-head",
+        b"temper-tasks-answer-label",
+        b"temper-tasks-answer-when",
+        b"temper-tasks-answer-words",
+        b"temper-tasks-asked",
+        b"temper-tasks-offered",
+        b"temper-tasks-offered-tag",
+        b"temper-tasks-offered-rec",
+        b"temper-tasks-offered-chosen",
         b"temper-reserved-1064",
         b"temper-reserved-1065",
         b"temper-reserved-1066",
@@ -2852,6 +2852,20 @@ pub const NEED_AGE: Style = Style { owner: owner(), token: 1018 };
 pub const NEED_FACT_WIDE: Style = Style { owner: owner(), token: 1019 };
 pub const NEED_BODY: Style = Style { owner: owner(), token: 1041 };
 pub const NEED_ANSWERED_STATUS: Style = Style { owner: owner(), token: 1042 };
+
+pub const TASKS_QUESTION: Style = Style { owner: owner(), token: 1051 };
+pub const TASKS_KIND_OPEN: Style = Style { owner: owner(), token: 1052 };
+pub const TASKS_WAITING: Style = Style { owner: owner(), token: 1053 };
+pub const TASKS_ANSWER: Style = Style { owner: owner(), token: 1054 };
+pub const TASKS_ANSWER_HEAD: Style = Style { owner: owner(), token: 1055 };
+pub const TASKS_ANSWER_LABEL: Style = Style { owner: owner(), token: 1056 };
+pub const TASKS_ANSWER_WHEN: Style = Style { owner: owner(), token: 1057 };
+pub const TASKS_ANSWER_WORDS: Style = Style { owner: owner(), token: 1058 };
+pub const TASKS_ASKED: Style = Style { owner: owner(), token: 1059 };
+pub const TASKS_OFFERED: Style = Style { owner: owner(), token: 1060 };
+pub const TASKS_OFFERED_TAG: Style = Style { owner: owner(), token: 1061 };
+pub const TASKS_OFFERED_REC: Style = Style { owner: owner(), token: 1062 };
+pub const TASKS_OFFERED_CHOSEN: Style = Style { owner: owner(), token: 1063 };
 
 #[cfg(test)]
 mod tests {

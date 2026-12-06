@@ -836,7 +836,7 @@ impl Inbox {
         }
         let handle = handle(self.next);
         self.next = self.next.checked_add(1).expect("inbox handles fit");
-        card.whole = Some(Whole::start(task.task.task, handle, out));
+        card.whole = Some(Whole::start(task.task.task, contract::TaskTextField::Specification, handle, out));
     }
     /// Whether this section's read has answered with its value since the page opened
     /// (temper/docs/design/client/pages/README.md).
