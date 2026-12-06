@@ -369,6 +369,9 @@ fn configuration_read_with(
             written.no_sign_in.map_or_else(String::new, |why| format!("First run: no sign-in through temper: {why}\n"));
         writeln!(opening, "First run: wrote the configuration, {}", config.join(temper_config_shell::FILE).display())
             .expect("string");
+        if temper_client_bundle::FILES.is_empty() {
+            writeln!(opening, "{}", super::init::NO_BROWSER).expect("string");
+        }
         Some(opening.into_bytes().into())
     } else {
         None

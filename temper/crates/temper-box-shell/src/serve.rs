@@ -863,7 +863,7 @@ pub fn run(
         directories,
         temper_config_shell::Shape::Standalone,
         environment,
-        crate::served::SERVED,
+        if crate::served::timing(environment) { crate::served::TIMED } else { crate::served::SERVED },
         &skein_shell::Clock::new(),
         |listeners| box_inputs(boxed, listeners),
         |read, programs, owned, input| {

@@ -197,7 +197,7 @@ pub fn drive(
     let mut kernel = Kernel::open(Config { operations: service.operations() }).map_err(|why| why.to_string())?;
     let mut served = crate::served::SERVED;
     if !copy_providers {
-        served.handover = |service| {
+        served.handover = |service, _| {
             while service.engine_component().take_providers_write().is_some() {}
             crate::served::handover(service.engine_component());
         };

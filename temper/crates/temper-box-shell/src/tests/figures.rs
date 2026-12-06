@@ -453,7 +453,11 @@ fn every_box_pins_the_chosen_scripted_listener_in_its_fixed_provider_and_worker(
     let config = prepared.engine_component().domain().playground_config().expect("engine's playground");
     assert_eq!(config.provider, demo.provider());
     assert_eq!(&config.story, demo.story());
-    assert!(!config.wait_for_arrival, "the stock box answers at adoption");
+    assert_eq!(
+        config.story.repository(),
+        (b"playground".as_slice(), b"whiteboard".as_slice(), b"main".as_slice()),
+        "the stock laid start uses the same repository as the fake group"
+    );
     drop(prepared);
     crate::close(owned);
     let actual: serde_json::Value =

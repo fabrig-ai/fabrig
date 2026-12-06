@@ -79,6 +79,9 @@ pub const LLM_SETTINGS: Settings = Settings {
         },
     ],
 };
+// The box's fake group passes no --seed (protocol/setup/box.md, 3).
+pub(super) const FORGE_SEED: &str = "0";
+
 pub const FORGE_SETTINGS: Settings = Settings {
     tool: "temper",
     about: "Configure the fake forge.",
@@ -105,7 +108,7 @@ pub const FORGE_SETTINGS: Settings = Settings {
             name: "seed",
             value: "N",
             about: "The domain and credential seed, a decimal u64.",
-            fallback: Fallback::Text("0"),
+            fallback: Fallback::Text(FORGE_SEED),
             set: skein_shell::Set::Internal,
             twin: None,
             notes: "",

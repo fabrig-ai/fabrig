@@ -4,6 +4,8 @@ use temper_service as service;
 pub use temper_service::Service;
 use temper_service_shell::Served;
 
+mod laying;
+
 pub const SERVED: Served<Service> = Served {
     set_local_places: None,
     with_kernel: Some(|service, kernel, file| {
@@ -16,10 +18,7 @@ pub const SERVED: Served<Service> = Served {
     stages: &service::STAGES,
     iterate_stage: service::iterate_stage,
     resolve: |service| temper_engine_shell::served::resolve(service.engine_component()),
-    handover: |service| {
-        temper_engine_shell::served::handover(service.engine_component());
-        keep_settings(service);
-    },
+    handover: |service, directories| handover(service, directories, false),
     completions: Service::completions,
     submissions: Service::submissions,
     work_pending: Service::work_pending,
@@ -37,6 +36,46 @@ pub const SERVED: Served<Service> = Served {
     link: |service| service.links().pop(),
     local_link: |service| service.local_links().pop(),
 };
+
+pub(crate) const TIMED: Served<Service> = Served {
+    iterate_stage: timed_stage,
+    handover: |service, directories| handover(service, directories, true),
+    ..SERVED
+};
+
+pub(crate) fn timing(environment: &[crate::EnvironmentEntry]) -> bool {
+    environment.iter().any(|(name, value)| name.as_ref() == b"TEMPER_PLAYGROUND_TIMING" && value.as_ref() == b"1")
+}
+
+fn timed_stage(service: &mut Service, stage: service::Stage, now: skein_lib::Time, wall: skein_lib::Wall) {
+    let (open, connected) = timing_state(service);
+    service::iterate_stage(service, stage, now, wall);
+    let (opened, connected_now) = timing_state(service);
+    if opened && !open {
+        laying::mark("open");
+    }
+    if connected_now && !connected {
+        laying::mark("connected");
+    }
+}
+
+fn timing_state(service: &Service) -> (bool, bool) {
+    use temper_engine_domain_forge::Connection;
+    service.engine_domain().map_or((false, false), |root| {
+        let connected = root
+            .playground()
+            .is_some_and(|row| matches!(root.forge().connection(row.forge), Connection::Connected { .. }));
+        (root.ready(), connected)
+    })
+}
+
+fn handover(service: &mut Service, directories: &crate::Directories, timed: bool) {
+    temper_engine_shell::served::handover(service.engine_component());
+    keep_settings(service);
+    if let Some(lay) = service.take_lay() {
+        service.lay(laying::answer(directories, lay, timed));
+    }
+}
 
 fn listening(service: &mut service::Service, binary: &str) -> Option<(String, bool)> {
     let note = service.listening().pop()?;
@@ -74,22 +113,25 @@ pub(crate) fn keep_settings(service: &mut service::Service) {
     }
 }
 pub(crate) fn write_setting(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    write_whole(path, &path.with_extension("setting.new"), bytes)
+}
+
+fn write_whole(path: &std::path::Path, temporary: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::{io::Write, os::unix::fs::OpenOptionsExt};
-    let temporary = path.with_extension("setting.new");
-    match std::fs::remove_file(&temporary) {
+    match std::fs::remove_file(temporary) {
         Ok(()) => {}
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => {}
         Err(why) => return Err(why),
     }
     let result = (|| {
-        let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temporary)?;
+        let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(temporary)?;
         file.write_all(bytes)?;
         file.sync_all()?;
-        std::fs::rename(&temporary, path)?;
+        std::fs::rename(temporary, path)?;
         std::fs::File::open(path.parent().expect("data directory"))?.sync_all()
     })();
     if result.is_err() {
-        let _ = std::fs::remove_file(&temporary);
+        let _ = std::fs::remove_file(temporary);
     }
     result
 }

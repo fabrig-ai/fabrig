@@ -163,7 +163,7 @@ impl<S> Host<S> {
     }
 
     fn drain_with(&mut self, diagnostics: &mut dyn Write, mut keep: impl FnMut(&Self, &[u8])) {
-        (self.served.handover)(&mut self.service);
+        (self.served.handover)(&mut self.service, &self.directories);
         while let Some((lines, clients)) = (self.served.listening)(&mut self.service, &self.binary) {
             diagnostics.write_all(lines.as_bytes()).expect("printing to stderr failed");
             if self.wait_check && clients {
@@ -300,7 +300,7 @@ pub(super) mod adapter_tests {
             assert_eq!(store, b"/d");
             (format!("{binary}: one stage ended\n"), u8::from(failed))
         },
-        handover: |_| {},
+        handover: |_, _| {},
         listening: |_, _| None,
         note: |service, binary| service.notes.pop().map(|note| format!("{binary} serve: {note}\n")),
         link: |service| service.links.pop(),

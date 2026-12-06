@@ -133,3 +133,61 @@ checking its head too.
 Both waiting compositions peaked at 417 forge calls sent in a rolling 10 s
 window and 607 request debits in a stock 10 s window, under Whiteboard's
 `forge.client.rate` of 800 (`../design/playground.md`, 8).
+
+## Whiteboard laid
+
+### Box
+
+The ignored `whiteboard_box_laying_timing` diagnostic samples the stock
+box with fresh directories and its own scripted model and forge. It
+records the ctl dispatch just before the runner launches ctl, the host
+handoff and laying stages in serve, the planned restart and group facts,
+and the engine's first open and connected passes. The group and exit
+facts are observations of the box and serve logs, sampled every 2 ms.
+The first chat's clone is observed when the landed TypeScript version
+appears in its new working tree; this span includes ctl dispatch and
+worker preparation, not just the git request. No secret is sampled.
+
+To take one sample from the repository root:
+
+```sh
+TEMPER_BUNDLE=none TEMPER_INTERNAL_BUNDLE=none tools/tiers/test \
+  -p temper-box --test process -E 'test(=whiteboard_box_laying_timing)' \
+  --run-ignored only --ignore-default-filter --no-capture
+```
+
+One successful sample on 2026-12-06, Linux, debug build without a
+browser. Build, initial box startup, sign-in and final teardown are
+outside these figures.
+
+| From `ctl playground start` to `running` | Elapsed |
+| --- | ---: |
+| Dispatch through start acts, drain and header read to the offer | 52.299 ms |
+| Host offer to synced image | 74.921 ms |
+| Synced image through durable commit, close and observed exit | 118.115 ms |
+| Observed exit to box's next start | 8.002 ms |
+| Start again through restored engine open | 348.922 ms |
+| Open to fake group start | 6.196 ms |
+| Group start until the fake serves | 94.207 ms |
+| Fake serving through reconcile and connection | 162.689 ms |
+| Connected to ctl's `running` | 13.422 ms |
+| **Total** | **878.775 ms** |
+
+| Inside the 74.921 ms host handoff | Elapsed |
+| --- | ---: |
+| Read place, expand forge document, seed domain | 28.014 ms |
+| Expand arrival | 21.581 ms |
+| Number arrival | 0.342 ms |
+| Lay forge and read adoption facts | 2.029 ms |
+| Render conversations | 18.459 ms |
+| Build rows | 2.615 ms |
+| Encode image (180,390 bytes) | 0.700 ms |
+| Write, sync, rename and sync directory | 1.056 ms |
+
+The first chat's dispatch through its cloned checkout took **1,548.456
+ms** after arrival. Reopening serve was the largest start layer in this
+sample (about 40%); neither the image nor the planned restart dominated.
+Before the shared client-drain repair, `take_lay` arrived only after the
+caller's 30 s link timeout: an unanswered exchange held the old serve
+open. The shared stop now closes that exchange without waiting for an
+answer from the root that just drained.

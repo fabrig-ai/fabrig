@@ -6003,6 +6003,7 @@ dependencies = [
  "temper-box-kit",
  "temper-box-machine",
  "temper-box-shell",
+ "temper-client-bundle",
  "temper-client-domain",
  "temper-client-journeys-tool",
  "temper-client-protocol-wire",

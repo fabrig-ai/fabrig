@@ -181,7 +181,8 @@ pub fn ending_with_binary(
             Stop::Hooks => format!("{binary} serve: webhooks listener failed\n"),
             Stop::Listener { listener, address, error } => listener_failed_line(binary, *listener, *address, *error),
         },
-        None | Some(End::Drained | End::Aborted | End::Laid) => String::new(),
+        Some(End::Laid) => return ("temper: the playground is laid; starting again\n".to_owned(), 75),
+        None | Some(End::Drained | End::Aborted) => String::new(),
     };
     if end == Some(&End::Drained) {
         use std::fmt::Write as _;

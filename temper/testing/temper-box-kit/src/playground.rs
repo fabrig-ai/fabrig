@@ -165,7 +165,7 @@ pub fn check_empty(config: &Path, data: &Path, client: &Path) {
     assert_eq!(accounts["accounts"]["deployment"], serde_json::json!([]), "{accounts}");
     let me = read(client, &["me", "--json"]);
     let projects = me["projects"].as_array().expect("projects list");
-    assert!(!projects.iter().any(|row| row["name"]["bytes"] == "Demo"), "{me}");
+    assert!(projects.is_empty(), "the retired playground leaves no project");
     for name in ["playground-1", "box/groups/1", "box/started/1"] {
         assert!(!data.join(name).exists(), "reset removes {name}");
     }
@@ -244,3 +244,10 @@ pub fn interrupt_reset(binary: &Binary, config: &Path, client: &Path) -> u32 {
     reload(config, client, b"private", true);
     *parent
 }
+
+mod first_run;
+pub use first_run::first_run;
+
+mod timing;
+pub(crate) use timing::Timing;
+pub use timing::whiteboard_box_laying_timing;

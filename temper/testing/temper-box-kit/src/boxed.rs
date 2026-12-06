@@ -607,6 +607,7 @@ struct CtlJudge<'a, F, T> {
     release_answers: Option<usize>,
     next_release: Option<Time>,
     restart_at: Option<Time>,
+    timing: Option<Rc<super::playground::Timing>>,
     face: Option<super::forge_land::FaceProcs>,
     visit: Visit,
     tab: Option<usize>,
@@ -820,6 +821,9 @@ impl<F: FnOnce(&Binary) -> T, T> Referee<Process> for CtlJudge<'_, F, T> {
                 on_link();
             }
             calls.observe_box_stderr(binary.stderr(), now);
+            if let Some(timing) = &self.timing {
+                timing.observe(now, &self.data, calls);
+            }
             // The box's stderr may end a call, so judge the calls after observing it.
             let failed = calls.ends().iter().enumerate().any(|(index, call)| {
                 let expected = self.expected_exits.iter().find(|(at, _)| *at == index).map_or(0, |(_, code)| *code);
@@ -829,7 +833,8 @@ impl<F: FnOnce(&Binary) -> T, T> Referee<Process> for CtlJudge<'_, F, T> {
                 || self.fail_on_panic.is_some()
                     && binary.stderr().windows(b"panicked at".len()).any(|part| part == b"panicked at");
             self.bound(calls, binary, failed)?;
-            if !self.stopping && (calls.idle() || failed || binary.exit_status().is_some()) {
+            let finished = calls.idle() && self.timing.as_ref().is_none_or(|timing| !timing.waiting_on_checkout(now));
+            if !self.stopping && (finished || failed || binary.exit_status().is_some()) {
                 if self.face.is_some() || failed {
                     report_face_stop(calls, binary.stderr(), failed, false);
                     eprintln!("pending scripted release: {:?}", calls.llm_release());
@@ -890,7 +895,15 @@ impl<F: FnOnce(&Binary) -> T, T> Referee<Process> for CtlJudge<'_, F, T> {
         } else if self.stopping {
             Some(self.cleanup_deadline)
         } else {
-            [self.deadline.until(), self.next_release, self.restart_at].into_iter().flatten().min()
+            [
+                self.deadline.until(),
+                self.next_release,
+                self.restart_at,
+                self.timing.as_ref().and_then(|probe| probe.next()),
+            ]
+            .into_iter()
+            .flatten()
+            .min()
         }
     }
     fn passed(&self) -> bool {
@@ -924,6 +937,24 @@ pub fn run_ctl<T>(
     )
     .0
 }
+pub(super) fn time_playground(
+    directory: &Path,
+    flags: Vec<String>,
+    steps: Vec<super::ctl::Step>,
+    timing: Rc<super::playground::Timing>,
+) -> CtlOutcome<()> {
+    run_ctl_peers(
+        directory,
+        flags,
+        directory,
+        steps,
+        BOX_DEADLINE,
+        |_| (),
+        CtlPeers { program: None, expected_exits: Vec::new(), model: CtlModel::PlaygroundTiming(timing) },
+    )
+    .0
+}
+
 /// Start an installed box at an explicit path, keeping ctl and tree drainage unchanged.
 #[must_use]
 pub fn run_ctl_from<T>(
@@ -1002,6 +1033,7 @@ struct CtlPeers {
     model: CtlModel,
 }
 enum CtlModel {
+    PlaygroundTiming(Rc<super::playground::Timing>),
     ResumingPlayground([PathBuf; 2]),
     None,
     Llm(Box<CtlLlm>),
@@ -1124,7 +1156,11 @@ fn configure_face(face: Option<&super::forge_land::Face>, flags: &[String], dire
 fn resuming_playground(model: &CtlModel) -> Option<[PathBuf; 2]> {
     match model {
         CtlModel::ResumingPlayground(paths) => Some(paths.clone()),
-        CtlModel::None | CtlModel::Llm(_) | CtlModel::PlanChat(_) | CtlModel::Account(_) => None,
+        CtlModel::None
+        | CtlModel::Llm(_)
+        | CtlModel::PlanChat(_)
+        | CtlModel::Account(_)
+        | CtlModel::PlaygroundTiming(_) => None,
     }
 }
 
@@ -1146,13 +1182,25 @@ fn run_ctl_peers<T>(
     let account_probe = matches!(&peers.model, CtlModel::Account(_));
     let cut = match &peers.model {
         CtlModel::Account(probe) => probe.cut_after_listening.clone(),
-        CtlModel::None | CtlModel::Llm(_) | CtlModel::PlanChat(_) | CtlModel::ResumingPlayground(_) => None,
+        CtlModel::None
+        | CtlModel::Llm(_)
+        | CtlModel::PlanChat(_)
+        | CtlModel::ResumingPlayground(_)
+        | CtlModel::PlaygroundTiming(_) => None,
+    };
+    let timing = match &peers.model {
+        CtlModel::PlaygroundTiming(probe) => Some(probe.clone()),
+        CtlModel::None
+        | CtlModel::Llm(_)
+        | CtlModel::PlanChat(_)
+        | CtlModel::Account(_)
+        | CtlModel::ResumingPlayground(_) => None,
     };
     let fail_on_panic = account_probe.then_some(());
     let (peer, on_link, face) = match peers.model {
         CtlModel::Llm(llm) => (Some(llm.peer), Some(llm.on_link), None),
         CtlModel::PlanChat(face) => (None, None, Some(*face)),
-        CtlModel::None | CtlModel::ResumingPlayground(_) => (None, None, None),
+        CtlModel::None | CtlModel::ResumingPlayground(_) | CtlModel::PlaygroundTiming(_) => (None, None, None),
         CtlModel::Account(probe) => (None, None, Some(probe.face)),
     };
     configure_face(face.as_ref(), &flags, directory, account_probe);
@@ -1176,6 +1224,9 @@ fn run_ctl_peers<T>(
                     };
                     if fake_backends {
                         environment.push(chosen_fake_ports());
+                    }
+                    if timing.is_some() {
+                        environment.push(("TEMPER_PLAYGROUND_TIMING".into(), "1".into()));
                     }
                     environment
                 },
@@ -1205,6 +1256,7 @@ fn run_ctl_peers<T>(
         release_answers: None,
         next_release: None,
         restart_at: None,
+        timing,
         face: face.as_ref().map(|_| super::forge_land::FaceProcs { issuer: 2, visitor: 3, peer: 4 }),
         visit: Visit::AwaitingAddress,
         tab: tab.then_some(2),
@@ -1356,6 +1408,7 @@ pub fn run_ctl_with_cut(
             release_answers: None,
             next_release: None,
             restart_at: None,
+            timing: None,
             resuming_playground: None,
             face: None,
             visit: Visit::AwaitingAddress,
