@@ -4834,6 +4834,24 @@ pub fn session_to_domain(record: crate::tasks_v13::Session) -> Result<jig_domain
 }
 
 #[must_use]
+pub fn summary_endings_to_record(value: &jig_domain_core_vocabulary::tasks::SummaryEndings) -> crate::tasks_v13::SummaryEndings {
+    let jig_domain_core_vocabulary::tasks::SummaryEndings { done: field_000000, failed: field_000001 } = value;
+    crate::tasks_v13::SummaryEndings {
+        done: *field_000000,
+        failed: *field_000001
+    }
+}
+
+#[must_use]
+pub fn summary_endings_to_domain(record: crate::tasks_v13::SummaryEndings) -> jig_domain_core_vocabulary::tasks::SummaryEndings {
+    let crate::tasks_v13::SummaryEndings { done: field_000000, failed: field_000001 } = record;
+    jig_domain_core_vocabulary::tasks::SummaryEndings {
+        done: field_000000,
+        failed: field_000001
+    }
+}
+
+#[must_use]
 pub fn concluded_to_record(value: &jig_domain_core_vocabulary::tasks::Concluded) -> crate::tasks_v13::Concluded {
     let jig_domain_core_vocabulary::tasks::Concluded { by: field_000000, at: field_000001 } = value;
     crate::tasks_v13::Concluded {
@@ -5083,24 +5101,6 @@ pub fn summary_result_kind_to_domain(record: crate::tasks_v13::SummaryResultKind
         },
         crate::tasks_v13::SummaryResultKind::NoChange => jig_domain_core_vocabulary::tasks::SummaryResultKind::NoChange,
         crate::tasks_v13::SummaryResultKind::Failed => jig_domain_core_vocabulary::tasks::SummaryResultKind::Failed,
-    }
-}
-
-#[must_use]
-pub fn summary_endings_to_record(value: &jig_domain_core_vocabulary::tasks::SummaryEndings) -> crate::tasks_v13::SummaryEndings {
-    let jig_domain_core_vocabulary::tasks::SummaryEndings { done: field_000000, failed: field_000001 } = value;
-    crate::tasks_v13::SummaryEndings {
-        done: *field_000000,
-        failed: *field_000001
-    }
-}
-
-#[must_use]
-pub fn summary_endings_to_domain(record: crate::tasks_v13::SummaryEndings) -> jig_domain_core_vocabulary::tasks::SummaryEndings {
-    let crate::tasks_v13::SummaryEndings { done: field_000000, failed: field_000001 } = record;
-    jig_domain_core_vocabulary::tasks::SummaryEndings {
-        done: field_000000,
-        failed: field_000001
     }
 }
 

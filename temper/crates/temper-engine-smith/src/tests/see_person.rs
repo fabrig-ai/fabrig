@@ -75,6 +75,8 @@ fn row() -> d::TaskLine {
         phases: d::PhaseCounts::ZERO,
         delegates_done: 1,
         delegates_total: 3,
+        closer: false,
+        ordinary_delegates: d::OrdinaryDelegates { done: 1, total: 3, ..d::OrdinaryDelegates::ZERO },
         held_below: 0,
         conversation: None,
     }

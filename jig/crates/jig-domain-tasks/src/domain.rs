@@ -2070,6 +2070,10 @@ pub(crate) fn make_admitted(
             None => false,
         },
     };
+    let closer = match parent {
+        Some(number) => record(domain, number).expect("creator admitted").closer,
+        None => None,
+    };
     let inherited_work = match parent {
         Some(number) => record(domain, number).expect("creator admitted").work,
         None => 0,
@@ -2233,6 +2237,7 @@ pub(crate) fn make_admitted(
             recipe_counts: Box::new([]),
             application_delegate,
             closer: None,
+            purpose: crate::TaskPurpose::from_closer_marker(closer == Some(number)),
             asked_requester: false,
             placed: None,
             settings: crate::SettingsRevision { task: domain.newest, run: None },
@@ -2242,6 +2247,7 @@ pub(crate) fn make_admitted(
             last_activity: env.wall,
             ended_below: crate::Endings::ZERO,
             ended_delegates: crate::Endings::ZERO,
+            ordinary_endings: None,
             question_lines: Box::new([]),
             hold: 0,
             proposal_rows: Box::new([]),

@@ -6,8 +6,8 @@ use skein_lib::{List, ReplyTo, Time, Token, Wall, Writer};
 mod lines;
 pub use lines::{
     Bound, BudgetLine, Chip, ChipDetails, ChipObservation, ChipWork, ConversationRead, Count, Dependency, Ending,
-    EscalationState, ExecutorKind, HoldPhaseLine, Nearest, PhaseCounts, PhaseLine, PlacedLine, PriorPhase,
-    ResourceLine, ResultValue, TaskLine, Text, Wait, WaitDeferral, WaitsOn,
+    EscalationState, ExecutorKind, HoldPhaseLine, Nearest, OrdinaryDelegates, PhaseCounts, PhaseLine, PlacedLine,
+    PriorPhase, ResourceLine, ResultValue, TaskLine, Text, Wait, WaitDeferral, WaitsOn,
 };
 
 use crate::ops::party::Proposer;

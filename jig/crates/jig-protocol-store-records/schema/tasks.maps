@@ -370,6 +370,7 @@ record RoomWait = d::RoomWait
 record TaskOutcome by hand # part of the flat TaskRecord
 record Talk = d::Talk { opened via s::wall, last via s::wall }
 record Session = d::Session { reasons via h::reasons, last via s::wall }
+record SummaryEndings = d::SummaryEndings
 record BeforeTalk by hand # flat TaskRecord without talk or conclusion
 record Concluded = d::Concluded { at via s::wall }
 record TaskRecord by hand # joins BeforeTalk, talk and conclusion
@@ -390,7 +391,6 @@ record SummaryVerdict
 record SummaryChange
 enum SummaryResultKind = d::SummaryResultKind
 record SummaryResult by hand # words_cut lives in the parent summary bit set
-record SummaryEndings = d::SummaryEndings
 record TaskSummary by hand # cuts packs three domain booleans
 enum RetentionStage = d::RetentionStage
 record RetentionRow = d::RetentionRow { since via s::wall }

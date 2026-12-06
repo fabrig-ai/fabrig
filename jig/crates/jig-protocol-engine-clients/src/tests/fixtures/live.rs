@@ -92,6 +92,8 @@ pub fn tasks_document() -> d::Lines {
             phases: phase_counts(),
             delegates_done: 9,
             delegates_total: 11,
+            closer: false,
+            ordinary_delegates: d::OrdinaryDelegates { done: 9, total: 11, ..d::OrdinaryDelegates::ZERO },
             held_below: 0,
             conversation: None,
         }])),

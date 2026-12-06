@@ -37,6 +37,13 @@ pub(in crate::codec) fn wire_task_line(value: &c::TaskLine, limits: &w::Limits) 
         phases: wire_phase_counts(&value.phases),
         delegates_done: value.delegates_done,
         delegates_total: value.delegates_total,
+        closer: value.closer,
+        ordinary_delegates: Some(w::OrdinaryDelegates {
+            done: value.ordinary_delegates.done,
+            running: value.ordinary_delegates.running,
+            waiting: value.ordinary_delegates.waiting,
+            total: value.ordinary_delegates.total,
+        }),
         held_below: value.held_below,
         conversation: value.conversation.as_ref().map(wire_conversation_read),
     })

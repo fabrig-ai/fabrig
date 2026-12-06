@@ -4210,6 +4210,17 @@ pub fn work_recipes_to_domain(record: jig_client_protocol_wire::v44::WorkRecipes
 }
 
 #[must_use]
+pub fn ordinary_delegates_to_domain(record: jig_client_protocol_wire::v44::OrdinaryDelegates) -> jig_client_domain::contract::OrdinaryDelegates {
+    let jig_client_protocol_wire::v44::OrdinaryDelegates { done: field_000000, running: field_000001, waiting: field_000002, total: field_000003 } = record;
+    jig_client_domain::contract::OrdinaryDelegates {
+        done: field_000000,
+        running: field_000001,
+        waiting: field_000002,
+        total: field_000003
+    }
+}
+
+#[must_use]
 pub fn note_author_to_domain(record: jig_client_protocol_wire::v44::NoteAuthor) -> jig_client_domain::contract::NoteAuthor {
     match record {
         jig_client_protocol_wire::v44::NoteAuthor::Party(held) => {

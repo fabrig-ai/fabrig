@@ -53,6 +53,8 @@ pub(crate) fn line<'a>(
         nearest: None,
         delegates_done: 0,
         delegates_total: 0,
+        closer: false,
+        ordinary_delegates: jig_client_domain::contract::OrdinaryDelegates::ZERO,
         held_below: phases.held - u32::from(task.chip.phase == Phase::Held),
         phases,
         conversation,

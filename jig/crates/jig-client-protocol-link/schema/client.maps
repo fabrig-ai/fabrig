@@ -583,6 +583,7 @@ record Wait = c::Wait { since via s::wall }
 record Nearest = c::Nearest { at via s::wall }
 # Check row part envelopes before the chip and structured wait.
 record WorkRecipes = c::WorkRecipes
+record OrdinaryDelegates = c::OrdinaryDelegates
 record TaskLine by hand
 record NoteAuthorParty
 record NoteAuthorTask

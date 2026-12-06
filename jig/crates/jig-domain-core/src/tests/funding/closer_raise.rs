@@ -245,13 +245,25 @@ fn run_and_close(core: &mut Core, limits: &Limits, pool_before: Numbers) {
     assert_eq!(row(core, CLOSER).due_reason, tasks::Why::Changed);
     assert_eq!(ledger(core, POOL), pool_raised);
 
+    let closer_line = task_line(core, limits, OWNER, row(core, CLOSER), None).expect("live closer line");
+    let parent_line = task_line(core, limits, OWNER, row(core, TASK), None).expect("live parent line");
+    assert!(closer_line.closer);
+    assert_eq!(parent_line.delegates_total, 1);
+    assert_eq!(parent_line.ordinary_delegates, OrdinaryDelegates::ZERO);
+
     charge_closer(core, limits, CLOSER_SPEND_AFTER_RAISE);
     let result = tasks::TaskResult::Report { words: RESULT.into() };
     let out = step_closer(core, limits, StepEnd::Result(result.clone()));
     for number in [TASK, CLOSER] {
         assert!(core.tasks.task(number).is_none(), "task {number} ended");
         let mut ended = None;
+        let mut summary = None;
         for output in &out {
+            if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Summary(row))))) = output
+                && row.number == number
+            {
+                assert!(summary.replace(row).is_none(), "one summary per task");
+            }
             if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Ended(row))))) = output
                 && row.number == number
             {
@@ -261,6 +273,16 @@ fn run_and_close(core: &mut Core, limits: &Limits, pool_before: Numbers) {
         let ended = ended.expect("saved normal ending");
         assert_eq!(ended.phase, Phase::Ended(tasks::Ending::Done(result.clone())));
         assert_eq!(ended.numbers.reserved, 0);
+        let ended_line = task_line(core, limits, OWNER, ended, None).expect("ended line");
+        let summary_line = task_line_from_summary(core, limits, OWNER, summary.expect("saved summary"))
+            .expect("summary line without its record");
+        for line in [ended_line, summary_line] {
+            let is_closer = number == CLOSER;
+            assert_eq!(line.closer, is_closer);
+            let all = u32::from(!is_closer);
+            assert_eq!((line.delegates_done, line.delegates_total), (all, all));
+            assert_eq!(line.ordinary_delegates, OrdinaryDelegates::ZERO);
+        }
     }
     let pool = ledger(core, POOL);
     assert_eq!(pool.reserved, pool_before.reserved);

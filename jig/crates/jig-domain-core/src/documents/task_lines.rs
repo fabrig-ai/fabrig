@@ -54,6 +54,8 @@ pub fn task_line_from_summary(
         phases: PhaseCounts::ZERO,
         delegates_done: summary.ended_delegates.done,
         delegates_total: summary.ended_delegates.done.saturating_add(summary.ended_delegates.failed),
+        closer: summary.is_closer(),
+        ordinary_delegates: summary.ordinary_delegates(),
         held_below: 0,
         conversation: None,
         work: summary.work,
@@ -120,6 +122,8 @@ pub fn task_line(
             .live_delegate_count(row)
             .saturating_add(row.ended_delegates.done)
             .saturating_add(row.ended_delegates.failed),
+        closer: row.is_closer(),
+        ordinary_delegates: core.tasks.ordinary_delegates(row),
         held_below,
         conversation,
         work: row.work,

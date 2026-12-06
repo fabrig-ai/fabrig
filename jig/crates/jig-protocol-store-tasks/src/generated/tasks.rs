@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x86, 0x9e, 0xee, 0x01, 0xc0, 0x2e, 0x3a, 0xe4, 0xaa, 0xad, 0x74, 0xd6, 0x35, 0x51, 0x83, 0xc9, 0x04, 0x1e, 0xc8,
-    0x1e, 0xc8, 0xe1, 0xa0, 0xf2, 0xe8, 0x62, 0x0d, 0x83, 0x4b, 0x04, 0xef, 0x4c,
+    0x9a, 0xca, 0x1e, 0xae, 0x8e, 0xed, 0x09, 0xa5, 0xe0, 0xf3, 0xf3, 0x9b, 0xa1, 0xa5, 0xf2, 0xbe, 0x96, 0x75, 0x8a,
+    0x62, 0x5d, 0x1d, 0x7e, 0x34, 0x77, 0x53, 0x7f, 0x5e, 0x60, 0x86, 0x1c, 0xaf,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2055,6 +2055,9 @@ pub mod paths {
     pub const SESSION_REASONS: Path = Path::new("Session.reasons");
     pub const SESSION_LAST: Path = Path::new("Session.last");
     pub const SESSION_TAIL: Path = Path::new("Session (tail)");
+    pub const SUMMARY_ENDINGS_DONE: Path = Path::new("SummaryEndings.done");
+    pub const SUMMARY_ENDINGS_FAILED: Path = Path::new("SummaryEndings.failed");
+    pub const SUMMARY_ENDINGS_TAIL: Path = Path::new("SummaryEndings (tail)");
     pub const BEFORE_TALK_ACTIVATION_OPEN: Path = Path::new("BeforeTalk.activation_open");
     pub const BEFORE_TALK_SESSION: Path = Path::new("BeforeTalk.session");
     pub const BEFORE_TALK_CLOSER: Path = Path::new("BeforeTalk.closer");
@@ -2067,6 +2070,8 @@ pub mod paths {
     pub const BEFORE_TALK_ASKED_REQUESTER: Path = Path::new("BeforeTalk.asked_requester");
     pub const BEFORE_TALK_WORDS_WOKEN: Path = Path::new("BeforeTalk.words_woken");
     pub const BEFORE_TALK_HELD_SINCE: Path = Path::new("BeforeTalk.held_since");
+    pub const BEFORE_TALK_GENERATED_CLOSER: Path = Path::new("BeforeTalk.generated_closer");
+    pub const BEFORE_TALK_ORDINARY_ENDINGS: Path = Path::new("BeforeTalk.ordinary_endings");
     pub const BEFORE_TALK_TAIL: Path = Path::new("BeforeTalk (tail)");
     pub const CONCLUDED_BY: Path = Path::new("Concluded.by");
     pub const CONCLUDED_AT: Path = Path::new("Concluded.at");
@@ -2138,6 +2143,8 @@ pub mod paths {
     pub const LIVE_HOT_WORK: Path = Path::new("LiveHot.work");
     pub const LIVE_HOT_APPLICATION_DELEGATE: Path = Path::new("LiveHot.application_delegate");
     pub const LIVE_HOT_CONNECTOR_HOLDINGS: Path = Path::new("LiveHot.connector_holdings");
+    pub const LIVE_HOT_GENERATED_CLOSER: Path = Path::new("LiveHot.generated_closer");
+    pub const LIVE_HOT_ORDINARY_ENDINGS: Path = Path::new("LiveHot.ordinary_endings");
     pub const LIVE_HOT_TAIL: Path = Path::new("LiveHot (tail)");
     pub const LIVE_COLD_SPEC: Path = Path::new("LiveCold.spec");
     pub const LIVE_COLD_CONTRACT: Path = Path::new("LiveCold.contract");
@@ -2184,9 +2191,6 @@ pub mod paths {
     pub const SUMMARY_RESULT_KIND: Path = Path::new("SummaryResult.kind");
     pub const SUMMARY_RESULT_WORDS: Path = Path::new("SummaryResult.words");
     pub const SUMMARY_RESULT_TAIL: Path = Path::new("SummaryResult (tail)");
-    pub const SUMMARY_ENDINGS_DONE: Path = Path::new("SummaryEndings.done");
-    pub const SUMMARY_ENDINGS_FAILED: Path = Path::new("SummaryEndings.failed");
-    pub const SUMMARY_ENDINGS_TAIL: Path = Path::new("SummaryEndings (tail)");
     pub const TASK_SUMMARY_NUMBER: Path = Path::new("TaskSummary.number");
     pub const TASK_SUMMARY_ROOT: Path = Path::new("TaskSummary.root");
     pub const TASK_SUMMARY_DEPTH: Path = Path::new("TaskSummary.depth");
@@ -2217,6 +2221,8 @@ pub mod paths {
     pub const TASK_SUMMARY_WORK: Path = Path::new("TaskSummary.work");
     pub const TASK_SUMMARY_RECIPE: Path = Path::new("TaskSummary.recipe");
     pub const TASK_SUMMARY_RECIPES: Path = Path::new("TaskSummary.recipes");
+    pub const TASK_SUMMARY_GENERATED_CLOSER: Path = Path::new("TaskSummary.generated_closer");
+    pub const TASK_SUMMARY_ORDINARY_ENDINGS: Path = Path::new("TaskSummary.ordinary_endings");
     pub const TASK_SUMMARY_TAIL: Path = Path::new("TaskSummary (tail)");
     pub const RETENTION_STAGE_TAG: Path = Path::new("RetentionStage (tag)");
     pub const RETENTION_ROW_STAGE: Path = Path::new("RetentionRow.stage");
@@ -20841,6 +20847,60 @@ impl Record for Session {
     }
 }
 
+// Type: SummaryEndings.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SummaryEndings {
+    pub done: u32,
+    pub failed: u32,
+}
+
+// Record: SummaryEndings.
+impl SummaryEndings {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for SummaryEndings {
+    type Limits = Limits;
+    const TAIL: Path = paths::SUMMARY_ENDINGS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SummaryEndings")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SummaryEndings")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.done, limits, out, paths::SUMMARY_ENDINGS_DONE)?;
+        field::write(field::U32, &self.failed, limits, out, paths::SUMMARY_ENDINGS_FAILED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            done: field::read(field::U32, limits, reader, paths::SUMMARY_ENDINGS_DONE)?,
+            failed: field::read(field::U32, limits, reader, paths::SUMMARY_ENDINGS_FAILED)?,
+        })
+    }
+}
+
 // Type: BeforeTalk.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct BeforeTalk {
@@ -20856,6 +20916,8 @@ pub struct BeforeTalk {
     pub asked_requester: bool,
     pub words_woken: u64,
     pub held_since: Option<u64>,
+    pub generated_closer: bool,
+    pub ordinary_endings: Option<SummaryEndings>,
 }
 
 // Record: BeforeTalk.
@@ -20877,11 +20939,14 @@ impl BeforeTalk {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 14 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 15] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Named("SummaryEndings"),
+        skein_codec::bounds::Node::Option { item: 17 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 15, 16, 18] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1604;
+    pub const ENCODED_AT_ZERO: u64 = 1614;
 }
 
 impl Record for BeforeTalk {
@@ -20918,6 +20983,8 @@ impl Record for BeforeTalk {
         field::write(field::Boolean, &self.asked_requester, limits, out, paths::BEFORE_TALK_ASKED_REQUESTER)?;
         field::write(field::U64, &self.words_woken, limits, out, paths::BEFORE_TALK_WORDS_WOKEN)?;
         field::write(field::Optional { item: field::U64 }, &self.held_since, limits, out, paths::BEFORE_TALK_HELD_SINCE)?;
+        field::write(field::Boolean, &self.generated_closer, limits, out, paths::BEFORE_TALK_GENERATED_CLOSER)?;
+        field::write(field::Optional { item: field::Nested }, &self.ordinary_endings, limits, out, paths::BEFORE_TALK_ORDINARY_ENDINGS)?;
         Ok(())
     }
 
@@ -20935,6 +21002,8 @@ impl Record for BeforeTalk {
             asked_requester: field::read(field::Boolean, limits, reader, paths::BEFORE_TALK_ASKED_REQUESTER)?,
             words_woken: field::read(field::U64, limits, reader, paths::BEFORE_TALK_WORDS_WOKEN)?,
             held_since: field::read(field::Optional { item: field::U64 }, limits, reader, paths::BEFORE_TALK_HELD_SINCE)?,
+            generated_closer: field::read(field::Boolean, limits, reader, paths::BEFORE_TALK_GENERATED_CLOSER)?,
+            ordinary_endings: field::read(field::Optional { item: field::Nested }, limits, reader, paths::BEFORE_TALK_ORDINARY_ENDINGS)?,
         })
     }
 }
@@ -21021,7 +21090,7 @@ impl TaskRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1691;
+    pub const ENCODED_AT_ZERO: u64 = 1701;
 }
 
 impl Record for TaskRecord {
@@ -21344,6 +21413,7 @@ impl Record for HotDefinition {
 
 // Type: LiveHot.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[expect(clippy::struct_excessive_bools, reason = "the schema names each boolean independently")]
 pub struct LiveHot {
     pub activation_open: bool,
     pub session: Option<Session>,
@@ -21363,6 +21433,8 @@ pub struct LiveHot {
     pub work: Option<WorkStamp>,
     pub application_delegate: bool,
     pub connector_holdings: List<ConnectorHolding>,
+    pub generated_closer: bool,
+    pub ordinary_endings: Option<SummaryEndings>,
 }
 
 // Record: LiveHot.
@@ -21395,11 +21467,14 @@ impl LiveHot {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("ConnectorHolding"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, live_hot_connector_holdings), item: 25, size: size_of::<ConnectorHolding>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 14, 16, 17, 19, 21, 23, 24, 26] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Named("SummaryEndings"),
+        skein_codec::bounds::Node::Option { item: 28 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 14, 16, 17, 19, 21, 23, 24, 26, 27, 29] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1607;
+    pub const ENCODED_AT_ZERO: u64 = 1617;
 }
 
 impl Record for LiveHot {
@@ -21442,6 +21517,8 @@ impl Record for LiveHot {
         field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::LIVE_HOT_WORK)?;
         field::write(field::Boolean, &self.application_delegate, limits, out, paths::LIVE_HOT_APPLICATION_DELEGATE)?;
         field::write(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 34, item: field::Nested }, &self.connector_holdings, limits, out, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?;
+        field::write(field::Boolean, &self.generated_closer, limits, out, paths::LIVE_HOT_GENERATED_CLOSER)?;
+        field::write(field::Optional { item: field::Nested }, &self.ordinary_endings, limits, out, paths::LIVE_HOT_ORDINARY_ENDINGS)?;
         Ok(())
     }
 
@@ -21465,6 +21542,8 @@ impl Record for LiveHot {
             work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_WORK)?,
             application_delegate: field::read(field::Boolean, limits, reader, paths::LIVE_HOT_APPLICATION_DELEGATE)?,
             connector_holdings: field::read(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 34, item: field::Nested }, limits, reader, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?,
+            generated_closer: field::read(field::Boolean, limits, reader, paths::LIVE_HOT_GENERATED_CLOSER)?,
+            ordinary_endings: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_ORDINARY_ENDINGS)?,
         })
     }
 }
@@ -22318,60 +22397,6 @@ impl Record for SummaryResult {
     }
 }
 
-// Type: SummaryEndings.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct SummaryEndings {
-    pub done: u32,
-    pub failed: u32,
-}
-
-// Record: SummaryEndings.
-impl SummaryEndings {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
-}
-
-impl Record for SummaryEndings {
-    type Limits = Limits;
-    const TAIL: Path = paths::SUMMARY_ENDINGS_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SummaryEndings")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SummaryEndings")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U32, &self.done, limits, out, paths::SUMMARY_ENDINGS_DONE)?;
-        field::write(field::U32, &self.failed, limits, out, paths::SUMMARY_ENDINGS_FAILED)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            done: field::read(field::U32, limits, reader, paths::SUMMARY_ENDINGS_DONE)?,
-            failed: field::read(field::U32, limits, reader, paths::SUMMARY_ENDINGS_FAILED)?,
-        })
-    }
-}
-
 // Type: TaskSummary.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TaskSummary {
@@ -22405,6 +22430,8 @@ pub struct TaskSummary {
     pub work: u64,
     pub recipe: Option<Box<[u8]>>,
     pub recipes: Option<WorkRecipes>,
+    pub generated_closer: bool,
+    pub ordinary_endings: Option<SummaryEndings>,
 }
 
 // Record: TaskSummary.
@@ -22446,11 +22473,14 @@ impl TaskSummary {
         skein_codec::bounds::Node::Option { item: 32 },
         skein_codec::bounds::Node::Named("WorkRecipes"),
         skein_codec::bounds::Node::Option { item: 34 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 30, 31, 33, 35] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Named("SummaryEndings"),
+        skein_codec::bounds::Node::Option { item: 37 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 30, 31, 33, 35, 36, 38] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 280;
+    pub const ENCODED_AT_ZERO: u64 = 290;
 }
 
 impl Record for TaskSummary {
@@ -22505,6 +22535,8 @@ impl Record for TaskSummary {
         field::write(field::U64, &self.work, limits, out, paths::TASK_SUMMARY_WORK)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.task_summary_recipe_some.min(CEILINGS.task_summary_recipe_some) } }, &self.recipe, limits, out, paths::TASK_SUMMARY_RECIPE)?;
         field::write(field::Optional { item: field::Nested }, &self.recipes, limits, out, paths::TASK_SUMMARY_RECIPES)?;
+        field::write(field::Boolean, &self.generated_closer, limits, out, paths::TASK_SUMMARY_GENERATED_CLOSER)?;
+        field::write(field::Optional { item: field::Nested }, &self.ordinary_endings, limits, out, paths::TASK_SUMMARY_ORDINARY_ENDINGS)?;
         Ok(())
     }
 
@@ -22540,6 +22572,8 @@ impl Record for TaskSummary {
             work: field::read(field::U64, limits, reader, paths::TASK_SUMMARY_WORK)?,
             recipe: field::read(field::Optional { item: field::Bytes { limit: limits.task_summary_recipe_some.min(CEILINGS.task_summary_recipe_some) } }, limits, reader, paths::TASK_SUMMARY_RECIPE)?,
             recipes: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_SUMMARY_RECIPES)?,
+            generated_closer: field::read(field::Boolean, limits, reader, paths::TASK_SUMMARY_GENERATED_CLOSER)?,
+            ordinary_endings: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_SUMMARY_ORDINARY_ENDINGS)?,
         })
     }
 }
@@ -22796,7 +22830,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1692;
+    pub const ENCODED_AT_ZERO: u64 = 1702;
 }
 
 impl Record for Value {
@@ -22952,7 +22986,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1698;
+    pub const ENCODED_AT_ZERO: u64 = 1708;
 }
 
 impl Record for Row {

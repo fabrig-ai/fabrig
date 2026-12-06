@@ -110,6 +110,8 @@ pub fn task_line_record_with_chip(chip: w::Chip) -> w::TaskLine {
         phases: phases_record(),
         delegates_done: 9,
         delegates_total: 11,
+        closer: false,
+        ordinary_delegates: None,
         held_below: 0,
         conversation: None,
         requester: w::Requester::Person(w::RequesterPerson { value: 23 }),

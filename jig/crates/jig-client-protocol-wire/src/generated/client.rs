@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0xf4, 0x64, 0x87, 0x24, 0x6b, 0x3a, 0x42, 0x54, 0xbc, 0x05, 0x25, 0x78, 0x6a, 0xb7, 0x0d, 0xa8, 0x9b, 0x4a, 0x8e,
-    0xb0, 0xb4, 0xfc, 0x7a, 0xd2, 0x84, 0xcf, 0x1b, 0xbc, 0x90, 0x7e, 0x92, 0xc5,
+    0x86, 0x76, 0x7c, 0x30, 0x1e, 0xe0, 0xba, 0xa9, 0xf3, 0x4b, 0xba, 0xd0, 0xf8, 0xc3, 0xa3, 0x07, 0x9c, 0x6e, 0x20,
+    0x23, 0x67, 0x70, 0x47, 0x88, 0x2a, 0xbb, 0x18, 0x26, 0x5d, 0xed, 0x9e, 0xcb,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4665,6 +4665,11 @@ pub mod paths {
     pub const WORK_RECIPES_REVISION: Path = Path::new("WorkRecipes.revision");
     pub const WORK_RECIPES_SHOWN: Path = Path::new("WorkRecipes.shown");
     pub const WORK_RECIPES_TAIL: Path = Path::new("WorkRecipes (tail)");
+    pub const ORDINARY_DELEGATES_DONE: Path = Path::new("OrdinaryDelegates.done");
+    pub const ORDINARY_DELEGATES_RUNNING: Path = Path::new("OrdinaryDelegates.running");
+    pub const ORDINARY_DELEGATES_WAITING: Path = Path::new("OrdinaryDelegates.waiting");
+    pub const ORDINARY_DELEGATES_TOTAL: Path = Path::new("OrdinaryDelegates.total");
+    pub const ORDINARY_DELEGATES_TAIL: Path = Path::new("OrdinaryDelegates (tail)");
     pub const TASK_LINE_CHIP: Path = Path::new("TaskLine.chip");
     pub const TASK_LINE_PROJECT: Path = Path::new("TaskLine.project");
     pub const TASK_LINE_REQUESTER: Path = Path::new("TaskLine.requester");
@@ -4687,6 +4692,8 @@ pub mod paths {
     pub const TASK_LINE_WORK: Path = Path::new("TaskLine.work");
     pub const TASK_LINE_RECIPE: Path = Path::new("TaskLine.recipe");
     pub const TASK_LINE_RECIPES: Path = Path::new("TaskLine.recipes");
+    pub const TASK_LINE_CLOSER: Path = Path::new("TaskLine.closer");
+    pub const TASK_LINE_ORDINARY_DELEGATES: Path = Path::new("TaskLine.ordinary_delegates");
     pub const TASK_LINE_TAIL: Path = Path::new("TaskLine (tail)");
     pub const NOTE_AUTHOR_PARTY_PARTY: Path = Path::new("NoteAuthorParty.party");
     pub const NOTE_AUTHOR_PARTY_TAIL: Path = Path::new("NoteAuthorParty (tail)");
@@ -47857,6 +47864,68 @@ impl Record for WorkRecipes {
     }
 }
 
+// Type: OrdinaryDelegates.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OrdinaryDelegates {
+    pub done: u32,
+    pub running: u32,
+    pub waiting: u32,
+    pub total: u32,
+}
+
+// Record: OrdinaryDelegates.
+impl OrdinaryDelegates {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for OrdinaryDelegates {
+    type Limits = Limits;
+    const TAIL: Path = paths::ORDINARY_DELEGATES_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OrdinaryDelegates")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OrdinaryDelegates")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.done, limits, out, paths::ORDINARY_DELEGATES_DONE)?;
+        field::write(field::U32, &self.running, limits, out, paths::ORDINARY_DELEGATES_RUNNING)?;
+        field::write(field::U32, &self.waiting, limits, out, paths::ORDINARY_DELEGATES_WAITING)?;
+        field::write(field::U32, &self.total, limits, out, paths::ORDINARY_DELEGATES_TOTAL)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            done: field::read(field::U32, limits, reader, paths::ORDINARY_DELEGATES_DONE)?,
+            running: field::read(field::U32, limits, reader, paths::ORDINARY_DELEGATES_RUNNING)?,
+            waiting: field::read(field::U32, limits, reader, paths::ORDINARY_DELEGATES_WAITING)?,
+            total: field::read(field::U32, limits, reader, paths::ORDINARY_DELEGATES_TOTAL)?,
+        })
+    }
+}
+
 // Type: TaskLine.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TaskLine {
@@ -47882,6 +47951,8 @@ pub struct TaskLine {
     pub work: u64,
     pub recipe: Option<Box<[u8]>>,
     pub recipes: Option<WorkRecipes>,
+    pub closer: bool,
+    pub ordinary_delegates: Option<OrdinaryDelegates>,
 }
 
 // Record: TaskLine.
@@ -47917,11 +47988,14 @@ impl TaskLine {
         skein_codec::bounds::Node::Option { item: 26 },
         skein_codec::bounds::Node::Named("WorkRecipes"),
         skein_codec::bounds::Node::Option { item: 28 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 14, 16, 17, 18, 19, 20, 22, 24, 25, 27, 29] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Named("OrdinaryDelegates"),
+        skein_codec::bounds::Node::Option { item: 31 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 14, 16, 17, 18, 19, 20, 22, 24, 25, 27, 29, 30, 32] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 368;
+    pub const ENCODED_AT_ZERO: u64 = 386;
 }
 
 impl Record for TaskLine {
@@ -47968,6 +48042,8 @@ impl Record for TaskLine {
         field::write(field::U64, &self.work, limits, out, paths::TASK_LINE_WORK)?;
         field::write(field::Optional { item: field::Text { limit: limits.task_line_recipe_some.min(CEILINGS.task_line_recipe_some) } }, &self.recipe, limits, out, paths::TASK_LINE_RECIPE)?;
         field::write(field::Optional { item: field::Nested }, &self.recipes, limits, out, paths::TASK_LINE_RECIPES)?;
+        field::write(field::Boolean, &self.closer, limits, out, paths::TASK_LINE_CLOSER)?;
+        field::write(field::Optional { item: field::Nested }, &self.ordinary_delegates, limits, out, paths::TASK_LINE_ORDINARY_DELEGATES)?;
         Ok(())
     }
 
@@ -47995,6 +48071,8 @@ impl Record for TaskLine {
             work: field::read(field::U64, limits, reader, paths::TASK_LINE_WORK)?,
             recipe: field::read(field::Optional { item: field::Text { limit: limits.task_line_recipe_some.min(CEILINGS.task_line_recipe_some) } }, limits, reader, paths::TASK_LINE_RECIPE)?,
             recipes: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_LINE_RECIPES)?,
+            closer: field::read(field::Boolean, limits, reader, paths::TASK_LINE_CLOSER)?,
+            ordinary_delegates: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_LINE_ORDINARY_DELEGATES)?,
         })
     }
 }
@@ -53866,7 +53944,7 @@ impl InboxEntry {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1664;
+    pub const ENCODED_AT_ZERO: u64 = 1682;
 }
 
 impl Record for InboxEntry {
@@ -78463,6 +78541,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Opened", nodes: Opened::SHAPE },
     skein_codec::bounds::Declaration { name: "Operation", nodes: Operation::SHAPE },
     skein_codec::bounds::Declaration { name: "OptionLine", nodes: OptionLine::SHAPE },
+    skein_codec::bounds::Declaration { name: "OrdinaryDelegates", nodes: OrdinaryDelegates::SHAPE },
     skein_codec::bounds::Declaration { name: "OriginRevision", nodes: OriginRevision::SHAPE },
     skein_codec::bounds::Declaration { name: "Outcome", nodes: Outcome::SHAPE },
     skein_codec::bounds::Declaration { name: "OutcomeAccount", nodes: OutcomeAccount::SHAPE },

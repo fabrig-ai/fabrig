@@ -68,6 +68,8 @@ pub(super) fn line_parts(
         phases: live::phases(value.phases),
         delegates_done: value.delegates_done,
         delegates_total: value.delegates_total,
+        closer: value.closer,
+        ordinary_delegates: Some(mapped::ordinary_delegates_to_record(&value.ordinary_delegates)),
         held_below: value.held_below,
         conversation: match value.conversation {
             None => None,

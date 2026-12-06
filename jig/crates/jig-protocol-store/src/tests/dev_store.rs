@@ -986,7 +986,7 @@ fn through_dev_task_layout(old: &schema::Schema, current: &schema::Schema, varia
 }
 
 #[test]
-fn old_task_rows_read_without_names_and_current_rows_keep_them() {
+fn old_task_rows_default_names_and_closer_facts_and_current_rows_keep_them() {
     let (old, current) = dev_task_layouts();
     let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
     let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
@@ -1013,22 +1013,28 @@ fn old_task_rows_read_without_names_and_current_rows_keep_them() {
                 codec::tasks::decode(bytes, &limits, &names)
             };
             let (tasks::Stored::Live(row) | tasks::Stored::Ended(row)) = restored.unwrap() else { panic!("task row") };
-            row.name
+            let closer = row.is_closer();
+            (row.name, closer, row.ordinary_endings)
         };
         let restored = through_dev_task_layout(&old, &current, variant, &encode(row.clone()));
-        assert_eq!(decode(&restored), None);
+        assert_eq!(decode(&restored), (None, false, None));
 
         let name = Some(Box::from(b"Away mode".as_slice()));
+        let ordinary = Some(tasks::SummaryEndings { done: 1, failed: 2 });
         row.name = name.clone();
-        assert_eq!(decode(&encode(row)), name);
+        row.purpose = tasks::TaskPurpose::Closer;
+        row.ordinary_endings = ordinary;
+        assert_eq!(decode(&encode(row)), (name, true, ordinary));
     }
 }
 
 #[test]
-fn an_older_task_summary_reads_without_a_name() {
+fn an_older_task_summary_defaults_its_name_and_closer_facts() {
     let (old, current) = dev_task_layouts();
     let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
     let Record::Tasks(tasks::Stored::Ended(ended)) = fixtures::ended_task(TASKS[0]) else { panic!("ended fixture") };
+    let mut ended = ended;
+    ended.ended_delegates = tasks::Endings { done: 3, failed: 2, cancelled: 1 };
     let row = tasks::Stored::Summary(Box::new(tasks::TaskSummary::of(&ended)));
     let bytes = codec::tasks::encode(&row, &limits, &[]).unwrap();
     let restored = through_dev_task_layout(&old, &current, b"summary", &bytes);
@@ -1036,4 +1042,13 @@ fn an_older_task_summary_reads_without_a_name() {
         panic!("summary row")
     };
     assert_eq!(summary.name, None);
+    assert!(!summary.is_closer());
+    assert_eq!(summary.ordinary_endings, None);
+    assert_eq!((summary.ordinary_delegates().done, summary.ordinary_delegates().total), (3, 5));
+
+    ended.purpose = tasks::TaskPurpose::Closer;
+    ended.ordinary_endings = Some(tasks::SummaryEndings { done: 3, failed: 1 });
+    let row = tasks::Stored::Summary(Box::new(tasks::TaskSummary::of(&ended)));
+    let bytes = codec::tasks::encode(&row, &limits, &[]).unwrap();
+    assert_eq!(codec::tasks::decode(&bytes, &limits, &[]), Ok(row));
 }

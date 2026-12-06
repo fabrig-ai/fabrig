@@ -330,11 +330,29 @@ pub(crate) fn check(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Requ
         task.record.agent_mut().expect("only agents have choices").effort_names = Some(names);
         migrated.push(number).expect("one save candidate per binding");
     }
+    restore_closer_marks(domain);
     crate::waits::restore(domain, env, out);
     for number in migrated.into_boxed() {
         save_migrated(domain, number, out);
     }
     domain.startup = Startup::Checked;
+}
+
+/// An older row may lack the marker, but the live requester still names its closer.
+fn restore_closer_marks(domain: &mut Domain) {
+    for (&parent, &id) in &domain.names {
+        let row = &domain.tasks.get(id).expect("name indexes task").record;
+        let Some(number) = row.closer else { continue };
+        if !row.delegates.contains(&number) {
+            continue;
+        }
+        let Some(id) = domain.names.get(&number) else { continue };
+        let task = domain.tasks.get_mut(*id).expect("name indexes closer");
+        if task.record.requester == Party::Task(parent) {
+            // No save is needed solely for the marker: this link persists until settlement.
+            task.record.purpose = crate::TaskPurpose::Closer;
+        }
+    }
 }
 
 fn save_migrated(domain: &mut Domain, number: u64, out: &mut Queue<Request>) {
