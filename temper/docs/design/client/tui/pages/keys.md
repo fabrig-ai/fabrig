@@ -252,7 +252,8 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
 
 ## 4. Renaming on its row
 
-The row's title the field, its caret at the end:
+The row's title the field, its old name cleared with Ctrl-k and a new
+one typed:
 
 ```
  Chats 12   Needs you 3   Team 4   Status                          Tab switches
@@ -276,7 +277,8 @@ The row's title the field, its caret at the end:
   root's rename opens on the chat's name to edit
   (`shared::name_to_edit`). On the launchpad it stands on the row
   itself: a text field (`tui-field`) takes the row's place in the
-  list, its value the name and its caret at the end, holding the
+  list, its value the name and its caret at its start (*Its caret*,
+  below), holding the
   focus, its own mark `❯`, the focus's, where the row's mark stood, so
   that the row's title reads as the field; no state, no time and no
   picked band are drawn while it stands, a field drawing its own mark
@@ -292,9 +294,24 @@ The row's title the field, its caret at the end:
   name, or one unchanged, sends nothing and ends it. Esc keeps the
   name, ending it and sending nothing. Up, Down, Tab and the list's
   keys do nothing while it stands.
+- **Its caret** (the user's request of 2026-12-06): a rename opens with
+  its caret before the name's first character, the name drawn whole,
+  on the row's field and in a chat's box alike (`chat.md`, 1,
+  *Renaming*), however it was opened: `r` on a row, `/rename` sent
+  whole or pressed from the list. So Ctrl-k clears the name in one key
+  for a fresh one, while the old name is still there to edit: typed
+  words go in before it, Ctrl-e or End goes to its end, and Ctrl-u at
+  the start does nothing, every key as a field takes it. Only the
+  opening places the caret, and only a rename's: the box, the words
+  coming back to it, `/` from the list, a completion and every other
+  field keep their caret at the end, as a focus request puts it
+  (skein's `ui/screen.md`, 5.4). The host places the rename's itself as
+  it opens it, honouring the field's focus request with the caret at
+  0, and skein's focus request is unchanged.
 - **Its end:** answered renamed, it ends, and the row draws the new
   name once the chat's row brings it; refused, it stays, the field
-  keeping the words, and the notice says why (`chat.md`, 1,
+  keeping the words and the caret where the person left it, and the
+  notice says why (`chat.md`, 1,
   *Renaming*). Ended any way, the row stays picked and the list holds
   the focus. A row no longer drawn, the chat ended or closed
   elsewhere, ends it as Esc does, and the focus is in the box.
