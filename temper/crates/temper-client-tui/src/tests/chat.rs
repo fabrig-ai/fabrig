@@ -2554,8 +2554,10 @@ fn waiting_keeps_a_still_star_and_has_no_tick() {
     let mut waiting = view();
     let frame = run_frame_at(&mut waiting, &tui, &delegate, wall_ms(ENDED_MS), FULL_BODY).text();
     let (_, _, last) = foot_rows(&frame);
-    assert_eq!((last, waiting.tick()), ("", None));
-    assert!(skein_lib::bytes::find(&frame, b"waiting on 1 delegate").is_none());
+    assert_eq!((last, waiting.tick()), ("◷ Waiting on 1", None));
+    for node in waiting.tree().nodes() {
+        assert_ne!(node.region, Some(look::WORKING));
+    }
 
     for (root, expected) in [
         (&account, "✦ Waiting for an account"),

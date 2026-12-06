@@ -268,6 +268,7 @@ fn accepted_offers_follow_entries_and_precede_the_waiting_row() {
     chip.task = WORK;
     chip.title = j::DocumentText::complete(c::text(READ));
     task.delegates = List::from_boxed(Box::new([j::LiveDelegate { chip, takeover_budget: 0 }]));
+    task.chip.details.details.live_delegates = task.delegates.len();
     let mut h = CopyChat::new(&c::Input {
         task: Some(Box::new(task)),
         rows: Box::new([c::words(j::Requester::Person(73), b"Try both changes")]),
