@@ -8,3 +8,4 @@
 - **Not yet:** 7: the copy read counting the chat's cards, `asks you` while one waits, and a card made or ended marking the copy [in flight: change 37171].
 - **Not yet:** 6 and 7: the clients drawing the chat's card inline and `temper ctl inbox`'s line under it, and a chat's overturned row's words to the chat [in flight: change 37172].
 - **Not yet:** 8: the suggestion's tombstones and its readers gone [in flight: change 37170].
+- **Not yet:** 4, *Its charter*: the stock `chat` charter's words, and the goal's and the role's deferral sentence [in flight: change 37139].
