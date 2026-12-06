@@ -398,27 +398,73 @@ which a frame's text doesn't show.
   "Latest ↓" (`../../README.md`, section 5).
   - *It opens at its end* (the user's request of 2026-12-05, on a slow
     link: "load the end of the conversation and draw it immediately, in
-    the background keep downloading some more, say a few pages"): the
-    page reads its history from the end, one page a read, the engine's
+    the background keep downloading some more, say a few pages"; and
+    their finding of 2026-12-06, after a chat whose calls fold away read
+    13 pages over 18 s before anything was drawn: "I would have expected
+    just the last few pages to be loaded … but the long time suggests
+    the full conversation was loaded"): the page reads its history
+    from the end, one page a read, the engine's
     page, `documents.rows` activity rows within `core.load_bytes`, 2
     rows and at most 131,072 bytes where temper sets the engine up
     (`../../../protocol/setup/init.md`, 4), a turn of a few kilobytes a
-    row as a rule; the TUI asks no size. Its lines are drawn at their
-    end in one frame once they fill the body or hold the chat's start,
-    so that no page lands under a short first one; the head and the box
-    stand meanwhile. Nothing else is waited on or asked first: not the
+    row as a rule; the TUI asks no size. Its lines are drawn in the
+    frame their first page comes, whether or not they fill the body:
+    a run of calls folds to one line, so a few pages may draw a few
+    rows, and waiting for them to fill the body read such a chat to its
+    start first. Nothing else is waited on or asked first: not the
     copy's reads, Needs you or the launchpad's documents.
+  - *Before its first lines* (the user's finding of 2026-12-06: "the
+    screen seems empty and stuck … Same problem when opening a chat"):
+    from the page's first frame until its first lines are drawn, the
+    conversation is one row, "Loading the conversation…" (`tui-hint`),
+    from a second on "Loading the conversation · TIME", TIME from that
+    first frame (`loading.md`, 1); "Couldn't load the conversation."
+    after a lasting failure of its first read, with no time. The row is
+    placed as lines lacking the chat's start are (*At the body's
+    bottom*, below), just above the working row, where the person's eye
+    at the box finds it, and the first page's lines take its place. The
+    head, the box and the working row stand as ever.
+  - *At the body's bottom:* while earlier lines remain unread and the
+    lines drawn take fewer rows than the body holds, they sit at the
+    body's bottom, their last row where the last row of a conversation
+    filling the body stands, just above the working row, with "Loading
+    earlier turns…" on the row above their first and the rows above it
+    blank. Each earlier page lands between that row and the lines, so
+    nothing drawn moves (*Its place kept*), and lines arriving at the
+    end move them as they move a conversation that fills the body. Skein's
+    screen lays a short body from its top and keeps no placement at
+    its bottom (its `ui/screen.md`, 5.2), so the TUI lays the blank rows
+    above, as many as the body holds less what it draws.
+  - *A short one settles* (the request left it to the designer: "it
+    should not jump under the person's eyes while they read; settling
+    at the next page, resize or opening is fine"): a conversation at the
+    body's bottom that reads no earlier lines any more, its start come
+    (its request landing above as a page does), its window's bound
+    reached or its earlier read lastingly failed, stays where it stands
+    until the body is next laid anew: a page up or down, a resize, its
+    window replaced (`kept-chats.md`, 3, *Far behind*) or the chat
+    opened again. It is then laid from the body's top, the working row
+    one blank row under its last line (`working-row.md`, 1, *Where it
+    stands*). Lines that read no earlier ones when first drawn, a first
+    page or kept window holding the chat's start, are laid from the top
+    in that frame. Turned down: settling as the start comes, which
+    moves every row under the person's eyes; staying at the bottom while
+    the page stands, which leaves a short chat low on an empty screen
+    until it is left.
   - *A kept chat* opens from what the TUI kept of it, on leaving or read
     ahead from the launchpad (`kept-chats.md`, 1 and 2). Its lines are
-    drawn in the first frame where they fill the body or hold the
-    chat's start, and what was committed since comes in at the end
+    drawn in the first frame, whether or not they fill the body, placed
+    as above, and what was committed since comes in at the end
     (`kept-chats.md`, 3). Otherwise it opens from nothing, as above.
   - *The lead,* read behind it: earlier pages, one at a time, while
     fewer than three screens of rows lie above the body's top row, the
     host's `Focus::scroll` against three times its `Focus::rows`
-    (skein's screen reports no log edge yet, its `ui/screen.md`, 10),
-    each asked only while no other read of the page is out, so that the
-    lines in view have their views and cards first. A PgUp, a scroll or
+    (skein's screen reports no log edge yet, its `ui/screen.md`, 10).
+    While the lines drawn take fewer rows than the body holds, each is
+    asked as the first page is, whatever else of the page's is out, so
+    that the body fills first; after that, each only while no other read
+    of the page is out, so that the lines in view have their views and
+    cards first. A PgUp, a scroll or
     a resize that eats into the lead reads on until it is whole again.
     Reading stops at the chat's start, the window's bound (1,048,576
     bytes, `../../view.md`, 4), a lasting failure or a cursor that does
@@ -427,7 +473,8 @@ which a frame's text doesn't show.
     a few kilobytes, and PgUp moves a screen less a row: a person
     paging back meets lines already read.
   - *Loading earlier turns…:* while an earlier page remains, the
-    conversation's first row says so (`tui-hint`), seen only once the
+    conversation's first row says so (`tui-hint`), seen above the lines
+    while they sit at the body's bottom, and otherwise once the
     person pages past what has come; "Couldn't load earlier turns."
     after a lasting failure. With the chat's start held, its request
     heads it.
@@ -440,8 +487,9 @@ which a frame's text doesn't show.
     rows above it are added, grow or shrink (skein's `ui/screen.md`,
     5.2, *A place read back*): a page landing above, the head's status
     read again, a resize by a row, as Emacs's echo area makes one;
-    following the end, the last rows stand. A page landing under the
-    person's eyes lies above what they read, the loading row going. A
+    following the end, the last rows stand, and so do the rows of lines
+    at the body's bottom (*At the body's bottom*). A page landing under
+    the person's eyes lies above what they read, the loading row going. A
     document that arrives again unchanged draws the same frame.
   - *Past its window,* a chat of more than its window, or one whose
     earlier read lastingly fails, shows its latest lines without its

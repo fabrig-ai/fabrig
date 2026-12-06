@@ -371,6 +371,11 @@ its Chats tab open, the box holding the focus:
     launchpad come back to draws at once from what is kept (*Read once,
     then kept by watches*), and another project's, gone to by
     `/project`, as its reads answer.
+  - *A tab still reading* (the user's finding of 2026-12-06: "the
+    screen seems empty and stuck"): after the wait, a tab whose part of
+    the start's reads has not answered says so in its body, one line,
+    "Reading chats…", "Reading what needs you…" or "Reading the team…",
+    with its time from a second on (`loading.md`, 2).
   - *Around it:* before `me`, "Connecting to PLACE" stands (1, *Before
     a project*); with no project nothing is waited for (7, *No project
     yet*), nor out of date. The sign-in not kept and the notes stand as
