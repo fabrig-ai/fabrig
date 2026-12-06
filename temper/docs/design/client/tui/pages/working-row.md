@@ -160,9 +160,14 @@ not. The launchpad and a place not yet started (`README.md`, section
   - "Couldn't load newer turns." after a lasting failure of that read,
     until a later read of the end succeeds.
 
-  Once the chat has caught up the row says nothing, and its blank row
-  stands as in *Otherwise*, so that the conversation does not move when
-  the words go.
+  Once the chat has caught up the row says nothing, and the
+  conversation does not move when the words go. Where the conversation
+  is shorter than the body, its blank row stands alone at once, as in
+  *Otherwise*. Where it fills the body, the row's place stays, empty,
+  under its blank row, until the conversation next gains a line or the
+  body is laid out anew (a page up or down, a resize, the chat opened
+  again): dropping the row there would bring one more line in at the
+  top and move every row down by one. From then on, *Otherwise*.
 - *Otherwise* the row says nothing, its blank row standing alone.
   Once the agent stops, the row no longer says how long it worked: a
   line of the conversation says it where the turn ended, and stays

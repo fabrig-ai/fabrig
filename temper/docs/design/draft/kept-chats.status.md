@@ -16,3 +16,13 @@
   its reads out, and the session's few reads answer within a round
   trip, so the rule is simpler and still never delays a read the person
   waits on. The goal's designer's choice, 2026-12-06.
+- **Design departs:** 3, *Said while it catches up*: once caught up,
+  the blank row stands alone at once only where the conversation is
+  shorter than the body. Where it fills the body, the row's place stays
+  empty under the blank row until the conversation next gains a line or
+  the body is laid out anew (`../client/tui/pages/working-row.md`, 1,
+  *While a kept chat catches up*). Dropping the row there brings a line
+  in at the top and moves every row down by one, so the two lines of
+  that item can't both hold. The empty row keeps the one the item gives
+  as its reason, that the conversation does not move. The goal's
+  coordinator's choice, 2026-12-06.
