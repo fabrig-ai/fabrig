@@ -17,10 +17,14 @@ fn chat_world(turn: bool, options: Tier) -> (World, engine::Assignment) {
 }
 
 fn start_chat(world: World) -> (World, engine::Assignment) {
+    start_chat_on(world, protocol::hello_slots(Token::new(7), 2, Box::new([])))
+}
+
+fn start_chat_on(world: World, hello: engine::Event) -> (World, engine::Assignment) {
     use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
     let bound = world.env.limits.tasks.result_bytes;
     let mut world = change_method(world, ChangeOwner::Untracked, false, bound);
-    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
+    world.send(hello);
     // The coordinator funds four producers while their landed changes remain live.
     let owner = start_change_owner(&mut world, 92, &[b'x'; 128], tasks::TemplateBudget::AsAllowed { cap: Some(400) });
     (world, owner)

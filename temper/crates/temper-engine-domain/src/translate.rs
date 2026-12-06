@@ -22,6 +22,7 @@ pub(crate) struct RootConfig {
     pub(crate) merge_kind: Option<JobBound>,
     pub(crate) close_kind: Option<JobBound>,
     pub(crate) finish_kind: Option<JobBound>,
+    pub(crate) trial_kind: Option<JobBound>,
     pub(crate) head_kind: Option<JobBound>,
     pub(crate) write_kind: Option<JobBound>,
     pub(crate) publish_kind: Option<JobBound>,

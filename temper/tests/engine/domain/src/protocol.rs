@@ -66,6 +66,18 @@ pub fn hello_at(channel: Token, worker: u32, slots: u32, hosting: Box<[Hosting]>
 /// A configured worker's hello at `worker`, saying `bounds`.
 #[must_use]
 pub fn hello_with(channel: Token, worker: u32, slots: u32, bounds: Bounds, hosting: Box<[Hosting]>) -> engine::Event {
+    hello_with_jobs(channel, worker, slots, bounds, hosting, Box::new([prepare_bound(), merge_bound()]))
+}
+
+#[must_use]
+pub fn hello_with_jobs(
+    channel: Token,
+    worker: u32,
+    slots: u32,
+    bounds: Bounds,
+    hosting: Box<[Hosting]>,
+    jobs: Box<[JobBound]>,
+) -> engine::Event {
     link(
         channel,
         engine::Link::Hello {
@@ -74,7 +86,7 @@ pub fn hello_with(channel: Token, worker: u32, slots: u32, bounds: Bounds, hosti
                 fresh: false,
                 reads_usage: true,
                 models: false,
-                jobs: Box::new([prepare_bound(), merge_bound()]),
+                jobs,
                 slots,
                 stop_bound: Duration::from_millis(100),
                 workstreams: Box::new([]),

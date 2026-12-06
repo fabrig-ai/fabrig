@@ -191,6 +191,10 @@ pub const WRITE_KIND: u32 = 7;
 pub const PUBLISH_WAYS_KIND: u32 = 8;
 /// The forge-owned procedure that allocates and settles a standalone Save.
 pub const PUBLISH_WAYS_CODE: u32 = 8;
+/// One proving procedure for a flake's current claim (domain/finding-proofs.md, 11).
+pub const FLAKE_TRIALS_CODE: u32 = 9;
+/// The read-only trial worker job (domain/worker/jobs.md, 2).
+pub const TRIAL_KIND: u32 = 9;
 /// Connector configuration (temper/docs/design/protocol/configuration/engine.md, Config).
 #[derive(Clone, Debug)]
 pub struct Config {

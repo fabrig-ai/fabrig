@@ -8,6 +8,8 @@ use temper_landing_fixtures::{ProjectLanding, Way};
 
 #[path = "proofs/flake_rates.rs"]
 mod flake_rates;
+#[path = "proofs/flake_trials.rs"]
+mod flake_trials;
 
 const NUMBER: u32 = claims::NUMBER;
 const TEST: &[u8] = change_claims::TEST;
@@ -52,6 +54,10 @@ fn configuration(two: bool) -> ProjectLanding {
 }
 
 fn tier_world(two: bool) -> World {
+    tier_world_with_jobs(two, false)
+}
+
+fn tier_world_with_jobs(two: bool, trial_job: bool) -> World {
     let mut world = World::configured_limits(
         true,
         true,
@@ -63,6 +69,9 @@ fn tier_world(two: bool) -> World {
             tier: Some(Tier { goals: two, wait: Wait::Landed, ..Tier::default() }),
             project_landing: Some((1, configuration(two))),
             spec_bytes: Some(4096),
+            trial_job,
+            slots: trial_job.then_some(3),
+            message_bytes: trial_job.then_some(512),
             ..StoryLimits::default()
         },
     );

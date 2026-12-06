@@ -154,6 +154,17 @@ pub(crate) fn send_back(
     out.push(Request::ReturnFinding(finding));
 }
 
+impl Domain {
+    /// A failed trial ends the claim, not the failed proof's record and log.
+    pub fn return_failed_trial(&mut self, limits: &Limits, mut row: Finding, why: Box<[u8]>, out: &mut Queue<Request>) {
+        let trials = row.trials.take();
+        returned(&mut row, why);
+        row.trials = trials;
+        self.keep_finding_row(limits, row.clone());
+        out.push(Request::ReturnFinding(row));
+    }
+}
+
 pub(super) fn returned(finding: &mut Finding, why: Box<[u8]>) {
     forget_claim(finding);
     finding.state = FindingState::New;

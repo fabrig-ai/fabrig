@@ -188,6 +188,7 @@ pub struct Domain {
     next_subscription_request: u64,
     pub(crate) forge_reading: Map<Token, (ReplyTo, CallKey, Repository, Option<Commit>)>,
     pub(crate) catch_up: temper_engine_domain_procedures::catch_up::Flights,
+    pub(crate) flake_trials: crate::route::flake_trials::Flights,
     pub(crate) status_reading: temper_engine_domain_procedures::status::Reads,
     pub(crate) forge_left: Map<(u64, u64), Box<[forge::Pushed]>>,
     pub(crate) forge_effects: temper_engine_domain_procedures::effects::Flights,
@@ -736,6 +737,7 @@ impl Domain {
         let mut write_kind = None;
         let mut publish_kind = None;
         let mut finish_kind = None;
+        let mut trial_kind = None;
         for bound in &config.core.jobs {
             if bound.kind.0 == forge::PREPARE_KIND {
                 prepare_kind = Some(*bound);
@@ -745,6 +747,9 @@ impl Domain {
                     result: temper_protocol_worker_wire::CLOSE_RESULT_BYTES,
                     ..*bound
                 });
+            }
+            if bound.kind.0 == forge::TRIAL_KIND {
+                trial_kind = Some(*bound);
             }
             if bound.kind.0 == forge::FINISH_KIND {
                 finish_kind = Some(*bound);
@@ -775,6 +780,7 @@ impl Domain {
             merge_kind,
             close_kind,
             finish_kind,
+            trial_kind,
             head_kind,
             write_kind,
             publish_kind,
@@ -942,6 +948,7 @@ impl Domain {
             next_subscription_request: 1,
             forge_reading: Map::with_capacity(limits.fleet.calls),
             catch_up: temper_engine_domain_procedures::catch_up::Flights::default(),
+            flake_trials: crate::route::flake_trials::Flights::default(),
             status_reading: temper_engine_domain_procedures::status::Reads::default(),
             forge_limit_holds: temper_engine_domain_procedures::limit_holds::Holds::new(limits.tasks.tasks),
             landing: temper_engine_domain_procedures::landing::Flights::new(limits.tasks.tasks),

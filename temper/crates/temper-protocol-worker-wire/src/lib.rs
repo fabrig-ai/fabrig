@@ -32,6 +32,38 @@ pub const WRITE_SPEC_BYTES: u32 = 131_072;
 pub const TRIAL_SPEC_BYTES: u32 = 65_536;
 pub const TRIAL_RESULT_BYTES: u32 = 4_096;
 
+/// The commandless envelope of a trial job; its pinned checkout travels in Items.
+#[must_use]
+pub fn trial_spec(request: &v1::TrialRequest, limits: &v1::Limits) -> Option<Box<[u8]>> {
+    let bytes = v1::JobSpec {
+        command: Box::new([]),
+        request: request.encode(limits).ok()?,
+        refusal: false,
+        result: TRIAL_RESULT_BYTES,
+        outdated: false,
+    }
+    .encode(limits)
+    .ok()?;
+    if skein_lib::len_u64(bytes.len()) > u64::from(TRIAL_SPEC_BYTES) {
+        return None;
+    }
+    Some(bytes)
+}
+
+/// Decode exactly one bounded trial result.
+#[must_use]
+pub fn trial_result(bytes: &[u8], limits: &v1::Limits) -> Option<v1::TrialResult> {
+    if skein_lib::len_u64(bytes.len()) > u64::from(TRIAL_RESULT_BYTES) {
+        return None;
+    }
+    let mut reader = skein_lib::Reader::new(bytes);
+    let record = v1::TrialResult::decode(limits, &mut reader).ok()?;
+    if !reader.is_empty() {
+        return None;
+    }
+    Some(record)
+}
+
 /// Domain bounds shared by both sides of the channel (protocol/channel.md,
 /// section 8).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

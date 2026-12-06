@@ -2471,6 +2471,7 @@ fn outputs_judging(
                 super::ways::mark(domain, project);
             }
             forge::Request::Save { mut record, release, read_afresh } => {
+                super::flake_trials::kept(domain, &record);
                 if let forge::Stored::Playground(row) = &record
                     && row.state != forge::PlaygroundState::Running
                 {
@@ -3670,6 +3671,9 @@ pub fn prepared_change(
 pub(super) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts::Preparation) -> Option<WorkspacePlan> {
     if let tasks::Executor::Agent { charter: super::trials::TRIAL_CHARTER | STATUS_CHARTER } = context.executor {
         return Some(WorkspacePlan::required(status_route::workspace(domain, context.project, context.task)));
+    }
+    if context.executor == (tasks::Executor::Job { kind: forge::TRIAL_KIND }) {
+        return super::flake_trials::workspace(domain, env, context);
     }
     if context.executor == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
         && let tasks::Party::Task(parent) = context.requester
