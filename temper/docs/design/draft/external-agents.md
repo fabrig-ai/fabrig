@@ -32,7 +32,8 @@ gave it. The reasons are `external-agents.notes.md`.
   runs: its own sign-in, lock and kept requests, nothing kept between
   calls but DIRECTORY (section 6). That is the stateless model
   2026-07-28 asks for; a wait's digest is the handle the model carries
-  to the next call.
+  to the next call. It lists three tools, `help`, `read` and `act`,
+  each taking ctl's call as `--call` reads it.
 - **Who the agent is stays DIRECTORY's sign-in.** Over standard input
   and output, MCP takes credentials from the environment, not its
   OAuth; ctl's DIRECTORY is that environment. A tool that reads or
@@ -176,17 +177,32 @@ smith's own tools and prompt stay smith's.
   1.2): it sends nothing more, keeps DIRECTORY's kept requests, and
   answers nothing for that request. Standard input's end cancels every
   call in flight, then the process exits 0.
-- **The tools it lists:** section 10's first question. Whatever the
-  answer, a tool's name, its description and its input schema are
-  derived from ctl's table (`temper/docs/design/client/ctl/tools.md`, 1),
-  as its help is, and a test checks that every tool the server serves
-  is a row of it.
+- **Three tools, fixed** (the user, 2026-12-06), listed in this order:
+
+  | Tool | Takes | Serves | Annotations |
+  |---|---|---|---|
+  | `help` | `name`, optional: a group's or a tool's words, or a page's name; `from`, optional, an offset | `temper ctl help [GROUP [VERB]]` with no `name` or a tool's words, `temper help NAME` for a page (`temper/docs/design/protocol/documentation.md`, 4), a long page cut at `from` as `read_docs` cuts one (5) | read-only |
+  | `read` | `tool`, required, a read's words; `arguments`, an object | any read of the table, a wait among them (`since`, `until`, `timeout`), `me`, `inbox` and `pending` | read-only |
+  | `act` | `tool`, required, an act's words; `arguments`, an object | any act of the table, under its key where it is keyed | not read-only, destructive |
+
+  `tool` and `arguments` are `--call`'s
+  (`temper/docs/design/client/ctl/command-line.md`, 1.1), so a call a
+  model makes is one a shell could make. `read`'s and `act`'s `tool`
+  is a set of words, each the table's reads or its acts: the schema
+  names every tool the model may call, and help says what each takes.
+  Each description and set is derived from ctl's table
+  (`temper/docs/design/client/ctl/tools.md`, 1), as its help is.
+- **What none serves:** `sign-in`, `sign-out`, `link`, and every tool
+  with a file's argument (section 7). A call naming one, a read given
+  to `act` or an act given to `read` answers `isError` with the tool
+  to use, or that the tool is a shell's alone.
 - **Answers are ctl's text,** rendered as ctl prints it, with each
-  result's `acts:` printed as the calls this server takes, as the
-  table already anticipates (`temper/docs/design/client/ctl/README.md`,
-  section 11, "the rendering told how to print a call"); the `--json`
-  value as `structuredContent`. Exit 0 is a result, exit 1 or 2 a
-  result with `isError` and ctl's line, so the model reads why.
+  result's `acts:` printed as the calls this server takes, `act
+  {"tool": ..., "arguments": {...}}`, as the table already anticipates
+  (`temper/docs/design/client/ctl/README.md`, section 11, "the
+  rendering told how to print a call"); the `--json` value as
+  `structuredContent`. Exit 0 is a result, exit 1 or 2 a result with
+  `isError` and ctl's line, so the model reads why.
 - **Its `instructions`** are the skill's head (section 3), short, since
   a program may read them into every turn.
 - **Standard output carries MCP alone;** anything else ctl would print
@@ -244,18 +260,10 @@ names, as a milestone of its own, designed when it starts:
 | The skill | `temper ctl skill`, its head and body from `temper-docs` | step tests: the front matter's fields, the whole within its bound, the body equal to the page `ctl`; the pages' parse test reaching the head's calls; a shell test of `--out` writing and replacing |
 | `skein-mcp` | section 4 | step tests per request of each era, refusals and bounds; the specification's examples as fixtures; the decoder in the fuzzy suite |
 | smith on it | section 5 | smith's MCP tests unchanged for legacy; the fake program's modern stories; the live probe, after landing |
-| `temper ctl DIRECTORY mcp` | section 6 | step tests of a message to a call and a result to an answer; a ctl world's stories with a fake MCP client: list, read, act, a wait timed out then resumed by its digest, a cancel, a file's tool refused, two eras; a process story written, run after landing |
+| `temper ctl DIRECTORY mcp` | section 6 | a step test that each row of ctl's table is in exactly one of `read`'s and `act`'s sets or among what none serves, and that each schema is section 4's object; step tests of a message to a call and a result to an answer; a ctl world's stories with a fake MCP client: list, read, act, a wait timed out then resumed by its digest, a cancel, a file's tool refused, two eras; a process story written, run after landing |
 
 ## 10. Open questions
 
-- **Which tools the MCP server lists.** Recommendation: three, fixed:
-  `help` (a page, or a group's rows, as `temper ctl help`), `read`
-  (any read or wait, read-only) and `act` (any act), each taking ctl's
-  call, `{"tool": ..., "arguments": {...}}`. The list stays small in the
-  model's context, never moves with the table, and splits what a
-  program may run unasked from what it asks for. The alternative, a
-  tool per row of the table with a schema of its own, types every
-  argument but lists about 140 tools.
 - **Where the skill goes, and Codex's form.** Recommendation: `--out
   DIR` alone, the page `ctl` naming each program's place, checked
   against the publishers' documentation when the goal starts.

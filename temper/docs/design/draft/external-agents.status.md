@@ -8,4 +8,4 @@
   - 5: `smith/docs/design/protocol/programs-claude-code.md`, 1.3 names no MCP version, and smith serves legacy alone.
   - 6, 7: `temper/docs/design/client/ctl/README.md`, section 11 names only the engine's endpoint; `temper/docs/design/client/ctl/command-line.md`, 1.1 has no `mcp`.
 - **Design departs:** none.
-- **Open:** 10: which tools the MCP server lists; where the skill goes and Codex's form; when the engine's `/mcp` comes.
+- **Open:** 10: where the skill goes and Codex's form; when the engine's `/mcp` comes.

@@ -38,11 +38,16 @@ The reasons behind `external-agents.md`, by its sections.
   for as long as the program runs, and every other ctl call on that
   DIRECTORY would wait on it.
 
-## Three tools (10)
+## Three tools (6)
 
+- The user chose them on 2026-12-06, from three: these three; a tool
+  per row of ctl's table; a few common tools typed apart beside a
+  generic `read` and `act`.
 - The table has about 140 rows, and their help pages are about 125 KB:
   a tool per row puts a large list in every turn of the program's
-  model, and moves with every row added.
+  model, and moves with every row added. The three keep their names;
+  only the sets of words inside `read`'s and `act`'s schemas grow with
+  the table, a name each.
 - Each ctl result already prints what can follow as calls ready to
   make (`temper/docs/design/client/ctl/README.md`, section 1), so a model
   that reads results needs few names to start from: `help` to learn,
