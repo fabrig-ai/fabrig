@@ -360,7 +360,7 @@ impl App for Temper {
                 | domain::Event::Copied { .. }
                 | domain::Event::Launchpad
                 | domain::Event::Projects { .. }
-                | domain::Event::Brief { .. }
+                | domain::Event::StatusTab { .. }
                 | domain::Event::Config
                 | domain::Event::Lends { .. }
                 | domain::Event::AskApproval { .. }
@@ -545,7 +545,7 @@ impl App for Temper {
             | domain::Event::SignInKept { .. }
             | domain::Event::Launchpad
             | domain::Event::Projects { .. }
-            | domain::Event::Brief { .. }
+            | domain::Event::StatusTab { .. }
             | domain::Event::Config
             | domain::Event::Lends { .. }
             | domain::Event::AskApproval { .. }

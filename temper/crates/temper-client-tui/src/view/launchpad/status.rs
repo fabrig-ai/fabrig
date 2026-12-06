@@ -1,4 +1,4 @@
-//! Brief's headline, latest brief and work in flight (temper/docs/design/client/tui/pages/launchpad.md, 3).
+//! The Status tab's headline, latest brief and work in flight (temper/docs/design/client/tui/pages/launchpad.md, 3).
 use super::{Entry, Launchpad, activity, add_tick, push, refused_lines};
 use crate::{
     look,
@@ -88,7 +88,7 @@ pub(super) fn read(part: &mut Launchpad, root: &Domain, me: &c::Me, project: u32
     } else if !status(part, root, project, needs, words) {
         return;
     }
-    let Some(reads) = root.pages().launchpad_brief() else { return };
+    let Some(reads) = root.pages().launchpad_status_tab() else { return };
     let client = root.client();
     if let Some(pieces) = launchpad::work(root, project) {
         for piece in pieces.into_boxed() {

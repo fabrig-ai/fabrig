@@ -6,7 +6,7 @@ pub use progress::{PROGRESS_ROWS, Progress, ProgressPiece, ProgressPurpose, Prog
 
 use super::{
     Request,
-    launchpad::{Brief, LoneDelegates},
+    launchpad::{LoneDelegates, StatusTab},
     welcome,
 };
 use crate::pages::{Root, Routing};
@@ -39,7 +39,7 @@ pub struct Home {
     pub settings: Handle,
     project: u32,
     pub(super) launchpad: bool,
-    pub(super) brief: Option<Brief>,
+    pub(super) status_tab: Option<StatusTab>,
     pub(super) dial: Option<super::how::DialWatch>,
     pub(super) lone_delegates: Option<LoneDelegates>,
     status: StatusWatch,
@@ -96,7 +96,7 @@ impl Home {
             settings: forge::ways::handle(),
             project,
             launchpad,
-            brief: None,
+            status_tab: None,
             dial: None,
             lone_delegates: None,
             status: StatusWatch::Waiting,
@@ -118,18 +118,18 @@ impl Home {
     pub(super) const fn pause_looks(&mut self) {
         self.look_at = None;
     }
-    pub(super) fn hide_brief(&mut self) {
-        if let Some(brief) = &mut self.brief {
-            brief.shown = false;
+    pub(super) fn hide_status_tab(&mut self) {
+        if let Some(tab) = &mut self.status_tab {
+            tab.shown = false;
         }
         self.pause_looks();
     }
     pub(super) fn configure(&mut self, me: &c::Me, next: &mut u64, limits: &crate::Limits, out: &mut Queue<Request>) {
-        if !self.launchpad || self.brief.is_some() {
+        if !self.launchpad || self.status_tab.is_some() {
             self.watch_status(next, limits.forge, out);
         }
-        if let Some(brief) = &mut self.brief {
-            brief.configure(self.project, me, next, limits, out);
+        if let Some(tab) = &mut self.status_tab {
+            tab.configure(self.project, me, next, limits, out);
         }
         if !self.launchpad {
             self.watch_dashboard(next, out);
@@ -172,8 +172,8 @@ impl Home {
 
     pub(super) fn leave(&mut self, out: &mut Queue<Request>) {
         self.leave_lone_delegates(out);
-        if let Some(brief) = self.brief.take() {
-            brief.leave(out);
+        if let Some(tab) = self.status_tab.take() {
+            tab.leave(out);
         }
         if let Some(dial) = self.dial.take() {
             dial.leave(out);
@@ -1160,7 +1160,7 @@ pub(super) fn delivered(client: &Client, handle: Handle) -> bool {
     }
 }
 
-/// Reconcile the current Home's look, including the launchpad's visible Brief.
+/// Reconcile the current Home's look, including the launchpad's visible Status tab.
 pub fn look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
     super::all_home::look(root, env);
     if let crate::Address::Home { project } = *root.pages().address()
@@ -1283,13 +1283,13 @@ fn project_look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
         | crate::Address::Adopt { .. } => return,
     };
     let Some(home) = root.pages().home.as_ref() else { return };
-    // Only the launchpad's drawn Brief counts as a look, and only with delivered status.
+    // Only the launchpad's drawn Status tab counts as a look, and only with delivered status.
     if home.look_at.is_some() {
         return;
     }
     if home.launchpad {
-        let Some(brief) = &home.brief else { return };
-        if !brief.shown || home.document.is_none() {
+        let Some(tab) = &home.status_tab else { return };
+        if !tab.shown || home.document.is_none() {
             return;
         }
     }
@@ -1299,7 +1299,7 @@ fn project_look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
     };
     let facts = facts(&*root, project, env.wall);
     let to_begin = facts.to_begin();
-    // Browser Home waits for its facts and dismissals; Brief has already shown its status.
+    // Browser Home waits for its facts and dismissals; the Status tab has already shown its status.
     let ready = home.launchpad || (facts.delivered && root.forge().settled());
     let pages = root.pages_mut();
     let home = pages.home.as_mut().expect("Home is open");

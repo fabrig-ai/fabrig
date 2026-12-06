@@ -20,7 +20,7 @@ pub(crate) const fn dial_position(position: &ReachDial) -> Word {
 pub enum Word {
     ChatsTab,
     TeamTab,
-    BriefTab,
+    StatusTab,
     ConfigTab,
     ConfigThinking,
     ConfigTheme,
@@ -412,7 +412,7 @@ pub enum Word {
 pub(crate) const ALL: [Word; 390] = [
     Word::ChatsTab,
     Word::TeamTab,
-    Word::BriefTab,
+    Word::StatusTab,
     Word::ConfigTab,
     Word::ConfigThinking,
     Word::ConfigTheme,
@@ -905,7 +905,7 @@ impl Word {
         match self {
             Self::ChatsTab => 413,
             Self::TeamTab => 414,
-            Self::BriefTab => 415,
+            Self::StatusTab => 415,
             Self::ConfigTab => 472,
             Self::ConfigThinking => 473,
             Self::ConfigTheme => 474,
@@ -1346,7 +1346,7 @@ impl Word {
             Self::PaneEitherFolds => (&[b"Ctrl-o or Esc folds"], &[]),
             Self::ChatsTab => (&[b"Chats"], &[]),
             Self::TeamTab => (&[b"Team"], &[]),
-            Self::BriefTab => (&[b"Brief"], &[]),
+            Self::StatusTab => (&[b"Status"], &[]),
             Self::ConfigTab => (&[b"Config"], &[]),
             Self::ConfigThinking => (&[b"Thinking"], &[]),
             Self::ConfigTheme => (&[b"Theme"], &[]),

@@ -172,8 +172,8 @@ pub struct Host {
     project_events: Vec<bool>,
     projects_open: bool,
     #[cfg(test)]
-    brief_events: Vec<bool>,
-    brief_project: Option<u32>,
+    status_tab_events: Vec<bool>,
+    status_tab_project: Option<u32>,
     config_project: Option<u32>,
     root: root::Domain,
     state: Option<tui::Tui>,
@@ -256,8 +256,8 @@ impl Host {
             project_events: Vec::new(),
             projects_open: false,
             #[cfg(test)]
-            brief_events: Vec::new(),
-            brief_project: None,
+            status_tab_events: Vec::new(),
+            status_tab_project: None,
             config_project: None,
             root,
             state: None,
@@ -603,20 +603,20 @@ impl Host {
         self.draw();
         let project = if self.closed || self.stopping { None } else { self.shown_launchpad() };
         let tab = self.view.tab();
-        let brief = if tab == Some(tui::Tab::Brief) { project } else { None };
+        let status_tab = if tab == Some(tui::Tab::Status) { project } else { None };
         let config = if tab == Some(tui::Tab::Config) { project } else { None };
         let open_config = config.is_some() && config != self.config_project;
         self.config_project = config;
-        if brief == self.brief_project && !open_config {
+        if status_tab == self.status_tab_project && !open_config {
             return;
         }
-        if brief != self.brief_project {
-            if self.brief_project.is_some() {
-                self.step(Event::Brief { shown: false });
+        if status_tab != self.status_tab_project {
+            if self.status_tab_project.is_some() {
+                self.step(Event::StatusTab { shown: false });
             }
-            self.brief_project = brief;
-            if brief.is_some() {
-                self.step(Event::Brief { shown: true });
+            self.status_tab_project = status_tab;
+            if status_tab.is_some() {
+                self.step(Event::StatusTab { shown: true });
             }
         }
         if open_config {
@@ -936,8 +936,8 @@ impl Host {
             self.project_events.push(*open);
         }
         #[cfg(test)]
-        if let Event::Brief { shown } = &event {
-            self.brief_events.push(*shown);
+        if let Event::StatusTab { shown } = &event {
+            self.status_tab_events.push(*shown);
         }
         root::step(&mut self.root, &self.env, event, &mut self.out);
     }
@@ -2508,7 +2508,7 @@ impl Host {
             Key::Char('1') => tui::Arrow::SelectTab(tui::Tab::Chats),
             Key::Char('2') => tui::Arrow::SelectTab(tui::Tab::Needs),
             Key::Char('3') => tui::Arrow::SelectTab(tui::Tab::Team),
-            Key::Char('4') => tui::Arrow::SelectTab(tui::Tab::Brief),
+            Key::Char('4') => tui::Arrow::SelectTab(tui::Tab::Status),
             Key::Char('5') => tui::Arrow::SelectTab(tui::Tab::Config),
             Key::Char(' ') if self.view.tab() == Some(tui::Tab::Config) => tui::Arrow::Open,
             Key::Char('c') => tui::Arrow::ClosedChats,

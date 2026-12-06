@@ -454,10 +454,10 @@ impl Pages {
             None => false,
         }
     }
-    /// Brief's reads, once opened on the foreground launchpad.
+    /// The Status tab's reads, once opened on the foreground launchpad.
     #[must_use]
-    pub fn launchpad_brief(&self) -> Option<&launchpad::Brief> {
-        self.home.as_ref()?.brief.as_ref()
+    pub fn launchpad_status_tab(&self) -> Option<&launchpad::StatusTab> {
+        self.home.as_ref()?.status_tab.as_ref()
     }
     /// Take the dial's toast so the terminal can give it as a notice once.
     #[must_use]
@@ -2010,8 +2010,8 @@ fn receive_project_needs(
 )]
 fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: &mut Queue<Request>) -> bool {
     if let Some(home) = &mut pages.home
-        && let Some(brief) = &mut home.brief
-        && brief.told(&told, client, env, &mut pages.next, out)
+        && let Some(tab) = &mut home.status_tab
+        && tab.told(&told, client, env, &mut pages.next, out)
     {
         return true;
     }
@@ -2306,12 +2306,12 @@ fn live_lists<'a>(
 
 fn fire_live_lists(pages: &mut Pages, now: Time, link: Link, out: &mut Queue<Request>) {
     if let Some(home) = &mut pages.home
-        && let Some(brief) = &mut home.brief
+        && let Some(tab) = &mut home.status_tab
     {
-        brief.fire(now, link, &mut pages.next, out);
+        tab.fire(now, link, &mut pages.next, out);
     }
     if let Some(kept) = &mut pages.kept_launchpad {
-        kept.fire_brief(now, link, &mut pages.next, out);
+        kept.fire_status_tab(now, link, &mut pages.next, out);
     }
     for list in
         live_lists(pages.goals.as_mut(), pages.chats.as_mut(), pages.milestones.as_mut(), pages.work_roots.as_mut())
@@ -2400,8 +2400,8 @@ pub fn next_deadline(pages: &Pages) -> Option<Time> {
             Some(roots) => roots.list.next_deadline(),
             None => None,
         },
-        match pages.launchpad_brief() {
-            Some(brief) => brief.next_deadline(),
+        match pages.launchpad_status_tab() {
+            Some(tab) => tab.next_deadline(),
             None => None,
         },
     ]

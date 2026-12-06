@@ -44,7 +44,7 @@ fn paragraph(tree: &Tree, words: &[u8]) -> bool {
 }
 
 #[test]
-fn brief_advertises_tours_only_in_the_toured_playground() {
+fn status_tab_advertises_tours_only_in_the_toured_playground() {
     let whiteboard = story::answer(None, false);
     let widget =
         w::PlaygroundAnswer { name: b"widget".as_slice().into(), tours: List::with_capacity(0), ..whiteboard.clone() };
@@ -54,7 +54,7 @@ fn brief_advertises_tours_only_in_the_toured_playground() {
         (Address::Home { project: OTHER_PROJECT }, whiteboard, None, false),
     ] {
         let root = root(address, record);
-        let view = launchpad::build(&root, &on(Tab::Brief));
+        let view = launchpad::build(&root, &on(Tab::Status));
         let tree = view.tree();
         assert_eq!(paragraph(tree, BANNER), banner == Some(BANNER));
         assert_eq!(paragraph(tree, WIDGET), banner == Some(WIDGET));
@@ -68,7 +68,7 @@ fn brief_advertises_tours_only_in_the_toured_playground() {
 #[test]
 fn every_tab_shows_the_reached_offer_below_its_tabs() {
     let root = root(HOME, reached(2, LATER));
-    for tab in [Tab::Chats, Tab::Needs, Tab::Team, Tab::Brief, Tab::Config] {
+    for tab in [Tab::Chats, Tab::Needs, Tab::Team, Tab::Status, Tab::Config] {
         let view = launchpad::build(&root, &on(tab));
         let tree = view.tree();
         let heading = f::find(tree, Role::Paragraph, OFFER_HEADING);

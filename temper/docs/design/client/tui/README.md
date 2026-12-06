@@ -299,7 +299,7 @@ Its tests are `../testing.md`'s; its later passes, `../README.md`, section 5's.
   "box" as its place, and the runtime on
   macOS. Walk the launchpad as drawn against its mockups
   (`tui/whole-story/launchpad.html` and `pair/` beside it): the tabs,
-  Brief, Chats with its closed chats, each
+  Status, Chats with its closed chats, each
   mark under Needs you and its walk from a need's row, words starting a chat and
   `/ask` with words, Down from the box to a chat's row and Enter opening
   it, and `/open` opening the browser on the

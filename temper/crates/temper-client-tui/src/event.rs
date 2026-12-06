@@ -44,7 +44,7 @@ pub enum Tab {
     Chats,
     Needs,
     Team,
-    Brief,
+    Status,
     Config,
 }
 

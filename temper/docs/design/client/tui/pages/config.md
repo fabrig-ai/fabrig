@@ -1,7 +1,7 @@
 # The launchpad's Config tab
 
 The person's terminal preferences, one per row, on the launchpad's
-fifth tab, after Brief (`launchpad.md`, 1, *The tab row*): the user's
+fifth tab, after Status (`launchpad.md`, 1, *The tab row*): the user's
 request of 2026-12-05, "a Config tab, which we will then use for other
 things too, where you can set your preference", first for whether the
 agent's thinking shows in a conversation (`thinking.md`), and the theme
@@ -16,8 +16,8 @@ Illustrative, at 100 columns, the list holding the focus on its first
 row:
 
 ```
- Chats 4   Needs you 1   Team 1   Brief   Config                                      Tab switches
-                                          ──────
+ Chats 4   Needs you 1   Team 1   Status   Config                                     Tab switches
+                                           ──────
    Thinking    hidden                            what the agent thinks, before its words
    Theme       auto                              light or dark, or as your terminal says
    Your dial   as set                            how much agents ask you on fabrig
@@ -25,7 +25,7 @@ row:
 
 - **Its name,** "Config", the TUI's own word, the tab row's last, with
   no count (`launchpad.md`, 1, *The tab row*). `5` opens it as `1` to
-  `4` open the others, and Tab after Brief reaches it, Chats coming
+  `4` open the others, and Tab after Status reaches it, Chats coming
   after it (`keys.md`, 2).
 - **Its rows,** one per preference, in this order, each an item of the
   tab's list as every tab's rows are (`launchpad.md`, 1, *Their rows*),

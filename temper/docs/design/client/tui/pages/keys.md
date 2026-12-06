@@ -20,7 +20,7 @@ The list holding the focus, after Esc, Ctrl-g or Down from a box
 holding words:
 
 ```
- Chats 12   Needs you 3   Team 4   Brief                           Tab switches
+ Chats 12   Needs you 3   Team 4   Status                          Tab switches
  ────────
  ❯ Away mode                              waiting on you            today 08:12
    csv-export questions                   ✶ Working                 today 07:42
@@ -125,7 +125,7 @@ row in focus, and none types: the box's words never change from there.
   never out of the list.
 - **Tabs:** Tab opens the next tab, Config's next being Chats, and
   Shift-Tab the one before, Chats' being Config; `1`, `2`, `3`, `4`
-  and `5` open Chats, Needs you, Team, Brief and Config (`config.md`).
+  and `5` open Chats, Needs you, Team, Status and Config (`config.md`).
   The focus goes to the opened
   tab's first row, or to the box where it has none; the open tab's own
   number leaves the pick where it is. In the box, while no list stands
@@ -176,7 +176,7 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
   talks with it, `Act::Go` to its `Talk { project, task }`, as
   `/talk`'s choice does (`README.md`, 2, *`/talk`*); `o` opens it on
   the web. The person's own row, "You", is none of the list.
-- **A piece's row** (Brief, `launchpad.md`, 3, *Your work in flight*):
+- **A piece's row** (Status, `launchpad.md`, 3, *Your work in flight*):
   a milestone's, a goal's, a change's or a land's, whatever its way:
   Enter, Right and `o` open its page on the web.
 - **A preference's row** (Config, `config.md`): Enter, Right and Space
@@ -209,7 +209,7 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
 - **Closing from its row,** the confirmation first, as `/close` asks:
 
   ```
-   Chats 12   Needs you 3   Team 4   Brief                           Tab switches
+   Chats 12   Needs you 3   Team 4   Status                          Tab switches
    ────────
      Away mode                              waiting on you            today 08:12
      csv-export questions                   ✶ Working                 today 07:42
@@ -253,7 +253,7 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
 The row's title the field, its caret at the end:
 
 ```
- Chats 12   Needs you 3   Team 4   Brief                           Tab switches
+ Chats 12   Needs you 3   Team 4   Status                          Tab switches
  ────────
    Away mode                              waiting on you            today 08:12
    csv-export questions                   ✶ Working                 today 07:42

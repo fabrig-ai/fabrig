@@ -327,7 +327,7 @@ fn a_person_talks_with_a_standing_role_in_the_tui_and_leaves() {
     let rows = tui.rows();
     let tabs = rows
         .iter()
-        .position(|row| row.contains("Team 1   Brief") && row.ends_with("Tab switches"))
+        .position(|row| row.contains("Team 1   Status") && row.ends_with("Tab switches"))
         .unwrap_or_else(|| panic!("Team has one in the tab row: {}", tui.text()));
     assert!(rows.iter().skip(tabs + 1).any(|row| row.starts_with("Owns the tests")), "{}", tui.text());
     tui.type_words(&mut world, "/talk");
@@ -815,7 +815,7 @@ fn a_playground_the_browser_starts_shows_in_the_tuis_header_and_quiet_line() {
     assert_eq!(header.next().unwrap().trim_end(), "  ▄█▀▀   temper");
     assert_eq!(header.next().unwrap().trim_end(), " ▄█▄█▄█  127.0.0.1:8367");
     assert!(tui.status().ends_with("playground"));
-    assert!(!text.contains("This is the playground"), "the banner belongs to Brief, not Chats: {text}");
+    assert!(!text.contains("This is the playground"), "the banner belongs to the Status tab, not Chats: {text}");
 
     tui.press(&mut world, vec![Key::BackTab, Key::BackTab]);
     let text = tui.text();

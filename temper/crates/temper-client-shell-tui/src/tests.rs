@@ -1821,7 +1821,7 @@ fn assert_no_goals_watch(duties: &Duties, project: u32) {
         !project_task_watches(duties, project).any(|(query, _)| {
             query.tracked == Some(true) && query.requester.is_some() && query.order == w::QueryOrder::Activity
         }),
-        "no goals-only Brief watch"
+        "no goals-only Status tab watch"
     );
 }
 
@@ -1875,33 +1875,33 @@ fn milestone_host() -> Host {
     let duties = admit(&mut host, opened);
     deliver_brief(&mut host, &duties);
     deliver_work_documents(&mut host, &duties, PROJECT);
-    deliver_milestone(&mut host, work_watch(&duties, PROJECT).expect("Brief work roots"), PROJECT);
+    deliver_milestone(&mut host, work_watch(&duties, PROJECT).expect("the Status tab's work roots"), PROJECT);
     host
 }
 
 #[test]
-fn launchpad_brief_opens_on_its_first_frame_and_keeps_its_reads() {
+fn launchpad_status_tab_opens_on_its_first_frame_and_keeps_its_reads() {
     const PROJECT: u32 = 3;
     const HOME: Address = Address::Home { project: PROJECT };
     let (mut host, _, _, initial) = back::answered_home();
     let status = root::forge::status::watch(PROJECT, &host.env.limits.forge).unwrap();
     assert!(root::pages::launchpad::answered(&host.root, PROJECT));
     assert_eq!(host.view.tab(), Some(Tab::Chats));
-    assert_eq!(host.brief_events.as_slice(), [false; 0]);
+    assert_eq!(host.status_tab_events.as_slice(), [false; 0]);
     assert_eq!(back::maybe_family_watch(&initial, &status), None);
     assert_eq!(work_watch(&initial, PROJECT), None);
     assert_no_goals_watch(&initial, PROJECT);
-    assert!(host.root.pages().launchpad_brief().is_none());
+    assert!(host.root.pages().launchpad_status_tab().is_none());
 
     host.report(Report::Key(Key::BackTab));
     let opened = host.report(Report::Key(Key::BackTab));
-    assert_eq!(host.brief_events, [true]);
-    assert_eq!(host.view.tab(), Some(Tab::Brief));
-    assert!(host.root.pages().launchpad_brief().is_some());
+    assert_eq!(host.status_tab_events, [true]);
+    assert_eq!(host.view.tab(), Some(Tab::Status));
+    assert!(host.root.pages().launchpad_status_tab().is_some());
     let reading = text(&mut host);
     assert!(reading.contains("Reading Project's brief…"), "{reading}");
     let opened = admit(&mut host, opened);
-    let roots = work_watch(&opened, PROJECT).expect("Brief work roots");
+    let roots = work_watch(&opened, PROJECT).expect("the Status tab's work roots");
     assert_no_goals_watch(&opened, PROJECT);
     deliver_brief(&mut host, &opened);
     let answered = text(&mut host);
@@ -1917,18 +1917,18 @@ fn launchpad_brief_opens_on_its_first_frame_and_keeps_its_reads() {
     let page = text(&mut host);
     let work = page.split_once(WORK_HEADING).expect("Your work in flight is shown").1;
     assert!(work.lines().any(|line| line.trim_start().starts_with("milestone  Guide a new person")), "{page}");
-    assert_eq!(host.brief_events, [true], "deliveries did not change visibility");
+    assert_eq!(host.status_tab_events, [true], "deliveries did not change visibility");
 
     let hidden = host.report(Report::Key(Key::Tab));
     assert_eq!(host.view.tab(), Some(Tab::Config));
-    assert_eq!(host.brief_events, [true, false]);
+    assert_eq!(host.status_tab_events, [true, false]);
     let shown = host.report(Report::Key(Key::BackTab));
-    assert_eq!(host.brief_events, [true, false, true]);
+    assert_eq!(host.status_tab_events, [true, false, true]);
     let chat = show_page(&mut host, Address::Chat { task: NEWEST });
-    assert_eq!(host.brief_events, [true, false, true, false]);
-    assert!(host.root.pages().launchpad_brief().is_none());
+    assert_eq!(host.status_tab_events, [true, false, true, false]);
+    assert!(host.root.pages().launchpad_status_tab().is_none());
     let returned = show_page(&mut host, HOME);
-    assert_eq!(host.brief_events, [true, false, true, false, true]);
+    assert_eq!(host.status_tab_events, [true, false, true, false, true]);
     for duties in [&hidden, &shown, &chat, &returned] {
         assert_eq!(back::maybe_family_watch(duties, &status), None);
         assert_eq!(work_watch(duties, PROJECT), None);
@@ -1942,10 +1942,10 @@ fn launchpad_brief_opens_on_its_first_frame_and_keeps_its_reads() {
 }
 
 #[test]
-fn launchpad_brief_hides_for_a_talk_a_place_and_another_project() {
+fn launchpad_status_tab_hides_for_a_talk_a_place_and_another_project() {
     for destination in ["talk", "place", "project"] {
         let mut host = milestone_host();
-        assert_eq!(host.brief_events, [true]);
+        assert_eq!(host.status_tab_events, [true]);
         let departed = match destination {
             "talk" => show_page(&mut host, Address::Talk { project: 3, task: NEWEST }),
             "place" => {
@@ -1962,13 +1962,13 @@ fn launchpad_brief_hides_for_a_talk_a_place_and_another_project() {
             }
             _ => unreachable!("fixture destination"),
         };
-        assert_ne!(host.view.tab(), Some(Tab::Brief), "{destination}");
-        assert_eq!(host.brief_events, [true, false], "{destination}");
+        assert_ne!(host.view.tab(), Some(Tab::Status), "{destination}");
+        assert_eq!(host.status_tab_events, [true, false], "{destination}");
         admit(&mut host, departed);
-        assert_eq!(host.brief_events, [true, false], "{destination} stayed hidden");
+        assert_eq!(host.status_tab_events, [true, false], "{destination} stayed hidden");
         if destination == "project" {
             let status = root::forge::status::watch(5, &host.env.limits.forge).unwrap();
-            assert!(host.root.pages().launchpad_brief().is_none());
+            assert!(host.root.pages().launchpad_status_tab().is_none());
             host.report(Report::Key(Key::BackTab));
             let opened = host.report(Report::Key(Key::BackTab));
             let opened = admit(&mut host, opened);
@@ -4271,7 +4271,7 @@ fn watched_home(tasks: &w::Tasks) -> (Host, u64) {
 }
 
 fn observed_home(tasks: &w::Tasks, answer_projects: bool) -> (Host, u64, Duties) {
-    // A project may still offer goal templates; Brief must not open a goals-only watch.
+    // A project may still offer goal templates; the Status tab must not open a goals-only watch.
     let me = launchpad_me_with_goal_template(&[3, 5], answer_projects);
     let (mut host, duties) = signed_host_pending(me, None, false, Wall::EPOCH, None);
     let mut duties = admit_with(&mut host, duties, answer_projects);

@@ -1172,9 +1172,9 @@ fn row_event(row: Row, web: Option<&[u8]>) -> Event {
 fn turn_tab(tab: Tab, forward: bool) -> Tab {
     match (tab, forward) {
         (Tab::Chats, true) | (Tab::Team, false) => Tab::Needs,
-        (Tab::Needs, true) | (Tab::Brief, false) => Tab::Team,
-        (Tab::Team, true) | (Tab::Config, false) => Tab::Brief,
-        (Tab::Brief, true) | (Tab::Chats, false) => Tab::Config,
+        (Tab::Needs, true) | (Tab::Status, false) => Tab::Team,
+        (Tab::Team, true) | (Tab::Config, false) => Tab::Status,
+        (Tab::Status, true) | (Tab::Chats, false) => Tab::Config,
         (Tab::Config, true) | (Tab::Needs, false) => Tab::Chats,
     }
 }
