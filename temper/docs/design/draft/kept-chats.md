@@ -111,9 +111,15 @@ open questions await the user (section 9).
   activity first (`../client/tui/pages/launchpad.md`, 4):
   - first, each one with no kept window;
   - then, each one whose row's state has changed since its window was
-  read, a run ended or a wait begun, since a chat that has just
-  stopped working is the one the person opens next (section 2, *A row
-  does not say*).
+    read, a run ended or a wait begun, since a chat that has just
+    stopped working is the one the person opens next (section 2, *A row
+    does not say*). The state is the row's words
+    (`../client/tui/pages/launchpad.md`, 4, *Each row*), kept with the
+    window as its row said them when the window was last read. The
+    user's choice of 2026-12-06. It was chosen over refreshing nothing
+    after the start, which leaves those chats to catch up on opening,
+    and over a watch on each of the five chats' documents, which takes 5
+    of the 48 watches.
 - **How:** one read at a time, from the root's own handle. Each is asked
   only while no read of the launchpad's or of the page standing is out,
   so it never delays what the person waits on. Each is the read a chat's
@@ -235,13 +241,8 @@ the plan's to check against that section.
 
 ## 9. Open questions
 
-1. **Which kept chats the read ahead refreshes after the start.**
-   Recommended: a top-five chat whose row's state changed (section 4).
-   Alternatives: none after the start, refreshed only on opening; or a
-   watch on each top-five chat's document, which takes 5 of the 48
-   watches.
-2. **The figures** of section 6, all of them the user's to set.
+1. **The figures** of section 6, all of them the user's to set.
    Recommended as written: 10 MiB is the user's figure, and the rest
    follow from a page being 2 rows of a few KiB each.
-3. **The browser.** Recommended: not now, its figures zero. The store
+2. **The browser.** Recommended: not now, its figures zero. The store
    is the root's, so turning it on there is a figure, not a design.
