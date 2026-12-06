@@ -1,7 +1,7 @@
 //! A path's drawing and textual fallback (temper/docs/design/client/pages/chat/conversation.md, 3).
 
 use skein_lib::{List, Reader, Writer, usize_of};
-use skein_ui::{Binding, Builder, DrawingKind, Role, Run, State};
+use skein_ui::{Builder, DrawingKind, Role, Run};
 
 mod layout;
 pub use layout::draw;
@@ -23,41 +23,21 @@ pub struct Stop<'a> {
     pub over: &'a [u8],
 }
 
-/// A path whose stops are pressed (temper/docs/design/client/pages/chat/conversation.md, 3).
-#[derive(Debug)]
-pub struct Pressed<'a> {
-    /// Reports a drawing act whose data is the stop's index as one byte.
-    pub drawing: Binding,
-    /// One fallback binding per stop, with None for a bar.
-    pub stops: &'a [Option<Binding>],
-    /// The stop whose card is open.
-    pub open: Option<u32>,
-}
-
-/// The stop a drawing act names, encoded as exactly one byte.
-#[must_use]
-pub fn pressed_stop(data: &[u8]) -> Option<u32> {
-    if data.len() != 1 {
-        return None;
-    }
-    Some(u32::from(*data.first()?))
-}
-
 /// temper's drawing kind for a path.
 pub const KIND: DrawingKind = DrawingKind { owner: crate::look::owner(), kind: 0 };
 pub const STOPS: u32 = 32;
 pub const WORDS: u32 = 64;
 pub const OVER: u32 = 16;
-/// Count, flags and open stop (3), then 32 × (mark, needed, words length,
-/// 64 words bytes, over length, 16 over bytes): 3 + 32 × 84 = 2691.
+// The two-byte tag of a reply's non-interactive path.
+const STATIC_PATH: [u8; 2] = [0, 255];
+/// Count and static path tag (3), then 32 × (mark, needed, words length, 64 words bytes,
+/// over length, 16 over bytes): 3 + 32 × 84 = 2691.
 pub const DATA: u32 = 2691;
-/// Boundary, base and two rises (4), five marks per pressed stop (32 × 5),
-/// one halo and one caret: 4 + 160 + 2 = 166.
-pub const MARKS: u32 = 166;
+/// Boundary, base and two rises (4), up to three marks per stop (32 × 3).
+pub const MARKS: u32 = 100;
 /// 31 joins × (two whole cubics (18 each) + moved base segment (10)),
-/// 32 × (star (42), words (64), over (16), two acts (1 each)), caret (12)
-/// and two fades (`scene::fade_bytes(3)` = 20 each): 1426 + 3968 + 12 + 40 = 5446.
-pub const SCENE_BYTES: u32 = 5406_u32
+/// 32 × (star (42), words (64), over (16)), and two fades.
+pub const SCENE_BYTES: u32 = 5330_u32
     .checked_add(skein_ui::scene::fade_bytes(3).expect("three fade stops").checked_mul(2).expect("two rises"))
     .expect("bounded path scene");
 
@@ -70,22 +50,13 @@ pub enum Problem {
 }
 
 /// Add a path to the tree: the drawing, with its fallback children.
-pub fn path(
-    builder: &mut Builder,
-    label: &[u8],
-    stops: &[Stop<'_>],
-    pressed: Option<&Pressed<'_>>,
-) -> Result<(), Problem> {
-    let data = encode(stops, pressed)?;
+pub fn path(builder: &mut Builder, label: &[u8], stops: &[Stop<'_>]) -> Result<(), Problem> {
+    let data = encode(stops)?;
     builder.drawing(KIND, label, data.as_slice(), DATA);
     builder.style(crate::look::WAYS_PATH);
-    if let Some(pressed) = pressed {
-        assert_eq!(pressed.stops.len(), stops.len(), "one fallback binding per stop");
-        builder.bind(pressed.drawing);
-    }
     builder.open(Role::List);
     builder.name(label);
-    for (index, stop) in stops.iter().enumerate() {
+    for stop in stops {
         let actor: &[u8] = match stop.mark {
             Mark::Person => b", a person",
             Mark::Agent => b", an agent",
@@ -115,22 +86,9 @@ pub fn path(
         let words = words.finish();
         builder.open(Role::Item);
         builder.name(&words);
-        let button = pressed.is_some() && stop.mark != Mark::Bar;
-        if button {
-            let pressed = pressed.expect("pressed fallback");
-            builder.open(Role::Button);
-            builder.name(&words);
-            builder.bind(pressed.stops.get(index).copied().flatten().expect("a non-bar stop has a binding"));
-            if pressed.open == Some(u32::try_from(index).expect("bounded stop index")) {
-                builder.state(State::Expanded);
-            }
-        }
         builder.open(Role::Text);
         builder.text(Run::Plain, &words);
         builder.close();
-        if button {
-            builder.close();
-        }
         builder.close();
     }
     builder.close();
@@ -138,7 +96,7 @@ pub fn path(
     Ok(())
 }
 
-fn encode(stops: &[Stop<'_>], pressed: Option<&Pressed<'_>>) -> Result<List<u8>, Problem> {
+fn encode(stops: &[Stop<'_>]) -> Result<List<u8>, Problem> {
     if stops.is_empty() || stops.len() > usize_of(STOPS) {
         return Err(Problem::Stops);
     }
@@ -163,19 +121,7 @@ fn encode(stops: &[Stop<'_>], pressed: Option<&Pressed<'_>>) -> Result<List<u8>,
     }
     let mut writer = Writer::new(size);
     writer.put(&[u8::try_from(stops.len()).expect("bounded stop count")]).expect("counted stop count");
-    let (flags, open) = match pressed {
-        Some(pressed) => (1, open_stop(stops, pressed.open)),
-        None => (0, None),
-    };
-    writer
-        .put(&[
-            flags,
-            match open {
-                Some(index) => u8::try_from(index).expect("bounded open stop"),
-                None => 255,
-            },
-        ])
-        .expect("counted state");
+    writer.put(&STATIC_PATH).expect("counted static path tag");
     for stop in stops {
         let mark = match stop.mark {
             Mark::Person => 0,
@@ -193,30 +139,13 @@ fn encode(stops: &[Stop<'_>], pressed: Option<&Pressed<'_>>) -> Result<List<u8>,
     Ok(List::from_boxed(writer.finish()))
 }
 
-fn open_stop(stops: &[Stop<'_>], open: Option<u32>) -> Option<u32> {
-    let index = open?;
-    let stop = stops.get(usize_of(index))?;
-    (stop.mark != Mark::Bar).then_some(index)
-}
-
-struct Decoded<'a> {
-    stops: List<Stop<'a>>,
-    pressed: bool,
-    open: Option<u32>,
-}
-
-fn decode(data: &[u8]) -> Option<Decoded<'_>> {
+fn decode(data: &[u8]) -> Option<List<Stop<'_>>> {
     if data.len() > usize_of(DATA) {
         return None;
     }
     let mut reader = Reader::new(data);
     let count = u32::from(reader.u8()?);
-    if count == 0 || count > STOPS {
-        return None;
-    }
-    let flags = reader.u8()?;
-    let open = reader.u8()?;
-    if flags > 1 || (open != 255 && (flags == 0 || u32::from(open) >= count)) {
+    if count == 0 || count > STOPS || reader.bytes(2)? != STATIC_PATH {
         return None;
     }
     let mut stops = List::with_capacity(count);
@@ -248,11 +177,7 @@ fn decode(data: &[u8]) -> Option<Decoded<'_>> {
         }
         stops.push(Stop { mark, words, needed: needed == 1, over: reader.bytes(length)? }).ok()?;
     }
-    let open = if open == 255 { None } else { Some(u32::from(open)) };
-    if !reader.is_empty() || open_stop(stops.as_slice(), open) != open {
-        return None;
-    }
-    Some(Decoded { stops, pressed: flags == 1, open })
+    reader.is_empty().then_some(stops)
 }
 
 /// temper's draw: its own kind, else skein's flows.

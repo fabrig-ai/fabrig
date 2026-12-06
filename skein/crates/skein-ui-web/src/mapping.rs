@@ -75,7 +75,7 @@ fn core_element(made: &Made, look: &Look<'_>, prefix: &[u8], primary: Primary) -
     if a.role == Role::Disclosure {
         e.append(disclosure_summary(made, wrapped));
     } else {
-        name(&mut e, made);
+        name(&mut e, made, look);
     }
     properties(&mut e, made);
     collection(&mut e, made);
@@ -502,10 +502,13 @@ fn disclosure_summary(made: &Made, wrapped: bool) -> Element {
     summary
 }
 
-fn name(e: &mut Element, made: &Made) {
+fn name(e: &mut Element, made: &Made, look: &Look<'_>) {
     let a = &made.attribute;
     if let Some(name) = &a.name {
         match a.role {
+            Role::Button if a.styles.iter().any(|style| look.button_labels.contains(style)) => {
+                e.set("aria-label", &words(name));
+            }
             Role::Button | Role::Tab | Role::Option => e.text(name),
             Role::MenuItem => {
                 if a.description.is_some() {

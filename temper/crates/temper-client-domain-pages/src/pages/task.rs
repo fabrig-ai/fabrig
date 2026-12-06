@@ -508,7 +508,7 @@ impl Task {
             | Act::AskLine { .. }
             | Act::AskWith { .. }
             | Act::ChatWords { .. }
-            | Act::AskHow
+            | Act::AskQuestion(_)
             | Act::StartChat
             | Act::StartCopyChat
             | Act::AcceptOffer { .. }
@@ -516,7 +516,6 @@ impl Task {
             | Act::Detach { .. }
             | Act::Download { .. }
             | Act::Attend { .. }
-            | Act::WayStop { .. }
             | Act::WaysEdit { .. }
             | Act::Home(_)
             | Act::SkipToBegin
@@ -669,7 +668,7 @@ impl Task {
             | Act::AskLine { .. }
             | Act::AskWith { .. }
             | Act::ChatWords { .. }
-            | Act::AskHow
+            | Act::AskQuestion(_)
             | Act::StartChat
             | Act::StartCopyChat
             | Act::AcceptOffer { .. }
@@ -677,7 +676,6 @@ impl Task {
             | Act::Detach { .. }
             | Act::Download { .. }
             | Act::Attend { .. }
-            | Act::WayStop { .. }
             | Act::WaysEdit { .. }
             | Act::Home(_)
             | Act::SkipToBegin

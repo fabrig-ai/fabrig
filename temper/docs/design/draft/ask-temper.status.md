@@ -1,6 +1,6 @@
 # ask-temper: status
 
-2026-11-16. Where the design lags or departs from [ask-temper.md](ask-temper.md).
+2026-12-06. Where the design lags or departs from [ask-temper.md](ask-temper.md).
 
 M1 is built: charter 11 and template 5, its small request on both shapes,
 no workspace, its own tools, the configuring reads through `see`, proposals
@@ -15,8 +15,8 @@ below remain outside that replacement.
 M3a is built: `see ways`, the `view` block and the views `path`, `way`,
 `proposal` and `charter` drawn in a reply and the chat's document from
 the engine's one derivation, and the instructions' first step of Showing.
-Ask temper's page draws the ways from the same read, by the look request
-`ask-temper-ways`, and the walk follows landing.
+Ask temper's page draws no ways: it opens on a line and two questions (the
+look request `ask-opening`).
 M2 is built: `me`, `project`, `goals`, `goals ended`, `tasks`, `task N`
 with its tree, activity and turns, `change N`, `changes` and `inbox`
 read as the chat's person, of its project alone, through jig's run read
@@ -42,7 +42,7 @@ of it follows landing with the walk.
   - 5.1: `../domain/agent/ask-temper.md`, 1: the settings, their history and proposals read as the settings' renderers write them for ctl, not by 5.1's rules for how an answer reads, which hold the addresses read as the person; `settings landing` and `settings gates` read temper's configuration, since kinds 4 and 5 are no settings yet (`../protocol/configuration/settings-kinds.md`, 1). `../domain/agent/README.md`, section 8 defers how the settings' addresses read, revision values of temper's kinds and the project-policy address.
   - 5.3: `../domain/agent/ask-temper.md`, 3, and `../domain/agent/README.md`, 8: a document moved between a call's read and write is refused naming its section; the run calls again against the newest. Retrying within the same call needs jig to accept a section splice or leave a moved write unrecorded, because jig records the refusal today.
   - 6.2: `../client/pages/chat/conversation.md`, 3 designs the `view` block and the views `path`, `way`, `proposal` and `charter`; `queue`, `task N tree` and `task N timeline`, and a part of a view opening its own view, are M3b's. The TUI prints the four views as 6.2 has it (`../client/tui/pages/README.md`).
-  - 8: `../domain/agent/ask-temper.md`: the instructions carry the Showing part's first step and its sketch line in skein's flow subset alone; its other views and the actors' marks join with M3b.
+  - 8: `../domain/agent/ask-temper.md`: the instructions carry the Showing part's first step and its sketch line in skein's flow subset alone; M3b's views and the actors' marks join with M3b.
   - 6.3: skein's `ui/tree.md`, 1.5: a flow's node takes no mark but `:::strong`; M3 adds the actors' marks.
 - **Design departs:** 5.2: `../domain/agent/ask-temper.md`, 2 judges a landing rule's approvals at the call for the chat's own project alone, and leaves another project's to acceptance, which says it to the owner who decides, so that nothing of another project reaches this chat's transcript (5.1); decided by the `ui-ask-m1` cut, 2026-11-07. Proposal parts are held in engine memory and lost at restart, with the next proposing call refused once; `ask-temper.md`, section 10 keeps durable parts for later if needed.
 - **Design departs:** 5.1: `../domain/agent/ask-temper.md`, 1 makes `me` of the
@@ -74,9 +74,8 @@ of it follows landing with the walk.
   document", where section 8 has "Show a picture when it explains better
   than words"; its sketch line, a flow for what does not exist yet, names
   skein's flow subset with no actors' marks; and its document line, in
-  *Configuring*, asks it to draw the document's subject: the project's path
-  from its view, never as a list of steps, and a proposal that waits from
-  its own view until it is decided. Decided by the user, 2026-11-16, after
+  *Configuring*, asks it to draw the document's subject, a proposal that
+  waits from its own view until it is decided. Decided by the user, 2026-11-16, after
   a write-up of a chat that had drawn a proposal gave the path as a
   numbered list and the proposal in prose.
 - **Design departs:** 5.1 and 8: `../domain/agent/ask-temper.md`, 1
@@ -98,4 +97,17 @@ of it follows landing with the walk.
   temper know every primitive of a way and propose any that is possible.
   Goal 21403's designer decided, 2026-11-29; the line is the user's to
   review, with Ask temper's walk after landing.
+- **Design departs:** 6.2 and 8: `../domain/agent/ask-temper.md` and
+  `../client/pages/ask-temper.md`, 1: `ask.txt` draws nothing of a
+  project's `.temper/`, in a reply or in its document: its Views line
+  names `charter` and `proposal` alone, where 8's names `path`, `way`,
+  `queue` and the tasks' views, and it has no line drawing a way; it
+  reads `see ways` to answer in words, and where a picture would help it
+  names How work runs, where each way is drawn, and that page's
+  "Describe a way" or a way's "Change". Ask temper's page opens on a line
+  and two questions and draws no ways. A project's ways are files of its
+  `.temper/`, drawn on How work runs and drawn and changed by a chat in
+  its own copy, and Ask temper is where temper explains and configures
+  itself. Decided by the user, by the look request `ask-opening`,
+  2026-12-06.
 - **Open:** 12.

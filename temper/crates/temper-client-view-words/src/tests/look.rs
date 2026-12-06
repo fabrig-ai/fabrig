@@ -76,23 +76,13 @@ fn the_settings_controls_have_their_own_names_and_small_element() {
 #[test]
 fn asking_opening_and_needs_have_their_css_names() {
     for (style, name) in [
-        (STARTER_LEDE, b"temper-starter-lede".as_slice()),
-        (STARTER_WAYS, b"temper-starter-ways"),
-        (WAYS_LEDE, b"temper-ways-lede"),
-        (WAYS, b"temper-ways"),
-        (WAYS_PANEL, b"temper-ways-panel"),
-        (WAYS_SAYS, b"temper-ways-says"),
-        (WAYS_ZOOM, b"temper-ways-zoom"),
-        (WAYS_ZOOM_HEAD, b"temper-ways-zoom-head"),
-        (WAYS_FOOT, b"temper-ways-foot"),
-        (WAYS_LEGEND, b"temper-ways-legend"),
-        (WAYS_KIND_AGENT, b"temper-ways-kind-agent"),
-        (WAYS_KIND_PERSON, b"temper-ways-kind-person"),
-        (WAYS_KIND_CODE, b"temper-ways-kind-code"),
-        (WAYS_KIND_LINE, b"temper-ways-kind-line"),
-        (WAYS_ACTS, b"temper-ways-acts"),
-        (WAYS_USE, b"temper-ways-use"),
-        (WAYS_REFUSED, b"temper-ways-refused"),
+        (ASK_LINE, b"temper-ask-line".as_slice()),
+        (ASK_CARDS, b"temper-ask-cards"),
+        (ASK_EXPLAIN, b"temper-ask-explain"),
+        (ASK_CONFIGURE, b"temper-ask-configure"),
+        (ASK_ICON, b"temper-ask-icon"),
+        (ASK_Q, b"temper-ask-q"),
+        (ASK_D, b"temper-ask-d"),
         (TOAST, b"temper-toast"),
         (NEEDS, b"temper-needs"),
         (WHY, b"temper-why"),
@@ -117,7 +107,6 @@ fn path_styles_keep_their_css_names() {
         (WAYS_FADE_AGENT, b"temper-ways-fade-agent"),
         (WAYS_FADE_AGENT_FAINT, b"temper-ways-fade-agent-faint"),
         (WAYS_FADE_BASE, b"temper-ways-fade-base"),
-        (WAYS_KIND_MAYBE, b"temper-ways-kind-maybe"),
     ] {
         assert_eq!(NAMES.style(token), Some(name));
     }

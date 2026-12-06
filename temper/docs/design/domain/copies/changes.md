@@ -20,7 +20,8 @@ it (`../../client/tui/pages/copy.md`, 10).
   line diff, whole or for one file.
 - **Bounded** (5): at most 64 files and 256 tree pages read, 262,144
   bytes read of each side, 262,144 bytes of diff, each with a cut naming
-  where it stops.
+  where it stops. A finished walk is kept for its commits, so a diff
+  asked after the counts reads no tree.
 - **Who reads it** (6): whoever may read the chat; anyone else is
   refused as `task show` refuses, with no forge read made.
 - **On the client's wire** (7), a read of its own. The copy's record
@@ -113,8 +114,25 @@ it (`../../client/tui/pages/copy.md`, 10).
   write no text. None when the diff holds every listed file's text.
 - **Forge reads:** the walk's, one per page of a tree that differs, and
   at most two per listed file, made one at a time. The read answers once
-  they are in, as the documents' reads do (`../documents/README.md`, 8),
-  and nothing is cached: each read walks again.
+  they are in, as the documents' reads do (`../documents/README.md`, 8).
+  A side is never kept: each read reads its files' sides again. A walk
+  is kept (below).
+- **A walk kept:** the engine keeps the 16 walks it finished or used
+  last, each by the repository it read and its two commits, `from` and
+  `to`: the changed paths it found with their objects, and where it
+  stopped. A read whose repository and commits name a kept walk reads
+  no tree, only its listed files' sides, whether it asks the diff, the
+  counts or one path. Commits name their trees, so a kept walk is never
+  stale. A walk a failed or busy forge read ended is not kept, and an
+  engine that starts keeps none. So the pane's diff, asked at Ctrl-o
+  after its counts were read at the same commits
+  (`../../client/tui/pages/copy.md`, 10, *Its reads*), costs its
+  files' sides alone. The user's finding of 2026-12-06: that diff, two
+  files in `temper/docs/design/draft/`, took 7.2 s, each span's read
+  walking again, about 90 forge reads one at a time, 70 of them pages
+  of that directory's 278 entries, eight a page (`forge.client.rows`),
+  each page reading its tree again on GitHub (skein's
+  `forge/github-operations.md`, 1.5).
 
 ## 6. Who reads it, and refusals
 
@@ -191,6 +209,12 @@ Focused, in the crates' own tests:
   past its pages stopping with `cut` where it stopped; a side past its
   bound counted `cut`; a diff past its bound stopping at a whole line,
   `diff_cut` naming its file and the files after it writing none.
+- **A walk kept:** a read of the same repository and commits as a
+  finished one, asking the diff where the first asked counts alone,
+  makes no tree read, only its files' sides, and answers its files as
+  the first did, with the diff; a 17th pair drops the one used longest
+  ago, whose next read walks again; a walk ended by a failed forge read
+  is not kept.
 - **Named as such:** a binary file and a submodule `binary`; a rename
   with its former path, counting none; a file renamed and edited listed
   removed and added.
@@ -211,5 +235,12 @@ Focused, in the crates' own tests:
 - **Renames by likeness,** as git finds a file renamed and edited, once
   reading every removed and added file's sides pays for it.
 - **Reads together:** several forge reads in flight at once, where one
-  at a time makes a large change slow; and one walk serving a pane's
-  list and the diffs it asks after it.
+  at a time makes a large change slow; and two reads of one pair asked
+  together sharing one walk, where each now walks.
+- **Wider tree pages:** a tree read by pages bounded by the answer's
+  bytes rather than `forge.client.rows`, so that a first walk through
+  a wide directory costs a read or a few rather than one per eight
+  entries on each side: the first walk of the finding in 5, *A walk
+  kept*, is still about 90 reads, a run's end reading the counts.
+  Skein's, for every reader of trees: its forge client bounds every
+  list but `Branches`' by `rows` (skein's `forge/client.md`, 2.3).

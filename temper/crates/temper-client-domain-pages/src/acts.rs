@@ -178,7 +178,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::AskLine { .. }
         | Act::AskWith { .. }
         | Act::ChatWords { .. }
-        | Act::AskHow
+        | Act::AskQuestion(_)
         | Act::StartChat
         | Act::StartCopyChat
         | Act::AcceptOffer { .. }
@@ -186,7 +186,6 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::Detach { .. }
         | Act::Download { .. }
         | Act::Attend { .. }
-        | Act::WayStop { .. }
         | Act::WaysEdit { .. }
         | Act::Home(_)
         | Act::SkipToBegin

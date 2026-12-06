@@ -13,6 +13,8 @@ pub struct Look<'a> {
     pub elements: &'a [(Owner, skein_ui::Role, skein_ui::Style, &'static str)],
     /// Empty text markers whose meaning is already said by nearby words.
     pub decorative_text: &'a [skein_ui::Style],
+    /// Buttons whose visible words are built as children rather than printed from their name.
+    pub button_labels: &'a [skein_ui::Style],
     /// Disclosure styles that wrap the name and put the hint on the summary.
     pub wrapped_disclosure_names: &'a [skein_ui::Style],
 }

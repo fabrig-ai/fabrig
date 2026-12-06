@@ -154,6 +154,7 @@ pub fn start() {
             draw: skein_ui_example_view::draw::draw,
             elements: &[(Owner { number: 1 }, Role::Region, Style { owner: Owner { number: 1 }, token: 0 }, "article")],
             decorative_text: &[],
+            button_labels: &[],
             wrapped_disclosure_names: &[],
         },
         &limits,

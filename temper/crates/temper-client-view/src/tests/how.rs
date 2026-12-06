@@ -395,7 +395,7 @@ fn settings_starts_with_the_catalogue_then_reaches_and_roles() {
             let tab = named(tabs, Role::Tab, b"Patch a small thing");
             assert!(tab.states.as_slice().contains(&State::Selected));
             named(main, Role::Paragraph, b"Make a small change, then review it.");
-            assert!(!main.iter().any(|n| n.styles.as_slice().contains(&look::WAY_ASK)));
+            assert!(!main.iter().any(|n| n.styles.as_slice().contains(&look::ASK_CARDS)));
             for (id, charter) in role_links {
                 assert_eq!(
                     crate::act(&mut view, id, Act::Press),
@@ -446,25 +446,23 @@ fn drafting_ways_uses_the_home_repository_and_change_needs_edits() {
 }
 
 #[test]
-fn ask_keeps_its_own_path_and_the_reply_draws_it_read_only() {
+fn ask_draws_no_path_and_a_reply_draws_it_read_only() {
     let (mut root, _) = fixture(&own_way());
     event(&mut root, d::Event::Went { place: d::Place::Address(Address::Ask { project: f::PROJECT }) });
     for browser in [false, true] {
         let ask = view(&root, browser);
+        let draws_path = |node: &Node| node.drawing.as_ref().is_some_and(|d| d.kind == paths::KIND);
+        assert!(!ask.tree().nodes().iter().any(draws_path), "Ask opens without a path (browser: {browser})");
+
         let words = if browser { f::browser_words() } else { f::words() };
         let mut builder = skein_ui::Builder::new(&ask.limits().tree);
         let shown = pages::chat::Shown::Drawn(Box::new(w::View::Path(path())));
         crate::views::block(&mut builder, b"path main", Some(&shown), &words);
         let reply = builder.finish();
-        for (nodes, pressed) in [(ask.tree().nodes(), true), (reply.nodes(), false)] {
-            let drawing = nodes
-                .iter()
-                .find(|node| node.drawing.as_ref().is_some_and(|d| d.kind == paths::KIND))
-                .expect("wire path drawn");
-            assert_eq!(drawing.binding.is_some(), pressed);
-            for line in [b"conflict, code, when needed".as_slice(), b"repair, an agent, when needed (tests, review)"] {
-                named(nodes, Role::Item, line);
-            }
+        let drawing = reply.nodes().iter().find(|node| draws_path(node)).expect("wire path drawn in the reply");
+        assert!(drawing.binding.is_none(), "the reply's path is read-only");
+        for line in [b"conflict, code, when needed".as_slice(), b"repair, an agent, when needed (tests, review)"] {
+            named(reply.nodes(), Role::Item, line);
         }
     }
 }
