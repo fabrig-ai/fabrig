@@ -6,4 +6,4 @@ assertions from the snapshot and selects the published budget baseline in
 the source checkout. Sections 2–8 retain historical detail for interpreting
 earlier receipts.
 
-No gap.
+- **Not yet:** 6: `temper/watch` read and its selected keys written as `passed` or `failed` lines. [in flight: change 37095]

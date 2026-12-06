@@ -107,5 +107,6 @@ the page's walk remain `../README.md`, section 5's after-landing work.
 
 - **Not yet:** the subject `approvals`: `ApprovalRow`'s `size` and `ApprovalSize` on the wire [in flight: change 533].
 - **Not yet:** the subject `approvals`: `size` filled from the change's approval evidence [in flight: change 534].
+- **Not yet:** 7: with `mine`, the acceptances asked of the reader. [in flight: change 37079]
 - **Not yet:** the whole document: the first-usable-model real-box walk remains `../pages/accounts-words.status.md`, 1.
 
