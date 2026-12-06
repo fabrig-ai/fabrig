@@ -1,12 +1,12 @@
 //! A chat's copy changes (temper/docs/design/client/tui/pages/copy.md, 10).
-use super::super::{copy, foot::width};
+use super::super::{copy, foot::width, working};
 use crate::{
     look,
     words::{Word, Words},
 };
 use alloc::boxed::Box;
 use skein_lib::{
-    List,
+    List, Wall,
     bytes::{concat, copy_of, decimal},
 };
 use skein_ui::{Builder, phrases::Hole};
@@ -21,7 +21,7 @@ mod diff;
 mod row;
 pub(in crate::view) mod summary;
 
-use row::{CountLabel, Counts, Span, blank, heading, paragraph, plain, span};
+use row::{CountLabel, Counts, Span, blank, fixed, heading, paragraph, plain, span};
 
 pub(in crate::view) fn held(chat: &Chat) -> bool {
     let Copy::Held(_) = chat.copy() else { return false };
@@ -79,11 +79,58 @@ pub(in crate::view) fn quiet(root: &Domain, chat: &Chat, mode: Mode, words: &Wor
     }
 }
 
+#[derive(Debug)]
+pub(in crate::view) struct FirstSeen {
+    task: u64,
+    base: Option<Wall>,
+    turn: Option<Wall>,
+}
+
+/// Start timing only the diff the pane can show; keep each span's time while it loads.
+pub(super) fn loading(
+    seen: &mut Option<FirstSeen>,
+    chat: &Chat,
+    since: w::CopySince,
+    wall: Wall,
+) -> (Option<u64>, Option<Wall>) {
+    if let Some(first) = seen
+        && first.task != chat.task
+    {
+        *seen = None;
+    }
+    let base = chat.copy_diff_loading(w::CopySince::Base);
+    let turn = chat.copy_diff_loading(w::CopySince::Turn);
+    if !base && !turn {
+        *seen = None;
+        return (None, None);
+    }
+    let first = seen.get_or_insert(FirstSeen { task: chat.task, base: None, turn: None });
+    if !base {
+        first.base = None;
+    }
+    if !turn {
+        first.turn = None;
+    }
+    let at = match since {
+        w::CopySince::Base if base => &mut first.base,
+        w::CopySince::Turn if turn => &mut first.turn,
+        w::CopySince::Base | w::CopySince::Turn => return (None, None),
+    };
+    match chat.copy_changes(since) {
+        Some(w::CopyChangesShown::Changes(changes)) if changes.files.is_empty() => return (None, None),
+        Some(w::CopyChangesShown::Refused(_)) => return (None, None),
+        Some(w::CopyChangesShown::Changes(_)) | None => {}
+    }
+    let at = *at.get_or_insert(wall);
+    (Some(working::seconds(at, wall)), working::next_second(at, wall))
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct Room {
     pub columns: u32,
     pub half: bool,
     pub active: bool,
+    pub loading: Option<u64>,
 }
 
 pub(super) fn draw(b: &mut Builder, root: &Domain, chat: &Chat, answer: &w::CopyAnswer, layout: Room, words: &Words) {
@@ -118,6 +165,11 @@ pub(super) fn draw(b: &mut Builder, root: &Domain, chat: &Chat, answer: &w::Copy
     if layout.half {
         blank(b);
         last_turn(b, turn, layout, words);
+    } else if let Some(seconds) = layout.loading {
+        if base.is_some() {
+            blank(b);
+        }
+        loading_row(b, seconds, layout.columns, words);
     } else if let Some(base) = changed(base)
         && !base.files.is_empty()
     {
@@ -312,10 +364,22 @@ fn files(
     }
 }
 
+fn loading_row(b: &mut Builder, seconds: u64, columns: u32, words: &Words) {
+    let label = if seconds == 0 {
+        words.say(Word::CopyDiffLoading, &[])
+    } else {
+        words.say(Word::CopyDiffLoadingTime, &[Hole::Name(working::time(seconds, words))])
+    };
+    fixed(b, &[span(&label, look::HINT)], columns, false);
+}
+
 fn last_turn(b: &mut Builder, turn: Option<&w::CopyChangesShown>, room: Room, words: &Words) {
     let title = words.say(if room.active { Word::CopyWorkingTurn } else { Word::CopyTurn }, &[]);
     let Some(turn) = turn else {
         paragraph(b, &[span(&title, look::HEAD)]);
+        if let Some(seconds) = room.loading {
+            loading_row(b, seconds, room.columns, words);
+        }
         return;
     };
     match turn {
@@ -324,6 +388,8 @@ fn last_turn(b: &mut Builder, turn: Option<&w::CopyChangesShown>, room: Room, wo
             if changes.files.is_empty() && changes.cut.is_none() {
                 let empty = words.say(if room.active { Word::CopyWorkingEmpty } else { Word::CopyTurnEmpty }, &[]);
                 paragraph(b, &[span(&empty, look::HINT)]);
+            } else if let Some(seconds) = room.loading {
+                loading_row(b, seconds, room.columns, words);
             } else {
                 diff::draw(b, changes, room, words);
             }

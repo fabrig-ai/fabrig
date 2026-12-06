@@ -701,6 +701,54 @@ fn mode_changes_ask_only_for_missing_spans_and_diffs() {
 }
 
 #[test]
+fn diff_loading_follows_each_reads_lifetime() {
+    let (mut h, _, copy) = Harness::with_copy(true);
+    let [base, turn] = *h.changes_reads(FOLDED) else { panic!("two counts reads") };
+    let base_counts = changes(copy.base, copy.head, true);
+    let turn_counts = changes(TURN_START, copy.head, true);
+    h.changes_answer(base, &base_counts);
+    h.changes_answer(turn, &turn_counts);
+    assert!(!h.chat().copy_diff_loading(Base));
+    assert!(!h.chat().copy_diff_loading(Turn));
+
+    h.mode(Mode::Split);
+    let [base, turn] = *h.changes_reads(HALF) else { panic!("two diff reads") };
+    assert!(h.chat().copy_diff_loading(Base));
+    assert!(h.chat().copy_diff_loading(Turn));
+    h.page(turn, Readout::Limit);
+    h.changes_answer(base, &base_counts);
+    assert!(!h.chat().copy_diff_loading(Base));
+    assert!(h.chat().copy_diff_loading(Turn), "still loading during the retry wait");
+    h.fire(h.now.saturating_add(Duration::from_secs(1)));
+    let [retry] = *h.changes_reads(TURN_DIFF) else { panic!("one retry for the turn diff") };
+    assert!(h.chat().copy_diff_loading(Turn));
+    h.changes_answer(retry, &turn_counts);
+    assert!(!h.chat().copy_diff_loading(Turn));
+}
+
+#[test]
+fn held_diff_answers_stand_while_their_replacements_load() {
+    let (mut h, watch, mut copy, counts) = first_run_ended();
+    let turn = changes(TURN_START, copy.head, true);
+    h.changes_answer(counts, &turn);
+    h.mode(Mode::Split);
+    let [base, turn_read] = *h.changes_reads(HALF) else { panic!("two diff reads") };
+    // A read with its diff need not have textual lines (for instance, a rename).
+    let base_diff = changes(copy.base, copy.head, true);
+    h.changes_answer(base, &base_diff);
+    h.changes_answer(turn_read, &turn);
+    assert_eq!(h.chat().copy_run_changes(f::ATTEMPT), Some(&turn));
+
+    copy.head = NEXT_HEAD;
+    h.deliver(watch, Some(&copy));
+    h.changes_reads(HALF);
+    assert_eq!(h.chat().copy_changes(Base), Some(&base_diff));
+    assert_eq!(h.chat().copy_changes(Turn), Some(&turn));
+    assert!(!h.chat().copy_diff_loading(Base));
+    assert!(!h.chat().copy_diff_loading(Turn));
+}
+
+#[test]
 fn a_chat_without_a_copy_still_ignores_mode() {
     let mut h = Harness::new(true, CHAT);
     let (_, watch) = h.open_copy();
