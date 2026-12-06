@@ -198,9 +198,16 @@ fn run_reply(capture: &Capture) -> (ExitCode, String, String) {
         COMMIT,
         |text| panic!("unexpected help: {text}"),
         |command, working| {
-            crate::run_with_stdout(command, &capture.environment, working, &capture.run_as, VERSION, COMMIT, |text| {
-                stdout.push_str(text);
-            })
+            crate::run_with_stdout(
+                command,
+                &capture.environment,
+                working,
+                &capture.run_as,
+                VERSION,
+                COMMIT,
+                temper_fake::demo::Playground::Whiteboard,
+                |text| stdout.push_str(text),
+            )
         },
     );
     match result {

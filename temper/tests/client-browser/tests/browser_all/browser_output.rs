@@ -18,9 +18,10 @@ fn a_jobs_page_follows_its_hook_to_its_end() {
     let mut stories = Stories::of_person(1);
     let mut steps = page_opens();
     stories.begin(STORY, &steps);
+    // The link command can exit before the page finishes signing in.
+    steps.push(see(Find::exactly_named(Role::Button, b"Owner")));
     steps.extend(open_job());
-    steps.extend(tier.release_output_hook());
-    steps.extend(follow_output());
+    steps.extend(follow_output(&tier));
     let mut ended = Vec::from(tier.wait_for_output_goal());
     ended.extend(ended_output());
     let mut reader = Reader {
@@ -111,12 +112,12 @@ fn open_job() -> [Step; 4] {
     ]
 }
 
-fn follow_output() -> Vec<Step> {
+fn follow_output(tier: &Tier) -> Vec<Step> {
     let latest = || Find::exactly_named(Role::Button, b"Latest");
-    vec![
-        see(line(5)),
-        keep_box(log(), b"first-view"),
-        keep_box(line(5), b"fifth"),
+    let mut steps = Vec::from(tier.release_output_from(1));
+    steps.extend([see(line(5)), keep_box(log(), b"first-view"), keep_box(line(5), b"fifth")]);
+    steps.extend(tier.release_output_from(6));
+    steps.extend([
         see(line(9)),
         keep_box(log(), b"later-view"),
         keep_box(line(9), b"ninth"),
@@ -127,6 +128,9 @@ fn follow_output() -> Vec<Step> {
         keep_box(log(), b"away"),
         keep_box(line(2), b"reading"),
         gone(line(15)),
+    ]);
+    steps.extend(tier.release_output_from(10));
+    steps.extend([
         see(line(15)),
         keep_box(log(), b"away-later"),
         keep_box(line(2), b"still-reading"),
@@ -135,9 +139,11 @@ fn follow_output() -> Vec<Step> {
         Step::Person(PersonStep::Press { find: latest() }),
         gone(latest()),
         see(process(b"running since")),
-        see(line(17)),
-        keep_box(log(), b"back"),
-        keep_box(line(17), b"latest"),
+    ]);
+    steps.extend(tier.release_output_from(16));
+    steps.extend([see(line(17)), keep_box(log(), b"back"), keep_box(line(17), b"latest")]);
+    steps.extend(tier.release_output_from(18));
+    steps.extend([
         see(line(output_job::LAST_LINE)),
         see(log_text(END)),
         keep_box(log(), b"finished"),
@@ -145,7 +151,8 @@ fn follow_output() -> Vec<Step> {
         see(process(b"exit 0")),
         // After the trace, inspect the DOM's pipe marks, without interrupting the live reading steps.
         pipe_marks(b"stderr marks"),
-    ]
+    ]);
+    steps
 }
 
 fn ended_output() -> Vec<Step> {
@@ -173,7 +180,13 @@ fn ended_output() -> Vec<Step> {
         Step::Person(PersonStep::Reload),
         see(Find::exactly_named(Role::Region, b"Output")),
         see(process(EXIT_ROW)),
+        see(log_text(END)),
     ];
+    // Reload starts at the last page. Read back through the retained pages before checking all the lines.
+    for first in [10, 1] {
+        steps.extend((0..5).map(|_| Step::Key(Key::PageUp)));
+        steps.push(see(line(first)));
+    }
     steps.extend((1..=output_job::LAST_LINE).map(|number| see(line(number))));
     steps.extend([see(log_text(END)), pipe_marks(b"reopened stderr marks")]);
     steps

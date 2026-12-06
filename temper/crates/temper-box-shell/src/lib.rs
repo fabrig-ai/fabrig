@@ -7,6 +7,7 @@ use std::{
     os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
 };
+use temper_fake::demo::Playground;
 use temper_service as service;
 #[cfg(test)]
 use temper_worker_shell::agent;
@@ -347,9 +348,12 @@ pub fn run(
     version: &'static str,
     commit: &'static str,
 ) -> Result<u8, String> {
-    run_with_stdout(command, environment, working, run_as, version, commit, |text| print!("{text}"))
+    run_with_stdout(command, environment, working, run_as, version, commit, Playground::Whiteboard, |text| {
+        print!("{text}");
+    })
 }
 
+#[expect(clippy::too_many_arguments, reason = "the composition names its playground separately from process facts")]
 fn run_with_stdout(
     command: Command,
     environment: &[EnvironmentEntry],
@@ -357,6 +361,7 @@ fn run_with_stdout(
     run_as: &[u8],
     version: &'static str,
     commit: &'static str,
+    playground: Playground,
     stdout: impl FnOnce(&str),
 ) -> Result<u8, String> {
     let exit = match command {
@@ -406,7 +411,7 @@ fn run_with_stdout(
             return init::run(&directories, boxed, environment).map_err(|why| prefixed("temper init", &why));
         }
         Command::Serve { directories, boxed, record } => {
-            serve::run("temper-box", environment, working, &directories, boxed, record, commit)?
+            serve::run("temper-box", environment, working, &directories, boxed, record, commit, playground)?
         }
         Command::BoxFakeBackends { directories, bundle, scripts, strict, echo, front, record } => {
             dispatch_box(fake_backends::run(
@@ -436,7 +441,7 @@ fn run_with_stdout(
         Command::ProgramLogin { directories, name } => {
             return program_login::run(&directories, &name, environment);
         }
-        Command::Fake { arguments } => return fake::run(&arguments),
+        Command::Fake { arguments } => return fake::run(&arguments, playground),
         Command::FakeCheck { directories, check } => return Ok(fake::check::run(&directories, &check)),
         Command::FakeGit { arguments } => return Ok(fake::git::run(&arguments, run_as, environment, working)),
         Command::ForgeChild { parent, signal, program, arguments } => {

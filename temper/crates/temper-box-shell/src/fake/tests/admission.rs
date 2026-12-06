@@ -221,7 +221,9 @@ fn refusal(facts: &mut Facts, kind: &str, words: &[&str], no_run: bool) -> (u8, 
         |command, _| {
             assert!(!no_run, "usage refusal must not run");
             let Command::Fake { arguments } = command else { panic!("fake command") };
-            start_with(&arguments, facts, Ok(Box::new([])), |_, _| panic!("refused before opening host"))
+            start_with(&arguments, facts, Ok(Box::new([])), temper_fake::demo::Playground::Whiteboard, |_, _| {
+                panic!("refused before opening host")
+            })
         },
     );
     assert!(stdout.is_empty(), "{stdout}");
@@ -344,7 +346,9 @@ fn widget_fixture_and_standalone_admit_the_same_ci_pace() {
     let value = serde_json::json!({"listen":{"socket":"127.0.0.1:9"},"owner":"playground","admin_token":SETUP_TOKEN,
         "repositories":[{"name":"widget","landing":"main","ci":null}],"pace":{"ci_ms":{"min":1500,"max":2000}}});
     let mut standalone_facts = Facts::new([(DOCUMENT, json_node(&value))]);
-    let (from_standalone, _) = forge_document(&mut standalone_facts, &standalone, 23, &mut created).unwrap();
+    let (from_standalone, _) =
+        forge_document(&mut standalone_facts, &standalone, 23, &mut created, temper_fake::demo::Playground::Widget)
+            .unwrap();
     assert_eq!(from_setup, from_standalone, "setup identity and the admitted pace match");
 
     let immediate =

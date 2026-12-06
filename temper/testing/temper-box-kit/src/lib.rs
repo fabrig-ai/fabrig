@@ -852,8 +852,18 @@ pub fn run_box(directory: &Path, script: person::Script, deadline: Duration) -> 
 pub const LANDING: Duration = Duration::from_secs(360);
 // Sign-in, inventory, whole template read, then one owner settings change.
 const NATIVE_SETUP_CALLS: usize = 4;
-fn native_settings_setup(directory: &Path, agents: Option<serde_json::Value>, template: &str) -> Vec<ctl::Step> {
+#[derive(Clone, Copy)]
+enum NativeChat {
+    AskTemper,
+    Copy,
+}
+fn native_settings_setup(directory: &Path, agents: Option<serde_json::Value>, chat: NativeChat) -> Vec<ctl::Step> {
     use ctl::{Call, Step};
+    // The stock settings distinguish the standalone Ask temper chat from the chat in a copy.
+    let (template, charter) = match chat {
+        NativeChat::AskTemper => ("5", 11),
+        NativeChat::Copy => ("1", 17),
+    };
     let file = directory.join("settings.json");
     let mut steps = vec![Step::Run(Call::sign_in().in_directory("private"))];
     if directory.join("native-landing-settings.json").exists() {
@@ -869,7 +879,7 @@ fn native_settings_setup(directory: &Path, agents: Option<serde_json::Value>, te
         Step::Run(Call::new(&["settings", "show", "template", template, "--json"]).in_directory("private")),
         Step::Then(Box::new(move |calls| {
             ctl::setting_change_file(&file, &calls[2], |value| {
-                assert_eq!(value["executor"]["charter"], 17, "stock chat template");
+                assert_eq!(value["executor"]["charter"], charter, "stock chat template {template}");
                 // This world's standalone peer, rather than the box's scripted default, answers the chat.
                 value["llm"] = serde_json::json!({"account":null, "main":{"model":"gpt-6.1-sol", "effort":"high"}, "subagents":[]});
             });
@@ -959,7 +969,7 @@ fn run_story(
         world.spawn_with_fds(fds, || {
             Process::Calls(Box::new(ctl::Calls::new(
                 ctl_root,
-                native_settings_setup(directory, agents, "5"),
+                native_settings_setup(directory, agents, NativeChat::AskTemper),
                 Some(&streams),
                 None,
             )))

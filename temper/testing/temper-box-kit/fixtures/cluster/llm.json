@@ -39,13 +39,9 @@
           "lines": [
             {{
               "text": "Same worker replied after relink."
-            }},
-            {{
-              "call": "wait",
-              "arguments": {{}}
             }}
           ],
-          "finish": "tool_calls",
+          "finish": "stop",
           "tokens": 1
         }},
         {{

@@ -94,7 +94,7 @@ fn a_boxed_paragraph_find_keeps_matches_in_reply_order() {
                 selected: false,
                 pressed: false,
             },
-            // The fake peer's quad (10.25, 10.25) to (110.75, 40.75) in whole CSS pixels.
+            // Floor (10.75, 10.75) and the exact extents (100.5, 30.5) separately.
             rect: Some(Rect { x: 10, y: 10, width: 100, height: 30 }),
         });
     assert_eq!((op, seen.as_slice(), more), (READ, expected.as_slice(), 0));

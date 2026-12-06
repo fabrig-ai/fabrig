@@ -2,7 +2,6 @@
 //! (temper/docs/design/domain/root-translation.md, 2; jig/docs/design/domain/engine/vocabulary.md, 2.7).
 use crate::boundary::{Link, Parts, Work};
 use crate::domain::Domain;
-use crate::route::forge_route::job_history;
 use alloc::boxed::Box;
 use jig_domain_contract::Connector;
 use jig_domain_core as core;
@@ -11,8 +10,8 @@ use jig_domain_core_vocabulary::tasks;
 use jig_domain_host as host;
 use skein_lib::Token;
 use temper_engine_domain_forge as forge;
-use temper_engine_domain_translate::review;
 pub use temper_engine_domain_translate::{inbox_sender, inbox_words};
+use temper_engine_domain_translate::{job_history, review};
 
 /// A worker's answer part, inert until the fleet hands the answer on.
 #[derive(Hash, Debug)]

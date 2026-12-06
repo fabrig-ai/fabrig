@@ -894,8 +894,16 @@ fn engine_lines(engine: &support::cluster::Stopped) -> Result<(), String> {
     let lines: Vec<_> = stderr.lines().filter(|line| line.starts_with("listening ")).collect();
     // The fixture's kept providers differ from a fresh store's stock (providers.md, 3).
     let warning = format!("{binary} serve: warning: LLM providers changed; they apply at the engine's next start");
-    if lines.len() != 3 || stderr.lines().filter(|line| *line == warning).count() != 1 || stderr.lines().count() != 5 {
-        return Err(format!("three listeners, workers' figures and one provider-start warning: {stderr}"));
+    // A scratch engine has no scopes or notes from the retired drafter (domain/agent/agents.md, 4).
+    let cleanup = format!("{binary} serve: drafter notes: erased 0 scopes, 0 notes");
+    if lines.len() != 3
+        || stderr.lines().filter(|line| *line == warning).count() != 1
+        || stderr.lines().filter(|line| *line == cleanup).count() != 1
+        || stderr.lines().count() != 6
+    {
+        return Err(format!(
+            "three listeners, workers' figures, one provider-start warning and one empty drafter cleanup: {stderr}"
+        ));
     }
     let clients: std::net::SocketAddr = lines
         .iter()

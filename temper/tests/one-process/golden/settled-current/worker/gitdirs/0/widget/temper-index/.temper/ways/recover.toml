@@ -1,6 +1,0 @@
-headline = 'Recover a write'
-start = 'check'
-takes = ['words']
-[tasks.check]
-executor = { agent = 'delegating-chat' }
-contract = 'report'

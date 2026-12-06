@@ -33,7 +33,8 @@ const REQUEST: &str = "Add CSV export to widget. Before anything is changed, hav
 const PLAN: &str = "Plan: add a CSV export path to src/main.rs for the existing table, escaping fields and \
     propagating write errors; test the output and escaping. May I go ahead with this plan?";
 const ANSWER: &str = "Go ahead. The CSV's first line must be the header fruit,count.";
-const CHARTER: &str = "+++\nsettings = \"drafter\"\n+++\n\nYou are widget's CSV planner. Read src/main.rs with \
+const PLANNER_NUMBER: u32 = 33;
+const CHARTER: &str = "You are widget's CSV planner. Read src/main.rs with \
     read_forge to inspect the existing table. Ask your requesting task one numbered question with the implementation \
     plan and ask for the person's go-ahead. Wait for the person's answer; accepting the planning offer is not an \
     answer. Then finish with a report stating the agreed implementation request, including the person's conditions. \
@@ -972,10 +973,19 @@ fn twin_document() -> Value {
             text("The change is ready for you to accept."),
             text("CSV export was added and landed."),
             tool("finish", json!({"form":"report","text":"The change landed.","fields":{}})),
-            tool("wait", json!({}))
+            tool("wait", json!({})),
+            {"lines":[
+                {"take":"QUESTION", "before":"(question ", "after":";"},
+                {"call":"decided", "arguments":{
+                    "answers":"{{#QUESTION}}", "question":"May the planner's implementation go ahead?",
+                    "options":["Approve the plan", "Ask for changes"], "took":0,
+                    "why":"The plan preserves the existing table display and tests the new output.", "kind":"irreversible"
+                }}
+            ], "finish":"tool_calls", "tokens":20}
         ],
         "inputs": [
             {"cue":"Nothing more will come", "turn":5},
+            {"cue":PLAN, "turn":7},
             {"cue":"Landed: pull request #", "turn":4},
             {"cue":AGREED, "turn":2},
             {"cue":"way `change`", "turn":3},
@@ -1268,22 +1278,14 @@ fn configure_model(driver: &mut Driver) -> Result<(), String> {
     value["model"]["window"] = 1_048_576.into();
     value["model"]["output"] = 32_000.into();
     let mut items = vec![json!({"setting":setting["setting"], "set":value})];
-    for number in ["17", "2", "12", "4"] {
+    for number in ["17", "2", "4"] {
         let charter = driver.ctl(&["settings", "show", "charter", number], None)?;
         let mut charter_value = charter["value"].clone();
         super::super::provider_setup::use_provider(&mut charter_value, 1);
         charter_value["model"] = value["model"].clone();
-        if number == "12" {
-            // The rung's planner inherits the drafter's no-workspace policy, with only read and message.
-            require(
-                ["inspect", "modify", "shell"].iter().all(|member| charter_value[*member] == false),
-                "the planner's settings give it no checkout tools or shell",
-            )?;
-            charter_value["tools"] = 514.into();
-            charter_value["agents"] = false.into();
-        }
         items.push(json!({"setting":charter["setting"], "set":charter_value}));
     }
+    items.extend(planner_settings(driver, &value["model"])?);
     let providers = temper_agent_fixtures::providers::read(&driver.store.join("data"));
     items.extend(super::super::provider_setup::items(&providers));
     let file = driver.store.join("model-settings.json");
@@ -1300,6 +1302,44 @@ fn configure_model(driver: &mut Driver) -> Result<(), String> {
         ],
         None,
     )?;
+    Ok(())
+}
+
+// Widget's planner uses a fixture-local charter with only read and message tools.
+fn planner_settings(driver: &mut Driver, model: &Value) -> Result<[Value; 3], String> {
+    let mut charter = driver.ctl(&["settings", "show", "charter", "11"], None)?["value"].clone();
+    require(
+        ["inspect", "modify", "shell"].iter().all(|member| charter[*member] == false),
+        "the planner's settings give it no checkout tools or shell",
+    )?;
+    charter["number"] = PLANNER_NUMBER.into();
+    charter["name"] = "planner".into();
+    charter["instructions"] = "Read the repository and ask for agreement before reporting.".into();
+    charter["model"] = model.clone();
+    charter["alternatives"] = json!([]);
+    charter["tools"] = 514.into();
+    charter["agents"] = false.into();
+
+    // Grant only this charter in the existing ceilings and the future project's owner role.
+    let mut rules = driver.ctl(&["settings", "show", "rules"], None)?;
+    let mut policy = driver.ctl(&["settings", "show", "policy", "1"], None)?;
+    allow_planner(&mut rules["value"]["ceiling"])?;
+    allow_planner(&mut policy["value"]["ceiling"])?;
+    let owner = policy["value"]["roles"]
+        .as_array_mut()
+        .and_then(|roles| roles.iter_mut().find(|role| role["number"] == 0))
+        .ok_or("stock policy has no owner role")?;
+    allow_planner(&mut owner["authority"])?;
+    Ok([
+        json!({"setting":{"kind":"charter","number":PLANNER_NUMBER}, "set":charter}),
+        json!({"setting":rules["setting"], "set":rules["value"]}),
+        json!({"setting":policy["setting"], "set":policy["value"]}),
+    ])
+}
+
+fn allow_planner(authority: &mut Value) -> Result<(), String> {
+    let kinds = authority["delegation"]["kinds"].as_array_mut().ok_or("authority has no delegation kinds")?;
+    kinds.push(json!({"charter":PLANNER_NUMBER}));
     Ok(())
 }
 
@@ -1449,8 +1489,8 @@ fn offline_parking(driver: &mut Driver) -> Result<(), String> {
     let inventory = driver.ctl(&["settings", "show"], None)?;
     let revision = inventory["newest"].as_u64().ok_or("settings revision")?.to_string();
     let mut items = Vec::new();
-    for number in ["17", "2", "12"] {
-        let charter = driver.ctl(&["settings", "show", "charter", number], None)?;
+    for number in [17, 2, PLANNER_NUMBER] {
+        let charter = driver.ctl(&["settings", "show", "charter", &number.to_string()], None)?;
         let mut value = charter["value"].clone();
         value["waiting"] = 1_000_000.into();
         items.push(json!({"setting":charter["setting"],"set":value}));
@@ -1872,7 +1912,9 @@ pub mod tests {
 }
 
 pub mod twin_tests {
-    use super::{AGREED, ANSWER, BEGIN_CUE, CHARTER, IMPLEMENTATION, PLANNING_REQUEST, REQUEST, Time, twin_document};
+    use super::{
+        AGREED, ANSWER, BEGIN_CUE, CHARTER, IMPLEMENTATION, PLAN, PLANNING_REQUEST, REQUEST, Time, twin_document,
+    };
     use serde_json::{Value, json};
     use skein_fake_llm_domain::{self as llm, api};
     use skein_lib::{Env, Queue, ReplyTo, Token, Wall};
@@ -1881,8 +1923,7 @@ pub mod twin_tests {
         // Use the real walk's charter text and Smith's finite opening. The
         // brief is in the system text, not repeated in the opening input.
         let chat = open(temper_service::stock::COPY_CHAT_INSTRUCTIONS, REQUEST, true);
-        let planner_words = CHARTER.split_once("\n+++\n\n").expect("planner's charter front matter").1;
-        let planner = open(planner_words.as_bytes(), &format!("{PLANNING_REQUEST}\n[Requested by task 43]"), false);
+        let planner = open(CHARTER.as_bytes(), &format!("{PLANNING_REQUEST}\n[Requested by task 43]"), false);
         let (tool, planning) = answer(&chat, None);
         assert_eq!(tool, "deliver");
         assert_eq!(planning["fields"]["way"], "plan");
@@ -1894,6 +1935,12 @@ pub mod twin_tests {
         assert_eq!(tool, "message");
         assert_eq!(arguments["form"], "question");
         assert_eq!(arguments["target"], 43, "use the planner's requester, not a fixture task ID");
+        let question =
+            format!("51 asks (question 72; answer with message target=51, form=answer, question=72): {PLAN}");
+        let (tool, decided) = answer(&chat, Some(&question));
+        assert_eq!(tool, "decided");
+        assert_eq!(decided["answers"], 72, "release the planner's question, not a new one");
+        assert_eq!(decided["kind"], "irreversible", "the person's go-ahead always waits");
         for fresh in ["Message 72 sent", "Go ahead."] {
             assert_eq!(answer(&planner, Some(fresh)).0, "wait", "no agreement yet: {fresh}");
         }

@@ -110,6 +110,7 @@ pub struct Joint {
     client_limits: BTreeMap<ClientId, client::Limits>,
     next_limits: Option<client::Limits>,
     callbacks: Vec<(ClientId, Event)>,
+    batch_link_callbacks: Option<ClientId>,
     parked: BTreeMap<ClientId, Vec<Request>>,
     offline_until: Option<Time>,
     linked_heard: BTreeMap<ClientId, Vec<jig_client::Event>>,
@@ -982,10 +983,13 @@ impl Joint {
                     template.deadline = jig_domain_people::TemplateDeadline::None;
                 }
             }
+            config.core.defaults.charters[0].name = Some(b"scripted".as_slice().into());
+            fixtures::add_gathering_shape(&mut config);
             config
         });
         // The chat snapshot includes its instructions, goal line and provenance.
         let mut engine_limits = engine_limits();
+        fixtures::work_recipe_limits(&mut engine_limits);
         // One slot for the chat and one for its goal.
         engine_limits.fleet.slots = 2;
         // The chat, its goal and one person answer; charter and role executors.
@@ -2081,6 +2085,7 @@ impl Joint {
             client_limits: BTreeMap::new(),
             next_limits: None,
             callbacks: Vec::new(),
+            batch_link_callbacks: None,
             parked: BTreeMap::new(),
             offline_until: None,
             linked_heard: BTreeMap::new(),
@@ -2181,6 +2186,39 @@ impl Joint {
             .into(),
         ));
     }
+    /// Deliver this person's watch and read callbacks in the same shell step, as frames from one read.
+    pub fn batch_link_callbacks(&mut self, person: ClientId) {
+        self.batch_link_callbacks = Some(person);
+    }
+
+    fn take_callbacks(&mut self) -> Vec<(ClientId, Event)> {
+        let callbacks = std::mem::take(&mut self.callbacks);
+        let Some(person) = self.batch_link_callbacks else { return callbacks };
+        let mut drained = Vec::new();
+        for (who, event) in callbacks {
+            match event {
+                Event::Root(RootEvent::Client {
+                    event:
+                        jig_client::Event::Up {
+                            up:
+                                up @ (jig_client::Up::Watched { .. }
+                                | jig_client::Up::FamilyDelivered { .. }
+                                | jig_client::Up::WatchEnded { .. }
+                                | jig_client::Up::ReadDone { .. }),
+                        },
+                }) if who == person => {
+                    if let Some((_, Event::LinkBatch(batch))) = drained.last_mut() {
+                        batch.push(up);
+                    } else {
+                        drained.push((who, Event::LinkBatch(vec![up])));
+                    }
+                }
+                event => drained.push((who, event)),
+            }
+        }
+        drained
+    }
+
     fn advance(&mut self, now: Time) {
         self.now = now;
         self.engine.env.now = now;
@@ -3112,7 +3150,7 @@ impl Front<Temper> for Joint {
         self.advance(now);
         if let Some(until) = self.offline_until {
             if now < until {
-                return std::mem::take(&mut self.callbacks);
+                return self.take_callbacks();
             }
             self.offline_until = None;
             self.observed.push(Observed::Reachable { live: true });
@@ -3139,7 +3177,7 @@ impl Front<Temper> for Joint {
             return Vec::new();
         }
         self.due = None;
-        std::mem::take(&mut self.callbacks)
+        self.take_callbacks()
     }
     fn next_due(&self) -> Option<Time> {
         self.offline_until.or(self.due).or_else(|| {
@@ -3234,21 +3272,26 @@ impl Front<Temper> for Joint {
         }
     }
     fn received(&mut self, _who: ClientId, event: &Event) {
-        if matches!(
-            event,
-            Event::Root(RootEvent::Client {
-                event: jig_client::Event::Up {
-                    up: jig_client::Up::Watched {
-                        event: jig_client::contract::WatchEvent::Document {
-                            value: jig_client::contract::Delivery::Me(_),
-                            ..
-                        },
+        fn delivered_me(up: &jig_client::Up) -> bool {
+            matches!(
+                up,
+                jig_client::Up::Watched {
+                    event: jig_client::contract::WatchEvent::Document {
+                        value: jig_client::contract::Delivery::Me(_),
                         ..
-                    }
+                    },
+                    ..
                 }
-            })
-        ) {
-            self.me_deliveries += 1;
+            )
+        }
+        match event {
+            Event::Root(RootEvent::Client { event: jig_client::Event::Up { up } }) if delivered_me(up) => {
+                self.me_deliveries += 1;
+            }
+            Event::LinkBatch(batch) => {
+                self.me_deliveries += batch.iter().filter(|up| delivered_me(up)).count();
+            }
+            _ => {}
         }
     }
     fn sign_in(&mut self, who: ClientId, now: Time, _wall: Wall) {

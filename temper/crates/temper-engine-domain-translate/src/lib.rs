@@ -27,6 +27,7 @@ pub mod configuration;
 pub mod copy_decisions;
 pub mod copy_news;
 pub mod document;
+pub mod job_history;
 pub mod landing_policy;
 pub mod landing_result;
 pub mod members;

@@ -277,7 +277,7 @@ fn configure_base(
 /// Leave landing tasks a share of the seeded project's open period (domain/landing.md, 4.2).
 pub(super) fn setup(root: &Path) -> Vec<ctl::Step> {
     let agents = super::agents_value(&fs::read(root.join("agents.setting")).expect("agents setting copy"));
-    let mut steps = native_settings_setup(root, Some(agents), "1");
+    let mut steps = native_settings_setup(root, Some(agents), super::NativeChat::Copy);
     steps.push(ctl::Step::Run(ctl::Call::new(&["project", "show", "1", "--json"]).in_directory("private")));
     steps.push(ctl::Step::Then(Box::new(|calls| {
         let project = ctl::json(calls.last().expect("project read"));
