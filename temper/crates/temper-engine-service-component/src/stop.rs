@@ -54,11 +54,18 @@ pub(crate) fn drained(engine: &mut Engine) {
         return;
     }
     drain.closing = true;
+    let laying = drain.laying.is_some();
     engine.setup.close();
     engine.forge.down(skein_forge_connection::Request::Close);
     if before_mark(engine) {
         engine.clients.close_before_mark();
     } else {
+        if laying {
+            // A start's answer needs the next engine. It cannot hold this engine's drain.
+            engine.clients.down(jig_protocol_engine_clients::Event::Application(
+                jig_protocol_engine_clients::FromApplication::Drained,
+            ));
+        }
         engine.clients.down(jig_protocol_engine_clients::Event::Close);
     }
     engine.workers.close(engine.env.now, &mut engine.worker_inputs);

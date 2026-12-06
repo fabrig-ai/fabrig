@@ -277,6 +277,7 @@ impl Component {
             Event::Secrets(SecretsAnswer::Kept { owner: SecretOwner::PublicNames }) => self.public_kept(),
             Event::Secrets(answer) => self.secrets(env, answer, out),
             Event::Public { reply, answer } => self.public_answer(env, reply.into_token(), answer, out),
+            Event::Application(crate::FromApplication::Drained) => self.application_drained(),
             Event::Application(crate::FromApplication::Undecodable { to }) => {
                 let exchange = to.into_token();
                 self.pending.exchanges.remove(&exchange);

@@ -185,13 +185,31 @@ pub enum ProviderClientRefusal {
 }
 #[derive(Debug)]
 pub enum FromApplication {
-    Answered { to: ReplyTo, family: u16, record: Box<[u8]> },
-    Read { reply: ReplyTo, family: u16, record: Option<Box<[u8]>> },
-    Delivery { watcher: Token, family: u16, record: Box<[u8]> },
-    Undecodable { to: ReplyTo },
+    /// A stopping application will give no more answers to its keyed requests.
+    Drained,
+    Answered {
+        to: ReplyTo,
+        family: u16,
+        record: Box<[u8]>,
+    },
+    Read {
+        reply: ReplyTo,
+        family: u16,
+        record: Option<Box<[u8]>>,
+    },
+    Delivery {
+        watcher: Token,
+        family: u16,
+        record: Box<[u8]>,
+    },
+    Undecodable {
+        to: ReplyTo,
+    },
     // The core left a carried value unused (`party::Out::CarriedUnused`):
     // erased when this component's own decode kept it (protocol/store/secrets.md).
-    Unused { number: u64 },
+    Unused {
+        number: u64,
+    },
 }
 #[derive(Debug)]
 pub enum SecretsRequest {

@@ -14,6 +14,7 @@ const NOW: Time = Time::from_nanos(1);
 const WALL: Wall = Wall::from_nanos(Duration::from_secs(3600).as_nanos());
 const PORT: u16 = 4568;
 const PASSES: u32 = 10_000; // Directory operations run to a quiescent terminal.
+const DEMO_KEY: &[u8] = b"scripted fixture key";
 
 fn settings(screenplay: &whiteboard::Screenplay) -> crate::settings::Engine {
     let mut settings = fixtures::engine();
@@ -93,10 +94,9 @@ fn starting(screenplay: &whiteboard::Screenplay, disk: &mut Directory) -> (Servi
     open(&mut service, disk).then_some(()).expect("first start opens");
     sign_owner(&mut service, disk);
     let engine = service.engine.as_mut().expect("engine");
-    let value = b"scripted fixture key";
     let _later = engine.store.secrets(
         Token::new(117),
-        store::Secrets::Carry { kind: store::CarriedKind::Key, value: Secret::new(Box::from(value.as_slice())) },
+        store::Secrets::Carry { kind: store::CarriedKind::Key, value: Secret::new(Box::from(DEMO_KEY)) },
     );
     let mut carried = None;
     for _ in 0..PASSES {
@@ -121,15 +121,12 @@ fn starting(screenplay: &whiteboard::Screenplay, disk: &mut Directory) -> (Servi
         digest: [118; 32],
         scope: people::ApplicationScope::Deployment,
         request: root::Application::Forge(forge::Ask::StartPlayground),
-        carried: Some(core::Carried { number, digest: sha256::digest(value) }),
+        carried: Some(core::Carried { number, digest: sha256::digest(DEMO_KEY) }),
     }));
     for _ in 0..PASSES {
         let before = Instant::now();
-        turn(&mut service, disk);
+        drive_start(&mut service, disk);
         let engine = service.engine.as_mut().expect("engine");
-        while let Some(step) = engine.take_place_io() {
-            respond_place(engine, step);
-        }
         if let Some(crate::lay_stop::Laying::Reading { .. } | crate::lay_stop::Laying::Offered(_)) =
             engine.drain.as_ref().and_then(|drain| drain.laying.as_ref())
         {
@@ -150,6 +147,81 @@ fn starting(screenplay: &whiteboard::Screenplay, disk: &mut Directory) -> (Servi
     );
 }
 
+fn client_start(service: &mut Service, disk: &mut Directory) -> (skein_sim::Pid, skein_io::kernel::Fd) {
+    use jig_client_protocol_wire::{self as j, Record as _};
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    const SIGN_IN: u64 = 1; // The deployment owner's first sign-in.
+    const KEEP: Token = Token::new(117);
+    let credential = skein_lib::bytes::concat(&[&SIGN_IN.to_be_bytes(), &[41; 32]]);
+    sign_owner(service, disk);
+    let engine = service.engine.as_mut().expect("engine");
+    engine.store.host.ask(store::Request::Secrets {
+        owner: KEEP,
+        request: store::Secrets::Keep {
+            owner: store::SecretOwner::SignIn,
+            number: SIGN_IN,
+            value: store::SecretValue::Digest { expiry: u64::MAX, digest: sha256::digest(&credential) },
+        },
+    });
+    let mut kept = false;
+    for _ in 0..PASSES {
+        disk.io(&mut engine.store);
+        for _ in 0..engine.store.host.above.len() {
+            let event = engine.store.host.above.pop().unwrap();
+            if let Event::Kept { owner: KEEP } = event {
+                kept = true;
+            } else {
+                engine.store.host.above.push(event);
+            }
+        }
+        if kept {
+            break;
+        }
+    }
+    assert!(kept, "fixture credential kept");
+    let limits = &engine.clients.env.limits.wire;
+    let request = wire::requesting(&w::Requesting { request: w::Request::StartPlayground });
+    let body = j::Keyed {
+        key: [118; 16],
+        owner: j::Owner::Family(j::Family { number: wire::FORGE }),
+        version: wire::CLIENT_VERSION,
+        request: j::FamilyRequest { scope: j::Scope::Deployment, record: request }.encode(limits).unwrap(),
+        value: None,
+    }
+    .encode(limits)
+    .unwrap();
+    let bearer = fixtures::http::bearer(&credential);
+    let length = skein_lib::Decimal::of(skein_lib::len_u64(body.len()));
+    let request = skein_lib::bytes::concat(&[
+        b"POST /jig/v1/request HTTP/1.1\r\nHost: 127.0.0.1:7100\r\nContent-Type: application/octet-stream\r\n",
+        b"Authorization: Bearer ",
+        &bearer,
+        b"\r\nContent-Length: ",
+        length.as_bytes(),
+        b"\r\n\r\n",
+        &body,
+    ]);
+    let (peer, fd) = disk.idle_client();
+    disk.send_client(peer, fd, request);
+    for _ in 0..PASSES {
+        turn(service, disk);
+        if let Some(read) = service.take_handover_read() {
+            assert_eq!(read.forge, 0, "the start reads the demo key");
+            service.handover_read(read.forge, read.run, Ok(Some(Secret::new(Box::from(DEMO_KEY)))));
+            return (peer, fd);
+        }
+    }
+    panic!("the client's start asks for the demo key");
+}
+
+fn drive_start(service: &mut Service, disk: &mut Directory) {
+    turn(service, disk);
+    let engine = service.engine.as_mut().expect("engine");
+    while let Some(step) = engine.take_place_io() {
+        respond_place(engine, step);
+    }
+}
+
 fn respond_place(engine: &mut crate::Engine, step: PlaceIo) {
     match step {
         PlaceIo::Choose { request, .. } => engine.place_port(request, Some(PORT)),
@@ -163,9 +235,9 @@ fn offered(service: &mut Service, disk: &mut Directory) -> Lay {
         if let Some(lay) = service.take_lay() {
             return lay;
         }
-        turn(service, disk);
+        drive_start(service, disk);
     }
-    panic!("drained service offers its durable header: {:?}", service.end());
+    panic!("drained service offers its durable header: {:?}", service.pending(NOW));
 }
 
 fn finish(service: &mut Service, disk: &mut Directory) {
@@ -216,11 +288,15 @@ fn reopen(mut service: Service, screenplay: &whiteboard::Screenplay, disk: &mut 
 }
 
 #[test]
-fn a_drained_service_commits_whiteboard_once_then_restarts_on_the_laid_rows() {
+fn a_connected_start_lays_once_and_restarts_without_a_timeout() {
     let screenplay = whiteboard::load().expect("Whiteboard");
     let mut disk = Directory::new();
-    let (mut service, _) = starting(&screenplay, &mut disk);
+    let mut service = service(&screenplay, &disk);
+    assert!(open(&mut service, &mut disk));
+    let (peer, fd) = client_start(&mut service, &mut disk);
+    disk.submit_client_read(peer, fd);
     let lay = offered(&mut service, &mut disk);
+    assert_eq!(disk.take_client_read(peer).as_deref(), Some(b"".as_slice()), "the service closed the socket");
     let previous = lay.deployment;
     assert_eq!(header(&mut service), previous);
     assert!(service.take_lay().is_none());

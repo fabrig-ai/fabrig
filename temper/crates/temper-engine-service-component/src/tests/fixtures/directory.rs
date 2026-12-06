@@ -110,6 +110,28 @@ impl Directory {
         assert_eq!(self.peer_operation(peer, Token::new(2), Op::Connect { fd, addr }), Done::Nothing);
         (peer, fd)
     }
+    pub fn send_client(&mut self, peer: Pid, fd: skein_io::kernel::Fd, bytes: Box<[u8]>) {
+        use skein_io::kernel::{Done, Op};
+        let count = u32::try_from(bytes.len()).expect("small client request");
+        assert_eq!(self.peer_operation(peer, Token::new(4), Op::Send { fd, bytes, from: 0 }), Done::Count(count));
+    }
+    pub fn submit_client_read(&mut self, peer: Pid, fd: skein_io::kernel::Fd) {
+        use skein_io::kernel::{Op, Submit};
+        let mut submissions = Queue::with_capacity(1);
+        submissions.push(Submit { op: Token::new(5), kind: Op::Recv { fd, buf: Box::new([0; 4096]) } });
+        self.sim.submit(peer, &mut submissions);
+    }
+    pub fn take_client_read(&mut self, peer: Pid) -> Option<Box<[u8]>> {
+        use skein_io::kernel::{Done, Op};
+        let mut completions = Queue::with_capacity(1);
+        self.sim.reap(peer, &mut completions);
+        let completion = completions.pop()?;
+        assert_eq!(completion.op, Token::new(5));
+        let (Op::Recv { buf, .. }, Ok(Done::Count(count))) = (completion.kind, completion.result) else {
+            panic!("client read completes")
+        };
+        Some(buf[..usize::try_from(count).expect("short client reply")].into())
+    }
     pub fn close_idle_client(&mut self, peer: Pid, fd: skein_io::kernel::Fd) {
         use skein_io::kernel::{Done, Op};
         assert_eq!(self.peer_operation(peer, Token::new(3), Op::Close { fd }), Done::Nothing);
