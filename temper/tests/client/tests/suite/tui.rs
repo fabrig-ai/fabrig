@@ -360,7 +360,7 @@ fn a_person_talks_with_a_standing_role_in_the_tui_and_leaves() {
     assert!(world.front().engine.task(task).unwrap().talk().is_none());
     let shown = tui.text();
     assert!(shown.contains("Left Owns the tests after 1 min"), "{shown}");
-    assert!(shown.contains("It writes its Now."), "{shown}");
+    assert!(shown.contains("It updates its status."), "{shown}");
     assert!(!shown.contains("talking with Owns the tests"), "back to the launchpad: {shown}");
 }
 
