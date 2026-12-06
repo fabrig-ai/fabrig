@@ -2,7 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [copy.md](copy.md).
 
-- **Not yet:** 1, *The launchpad's box*: `llm` is none where the person chose none, and names no account [in flight: change 36297].
 
 - **Design departs:** 10, *Each run's* and *A turn's changes in the
   conversation*: the request has every turn that changed files end

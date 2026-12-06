@@ -2,7 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 1, the quiet line: the picker's closed line names no account [in flight: change 36297].
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
   change 3434].

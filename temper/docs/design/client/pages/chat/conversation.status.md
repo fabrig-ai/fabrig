@@ -2,7 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [conversation.md](conversation.md).
 
-- **Not yet:** 1, *a change of its model*: a model change's decision line is drawn "Decision made", and the amendment's reason as the person's words [in flight: change 36299].
 
 
 
