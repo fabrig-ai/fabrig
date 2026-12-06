@@ -173,21 +173,21 @@ pub(crate) fn read(side: &mut Side, out: &mut Queue<Request>) {
     side.serial = side.serial.checked_add(1).expect("forge handles fit");
     let handle = Handle { asker: crate::owner::Owner::Forge.asker(), number: side.serial };
     side.playground.pending = Some(handle);
+    out.push(Request::Client { asked: jig_client::Event::Read { handle, read: readable() } });
+}
+/// The deployment's playground row (temper/docs/design/client/engine.md, 6).
+#[must_use]
+pub fn readable() -> Readable {
     let record = w::Reading { read: w::Read::Playground };
-    out.push(Request::Client {
-        asked: jig_client::Event::Read {
-            handle,
-            read: Readable::Family {
-                scope: c::Scope::Deployment,
-                window: c::Window { rows: 0, after: None },
-                record: jig_client::Family {
-                    family: wire::FORGE,
-                    version: wire::CLIENT_VERSION,
-                    bytes: record.encode(&w::CEILINGS).expect("fieldless playground read"),
-                },
-            },
+    Readable::Family {
+        scope: c::Scope::Deployment,
+        window: c::Window { rows: 0, after: None },
+        record: jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: record.encode(&w::CEILINGS).expect("fieldless playground read"),
         },
-    });
+    }
 }
 pub(crate) fn start(side: &mut Side, limits: Limits, out: &mut Queue<Request>) {
     if side.party.is_none()

@@ -181,6 +181,10 @@ impl Frame {
     pub(super) fn act_reply(&mut self, fd: Fd, body: &[u8]) {
         let keyed = w::Keyed::decode(&w::CEILINGS, &mut Reader::new(body)).expect("keyed request");
         self.acts.push(keyed.key);
+        if self.playground.is_some() {
+            self.playground_start_reply(fd, &keyed);
+            return;
+        }
         if let Some(value) = &keyed.value {
             self.carried_keys.push(value.clone());
         }
@@ -359,8 +363,14 @@ impl Frame {
         assert_eq!(read.owner, w::Owner::Family(w::Family { number: wire::FORGE }));
         assert_eq!(read.version, wire::CLIENT_VERSION);
         let family = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&read.record)).expect("family read");
-        assert_eq!(family.window, w::Window { rows: 1, after: None });
         let reading = wire::decode_reading(&family.record, &f::CEILINGS).expect("temper read");
+        if reading.read == f::Read::Playground {
+            assert_eq!(family.scope, w::Scope::Deployment);
+            assert_eq!(family.window, w::Window { rows: 0, after: None });
+            self.playground_read_reply(fd, read);
+            return;
+        }
+        assert_eq!(family.window, w::Window { rows: 1, after: None });
         if let f::Read::HandedFile(file) = reading.read {
             assert_eq!(family.scope, w::Scope::Deployment);
             self.serve_download(fd, read, &file);
