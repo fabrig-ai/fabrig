@@ -2,6 +2,7 @@
 
 2026-12-06. Where temper's code lags or departs from [README.md](README.md).
 
+
 - **Departs:** 5, *Closing*: ctl moves the live delegates it read before
   sending the close. A delegate admitted between that read and jig's
   decision is cancelled with the chat. The close is a party's compound

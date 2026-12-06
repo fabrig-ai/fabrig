@@ -75,6 +75,7 @@ impl Core {
         if !followers.is_empty() {
             self.follow_project_charters(env, project, revision, followers, &mut out);
         }
+        self.touch_project_parties(project);
         out
     }
 

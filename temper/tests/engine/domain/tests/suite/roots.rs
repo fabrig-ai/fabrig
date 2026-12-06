@@ -14,6 +14,7 @@ use temper_engine_domain_world::{fixtures::report_delegate, forge_routes::World}
 use work::use_tools::{assigned, delegated, refused_tool, worker};
 
 mod budgets;
+mod chat_models;
 
 const PROJECT: u32 = 1;
 const FORGE: u16 = 1;

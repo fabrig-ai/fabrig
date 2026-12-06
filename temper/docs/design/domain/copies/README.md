@@ -308,6 +308,21 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   its documents at each turn's end, where whoever can read the repository
   can read them.` A `chat start` naming a template runs as today, a
   chat with no copy.
+- **Its model** (`../../client/pages/chat/composer.md`, 1, *Its closed
+  line*): a `StartChat` naming no `llm` takes, as its own, the chat
+  template's default that its person's `me` reports in the project,
+  template 1's `resolved_default` (jig's
+  `client/domain/contract/documents.md`, 1), read in the decision that
+  starts it, so that the chat starts on the model and effort the
+  launchpad and the web's new chat showed, whoever starts it. Its model,
+  effort and speed then go in as a start's `--model`, `--effort` and
+  `--speed` do (`../ways/README.md`, 3): over `[chat]`'s own, whose
+  `sub_agents` and `later` stay, dropped and said where the chat's
+  charter doesn't offer them. With no default reported, it names none,
+  as before. A client's start sends none where its person chose none
+  (`../../client/tui/pages/copy.md`, 1): the default is the engine's to
+  take, from the one place `me` reads it, and a client never turns the
+  preview into a choice (jig's `client/domain/contract/documents.md`, 1).
 - **Its record,** made with it as a way's work's is
   (`../ways/README.md`, 6): jig's recipes named `chat`, a name no way's
   file may take (`../../protocol/way-file.md`, 2), with their source and

@@ -15,6 +15,8 @@ const PROJECT: u32 = 1;
 const OTHER_PROJECT: u32 = 2;
 const TASK: u64 = 1;
 const CHARTER: u32 = 1;
+const BOUND_CHARTER: u32 = 33;
+const BOUND_NAME: &[u8] = b"other-order";
 const PROVIDER: u32 = 1;
 const OTHER_PROVIDER: u32 = 2;
 const OWN: u32 = 20;
@@ -25,6 +27,10 @@ const HOST: Token = Token::new(7);
 const WATCHER: Token = Token::new(30);
 
 fn fixture() -> (Core, Limits) {
+    offer_fixture(false)
+}
+
+fn offer_fixture(project_binding: bool) -> (Core, Limits) {
     let (base, mut limits) = core();
     limits.accounts.accounts = 4;
     limits.accounts.holder_accounts = 4;
@@ -41,6 +47,27 @@ fn fixture() -> (Core, Limits) {
     configuration.settings.models = Box::new([scripted_model(), same.clone(), other.clone()]);
     configuration.defaults.charters[0].policy.model = other;
     configuration.defaults.charters[0].policy.alternatives = Box::new([same, scripted_model()]);
+    if project_binding {
+        limits.tasks.charters = 2;
+        limits.tasks.executor_kinds = 3;
+        limits.authority.executors = 3;
+        limits.documents.executors = 3;
+        let requested = &mut configuration.defaults.charters[0];
+        requested.name = Some(project_charters::NAME.into());
+        let mut bound = requested.clone();
+        bound.number = BOUND_CHARTER;
+        bound.name = Some(BOUND_NAME.into());
+        ::core::mem::swap(&mut bound.policy.model, &mut bound.policy.alternatives[0]);
+        configuration.defaults.charters = Box::new([requested.clone(), bound]);
+        let kinds = Box::new([
+            authority::Executor::Charter(CHARTER),
+            authority::Executor::Charter(BOUND_CHARTER),
+            authority::Executor::Procedure(1),
+        ]);
+        configuration.defaults.rules.ceiling.delegation.kinds = kinds.clone();
+        configuration.seed_projects[0].policy.policy.ceiling.delegation.kinds = kinds.clone();
+        configuration.seed_projects[0].policy.policy.roles[0].authority.delegation.kinds = kinds;
+    }
 
     configuration.settings.llm_providers.providers[0].offers.key = true;
     let mut provider = configuration.settings.llm_providers.providers[0].clone();
@@ -451,6 +478,59 @@ fn an_omitted_tasks_run_takes_the_previews_main_model() {
     assert_eq!(row.llm(), None);
     assert_eq!(core.next_llm(row).unwrap().main.model, preview.main.model);
     assert_eq!(core.run_choice(TASK).unwrap().accounts[0].account, OWN);
+}
+
+#[test]
+fn an_omitted_template_and_its_task_use_the_projects_bound_charter_order() {
+    const FUNDER: tasks::Funder = tasks::Funder::Period { project: PROJECT, period: 1 };
+    let (mut core, limits) = offer_fixture(true);
+    restore_key_account(&mut core, &limits, SECOND, SECOND_SOURCE, OTHER_PROVIDER);
+    key(&mut core, &limits, OWN, SOURCE, PROVIDER);
+    granted(&mut core, &limits, SECOND_SOURCE);
+    let template = template(1, people::TemplateExecutor::Charter(CHARTER), None);
+    core.settings.current_mut().test_templates(Box::new([template.clone()]));
+    let shown = defaults(&core, &limits);
+    assert_eq!((shown[0].0, shown[0].1.main), (1, choice(2, 1).main));
+
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let mut set = project_charters::set(1);
+    set.charters[0].settings = BOUND_NAME.into();
+    drop(step(&mut core, &env, CoreEvent::Application(application::In::Charters { set, followers: Box::new([]) })));
+    assert_eq!(core.project_charters(PROJECT), 1);
+    let shown = defaults(&core, &limits);
+    assert_eq!((shown[0].0, shown[0].1.main), (1, choice(1, 0).main));
+
+    send_task(&mut core, &limits, tasks::Event::Check);
+    send_task(&mut core, &limits, tasks::Event::Restored);
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::OpenPeriod { reply_to: ReplyTo::new(Token::new(1)), project: PROJECT, period: 1, budget: 1000 },
+    );
+    let people::TemplateExecutor::Charter(charter) = template.executor else { panic!("named executor") };
+    let member = tasks::New {
+        executor: tasks::Executor::Agent { charter },
+        llm: template.llm,
+        contract: template.contract,
+        flags: template.flags,
+        ..new_row(&core, TASK, FUNDER, template.tracked)
+    };
+    let out = step(
+        &mut core,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply_to: ReplyTo::new(Token::new(1)),
+            creator: tasks::Party::Person(PARTY),
+            batch: Box::new([member]),
+        }),
+    );
+    let row = core.tasks.task(TASK).unwrap_or_else(|| panic!("task made: {out:?}"));
+    assert_eq!(row.executor(), tasks::Executor::Agent { charter: BOUND_CHARTER });
+    assert_eq!(row.llm(), None);
+    assert_eq!(core.next_llm(row).unwrap().main.model, shown[0].1.main.model);
 }
 
 #[test]

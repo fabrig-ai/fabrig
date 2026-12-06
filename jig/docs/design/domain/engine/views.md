@@ -138,10 +138,14 @@ Nothing the core decides depends on a view arriving.
   carries `resolved_default: Option<LlmChoice>` beside its configured
   LLM choice. An explicit template choice previews itself. For an omitted
   choice, the core takes what a run's check would take now for a task
-  keeping no account (../accounts-uses.md, 1.3): the first model in charter order
+  keeping no account (../accounts-uses.md, 1.3) made from the template in
+  that project: the first model in the order of its charter, the template's
+  executor bound by name through the project's newest set as that task's
+  would be (`project-charters.md`, 4),
   with an account usable now, at its default effort, under the effective
   creating authority and with the
-  current receiving party as payer. No usable model, or an executor still
+  current receiving party as payer. A project's newest set taken moves
+  the `me` of every party with a role in the project. No usable model, or an executor still
   *chosen*, gives `None`. This is an observation, never admission or
   an account reservation. The client's shapes keep the configured
   intent, never copy the preview into a request. A task made with an

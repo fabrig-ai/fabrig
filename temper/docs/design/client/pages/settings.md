@@ -125,7 +125,9 @@
     - *A row per offered model,* `.setting`, in the offer's order: its shown name;
       in `small`, "NAME · EFFORT", its name and default effort, with no effort for
       a model that declares none, then " · the default" on the model the chat
-      template's `resolved_default` names, " · added by you" on one a person
+      template's `resolved_default` names, the one a new chat starts on where
+      its person picks none (`chat/composer.md`, 1, *Its closed line*, which says
+      which source wins), " · added by you" on one a person
       added, " · estimated prices" on one whose prices are estimated, and " · new" on
       one whose `new_until` is later than now; at its
       right, "On" or "Off", whether the picker shows it. An owner in the deployment

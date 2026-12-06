@@ -62,23 +62,19 @@ impl Chats {
         if self.start.is_some() || !has_words(words) || !choice.valid(me) {
             return;
         }
-        let llm = if choice.picked {
-            match choice.chosen(me) {
-                Some(choice) => Some(w::WorkLlm {
-                    model: Some(choice.main.model.bytes().into()),
-                    effort: match &choice.main.effort {
-                        Some(effort) => Some(effort.bytes().into()),
-                        None => None,
-                    },
-                    speed: match &choice.main.speed {
-                        Some(speed) => Some(speed.bytes().into()),
-                        None => None,
-                    },
-                }),
-                None => None,
-            }
-        } else {
-            None
+        let llm = match choice.picked_choice(me) {
+            Some(choice) => Some(w::WorkLlm {
+                model: Some(choice.main.model.bytes().into()),
+                effort: match &choice.main.effort {
+                    Some(effort) => Some(effort.bytes().into()),
+                    None => None,
+                },
+                speed: match &choice.main.speed {
+                    Some(speed) => Some(speed.bytes().into()),
+                    None => None,
+                },
+            }),
+            None => None,
         };
         let work = w::StartChat {
             project,

@@ -37,6 +37,22 @@ fn model() -> c::MeModel {
         speed: None,
     }
 }
+fn high_choice(name: &[u8]) -> c::LlmChoice {
+    c::LlmChoice {
+        account: Some(1),
+        main: c::ModelEffort { model: text(name), effort: Some(text(b"high")), speed: None },
+        subagents: List::with_capacity(0),
+        later: None,
+    }
+}
+
+pub(super) fn model_defaults() -> List<c::MeDefault> {
+    List::from_boxed(Box::new([
+        c::MeDefault { template: jig_client::shapes::CHAT, choice: high_choice(b"model") },
+        c::MeDefault { template: d::pages::chats::ASKING_TEMPLATE, choice: high_choice(b"model") },
+    ]))
+}
+
 pub(super) fn template(number: u32) -> c::Template {
     c::Template {
         name: None,
@@ -99,15 +115,7 @@ fn root_state_with_name(
             draft
         }]));
         if picker {
-            project.defaults = List::from_boxed(Box::new([c::MeDefault {
-                template: d::pages::chats::ASKING_TEMPLATE,
-                choice: c::LlmChoice {
-                    account: Some(1),
-                    main: c::ModelEffort { model: text(b"model"), effort: Some(text(b"high")), speed: None },
-                    subagents: List::with_capacity(0),
-                    later: None,
-                },
-            }]));
+            project.defaults = model_defaults();
             project.models = List::from_boxed(Box::new([model()]));
         }
     }
@@ -207,12 +215,7 @@ fn root_state_with_name(
             c::Offered { act: c::ActKind::Stop, admission: c::Admission::Allowed, effect: None },
             c::Offered { act: c::ActKind::Cancel, admission: c::Admission::Allowed, effect: None },
         ]));
-        task.llm = Some(c::LlmChoice {
-            account: Some(1),
-            main: c::ModelEffort { model: text(b"model"), effort: Some(text(b"high")), speed: None },
-            subagents: List::with_capacity(0),
-            later: None,
-        });
+        task.llm = Some(high_choice(b"model"));
         let mut out = f::client(
             &mut root,
             jig_client::Event::Up {
@@ -906,6 +909,127 @@ fn the_launchpads_quiet_line_names_a_speed_other_than_standard() {
     let left = f::text(view.tree(), first);
     assert!(left.ends_with("· GPT-6.2 Sol · high · ultrafast".as_bytes()), "{left:?}");
 }
+const PREVIEW_PROJECT: u32 = 1;
+const PREVIEW_CHAT: u64 = 9;
+const SOL: &[u8] = b"gpt-6.2-sol";
+const OPUS: &[u8] = b"claude-opus-5-5";
+
+fn previewed_launchpad() -> Domain {
+    use d::pages::chats::ASKING_TEMPLATE;
+    use jig_client::shapes::CHAT;
+    let mut me = f::me(&[b"Hello"]);
+    let project = me.projects.get_mut(0).unwrap();
+    let mut ask = template(ASKING_TEMPLATE);
+    ask.executor = c::TemplateExecutor::Charter(ASKING_TEMPLATE);
+    project.templates = List::from_boxed(Box::new([template(CHAT), ask]));
+    project.defaults = List::from_boxed(Box::new([
+        c::MeDefault { template: CHAT, choice: high_choice(SOL) },
+        c::MeDefault { template: ASKING_TEMPLATE, choice: high_choice(OPUS) },
+    ]));
+    project.models =
+        List::from_boxed(Box::new([named_model(SOL, b"GPT-6.2 Sol"), named_model(OPUS, b"Claude Opus 5.5")]));
+    let (mut root, _) = f::live(Some(me));
+    f::client(
+        &mut root,
+        jig_client::Event::Up {
+            up: jig_client::Up::FamilyServed { family: temper_client_protocol_wire::FORGE, served: true },
+        },
+    );
+    f::event(&mut root, Event::Launchpad);
+    f::event(&mut root, Event::Went { place: Place::Address(Address::Home { project: PREVIEW_PROJECT }) });
+    root
+}
+
+fn named_model(name: &[u8], shown: &[u8]) -> c::MeModel {
+    c::MeModel { name: text(name), shown: Some(text(shown)), ..model() }
+}
+
+fn open_previewed_chat(root: &mut Domain) {
+    use jig_client::{Answered, Down, Family, UnlinkedRequest, Up};
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    act(root, d::pages::Act::ChatWords { words: Box::from(*b"Hello") });
+    let mut sent = f::event(root, Event::Act { action: d::Action::Pages(d::pages::Act::StartCopyChat) });
+    let attempt = loop {
+        let request = sent.pop().expect("copy start");
+        if let d::Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Send { attempt, .. } } } = request {
+            break attempt;
+        }
+    };
+    let outcome = w::Outcome::Started(w::Started {
+        task: PREVIEW_CHAT,
+        way: b"chat".as_slice().into(),
+        source: b"stock".as_slice().into(),
+        ignored: List::with_capacity(0),
+    });
+    let mut answered = f::client(
+        root,
+        jig_client::Event::Up {
+            up: Up::Answer {
+                attempt,
+                envelope: skein_lib::RequestEnvelope::Final,
+                why: None,
+                answer: Some(Answered::Family(Family {
+                    family: wire::FORGE,
+                    version: wire::CLIENT_VERSION,
+                    bytes: wire::answer(&w::Answer { outcome }),
+                })),
+            },
+        },
+    );
+    let address = loop {
+        let request = answered.pop().expect("open the started chat");
+        if let d::Request::Show { address, .. } = request {
+            break address;
+        }
+    };
+    let mut opened = f::event(root, Event::Went { place: Place::Address(address) });
+    let watch = loop {
+        let request = opened.pop().expect("watch the started chat");
+        if let d::Request::Unlinked {
+            request:
+                UnlinkedRequest::Down {
+                    down:
+                        Down::Open {
+                            watch,
+                            subject: jig_client::Watchable::Jig(c::Subject::Task { task: PREVIEW_CHAT }),
+                            ..
+                        },
+                },
+        } = request
+        {
+            break watch;
+        }
+    };
+    let link = jig_client_protocol_link::Limits::new(f::limits().client.domain, 8).unwrap();
+    let mut task =
+        jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), &link).unwrap();
+    task.chip.task = PREVIEW_CHAT;
+    task.project = PREVIEW_PROJECT;
+    task.llm = Some(high_choice(SOL));
+    f::client(
+        root,
+        jig_client::Event::Up {
+            up: Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task))) },
+        },
+    );
+}
+
+fn quiet_left(root: &Domain) -> Box<[u8]> {
+    let view = draw(foot::read(root, &Tui::new(f::ADDRESS), &f::words(), f::NOW));
+    let (left, _) = f::bottom_halves(view.tree());
+    f::text(view.tree(), left)
+}
+
+#[test]
+fn the_launchpad_and_its_started_chat_name_the_same_model() {
+    let mut root = previewed_launchpad();
+    let before = quiet_left(&root);
+    open_previewed_chat(&mut root);
+    let after = quiet_left(&root);
+    let expected = "● Live · Hello · GPT-6.2 Sol · high".as_bytes();
+    assert_eq!([before.as_ref(), after.as_ref()], [expected, expected]);
+}
+
 fn speed(name: &[u8]) -> c::SettingSpeed {
     c::SettingSpeed {
         name: text(name),
@@ -2355,15 +2479,7 @@ fn walk_path_root(choices: bool, path: WalkPath) -> Domain {
             draft
         }]));
         project.models = List::from_boxed(Box::new([super::commands::model()]));
-        project.defaults = List::from_boxed(Box::new([c::MeDefault {
-            template: d::pages::chats::ASKING_TEMPLATE,
-            choice: c::LlmChoice {
-                account: Some(1),
-                main: c::ModelEffort { model: text(b"model"), effort: Some(text(b"high")), speed: None },
-                subagents: List::with_capacity(0),
-                later: None,
-            },
-        }]));
+        project.defaults = model_defaults();
         Up::Watched { watch: skein_lib::Token::new(0), event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) }
     };
     let mut me_output = f::client(&mut root, jig_client::Event::Up { up: me_opened });
