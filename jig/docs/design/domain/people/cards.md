@@ -169,6 +169,9 @@ generic, any holder's, and `../tasks/deferrals.md`, 6.2's.
     the person, stays, or is not the conversation's delegate at all, as
     a question passed up through a gathering that moves alone. A
     question whose asker the same decision cancels ends with it.
+- **While its grace runs,** a question that reaches the conversation,
+  asked of it, passed or offered to it, becomes its person's the same
+  way in the decision that brings it, without waking the conversation.
 - **A card is never moved:** a `Move` naming one is refused as not
   offered (`acts.md`, 1), so a close leaves it to the conversation's
   cancel; the deployment's close finds it funded by the conversation,
