@@ -94,9 +94,6 @@
   from every answer by its words alone, not its tasks' numbers or the
   project's name.
 
-- **Not yet:** 1, *Its tests*: the engine world has no ended goal, so
-  `goals ended` reads empty there and its rows are held by smith's
-  hand-made documents alone [in flight: change 36877].
 
 - **Not yet:** 1, `goals` and `goals ended`: a goal's report headline is
   looked for in the first page of the project's goal notes alone

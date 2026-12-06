@@ -32,5 +32,3 @@ times reach the accounts watch without marking an unchanged offer.
 
 - **Not yet:** 1: a turn read past its transcript's horizon: the client reads `Gone`, and no engine path answers it.
 
-- **Not yet:** 1.1: a query naming a project and tracked reads its ended group from the listed index, label by label, filtering tracked after each page, so a project's ended goals come pages down; no tracked index serves it [in flight: change 36865].
-- **Not yet:** 1.1: a filtered page counts the rows its keys leave out among its rows and comes back thin or empty, rather than walking on to hold its rows [in flight: change 36861].
