@@ -1412,6 +1412,13 @@ pub struct GoalBranchLanding {
     pub at: skein_lib::Wall,
 }
 
+/// A finding named by a change (temper/docs/design/domain/finding-proofs.md, 3).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChangeClaim {
+    pub finding: u32,
+    pub test: Option<crate::findings::ClaimTest>,
+}
+
 /// A change task's parameters and progress (temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/branches-closer.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the cohort mark is independent of the delegate and base flags")]
@@ -1458,6 +1465,8 @@ pub struct ChangeRow {
     pub title: Box<[u8]>,
     /// Whole pull body, fitted only when the open effect is made.
     pub body: Box<[u8]>,
+    pub claims: Box<[ChangeClaim]>,
+    pub reverts: Box<[skein_forge::api::Commit]>,
     pub priority: i32,
     pub change: change::Change,
     pub asks: Box<[change::Handed]>,
@@ -1597,6 +1606,8 @@ pub struct ChangeCold {
     pub close: Option<Box<[u8]>>,
     pub title: Box<[u8]>,
     pub body: Box<[u8]>,
+    pub claims: Box<[ChangeClaim]>,
+    pub reverts: Box<[skein_forge::api::Commit]>,
     pub follows: Option<ChangeFollows>,
     pub report: Box<[u8]>,
 }
@@ -1740,6 +1751,8 @@ impl ChangeRow {
             base,
             title,
             body,
+            claims,
+            reverts,
             priority,
             change,
             asks,
@@ -1813,6 +1826,8 @@ impl ChangeRow {
                 close,
                 title,
                 body,
+                claims,
+                reverts,
                 follows,
                 report,
             },
@@ -1905,6 +1920,8 @@ impl ChangeRow {
             close,
             title,
             body,
+            claims,
+            reverts,
             follows,
             report,
         } = cold;
@@ -2003,6 +2020,8 @@ impl ChangeRow {
             base,
             title,
             body,
+            claims,
+            reverts,
             priority,
             change,
             asks,
@@ -4699,7 +4718,7 @@ pub enum LoggedVerdict {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LoggedChange {
     pub work: Option<crate::WorkLanding>,
-    /// Sorted distinct finding numbers named by the pull request's body, at most eight.
+    /// Sorted distinct finding numbers claimed by the change, at most eight.
     pub fixes: Box<[u32]>,
     pub signed: Box<[SignOff]>,
     pub task: u64,

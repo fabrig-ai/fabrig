@@ -1130,6 +1130,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 None => 0,
             })?
             .checked_add(bytes(&row.body))?
+            .checked_add(change_claim_bytes(&row.claims)?)?
+            .checked_add(u64::try_from(size_of_val(row.reverts.as_ref())).ok()?)?
             .checked_add(bytes(&row.report))?
             .checked_add(skein_lib::len_u64(views::changes::work_title_bytes(row.work.as_ref())))?
             .checked_add(match &row.follows {
@@ -1266,6 +1268,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 None => 0,
             })?
             .checked_add(bytes(&row.body))?
+            .checked_add(change_claim_bytes(&row.claims)?)?
+            .checked_add(u64::try_from(size_of_val(row.reverts.as_ref())).ok()?)?
             .checked_add(bytes(&row.report))?
             .checked_add(skein_lib::len_u64(views::changes::work_title_bytes(row.work.as_ref())))?
             .checked_add(llm_bytes(row.producing_llm.as_ref())?)?
@@ -1320,6 +1324,16 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             comment.checked_add(pending)
         }
     }
+}
+
+fn change_claim_bytes(claims: &[ChangeClaim]) -> Option<u64> {
+    let mut held = u64::try_from(size_of_val(claims)).ok()?;
+    for claim in claims {
+        if let Some(test) = &claim.test {
+            held = held.checked_add(skein_lib::len_u64(test.id.len()))?;
+        }
+    }
+    Some(held)
 }
 
 /// Connector-owned description of one goal projection write.

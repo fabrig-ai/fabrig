@@ -317,6 +317,11 @@ pub fn start(
             }
             draft = goal_draft(&row.spec.words);
         }
+        let body = match body {
+            Some(body) => body,
+            None => context.spec.words.clone(),
+        };
+        let claims = forge.body_claims(context.project, provider, &body);
         let registration = forge::Event::Change {
             row: forge::ChangeRow {
                 work: forge::WorkLanding::from_context(context),
@@ -351,10 +356,9 @@ pub fn start(
                 } else {
                     initial_change_title(&context.spec.parameters)
                 },
-                body: match body {
-                    Some(body) => body,
-                    None => context.spec.words.clone(),
-                },
+                body,
+                claims,
+                reverts: Box::default(),
                 priority,
                 ci: None,
                 asks: Box::new([]),

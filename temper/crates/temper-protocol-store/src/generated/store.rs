@@ -12486,9 +12486,57 @@ pub fn handed_documents_to_domain(record: crate::v25::HandedDocuments) -> temper
     }
 }
 
+#[must_use]
+pub fn claim_test_to_record(value: &temper_engine_domain_forge_vocabulary::findings::ClaimTest) -> crate::v25::ClaimTest {
+    let temper_engine_domain_forge_vocabulary::findings::ClaimTest { repository: field_000000, id: field_000001 } = value;
+    crate::v25::ClaimTest {
+        repository: repository_to_record(field_000000),
+        id: field_000001.clone()
+    }
+}
+
+#[must_use]
+pub fn claim_test_to_domain(record: crate::v25::ClaimTest) -> temper_engine_domain_forge_vocabulary::findings::ClaimTest {
+    let crate::v25::ClaimTest { repository: field_000000, id: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::findings::ClaimTest {
+        repository: repository_to_domain(field_000000),
+        id: field_000001
+    }
+}
+
+#[must_use]
+pub fn change_claim_to_record(value: &temper_engine_domain_forge_vocabulary::ChangeClaim) -> crate::v25::ChangeClaim {
+    let temper_engine_domain_forge_vocabulary::ChangeClaim { finding: field_000000, test: field_000001 } = value;
+    crate::v25::ChangeClaim {
+        finding: *field_000000,
+        test: match field_000001 {
+            Some(item) => {
+                let converted = claim_test_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn change_claim_to_domain(record: crate::v25::ChangeClaim) -> temper_engine_domain_forge_vocabulary::ChangeClaim {
+    let crate::v25::ChangeClaim { finding: field_000000, test: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::ChangeClaim {
+        finding: field_000000,
+        test: match field_000001 {
+            Some(item) => {
+                let converted = claim_test_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn change_cold_to_record(value: &temper_engine_domain_forge_vocabulary::ChangeCold) -> Result<crate::v25::ChangeCold, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::ChangeCold { source: field_000000, way_policy: field_000001, person: field_000002, goal_title: field_000003, draft: field_000004, milestone: field_000005, opened_source: field_000006, goal: field_000007, task: field_000008, repository: field_000009, branch: field_000010, base: field_000011, title: field_000012, body: field_000013, base_repair: field_000014, producing_charter: field_000015, review_charter: field_000016, producing_llm: field_000017, review_llm: field_000018, report: field_000019, repairs: field_000020, follows: field_000021, catch_up: field_000022, close: field_000023, handed_documents: field_000024, work: field_000025 } = value;
+    let temper_engine_domain_forge_vocabulary::ChangeCold { source: field_000000, way_policy: field_000001, person: field_000002, goal_title: field_000003, draft: field_000004, milestone: field_000005, opened_source: field_000006, goal: field_000007, task: field_000008, repository: field_000009, branch: field_000010, base: field_000011, title: field_000012, body: field_000013, base_repair: field_000014, producing_charter: field_000015, review_charter: field_000016, producing_llm: field_000017, review_llm: field_000018, report: field_000019, repairs: field_000020, follows: field_000021, catch_up: field_000022, close: field_000023, handed_documents: field_000024, work: field_000025, claims: field_000026, reverts: field_000027 } = value;
     Ok(crate::v25::ChangeCold {
         prepared_source: match field_000000 {
             Some(item) => {
@@ -12611,6 +12659,26 @@ pub fn change_cold_to_record(value: &temper_engine_domain_forge_vocabulary::Chan
                 Some(converted)
             }
             None => None,
+        },
+        claims: {
+            let source = field_000026;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::CHANGE_COLD_CLAIMS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = change_claim_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        reverts: {
+            let source = field_000027;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::CHANGE_COLD_REVERTS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = *item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
         }
     })
 }
@@ -12618,7 +12686,7 @@ pub fn change_cold_to_record(value: &temper_engine_domain_forge_vocabulary::Chan
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 #[must_use]
 pub fn change_cold_to_domain(record: crate::v25::ChangeCold) -> temper_engine_domain_forge_vocabulary::ChangeCold {
-    let crate::v25::ChangeCold { prepared_source: field_000000, way_policy: field_000001, person: field_000002, goal_title: field_000003, draft: field_000004, milestone: field_000005, source: field_000006, goal: field_000007, task: field_000008, repository: field_000009, branch: field_000010, base: field_000011, title: field_000012, body: field_000013, base_repair: field_000014, producing_charter: field_000015, review_charter: field_000016, producing_llm: field_000017, review_llm: field_000018, report: field_000019, repairs: field_000020, follows: field_000021, catch_up: field_000022, close: field_000023, handed_documents: field_000024, work: field_000025 } = record;
+    let crate::v25::ChangeCold { prepared_source: field_000000, way_policy: field_000001, person: field_000002, goal_title: field_000003, draft: field_000004, milestone: field_000005, source: field_000006, goal: field_000007, task: field_000008, repository: field_000009, branch: field_000010, base: field_000011, title: field_000012, body: field_000013, base_repair: field_000014, producing_charter: field_000015, review_charter: field_000016, producing_llm: field_000017, review_llm: field_000018, report: field_000019, repairs: field_000020, follows: field_000021, catch_up: field_000022, close: field_000023, handed_documents: field_000024, work: field_000025, claims: field_000026, reverts: field_000027 } = record;
     temper_engine_domain_forge_vocabulary::ChangeCold {
         source: match field_000000 {
             Some(item) => {
@@ -12741,6 +12809,26 @@ pub fn change_cold_to_domain(record: crate::v25::ChangeCold) -> temper_engine_do
                 Some(converted)
             }
             None => None,
+        },
+        claims: {
+            let source = field_000026;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = change_claim_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        reverts: {
+            let source = field_000027;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
         }
     }
 }
@@ -13955,24 +14043,6 @@ pub fn finding_proof_choice_to_domain(record: crate::v25::FindingProofChoice) ->
             }
             None => None,
         }
-    }
-}
-
-#[must_use]
-pub fn claim_test_to_record(value: &temper_engine_domain_forge_vocabulary::findings::ClaimTest) -> crate::v25::ClaimTest {
-    let temper_engine_domain_forge_vocabulary::findings::ClaimTest { repository: field_000000, id: field_000001 } = value;
-    crate::v25::ClaimTest {
-        repository: repository_to_record(field_000000),
-        id: field_000001.clone()
-    }
-}
-
-#[must_use]
-pub fn claim_test_to_domain(record: crate::v25::ClaimTest) -> temper_engine_domain_forge_vocabulary::findings::ClaimTest {
-    let crate::v25::ClaimTest { repository: field_000000, id: field_000001 } = record;
-    temper_engine_domain_forge_vocabulary::findings::ClaimTest {
-        repository: repository_to_domain(field_000000),
-        id: field_000001
     }
 }
 

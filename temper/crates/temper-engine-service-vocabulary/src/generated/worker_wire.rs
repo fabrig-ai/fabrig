@@ -306,6 +306,48 @@ pub fn documents_change_to_domain(record: temper_protocol_worker_wire::v1::Docum
 }
 
 #[must_use]
+pub fn claim_line_to_domain(record: temper_protocol_worker_wire::v1::ClaimLine) -> temper_engine_domain::wire::ClaimLine {
+    let temper_protocol_worker_wire::v1::ClaimLine { finding: field_000000, test: field_000001 } = record;
+    temper_engine_domain::wire::ClaimLine {
+        finding: field_000000,
+        test: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn admit_claims_to_domain(record: temper_protocol_worker_wire::v1::AdmitClaims) -> temper_engine_domain::wire::AdmitClaims {
+    let temper_protocol_worker_wire::v1::AdmitClaims { lines: field_000000, reverts: field_000001 } = record;
+    temper_engine_domain::wire::AdmitClaims {
+        lines: {
+            let source = field_000000;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = claim_line_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        reverts: {
+            let source = field_000001;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    }
+}
+
+#[must_use]
 pub fn documents_landing_to_domain(record: temper_protocol_worker_wire::v1::DocumentsLanding) -> temper_engine_domain_forge::CopyLanding {
     match record {
         temper_protocol_worker_wire::v1::DocumentsLanding::Landed(held) => {

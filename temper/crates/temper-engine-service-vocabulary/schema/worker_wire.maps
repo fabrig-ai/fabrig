@@ -65,6 +65,8 @@ record OfferFacts by hand
 enum DocumentEdit = e::DocumentEdit to domain
 record EditedDocument = e::EditedDocument to domain
 record DocumentsChange = e::DocumentsChange to domain { files slice }
+record ClaimLine = e::wire::ClaimLine to domain
+record AdmitClaims = e::wire::AdmitClaims to domain { lines slice, reverts slice }
 record Admit by hand
 record AdmitPublication by hand
 enum DocumentsLanding = f::CopyLanding to domain { explained tuple }

@@ -378,6 +378,7 @@ mod tests {
         body.push('é');
         let ask = worker::Ask::Admit {
             documents_parent: None,
+            claims: None,
             documents: None,
             tag: 17,
             branch: b"offer".as_slice().into(),

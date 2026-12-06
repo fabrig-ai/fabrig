@@ -122,6 +122,8 @@ fn check_change_row(task: u64) -> forge::ChangeRow {
         branch: b"temper/1/c1".as_slice().into(),
         base: b"temper/1/g7".as_slice().into(),
         title: b"Change".as_slice().into(),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([]),
         priority: 0,
         ci: None,
@@ -368,6 +370,7 @@ fn an_attempt_without_a_push_destination_is_refused_admission() {
     let before = service.engine.as_ref().unwrap().domain.deployment().commits;
     let bytes = payload::ask(&v1::Ask::Admit(v1::Admit {
         documents_parent: None,
+        claims: None,
         documents: None,
         offer: None,
         rewind: false,

@@ -482,6 +482,7 @@ fn an_older_offer_ask_reads_without_a_way_or_hook() {
     let mut out = skein_lib::Buffer::with_capacity(1024);
     let ask = v1::Ask::Admit(v1::Admit {
         documents_parent: None,
+        claims: None,
         documents: None,
         tag: 4,
         branch: b"offer".as_slice().into(),
@@ -521,6 +522,7 @@ fn admission_ask_and_answers_round_trip() {
     {
         let ask = v1::Ask::Admit(v1::Admit {
             documents_parent: None,
+            claims: None,
             documents: None,
             offer,
             rewind,
@@ -789,18 +791,20 @@ fn a_worker_without_files_items_accepts_none_but_not_some() {
     assert_eq!(out.as_slice(), []);
 }
 
-// The layout before documents lacks the three optional members and the
-// declarations that only those members reach.
+// The layout before documents has neither the documents fields nor the later claims field.
 fn before_documents() -> skein_codec::schema::Schema {
     let mut text = before_documents_end()
         .replace(" droppable documents: option DocumentsItem = none", "")
         .replace(" documents: option Landing = none", "")
-        .replace(" documents: option DocumentsChange = none", "");
+        .replace(" documents: option DocumentsChange = none", "")
+        .replace(" claims: option AdmitClaims = none", "");
     for line in wire::TEXT.split_inclusive('\n') {
         if line.starts_with("record DocumentsItem ")
             || line.starts_with("enum DocumentEdit ")
             || line.starts_with("record EditedDocument ")
             || line.starts_with("record DocumentsChange ")
+            || line.starts_with("record AdmitClaims ")
+            || line.starts_with("record ClaimLine ")
         {
             text = text.replace(line, "");
         }
@@ -887,6 +891,7 @@ fn older_saved_and_admit_read_with_no_documents() {
     let saved = v1::Saved { unhanded: List::with_capacity(0), unhanded_more: 0, repositories, documents: None };
     let ask = v1::Ask::Admit(v1::Admit {
         documents_parent: None,
+        claims: None,
         tag: 7,
         branch: b"change/7".as_slice().into(),
         expected: Some([4; 32]),
@@ -895,11 +900,11 @@ fn older_saved_and_admit_read_with_no_documents() {
         rewind: false,
         documents: None,
     });
-    for (carried, declaration, current) in
-        [(Carried::Saved, "Saved", crate::saved(&saved)), (Carried::Ask, "Ask", crate::ask(&ask))]
+    for (carried, declaration, current, added) in
+        [(Carried::Saved, "Saved", crate::saved(&saved), 1), (Carried::Ask, "Ask", crate::ask(&ask), 2)]
     {
         let old = transcode(Mode::Keep, &engine, &worker, declaration, &current);
-        assert_eq!(old.len() + 1, current.len(), "the previous layout lacks the optional member");
+        assert_eq!(old.len() + added, current.len(), "the previous layout lacks those optional members");
         peer.up(Nested::Carried(carried), &old, &mut out).unwrap();
         assert_eq!(out.as_slice(), &*current, "{declaration} restores the none default");
     }
@@ -933,6 +938,7 @@ fn a_documents_admission_ask_reads_from_the_previous_layout() {
     let worker = parse(before_documents_end().as_bytes()).unwrap();
     let ask = v1::Ask::Admit(v1::Admit {
         documents_parent: None,
+        claims: None,
         tag: 7,
         branch: b"refs/temper/7/d7".as_slice().into(),
         expected: Some([4; 32]),

@@ -645,6 +645,8 @@ fn verification_row(
         catch_up: None,
         close: None,
         title: b"change".as_slice().into(),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([]),
         follows: None,
         report: Box::new([]),

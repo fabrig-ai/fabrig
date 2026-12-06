@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x52, 0x12, 0xb1, 0x83, 0x04, 0xed, 0x94, 0xca, 0x8d, 0xde, 0xf5, 0x46, 0x37, 0x78, 0xb4, 0xea, 0xfb, 0x63, 0x6a,
-    0xf1, 0xec, 0xfd, 0xa6, 0x41, 0x65, 0x81, 0xd6, 0xe3, 0xee, 0x98, 0x7a, 0x65,
+    0xac, 0x41, 0x34, 0x22, 0x1c, 0x9b, 0xbc, 0xd6, 0x00, 0x35, 0x93, 0xa5, 0x0f, 0x3a, 0x41, 0xe9, 0x55, 0x4a, 0x8a,
+    0x82, 0x33, 0xca, 0x87, 0x3a, 0xb1, 0x73, 0x89, 0x42, 0x2d, 0xc2, 0x0f, 0xee,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -421,6 +421,7 @@ pub struct Limits {
     pub change_way_rules: u32,
     pub change_way_way_some: u32,
     pub change_way_producer_recipe_some: u32,
+    pub claim_test_id: u32,
     pub change_cold_prepared_source_some: u32,
     pub change_cold_goal_title_some: u32,
     pub change_cold_draft_some: u32,
@@ -430,6 +431,8 @@ pub struct Limits {
     pub change_cold_body: u32,
     pub change_cold_report: u32,
     pub change_cold_close_some: u32,
+    pub change_cold_claims: u32,
+    pub change_cold_reverts: u32,
     pub close_failures_names: u32,
     pub close_failures_names_item: u32,
     pub runner_hold_words: u32,
@@ -473,7 +476,6 @@ pub struct Limits {
     pub agent_figures_profile: u32,
     pub agent_figures_endpoints: u32,
     pub finding_proof_choice_why_some: u32,
-    pub claim_test_id: u32,
     pub missed_source_source: u32,
     pub finding_claim_branch: u32,
     pub finding_claim_commits: u32,
@@ -943,6 +945,7 @@ pub const CEILINGS: Limits = Limits {
     change_way_rules: 8,
     change_way_way_some: 32,
     change_way_producer_recipe_some: 32,
+    claim_test_id: 512,
     change_cold_prepared_source_some: 4_096,
     change_cold_goal_title_some: 256,
     change_cold_draft_some: 256,
@@ -952,6 +955,8 @@ pub const CEILINGS: Limits = Limits {
     change_cold_body: 1_048_576,
     change_cold_report: 1_048_576,
     change_cold_close_some: 16_384,
+    change_cold_claims: 8,
+    change_cold_reverts: 16,
     close_failures_names: 80,
     close_failures_names_item: 256,
     runner_hold_words: 512,
@@ -995,7 +1000,6 @@ pub const CEILINGS: Limits = Limits {
     agent_figures_profile: 128,
     agent_figures_endpoints: 64,
     finding_proof_choice_why_some: 200,
-    claim_test_id: 512,
     missed_source_source: 64,
     finding_claim_branch: 4_096,
     finding_claim_commits: 4,
@@ -1465,6 +1469,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "change_way_rules",
     "change_way_way_some",
     "change_way_producer_recipe_some",
+    "claim_test_id",
     "change_cold_prepared_source_some",
     "change_cold_goal_title_some",
     "change_cold_draft_some",
@@ -1474,6 +1479,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "change_cold_body",
     "change_cold_report",
     "change_cold_close_some",
+    "change_cold_claims",
+    "change_cold_reverts",
     "close_failures_names",
     "close_failures_names_item",
     "runner_hold_words",
@@ -1517,7 +1524,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "agent_figures_profile",
     "agent_figures_endpoints",
     "finding_proof_choice_why_some",
-    "claim_test_id",
     "missed_source_source",
     "finding_claim_branch",
     "finding_claim_commits",
@@ -1991,6 +1997,7 @@ impl Limits {
             self.change_way_rules,
             self.change_way_way_some,
             self.change_way_producer_recipe_some,
+            self.claim_test_id,
             self.change_cold_prepared_source_some,
             self.change_cold_goal_title_some,
             self.change_cold_draft_some,
@@ -2000,6 +2007,8 @@ impl Limits {
             self.change_cold_body,
             self.change_cold_report,
             self.change_cold_close_some,
+            self.change_cold_claims,
+            self.change_cold_reverts,
             self.close_failures_names,
             self.close_failures_names_item,
             self.runner_hold_words,
@@ -2043,7 +2052,6 @@ impl Limits {
             self.agent_figures_profile,
             self.agent_figures_endpoints,
             self.finding_proof_choice_why_some,
-            self.claim_test_id,
             self.missed_source_source,
             self.finding_claim_branch,
             self.finding_claim_commits,
@@ -2518,6 +2526,7 @@ impl Limits {
             change_way_rules: self.change_way_rules.min(most),
             change_way_way_some: self.change_way_way_some.min(most),
             change_way_producer_recipe_some: self.change_way_producer_recipe_some.min(most),
+            claim_test_id: self.claim_test_id.min(most),
             change_cold_prepared_source_some: self.change_cold_prepared_source_some.min(most),
             change_cold_goal_title_some: self.change_cold_goal_title_some.min(most),
             change_cold_draft_some: self.change_cold_draft_some.min(most),
@@ -2527,6 +2536,8 @@ impl Limits {
             change_cold_body: self.change_cold_body.min(most),
             change_cold_report: self.change_cold_report.min(most),
             change_cold_close_some: self.change_cold_close_some.min(most),
+            change_cold_claims: self.change_cold_claims.min(most),
+            change_cold_reverts: self.change_cold_reverts.min(most),
             close_failures_names: self.close_failures_names.min(most),
             close_failures_names_item: self.close_failures_names_item.min(most),
             runner_hold_words: self.runner_hold_words.min(most),
@@ -2570,7 +2581,6 @@ impl Limits {
             agent_figures_profile: self.agent_figures_profile.min(most),
             agent_figures_endpoints: self.agent_figures_endpoints.min(most),
             finding_proof_choice_why_some: self.finding_proof_choice_why_some.min(most),
-            claim_test_id: self.claim_test_id.min(most),
             missed_source_source: self.missed_source_source.min(most),
             finding_claim_branch: self.finding_claim_branch.min(most),
             finding_claim_commits: self.finding_claim_commits.min(most),
@@ -3053,6 +3063,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHANGE_WAY_RULES,
     paths::CHANGE_WAY_WAY,
     paths::CHANGE_WAY_PRODUCER_RECIPE,
+    paths::CLAIM_TEST_ID,
     paths::CHANGE_COLD_PREPARED_SOURCE,
     paths::CHANGE_COLD_GOAL_TITLE,
     paths::CHANGE_COLD_DRAFT,
@@ -3062,6 +3073,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHANGE_COLD_BODY,
     paths::CHANGE_COLD_REPORT,
     paths::CHANGE_COLD_CLOSE,
+    paths::CHANGE_COLD_CLAIMS,
+    paths::CHANGE_COLD_REVERTS,
     paths::CLOSE_FAILURES_NAMES,
     paths::CLOSE_FAILURES_NAMES,
     paths::RUNNER_HOLD_WORDS,
@@ -3105,7 +3118,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::AGENT_FIGURES_PROFILE,
     paths::AGENT_FIGURES_ENDPOINTS,
     paths::FINDING_PROOF_CHOICE_WHY,
-    paths::CLAIM_TEST_ID,
     paths::MISSED_SOURCE_SOURCE,
     paths::FINDING_CLAIM_BRANCH,
     paths::FINDING_CLAIM_COMMITS,
@@ -5406,6 +5418,12 @@ pub mod paths {
     pub const HANDED_DOCUMENTS_TASK: Path = Path::new("HandedDocuments.task");
     pub const HANDED_DOCUMENTS_COMMIT: Path = Path::new("HandedDocuments.commit");
     pub const HANDED_DOCUMENTS_TAIL: Path = Path::new("HandedDocuments (tail)");
+    pub const CLAIM_TEST_REPOSITORY: Path = Path::new("ClaimTest.repository");
+    pub const CLAIM_TEST_ID: Path = Path::new("ClaimTest.id");
+    pub const CLAIM_TEST_TAIL: Path = Path::new("ClaimTest (tail)");
+    pub const CHANGE_CLAIM_FINDING: Path = Path::new("ChangeClaim.finding");
+    pub const CHANGE_CLAIM_TEST: Path = Path::new("ChangeClaim.test");
+    pub const CHANGE_CLAIM_TAIL: Path = Path::new("ChangeClaim (tail)");
     pub const CHANGE_COLD_PREPARED_SOURCE: Path = Path::new("ChangeCold.prepared_source");
     pub const CHANGE_COLD_WAY_POLICY: Path = Path::new("ChangeCold.way_policy");
     pub const CHANGE_COLD_PERSON: Path = Path::new("ChangeCold.person");
@@ -5432,6 +5450,8 @@ pub mod paths {
     pub const CHANGE_COLD_CLOSE: Path = Path::new("ChangeCold.close");
     pub const CHANGE_COLD_HANDED_DOCUMENTS: Path = Path::new("ChangeCold.handed_documents");
     pub const CHANGE_COLD_WORK: Path = Path::new("ChangeCold.work");
+    pub const CHANGE_COLD_CLAIMS: Path = Path::new("ChangeCold.claims");
+    pub const CHANGE_COLD_REVERTS: Path = Path::new("ChangeCold.reverts");
     pub const CHANGE_COLD_TAIL: Path = Path::new("ChangeCold (tail)");
     pub const REGATE_RECEIPT: Path = Path::new("Regate.receipt");
     pub const REGATE_RUN: Path = Path::new("Regate.run");
@@ -5666,9 +5686,6 @@ pub mod paths {
     pub const FINDING_PROOF_CHOICE_PROOF: Path = Path::new("FindingProofChoice.proof");
     pub const FINDING_PROOF_CHOICE_WHY: Path = Path::new("FindingProofChoice.why");
     pub const FINDING_PROOF_CHOICE_TAIL: Path = Path::new("FindingProofChoice (tail)");
-    pub const CLAIM_TEST_REPOSITORY: Path = Path::new("ClaimTest.repository");
-    pub const CLAIM_TEST_ID: Path = Path::new("ClaimTest.id");
-    pub const CLAIM_TEST_TAIL: Path = Path::new("ClaimTest (tail)");
     pub const CLAIM_INTEGRATION_COMMIT: Path = Path::new("ClaimIntegration.commit");
     pub const CLAIM_INTEGRATION_AT: Path = Path::new("ClaimIntegration.at");
     pub const CLAIM_INTEGRATION_TAIL: Path = Path::new("ClaimIntegration (tail)");
@@ -44808,6 +44825,115 @@ impl Record for HandedDocuments {
     }
 }
 
+// Type: ClaimTest.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ClaimTest {
+    pub repository: Repository,
+    pub id: Box<[u8]>,
+}
+
+// Record: ClaimTest.
+impl ClaimTest {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Repository"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, claim_test_id) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 10;
+}
+
+impl Record for ClaimTest {
+    type Limits = Limits;
+    const TAIL: Path = paths::CLAIM_TEST_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClaimTest")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClaimTest")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.repository, limits, out, paths::CLAIM_TEST_REPOSITORY)?;
+        field::write(field::Bytes { limit: limits.claim_test_id.min(CEILINGS.claim_test_id) }, &self.id, limits, out, paths::CLAIM_TEST_ID)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            repository: field::read(field::Nested, limits, reader, paths::CLAIM_TEST_REPOSITORY)?,
+            id: field::read(field::Bytes { limit: limits.claim_test_id.min(CEILINGS.claim_test_id) }, limits, reader, paths::CLAIM_TEST_ID)?,
+        })
+    }
+}
+
+// Type: ChangeClaim.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ChangeClaim {
+    pub finding: u32,
+    pub test: Option<ClaimTest>,
+}
+
+// Record: ChangeClaim.
+impl ChangeClaim {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Named("ClaimTest"),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 15;
+}
+
+impl Record for ChangeClaim {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHANGE_CLAIM_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangeClaim")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangeClaim")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.finding, limits, out, paths::CHANGE_CLAIM_FINDING)?;
+        field::write(field::Optional { item: field::Nested }, &self.test, limits, out, paths::CHANGE_CLAIM_TEST)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            finding: field::read(field::U32, limits, reader, paths::CHANGE_CLAIM_FINDING)?,
+            test: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_CLAIM_TEST)?,
+        })
+    }
+}
+
 // Type: ChangeCold.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ChangeCold {
@@ -44837,6 +44963,8 @@ pub struct ChangeCold {
     pub close: Option<Box<[u8]>>,
     pub handed_documents: Option<HandedDocuments>,
     pub work: Option<WorkLanding>,
+    pub claims: List<ChangeClaim>,
+    pub reverts: List<[u8; 32]>,
 }
 
 // Record: ChangeCold.
@@ -44884,11 +45012,15 @@ impl ChangeCold {
         skein_codec::bounds::Node::Option { item: 38 },
         skein_codec::bounds::Node::Named("WorkLanding"),
         skein_codec::bounds::Node::Option { item: 40 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 28, 29, 31, 33, 35, 37, 39, 41] },
+        skein_codec::bounds::Node::Named("ChangeClaim"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_cold_claims), item: 42, size: size_of::<ChangeClaim>() },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_cold_reverts), item: 44, size: size_of::<[u8; 32]>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 28, 29, 31, 33, 35, 37, 39, 41, 43, 45] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 391;
+    pub const ENCODED_AT_ZERO: u64 = 399;
 }
 
 impl Record for ChangeCold {
@@ -44939,6 +45071,8 @@ impl Record for ChangeCold {
         field::write(field::Optional { item: field::Bytes { limit: limits.change_cold_close_some.min(CEILINGS.change_cold_close_some) } }, &self.close, limits, out, paths::CHANGE_COLD_CLOSE)?;
         field::write(field::Optional { item: field::Nested }, &self.handed_documents, limits, out, paths::CHANGE_COLD_HANDED_DOCUMENTS)?;
         field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::CHANGE_COLD_WORK)?;
+        field::write(field::Sequence { limit: limits.change_cold_claims.min(CEILINGS.change_cold_claims), minimum: 5, item: field::Nested }, &self.claims, limits, out, paths::CHANGE_COLD_CLAIMS)?;
+        field::write(field::Sequence { limit: limits.change_cold_reverts.min(CEILINGS.change_cold_reverts), minimum: 32, item: field::Fixed::<32> }, &self.reverts, limits, out, paths::CHANGE_COLD_REVERTS)?;
         Ok(())
     }
 
@@ -44970,6 +45104,8 @@ impl Record for ChangeCold {
             close: field::read(field::Optional { item: field::Bytes { limit: limits.change_cold_close_some.min(CEILINGS.change_cold_close_some) } }, limits, reader, paths::CHANGE_COLD_CLOSE)?,
             handed_documents: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_COLD_HANDED_DOCUMENTS)?,
             work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_COLD_WORK)?,
+            claims: field::read(field::Sequence { limit: limits.change_cold_claims.min(CEILINGS.change_cold_claims), minimum: 5, item: field::Nested }, limits, reader, paths::CHANGE_COLD_CLAIMS)?,
+            reverts: field::read(field::Sequence { limit: limits.change_cold_reverts.min(CEILINGS.change_cold_reverts), minimum: 32, item: field::Fixed::<32> }, limits, reader, paths::CHANGE_COLD_REVERTS)?,
         })
     }
 }
@@ -49201,60 +49337,6 @@ impl Record for FindingProofChoice {
         Ok(Self {
             proof: field::read(field::Nested, limits, reader, paths::FINDING_PROOF_CHOICE_PROOF)?,
             why: field::read(field::Optional { item: field::Bytes { limit: limits.finding_proof_choice_why_some.min(CEILINGS.finding_proof_choice_why_some) } }, limits, reader, paths::FINDING_PROOF_CHOICE_WHY)?,
-        })
-    }
-}
-
-// Type: ClaimTest.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ClaimTest {
-    pub repository: Repository,
-    pub id: Box<[u8]>,
-}
-
-// Record: ClaimTest.
-impl ClaimTest {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("Repository"),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, claim_test_id) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
-}
-
-impl Record for ClaimTest {
-    type Limits = Limits;
-    const TAIL: Path = paths::CLAIM_TEST_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClaimTest")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClaimTest")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Nested, &self.repository, limits, out, paths::CLAIM_TEST_REPOSITORY)?;
-        field::write(field::Bytes { limit: limits.claim_test_id.min(CEILINGS.claim_test_id) }, &self.id, limits, out, paths::CLAIM_TEST_ID)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            repository: field::read(field::Nested, limits, reader, paths::CLAIM_TEST_REPOSITORY)?,
-            id: field::read(field::Bytes { limit: limits.claim_test_id.min(CEILINGS.claim_test_id) }, limits, reader, paths::CLAIM_TEST_ID)?,
         })
     }
 }
@@ -53881,6 +53963,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CallRead", nodes: CallRead::SHAPE },
     skein_codec::bounds::Declaration { name: "Change", nodes: Change::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeCi", nodes: ChangeCi::SHAPE },
+    skein_codec::bounds::Declaration { name: "ChangeClaim", nodes: ChangeClaim::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeCold", nodes: ChangeCold::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeEnding", nodes: ChangeEnding::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeFailure", nodes: ChangeFailure::SHAPE },
@@ -54992,6 +55075,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.change_way_rules,
     CEILINGS.change_way_way_some,
     CEILINGS.change_way_producer_recipe_some,
+    CEILINGS.claim_test_id,
     CEILINGS.change_cold_prepared_source_some,
     CEILINGS.change_cold_goal_title_some,
     CEILINGS.change_cold_draft_some,
@@ -55001,6 +55085,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.change_cold_body,
     CEILINGS.change_cold_report,
     CEILINGS.change_cold_close_some,
+    CEILINGS.change_cold_claims,
+    CEILINGS.change_cold_reverts,
     CEILINGS.close_failures_names,
     CEILINGS.close_failures_names_item,
     CEILINGS.runner_hold_words,
@@ -55044,7 +55130,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.agent_figures_profile,
     CEILINGS.agent_figures_endpoints,
     CEILINGS.finding_proof_choice_why_some,
-    CEILINGS.claim_test_id,
     CEILINGS.missed_source_source,
     CEILINGS.finding_claim_branch,
     CEILINGS.finding_claim_commits,

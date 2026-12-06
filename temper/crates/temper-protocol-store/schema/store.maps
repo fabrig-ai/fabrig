@@ -670,7 +670,9 @@ record WayPathRule = d::change_way::WayPathRule { patterns slice, gates slice }
 record ChangeShare = d::change_way::ChangeShare { with slice }
 record ChangeWay = d::change_way::ChangeWay { gates slice, rules slice }
 record HandedDocuments = d::HandedDocuments
-record ChangeCold = d::ChangeCold { prepared_source = source, way_policy boxed, source = opened_source }
+record ClaimTest = d::findings::ClaimTest
+record ChangeClaim = d::ChangeClaim
+record ChangeCold = d::ChangeCold { prepared_source = source, way_policy boxed, source = opened_source, claims slice, reverts slice }
 record Regate = d::Regate
 record CloseRefused = c::CloseRefused
 enum CloseOutdated = c::CloseOutdated
@@ -738,7 +740,6 @@ enum Severity = d::Severity
 enum FindingState = d::FindingState
 enum FindingProof = d::findings::FindingProof
 record FindingProofChoice = d::findings::ProofChoice
-record ClaimTest = d::findings::ClaimTest
 record ClaimIntegration = d::findings::ClaimIntegration { at via s::wall }
 record MissedSource = d::findings::MissedSource
 record FindingClaim = d::findings::FindingClaim { commits slice, sources slice, missed slice }

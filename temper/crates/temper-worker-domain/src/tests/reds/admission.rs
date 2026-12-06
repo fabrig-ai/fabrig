@@ -36,6 +36,7 @@ fn waiting() -> (Harness, Token, u64, u64) {
         *ask,
         wire::Ask::Admit {
             documents_parent: None,
+            claims: None,
             documents: None,
             offer: None,
             rewind: false,
@@ -144,6 +145,7 @@ fn an_offer_refusal_reaches_the_agent_as_the_delivery_refusal() {
         *ask,
         wire::Ask::Admit {
             documents_parent: None,
+            claims: None,
             documents: None,
             branch: b"offer".as_slice().into(),
             tag: COPY_TAG,

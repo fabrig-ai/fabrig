@@ -1,11 +1,13 @@
 Access: ceilings encoded=5145 decoded=5200; at_most(3) encoded=156 decoded=57
-Admit: ceilings encoded=120537 decoded=125920; at_most(3) encoded=387 decoded=633
+Admit: ceilings encoded=154402 decoded=160736; at_most(3) encoded=528 decoded=810
+AdmitClaims: ceilings encoded=33864 decoded=34816; at_most(3) encoded=140 decoded=177
 AdmitPublication: ceilings encoded=1100 decoded=1024; at_most(3) encoded=79 decoded=3
 Answer: ceilings encoded=141317 decoded=147456; at_most(3) encoded=47 decoded=114
-Ask: ceilings encoded=305383 decoded=311872; at_most(3) encoded=388 decoded=633
+Ask: ceilings encoded=305383 decoded=311872; at_most(3) encoded=529 decoded=810
 Branch: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 CheckOfferWay: ceilings encoded=1073 decoded=1056; at_most(3) encoded=23 decoded=6
 CheckResults: ceilings encoded=305382 decoded=311872; at_most(3) encoded=128 decoded=234
+ClaimLine: ceilings encoded=521 decoded=512; at_most(3) encoded=12 decoded=3
 Commit: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 Conflicted: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 DeliveryGoals: ceilings encoded=77733 decoded=82048; at_most(3) encoded=197 decoded=534

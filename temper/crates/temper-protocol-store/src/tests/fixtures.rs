@@ -987,6 +987,8 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         branch: Box::new([2]),
         base: Box::new([3]),
         title: Box::new([4]),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([5]),
         priority: -6,
         ci: None,

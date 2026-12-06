@@ -35,6 +35,8 @@ fn change_row() -> top::ChangeRow {
         branch: Box::from(&b"temper/51"[..]),
         base: Box::from(&b"main"[..]),
         title: Box::from(&b"Small fix"[..]),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::from(&b"Fix the file"[..]),
         priority: 1,
         ci: None,

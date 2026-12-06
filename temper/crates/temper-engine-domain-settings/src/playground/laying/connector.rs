@@ -305,6 +305,8 @@ fn change_row(site: &Site, row: &t::TaskRecord, title: &[u8], branch: &[u8], fac
         branch: Box::from(branch),
         base: site.landing.clone(),
         title: title.into(),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: row.spec.words.clone(),
         priority: 0,
         change: checking_state(policy, task, head, row.last_activity),

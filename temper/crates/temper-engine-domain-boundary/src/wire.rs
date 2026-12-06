@@ -2,6 +2,7 @@
 //! temper/docs/design/domain/worker/checkouts.md, A landed dependency's catch-up).
 use alloc::boxed::Box;
 use skein_lib::Token;
+pub use temper_engine_domain_forge::change_claims::{AdmitClaims, ClaimLine};
 pub use temper_protocol_ways::goals;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -60,6 +61,7 @@ pub enum Ask {
         goals: goals::Delivery,
         documents: Option<crate::DocumentsChange>,
         documents_parent: Option<[u8; 32]>,
+        claims: Option<Box<AdmitClaims>>,
     },
     Landed {
         head: [u8; 32],

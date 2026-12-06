@@ -2,7 +2,7 @@
 //! the answer after the record commits (temper/docs/design/domain/forge/writes.md, 2).
 use super::super::work;
 use super::{Decision, Delivery, Domain, Env, ForgeWorkspace, Limits, Queue, emit, forge};
-use crate::wire::{Answer, Asking, goals};
+use crate::wire::{AdmitClaims, Answer, Asking, goals};
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
 use skein_lib::bytes;
@@ -35,6 +35,7 @@ pub(crate) fn ask(
     goals: goals::Delivery,
     change: Option<forge::DocumentsChange>,
     documents_parent: Option<Commit>,
+    claims: Option<Box<AdmitClaims>>,
     workspace: Option<&jig_domain_contract::parts::Preparation>,
 ) {
     let task = asking.run.raw();
@@ -68,6 +69,20 @@ pub(crate) fn ask(
         return;
     }
     let answer = if let Some(name) = named(domain, &env.limits, task, attempt, tag, branch, expected.is_none()) {
+        let checked = if let Some(claims) = claims
+            && let Some(row) = temper_engine_domain_reporting::reds::change_for_run(&domain.forge, context)
+            && let Some(repository) = domain.forge.repository_tag(context.project, tag)
+        {
+            match domain.forge.check_change_claims(context.project, row, repository.provider, *claims) {
+                Ok(claims) => Some(claims),
+                Err(words) => {
+                    answer_ask(decision, env, asking, Answer::Unadmitted { words });
+                    return;
+                }
+            }
+        } else {
+            None
+        };
         if let Some(facts) = &copy.offer
             && domain.forge.is_copy_offer(&name)
         {
@@ -90,6 +105,11 @@ pub(crate) fn ask(
             copy,
             &mut out,
         );
+        if answer == Answer::Admitted
+            && let Some(checked) = checked
+        {
+            domain.forge.keep_change_claims(checked, &mut out);
+        }
         super::outputs(domain, env, decision, &mut out);
         answer
     } else {
@@ -349,6 +369,7 @@ mod tests {
                 decoded: Some(Box::new(crate::wire::Ask::Admit {
                     goals: goals::Delivery::NotRead,
                     documents_parent: None,
+                    claims: None,
                     documents: None,
                     tag,
                     branch: branch.as_slice().into(),

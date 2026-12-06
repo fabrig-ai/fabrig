@@ -62,6 +62,7 @@ pub enum Ask {
         rewind: bool,
         documents: Option<DocumentsChange>,
         documents_parent: Option<[u8; 32]>,
+        claims: Option<AdmitClaims>,
     },
     /// A started dependency's landing (temper/docs/design/domain/worker/checkouts.md, Its ask).
     Landed {
@@ -82,6 +83,18 @@ pub enum Ask {
         offset: u32,
         bytes: Box<[u8]>,
     },
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub struct AdmitClaims {
+    pub lines: Box<[ClaimLine]>,
+    pub reverts: Box<[[u8; 32]]>,
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub struct ClaimLine {
+    pub finding: u32,
+    pub test: Option<Box<[u8]>>,
 }
 
 #[derive(PartialEq, Eq, Debug)]

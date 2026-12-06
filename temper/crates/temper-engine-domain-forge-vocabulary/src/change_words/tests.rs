@@ -1328,6 +1328,8 @@ fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
         branch: Box::from(b"temper/7".as_slice()),
         base: Box::from(b"main".as_slice()),
         title: Box::from(b"Change".as_slice()),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([]),
         priority: 0,
         ci: None,

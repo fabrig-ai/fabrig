@@ -552,6 +552,7 @@ fn replay(
             wire::Admit {
                 documents: None,
                 documents_parent: None,
+                claims: None,
                 tag: item.tag,
                 branch: branch.into(),
                 expected: Some(copy(world, task).copy_head),

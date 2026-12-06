@@ -303,6 +303,7 @@ pub(super) fn commit_offer(
         (CHANNEL, chat, run.attempt),
         w::Admit {
             documents_parent: None,
+            claims: None,
             documents: None,
             tag: item.tag,
             branch: branch.clone(),

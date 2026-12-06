@@ -689,7 +689,9 @@ record WayPathRule { patterns: list 36 bytes 80 landing: WayRequirements gates: 
 record ChangeShare { alone: bool with: option list 16 bytes 32 at_most: option u16 combine: option LandingCombine }
 record ChangeWay { producer: option WayCharter landing: WayRequirements gates: list 17 WayGate rules: list 8 WayPathRule way: option bytes 32 = none priority: option u32 = none share: option ChangeShare = none producer_recipe: option text 32 = none }
 record HandedDocuments { task: u64 commit: fixed 32 }
-record ChangeCold { prepared_source: option bytes 4096 = none way_policy: option ChangeWay = none person: option u64 = none goal_title: option bytes 256 = none draft: option bytes 256 = none milestone: option u64 = none source: option ChangeSource = none goal: option u64 task: u64 repository: Repository branch: bytes 4096 base: bytes 4096 title: bytes 1048576 body: bytes 1048576 base_repair: bool producing_charter: u32 review_charter: u32 producing_llm: option LlmChoice review_llm: option LlmChoice report: bytes 1048576 repairs: option fixed 32 follows: option ChangeFollows catch_up: option fixed 32 close: option bytes 16384 handed_documents: option HandedDocuments = none work: option WorkLanding = none }
+record ClaimTest { repository: Repository id: bytes 512 }
+record ChangeClaim { finding: u32 test: option ClaimTest }
+record ChangeCold { prepared_source: option bytes 4096 = none way_policy: option ChangeWay = none person: option u64 = none goal_title: option bytes 256 = none draft: option bytes 256 = none milestone: option u64 = none source: option ChangeSource = none goal: option u64 task: u64 repository: Repository branch: bytes 4096 base: bytes 4096 title: bytes 1048576 body: bytes 1048576 base_repair: bool producing_charter: u32 review_charter: u32 producing_llm: option LlmChoice review_llm: option LlmChoice report: bytes 1048576 repairs: option fixed 32 follows: option ChangeFollows catch_up: option fixed 32 close: option bytes 16384 handed_documents: option HandedDocuments = none work: option WorkLanding = none claims: list 8 ChangeClaim = [] reverts: list 16 fixed 32 = [] }
 record Regate { receipt: ReceiptKey run: u64 taken: option u64 = none }
 record CloseRefused { counts: option fixed 32 }
 enum CloseOutdated { window ancestry }
@@ -783,7 +785,6 @@ enum FindingState { new, routed, backlog, dropped, claimed }
 
 enum FindingProof { runs, test, person }
 record FindingProofChoice { proof: FindingProof why: option bytes 200 }
-record ClaimTest { repository: Repository id: bytes 512 }
 record ClaimIntegration { commit: fixed 32 at: u64 }
 record MissedSource { source: bytes 64 run: option u64 }
 record FindingClaim { number: u32 change: u64 pull: option u64 repository: Repository branch: bytes 4096 commits: list 4 fixed 32 test: option ClaimTest integrated: option ClaimIntegration sources: list 32 bytes 64 missed: list 32 MissedSource }

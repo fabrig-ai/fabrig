@@ -5,7 +5,7 @@ use crate::{Domain, reds_for_run};
 use jig_domain_contract::ops::RunContext;
 
 pub use temper_engine_domain_boundary::wire::{
-    Answer, Ask, Asking, CheckResults, Flake, NO_LIVE_FILE_ATTEMPT, Verdict, goals,
+    AdmitClaims, Answer, Ask, Asking, CheckResults, ClaimLine, Flake, NO_LIVE_FILE_ATTEMPT, Verdict, goals,
 };
 
 /// Read an admitted ask without deciding or recording anything.

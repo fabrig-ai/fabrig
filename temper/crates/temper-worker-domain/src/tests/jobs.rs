@@ -565,6 +565,7 @@ fn merge_and_close_jobs_wait_for_admission_before_delivering() {
                 *ask,
                 wire::Ask::Admit {
                     documents_parent: None,
+                    claims: None,
                     documents: None,
                     offer: None,
                     rewind: false,

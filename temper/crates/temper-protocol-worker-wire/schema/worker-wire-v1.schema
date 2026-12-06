@@ -74,7 +74,9 @@ record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook way: o
 enum DocumentEdit { added, changed, removed }
 record EditedDocument { name: bytes 128 edit: DocumentEdit }
 record DocumentsChange { files: list 64 EditedDocument patch: bytes 16384 cut: u64 }
-record Admit { tag: u64 branch: bytes 1024 expected: option fixed 32 commit: fixed 32 offer: option OfferFacts = none rewind: bool = false documents: option DocumentsChange = none documents_parent: option fixed 32 = none }
+record ClaimLine { finding: u32 test: option bytes 512 }
+record AdmitClaims { lines: list 64 ClaimLine reverts: list 16 fixed 32 }
+record Admit { tag: u64 branch: bytes 1024 expected: option fixed 32 commit: fixed 32 offer: option OfferFacts = none rewind: bool = false documents: option DocumentsChange = none documents_parent: option fixed 32 = none claims: option AdmitClaims = none }
 record AdmitPublication { tag: u64 branch: bytes 1024 base: fixed 32 commit: fixed 32 }
 enum DocumentsLanding { landed: Commit, moved, explained: PushFailure, failed, unchanged }
 enum DocumentsSavePhase { delivery, run_end }

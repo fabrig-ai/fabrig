@@ -57,7 +57,17 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
         v1::Ask::Hand(v1::HandPiece { name, size, sha256, offset, bytes }) => {
             engine::wire::Ask::Hand { name, size, sha256, offset, bytes }
         }
-        v1::Ask::Admit(v1::Admit { tag, branch, expected, commit, offer, rewind, documents, documents_parent }) => {
+        v1::Ask::Admit(v1::Admit {
+            tag,
+            branch,
+            expected,
+            commit,
+            offer,
+            rewind,
+            documents,
+            documents_parent,
+            claims,
+        }) => {
             let (offer, goals) = match offer {
                 Some(facts) => (
                     Some(forge::OfferFacts {
@@ -83,6 +93,10 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
                 commit,
                 copy: forge::CopyPush { offer, rewind, exit: None },
                 documents_parent,
+                claims: match claims {
+                    Some(claims) => Some(Box::new(worker_wire::admit_claims_to_domain(claims))),
+                    None => None,
+                },
                 documents: match documents {
                     Some(change) => Some(worker_wire::documents_change_to_domain(change)),
                     None => None,
@@ -555,6 +569,7 @@ mod tests {
         let hook = Some(Box::<[u8]>::from([b'd'; 40]));
         let bytes = temper_protocol_worker_wire::ask(&v1::Ask::Admit(v1::Admit {
             documents_parent: None,
+            claims: None,
             documents: None,
             tag: 4,
             branch: b"offer".as_slice().into(),

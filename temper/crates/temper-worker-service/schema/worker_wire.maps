@@ -63,6 +63,8 @@ record OfferFacts = w::OfferFacts to record { title via own::offer_title, body v
 enum DocumentEdit = w::DocumentEdit to record
 record EditedDocument = w::EditedDocument to record
 record DocumentsChange = w::DocumentsChange to record { files slice }
+record ClaimLine = w::ClaimLine to record
+record AdmitClaims = w::AdmitClaims to record { lines slice, reverts slice }
 record Admit
 record AdmitPublication
 enum DocumentsLanding by hand
