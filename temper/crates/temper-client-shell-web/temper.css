@@ -1623,12 +1623,12 @@ a.temper-repository-link:hover { text-decoration: underline; }
   .temper-home-empty-row { min-block-size: 52px; }
 }
 
-/* Progress: a folded summary and its rule take one empty row's room. */
+/* Progress: a folded summary and its rule take one empty row's room. The wide figure column fits 16 characters of 12px Plex Mono. */
 .temper-home-progress-note { box-sizing: border-box; margin: 0; min-block-size: 39px; align-content: center; font-size: 14px; color: var(--gf-muted); }
 .temper-home-progress-row,
 .temper-home-pale-row { border-bottom: 1px solid var(--gf-line); }
 .temper-home-progress-row > summary,
-.temper-home-pale-row { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 180px minmax(104px, max-content); align-items: center; gap: 12px; min-block-size: 38px; }
+.temper-home-pale-row { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 180px minmax(120px, max-content); align-items: center; gap: 12px; min-block-size: 38px; }
 .temper-home-progress-row > summary { list-style: none; cursor: pointer; }
 .temper-home-pale-row { box-sizing: content-box; }
 .temper-home-pale-row > :nth-child(1) { grid-column: 1; margin-inline-start: 16px; width: 38%; }
@@ -2136,7 +2136,7 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-session .temper-seg > button[aria-pressed=true],
 #app > .temper-home .temper-home-switch > button[aria-pressed=true] { background: var(--gf-surface); color: var(--gf-ink); font-weight: 500; box-shadow: 0 1px 2px var(--gf-selection-shadow); }
 #app > .temper-home .temper-home-switch > button { position: relative; display: grid; place-items: center; width: 30px; height: 26px; padding: 0; font-size: 0; cursor: pointer; }
-.temper-home-switch > button::before { content: ''; width: 16px; height: 16px; background: currentColor; mask: url(files/home-brief.svg) center / contain no-repeat; }
+.temper-home-switch > button::before { content: ''; width: 16px; height: 16px; background: var(--gf-muted); mask: url(files/home-brief.svg) center / contain no-repeat; }
 .temper-home-switch > button:last-child::before { mask-image: url(files/home-dashboard.svg); }
 .temper-home-switch > button::after { content: 'Brief' / ''; position: absolute; z-index: 1; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 3px 6px; border-radius: 4px; background: var(--gf-ink); color: var(--gf-surface); font: 12px/1.5 var(--gf-sans); opacity: 0; pointer-events: none; transition: opacity 0s; }
 .temper-home-switch > button:last-child::after { content: 'Dashboard' / ''; }
@@ -2584,19 +2584,20 @@ body:has(#app > .temper-terminal) { overflow: hidden; }
 .temper-flight-line { padding-block: 9px; border-bottom: 1px solid var(--gf-line); font: 14px/20px var(--gf-sans); }
 .temper-flight-tag { grid-column: 1; justify-self: start; padding: 1px 8px; border: 0; border-radius: 5px; font: 500 12px/18px var(--gf-sans); white-space: nowrap; }
 button.temper-flight-tag[aria-expanded=true] { box-shadow: inset 0 0 0 1px currentColor; }
-.temper-flight-way-1 { background: #e3e9f3; color: #2c4a86; }
-.temper-flight-way-2 { background: #e9e4f3; color: #583d96; }
-.temper-flight-way-3 { background: #dbebf3; color: #125d7c; }
-.temper-flight-way-4 { background: #ddece8; color: #1e665c; }
-.temper-flight-way-5 { background: #f1e7d3; color: #83560f; }
-.temper-flight-way-6 { background: #f1e2e8; color: #8a3456; }
+/* Six hues spaced 60 degrees apart in OKLCH, ordered for contrast between neighbours. */
+.temper-flight-way-1 { background: #dbe9fc; color: #26538b; } /* blue */
+:root[data-night] .temper-flight-way-1 { background: rgba(88, 148, 224, .2); color: #b8d7ff; }
+.temper-flight-way-2 { background: #efe3f7; color: #663f7c; } /* purple */
+:root[data-night] .temper-flight-way-2 { background: rgba(173, 121, 203, .2); color: #e3c9f4; }
+.temper-flight-way-3 { background: #d2eef0; color: #006369; } /* teal */
+:root[data-night] .temper-flight-way-3 { background: rgba(0, 169, 177, .2); color: #a1e2e5; }
+.temper-flight-way-4 { background: #f3e6d2; color: #724900; } /* ochre */
+:root[data-night] .temper-flight-way-4 { background: rgba(189, 135, 28, .2); color: #ecd0a5; }
+.temper-flight-way-5 { background: #fbe0e3; color: #813645; } /* rose */
+:root[data-night] .temper-flight-way-5 { background: rgba(212, 110, 128, .2); color: #fcc3ca; }
+.temper-flight-way-6 { background: #deedda; color: #2f6024; } /* green */
+:root[data-night] .temper-flight-way-6 { background: rgba(101, 165, 86, .2); color: #bedfb7; }
 .temper-flight-way-other { background: transparent; color: var(--gf-ink-2); box-shadow: inset 0 0 0 1px var(--gf-line-2); }
-:root[data-night] .temper-flight-way-1 { background: rgba(120, 150, 220, .2); color: #bccbec; }
-:root[data-night] .temper-flight-way-2 { background: rgba(160, 135, 230, .2); color: #d1c4f2; }
-:root[data-night] .temper-flight-way-3 { background: rgba(83, 176, 222, .18); color: #aad9f2; }
-:root[data-night] .temper-flight-way-4 { background: rgba(80, 190, 170, .17); color: #a9e0d6; }
-:root[data-night] .temper-flight-way-5 { background: rgba(220, 170, 80, .18); color: #eed3a0; }
-:root[data-night] .temper-flight-way-6 { background: rgba(220, 120, 160, .17); color: #efbad0; }
 .temper-flight-name { grid-column: 2; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .temper-flight-link,
 .temper-flight-count,
