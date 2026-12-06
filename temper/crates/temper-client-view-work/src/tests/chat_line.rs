@@ -324,7 +324,7 @@ fn a_card_and_a_write_are_not_counted_and_end_a_run() {
             names.push(node.name.as_deref().unwrap()).unwrap();
         }
     }
-    assert_eq!(names.as_slice(), &[b"Read 1 file".as_slice(), b"wait", b"Read 1 file"]);
+    assert_eq!(names.as_slice(), &[b"Read 1 file".as_slice(), b"Waited", b"Read 1 file"]);
     assert!(fixtures::find(&tree, Role::Button, b"Show").is_some());
 }
 

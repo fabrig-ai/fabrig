@@ -505,6 +505,267 @@ fn tui_line(calls: &[c::Call], current: Option<&c::CurrentCall>, running: bool) 
 }
 
 #[test]
+#[expect(clippy::disallowed_macros, reason = "test expectations join a fixed prefix to the table phrases")]
+#[expect(clippy::too_many_lines, reason = "one table checks all the stock tool forms the same way")]
+fn stock_tools_have_single_counted_and_present_forms() {
+    const INPUT: &[u8] = br#"{"target":3,"task":3,"words":"kept on the opened row"}"#;
+    const NEXT_INPUT: &[u8] = br#"{"target":3,"task":4,"words":"kept on the opened row"}"#;
+    let doc = call(1, b"read_docs", br#"{"topic":"hold"}"#, None);
+    // The second table in temper/docs/design/client/pages/chat/conversation.md, 1.
+    for (tool, alone, one, two, present, present_two) in [
+        ("finish", "Finished", "finished", "finished 2×", "Finishing", "finishing 2×"),
+        ("wait", "Waited", "waited", "waited 2×", "Waiting", "waiting 2×"),
+        ("save", "Saved the work", "saved the work", "saved the work 2×", "Saving the work", "saving the work 2×"),
+        (
+            "job",
+            "Checked a command",
+            "checked a command",
+            "checked a command 2×",
+            "Checking a command",
+            "checking a command 2×",
+        ),
+        (
+            "sub_agent",
+            "Asked a sub-agent",
+            "asked a sub-agent",
+            "asked 2 sub-agents",
+            "Asking a sub-agent",
+            "asking 2 sub-agents",
+        ),
+        ("read_task", "Read task 3", "read a task", "read 2 tasks", "Reading task 3", "reading 2 tasks"),
+        (
+            "read_forge",
+            "Read the repository",
+            "read the repository",
+            "read the repository 2×",
+            "Reading the repository",
+            "reading the repository 2×",
+        ),
+        ("read_issues", "Read issues", "read issues", "read issues 2×", "Reading issues", "reading issues 2×"),
+        ("read_ci", "Checked CI", "checked CI", "checked CI 2×", "Checking CI", "checking CI 2×"),
+        ("read_ways", "Read the ways", "read the ways", "read the ways 2×", "Reading the ways", "reading the ways 2×"),
+        (
+            "read_models",
+            "Read the models",
+            "read the models",
+            "read the models 2×",
+            "Reading the models",
+            "reading the models 2×",
+        ),
+        ("message", "Sent a message", "sent a message", "sent 2 messages", "Sending a message", "sending 2 messages"),
+        (
+            "introduce",
+            "Introduced two tasks",
+            "introduced tasks",
+            "introduced tasks 2×",
+            "Introducing two tasks",
+            "introducing two tasks 2×",
+        ),
+        (
+            "mark_read",
+            "Marked words read",
+            "marked words read",
+            "marked words read 2×",
+            "Marking words read",
+            "marking words read 2×",
+        ),
+        ("delegate", "Delegated", "delegated", "delegated 2×", "Delegating", "delegating 2×"),
+        ("start", "Started work", "started work", "started work 2×", "Starting work", "starting work 2×"),
+        ("goal", "Started a goal", "started a goal", "started 2 goals", "Starting a goal", "starting 2 goals"),
+        (
+            "change",
+            "Started a change",
+            "started a change",
+            "started 2 changes",
+            "Starting a change",
+            "starting 2 changes",
+        ),
+        ("finding", "Kept findings", "kept findings", "kept findings 2×", "Keeping findings", "keeping findings 2×"),
+        ("red", "Kept the reds", "kept the reds", "kept the reds 2×", "Keeping the reds", "keeping the reds 2×"),
+        ("follow", "Kept follows", "kept follows", "kept follows 2×", "Keeping follows", "keeping follows 2×"),
+        (
+            "decided",
+            "Asked who decides",
+            "asked who decides",
+            "asked who decides 2×",
+            "Asking who decides",
+            "asking who decides 2×",
+        ),
+        ("amend", "Amended a task", "amended a task", "amended 2 tasks", "Amending a task", "amending 2 tasks"),
+        (
+            "cancel",
+            "Cancelled a task",
+            "cancelled a task",
+            "cancelled 2 tasks",
+            "Cancelling a task",
+            "cancelling 2 tasks",
+        ),
+        ("release", "Released a task", "released a task", "released 2 tasks", "Releasing a task", "releasing 2 tasks"),
+        (
+            "measure",
+            "Asked for a check",
+            "asked for a check",
+            "asked for 2 checks",
+            "Asking for a check",
+            "asking for 2 checks",
+        ),
+        (
+            "decide",
+            "Decided a proposal",
+            "decided a proposal",
+            "decided 2 proposals",
+            "Deciding a proposal",
+            "deciding 2 proposals",
+        ),
+        (
+            "decide_escalation",
+            "Decided an escalation",
+            "decided an escalation",
+            "decided 2 escalations",
+            "Deciding an escalation",
+            "deciding 2 escalations",
+        ),
+        (
+            "propose",
+            "Made a proposal",
+            "made a proposal",
+            "made 2 proposals",
+            "Making a proposal",
+            "making 2 proposals",
+        ),
+        (
+            "withdraw",
+            "Withdrew a proposal",
+            "withdrew a proposal",
+            "withdrew 2 proposals",
+            "Withdrawing a proposal",
+            "withdrawing 2 proposals",
+        ),
+        ("subscribe", "Subscribed", "subscribed", "subscribed 2×", "Subscribing", "subscribing 2×"),
+        ("unsubscribe", "Unsubscribed", "unsubscribed", "unsubscribed 2×", "Unsubscribing", "unsubscribing 2×"),
+        (
+            "subscribe_forge",
+            "Subscribed to the repository",
+            "subscribed to the repository",
+            "subscribed to the repository 2×",
+            "Subscribing to the repository",
+            "subscribing to the repository 2×",
+        ),
+        ("note", "Wrote a note", "wrote a note", "wrote 2 notes", "Writing a note", "writing 2 notes"),
+        ("recall", "Recalled a note", "recalled a note", "recalled 2 notes", "Recalling a note", "recalling 2 notes"),
+        (
+            "document",
+            "Wrote the document",
+            "wrote the document",
+            "wrote the document 2×",
+            "Writing the document",
+            "writing the document 2×",
+        ),
+        ("remember", "Remembered", "remembered", "remembered 2×", "Remembering", "remembering 2×"),
+        (
+            "effect_forge",
+            "Wrote to the repository",
+            "wrote to the repository",
+            "wrote to the repository 2×",
+            "Writing to the repository",
+            "writing to the repository 2×",
+        ),
+    ] {
+        let ended = call(2, tool.as_bytes(), INPUT, None);
+        let next = call(3, tool.as_bytes(), NEXT_INPUT, None);
+        let current = live(tool.as_bytes(), INPUT);
+        let next_current = live(tool.as_bytes(), NEXT_INPUT);
+        for (calls, expected) in [
+            (core::slice::from_ref(&ended), alone),
+            (&[doc.clone(), ended.clone()], &format!("Read 1 doc, {one}")),
+            (&[doc.clone(), ended.clone(), next], &format!("Read 1 doc, {two}")),
+        ] {
+            let tree = line(calls, &[], None, false, 0);
+            assert_eq!(disclosure(&tree).name.as_deref(), Some(expected.as_bytes()), "{tool}");
+        }
+        let tree = line(&[], &[], Some(&current), true, 0);
+        assert_eq!(disclosure(&tree).name.as_deref(), Some(present.as_bytes()), "{tool}");
+        assert_eq!(tui_line(&[], Some(&current), true).name.as_ref(), present.as_bytes(), "{tool}");
+        assert_eq!(
+            tui_line(&[doc.clone(), ended], Some(&next_current), true).name.as_ref(),
+            format!("Reading 1 doc, {present_two}").as_bytes(),
+            "{tool}"
+        );
+    }
+}
+
+#[test]
+fn read_task_groups_distinct_task_numbers_not_opened_arguments() {
+    let first = call(1, b"read_task", br#"{"task":3,"from":1}"#, None);
+    let second = call(2, b"read_task", br#"{"from":2,"task":3}"#, None);
+    let third = call(3, b"read_task", br#"{"task":4}"#, None);
+    let line = tui_line(&[first, second, third], None, false);
+    assert_eq!(line.name.as_ref(), b"Read 2 tasks");
+    assert_eq!(line.counts.len(), 1);
+    assert_eq!((line.counts[0].from, line.counts[0].to), (5, 6));
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_macros,
+    reason = "only the test reads the declarations' textual inventory"
+)]
+fn every_offered_tool_has_a_phrase() {
+    // Read declarations as text to keep smith and the engine out of the client's crate graph.
+    const SMITH: &str = include_str!("../../../../../smith/crates/smith-protocol-llm/src/tools.rs");
+    const HOST: &str = include_str!("../../../temper-engine-smith/src/calls.rs");
+    let mut host_names = alloc::collections::BTreeSet::new();
+    for source in [
+        HOST,
+        include_str!("../../../temper-engine-smith/src/start_schema.rs"),
+        include_str!("../../../temper-engine-smith/src/finding.rs"),
+        include_str!("../../../temper-engine-smith/src/red.rs"),
+        include_str!("../../../temper-engine-smith/src/follow.rs"),
+    ] {
+        host_names.extend(declared_names(source, "name: b\""));
+    }
+    let (_, specs) = HOST.split_once("const SPECS: [Spec; ").unwrap();
+    let declared: usize = specs.split_once(']').unwrap().0.parse().unwrap();
+    assert_eq!(host_names.len(), declared, "every entry in SPECS covered");
+
+    let (_, owned) = SMITH.split_once("for (granted, tool, name) in [").unwrap();
+    let (owned, _) = owned.split_once("] {").unwrap();
+    let descriptors = SMITH.split("descriptor(").skip(1).filter_map(|part| {
+        let (kind, fields) = part.trim_start().split_once(',')?;
+        kind.starts_with("ToolKind::").then_some(fields.trim_start())?.strip_prefix("b\"")?.split('"').next()
+    });
+    let smith_names: alloc::collections::BTreeSet<_> = declared_names(owned, ", b\"")
+        .chain(declared_names(SMITH, "name: b\""))
+        .chain(declared_names(SMITH, "name: Box::from(b\""))
+        .chain(descriptors)
+        .collect();
+    let (_, served) = SMITH.split_once("let descriptor = match offered {").unwrap();
+    let (served, _) = served.split_once("\n        };").unwrap();
+    let mut constructors = alloc::collections::BTreeSet::new();
+    for arm in served.split("llm::Served::").skip(1) {
+        let (_, body) = arm.split_once(" => ").unwrap();
+        if !body.starts_with("continue,") {
+            let (constructor, _) = body.trim_start_matches('{').trim_start().split_once('(').unwrap();
+            constructors.insert(constructor);
+        }
+    }
+    let owned_count = owned.lines().filter(|line| line.trim_start().starts_with('(')).count();
+    assert_eq!(smith_names.len(), owned_count + constructors.len(), "every Smith declaration covered");
+
+    for tool in host_names.into_iter().chain(smith_names) {
+        let input = br#"{"address":"goals","task":3}"#;
+        let ended = call(1, tool.as_bytes(), input, None);
+        assert_ne!(tui_line(&[ended], None, false).name.as_ref(), tool.as_bytes(), "no phrase for {tool}");
+    }
+}
+
+#[expect(clippy::disallowed_methods, reason = "extract byte-string literals from declaration source in tests")]
+fn declared_names<'a>(source: &'a str, marker: &str) -> impl Iterator<Item = &'a str> {
+    source.split(marker).skip(1).map(|name| name.split_once('"').unwrap().0)
+}
+
+#[test]
 fn deliver_groups_drafts_and_offers_and_names_the_live_phase() {
     const OFFER: &[u8] = br#"{"fields":{"title":"Cache the keys","way":"goal"}}"#;
     const DRAFT: &[u8] = br#"{"fields":{"title":"Cache the keys"}}"#;

@@ -14,6 +14,7 @@ pub enum Touched {
     Setting { kind: Box<[u8]>, number: Option<u64> },
     SettingHistory,
     Deliver { title: Option<Box<[u8]>>, offer: bool },
+    Task { number: Option<u64>, argument: Option<Box<[u8]>> },
     Other { argument: Option<Box<[u8]>> },
 }
 #[must_use]
@@ -24,7 +25,14 @@ pub fn touched(tool: &[u8], input: &[u8]) -> Touched {
     if tool == b"deliver" {
         return deliver(input);
     }
-    let Some(doc) = parse(input) else { return Touched::Other { argument: first_member(input) } };
+    let Some(doc) = parse(input) else {
+        let argument = first_member(input);
+        return if tool == b"read_task" {
+            Touched::Task { number: None, argument }
+        } else {
+            Touched::Other { argument }
+        };
+    };
     if tool == b"read_docs" {
         if let Some(words) = string(&doc, 0, b"search") {
             return Touched::Search { words: bounded(words) };
@@ -48,6 +56,15 @@ pub fn touched(tool: &[u8], input: &[u8]) -> Touched {
         }
         return Touched::Inventory;
     }
+    let argument = doc_argument(&doc);
+    if tool == b"read_task" {
+        Touched::Task { number: number(&doc, 0, b"task"), argument }
+    } else {
+        Touched::Other { argument }
+    }
+}
+
+fn doc_argument(doc: &Document) -> Option<Box<[u8]>> {
     let mut cursor = 1;
     for _step in 0..doc.len() {
         let Some(key) = doc.token(cursor) else { break };
@@ -57,22 +74,17 @@ pub fn touched(tool: &[u8], input: &[u8]) -> Touched {
         let Some(value) = cursor.checked_add(1) else { break };
         let Some(token) = doc.token(value) else { break };
         if token.kind == Kind::String {
-            return Touched::Other {
-                argument: match doc.text(token) {
-                    Some(text) => Some(bounded(first_line(text))),
-                    None => None,
-                },
-            };
+            return Some(bounded(first_line(doc.text(token)?)));
         }
         if token.kind == Kind::Number {
             let key = doc.text(key).unwrap_or(b"");
             let value = doc.text(token).unwrap_or(b"");
-            return Touched::Other { argument: Some(number_argument(key, value)) };
+            return Some(number_argument(key, value));
         }
         let Some(end) = doc.value_end(value) else { break };
         cursor = end;
     }
-    Touched::Other { argument: None }
+    None
 }
 /// The body of a note in the role's own scope, when reading its expanded call.
 #[must_use]

@@ -1059,7 +1059,7 @@ fn tasks_compact_keeps_the_long_run_name_and_failure_count_in_both_shells() {
 #[test]
 fn tasks_compact_runs_end_only_at_displayed_text() {
     const INPUT: &[u8] = b"Check the manifest.\nUse the pinned version.";
-    const NAME: &[u8] = b"Ran 1 command, delegate, document";
+    const NAME: &[u8] = b"Ran 1 command, delegated, wrote the document";
     const FAILED: &[u8] = "1 failed · 10 s".as_bytes();
     let mut w = World::new();
     let read = initial_activity(&mut w, document(false));
@@ -1091,7 +1091,7 @@ fn tasks_compact_runs_end_only_at_displayed_text() {
     let tree = w.shown(&mut browser);
     let raw = f::find(tree, Role::Button, b"Raw").expect("Raw chip");
     assert!(!tree.nodes()[node_at(tree, raw)].states.as_slice().contains(&State::Pressed));
-    order(&named_ids(tree, Role::Disclosure, crate::look::WORK_RUN), &[NAME, b"report", b"finish"]);
+    order(&named_ids(tree, Role::Disclosure, crate::look::WORK_RUN), &[NAME, b"report", b"Finished"]);
     compact_run(
         tree,
         NAME,
@@ -1104,7 +1104,7 @@ fn tasks_compact_runs_end_only_at_displayed_text() {
     );
     let report = "1 failed · 12 s".as_bytes();
     compact_run(tree, b"report", Some(report), &[(b"report: failed: Report refused.", true)]);
-    compact_run(tree, b"finish", Some(b"8 s"), &[(b"finish: Finished.", false)]);
+    compact_run(tree, b"Finished", Some(b"8 s"), &[(b"finish: Finished.", false)]);
     let mut clocks = List::uncapped();
     for (at, node) in tree.nodes().iter().enumerate() {
         if node.styles.as_slice().contains(&crate::look::TASKS_TURN_CLOCK) {
@@ -1145,7 +1145,7 @@ fn tasks_compact_runs_end_only_at_displayed_text() {
         "person 23 · Check the manifest.".as_bytes(),
         b"report: 1 failed",
         report,
-        b"finish: 8 s",
+        b"Finished: 8 s",
         b"Raw",
     ] {
         assert_eq!(skein_lib::bytes::count(&print, said, 2), 1, "terminal says {said:?} once");
@@ -1244,7 +1244,7 @@ fn check_count_transcript(tree: &Tree, raw: bool) {
         let first = f::node_text(tree, node_at(tree, runs.as_slice()[0].1));
         assert!(skein_lib::bytes::find(&first, b"Reported the count.").is_some());
         assert!(skein_lib::bytes::find(&first, b"Checked the count.").is_some());
-        compact_run(tree, b"finish", Some(b"10 s"), &[(b"finish: Finished the count.", false)]);
+        compact_run(tree, b"Finished", Some(b"10 s"), &[(b"finish: Finished the count.", false)]);
     }
 }
 

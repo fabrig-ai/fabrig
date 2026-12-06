@@ -307,7 +307,7 @@ fn the_chat_draws_each_entry() {
                 older: true,
                 ..Input::empty()
             },
-            &[(look::RUN, "note")],
+            &[(look::RUN, "Wrote a note")],
         ),
         row(
             "delegation lines and proposal card",
@@ -2035,7 +2035,7 @@ fn parking_mid_work_draws_the_end_after_calls() {
     let shown = run_frame(&mut view, &run_tui(), &root, wall_ms(ENDED_MS)).text();
     let (body, ..) = foot_rows(&shown);
     let (work, ending) = body.split_once(PARKED).unwrap();
-    assert!(work.ends_with("▸ Edited 1 file, wait  1 min\n\n"), "{body}");
+    assert!(work.ends_with("▸ Edited 1 file, waited  1 min\n\n"), "{body}");
     assert!(ending.trim_end().is_empty(), "{body}");
     assert!(!work.contains("Worked for"), "{body}");
     assert_eq!(f::find(view.tree(), Role::Paragraph, PARKED.as_bytes()).styles.as_slice(), &[look::HINT]);
@@ -2779,6 +2779,20 @@ fn a_streamed_call_draws_before_the_first_turn_commits() {
 
     let printed = run_frame(&mut view, &tui, &root, after_run_began(2000)).text();
     assert_eq!(frame_row(&printed, ARGUMENT).1, "  └  file work/hello held.txt qa-held · 2 s");
+}
+
+#[test]
+fn a_live_message_names_the_action_above_its_target() {
+    let input = br#"{"target":3,"form":"words","words":"The work is ready"}"#;
+    let root = root(&Input {
+        working: true,
+        current: Some(current_call(b"message", input, Some(RUN_BEGAN))),
+        ..Input::empty()
+    });
+    let printed = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN).text();
+    let (row, name) = frame_row(&printed, "Sending a message…");
+    assert_eq!(name, "▸ Sending a message…");
+    assert_eq!(frame_row(&printed, "target 3"), (row + 1, "  └  target 3"));
 }
 
 const OFFER: &[u8] =

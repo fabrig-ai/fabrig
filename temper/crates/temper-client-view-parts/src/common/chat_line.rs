@@ -61,6 +61,7 @@ impl<'a> Call<'a> {
             | Touched::Inventory
             | Touched::Setting { .. }
             | Touched::SettingHistory
+            | Touched::Task { .. }
             | Touched::Other { .. } => Delivery::Draft,
         }
     }
@@ -473,6 +474,12 @@ struct ToolWords {
     numbered: bool,
     alone: Word,
     present: Word,
+    argument: SingleArgument,
+}
+enum SingleArgument {
+    None,
+    Name,
+    Task,
 }
 struct Forms {
     one: Word,
@@ -568,9 +575,131 @@ fn tool_words(tool: &[u8], touched: &Touched) -> Option<ToolWords> {
             WorkChecked,
             WorkChecking,
         ),
+        _ => return stock_tool_words(tool),
+    };
+    let argument = if tool == b"propose_settings" { SingleArgument::None } else { SingleArgument::Name };
+    Some(ToolWords { count, done, live, numbered, alone, present, argument })
+}
+fn plain(done: Forms, live: Forms) -> ToolWords {
+    ToolWords {
+        count: Count::Calls,
+        numbered: false,
+        alone: done.one,
+        present: live.one,
+        argument: SingleArgument::None,
+        done,
+        live,
+    }
+}
+// The second table in temper/docs/design/client/pages/chat/conversation.md, 1.
+#[expect(clippy::too_many_lines, reason = "the stock tools' forms are one declaration table")]
+fn stock_tool_words(tool: &[u8]) -> Option<ToolWords> {
+    use Word as W;
+    let (one, many, live_one, live_many) = match tool {
+        b"finish" => (W::WorkFinished, W::WorkFinishedCount, W::WorkFinishing, W::WorkFinishingCount),
+        b"wait" => (W::WorkWaited, W::WorkWaitedCount, W::WorkWaiting, W::WorkWaitingCount),
+        b"save" => (W::WorkSavedTheWork, W::WorkSavedTheWorkCount, W::WorkSavingTheWork, W::WorkSavingTheWorkCount),
+        b"job" => {
+            (W::WorkCheckedACommand, W::WorkCheckedACommandCount, W::WorkCheckingACommand, W::WorkCheckingACommandCount)
+        }
+        b"sub_agent" => (W::WorkAskedASubAgent, W::WorkAskedSubAgents, W::WorkAskingASubAgent, W::WorkAskingSubAgents),
+        b"read_task" => {
+            return Some(ToolWords {
+                count: Count::Arguments,
+                done: forms(W::WorkReadOneTask, W::WorkReadTasks),
+                live: forms(W::WorkReadingOneTask, W::WorkReadingTasks),
+                numbered: false,
+                alone: W::WorkReadTask,
+                present: W::WorkReadingTask,
+                argument: SingleArgument::Task,
+            });
+        }
+        b"read_forge" => (
+            W::WorkReadTheRepository,
+            W::WorkReadTheRepositoryCount,
+            W::WorkReadingTheRepository,
+            W::WorkReadingTheRepositoryCount,
+        ),
+        b"read_issues" => (W::WorkReadIssues, W::WorkReadIssuesCount, W::WorkReadingIssues, W::WorkReadingIssuesCount),
+        b"read_ci" => (W::WorkCheckedCi, W::WorkCheckedCiCount, W::WorkCheckingCi, W::WorkCheckingCiCount),
+        b"read_ways" => {
+            (W::WorkReadTheWays, W::WorkReadTheWaysCount, W::WorkReadingTheWays, W::WorkReadingTheWaysCount)
+        }
+        b"read_models" => {
+            (W::WorkReadTheModels, W::WorkReadTheModelsCount, W::WorkReadingTheModels, W::WorkReadingTheModelsCount)
+        }
+        b"message" => (W::WorkSentAMessage, W::WorkSentMessages, W::WorkSendingAMessage, W::WorkSendingMessages),
+        b"introduce" => {
+            let mut table = plain(
+                forms(W::WorkIntroducedTasks, W::WorkIntroducedTasksCount),
+                forms(W::WorkIntroducingTwoTasks, W::WorkIntroducingTwoTasksCount),
+            );
+            table.alone = W::WorkIntroducedTwoTasks;
+            return Some(table);
+        }
+        b"mark_read" => {
+            (W::WorkMarkedWordsRead, W::WorkMarkedWordsReadCount, W::WorkMarkingWordsRead, W::WorkMarkingWordsReadCount)
+        }
+        b"delegate" => (W::WorkDelegated, W::WorkDelegatedCount, W::WorkDelegating, W::WorkDelegatingCount),
+        b"start" => (W::WorkStartedWork, W::WorkStartedWorkCount, W::WorkStartingWork, W::WorkStartingWorkCount),
+        b"goal" => (W::WorkStartedAGoal, W::WorkStartedGoals, W::WorkStartingAGoal, W::WorkStartingGoals),
+        b"change" => (W::WorkStartedAChange, W::WorkStartedChanges, W::WorkStartingAChange, W::WorkStartingChanges),
+        b"finding" => {
+            (W::WorkKeptFindings, W::WorkKeptFindingsCount, W::WorkKeepingFindings, W::WorkKeepingFindingsCount)
+        }
+        b"red" => (W::WorkKeptTheReds, W::WorkKeptTheRedsCount, W::WorkKeepingTheReds, W::WorkKeepingTheRedsCount),
+        b"follow" => (W::WorkKeptFollows, W::WorkKeptFollowsCount, W::WorkKeepingFollows, W::WorkKeepingFollowsCount),
+        b"decided" => {
+            (W::WorkAskedWhoDecides, W::WorkAskedWhoDecidesCount, W::WorkAskingWhoDecides, W::WorkAskingWhoDecidesCount)
+        }
+        b"amend" => (W::WorkAmendedATask, W::WorkAmendedTasks, W::WorkAmendingATask, W::WorkAmendingTasks),
+        b"cancel" => (W::WorkCancelledATask, W::WorkCancelledTasks, W::WorkCancellingATask, W::WorkCancellingTasks),
+        b"release" => (W::WorkReleasedATask, W::WorkReleasedTasks, W::WorkReleasingATask, W::WorkReleasingTasks),
+        b"measure" => (W::WorkAskedForACheck, W::WorkAskedForChecks, W::WorkAskingForACheck, W::WorkAskingForChecks),
+        b"decide" => {
+            (W::WorkDecidedAProposal, W::WorkDecidedProposals, W::WorkDecidingAProposal, W::WorkDecidingProposals)
+        }
+        b"decide_escalation" => (
+            W::WorkDecidedAnEscalation,
+            W::WorkDecidedEscalations,
+            W::WorkDecidingAnEscalation,
+            W::WorkDecidingEscalations,
+        ),
+        b"propose" => (W::WorkMadeAProposal, W::WorkMadeProposals, W::WorkMakingAProposal, W::WorkMakingProposals),
+        b"withdraw" => (
+            W::WorkWithdrewAProposal,
+            W::WorkWithdrewProposals,
+            W::WorkWithdrawingAProposal,
+            W::WorkWithdrawingProposals,
+        ),
+        b"subscribe" => (W::WorkSubscribed, W::WorkSubscribedCount, W::WorkSubscribing, W::WorkSubscribingCount),
+        b"unsubscribe" => {
+            (W::WorkUnsubscribed, W::WorkUnsubscribedCount, W::WorkUnsubscribing, W::WorkUnsubscribingCount)
+        }
+        b"subscribe_forge" => (
+            W::WorkSubscribedToTheRepository,
+            W::WorkSubscribedToTheRepositoryCount,
+            W::WorkSubscribingToTheRepository,
+            W::WorkSubscribingToTheRepositoryCount,
+        ),
+        b"note" => (W::WorkWroteANote, W::WorkWroteNotes, W::WorkWritingANote, W::WorkWritingNotes),
+        b"recall" => (W::WorkRecalledANote, W::WorkRecalledNotes, W::WorkRecallingANote, W::WorkRecallingNotes),
+        b"document" => (
+            W::WorkWroteTheDocument,
+            W::WorkWroteTheDocumentCount,
+            W::WorkWritingTheDocument,
+            W::WorkWritingTheDocumentCount,
+        ),
+        b"remember" => (W::WorkRemembered, W::WorkRememberedCount, W::WorkRemembering, W::WorkRememberingCount),
+        b"effect_forge" => (
+            W::WorkWroteToTheRepository,
+            W::WorkWroteToTheRepositoryCount,
+            W::WorkWritingToTheRepository,
+            W::WorkWritingToTheRepositoryCount,
+        ),
         _ => return None,
     };
-    Some(ToolWords { count, done, live, numbered, alone, present })
+    Some(plain(forms(one, many), forms(live_one, live_many)))
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Delivery {
@@ -592,7 +721,7 @@ fn deliver_words(delivery: Delivery) -> ToolWords {
             forms(Word::WorkDelivering, Word::WorkDelivering),
         ),
     };
-    ToolWords { count: Count::Calls, numbered: false, alone: done.one, present: live.one, done, live }
+    plain(done, live)
 }
 fn doc_words(touched: &Touched) -> ToolWords {
     let (alone, present) = match touched {
@@ -602,6 +731,7 @@ fn doc_words(touched: &Touched) -> ToolWords {
         | Touched::Setting { .. }
         | Touched::SettingHistory
         | Touched::Deliver { .. }
+        | Touched::Task { .. }
         | Touched::Other { .. } => (Word::WorkReadPage, Word::WorkReading),
     };
     ToolWords {
@@ -611,7 +741,13 @@ fn doc_words(touched: &Touched) -> ToolWords {
         numbered: true,
         alone,
         present,
+        argument: SingleArgument::Name,
     }
+}
+#[derive(PartialEq, Eq)]
+enum Distinct<'a> {
+    Name { bytes: &'a [u8] },
+    Task { number: u64 },
 }
 fn same_argument(count: Count, previous: &Touched, other: &Touched) -> bool {
     match (distinct_argument(count, previous), distinct_argument(count, other)) {
@@ -619,11 +755,12 @@ fn same_argument(count: Count, previous: &Touched, other: &Touched) -> bool {
         (Some(_) | None, None) | (None, Some(_)) => false,
     }
 }
-fn distinct_argument(count: Count, touched: &Touched) -> Option<&[u8]> {
+fn distinct_argument(count: Count, touched: &Touched) -> Option<Distinct<'_>> {
     match count {
         Count::Calls => None,
         Count::Arguments => match touched {
-            Touched::Other { argument } => argument.as_deref(),
+            Touched::Other { argument } => Some(Distinct::Name { bytes: argument.as_deref()? }),
+            Touched::Task { number, .. } => Some(Distinct::Task { number: (*number)? }),
             Touched::Doc { .. }
             | Touched::Search { .. }
             | Touched::Inventory
@@ -632,12 +769,13 @@ fn distinct_argument(count: Count, touched: &Touched) -> Option<&[u8]> {
             | Touched::Deliver { .. } => None,
         },
         Count::Docs => match touched {
-            Touched::Doc { topic, .. } => Some(topic),
+            Touched::Doc { topic, .. } => Some(Distinct::Name { bytes: topic }),
             Touched::Search { .. }
             | Touched::Inventory
             | Touched::Setting { .. }
             | Touched::SettingHistory
             | Touched::Deliver { .. }
+            | Touched::Task { .. }
             | Touched::Other { .. } => None,
         },
     }
@@ -660,6 +798,7 @@ fn phrase_words(call: &Call<'_>, running: bool) -> Option<ToolWords> {
     let mut table = tool_words(call.tool, &call.touched)?;
     if !running && call.tool == b"propose_settings" && call.failed {
         table.done = forms(Word::WorkProposalFailed, Word::WorkProposalFailedCount);
+        table.alone = Word::WorkProposalFailed;
     }
     Some(table)
 }
@@ -670,25 +809,42 @@ fn alone(call: &Call<'_>, running: bool, words: &Words) -> Box<[u8]> {
     let Some(table) = phrase_words(call, running) else {
         return skein_lib::bytes::copy_of(call.tool);
     };
-    if call.tool == b"propose_settings" || call.tool == b"deliver" {
-        return capitalized(counted(call.tool, Some(&table), 1, running, words), true);
-    }
-    let argument = match &call.touched {
-        Touched::Doc { topic, .. } if !running => topic.clone(),
-        Touched::Doc { .. }
-        | Touched::Search { .. }
-        | Touched::Inventory
-        | Touched::Setting { .. }
-        | Touched::SettingHistory
-        | Touched::Deliver { .. }
-        | Touched::Other { .. } => argument(&call.touched, words),
-    };
-    let phrase = if argument.is_empty() {
-        counted(call.tool, Some(&table), 1, running, words)
-    } else {
-        words.say(if running { table.present } else { table.alone }, &[Hole::Name(argument)])
+    let phrase = match single_phrase(call, &table, running, words) {
+        Some(phrase) => phrase,
+        None => counted(call.tool, Some(&table), 1, running, words),
     };
     capitalized(phrase, true)
+}
+fn single_phrase(call: &Call<'_>, table: &ToolWords, running: bool, words: &Words) -> Option<Box<[u8]>> {
+    let word = if running { table.present } else { table.alone };
+    match table.argument {
+        SingleArgument::None => Some(words.say(word, &[])),
+        SingleArgument::Task => match &call.touched {
+            Touched::Task { number: Some(number), .. } => Some(words.say(word, &[Hole::Number(*number)])),
+            Touched::Task { number: None, .. }
+            | Touched::Doc { .. }
+            | Touched::Search { .. }
+            | Touched::Inventory
+            | Touched::Setting { .. }
+            | Touched::SettingHistory
+            | Touched::Deliver { .. }
+            | Touched::Other { .. } => Some(counted(call.tool, Some(table), 1, running, words)),
+        },
+        SingleArgument::Name => {
+            let argument = match &call.touched {
+                Touched::Doc { topic, .. } if !running => topic.clone(),
+                Touched::Doc { .. }
+                | Touched::Search { .. }
+                | Touched::Inventory
+                | Touched::Setting { .. }
+                | Touched::SettingHistory
+                | Touched::Deliver { .. }
+                | Touched::Task { .. }
+                | Touched::Other { .. } => argument(&call.touched, words),
+            };
+            if argument.is_empty() { None } else { Some(words.say(word, &[Hole::Name(argument)])) }
+        }
+    }
 }
 /// The conversation's lower-case present form (client/pages/chat/conversation.md, 2).
 #[must_use]
@@ -696,26 +852,16 @@ pub fn present(call: &c::CurrentCall, words: &Words) -> Box<[u8]> {
     under_way(call, false, words, false)
 }
 fn under_way(call: &c::CurrentCall, writing: bool, words: &Words, capitalize: bool) -> Box<[u8]> {
-    if call.tool.bytes() == b"propose_settings" {
-        return capitalized(words.say(Word::WorkProposingChange, &[]), capitalize);
-    }
-    if call.tool.bytes() == b"deliver" {
-        let call = Call::current(call, writing);
-        let table = deliver_words(call.delivery());
-        return capitalized(words.say(table.present, &[]), capitalize);
-    }
-    let touched = calls::touched(call.tool.bytes(), call.input.bytes());
-    if let Some(see) = see_words(call.tool.bytes(), &touched) {
+    let call = Call::current(call, writing);
+    if let Some(see) = see_words(call.tool, &call.touched) {
         return capitalized(see_alone(&see, true), capitalize);
     }
-    let Some(table) = tool_words(call.tool.bytes(), &touched) else {
-        return skein_lib::bytes::copy_of(call.tool.bytes());
-    };
-    let argument = argument(&touched, words);
-    if argument.is_empty() {
-        return skein_lib::bytes::copy_of(call.tool.bytes());
+    if let Some(table) = phrase_words(&call, true)
+        && let Some(phrase) = single_phrase(&call, &table, true, words)
+    {
+        return capitalized(phrase, capitalize);
     }
-    capitalized(words.say(table.present, &[Hole::Name(argument)]), capitalize)
+    skein_lib::bytes::copy_of(call.tool)
 }
 fn time(first: Wall, last: Wall, words: &Words) -> Option<Box<[u8]>> {
     let seconds = last.as_nanos().checked_sub(first.as_nanos())?.checked_div(1_000_000_000)?;
@@ -740,7 +886,9 @@ fn argument(touched: &Touched, words: &Words) -> Box<[u8]> {
             Some(number) => words.say(Word::WorkNumber, &[crate::cards::name(kind), Hole::Number(*number)]),
             None => kind.clone(),
         },
-        Touched::Deliver { title: argument, .. } | Touched::Other { argument } => argument.clone().unwrap_or_default(),
+        Touched::Deliver { title: argument, .. } | Touched::Task { argument, .. } | Touched::Other { argument } => {
+            argument.clone().unwrap_or_default()
+        }
     }
 }
 fn trim_result(bytes: &[u8]) -> &[u8] {
@@ -884,7 +1032,8 @@ fn address(touched: &Touched) -> Option<&[u8]> {
         | Touched::Inventory
         | Touched::Setting { .. }
         | Touched::SettingHistory
-        | Touched::Deliver { .. } => None,
+        | Touched::Deliver { .. }
+        | Touched::Task { .. } => None,
     }
 }
 fn first_word(words: &[u8]) -> (&[u8], &[u8]) {
