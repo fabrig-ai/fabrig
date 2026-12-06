@@ -2,8 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [keys.md](keys.md).
 
-- **Not yet:** 6: Moving has no rows for the pane's keys, "Alt-PgUp",
-  "Alt-PgDn" and "^Alt-v" [in flight: change 37396].
 
 
 

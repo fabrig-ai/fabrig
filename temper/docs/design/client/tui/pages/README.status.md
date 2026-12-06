@@ -2,9 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 1, *A narrow terminal*: the pane's key words go as one
-  part, not Ctrl-o's first, then its scroll's [in flight: change
-  37396].
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
   change 3434].
