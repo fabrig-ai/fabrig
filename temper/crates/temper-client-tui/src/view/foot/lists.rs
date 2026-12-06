@@ -19,7 +19,7 @@ use temper_client_domain::{
     pages::{
         Act,
         chat::Copy,
-        delegation, launchpad, needs,
+        delegation, launchpad, needs, rail,
         terminal::{Command, Listing},
     },
 };
@@ -384,7 +384,7 @@ fn projects(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: Wall) -
         if project.project == current {
             continue;
         }
-        let count = root.pages().needs().count(root.client(), root.forge().approvals(), project.project);
+        let count = rail::count(root, project.project);
         let needing = if count.count == 0 {
             Box::default()
         } else {
