@@ -1,4 +1,5 @@
 //! Reports in and duties out (temper/docs/design/client/tui/host.md, 1).
+mod chat_send;
 mod paste;
 mod tour;
 mod undo;
@@ -236,6 +237,7 @@ pub struct Host {
     project: Option<u32>,
     need: Option<Need>,
     notice_end: Option<Time>,
+    send_wait: Option<chat_send::Waiting>,
     pending_tour: bool,
     tour_draft: Option<u32>,
     rename_noticed: bool,
@@ -323,6 +325,7 @@ impl Host {
             project: None,
             need: None,
             notice_end: None,
+            send_wait: None,
             pending_tour: false,
             tour_draft: None,
             rename_noticed: false,
@@ -388,6 +391,7 @@ impl Host {
         let project = self.root.pages().project();
         let renaming_box = self.root.pages().chat_name().is_some() && self.root.pages().chat().is_some();
         let due = matches!(report, Report::Due);
+        let check_send = matches!(report, Report::Due | Report::Heard(_) | Report::Read(_));
         if matches!(&report, Report::Key(_)) && self.state().wanted_chat().is_some() {
             // Even a key with no event keeps the focus where it was drawn.
             self.tell(Told::WantChat { task: None });
@@ -517,6 +521,9 @@ impl Host {
         }
         self.closed_chat();
         self.launchpad(project);
+        if check_send {
+            self.retry_chat_send();
+        }
         self.route(&mut duties);
         if let Some(aside) = self.state().aside()
             && !self.aside_stands(aside)
@@ -1008,6 +1015,7 @@ impl Host {
     }
 
     fn typed(&mut self, value: Box<[u8]>) {
+        self.send_wait = None;
         if self.state().aside().is_none() && self.state().walk().is_some() && !value.is_empty() {
             self.tell(Told::EndWalk);
         }
@@ -1492,6 +1500,7 @@ impl Host {
     }
 
     fn send(&mut self, duties: &mut Duties) {
+        self.send_wait = None;
         if self.root.pages().chat_name().is_some() {
             self.rename_noticed = false;
             self.act(Act::ChatName(chat_name::Act::Save));
@@ -1512,15 +1521,13 @@ impl Host {
             self.tell(Told::Cleared);
             return;
         }
-        let pastes = self.state().pastes();
-        match pastes.expand(self.words(), self.long_text()) {
+        match self.expanded_words() {
             Ok(value) => self.send_words(value, duties),
-            Err(_) if tui::landing(&self.root) => self.notice(tui::Notice::SigningIn),
-            Err(over) => {
-                let bound = self.message_bound();
-                let over = if bound < self.long_text() { pastes.over(self.words(), bound) } else { over };
-                self.notice(tui::Notice::NotSent { over: over.saturating_add(self.beyond()) });
+            Err(over) if matches!(self.root.pages().address(), Address::Chat { .. }) => {
+                self.send_chat(Err(over));
             }
+            Err(_) if tui::landing(&self.root) => self.notice(tui::Notice::SigningIn),
+            Err(over) => self.notice(tui::Notice::NotSent { over }),
         }
     }
 
@@ -1539,7 +1546,8 @@ impl Host {
             self.start_tour(name);
             return;
         }
-        if tui::landing(&self.root) {
+        let in_chat = matches!(self.root.pages().address(), Address::Chat { .. });
+        if tui::landing(&self.root) && (!in_chat || self.root.client().link().state == Link::SignedOut) {
             if let Some(event) = tui::landing_command(&self.root, self.state(), self.view.words(), &value) {
                 self.event(event, duties);
             } else {
@@ -1598,20 +1606,20 @@ impl Host {
             self.event(event, duties);
             return;
         }
-        if !self.fits_message(&value) {
-            return;
-        }
         if self.root.pages().chat().is_some()
             && let Some(question) = shared::question(&self.root, self.view.words().view())
         {
-            let object = question.object;
-            self.act(Act::Needs(needs::Act::OpenReply { object }));
-            self.act(Act::CardWords { object, words: value });
-            self.act(Act::Needs(needs::Act::SendReply { object }));
-            self.act(Act::MessageWords { words: Box::default() });
-        } else if self.root.pages().project().is_none() {
+            self.send_chat_reply(question.object, value);
             return;
-        } else if self.root.pages().chat().is_some() {
+        }
+        if in_chat {
+            self.send_chat(Ok(value));
+            return;
+        }
+        if !self.fits_message(&value) || self.root.pages().project().is_none() {
+            return;
+        }
+        if self.root.pages().chat().is_some() {
             self.send_composer(value, Act::Send);
         } else if let Address::Home { .. } = self.root.pages().address() {
             self.send_composer(value, Act::StartCopyChat);
@@ -1754,6 +1762,7 @@ impl Host {
             return;
         }
         let Some((project, chip)) = tui::rename_target(&self.root, self.state()) else { return };
+        self.send_wait = None;
         let task = chip.task;
         let open = shared::open_chat_rename(project, chip);
         // Consume the command, not the underlying composer draft.
@@ -1947,6 +1956,7 @@ impl Host {
 
     /// A start may pass through `NewChat` or `Home` without ending the TUI place.
     fn start_at(&mut self, address: Address) {
+        self.send_wait = None;
         self.pending_tour = false;
         self.keep_launchpad_pick();
         let start = address == (Address::Inbox { filter: Filter::ALL });

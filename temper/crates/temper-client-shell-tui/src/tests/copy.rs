@@ -10,7 +10,8 @@ const ONE: &str = "An offer · Enter accepts it";
 const TWO: &str = "Two offers · Enter accepts the one picked";
 
 fn copy_host() -> (Host, u64) {
-    copy_host_with_history(&[], Box::default())
+    let (host, copy, _) = copy_host_with_history(&[], Box::default());
+    (host, copy)
 }
 
 pub(super) fn composing_copy_host() -> Host {
@@ -18,13 +19,17 @@ pub(super) fn composing_copy_host() -> Host {
 }
 
 pub(super) fn composing_copy_with_files(handed_files: &[f::HandedFileLine]) -> Host {
-    let (mut host, watch) = copy_host_with_history(&[], close::offers(&[w::ActKind::Message]));
-    let answer = f::CopyAnswer { offer: None, handed_files: List::from_boxed(handed_files.into()), ..copy(&[]) };
-    deliver_copy(&mut host, watch, &answer);
-    host
+    composing_copy_with_task(handed_files).0
 }
 
-fn copy_host_with_history(rows: &[w::DecodedActivityLine], acts: Box<[u8]>) -> (Host, u64) {
+pub(super) fn composing_copy_with_task(handed_files: &[f::HandedFileLine]) -> (Host, u64) {
+    let (mut host, watch, task) = copy_host_with_history(&[], close::offers(&[w::ActKind::Message]));
+    let answer = f::CopyAnswer { offer: None, handed_files: List::from_boxed(handed_files.into()), ..copy(&[]) };
+    deliver_copy(&mut host, watch, &answer);
+    (host, task)
+}
+
+fn copy_host_with_history(rows: &[w::DecodedActivityLine], acts: Box<[u8]>) -> (Host, u64, u64) {
     let (mut host, _, _) = signed_host(true);
     let duties = give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: CHAT } } });
     let duties = admit_watches(&mut host, duties);
@@ -43,7 +48,7 @@ fn copy_host_with_history(rows: &[w::DecodedActivityLine], acts: Box<[u8]>) -> (
     admit(&mut host, duties);
     follow::read_activity(&mut host, activity, rows);
     host.report(Report::Resize(Size { columns: 120, rows: 24 }));
-    (host, copy)
+    (host, copy, watch)
 }
 
 pub(super) fn copy_watch(duties: &Duties, task: u64) -> u64 {
@@ -335,7 +340,7 @@ fn copy_history() -> [w::DecodedActivityLine; 2] {
 }
 
 fn folded_with_summary() -> Host {
-    let (mut host, watch) = copy_host_with_history(&copy_history(), Box::default());
+    let (mut host, watch, _) = copy_host_with_history(&copy_history(), Box::default());
     let mut copy = copy(&[]);
     copy.offer = None;
     let duties = copy_delivery(&mut host, watch, &copy);
@@ -479,7 +484,7 @@ fn press_pane_page(host: &mut Host, key: Key) {
 
 #[test]
 fn a_copy_pane_pages_at_half_and_at_all() {
-    let (mut host, watch) = copy_host_with_history(&copy_history(), Box::default());
+    let (mut host, watch, _) = copy_host_with_history(&copy_history(), Box::default());
     host.report(Report::Resize(PANE_SIZE));
     let copy = f::CopyAnswer { offer: None, ..copy(&[]) };
     deliver_copy(&mut host, watch, &copy);

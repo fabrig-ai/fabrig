@@ -419,8 +419,17 @@ pub enum Word {
     CopyCloseIt,
     CopyKeepOpen,
     CopyCloseMilestone,
+    SendAfterRead,
+    SendAfterMessage,
+    SendAfterFiles,
+    UnreadChat,
+    NoMessage,
+    NoFiles,
+    InvalidMessage,
+    NoReply,
+    FileSendRefused,
 }
-pub(crate) const ALL: [Word; 401] = [
+pub(crate) const ALL: [Word; 410] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::StatusTab,
@@ -822,6 +831,15 @@ pub(crate) const ALL: [Word; 401] = [
     Word::CopyCloseIt,
     Word::CopyKeepOpen,
     Word::CopyCloseMilestone,
+    Word::SendAfterRead,
+    Word::SendAfterMessage,
+    Word::SendAfterFiles,
+    Word::UnreadChat,
+    Word::NoMessage,
+    Word::NoFiles,
+    Word::InvalidMessage,
+    Word::NoReply,
+    Word::FileSendRefused,
 ];
 
 const SEPARATOR: &[u8] = b" \xc2\xb7 ";
@@ -849,6 +867,8 @@ enum Slot {
     CommandDescription,
     CopyName,
     CopyPath,
+    FileName,
+    FileWhy,
     PlaygroundName,
     TourCommands,
     LogLine,
@@ -876,6 +896,8 @@ impl Slot {
             | Self::CommandDescription
             | Self::CopyName
             | Self::CopyPath
+            | Self::FileName
+            | Self::FileWhy
             | Self::PlaygroundName
             | Self::TourCommands
             | Self::LogLine
@@ -906,6 +928,8 @@ impl Slot {
                     .max(forge.copy_changes_diff_cut_some)
                     .saturating_mul(3)
             }
+            Self::FileName => temper_client_protocol_wire::v1::CEILINGS.send_file_name.saturating_mul(3),
+            Self::FileWhy => temper_client_protocol_wire::v1::CEILINGS.file_refused_words.saturating_mul(3),
             Self::PlaygroundName => temper_client_protocol_wire::v1::CEILINGS.playground_answer_name.saturating_mul(3),
             Self::TourCommands => {
                 let forge = &temper_client_protocol_wire::v1::CEILINGS;
@@ -1334,6 +1358,15 @@ impl Word {
             Self::CopyCloseIt => 547,
             Self::CopyKeepOpen => 548,
             Self::CopyCloseMilestone => 549,
+            Self::SendAfterRead => 550,
+            Self::SendAfterMessage => 551,
+            Self::SendAfterFiles => 552,
+            Self::UnreadChat => 553,
+            Self::NoMessage => 554,
+            Self::NoFiles => 555,
+            Self::InvalidMessage => 556,
+            Self::NoReply => 557,
+            Self::FileSendRefused => 558,
         }
     }
     const fn id(self) -> PhraseId {
@@ -1744,6 +1777,15 @@ impl Word {
             Self::PasteTooLong => (&[b"Not pasted: that's more than one message holds."], &[]),
             Self::PasteOverOne => (&[b"Not pasted: that's 1 character over what one message holds."], &[]),
             Self::PasteOver => (&[b"Not pasted: that's ", b" characters over what one message holds."], &[Slot::Span]),
+            Self::SendAfterRead => (&[b"Sending once this chat is read."], &[]),
+            Self::SendAfterMessage => (&[b"Sending once the last message is sent."], &[]),
+            Self::SendAfterFiles => (&[b"Sending once the files are sent."], &[]),
+            Self::UnreadChat => (&[b"Not sent: this chat couldn't be read."], &[]),
+            Self::NoMessage => (&[b"Not sent: this chat doesn't take messages now."], &[]),
+            Self::NoFiles => (&[b"Not sent: this chat doesn't take files."], &[]),
+            Self::InvalidMessage => (&[b"Not sent: the message is not valid text."], &[]),
+            Self::NoReply => (&[b"Not sent: this question doesn't take that reply."], &[]),
+            Self::FileSendRefused => (&[b"Not sent: ", b" \xe2\x80\x94 ", b""], &[Slot::FileName, Slot::FileWhy]),
             Self::SendOverOne => (&[b"Not sent: that's 1 character over what one message holds."], &[]),
             Self::SendOver => (&[b"Not sent: that's ", b" characters over what one message holds."], &[Slot::Span]),
             Self::NewChatNotice => (&[b"Type here to start a new chat."], &[]),
@@ -1873,6 +1915,7 @@ impl Words {
         };
         Ok((shapes, language, limits))
     }
+    #[expect(clippy::too_many_lines, reason = "the notice's exhaustive dispatch keeps its wording in one place")]
     pub(crate) fn notice(&self, notice: &crate::Notice) -> Box<[u8]> {
         match notice {
             crate::Notice::Started { name } => {
@@ -1940,6 +1983,14 @@ impl Words {
             crate::Notice::NotSent { over } => {
                 self.say(Word::SendOver, &[Hole::Name(temper_client_view_words::words::grouped(*over))])
             }
+            crate::Notice::SendAfterRead => self.say(Word::SendAfterRead, &[]),
+            crate::Notice::SendAfterMessage => self.say(Word::SendAfterMessage, &[]),
+            crate::Notice::SendAfterFiles => self.say(Word::SendAfterFiles, &[]),
+            crate::Notice::UnreadChat => self.say(Word::UnreadChat, &[]),
+            crate::Notice::NoMessage => self.say(Word::NoMessage, &[]),
+            crate::Notice::NoFiles => self.say(Word::NoFiles, &[]),
+            crate::Notice::InvalidMessage => self.say(Word::InvalidMessage, &[]),
+            crate::Notice::NoReply => self.say(Word::NoReply, &[]),
             crate::Notice::LoginSignedIn => self.say(Word::LoginSignedIn, &[]),
             crate::Notice::LoginCancelled => self.say(Word::LoginCancelled, &[]),
             crate::Notice::LoginNotFinished => self.say(Word::LoginNotFinished, &[]),
