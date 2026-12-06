@@ -21,6 +21,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
     let keys: std::collections::BTreeSet<_> = before.store.keys().chain(after.store.keys()).collect();
     let mut source = MapReader::new(&before.store);
     let mut target = MapReader::new(&after.store);
+    let ended_work = ended_work_index(before, &mut source, &mut target, &delegation.limits);
     let mut release = stock_release(before, &mut source, &mut target, upgrade_started);
     let mut allowed = Vec::new();
     for key in keys {
@@ -35,6 +36,11 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
         }
         if registry.contains(key) {
             registry_seen.insert(key.clone());
+            continue;
+        }
+        if ended_work.contains(key) {
+            assert!(old.is_none(), "backfill does not change a previously indexed work root");
+            allowed.push("ended-work-by-project indexed a retained work root at its original end time");
             continue;
         }
         let named = keys::decode(key);
@@ -119,6 +125,66 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
     assert!(release.is_empty(), "every expected release row changed");
     assert_eq!(registry_seen, registry, "only the named current layouts, their texts and jobs' done rows change");
     eprintln!("upgrade history allowed: {allowed:?}");
+}
+
+/// Check each backfilled key and value against the source's retained work roots
+/// (jig/docs/design/protocol/store/jobs.md, 3).
+fn ended_work_index(
+    before: &Maps,
+    source: &mut MapReader<'_>,
+    target: &mut MapReader<'_>,
+    limits: &wire::Limits,
+) -> std::collections::BTreeSet<Vec<u8>> {
+    use jig_domain_people::Key as PeopleKey;
+    use std::collections::BTreeSet;
+
+    let forgotten: BTreeSet<_> = before
+        .store
+        .keys()
+        .filter_map(|key| match keys::decode(key) {
+            Some(Key::Tasks(tasks::Key::Retention { stage: tasks::RetentionStage::Forgotten, number, .. })) => {
+                Some(number)
+            }
+            _ => None,
+        })
+        .collect();
+    let mut indexed = BTreeSet::new();
+    for key in before.store.keys() {
+        let Some(Key::Tasks(tasks::Key::Summary(task))) = keys::decode(key) else { continue };
+        if forgotten.contains(&task) {
+            continue;
+        }
+        let bytes = serving_task(source, key);
+        let wire::Value::Summary(summary) =
+            wire::Row::decode(limits, &mut Reader::new(&bytes)).expect("source summary").value
+        else {
+            panic!("task {task} has a summary at its summary key")
+        };
+        assert_eq!(summary.number, task);
+        let project_has = |key| {
+            let key = keys::encode(&Key::People(key), 64).expect("project key");
+            before.store.contains_key(key.as_ref())
+        };
+        if summary.work == 0
+            || summary.work != task
+            || !project_has(PeopleKey::Policy(summary.project))
+            || project_has(PeopleKey::Deletion(summary.project))
+        {
+            continue;
+        }
+        let index =
+            tasks::EndedWorkByProject { project: summary.project, ended_at: Wall::from_nanos(summary.ended_at), task };
+        let key = keys::encode(&Key::Tasks(index.key()), 64).expect("ended work index key");
+        let bytes = serving_task(target, &key);
+        let wire::Value::EndedWorkByProject(found) =
+            wire::Row::decode(limits, &mut Reader::new(&bytes)).expect("backfilled index row").value
+        else {
+            panic!("task {task} has an ended work row at its index key")
+        };
+        assert_eq!(found, wire::EndedWorkByProject { project: summary.project, ended_at: summary.ended_at, task });
+        assert!(indexed.insert(key.into_vec()));
+    }
+    indexed
 }
 
 /// Bringing delegation writes both parts. The cold change is checked separately;
