@@ -2,7 +2,7 @@ use super::{
     super::work::{history_page, history_reads, next_history},
     *,
 };
-use crate::pages::findings::Counted;
+use crate::{ChatsFilter, pages::findings::Counted};
 use jig_client::{Readable, shapes};
 use temper_client_protocol_wire::v1::Record;
 use temper_fixtures::client_documents::{offered_ways, way_root};
@@ -118,9 +118,13 @@ fn chat_with_delegates(task: u64, count: u32, at: Wall) -> c::TaskLine {
 }
 
 fn delegate_subject(chat: u64) -> Watchable {
+    delegate_subject_for(FIRST, chat)
+}
+
+fn delegate_subject_for(project: u32, chat: u64) -> Watchable {
     Watchable::Jig(c::Subject::Tasks {
         query: c::TaskQuery {
-            project: Some(FIRST),
+            project: Some(project),
             requester: Some(c::Requester::Task(chat)),
             root: None,
             parent: None,
@@ -154,9 +158,9 @@ fn delegate_opens(out: &Queue<Request>) -> Box<[Watchable]> {
 }
 
 #[test]
-fn only_launchpad_chats_with_one_delegate_open_watches() {
+fn home_and_launchpad_watch_only_chats_with_one_live_delegate() {
     let expected_watches = [WAITING_CHAT, OTHER_WAITING_CHAT].map(delegate_subject);
-    for (enabled, expected) in [(true, expected_watches.as_slice()), (false, &[][..])] {
+    for enabled in [true, false] {
         let (mut fixture, _) = picker_home(&[FIRST], enabled);
         let watch = fixture.watch(task_subject(&fixture, FIRST, None, true));
         let rows = List::from_boxed(Box::new([
@@ -166,7 +170,7 @@ fn only_launchpad_chats_with_one_delegate_open_watches() {
             chat_with_delegates(OTHER_WAITING_CHAT, ONE_DELEGATE, AT),
         ]));
         let out = fixture.up(tasks_frame(watch, rows, false));
-        assert_eq!(delegate_opens(&out).as_ref(), expected, "launchpad={enabled}");
+        assert_eq!(delegate_opens(&out).as_ref(), expected_watches, "launchpad={enabled}");
     }
 }
 
@@ -229,6 +233,198 @@ fn launchpad_reads_the_first_live_delegate_from_its_watch() {
     delegate.requester = c::Requester::Task(WAITING_CHAT);
     fixture.up(tasks_frame(watch, List::from_boxed(Box::new([delegate.clone()])), false));
     assert_eq!(fixture.root.pages().lone_delegate(fixture.root.client(), WAITING_CHAT), Some(&delegate));
+}
+
+fn answer_delegate(fixture: &mut Across, project: u32, chat: u64) -> (Token, c::TaskLine) {
+    let watch = fixture.watch(delegate_subject_for(project, chat));
+    fixture.up(Up::Watched { watch, event: c::WatchEvent::Opened });
+    let mut delegate = task_line(project);
+    delegate.chip.task = DELEGATE;
+    delegate.requester = c::Requester::Task(chat);
+    fixture.up(tasks_frame(watch, List::from_boxed(Box::new([delegate.clone()])), false));
+    (watch, delegate)
+}
+
+fn lone_delegate(fixture: &Across, chat: u64) -> Option<&c::TaskLine> {
+    fixture.root.pages().lone_delegate(fixture.root.client(), chat)
+}
+
+#[test]
+fn home_reads_only_the_displayed_prefix_and_replaces_a_displaced_delegate() {
+    const FIFTH_CHAT: u64 = 24;
+    const SIXTH_CHAT: u64 = 25;
+    let (mut fixture, _) = ready_home(false);
+    let chats = fixture.watch(task_subject(&fixture, FIRST, None, true));
+    let rows = [
+        chat_with_delegates(WAITING_CHAT, ONE_DELEGATE, AT),
+        chat_with_delegates(OTHER_WAITING_CHAT, ONE_DELEGATE, AT),
+        chat_with_delegates(QUIET_CHAT, 0, AT),
+        chat_with_delegates(BUSY_CHAT, SEVERAL_DELEGATES, AT),
+        chat_with_delegates(FIFTH_CHAT, ONE_DELEGATE, AT),
+        chat_with_delegates(SIXTH_CHAT, ONE_DELEGATE, AT),
+    ];
+    let out = fixture.up(tasks_frame(chats, List::from_boxed(rows.as_slice().into()), false));
+    assert_eq!(delegate_opens(&out).as_ref(), [WAITING_CHAT, OTHER_WAITING_CHAT, FIFTH_CHAT].map(delegate_subject));
+    assert!(lone_delegate(&fixture, WAITING_CHAT).is_none(), "its read has not answered");
+    let (watch, delegate) = answer_delegate(&mut fixture, FIRST, WAITING_CHAT);
+    assert_eq!(lone_delegate(&fixture, WAITING_CHAT), Some(&delegate));
+
+    let out = fixture.up(tasks_frame(chats, List::from_boxed(rows.get(1..).unwrap().into()), false));
+    assert!(closes(&out).contains(&watch));
+    assert!(lone_delegate(&fixture, WAITING_CHAT).is_none());
+    assert_eq!(delegate_opens(&out).as_ref(), [delegate_subject(SIXTH_CHAT)]);
+    let (watch, _) = answer_delegate(&mut fixture, FIRST, SIXTH_CHAT);
+    let out = fixture.go(Address::Chat { task: SIXTH_CHAT });
+    assert!(closes(&out).contains(&watch));
+    assert!(lone_delegate(&fixture, SIXTH_CHAT).is_none());
+}
+
+#[test]
+fn home_releases_delegate_reads_when_to_begin_shows_and_reopens_when_skipped() {
+    let (mut fixture, _) = ready_home(false);
+    let chats = fixture.watch(task_subject(&fixture, FIRST, None, true));
+    let rows = List::from_boxed(Box::new([chat_with_delegates(WAITING_CHAT, ONE_DELEGATE, AT)]));
+    let out = fixture.up(tasks_frame(chats, rows, false));
+    assert_eq!(delegate_opens(&out).as_ref(), [delegate_subject(WAITING_CHAT)]);
+    let (watch, _) = answer_delegate(&mut fixture, FIRST, WAITING_CHAT);
+
+    let dismissed = fixture.watch(forge::dismissed::watch(&fixture.limits.forge).unwrap());
+    let out = fixture.family(dismissed, wire::dismissals(&w::Dismissals { dismissed: List::with_capacity(0) }));
+    assert!(pages::home::facts(&fixture.root, FIRST, AT).to_begin());
+    assert!(closes(&out).contains(&watch));
+    assert!(delegate_opens(&out).is_empty());
+    assert!(lone_delegate(&fixture, WAITING_CHAT).is_none());
+    let out = fixture.act(Act::SkipToBegin);
+    assert_eq!(delegate_opens(&out).as_ref(), [delegate_subject(WAITING_CHAT)]);
+}
+
+#[test]
+fn home_releases_delegate_reads_while_its_project_has_goals() {
+    let mut fixture = Across::new(&[FIRST], Address::Accounts);
+    offer_goal_template(&mut fixture);
+    fixture.go(Address::Home { project: FIRST });
+    let chats = fixture.watch(task_subject(&fixture, FIRST, None, true));
+    let rows = List::from_boxed(Box::new([chat_with_delegates(WAITING_CHAT, ONE_DELEGATE, AT)]));
+    let out = fixture.up(tasks_frame(chats, rows.clone(), false));
+    assert_eq!(delegate_opens(&out).as_ref(), [delegate_subject(WAITING_CHAT)]);
+    let (watch, _) = answer_delegate(&mut fixture, FIRST, WAITING_CHAT);
+    let me = fixture.root.pages().me(fixture.root.client()).unwrap();
+    let goals = fixture.watch(Watchable::Jig(c::Subject::Tasks {
+        query: pages::goals::query(me, FIRST).unwrap(),
+        window: fixture.limits.client.domain.rows,
+    }));
+    let mut line = super::super::goals::line(60, AT);
+    line.project = FIRST;
+    line.label = GOAL_LABEL;
+    let out = fixture.up(tasks_frame(goals, List::from_boxed(Box::new([line])), false));
+    assert!(fixture.root.has_goals(FIRST));
+    assert!(closes(&out).contains(&watch));
+    assert!(lone_delegate(&fixture, WAITING_CHAT).is_none());
+
+    let out = fixture.up(tasks_frame(chats, rows, false));
+    assert!(delegate_opens(&out).is_empty());
+    let out = fixture.up(tasks_frame(goals, List::with_capacity(0), false));
+    assert!(!fixture.root.has_goals(FIRST));
+    assert_eq!(delegate_opens(&out).as_ref(), [delegate_subject(WAITING_CHAT)]);
+}
+
+#[test]
+fn chats_reconciles_delegate_reads_on_filter_moves_and_when_left() {
+    let mut fixture = Across::new(&[FIRST], Address::Chats { filter: ChatsFilter::All });
+    let chats = fixture.watch(task_subject(&fixture, FIRST, None, true));
+    let mut ended = chat_with_delegates(BUSY_CHAT, ONE_DELEGATE, AT);
+    ended.ended_at = Some(AT);
+    let rows = List::from_boxed(Box::new([chat_with_delegates(WAITING_CHAT, ONE_DELEGATE, AT), ended]));
+    let out = fixture.up(tasks_frame(chats, rows, false));
+    assert_eq!(delegate_opens(&out).as_ref(), [delegate_subject(WAITING_CHAT)]);
+    let (watch, delegate) = answer_delegate(&mut fixture, FIRST, WAITING_CHAT);
+    let out = fixture.go(Address::Chats { filter: ChatsFilter::Live });
+    assert!(delegate_opens(&out).is_empty());
+    assert!(!closes(&out).contains(&watch));
+    assert_eq!(lone_delegate(&fixture, WAITING_CHAT), Some(&delegate));
+    let out = fixture.go(Address::Chats { filter: ChatsFilter::Closed });
+    assert!(delegate_opens(&out).is_empty());
+    assert!(closes(&out).contains(&watch));
+    assert!(lone_delegate(&fixture, WAITING_CHAT).is_none());
+    let out = fixture.go(Address::Chats { filter: ChatsFilter::All });
+    assert_eq!(delegate_opens(&out).as_ref(), [delegate_subject(WAITING_CHAT)]);
+    let (reopened, _) = answer_delegate(&mut fixture, FIRST, WAITING_CHAT);
+    assert_ne!(watch, reopened);
+    let out = fixture.go(Address::NewChat);
+    assert!(closes(&out).contains(&reopened));
+    assert!(lone_delegate(&fixture, WAITING_CHAT).is_none());
+}
+
+#[test]
+fn chats_releases_the_old_projects_delegate_reads_in_place() {
+    let mut fixture = Across::new(&[FIRST, SECOND], Address::Chats { filter: ChatsFilter::Live });
+    let chats = fixture.watch(task_subject(&fixture, FIRST, None, true));
+    let mut row = chat_with_delegates(WAITING_CHAT, ONE_DELEGATE, AT);
+    fixture.up(tasks_frame(chats, List::from_boxed(Box::new([row.clone()])), false));
+    let (watch, _) = answer_delegate(&mut fixture, FIRST, WAITING_CHAT);
+    let out = fixture.act(Act::Project { project: SECOND });
+    assert!(closes(&out).contains(&watch));
+    assert!(delegate_opens(&out).is_empty());
+    assert!(lone_delegate(&fixture, WAITING_CHAT).is_none());
+    assert_eq!(fixture.root.pages().address(), &(Address::Chats { filter: ChatsFilter::Live }));
+    let chats = fixture.watch(task_subject(&fixture, SECOND, None, true));
+    // Use the same task number to detect any read accidentally carried across projects.
+    row.project = SECOND;
+    let out = fixture.up(tasks_frame(chats, List::from_boxed(Box::new([row])), false));
+    assert_eq!(delegate_opens(&out).as_ref(), [delegate_subject_for(SECOND, WAITING_CHAT)]);
+    assert!(lone_delegate(&fixture, WAITING_CHAT).is_none());
+    let (_, delegate) = answer_delegate(&mut fixture, SECOND, WAITING_CHAT);
+    assert_eq!(lone_delegate(&fixture, WAITING_CHAT), Some(&delegate));
+}
+
+#[test]
+fn home_and_chats_release_delegate_reads_on_count_and_row_changes() {
+    for address in [Address::Home { project: FIRST }, Address::Chats { filter: ChatsFilter::All }] {
+        let mut fixture = Across::new(&[FIRST], address);
+        let chats = fixture.watch(task_subject(&fixture, FIRST, None, true));
+        let mut rows = List::from_boxed(Box::new([
+            chat_with_delegates(WAITING_CHAT, ONE_DELEGATE, AT),
+            chat_with_delegates(OTHER_WAITING_CHAT, ONE_DELEGATE, AT),
+            chat_with_delegates(BUSY_CHAT, ONE_DELEGATE, AT),
+        ]));
+        fixture.up(tasks_frame(chats, rows.clone(), false));
+        let (count_changed, _) = answer_delegate(&mut fixture, FIRST, WAITING_CHAT);
+        let (row_left, _) = answer_delegate(&mut fixture, FIRST, OTHER_WAITING_CHAT);
+        let (kept, delegate) = answer_delegate(&mut fixture, FIRST, BUSY_CHAT);
+        rows.get_mut(0).unwrap().chip.details.details.live_delegates = SEVERAL_DELEGATES;
+        let remaining = [rows.get(0).unwrap().clone(), rows.get(2).unwrap().clone()];
+        let out = fixture.up(tasks_frame(chats, List::from_boxed(Box::new(remaining)), false));
+        let closed = closes(&out);
+        assert!(closed.contains(&count_changed), "the chat's count changed");
+        assert!(closed.contains(&row_left), "the chat left the list");
+        assert!(!closed.contains(&kept), "the other watch stays open");
+        assert!(delegate_opens(&out).is_empty());
+        assert!(lone_delegate(&fixture, WAITING_CHAT).is_none());
+        assert!(lone_delegate(&fixture, OTHER_WAITING_CHAT).is_none());
+        assert_eq!(lone_delegate(&fixture, BUSY_CHAT), Some(&delegate));
+    }
+}
+
+#[test]
+fn home_and_chats_watch_in_row_order_up_to_the_read_bound() {
+    const READS: u32 = 2;
+    let newer = Wall::from_nanos(1);
+    for address in [Address::Home { project: FIRST }, Address::Chats { filter: ChatsFilter::All }] {
+        let mut fixture = Across::new(&[FIRST], Address::Accounts);
+        fixture.limits.client.domain.reads = READS;
+        fixture.go(address);
+        let chats = fixture.watch(task_subject(&fixture, FIRST, None, true));
+        let rows = List::from_boxed(Box::new([
+            chat_with_delegates(BUSY_CHAT, ONE_DELEGATE, newer),
+            chat_with_delegates(WAITING_CHAT, ONE_DELEGATE, AT),
+            chat_with_delegates(OTHER_WAITING_CHAT, ONE_DELEGATE, AT),
+        ]));
+        let out = fixture.up(tasks_frame(chats, rows, false));
+        assert_eq!(delegate_opens(&out).as_ref(), [BUSY_CHAT, WAITING_CHAT].map(delegate_subject));
+        let (_, delegate) = answer_delegate(&mut fixture, FIRST, WAITING_CHAT);
+        assert_eq!(lone_delegate(&fixture, WAITING_CHAT), Some(&delegate));
+        assert!(lone_delegate(&fixture, OTHER_WAITING_CHAT).is_none());
+    }
 }
 
 #[test]

@@ -55,6 +55,7 @@ pub use kept::read_ahead;
 pub mod launchpad;
 pub mod limit_settings;
 mod live_tasks;
+mod lone_delegates;
 pub mod milestone;
 pub mod milestones;
 pub mod models;
@@ -137,6 +138,7 @@ pub struct Pages {
     project_ways: Option<project_ways::ProjectWays>,
     how: Option<how::Open>,
     chats: Option<chats::Chats>,
+    lone_delegates: Option<lone_delegates::LoneDelegates>,
     rail_handles: RailHandles,
     goals: Option<goals::Goals>,
     milestones: Option<milestones::Milestones>,
@@ -529,6 +531,7 @@ impl Pages {
             project_ways: None,
             how: None,
             chats: None,
+            lone_delegates: None,
             rail_handles: RailHandles::None,
             goals: None,
             milestones: None,
@@ -1135,6 +1138,7 @@ fn step_inner(
             }
         }
         Event::Left => {
+            lone_delegates::leave(pages, out);
             let row = kept::leaving(pages, client, env.limits.kept);
             pages.reaches_focus_for = None;
             work::expand::leave(pages, out);
@@ -1969,7 +1973,7 @@ fn step_inner(
         inbox.configure(client, &env.limits, out);
         pages.next = pages.next.max(inbox.next);
     }
-    launchpad::configure_lone_delegates(pages, env, client, signed_in, chats_changed, out);
+    lone_delegates::configure_lists(pages, env, client, signed_in, chats_changed, out);
     if let Some(roots) = &mut pages.work_roots {
         roots.retain_parts();
     }
@@ -2185,7 +2189,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if pages.needs.told(&told, client, env.now, env.limits.forge) {
         return true;
     }
-    if launchpad::lone_delegate_told(pages, &told) || pages.projects.told(&told, client, env.limits.forge, out) {
+    if lone_delegates::told(pages, &told) || pages.projects.told(&told, client, env.limits.forge, out) {
         return true;
     }
     if pages.decided.told(&told, client, env.limits.forge, out) {
@@ -2824,6 +2828,7 @@ fn went(
     let was_launchpad = pages.on_launchpad();
     let launchpad = if !returned && address == pages.address { was_launchpad } else { pages.launchpad };
     let changing = returned || pages.address != address;
+    lone_delegates::went(pages, &address, returned, out);
     if changing
         && let Some(held) = &pages.chat_prefill
         && (returned || !held.matches(&address, pages.project))
@@ -3991,6 +3996,7 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
     }
     match link {
         Link::SignedOut | Link::OutOfDate => {
+            lone_delegates::leave(pages, out);
             pages.kept_chats.clear();
             if let Some(chat) = &mut pages.chat {
                 chat.discard_on_leave();
