@@ -12,6 +12,8 @@ const CONTEXT: &str = " droppable context: option QuestionDeferral = none";
 const DEFERRAL: &str = " droppable deferral: option DeferralRefusal = none";
 const RECEIPT: &str = " droppable heard: option Heard = none droppable mark: option u64 = none";
 const HORIZON: &str = " droppable deferral_horizon: option u64 = none";
+const AT_REFUSAL: &str = " droppable deferral_at_not_allowed: bool = false";
+const WORK_REFUSAL: &str = " droppable deferral_task_not_work: option u64 = none";
 const CONNECTOR_HOLDINGS: &str = " droppable connector_holdings: list 128 ConnectorHolding = []";
 const WAKES: &str = " wakes: bool = true";
 const SUBJECT_ANSWER: &str = " droppable subject: option bytes 64 = none";
@@ -25,11 +27,15 @@ enum Layout {
     Receipts,
     ConnectorHoldings,
     BeforeSubjects,
+    BeforeOwnWork,
 }
 
 fn previous_sets(layout: Layout) -> OwnerSets {
     let families = crate::STORE_FAMILIES.map(|family| {
         let text = match family.name {
+            "jig-store-tasks" if layout == Layout::BeforeOwnWork => {
+                family.current.replace(AT_REFUSAL, "").replace(WORK_REFUSAL, "")
+            }
             "jig-store-tasks" => {
                 family
                     .current
@@ -46,7 +52,7 @@ fn previous_sets(layout: Layout) -> OwnerSets {
                             || !line.starts_with("record Heard {")
                     })
                     .map(|line| {
-                        let line = line.replace(SUBJECT_REFUSAL, "");
+                        let line = line.replace(SUBJECT_REFUSAL, "").replace(AT_REFUSAL, "").replace(WORK_REFUSAL, "");
                         if layout == Layout::BeforeSubjects {
                             return line.replace(WAKES, "");
                         }
@@ -349,16 +355,26 @@ fn receipts_default_on_upgrade_and_drop_on_downgrade_without_losing_seen() {
 
 #[test]
 fn the_previous_build_drops_the_horizon_refusal_detail() {
+    check_droppable_refusal(Layout::Receipts, tasks::DeferralRefusal::AtHorizon { horizon: 21_600_000_000_020 });
+}
+
+#[test]
+fn new_admission_refusal_details_round_trip_and_drop_on_downgrade() {
+    for why in [tasks::DeferralRefusal::AtNotAllowed, tasks::DeferralRefusal::TaskNotWork { task: 123 }] {
+        check_droppable_refusal(Layout::BeforeOwnWork, why);
+    }
+}
+
+fn check_droppable_refusal(layout: Layout, why: tasks::DeferralRefusal) {
     const PREVIOUS: &[u8] = b"c/0";
     const CURRENT_ROW: &[u8] = b"c/1";
-    const UNTIL: u64 = 21_600_000_000_020; // SINCE plus six hours in epoch nanoseconds.
     let [_, holder, .., previous] = rows(false);
     // Register the earlier task-row layout as well as the call's problem layout.
     let (mut disk, mut current, older, upgraded, previous_value) =
-        upgraded_opaque_row(Layout::Receipts, PREVIOUS, &previous, &[(b"t/0", &holder)]);
+        upgraded_opaque_row(layout, PREVIOUS, &previous, &[(b"t/0", &holder)]);
     let Record::Core(core::CoreRecord::Call(mut row)) = previous.clone() else { panic!("refused call") };
     let core::CallPart::MessageRefused(problem) = &mut row.part else { panic!("refusal") };
-    problem.set_deferral(Some(tasks::DeferralRefusal::AtHorizon { horizon: UNTIL }), None);
+    problem.set_deferral(Some(why), None);
     let key = core::Key::Core(core::CoreKey::Call(row.key));
     let row = Record::Core(core::CoreRecord::Call(row));
     let read = |bytes: &[u8], store: &Store| {
@@ -366,7 +382,7 @@ fn the_previous_build_drops_the_horizon_refusal_detail() {
     };
     let old = kept_bytes(&mut disk, &mut current, PREVIOUS);
     assert_eq!(read(&old, &current), previous, "an older row keeps the bare refusal");
-    let value = codec::encode(&row, &current.codec_limits, &current.names).expect("horizon refusal fits");
+    let value = codec::encode(&row, &current.codec_limits, &current.names).expect("detailed refusal fits");
     let number = upgraded.checked_add(1).expect("next fixture commit");
     commit(
         &mut disk,

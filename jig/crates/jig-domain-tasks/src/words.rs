@@ -327,8 +327,7 @@ pub(crate) fn defer(
         row,
         UntilCheck {
             until: act.until,
-            at: env.wall,
-            bound: None,
+            asker: None,
             subscription: admission.subscription,
             reads_project: admission.reads_project,
             replacing: old,

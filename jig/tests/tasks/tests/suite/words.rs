@@ -629,8 +629,7 @@ fn recording_disarms_the_condition_and_a_late_fence_reopens_nothing() {
     world.terminal(TASK, End::Parked);
     world.claim(TASK, 2);
     let entry = world.record(TASK).unrecorded()[0].state.reminder.expect("offered reminder");
-    let at = Wall::from_nanos(world.env.wall.as_nanos() + PACE.as_nanos());
-    assert_eq!(defer_message(&mut world, 2, DeferUntil::At { at }), Reply::Done);
+    assert_eq!(defer_message(&mut world, 2, DeferUntil::Task { task: WATCHED }), Reply::Done);
     assert_eq!(world.record(TASK).subscriptions.len(), 1);
     assert_eq!(
         record_words(&mut world, &[MESSAGE]),

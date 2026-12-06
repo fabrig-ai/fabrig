@@ -12,7 +12,6 @@ const QUIET: WakePolicy = WakePolicy {
 const ANSWER_MET: &[u8] = b"Your deferral of question 1 is met: the answer to question 10 has come. You deferred it because waiting for the decision. Answer it, or defer it again.";
 const TIMER_MET: &[u8] = b"Your deferral of question 1 is met: the time you named has come. You deferred it because waiting for the decision. Answer it, or defer it again.";
 const TASK_MET: &[u8] = b"Your deferral of question 1 is met: task 11 has ended. You deferred it because waiting for the decision. Answer it, or defer it again.";
-const EARLY: Wall = Wall::from_nanos(20);
 const OFFER: u64 = ORDINARY - 1;
 
 fn holder() -> World {
@@ -91,7 +90,7 @@ fn an_answer_meets_a_restored_deferral_and_its_fence_leaves_one_reminder() {
     assert_idle_without_tries(&world, REQUESTER);
 }
 
-fn make_peer(world: &mut World, by: Party, executor: Executor) {
+pub(super) fn make_peer(world: &mut World, by: Party, executor: Executor) {
     let mut peer = jig_tasks_world::task_for(PEER, &[], executor);
     if let Party::Task(parent) = by {
         peer.funder = Funder::Task(parent);
@@ -230,16 +229,22 @@ fn a_person_tasks_answer_meets_a_deferral() {
     met(&world, TASK_MET);
 }
 
-fn timer_holder() -> World {
+fn restore_timer_holder() -> World {
     let mut world = holder();
-    defer_until(&mut world, DeferUntil::At { at: AT }, Some(CONDITION));
+    defer_until(&mut world, DeferUntil::Task { task: REQUESTER }, Some(CONDITION));
     park_holder(&mut world);
+    // The durable rows are as an earlier build wrote them, not a new admission.
+    let Some(Stored::Live(row)) = world.records.get_mut(&Key::Live(REQUESTER)) else { panic!("live holder") };
+    row.question_lines[0].holding.as_mut().expect("held question").deferral.as_mut().expect("pending deferral").until =
+        DeferUntil::At { at: AT };
+    row.subscriptions[0].kind = timer(AT);
     world
 }
 
 #[test]
-fn a_timer_meets_a_deferral_despite_quiet_timers() {
-    let mut world = timer_holder();
+fn a_restored_timer_meets_a_deferral_despite_quiet_timers() {
+    let mut world = restore_timer_holder();
+    world.restart();
     world.elapse(Duration::from_nanos(AT.as_nanos() - 1));
     assert_idle_without_tries(&world, REQUESTER);
     world.elapse(Duration::from_nanos(1));
@@ -247,27 +252,37 @@ fn a_timer_meets_a_deferral_despite_quiet_timers() {
 }
 
 #[test]
-fn a_timer_meets_the_passed_up_holding_not_the_first() {
-    let mut world = passed();
+fn a_delegate_ending_meets_the_passed_up_holding_not_the_first() {
+    let mut world = asked();
+    let mut covering = task(COVERING_TASK, &[]);
+    covering.numbers.budget = 200;
+    covering.authority.budget.spend = 200;
+    assert_eq!(world.make(PERSON_PARTY, vec![covering]), Reply::Made(vec![COVERING_TASK]));
+    world.claim_budget(COVERING_TASK, ATTEMPT, 25);
+    pass_up(&mut world);
+    make_peer(&mut world, Party::Task(COVERING_TASK), Executor::Agent { charter: 1 });
     assert_eq!(
-        defer_to(&mut world, COVERING, DeferUntil::At { at: AT }, Some(CONDITION), Some(BOUND), WHY),
+        defer_to(&mut world, COVERING, DeferUntil::Task { task: PEER }, Some(CONDITION), Some(BOUND), WHY),
         Reply::Done
     );
     read_run_inbox(&mut world, COVERING_TASK, ATTEMPT);
     world.terminal(COVERING_TASK, End::Parked);
-    world.elapse(Duration::from_nanos(AT.as_nanos()));
+    world.finish_task(PEER);
     let offer = world.record(ASKER).questions[0].offer.as_ref().expect("passed up");
     let met = offer.holding.as_ref().expect("covering holding").deferral.as_ref().expect("met deferral").met;
     let context = world.run_context(COVERING_TASK);
-    let [entry] = context.inbox.as_ref() else { panic!("just the covering holder's met entry") };
+    let entry = context
+        .inbox
+        .iter()
+        .find(|word| word.kind == MessageKind::DeferralMet { question: QUESTION })
+        .expect("covering holder's met entry");
     assert_eq!(met, Some(entry.number));
-    assert_eq!(entry.kind, MessageKind::DeferralMet { question: QUESTION });
     assert!(first_holding(&world).is_none());
 }
 
 #[test]
 fn a_timer_overdue_at_restore_meets_its_deferral() {
-    let mut world = timer_holder();
+    let mut world = restore_timer_holder();
     world.env.wall = Wall::from_nanos(AT.as_nanos() + 1);
     world.restart();
     world.elapse(Duration::ZERO);
@@ -325,7 +340,7 @@ fn the_asked_task_ending_unanswered_ends_the_deferral() {
 #[test]
 fn unsubscribing_ends_the_deferral_and_parking_reminds() {
     let mut world = holder();
-    defer_until(&mut world, DeferUntil::At { at: AT }, Some(CONDITION));
+    defer_until(&mut world, DeferUntil::Task { task: REQUESTER }, Some(CONDITION));
     world.terminal(ASKER, End::Parked);
     assert_eq!(
         response(&mut world, |reply_to| Event::Unsubscribe { reply_to, task: REQUESTER, subscription: CONDITION }),
@@ -343,6 +358,7 @@ fn losing_read_access_ends_a_deferral_and_judges_its_wakes() {
     {
         let mut world = holder();
         make_peer(&mut world, PERSON_PARTY, Executor::Agent { charter: 1 });
+        amend_asker_after(&mut world, &[PEER]);
         assert_eq!(
             defer_with_reading(
                 &mut world,
@@ -412,12 +428,27 @@ fn a_dead_watch_restarts_the_pace_with_a_live_wake() {
 }
 
 #[test]
-fn taking_a_met_entry_restarts_the_reminder_pace() {
+fn removing_an_askers_dependency_keeps_the_watch_and_its_met_entry_restarts_the_pace() {
     let mut world = holder();
-    watch(&mut world, REQUESTER, ORDINARY, ROOT, true);
-    defer_until(&mut world, DeferUntil::At { at: AT }, Some(CONDITION));
+    make_peer(&mut world, PERSON_PARTY, Executor::Agent { charter: 1 });
+    amend_asker_after(&mut world, &[PEER]);
+    let until = DeferUntil::Task { task: PEER };
+    assert_eq!(
+        refused(
+            defer_with_reading(&mut world, FIRST, until, Some(CONDITION), Some(BOUND), WHY, false),
+            DeferralRefusal::Task { task: PEER }
+        )
+        .why,
+        Refusal::Reference
+    );
+    defer_until(&mut world, until, Some(CONDITION));
+    let installed = first_holding(&world).expect("held question").deferral.clone();
+    amend_asker_after(&mut world, &[]);
+    assert_eq!(first_holding(&world).expect("held question").deferral, installed);
     park_holder(&mut world);
-    world.elapse(Duration::from_nanos(AT.as_nanos()));
+    world.finish_task(PEER);
+    met(&world, TASK_MET);
+    watch(&mut world, REQUESTER, ORDINARY, ROOT, true);
     world.elapse(SINCE_DELAY); // Keep the entry waiting before the holder takes it.
     read_and_park_requester(&mut world, ATTEMPT + 1);
     assert_idle_without_tries(&world, REQUESTER);
@@ -461,17 +492,23 @@ fn a_task_deferral_overdue_at_restore_drops_its_watch() {
     paced_reminder(&world);
 }
 
-fn later_timer(world: &mut World) {
-    defer_until(world, DeferUntil::At { at: AT }, Some(LATER_CONDITION));
+fn later_watch(world: &mut World) {
+    defer_until(world, DeferUntil::Task { task: REQUESTER }, Some(LATER_CONDITION));
 }
 
-fn later_timer_still_waits(world: &World) {
+fn later_watch_still_waits(world: &World) {
     let waiting = first_holding(world).expect("held question").deferral.as_ref().expect("replacement still deferred");
-    assert_eq!(waiting.until, DeferUntil::At { at: AT });
+    assert_eq!(waiting.until, DeferUntil::Task { task: REQUESTER });
     assert_eq!(waiting.condition, Some(LATER_CONDITION));
     assert_eq!(waiting.met, None);
     let row = world.record(REQUESTER);
-    assert_eq!(row.subscriptions.as_ref(), &[Subscription { number: LATER_CONDITION, kind: timer(AT) }]);
+    assert_eq!(
+        row.subscriptions.as_ref(),
+        &[Subscription {
+            number: LATER_CONDITION,
+            kind: SubscriptionKind::Task { target: REQUESTER, held: false, result: true }
+        }]
+    );
     assert!(!row.inbox.iter().any(|word| matches!(word.kind, MessageKind::Notice { .. } | MessageKind::Timer { .. })));
     assert_idle_without_tries(world, REQUESTER);
 }
@@ -479,11 +516,11 @@ fn later_timer_still_waits(world: &World) {
 #[test]
 fn a_replaced_answer_condition_no_longer_meets_anything() {
     let mut world = sibling_question();
-    later_timer(&mut world);
+    later_watch(&mut world);
     park_holder(&mut world);
     world.claim_budget(PEER, ATTEMPT, 25);
     answer(&mut world, PEER, ORDINARY);
-    later_timer_still_waits(&world);
+    later_watch_still_waits(&world);
 }
 
 #[test]
@@ -491,20 +528,31 @@ fn a_replaced_watch_no_longer_meets_anything() {
     let mut world = holder();
     make_peer(&mut world, Party::Task(REQUESTER), Executor::Agent { charter: 1 });
     watch_peer(&mut world);
-    later_timer(&mut world);
+    later_watch(&mut world);
     park_holder(&mut world);
     world.claim_budget(PEER, ATTEMPT, 25);
     world.finish(PEER);
     world.settle(PEER);
-    later_timer_still_waits(&world);
+    later_watch_still_waits(&world);
 }
 
 #[test]
-fn a_replaced_timer_no_longer_meets_anything() {
-    let mut world = holder();
-    defer_until(&mut world, DeferUntil::At { at: EARLY }, Some(CONDITION));
-    later_timer(&mut world);
-    park_holder(&mut world);
-    world.elapse(Duration::from_nanos(EARLY.as_nanos()));
-    later_timer_still_waits(&world);
+fn a_replaced_legacy_timer_no_longer_meets_anything() {
+    let mut world = restore_timer_holder();
+    world.restart();
+    assert_eq!(message(&mut world, Party::Task(ROOT), REQUESTER, ORDINARY, MessageKind::Words), Reply::Done);
+    world.claim(REQUESTER, ATTEMPT + 1);
+    later_watch(&mut world);
+    read_run_inbox(&mut world, REQUESTER, ATTEMPT + 1);
+    assert_eq!(
+        response(&mut world, |reply_to| Event::RecordWords {
+            reply_to,
+            task: REQUESTER,
+            messages: Box::new([ORDINARY]),
+        }),
+        Reply::WordsRecorded { recorded: Box::new([ORDINARY]), unknown: Box::new([]) }
+    );
+    world.terminal(REQUESTER, End::Parked);
+    world.elapse(Duration::from_nanos(AT.as_nanos()));
+    later_watch_still_waits(&world);
 }

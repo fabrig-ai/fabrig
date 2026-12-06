@@ -429,6 +429,19 @@ fn deferral_problem(
             let detail = words.text.strip_prefix(b"Refused: ").unwrap_or(&words.text);
             text(&[b"Refused: until task ", Decimal::of(task).as_bytes(), b": ", detail], true)
         }
+        DeferralRefusal::TaskNotWork { task } => text(
+            &[
+                b"Refused: until task ",
+                Decimal::of(task).as_bytes(),
+                b": ",
+                Decimal::of(task).as_bytes(),
+                b" is not part of this task's work",
+            ],
+            true,
+        ),
+        DeferralRefusal::AtNotAllowed => {
+            text(&[b"Refused: until at: a deferral waits for an answer or a task's end, never a time"], true)
+        }
         DeferralRefusal::AtPast => text(&[b"Refused: until at: the time is not after now"], true),
         DeferralRefusal::AtBound { question, bound } => text(
             &[

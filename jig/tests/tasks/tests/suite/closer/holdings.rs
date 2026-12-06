@@ -292,12 +292,11 @@ fn a_question_beside_a_connector_holding_keeps_the_closer_off() {
 }
 
 #[test]
-fn a_heard_question_deferred_until_a_time_blocks_the_closer() {
+fn a_heard_question_deferred_until_its_holders_end_blocks_the_closer() {
     let mut world = with_requester();
     let question = ask_of_holder(&mut world);
     assert_eq!(fence(&mut world, FIRST, question, Box::new([question])), Reply::Turn(tasks::Accepted::New));
     let since = world.env.wall;
-    let at = later(&world, PACE);
     let bound = later(&world, TIMER_DELAY);
     assert_eq!(
         response(&mut world, |reply_to| tasks::Event::Defer {
@@ -307,12 +306,12 @@ fn a_heard_question_deferred_until_a_time_blocks_the_closer() {
             attempt: u32::try_from(FIRST).expect("test attempt"),
             asker: REQUESTER,
             question,
-            until: tasks::DeferUntil::At { at },
+            until: tasks::DeferUntil::Task { task: TASK },
             words: WHY.into(),
             at: since,
             bound: Some(bound),
             subscription: Some(SUBSCRIPTION),
-            reads_project: false,
+            reads_project: true,
         }),
         Reply::Done
     );
@@ -404,10 +403,21 @@ fn later(world: &World, delay: Duration) -> Wall {
     Wall::from_nanos(world.env.wall.as_nanos() + delay.as_nanos())
 }
 
+fn restore_condition(world: &mut World, until: tasks::DeferUntil, kind: tasks::SubscriptionKind) {
+    defer_until(world, tasks::DeferUntil::Task { task: TASK });
+    let Some(tasks::Stored::Live(row)) = world.records.get_mut(&tasks::Key::Live(TASK)) else { panic!("live holder") };
+    let deferral =
+        row.agent_mut().expect("agent holder").connector_holdings[0].state.deferral.as_mut().expect("kept deferral");
+    deferral.until = until;
+    row.subscriptions[0].kind = kind;
+    world.restart();
+}
+
 fn deferred_to_timer() -> (World, tasks::DeferUntil) {
     let mut world = with_heard_work();
-    let until = tasks::DeferUntil::At { at: later(&world, TIMER_DELAY) };
-    defer_until(&mut world, until);
+    let at = later(&world, TIMER_DELAY);
+    let until = tasks::DeferUntil::At { at };
+    restore_condition(&mut world, until, timer(at));
     (world, until)
 }
 
@@ -488,7 +498,7 @@ fn deferred_to_other_task() -> (World, tasks::DeferUntil) {
     let mut world = with_heard_work();
     assert_eq!(world.make(PERSON_PARTY, vec![task(WATCHED, &[])]), Reply::Made(vec![WATCHED]));
     let until = tasks::DeferUntil::Task { task: WATCHED };
-    defer_until(&mut world, until);
+    restore_condition(&mut world, until, result_watch(WATCHED));
     (world, until)
 }
 
@@ -532,8 +542,9 @@ fn a_watch_of_another_task_or_its_own_hold_blocks_the_closer() {
 
 #[test]
 fn a_runs_own_timer_blocks_the_closer_beside_a_deferral() {
-    let (mut world, until) = deferred_to_timer();
-    let tasks::DeferUntil::At { at } = until else { panic!("timed deferral") };
+    let mut world = with_heard_work();
+    defer_until(&mut world, tasks::DeferUntil::Task { task: TASK });
+    let at = later(&world, TIMER_DELAY);
     subscribe(&mut world, timer(at));
     park(&mut world, NO_CLOSER);
     assert_waiting(&world);

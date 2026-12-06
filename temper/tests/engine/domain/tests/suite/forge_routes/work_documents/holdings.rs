@@ -40,7 +40,7 @@ fn unsaved_documents_are_reminded_at_the_owed_pace() {
 #[test]
 fn unsaved_documents_wake_owed_when_their_deferral_is_met() {
     let (mut world, run) = offered(true);
-    subject().defer_met(&mut world, &run);
+    subject().defer_met(&mut world, &run, None);
     world.close();
 }
 

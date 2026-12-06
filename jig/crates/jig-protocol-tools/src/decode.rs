@@ -6,7 +6,6 @@ use jig_domain_core_vocabulary::people::operations::{
     party::{EscalationDecision, ProposalDecision, Proposer},
 };
 use jig_domain_core_vocabulary::tasks;
-use skein_lib::Wall;
 
 #[must_use]
 pub fn decode(tool: &[u8], input: &[u8], limits: &Limits) -> Decoded {
@@ -60,7 +59,6 @@ fn read(tool: &[u8], input: &[u8], limits: &Limits) -> Result<Decoded, Problem> 
             Op::Introduce { left: value.required(b"left")?.number()?, right: value.required(b"right")?.number()? }
         }
         b"withdraw" => Op::Withdraw { proposal: value.required(b"proposal")?.number()? },
-        b"unsubscribe" => Op::Unsubscribe { subscription: value.required(b"subscription")?.number()? },
         b"amend" => amend(value)?,
         b"decide" => match value.required(b"kind")?.text()?.as_ref() {
             b"proposal" => {
@@ -92,27 +90,6 @@ fn read(tool: &[u8], input: &[u8], limits: &Limits) -> Result<Decoded, Problem> 
             }
             _ => return Err(Problem { field: b"kind", why: Why::Range }),
         },
-        b"subscribe" => {
-            let kind = match value.required(b"kind")?.text()?.as_ref() {
-                b"task" => tasks::SubscriptionKind::Task {
-                    target: value.required(b"target")?.number()?,
-                    held: match value.field(b"held")? {
-                        Some(value) => value.boolean()?,
-                        None => false,
-                    },
-                    result: true,
-                },
-                b"timer" => tasks::SubscriptionKind::Timer {
-                    at: Wall::from_nanos(value.required(b"at")?.number()?),
-                    period: match value.field(b"period")? {
-                        Some(value) => Some(skein_lib::Duration::from_nanos(value.number()?)),
-                        None => None,
-                    },
-                },
-                _ => return Err(Problem { field: b"kind", why: Why::Range }),
-            };
-            Op::Subscribe { kind }
-        }
         b"propose" => propose(value, limits)?,
         b"note" => notes::new(value)?,
         b"recall" => {
@@ -207,7 +184,6 @@ fn defer_until(value: json::Node<'_>) -> Result<tasks::DeferUntil, Problem> {
     match value.only_field()? {
         b"answer" => Ok(tasks::DeferUntil::Answer { question: value.required(b"answer")?.number()? }),
         b"task" => Ok(tasks::DeferUntil::Task { task: value.required(b"task")?.number()? }),
-        b"at" => Ok(tasks::DeferUntil::At { at: Wall::from_nanos(value.required(b"at")?.number()?) }),
         _ => Err(Problem { field: b"until", why: Why::Malformed }),
     }
 }

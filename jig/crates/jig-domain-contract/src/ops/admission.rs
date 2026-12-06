@@ -191,6 +191,10 @@ pub enum DeferralRefusal {
     Task {
         task: u64,
     },
+    TaskNotWork {
+        task: u64,
+    },
+    AtNotAllowed,
     AtPast,
     AtBound {
         question: u64,

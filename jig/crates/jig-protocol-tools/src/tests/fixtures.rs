@@ -27,8 +27,6 @@ pub const FIELDS: &[(&[u8], &[&[u8]])] = &[
     (b"introduce", &[b"left", b"right"]),
     (b"decide", &[b"kind", b"proposer", b"proposal", b"task", b"revision", b"decision", b"reason"]),
     (b"withdraw", &[b"proposal"]),
-    (b"subscribe", &[b"kind", b"target", b"held", b"at", b"period"]),
-    (b"unsubscribe", &[b"subscription"]),
     (b"amend", &[b"target", b"revision", b"amendment", b"wake"]),
     (b"propose", &[b"action", b"reason", b"batch", b"target", b"revision", b"amendment", b"authority"]),
     (b"note", &[b"first", b"remove", b"join", b"name", b"recalled", b"scope", b"description", b"body", b"references"]),

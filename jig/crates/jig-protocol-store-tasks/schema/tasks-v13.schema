@@ -600,7 +600,7 @@ record DeferralQuestion { question: u64 }
 record DeferralTask { task: u64 }
 record DeferralAtBound { question: u64 bound: u64 }
 enum DeferralRefusal { not_open: DeferralQuestion, not_held: DeferralQuestion, no_bound: DeferralQuestion, words, answer: DeferralQuestion, task: DeferralTask, at_past, at_bound: DeferralAtBound, circle: DeferralQuestion }
-versioned record TaskProblem { task: option u64 why: Refusal blocked_by: option list 8192 Number capacity: option Capacity recipe: option bytes 256 = none droppable deferral: option DeferralRefusal = none droppable deferral_horizon: option u64 = none droppable deferral_subject: option bytes 64 = none droppable deferral_stall: option u64 = none }
+versioned record TaskProblem { task: option u64 why: Refusal blocked_by: option list 8192 Number capacity: option Capacity recipe: option bytes 256 = none droppable deferral: option DeferralRefusal = none droppable deferral_horizon: option u64 = none droppable deferral_subject: option bytes 64 = none droppable deferral_stall: option u64 = none droppable deferral_at_not_allowed: bool = false droppable deferral_task_not_work: option u64 = none }
 record ResultFollowupsDelegates { value: bytes 67108864 pieces Creation }
 record ResultFollowupsProposal { value: Proposal }
 enum ResultFollowups { delegates: ResultFollowupsDelegates, proposal: boxed ResultFollowupsProposal }

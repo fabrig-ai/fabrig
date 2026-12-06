@@ -29,7 +29,7 @@ fn defer_to(
     bound: Option<Wall>,
     words: &[u8],
 ) -> Reply {
-    defer_with_reading(world, (task, asker, question), until, subscription, bound, words, false)
+    defer_with_reading(world, (task, asker, question), until, subscription, bound, words, true)
 }
 
 fn defer_with_reading(
@@ -68,7 +68,7 @@ fn defer_first(world: &mut World, until: DeferUntil, subscription: Option<u64>) 
 
 pub(super) fn defer_pair(world: &mut World) {
     world.claim(REQUESTER, ATTEMPT);
-    assert_eq!(defer_first(world, DeferUntil::At { at: AT }, Some(CONDITION)), Reply::Done);
+    assert_eq!(defer_first(world, DeferUntil::Task { task: REQUESTER }, Some(CONDITION)), Reply::Done);
 }
 
 fn coordinator() -> World {
@@ -137,11 +137,14 @@ fn a_deferral_keeps_each_until_and_replaces_its_condition_at_full_room() {
     subscribe_holder(&mut world, ORDINARY);
     let inbox = world.record(ASKER).inbox.clone();
     assert!(world.record(REQUESTER).inbox.iter().any(|word| word.number == QUESTION));
-    let watched = SubscriptionKind::Task { target: ROOT, held: false, result: true };
+    let watched = |target| SubscriptionKind::Task { target, held: false, result: true };
     for (until, condition) in [
         (DeferUntil::Answer { question: OWN_QUESTION }, None),
-        (DeferUntil::Task { task: ROOT }, Some(Subscription { kind: watched, number: CONDITION })),
-        (DeferUntil::At { at: AT }, Some(Subscription { kind: timer(AT), number: LATER_CONDITION })),
+        (DeferUntil::Task { task: REQUESTER }, Some(Subscription { kind: watched(REQUESTER), number: CONDITION })),
+        (
+            DeferUntil::Task { task: REQUESTER },
+            Some(Subscription { kind: watched(REQUESTER), number: LATER_CONDITION }),
+        ),
         (DeferUntil::Answer { question: OWN_QUESTION }, None),
     ] {
         world.elapse(Duration::from_nanos(1));
@@ -180,7 +183,7 @@ fn refused(reply: Reply, why: DeferralRefusal) -> Problem {
 #[test]
 fn a_refused_deferral_does_not_replace_the_old_condition() {
     let mut world = coordinator();
-    assert_eq!(defer_first(&mut world, DeferUntil::At { at: AT }, Some(CONDITION)), Reply::Done);
+    assert_eq!(defer_first(&mut world, DeferUntil::Task { task: REQUESTER }, Some(CONDITION)), Reply::Done);
     let old = world.record(REQUESTER).clone();
     let asker = world.record(ASKER).clone();
     for (until, words, why) in [
@@ -189,13 +192,7 @@ fn a_refused_deferral_does_not_replace_the_old_condition() {
         (DeferUntil::At { at: AT }, b"one\ntwo", DeferralRefusal::Words),
         (DeferUntil::At { at: AT }, "one\u{2028}two".as_bytes(), DeferralRefusal::Words),
         (DeferUntil::Answer { question: QUESTION }, WHY, DeferralRefusal::Answer { question: QUESTION }),
-        (DeferUntil::At { at: Wall::EPOCH }, WHY, DeferralRefusal::AtPast),
-        (DeferUntil::At { at: BOUND }, WHY, DeferralRefusal::AtBound { question: QUESTION, bound: BOUND }),
-        (
-            DeferUntil::At { at: Wall::from_nanos(61) },
-            WHY,
-            DeferralRefusal::AtBound { question: QUESTION, bound: BOUND },
-        ),
+        (DeferUntil::At { at: AT }, WHY, DeferralRefusal::AtNotAllowed),
     ] {
         let reply = defer_to(&mut world, FIRST, until, Some(LATER_CONDITION), Some(BOUND), words);
         assert_eq!(refused(reply, why).why, Refusal::State);
@@ -204,80 +201,95 @@ fn a_refused_deferral_does_not_replace_the_old_condition() {
     }
 }
 
-fn delayed_deferral() -> (World, Wall) {
+#[test]
+fn an_instant_is_refused_regardless_of_now_bound_or_horizon() {
     let mut world = coordinator();
     world.elapse(SINCE_DELAY);
-    let horizon = Wall::from_nanos(world.env.wall.as_nanos() + SIX_HOURS.as_nanos());
-    (world, horizon)
-}
-
-#[test]
-fn an_at_deferral_can_reach_exactly_six_hours() {
-    let (mut world, at) = delayed_deferral();
-    let until = DeferUntil::At { at };
-    assert_eq!(defer_to(&mut world, FIRST, until, Some(CONDITION), Some(LATE_BOUND), WHY), Reply::Done);
-    assert_eq!(world.record(REQUESTER).subscriptions.as_ref(), &[Subscription { number: CONDITION, kind: timer(at) }]);
-}
-
-#[test]
-fn at_refusals_choose_past_then_bound_then_horizon() {
-    let (mut world, horizon) = delayed_deferral();
+    let before = world.record(REQUESTER).clone();
     let now = world.env.wall;
-    let late = Wall::from_nanos(horizon.as_nanos() + super::pace::TICK.as_nanos());
-    for (at, bound, why) in [
-        (now, now, DeferralRefusal::AtPast),
-        (late, late, DeferralRefusal::AtBound { question: QUESTION, bound: late }),
-        (late, LATE_BOUND, DeferralRefusal::AtHorizon { horizon: horizon.as_nanos() }),
+    let horizon = Wall::from_nanos(now.as_nanos() + SIX_HOURS.as_nanos());
+    for (at, bound) in [
+        (Wall::EPOCH, LATE_BOUND),
+        (now, now),
+        (horizon, horizon),
+        (horizon, LATE_BOUND),
+        (Wall::from_nanos(u64::MAX), LATE_BOUND),
     ] {
         let reply = defer_to(&mut world, FIRST, DeferUntil::At { at }, Some(CONDITION), Some(bound), WHY);
-        assert_eq!(refused(reply, why).why, Refusal::State);
+        assert_eq!(refused(reply, DeferralRefusal::AtNotAllowed).why, Refusal::State);
+        assert_eq!(*world.record(REQUESTER), before);
+        assert!(world.record(REQUESTER).subscriptions.is_empty());
     }
 }
 
 #[test]
-fn a_deferrals_watch_and_timer_use_the_subscription_room_and_watch_reference() {
+fn the_work_check_precedes_the_watchs_reference_and_room_checks() {
     let mut world = coordinator();
+    conditions::make_peer(&mut world, PERSON_PARTY, Executor::Agent { charter: 1 });
     assert_eq!(world.make(PERSON_PARTY, vec![task(UNRELATED, &[])]), Reply::Made(vec![UNRELATED]));
-    let mut peer = task(PEER, &[]);
-    peer.funder = Funder::Task(REQUESTER);
-    assert_eq!(world.make(Party::Task(REQUESTER), vec![peer]), Reply::Made(vec![PEER]));
-    world.finish_task(PEER);
-    let holder = world.record(REQUESTER).clone();
-    for task in [UNRELATED, PEER] {
-        let reply = defer_first(&mut world, DeferUntil::Task { task }, Some(CONDITION));
-        assert_eq!(refused(reply, DeferralRefusal::Task { task }).why, Refusal::Reference);
-        assert_eq!(*world.record(REQUESTER), holder);
-    }
+    world.finish_task(UNRELATED);
     subscribe_holder(&mut world, CONDITION);
     subscribe_holder(&mut world, LATER_CONDITION);
-    let holder = world.record(REQUESTER).clone();
-    let asker = world.record(ASKER).clone();
+    let before = world.record(REQUESTER).clone();
     let new = LATER_CONDITION + 1;
-    for (until, deferral) in [
-        (DeferUntil::Task { task: ROOT }, Some(DeferralRefusal::Task { task: ROOT })),
-        (DeferUntil::At { at: AT }, None),
-    ] {
-        let mut expected = Problem::capacity(
-            Some(REQUESTER),
-            Refusal::Busy,
-            Capacity {
-                project: Some(1),
-                by: Party::Task(REQUESTER),
-                action: CapacityAction::Subscription { number: new },
-                cause: CapacityCause::Subscriptions { limit: 2 },
-            },
-        );
-        expected.set_deferral(deferral, None);
-        assert_eq!(defer_first(&mut world, until, Some(new)), Reply::Refused(expected));
-        assert_eq!(*world.record(REQUESTER), holder);
-        assert_eq!(*world.record(ASKER), asker);
+    for task in [PEER, UNRELATED] {
+        let reply = defer_with_reading(&mut world, FIRST, DeferUntil::Task { task }, Some(new), Some(BOUND), WHY, true);
+        assert_eq!(refused(reply, DeferralRefusal::TaskNotWork { task }).why, Refusal::State);
+        assert_eq!(*world.record(REQUESTER), before);
     }
+    let mut expected = Problem::capacity(
+        Some(REQUESTER),
+        Refusal::Busy,
+        Capacity {
+            project: Some(1),
+            by: Party::Task(REQUESTER),
+            action: CapacityAction::Subscription { number: new },
+            cause: CapacityCause::Subscriptions { limit: 2 },
+        },
+    );
+    expected.set_deferral(Some(DeferralRefusal::Task { task: REQUESTER }), None);
+    assert_eq!(defer_first(&mut world, DeferUntil::Task { task: REQUESTER }, Some(new)), Reply::Refused(expected));
+    assert_eq!(*world.record(REQUESTER), before);
+}
+
+fn amend_asker_after(world: &mut World, after: &[u64]) {
+    let number = world.record(ASKER).last_message.max(ORDINARY) + 1;
+    assert_eq!(
+        response(world, |reply_to| Event::Amend {
+            reply_to,
+            reads_project: true,
+            by: Party::Task(REQUESTER),
+            operation: tasks::Amend {
+                funder: None,
+                task: ASKER,
+                stop_run: false,
+                message: number,
+                amendment: Box::new(Amendment {
+                    cadence: None,
+                    name: None,
+                    tracked: None,
+                    addressed: None,
+                    instructions: None,
+                    release: None,
+                    spec: None,
+                    wake: None,
+                    wake_mark: None,
+                    dependencies: Some(after.into()),
+                    authority: None,
+                    llm: None,
+                    reason: WHY.into(),
+                }),
+            },
+            places: Box::new([]),
+        }),
+        Reply::Done
+    );
 }
 
 #[test]
 fn a_deferral_needs_the_open_question_at_its_current_holder_and_a_bound() {
     let mut world = coordinator();
-    let until = DeferUntil::At { at: AT };
+    let until = DeferUntil::Task { task: REQUESTER };
     world.claim(ROOT, ATTEMPT);
     let ask = world.record(ASKER).clone();
     let root = world.record(ROOT).clone();
@@ -340,6 +352,7 @@ fn a_deferral_cannot_close_a_circle_through_a_tasks_end_or_an_answer() {
         message(&mut world, Party::Task(GRANDCHILD), ASKER, GRANDCHILD_QUESTION, MessageKind::Question),
         Reply::Done
     );
+    amend_asker_after(&mut world, &[GRANDCHILD]);
     let at = world.env.wall;
     assert_eq!(
         response(&mut world, |reply_to| Event::Defer {
@@ -406,7 +419,7 @@ fn a_passed_deferral_leaves_context_and_either_answer_disarms_the_new_condition(
         assert_eq!(offer.context, Some(Deferral { condition: None, met: None, ..old }));
         assert_eq!(
             refused(
-                defer_first(&mut world, DeferUntil::At { at: AT }, Some(LATER_CONDITION)),
+                defer_first(&mut world, DeferUntil::Task { task: REQUESTER }, Some(LATER_CONDITION)),
                 DeferralRefusal::NotHeld { question: QUESTION }
             )
             .why,
@@ -414,14 +427,17 @@ fn a_passed_deferral_leaves_context_and_either_answer_disarms_the_new_condition(
         );
         let fresh = LATER_CONDITION + 1;
         assert_eq!(
-            defer_to(&mut world, COVERING, DeferUntil::At { at: AT }, Some(fresh), Some(BOUND), WHY),
+            defer_to(&mut world, COVERING, DeferUntil::Task { task: COVERING_TASK }, Some(fresh), Some(BOUND), WHY),
             Reply::Done
         );
         let offer = world.record(ASKER).questions[0].offer.as_ref().unwrap();
         assert_eq!(offer.holding.as_ref().unwrap().deferral.as_ref().unwrap().condition, Some(fresh));
         assert_eq!(
             world.record(COVERING_TASK).subscriptions.as_ref(),
-            &[Subscription { number: fresh, kind: timer(AT) }]
+            &[Subscription {
+                number: fresh,
+                kind: SubscriptionKind::Task { target: COVERING_TASK, held: false, result: true }
+            }]
         );
         assert_eq!(
             message(&mut world, Party::Task(winner), ASKER, fresh + 1, MessageKind::Answer { question: QUESTION }),
@@ -445,7 +461,7 @@ fn ending_a_question_or_its_holder_disarms_its_deferral() {
 
     let mut world = passed();
     assert_eq!(
-        defer_to(&mut world, COVERING, DeferUntil::At { at: AT }, Some(CONDITION), Some(BOUND), WHY),
+        defer_to(&mut world, COVERING, DeferUntil::Task { task: COVERING_TASK }, Some(CONDITION), Some(BOUND), WHY),
         Reply::Done
     );
     world.finish(COVERING_TASK);

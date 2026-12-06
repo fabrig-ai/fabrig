@@ -196,9 +196,8 @@ fn mark_read_records_and_replays_without_an_idle_words_wake() {
 #[test]
 fn a_note_settles_a_message_deferred_through_the_tool() {
     let (mut world, run) = goal(948, true);
-    let seconds = 60;
-    let at = world.env().wall.as_nanos() + skein_lib::Duration::from_secs(seconds).as_nanos();
-    let args = format!(r#"{{"form":"defer","holding":"message 77","words":"after review","until":{{"at":{at}}}}}"#);
+    let task = run.0;
+    let args = format!(r#"{{"form":"defer","holding":"message 77","words":"after review","until":{{"task":{task}}}}}"#);
     world.tool_call_at(2, b"message", args.as_bytes(), true);
     assert_eq!(
         world.host_answers.last().expect("rendered subject answer").1.answer,

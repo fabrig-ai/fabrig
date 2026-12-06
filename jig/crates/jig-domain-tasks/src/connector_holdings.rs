@@ -212,7 +212,12 @@ pub(crate) fn defer_subject(
     match outcome {
         Ok(()) => out.push(Request::Deferred { reply_to, message: act.message, subject: Some(act.subject) }),
         Err(mut problem) => {
-            problem.set_deferral(problem.deferral_check(), Some(act.subject));
+            if let Some(DeferralRefusal::AtNotAllowed | DeferralRefusal::TaskNotWork { .. }) = problem.deferral_check()
+            {
+                // Their words name only the condition; the older layout reads a bare State refusal.
+            } else {
+                problem.set_deferral(problem.deferral_check(), Some(act.subject));
+            }
             crate::capacity::refused(domain, env, reply_to, *problem, out);
         }
     }
@@ -307,8 +312,7 @@ fn admit_deferral(
         row,
         UntilCheck {
             until: act.until,
-            at: env.wall,
-            bound: None,
+            asker: None,
             subscription: admission.subscription,
             reads_project: admission.reads_project,
             replacing: old,

@@ -209,20 +209,18 @@ fn at(world: &World, after: Duration) -> DeferUntil {
 }
 
 #[test]
-fn a_connector_timer_admits_six_hours_but_no_more() {
+fn a_connector_refuses_every_instant_without_installing_a_timer() {
     let mut world = assigned(&LIMITS, tasks::EndedBy::Requester);
-    let horizon = world.env.wall.as_nanos() + HORIZON.as_nanos();
-    let too_far = at(&world, HORIZON.saturating_add(TICK));
-    answer(&mut world, 1, too_far, WHY, HoldingNews::DeferRefused { refusal: DeferralRefusal::AtHorizon { horizon } });
-    assert!(pending(&world).deferral.is_none());
-    let edge = at(&world, HORIZON);
-    defer(&mut world, edge);
-    park(&mut world);
-    world.elapse(Duration::from_nanos(HORIZON.as_nanos() - 1));
-    idle(&world);
-    world.elapse(TICK);
-    entry(&world, &MessageKind::HoldingMet,
-        b"Your deferral of review is met: the time you named has come. You deferred it because waiting for the report. Settle it, or defer it again.");
+    for until in [
+        DeferUntil::At { at: Wall::EPOCH },
+        at(&world, PACE),
+        at(&world, HORIZON),
+        at(&world, HORIZON.saturating_add(TICK)),
+    ] {
+        answer(&mut world, 1, until, WHY, HoldingNews::DeferRefused { refusal: DeferralRefusal::AtNotAllowed });
+        assert!(pending(&world).deferral.is_none());
+        assert!(world.record(HOLDER).subscriptions.is_empty());
+    }
 }
 
 fn question(world: &mut World, from: u64, to: u64) {
@@ -275,11 +273,12 @@ fn a_connector_deferral_refuses_the_check_that_failed() {
         (1, until, &[b'x'; 201], DeferralRefusal::Words),
         (1, until, b"two\nlines", DeferralRefusal::Words),
         (1, DeferUntil::Answer { question: QUESTION }, WHY, DeferralRefusal::Answer { question: QUESTION }),
-        (1, watch(), WHY, DeferralRefusal::Task { task: WATCHED }),
+        (1, watch(), WHY, DeferralRefusal::TaskNotWork { task: WATCHED }),
     ] {
         answer(&mut world, generation, condition, words, HoldingNews::DeferRefused { refusal });
         assert!(pending(&world).deferral.is_none());
     }
+    delegate(&mut world);
     let DeferUntil::At { at } = until else { unreachable!() };
     for number in [QUESTION, QUESTION + 1] {
         let reply_to = world.to().into_token();
@@ -291,7 +290,7 @@ fn a_connector_deferral_refuses_the_check_that_failed() {
         });
         assert_eq!(world.replies[&reply_to.raw()], Reply::Done);
     }
-    answer(&mut world, 1, until, WHY, HoldingNews::DeferRefused { refusal: DeferralRefusal::ConditionRoom });
+    answer(&mut world, 1, watch(), WHY, HoldingNews::DeferRefused { refusal: DeferralRefusal::ConditionRoom });
     assert!(pending(&world).deferral.is_none());
 }
 
@@ -300,11 +299,10 @@ fn replacing_and_settling_a_connector_deferral_disarm_its_conditions() {
     let mut world = assigned(&LIMITS, tasks::EndedBy::Requester);
     delegate(&mut world);
     defer(&mut world, watch());
-    let watch = live_condition(&world);
-    let timer = at(&world, PACE);
-    defer(&mut world, timer);
+    let previous = live_condition(&world);
+    defer(&mut world, watch());
     let condition = live_condition(&world);
-    assert_ne!(condition, watch);
+    assert_ne!(condition, previous);
     assert_eq!(world.record(HOLDER).subscriptions.iter().map(|row| row.number).collect::<Vec<_>>(), [condition]);
     world.stage(settle(1));
     assert!(world.staged_requests().iter().any(|request| matches!(request,
@@ -359,13 +357,17 @@ fn ended(met: bool) -> super::Receipt {
 }
 
 #[test]
-fn a_timed_deferral_notifies_its_owner_when_it_meets() {
+fn a_delegate_deferral_notifies_its_owner_when_it_meets() {
     let mut world = assigned(&LIMITS, tasks::EndedBy::Requester);
+    delegate(&mut world);
     read_offer(&mut world);
-    let until = at(&world, PACE);
-    defer(&mut world, until);
+    defer(&mut world, watch());
     park(&mut world);
-    world.stage_elapse(PACE);
+    world.claim_task(WATCHED);
+    world.finish(WATCHED);
+    world.settle_effects(WATCHED);
+    world.closing.remove(&WATCHED);
+    world.stage(tasks::Event::Settled { task: WATCHED });
     assert_eq!(news(&world), [ended(true)]);
 }
 
@@ -384,8 +386,8 @@ fn a_task_deferral_notifies_its_owner_when_it_dies() {
 fn the_owner_ending_a_holding_gets_no_deferral_end_notice() {
     for event in [settle(1), assign(SUBJECT, 2)] {
         let mut world = assigned(&LIMITS, tasks::EndedBy::Requester);
-        let until = at(&world, PACE);
-        defer(&mut world, until);
+        delegate(&mut world);
+        defer(&mut world, watch());
         world.stage(event);
         assert_eq!(news(&world), []);
     }

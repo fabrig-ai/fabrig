@@ -370,7 +370,7 @@ TaskHistory: ceilings encoded=1460079 decoded=1603600; at_most(3) encoded=1113 d
 TaskInterest: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 TaskInterests: ceilings encoded=212951701 decoded=212972064; at_most(3) encoded=1049 decoded=2310
 TaskOutcome: ceilings encoded=2162818 decoded=2162688; at_most(3) encoded=170 decoded=33
-TaskProblem: ceilings encoded=65990 decoded=65856; at_most(3) encoded=164 decoded=30
+TaskProblem: ceilings encoded=66000 decoded=65856; at_most(3) encoded=174 decoded=30
 TaskRecord: ceilings encoded=421669280 decoded=421985168; at_most(3) encoded=4854 decoded=6573
 TaskResult: ceilings encoded=1572877 decoded=1572864; at_most(3) encoded=27 decoded=6
 TaskRun: ceilings encoded=68739370 decoded=68742080; at_most(3) encoded=1165 decoded=1282

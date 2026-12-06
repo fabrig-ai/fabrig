@@ -109,30 +109,14 @@ fn a_withdraw_call_decodes_to_its_named_action() {
 }
 
 #[test]
-fn a_subscribe_call_decodes_to_its_named_action() {
-    match crate::decode(b"subscribe", fixtures::SUBSCRIBE, &fixtures::LIMITS) {
-        Decoded::Act(ops::Op::Subscribe { .. }) => {}
-        other @ (Decoded::Act(_)
-        | Decoded::Read(_)
-        | Decoded::Settings { .. }
-        | Decoded::Problem(_)
-        | Decoded::NotMine) => {
-            panic!("unexpected decoded input {other:?}")
+fn agents_have_no_subscription_tools() {
+    for (tool, input) in [(b"subscribe".as_slice(), fixtures::SUBSCRIBE), (b"unsubscribe", fixtures::UNSUBSCRIBE)] {
+        for declaration in crate::declarations() {
+            assert_ne!(declaration.name, tool);
         }
-    }
-}
-
-#[test]
-fn a_unsubscribe_call_decodes_to_its_named_action() {
-    match crate::decode(b"unsubscribe", fixtures::UNSUBSCRIBE, &fixtures::LIMITS) {
-        Decoded::Act(ops::Op::Unsubscribe { subscription: 1 }) => {}
-        other @ (Decoded::Act(_)
-        | Decoded::Read(_)
-        | Decoded::Settings { .. }
-        | Decoded::Problem(_)
-        | Decoded::NotMine) => {
-            panic!("unexpected decoded input {other:?}")
-        }
+        let Decoded::NotMine = crate::decode(tool, input, &fixtures::LIMITS) else {
+            panic!("a subscription tool was decoded");
+        };
     }
 }
 
@@ -454,6 +438,19 @@ fn the_delegate_schema_parses_and_names_its_decoders_fields() {
 #[test]
 fn the_message_schema_parses_and_names_its_decoders_fields() {
     schema(b"message");
+    for declaration in crate::declarations() {
+        if declaration.name == b"message" {
+            let limits = crate::Limits { input_bytes: 65536, ..fixtures::LIMITS };
+            let doc = crate::json::parse(declaration.schema, &limits).expect("message schema");
+            let properties =
+                crate::json::Node::root(&doc, &fixtures::LIMITS).required(b"properties").expect("properties");
+            let until = properties.required(b"until").expect("until schema");
+            let fields = until.required(b"properties").expect("until fields");
+            let _: crate::json::Node<'_> = fields.required(b"answer").expect("answer condition");
+            let _: crate::json::Node<'_> = fields.required(b"task").expect("task condition");
+            assert!(fields.field(b"at").expect("until object").is_none());
+        }
+    }
 }
 
 #[test]
@@ -479,16 +476,6 @@ fn the_decide_schema_parses_and_names_its_decoders_fields() {
 #[test]
 fn the_withdraw_schema_parses_and_names_its_decoders_fields() {
     schema(b"withdraw");
-}
-
-#[test]
-fn the_subscribe_schema_parses_and_names_its_decoders_fields() {
-    schema(b"subscribe");
-}
-
-#[test]
-fn the_unsubscribe_schema_parses_and_names_its_decoders_fields() {
-    schema(b"unsubscribe");
 }
 
 #[test]

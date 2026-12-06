@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x08, 0x5e, 0xbf, 0xae, 0xc7, 0xd6, 0x06, 0x4d, 0x4c, 0x1d, 0x33, 0x27, 0x4e, 0x52, 0xd5, 0x9c, 0x24, 0x24, 0x62,
-    0x5e, 0x2c, 0x6f, 0x95, 0x98, 0xb7, 0xfc, 0xa2, 0x24, 0x98, 0x7f, 0xd6, 0xb2,
+    0x52, 0x8b, 0x52, 0x6d, 0x13, 0x9c, 0xbf, 0xe5, 0x15, 0x85, 0xe8, 0xbf, 0x98, 0x56, 0x28, 0x10, 0x69, 0xe6, 0x2e,
+    0xd5, 0xc4, 0x3c, 0xf2, 0x8a, 0x17, 0xdd, 0x8e, 0xc6, 0x40, 0x2e, 0x7f, 0xb4,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2539,6 +2539,8 @@ pub mod paths {
     pub const TASK_PROBLEM_DEFERRAL_HORIZON: Path = Path::new("TaskProblem.deferral_horizon");
     pub const TASK_PROBLEM_DEFERRAL_SUBJECT: Path = Path::new("TaskProblem.deferral_subject");
     pub const TASK_PROBLEM_DEFERRAL_STALL: Path = Path::new("TaskProblem.deferral_stall");
+    pub const TASK_PROBLEM_DEFERRAL_AT_NOT_ALLOWED: Path = Path::new("TaskProblem.deferral_at_not_allowed");
+    pub const TASK_PROBLEM_DEFERRAL_TASK_NOT_WORK: Path = Path::new("TaskProblem.deferral_task_not_work");
     pub const TASK_PROBLEM_VERSION: Path = Path::new("TaskProblem (version)");
     pub const TASK_PROBLEM_TAIL: Path = Path::new("TaskProblem (tail)");
     pub const RESULT_FOLLOWUPS_DELEGATES_VALUE: Path = Path::new("ResultFollowupsDelegates.value");
@@ -27920,6 +27922,8 @@ pub struct TaskProblem {
     pub deferral_horizon: Option<u64>,
     pub deferral_subject: Option<Box<[u8]>>,
     pub deferral_stall: Option<u64>,
+    pub deferral_at_not_allowed: bool,
+    pub deferral_task_not_work: Option<u64>,
 }
 
 // Record: TaskProblem.
@@ -27943,11 +27947,14 @@ impl TaskProblem {
         skein_codec::bounds::Node::Option { item: 14 },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 16 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 5, 7, 9, 11, 13, 15, 17] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 19 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 5, 7, 9, 11, 13, 15, 17, 18, 20] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 134;
+    pub const ENCODED_AT_ZERO: u64 = 144;
 }
 
 impl Record for TaskProblem {
@@ -27982,6 +27989,8 @@ impl Record for TaskProblem {
         field::write(field::Optional { item: field::U64 }, &self.deferral_horizon, limits, out, paths::TASK_PROBLEM_DEFERRAL_HORIZON)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.task_problem_deferral_subject_some.min(CEILINGS.task_problem_deferral_subject_some) } }, &self.deferral_subject, limits, out, paths::TASK_PROBLEM_DEFERRAL_SUBJECT)?;
         field::write(field::Optional { item: field::U64 }, &self.deferral_stall, limits, out, paths::TASK_PROBLEM_DEFERRAL_STALL)?;
+        field::write(field::Boolean, &self.deferral_at_not_allowed, limits, out, paths::TASK_PROBLEM_DEFERRAL_AT_NOT_ALLOWED)?;
+        field::write(field::Optional { item: field::U64 }, &self.deferral_task_not_work, limits, out, paths::TASK_PROBLEM_DEFERRAL_TASK_NOT_WORK)?;
         Ok(())
     }
 
@@ -27997,6 +28006,8 @@ impl Record for TaskProblem {
             deferral_horizon: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TASK_PROBLEM_DEFERRAL_HORIZON)?,
             deferral_subject: field::read(field::Optional { item: field::Bytes { limit: limits.task_problem_deferral_subject_some.min(CEILINGS.task_problem_deferral_subject_some) } }, limits, reader, paths::TASK_PROBLEM_DEFERRAL_SUBJECT)?,
             deferral_stall: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TASK_PROBLEM_DEFERRAL_STALL)?,
+            deferral_at_not_allowed: field::read(field::Boolean, limits, reader, paths::TASK_PROBLEM_DEFERRAL_AT_NOT_ALLOWED)?,
+            deferral_task_not_work: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TASK_PROBLEM_DEFERRAL_TASK_NOT_WORK)?,
         })
     }
 }

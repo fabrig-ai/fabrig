@@ -9,7 +9,6 @@ use temper_engine_domain_world::fixtures::report_delegate;
 
 const CHANNEL: Token = Token::new(7);
 const REASON: &str = "Waiting for the measurements";
-const TIMER_DELAY: Duration = Duration::from_secs(60);
 
 #[test]
 fn a_stock_coordinator_defers_only_a_question_it_holds() {
@@ -32,15 +31,15 @@ fn a_stock_coordinator_defers_only_a_question_it_holds() {
     let held = ask(&mut world, &asker, coordinator.task, 103);
     let elsewhere = ask(&mut world, &asker, peer.task, 104);
 
-    let at = skein_lib::Wall::from_nanos(world.env.wall.as_nanos() + TIMER_DELAY.as_nanos());
-    let (error, text) = defer(&mut world, &coordinator, asker.task, held, at, 1);
+    let watched = peer.task;
+    let (error, text) = defer(&mut world, &coordinator, asker.task, held, watched, 1);
     assert!(!error, "{}", String::from_utf8_lossy(&text));
     assert_eq!(text.as_ref(), format!("Question {held} deferred").as_bytes());
     let kept = holding(&world, coordinator.task, held).deferral.clone().expect("deferral committed on its holding");
-    assert_eq!(kept.until, tasks::DeferUntil::At { at });
+    assert_eq!(kept.until, tasks::DeferUntil::Task { task: watched });
     assert_eq!(kept.words.as_ref(), REASON.as_bytes());
 
-    let (error, text) = defer(&mut world, &coordinator, asker.task, elsewhere, at, 2);
+    let (error, text) = defer(&mut world, &coordinator, asker.task, elsewhere, watched, 2);
     assert!(error);
     assert_eq!(
         text.as_ref(),
@@ -370,12 +369,11 @@ fn defer(
     run: &engine::Assignment,
     asker: u64,
     question: u64,
-    at: skein_lib::Wall,
+    watch: u64,
     position: u32,
 ) -> (bool, Box<[u8]>) {
-    let at = at.as_nanos();
     let input = format!(
-        r#"{{"target":{asker},"question":{question},"form":"defer","words":"{REASON}","until":{{"at":{at}}}}}"#
+        r#"{{"target":{asker},"question":{question},"form":"defer","words":"{REASON}","until":{{"task":{watch}}}}}"#
     );
     host_write(world, run, b"message", input, position)
 }
