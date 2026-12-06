@@ -67,7 +67,10 @@ them checked on a slow link, and each opening of a conversation:
   "Reading chats…" on
   Chats, "Reading what needs you…" on Needs you, "Reading the team…" on
   Team; "Couldn't read chats.", "Couldn't read what needs you." and
-  "Couldn't read the team." after a lasting failure. Chats waits on its
+  "Couldn't read the team." after a lasting failure; a part whose watch
+  the client refused as too large draws that refusal's notice and its
+  details instead (`../../view.md`, 4), and the tab says no "Couldn't
+  WORDS." beside them. Chats waits on its
   live list's first window, Needs you on the project's needs and the
   forge's approvals with each listed need's asking task, Team on its
   roles' watch, the project's document, the listed roles' Nows and the
