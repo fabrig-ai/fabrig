@@ -6,7 +6,10 @@ use skein_browser::boundary::Key;
 use skein_fake_person::{Find, Step as PersonStep, Target};
 use skein_fake_person_browser::{Harness, Script, Step};
 use skein_ui::Role;
-use temper_client_browser_world::{ABSENT, FIRST_CHAT, FIRST_CHAT_ADDRESS, Stories, Tier, WITHIN, first_chat, reading};
+use temper_client_browser_world::{
+    ABSENT, FIRST_CHAT, FIRST_CHAT_ADDRESS, PlaygroundHistory, Stories, Tier, WITHIN, dismiss_playground_guide,
+    first_chat, reading,
+};
 
 mod serve;
 mod tasks;
@@ -19,12 +22,15 @@ fn enter_starts_one_chat_and_the_composer_keeps_the_focus() {
     let tier = Tier::demo("composer");
     let mut owner = tier.playground_face();
     let mut stories = Stories::of_person(1);
-    let mut steps = signed_in_steps();
+    let mut steps = temper_client_browser_world::page_opens();
+    // The playground's forge and model don't count as first-run setup.
+    // The card appears once the reader's signed-in Welcome has its facts.
+    steps.push(see(Find::exactly_named(Role::Link, b"Set up temper")));
     stories.begin("composer", &steps);
     steps.extend(composer_steps());
     steps.extend(model_picker_steps());
+    steps.extend(go_in_playground(b"/chats"));
     steps.extend([
-        go(b"/chats"),
         see(Find::exactly_named(Role::Link, FIRST_CHAT)),
         press(Role::Link, FIRST_CHAT),
         see(message()),
@@ -46,9 +52,8 @@ fn enter_starts_one_chat_and_the_composer_keeps_the_focus() {
     stories.assert_done(temper_client_browser_world::harness(setup).run(&mut [&mut owner, &mut script]));
 }
 
-fn composer_steps() -> Vec<Step> {
-    vec![
-        go(b"/chats/new"),
+fn composer_steps() -> impl Iterator<Item = Step> {
+    go_in_playground(b"/chats/new").chain([
         see(composer()),
         Step::Type { find: composer(), words: b"Hello".as_slice().into() },
         Step::KeyWithShift(Key::Enter),
@@ -67,7 +72,7 @@ fn composer_steps() -> Vec<Step> {
         Step::Key(Key::Enter),
         see(paragraph(b"By the key")),
         Step::Focused(message()),
-    ]
+    ])
 }
 
 const HOME: &[u8] = b"/Demo";
@@ -138,10 +143,11 @@ fn history_keeps_the_chat_focus_and_filter_across_reload_and_back() {
         "history-ask",
         "Tell temper how you work",
     ]));
-    steps.extend(home_replaces(b"/", FIRST_CHAT_ADDRESS));
-    steps.extend(filter_steps());
-    steps.extend(home_replaces(b"/nowhere", b"/chats"));
-    let mut script = Script::new(steps.into_boxed_slice());
+    let mut script = PlaygroundHistory::default();
+    script.steps(steps);
+    home_replaces(&mut script, b"/", FIRST_CHAT_ADDRESS);
+    filter_steps(&mut script);
+    home_replaces(&mut script, b"/nowhere", b"/chats");
     let mut harness = temper_client_browser_world::harness(tier.held_widget_setup());
     stories.assert_done(harness.run(&mut [&mut owner, &mut script]));
     phone_ask_geometry(&harness);
@@ -179,7 +185,7 @@ fn phone_ask_steps() -> Vec<Step> {
 }
 
 fn go_in_playground(path: &[u8]) -> impl Iterator<Item = Step> {
-    std::iter::once(go(path)).chain(temper_client_browser_world::dismiss_playground_guide())
+    std::iter::once(go(path)).chain(dismiss_playground_guide())
 }
 
 fn phone_ask_geometry(harness: &Harness) {
@@ -206,8 +212,8 @@ fn night_steps() -> impl Iterator<Item = Step> {
         .chain([pressed(NIGHT), see(owner), press(Role::Button, NIGHT)])
 }
 
-fn home_replaces(path: &[u8], previous: &[u8]) -> impl Iterator<Item = Step> {
-    go_in_playground(path).chain([
+fn home_replaces(script: &mut PlaygroundHistory, path: &[u8], previous: &[u8]) {
+    script.steps(go_in_playground(path).chain([
         see(Find::exactly_named(Role::Link, b"New change")),
         Step::Keep {
             selector: b"main.temper-home".as_slice().into(),
@@ -217,25 +223,28 @@ fn home_replaces(path: &[u8], previous: &[u8]) -> impl Iterator<Item = Step> {
         address(HOME),
         Step::Back,
         address(previous),
-        Step::Forward,
-        address(HOME),
-    ])
+    ]));
+    script.after_history("Back from Home");
+    script.steps([Step::Forward, address(HOME)]);
+    script.after_history("Forward to Home");
 }
 
-fn filter_steps() -> impl Iterator<Item = Step> {
+fn filter_steps(script: &mut PlaygroundHistory) {
     const CLOSED: &[u8] = b"/chats?state=closed";
-    go_in_playground(b"/chats")
-        .chain([pressed(b"All"), press(Role::Button, b"Closed"), address(CLOSED)])
-        .chain(go_in_playground(CLOSED))
-        .chain([
-            pressed(b"Closed"),
-            address(CLOSED),
-            // The fresh load with internal settings added an entry of its own.
-            Step::Back,
-            Step::Back,
-            pressed(b"All"),
-            address(b"/chats"),
-        ])
+    script.steps(
+        go_in_playground(b"/chats")
+            .chain([pressed(b"All"), press(Role::Button, b"Closed"), address(CLOSED)])
+            .chain(go_in_playground(CLOSED))
+            .chain([
+                pressed(b"Closed"),
+                address(CLOSED),
+                // The fresh load with internal settings added an entry of its own.
+                Step::Back,
+                Step::Back,
+            ]),
+    );
+    script.after_history("Back twice from the reloaded Closed filter");
+    script.steps([pressed(b"All"), address(b"/chats")]);
 }
 
 fn call_line_steps() -> Vec<Step> {
@@ -285,7 +294,7 @@ fn model_picker_steps() -> Vec<Step> {
     ]
 }
 
-fn rename_steps() -> Vec<Step> {
+fn rename_steps() -> impl Iterator<Item = Step> {
     let summary = |name: &[u8]| Find::named(Role::Disclosure, name);
     let main_unfocused = || Step::Keep {
         selector: b"main:not(:focus)".as_slice().into(),
@@ -293,8 +302,7 @@ fn rename_steps() -> Vec<Step> {
         name: b"main-without-focus".as_slice().into(),
     };
     let rename = || Find::exactly_named(Role::TextField, b"Rename");
-    vec![
-        go(HOME),
+    go_in_playground(HOME).chain([
         see(summary(b"Demo")),
         Step::Person(PersonStep::Press { find: summary(b"Demo") }),
         press(Role::Button, b"Rename Demo"),
@@ -309,13 +317,16 @@ fn rename_steps() -> Vec<Step> {
         see(summary(b"New-name")),
         Step::Focused(summary(b"New-name")),
         main_unfocused(),
+        // The renamed address folds the switcher; reopen it for the Save path.
+        address(b"/New-name"),
+        Step::Person(PersonStep::Press { find: summary(b"New-name") }),
         press(Role::Button, b"Rename New-name"),
         Step::Person(PersonStep::Type { find: rename(), words: b"Saved-name".as_slice().into() }),
         press(Role::Button, b"Save"),
         see(summary(b"Saved-name")),
         Step::Focused(summary(b"Saved-name")),
         main_unfocused(),
-    ]
+    ])
 }
 
 fn signed_in_steps() -> Vec<Step> {

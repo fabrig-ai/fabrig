@@ -502,7 +502,7 @@ fn an_opening_detail_waits_for_real_committed_turns() {
     assert!(html.contains("temper-tasks-transcript-tail"));
     assert!(html.contains("temper-tasks-transcript-head"));
     assert!(!html.contains("role=\"log\""));
-    assert_eq!(world.report(Report::Start).motion, Motion::None);
+    assert_eq!(world.report(Report::Start).motion, Motion::MaintainTail, "opening does not repeat");
 
     world.document(watch, agent_document(APPEND));
     let read = world.reading(None);
@@ -532,6 +532,28 @@ fn a_fresh_entry_for_the_same_task_opens_the_transcript_tail() {
 }
 
 #[test]
+fn tasks_keeps_the_tail_when_the_now_line_arrives_before_a_commit() {
+    let mut world = World::at(DETAIL);
+    let watch = world.starting_watch.expect("selected document watch");
+    let mut idle = agent_document(TAIL);
+    idle.chip.phase = c::Phase::Idle;
+    idle.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
+    world.document(watch, idle);
+    world.activity(world.reading(None), &[TAIL], None);
+    assert_eq!(world.report(Report::Start).motion, Motion::OpenTail);
+    assert!(!world.page.html().contains("temper-tasks-age"));
+
+    world.document(watch, agent_document(TAIL));
+    let running = world.report(Report::Start);
+    assert!(world.page.html().contains("temper-tasks-age"), "the now line adds content before a commit");
+    assert_eq!(running.motion, Motion::MaintainTail, "a status paint must not leave the live tail behind");
+
+    world.document(watch, agent_document(APPEND));
+    world.activity(world.reading(None), &[APPEND, TAIL], None);
+    assert_eq!(world.report(Report::Start).motion, Motion::FollowTail);
+}
+
+#[test]
 fn a_task_observation_keeps_its_transcript_without_announcing_a_turn() {
     let mut world = World::at(DETAIL);
     let (watch, read) = world.awaiting_activity(TAIL);
@@ -546,7 +568,7 @@ fn a_task_observation_keeps_its_transcript_without_announcing_a_turn() {
         started: None,
     });
     world.document(watch, task);
-    assert_eq!(world.report(Report::Start).motion, Motion::None);
+    assert_eq!(world.report(Report::Start).motion, Motion::MaintainTail);
 }
 
 #[test]

@@ -314,6 +314,7 @@ fn next_read(out: &mut Queue<Request>, staged: bool) -> Option<Request> {
 struct HomeWatches {
     rail: Option<skein_lib::Token>,
     work: Option<skein_lib::Token>,
+    ended: Option<skein_lib::Token>,
     delegate: Option<skein_lib::Token>,
 }
 
@@ -383,7 +384,7 @@ fn read_home(
     if let Some(loading) = &mut loading {
         loading.frame_after(&root, LoadRead::Other);
     }
-    let mut watches = HomeWatches { rail: None, work: None, delegate: None };
+    let mut watches = HomeWatches { rail: None, work: None, ended: None, delegate: None };
     while let Some(request) = next_read(&mut out, loading.is_some()) {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let kind = if loading.is_some() { load_read(&down) } else { LoadRead::Other };
@@ -410,6 +411,12 @@ fn read_home(
                     record: family(wire::findings(&team::findings(team.as_ref().unwrap()))),
                     digest: [0; 32],
                 }
+            }
+            Down::Read { read, what: Readable::Jig(c::Read::Tasks { query, .. }) }
+                if query.work_roots && query.phase == Some(c::PhaseClass::Ended) =>
+            {
+                watches.ended = Some(read);
+                continue;
             }
             Down::Read { read, what: Readable::Jig(c::Read::Notes { scope, .. }) } if team.is_some() => Up::ReadDone {
                 read,
@@ -1077,6 +1084,148 @@ pub(super) fn work_roots_watch() -> (Domain, skein_lib::Token) {
     (root, watches.work.expect("work roots watch"))
 }
 
+const LANDED_WORK: u64 = 70;
+const FAILED_WORK: u64 = 71;
+const LANDED_TITLE: &[u8] = b"Index ended work";
+const FAILED_TITLE: &[u8] = b"Old build";
+const MORE_ENDED: Row = Row::ShowMoreEnded { project: PROJECT };
+const DAY: u64 = 24 * 60 * MINUTE;
+
+fn history_example(wall: Wall, failed_age: u64) -> [c::TaskLine; 2] {
+    let mut landed = piece(LANDED_WORK, b"change", LANDED_TITLE, wall.as_nanos().checked_sub(26 * MINUTE).unwrap());
+    landed.chip.phase = c::Phase::Done;
+    landed.chip.details.details.ending = Some(c::ChipEnding::Done(c::ResultValue::Change {
+        kind: 1,
+        part: c::Part { connector: wire::FORGE, kind: c::PartKind::Result, key: c::PartKey::Number(LANDED_WORK) },
+        words: landed.chip.title.clone(),
+    }));
+    let mut failed = piece(FAILED_WORK, b"change", FAILED_TITLE, wall.as_nanos().checked_sub(failed_age).unwrap());
+    failed.chip.phase = c::Phase::Failed;
+    failed.recipes = None;
+    failed.summary_only = true;
+    for row in [&mut landed, &mut failed] {
+        row.chip.details.phase = c::ChipPhase::Ended;
+        row.ended_at = Some(row.last_activity);
+        row.chip.details.details.ended_at = row.ended_at;
+    }
+    [landed, failed]
+}
+
+fn deliver_history(root: &mut Domain, read: skein_lib::Token, rows: &[c::TaskLine], more: bool) {
+    let after = if more { Some(c::Cursor::new(Box::from(b"older work".as_slice()), 32).unwrap()) } else { None };
+    f::client(
+        root,
+        jig_client::Event::Up {
+            up: Up::ReadDone {
+                read,
+                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(Box::new(c::TaskPage {
+                    ended_mark: 0,
+                    live: List::with_capacity(0),
+                    live_after: None,
+                    ended: c::EndedGroup::Rows { rows: List::from_boxed(rows.into()), cut: more, after },
+                })))),
+            },
+        },
+    );
+}
+
+fn work_history_home(work: &[c::TaskLine], ended: &[c::TaskLine], more: bool) -> Domain {
+    let (mut root, watches) = read_home(
+        Some(false),
+        &[],
+        work,
+        &List::with_capacity(0),
+        None,
+        Address::Home { project: PROJECT },
+        &BRIEF_POINTS,
+        me(false),
+        None,
+        None,
+    );
+    deliver_history(&mut root, watches.ended.expect("first ended-work read"), ended, more);
+    root
+}
+
+#[test]
+fn status_words_and_openers_follow_the_ended_work_rows() {
+    let wall = Wall::from_nanos(NOW.as_nanos() + DAY);
+    let live = piece(7, b"goal", b"Live work", BRIEF_AT);
+    let root = work_history_home(&[live], &history_example(wall, DAY), false);
+    let mut tui = on(Tab::Status);
+    let mut view = f::view();
+    frame_at(&mut view, &mut tui, &root, wall);
+    let lines = body(view.tree());
+    let [_, in_flight, live, ended, landed, failed] = lines.as_slice() else {
+        panic!("expected Status sections: {lines:?}")
+    };
+    assert_eq!(in_flight.as_ref(), WORK_HEADING);
+    assert!(live.starts_with(b"goal  Live work"));
+    assert_eq!(ended.as_ref(), b"Ended");
+    assert_eq!(squeezed(landed).as_ref(), "change Index ended work 26 min ✓ landed".as_bytes());
+    assert_eq!(squeezed(failed).trim_ascii(), "Old build 1 d ✕ failed".as_bytes());
+    assert_eq!(span_style(view.tree(), b"change"), look::WAY_3);
+    assert_eq!(span_style(view.tree(), "✓".as_bytes()), look::LIVE);
+    assert_eq!(span_style(view.tree(), "✕".as_bytes()), look::DOWN);
+    let full = Row::Goal { task: LANDED_WORK };
+    let summary = Row::EndedSummary { task: FAILED_WORK };
+    assert_eq!(view.rows().as_slice(), [Row::Goal { task: 7 }, full, summary], "no cursor, no paging row");
+    let address = b"http://127.0.0.1:8367/tasks/70";
+    pick(&mut tui, Some(full), true);
+    frame_at(&mut view, &mut tui, &root, wall);
+    for key in [crate::Arrow::Open, crate::Arrow::Web] {
+        assert_eq!(crate::arrow(&view, key), Some(crate::Event::Open { address: address.as_slice().into() }));
+    }
+    for in_list in [true, false] {
+        pick(&mut tui, Some(summary), in_list);
+        frame_at(&mut view, &mut tui, &root, wall);
+        assert!(crate::focus(&view).is_none());
+        assert!(crate::arrow(&view, crate::Arrow::Open).is_none());
+        assert!(crate::arrow(&view, crate::Arrow::Web).is_none());
+        assert!(crate::command_for_input(&root, &tui, view.words(), b"/open").is_none());
+    }
+}
+
+#[test]
+fn status_show_more_is_reachable_in_a_small_body_even_without_pieces() {
+    const SHORT: Size = Size { columns: 80, rows: 14 };
+    const RIGHT_HINT: &str = "Enter shows more · ? keys";
+    for empty in [true, false] {
+        let history = if empty {
+            List::with_capacity(0)
+        } else {
+            List::from_boxed(Box::new(history_example(NOW, 3 * 60 * MINUTE)))
+        };
+        let root = work_history_home(&[], history.as_slice(), true);
+        let mut tui = on(Tab::Status);
+        let mut frame = Frame::new(SHORT);
+        let view = laid(&root, &mut tui, &mut frame);
+        if empty {
+            assert_eq!(view.rows().as_slice(), [MORE_ENDED]);
+        } else {
+            assert!(heading(&body(view.tree()), b"Show more").is_none(), "it starts below the body window");
+        }
+        // Up from the box goes to the last row, including a cursor-only page.
+        let Some(crate::Event::Picked { row }) = crate::arrow(&view, crate::Arrow::Up) else {
+            panic!("enter the list")
+        };
+        assert_eq!(row, Some(MORE_ENDED));
+        pick(&mut tui, row, true);
+        let view = laid(&root, &mut tui, &mut frame);
+        let mut shown = false;
+        for row in 0..SHORT.rows {
+            shown |= super::header::row(&frame, row).trim_ascii_start().starts_with("❯ Show more".as_bytes());
+        }
+        assert!(shown, "the picked paging row fits in the small body");
+        assert_eq!(f::text(view.tree(), f::bottom_halves(view.tree()).1).as_ref(), RIGHT_HINT.as_bytes());
+        assert_eq!(
+            crate::arrow(&view, crate::Arrow::Open),
+            Some(crate::Event::Act { act: d::pages::Act::MoreEndedWork { project: PROJECT } })
+        );
+        assert!(crate::arrow(&view, crate::Arrow::Web).is_none());
+        assert!(crate::command_for_input(&root, &tui, view.words(), b"/open").is_none());
+    }
+}
+
 #[test]
 #[expect(clippy::disallowed_methods, reason = "row diagnostics count UTF-8 columns and check the painted frame")]
 fn rows_keep_their_time_at_the_end() {
@@ -1433,7 +1582,7 @@ fn close_is_offered_only_for_a_picked_chat_without_work() {
             ] {
                 tui.step(Told::Tab {
                     tab: match row {
-                        Some(Row::Goal { .. }) => Tab::Status,
+                        Some(Row::Goal { .. } | Row::EndedSummary { .. } | Row::ShowMoreEnded { .. }) => Tab::Status,
                         Some(Row::Need { .. }) => Tab::Needs,
                         Some(Row::Role { .. }) => Tab::Team,
                         Some(Row::Preference { .. }) => Tab::Config,
@@ -1635,7 +1784,7 @@ fn the_launchpad_opens_each_row_as_its_own_object() {
     ] {
         let tab = match row {
             Row::Chat { .. } => Tab::Chats,
-            Row::Goal { .. } => Tab::Status,
+            Row::Goal { .. } | Row::EndedSummary { .. } | Row::ShowMoreEnded { .. } => Tab::Status,
             Row::Need { .. } => Tab::Needs,
             Row::Role { .. } => Tab::Team,
             Row::Preference { .. } => Tab::Config,

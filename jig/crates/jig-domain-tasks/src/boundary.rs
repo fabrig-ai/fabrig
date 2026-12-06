@@ -625,6 +625,21 @@ impl TaskRecord {
             .unwrap_or(crate::SummaryEndings { done: self.ended_delegates.done, failed: self.ended_delegates.failed })
     }
 
+    /// Project the cold part of a live record, ready for the store.
+    #[must_use]
+    pub fn live_cold(&self) -> Stored {
+        Stored::LiveCold {
+            number: self.number,
+            spec: Box::new(self.spec.clone()),
+            contract: self.contract.clone(),
+            authority: self.authority.clone(),
+            instructions: match self.instructions() {
+                Some(words) => Some(Box::from(words)),
+                None => None,
+            },
+        }
+    }
+
     #[must_use]
     pub fn executor(&self) -> Executor {
         match &self.part {
@@ -1168,7 +1183,7 @@ pub enum Event {
     Charters {
         newest: u32,
         charters: Box<[crate::CharterModels]>,
-        efforts: Box<[crate::EffortLevels]>,
+        catalogue: Box<[crate::CatalogueModel]>,
     },
     /// One project's party operations, admitted in order and made whole.
     Compound {

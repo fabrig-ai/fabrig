@@ -44,7 +44,12 @@ fn start_request(deadline: w::WorkDeadline, from: Option<w::WorkFrom>) -> w::Req
             budget: Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: Some(250) })),
             deadline: Some(deadline),
             priority: Some(4),
-            llm: Some(w::WorkLlm { model: Some(b"model".as_slice().into()), effort: None, speed: None }),
+            llm: Some(w::WorkLlm {
+                model: Some(b"model".as_slice().into()),
+                effort: None,
+                speed: None,
+                account: Some(23),
+            }),
             ci: Some(false),
             up_to_date: Some(true),
             approvals: Some(List::from_boxed(Box::new([w::WorkApproval {
@@ -58,7 +63,7 @@ fn start_request(deadline: w::WorkDeadline, from: Option<w::WorkFrom>) -> w::Req
 }
 
 #[test]
-fn start_work_wire_preserves_source_and_other_inputs() {
+fn start_work_wire_preserves_source_account_and_other_inputs() {
     let at = skein_lib::Wall::from_nanos(1_793_797_200_000_000_000);
     let branch = b"topic".as_slice();
     for (deadline, expected, source) in [
@@ -118,7 +123,8 @@ fn start_work_wire_preserves_source_and_other_inputs() {
                 }])),
             }
         );
-        assert_eq!(start.llm.unwrap().model.as_deref(), Some(b"model".as_slice()));
+        let llm = start.llm.unwrap();
+        assert_eq!((llm.model.as_deref(), llm.account), (Some(b"model".as_slice()), Some(23)));
     }
 }
 
@@ -157,7 +163,12 @@ fn chat_start_wire_reaches_the_chat_application_with_its_values() {
             words: b"Read the docs".as_slice().into(),
             budget: Some(w::WorkBudget::Amount(w::WorkBudgetAmount { amount: 400 })),
             deadline: Some(w::WorkDeadline::None),
-            llm: Some(w::WorkLlm { model: None, effort: Some(b"high".as_slice().into()), speed: None }),
+            llm: Some(w::WorkLlm {
+                model: None,
+                effort: Some(b"high".as_slice().into()),
+                speed: None,
+                account: Some(27),
+            }),
             after: List::from_boxed(Box::new([9])),
         }),
     });
@@ -169,7 +180,8 @@ fn chat_start_wire_reaches_the_chat_application_with_its_values() {
     assert_eq!(chat.words.as_ref(), b"Read the docs");
     assert_eq!(chat.budget, Some(jig_domain_core::tasks::TemplateBudget::Amount(400)));
     assert_eq!(chat.deadline, Some(ways::WorkDeadline::None));
-    assert_eq!(chat.llm.unwrap().effort.as_deref(), Some(b"high".as_slice()));
+    let llm = chat.llm.unwrap();
+    assert_eq!((llm.effort.as_deref(), llm.account), (Some(b"high".as_slice()), Some(27)));
     assert_eq!(chat.after.as_ref(), &[9]);
 }
 

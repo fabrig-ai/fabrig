@@ -159,6 +159,7 @@ pub struct LiveGoal {
 pub struct RelatedTask {
     pub number: u64,
     pub title: Text,
+    pub name: Option<Box<[u8]>>,
     pub executor: ops::Executor,
     pub tracked: Option<u32>,
     /// Whether the task is in the Waiting phase.
@@ -198,7 +199,8 @@ pub struct QuestionNeed {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TaskFacts {
     pub task: u64,
-    /// A live work root's start snapshot title, only in row parts for its party.
+    /// A live work root's origin words, only for the accepting party. The source's
+    /// supplied name takes precedence over the start snapshot title.
     pub work_origin_title: Option<Box<[u8]>>,
     /// Absent if the owner left memory while its live line was waiting on history.
     pub root: Option<u64>,

@@ -474,29 +474,61 @@ fn saved_window(seed: u64) -> record::Transcript {
     transcript(&world)
 }
 
-fn model_change(seed: u64) -> Scripted {
+const SMALLER_WINDOW: u32 = 1_500;
+const ROOMY_WINDOW: u32 = 131_072;
+const NEW_LINE: u64 = 128_000;
+
+fn changed_model(history: record::Transcript, budget: u64, window: u32) -> record::Opening {
+    let mut start = opening(Some(history), budget);
+    start.prices = record::Prices { input: 13, cached: 3, cache_write: None, output: 17, unit: 10 };
+    start.spec.model = bytes(b"another-model");
+    start.spec.effort = Some(bytes(b"high"));
+    start.spec.window = window;
+    start.spec.line = if window == ROOMY_WINDOW { NEW_LINE } else { 1_200 };
+    start.spec.output = 256;
+    start
+}
+
+fn model_change(seed: u64, window: u32) -> Scripted {
     let mut world = Scripted::new(seed);
-    let mut start = opening(Some(saved_window(seed)), world.env.limits.spend);
+    let mut history = saved_window(seed);
+    history.turns[0].usage = usage();
+    let mut start = changed_model(history, world.env.limits.spend, window);
     start.window_llm = Some(record::Llm {
         model: bytes(b"model"),
         effort: Some(bytes(b"low")),
         speed: None,
         window: 65_536,
         output: 128,
-        prices: start.prices,
+        prices: smith_session_world::recorded::PRICES,
     });
-    start.prices = record::Prices { input: 13, cached: 3, cache_write: None, output: 17, unit: 10 };
-    start.spec.model = bytes(b"another-model");
-    start.spec.effort = Some(bytes(b"high"));
-    start.spec.window = 131_072;
-    start.spec.output = 256;
     world.open(start);
     world
 }
 
 #[test]
+fn a_fitting_window_is_kept_on_the_new_model() {
+    let mut world = model_change(4820, ROOMY_WINDOW);
+    let [prompt] = &world.prompts[..] else { panic!("one ordinary request") };
+    assert!(!is_summary(&world));
+    assert_eq!(prompt.model.as_ref(), b"another-model");
+    assert_eq!(prompt.effort.as_deref(), Some(b"high".as_slice()));
+    assert_eq!(prompt.max_tokens, 256);
+    assert_eq!(prompt.choice, llm::ToolChoice::Auto);
+    assert_eq!(prompt.messages[1].content, said(b"saved answer"));
+    assert_eq!(
+        prompt.purpose,
+        llm::Purpose::Ordinary { guard: Some(llm::Guard { line: NEW_LINE, last_prompt: 1_300, from: 1 }) }
+    );
+    let usage = llm::Usage { input_tokens: Some(10), output_tokens: Some(5), ..llm::Usage::ZERO };
+    world.complete(said(b"new answer"), llm::Stop::EndTurn, usage);
+    assert_eq!(world.spend, [22], "ordinary answers use the new model's rates");
+    world.close();
+}
+
+#[test]
 fn a_session_resumed_with_another_model_compacts_first_with_the_windows_model() {
-    let mut world = model_change(4821);
+    let mut world = model_change(4821, SMALLER_WINDOW);
     assert!(is_summary(&world));
     assert_eq!(world.prompts[0].model.as_ref(), b"model");
     assert_eq!(world.prompts[0].effort.as_deref(), Some(b"low".as_slice()));
@@ -531,16 +563,11 @@ fn a_later_activation_with_another_effort_keeps_its_window() {
 
 #[test]
 fn a_resume_after_a_model_change_compaction_does_not_compact_again() {
-    let mut first = model_change(4823);
+    let mut first = model_change(4823, SMALLER_WINDOW);
     first.complete(said(b"summary"), llm::Stop::EndTurn, llm::Usage::ZERO);
     first.close();
     let mut world = Scripted::new(4823);
-    let mut start = opening(Some(transcript(&first)), world.env.limits.spend);
-    start.spec.model = bytes(b"another-model");
-    start.spec.effort = Some(bytes(b"high"));
-    start.spec.window = 131_072;
-    start.spec.output = 256;
-    world.open(start);
+    world.open(changed_model(transcript(&first), world.env.limits.spend, SMALLER_WINDOW));
     assert!(!is_summary(&world));
     assert_eq!(world.prompts.len(), 1);
     assert_eq!(world.prompts[0].model.as_ref(), b"another-model");
@@ -549,13 +576,61 @@ fn a_resume_after_a_model_change_compaction_does_not_compact_again() {
 
 #[test]
 fn a_model_change_compaction_is_charged_at_the_windows_prices() {
-    let mut world = model_change(4824);
+    let mut world = model_change(4824, SMALLER_WINDOW);
     let usage = llm::Usage { input_tokens: Some(10), output_tokens: Some(5), ..llm::Usage::ZERO };
     world.complete(said(b"summary"), llm::Stop::EndTurn, usage);
     assert_eq!(world.spend, [13]);
     assert_eq!(world.turns[0].spent, 13);
     world.complete(said(b"new answer"), llm::Stop::EndTurn, usage);
     assert_eq!(world.spend, [13, 35]);
+    world.close();
+}
+
+#[test]
+fn context_too_long_on_the_new_model_compacts_the_kept_window_on_its_old_model() {
+    for (seed, evidence) in [(4825, llm::Evidence::Response { status: None }), (4826, llm::Evidence::Unsent)] {
+        let mut world = model_change(seed, ROOMY_WINDOW);
+        assert_eq!(world.prompts[0].model.as_ref(), b"another-model");
+        world.step(session::Event::Failed {
+            retry_ok: true,
+            owner: world.completing.expect("ordinary request rejected by provider or guard"),
+            failure: llm::Failure::ContextTooLong,
+            evidence,
+            detail: Box::new([]),
+        });
+        assert!(is_summary(&world));
+        let summary = &world.prompts[1];
+        assert_eq!(summary.model.as_ref(), b"model");
+        assert_eq!(summary.choice, llm::ToolChoice::None);
+        assert_eq!(summary.messages[1].content, said(b"saved answer"));
+        assert_eq!(summary.messages.len(), 3, "the waking message is held back");
+        world.complete(said(b"summary"), llm::Stop::EndTurn, llm::Usage::ZERO);
+        let answer = &world.prompts[2];
+        assert_eq!(answer.model.as_ref(), b"another-model");
+        assert_eq!(answer.choice, llm::ToolChoice::Auto);
+        assert_eq!(answer.messages[0].content.last(), said(b"wake").first());
+        world.close();
+    }
+}
+
+#[test]
+fn a_committed_turn_on_the_new_model_keeps_the_window_on_later_resume() {
+    let mut first = model_change(4827, ROOMY_WINDOW);
+    first.complete(said(b"new answer"), llm::Stop::EndTurn, llm::Usage::ZERO);
+    let turn = first.turns[0].clone();
+    assert_eq!(turn.kind, record::Kind::Ordinary);
+    assert_eq!(turn.model.as_ref(), b"another-model");
+    assert_eq!(turn.sequence, 2);
+    first.close();
+    let mut history = saved_window(4827);
+    history.turns = Box::new([history.turns[0].clone(), turn]);
+    let mut world = Scripted::new(4828);
+    world.open(changed_model(history, world.env.limits.spend, ROOMY_WINDOW));
+    let [answer] = &world.prompts[..] else { panic!("one ordinary request: {:?}", world.end) };
+    assert!(!is_summary(&world));
+    assert_eq!(answer.model.as_ref(), b"another-model");
+    assert_eq!(answer.messages[1].content, said(b"saved answer"));
+    assert_eq!(answer.messages[3].content, said(b"new answer"));
     world.close();
 }
 

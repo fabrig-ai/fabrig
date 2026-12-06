@@ -559,14 +559,31 @@ impl Fixture {
         self.up(Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(value)) });
     }
     fn live(&mut self, watch: Token, rows: &[c::TaskLine]) {
+        self.live_at(watch, rows, 0);
+    }
+    fn live_at(&mut self, watch: Token, rows: &[c::TaskLine], ended_mark: u64) {
         self.up(Up::Watched {
             watch,
             event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
                 live_tail: None,
-                ended_mark: 0,
+                ended_mark,
                 rows: list(rows),
                 more: false,
             }))),
+        });
+    }
+    fn offer_ways(&mut self, project: u32) {
+        self.up(Up::FamilyDelivered {
+            watch: self.ways.expect("ways watch"),
+            record: jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::ways_panel(&temper_fixtures::client_documents::offered_ways(
+                    project,
+                    &[b"goal", b"gather"],
+                )),
+            },
+            digest: [0; 32],
         });
     }
     fn lists(&mut self) {
@@ -1241,18 +1258,7 @@ fn expansion_at(address: Address) -> Fixture {
     let mut f = Fixture::at(true, address);
     f.panel();
     f.up(Up::WatchEnded { watch: f.needs, end: c::WatchEnd::NotAllowed });
-    f.up(Up::FamilyDelivered {
-        watch: f.ways.unwrap(),
-        record: jig_client::Family {
-            family: wire::FORGE,
-            version: wire::CLIENT_VERSION,
-            bytes: wire::ways_panel(&temper_fixtures::client_documents::offered_ways(
-                f::PROJECT,
-                &[b"goal", b"gather"],
-            )),
-        },
-        digest: [0; 32],
-    });
+    f.offer_ways(f::PROJECT);
     let mut milestone = piece(OPEN_MILESTONE, None);
     milestone.delegates_total = 9;
     milestone.chip.details.details.live_delegates = 5;
@@ -1385,12 +1391,7 @@ fn cancelled(parent: u64) -> c::TaskLine {
 }
 
 fn delegate_page(ended_mark: u64, rows: &[c::TaskLine]) -> c::ReadValue {
-    c::ReadValue::Tasks(Box::new(c::TaskPage {
-        ended_mark,
-        live: List::uncapped(),
-        live_after: None,
-        ended: c::EndedGroup::Rows { rows: list(rows), after: None, cut: false },
-    }))
+    history_page(ended_mark, rows, None)
 }
 
 fn shown_tasks(fixture: &Fixture, task: u64) -> List<(u64, work::DirectTaskState, Option<Wall>)> {
@@ -1611,4 +1612,283 @@ fn folded_work_uses_whole_direct_progress_without_reads() {
     f.live(f.roots.unwrap(), &[no_children]);
     assert_eq!(progress(&f, OPEN_GOAL), None);
     assert_eq!(wire_requests(&f.out).as_slice(), &[]);
+}
+
+const HISTORY_NEWEST: u64 = 231;
+const HISTORY_OLDER: u64 = 230;
+const HISTORY_OLDEST: u64 = 235;
+const HISTORY_MARK: u64 = 10;
+const HISTORY_REFRESH: u64 = 11;
+const HISTORY_NEWER_MARK: u64 = 12;
+const HISTORY_WAY: &[u8] = b"gather";
+
+fn history_address() -> Address {
+    Address::WorkOverview { project: f::PROJECT }
+}
+
+fn history_query(project: u32) -> c::TaskQuery {
+    c::TaskQuery {
+        project: Some(project),
+        requester: None,
+        root: None,
+        parent: None,
+        label: None,
+        phase: Some(c::PhaseClass::Ended),
+        executor: None,
+        tracked: None,
+        work_roots: true,
+        order: c::QueryOrder::Ended,
+        parts: List::uncapped(),
+    }
+}
+
+pub(super) type HistoryRead = (Token, c::TaskQuery, Option<c::Cursor>);
+
+pub(super) fn history_reads(out: &Queue<Request>) -> List<HistoryRead> {
+    let mut reads = List::uncapped();
+    for down in wire_requests(out).into_boxed() {
+        if let Down::Read { read, what: Readable::Jig(c::Read::Tasks { query, live, ended }) } = down
+            && query.work_roots
+            && query.phase == Some(c::PhaseClass::Ended)
+        {
+            assert!(live.is_none());
+            reads.push((read, query, ended)).unwrap();
+        }
+    }
+    reads
+}
+
+pub(super) fn next_history(out: &Queue<Request>, project: u32, after: Option<c::Cursor>) -> Token {
+    let reads = history_reads(out);
+    let [(token, query, cursor)] = reads.as_slice() else { panic!("one history read: {reads:?}") };
+    assert_eq!((query, cursor), (&history_query(project), &after));
+    *token
+}
+
+fn cursor() -> c::Cursor {
+    c::Cursor::new(Box::from(b"opaque cursor".as_slice()), jig_client_protocol_wire::CEILINGS.cursor_value).unwrap()
+}
+
+pub(super) fn history_page(mark: u64, rows: &[c::TaskLine], after: Option<c::Cursor>) -> c::ReadValue {
+    c::ReadValue::Tasks(Box::new(c::TaskPage {
+        ended_mark: mark,
+        live: List::uncapped(),
+        live_after: None,
+        ended: c::EndedGroup::Rows { rows: list(rows), cut: after.is_some(), after },
+    }))
+}
+
+fn ended_piece(task: u64) -> c::TaskLine {
+    let mut row = piece(task, None);
+    temper_fixtures::client_documents::way_root(&mut row, HISTORY_WAY);
+    row.chip.phase = c::Phase::Done;
+    row.chip.details.phase = c::ChipPhase::Ended;
+    row.chip.details.details.ending = Some(c::ChipEnding::Done(c::ResultValue::Words(row.chip.title.clone())));
+    row.ended_at = Some(FINISHED);
+    row.chip.details.details.ended_at = row.ended_at;
+    row
+}
+
+fn history_open() -> (Fixture, Token) {
+    let mut fixture = Fixture::at(false, history_address());
+    let read = next_history(&fixture.out, f::PROJECT, None);
+    fixture.offer_ways(f::PROJECT);
+    fixture.out.clear();
+    (fixture, read)
+}
+
+fn history_tasks(fixture: &Fixture, project: u32) -> Box<[u64]> {
+    let history = work::history(&fixture.root, project).expect("settled history");
+    let mut tasks = List::with_capacity(history.pieces.len());
+    for row in &history.pieces {
+        tasks.push(row.task).unwrap();
+    }
+    tasks.into_boxed()
+}
+
+fn ask_more(fixture: &mut Fixture, project: u32) -> Queue<Request> {
+    super::welcome::event(
+        &mut fixture.root,
+        Event::Act { action: crate::Action::Pages(crate::pages::Act::MoreEndedWork { project }) },
+    )
+}
+
+#[test]
+fn only_work_opens_the_bare_ended_work_roots_query() {
+    for (address, reads) in [(Address::Home { project: f::PROJECT }, 0), (history_address(), 1)] {
+        let fixture = Fixture::at(false, address);
+        assert_eq!(history_reads(&fixture.out).len(), reads);
+        assert!(fixture.ways.is_some());
+        let mut roots = None;
+        let mut needs = None;
+        let mut changes = None;
+        for down in &wire_requests(&fixture.out) {
+            if let Down::Open { watch, subject, .. } = down {
+                if let Watchable::Jig(c::Subject::Tasks { query, .. }) = subject
+                    && query.work_roots
+                {
+                    roots = Some((query.project, query.parts.clone()));
+                }
+                if *watch == fixture.needs {
+                    needs = Some(*watch);
+                }
+                if *watch == fixture.changes {
+                    changes = Some(subject.clone());
+                }
+            }
+        }
+        assert_eq!(roots, Some((Some(f::PROJECT), list(&[temper_client_domain_forge::parts::asks(wire::WORK_PART)]))));
+        assert_eq!(needs, Some(fixture.needs));
+        assert_eq!(changes, crate::forge::changes::watch(f::PROJECT, &work_limits().forge));
+        if reads > 0 {
+            next_history(&fixture.out, f::PROJECT, None);
+        }
+    }
+}
+
+#[test]
+fn work_history_replaces_a_prefix_only_for_a_growing_mark() {
+    for delivery_first in [false, true] {
+        let (mut f, read) = history_open();
+        let watch = f.roots.unwrap();
+        let first = history_page(HISTORY_MARK, &[ended_piece(HISTORY_OLDER)], Some(cursor()));
+        if delivery_first {
+            f.live_at(watch, &[], HISTORY_MARK);
+            f.answer(read, first);
+        } else {
+            f.answer(read, first);
+            f.live_at(watch, &[], HISTORY_MARK);
+        }
+        let older = next_history(&ask_more(&mut f, f::PROJECT), f::PROJECT, Some(cursor()));
+        f.answer(older, history_page(HISTORY_MARK, &[ended_piece(HISTORY_OLDEST)], None));
+        f.live_at(watch, &[piece(OPEN_GOAL, None)], HISTORY_MARK);
+        assert!(history_reads(&f.out).is_empty(), "answers in either order and live-only updates do not reread");
+        f.live_at(watch, &[], HISTORY_REFRESH);
+        let newer = next_history(&f.out, f::PROJECT, None);
+        assert_eq!(
+            history_tasks(&f, f::PROJECT).as_ref(),
+            &[HISTORY_OLDER, HISTORY_OLDEST],
+            "keep the whole prefix in index order"
+        );
+        f.out.clear();
+        f.live_at(watch, &[], HISTORY_NEWER_MARK);
+        assert!(history_reads(&f.out).is_empty(), "the first-page refresh is still in flight");
+        f.answer(newer, history_page(HISTORY_REFRESH, &[ended_piece(HISTORY_OLDER)], None));
+        let current = next_history(&f.out, f::PROJECT, None);
+        assert_eq!(history_tasks(&f, f::PROJECT).as_ref(), &[HISTORY_OLDER, HISTORY_OLDEST]);
+        f.out.clear();
+        f.answer(current, history_page(HISTORY_NEWER_MARK, &[ended_piece(HISTORY_NEWEST)], None));
+        assert_eq!(history_tasks(&f, f::PROJECT).as_ref(), &[HISTORY_NEWEST]);
+        assert!(history_reads(&f.out).is_empty());
+    }
+}
+
+#[test]
+fn changed_work_mark_fences_an_outstanding_continuation() {
+    let (mut f, read) = history_open();
+    let watch = f.roots.unwrap();
+    f.live_at(watch, &[], HISTORY_MARK);
+    f.answer(read, history_page(HISTORY_MARK, &[ended_piece(HISTORY_OLDER)], Some(cursor())));
+    let older = next_history(&ask_more(&mut f, f::PROJECT), f::PROJECT, Some(cursor()));
+    f.live_at(watch, &[], HISTORY_REFRESH);
+    assert!(history_reads(&ask_more(&mut f, f::PROJECT)).is_empty(), "only one read in flight");
+    f.answer(older, history_page(HISTORY_MARK, &[ended_piece(HISTORY_OLDEST)], None));
+    let first = next_history(&f.out, f::PROJECT, None);
+    assert_eq!(history_tasks(&f, f::PROJECT).as_ref(), &[HISTORY_OLDER], "do not append the stale page");
+    f.answer(first, history_page(HISTORY_REFRESH, &[ended_piece(HISTORY_NEWEST)], None));
+    assert_eq!(history_tasks(&f, f::PROJECT).as_ref(), &[HISTORY_NEWEST]);
+}
+
+#[test]
+fn an_empty_cut_history_keeps_its_cursor_until_refused() {
+    let (mut f, read) = history_open();
+    f.live_at(f.roots.unwrap(), &[], HISTORY_MARK);
+    f.answer(read, history_page(HISTORY_MARK, &[], Some(cursor())));
+    let other = ask_more(&mut f, OTHER_PROJECT);
+    assert!(history_reads(&other).is_empty());
+    let older = next_history(&ask_more(&mut f, f::PROJECT), f::PROJECT, Some(cursor()));
+    f.up(Up::ReadDone { read: older, result: Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown)) });
+    let restart = next_history(&f.out, f::PROJECT, None);
+    f.answer(restart, history_page(HISTORY_MARK, &[ended_piece(HISTORY_NEWEST)], None));
+    let history = work::history(&f.root, f::PROJECT).unwrap();
+    assert_eq!(history_tasks(&f, f::PROJECT).as_ref(), &[HISTORY_NEWEST]);
+    assert!(!history.more && !history.reading);
+}
+
+#[test]
+fn a_live_work_copy_hides_but_does_not_evict_a_summary() {
+    let (mut f, read) = history_open();
+    let watch = f.roots.unwrap();
+    let live = piece(HISTORY_OLDER, None);
+    f.live_at(watch, &[live], HISTORY_MARK);
+    let mut summary = ended_piece(HISTORY_OLDER);
+    summary.summary_only = true;
+    f.answer(read, history_page(HISTORY_MARK, &[summary], None));
+    assert!(history_tasks(&f, f::PROJECT).is_empty());
+    f.live_at(watch, &[], HISTORY_MARK);
+    let history = work::history(&f.root, f::PROJECT).unwrap();
+    let [row] = history.pieces.as_slice() else { panic!("retained work summary") };
+    assert_eq!(
+        (row.task, row.way.as_deref(), row.place, row.ended_at, row.outcome, row.linkable),
+        (HISTORY_OLDER, Some(HISTORY_WAY), 2, FINISHED, work::Outcome::Done, false)
+    );
+    assert!(history_reads(&f.out).is_empty());
+}
+
+#[test]
+fn leaving_work_or_changing_reader_fences_the_old_reply() {
+    enum Boundary {
+        Leave,
+        Project,
+        Reader,
+    }
+    for (boundary, project) in
+        [(Boundary::Leave, f::PROJECT), (Boundary::Project, OTHER_PROJECT), (Boundary::Reader, f::PROJECT)]
+    {
+        let (mut f, old) = history_open();
+        let mut me = f.root.pages().me(f.root.client()).unwrap().clone();
+        let address = Address::WorkOverview { project };
+        let out = match boundary {
+            Boundary::Leave => {
+                super::welcome::event(&mut f.root, Event::Went { place: Place::Address(Address::Home { project }) });
+                super::welcome::event(&mut f.root, Event::Went { place: Place::Address(address) })
+            }
+            Boundary::Project => {
+                let first = me.projects.get(0).unwrap().clone();
+                let other = c::MeProject { project, ..first.clone() };
+                me.projects = list(&[first, other]);
+                super::welcome::deliver(&mut f.root, f.me, c::Delivery::Me(Box::new(me)));
+                super::welcome::event(&mut f.root, Event::Went { place: Place::Address(address) })
+            }
+            Boundary::Reader => {
+                me.party.number += 1;
+                super::welcome::deliver(&mut f.root, f.me, c::Delivery::Me(Box::new(me)))
+            }
+        };
+        let read = next_history(&out, project, None);
+        let ways = crate::pages::project_ways::watch(project, &work_limits().forge).unwrap();
+        // The same project's live watch and offer can stand between Home and Work.
+        for down in &wire_requests(&out) {
+            if let Down::Open { watch, subject, .. } = down {
+                if let Watchable::Jig(c::Subject::Tasks { query, .. }) = subject
+                    && query.work_roots
+                {
+                    f.roots = Some(*watch);
+                }
+                if *subject == ways {
+                    f.ways = Some(*watch);
+                }
+            }
+        }
+        f.offer_ways(project);
+        f.live_at(f.roots.unwrap(), &[], HISTORY_MARK);
+        let mut foreign = ended_piece(HISTORY_OLDER);
+        foreign.project = project; // Even a row that passed projection's project check belongs to the old read.
+        f.answer(old, history_page(HISTORY_MARK, &[foreign], None));
+        assert!(work::history(&f.root, project).is_none());
+        let mut fresh = ended_piece(HISTORY_NEWEST);
+        fresh.project = project;
+        f.answer(read, history_page(HISTORY_MARK, &[fresh], None));
+        assert_eq!(history_tasks(&f, project).as_ref(), &[HISTORY_NEWEST]);
+    }
 }

@@ -20,6 +20,8 @@ mod own;
 mod editing;
 #[path = "tests/events.rs"]
 mod events;
+#[path = "tests/files.rs"]
+mod files;
 #[path = "tests/follow.rs"]
 mod follow;
 #[path = "tests/goal.rs"]
@@ -65,7 +67,7 @@ fn settings() -> Settings {
     let mut limits = limits::tui();
     // The largest frames in these fixtures are the 120 by 40 launchpad open checks.
     limits.most = Size { columns: 120, rows: 40 };
-    Settings { limits }
+    Settings { limits, download_directory: false }
 }
 
 fn host() -> Host {
@@ -154,6 +156,8 @@ fn empty(duties: &Duties) {
     assert!(duties.keep.is_none());
     assert!(duties.note.is_none());
     assert!(!duties.local);
+    assert!(duties.read.is_none());
+    assert!(duties.save.is_none());
     assert!(duties.address.is_none());
     assert!(duties.visited.is_none());
     assert!(duties.open.is_none());
@@ -281,6 +285,7 @@ fn box_stages_in_a_live_or_replayed_turn_use_its_wall() {
     use crate::journey::{Facts, Recorder, Replay};
     use temper_client_tui::BoxStage;
     let facts = Facts {
+        download_directory: false,
         seed: 7,
         now: Time::ZERO,
         wall: Wall::EPOCH,
@@ -337,6 +342,7 @@ fn box_stages_in_a_live_or_replayed_turn_use_its_wall() {
 fn control_t_records_the_frame_before_calls_are_shown() {
     use crate::journey::{Facts, Line, Recorder, lines, prove};
     let facts = Facts {
+        download_directory: false,
         seed: 7,
         now: Time::ZERO,
         wall: Wall::EPOCH,
@@ -536,7 +542,7 @@ fn the_tui_layout_uses_the_frames_width_limit() {
 fn the_shipped_limits_are_valid() {
     let limits = limits::tui();
     assert!(limits::valid(&limits));
-    let _ = Host::new(&Settings { limits: limits.clone() }, 7, Time::ZERO, Wall::EPOCH);
+    let _ = Host::new(&Settings { limits: limits.clone(), download_directory: false }, 7, Time::ZERO, Wall::EPOCH);
     let mut too_small = limits;
     too_small.view.nodes = 0;
     assert!(!limits::valid(&too_small));
@@ -1619,7 +1625,8 @@ fn signed_host_pending(
     )
     .unwrap();
     let words = temper_client_tui::words::Words::english(shared, &native.client).unwrap();
-    let mut host = Host::with_checked_words(&Settings { limits }, words, 7, Time::ZERO, Wall::EPOCH);
+    let mut host =
+        Host::with_checked_words(&Settings { limits, download_directory: false }, words, 7, Time::ZERO, Wall::EPOCH);
     start_at(
         &mut host,
         Some(Secret::new(Box::new([7; 40]))),
@@ -1816,6 +1823,61 @@ fn work_watch(duties: &Duties, project: u32) -> Option<u64> {
     project_task_watches(duties, project).find_map(|(query, watch)| query.work_roots.then_some(watch))
 }
 
+fn ended_work_read(message: &Message) -> Option<w::ReadTasks> {
+    let Message::Read(bytes) = message else { return None };
+    let owned = w::Owned::decode(&w::CEILINGS, &mut Reader::new(bytes)).unwrap();
+    if owned.owner != w::Owner::Jig {
+        return None;
+    }
+    let w::Read::Tasks(read) = w::Read::decode(&w::CEILINGS, &mut Reader::new(&owned.record)).unwrap() else {
+        return None;
+    };
+    (read.query.work_roots && read.query.phase == Some(w::PhaseClass::Ended)).then_some(read)
+}
+
+fn ended_work_reads(duties: &Duties) -> Vec<(ReplySlot, w::ReadTasks)> {
+    let mut reads = Vec::new();
+    for request in &duties.asked {
+        let Request::Exchange { exchange, message, .. } = request else { continue };
+        if let Message::Batch(bytes) = message {
+            for (member, message) in batch_members(bytes) {
+                if let Some(read) = ended_work_read(&message) {
+                    reads.push((ReplySlot { exchange: *exchange, member: Some(member) }, read));
+                }
+            }
+        } else if let Some(read) = ended_work_read(message) {
+            reads.push((ReplySlot { exchange: *exchange, member: None }, read));
+        }
+    }
+    reads
+}
+
+fn one_ended_work_read(duties: &Duties, project: u32, after: Option<&w::Cursor>) -> ReplySlot {
+    let reads = ended_work_reads(duties);
+    let [(slot, read)] = reads.as_slice() else { panic!("expected one ended-work read, got {}", reads.len()) };
+    assert_eq!(read.query.project, Some(project));
+    assert_eq!(read.query.order, w::QueryOrder::Ended);
+    assert_eq!(read.ended.as_ref(), after);
+    assert!(read.live.is_none() && read.query.requester.is_none() && read.query.parts.is_empty());
+    *slot
+}
+
+fn ended_work_page(host: &mut Host, slot: ReplySlot, rows: Box<[u8]>, after: Option<w::Cursor>) {
+    read_reply(
+        host,
+        slot,
+        &w::ReadValue::Tasks(w::TaskPage {
+            live: Box::default(),
+            live_after: None,
+            ended: w::EndedGroup::Rows(w::EndedRows { rows, cut: after.is_some(), after }),
+            ended_mark: 0,
+        }),
+    );
+    if slot.member.is_some() {
+        host.report(Report::Heard(jig_client::Event::Done { exchange: slot.exchange }));
+    }
+}
+
 fn assert_no_goals_watch(duties: &Duties, project: u32) {
     assert!(
         !project_task_watches(duties, project).any(|(query, _)| {
@@ -1890,6 +1952,7 @@ fn launchpad_status_tab_opens_on_its_first_frame_and_keeps_its_reads() {
     assert_eq!(host.status_tab_events.as_slice(), [false; 0]);
     assert_eq!(back::maybe_family_watch(&initial, &status), None);
     assert_eq!(work_watch(&initial, PROJECT), None);
+    assert!(ended_work_reads(&initial).is_empty());
     assert_no_goals_watch(&initial, PROJECT);
     assert!(host.root.pages().launchpad_status_tab().is_none());
 
@@ -1902,6 +1965,7 @@ fn launchpad_status_tab_opens_on_its_first_frame_and_keeps_its_reads() {
     assert!(reading.contains("Reading Project's brief…"), "{reading}");
     let opened = admit(&mut host, opened);
     let roots = work_watch(&opened, PROJECT).expect("the Status tab's work roots");
+    one_ended_work_read(&opened, PROJECT, None);
     assert_no_goals_watch(&opened, PROJECT);
     deliver_brief(&mut host, &opened);
     let answered = text(&mut host);
@@ -1932,6 +1996,7 @@ fn launchpad_status_tab_opens_on_its_first_frame_and_keeps_its_reads() {
     for duties in [&hidden, &shown, &chat, &returned] {
         assert_eq!(back::maybe_family_watch(duties, &status), None);
         assert_eq!(work_watch(duties, PROJECT), None);
+        assert!(ended_work_reads(duties).is_empty());
         assert_no_goals_watch(duties, PROJECT);
     }
     let text = text(&mut host);
@@ -1974,8 +2039,60 @@ fn launchpad_status_tab_hides_for_a_talk_a_place_and_another_project() {
             let opened = admit(&mut host, opened);
             assert!(back::maybe_family_watch(&opened, &status).is_some());
             assert!(work_watch(&opened, 5).is_some());
+            one_ended_work_read(&opened, 5, None);
             assert_no_goals_watch(&opened, 5);
         }
+    }
+}
+
+#[test]
+fn launchpad_status_show_more_reads_once_and_keeps_the_composer() {
+    const PROJECT: u32 = 3;
+    const OLDER_WORK: u64 = 120;
+    const DRAFT: &[u8] = b"A composer draft";
+    for key in [Key::Enter, Key::Right] {
+        let (mut host, _, _, _) = back::answered_home();
+        host.report(Report::Key(Key::BackTab));
+        let opened = host.report(Report::Key(Key::BackTab));
+        let first = one_ended_work_read(&opened, PROJECT, None);
+        let opened = admit_watches(&mut host, opened);
+        deliver_brief(&mut host, &opened);
+        deliver_work_documents(&mut host, &opened, PROJECT);
+        let arrived =
+            delivery(&mut host, work_watch(&opened, PROJECT).unwrap(), &w::DeliveryValue::Tasks(back::empty_tasks()));
+        admit(&mut host, arrived);
+        let cursor = w::Cursor { value: b"older work".as_slice().into() };
+        ended_work_page(&mut host, first, Box::default(), Some(cursor.clone()));
+
+        let more = Row::ShowMoreEnded { project: PROJECT };
+        assert_eq!(host.view.first_row(), Some(more), "an empty cut page still has a row");
+        typed(&mut host, DRAFT);
+        let in_box = host.report(Report::Key(Key::Right));
+        assert!(ended_work_reads(&in_box).is_empty());
+        assert!(!host.view.list_focused());
+        host.report(Report::Key(Key::Up));
+        assert_eq!(host.view.picked(), Some((more, true)));
+        let page = host.report(Report::Key(key.clone()));
+        let next = one_ended_work_read(&page, PROJECT, Some(&cursor));
+        let repeated = host.report(Report::Key(key.clone()));
+        assert!(ended_work_reads(&repeated).is_empty(), "the read is already pending");
+        assert!(page.open.is_none() && repeated.open.is_none());
+        assert_eq!(host.view.picked(), Some((more, true)));
+        assert_eq!(host.words(), DRAFT);
+
+        let mut row = records::task_line_record_with_chip(chat_chip(OLDER_WORK, b"An older piece"));
+        row.project = PROJECT;
+        row.work = OLDER_WORK;
+        row.flags.conversation = false;
+        row.ended_at = Some(1);
+        let rows = pieces(&[row.encode(&w::CEILINGS).unwrap()]);
+        let after = w::Cursor { value: b"oldest work".as_slice().into() };
+        ended_work_page(&mut host, next, rows, Some(after));
+        assert_eq!(host.view.tab(), Some(Tab::Status));
+        assert_eq!(host.view.picked(), Some((more, true)));
+        host.report(Report::Key(Key::Up));
+        assert_eq!(host.view.picked(), Some((Row::Goal { task: OLDER_WORK }, true)));
+        assert_eq!(host.words(), DRAFT);
     }
 }
 

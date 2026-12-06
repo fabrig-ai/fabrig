@@ -353,7 +353,12 @@ pub(super) fn request(call: &Call, start: Start, project: u32) -> Result<w::Requ
         None
     };
     let llm = if let Some(model) = text(call, b"model") {
-        Some(w::WorkLlm { model: Some(Box::from(model)), effort: owned(call, b"effort"), speed: owned(call, b"speed") })
+        Some(w::WorkLlm {
+            model: Some(Box::from(model)),
+            effort: owned(call, b"effort"),
+            speed: owned(call, b"speed"),
+            account: None,
+        })
     } else {
         None
     };

@@ -18,6 +18,7 @@ pub enum Line {
     Version(Box<[u8]>),
     Address(Box<[u8]>),
     Local,
+    DownloadDirectory,
     Front,
     SetUp,
     BoxLog(Box<[u8]>),
@@ -43,6 +44,8 @@ pub enum Line {
     Kept { written: bool },
     Opened { opened: bool },
     Found(Option<Box<[u8]>>),
+    FileRead { name: Box<[u8]>, contents: FileRead },
+    FileWritten { task: u64, number: u64, written: Result<Box<[u8]>, Box<[u8]>> },
     Handshake(Option<Handshake>),
     Listening(Option<u16>),
     Returned(Returned),
@@ -67,11 +70,20 @@ pub enum Line {
     Signed(Box<[u8]>),
     Visited(u32),
     Read,
+    ReadFile(Box<[u8]>),
+    WriteFile { task: u64, number: u64, name: Box<[u8]>, bytes: Box<[u8]> },
     Browse(Box<[u8]>),
     Quit,
     Deadline(Option<Time>),
     Mark(Option<Box<[u8]>>),
     End(Option<Box<[u8]>>),
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub enum FileRead {
+    Whole(Box<[u8]>),
+    Past(u64),
+    Unread,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -232,6 +244,7 @@ impl Line {
             | Self::SetUp
             | Self::Unlend
             | Self::Local
+            | Self::DownloadDirectory
             | Self::Box
             | Self::Read
             | Self::Start
@@ -282,6 +295,41 @@ impl Line {
             Self::Noted(note) | Self::Note(note) => w.note(*note),
             Self::Project(project) | Self::Visited(project) => w.number(u64::from(*project)),
             Self::Found(bytes) | Self::Stream(bytes) | Self::Keep(bytes) => w.optional(bytes.as_deref()),
+            Self::ReadFile(path) => w.bytes(path),
+            Self::FileRead { name, contents } => {
+                w.bytes(name);
+                match contents {
+                    FileRead::Whole(bytes) => {
+                        w.word(b"whole");
+                        w.bytes(bytes);
+                    }
+                    FileRead::Past(size) => {
+                        w.word(b"past");
+                        w.number(*size);
+                    }
+                    FileRead::Unread => w.word(b"unread"),
+                }
+            }
+            Self::WriteFile { task, number, name, bytes } => {
+                w.number(*task);
+                w.number(*number);
+                w.bytes(name);
+                w.bytes(bytes);
+            }
+            Self::FileWritten { task, number, written } => {
+                w.number(*task);
+                w.number(*number);
+                match written {
+                    Ok(path) => {
+                        w.word(b"done");
+                        w.bytes(path);
+                    }
+                    Err(why) => {
+                        w.word(b"failed");
+                        w.bytes(why);
+                    }
+                }
+            }
             Self::Deadline(deadline) => {
                 if let Some(time) = deadline {
                     w.number(time.as_nanos());
@@ -310,6 +358,7 @@ impl Line {
             Self::Screen { .. } => "screen",
             Self::Address(_) => "address",
             Self::Local => "local",
+            Self::DownloadDirectory => "download-directory",
             Self::Front => "front",
             Self::SetUp => "set-up",
             Self::BoxLog(_) => "box-log",
@@ -325,6 +374,7 @@ impl Line {
             Self::Noted(_) => "noted",
             Self::Project(_) => "project",
             Self::Found(_) => "found",
+            Self::FileRead { .. } => "file-read",
             Self::Handshake(_) => "handshake",
             Self::Listening(_) => "listening",
             Self::Returned(_) => "returned",
@@ -333,6 +383,9 @@ impl Line {
             Self::Answer(_) => "answer",
             Self::Note(_) => "note",
             Self::Read => "read",
+            Self::ReadFile(_) => "read-file",
+            Self::WriteFile { .. } => "write-file",
+            Self::FileWritten { .. } => "file-written",
             Self::Stored { .. } => "stored",
             Self::Credential(_) => "credential",
             Self::Turn { .. } => "turn",
@@ -718,6 +771,7 @@ fn read(line: &[u8]) -> Result<Line, &'static str> {
             blue: u8::try_from(r.number()?).map_err(|_| "number overflow")?,
         }),
         b"local" => Line::Local,
+        b"download-directory" => Line::DownloadDirectory,
         b"front" => Line::Front,
         b"set-up" => Line::SetUp,
         b"box-log" => Line::BoxLog(r.bytes()?),
@@ -733,6 +787,16 @@ fn read(line: &[u8]) -> Result<Line, &'static str> {
         b"noted" => Line::Noted(r.note()?),
         b"project" => Line::Project(r.count()?),
         b"found" => Line::Found(r.optional()?),
+        b"file-read" => {
+            let name = r.bytes()?;
+            let contents = match r.word()? {
+                b"whole" => FileRead::Whole(r.bytes()?),
+                b"past" => FileRead::Past(r.number()?),
+                b"unread" => FileRead::Unread,
+                _ => return Err("unknown file read result"),
+            };
+            Line::FileRead { name, contents }
+        }
         b"handshake" => Line::Handshake(match r.word()? {
             b"untrusted" => Some(Handshake::Untrusted),
             b"expired" => Some(Handshake::Expired),
@@ -766,6 +830,20 @@ fn read(line: &[u8]) -> Result<Line, &'static str> {
         }),
         b"note" => Line::Note(r.note()?),
         b"read" => Line::Read,
+        b"read-file" => Line::ReadFile(r.bytes()?),
+        b"write-file" => {
+            Line::WriteFile { task: r.number()?, number: r.number()?, name: r.bytes()?, bytes: r.bytes()? }
+        }
+        b"file-written" => {
+            let task = r.number()?;
+            let number = r.number()?;
+            let written = match r.word()? {
+                b"done" => Ok(r.bytes()?),
+                b"failed" => Err(r.bytes()?),
+                _ => return Err("unknown file write result"),
+            };
+            Line::FileWritten { task, number, written }
+        }
         b"address" => Line::Address(r.bytes()?),
         b"stored" => Line::Stored { key: r.bytes()?, bytes: r.bytes()? },
         b"credential" => Line::Credential(r.bytes()?),

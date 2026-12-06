@@ -79,6 +79,7 @@ pub fn line() -> c::TaskLine {
     let task = task();
     c::TaskLine {
         parts: List::with_capacity(0),
+        summary_only: false,
         work: task.work,
         recipe: task.recipe,
         recipes: task.recipes,

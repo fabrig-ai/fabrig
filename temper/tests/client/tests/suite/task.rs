@@ -649,7 +649,7 @@ fn report_chat(front: &mut Joint) -> temper_engine_domain::Assignment {
     run
 }
 
-fn report_front() -> Joint {
+pub(super) fn report_front() -> Joint {
     use jig_domain_authority::{Executor, Scopes};
     use temper_engine_domain_world::{store::Store, walking};
 

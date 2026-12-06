@@ -207,8 +207,9 @@ party reads is therefore never lost by a crash.
 - **Parts and the ended mark:** a query may name an application's parts,
   which each row carries, and its answers carry its ended group's mark
   (`parts.md`). For the project's ended-work index, that mark moves on
-  puts and erases of its rows, unlisted roots included, and still moves
-  when an ended row's shown recipe names change.
+  puts and erases of its rows (unlisted roots included), when a full
+  record shrinks to its summary, and when an ended row's shown recipe
+  names change.
 - **Live tasks are scanned,** in the order asked: the tasks child keeps
   no secondary index, and its live tasks are bounded by its limits, so
   any conjunction of the keys costs no more than one scan. The fixed set

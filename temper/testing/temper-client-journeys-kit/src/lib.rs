@@ -113,6 +113,7 @@ impl TuiWorld {
             ),
             front: false,
             local,
+            download_directory: false,
             note: None,
             project: None,
             kept: Vec::new(),

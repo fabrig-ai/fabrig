@@ -3737,9 +3737,13 @@ fn check_work_styles(view: &crate::View, rows: &[(&str, &[skein_ui::Style])], ac
     }
 }
 
+fn work_address() -> Address {
+    Address::WorkOverview { project: f::PROJECT }
+}
+
 fn check_work_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
     let mut terminal = status_view(root, false);
-    check_tile(&mut terminal, "Work", count, lines, None, false);
+    check_tile(&mut terminal, "Work", count, lines, Some(work_address()), false);
     let tree = terminal.tree();
     for node in subtree(tree, dashboard_tile(tree, b"Work")) {
         assert!(node.styles.is_empty());
@@ -3800,7 +3804,8 @@ fn dashboard_work_draws_red_as_an_unaccented_ring() {
     let root = work_tile_root(&[goal], &[]);
     let mut view = status_view(&root, true);
     let lines = ["moving 1", "red after landing 1"];
-    check_tile(&mut view, "Work", "1", &lines, None, true);
+    check_tile(&mut view, "Work", "1", &lines, Some(work_address()), true);
+
     check_work_styles(&view, &[("under way.", &[STATE, MOVING]), (WORK_RED_TITLE, &[STATE, RING])], false);
     check_work_terminal(&root, "1", &lines);
 }
@@ -3859,7 +3864,7 @@ fn dashboard_work_selects_priority_then_count_and_keeps_display_order() {
         let root = work_tile_root(goals.as_slice(), &[c::ObjectKey::Question { task: FIRST, message: 1 }]);
         let mut view = status_view(&root, true);
         let lines = ["needs you 1", "stuck 1", "failed 2", fourth, other, narrow_other, red_line];
-        check_tile(&mut view, "Work", count, &lines, None, true);
+        check_tile(&mut view, "Work", count, &lines, Some(work_address()), true);
         let [needs, stuck, failed] = signals;
         check_work_styles(&view, &[needs, stuck, failed, fourth_style, ("", &[WIDE]), ("", &[NARROW]), red], true);
         check_work_terminal(&root, count, &["needs you 1", "stuck 1", "failed 2", fourth, other, red_line]);
@@ -3887,7 +3892,7 @@ fn dashboard_work_shows_ordinary_states_at_the_narrow_limit() {
     let root = work_tile_root(&goals, &[]);
     let mut view = status_view(&root, true);
     let lines = ["moving 1", "waiting 1", "paused 1"];
-    check_tile(&mut view, "Work", "3", &lines, None, true);
+    check_tile(&mut view, "Work", "3", &lines, Some(work_address()), true);
     check_work_styles(
         &view,
         &[
@@ -3932,7 +3937,7 @@ fn dashboard_work_fades_a_signal_row_without_accenting_the_tile() {
     );
     f::home::deliver_changes(&mut page.root, page.changes, &f::home::empty_changes());
     let mut view = status_view(&page.root, true);
-    check_tile(&mut view, "Work", "0", &["stuck 0"], None, true);
+    check_tile(&mut view, "Work", "0", &["stuck 0"], Some(work_address()), true);
     check_work_styles(&view, &[(WORK_STUCK_TITLE, &[STATE, SIGNAL, FADED])], false);
     check_work_terminal(&page.root, "0", &["stuck 0"]);
 }
@@ -4236,19 +4241,25 @@ fn tasks_dashboard() -> f::home::DashboardEntry {
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the fixture checks the Dashboard's ordered links")]
-fn dashboard_has_three_tile_links_and_one_readout() {
+fn dashboard_links_all_four_tiles_with_work_going_to_history() {
     let mut page = queue_dashboard();
     tile_summary(&mut page, &[(b"job", 1, 0)], [0, 0, 2, 0, 3, 0]);
     for browser in [true, false] {
-        let view = status_view(&page.root, browser);
+        let mut view = status_view(&page.root, browser);
         let tree = view.tree();
         let tiles = styled(tree, crate::look::HOME_TILES);
-        let links: Box<[_]> = subtree(tree, tiles.id)
-            .iter()
-            .filter(|node| node.role == Role::Link)
-            .map(|node| node.name.as_deref().unwrap())
-            .collect();
-        assert_eq!(links.as_ref(), [b"Tasks".as_slice(), QUEUE_LABEL.as_bytes(), LANDED_LABEL.as_bytes()]);
+        let links: Box<[_]> = subtree(tree, tiles.id).iter().filter(|node| node.role == Role::Link).collect();
+        let labels: Box<[_]> = links.iter().map(|node| node.name.as_deref().unwrap()).collect();
+        assert_eq!(labels.as_ref(), [b"Work".as_slice(), b"Tasks", QUEUE_LABEL.as_bytes(), LANDED_LABEL.as_bytes()]);
+        let tile = links.first().expect("Work tile link").id;
+        let me = page.root.pages().me(page.root.client()).expect("Dashboard project");
+        let name = &me.projects.get(0).expect("first project").name;
+        let href = skein_lib::bytes::concat(&[b"/", name.bytes(), b"/work"]);
+        assert_eq!(crate::href(&mut view, tile, Some(me)).as_deref(), Some(href.as_ref()));
+        assert_eq!(
+            crate::act(&mut view, tile, Act::Press),
+            Some(d::Action::Pages(d::pages::Act::Go { address: work_address() }))
+        );
     }
 }
 
@@ -4880,7 +4891,7 @@ fn dashboard_work_shows_the_same_repairing_title_for_holds_and_close_checks() {
         let goal = work_tile_goal(GOAL, phase, closing, Some(attention));
         let root = work_tile_root(&[goal], &[]);
         let mut view = status_view(&root, true);
-        check_tile(&mut view, "Work", "1", &["repairing 1"], None, true);
+        check_tile(&mut view, "Work", "1", &["repairing 1"], Some(work_address()), true);
         check_work_styles(&view, &[(WORK_REPAIRING_TITLE, &[STATE, REPAIR])], false);
         check_work_terminal(&root, "1", &["repairing 1"]);
     }

@@ -123,19 +123,17 @@ impl Core {
         let agent = row.agent()?;
         let charter = agent.charter;
         if let Some(choice) = &agent.llm {
-            if !agent.run.reasons.meets(tasks::Reasons::FIRST)
-                && let Some(later) = &choice.later
-                && let Some(charter) = self.charter_at(charter, revision)
-                && !charter.policy.resume
-            {
-                return Some(tasks::LlmChoice {
-                    account: choice.account,
-                    main: later.main,
-                    subagents: later.subagents.clone(),
-                    later: None,
-                });
-            }
-            return Some(choice.clone());
+            let resumes = match self.charter_at(charter, revision) {
+                Some(charter) => charter.policy.resume,
+                None => true,
+            };
+            let (main, subagents, later) = choice.for_run(agent.run.reasons.meets(tasks::Reasons::FIRST), resumes);
+            return Some(tasks::LlmChoice {
+                account: choice.account,
+                main,
+                subagents: subagents.into(),
+                later: later.cloned(),
+            });
         }
         let policy = &self.charter_at(charter, revision)?.policy;
         let mut choice = self.tasks.default_llm_at(charter, revision, row.authority.models)?;

@@ -27,7 +27,9 @@ fn deadline(value: Option<w::WorkDeadline>) -> Option<WorkDeadline> {
 
 fn llm(value: Option<w::WorkLlm>) -> Option<root::WorkLlm> {
     match value {
-        Some(value) => Some(root::WorkLlm { model: value.model, effort: value.effort, speed: value.speed }),
+        Some(value) => {
+            Some(root::WorkLlm { model: value.model, effort: value.effort, speed: value.speed, account: value.account })
+        }
         None => None,
     }
 }

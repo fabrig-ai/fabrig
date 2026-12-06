@@ -187,7 +187,7 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
                 resumed: true,
                 fresh: None
             },
-            &tasks::Line::Decided { revision: 1, proposal: None },
+            &tasks::Line::Decided { revision: 1, proposal: None, llm: None },
             &tasks::Line::RunEnded {
                 attempt: retry,
                 end: tasks::EndKind::Cancelled,

@@ -26,10 +26,14 @@ below is illustrative: its words and look are refined on the recording
   llm }`, family FORGE, keyed as every act of
   the root's is. The engine runs the project's `[chat]`, or the stock's
   (`../../../domain/copies/README.md`, 6; `../../../protocol/way-file.md`,
-  6.1). `llm` is the model, effort and speed the launchpad's picker holds where
-  the person chose one there (`README.md`, 2, *Offered*: `/model`,
-  `/effort` and `/speed` on the launchpad), else none, and the engine then
-  starts it on the chat template's default the picker showed
+  6.1). `llm` is always the model, effort and account the launchpad's
+  picker shows, with the speed where the person chose one: the person's
+  choice there (`README.md`, 2, *Offered*: `/model`, `/effort` and
+  `/speed` on the launchpad), else the chat template's default with its
+  default account (`../../pages/chat/composer.md`, 1, *The default
+  account*), so that the chat starts on what the launchpad showed, its
+  account named (the user's request of 2026-12-06). With no model shown,
+  `llm` is none and the engine takes the default
   (`../../../domain/copies/README.md`, 6). No budget is asked: the chat
   may spend what its person may (`../../../domain/copies/README.md`, 5).
 - **Its answer:** `Started { task }` opens the chat, the root at its

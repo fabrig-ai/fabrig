@@ -265,7 +265,11 @@
     results heard, news heard, decisions, in commit order; a line of a change
     to a proposal of the task's names that proposal's number and says whether
     the change was its making, so a client can tell when a proposal was
-    made and a decision from the making; a turn as its
+    made and a decision from the making; a line of an amendment that
+    changed the task's LLM choice names the choice it set, as the task's
+    `llm` read at that commit, its models, efforts and speeds by name, so
+    a client draws a model change as a line of its own, never as words
+    (../../../domain/tasks/changes.md, 1); a turn as its
     bytes, within the page's byte bound, which the client's link
     decodes, with no read of its own, into the client's turn or into a
     turn that does not decode, with why (../client/conversations.md): a turn

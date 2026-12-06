@@ -231,7 +231,7 @@ fn restore_refuses_wrong_project_zero_and_duplicate_room_orders() {
             3 => row.procedure_mut().expect("procedure task fixture").room_wait.as_mut().unwrap().order = 1,
             _ => unreachable!(),
         }
-        h.domain = Domain::new(&h.env.limits, crate::tests::KEPT, 91, 1, super::charters(), crate::tests::efforts());
+        h.domain = Domain::new(&h.env.limits, crate::tests::KEPT, 91, 1, super::charters(), crate::tests::catalogue());
         let rows: Vec<_> = h.stored.values().filter(|row| row.key().live()).cloned().collect();
         for record in rows {
             h.send(Event::Restore { record });

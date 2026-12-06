@@ -17,7 +17,7 @@
    milestone  A lived-in…           waiting on 3 delegates  0 of 3  today 07:39
    goal       Fuzz HTTP parsers     ✦ Working               2 of 4  today 07:42
    change     Named project URLs    Closing                         today 07:41
-   land       Group the keys        waiting on you                  today 07:40
+   ↓ 4 more
 ────────────────────────────────────────────────────────────────────────────────
 ❯ What do you want to do in Hello?  / for commands
 ────────────────────────────────────────────────────────────────────────────────
@@ -42,7 +42,7 @@
 ...hhhhhhhhhhh......................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
 ...iiiiiiiiiii......................jjjjjjjjjjjjjjjjjjjjjjjjeeeeeeeeeeeeeeeeeee.
 ...kkkkkkkkkkk......................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
-...eeeeeeeeeee......................ffffffffffffffffffffffffeeeeeeeeeeeeeeeeeee.
+.eeeeeeeeee.....................................................................
 llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
 ffllllllllllllllllllllllllllllllllllllllllllllllll..............................
 llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll

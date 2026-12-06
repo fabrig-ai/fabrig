@@ -173,8 +173,8 @@ mod waits;
 mod wake;
 mod writers;
 pub use activity::{
-    ActivityLine, DecidedProposal, EndKind, Fresh, Line, NOW_HEADLINE, NOW_LINE, STOOD_WORDS, Why, line_bytes_limit,
-    lines_per_decision,
+    ActivityLine, DecidedLlm, DecidedLlmLater, DecidedModel, DecidedProposal, EndKind, Fresh, Line, NOW_HEADLINE,
+    NOW_LINE, STOOD_WORDS, Why, line_bytes_limit, lines_per_decision,
 };
 pub use batch::{MakeOrigin, bounded_batch, valid_authority, valid_contract, valid_spec};
 pub use jig_domain_contract::ops::{CutDescriptions, RunBound, RunStop};
@@ -223,8 +223,8 @@ pub use grace::Grace;
 pub use holds::{Report as ResourceReport, valid_name};
 pub use limits::{Limits, VERDICT_FIELDS, valid};
 pub use llm::{
-    AccountWhy, CharterModels, ChoiceRefusal, DeclaredSpeed, EffortLevels, LlmChoice, LlmFault, LlmLater, MODELS,
-    ModelEffort, STANDARD_SPEED,
+    AccountWhy, CatalogueModel, CharterModels, ChoiceRefusal, DeclaredSpeed, EffortLevels, LlmChoice, LlmFault,
+    LlmLater, MODEL_NAME_BYTES, MODELS, ModelEffort, STANDARD_SPEED,
 };
 /// One possible entry per selected slot: first and later each have a main and up to `MODELS` sub-agents.
 pub const SAVED_EFFORTS: u32 = 2 * (1 + MODELS);

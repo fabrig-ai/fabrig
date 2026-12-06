@@ -461,6 +461,30 @@ fn finish_verdict(backend: &mut Backend, id: &[u8], text: &[u8], error: bool, be
 }
 
 #[test]
+fn failed_startup_results_keep_the_typed_failure_and_status() {
+    for (fields, failure, status) in [
+        (json!({"api_error_status":401_u16}), llm::Failure::SignedOut, Some(401)),
+        (json!({"api_error_status":429_u16}), llm::Failure::Exhausted { retry_after: None }, Some(429)),
+        (json!({"api_error_status":503_u16}), llm::Failure::Unavailable, Some(503)),
+        (json!({}), llm::Failure::Invalid, None),
+    ] {
+        let fixtures::Harness { mut backend, mut up, mut below } = fixtures::Harness::new(fixtures::starting());
+        let mut result = json!({"type":"result","is_error":true,"result":"private startup text"});
+        result.as_object_mut().expect("result object").extend(fields.as_object().expect("fields").clone());
+        feed(&mut backend, result, &mut up, &mut below);
+        let Some(ToDomain::Failed { owner, failure: got, evidence, detail, report }) = up.pop() else {
+            panic!("startup failure {fields}")
+        };
+        assert_eq!(owner, COMPLETION);
+        assert_eq!(got, failure, "{fields}");
+        assert_eq!(evidence, llm::Evidence::Unsent);
+        assert_eq!(detail.as_ref(), b"smith: the program reported a failed result before system/init");
+        assert_eq!(report, llm::Report { status, ..llm::Report::none() });
+        assert!(up.is_empty());
+    }
+}
+
+#[test]
 fn failed_results_keep_status_and_classify_without_transport_evidence() {
     for (extra, expected, status) in [
         (

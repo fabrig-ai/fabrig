@@ -120,6 +120,21 @@ impl Backend {
         below: &mut Queue<Below>,
     ) {
         let kind = json::text_in(&document, json::field(&document, 0, b"type"));
+        if kind == Some(b"result")
+            && let Some((failure, status)) = result_failure(&document, env.wall)
+        {
+            drop(document);
+            let report = llm::Report { status, ..llm::Report::none() };
+            self.fail_report(
+                env,
+                failure,
+                b"smith: the program reported a failed result before system/init",
+                report,
+                up,
+                below,
+            );
+            return;
+        }
         let reason: &[u8] = match kind {
             Some(b"system") => match json::text_in(&document, json::field(&document, 0, b"subtype")) {
                 Some(b"init") => {

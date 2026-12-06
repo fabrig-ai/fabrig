@@ -179,6 +179,7 @@ impl Drawing {
             chip.title = text(format!("Role {number}").as_bytes());
             rows.push(c::TaskLine {
                 parts: List::with_capacity(0),
+                summary_only: false,
                 work: 0,
                 recipe: None,
                 recipes: None,

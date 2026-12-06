@@ -267,8 +267,9 @@ chat and a talk, the working row over them.
     screen and in every state, Live included: the welcome, the starting
     screen, the launchpad, a chat and a talk alike;
     then, each after " · ", the project's name (`tui-hint`) and the
-    picker's closed line, the model, its effort and a speed other than
-    standard, "GPT-6.2 Sol · high · ultrafast" (`shared::closed_line`,
+    picker's closed line, the model, its effort, a speed other than
+    standard and an account where its provider has two,
+    "GPT-6.2 Sol · high · ultrafast · bob@example.com" (`shared::closed_line`,
     `tui-hint`); with no picker (no project, no usable account) the
     closed line and its " · " are left out, and with no project the
     project and its " · " too; on a talk, the project's name and the

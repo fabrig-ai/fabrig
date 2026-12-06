@@ -441,6 +441,7 @@ fn welcome(root: &Domain) -> bool {
         | Address::Task { .. }
         | Address::Work { .. }
         | Address::Home { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Team { .. }
         | Address::Settings { .. }

@@ -895,7 +895,7 @@ mod tests {
                 17,
                 core.settings.current().newest(),
                 crate::charters::models(core.settings.current(), core.settings.configured(), &limits),
-                crate::charters::efforts(core.settings.configured()),
+                crate::charters::catalogue(core.settings.configured()),
             );
             for row in rows {
                 task_event(&mut core, &limits, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(row)) });

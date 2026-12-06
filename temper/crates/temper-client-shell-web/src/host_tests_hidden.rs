@@ -25,7 +25,7 @@ fn hidden_home_draws_the_changed_goal_and_new_question_once_when_shown() {
 
 #[test]
 fn hidden_dashboard_draws_the_changed_goal_and_its_needs_state_once_when_shown() {
-    hidden_project(b"/playground-widget/work", true, |tree, shown| {
+    hidden_project(b"/playground-widget?view=dashboard", true, |tree, shown| {
         let title = if shown { AFTER } else { BEFORE };
         let row = tree
             .nodes()

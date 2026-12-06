@@ -7,12 +7,11 @@ license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-[lib]
-test = false
-
 [dependencies]
 skein-forge.workspace = true
 temper-engine-domain-room.workspace = true
+temper-engine-domain-store.workspace = true
+temper-protocol-reaches.workspace = true
 jig-domain-core.workspace = true
 jig-domain-contract.workspace = true
 jig-domain-core-vocabulary.workspace = true
@@ -26,5 +25,8 @@ temper-engine-domain-translate.workspace = true
 temper-engine-domain-ways.workspace = true
 temper-protocol-ways.workspace = true
 temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
+[dev-dependencies]
+jig-tasks-kit.workspace = true
+
 [lints]
 workspace = true

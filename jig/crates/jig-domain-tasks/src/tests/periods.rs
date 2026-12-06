@@ -50,7 +50,7 @@ fn restoring_period_facts_does_not_repeat_funding_shape_admission() {
     pool_with_opening.parent = Some(original.funder);
     for row in [without_opening, pool_with_opening] {
         let mut domain =
-            Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::efforts());
+            Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::catalogue());
         let mut out = Queue::uncapped();
         step(&mut domain, &test.env, Event::Restore { record: Stored::Ledger(row) }, &mut out);
         assert!(out.is_empty());
@@ -263,7 +263,7 @@ fn an_unopened_period_cannot_be_resized() {
 #[test]
 fn a_period_resize_before_ready_is_refused() {
     let mut test = Harness::new();
-    test.domain = Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::efforts());
+    test.domain = Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::catalogue());
     let out = test.send(Event::ResizePeriod { reply_to: to(), project: 1, period: 0, budget: 100 });
     assert_eq!(
         out.as_slice(),
@@ -286,7 +286,7 @@ fn cold_restore_retains_period_facts_without_rejudging_family_shape() {
             row.period = None;
         }
         let mut domain =
-            Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::efforts());
+            Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::catalogue());
         let mut out = Queue::uncapped();
         step(&mut domain, &test.env, Event::Restore { record: Stored::Ledger(row) }, &mut out);
         let mut refused = false;

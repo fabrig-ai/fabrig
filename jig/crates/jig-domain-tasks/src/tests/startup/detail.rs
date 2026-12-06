@@ -6,7 +6,7 @@ use skein_lib::length::{len_u64, usize_of};
 fn empty(limits: &crate::Limits) -> Harness {
     let mut cold = Harness::new();
     cold.env.limits = *limits;
-    cold.domain = Domain::new(limits, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::efforts());
+    cold.domain = Domain::new(limits, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::catalogue());
     cold.stored.clear();
     assert_eq!(cold.domain.restore_failure(), None);
     cold
@@ -306,7 +306,7 @@ fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
                     efforts: models.iter().map(|&model| efforts[usize::from(model)].clone()).collect(),
                     speeds: Box::default(),
                 }]),
-                efforts,
+                catalogue: crate::tests::catalogue_with(efforts),
             });
             for record in source.stored.values().filter(|row| row.key().live()) {
                 assert_eq!(cold.send(Event::Restore { record: record.clone() }).len(), 0);
@@ -347,7 +347,11 @@ fn a_subagent_without_effort_restores_after_the_catalogue_adds_efforts() {
     let efforts = Box::new([effort_levels(&[b"low"]), effort_levels(&[b"low", b"high"])]);
     let newest = crate::CharterModels { revision: NEWEST, efforts: efforts.clone(), ..held.clone() };
     let mut restored = cold(&source);
-    restored.send(Event::Charters { newest: NEWEST, charters: Box::new([held, newest]), efforts });
+    restored.send(Event::Charters {
+        newest: NEWEST,
+        charters: Box::new([held, newest]),
+        catalogue: crate::tests::catalogue_with(efforts),
+    });
     let [Request::Save { record: Stored::Live(row) }] = &*restored.send(Event::Check) else {
         panic!("one bound hot save: {:?}", restored.domain.restore_failure());
     };
@@ -382,7 +386,7 @@ fn a_retained_speed_restores_under_its_held_charter() {
     restored.send(Event::Charters {
         newest: NEWEST,
         charters: Box::new([held, newest]),
-        efforts: crate::tests::efforts(),
+        catalogue: crate::tests::catalogue(),
     });
     let checked = restored.send(Event::Check);
     let [Request::Save { record: Stored::Live(row) }] = checked.as_slice() else { panic!("{checked:?}") };
@@ -673,7 +677,7 @@ fn a_bound_vocabulary_must_be_complete_ordered_and_fit_the_held_version() {
                 efforts: Box::new([held]),
                 speeds: Box::default(),
             }]),
-            efforts: crate::tests::efforts(),
+            catalogue: crate::tests::catalogue(),
         });
         let checked = restored.send(Event::Check);
         if refused {
@@ -708,7 +712,7 @@ fn an_unbound_choice_with_no_effort_can_keep_the_held_default() {
             efforts: Box::new([super::super::effort_levels(&[b"low"])]),
             speeds: Box::default(),
         }]),
-        efforts: crate::tests::efforts(),
+        catalogue: crate::tests::catalogue(),
     });
     let [Request::Save { record: Stored::Live(row) }] = &*restored.send(Event::Check) else { panic!("one hot save") };
     assert_eq!(row.effort_names(), Some(&[saved(0, None, None, true)][..]));

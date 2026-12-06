@@ -508,6 +508,24 @@ fn a_status_update_is_a_plain_activity_row_with_a_word_cut() {
 }
 
 #[test]
+fn an_agents_decision_draws_a_muted_model_change() {
+    const LINE: &[u8] = "Model changed to isolated-model · high · ultrafast, from the next turn.".as_bytes();
+    let mut choice = fixtures::chat_helpers::model_choice("isolated-model", Some("high"));
+    choice.main.speed = Some(c::Text::new(b"ultrafast".as_slice().into(), 32).unwrap());
+    let mut builder = Builder::new(&fixtures::tree_limits());
+    crate::pages::task::owner_activity(
+        &mut builder,
+        &c::Activity::Decided { revision: 1, proposal: None, llm: Some(choice) },
+        &fixtures::browser_words(),
+        None,
+    );
+    let tree = builder.finish();
+    let index = styled(&tree, look::META);
+    assert_eq!(tree.nodes()[index].role, Role::Paragraph);
+    assert_eq!(fixtures::text(&tree).as_ref(), LINE);
+}
+
+#[test]
 fn a_kept_activity_is_parked() {
     let mut builder = Builder::new(&fixtures::tree_limits());
     crate::pages::task::owner_activity(

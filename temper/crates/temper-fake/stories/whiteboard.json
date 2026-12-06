@@ -69,7 +69,7 @@
   "ci": {"jobs":[{"context":"lint"},{"context":"unit"},{"context":"e2e","declared":".ci/e2e"}],"head_pace":[
     {"path":"client/src/ui/cursors.ts","pace":{"ci_ms":{"min":52000,"max":60000}}},
     {"path":"client/src/i18n/ja.json","pace":{"ci_ms":{"min":52000,"max":60000}}},
-    {"path":"client/src/shapes/drag.ts","pace":{"ci_ms":{"min":6000,"max":10000}}},
+    {"path":"client/src/shapes/drag.ts","pace":{"ci_ms":{"min":3000,"max":5000}}},
     {"path":"client/src/sync/comments.ts","pace":{"ci_ms":{"min":6000,"max":10000}}},
     {"path":"client/src/canvas/pins.ts","pace":{"ci_ms":{"min":6000,"max":10000}}},
     {"path":"server/src/mentions.rs","pace":{"ci_ms":{"min":6000,"max":10000}}},

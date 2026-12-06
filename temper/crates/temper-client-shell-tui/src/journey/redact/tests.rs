@@ -424,6 +424,7 @@ impl World {
             ),
             front,
             local: front,
+            download_directory: false,
             note: None,
             project: None,
             kept: Vec::new(),

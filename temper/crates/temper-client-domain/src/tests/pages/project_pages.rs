@@ -232,6 +232,7 @@ fn switching_projects_keeps_home_settings_ask_or_chats() {
             Address::Inbox { filter: Filter { project: Some(OTHER), kind: None, goal: Some(7) } },
             Some(Address::Inbox { filter: Filter { project: Some(OTHER), kind: None, goal: Some(7) } }),
         ),
+        (Address::WorkOverview { project: fixtures::PROJECT }, Some(Address::WorkOverview { project: OTHER })),
         (Address::Changes { project: fixtures::PROJECT }, Some(Address::Changes { project: OTHER })),
         (Address::Settings { project: fixtures::PROJECT }, Some(Address::Settings { project: OTHER })),
         (Address::Ask { project: fixtures::PROJECT }, Some(Address::Ask { project: OTHER })),
@@ -712,6 +713,7 @@ fn role_pages_read_the_named_view_once_and_keep_the_answer() {
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
+            | Address::WorkOverview { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Repositories { .. }

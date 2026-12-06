@@ -132,7 +132,7 @@ fn restoration_replays_claims_and_holds_without_a_move_notice() {
     let out = h.send(Event::Prepare { reply_to: to(), task: HOLDER });
     assert_moves(&h, &out, &[(HOLDER, TAKING)]);
     assert_eq!(h.domain.task(HOLDER).expect("preparing holder").phase, Phase::Active(Active::Preparing));
-    let mut restored = Domain::new(&LIMITS, super::KEPT, 91, 1, super::charters(), crate::tests::efforts());
+    let mut restored = Domain::new(&LIMITS, super::KEPT, 91, 1, super::charters(), crate::tests::catalogue());
     let mut out = Queue::uncapped();
     for key in [Key::Live(HOLDER), Key::Live(CLAIMANT), Key::Ledger(crate::Funder::Period { project: 1, period: 0 })] {
         let record = h.stored.get(&key).expect("saved fixture row").clone();

@@ -1773,6 +1773,7 @@ fn finish_document(mut t: c::Task) -> c::Task {
 fn task_line(t: c::Task) -> c::TaskLine {
     c::TaskLine {
         parts: List::with_capacity(0),
+        summary_only: false,
         work: t.work,
         recipe: t.recipe,
         recipes: t.recipes,
@@ -5392,7 +5393,11 @@ fn settings_activity(name: &str) -> c::ActivityPage {
         let made = documents::line(
             1,
             Wall::EPOCH,
-            c::Activity::Decided { revision: 1, proposal: Some(c::DecidedProposal { number: key.number, made: true }) },
+            c::Activity::Decided {
+                revision: 1,
+                proposal: Some(c::DecidedProposal { number: key.number, made: true }),
+                llm: None,
+            },
         );
         let call = c::Block::Call(c::Call {
             number: key.number,

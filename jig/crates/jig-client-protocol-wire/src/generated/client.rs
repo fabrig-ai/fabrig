@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x7b, 0xb9, 0xca, 0x89, 0xcc, 0x19, 0x25, 0xa8, 0x30, 0xae, 0xa2, 0x00, 0xe1, 0x1a, 0x42, 0xd1, 0x94, 0x68, 0xba,
-    0x4f, 0x30, 0xba, 0x9c, 0xbe, 0x0e, 0x12, 0x03, 0x6c, 0xcd, 0xe6, 0x69, 0xa3,
+    0x86, 0x7d, 0x1c, 0xa0, 0xb5, 0xb9, 0x02, 0x60, 0xae, 0x5b, 0xfb, 0x78, 0x95, 0x6f, 0x11, 0xa1, 0x90, 0x48, 0x10,
+    0xec, 0x88, 0x6a, 0xce, 0x4a, 0xf9, 0xc9, 0xe4, 0xea, 0x86, 0x27, 0x9a, 0x9f,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4151,6 +4151,7 @@ pub mod paths {
     pub const ACTIVITY_DECIDED_PROPOSAL_TAIL: Path = Path::new("ActivityDecidedProposal (tail)");
     pub const ACTIVITY_DECIDED_REVISION: Path = Path::new("ActivityDecided.revision");
     pub const ACTIVITY_DECIDED_PROPOSAL: Path = Path::new("ActivityDecided.proposal");
+    pub const ACTIVITY_DECIDED_LLM: Path = Path::new("ActivityDecided.llm");
     pub const ACTIVITY_DECIDED_TAIL: Path = Path::new("ActivityDecided (tail)");
     pub const ACTIVITY_MILESTONE_POSITION: Path = Path::new("ActivityMilestone.position");
     pub const ACTIVITY_MILESTONE_TAIL: Path = Path::new("ActivityMilestone (tail)");
@@ -4727,6 +4728,7 @@ pub mod paths {
     pub const TASK_LINE_RECIPES: Path = Path::new("TaskLine.recipes");
     pub const TASK_LINE_CLOSER: Path = Path::new("TaskLine.closer");
     pub const TASK_LINE_ORDINARY_DELEGATES: Path = Path::new("TaskLine.ordinary_delegates");
+    pub const TASK_LINE_SUMMARY_ONLY: Path = Path::new("TaskLine.summary_only");
     pub const TASK_LINE_TAIL: Path = Path::new("TaskLine (tail)");
     pub const NOTE_AUTHOR_PARTY_PARTY: Path = Path::new("NoteAuthorParty.party");
     pub const NOTE_AUTHOR_PARTY_TAIL: Path = Path::new("NoteAuthorParty (tail)");
@@ -37050,6 +37052,7 @@ impl Record for ActivityDecidedProposal {
 pub struct ActivityDecided {
     pub revision: u64,
     pub proposal: Option<ActivityDecidedProposal>,
+    pub llm: Option<LlmChoice>,
 }
 
 // Record: ActivityDecided.
@@ -37058,11 +37061,13 @@ impl ActivityDecided {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("ActivityDecidedProposal"),
         skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+        skein_codec::bounds::Node::Named("LlmChoice"),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 18;
+    pub const ENCODED_AT_ZERO: u64 = 61;
 }
 
 impl Record for ActivityDecided {
@@ -37089,6 +37094,7 @@ impl Record for ActivityDecided {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.revision, limits, out, paths::ACTIVITY_DECIDED_REVISION)?;
         field::write(field::Optional { item: field::Nested }, &self.proposal, limits, out, paths::ACTIVITY_DECIDED_PROPOSAL)?;
+        field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::ACTIVITY_DECIDED_LLM)?;
         Ok(())
     }
 
@@ -37096,6 +37102,7 @@ impl Record for ActivityDecided {
         Ok(Self {
             revision: field::read(field::U64, limits, reader, paths::ACTIVITY_DECIDED_REVISION)?,
             proposal: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ACTIVITY_DECIDED_PROPOSAL)?,
+            llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ACTIVITY_DECIDED_LLM)?,
         })
     }
 }
@@ -48095,6 +48102,7 @@ pub struct TaskLine {
     pub recipes: Option<WorkRecipes>,
     pub closer: bool,
     pub ordinary_delegates: Option<OrdinaryDelegates>,
+    pub summary_only: bool,
 }
 
 // Record: TaskLine.
@@ -48133,11 +48141,12 @@ impl TaskLine {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("OrdinaryDelegates"),
         skein_codec::bounds::Node::Option { item: 31 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 14, 16, 17, 18, 19, 20, 22, 24, 25, 27, 29, 30, 32] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 14, 16, 17, 18, 19, 20, 22, 24, 25, 27, 29, 30, 32, 33] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 386;
+    pub const ENCODED_AT_ZERO: u64 = 387;
 }
 
 impl Record for TaskLine {
@@ -48186,6 +48195,7 @@ impl Record for TaskLine {
         field::write(field::Optional { item: field::Nested }, &self.recipes, limits, out, paths::TASK_LINE_RECIPES)?;
         field::write(field::Boolean, &self.closer, limits, out, paths::TASK_LINE_CLOSER)?;
         field::write(field::Optional { item: field::Nested }, &self.ordinary_delegates, limits, out, paths::TASK_LINE_ORDINARY_DELEGATES)?;
+        field::write(field::Boolean, &self.summary_only, limits, out, paths::TASK_LINE_SUMMARY_ONLY)?;
         Ok(())
     }
 
@@ -48215,6 +48225,7 @@ impl Record for TaskLine {
             recipes: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_LINE_RECIPES)?,
             closer: field::read(field::Boolean, limits, reader, paths::TASK_LINE_CLOSER)?,
             ordinary_delegates: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_LINE_ORDINARY_DELEGATES)?,
+            summary_only: field::read(field::Boolean, limits, reader, paths::TASK_LINE_SUMMARY_ONLY)?,
         })
     }
 }
@@ -55285,7 +55296,7 @@ impl InboxEntry {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1682;
+    pub const ENCODED_AT_ZERO: u64 = 1683;
 }
 
 impl Record for InboxEntry {

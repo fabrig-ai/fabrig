@@ -86,6 +86,10 @@ default-filter = """
     (binary_id(=temper-engine-domain-world::suite) & not (
       test(/^roots::/)
       | test(/^playground::arrival::/)
+      | test(=playground::laid::a_laid_change_lands_when_its_check_ends)
+      | test(=playground::laid::a_laid_chat_answers_new_words_by_its_script)
+      | test(=playground::laid::a_laid_seed_opens_as_laid)
+      | test(=playground::laid::answering_the_laid_question_lands_its_goal_and_runs_its_dependent)
       | test(/^playground::tours::/)
       | test(/^configuring::drafter_notes::/)
       | test(=forge_routes::fabrig_ways::fabrigs_home_ways_start_work_and_offer_chat_exits)
@@ -113,7 +117,10 @@ default-filter = """
       | test(/^forge_routes::restored_starts::/)
     ))
     | binary_id(=temper-one-process-world::suite)
-    | (binary_id(=temper-client-world::suite) & not test(=asking_chat::a_wide_charter_proposal_keeps_project_work_and_needs_live))
+    | (binary_id(=temper-client-world::suite) & not (
+      test(=asking_chat::a_wide_charter_proposal_keeps_project_work_and_needs_live)
+      | test(=work::work_reads_the_real_index_in_newest_ended_order)
+    ))
     | (binary_id(=temper-playground-world::suite) & (
       test(=walk::whiteboard_walks_the_pair_tour_then_the_milestone)
       | test(=walk::whiteboard_walks_the_milestone_then_the_pair_tour)

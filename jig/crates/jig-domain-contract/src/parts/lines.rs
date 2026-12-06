@@ -103,7 +103,7 @@ pub struct ChipDetails {
     /// The project charter name held by an agent bound by name.
     pub scope: Option<Box<[u8]>>,
     pub phase_since: Wall,
-    /// Placement/adoption, never inferred to be actual agent start.
+    /// Placement/adoption, never taken to mean that the agent started.
     pub run_since: Option<Wall>,
     pub attempt: Option<u64>,
     pub retry: Option<RetryNotice>,
@@ -318,6 +318,8 @@ pub struct TaskLine {
     pub work: u64,
     pub recipe: Option<Box<[u8]>>,
     pub recipes: Option<crate::recipes::WorkRecipes>,
+    /// Built from the retained summary after the full task record was erased.
+    pub summary_only: bool,
 }
 
 /// What a task waits on, computed for each document and never stored.

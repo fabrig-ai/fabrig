@@ -148,6 +148,10 @@ impl Pending {
         }
     }
 
+    pub(crate) fn reading_origin(&self) -> bool {
+        if let Some(parts) = &self.parts { parts.reading_origin() } else { false }
+    }
+
     pub(crate) fn awaiting_store(&self) -> bool {
         if let Destination::Done = self.destination {
             return false;

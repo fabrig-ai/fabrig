@@ -103,22 +103,21 @@ fn family(root: &mut d::Domain, watch: Token, bytes: Box<[u8]>) -> Queue<Request
 }
 
 fn fill(root: &mut d::Domain, out: Queue<Request>) {
-    fill_with_findings(root, out, &findings());
+    fill_documents(root, out, &findings(), &task());
 }
 
-fn fill_with_findings(root: &mut d::Domain, mut out: Queue<Request>, findings: &w::Findings) {
+fn fill_documents(root: &mut d::Domain, mut out: Queue<Request>, findings: &w::Findings, task: &c::Task) {
     while let Some(request) = out.pop() {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let mut more = match down {
             Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: 52 }), .. } => {
-                deliver(root, watch, c::Delivery::Task(Box::new(task())))
+                deliver(root, watch, c::Delivery::Task(Box::new(task.clone())))
             }
             Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
                 if query.label == Some(3) =>
             {
-                let task = task();
                 let mut line = super::chats::line();
-                line.chip = task.chip;
+                line.chip = task.chip.clone();
                 line.project = 1;
                 line.label = 3;
                 deliver(
@@ -203,13 +202,18 @@ fn fixture(address: Address) -> d::Domain {
 }
 
 fn fixture_with_findings(address: Address, findings: &w::Findings) -> d::Domain {
+    let task = task();
+    fixture_from(address, Address::Talk { project: task.project, task: task.chip.task }, findings, &task)
+}
+
+fn fixture_from(address: Address, previous: Address, findings: &w::Findings, task: &c::Task) -> d::Domain {
     let (mut root, watch, _, _, _) = f::root_at_full(Address::Changes { project: 2 }, &limits(), b"shop");
     let me = f::asking_me(root.pages().me(root.client()).unwrap().clone());
     f::deliver_me(&mut root, watch, me);
-    let out = go(&mut root, Address::Talk { project: 1, task: 52 });
-    fill_with_findings(&mut root, out, findings);
+    let out = go(&mut root, previous);
+    fill_documents(&mut root, out, findings, task);
     let out = go(&mut root, address);
-    fill_with_findings(&mut root, out, findings);
+    fill_documents(&mut root, out, findings, task);
     root
 }
 
@@ -291,6 +295,35 @@ fn tell_region_follows_decided_and_files_the_kept_page() {
     let root = fixture(Address::Inbox { filter: d::address::Filter::ALL });
     let view = f::browser_page_view(&root);
     assert_eq!(f::find(view.tree(), Role::Region, b"Tell temper"), None);
+}
+
+#[test]
+fn tell_displays_the_chat_name_but_files_its_title() {
+    let mut task = task();
+    task.chip.name = Some(f::delegation::text(b"CI investigation"));
+    for (previous, address, line, filed) in [
+        (
+            Address::Task { task: task.chip.task },
+            filtered(),
+            "About shop · the page you were on, CI investigation · goes to tests's owner",
+            b"The flake is back\n\nPage: /tasks/52 (Prover)".as_slice(),
+        ),
+        (
+            Address::Talk { project: task.project, task: task.chip.task },
+            Address::Tell { project: task.project },
+            "About shop · the page you were on, CI investigation",
+            b"The flake is back\n\nPage: /shop/talk/52 (Prover)".as_slice(),
+        ),
+    ] {
+        let mut root = fixture_from(address, previous, &findings(), &task);
+        let mut view = f::browser_page_view(&root);
+        named(&view, Role::Paragraph, line);
+        write(&mut view, &mut root, b"The flake is back");
+        let file = named(&view, Role::Button, "File it");
+        let action = crate::act(&mut view, file, UiAct::Press).unwrap();
+        let (_, finding) = sent(&event(&mut root, Event::Act { action }));
+        assert_eq!(finding.body.as_ref(), filed);
+    }
 }
 
 #[test]

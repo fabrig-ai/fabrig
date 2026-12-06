@@ -93,11 +93,17 @@ impl Kept {
         }
     }
 
+    pub(super) fn reset_status_reader(pages: &mut Pages, out: &mut Queue<Request>) {
+        if let Some(kept) = &mut pages.kept_launchpad {
+            kept.home.reset_status_reader(false, out);
+        }
+    }
+
     pub(super) fn configure(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
         let me = pages.me(client);
         let Some(kept) = &mut pages.kept_launchpad else { return };
-        if let Some(me) = me {
-            kept.home.configure(me, &mut pages.next, &env.limits, out);
+        if me.is_some() {
+            kept.home.configure(client, &mut pages.next, &env.limits, out);
             if kept.needs.is_none() {
                 kept.needs = Some(needs::Project::open(kept.project, &env.limits, &mut pages.next, out));
             }
@@ -618,13 +624,14 @@ impl StatusTab {
     pub(super) fn configure(
         &mut self,
         project: u32,
-        _me: &c::Me,
+        client: &Client,
         next: &mut u64,
         limits: &Limits,
         out: &mut Queue<Request>,
     ) {
         if self.work.is_none() {
-            let roots = work::roots::Roots::open(project, limits, next, out);
+            let mut roots = work::roots::Roots::open(project, limits, next, out);
+            roots.open_history(client, next, out);
             let ways = project_ways::ProjectWays::new(project, next, limits.forge, out);
             let mut changes = changes::Changes::new(project);
             changes.configure(next, limits.forge, out);
@@ -680,6 +687,27 @@ pub fn work(root: &dyn Root, project: u32) -> Option<List<work::Piece>> {
     Some(flight.pieces)
 }
 
+/// The project's ended pieces on the launchpad, in Work's order.
+#[must_use]
+pub fn history(root: &dyn Root, project: u32) -> Option<work::History> {
+    let pages = root.pages();
+    if pages.address() != &(Address::Home { project }) || pages.project() != Some(project) {
+        return None;
+    }
+    let reads = pages.launchpad_status_tab()?.work.as_ref()?;
+    reads.roots.history(root.client(), &reads.ways)
+}
+
+pub(super) fn more_ended(pages: &mut Pages, project: u32, out: &mut Queue<Request>) {
+    if let Some(home) = &mut pages.home
+        && let Some(tab) = &mut home.status_tab
+        && tab.shown
+        && let Some(reads) = &mut tab.work
+    {
+        reads.roots.more_ended(project, out);
+    }
+}
+
 /// Open the Status tab's reads once and change whether the tab is visible.
 pub fn status_tab(pages: &mut Pages, env: &Env<Limits>, client: &Client, shown: bool, out: &mut Queue<Request>) {
     let me = pages.me(client);
@@ -699,8 +727,8 @@ pub fn status_tab(pages: &mut Pages, env: &Env<Limits>, client: &Client, shown: 
         pages.next = pages.next.max(inbox.next);
     }
     home.status_tab = Some(StatusTab::new());
-    if let Some(me) = me {
-        home.configure(me, &mut pages.next, &env.limits, out);
+    if me.is_some() {
+        home.configure(client, &mut pages.next, &env.limits, out);
     }
     if let Some(inbox) = &mut pages.inbox {
         inbox.next = pages.next;

@@ -914,26 +914,75 @@ const PREVIEW_CHAT: u64 = 9;
 const SOL: &[u8] = b"gpt-6.2-sol";
 const OPUS: &[u8] = b"claude-opus-5-5";
 
+const PRIMARY_ACCOUNT: u32 = 1;
+const OTHER_ACCOUNT: u32 = 3;
+const OPENAI: u32 = 18;
+const ACCOUNT_EMAIL: &[u8] = b"bob@example.com";
+
 fn previewed_launchpad() -> Domain {
+    previewed_launchpad_with_accounts(false)
+}
+
+fn previewed_launchpad_with_accounts(two: bool) -> Domain {
     use d::pages::chats::ASKING_TEMPLATE;
-    use jig_client::shapes::CHAT;
+    use jig_client::{Down, UnlinkedRequest, Up, Watchable, shapes::CHAT};
     let mut me = f::me(&[b"Hello"]);
     let project = me.projects.get_mut(0).unwrap();
     let mut ask = template(ASKING_TEMPLATE);
     ask.executor = c::TemplateExecutor::Charter(ASKING_TEMPLATE);
     project.templates = List::from_boxed(Box::new([template(CHAT), ask]));
     project.defaults = List::from_boxed(Box::new([
-        c::MeDefault { template: CHAT, choice: high_choice(SOL) },
+        c::MeDefault { template: CHAT, choice: c::LlmChoice { account: None, ..high_choice(SOL) } },
         c::MeDefault { template: ASKING_TEMPLATE, choice: high_choice(OPUS) },
     ]));
-    project.models =
-        List::from_boxed(Box::new([named_model(SOL, b"GPT-6.2 Sol"), named_model(OPUS, b"Claude Opus 5.5")]));
-    let (mut root, _) = f::live(Some(me));
-    f::client(
+    let mut sol = named_model(SOL, b"GPT-6.2 Sol");
+    let mut opus = named_model(OPUS, b"Claude Opus 5.5");
+    sol.provider = Some(OPENAI);
+    // The test's other model is not a second account of Sol's provider.
+    opus.accounts = List::with_capacity(0);
+    if two {
+        sol.accounts = List::from_boxed(Box::new([PRIMARY_ACCOUNT, OTHER_ACCOUNT]));
+    }
+    project.models = List::from_boxed(Box::new([sol, opus]));
+    let (mut root, me_watch) = f::starting();
+    let mut served = f::client(&mut root, jig_client::Event::Up { up: Up::Served { served: true } });
+    let mut delivered = f::client(
         &mut root,
         jig_client::Event::Up {
-            up: jig_client::Up::FamilyServed { family: temper_client_protocol_wire::FORGE, served: true },
+            up: Up::Watched { watch: me_watch, event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) },
         },
+    );
+    if two {
+        while let Some(request) = delivered.pop() {
+            served.push(request);
+        }
+        let watch = loop {
+            if let d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down { down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Accounts), .. } },
+            } = served.pop().expect("watch for accounts")
+            {
+                break watch;
+            }
+        };
+        let mut accounts = super::welcome::accounts(true);
+        let first = accounts.accounts.get_mut(0).unwrap();
+        first.sources.get_mut(0).unwrap().usable = false;
+        let mut other = first.clone();
+        other.number = OTHER_ACCOUNT;
+        other.sources.get_mut(0).unwrap().usable = true;
+        other.facts = temper_client_view_kit::accounts::email_facts(Some(ACCOUNT_EMAIL));
+        accounts.accounts = List::from_boxed(Box::new([first.clone(), other]));
+        f::client(
+            &mut root,
+            jig_client::Event::Up {
+                up: Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Accounts(Box::new(accounts))) },
+            },
+        );
+    }
+    f::client(
+        &mut root,
+        jig_client::Event::Up { up: Up::FamilyServed { family: temper_client_protocol_wire::FORGE, served: true } },
     );
     f::event(&mut root, Event::Launchpad);
     f::event(&mut root, Event::Went { place: Place::Address(Address::Home { project: PREVIEW_PROJECT }) });
@@ -1014,7 +1063,7 @@ fn open_previewed_chat(root: &mut Domain) {
     );
 }
 
-fn quiet_left(root: &Domain) -> Box<[u8]> {
+pub(super) fn quiet_left(root: &Domain) -> Box<[u8]> {
     let view = draw(foot::read(root, &Tui::new(f::ADDRESS), &f::words(), f::NOW));
     let (left, _) = f::bottom_halves(view.tree());
     f::text(view.tree(), left)
@@ -1028,6 +1077,42 @@ fn the_launchpad_and_its_started_chat_name_the_same_model() {
     let after = quiet_left(&root);
     let expected = "● Live · Hello · GPT-6.2 Sol · high".as_bytes();
     assert_eq!([before.as_ref(), after.as_ref()], [expected, expected]);
+}
+
+const QUIET_WITH_ACCOUNT: &str = "● Live · Hello · GPT-6.2 Sol · high · bob@example.com";
+
+#[test]
+fn the_launchpad_names_the_first_usable_accounts_identity() {
+    let root = previewed_launchpad_with_accounts(true);
+    assert_eq!(quiet_left(&root).as_ref(), QUIET_WITH_ACCOUNT.as_bytes());
+}
+
+#[test]
+fn the_new_chats_box_keeps_the_launchpads_account_line() {
+    let mut root = previewed_launchpad_with_accounts(true);
+    open_previewed_chat(&mut root);
+    // The TUI host implements /new by going back to Home.
+    f::event(&mut root, Event::Went { place: Place::Address(Address::Home { project: PREVIEW_PROJECT }) });
+    assert_eq!(quiet_left(&root).as_ref(), QUIET_WITH_ACCOUNT.as_bytes());
+}
+
+#[test]
+fn slash_model_marks_the_default_account_row_active() {
+    let mut root = previewed_launchpad_with_accounts(true);
+    act(&mut root, d::pages::Act::Terminal(d::pages::terminal::Act::Run { command: Command::Model }));
+    let part = foot::read(&root, &Tui::new(f::ADDRESS), &f::words(), f::NOW);
+    let items = part.list.unwrap().items;
+    let [first, other, ..] = items.as_ref() else { panic!("two account rows for Sol") };
+    assert_eq!(
+        [
+            (first.name.as_ref(), first.words.as_ref(), first.selected),
+            (other.name.as_ref(), other.words.as_ref(), other.selected)
+        ],
+        [
+            (b"GPT-6.2 Sol".as_slice(), b"Model".as_slice(), false),
+            (b"GPT-6.2 Sol".as_slice(), "bob@example.com · default".as_bytes(), true),
+        ]
+    );
 }
 
 fn speed(name: &[u8]) -> c::SettingSpeed {

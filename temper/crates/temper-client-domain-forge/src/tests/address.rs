@@ -49,6 +49,7 @@ fn each_project_page_round_trips_at_its_name() {
         ),
         (Address::Team { project, role: Some(52) }, b"/Fabrig/team?role=52"),
         (Address::Talk { project, task: 71 }, b"/Fabrig/talk/71"),
+        (Address::WorkOverview { project }, b"/Fabrig/work"),
         (Address::Changes { project }, b"/Fabrig/changes"),
         (Address::Settings { project }, b"/Fabrig/settings"),
         (Address::Repositories { project }, b"/Fabrig/settings/repositories"),
@@ -667,24 +668,29 @@ fn the_approval_page_reads_its_code_and_prints_it_shown() {
 }
 
 #[test]
-fn dashboard_links_and_work_bookmarks_name_home() {
+fn dashboard_hints_name_home_but_work_is_its_own_page() {
     let project = 2;
     let href = print_dashboard(project, Some(&me())).expect("listed project");
     assert_eq!(&*href, b"/Fabrig?view=dashboard");
+    for path in [&*href, b"/Fabrig/?x=1&view=dashboard&state=live"] {
+        assert_eq!(parse(path), Place::Named { name: b"Fabrig".as_slice().into(), page: ProjectPage::Dashboard });
+        let address = named(path);
+        assert_eq!(address, Address::Home { project });
+        assert_eq!(print(&address).as_ref(), b"/Fabrig");
+    }
     for path in [
-        &*href,
-        b"/Fabrig/?x=1&view=dashboard&state=live",
-        b"/Fabrig/work",
+        b"/Fabrig/work".as_slice(),
         b"/Fabrig/work?show=drafts",
         b"/Fabrig/work?show=other",
         b"/Fabrig/work?x=1",
         b"/Fabrig/work/?show=drafts",
         b"/Fabrig/work?show=other&x=1&show=drafts",
+        b"/Fabrig/work?view=dashboard",
     ] {
-        assert_eq!(parse(path), Place::Named { name: b"Fabrig".as_slice().into(), page: ProjectPage::Dashboard });
+        assert_eq!(parse(path), Place::Named { name: b"Fabrig".as_slice().into(), page: ProjectPage::Work });
         let address = named(path);
-        assert_eq!(address, Address::Home { project });
-        assert_eq!(print(&address).as_ref(), b"/Fabrig");
+        assert_eq!(address, Address::WorkOverview { project });
+        assert_eq!(print(&address).as_ref(), b"/Fabrig/work");
     }
     for path in [b"/Fabrig".as_slice(), b"/Fabrig?view=other", b"/Fabrig?review=dashboard", b"/Fabrig?view=dashboarded"]
     {

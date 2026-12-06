@@ -464,12 +464,18 @@ pub fn roomy_reading_client(world: &mut World<Temper, Joint>, task: u64) -> jig_
     world.client_with(PARTY, chat_page(task), limits, roomy_reading_root)
 }
 fn roomy_reading_root(seed: u64) -> (crate::app::Root, crate::app::View) {
-    reading_root_with_limits(seed, roomy_reading_limits())
+    browser_root_with_limits(seed, roomy_reading_limits())
 }
 fn reading_root(seed: u64) -> (crate::app::Root, crate::app::View) {
-    reading_root_with_limits(seed, reading_limits())
+    browser_root_with_limits(seed, reading_limits())
 }
-fn reading_root_with_limits(seed: u64, limits: Limits) -> (crate::app::Root, crate::app::View) {
+/// A browser view and its root at the default client-world limits.
+#[must_use]
+pub fn browser_root(seed: u64) -> (crate::app::Root, crate::app::View) {
+    browser_root_with_limits(seed, domain_limits())
+}
+
+fn browser_root_with_limits(seed: u64, limits: Limits) -> (crate::app::Root, crate::app::View) {
     let mut words = phrasebooks(&limits);
     words.shell = view::words::Shell::Browser;
     let bounds = view_bounds(&limits, &words);
@@ -1497,11 +1503,17 @@ pub fn open_copy_chat(front: &mut Joint, project: u32, key: u8, words: &[u8], bu
 
 /// The person accepts a goal offered by the chat, keeping the chat as its requester.
 pub fn accept_goal_exit(front: &mut Joint, chat: u64, words: &[u8], key: u8, budget: u64) -> u64 {
+    let offer = publish_copy_offer(front, chat, b"goal", words);
+    work_ways::accept_offer(&mut front.engine, GOAL_PROJECT, key, chat, offer, budget)
+}
+
+/// The scripted copy chat publishes a standing offer for a person to accept.
+#[must_use]
+pub fn publish_copy_offer(front: &mut Joint, chat: u64, way: &[u8], title: &[u8]) -> u32 {
     let driver = &mut front.engine;
     let assignment = driver.last_assignment();
     assert_eq!(assignment.task, chat, "the scripted chat publishes its own offer");
-    let offer = work_ways::publish_offer(driver, &assignment, b"goal", words, None);
-    work_ways::accept_offer(driver, GOAL_PROJECT, key, chat, offer, budget)
+    work_ways::publish_offer(driver, &assignment, way, title, None)
 }
 
 /// Publish a branch's checked head from a copy, then accept the Change exit.
@@ -2410,8 +2422,8 @@ pub fn landing_way_files() -> [(u32, &'static [u8], &'static [u8]); 3] {
     ]
 }
 
-/// A change with its own producer can delegate repairs rather than asking a chat to repair an offer.
-pub fn produced_change(front: &mut Joint, pending_ci: bool) -> (u64, Option<u64>) {
+/// The Change offer starts a delegate with its own producer, rather than a handed landing.
+pub fn adopt_produced_change_exit(front: &mut Joint) {
     adopt_client_ways(
         front,
         &[b"build"],
@@ -2420,6 +2432,22 @@ pub fn produced_change(front: &mut Joint, pending_ci: bool) -> (u64, Option<u64>
             (GOAL_REPOSITORY_ID, b".temper/ways/change.toml", work_ways::PRODUCED_WAY),
         ],
     );
+}
+
+/// The scripted producer pushes checked work for its change.
+pub fn finish_change_producer(front: &mut Joint, change: u64) {
+    let run = front
+        .assignments
+        .iter()
+        .rev()
+        .find(|run| work_ways::is_producer(&front.engine, change, run))
+        .expect("the joined world took the producer's assignment");
+    work_ways::finish_producer_run(&mut front.engine, run, false);
+}
+
+/// A change with its own producer can delegate repairs rather than asking a chat to repair an offer.
+pub fn produced_change(front: &mut Joint, pending_ci: bool) -> (u64, Option<u64>) {
+    adopt_produced_change_exit(front);
     let (task, chat) = if pending_ci {
         let chat = open_copy_chat(front, GOAL_PROJECT, 97, b"Follow the silent check", 20);
         let run = front.engine.last_assignment();
@@ -2441,14 +2469,19 @@ fn start_produced_change(front: &mut Joint) -> u64 {
     work_ways::started(&front.engine, GOAL_REPLY, b"change")
 }
 
-/// Start the stock way on a project without repository ways and finish its writer.
-pub fn produced_stock_change(front: &mut Joint) -> (u64, u64) {
+/// Adopt the stand's home repository with stock ways.
+pub fn adopt_stock_ways(front: &mut Joint, files: &[(u32, &[u8], &[u8])]) {
     front.engine.forge = Some(temper_engine_domain_world::forge_stand::ForgeStand::with_checks_and_files(
         REPOSITORIES,
         &[b"build"],
-        &[],
+        files,
     ));
     adopt_current_home(front);
+}
+
+/// Start the stock way on a project without repository ways and finish its writer.
+pub fn produced_stock_change(front: &mut Joint) -> (u64, u64) {
+    adopt_stock_ways(front, &[]);
     let task = start_produced_change(front);
     let writer = work_ways::finish_producer(&mut front.engine, task, false);
     (task, writer)

@@ -326,7 +326,7 @@ fn the_chat_draws_each_entry() {
             "requester cancellation is hidden",
             Input {
                 task: Some(Box::new(cancelled_task())),
-                rows: Box::new([line(1, c::Activity::Decided { revision: 1, proposal: None })]),
+                rows: Box::new([line(1, c::Activity::Decided { revision: 1, proposal: None, llm: None })]),
                 ..Input::empty()
             },
             &[(look::SAID, "What landed overnight?")],
@@ -401,6 +401,44 @@ fn the_chat_draws_each_entry() {
     assert!(failures.is_empty(), "{}", failures.as_slice().join("\n"));
 }
 
+#[test]
+fn a_closed_chat_keeps_its_model_change_as_status() {
+    const LINE: &[u8] = "Model changed to GPT-6.2 Sol · high, from the next turn.".as_bytes();
+    let choice = c::LlmChoice {
+        account: None,
+        main: c::ModelEffort {
+            model: text(b"GPT-6.2 Sol"),
+            effort: Some(text(b"high")),
+            speed: Some(text(b"standard")),
+        },
+        subagents: List::with_capacity(0),
+        later: None,
+    };
+    let root = root(&Input {
+        task: Some(Box::new(cancelled_task())),
+        rows: Box::new([
+            line(1, c::Activity::Decided { revision: 1, proposal: None, llm: Some(choice) }),
+            line(2, c::Activity::Decided { revision: 2, proposal: None, llm: None }),
+        ]),
+        ..Input::empty()
+    });
+    let mut view = view();
+    let part = chat::read(&root, &Tui::new(f::ADDRESS), view.words(), f::NOW);
+    draw_into(&mut view, &root, part, None, 80, REQUEST);
+    let tree = view.tree();
+    let status = f::find(tree, Role::Paragraph, LINE);
+    assert_eq!(status.styles.as_slice(), &[look::HINT]);
+    for node in tree.nodes() {
+        if node.role == Role::Item
+            && (node.styles.as_slice().contains(&look::SAID) || node.styles.as_slice().contains(&look::AGENT))
+        {
+            let words = f::text(tree, node);
+            assert_ne!(words.as_ref(), LINE);
+            assert_ne!(words.as_ref(), b"Decision made");
+        }
+    }
+}
+
 fn landed_change_with_proposal() -> Input {
     let mut change = delegate(DELEGATE, b"csv-export");
     change.result_contract = c::TaskContractDocument::Change { connector: 1, kind: 1, words: 64 };
@@ -425,7 +463,11 @@ fn landed_change_with_proposal() -> Input {
             heard(2, DELEGATE, b"abcde0123"),
             line(
                 3,
-                c::Activity::Decided { revision: 1, proposal: Some(c::DecidedProposal { number: 13, made: true }) },
+                c::Activity::Decided {
+                    revision: 1,
+                    proposal: Some(c::DecidedProposal { number: 13, made: true }),
+                    llm: None,
+                },
             ),
         ]),
         ..Input::empty()
@@ -3271,6 +3313,7 @@ fn showing_calls_keeps_delegate_lines_cards_and_text_but_not_their_calls_or_docu
                 c::Activity::Decided {
                     revision: 1,
                     proposal: Some(c::DecidedProposal { number: key.number, made: true }),
+                    llm: None,
                 },
             ),
         ]),

@@ -389,6 +389,11 @@ pub fn offer_row(name: &[u8], provider: Option<u32>) -> c::MeModel {
 #[must_use]
 pub fn picker_fixture(two: bool, openai: bool, hidden: bool) -> (d::Domain, Token, Token) {
     let (mut root, watch, _, accounts_watch) = line_fixture(None, List::with_capacity(0), None, None, None, false);
+    picker_offers(&mut root, watch, accounts_watch, [two, openai, hidden]);
+    (root, watch, accounts_watch)
+}
+
+fn picker_offers(root: &mut d::Domain, watch: Token, accounts_watch: Token, [two, openai, hidden]: [bool; 3]) {
     let mut me = d::pages::accounts::current_me(root.client()).unwrap().clone();
     me.providers = List::from_boxed(Box::new([provider_offer(17, b"anthropic"), provider_offer(18, b"openai")]));
     let mut models = List::with_capacity(3);
@@ -422,8 +427,13 @@ pub fn picker_fixture(two: bool, openai: bool, hidden: bool) -> (d::Domain, Toke
     if openai {
         project.defaults.push(picker_default(d::pages::chats::ASKING_TEMPLATE, b"gpt-6.1-sol", b"low")).unwrap();
     }
-    delivered(&mut root, watch, c::Delivery::Me(Box::new(me)));
-    let mut doc = d::pages::accounts::document(root.client()).unwrap().clone();
+    delivered(root, watch, c::Delivery::Me(Box::new(me)));
+    let mut doc = d::pages::accounts::document(root.client()).cloned().unwrap_or_else(|| {
+        let mut doc = super::accounts::document(0);
+        doc.settled = true;
+        doc.cut = false;
+        doc
+    });
     doc.accounts = List::with_capacity(3);
     for (number, provider, kind, display, present) in [
         (1, 17, c::AccountKind::Program, b"Personal".as_slice(), true),
@@ -438,8 +448,81 @@ pub fn picker_fixture(two: bool, openai: bool, hidden: bool) -> (d::Domain, Toke
             doc.accounts.push(row).unwrap();
         }
     }
-    delivered(&mut root, accounts_watch, c::Delivery::Accounts(Box::new(doc)));
-    (root, watch, accounts_watch)
+    delivered(root, accounts_watch, c::Delivery::Accounts(Box::new(doc)));
+}
+
+pub const PICKER_ACCOUNT: u32 = 1;
+pub const PICKER_CHAT: u64 = super::task::TASK;
+const RUN_END: u64 = 1;
+const RUN_ATTEMPT: u64 = 1;
+
+/// The same offer as `picker_fixture`, for a chat on Opus, with or without a first run.
+#[must_use]
+pub fn chat_picker_fixture(ran: bool) -> (d::Domain, Token) {
+    let activity = ran.then(|| c::ActivityPage {
+        rows: List::from_boxed(Box::new([c::DecodedActivityLine {
+            source: Box::new(c::ActivityLine {
+                task: PICKER_CHAT,
+                position: RUN_END,
+                at: skein_lib::Wall::EPOCH,
+                line: c::Activity::RunEnded {
+                    attempt: RUN_ATTEMPT,
+                    end: c::RunEnd::Parked,
+                    spent: 0,
+                    bound: None,
+                    cut: List::with_capacity(0),
+                },
+            }),
+            decoded: None,
+        }])),
+        before: None,
+        after: None,
+        cut: false,
+    });
+    let address = Address::Chat { task: PICKER_CHAT };
+    let (mut root, watch, task_watch, _, accounts_watch) =
+        fixtures::root_at_with_activity(address, &fixtures::limits(), b"Shop", None, activity, None);
+    picker_offers(&mut root, watch, accounts_watch.unwrap(), [true, true, true]);
+    let mut me = d::pages::accounts::current_me(root.client()).unwrap().clone();
+    // Connectable, with no offered model. Exercise the links as well as model rows.
+    let mut providers = List::with_capacity(3);
+    for provider in &me.providers {
+        providers.push(provider.clone()).unwrap();
+    }
+    providers.push(provider_offer(19, b"gemini")).unwrap();
+    me.providers = providers;
+    let mut sonnet = me.projects.get(0).unwrap().models.get(1).unwrap().clone();
+    sonnet.picker = true;
+    sonnet.name = model_text(b"claude-haiku-5-5");
+    sonnet.shown = Some(model_text(b"Haiku 5.5"));
+    let mut models = List::with_capacity(4);
+    for model in &me.projects.get(0).unwrap().models {
+        models.push(model.clone()).unwrap();
+    }
+    models.push(sonnet).unwrap();
+    me.projects.get_mut(0).unwrap().models = models;
+    delivered(&mut root, watch, c::Delivery::Me(Box::new(me)));
+    let mut task = super::task::document();
+    task.chip.task = PICKER_CHAT;
+    task.project = fixtures::PROJECT;
+    task.requester = c::Requester::Person(d::pages::accounts::current_me(root.client()).unwrap().party.number);
+    task.flags.conversation = true;
+    task.chip.phase = c::Phase::Idle;
+    task.chip.details.details.live_delegates = 0;
+    task.result = None;
+    task.run_wait = None;
+    task.waits_on = c::WaitsOn::News;
+    task.wake.words = c::WakeRule::Immediate;
+    task.activity = if ran { RUN_END } else { 0 };
+    task.llm = Some(picker_default(jig_client::shapes::CHAT, b"claude-opus-5-5", b"high").choice);
+    task.kept_account = ran.then_some(PICKER_ACCOUNT);
+    task.acts = List::from_boxed(Box::new([
+        c::Offered { act: c::ActKind::Message, admission: c::Admission::Allowed, effect: None },
+        c::Offered { act: c::ActKind::Amend, admission: c::Admission::Allowed, effect: None },
+    ]));
+    let task_watch = task_watch.unwrap();
+    delivered(&mut root, task_watch, c::Delivery::Task(Box::new(task)));
+    (root, task_watch)
 }
 
 fn picker_default(template: u32, model: &[u8], effort: &[u8]) -> c::MeDefault {

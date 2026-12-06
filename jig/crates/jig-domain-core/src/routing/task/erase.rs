@@ -251,6 +251,9 @@ fn task_rows(
             match task.mode {
                 Mode::Whole => {}
                 Mode::Record { row, whole } => {
+                    if !whole {
+                        mark_ended_groups(core, &task.record);
+                    }
                     retention::move_row(out, row, if whole { None } else { Some(tasks::RetentionStage::Summary) });
                 }
                 Mode::Forgotten(row) => retention::move_row(out, row, None),
@@ -359,8 +362,15 @@ fn erase_indexes(
         tasks::Party::Deployment { .. } => {}
     }
 }
-fn erase_ended_indexes(core: &mut Core, record: &tasks::TaskSummary, out: &mut Queue<Output>) {
+fn mark_ended_groups(core: &mut Core, record: &tasks::TaskSummary) {
     core.ended_index_changed(record.requester, record.project, record.label, record.flags.listed);
+    if record.work == record.number {
+        core.ended_work_changed(record.project);
+    }
+}
+
+fn erase_ended_indexes(core: &mut Core, record: &tasks::TaskSummary, out: &mut Queue<Output>) {
+    mark_ended_groups(core, record);
     match record.requester {
         tasks::Party::Person(party) => {
             let index =
@@ -377,7 +387,6 @@ fn erase_ended_indexes(core: &mut Core, record: &tasks::TaskSummary, out: &mut Q
     }
     erase_project_index(record, out);
     if record.work == record.number {
-        core.ended_work_changed(record.project);
         let index =
             tasks::EndedWorkByProject { project: record.project, ended_at: record.ended_at, task: record.number };
         out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(index.key())))));

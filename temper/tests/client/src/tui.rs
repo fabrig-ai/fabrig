@@ -185,7 +185,7 @@ impl Tui {
         let now = world.now();
         let wall = world.front().engine.env.wall;
         let seed = world.front().seed;
-        let host = Host::new(&Settings { limits }, seed, now, wall);
+        let host = Host::new(&Settings { limits, download_directory: false }, seed, now, wall);
         let local = !matches!(&file, File::Absent);
         let mut tui = Self {
             host,

@@ -227,8 +227,10 @@
   - *Its tiles,* Dashboard's area, `temper-home-tiles`: Work, Tasks,
     Landing queue and Landed, last 24 h, in that order. Blocked is no longer a
     tile: the pieces that need a decision are in Work, the held worker
-    tasks in Tasks. The Work tile is a readout, not a link; the other
-    tiles are links. Each is on `--gf-surface`, with a 10 px
+    tasks in Tasks. The Work tile links to the project's Work page
+    (`work.md`, 1, *The Work page*), without changing its readout. Like
+    the other linked tiles, it takes their hover fill. Each is on
+    `--gf-surface`, with a 10 px
     radius, 1 px `--gf-line` border and 13 px 14 px 12 px padding
     (14 px at the top on a phone). No tile's place gives it a colour.
     At 1366 x 745 they remain 181 x 205 px and 12 px apart; under
@@ -482,9 +484,9 @@
     `--gf-line`, as the goal bars are (`goal.md`, 2, `temper-goal-bar`);
     its name is its figure; with no unit, an empty bar.
     - *A piece's row:* its name the piece's title, a milestone's, a
-      goal's or a chat's its chip's, a change's its row's, cut as every
-      line naming a task cuts it (`shared-behaviour.md`, 1, *A task's
-      title on a line*).
+      goal's or a chat's its chip's, a change's its row's. Use a chat's
+      supplied name where it has one. Cut the label as every line naming
+      a task cuts it (`shared-behaviour.md`, 1, *A task's title on a line*).
       - *Its units:* a goal's, its direct delegates as its row on Work
         counts them, done of total, one under way while it is live and
         done is short of total (`work.md`, 1, *Goals*, *Its bar*); a
@@ -527,16 +529,19 @@
     a line each, "Work" a link.
   - *Work sections,* Dashboard's list: In flight, then Landed, last 24 h
     (`work.md`, 1, *Work*). They keep their own headings and rows, not
-    the former Work page's intro. The Landed tile holds the only hour
-    chart; the section holds the landing rows.
+    the former Work page's intro. In flight's private “from your chat”
+    hint uses the chat's supplied name when known, as on Work. The
+    Landed tile holds the only hour chart; the section holds the landing
+    rows.
   - *Chats,* a region named "Chats", after the list, while the project
     has no goal or milestone (`Domain::has_goals`, `milestone.md`, 1), as
     before: its head the level-2 heading
     "Chats" and, at its right with any chat, "All N", named "All N
     chats", "All N+" where the rows are cut, to `Chats`; a line per chat
     at most five, live by last activity and then ended, each a link to
-    its `Chat`: its title, then at the right its state and age,
-    "waiting on you · 4 min", "closed · 1 h", any other state as `Chats`
+    its `Chat`: its supplied name or its title, then at the right its
+    state and age, "waiting on you · 4 min", "closed · 1 h", any other
+    state as `Chats`
     words it, the age as `../view.md`, 6's span. Empty, once its reads have answered:
     "No chats yet." Once the chats are delivered,
     after its rows, in the foot's face: "A chat suits one change."; and "Show goals", to

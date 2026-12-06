@@ -2,7 +2,7 @@ AcceptedProposal: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 AccountWhy: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Activation: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Active: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-ActivityLine: ceilings encoded=1573231 decoded=1573064; at_most(3) encoded=189 decoded=60
+ActivityLine: ceilings encoded=1573231 decoded=1573064; at_most(3) encoded=242 decoded=360
 ActivityWords: ceilings encoded=1572895 decoded=1572864; at_most(3) encoded=50 decoded=6
 Added: ceilings encoded=25 decoded=0; at_most(3) encoded=25 decoded=0
 AddressChange: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
@@ -79,7 +79,10 @@ Contract: ceilings encoded=67109901 decoded=67110912; at_most(3) encoded=70 deco
 Creation: ceilings encoded=828083474 decoded=828129848; at_most(3) encoded=1928 decoded=3567
 Deadline: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 DeadlineSpan: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-DecidedLine: ceilings encoded=18 decoded=0; at_most(3) encoded=18 decoded=0
+DecidedLine: ceilings encoded=542653 decoded=546944; at_most(3) encoded=217 decoded=360
+DecidedLlm: ceilings encoded=542634 decoded=546944; at_most(3) encoded=198 decoded=360
+DecidedLlmLater: ceilings encoded=271314 decoded=273472; at_most(3) encoded=96 decoded=180
+DecidedModel: ceilings encoded=4174 decoded=4160; at_most(3) encoded=23 decoded=9
 DecidedProposal: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 DeciderKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 DecisionMessage: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
@@ -161,7 +164,7 @@ JobSpec: ceilings encoded=262159 decoded=262144; at_most(3) encoded=18 decoded=3
 KeptLine: ceilings encoded=533 decoded=512; at_most(3) encoded=45 decoded=24
 KeptWorkRecipes: ceilings encoded=429 decoded=464; at_most(3) encoded=30 decoded=65
 Last: ceilings encoded=4101 decoded=4096; at_most(3) encoded=8 decoded=3
-Line: ceilings encoded=1573207 decoded=1573064; at_most(3) encoded=165 decoded=60
+Line: ceilings encoded=1573207 decoded=1573064; at_most(3) encoded=218 decoded=360
 LiveCold: ceilings encoded=69339046 decoded=69340160; at_most(3) encoded=216 decoded=171
 LiveHot: ceilings encoded=353902956 decoded=354217872; at_most(3) encoded=4621 decoded=6376
 LiveRoom: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0

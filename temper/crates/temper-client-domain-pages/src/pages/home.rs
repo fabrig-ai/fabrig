@@ -124,18 +124,32 @@ impl Home {
         }
         self.pause_looks();
     }
-    pub(super) fn configure(&mut self, me: &c::Me, next: &mut u64, limits: &crate::Limits, out: &mut Queue<Request>) {
+    pub(super) fn configure(
+        &mut self,
+        client: &Client,
+        next: &mut u64,
+        limits: &crate::Limits,
+        out: &mut Queue<Request>,
+    ) {
         if !self.launchpad || self.status_tab.is_some() {
             self.watch_status(next, limits.forge, out);
         }
         if let Some(tab) = &mut self.status_tab {
-            tab.configure(self.project, me, next, limits, out);
+            tab.configure(self.project, client, next, limits, out);
         }
         if !self.launchpad {
             self.watch_dashboard(next, out);
         }
     }
-    pub(super) fn reset_status(&mut self, out: &mut Queue<Request>) {
+    pub(super) fn reset_status_reader(&mut self, keep_shown: bool, out: &mut Queue<Request>) {
+        if let Some(tab) = self.status_tab.take() {
+            self.pause_looks();
+            let shown = tab.shown;
+            tab.leave(out);
+            if keep_shown && shown {
+                self.status_tab = Some(StatusTab::new());
+            }
+        }
         if let StatusWatch::Watching(handle) = self.status {
             out.push(Request::Client(jig_client::Event::Unwatch { handle }));
         }
@@ -1268,6 +1282,7 @@ fn project_look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
         | crate::Address::Talk { .. }
         | crate::Address::Task { .. }
         | crate::Address::Work { .. }
+        | crate::Address::WorkOverview { .. }
         | crate::Address::Changes { .. }
         | crate::Address::Team { .. }
         | crate::Address::Settings { .. }

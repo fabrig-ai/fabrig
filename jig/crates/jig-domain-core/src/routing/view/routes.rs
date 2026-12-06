@@ -451,6 +451,7 @@ fn open_follow(
             inbox_tasks: List::with_capacity(0),
             inbox_needs: List::with_capacity(0),
             goal_inputs: Map::uncapped(),
+            work_origins: Map::uncapped(),
             parts: crate::reads::parts::retry::Wait::None,
         },
     });

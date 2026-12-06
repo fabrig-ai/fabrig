@@ -1,7 +1,8 @@
-//! Copy chats take the model the starting person sees (temper/docs/design/domain/copies/README.md, 6).
+//! Copy chats take the model and account the starting person sees (temper/docs/design/domain/copies/README.md, 6).
 use super::{PROJECT, World, assigned, engine, live_task, tasks, work};
 use crate::forge_routes::work::copies::chat_request;
-use jig_domain_core::{EndpointFacts, documents, reads, settings};
+use jig_domain_accounts::{self as accounts, Stored};
+use jig_domain_core::{EndpointFacts, Record, documents, reads, settings};
 use jig_domain_link::EndpointBound;
 use skein_lib::{Duration, Token};
 use temper_engine_domain_forge::user_key;
@@ -11,6 +12,10 @@ const CHAT_TEMPLATE: u32 = 1;
 const SIGNED_IN_OWNER: u64 = 7;
 const START_CHAT: u8 = 181;
 const CHANNEL: Token = Token::new(7);
+const SOL_ACCOUNT: u32 = 0;
+const FIRST_OPUS_ACCOUNT: u32 = 3;
+const SECOND_OPUS_ACCOUNT: u32 = 4;
+const SECOND_OPUS_SOURCE: u32 = 5;
 const SOL: &[u8] = b"gpt-6.2-sol";
 const OPUS: &[u8] = b"claude-opus-5-5";
 const HIGH: &[u8] = b"high";
@@ -28,14 +33,15 @@ conversation = true
 ";
 
 fn chat_world(ways: Option<&[u8]>, usable: bool, template_choice: Option<tasks::ModelEffort>) -> World {
-    chat_world_with_binding(ways, usable, template_choice, false)
+    configured_chat_world(ways, usable, template_choice, false, false)
 }
 
-fn chat_world_with_binding(
+fn configured_chat_world(
     ways: Option<&[u8]>,
     usable: bool,
     template_choice: Option<tasks::ModelEffort>,
     bind_to_reviewer: bool,
+    second_opus_account: bool,
 ) -> World {
     // Both models share the scripted dialect, but each has its own provider and payer account.
     let scripted = stock::box_model();
@@ -70,7 +76,7 @@ fn chat_world_with_binding(
         Box::new(catalogue),
         temper_engine_domain_world::forge_routes::box_limits().tasks.result_bytes,
     );
-    let world = work::unadopted().with_settings_owner_configured(&user_key(1, SIGNED_IN_OWNER), |config| {
+    let mut world = work::unadopted().with_settings_owner_configured(&user_key(1, SIGNED_IN_OWNER), |config| {
         config.core.defaults.charters = defaults.charters;
         if bind_to_reviewer {
             // Give the deployment a Sol-first charter without changing stock chat's order.
@@ -111,6 +117,9 @@ fn chat_world_with_binding(
         settings.models = Box::new(models.clone());
         config.core.defaults.providers = jig_test_profile::fixtures::provider_references(settings);
     });
+    if second_opus_account {
+        add_second_opus_account(&mut world, models[1].provider);
+    }
     let mut files = Vec::new();
     if let Some(ways) = ways {
         files.push((b".temper/ways.toml".as_slice(), ways));
@@ -137,6 +146,31 @@ fn chat_world_with_binding(
         world.oracle_settle();
     }
     world
+}
+
+fn add_second_opus_account(world: &mut World, provider: u32) {
+    let rows = [
+        Stored::Account {
+            number: SECOND_OPUS_ACCOUNT,
+            provider,
+            holder: accounts::Holder::Deployment,
+            place: 2,
+            uses: None,
+            subject: Box::new([]),
+            display: Box::new([]),
+            list: None,
+        },
+        Stored::Source {
+            number: SECOND_OPUS_SOURCE,
+            account: SECOND_OPUS_ACCOUNT,
+            place: 0,
+            kind: accounts::Kind::Key,
+            name: Box::new([]),
+            held: None,
+        },
+        Stored::Next { number: SECOND_OPUS_SOURCE + 1 },
+    ];
+    world.store.seed(Box::new(rows.map(|row| engine::Record::Core(Record::Accounts(row)))), Box::new([]));
 }
 
 fn me(world: &mut World) -> documents::FrameProjectRole {
@@ -183,7 +217,7 @@ fn a_copy_chat_starts_on_its_persons_preview() {
 
 #[test]
 fn a_copy_chat_starts_on_its_projects_bound_template_preview() {
-    let mut world = chat_world_with_binding(Some(PROJECT_WAYS), true, None, true);
+    let mut world = configured_chat_world(Some(PROJECT_WAYS), true, None, true, false);
     let project = me(&mut world);
     let offered: Vec<_> = project.offer.iter().map(|offered| offered.model).collect();
     assert_eq!(offered, [SOL_LOW.model, OPUS_HIGH.model]);
@@ -214,11 +248,106 @@ fn a_copy_chat_keeps_the_previews_named_effort_and_speed() {
 #[test]
 fn a_copy_chat_keeps_the_persons_named_model() {
     let mut world = chat_world(None, true, None);
-    let task =
-        start(&mut world, Some(engine::WorkLlm { model: Some(SOL.into()), effort: Some(LOW.into()), speed: None }));
+    let task = start(
+        &mut world,
+        Some(engine::WorkLlm { model: Some(SOL.into()), effort: Some(LOW.into()), speed: None, account: None }),
+    );
     assert_eq!(selection(&world, task), Some(SOL_LOW));
     assert_run_model(&mut world, task, SOL, LOW, None);
     world.oracle_settle();
+}
+
+fn offered_accounts(project: &documents::FrameProjectRole, model: u8) -> &[u32] {
+    project.offer.iter().find(|row| row.model == model).expect("model in me").accounts.as_slice()
+}
+
+fn assert_account(world: &mut World, task: u64, preference: Option<u32>, taken: u32) {
+    let row = live_task(world, task);
+    assert_eq!(row.llm().expect("task choice").account, preference);
+    let first = assigned(world, task);
+    assert_eq!(first.run.accounts.first().expect("main account").account, taken);
+}
+
+#[test]
+fn a_copy_chat_claims_its_named_account() {
+    let mut world = configured_chat_world(None, true, None, false, true);
+    let project = me(&mut world);
+    assert_eq!(offered_accounts(&project, OPUS_HIGH.model), [FIRST_OPUS_ACCOUNT, SECOND_OPUS_ACCOUNT]);
+
+    let llm = engine::WorkLlm {
+        model: Some(OPUS.into()),
+        effort: Some(HIGH.into()),
+        speed: None,
+        account: Some(SECOND_OPUS_ACCOUNT),
+    };
+    let task = start(&mut world, Some(llm));
+    assert_eq!(selection(&world, task), Some(OPUS_HIGH));
+    assert_account(&mut world, task, Some(SECOND_OPUS_ACCOUNT), SECOND_OPUS_ACCOUNT);
+    world.oracle_settle();
+}
+
+#[test]
+fn a_copy_chat_reports_an_account_not_offered_for_its_model() {
+    let mut world = configured_chat_world(None, true, None, false, true);
+    let project = me(&mut world);
+    assert_eq!(offered_accounts(&project, SOL_LOW.model), [SOL_ACCOUNT]);
+    assert_eq!(offered_accounts(&project, OPUS_HIGH.model), [FIRST_OPUS_ACCOUNT, SECOND_OPUS_ACCOUNT]);
+
+    let llm = Some(engine::WorkLlm {
+        model: Some(OPUS.into()),
+        effort: Some(HIGH.into()),
+        speed: None,
+        account: Some(SOL_ACCOUNT),
+    });
+    let (task, _, ignored) =
+        work::started(work::begin_chat(&mut world, START_CHAT, engine::StartChat { llm, ..chat_request() }), b"chat");
+    assert_eq!(ignored.iter().map(Box::as_ref).collect::<Vec<_>>(), [b"account 0: not offered for the starting model"]);
+    assert_eq!(selection(&world, task), Some(OPUS_HIGH));
+    assert_account(&mut world, task, None, FIRST_OPUS_ACCOUNT);
+    world.oracle_settle();
+}
+
+#[test]
+fn a_copy_chat_with_an_account_but_no_model_uses_its_preview() {
+    let mut world = configured_chat_world(Some(CHAT_WAY), true, None, false, true);
+    let project = me(&mut world);
+    assert_eq!(preview(&project), Some(OPUS_HIGH));
+    let llm = engine::WorkLlm { model: None, effort: None, speed: None, account: Some(SECOND_OPUS_ACCOUNT) };
+    let task = start(&mut world, Some(llm));
+    assert_eq!(selection(&world, task), Some(OPUS_HIGH));
+    assert_account(&mut world, task, Some(SECOND_OPUS_ACCOUNT), SECOND_OPUS_ACCOUNT);
+    world.oracle_settle();
+}
+
+#[test]
+fn a_work_start_checks_its_account_against_its_resolved_model() {
+    for (model, account, preference, taken, notice) in [
+        (Some(OPUS), SECOND_OPUS_ACCOUNT, Some(SECOND_OPUS_ACCOUNT), SECOND_OPUS_ACCOUNT, None),
+        (None, SECOND_OPUS_ACCOUNT, Some(SECOND_OPUS_ACCOUNT), SECOND_OPUS_ACCOUNT, None),
+        (
+            Some(OPUS),
+            SOL_ACCOUNT,
+            None,
+            FIRST_OPUS_ACCOUNT,
+            Some(b"account 0: not offered for the starting model".as_slice()),
+        ),
+    ] {
+        let mut world = configured_chat_world(Some(PROJECT_WAYS), true, None, false, true);
+        let request = engine::StartWork {
+            llm: Some(engine::WorkLlm {
+                model: model.map(Box::from),
+                effort: None,
+                speed: None,
+                account: Some(account),
+            }),
+            ..work::call(Some(b"goal"))
+        };
+        let (task, _, ignored) = work::started(work::start(&mut world, START_CHAT, request), b"goal");
+        assert_eq!(ignored.iter().map(Box::as_ref).collect::<Vec<_>>(), notice.as_slice());
+        assert_eq!(selection(&world, task), Some(OPUS_HIGH));
+        assert_account(&mut world, task, preference, taken);
+        world.oracle_settle();
+    }
 }
 
 #[test]

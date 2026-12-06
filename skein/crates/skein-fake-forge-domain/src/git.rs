@@ -64,6 +64,33 @@ impl Domain {
     }
 }
 
+/// Validates the parents and message and builds the tree for a commit-tree call.
+pub(crate) fn commit_tree(
+    domain: &Domain,
+    limits: &Limits,
+    parent: Option<u64>,
+    merge_parent: Option<u64>,
+    files: Box<[File]>,
+    message: &[u8],
+) -> Result<Tree, Error> {
+    if parent.is_none() && merge_parent.is_some() {
+        return Err(Error::Missing(What::Commit));
+    }
+    for commit in parent.into_iter().chain(merge_parent) {
+        if !domain.commits.contains_key(&commit) {
+            return Err(Error::Missing(What::Commit));
+        }
+    }
+    let tree = tree(limits, files)?;
+    fits(message, message_limit(limits)?)?;
+    Ok(tree)
+}
+
+pub(crate) fn message_limit(limits: &Limits) -> Result<u32, Error> {
+    let bytes = limits.title_bytes.checked_add(limits.body_bytes).ok_or(Error::TooLarge)?;
+    bytes.checked_add(2).ok_or(Error::TooLarge)
+}
+
 /// The tree `files` describe, or why it is past the limits.
 pub(crate) fn tree(limits: &Limits, files: Box<[File]>) -> Result<Tree, Error> {
     let mut tree = Map::with_capacity(limits.files);
@@ -356,7 +383,7 @@ pub(crate) fn other_ref(reference: &[u8]) -> bool {
         && !reference.starts_with(b"refs/tags/")
 }
 
-fn upload(domain: &mut Domain, id: Id<Repository>, commit: u64) {
+pub(crate) fn upload(domain: &mut Domain, id: Id<Repository>, commit: u64) {
     // The repository takes the commit and those before it it lacks.
     let mut next = Some(commit);
     for _ in 0..=domain.commits.len() {

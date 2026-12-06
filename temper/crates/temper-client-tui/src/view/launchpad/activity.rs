@@ -18,7 +18,7 @@ use temper_client_domain::{
     pages::{chat as chat_page, chats, delegation, work},
 };
 use temper_client_view_parts::shared::{self, ChatState};
-use temper_client_view_words::words::TimeForm;
+use temper_client_view_words::words::{TimeForm, Word as Shared};
 
 #[derive(Debug)]
 pub(crate) struct Activity {
@@ -144,8 +144,7 @@ fn delegate_wait(line: &c::TaskLine, root: &Domain, me: &c::Me, words: &Words) -
 
 pub(super) fn piece(piece: work::Piece, line: &c::TaskLine, me: &c::Me, words: &Words, wall: Wall) -> Activity {
     let mut entry = read(line, Row::Goal { task: piece.task }, piece.title, false, me, words, wall);
-    let way = if is_utf8(&piece.way) { piece.way } else { utf8_replaced(&piece.way) };
-    entry.tag = Some(Tag { words: way, paint: super::tag_paint(piece.place) });
+    entry.tag = Some(tag(piece.way, piece.place));
     if line.delegates_total > 0 {
         entry.delegates = words.say(
             Word::DirectTasks,
@@ -153,6 +152,55 @@ pub(super) fn piece(piece: work::Piece, line: &c::TaskLine, me: &c::Me, words: &
         );
     }
     entry
+}
+
+fn tag(way: Box<[u8]>, place: u32) -> Tag {
+    let words = if is_utf8(&way) { way } else { utf8_replaced(&way) };
+    Tag { words, paint: super::tag_paint(place) }
+}
+
+#[derive(Debug)]
+pub(crate) struct Ended {
+    row: Row,
+    title: Box<[u8]>,
+    tag: Option<Tag>,
+    age: Box<[u8]>,
+    outcome: Mark,
+    tick: Option<Wall>,
+}
+
+impl Ended {
+    pub(super) const fn row(&self) -> Row {
+        self.row
+    }
+
+    pub(super) const fn tick(&self) -> Option<Wall> {
+        self.tick
+    }
+}
+
+#[derive(Debug)]
+struct Mark {
+    glyph: &'static [u8],
+    paint: Style,
+    word: Box<[u8]>,
+}
+
+pub(super) fn ended(piece: work::EndedPiece, words: &Words, wall: Wall) -> Ended {
+    let row = if piece.linkable { Row::Goal { task: piece.task } } else { Row::EndedSummary { task: piece.task } };
+    let tag = match piece.way {
+        Some(way) => Some(tag(way, piece.place)),
+        None => None,
+    };
+    let (age, tick) = words.view().time(TimeForm::ShortSpan, piece.ended_at, wall);
+    let (glyph, paint, word) = match piece.outcome {
+        work::Outcome::Landed => ("✓", look::LIVE, Shared::GoalLandedAlone),
+        work::Outcome::Done => ("✓", look::LIVE, Shared::MsDone),
+        work::Outcome::Failed => ("✕", look::DOWN, Shared::GoalFailed),
+        work::Outcome::Closed => ("–", look::HINT, Shared::GoalClosed),
+    };
+    let outcome = Mark { glyph: glyph.as_bytes(), paint, word: words.view().say(word, &[]) };
+    Ended { row, title: piece.title, tag, age, outcome, tick }
 }
 
 fn read(
@@ -202,6 +250,53 @@ pub(super) fn widths(entries: &List<Entry>) -> Widths {
         }
     }
     widths
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct EndedWidths {
+    tags: usize,
+    ages: usize,
+    outcomes: usize,
+}
+
+pub(super) fn ended_widths(entries: &[Entry]) -> EndedWidths {
+    let mut widths = EndedWidths { tags: 0, ages: 0, outcomes: 0 };
+    for entry in entries {
+        if let Entry::Ended(row) = entry {
+            if let Some(tag) = &row.tag {
+                widths.tags = widths.tags.max(columns(&tag.words));
+            }
+            widths.ages = widths.ages.max(columns(&row.age));
+            widths.outcomes = widths.outcomes.max(2_usize.saturating_add(columns(&row.outcome.word)));
+        }
+    }
+    widths
+}
+
+pub(super) fn draw_ended(b: &mut Builder, row: &Ended, widths: EndedWidths, part: &Launchpad, words: &Words) {
+    let picked = part.picks(row.row);
+    let tail = widths.ages.saturating_add(widths.outcomes).saturating_add(4);
+    let room = part.room().saturating_sub(tail);
+    let tags = widths.tags.min(room.saturating_sub(3));
+    let titles = room.saturating_sub(tags).saturating_sub(gap(tags));
+    item(b, picked);
+    if tags != 0 {
+        if let Some(tag) = &row.tag {
+            let (name, _) = cut(&tag.words, tags, words);
+            span(b, &padded(&name, tags.saturating_add(2)), Some(tag.paint));
+        } else {
+            span(b, &padded(b"", tags.saturating_add(2)), None);
+        }
+    }
+    let (title, _) = cut(&row.title, titles, words);
+    span(b, &padded(&title, titles.saturating_add(2)), None);
+    span(b, &padded(b"", widths.ages.saturating_sub(columns(&row.age))), None);
+    span(b, &row.age, ink(picked, look::HINT));
+    span(b, b"  ", None);
+    span(b, row.outcome.glyph, Some(row.outcome.paint));
+    span(b, b" ", None);
+    span(b, &row.outcome.word, Some(look::HINT));
+    b.close();
 }
 
 const fn gap(width: usize) -> usize {

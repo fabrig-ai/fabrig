@@ -298,12 +298,14 @@ impl Chats {
     pub fn write(&mut self, words: Box<[u8]>, limits: &Limits) {
         (self.words, self.beyond) = super::composer::held(words, limits.client.domain.long_text);
     }
+    #[expect(clippy::too_many_arguments, reason = "the account document supplies the preview’s default account")]
     pub(crate) fn ask_chat(
         &mut self,
         me: Option<&Me>,
         project: Option<u32>,
         how: bool,
         choice: &super::choice::Draft,
+        accounts: Option<&c::Accounts>,
         serial: &mut u64,
         out: &mut Queue<Request>,
     ) {
@@ -329,11 +331,7 @@ impl Chats {
                 if let c::Ask::Create { tasks, .. } = &mut ask
                     && let Some(task) = tasks.get_mut(0)
                 {
-                    if let Some(super::choice::Context::Template { template: ASKING_TEMPLATE, .. }) = choice.context {
-                        task.llm.clone_from(&choice.requested);
-                    } else if let Some(picked) = choice.picked_choice(me) {
-                        task.llm = Some(picked.clone());
-                    }
+                    task.llm = choice.start_choice(me, project, ASKING_TEMPLATE, accounts);
                 }
                 *serial = serial.checked_add(1).expect("page keys fit");
                 let key = Key { asker: Owner::Pages.asker(), number: *serial };

@@ -95,6 +95,8 @@ pub(crate) enum Start {
 #[derive(Debug)]
 pub(crate) enum Entry {
     Activity(Activity),
+    Ended(activity::Ended),
+    MoreEnded { project: u32 },
     Need(NeedRow),
     Team(team::TeamRow),
     Preference(config::PreferenceRow),
@@ -105,6 +107,8 @@ impl Entry {
     fn selection(&self) -> Option<Row> {
         match self {
             Self::Activity(row) => Some(row.row),
+            Self::Ended(row) => Some(row.row()),
+            Self::MoreEnded { project } => Some(Row::ShowMoreEnded { project: *project }),
             Self::Need(row) => Some(Row::Need { object: row.object }),
             Self::Preference(row) => Some(row.selection()),
             Self::Team(row) => match row.role {
@@ -142,6 +146,8 @@ impl Launchpad {
             Row::Need { .. } => Word::NeedRowKeys,
             Row::Role { .. } => Word::RoleRowKeys,
             Row::Goal { .. } => Word::GoalRowKeys,
+            Row::EndedSummary { .. } => Word::KeysNotice,
+            Row::ShowMoreEnded { .. } => Word::ShowMoreEndedKeys,
             Row::Preference { .. } => Word::PreferenceRowKeys,
         }
     }
@@ -293,6 +299,7 @@ fn project(root: &Domain, me: &c::Me) -> Option<u32> {
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Settings { .. }
         | Address::Models { .. }
@@ -491,17 +498,27 @@ fn tabs(b: &mut Builder, part: &Launchpad, open: Tab, words: &Words) {
 
 fn entries(b: &mut Builder, part: &Launchpad, words: &Words) {
     let activity = activity::widths(&part.entries);
+    let heading = part.row_heading();
+    let ended = activity::ended_widths(match heading {
+        Some((start, window::RowHeading::EndedWork)) => {
+            part.entries.as_slice().get(start..).expect("section starts at an entry")
+        }
+        Some((_, window::RowHeading::ClosedChats)) | None => &[],
+    });
     let team = team::widths(&part.entries);
     let config = if part.tab == Some(Tab::Config) { config::name_width(&part.entries, words) } else { 0 };
     let mut list = false;
     for (index, entry) in part.entries.as_slice().iter().enumerate().take(part.window.after).skip(part.window.first) {
-        if part.window.closed && part.closed_head(part.window.first, part.window.after) && index == part.open_chats {
+        if part.window.heading
+            && let Some((at, head)) = heading
+            && index == at
+        {
             if list {
                 b.close();
                 list = false;
             }
             text(b, Role::Paragraph, b"", None);
-            text(b, Role::Paragraph, &words.say(Word::ClosedHead, &[]), Some(look::HEAD));
+            text(b, Role::Paragraph, &head.say(words), Some(look::HEAD));
         }
         if !list {
             b.open(Role::List);
@@ -516,6 +533,12 @@ fn entries(b: &mut Builder, part: &Launchpad, words: &Words) {
         }
         match entry {
             Entry::Activity(row) => activity::draw(b, row, activity, part, words),
+            Entry::Ended(row) => activity::draw_ended(b, row, ended, part, words),
+            Entry::MoreEnded { project } => {
+                item(b, part.picks(Row::ShowMoreEnded { project: *project }));
+                span(b, &words.view().say(Shared::WorkShowMore, &[]), None);
+                b.close();
+            }
             Entry::Need(row) => needs::draw(b, row, part, words),
             Entry::Team(row) => team::draw(b, row, team, part, words),
             Entry::Preference(row) => config::draw(b, row, config, part, words),

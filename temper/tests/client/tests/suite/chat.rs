@@ -75,9 +75,10 @@ fn prepared_chat_answer_reaches_the_pages_task_watch() {
     assert_eq!(chat.task(root.person().client()).expect("task document").chip.phase, jig_client::contract::Phase::Idle);
 }
 type ChatWorld = jig_client_kit::harness::World<temper_client_world::app::Temper, temper_client_world::front::Joint>;
-const CHANGE_BRANCH: &[u8] = b"temper/chat-story";
 const CHANGE_TITLE: &[u8] = b"Export the table as CSV";
-const CHANGE_CALL: u64 = 1109;
+const OFFER_PROJECT: u32 = 1;
+const COPY_KEY: u8 = 84;
+const COPY_BUDGET: u64 = 20;
 const STORY_STEPS: u32 = 200;
 const STORY_WORKER: skein_lib::Token = skein_lib::Token::new(7);
 const PAST_CLOSE_GRACE: skein_lib::Duration = skein_lib::Duration::from_secs(6);
@@ -91,109 +92,30 @@ fn printed(world: &ChatWorld, person: jig_client_kit::harness::ClientId) -> Stri
     String::from_utf8(print.text.as_slice().to_vec()).expect("printed UTF-8")
 }
 
-// client/view.md, 5; domain/forge/change/README.md, 2 and domain/forge/change/gates.md, 1 and domain/forge/change/repairs.md and domain/forge/change/drift.md, 1, and domain/forge/change/README.md, 4 and domain/forge/change/gates.md, 2 and domain/forge/change/panel.md, 1: the chat delegates an already pushed
-// branch to the landing procedure; CI and the review gate still run in the real engine.
-fn delegate_change(front: &mut temper_client_world::front::Joint, chat: u64) -> u64 {
-    use jig_domain_tasks as tasks;
-    use temper_engine_domain as engine;
-    let driver = &mut front.engine;
-    let parent = driver.task(chat).expect("requesting chat");
-    assert_eq!(parent.authority.delegation.depth, 2, "chat authority: {:?}", parent.authority);
-    let attempt = parent.attempt;
-    let read = parent.inbox.last().map(|message| message.number);
-    let mut authority = parent.authority.clone();
-    authority.tools = tasks::Tools(0);
-    authority.delegation.kinds = Box::new([tasks::AuthorityExecutor::Charter(4)]);
-    authority.delegation.depth = 1;
-    authority.delegation.tasks = 1;
-    authority.budget.spend = 40;
-    driver.call(
-        STORY_WORKER,
-        chat,
-        attempt,
-        CHANGE_CALL,
-        engine::Call {
-            completion: 1,
-            position: 1,
-            tool: engine::Tool::Delegate {
-                batch: Box::new([engine::Delegate {
-                    executor: tasks::Executor::Procedure { connector: 1, code: 2 },
-                    spec: tasks::Spec {
-                        job: None,
-                        asks: false,
-                        words: CHANGE_TITLE.into(),
-                        parameters: Box::new([
-                            tasks::Parameter::Resource {
-                                name: 1,
-                                connector: 1,
-                                resource: temper_engine_domain_forge::tag(1, 7),
-                            },
-                            tasks::Parameter::Bytes { name: 3, value: CHANGE_BRANCH.into() },
-                        ]),
-                        inputs: Box::new([]),
-                    },
-                    contract: tasks::Contract::Change { connector: 1, kind: 1, words: 128, choices: Box::new([]) },
-                    authority,
-                    ..temper_engine_domain_world::fixtures::report_delegate(CHANGE_TITLE, Box::new([]))
-                }]),
-            },
-        },
-    );
-    for _ in 0..STORY_STEPS {
-        driver.advance(true);
-        if driver.answered(CHANGE_CALL).is_some() {
-            break;
-        }
-    }
-    let Some(engine::CallAnswer::Delegated(children)) = driver.answered(CHANGE_CALL) else {
-        panic!("chat delegates its change: {:?}", driver.answered(CHANGE_CALL));
-    };
-    let change = children[0].task;
-    record_delegation(driver, chat, attempt, change, read);
-    driver.answer(STORY_WORKER, chat, attempt, 1, tasks::End::Parked, engine::Parts::none());
-    driver.settle();
-    change
+// temper/docs/design/client/pages/chat/README.md, 1: the standing offer's button, not an inbox decision.
+fn accept_button() -> Find {
+    Find::exactly_named(Role::Button, b"Accept").within(Box::new([skein_fake_person::Target::ExactRole {
+        role: Role::Region,
+        name: b"Offers".as_slice().into(),
+    }]))
 }
 
-fn record_delegation(
-    driver: &mut temper_engine_domain_world::direct::Driver,
-    chat: u64,
-    attempt: u64,
-    change: u64,
-    read: Option<u64>,
-) {
-    use smith_domain_session::llm::{Block, Decoded, Message, Returned, Role, ToolCall};
-    let mut turn = temper_worker_domain_world::protocol::session_turn(1, 1, 0, true);
-    turn.messages = Box::new([
-        Message {
-            role: Role::Assistant,
-            content: Box::new([Block::ToolCall(ToolCall {
-                id: b"change".as_slice().into(),
-                name: b"delegate".as_slice().into(),
-                input: b"{}".as_slice().into(),
-                call: Decoded::Historical,
-                replay: None,
-            })]),
-        },
-        Message {
-            role: Role::User,
-            content: Box::new([Block::ToolResult {
-                id: b"change".as_slice().into(),
-                result: Returned::Text {
-                    text: format!("Delegated tasks: {change}").into_bytes().into(),
-                    error: false,
-                    replay: None,
-                },
-            }]),
-        },
-    ]);
-    let body = smith_protocol_channel::encode_turn(
-        &turn,
-        &smith_transcript::CEILINGS,
-        &temper_worker_domain_world::protocol::endpoints(),
-    )
-    .expect("delegation turn encodes");
-    driver.send(temper_engine_domain_world::protocol::turn(STORY_WORKER, chat, attempt, 1, 1, read, &body));
+fn accepted_delegate(chat: &temper_client_domain::pages::chat::Chat, offer: u32) -> u64 {
+    use temper_client_domain::pages::chat::Accepted;
+    let [accepted] = chat.accepts() else { panic!("one accept on the chat: {:?}", chat.accepts()) };
+    assert_eq!(accepted.offer.number, offer);
+    let Accepted::Started { task, after: None, ref goals } = accepted.answer else {
+        panic!("the offer starts a delegate at once: {:?}", accepted.answer);
+    };
+    assert!(goals.is_empty(), "a single delegate, not a milestone");
+    task
+}
+
+fn task_card(task: u64, find: Find) -> Find {
+    find.within(Box::new([skein_fake_person::Target::ExactRole {
+        role: Role::Region,
+        name: format!("Task {task}").into_bytes().into(),
+    }]))
 }
 
 fn chat_from_new_chat(world: &mut ChatWorld, task: u64) -> jig_client_kit::harness::ClientId {
@@ -234,10 +156,21 @@ fn chat_from_new_chat(world: &mut ChatWorld, task: u64) -> jig_client_kit::harne
     person
 }
 
-fn approve_change(world: &mut ChatWorld, task: u64) {
+fn approve_change(world: &mut ChatWorld, change: u64) {
+    use jig_domain_tasks as tasks;
     let gate = (0..STORY_STEPS)
         .find_map(|_| {
-            let gate = world.front().assignments.iter().find(|run| run.task != task).cloned();
+            let front = world.front();
+            let gate = front
+                .assignments
+                .iter()
+                .find(|run| {
+                    front.engine.task(run.task).is_some_and(|row| {
+                        row.requester == tasks::Party::Task(change)
+                            && matches!(row.contract, tasks::Contract::Verdict { .. })
+                    })
+                })
+                .cloned();
             if gate.is_none() {
                 let outcome = world.run(Until::Steps(2));
                 assert!(matches!(outcome.verdict, Verdict::Passed | Verdict::Open { .. }), "{outcome:?}");
@@ -285,32 +218,36 @@ fn a_new_chat_starts_its_own_copy_and_replaces_the_address() {
 }
 
 #[test]
-fn a_chat_lands_its_delegated_change_and_closes_in_your_chats() {
+fn a_chat_lands_its_accepted_change_offer_and_closes_in_your_chats() {
     use temper_client_world::front::Joint;
-    use temper_engine_domain_world::forge_stand::ForgeStand;
     let mut world = fixtures::world(fixtures::SEED);
-    *world.front() = Joint::with_change_landing(fixtures::SEED, &fixtures::domain_limits());
-    world.front().engine.forge = Some(ForgeStand::with_checks(fixtures::REPOSITORIES, &[b"build"]));
-    fixtures::adopt_change_repository(world.front());
-    world.front().engine.forge.as_mut().expect("story's forge").push_branch(7, CHANGE_BRANCH);
-    // This story reads a pre-existing delegating chat, not a new copy chat.
-    let task = fixtures::chat(world.front(), b"Add CSV export");
-    let person = world.client(fixtures::PARTY, fixtures::chat_page(task));
+    *world.front() = Joint::with_delegated_change_landing(fixtures::SEED, &fixtures::domain_limits());
+    fixtures::adopt_produced_change_exit(world.front());
+    let task = fixtures::open_copy_chat(world.front(), OFFER_PROJECT, COPY_KEY, b"Add CSV export", COPY_BUDGET);
+    let offer = fixtures::publish_copy_offer(world.front(), task, b"change", CHANGE_TITLE);
+    let person = world.client_with(
+        fixtures::PARTY,
+        fixtures::chat_page(task),
+        fixtures::domain_limits(),
+        fixtures::browser_root,
+    );
     let see = |find| Step::See { find, within: fixtures::WITHIN };
     let press = |role, name: &[u8]| Step::Press { find: Find::exactly_named(role, name) };
-    let change = delegate_change(world.front(), task);
-    let card = |find: Find| {
-        find.within(Box::new([skein_fake_person::Target::ExactRole {
-            role: Role::Region,
-            name: format!("Task {change}").into_bytes().into(),
-        }]))
-    };
+    world.person(
+        person,
+        vec![see(accept_button()), Step::Press { find: accept_button() }, see(Find::text(b"You accepted Change:"))],
+    );
+    let outcome = world.run(Until::Done);
+    assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
+    let change = accepted_delegate(world.root(person).person().pages().chat().expect("copy chat"), offer);
+    let card = |find| task_card(change, find);
     world.person(person, vec![see(card(Find::exactly_named(Role::Status, b"Running")))]);
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
     let running = printed(&world, person);
     assert!(running.contains("Running") && running.contains(std::str::from_utf8(CHANGE_TITLE).expect("title")));
-    approve_change(&mut world, task);
+    fixtures::finish_change_producer(world.front(), change);
+    approve_change(&mut world, change);
     world.person(
         person,
         vec![
@@ -323,7 +260,7 @@ fn a_chat_lands_its_delegated_change_and_closes_in_your_chats() {
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
     let landed = printed(&world, person);
     assert!(landed.contains("CI passed. Landed"), "result's words: {landed}");
-    assert!(landed.contains(&format!("Task {change} ↗")), "named task link: {landed}");
+    assert!(landed.contains("] Open"), "the task link's browser text: {landed}");
     world.person(
         person,
         vec![
@@ -355,7 +292,13 @@ fn a_chat_lands_its_delegated_change_and_closes_in_your_chats() {
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
     let closed = printed(&world, person);
     assert!(closed.contains("Closed") && closed.contains("Add CSV export"), "closed row: {closed}");
-    assert!(world.front().engine.task(task).is_none(), "the closed chat left live work");
+    assert!(
+        !world.front().engine.store.rows.values().any(|record| matches!(
+            record,
+            temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(_)))
+        )),
+        "closing the chat after its change lands leaves no live work"
+    );
 }
 const CLOSE_REQUEST: skein_lib::Token = skein_lib::Token::new(1107);
 const CLOSE_KEY: [u8; 16] = [37; 16];
@@ -399,118 +342,106 @@ fn a_prepared_close_expires_through_the_fronts_clock() {
     );
 }
 
-const PROPOSE_CALL: u64 = 1108;
-const PROPOSE_COMPLETION: u32 = 1;
-const PROPOSE_POSITION: u32 = 1;
-const PROPOSE_WORKER: skein_lib::Token = skein_lib::Token::new(7);
-const PROPOSE_BUDGET: u64 = 150;
+const GOAL_TITLE: &[u8] = b"A lasting goal";
+// offers.md, 3.2: taking words joins the title and description with a blank line.
+const GOAL_WORDS: &[u8] = b"A lasting goal\n\n";
 const GOAL_PRIORITY: u32 = 1;
-const BEFORE_INBOX_DECISION: skein_lib::Duration = skein_lib::Duration::from_millis(100);
-const AFTER_INBOX_DECISION: skein_lib::Duration = skein_lib::Duration::from_millis(500);
-fn proposed_goal(front: &mut temper_client_world::front::Joint) -> u64 {
-    use temper_engine_domain as engine;
-    *front = temper_client_world::front::Joint::with_goal_proposals(fixtures::SEED, fixtures::domain_limits());
-    let task = fixtures::chat(front, b"Propose a goal");
-    let run = front.engine.last_assignment();
-    let mut goal = temper_engine_domain_world::fixtures::report_delegate(b"A lasting goal", Box::new([]));
-    goal.authority.budget.spend = PROPOSE_BUDGET;
-    goal.tracked = Some(GOAL_PRIORITY);
-    front.engine.call(
-        PROPOSE_WORKER,
-        task,
-        run.attempt,
-        PROPOSE_CALL,
-        engine::Call {
-            completion: PROPOSE_COMPLETION,
-            position: PROPOSE_POSITION,
-            tool: engine::Tool::Propose {
-                action: engine::ProposedAction::Batch(Box::new([goal])),
-                reason: b"A lasting goal".as_slice().into(),
-                as_holder: true,
-            },
-        },
-    );
-    front.engine.settle();
-    assert!(
-        matches!(front.engine.answered(PROPOSE_CALL), Some(engine::CallAnswer::Proposed { .. })),
-        "run proposed a goal: {:?}",
-        front.engine.answered(PROPOSE_CALL)
-    );
-    task
+
+fn offered_goal(front: &mut temper_client_world::front::Joint) -> (u64, u32) {
+    fixtures::adopt_goal_exit(front);
+    let chat = fixtures::open_copy_chat(front, OFFER_PROJECT, COPY_KEY, b"Offer a goal", COPY_BUDGET);
+    let offer = fixtures::publish_copy_offer(front, chat, b"goal", GOAL_TITLE);
+    (chat, offer)
 }
+
+fn copy_offer(
+    front: &temper_client_world::front::Joint,
+    chat: u64,
+    offer: u32,
+) -> &temper_engine_domain_forge::CopyOffer {
+    use temper_engine_domain::{Key, Record};
+    use temper_engine_domain_forge as forge;
+    let Some(Record::Forge { row }) = front.engine.store.rows.get(&Key::Forge(forge::Key::Copy(chat))) else {
+        panic!("the chat's copy is stored");
+    };
+    let forge::Stored::Copy(copy) = row.as_ref() else { panic!("the copy row") };
+    copy.offer(offer).expect("the numbered offer is stored on the copy")
+}
+
 #[test]
-fn the_goal_proposal_fixture_waits_for_the_chats_person() {
-    let mut front = temper_client_world::front::Joint::new(fixtures::SEED, fixtures::domain_limits());
-    let task = proposed_goal(&mut front);
+fn a_standing_goal_offer_waits_for_the_chats_person() {
+    use jig_domain_tasks as tasks;
+    let mut front = super::task::report_front();
+    let (chat, offer) = offered_goal(&mut front);
+    let standing = copy_offer(&front, chat, offer);
+    assert_eq!(standing.state, temper_engine_domain_forge::CopyOfferState::Standing);
+    assert_eq!(standing.title.as_ref(), GOAL_TITLE);
+    assert_eq!(front.engine.task(chat).expect("owning chat").requester, tasks::Party::Person(fixtures::PARTY));
     assert!(
-        matches!(&front.engine.task(task).expect("chat").proposal,
-        Some(proposal) if matches!(proposal.state, jig_domain_tasks::ProposalState::Pending {
-            holder: jig_domain_tasks::ProposalHolder::Person(fixtures::PARTY), ..
-        })),
-        "pending: {:?}",
-        front.engine.task(task).expect("chat").proposal
+        !front.engine.store.rows.values().any(|record| matches!(record,
+            temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))
+            if row.requester == tasks::Party::Task(chat)
+        )),
+        "a standing offer has not started work beneath the chat"
     );
 }
+
+fn assert_accepted_goal(front: &temper_client_world::front::Joint, chat: u64, offer: u32, goal: u64) {
+    use jig_domain_tasks as tasks;
+    use temper_engine_domain_forge::CopyOfferState;
+    assert_eq!(copy_offer(front, chat, offer).state, CopyOfferState::Started { task: goal });
+    let row = front.engine.task(goal).expect("the accepted goal is live");
+    assert_eq!(row.spec.words.as_ref(), GOAL_WORDS);
+    assert_eq!(row.tracked, Some(GOAL_PRIORITY));
+    assert_eq!(row.requester, tasks::Party::Task(chat));
+    assert!(
+        matches!(row.funder, tasks::Funder::Pool { person: fixtures::PARTY, project: OFFER_PROJECT, .. }),
+        "person's pool: {:?}",
+        row.funder
+    );
+}
+
 #[test]
-fn a_goal_proposed_in_a_chat_accepted_in_the_inbox_leaves_the_chat() {
+fn a_goal_offer_accepted_in_the_chat_becomes_its_delegate_card() {
     let mut world = fixtures::world(fixtures::SEED);
-    let task = proposed_goal(world.front());
-    let chat = world.client(fixtures::PARTY, fixtures::chat_page(task));
-    let inbox = world.client(fixtures::PARTY, fixtures::inbox());
+    *world.front() = super::task::report_front();
+    let (task, offer) = offered_goal(world.front());
+    let limits = fixtures::domain_limits();
+    let chat = world.client_with(fixtures::PARTY, fixtures::chat_page(task), limits, fixtures::browser_root);
+    let inbox = world.client_with(fixtures::PARTY, fixtures::inbox(), limits, fixtures::browser_root);
+    let see = |find| Step::See { find, within: fixtures::WITHIN };
+    let no_inbox_accept =
+        || Step::Gone { find: Find::exactly_named(Role::Button, b"Accept"), within: fixtures::WITHIN };
+    world.person(chat, vec![see(Find::text("Goal · A lasting goal".as_bytes())), see(accept_button())]);
+    world.person(inbox, vec![see(Find::text(b"Nothing needs you.")), no_inbox_accept()]);
+    let outcome = world.run(Until::Done);
+    assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
+
     world.person(
         chat,
         vec![
-            Step::See { find: Find::named(Role::Button, b"Accept"), within: fixtures::WITHIN },
-            Step::Pause { span: AFTER_INBOX_DECISION },
+            Step::Press { find: accept_button() },
+            see(Find::text(b"You accepted Goal:")),
+            Step::Gone { find: Find::named(Role::Dialog, b"Accept this proposal?"), within: fixtures::WITHIN },
         ],
     );
-    world.person(
-        inbox,
-        vec![
-            Step::Pause { span: BEFORE_INBOX_DECISION },
-            Step::See { find: Find::named(Role::Button, b"Accept"), within: fixtures::WITHIN },
-            Step::Press { find: Find::named(Role::Button, b"Accept") },
-            Step::See { find: Find::named(Role::Dialog, b"Accept this proposal?"), within: fixtures::WITHIN },
-            Step::Press {
-                find: Find::named(Role::Button, b"Accept")
-                    .within(Box::new([skein_fake_person::Target::Role { role: Role::Dialog, name: Box::new([]) }])),
-            },
-            Step::See { find: Find::text(b"Accepted"), within: fixtures::WITHIN },
-        ],
-    );
-    assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
-    assert!(
-        world
-            .root(chat)
-            .person()
-            .pages()
-            .chat()
-            .expect("chat")
-            .cards
-            .iter()
-            .all(|card| matches!(&card.page, Some(jig_client::contract::ReadValue::Ended(_)))),
-        "only the ended read remains in the live chat"
-    );
-    assert!(
-        world.front().engine.store.rows.values().any(|record| matches!(record,
-            temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(row)))
-            if row.requester == jig_domain_tasks::Party::Person(fixtures::PARTY)
-                && row.tracked == Some(GOAL_PRIORITY) && row.spec.words.as_ref() == b"A lasting goal"
-        )),
-        "engine holds the accepted goal"
-    );
+    world.person(inbox, vec![no_inbox_accept()]);
+    let outcome = world.run(Until::Done);
+    assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
+    let goal = accepted_delegate(world.root(chat).person().pages().chat().expect("chat"), offer);
+    assert_accepted_goal(world.front(), task, offer, goal);
+    world.person(chat, vec![see(task_card(goal, Find::exactly_named(Role::Link, format!("Task {goal}").as_bytes())))]);
+    let outcome = world.run(Until::Done);
+    assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
 }
 
 const INBOX_CLIENT: jig_client_kit::harness::ClientId = jig_client_kit::harness::ClientId(1);
 #[test]
-fn the_proposal_fixture_admits_both_chat_and_inbox_clients() {
-    use jig_client_kit::harness::Front;
-    let mut front = temper_client_world::front::Joint::new(fixtures::SEED, fixtures::domain_limits());
-    proposed_goal(&mut front);
-    for client in [DIAGNOSTIC_CLIENT, INBOX_CLIENT] {
-        front.bind(client, fixtures::PARTY);
-        front.poll(DIAGNOSTIC_NOW, DIAGNOSTIC_WALL);
-    }
+fn the_goal_offer_fixture_admits_both_chat_and_inbox_clients() {
+    let mut front = super::task::report_front();
+    let (task, _) = offered_goal(&mut front);
+    let probes = watch_goal_offer(&mut front, task);
+    goal_offer_watches(&probes);
 }
 
 type Probe = (temper_client_world::app::Root, skein_lib::Queue<temper_client_domain::Request>);
@@ -549,52 +480,67 @@ fn pump(front: &mut temper_client_world::front::Joint, probes: &mut [Probe]) {
         }
     }
 }
-#[test]
-fn accepting_the_goal_with_chat_and_inbox_watches_settles_the_engine() {
-    use jig_client_kit::harness::{App, Front};
-    use temper_client_domain::{Action, Event, pages::Act};
-    let mut front = temper_client_world::front::Joint::new(fixtures::SEED, fixtures::domain_limits());
-    let task = proposed_goal(&mut front);
-    let mut probes =
-        vec![probe(fixtures::SEED, fixtures::chat_page(task)), probe(fixtures::SEED + 1, fixtures::inbox())]
-            .into_boxed_slice();
+fn watch_goal_offer(front: &mut temper_client_world::front::Joint, chat: u64) -> [Probe; 2] {
+    use jig_client_kit::harness::Front;
+    let mut probes = [probe(fixtures::SEED, fixtures::chat_page(chat)), probe(fixtures::SEED + 1, fixtures::inbox())];
     for client in [DIAGNOSTIC_CLIENT, INBOX_CLIENT] {
         front.bind(client, fixtures::PARTY);
     }
-    pump(&mut front, &mut probes);
-    let object = probes[1]
-        .0
-        .person()
-        .pages()
-        .inbox()
-        .expect("inbox")
-        .cards
-        .as_slice()
-        .iter()
-        .find(|card| matches!(card.object, jig_client::contract::ObjectKey::Proposal(_)))
-        .expect("proposal")
-        .object;
-    let env = skein_lib::Env { now: DIAGNOSTIC_NOW, wall: DIAGNOSTIC_WALL, limits: fixtures::domain_limits() };
-    for act in [Act::Decide { object, revision: None, act: jig_client::contract::ActKind::Accept }, Act::Confirm] {
-        temper_client_world::app::Temper::step(
-            &mut probes[1].0,
-            &env,
-            Event::Act { action: Action::Pages(act) }.into(),
-            &mut probes[1].1,
-        );
-        pump(&mut front, &mut probes);
-    }
+    pump(front, &mut probes);
+    probes
+}
+
+fn goal_offer_watches(probes: &[Probe; 2]) -> (jig_client::Handle, jig_client::Handle) {
+    use temper_client_domain::pages::chat::Copy;
+    let chat = probes[0].0.person();
+    let inbox = probes[1].0.person();
+    assert_eq!(chat.client().link().party, Some(fixtures::PARTY));
+    assert_eq!(inbox.client().link().party, Some(fixtures::PARTY));
+    let chat_page = chat.pages().chat().expect("chat page");
+    let task = chat.client().document(chat_page.document).expect("chat task watch");
+    assert_eq!(task.state, jig_client::State::Live);
+    assert!(chat_page.task(chat.client()).is_some(), "chat's task document answered");
+    assert!(matches!(chat_page.copy(), Copy::Held(_)), "chat's copy document answered");
+    let inbox_page = inbox.pages().inbox().expect("inbox page");
+    let entries = inbox.client().document(inbox_page.entries).expect("inbox watch");
+    assert_eq!(entries.state, jig_client::State::Live);
+    assert!(entries.latest.is_some(), "inbox document answered");
     assert!(
-        probes[0]
-            .0
-            .person()
-            .pages()
-            .chat()
-            .expect("chat")
-            .cards
-            .iter()
-            .all(|card| matches!(&card.page, Some(jig_client::contract::ReadValue::Ended(_))))
+        inbox_page.cards.iter().all(|card| !matches!(card.object, jig_client::contract::ObjectKey::Proposal(_))),
+        "the chat's offer is not an inbox proposal"
     );
+    (chat_page.document, inbox_page.entries)
+}
+
+#[test]
+fn accepting_a_goal_offer_with_chat_and_inbox_watches_settles_the_engine() {
+    use jig_client_kit::harness::App;
+    use temper_client_domain::{Action, Event, pages::Act};
+    let mut front = super::task::report_front();
+    let (task, offer) = offered_goal(&mut front);
+    let mut probes = watch_goal_offer(&mut front, task);
+    let watches = goal_offer_watches(&probes);
+    let env = skein_lib::Env { now: DIAGNOSTIC_NOW, wall: DIAGNOSTIC_WALL, limits: fixtures::domain_limits() };
+    let (root, out) = &mut probes[0];
+    temper_client_world::app::Temper::step(
+        root,
+        &env,
+        Event::Act { action: Action::Pages(Act::AcceptOffer { offer }) }.into(),
+        out,
+    );
+    pump(&mut front, &mut probes);
+    front.engine.settle();
+    pump(&mut front, &mut probes);
+    assert_eq!(goal_offer_watches(&probes), watches, "both original watches stayed live");
+    assert!(front.engine.root.quiescent(), "engine settled with both watches open");
+
+    let person = probes[0].0.person();
+    let chat = person.pages().chat().expect("chat");
+    let goal = accepted_delegate(chat, offer);
+    assert_accepted_goal(&front, task, offer, goal);
+    let delegate = chat.delegation(person.client(), goal).expect("the delegate's card has a task document");
+    assert_eq!(delegate.chip.task, goal);
+    assert!(delegate.result.is_none(), "the accepted delegate is still live");
 }
 
 #[test]

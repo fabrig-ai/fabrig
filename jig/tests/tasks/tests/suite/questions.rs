@@ -1140,7 +1140,7 @@ fn an_open_question_does_not_poll_while_something_can_bring_the_answer() {
         if matches!(exemption, AwaitingAnswer::Resuming) {
             let mut charters = jig_tasks_world::charters();
             charters[0].resumes = true;
-            world.send(Event::Charters { newest: 1, charters, efforts: jig_tasks_world::efforts() });
+            world.send(Event::Charters { newest: 1, charters, catalogue: jig_tasks_world::catalogue() });
         }
         assert_eq!(world.make(PERSON_PARTY, vec![parent]), Reply::Made(vec![REQUESTER]));
         let mut child = task(ASKER, &[]);

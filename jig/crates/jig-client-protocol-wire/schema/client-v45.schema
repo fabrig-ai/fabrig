@@ -556,7 +556,7 @@ enum RunBound { turns: RunBoundTurns, time: RunBoundTime, spend: RunBoundSpend }
 record ActivityRunEnded { attempt: u64 end: RunEnd spent: u64 bound: option RunBound = none cut: list 16 text 256 = [] }
 record ActivityTurn { reply: u64 attempt: u64 turn: u32 read: option u64 }
 record ActivityDecidedProposal { number: u64 made: bool }
-record ActivityDecided { revision: u64 proposal: option ActivityDecidedProposal }
+record ActivityDecided { revision: u64 proposal: option ActivityDecidedProposal llm: option LlmChoice = none }
 record ActivityMilestone { position: u64 }
 record ActivityKept { attempt: u64 pending: list 32 u64 question: option u64 }
 record ActivityNowWritten { attempt: u64 line: text 512 }
@@ -739,7 +739,7 @@ record Wait { task: u64 kind: WaitKind object: WaitObject since: u64 bound: Wait
 record Nearest { at: u64 then: AtBound kind: WaitKind }
 record WorkRecipes { name: text 32 source: bytes 256 revision: u64 shown: text 120 = "" }
 record OrdinaryDelegates { done: u32 running: u32 waiting: u32 total: u32 }
-record TaskLine { chip: Chip project: u32 requester: Requester tracked: option u32 label: u32 flags: TaskFlags changed: u64 last_activity: u64 ended_at: option u64 budget: Budget waits_on: WaitsOn wait: option Wait nearest: option Nearest phases: PhaseCounts delegates_done: u32 delegates_total: u32 held_below: u32 conversation: option ConversationRead parts: list 4 RowPart work: u64 = 0 recipe: option text 32 = none recipes: option WorkRecipes = none closer: bool = false ordinary_delegates: option OrdinaryDelegates = none }
+record TaskLine { chip: Chip project: u32 requester: Requester tracked: option u32 label: u32 flags: TaskFlags changed: u64 last_activity: u64 ended_at: option u64 budget: Budget waits_on: WaitsOn wait: option Wait nearest: option Nearest phases: PhaseCounts delegates_done: u32 delegates_total: u32 held_below: u32 conversation: option ConversationRead parts: list 4 RowPart work: u64 = 0 recipe: option text 32 = none recipes: option WorkRecipes = none closer: bool = false ordinary_delegates: option OrdinaryDelegates = none summary_only: bool = false }
 record NoteAuthorParty { party: u64 }
 record NoteAuthorTask { task: u64 attempt: u64 }
 enum NoteAuthor { party: NoteAuthorParty, task: NoteAuthorTask }

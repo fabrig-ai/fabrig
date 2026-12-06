@@ -36,11 +36,19 @@ fn history(input: u64) -> smith_domain::Transcript {
     }
 }
 
-fn world(refused: bool, immediate: bool) -> World {
-    world_with_history(refused, immediate, history(if immediate { 6_000 } else { 0 }))
+#[derive(Clone, Copy)]
+enum Story {
+    Keep,
+    Compact,
+    ReadThenCompact,
 }
 
-fn world_with_history(refused: bool, immediate: bool, saved: smith_domain::Transcript) -> World {
+fn world(refused: bool, immediate: bool) -> World {
+    let (story, input) = if immediate { (Story::Compact, 6_000) } else { (Story::ReadThenCompact, 0) };
+    world_with_history(refused, story, history(input))
+}
+
+fn world_with_history(refused: bool, story: Story, saved: smith_domain::Transcript) -> World {
     let mut settings = Settings::calm(4801);
     settings.window = 6_144;
     settings.job = Job::Reporting;
@@ -82,12 +90,14 @@ fn world_with_history(refused: bool, immediate: bool, saved: smith_domain::Trans
         tokens: 40,
         lines: Box::new([Line::Text { text: b"Keep working.".as_slice().into() }]),
     };
-    let turns = if immediate {
-        Box::new([finish, summary]) as Box<[Turn]>
-    } else {
-        // The first read is cut to what fits below the line (smith/docs/design/domain/session-context.md, 1.1); the second finds no room left, so
-        // its result crosses the line and the next turn is the compaction.
-        Box::new([finish, read.clone(), read, summary]) as Box<[Turn]>
+    let turns: Box<[Turn]> = match story {
+        Story::Keep => Box::new([finish.clone(), finish]),
+        Story::Compact => Box::new([finish, summary]),
+        Story::ReadThenCompact => {
+            // The first read is cut to what fits below the line (smith/docs/design/domain/session-context.md, 1.1); the second finds no room left, so
+            // its result crosses the line and the next turn is the compaction.
+            Box::new([finish, read.clone(), read, summary])
+        }
     };
     World::with_workspace_scripts_charter(
         settings,
@@ -150,7 +160,7 @@ fn a_refused_compaction_fails_the_run_as_refused_its_message_unread() {
 
 #[test]
 fn a_window_from_an_unnamed_endpoint_is_carried_over() {
-    let mut world = world_with_history(false, true, unnamed_window());
+    let mut world = world_with_history(false, Story::Compact, unnamed_window());
     world.run(ITERATIONS);
     let first = world.prompts().first().expect("carry-over compaction");
     assert_eq!(first.model.as_ref(), b"fake-1");
@@ -197,10 +207,26 @@ fn unnamed_window() -> smith_domain::Transcript {
 }
 
 #[test]
+fn a_fitting_window_is_kept_even_if_the_charter_doesnt_name_its_model() {
+    let mut saved = history(1);
+    saved.turns[0].model = b"fake-3".as_slice().into();
+    let mut world = world_with_history(false, Story::Keep, saved);
+    world.run(ITERATIONS);
+    let [answer] = world.prompts() else { panic!("expected one request, saw {}", world.prompts().len()) };
+    assert_eq!(answer.model.as_ref(), b"fake-1");
+    assert_ne!(answer.choice, skein_fake_llm_domain::api::ToolChoice::None);
+    assert!(answer.messages.iter().flat_map(|message| &message.parts).any(|part| matches!(part,
+        skein_fake_llm_domain::api::Part::Text { text } if text.as_ref() == b"saved answer"
+    )));
+    assert!(matches!(world.answer(), run::Answer::Accepted { .. }), "{:?}", world.answer());
+    assert_eq!(world.turns().first().expect("ordinary turn").kind, record::Kind::Ordinary);
+}
+
+#[test]
 fn a_saved_windows_model_the_charter_doesnt_name_compacts_at_mains_quantities() {
     let mut saved = history(6_000);
     saved.turns[0].model = b"fake-3".as_slice().into();
-    let mut world = world_with_history(false, true, saved);
+    let mut world = world_with_history(false, Story::Compact, saved);
     world.run(ITERATIONS);
     let first = world.prompts().first().expect("saved model's compaction reaches the provider");
     assert_eq!(first.model.as_ref(), b"fake-3");

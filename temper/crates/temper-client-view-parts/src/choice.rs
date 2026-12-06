@@ -1,5 +1,6 @@
 //! Supplied next-run choices and account waits (client/pages/README.md and client/pages/accounts-words.md, 1).
 use crate::cards::CardWords as _;
+pub mod decision;
 pub mod picker;
 pub use crate::words::MODEL_SHOWN;
 pub(crate) use crate::words::shown;
@@ -71,6 +72,7 @@ pub fn banner(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings
             | Address::Task { .. }
             | Address::Work { .. }
             | Address::Home { .. }
+            | Address::WorkOverview { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Settings { .. }

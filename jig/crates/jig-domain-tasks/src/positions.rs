@@ -131,6 +131,7 @@ pub(crate) fn history(
         crate::Line::Decided {
             revision,
             proposal: Some(crate::DecidedProposal { number: proposal.number, made: change == Change::Proposed }),
+            llm: None,
         },
         out,
     );

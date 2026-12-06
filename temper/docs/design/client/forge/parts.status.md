@@ -8,5 +8,6 @@
 
 
 
+
 - **Not yet:** 5, *A part not made*: a delivery or read whose row's part isn't made draws the row as with none, dropping the part decoded before, in the goals', the milestones' and the chats' lists [in flight: change 8572].
 

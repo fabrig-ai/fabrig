@@ -3,7 +3,7 @@ use crate::change::{ChangeRefused, OpenedInput};
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_core_vocabulary::authority::deadline_after;
-use jig_domain_core_vocabulary::{Model, people, tasks};
+use jig_domain_core_vocabulary::{Model, documents, people, tasks};
 use skein_lib::{Decimal, Env, List, Wall, bytes};
 use tasks::{Recipe, RecipeCharter, RecipeExecutor, Recipes};
 use temper_engine_domain_boundary::StartWork as Start;
@@ -24,7 +24,18 @@ pub struct Inputs<'a> {
     pub forge: &'a forge::Domain,
     pub settings: &'a WorkSettings,
     pub models: &'a [Model],
+    pub model_offer: &'a [documents::Offered],
     pub connector: u16,
+}
+
+impl<'a> Inputs<'a> {
+    #[must_use]
+    pub fn with_model_offer(mut self, project: Option<&'a documents::FrameProjectRole>) -> Self {
+        if let Some(project) = project {
+            self.model_offer = project.offer.as_slice();
+        }
+        self
+    }
 }
 
 pub type CreatingOffer = Result<jig_domain_core_vocabulary::authority::Authority, people::Refusal>;
@@ -185,6 +196,20 @@ pub fn fill_with_parameters(
         models::start_recipe_choice(catalogue, charter, authority.models, named, call.llm.as_ref())
     } else {
         models::choice(charter_settings, catalogue, executor, call.llm.as_ref(), None)
+    };
+    let (llm, ignored) = if let Some(flags) = &call.llm
+        && let Some(account) = flags.account
+    {
+        models::start_account(
+            (llm, ignored),
+            charter_settings,
+            catalogue,
+            authority.models,
+            inputs.model_offer,
+            account,
+        )
+    } else {
+        (llm, ignored)
     };
     let parameters = match prepared {
         Some(parameters) => parameters,

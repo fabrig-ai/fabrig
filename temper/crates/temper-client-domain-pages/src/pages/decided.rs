@@ -449,6 +449,7 @@ fn watch_projects(root: &dyn Root, decisions: bool) -> List<u32> {
         | Address::Chat { .. }
         | Address::Task { .. }
         | Address::Work { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Settings { .. }
         | Address::Repositories { .. }
@@ -684,6 +685,7 @@ fn overturn(root: &mut dyn Routing, env: &Env<Limits>, project: u32, number: u32
         | Address::Talk { .. }
         | Address::Task { .. }
         | Address::Work { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Settings { .. }
         | Address::Repositories { .. }

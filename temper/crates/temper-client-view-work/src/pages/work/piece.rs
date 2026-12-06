@@ -14,7 +14,7 @@ use skein_lib::{
 };
 use skein_ui::{Builder, Key, Role, Run, State, Style, phrases::Hole};
 use temper_client_domain::{
-    Domain,
+    Address, Domain,
     pages::{
         Act, composer, goals,
         task::{DocumentRead, ReadEnd, Sending},
@@ -155,12 +155,11 @@ impl View<'_> {
             Some(name) => name,
             None => self.words.say(Word::Project, &[Hole::Number(u64::from(project))]),
         };
-        let home = self.words.say(Word::WorkKicker, &[Hole::Name(name)]);
+        let overview = self.words.say(Word::WorkKicker, &[Hole::Name(name)]);
         b.open(Role::Navigation);
         b.name(&self.words.say(Word::PieceTrail, &[]));
         b.style(look::PIECE_TRAIL);
-        crate::bindings::link(b, &home, self.bindings.insert(Act::OpenDashboard { project }));
-        b.text(Run::Plain, &home);
+        link(b, self.words, self.bindings, &overview, Address::WorkOverview { project });
         b.close();
         for ancestor in piece.trail() {
             b.open(Role::Text);

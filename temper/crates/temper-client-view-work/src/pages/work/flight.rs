@@ -8,7 +8,7 @@ use temper_client_domain::{
     forge::TourFocus,
     pages::{
         Act,
-        work::{DirectTask, DirectTaskState, Piece, Progress, WorkState},
+        work::{DirectTask, DirectTaskState, EndedPiece, Outcome, Piece, Progress, WorkState},
     },
 };
 
@@ -79,6 +79,60 @@ impl Rows<'_> {
                 }
             }
         }
+        b.close();
+    }
+
+    pub(super) fn ended(&mut self, b: &mut Builder, pieces: &[EndedPiece]) {
+        b.open(Role::Slot);
+        b.style(look::FLIGHT_ROWS);
+        b.style(look::WORK_ENDED_ROWS);
+        for piece in pieces {
+            b.open(Role::Slot);
+            b.style(look::FLIGHT_LINE);
+            if let Some(way) = &piece.way {
+                b.open(Role::Text);
+                b.style(look::FLIGHT_TAG);
+                b.style(palette(piece.place));
+                b.hint(way);
+                b.run(Run::Plain, way);
+                b.close();
+            }
+            b.open(Role::Slot);
+            b.style(look::FLIGHT_NAME);
+            if piece.linkable {
+                link(b, self.words, self.bindings, &piece.title, piece_address(self.words.shell, piece.task));
+            } else {
+                b.open(Role::Text);
+                b.run(Run::Plain, &piece.title);
+            }
+            b.style(look::FLIGHT_LINK);
+            b.hint(&piece.title);
+            b.close();
+            b.close();
+            let age = self.times.say(self.words, TimeForm::ShortSpan, piece.ended_at);
+            count_cell(b, &age);
+            self.outcome(b, piece.outcome);
+            b.close();
+        }
+        b.close();
+    }
+
+    fn outcome(&self, b: &mut Builder, outcome: Outcome) {
+        let (mark, colour, word) = match outcome {
+            Outcome::Landed => ("✓", look::FLIGHT_GOOD, Word::GoalLandedAlone),
+            Outcome::Done => ("✓", look::FLIGHT_GOOD, Word::MsDone),
+            Outcome::Failed => ("✕", look::FLIGHT_SIGNAL, Word::GoalFailed),
+            Outcome::Closed => ("–", look::FLIGHT_MUTED, Word::GoalClosed),
+        };
+        b.open(Role::Text);
+        b.style(look::FLIGHT_STATE);
+        b.style(look::FLIGHT_MUTED);
+        b.open(Role::Text);
+        b.style(colour);
+        b.run(Run::Plain, mark.as_bytes());
+        b.close();
+        b.text(Run::Plain, b" ");
+        self.words.text(b, word, &[]);
         b.close();
     }
 

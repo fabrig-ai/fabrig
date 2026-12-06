@@ -33,7 +33,7 @@ pub(super) fn draw(
     b.open(Role::Slot);
     b.style(look::HOME_TILES);
 
-    work(b, w, bindings, facts.work, budgets);
+    work(b, w, bindings, project, facts.work, budgets);
     tasks(b, w, bindings, project, facts.running, facts.running_too_large, budgets);
 
     let status_too_large = match status {
@@ -88,10 +88,11 @@ fn work(
     b: &mut Builder,
     w: &Words,
     bindings: &mut Bindings,
+    project: u32,
     counts: Result<Option<WorkTile>, jig_client::TooLarge>,
     budgets: Budgets,
 ) {
-    let mut tile = Tile::new(w, Word::RailWork, None);
+    let mut tile = Tile::new(w, Word::RailWork, Some(Address::WorkOverview { project }));
     let refused = match counts {
         Ok(Some(counts)) => {
             tile.number(u64::from(counts.count));

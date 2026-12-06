@@ -51,7 +51,7 @@ pub(super) fn title(view: &Census<'_>, chip: &c::Chip) -> Title {
 }
 
 pub(super) fn named_piece(chip: &c::Chip) -> Option<Box<[u8]>> {
-    let title = crate::common::chat::row_title(chip.title.bytes());
+    let title = crate::common::chat::row_title(crate::common::chat::display_title(chip));
     (!title.is_empty()).then_some(title)
 }
 
@@ -295,7 +295,7 @@ fn dependency(view: &Census<'_>, task: u64) -> Box<[u8]> {
     let w = view.words;
     let after = w.say(Word::TasksAfterTask, &[Hole::Number(task)]);
     if let Some(known) = view.tasks.related_task(task) {
-        let name = crate::common::chat::row_title(known.title.bytes());
+        let name = crate::common::chat::row_title(crate::common::chat::display_title(known));
         if !name.is_empty() {
             return join(&[&after, &w.say(Word::TasksAfterTitle, &[Hole::Name(name)])]);
         }
@@ -353,7 +353,7 @@ pub(super) fn requester(
 fn task_name(view: &Census<'_>, number: u64, also: Option<&c::Chip>, heading: Option<&[u8]>) -> Box<[u8]> {
     let name = view.words.say(Word::Task, &[Hole::Number(number)]);
     if let Some(found) = view.tasks.related_task(number).or(also) {
-        let title = crate::common::chat::row_title(found.title.bytes());
+        let title = crate::common::chat::row_title(crate::common::chat::display_title(found));
         if !title.is_empty() && heading != Some(title.as_ref()) {
             return join(&[&name, &view.words.say(Word::ToolSeparator, &[]), &title]);
         }

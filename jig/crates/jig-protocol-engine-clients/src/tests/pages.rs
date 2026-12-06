@@ -395,45 +395,97 @@ fn kept_lines_and_met_notices_cross_both_client_translations() {
     }
 }
 
+fn read_decision(line: jig_domain_tasks::Line) -> jig_client_domain::contract::Activity {
+    use jig_domain_tasks as t;
+    use skein_lib::{List, Reader, Wall, Writer};
+    const TASK: u64 = 7;
+    const POSITION: u64 = 3;
+    let limits = fixtures::wire_limits();
+    let mut rows = List::with_capacity(1);
+    rows.push(reads::PageRow::Activity {
+        line: t::ActivityLine { task: TASK, position: POSITION, at: Wall::EPOCH, line },
+        turn: None,
+    })
+    .unwrap();
+    let w::ReadValue::Activity(record) = activity(&fixtures::page(rows), &limits).unwrap() else { panic!("activity") };
+    let mut out = Writer::new(usize::try_from(record.measure(&limits).unwrap()).unwrap());
+    record.write(&limits, &mut out).unwrap();
+    let bytes = out.finish();
+    let record = w::ActivityPage::decode(&limits, &mut Reader::new(&bytes)).unwrap();
+    let actual = jig_client_protocol_link::translate::pages::activity_page(record, &fixtures::client_limits()).unwrap();
+    actual.rows.get(0).unwrap().source.line.clone()
+}
+
 #[test]
 fn proposal_lines_keep_their_identity_and_making_through_the_client() {
     use jig_client_domain::contract as c;
     use jig_domain_tasks as t;
-    use skein_lib::{List, Reader, Wall, Writer};
-    let limits = fixtures::wire_limits();
-    for proposal in [
-        None,
-        Some(t::DecidedProposal { number: 19, made: true }),
-        Some(t::DecidedProposal { number: 19, made: false }),
+    const PROPOSAL: u64 = 19;
+    const REVISION: u64 = 5;
+    for (proposal, expected) in [
+        (None, None),
+        (
+            Some(t::DecidedProposal { number: PROPOSAL, made: true }),
+            Some(c::DecidedProposal { number: PROPOSAL, made: true }),
+        ),
+        (
+            Some(t::DecidedProposal { number: PROPOSAL, made: false }),
+            Some(c::DecidedProposal { number: PROPOSAL, made: false }),
+        ),
     ] {
-        let mut rows = List::with_capacity(1);
-        rows.push(reads::PageRow::Activity {
-            line: t::ActivityLine {
-                task: 7,
-                position: 3,
-                at: Wall::EPOCH,
-                line: t::Line::Decided { revision: 5, proposal },
-            },
-            turn: None,
-        })
-        .unwrap();
-        let w::ReadValue::Activity(record) = activity(&fixtures::page(rows), &limits).unwrap() else {
-            panic!("activity")
-        };
-        let mut out = Writer::new(
-            usize::try_from(record.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")).unwrap(),
-        );
-        record.write(&jig_client_protocol_wire::CEILINGS, &mut out).unwrap();
-        let bytes = out.finish();
-        let record = w::ActivityPage::decode(&limits, &mut Reader::new(&bytes)).unwrap();
-        let actual =
-            jig_client_protocol_link::translate::pages::activity_page(record, &fixtures::client_limits()).unwrap();
-        let expected = match proposal {
-            Some(value) => Some(c::DecidedProposal { number: value.number, made: value.made }),
-            None => None,
-        };
-        assert_eq!(actual.rows.get(0).unwrap().source.line, c::Activity::Decided { revision: 5, proposal: expected });
+        let line = t::Line::Decided { revision: REVISION, proposal, llm: None };
+        assert_eq!(read_decision(line), c::Activity::Decided { revision: REVISION, proposal: expected, llm: None });
     }
+}
+
+#[test]
+fn a_client_reads_the_decisions_choice_without_a_catalogue() {
+    use jig_client_domain::contract as c;
+    use jig_domain_tasks as t;
+    use skein_lib::{List, Name};
+    const REVISION: u64 = 5;
+    const ACCOUNT: u32 = 12;
+    const MODEL: &[u8] = b"removed-model";
+    const SUB: &[u8] = b"helper";
+    const LATER: &[u8] = b"later-model";
+    const EFFORT: &[u8] = b"high";
+    const SPEED: &[u8] = b"fast";
+    let line = t::Line::Decided {
+        revision: REVISION,
+        proposal: None,
+        llm: Some(Box::new(t::DecidedLlm {
+            account: Some(ACCOUNT),
+            main: t::DecidedModel {
+                model: MODEL.into(),
+                effort: Name::from_checked(EFFORT),
+                speed: Name::from_checked(SPEED),
+            },
+            subagents: Box::new([t::DecidedModel { model: SUB.into(), effort: None, speed: None }]),
+            later: Some(t::DecidedLlmLater {
+                main: t::DecidedModel { model: LATER.into(), effort: None, speed: None },
+                subagents: Box::default(),
+            }),
+        })),
+    };
+    let text = |bytes: &[u8]| c::Text::new(bytes.into(), 32).unwrap();
+    let mut subagents = List::with_capacity(1);
+    subagents.push(c::ModelEffort { model: text(SUB), effort: None, speed: None }).unwrap();
+    assert_eq!(
+        read_decision(line),
+        c::Activity::Decided {
+            revision: REVISION,
+            proposal: None,
+            llm: Some(c::LlmChoice {
+                account: Some(ACCOUNT),
+                main: c::ModelEffort { model: text(MODEL), effort: Some(text(EFFORT)), speed: Some(text(SPEED)) },
+                subagents,
+                later: Some(c::LlmLater {
+                    main: c::ModelEffort { model: text(LATER), effort: None, speed: None },
+                    subagents: List::with_capacity(0),
+                }),
+            })
+        }
+    );
 }
 
 #[test]

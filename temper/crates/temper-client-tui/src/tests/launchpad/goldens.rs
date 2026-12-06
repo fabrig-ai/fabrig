@@ -1,7 +1,7 @@
 //! The launchpad tabs, laid with the measured body rows of the window.
 use super::{
-    BRIEF_AT, CHAT, FOUR_POINTS, MINUTE, NOW, PROJECT, editing_name, f, family, home_team, line, on, piece,
-    project_needs, team,
+    BRIEF_AT, CHAT, FOUR_POINTS, MINUTE, NOW, PROJECT, deliver_history, editing_name, f, family, history_example, line,
+    me, on, piece, project_needs, read_home, team,
 };
 use crate::{
     Preference, Row, Scheme, Tab, Told, Tui,
@@ -88,7 +88,7 @@ fn root(scrolled: bool) -> Domain {
     let [first, second, _, fourth] = FOUR_POINTS;
     // Two lines at 80 columns, leaving room there for all four pieces.
     let point = b"Project URLs now use names, and you can choose how work runs without losing the conversation you already opened.";
-    home_team(
+    let (mut root, watches) = read_home(
         Some(true),
         chats.as_slice(),
         &[milestone, goal, change, land],
@@ -96,9 +96,12 @@ fn root(scrolled: bool) -> Domain {
         None,
         Address::Home { project: PROJECT },
         &[first, second, point, fourth],
-        false,
+        me(false),
         Some(team::Fixture { roles: Some(&[b"Prover", b"Triager", b"Writer"]), areas: true, you: true }),
-    )
+        None,
+    );
+    deliver_history(&mut root, watches.ended.expect("ended-work read"), &history_example(NOW, 3 * 60 * MINUTE), true);
+    root
 }
 
 fn review_needs(part: &mut launchpad::Launchpad) {

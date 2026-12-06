@@ -19,6 +19,8 @@ fn ready(found: bool) -> Run {
         version: Box::default(),
         boxed: true,
         link_file: None,
+        attachment_root: None,
+        download_directory: None,
         note: None,
         project: None,
         files: None,

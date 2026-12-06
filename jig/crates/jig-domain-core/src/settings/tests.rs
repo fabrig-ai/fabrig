@@ -900,7 +900,11 @@ fn removal_markers_fit_beside_offered_charters_and_held_versions() {
     tasks::step(
         &mut core.tasks,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.tasks },
-        tasks::Event::Charters { newest: 2, charters: models, efforts: charters::efforts(&core.settings.configured) },
+        tasks::Event::Charters {
+            newest: 2,
+            charters: models,
+            catalogue: charters::catalogue(&core.settings.configured),
+        },
         &mut tasks_out,
     );
     assert!(tasks_out.is_empty());

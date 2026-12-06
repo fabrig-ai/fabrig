@@ -305,7 +305,10 @@ enum RunBound = d::RunBound { turns tuple, time tuple, spend tuple }
 record EndedLine { cut slice }
 record TurnLine
 record DecidedProposal = d::DecidedProposal
-record DecidedLine
+record DecidedModel = d::DecidedModel { effort via h::effort_name, speed via crate::codec::convert::speed_name }
+record DecidedLlmLater = d::DecidedLlmLater { subagents slice }
+record DecidedLlm = d::DecidedLlm { subagents slice }
+record DecidedLine { llm boxed }
 record MilestoneLine
 record KeptLine { pending slice }
 record NowWrittenLine

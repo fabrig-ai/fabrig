@@ -92,6 +92,7 @@ impl Switcher {
             | Address::Inbox { .. }
             | Address::InboxDetail { .. } => self.close(),
             Address::Home { .. }
+            | Address::WorkOverview { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Settings { .. }

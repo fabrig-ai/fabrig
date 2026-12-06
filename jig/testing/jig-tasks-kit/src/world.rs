@@ -106,6 +106,20 @@ pub fn efforts() -> Box<[tasks::EffortLevels]> {
     ])
 }
 
+/// The fixture model names and the efforts each declares.
+#[must_use]
+pub fn catalogue() -> Box<[tasks::CatalogueModel]> {
+    efforts()
+        .into_vec()
+        .into_iter()
+        .enumerate()
+        .map(|(index, efforts)| tasks::CatalogueModel {
+            name: format!("model-{index}").into_bytes().into_boxed_slice(),
+            efforts,
+        })
+        .collect()
+}
+
 /// The configured charters and their models: charter 1 lists models 0, 1 and 2, in that order,
 /// and charter 2 model 3.
 #[must_use]
@@ -134,7 +148,7 @@ pub fn charters() -> Box<[CharterModels]> {
 /// A tasks domain configured with `charters` and `efforts`.
 #[must_use]
 pub fn domain(limits: &Limits, seed: u64) -> Domain {
-    Domain::new(limits, jig_domain_tasks::Kept { revisions: 4, versions: 8 }, seed, 1, charters(), efforts())
+    Domain::new(limits, jig_domain_tasks::Kept { revisions: 4, versions: 8 }, seed, 1, charters(), catalogue())
 }
 
 #[must_use]

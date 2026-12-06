@@ -3174,23 +3174,73 @@ fn assert_progress_pieces(fixture: &Fixture, expected: &[home::ProgressPiece]) {
     assert_eq!((rows.as_slice(), more), (expected, 0));
 }
 
-#[test]
-fn progress_chat_with_work_has_no_closing_figure() {
+fn progress_with_chat(chat: &c::TaskLine, panel: &w::ChangesPanel, goals: bool) -> Fixture {
     let (mut fixture, opening, milestone_label) = progress_opening();
-    let chat = super::chats::chat_line();
-    let task = chat.chip.task;
-    let from = w::ChangeFrom { task, title: chat.chip.title.bytes().into() };
-    deliver_progress_lists(&mut fixture, &opening, milestone_label, false, Some(&chat));
-    let mut panel = progress_changes(1);
-    panel.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap().chat = Some(from);
-    deliver_progress_changes(&mut fixture, &opening, &panel);
+    deliver_progress_lists(&mut fixture, &opening, milestone_label, goals, Some(chat));
+    deliver_progress_changes(&mut fixture, &opening, panel);
+    fixture
+}
 
-    let state = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
-    let home::Progress::Pieces { rows, more: 0 } = state else { panic!("expected one chat: {state:?}") };
-    assert_eq!(rows.len(), 1);
-    let row = rows.get(0).unwrap();
-    assert_eq!(row.item, pages::work::Item::Chat(task));
-    assert_eq!(row.closing, w::GoalClosing::None);
+const PROGRESS_CHAT_NAME: &[u8] = b"Appearance";
+const PROGRESS_CHAT_TITLE: &[u8] = b"Could we make the type bigger?";
+
+fn progress_chat(name: Option<&[u8]>) -> (c::TaskLine, w::ChangeFrom) {
+    let mut chat = super::chats::chat_line();
+    if let Some(name) = name {
+        chat.chip.name = Some(c::Text::new(name.into(), c::TASK_NAME_BYTES).unwrap());
+    }
+    chat.chip.title = f::chat::document_text(PROGRESS_CHAT_TITLE);
+    let from = w::ChangeFrom { task: chat.chip.task, title: PROGRESS_CHAT_TITLE.into() };
+    (chat, from)
+}
+
+#[test]
+fn progress_chat_uses_its_name_without_a_closing_figure() {
+    for (name, expected) in [(Some(PROGRESS_CHAT_NAME), PROGRESS_CHAT_NAME), (None, PROGRESS_CHAT_TITLE)] {
+        let (chat, from) = progress_chat(name);
+        let mut panel = progress_changes(1);
+        panel.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap().chat = Some(from);
+        let fixture = progress_with_chat(&chat, &panel, false);
+
+        let state = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
+        let home::Progress::Pieces { rows, more: 0 } = state else { panic!("expected one chat: {state:?}") };
+        assert_eq!(rows.len(), 1);
+        let row = rows.get(0).unwrap();
+        assert_eq!(row.item, pages::work::Item::Chat(chat.chip.task));
+        assert_eq!(row.closing, w::GoalClosing::None);
+        assert_eq!(row.name.as_ref(), expected);
+    }
+}
+
+#[test]
+fn progress_purposes_use_chat_names_for_queued_and_landed_work() {
+    // Three changes plus an open goal and a milestone pass the four-card cutoff for grouping.
+    const QUEUED: usize = 3;
+    for (landed, shares) in [
+        (false, home::ProgressShares { done: 0, underway: 1, total: 1 }),
+        (true, home::ProgressShares { done: 1, underway: 0, total: 1 }),
+    ] {
+        let (chat, from) = progress_chat(Some(PROGRESS_CHAT_NAME));
+        let mut panel = progress_changes(QUEUED);
+        if landed {
+            panel.landed_default.get_mut(0).unwrap().chat = Some(from);
+        } else {
+            panel.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap().chat = Some(from);
+        }
+        let mut fixture = progress_with_chat(&chat, &panel, true);
+        let mut status = f::status::document(5, 5, Some(5));
+        status.brief.as_mut().unwrap().purposes = List::from_boxed(Box::new([w::StatusPurpose {
+            name: b"Larger type".as_slice().into(),
+            pieces: List::from_boxed(Box::new([chat.chip.task])),
+        }]));
+        status_document(&mut fixture, &status);
+
+        let state = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
+        let home::Progress::Purposes { rows, .. } = state else { panic!("expected purposes: {state:?}") };
+        let purpose = rows.get(0).unwrap();
+        assert_eq!(purpose.pieces.as_slice(), &[Box::<[u8]>::from(PROGRESS_CHAT_NAME)]);
+        assert_eq!(purpose.shares, shares);
+    }
 }
 
 #[test]
@@ -3312,7 +3362,7 @@ fn named_dashboard_entries_keep_their_mode_when_an_unread_brief_arrives() {
     let read = forge::status::ask_act(f::PROJECT, w::LookAct::Read, &f::limits().forge).unwrap();
     let status = crate::tests::fixtures::status::document(6, 3, Some(6));
     for (path, expected) in [
-        (b"/Fabrig/work?show=drafts".as_slice(), Mode::Dashboard),
+        (b"/Fabrig?view=dashboard&show=drafts".as_slice(), Mode::Dashboard),
         (href.as_ref(), Mode::Dashboard),
         (b"/Fabrig", Mode::Brief),
         (b"/nonmember?view=dashboard", Mode::Brief),

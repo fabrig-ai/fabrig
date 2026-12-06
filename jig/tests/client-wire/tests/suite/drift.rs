@@ -296,6 +296,7 @@ fn the_previous_task_line_layout_defaults_work_names_and_ordinary_delegates() {
     use skein_codec::{layout, schema};
     use skein_lib::{Buffer, Reader};
 
+    const DEFAULTS: usize = size_of::<u64>() + 5; // Work, three option tags and two bool flags.
     let text = w::CLIENT_SCHEMA;
     let (before, tail) = text.split_once("\nrecord TaskLine {").expect("task line declaration");
     let (line, after) = tail.split_once('\n').expect("rest of the client text");
@@ -308,8 +309,11 @@ fn the_previous_task_line_layout_defaults_work_names_and_ordinary_delegates() {
     let plan = layout::Plan::derive(&previous, old, &[], &current, new, &[]).unwrap();
     let row = jig_client_test_records::task_line_record();
     let bytes = row.encode(&w::CEILINGS).unwrap();
-    let (prior, defaults) = bytes.split_at(bytes.len() - 12);
-    assert_eq!(defaults, &[0; 12], "zero work, absent recipe names, false closer, absent ordinary tally");
+    let (prior, defaults) = bytes.split_at(bytes.len() - DEFAULTS);
+    assert_eq!(
+        defaults, &[0; DEFAULTS],
+        "zero work, absent recipe names and ordinary tally, false closer and summary-only flags"
+    );
     let mut current_bytes = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
     let mut scratch = layout::Workspace::new();
     assert!(scratch.fit(&plan));

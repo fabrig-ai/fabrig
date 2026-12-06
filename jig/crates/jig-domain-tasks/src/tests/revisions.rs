@@ -159,8 +159,15 @@ impl Harness {
 
     fn with_charter_capacity(projects: u32) -> Self {
         let mut test = Self {
-            domain: Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::efforts())
-                .with_project_charter_capacity(projects),
+            domain: Domain::new(
+                &LIMITS,
+                crate::tests::KEPT,
+                91,
+                1,
+                crate::tests::charters(),
+                crate::tests::catalogue(),
+            )
+            .with_project_charter_capacity(projects),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: LIMITS },
             stored: BTreeMap::new(),
         };
@@ -247,7 +254,7 @@ impl Harness {
             91,
             self.domain.newest(),
             self.domain.charters().into(),
-            self.domain.efforts.clone(),
+            self.domain.catalogue.clone(),
         );
         let rows: Vec<_> = self
             .stored
@@ -585,7 +592,10 @@ fn activity_orders_an_amendments_message_and_decision_and_keeps_both_settings() 
     assert_eq!(lines[usize::try_from(first).unwrap()].position, first + 1);
     let crate::Line::Heard(word) = &lines[usize::try_from(first).unwrap()].line else { panic!() };
     assert_eq!(word.kind, MessageKind::Amendment { revision: 1 });
-    assert_eq!(lines[usize::try_from(first).unwrap() + 1].line, crate::Line::Decided { revision: 1, proposal: None });
+    assert_eq!(
+        lines[usize::try_from(first).unwrap() + 1].line,
+        crate::Line::Decided { revision: 1, proposal: None, llm: None }
+    );
     assert_eq!(lines[usize::try_from(first).unwrap() + 1].at, Wall::from_nanos(8));
     let Stored::History(row) = &test.stored[&Key::History { task: 1, revision: 1 }] else { panic!() };
     let change = row.amendment.as_ref().unwrap();
@@ -936,7 +946,7 @@ fn capacity_history_distinguishes_project_shape_from_room_and_survives_diagnosti
     assert_eq!(h.domain.capacity_refusals(), rows);
     assert!(h.domain.task(4).is_none());
     let mut cold = Harness::new();
-    cold.domain = Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::efforts());
+    cold.domain = Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::catalogue());
     for row in h.stored.values() {
         match row {
             Stored::Live(_) | Stored::Ledger(_) => {
@@ -1026,7 +1036,8 @@ fn pending_task_proposal_room_keeps_original_action_and_excludes_wrong_project()
 fn zero_capacity_history_counts_real_source_room_without_retaining_payloads() {
     let limits = Limits { funders: 0, room_refusals: 0, ..LIMITS };
     let env = Env { now: Time::ZERO, wall: Wall::from_nanos(21), limits };
-    let mut domain = Domain::new(&limits, crate::tests::KEPT, 1, 1, crate::tests::charters(), crate::tests::efforts());
+    let mut domain =
+        Domain::new(&limits, crate::tests::KEPT, 1, 1, crate::tests::charters(), crate::tests::catalogue());
     let mut out = Queue::uncapped();
     step(&mut domain, &env, Event::Check, &mut out);
     step(&mut domain, &env, Event::Restored, &mut out);
@@ -1155,7 +1166,7 @@ fn replacing_charter_models_replaces_the_table_and_keeps_live_tasks() {
     h.send(Event::Charters {
         newest: 2,
         charters: charters.clone(),
-        efforts: Box::new([crate::EffortLevels::empty(), crate::EffortLevels::empty()]),
+        catalogue: crate::tests::catalogue_with(Box::new([crate::EffortLevels::empty(), crate::EffortLevels::empty()])),
     });
     assert_eq!(h.domain.charters(), charters.as_ref());
     assert_eq!(h.domain.task(1), Some(&before));
@@ -1178,7 +1189,7 @@ fn settings_charters(test: &mut Harness, newest: u32, rows: &[(u32, u32, Option<
     test.send(Event::Charters {
         newest,
         charters: versions(rows),
-        efforts: Box::new([crate::EffortLevels::empty(), crate::EffortLevels::empty()]),
+        catalogue: crate::tests::catalogue_with(Box::new([crate::EffortLevels::empty(), crate::EffortLevels::empty()])),
     });
     assert_eq!(test.domain.newest(), newest);
 }
@@ -1355,13 +1366,13 @@ fn an_amended_speed_reads_the_tasks_charter_version() {
     h.send(Event::Charters {
         newest: 1,
         charters: Box::new([charters[1].clone()]),
-        efforts: Box::new([crate::EffortLevels::empty(), crate::EffortLevels::empty()]),
+        catalogue: crate::tests::catalogue_with(Box::new([crate::EffortLevels::empty(), crate::EffortLevels::empty()])),
     });
     h.make(vec![settings_agent(TASK, MODEL)]);
     h.send(Event::Charters {
         newest: 2,
         charters,
-        efforts: Box::new([crate::EffortLevels::empty(), crate::EffortLevels::empty()]),
+        catalogue: crate::tests::catalogue_with(Box::new([crate::EffortLevels::empty(), crate::EffortLevels::empty()])),
     });
     let mut choice = settings_choice(MODEL);
     choice.main.speed = Some(newest);
@@ -1450,7 +1461,7 @@ fn effort_amendment(held: &[&[u8]], current: &[&[u8]], initial: crate::LlmChoice
     h.send(Event::Charters {
         newest: HELD,
         charters: Box::new([older.clone()]),
-        efforts: Box::new([crate::EffortLevels::empty(), effort_levels(held)]),
+        catalogue: crate::tests::catalogue_with(Box::new([crate::EffortLevels::empty(), effort_levels(held)])),
     });
     let mut member = settings_agent(EFFORT_TASK, initial.main.model);
     member.llm = Some(initial);
@@ -1458,7 +1469,7 @@ fn effort_amendment(held: &[&[u8]], current: &[&[u8]], initial: crate::LlmChoice
     h.send(Event::Charters {
         newest: NEWEST,
         charters: Box::new([older, version(NEWEST, current)]),
-        efforts: Box::new([crate::EffortLevels::empty(), effort_levels(current)]),
+        catalogue: crate::tests::catalogue_with(Box::new([crate::EffortLevels::empty(), effort_levels(current)])),
     });
     h
 }
@@ -1819,7 +1830,11 @@ fn bound_move_cohort(conversation: bool) -> (Harness, Box<[crate::CharterModels]
     let mut h = Harness::new();
     let mut charters = versions(&[(EFFORT_CHARTER, MOVE_HELD, Some(&[OTHER_MODEL, EFFORT_MODEL]))]);
     charters[0].efforts = Box::new([crate::EffortLevels::empty(), effort_levels(&[b"high", b"low", b"medium"])]);
-    h.send(Event::Charters { newest: MOVE_HELD, efforts: charters[0].efforts.clone(), charters: charters.clone() });
+    h.send(Event::Charters {
+        newest: MOVE_HELD,
+        catalogue: crate::tests::catalogue_with(charters[0].efforts.clone()),
+        charters: charters.clone(),
+    });
     let absent = settings_agent(ABSENCE_TASK, OTHER_MODEL);
     let mut reordered = settings_agent(REORDERED_TASK, EFFORT_MODEL);
     let choice = reordered.llm.as_mut().expect("explicit choice");
@@ -1870,7 +1885,11 @@ fn bound_effort_moves_predict_the_same_holders_and_keep_prepared_work() {
     h.domain.held_after_moves(None, MOVE_NEWEST, &charters, None, &mut held);
     assert_eq!(held.iter().map(|(&revision, ())| revision).collect::<Vec<_>>(), [MOVE_HELD]);
     assert_eq!(h.domain.incompatible_charters(&charters, 2), (Box::from([ABSENCE_TASK, LATER_TASK]), 0));
-    h.send(Event::Charters { newest: MOVE_NEWEST, efforts: charters[1].efforts.clone(), charters });
+    h.send(Event::Charters {
+        newest: MOVE_NEWEST,
+        catalogue: crate::tests::catalogue_with(charters[1].efforts.clone()),
+        charters,
+    });
     let out = h.send(Event::MoveToNewest { from: None });
     assert!(out.contains(&Request::MovedToNewest { moved: 1, stayed: 2 }), "{out:?}");
     for number in [ABSENCE_TASK, LATER_TASK] {
@@ -1888,7 +1907,11 @@ fn bound_effort_moves_predict_the_same_holders_and_keep_prepared_work() {
 #[test]
 fn conversation_preparation_checks_absence_and_the_later_subagents_bound_name() {
     let (mut h, charters) = bound_move_cohort(true);
-    h.send(Event::Charters { newest: MOVE_NEWEST, efforts: charters[1].efforts.clone(), charters });
+    h.send(Event::Charters {
+        newest: MOVE_NEWEST,
+        catalogue: crate::tests::catalogue_with(charters[1].efforts.clone()),
+        charters,
+    });
     for (number, revision) in [(ABSENCE_TASK, MOVE_HELD), (REORDERED_TASK, MOVE_NEWEST), (LATER_TASK, MOVE_HELD)] {
         let out = h.send(Event::Prepare { reply_to: to(), task: number });
         assert!(out.contains(&Request::Done { reply_to: to() }), "{out:?}");
@@ -2245,7 +2268,8 @@ fn a_proposal_s_lines_name_it_and_say_its_making() {
             lines,
             vec![crate::Line::Decided {
                 revision: h.domain.task(1).unwrap().revision,
-                proposal: Some(crate::DecidedProposal { number: 7, made })
+                proposal: Some(crate::DecidedProposal { number: 7, made }),
+                llm: None,
             }],
             "{change:?}"
         );

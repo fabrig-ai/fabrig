@@ -749,7 +749,19 @@ impl ClusterJudge {
                     }
                 }
             }
-            self.members.stop();
+            // Readiness does not cover the post-start cleanup (domain/agent/agents.md, 4).
+            // Wait for its report before signalling; engine_lines checks that it succeeded.
+            let cleanup_reported = self.workers
+                || self.members.binary("engine", hosts).is_some_and(|engine| {
+                    let prefix = format!("{} serve: drafter notes: ", temper_engine_shell::ENGINE.binary);
+                    engine
+                        .stderr()
+                        .split_inclusive(|byte| *byte == b'\n')
+                        .any(|line| line.starts_with(prefix.as_bytes()) && line.ends_with(b"\n"))
+                });
+            if cleanup_reported {
+                self.members.stop();
+            }
         }
         self.members.act(now, hosts);
 

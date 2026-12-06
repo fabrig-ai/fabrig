@@ -152,6 +152,7 @@ Documents:
 - `init.md`: the configuration and init.
 - `place.md`: a forge's place.
 - `playground.md`: the playground's setup.
+- `playground-laying.md`: the playground's arrival laid from its seed and opened by the restart.
 - `reconcile.md`: managed reconcile.
 - `testing.md`: testing the setup.
 

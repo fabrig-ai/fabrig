@@ -89,6 +89,100 @@ fn a_work_origin_does_not_change_its_ordinary_task_or_line() {
 }
 
 #[test]
+fn a_work_origin_prefers_the_private_live_or_retained_chat_name() {
+    use jig_domain_contract::{Ask, parts};
+    const CHAT: u64 = 20;
+    const FALLBACK: &[u8] = b"Private chat words";
+    const NAME: &[u8] = b"Private chat name";
+    for (retained, origin_party, expected) in [(false, 1, Some(NAME)), (true, 1, Some(NAME)), (true, 2, None)] {
+        let (mut core, limits) =
+            tree_core_with_declarations(Box::new([]), Box::new([]), &[], &[], &[], limits().brief, |config, _| {
+                config.parts = Box::new([inbox_kind(config.connectors[0])]);
+            });
+        let origin = WorkOrigin { task: CHAT, party: origin_party, title: FALLBACK.into() };
+        work(&mut core, &limits, &original(), Some(origin));
+        let mut chat = new_row(&core, CHAT, PERIOD, None);
+        chat.flags.conversation = true;
+        fixtures::make_batch(&mut core, &limits, PARTY, Box::new([chat]));
+        send_task(
+            &mut core,
+            &limits,
+            tasks::Event::Amend {
+                reads_project: true,
+                operation: tasks::Amend {
+                    funder: None,
+                    task: CHAT,
+                    message: 1,
+                    stop_run: false,
+                    amendment: Box::new(tasks::Amendment { name: Some(NAME.into()), ..fixtures::unchanged(b"") }),
+                },
+                places: Box::new([]),
+                reply_to: ReplyTo::new(Token::new(1)),
+                by: PARTY,
+            },
+        );
+        let summary = if retained {
+            let summary = end(&mut core, &limits, CHAT).1;
+            core.inbox.forget_ended_chat(CHAT);
+            Some(summary)
+        } else {
+            None
+        };
+        let kind = core.config.part_kinds()[0];
+        let query = TaskQuery {
+            work_roots: true,
+            parts: List::from_boxed(Box::new([PartAsk { owner: kind.owner, kind: kind.kind, version: 1 }])),
+            ..all()
+        };
+        let out = watch_outputs(
+            &mut core,
+            &limits,
+            CoreEvent::Read {
+                reader: crate::reads::Reader::Application { reply: ReplyTo::new(Token::new(90)), party: 1 },
+                read: Read::Tasks { query, live: None, ended: None },
+            },
+        );
+        let [Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Read(_) })))] =
+            out.as_ref()
+        else {
+            panic!("initial work rows: {out:?}");
+        };
+        let mut out = watch_store_outputs(
+            &mut core,
+            &limits,
+            store::In::Loaded {
+                load: *load,
+                result: store::Answer::Rows(store::Rows::Read { rows: Box::new([]), next: None }),
+            },
+        );
+        if origin_party == 1
+            && let Some(summary) = summary
+        {
+            let [Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range })))] = out.as_ref() else {
+                panic!("one bounded name lookup: {out:?}");
+            };
+            assert_eq!(range, &store::Range::Record(Key::Tasks(tasks::Key::Summary(CHAT))));
+            out = watch_store_outputs(
+                &mut core,
+                &limits,
+                store::In::Loaded {
+                    load: *load,
+                    result: store::Answer::Rows(store::Rows::Records {
+                        records: Box::new([Record::Tasks(tasks::Stored::Summary(summary))]),
+                        more: false,
+                    }),
+                },
+            );
+        }
+        let [Output::Port(Request::Ask(_, Ask::Parts(parts::Ask::Lines(ask))))] = out.as_ref() else {
+            panic!("one connector ask: {out:?}");
+        };
+        let [facts] = ask.facts.as_slice() else { panic!("one work root") };
+        assert_eq!(facts.work_origin_title.as_deref(), expected);
+    }
+}
+
+#[test]
 fn a_live_work_root_is_selected_before_the_window_without_a_tracking_requirement() {
     let (mut core, limits) = tree_core();
     let names = original();

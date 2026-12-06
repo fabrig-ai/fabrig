@@ -259,6 +259,68 @@ fn an_undecided_ci_run_keeps_its_time_left_but_unreleased_hooks_are_dropped() {
     assert_eq!(hooks.as_slice(), [(Change::Job, None)], "only newly scheduled hooks survive");
 }
 #[test]
+fn a_restored_ci_timer_waits_thirty_seconds_from_its_first_fire() {
+    let mut configured = setup();
+    configured.checks.latency_min = Duration::from_secs(31);
+    configured.checks.latency_max = Duration::from_secs(31);
+    let mut h = Harness::with(calm(), configured);
+    let head = h.commit(FIRST, &[(b"src", b"one")]);
+    h.push(ENGINE, b"work", head).unwrap();
+    assert_eq!(h.env.now, seconds(1), "the check has thirty seconds left");
+    let mut other = restored(&h);
+    other.env.now = seconds(10_000);
+    fire(&mut other.domain, &other.env, &mut other.out);
+    assert_eq!(other.domain.next_deadline(), Some(seconds(10_030)));
+    for (second, state) in [(10_029, Check::Pending), (10_030, Check::Passed)] {
+        other.until(seconds(second));
+        let Answer::Checks(checks) = other.inspect(&Read::Checks { commit: head }).unwrap() else { panic!("checks") };
+        assert_eq!(checks[0].status.state, state);
+    }
+    other.settle();
+    assert_eq!(other.heard().as_slice(), [(Change::Job, None)]);
+}
+
+#[test]
+fn an_answered_late_landing_waits_from_the_first_call_after_restore() {
+    let mut h = Harness::new(calm());
+    let issue = h.issue(ENGINE, b"issue");
+    h.settle();
+    h.env.limits.landing = 1000;
+    h.env.limits.land_min = Duration::from_secs(3);
+    h.env.limits.land_max = Duration::from_secs(3);
+    assert_eq!(h.call(PERSON, write(Write::Comment { number: issue, body: copy_of(b"late") })), Err(Error::Timeout));
+    for admitted in [false, true] {
+        let mut other = restored(&h);
+        other.env.now = seconds(10_000);
+        let token = Token::new(99);
+        let event = Event::Call {
+            reply_to: ReplyTo::new(token),
+            user: PERSON,
+            repository: repository(),
+            op: read(Read::Labels),
+        };
+        if admitted {
+            crate::step_admitted(&mut other.domain, &other.env, event, &mut other.out);
+        } else {
+            step(&mut other.domain, &other.env, event, &mut other.out);
+        }
+        other.until(seconds(10_002));
+        assert!(other.item(issue).1.is_empty(), "late landing is still pending (admitted: {admitted})");
+        other.until(seconds(10_003));
+        let comments = other.item(issue).1;
+        assert_eq!(comments.len(), 1);
+        assert_eq!(comments[0].body.as_ref(), b"late");
+        other.settle();
+        assert_eq!(other.answered.pop(), Some(token));
+        assert!(other.answered.is_empty(), "no second reply to the late call");
+    }
+}
+
+fn seconds(value: u64) -> Time {
+    Time::from_nanos(Duration::from_secs(value).as_nanos())
+}
+
+#[test]
 fn an_image_is_busy_only_until_every_reply_has_been_emitted() {
     let mut h = Harness::new(calm());
     let event = Event::Call {

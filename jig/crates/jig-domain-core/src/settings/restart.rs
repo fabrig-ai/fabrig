@@ -502,7 +502,7 @@ impl Core {
                 tasks::Event::Charters {
                     newest: self.settings.current.newest(),
                     charters,
-                    efforts: super::charters::efforts(&self.settings.configured),
+                    catalogue: super::charters::catalogue(&self.settings.configured),
                 },
                 &mut tasks_out,
             );

@@ -13,6 +13,7 @@ pub(in crate::codec) fn wire_task_page(value: &c::TaskPage, limits: &w::Limits) 
 pub(in crate::codec) fn wire_task_line(value: &c::TaskLine, limits: &w::Limits) -> Result<w::TaskLine, w::Problem> {
     Ok(w::TaskLine {
         parts: skein_lib::List::with_capacity(0),
+        summary_only: value.summary_only,
         work: value.work,
         recipe: value.recipe.clone(),
         recipes: value.recipes.as_ref().map(|recipes| w::WorkRecipes {

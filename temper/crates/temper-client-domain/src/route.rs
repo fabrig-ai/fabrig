@@ -338,6 +338,7 @@ pub(crate) fn route_forge(
                     | Address::Task { .. }
                     | Address::Work { .. }
                     | Address::Home { .. }
+                    | Address::WorkOverview { .. }
                     | Address::Changes { .. }
                     | Address::Team { .. }
                     | Address::Settings { .. }
@@ -648,6 +649,7 @@ fn page_needs_model(root: &Domain) -> bool {
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Home { .. }
         | Address::AllHome
@@ -710,6 +712,7 @@ pub(crate) fn ways_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queu
         Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Team { .. }
         | Address::Home { .. }
@@ -922,6 +925,7 @@ fn trials(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Team { .. }
         | Address::Settings { .. }

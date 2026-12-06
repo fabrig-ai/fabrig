@@ -11,7 +11,7 @@ use temper_client_domain::{
     Address, Domain,
     pages::{
         Act, team,
-        tell::{self, About, Goes},
+        tell::{self, Context, Goes},
     },
 };
 
@@ -32,8 +32,7 @@ pub fn main(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
     b.close();
 }
 pub(crate) fn region(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) {
-    let about = root.pages().tell_about(project);
-    let Some(goes) = tell::goes(root, project, about) else { return };
+    let Some(goes) = tell::goes(root, project, root.pages().tell_about(project)) else { return };
     let heading = w.say(Word::TellTitle, &[]);
     b.open(Role::Region);
     b.name(&heading);
@@ -47,7 +46,12 @@ pub(crate) fn region(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut B
     let disabled = field(b, root, w, bindings, project, Word::TellHeadline);
     b.open(Role::Slot);
     b.style(look::TELL_FOOT);
-    text(b, Role::Paragraph, &region_line(w, about, project_name(root, w, project), &goes), look::TELL_META);
+    text(
+        b,
+        Role::Paragraph,
+        &region_line(w, root.pages().tell_context(project), project_name(root, w, project), &goes),
+        look::TELL_META,
+    );
     b.open(Role::Slot);
     b.style(look::TELL_ACTS);
     ask(b, root, w, bindings, Word::TellAsk);
@@ -118,13 +122,13 @@ pub fn filed(root: &Domain, w: &Words, project: u32, goes: Option<&Goes>) -> Box
     };
     w.say(Word::TellFiled, &[Hole::Name(name)])
 }
-fn title(w: &Words, about: &About) -> Box<[u8]> {
-    match &about.address {
+fn title(w: &Words, context: &Context) -> Box<[u8]> {
+    match &context.about().address {
         Address::Task { task }
         | Address::Work { task }
         | Address::Talk { task, .. }
         | Address::Chat { task }
-        | Address::Team { role: Some(task), .. } => match &about.title {
+        | Address::Team { role: Some(task), .. } => match context.display_title() {
             Some(title) => crate::common::chat::row_title(title),
             None => w.say(Word::TeamTaskName, &[Hole::Number(*task)]),
         },
@@ -134,6 +138,7 @@ fn title(w: &Words, about: &About) -> Box<[u8]> {
         Address::Goals { .. } => w.say(Word::Goals, &[]),
         Address::Waits { .. } => w.say(Word::WaitsPage, &[]),
         Address::Tasks { .. } => w.say(Word::HomeTasks, &[]),
+        Address::WorkOverview { .. } => w.say(Word::RailWork, &[]),
         Address::Changes { .. } => w.say(Word::Changes, &[]),
         Address::Repositories { .. } => w.say(Word::SettingsRepositoriesTab, &[]),
         Address::Models { .. } => w.say(Word::ModelsTab, &[]),
@@ -156,15 +161,15 @@ fn title(w: &Words, about: &About) -> Box<[u8]> {
         | Address::Welcome { .. } => Box::default(),
     }
 }
-fn about_line(w: &Words, about: Option<&About>, name: Box<[u8]>) -> Box<[u8]> {
-    match about {
-        Some(about) => w.say(Word::TellAboutPage, &[Hole::Name(name), Hole::Name(title(w, about))]),
+fn about_line(w: &Words, context: Option<&Context>, name: Box<[u8]>) -> Box<[u8]> {
+    match context {
+        Some(context) => w.say(Word::TellAboutPage, &[Hole::Name(name), Hole::Name(title(w, context))]),
         None => w.say(Word::TellAbout, &[Hole::Name(name)]),
     }
 }
 
-fn region_line(w: &Words, about: Option<&About>, project: Box<[u8]>, goes: &Goes) -> Box<[u8]> {
-    let line = about_line(w, about, project.clone());
+fn region_line(w: &Words, context: Option<&Context>, project: Box<[u8]>, goes: &Goes) -> Box<[u8]> {
+    let line = about_line(w, context, project.clone());
     let (word, name) = match goes {
         Goes::Area { name, .. } => (Word::TellRegionArea, name.clone()),
         Goes::Triager { .. } => (Word::TellRegionTriager, project),
@@ -177,7 +182,7 @@ fn card(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, proj
     b.open(Role::Slot);
     b.style(look::TELL_CARD);
     let disabled = field(b, root, w, bindings, project, Word::TellField);
-    let line = about_line(w, root.pages().tell_about(project), project_name(root, w, project));
+    let line = about_line(w, root.pages().tell_context(project), project_name(root, w, project));
     b.open(Role::Slot);
     b.style(look::TELL_CONTEXT);
     text(b, Role::Paragraph, &line, look::TELL_META);

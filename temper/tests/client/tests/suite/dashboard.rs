@@ -13,7 +13,7 @@ pub(super) fn work_tile(tree: &Tree) -> &[Node] {
     let (at, work) = tiles
         .iter()
         .enumerate()
-        .find(|(_, node)| matches!(node.role, Role::Slot | Role::Paragraph) && node.name.as_deref() == Some(b"Work"))
+        .find(|(_, node)| node.role == Role::Link && node.name.as_deref() == Some(b"Work"))
         .expect("Dashboard's Work tile");
     &tiles[at..at + usize::try_from(work.size).expect("Work tile subtree size")]
 }

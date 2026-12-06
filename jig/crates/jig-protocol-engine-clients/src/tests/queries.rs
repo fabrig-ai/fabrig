@@ -421,6 +421,7 @@ fn task_line_work_names_and_closer_facts_reach_the_client_through_the_wire() {
     let bytes = crate::translate::task_line(line, &limits).unwrap().encode(&limits).unwrap();
     let decoded = w::TaskLine::decode(&limits, &mut Reader::new(&bytes)).unwrap();
     let client = jig_client_protocol_link::translate::queries::line(&decoded, &fixtures::client_limits()).unwrap();
+    assert!(!client.summary_only, "a live line with recipe names is not a summary");
     assert_eq!((client.work, client.recipe), (line.work, line.recipe.clone()));
     assert!(client.closer);
     assert_eq!(client.ordinary_delegates, c::OrdinaryDelegates { done: 2, running: 1, waiting: 3, total: 7 });
@@ -436,4 +437,51 @@ fn task_line_work_names_and_closer_facts_reach_the_client_through_the_wire() {
         client.ordinary_delegates,
         c::OrdinaryDelegates { done: old.delegates_done, total: old.delegates_total, ..c::OrdinaryDelegates::ZERO }
     );
+}
+
+#[test]
+fn a_summary_only_task_line_crosses_both_client_layouts() {
+    use jig_client_protocol_link::translate::queries;
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::{Buffer, Reader};
+
+    let mut source = fixtures::tasks_document();
+    let line = source.lines.get_mut(0).unwrap();
+    line.chip.phase = d::PhaseLine::Ended;
+    line.ended_at = Some(line.changed);
+    line.chip.details.ended_at = line.ended_at;
+    line.summary_only = true;
+    let limits = fixtures::wire_limits();
+    let client_limits = fixtures::client_limits();
+    let bytes = crate::translate::task_line(line, &limits).unwrap().encode(&limits).unwrap();
+    let row = w::TaskLine::decode(&limits, &mut Reader::new(&bytes)).unwrap();
+    let summary = queries::line(&row, &client_limits).unwrap();
+    assert!(summary.summary_only, "the client can distinguish the retained summary");
+
+    let text = w::CLIENT_SCHEMA;
+    let tail = " summary_only: bool = false }";
+    let previous = text.replace(tail, " }");
+    assert_ne!(previous, text, "TaskLine appends a default-false flag");
+    let previous = schema::parse(previous.as_bytes()).unwrap();
+    let current = schema::parse(text.as_bytes()).unwrap();
+    let old = previous.root(b"TaskLine", None).unwrap();
+    let new = current.root(b"TaskLine", None).unwrap();
+    let to_old = Plan::between(Mode::Read, &current, new, &[], &previous, old, &[]).unwrap();
+    let to_new = Plan::between(Mode::Read, &previous, old, &[], &current, new, &[]).unwrap();
+    let mut work = Workspace::new();
+    let room = u32::try_from(bytes.len()).unwrap();
+    let mut prior = Buffer::with_capacity(room);
+    assert!(work.fit(&to_old));
+    to_old.convert(&bytes, &mut prior, &mut work).unwrap();
+    assert_eq!(prior.as_slice(), &bytes[..bytes.len() - 1], "an old reader gets the rest of the line unchanged");
+    let mut upgraded = Buffer::with_capacity(room);
+    assert!(work.fit(&to_new));
+    to_new.convert(prior.as_slice(), &mut upgraded, &mut work).unwrap();
+    let row = w::TaskLine::decode(&limits, &mut Reader::new(upgraded.as_slice())).unwrap();
+    let client = queries::line(&row, &client_limits).unwrap();
+    assert!(!client.summary_only, "the old layout supplies false for the missing flag");
+    assert_eq!(client, jig_client_domain::contract::TaskLine { summary_only: false, ..summary });
 }

@@ -537,6 +537,7 @@ impl Task {
             | Act::ClosedChats
             | Act::MoreGoals
             | Act::ShowEarlierWork { .. }
+            | Act::MoreEndedWork { .. }
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier
@@ -704,6 +705,7 @@ impl Task {
             | Act::ClosedChats
             | Act::MoreGoals
             | Act::ShowEarlierWork { .. }
+            | Act::MoreEndedWork { .. }
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier

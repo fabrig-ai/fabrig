@@ -7,7 +7,7 @@
 
 use jig_domain_core_vocabulary::{Model, Speed};
 use jig_domain_tasks::{
-    CharterModels, DeclaredSpeed, Domain, EffortLevels, Kept, LlmChoice, LlmLater, ModelEffort, Models,
+    CatalogueModel, CharterModels, DeclaredSpeed, Domain, EffortLevels, Kept, LlmChoice, LlmLater, ModelEffort, Models,
 };
 use skein_lib::Name;
 use temper_engine_domain_ways::work::models::{Offers, recipe_choice};
@@ -69,7 +69,9 @@ impl Fixture {
             1,
             2,
             Box::new([version]),
-            Box::new(catalogue.each_ref().map(levels)),
+            Box::new(
+                catalogue.each_ref().map(|model| CatalogueModel { name: model.name.clone(), efforts: levels(model) }),
+            ),
         );
         let mut charters = Offers::new();
         charters.push(&charter);

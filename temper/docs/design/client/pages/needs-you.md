@@ -33,8 +33,12 @@
     70% of the cell, and "in TITLE" at 13 px muted, cut first. TITLE is
     the nearest goal, else milestone, else chat or asking task; lead
     with "PROJECT ›" across projects. An unread row's title is its own
-    task link's title, muted, or "TN" when unnamed. Keep its known kind,
-    origin and age without waiting for its card. The 64 px right track
+    task link's title, muted, or "TN" when no title is known. In these
+    lines and in the cards, including the terminal's inbox, use a
+    chat's supplied name in place of its title when known; keep the
+    card's own words (`shared-behaviour.md`, 1, *A task's title on a
+    line*). Keep the row's known kind, origin and age without waiting
+    for its card. The 64 px right track
     has the right-aligned muted 12 px mono age in Tasks' short form
     ("48 min", "3 h"); append "Overdue" in signal ink when the row's
     overdue bound has passed. As on Tasks, give the list −8 px inline
@@ -47,8 +51,10 @@
     (`needs-you-state.md`, 1).
   - *A need's page:* the same Work column and frame, not an overlay and
     with no dimming, scroll lock or close button. The filter's kicker is
-    a link back to its list; Escape follows it outside a field when no
-    confirmation owns Escape. The need sits in a `--gf-surface` box with
+    a link back to its list. It names no shortcut: the page is neither a
+    dialog nor a form, so Escape is not its to name
+    (`skein/docs/design/ui/README.md`, 6.1 and 12); a confirmation keeps
+    its own Escape in its dialog. The need sits in a `--gf-surface` box with
     a 1 px `--gf-line` border, 14 px radius, 22px 26px 18px padding and
     16 px between parts. Its shadow is `0 1px 2px rgba(0,0,0,.04),
     0 10px 28px rgba(0,0,0,.07)`; at night `0 10px 28px rgba(0,0,0,.28)`.

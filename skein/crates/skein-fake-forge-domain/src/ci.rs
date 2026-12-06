@@ -17,7 +17,7 @@
 use alloc::boxed::Box;
 
 use skein_lib::bytes::{copy_of, find};
-use skein_lib::{Duration, Env, Id, List, Map, usize_of};
+use skein_lib::{Duration, Env, Id, List, Map, Time, usize_of};
 
 use crate::api::{Answer, Check, Checks, Cue, Ended, Error, JobWait, Permission, What};
 use crate::domain::{self, Alarm, Config, Domain};
@@ -119,7 +119,8 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>, 
         let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
         repository.statuses.insert(commit, Map::with_capacity(limits.contexts)).expect("room was made");
     }
-    crate::actions::start(domain, env, id, commit, user, pull);
+    let at = domain::clock(env).max(domain.floor);
+    crate::actions::start(domain, id, commit, user, pull, at);
     let repository = domain.repositories.get(id).expect("a repository of the forge");
     let contexts = u32::try_from(repository.checks.contexts.len()).expect("contexts within the limits");
     for context in 0..contexts {
@@ -128,16 +129,8 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>, 
         let Some(name) = name(domain, id, context) else {
             break;
         };
-        let mut pending = Status {
-            state: Check::Pending,
-            author: env.limits.ci,
-            at: domain::clock(env).max(domain.floor),
-            rerun: false,
-            description: copy_of(b"CI pending"),
-            link: Box::new([]),
-            job: crate::actions::ci_reference(domain.repositories.get(id).expect("CI repository"), commit, &name),
-        };
-        pending.link = crate::actions::link(domain.repositories.get(id).expect("CI repository"), commit, &name);
+        let repository = domain.repositories.get(id).expect("CI repository");
+        let pending = job_status(repository, commit, &name, Check::Pending, env.limits.ci, at);
         if !set(domain, id, commit, &name, pending) {
             domain.tally.unreported = domain.tally.unreported.saturating_add(1);
             return;
@@ -252,18 +245,11 @@ pub(crate) fn report(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>,
         },
         None => false,
     };
-    let mut status = Status {
-        state,
-        author: env.limits.ci,
-        at: domain::clock(env).max(domain.floor),
-        rerun,
-        description: description(state),
-        link: Box::new([]),
-        job: crate::actions::ci_reference(domain.repositories.get(id).expect("CI repository"), commit, &name),
-    };
+    let at = domain::clock(env).max(domain.floor);
+    let mut status = job_status(repository, commit, &name, state, env.limits.ci, at);
+    status.rerun = rerun;
     let repository = domain.repositories.get_mut(id).expect("a CI repository");
     crate::actions::verdict(repository, commit, context, state);
-    status.link = crate::actions::link(domain.repositories.get(id).expect("CI repository"), commit, &name);
     let kept = set(domain, id, commit, &name, status);
     assert!(kept, "a pending status is replaced");
     domain.tally.verdicts = domain.tally.verdicts.saturating_add(1);
@@ -371,14 +357,21 @@ fn run_phase(
     arm(domain, env, id, commit, context, span);
 }
 
-fn arm(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>, commit: u64, context: u32, span: Duration) {
+pub(crate) fn arm(
+    domain: &mut Domain,
+    env: &Env<Config>,
+    id: Id<Repository>,
+    commit: u64,
+    context: u32,
+    span: Duration,
+) {
     domain
         .timers
         .arm(Alarm::Check { repository: id, commit, context }, env.now.saturating_add(span))
         .expect("a timer per CI job");
 }
 
-fn waiting(domain: &mut Domain, id: Id<Repository>, commit: u64, context: u32, wait: Option<JobWait>) {
+pub(crate) fn waiting(domain: &mut Domain, id: Id<Repository>, commit: u64, context: u32, wait: Option<JobWait>) {
     let repository = domain.repositories.get_mut(id).expect("a CI repository");
     let kept = repository.runs.get_mut(&commit).expect("a CI run");
     kept.jobs.get_mut(context).expect("a CI job").wait = wait;
@@ -519,6 +512,26 @@ pub(crate) fn reported(
         domain::changed(domain, env, id, observation, Hook::job(Ended { job, commit, state }, by));
     } else {
         domain.observations.push(observation);
+    }
+}
+
+/// The status of a commit CI job, including its link and attempt.
+pub(crate) fn job_status(
+    repository: &Repository,
+    commit: u64,
+    context: &[u8],
+    state: Check,
+    author: u64,
+    at: Time,
+) -> Status {
+    Status {
+        state,
+        author,
+        at,
+        rerun: false,
+        description: description(state),
+        link: crate::actions::link(repository, commit, context),
+        job: crate::actions::ci_reference(repository, commit, context),
     }
 }
 

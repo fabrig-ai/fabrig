@@ -1,0 +1,11 @@
+# The playground's seed: status
+
+2026-12-06. Where the design lags or departs from [playground-seed.md](playground-seed.md).
+
+- **Design lags:** 1, 3 and 4: `../protocol/setup/playground.md`, 2, still makes the arrival by the prelude, awaits its marks and answers at adoption; 3.2: its 6 still has the fake forge start from its seed alone, never from an image; `../playground.md` still has the browser's world play the history to arrival.
+- **Design lags:** 2: `../protocol/setup/playground-laying.md`, 2, names the seed's facts for pieces asking, waiting, running and checking and for chats; landed and landing pieces, the forge's history, the Triager and Home's brief are named by no design.
+- **Design departs:** 3.1: the scripted account is not laid: it stays its own act before the laying, since its key is a secret kept in the store's secrets, never a commit row (`../protocol/setup/playground-laying.md`, 5); decided by the goal's designer within the person's dial, 2026-12-06.
+- **Design departs:** 3.1: each number is taken from the counter that keeps it, the deployment's (tasks, messages, runs, connector rows) or a domain's own; a landing has no number of its own, keyed by its task and in the log by its commit (`../protocol/setup/playground-laying.md`, 3.1); decided by the goal's designer within the person's dial, 2026-12-06.
+- **Design departs:** 3.3: the laid row is *laid*, a state of its own that the opening restart turns to *running*, since a restart resets a row reading *starting* or *running* and 3.4 keeps that reset (`../protocol/setup/playground-laying.md`, 4); decided by the goal's designer within the person's dial, 2026-12-06.
+- **Design departs:** 8: its second question, where the laying's code lives: the rows are the engine's playground code, but the commit and the opening are the composition's that holds the store, made while no engine has it open, not a decision of the running engine: jig's counters are the core's alone and the forge's answers follow the numbers (`../protocol/setup/playground-laying.md`, 5); decided by the goal's designer within the person's dial, 2026-12-06.
+- **Open:** 8: its first question, how a running engine opens on the laid rows.

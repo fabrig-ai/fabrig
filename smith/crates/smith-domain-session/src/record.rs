@@ -100,7 +100,7 @@ impl Speed {
 pub struct Opening {
     /// The original session opening, validated before replaying any history.
     pub spec: Spec,
-    /// Declared old window model for a model-change compaction, supplied by the root.
+    /// The saved window's previous model, for compaction before the charter model answers.
     pub window_llm: Option<Llm>,
     /// Provider dialect/schema identity, paired with the configured endpoint.
     pub dialect: u32,

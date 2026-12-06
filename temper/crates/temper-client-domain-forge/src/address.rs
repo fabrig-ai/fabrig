@@ -27,6 +27,7 @@ pub enum Address {
     Work { task: u64 },
     Tasks { project: u32, task: Option<u64>, view: TasksView, raw: bool },
     Home { project: u32 },
+    WorkOverview { project: u32 },
     AllHome,
     Goals { project: u32, filter: GoalsFilter },
     Changes { project: u32 },
@@ -58,6 +59,7 @@ impl Address {
     pub const fn project(&self) -> Option<u32> {
         match self {
             Self::Home { project }
+            | Self::WorkOverview { project }
             | Self::Tasks { project, .. }
             | Self::Goals { project, .. }
             | Self::Waits { project, .. }
@@ -100,6 +102,7 @@ pub enum ProjectPage {
     Home,
     /// A link's entry hint, not a separate page address.
     Dashboard,
+    Work,
     Inbox {
         kind: Option<Kind>,
         goal: Option<u64>,
@@ -144,6 +147,7 @@ impl ProjectPage {
     pub fn at(self, project: u32) -> Option<Address> {
         Some(match self {
             Self::Home | Self::Dashboard => Address::Home { project },
+            Self::Work => Address::WorkOverview { project },
             Self::Inbox { kind, goal, detail } => {
                 let filter = Filter { project: Some(project), kind, goal };
                 match detail {
@@ -329,6 +333,7 @@ pub fn print(address: &Address, me: Option<&Me>) -> Option<Box<[u8]>> {
         Address::Team { role: Some(role), .. } => concat(&[b"/", name, b"/team?role=", Decimal::of(*role).as_bytes()]),
         Address::Team { role: None, .. } => concat(&[b"/", name, b"/team"]),
         Address::Waits { filter, .. } => print_waits(name, *filter),
+        Address::WorkOverview { .. } => concat(&[b"/", name, b"/work"]),
         Address::Changes { .. } => concat(&[b"/", name, b"/changes"]),
         Address::Settings { .. } => concat(&[b"/", name, b"/settings"]),
         Address::Models { .. } => concat(&[b"/", name, b"/settings/models"]),
@@ -483,7 +488,7 @@ fn parse_project(tail: &[u8], fields: &[u8]) -> Option<ProjectPage> {
     Some(match tail {
         b"" if has_dashboard_field(fields) => ProjectPage::Dashboard,
         b"" => ProjectPage::Home,
-        b"work" => ProjectPage::Dashboard,
+        b"work" => ProjectPage::Work,
         b"needs" => inbox::parse_named(b"", fields)?,
         tail if tail.starts_with(b"needs/") => inbox::parse_named(tail.strip_prefix(b"needs/")?, fields)?,
         b"tasks" => tasks::parse(number_field(fields, b"task="), fields),

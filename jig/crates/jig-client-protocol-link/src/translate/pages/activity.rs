@@ -114,6 +114,7 @@ pub(crate) fn activity_from_record(value: w::Activity, limits: &Limits) -> Resul
                 Some(value) => Some(c::DecidedProposal { number: value.number, made: value.made }),
                 None => None,
             },
+            llm: crate::translate::llm::choice(row.llm.as_ref(), limits)?,
         },
         w::Activity::NowWritten(row) => {
             c::Activity::NowWritten { attempt: row.attempt, line: long_text(&row.line, limits)? }

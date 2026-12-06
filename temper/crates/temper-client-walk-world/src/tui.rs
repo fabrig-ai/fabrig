@@ -145,7 +145,7 @@ impl Terminal {
         let limits = limits::tui();
         let record_bytes = skein_lib::usize_of(limits.native.connections.body_bytes);
         Self {
-            host: Host::new(&Settings { limits }, seed, now, wall),
+            host: Host::new(&Settings { limits, download_directory: false }, seed, now, wall),
             at,
             held,
             record_bytes,

@@ -333,13 +333,6 @@ fn detail_page(
     let kicker = kicker(root, w, filter);
     crate::bindings::link(b, &kicker, bindings.insert(Act::Go { address: Address::Inbox { filter } }));
     b.style(look::WORK_KICKER);
-    let confirmation = match inbox {
-        Some(inbox) => confirmation_takes_escape(root, inbox),
-        None => false,
-    };
-    if !confirmation {
-        b.shortcut(Shortcut::ESCAPE);
-    }
     b.text(Run::Plain, &kicker);
     b.close();
     b.open(Role::Slot);
@@ -396,17 +389,6 @@ fn detail_page(
     b.close();
     crate::confirm::main(b, root, w, bindings, rows);
     b.close();
-}
-
-fn confirmation_takes_escape(root: &Domain, inbox: &Inbox) -> bool {
-    let Some(open) = root.pages().confirmation() else { return false };
-    for card in &inbox.cards {
-        if card.object == open.object {
-            // Withdraw also has a dialog when the card's read was refused.
-            return card.page.is_some() || open.act == jig_client::contract::ActKind::Withdraw;
-        }
-    }
-    false
 }
 
 fn position(open: &[MergedNeed<'_>], selected: MergedNeed<'_>) -> Option<usize> {
@@ -760,14 +742,14 @@ fn context(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, ro
     let budgets = crate::shared::budgets(root);
     if let jig_client::contract::ReadValue::Escalation(held) = page {
         crate::common::hold::account(b, held, w, budgets);
-        crate::cards::specification_words(b, &held.task.spec, w, ask::title_in_from(asked.card));
+        crate::cards::specification_words(b, &held.task.spec, &held.task.chip, w, ask::title_in_from(asked.card));
     }
     if let jig_client::contract::ReadValue::PersonTask(task) = page {
         if ask::title_in_from(asked.card) {
             skein_ui::markdown::read(crate::shared::after_title(&task.spec.specification.words), 3, b);
             crate::cards::specification_facts(b, &task.spec, w);
         } else {
-            crate::cards::specification_after_title(b, &task.spec, w);
+            crate::cards::specification_after_title(b, &task.spec, &task.task, w);
         }
     }
     match asked.kind {

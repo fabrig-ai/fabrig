@@ -172,7 +172,7 @@ impl DirectTasks {
             let Some(state) = direct_task_state(row.chip) else { continue };
             rows.push(DirectTask {
                 task: *task,
-                title: copy_of(row.chip.title.bytes()),
+                title: copy_of(crate::pages::chat::display_title(row.chip)),
                 recipe: match row.task_line {
                     Some(line) => recipe(line),
                     None => None,
@@ -251,6 +251,9 @@ pub(in crate::pages) fn toggle(
 }
 
 fn visible_project(pages: &Pages) -> Option<u32> {
+    if let Address::WorkOverview { project } = pages.address {
+        return Some(project);
+    }
     if let Address::Home { project } = pages.address {
         let home = pages.home.as_ref()?;
         if !home.launchpad && home.mode() == super::super::home::Mode::Dashboard {

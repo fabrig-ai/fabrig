@@ -108,11 +108,14 @@ versioned record WorkPart { attention: option Attention reds_owed: u32 closing: 
   as for `MilestonePart`, without the nested task lines; other roots
   need no common state. The part is supplemental: the root's task line
   still names it and carries its whole direct count. A missing part
-  doesn't remove the piece. `source_chat` is the chat's opening title
-  kept by an accepted start (`../../domain/copies/offers.md`, 3), only
-  for the party who accepted it; neither current requester ancestry nor
-  the contents of the copy establish this origin. There is no client
-  read for the chat and closing it doesn't remove the hover words.
+  doesn't remove the piece. `source_chat` carries jig's work origin
+  words only for the party who accepted the start: the source chat's
+  supplied name when jig can establish it from a live or retained record,
+  else the opening title saved at acceptance (`../../domain/copies/offers.md`,
+  3; `jig/docs/design/domain/engine/peers.md`, 5.2). Neither current
+  requester ancestry nor the contents of the copy establish this origin.
+  There is no client read for the chat and closing it doesn't remove the
+  hover words.
   This is a new row kind at the existing family version
   (`../../protocol/wires.md`, 9).
 
@@ -517,17 +520,19 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
 
 ## 6. Ended groups by their mark
 
-- **Read again only when the mark grows:** the goals', chats' and
+- **Read again only when the mark grows:** Work, the goals', chats' and
   milestones' lists, `HasGoals`'s milestone fact
   (`../pages/milestone.md`, 1) and a milestone's page's goals (its
   section 3), read their ended group's first page on
   opening, and again only on a delivery of their live watch whose
   `ended_mark` is greater than that of the ended read they hold (jig's
-  `client/domain/contract/parts.md`, 6): never for the watch's first
-  delivery, nor for a live row's change alone.
+  `client/domain/contract/parts.md`, 6). A first delivery with the same
+  mark and a live row's change alone cause no reread.
 - **A read under way** when the mark grows is followed by one more read
   once it answers, where its answer's mark is below the delivery's.
 - **Older pages,** "More goals" and "More closed chats", are as before.
+  Work's "Show more" follows the ended cursor, replacing the loaded
+  prefix on a first-page refresh (`../pages/work.md`, 1).
 
 ## 7. Open questions
 

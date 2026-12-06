@@ -412,6 +412,7 @@ fn closed_by_requester(root: &Domain, chat: &Chat) -> bool {
     };
     by == Some(task.requester)
 }
+#[expect(clippy::manual_map, reason = "step code matches supplied project context without a closure")]
 fn owner(root: &Domain, chat: &Chat, line: &c::Activity, words: &Words, columns: u32) -> Option<Entry> {
     match line {
         c::Activity::Words { by, words, .. } => Some(match by {
@@ -444,7 +445,19 @@ fn owner(root: &Domain, chat: &Chat, line: &c::Activity, words: &Words, columns:
             };
             Some(Entry::Said(bytes))
         }
-        c::Activity::Decided { proposal, .. } => {
+        c::Activity::Decided { llm: Some(choice), .. } => {
+            let project = match chat.task(root.client()) {
+                Some(task) => Some(task.project),
+                None => None,
+            };
+            Some(Entry::Status(temper_client_view_parts::choice::decision::line(
+                Some(root),
+                project,
+                choice,
+                words.view(),
+            )))
+        }
+        c::Activity::Decided { proposal, llm: None, .. } => {
             if closed_by_requester(root, chat) {
                 return None;
             }

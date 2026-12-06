@@ -46,6 +46,7 @@ pub(super) fn line_parts(
 ) -> Result<w::TaskLine, w::Problem> {
     Ok(w::TaskLine {
         parts: super::parts::row(&value.parts, slots)?,
+        summary_only: value.summary_only,
         work: value.work,
         recipe: value.recipe.clone(),
         recipes: super::task::work_recipes(value.recipes.as_ref()),

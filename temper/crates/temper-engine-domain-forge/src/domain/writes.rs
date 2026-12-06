@@ -63,10 +63,23 @@ pub(super) fn observed_push(
         }
     }
     let Some(order) = order else { return false };
-    if let Seen::Current | Seen::Explained { .. } = d.observe(name, Some(commit), Actor::Unknown, wall, out)
+    let seen = d.observe(name, Some(commit), Actor::Unknown, wall, out);
+    if let Seen::Current | Seen::Explained { .. } = seen
         && let Some(entry) = d.write_entry(name, order)
     {
-        entry.state == WriteState::Confirmed
+        // A checked offer can leave the ref unchanged. This fresh read for the
+        // ending writer proves the pin even though it explains no movement.
+        if seen == Seen::Current
+            && entry.state.unsettled()
+            && is_offer(entry.copy.as_deref())
+            && let Operation::Push { before: Some(before), .. } = entry.operation
+            && before == commit
+        {
+            readback::settle(d, name, order, WriteState::Confirmed, None, None, wall, out);
+            true
+        } else {
+            entry.state == WriteState::Confirmed
+        }
     } else {
         false
     }

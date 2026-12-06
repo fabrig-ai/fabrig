@@ -27,24 +27,39 @@ fn identity(key: Key) -> Option<CardKey> {
     };
     Some(observe::key(object))
 }
+// Copy offers use their own AcceptOffer act and answer line, not a jig proposal card
+// (temper/docs/design/client/pages/chat/README.md, 1).
+fn copy_offers(node: &skein_ui::Node) -> bool {
+    node.role == Role::Region && node.name.as_deref() == Some(b"Offers")
+}
+
 pub fn enclosing(tree: &Tree, node: NodeId) -> Option<CardKey> {
     let at = tree.nodes().iter().position(|value| value.id == node)?;
-    tree.nodes().iter().enumerate().take(at.checked_add(1)?).rev().find_map(|(index, value)| {
-        if !card_role(value) || index.checked_add(usize::try_from(value.size).ok()?)? <= at {
+    let mut card = None;
+    for (index, value) in tree.nodes().iter().enumerate().take(at.checked_add(1)?).rev() {
+        if index.checked_add(usize::try_from(value.size).ok()?)? <= at {
+            continue;
+        }
+        if copy_offers(value) {
             return None;
         }
-        identity(value.key?)
-    })
+        if card.is_none() && card_role(value) {
+            card = value.key.and_then(identity);
+        }
+    }
+    card
 }
 pub fn seen(tree: &Tree) -> Vec<Seen> {
     let mut seen = Vec::new();
-    // A dependency line's items are links keyed by their task, not cards (client/pages/goal.md, 2).
-    let mut links_end = 0;
+    // Dependency lines contain links keyed by task, not decision cards (client/pages/goal.md, 2).
+    let mut outside_cards = 0;
     for (index, node) in tree.nodes().iter().enumerate() {
         if node.styles.as_slice().contains(&temper_client_view::look::DEPENDENCIES)
             || node.styles.as_slice().contains(&temper_client_view::look::CONFIRM_FATES)
+            || copy_offers(node)
         {
-            links_end = index.checked_add(usize::try_from(node.size).expect("link subtree fits")).expect("tree fits");
+            outside_cards =
+                index.checked_add(usize::try_from(node.size).expect("non-card subtree fits")).expect("tree fits");
         }
         // A taskbar or chat bar remains the release surface on an own pause (client/pages/README.md and client/pages/task.md, 4).
         if node.styles.as_slice().contains(&temper_client_view::look::TASKBAR)
@@ -72,7 +87,7 @@ pub fn seen(tree: &Tree) -> Vec<Seen> {
         let amending = node.role == Role::Region
             && (node.styles.as_slice().contains(&temper_client_view::look::TASK_AMEND)
                 || node.styles.as_slice().contains(&temper_client_view::look::GOAL_FIELD));
-        if (!card_role(node) && !amending) || index < links_end {
+        if (!card_role(node) && !amending) || index < outside_cards {
             continue;
         }
         let key = if amending {

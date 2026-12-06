@@ -37,6 +37,16 @@ fn the_switchers_phone_links_hide_only_on_wide_pages() {
 }
 
 #[test]
+fn the_chat_message_star_is_only_in_the_wide_chat_margin() {
+    let mark =
+        "#app > .temper-session.temper-mode-chat:where(:not(.temper-terminal)) .temper-message.temper-by-agent::before";
+    let wide = media_blocks("@media (width > 760px)").into_iter().find(|css| css.contains(mark)).expect("wide chat");
+    let star = ["'✦' / ''"];
+    assert_eq!(property_values_in(wide, mark, "content"), star);
+    assert_eq!(property_values(mark, "content"), star, "the mark must not be repeated outside the wide chat");
+}
+
+#[test]
 fn decisions_and_answered_share_three_tracks_that_reduce_on_phones() {
     let row = "#app .temper-decision-row";
     assert_eq!(property_values(row, "display"), ["grid"]);
@@ -611,7 +621,7 @@ fn phone_tell_rules_keep_the_controls_usable() {
 }
 
 #[test]
-fn home_modes_share_kept_cells_and_the_switch_draws_in_ink() {
+fn home_modes_share_kept_cells_and_the_switch_icons_stay_muted() {
     let cell = ":is(.temper-home-top-states, .temper-home-area)";
     assert_eq!(property_values(cell, "display"), ["grid"]);
     assert_eq!(property_values(&format!("{cell} > *"), "grid-area"), ["1 / 1"]);
@@ -628,7 +638,7 @@ fn home_modes_share_kept_cells_and_the_switch_draws_in_ink() {
     let icon = ".temper-home-switch > button::before";
     assert_eq!(property_values(icon, "width"), ["16px"]);
     assert_eq!(property_values(icon, "height"), ["16px"]);
-    assert_eq!(property_values(icon, "background"), ["currentColor"]);
+    assert_eq!(property_values(icon, "background"), ["var(--gf-muted)"]);
     assert_eq!(property_values(icon, "mask"), ["url(files/home-brief.svg) center / contain no-repeat"]);
     assert_eq!(
         property_values(".temper-home-switch > button:last-child::before", "mask-image"),
@@ -915,7 +925,7 @@ fn home_progress_keeps_ruled_rows_and_lays_out_the_shares_on_phones() {
         assert_eq!(property_values(row, "grid-template-areas"), ["'name figure' 'bar bar'"]);
         assert_eq!(
             property_values(row, "grid-template-columns"),
-            ["minmax(0, 1fr) 180px minmax(104px, max-content)", "minmax(0, 1fr) minmax(104px, max-content)"]
+            ["minmax(0, 1fr) 180px minmax(120px, max-content)", "minmax(0, 1fr) minmax(104px, max-content)"]
         );
     }
     for row in [".temper-home-progress-row", pale] {
@@ -1192,12 +1202,12 @@ fn work_flight_paints_each_share_and_keeps_state_and_night_tag_colours() {
     );
     // A line in flight (temper/docs/design/client/pages/work.md, 1).
     for (tag, bg, ink, night_bg, night_ink) in [
-        ("1", "#e3e9f3", "#2c4a86", "rgba(120, 150, 220, .2)", "#bccbec"),
-        ("2", "#e9e4f3", "#583d96", "rgba(160, 135, 230, .2)", "#d1c4f2"),
-        ("3", "#dbebf3", "#125d7c", "rgba(83, 176, 222, .18)", "#aad9f2"),
-        ("4", "#ddece8", "#1e665c", "rgba(80, 190, 170, .17)", "#a9e0d6"),
-        ("5", "#f1e7d3", "#83560f", "rgba(220, 170, 80, .18)", "#eed3a0"),
-        ("6", "#f1e2e8", "#8a3456", "rgba(220, 120, 160, .17)", "#efbad0"),
+        ("1", "#dbe9fc", "#26538b", "rgba(88, 148, 224, .2)", "#b8d7ff"),
+        ("2", "#efe3f7", "#663f7c", "rgba(173, 121, 203, .2)", "#e3c9f4"),
+        ("3", "#d2eef0", "#006369", "rgba(0, 169, 177, .2)", "#a1e2e5"),
+        ("4", "#f3e6d2", "#724900", "rgba(189, 135, 28, .2)", "#ecd0a5"),
+        ("5", "#fbe0e3", "#813645", "rgba(212, 110, 128, .2)", "#fcc3ca"),
+        ("6", "#deedda", "#2f6024", "rgba(101, 165, 86, .2)", "#bedfb7"),
     ] {
         let day = format!(".temper-flight-way-{tag}");
         let night = format!(":root[data-night] {day}");
@@ -1208,4 +1218,16 @@ fn work_flight_paints_each_share_and_keeps_state_and_night_tag_colours() {
     }
     assert_eq!(property_values(".temper-flight-way-other", "box-shadow"), ["inset 0 0 0 1px var(--gf-line-2)"]);
     assert_eq!(property_values(".temper-flight-recipe", "flex"), ["0 0 58px"]);
+}
+
+#[test]
+fn work_history_aligns_both_grids_and_keeps_age_on_phones() {
+    assert_eq!(
+        property_values(".temper-work-history .temper-flight-rows", "grid-template-columns"),
+        ["76px minmax(0, 1fr) 100px 52px 64px", "76px minmax(0, 1fr) 44px 64px",]
+    );
+    let age = ".temper-work-history .temper-work-ended-rows .temper-flight-count";
+    assert_eq!(property_values(age, "grid-column"), ["3"]);
+    assert_eq!(property_values(age, "display"), ["block"]);
+    assert_eq!(property_values(".temper-work-history .temper-flight-tag", "text-overflow"), ["ellipsis"]);
 }

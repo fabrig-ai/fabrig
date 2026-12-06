@@ -236,8 +236,11 @@ pub fn model_choice(model: &str, effort: Option<&str>) -> c::LlmChoice {
 
 #[must_use]
 pub fn model_line_page(latest: Option<c::ModelEffort>) -> c::ActivityPage {
-    let mut row =
-        temper_fixtures::client_documents::line(1, Wall::EPOCH, c::Activity::Decided { revision: 1, proposal: None });
+    let mut row = temper_fixtures::client_documents::line(
+        1,
+        Wall::EPOCH,
+        c::Activity::Decided { revision: 1, proposal: None, llm: None },
+    );
     if let Some(llm) = latest {
         row.source.line = c::Activity::Turn { reply: 1, attempt: ATTEMPT, turn: TURN, read: None };
         row.decoded = Some(c::ArchivedTurn {

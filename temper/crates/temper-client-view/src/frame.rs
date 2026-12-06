@@ -196,6 +196,7 @@ fn all_projects(
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Chats { .. }
         | Address::NewChat
@@ -580,6 +581,7 @@ fn shown(root: &Domain) -> Shown {
         Address::Team { .. } => Shown::Team,
         Address::Goals { .. }
         | Address::Waits { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Chats { .. }
         | Address::NewChat
@@ -754,6 +756,7 @@ fn deployment_link(b: &mut Builder, root: &Domain, w: &crate::words::Words, bind
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Chats { .. }
         | Address::NewChat

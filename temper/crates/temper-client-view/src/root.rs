@@ -181,6 +181,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             | temper_client_domain::Address::Forges
             | temper_client_domain::Address::ConnectForge { .. }
             | temper_client_domain::Address::Home { .. }
+            | temper_client_domain::Address::WorkOverview { .. }
             | temper_client_domain::Address::Changes { .. }
             | temper_client_domain::Address::Team { .. }
             | temper_client_domain::Address::Settings { .. }
@@ -286,6 +287,8 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             view.limits.tree.text_per_node,
             &mut times,
         );
+    } else if let temper_client_domain::Address::WorkOverview { project } = root.pages().address() {
+        crate::pages::work::main(&mut builder, root, &view.forge_words, &mut view.pages, *project, &mut times);
     } else if let temper_client_domain::Address::Changes { project } = root.pages().address() {
         crate::pages::changes::main(&mut builder, root, &view.forge_words, &mut view.pages, *project, &mut times);
     } else if let temper_client_domain::Address::Team { project, .. } = root.pages().address() {

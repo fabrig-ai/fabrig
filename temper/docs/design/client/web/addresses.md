@@ -14,6 +14,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   | Decided for you detail | `/<project>/needs/decided/<number>` for a project, `/needs/decided/<number>` across projects, with the list's filter and decision identity below |
   | `Home { project }` | `/<project>` |
   | `AllHome` | `/home` (`../pages/README.md`, *Home on All projects*) |
+  | `Work { project }` | `/<project>/work` (`../pages/work.md`, 1) |
   | `Changes { project }` | `/<project>/changes` |
   | `Waits { project, filter }` | `/<project>/waits`, and its filter's query (`../pages/waits.md`, 1) |
   | `Tasks` | `/<project>/tasks` and `/<project>/tasks/<task>`, with the list's picks in the query and bare `raw` for the detail's Raw transcript (`../pages/tasks.md`, 1) |
@@ -146,12 +147,11 @@ The browser's addresses and navigation are split from [the browser overview](REA
   is no page; an absent or ambiguous card, once known, returns to the
   filtered list by replacement.
 - **Links opening Dashboard** can carry `/<project>?view=dashboard` so
-  an opened or copied link reaches the intended mode. Old links to
-  `/<project>/work` do the same, ignoring their query. Both resolve by
-  the project's name as above, open Home on Dashboard for that entry
-  (`../pages/home.md`, 1.1, *Its mode*) and replace the path with bare
-  `/<project>`. Neither is a page address, and neither is `/work/<task>`.
-  Reloading the bare project path follows Home's ordinary mode rule.
+  an opened or copied link reaches the intended mode. The hint opens
+  Home on Dashboard for that entry (`../pages/home.md`, 1.1, *Its mode*)
+  and replaces the path with bare `/<project>`. Reloading the bare path
+  follows Home's ordinary mode rule. `/<project>/work` opens Work, not
+  Dashboard.
 - **The chats list's filter is its query,**
   as the inbox's (the user's pick, 10-23): none for "All", so that
   `/chats` is the list whole; `?state=live` for "Live"

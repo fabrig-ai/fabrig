@@ -275,8 +275,7 @@ html:root[data-night]:has(#app) {
 /* The dark line icons, turned light. */
 :root[data-night] .temper-agent-page details.temper-work-run > summary::before,
 :root[data-night] #app .temper-tasks-transcript details.temper-work-run > summary::before,
-:root[data-night] #app > .temper-session:where(:not(.temper-terminal)) :is(.temper-task-card, .temper-turn-tool > summary, div.temper-turn-tool)::before,
-:root[data-night] #app > .temper-session:where(:not(.temper-terminal)) details.temper-work-run > summary::before,
+:root[data-night] #app > .temper-session:where(:not(.temper-terminal)) :is(.temper-task-card, div.temper-turn-tool)::before,
 :root[data-night] #app > .temper-session:where(:not(.temper-terminal)) .temper-seg > button::before,
 :root[data-night] #app > .temper-session:where(:not(.temper-terminal)) .temper-seg > .temper-seg-split::before,
 :root[data-night] #app > .temper-session:where(:not(.temper-terminal)) .temper-seg > button:last-child::before { filter: invert(.85); }
@@ -1623,12 +1622,12 @@ a.temper-repository-link:hover { text-decoration: underline; }
   .temper-home-empty-row { min-block-size: 52px; }
 }
 
-/* Progress: a folded summary and its rule take one empty row's room. */
+/* Progress: a folded summary and its rule take one empty row's room. The wide figure column fits 16 characters of 12px Plex Mono. */
 .temper-home-progress-note { box-sizing: border-box; margin: 0; min-block-size: 39px; align-content: center; font-size: 14px; color: var(--gf-muted); }
 .temper-home-progress-row,
 .temper-home-pale-row { border-bottom: 1px solid var(--gf-line); }
 .temper-home-progress-row > summary,
-.temper-home-pale-row { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 180px minmax(104px, max-content); align-items: center; gap: 12px; min-block-size: 38px; }
+.temper-home-pale-row { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 180px minmax(120px, max-content); align-items: center; gap: 12px; min-block-size: 38px; }
 .temper-home-progress-row > summary { list-style: none; cursor: pointer; }
 .temper-home-pale-row { box-sizing: content-box; }
 .temper-home-pale-row > :nth-child(1) { grid-column: 1; margin-inline-start: 16px; width: 38%; }
@@ -1854,8 +1853,8 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-session .temper-session-right > .temper-chat-goal.temper-goal-primary:hover { background: var(--gf-primary-hover); }
 #app > .temper-session .temper-doc-empty { color: var(--gf-muted); }
 #app > .temper-session .temper-status-line { display: flex; align-items: baseline; gap: 8px; box-sizing: border-box; width: 100%; max-width: 720px; margin: 0 auto 8px; padding-left: 6px; font-size: 13px; line-height: 1.5; color: var(--gf-muted); }
-#app > .temper-session .temper-status-line > .temper-status-star { color: var(--gf-faint); }
-#app > .temper-session .temper-status-line.temper-status-working > .temper-status-star { color: var(--gf-ink-2); animation: chat-typing 1.4s infinite ease-in-out; }
+#app > .temper-session .temper-status-line > .temper-status-star { color: var(--gf-signal); }
+#app > .temper-session .temper-status-line.temper-status-working > .temper-status-star { animation: chat-typing 1.4s infinite ease-in-out; }
 #app > .temper-session .temper-doc .temper-doc-acts { margin-top: 16px; }
 #app > .temper-session .temper-doc .temper-doc-write-up { display: inline-flex; align-items: center; min-height: 34px; padding: 5px 12px; border: 1px solid var(--gf-line-2); border-radius: 8px; background: var(--gf-surface); color: var(--gf-ink); font: 13.5px/1.6 var(--gf-sans); cursor: pointer; }
 #app > .temper-session .temper-doc .temper-doc-write-up:hover { border-color: var(--gf-control-hover-line); }
@@ -1869,9 +1868,11 @@ a.temper-repository-link:hover { text-decoration: underline; }
 /* Unanchored cards share the turns' column and spacing. */
 #app > .temper-session .temper-thread-inner > .temper-cards { display: flex; flex-direction: column; gap: 20px; list-style: none; margin: 0; padding: 0; }
 
-/* Calls and delegations share the conversation's pen line. */
+/* Folded runs have a terminal tag; document lines and delegations keep the pen. */
 #app > .temper-session :is(.temper-turn-tool, .temper-task-card) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: -8px 0 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 13px; color: var(--gf-muted); }
-#app > .temper-session :is(.temper-task-card, .temper-turn-tool > summary, div.temper-turn-tool)::before { content: ''; flex: none; display: inline-block; width: 14px; height: 14px; background: url(files/pen.svg) center / contain no-repeat; }
+#app > .temper-session :is(.temper-task-card, div.temper-turn-tool)::before { content: ''; flex: none; display: inline-block; width: 14px; height: 14px; background: url(files/pen.svg) center / contain no-repeat; }
+#app > .temper-session:where(:not(.temper-terminal)) details.temper-turn-tool > summary::before { content: ''; flex: none; display: inline-block; width: 22px; height: 22px; border-radius: 6px; background: url(files/steps-day.svg) center / 14px no-repeat, #efe3f7; }
+:root[data-night] #app > .temper-session:where(:not(.temper-terminal)) details.temper-turn-tool > summary::before { background: url(files/steps-night.svg) center / 14px no-repeat, rgba(173, 121, 203, .2); }
 #app > .temper-session details.temper-turn-tool { display: block; }
 #app > .temper-session :is(.temper-turn-tool, .temper-task-card) > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 0; margin: 0; border: 0; background: none; list-style: none; font: inherit; color: var(--gf-muted); }
 #app > .temper-session :is(.temper-turn-tool, .temper-task-card) > summary::-webkit-details-marker { display: none; }
@@ -1890,13 +1891,16 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-session :is(.temper-turn-tool, .temper-task-card) > :is(a, button) { padding: 0; border: 0; background: none; color: var(--gf-muted); text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; font-size: 13px; }
 /* The line: what the run did and how long it took, in words; it opens to one row a call. */
 :is(#app > .temper-session, #app .temper-tasks-transcript) details.temper-work-run > summary { cursor: pointer; }
-:is(#app > .temper-session, #app .temper-tasks-transcript) details.temper-work-run > summary::before { background-image: url(files/doc.svg); }
+#app .temper-tasks-transcript details.temper-work-run > summary::before { background-image: url(files/doc.svg); }
 :is(#app > .temper-session, #app .temper-tasks-transcript) details.temper-work-run > summary::after { content: '›' / ''; display: inline-block; margin-left: -2px; color: var(--gf-faint); transition: transform .15s; }
 :is(#app > .temper-session, #app .temper-tasks-transcript) details.temper-work-run[open] > summary::after { transform: rotate(90deg); }
 #app > .temper-session details.temper-work-running > summary > [id^="skein-ui-description-"]::after { content: '…' / ''; animation: chat-typing 1s infinite ease-in-out; }
 :is(#app > .temper-session, #app .temper-tasks-transcript) details.temper-work-run > .temper-work-calls { display: flex; flex-direction: column; gap: 3px; margin: 8px 0 2px 24px; }
 :is(#app > .temper-session, #app .temper-tasks-transcript) .temper-work-calls > p { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0; font-size: 12.5px; color: var(--gf-muted); }
-:is(#app > .temper-session, #app .temper-tasks-transcript) .temper-work-calls code { min-width: 74px; font: 12px var(--gf-mono); color: var(--gf-ink-2); }
+:is(#app > .temper-session, #app .temper-tasks-transcript) .temper-work-calls code { min-width: 74px; font: 12px var(--gf-mono); }
+#app .temper-tasks-transcript .temper-work-calls code { color: var(--gf-ink-2); }
+#app > .temper-session:where(:not(.temper-terminal)) .temper-work-calls code { color: #663f7c; }
+#app > .temper-session:where(:not(.temper-terminal)) .temper-work-calls > p > span:nth-child(2):not(.temper-work-out) { font: .92em/1.5 var(--gf-mono); color: var(--gf-ink-2); }
 :is(#app > .temper-session, #app .temper-tasks-transcript) .temper-work-calls .temper-work-out { color: var(--gf-faint); }
 :is(#app > .temper-session, #app .temper-tasks-transcript) details.temper-work-failed > summary > [id^="skein-ui-description-"] { color: var(--gf-signal); }
 :is(#app > .temper-session, #app .temper-tasks-transcript) details.temper-work-failed > summary > [id^="skein-ui-description-"]::before { content: ', ' / ''; margin-left: -6px; }
@@ -2071,7 +2075,14 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-session .temper-turn { display: contents; white-space: normal; }
 #app > .temper-session .temper-message { min-width: 0; }
 #app > .temper-session .temper-by-person { align-self: flex-end; max-width: 85%; display: flex; flex-direction: column; align-items: flex-end; }
-#app > .temper-session .temper-by-person > .temper-says { padding: 10px 16px; border-radius: 16px 16px 4px 16px; background: var(--gf-hover); }
+#app > .temper-session .temper-by-person > .temper-says { padding: 10px 16px; border-radius: 16px 16px 4px 16px; background: #e6ebf4; }
+:root[data-night] #app > .temper-session:where(:not(.temper-terminal)) .temper-by-person > .temper-says { background: rgba(120, 150, 220, .17); }
+#app > .temper-session:where(:not(.temper-terminal)) .temper-says code:not(:where(pre *)) { padding: 0; background: none; font-size: .88em; color: #663f7c; }
+:root[data-night] #app > .temper-session:where(:not(.temper-terminal)) :is(.temper-says code:not(:where(pre *)), .temper-work-calls code) { color: #e3c9f4; }
+@media (width > 760px) {
+  #app > .temper-session.temper-mode-chat:where(:not(.temper-terminal)) .temper-message.temper-by-agent { position: relative; }
+  #app > .temper-session.temper-mode-chat:where(:not(.temper-terminal)) .temper-message.temper-by-agent::before { content: '✦' / ''; position: absolute; left: -30px; top: 0; font: 400 16px/1.65 'DejaVu Sans', ui-sans-serif, sans-serif; color: var(--gf-signal); }
+}
 #app > .temper-session .temper-by-person > .temper-says > p { margin: 0; }
 #app > .temper-session :is(.temper-by-agent, .temper-by-delegate) { line-height: 1.7; }
 #app > .temper-session :is(.temper-by-agent, .temper-by-delegate) > .temper-says > :first-child { margin-top: 0; }
@@ -2136,7 +2147,7 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-session .temper-seg > button[aria-pressed=true],
 #app > .temper-home .temper-home-switch > button[aria-pressed=true] { background: var(--gf-surface); color: var(--gf-ink); font-weight: 500; box-shadow: 0 1px 2px var(--gf-selection-shadow); }
 #app > .temper-home .temper-home-switch > button { position: relative; display: grid; place-items: center; width: 30px; height: 26px; padding: 0; font-size: 0; cursor: pointer; }
-.temper-home-switch > button::before { content: ''; width: 16px; height: 16px; background: currentColor; mask: url(files/home-brief.svg) center / contain no-repeat; }
+.temper-home-switch > button::before { content: ''; width: 16px; height: 16px; background: var(--gf-muted); mask: url(files/home-brief.svg) center / contain no-repeat; }
 .temper-home-switch > button:last-child::before { mask-image: url(files/home-dashboard.svg); }
 .temper-home-switch > button::after { content: 'Brief' / ''; position: absolute; z-index: 1; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 3px 6px; border-radius: 4px; background: var(--gf-ink); color: var(--gf-surface); font: 12px/1.5 var(--gf-sans); opacity: 0; pointer-events: none; transition: opacity 0s; }
 .temper-home-switch > button:last-child::after { content: 'Dashboard' / ''; }
@@ -2576,29 +2587,33 @@ body:has(#app > .temper-terminal) { overflow: hidden; }
 .temper-work-section-head > h2 { margin: 0; font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: normal; color: var(--gf-ink); }
 .temper-work-section-head > :is(p, a) { margin: 0; font-size: 13px; color: var(--gf-muted); }
 .temper-flight-rows { display: grid; grid-template-columns: max-content minmax(0, 1fr) 100px 52px max-content; column-gap: 12px; }
+#app > .temper-work-history { gap: 32px; }
+.temper-work-history .temper-flight-rows { grid-template-columns: 76px minmax(0, 1fr) 100px 52px 64px; }
+.temper-work-history .temper-flight-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .temper-flight-line,
 .temper-flight-detail { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-width: 0; }
 .temper-flight-line { padding-block: 9px; border-bottom: 1px solid var(--gf-line); font: 14px/20px var(--gf-sans); }
 .temper-flight-tag { grid-column: 1; justify-self: start; padding: 1px 8px; border: 0; border-radius: 5px; font: 500 12px/18px var(--gf-sans); white-space: nowrap; }
 button.temper-flight-tag[aria-expanded=true] { box-shadow: inset 0 0 0 1px currentColor; }
-.temper-flight-way-1 { background: #e3e9f3; color: #2c4a86; }
-.temper-flight-way-2 { background: #e9e4f3; color: #583d96; }
-.temper-flight-way-3 { background: #dbebf3; color: #125d7c; }
-.temper-flight-way-4 { background: #ddece8; color: #1e665c; }
-.temper-flight-way-5 { background: #f1e7d3; color: #83560f; }
-.temper-flight-way-6 { background: #f1e2e8; color: #8a3456; }
+/* Six hues spaced 60 degrees apart in OKLCH, ordered for contrast between neighbours. */
+.temper-flight-way-1 { background: #dbe9fc; color: #26538b; } /* blue */
+:root[data-night] .temper-flight-way-1 { background: rgba(88, 148, 224, .2); color: #b8d7ff; }
+.temper-flight-way-2 { background: #efe3f7; color: #663f7c; } /* purple */
+:root[data-night] .temper-flight-way-2 { background: rgba(173, 121, 203, .2); color: #e3c9f4; }
+.temper-flight-way-3 { background: #d2eef0; color: #006369; } /* teal */
+:root[data-night] .temper-flight-way-3 { background: rgba(0, 169, 177, .2); color: #a1e2e5; }
+.temper-flight-way-4 { background: #f3e6d2; color: #724900; } /* ochre */
+:root[data-night] .temper-flight-way-4 { background: rgba(189, 135, 28, .2); color: #ecd0a5; }
+.temper-flight-way-5 { background: #fbe0e3; color: #813645; } /* rose */
+:root[data-night] .temper-flight-way-5 { background: rgba(212, 110, 128, .2); color: #fcc3ca; }
+.temper-flight-way-6 { background: #deedda; color: #2f6024; } /* green */
+:root[data-night] .temper-flight-way-6 { background: rgba(101, 165, 86, .2); color: #bedfb7; }
 .temper-flight-way-other { background: transparent; color: var(--gf-ink-2); box-shadow: inset 0 0 0 1px var(--gf-line-2); }
-:root[data-night] .temper-flight-way-1 { background: rgba(120, 150, 220, .2); color: #bccbec; }
-:root[data-night] .temper-flight-way-2 { background: rgba(160, 135, 230, .2); color: #d1c4f2; }
-:root[data-night] .temper-flight-way-3 { background: rgba(83, 176, 222, .18); color: #aad9f2; }
-:root[data-night] .temper-flight-way-4 { background: rgba(80, 190, 170, .17); color: #a9e0d6; }
-:root[data-night] .temper-flight-way-5 { background: rgba(220, 170, 80, .18); color: #eed3a0; }
-:root[data-night] .temper-flight-way-6 { background: rgba(220, 120, 160, .17); color: #efbad0; }
 .temper-flight-name { grid-column: 2; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .temper-flight-link,
 .temper-flight-count,
 .temper-flight-state { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.temper-flight-link:hover { text-decoration: underline; }
+a.temper-flight-link:hover { text-decoration: underline; }
 .temper-flight-reds,
 .temper-flight-mark { flex: none; white-space: nowrap; }
 .temper-flight-reds { font: 12px/20px var(--gf-mono); color: var(--gf-signal); }
@@ -2634,6 +2649,12 @@ button.temper-flight-tag[aria-expanded=true] { box-shadow: inset 0 0 0 1px curre
 @media (max-width: 760px) {
   #app > .temper-work-page { padding: 8px 20px 112px; gap: 32px; }
   .temper-work-headline { min-height: 1.3em; font-size: 25px; line-height: 1.3; letter-spacing: -.015em; }
+  .temper-work-history .temper-flight-rows { grid-template-columns: 76px minmax(0, 1fr) 44px 64px; }
+  .temper-work-history .temper-flight-line { padding-block: 11px; }
+  .temper-work-history .temper-flight-count { display: none; }
+  .temper-work-history .temper-work-ended-rows .temper-flight-count { display: block; grid-column: 3; }
+  .temper-work-history .temper-flight-state { grid-column: 4; }
+  .temper-work-history .temper-flight-detail .temper-flight-name { grid-column: 1 / 4; }
 }
 @media (width < 760px) {
   .temper-flight-rows { grid-template-columns: max-content minmax(0, 1fr) 44px max-content; }

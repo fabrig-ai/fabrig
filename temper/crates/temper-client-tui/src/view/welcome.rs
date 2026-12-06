@@ -74,6 +74,7 @@ pub(crate) fn shown(root: &Domain, tui: &Tui) -> bool {
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Settings { .. }
         | Address::Models { .. }

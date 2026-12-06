@@ -407,6 +407,20 @@ fn a_stop_before_spawn_waits_for_the_spawn_and_release() {
 }
 
 #[test]
+fn a_command_without_a_verb_is_labelled_by_its_program() {
+    let mut stand = fixtures::started_worker();
+    let worker = &mut stand.worker;
+    let (owner, _) = launch_args(worker, Box::new([b"workspaces/7/home/tool".as_slice().into()]), DEADLINE);
+    assert_eq!(
+        spawned_output(worker, owner),
+        ProcessOutput::Began {
+            label: b"command `workspaces/7/home/tool`".as_slice().into(),
+            wall: skein_lib::Wall::EPOCH,
+        }
+    );
+}
+
+#[test]
 fn output_keeps_the_signal_the_worker_did_not_send() {
     let mut stand = fixtures::started_worker();
     let worker = &mut stand.worker;

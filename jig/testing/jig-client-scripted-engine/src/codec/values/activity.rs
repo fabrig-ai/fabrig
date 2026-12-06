@@ -66,11 +66,12 @@ pub(in crate::codec) fn wire_activity(value: &c::Activity) -> w::Activity {
         c::Activity::Turn { reply, attempt, turn, read } => {
             w::Activity::Turn(w::ActivityTurn { reply: *(reply), attempt: *(attempt), turn: *(turn), read: *read })
         }
-        c::Activity::Decided { revision, proposal } => w::Activity::Decided(w::ActivityDecided {
+        c::Activity::Decided { revision, proposal, llm } => w::Activity::Decided(w::ActivityDecided {
             revision: *(revision),
             proposal: proposal
                 .as_ref()
                 .map(|value| w::ActivityDecidedProposal { number: value.number, made: value.made }),
+            llm: llm.as_ref().map(super::wire_llm_choice),
         }),
         c::Activity::Milestone { position } => w::Activity::Milestone(w::ActivityMilestone { position: *(position) }),
         c::Activity::NowWritten { attempt, line } => {

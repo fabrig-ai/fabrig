@@ -167,15 +167,7 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
             Answer::success(Vec::new())
         }
         Command::UpdateRef { into, commit } => {
-            match git::update_ref(
-                checkout,
-                at,
-                match into {
-                    temper_worker_domain_checkout::git::Into::Fetched => b"refs/temper/fetched",
-                    temper_worker_domain_checkout::git::Into::Landing => b"refs/temper/landing",
-                },
-                count(*commit),
-            ) {
+            match git::update_ref(checkout, at, updated_ref(*into), count(*commit)) {
                 Ok(()) => Answer::success(Vec::new()),
                 Err(_) => Answer::local_failure(),
             }
@@ -455,6 +447,12 @@ pub(crate) fn count(commit: Commit) -> u64 {
 }
 fn count_bytes(bytes: &[u8]) -> u64 {
     u64::from_le_bytes(bytes.try_into().expect("stored eight-byte count"))
+}
+pub(crate) fn updated_ref(into: temper_worker_domain_checkout::git::Into) -> &'static [u8] {
+    match into {
+        temper_worker_domain_checkout::git::Into::Fetched => b"refs/temper/fetched",
+        temper_worker_domain_checkout::git::Into::Landing => b"refs/temper/landing",
+    }
 }
 pub(crate) fn path(at: &[u8], name: &[u8]) -> Vec<u8> {
     if at.is_empty() { name.to_vec() } else { [at, b"/", name].concat() }

@@ -285,6 +285,7 @@ fn a_suggestion_starts_one_copy_with_its_cue_and_preserves_the_draft() {
                 model: Some(b"demo".as_slice().into()),
                 effort: Some(b"high".as_slice().into()),
                 speed: None,
+                account: None,
             })
         } else {
             None

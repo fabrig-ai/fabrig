@@ -319,6 +319,7 @@ fn root_at_with_documents(
         | temper_client_domain::Address::Inbox { .. }
         | temper_client_domain::Address::InboxDetail { .. }
         | temper_client_domain::Address::Home { .. }
+        | temper_client_domain::Address::WorkOverview { .. }
         | temper_client_domain::Address::Changes { .. }
         | temper_client_domain::Address::Team { .. }
         | temper_client_domain::Address::Settings { .. }

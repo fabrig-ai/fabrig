@@ -337,10 +337,11 @@ fn proposal_history_and_activity_keep_their_card_facts() {
         let record = w::Activity::Decided(w::ActivityDecided {
             revision: 5,
             proposal: Some(w::ActivityDecidedProposal { number: 19, made }),
+            llm: None,
         });
         assert_eq!(
             translate::pages::activity_fields(&record, &limits).unwrap(),
-            c::Activity::Decided { revision: 5, proposal: Some(c::DecidedProposal { number: 19, made }) }
+            c::Activity::Decided { revision: 5, proposal: Some(c::DecidedProposal { number: 19, made }), llm: None }
         );
     }
     let mut projects = skein_lib::List::with_capacity(1);

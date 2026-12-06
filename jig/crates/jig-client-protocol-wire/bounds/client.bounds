@@ -70,12 +70,12 @@ AccountWindow: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 Accounts: ceilings encoded=67108960 decoded=67108896; at_most(3) encoded=79 decoded=15
 ActKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ActiveRun: ceilings encoded=131310 decoded=131200; at_most(3) encoded=119 decoded=9
-Activity: ceilings encoded=4456758 decoded=4457472; at_most(3) encoded=99 decoded=117
-ActivityDecided: ceilings encoded=18 decoded=0; at_most(3) encoded=18 decoded=0
+Activity: ceilings encoded=4456758 decoded=4457472; at_most(3) encoded=218 decoded=360
+ActivityDecided: ceilings encoded=542653 decoded=546944; at_most(3) encoded=217 decoded=360
 ActivityDecidedProposal: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 ActivityHeard: ceilings encoded=4456748 decoded=4457472; at_most(3) encoded=89 decoded=117
 ActivityKept: ceilings encoded=277 decoded=256; at_most(3) encoded=45 decoded=24
-ActivityLine: ceilings encoded=4456782 decoded=4457472; at_most(3) encoded=123 decoded=117
+ActivityLine: ceilings encoded=4456782 decoded=4457472; at_most(3) encoded=242 decoded=360
 ActivityMilestone: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 ActivityNotified: ceilings encoded=4456757 decoded=4457472; at_most(3) encoded=98 decoded=117
 ActivityNowWritten: ceilings encoded=524 decoded=512; at_most(3) encoded=15 decoded=3
@@ -252,7 +252,7 @@ Decision: ceilings encoded=262149 decoded=262144; at_most(3) encoded=8 decoded=3
 DecisionLeftHeld: ceilings encoded=262148 decoded=262144; at_most(3) encoded=7 decoded=3
 DecisionRejected: ceilings encoded=262148 decoded=262144; at_most(3) encoded=7 decoded=3
 DecisionReleased: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
-DecodedActivityLine: ceilings encoded=12845441 decoded=12846080; at_most(3) encoded=178 decoded=120
+DecodedActivityLine: ceilings encoded=12845441 decoded=12846080; at_most(3) encoded=297 decoded=363
 Delegate: ceilings encoded=1048592 decoded=1048576; at_most(3) encoded=19 decoded=3
 Delegation: ceilings encoded=172 decoded=256; at_most(3) encoded=27 decoded=24
 DeleteNote: ceilings encoded=2162852 decoded=2163200; at_most(3) encoded=60 decoded=60
@@ -281,7 +281,7 @@ EndedValueEscalation: ceilings encoded=539121965 decoded=539162872; at_most(3) e
 EndedValuePersonProposal: ceilings encoded=69862901 decoded=69864192; at_most(3) encoded=484 decoded=309
 EndedValuePersonTask: ceilings encoded=193200889 decoded=193201408; at_most(3) encoded=346 decoded=279
 EndedValueProposal: ceilings encoded=43517356 decoded=43519192; at_most(3) encoded=354 decoded=727
-EndedValueQuestion: ceilings encoded=172491221 decoded=172491776; at_most(3) encoded=319 decoded=207
+EndedValueQuestion: ceilings encoded=172491221 decoded=172491776; at_most(3) encoded=438 decoded=450
 EndedValueTask: ceilings encoded=637425818 decoded=637466360; at_most(3) encoded=3043 decoded=3560
 Ending: ceilings encoded=16777220 decoded=16777216; at_most(3) encoded=7 decoded=3
 EndingCancelledFields: ceilings encoded=262167 decoded=262144; at_most(3) encoded=26 decoded=3
@@ -399,7 +399,7 @@ Inbox: ceilings encoded=50331724 decoded=50331648; at_most(3) encoded=85 decoded
 InboxCursor: ceilings encoded=36 decoded=0; at_most(3) encoded=36 decoded=0
 InboxCursorInbox: ceilings encoded=35 decoded=0; at_most(3) encoded=35 decoded=0
 InboxCursorNumber: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-InboxEntry: ceilings encoded=706633461 decoded=706676608; at_most(3) encoded=3735 decoded=6470
+InboxEntry: ceilings encoded=706633462 decoded=706676608; at_most(3) encoded=3736 decoded=6470
 InboxGroup: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 InboxObject: ceilings encoded=18 decoded=0; at_most(3) encoded=18 decoded=0
 InboxObjectEscalation: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
@@ -1064,7 +1064,7 @@ TaskContractDocumentJob: ceilings encoded=4 decoded=0; at_most(3) encoded=4 deco
 TaskContractDocumentReport: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 TaskContractDocumentVerdict: ceilings encoded=16777221 decoded=16777216; at_most(3) encoded=8 decoded=3
 TaskFlags: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
-TaskLine: ceilings encoded=85984653 decoded=85984800; at_most(3) encoded=570 decoded=366
+TaskLine: ceilings encoded=85984654 decoded=85984800; at_most(3) encoded=571 decoded=366
 TaskLink: ceilings encoded=16777230 decoded=16777216; at_most(3) encoded=17 decoded=3
 TaskLinkLive: ceilings encoded=16777220 decoded=16777216; at_most(3) encoded=7 decoded=3
 TaskLinkRetained: ceilings encoded=16777229 decoded=16777216; at_most(3) encoded=16 decoded=3
@@ -1197,4 +1197,4 @@ WorkerPauseMode: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 WorkerSetting: ceilings encoded=174 decoded=128; at_most(3) encoded=49 decoded=3
 WorkerState: ceilings encoded=185 decoded=128; at_most(3) encoded=60 decoded=3
 WritingCall: ceilings encoded=65877 decoded=65856; at_most(3) encoded=30 decoded=9
-family: ceilings encoded=2508771995 decoded=2508892124; at_most(3) encoded=3735 decoded=6740
+family: ceilings encoded=2508771995 decoded=2508892124; at_most(3) encoded=3736 decoded=6740

@@ -209,7 +209,9 @@ fields and nothing more.
 - **Last, in one decision:** its ended record, its history log dropped
   (`Write::DropHistory`, `logs.md`, 9), `Unname` to every
   connector (9), its row erased and `Summary` put with the same `since`.
-  Its summary and its rows in the ended indexes stay.
+  Its summary and its rows in the ended indexes stay. The decision moves
+  the marks of its ended groups, since a read now gives a summary-only
+  line (`../../client/domain/contract/parts.md`, 6).
 - **A task forgotten once read** that reaches this stage read (one its
   forget missed: the inbox no longer held it when it was read, or a live
   task named it then) goes whole here: its last decision also erases its
@@ -269,8 +271,10 @@ also puts a `Proposal` row, `since` the decision's time.
   conversation read, since the read position went with the record; no
   live subtree. Its document's other fields are absent, as a stored
   closing row's are. The same holds for an ended delegate listed in a
-  live task's document. No wire changes: a line from a summary is a
-  line.
+  live task's document. The line's `summary_only` is true exactly when
+  it was built from a summary, so a client can show the line without
+  linking to a gone task. Live and full ended lines have it false
+  (`../../client/domain/contract/parts.md`, 7).
 - **Any other read of a shrunk task,** its document, its result, its
   text, its history or activity, answers it as gone: a point read
   answers `Why::Gone` where a summary is found and no record; a page of

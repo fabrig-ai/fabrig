@@ -96,12 +96,16 @@ pub(super) fn encode_owner_activity(
             out.object_end();
             out.object_end();
         }
-        jig_client::contract::Activity::Decided { revision, .. } => {
+        jig_client::contract::Activity::Decided { revision, llm, .. } => {
             out.object_start();
             out.key(b"decided");
             out.object_start();
             out.key(b"revision");
-            out.unsigned(*(revision));
+            out.unsigned(*revision);
+            if let Some(choice) = llm {
+                out.key(b"llm");
+                super::llm::encode_decision_choice(choice, out, budget);
+            }
             out.object_end();
             out.object_end();
         }
@@ -352,4 +356,19 @@ mod tests {
             assert_eq!(out.finish().as_ref(), expected);
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn json_activity_carries_the_decisions_choice() {
+    let line = super::super::activity::model_decision().line;
+    let limits = skein_json::writer::Limits { depth: 8, length: 512 };
+    let mut measure = Encoder::measure(&limits);
+    encode_owner_activity(&line, &mut measure, &mut super::Cut::whole());
+    let mut out = Encoder::write(measure.measured().unwrap(), &limits);
+    encode_owner_activity(&line, &mut out, &mut super::Cut::whole());
+    assert_eq!(
+        out.finish().as_ref(),
+        br#"{"decided":{"revision":2,"llm":{"account":null,"main":{"model":"gpt-6.2-sol","effort":"high","speed":null},"subagents":[],"later":null}}}"#,
+    );
 }

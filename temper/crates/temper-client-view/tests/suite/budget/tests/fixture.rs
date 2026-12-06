@@ -422,6 +422,45 @@ impl Project {
             })
     }
 
+    pub fn ended_work(&self) -> impl Iterator<Item = c::TaskLine> + '_ {
+        let window = usize::try_from(limits().client.domain.rows).unwrap();
+        let agents = self.ended.len().min(window / 2);
+        self.ended
+            .iter()
+            .take(agents)
+            .chain(self.ended_milestones.iter().take(window.checked_sub(agents).unwrap()))
+            .cloned()
+            .enumerate()
+            .map(|(index, mut row)| {
+                let way: &[u8] = if row.label == MILESTONES { b"gather" } else { b"goal" };
+                temper_fixtures::client_documents::way_root(&mut row, way);
+                row.parts.clear();
+                if index < 2 {
+                    let result = c::ResultValue::Change {
+                        kind: 1,
+                        part: c::Part {
+                            connector: wire::FORGE,
+                            kind: c::PartKind::Result,
+                            key: c::PartKey::Number(row.chip.task),
+                        },
+                        words: row.chip.title.clone(),
+                    };
+                    let ending = if index == 0 {
+                        c::ChipEnding::Done(result)
+                    } else {
+                        c::ChipEnding::Cancelled {
+                            reason: row.chip.title.clone(),
+                            result: Some(result),
+                            by: row.requester,
+                            at: row.ended_at.expect("ended fixture"),
+                        }
+                    };
+                    row.chip.details.details.ending = Some(ending);
+                }
+                row
+            })
+    }
+
     fn rows(&self, label: Option<u32>, ended: bool) -> &[c::TaskLine] {
         match (label, ended) {
             (Some(GOALS), false) => &self.goals,
@@ -490,22 +529,7 @@ impl Project {
                         project.name = text("Shop");
                         w::ReadValue::Project(project)
                     }
-                    w::Read::Tasks(read) => {
-                        assert_eq!((&read.query.project), &Some(PROJECT), "the project's ended tasks");
-                        assert_eq!((&read.query.phase), &Some(w::PhaseClass::Ended), "only the ended group is read");
-                        let rows = self.rows(read.query.label, true);
-                        let ended = w::EndedGroup::Rows(w::EndedRows {
-                            rows: pieces(rows.iter().map(wire_line)),
-                            after: None,
-                            cut: false,
-                        });
-                        w::ReadValue::Tasks(w::TaskPage {
-                            live: Box::new([]),
-                            live_after: None,
-                            ended,
-                            ended_mark: self.ended_mark_for(read.query.label),
-                        })
-                    }
+                    w::Read::Tasks(read) => self.ended_tasks(&read),
                     w::Read::Question(read) if self.left_off.contains(&read.message) => {
                         let question = question(read.message);
                         assert_eq!(read.task, need_task(read.message));
@@ -528,6 +552,28 @@ impl Project {
             }
         }
     }
+    fn ended_tasks(&self, read: &w::ReadTasks) -> w::ReadValue {
+        assert_eq!((&read.query.project), &Some(PROJECT), "the project's ended tasks");
+        assert_eq!((&read.query.phase), &Some(w::PhaseClass::Ended), "only the ended group is read");
+        let rows = if read.query.work_roots {
+            assert_eq!(read.query.label, None);
+            assert_eq!(read.query.requester, None);
+            assert_eq!(read.query.order, w::QueryOrder::Ended);
+            assert!(read.query.parts.is_empty());
+            assert!(read.live.is_none() && read.ended.is_none(), "one first-page read on open");
+            pieces(self.ended_work().map(|row| wire_line(&row)))
+        } else {
+            pieces(self.rows(read.query.label, true).iter().map(wire_line))
+        };
+        let ended = w::EndedGroup::Rows(w::EndedRows { rows, after: None, cut: false });
+        w::ReadValue::Tasks(w::TaskPage {
+            live: Box::new([]),
+            live_after: None,
+            ended,
+            ended_mark: self.ended_mark_for(read.query.label),
+        })
+    }
+
     pub fn me(&self) -> w::Me {
         let mut me = me_with_asking(self.beginning);
         me.needs_total = self.rail_total();

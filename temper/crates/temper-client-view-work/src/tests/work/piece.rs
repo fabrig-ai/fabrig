@@ -451,7 +451,7 @@ fn a_waiting_milestone_has_the_work_head_and_parts_but_no_closer_row() {
     let trail = one(&tree, look::PIECE_TRAIL, Role::Navigation);
     let [home] = children(&tree, trail).as_ref().try_into().unwrap();
     assert_eq!(home.name.as_deref(), Some("Shop · Work".as_bytes()));
-    href(&page, &tree, &bindings, home, b"/Shop?view=dashboard");
+    href(&page, &tree, &bindings, home, b"/Shop/work");
     let title = children(&tree, one(&tree, look::PIECE_TITLE, Role::Slot));
     assert_eq!(classes(title[0]).as_ref(), ["temper-flight-tag".as_bytes(), "temper-flight-way-4".as_bytes()]);
     assert_eq!(title[1].role, Role::Heading { level: 1 });

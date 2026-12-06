@@ -1,10 +1,11 @@
 # Work and Goals
 
-## 1. Work on Home, and the separate Goals page
+## 1. Work on Home and the Work and Goals pages
 
-- **Work** (`../../draft/surfaces.md`, section 5) is the Dashboard's list
-  under Home's tiles (`home.md`, 1.1, *Work sections*). There is no separate
-  Work page. Goals, Changes and Waits keep their own pages and addresses.
+- **Work on Home** (`home.md`, 1.1, *Work sections*) shows In flight and
+  recent landings below Dashboard's tiles. The project's **Work page**
+  (below) uses the same In flight section, followed by its ended work.
+  Goals, Changes and Waits keep their own pages and addresses.
   - **Its reads:** the project's live work roots, a task query with
     `work_roots` on and no label, requester, tracking or executor key
     (jig's `client/domain/contract/reads.md`, 1.1); the project's `ways`
@@ -20,8 +21,8 @@
     traversal isn't a replacement. Ended marks alone don't traverse a
     live list. Where a live and ended copy coexist, the live one wins.
   - **Its budget** (`../../draft/archive/page-round-trips.md`, section 2): a cold
-    open or reload of Home's Dashboard, Goals under each of its four filters, or
-    Changes is drawn whole in two waves and two
+    open or reload of Home's Dashboard, Work, Goals under each of its
+    four filters, or Changes is drawn whole in two waves and two
     requests after its page and bundle, whatever the project's size: the
     stream, whose hello brings `me` (`../root.md`, 1.4), then one batch
     (jig's `protocol/client/default-http.md`, 6) carrying every read and
@@ -59,8 +60,9 @@
       from most of them, and closing the others only to open them again on the next page would
       cost requests that keeping them doesn't.
     - *The page's members in the batch* are its reads above, with the
-      frame's and the session's. On Goals and Changes, the lists the
-      filters use also open in the batch, with their ended reads.
+      frame's and the session's. Work opens its first ended page there
+      too. On Goals and Changes, the lists the filters use also open in
+      the batch, with their ended reads.
     - *Its test,* focused, in `temper-client-view`'s suite: the linked
       client root (`temper_client_domain::Domain::new`) and the view, with
       an engine double that answers every exchange of a wave at once and
@@ -70,7 +72,8 @@
       goals live and ended, 16 chats, 16 milestones with their goals, 64
       changes queued and landed, or each list's bound
       where the client's limits give another), both within `BUDGET` and
-      equal; under each filter, Goals' Needs among them; read by the
+      equal; Work's window includes ended pieces; under each filter,
+      Goals' Needs among them; read by the
       deployment's owner with a playground running, the frame's most; and
       a reload with kept keyed requests, the page within `BUDGET` and the
       kept requests on their own routes beside it.
@@ -175,12 +178,14 @@
 
       Past six or no longer offered, a 1 px inset `--gf-line-2` and
       `--gf-ink-2` words. The tag is a button when there are direct tasks.
-    - **Name:** the root task's own title, not a pull request's. One link to
-      its Work in the browser (`piece.md`, 1), ellipsized on overflow,
-      with the whole title on hover. The terminal keeps its Task link.
-      For the owner of the chat whose accepted offer started the piece, add
-      ` · from your chat “FIRST WORDS…”` to the hover, using the chat's
-      opening words. After the name, 8 px apart, the owed mark where
+    - **Name:** the root task's own title (a named chat's supplied name),
+      not a pull request's. One link to its Work in the browser (`piece.md`,
+      1), ellipsized on overflow, with the whole title on hover. The
+      terminal keeps its Task link. Only for the party who accepted the
+      chat's offer that started the piece, add ` · from your chat “NAME”`
+      to the hover. Use the chat's supplied name when known and its saved
+      opening title otherwise (`../forge/parts.md`, 3, *WorkPart*).
+      After the name, 8 px apart, the owed mark where
       positive: "1 red", "2 reds", 12 px mono in `--gf-signal`; cut the
       name first, never the mark. Its title is Home's reds line's title
       (`home.md`, 1, *Work*). Owed reds still rank in attention, never
@@ -264,6 +269,52 @@
   - **In the terminal** the section headings are lines; an
     In flight line reads tag, linked name, reds, count, state as above,
     without a bar or opening. Landed has no chart; its rows are links.
+- **The Work page**, `Work { project }` at `/<project>/work`, opens from
+  Home's Work tile. It uses Tasks' `temper-work-page` frame and 760 px
+  column: a kicker "PROJECT · Work" and the Tasks-style headline
+  "N in flight." in digits, from the complete In flight list. Hold the
+  heading's space without a count until the list answers.
+  - **In flight** is Home's Dashboard section, including attention order,
+    folded facts and opening a line. No recent landing section here.
+  - **Ended**, with "newest first" at the right, follows In flight. One
+    line per ended work root, whatever started it; newest end first,
+    ties by ascending task number. It uses the In flight row grid:
+    the way's recorded tag in the current offer colour (no tag where
+    unnamed), the root's linked title, an empty bar column, the age
+    in the count's right-aligned muted mono, and the outcome at the
+    state's left edge. Age uses the short span from `ended_at`
+    (`../view.md`, 6): "26 min", "3 h", "1 d". A summary-only line keeps
+    those facts but its title is plain text; the task page is gone
+    (jig's `protocol/store/retention.md`, 7).
+  - **Outcomes:** "✓ landed" for done with the typed landing result
+    (`goal.md`, 2), "✓ done" for other done results, "✕ failed" for failed,
+    and "– closed" for cancelled. The words are muted, the checks good,
+    the cross error coloured, and the dash muted. A push or a report is
+    not evidence of landing.
+  - **One alignment:** only on this page, both lists have a 76 px tag
+    column (long names ellipsize) and the same outcome/state column,
+    at least 64 px. Desktop retains In flight's bar and count widths.
+    At 760 px and under both lists use tag, title, 44 px, state: the
+    44 px holds In flight's bar or Ended's age. No extra rail or phone
+    tab entry.
+  - **Reads:** In flight opens the same root watch with its parts, ways,
+    project needs and changes as on Dashboard. Ended adds one task
+    query in the opening batch, `project` and `work_roots` with phase
+    Ended, no other filter or row part. The ended-work index supplies
+    the order and cursor (jig's `client/domain/contract/reads.md`, 1.1).
+    It also supplies the ending, way and summary-only fact: no per-row
+    read. Leave out conversations and let the complete live list win
+    over any ended copy. Do not lose that copy from the held ended page;
+    it may be shown once the live row goes.
+  - **Moving and paging:** use the project work-roots watch's ended mark
+    to refresh from page one (`../forge/parts.md`, 6). Keep the last
+    good list until the replacement answers; a new first page replaces
+    the whole loaded prefix. Do not append a continuation made across a
+    mark change; start from page one. The Goals-style "Show more" uses
+    the ended cursor as long as it exists, even after an empty cut
+    page. One page is outstanding at a time; a refused unknown
+    continuation restarts at page one. Leaving the page or changing
+    project or credentials releases its reads and opened lines.
 - **Goals** (the greenfield mock's `goals.html`), at `/projects/<project>/goals`,
   in the project's frame, keeps the shared head and filters, "Goals"
   current. Under them are the project's goals, the filter in its address:

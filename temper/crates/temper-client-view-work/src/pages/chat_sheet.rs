@@ -53,7 +53,7 @@ pub(crate) fn before(
     crate::cards::text(b, Role::Paragraph, &words.say(Word::DelegationLineGoal, &[]));
     b.open(Role::Paragraph);
     b.style(look::TOOL_FILE);
-    b.text(Run::Plain, &crate::common::chat::row_title(chip.title.bytes()));
+    b.text(Run::Plain, &crate::common::chat::row_title(crate::common::chat::display_title(chip)));
     b.close();
     let state = words.say_word(jig_client::words::Word::Phase(chip.phase), &[]);
     b.open(Role::Status);
