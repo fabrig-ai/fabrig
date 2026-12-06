@@ -326,6 +326,7 @@ fn a_copy_keeps_its_turn_start_until_the_next_assignment() {
         assert_eq!(d.copy(HOLDER).unwrap().last_turn_start(), None);
         claim_copy(&mut d, ATTEMPT, None);
         assert_eq!(d.copy(HOLDER).unwrap().last_turn_start(), Some(TIP));
+        d.copies.get_mut(&HOLDER).unwrap().turn_files = Some(Box::new([1]));
 
         admit_copy(&mut d, COPY, HOLDER, ATTEMPT, CopyPush::default()).unwrap();
         d.observe(&name(COPY), Some(AFTER), Actor::Writer, env().wall, &mut Queue::uncapped());
@@ -355,6 +356,7 @@ fn a_copy_keeps_its_turn_start_until_the_next_assignment() {
         outputs(&mut d, Event::Finished { task: HOLDER, attempt: ATTEMPT, lost: false });
         let copy = d.copy(HOLDER).unwrap();
         assert_eq!(copy.turn.is_none(), home_reported);
+        assert!(copy.turn_files.is_none(), "the answered attempt no longer holds its file snapshot");
         assert_eq!((copy.last_turn_start(), copy.copy_head), (Some(TIP), AFTER));
 
         claim_copy(&mut d, ATTEMPT + 1, None);

@@ -723,6 +723,7 @@ pub(super) fn answered(
     }
     let mut saved_news: Option<&[u8]> = None;
     let mut replay_conflict = false;
+    let mut home_reported = false;
     for saved in work.saved {
         if saved.tag != row.repository {
             continue;
@@ -738,6 +739,7 @@ pub(super) fn answered(
             }),
             CopyLanding::Landed { .. } | CopyLanding::Unchanged => None,
         };
+        home_reported = true;
         row.saved = Some(CopySave { at: env.wall, outcome: saved.outcome });
         count_saved(row, row.copy_head);
         break;
@@ -753,6 +755,7 @@ pub(super) fn answered(
                         break;
                     }
                 }
+                home_reported = true;
                 row.conflicts = files.into_boxed();
                 row.due = None;
                 replay_conflict = !row.conflicts.is_empty();
@@ -760,9 +763,14 @@ pub(super) fn answered(
             }
         }
     }
-    row.turn = None;
-    row.turn_files = None;
-    save(row, out);
+    // A turn's answer retires its file snapshot, but only the home's own report settles the copy turn.
+    let had_turn_files = row.turn_files.take().is_some();
+    if home_reported {
+        row.turn = None;
+    }
+    if home_reported || had_turn_files {
+        save(row, out);
+    }
     super::handed_files::news(d, &env.limits, task, work.unhanded, work.unhanded_more, out);
     if let Some(words) = saved_news {
         super::copy_repair::news(d, task, crate::Class::Kept, words, out);

@@ -486,7 +486,7 @@ fn registry_orders(before: &maps::Maps, after: &maps::Maps, layouts: &BTreeSet<V
                     (family.as_ref(), number),
                     ("jig-store-core", 10)
                         | ("jig-store-settings", 7)
-                        | ("temper-store", 54 | 56..=59)
+                        | ("temper-store", 54 | 56..=59 | 62..=65)
                         | ("temper-worker-wire", 0)
                 ),
                 "only a new type has no order: {family} {number}"
@@ -558,6 +558,11 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "tier"),      // A stalled reason defaults to none.
     (Owner::Application, "temper-store", "finding"),   // A finding's holding defaults to none.
     (Owner::Application, "temper-store", "follow"),    // An entry's notice_owed defaults to false.
+    // Chat file records and pieces have their own types at the unchanged family version.
+    (Owner::Application, "temper-store", "waiting_file"),
+    (Owner::Application, "temper-store", "waiting_piece"),
+    (Owner::Application, "temper-store", "handed_file"),
+    (Owner::Application, "temper-store", "handed_piece"),
 ];
 
 struct RegistryType {

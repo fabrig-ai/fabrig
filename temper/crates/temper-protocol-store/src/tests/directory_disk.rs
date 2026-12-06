@@ -27,7 +27,8 @@ impl Disk {
         // The first commit writes the registry: the map and frame types,
         // plus the job spec's layout row, order row and schema text, and
         // OutputRecord's layout and order rows (it shares the core schema text).
-        const FIRST_COMMIT_OPS: u32 = 260 + 3 + 2;
+        // Each of the four chat-file types adds a layout and order row, sharing the temper-store text.
+        const FIRST_COMMIT_OPS: u32 = 260 + 3 + 2 + 4 * 2;
         let mut limits = jig_protocol_config_fixtures::small().store;
         limits.store.budget = 4_194_304;
         limits.store.ops = FIRST_COMMIT_OPS;

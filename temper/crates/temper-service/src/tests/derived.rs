@@ -52,9 +52,11 @@ fn names(found: &[u8], figure: &[u8], source: &[u8]) {
 #[test]
 fn stock_engine_link_cap_holds_the_fleet_ceiling() {
     // The stock output room adds 32 * (1_048_576 / 64 + 1) * 28 = 14_680_960 bytes
-    // to the 1_180_630_612-byte cap without output.
+    // to the 1_180_630_612-byte cap without output or chat files.
     // Both output notices carry task (8), attempt (8) and number (4), plus an 8-byte frame header.
-    const STOCK_ENGINE_CAP_BYTES: u32 = 1_195_311_572;
+    // The assignment is already capped at its room. Two Asked frames per slot grow from a
+    // 18,949-byte Reds payload to a 65,541-byte Piece: 32 * 2 * (65_541 - 18_949) = 2_981_888 more.
+    const STOCK_ENGINE_CAP_BYTES: u32 = 1_198_293_460;
     let (jig, own) = limits::base(derived::LIVE_GOALS, derived::TOOL_PAYLOAD_FLOOR, STOCK).unwrap();
     let mut settings = fixtures::engine();
     settings.jig.limits = jig;

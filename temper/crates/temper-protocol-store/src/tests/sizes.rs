@@ -13,7 +13,8 @@ fn the_application_sizes_are_the_largest_key_and_row() {
     let limits = bounds.limits();
     assert_eq!(crate::v25::Writes::encoded_bound(limits), Some(WRITES_BYTES));
     // The counters add 16 bytes and 64 sent-file entries add up to 12,292 bytes with their list length.
-    assert_eq!(crate::v25::CopyRecord::encoded_bound(limits), Some(15_387_750));
+    // The optional turn snapshot adds 1 tag + 4 length + 16 * 8 file numbers = 133 bytes.
+    assert_eq!(crate::v25::CopyRecord::encoded_bound(limits), Some(15_387_883));
     assert_eq!(crate::v25::MilestoneStart::encoded_bound(limits), Some(78_989));
     assert_eq!(crate::v25::DotTemperRevision::encoded_bound(limits), Some(4_199_279));
     assert_eq!(crate::v25::RepositoryRevision::encoded_bound(limits), Some(4_199_277));

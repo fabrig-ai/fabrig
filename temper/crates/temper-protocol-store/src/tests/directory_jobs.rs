@@ -56,8 +56,9 @@ fn before_landed_drafts_job() -> OwnerSets {
 }
 
 // The floor predates the registered change parts, person briefs, branch writes, repository revisions,
-// copies, documents, pending documents rows, escalations or person links. Keep every other current declaration and range.
-const NEW_TYPES: usize = 13;
+// copies, documents, pending documents rows, escalations, person links and four chat-file types.
+// Keep every other current declaration and range (13 other exclusions + 4 chat-file types).
+const NEW_TYPES: usize = 17;
 const fn after_floor(from: &[u8]) -> bool {
     from.len() == 1
         && (from[0] == crate::keys::CHANGE_COLD
@@ -72,7 +73,11 @@ const fn after_floor(from: &[u8]) -> bool {
             || from[0] == crate::keys::PENDING_OFFER_DOCUMENTS
             || from[0] == crate::keys::ESCALATION
             || from[0] == crate::keys::REPOSITORY_REVISION
-            || from[0] == crate::keys::PERSON_LINK)
+            || from[0] == crate::keys::PERSON_LINK
+            || from[0] == crate::keys::WAITING_FILE
+            || from[0] == crate::keys::WAITING_PIECE
+            || from[0] == crate::keys::HANDED_FILE
+            || from[0] == crate::keys::HANDED_PIECE)
 }
 const fn floor_types() -> [store::ValueType; crate::OWNER_SET.families[0].types.len() - NEW_TYPES] {
     let types = crate::OWNER_SET.families[0].types;

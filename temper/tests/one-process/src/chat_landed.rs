@@ -31,7 +31,7 @@ impl Harness for CopyChat {
     type Process = HarnessProcess;
 
     fn agent_workspace_roots() -> u32 {
-        2 // the copy and its sibling documents directory
+        4 // the copy, documents, received and to-hand
     }
 
     fn agent_llm_address() -> Option<SocketAddr> {

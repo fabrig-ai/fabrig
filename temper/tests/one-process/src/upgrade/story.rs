@@ -30,7 +30,7 @@ impl Harness for Upgrade {
     type Service = Observer;
     type Process = HarnessProcess;
     fn agent_workspace_roots() -> u32 {
-        2 // the copy and its sibling documents directory
+        4 // the copy, documents, received and to-hand
     }
     fn owner_sets() -> Option<jig_protocol_store::OwnerSets> {
         Some(STATE.with(|s| if s.borrow().upgrade { CURRENT_SETS } else { first_sets() }))

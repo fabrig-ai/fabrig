@@ -602,10 +602,21 @@ impl Process {
             "smith receives the assignment's live ask"
         );
         assert_eq!((start.logical_run.raw(), start.activation), (assignment.task, assignment.attempt));
+        let files = assignment.workspace.files.as_deref();
         assert_eq!(
             start.directories.len(),
-            usize::from(around.repository) + usize::from(assignment.workspace.documents.is_some())
+            usize::from(around.repository)
+                + usize::from(assignment.workspace.documents.is_some())
+                + 2 * usize::from(files.is_some())
         );
+        if let Some(files) = files {
+            for name in [&files.received, &files.to_hand] {
+                assert!(
+                    start.directories.iter().any(|directory| &directory.name == name && directory.writable),
+                    "smith receives both writable chat file directories"
+                );
+            }
+        }
         assert_eq!(start.workspace.is_some(), around.repository);
         assert_eq!(window.turns, 2);
         if matches!(assignment.run.contract, jig_domain_tasks::Contract::Verdict { .. }) {

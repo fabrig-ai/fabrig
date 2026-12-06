@@ -58,7 +58,8 @@ impl Harness for Held {
         given
     }
     fn agent_workspace_roots() -> u32 {
-        if landing::active() { 2 } else { 1 }
+        // The landing story runs in the copy, with documents, received and to-hand.
+        if landing::active() { 4 } else { 1 }
     }
     fn agent_settings() -> temper_service::settings::Agent {
         let mut agent = documents::agent();
