@@ -218,8 +218,9 @@ today:
 - **Checks:** each landed head's contexts passed at its push; each
   checking head's as its seed says.
 - **Branches in flight:** a checking change's branch at its head, an
-  asking goal's goal branch, and each copy chat's branches; a `land`
-  piece's head is its chat's commit.
+  asking goal's goal branch at main's tip after the history (the home
+  tree where nothing landed), its rows naming that head, and each copy
+  chat's branches; a `land` piece's head is its chat's commit.
 - **The adoption,** the bot's collaboration and the repository's hook,
   is the composition's, as today.
 - **No comment is laid:** the Triager reads the issues and comments on
