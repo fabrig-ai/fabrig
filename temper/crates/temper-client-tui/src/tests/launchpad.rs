@@ -1482,11 +1482,24 @@ fn chats_word_a_lone_delegate_by_its_tag() {
 
 #[test]
 fn chats_show_the_count_without_a_lone_delegate_answer() {
-    for (count, expected) in [(ONE_DELEGATE, b"waiting on 1".as_slice()), (THREE_DELEGATES, b"waiting on 3")] {
+    for (count, expected) in [(ONE_DELEGATE, b"waiting on a delegate".as_slice()), (THREE_DELEGATES, b"waiting on 3")] {
         let (root, _) = delegating_home(count);
         let view = build(&root, &on(Tab::Chats));
         assert_eq!(span_style(view.tree(), expected), look::CHAT_IDLE);
     }
+}
+
+#[test]
+fn a_chat_row_names_its_delegate_when_the_watch_answers() {
+    let (mut root, watches) = delegating_home(ONE_DELEGATE);
+    let tui = on(Tab::Chats);
+    let pending = build(&root, &tui);
+    assert_eq!(span_style(pending.tree(), b"waiting on a delegate"), look::CHAT_IDLE);
+
+    let goal = piece(WAITED_TASK, b"goal", b"Goal", BRIEF_AT);
+    deliver_delegate(&mut root, watches.delegate.expect("lone delegate watch"), goal);
+    let answered = build(&root, &tui);
+    assert_eq!(span_style(answered.tree(), b"waiting on a goal"), look::CHAT_IDLE);
 }
 
 #[test]
