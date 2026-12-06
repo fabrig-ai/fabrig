@@ -205,8 +205,12 @@ or not at all, so a refused commit leaves the store as it was.
   activity line, and the edge to the change it started.
 - **Home's brief** is laid current: the person's brief for the project
   with its points, its time and the counts it was written at equal to
-  the project's facts the laying writes, and no look, so that the open
-  asks for none (`../../domain/forge/attention.md`). The stock ways are
+  the project's facts the laying writes, so that the open asks for none
+  (`../../domain/forge/attention.md`), and the person's look at the
+  project laid as unseen: seen nothing (no landing, main at zero), the
+  laying's landings and main next, the brief not deferred. Without it
+  the first sitting's look would take the current counts as seen and
+  Home would open on Dashboard without the brief. The stock ways are
   laid kept, as a person's dismissal of the ways fact leaves them.
 
 ### 3.4 The forge's part
