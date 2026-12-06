@@ -756,6 +756,9 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             Work::ForgeSettings(mut output) => forge_route::outputs(domain, env, decision, &mut output),
             Work::ProjectGoal { feed, context } => forge_route::project_goal(domain, env, &feed, context.as_deref()),
             Work::GoalSubscribe(subscriber) => forge_route::goal_subscribed(domain, env, subscriber),
+            Work::RoleTopics { task, attempt } => {
+                forge_route::role_topics::reconcile(domain, env, decision, task, attempt);
+            }
             Work::DocumentsAnswered(event) => domain.work.push(Work::Forge(*event)),
             Work::AgreedGoal(read) => goal::ready(domain, env, *read),
             Work::CloserReportReady { task } => forge_route::resume_closer_step(domain, env, decision, task),

@@ -251,6 +251,7 @@ fn stale_full_table_push_report_erases_old_heads_and_saves_the_new_head() {
 
 fn subscription(d: &mut Domain, branch: &[u8]) {
     let row = Subscriber {
+        named: false,
         task: 8,
         number: 1,
         topic: Topic::Landings { repository: tests::adopted().provider, branch: branch.into() },

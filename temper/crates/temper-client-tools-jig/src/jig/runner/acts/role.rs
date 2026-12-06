@@ -5,11 +5,12 @@ use crate::jig::call::repeated;
 pub(super) fn start(call: &Call, me: &c::Me, limits: &Limits, parts: &dyn render::Parts) -> Prepared {
     let project = super::super::reads::project(call, me).ok_or(Failed::Fixed(b"unknown project"))?;
     let draft = shapes::GoalDraft {
-        words: parts.role_grant_words(
+        words: parts.role_words(
             words(call, 2, limits)?,
             repeated(call, 4).unwrap_or_default(),
             repeated(call, 5).unwrap_or_default(),
             repeated(call, 6).unwrap_or_default(),
+            repeated(call, 7).unwrap_or_default(),
             limits.words,
         )?,
         executor: c::Executor::Agent { charter: u32::try_from(number(call, 3).unwrap_or(13)).expect("charter fits") },

@@ -257,6 +257,7 @@ fn branch_heads_free_exactly_the_unneeded_subset() {
                     }
                     5 => {
                         let row = Subscriber {
+                            named: false,
                             task: number,
                             number,
                             topic: Topic::Landings { repository: tests::adopted().provider, branch },

@@ -17,6 +17,64 @@ use temper_protocol_ways::{
 #[path = "gallery/mod.rs"]
 mod gallery;
 
+#[test]
+fn hears_lines_round_trip_each_forge_topic() {
+    use skein_forge::api::Repository;
+    use temper_engine_domain_forge_vocabulary::Topic;
+    use temper_protocol_ways::{read_hears, write_hears};
+
+    let lines = b"Hears: landings acme/vsr main src/ include/\n\
+                  Hears: ci acme/vsr 0100000000000000000000000000000000000000000000000000000000000000\n\
+                  Hears: pull acme/vsr 0019\n\
+                  Hears: participation acme/vsr 20\n";
+    let read = read_hears(lines);
+    assert!(read.fault.is_none());
+    assert_eq!(write_hears(&read.topics).as_ref(), lines);
+    let repository = Repository { forge: 0, repository: 0 };
+    let mut head = [0; 32];
+    head[0] = 1;
+    let expected = [
+        Topic::Landings { repository, branch: b"main".as_slice().into() },
+        Topic::Ci { repository, head },
+        Topic::Pull { repository, number: 19 },
+        Topic::Participation { repository, number: 20 },
+    ];
+    assert_eq!(read.topics.len(), expected.len());
+    let wanted_paths = [Box::from(b"src/".as_slice()), Box::from(b"include/".as_slice())];
+    for (index, (line, expected)) in read.topics.into_vec().into_iter().zip(expected).enumerate() {
+        assert_eq!(line.repository(), b"acme/vsr");
+        let (topic, paths) = line.into_topic();
+        assert_eq!(topic, expected);
+        assert_eq!(paths.as_ref(), if index == 0 { wanted_paths.as_slice() } else { &[] });
+    }
+}
+
+#[test]
+fn malformed_and_excess_hears_lines_name_no_topic() {
+    use temper_protocol_ways::read_hears;
+
+    for bad in [
+        "Hears: falls acme/vsr main",
+        "Hears: landings acme/vsr",
+        "Hears: landings acme/vsr own//main",
+        "Hears: ci acme/vsr 0b",
+        "Hears: pull acme/vsr 19 extra",
+        "Hears: pull acme/vsr 18446744073709551616",
+        "Hears: participation acme 20",
+        "Hears:  participation acme/vsr 20",
+        "Hears:participation acme/vsr 20",
+    ] {
+        let words = format!("Owner words\n {bad}\n{bad}\nHears: pull acme/vsr 7");
+        let read = read_hears(words.as_bytes());
+        assert_eq!(read.fault.expect(bad).line, 3, "{bad}");
+        assert_eq!(read.topics.len(), 1, "{bad}: only the valid line is a topic");
+    }
+    let lines = "Hears: landings acme/vsr main\n".repeat(5);
+    let read = read_hears(lines.as_bytes());
+    assert_eq!(read.fault.expect("fifth line").line, 5);
+    assert_eq!(read.topics.len(), 4);
+}
+
 const BASE: &str = "headline = 'Fast'\nstart = 'build'\n[tasks.build]\nexecutor = { agent = 'implementer' }\n";
 
 fn task<'a>(tasks: &'a [Recipe], name: &[u8]) -> &'a Recipe {

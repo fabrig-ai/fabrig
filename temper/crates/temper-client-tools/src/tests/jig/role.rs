@@ -501,7 +501,12 @@ fn role_start_writes_the_same_grant_in_a_create_and_a_proposal() {
 
 #[test]
 fn role_start_keeps_unflagged_words_verbatim() {
-    for text in ["Owns the tests\n\n", "Owns the tests\nWays: fast", "May set: llm\nOwns the tests\nWays: fast  \n\n"] {
+    for text in [
+        "Owns the tests\n\n",
+        "Owns the tests\nWays: fast",
+        "May set: llm\nOwns the tests\nWays: fast  \n\n",
+        "Hears: pull acme/vsr 41\nOwns the tests\n\n",
+    ] {
         let argv = start_with("0.50", text, &[]);
         let mut root = f::choice_root(me());
         let call = root.submit(argv.as_slice());
@@ -550,6 +555,77 @@ fn role_start_reports_the_first_grant_fault_before_sending() {
         let answer = root.answer(call).expect("local grant fault");
         assert_eq!((answer.status, answer.stderr.as_ref()), (1, reason.as_bytes()));
         assert!(answer.stdout.is_empty());
+        assert!(root.nothing_sent());
+    }
+}
+
+#[test]
+fn role_start_writes_hears_in_flag_order_after_the_grant_or_a_blank_line() {
+    for grant in [false, true] {
+        let flags: &[&str] = if grant {
+            &[
+                "--hears",
+                "landings acme/vsr main src/ include/",
+                "--way",
+                "fast",
+                "--may-tighten",
+                "ci",
+                "--hears",
+                "pull acme/vsr 19",
+            ]
+        } else {
+            &["--hears", "landings acme/vsr main src/ include/", "--hears", "pull acme/vsr 19"]
+        };
+        let argv = start_with("5", "Owns the tests\n\n", flags);
+        for propose in [false, true] {
+            let mut offered = me();
+            let creating = offered.projects.get_mut(0).unwrap().creating.as_mut().unwrap();
+            creating.within.budget = if propose { 499 } else { 500 };
+            if propose {
+                creating.beyond = c::Beyond::Proposed { to: c::Recipient::Role { project: 2, role: 9 } };
+            }
+            let mut root = f::choice_root(offered);
+            let call = root.submit(argv.as_slice());
+            let ask = f::act_ask(&root, call);
+            let tasks = match (propose, ask) {
+                (false, c::Ask::Create { project: 2, tasks })
+                | (true, c::Ask::Propose { project: 2, action: c::ProposeAction::Batch { tasks }, .. }) => tasks,
+                (_, other) => panic!("expected a role batch: {other:?}"),
+            };
+            let prefix: &[u8] =
+                if grant { b"Owns the tests\n\nWays: fast\nMay tighten: ci\n" } else { b"Owns the tests\n\n" };
+            let expected = skein_lib::bytes::concat(&[
+                prefix,
+                b"Hears: landings acme/vsr main src/ include/\nHears: pull acme/vsr 19\n",
+            ]);
+            assert_eq!(tasks.get(0).unwrap().spec.words.bytes(), expected.as_ref());
+        }
+    }
+}
+
+#[test]
+fn role_start_refuses_bad_excess_and_conflicting_hears_before_sending() {
+    let five = [["--hears", "pull acme/vsr 21"]; 5];
+    let argv = start_with("0.50", "Owns the tests", five.as_flattened());
+    assert_eq!(
+        f::parse(argv.as_slice()),
+        Err(crate::jig::argv::Usage::Many { tool: crate::jig::rows::ROLE_START_AT, form: 0, argument: 7 }),
+    );
+    let inline_five = "Hears: pull acme/vsr 21\n".repeat(5);
+    for (text, flags, why) in [
+        (inline_five.as_str(), &[][..], "line 5: at most four"),
+        ("Owns the tests", &["--hears", "landings acme/vsr"][..], "line 3: `Hears:`"),
+        ("Owns the tests", &["--hears", "pull acme/vsr 7\nHears: pull acme/vsr 8"][..], "line 3: `Hears:`"),
+        ("Owns the tests\nHears: pull acme/vsr 31", &["--hears", "pull acme/vsr 21"][..], "give topics once"),
+        ("Owns the tests\nHears: timer acme/vsr 7", &[][..], "line 2: `Hears:`"),
+    ] {
+        let argv = start_with("0.50", text, flags);
+        let mut root = f::choice_root(me());
+        let call = root.submit(argv.as_slice());
+        let answer = root.answer(call).expect("local Hears fault");
+        assert_eq!(answer.status, 1);
+        assert!(answer.stdout.is_empty());
+        assert!(skein_lib::bytes::find(&answer.stderr, why.as_bytes()).is_some(), "{why}: {:?}", answer.stderr);
         assert!(root.nothing_sent());
     }
 }

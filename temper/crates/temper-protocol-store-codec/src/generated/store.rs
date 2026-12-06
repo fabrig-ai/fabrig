@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xe9, 0x9b, 0xbd, 0x43, 0x4e, 0xaf, 0x51, 0xb3, 0xa9, 0x45, 0x9b, 0x11, 0x09, 0xdf, 0x3c, 0xee, 0x8d, 0x62, 0xfd,
-    0xae, 0x4d, 0xb0, 0xee, 0xcf, 0xe5, 0xf8, 0x9b, 0x48, 0x60, 0xa8, 0xf6, 0x72,
+    0xc1, 0x79, 0x1e, 0x11, 0x14, 0x3e, 0xd8, 0x4b, 0x9f, 0x21, 0x32, 0x9e, 0x67, 0x86, 0x6a, 0x9c, 0x8f, 0x29, 0xdc,
+    0x58, 0xa4, 0xcd, 0xfe, 0xc0, 0x1e, 0xab, 0xec, 0x30, 0x6e, 0x99, 0x87, 0xb7,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -5474,6 +5474,7 @@ pub mod paths {
     pub const SUBSCRIBER_OWN_CHANGE: Path = Path::new("Subscriber.own_change");
     pub const SUBSCRIBER_GOAL_TASKS: Path = Path::new("Subscriber.goal_tasks");
     pub const SUBSCRIBER_PATHS: Path = Path::new("Subscriber.paths");
+    pub const SUBSCRIBER_NAMED: Path = Path::new("Subscriber.named");
     pub const SUBSCRIBER_TAIL: Path = Path::new("Subscriber (tail)");
     pub const FINDING_COUNT_NUMBER: Path = Path::new("FindingCount.number");
     pub const FINDING_COUNT_TAIL: Path = Path::new("FindingCount (tail)");
@@ -46139,6 +46140,7 @@ pub struct Subscriber {
     pub own_change: Option<u64>,
     pub goal_tasks: Option<List<u64>>,
     pub paths: List<Box<[u8]>>,
+    pub named: bool,
 }
 
 // Record: Subscriber.
@@ -46154,11 +46156,12 @@ impl Subscriber {
         skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, subscriber_paths_item) },
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, subscriber_paths), item: 8, size: size_of::<Box<[u8]>>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 7, 9] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 7, 9, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 73;
+    pub const ENCODED_AT_ZERO: u64 = 74;
 }
 
 impl Record for Subscriber {
@@ -46189,6 +46192,7 @@ impl Record for Subscriber {
         field::write(field::Optional { item: field::U64 }, &self.own_change, limits, out, paths::SUBSCRIBER_OWN_CHANGE)?;
         field::write(field::Optional { item: field::Sequence { limit: limits.subscriber_goal_tasks_some.min(CEILINGS.subscriber_goal_tasks_some), minimum: 8, item: field::U64 } }, &self.goal_tasks, limits, out, paths::SUBSCRIBER_GOAL_TASKS)?;
         field::write(field::Sequence { limit: limits.subscriber_paths.min(CEILINGS.subscriber_paths), minimum: 4, item: field::Bytes { limit: limits.subscriber_paths_item.min(CEILINGS.subscriber_paths_item) } }, &self.paths, limits, out, paths::SUBSCRIBER_PATHS)?;
+        field::write(field::Boolean, &self.named, limits, out, paths::SUBSCRIBER_NAMED)?;
         Ok(())
     }
 
@@ -46200,6 +46204,7 @@ impl Record for Subscriber {
             own_change: field::read(field::Optional { item: field::U64 }, limits, reader, paths::SUBSCRIBER_OWN_CHANGE)?,
             goal_tasks: field::read(field::Optional { item: field::Sequence { limit: limits.subscriber_goal_tasks_some.min(CEILINGS.subscriber_goal_tasks_some), minimum: 8, item: field::U64 } }, limits, reader, paths::SUBSCRIBER_GOAL_TASKS)?,
             paths: field::read(field::Sequence { limit: limits.subscriber_paths.min(CEILINGS.subscriber_paths), minimum: 4, item: field::Bytes { limit: limits.subscriber_paths_item.min(CEILINGS.subscriber_paths_item) } }, limits, reader, paths::SUBSCRIBER_PATHS)?,
+            named: field::read(field::Boolean, limits, reader, paths::SUBSCRIBER_NAMED)?,
         })
     }
 }

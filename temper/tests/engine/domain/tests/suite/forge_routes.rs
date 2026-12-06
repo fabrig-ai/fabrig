@@ -133,6 +133,7 @@ mod gallery;
 mod owner_ask;
 mod person_links;
 mod restored_starts;
+mod role_topics;
 #[path = "roots_tools.rs"]
 mod roots_tools;
 mod rules_by_path;

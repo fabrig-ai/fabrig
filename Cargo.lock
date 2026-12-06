@@ -6715,6 +6715,7 @@ dependencies = [
  "skein-ui",
  "temper-charter-set",
  "temper-client-domain-forge",
+ "temper-protocol-ways",
  "temper-settings-form",
 ]
 
@@ -8889,8 +8890,10 @@ name = "temper-protocol-ways"
 version = "0.0.0"
 dependencies = [
  "jig-domain-contract",
+ "skein-forge",
  "skein-lib",
  "skein-toml",
+ "temper-engine-domain-forge-vocabulary",
  "temper-protocol-reaches",
  "temper-settings-form",
 ]

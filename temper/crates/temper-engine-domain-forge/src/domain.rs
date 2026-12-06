@@ -1743,6 +1743,18 @@ impl Domain {
         self.subscriptions.get(&(task, topic.clone()))
     }
 
+    /// Named interests only: reconciling spec words must not retire an agent's own interests.
+    #[must_use]
+    pub fn named_topics(&self, task: u64) -> Box<[(u64, Topic)]> {
+        let mut named = List::with_capacity(self.subscriptions.len());
+        for (_, row) in &self.subscriptions {
+            if row.task == task && row.named {
+                named.push((row.number, row.topic.clone())).expect("bounded by stored subscriptions");
+            }
+        }
+        named.into_boxed()
+    }
+
     /// Find the connector half of one durable task subscription.
     #[must_use]
     pub fn subscription(&self, task: u64, number: u64) -> Option<Topic> {

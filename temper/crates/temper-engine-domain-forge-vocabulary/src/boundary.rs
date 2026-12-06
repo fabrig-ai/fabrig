@@ -1310,6 +1310,8 @@ pub struct Subscriber {
     /// Whole goal subtree for automatic topics; absent for an agent subscription.
     pub goal_tasks: Option<Box<[u64]>>,
     pub paths: Box<[Box<[u8]>]>,
+    /// A standing role names this topic in its spec words.
+    pub named: bool,
 }
 /// Last observed branch tip, used to publish each landing once.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

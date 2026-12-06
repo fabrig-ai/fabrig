@@ -1433,10 +1433,11 @@ pub const ROLE_START: Tool = Tool {
         super::table::repeated(b"way", b"NAME", Kind::Literal, 16, b"A way the role may start; one name per flag"),
         super::table::repeated(b"may-set", b"VALUE", Kind::Literal, 8, b"A value the role may set; requires --way"),
         super::table::repeated(b"may-tighten", b"VALUE", Kind::Literal, 8, b"A value the role may only tighten; requires --way"),
+        super::table::repeated(b"hears", b"TOPIC", Kind::Literal, temper_protocol_ways::HEARS_LIMIT, b"One forge topic the role hears; at most four"),
     ]],
     keyed: Keyed::Required,
     area: 2,
-    notes: b"Template 7 supplies the standing flags, label, contract and models.\nWithin your bounds the role is created; beyond them it is proposed\nwhen your role allows a proposal. It has no deadline.\n\nGive the grant with flags or with Ways:, May set: and May tighten:\nlines in TEXT, not both. May set names ci, up_to_date, approvals,\nllm, producer, questions, priority or deadline. May tighten names\nonly ci, up_to_date or approvals. A value can be named only once.\n",
+    notes: b"Template 7 supplies the standing flags, label, contract and models.\nWithin your bounds the role is created; beyond them it is proposed\nwhen your role allows a proposal. It has no deadline.\n\nGive the grant with flags or with Ways:, May set: and May tighten:\nlines in TEXT, not both. May set names ci, up_to_date, approvals,\nllm, producer, questions, priority or deadline. May tighten names\nonly ci, up_to_date or approvals. A value can be named only once.\n\nGive topics with --hears or Hears: lines in TEXT, not both.\nQuote each TOPIC as one argument: landings REPOSITORY BRANCH [PATH]...,\nci REPOSITORY HEAD, pull REPOSITORY NUMBER, or participation REPOSITORY\nNUMBER. REPOSITORY is an adopted owner/name.\n",
 };
 pub const ROLE_LIST: Tool = Tool {
     name: b"role list",
