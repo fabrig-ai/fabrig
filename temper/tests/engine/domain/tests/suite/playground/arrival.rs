@@ -132,7 +132,7 @@ pub(super) fn finish_patch(d: &mut Driver, run: &engine::Assignment, title: &[u8
     );
 }
 
-fn approve(d: &mut Driver, change: u64) {
+pub(super) fn approve(d: &mut Driver, change: u64) {
     let run = assignment(d, |a| {
         a.charter == REVIEWER && d.task(a.task).is_some_and(|task| task.requester == tasks::Party::Task(change))
     });

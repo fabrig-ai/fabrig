@@ -3,7 +3,7 @@ use super::{Driver, ForgeStand, Store, fixtures};
 use jig_domain_core::{self as core, reads, tasks as t};
 use skein_fake_llm_domain::api as llm;
 use skein_forge::api;
-use skein_lib::{Duration, ReplyTo, Token, Wall};
+use skein_lib::{Duration, ReplyTo, Time, Token, Wall};
 use temper_engine_domain::{self as engine, Delivery, ways};
 use temper_engine_domain_forge::{self as forge, playground_story::*};
 use temper_engine_domain_settings::playground::laying::{self, Forged, ForgedChange, Numbers, Site};
@@ -14,6 +14,8 @@ const OFFLINE: &[u8] = b"offline";
 const MERGE: &[u8] = b"merge";
 const PRESENCE: &[u8] = b"presence";
 const CURSOR: &[u8] = b"cursor";
+const CURSOR_PATH: &[u8] = b"board";
+const CURSOR_BYTES: &[u8] = b"stable cursor\n";
 const SLOW: &[u8] = b"slow";
 const PROJECT: u32 = 1; // The world's ordinary seeded project.
 const PERSON: u64 = 1; // The first sign-in, by the configured owner.
@@ -74,10 +76,7 @@ pub(super) fn small_seed() -> Seed {
         b"Fix cursor jitter at high zoom",
         Requester::Person,
         PieceState::Checking {
-            files: Box::new([SeedFile {
-                path: b"board".as_slice().into(),
-                content: b"stable cursor\n".as_slice().into(),
-            }]),
+            files: Box::new([SeedFile { path: CURSOR_PATH.into(), content: CURSOR_BYTES.into() }]),
             ci_left: CHECK_LEFT,
         },
     );
@@ -229,6 +228,7 @@ fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits) -> Si
         limits: limits.tasks,
         ways: ways.into_boxed_slice(),
         checking: Some(Box::new(checking_way())),
+        review_charter: driver.root.forge().charters().review,
     }
 }
 
@@ -428,6 +428,89 @@ fn a_laid_seed_opens_as_laid() {
     };
     let next = driver.start_work(91, work);
     assert!(next > laid.tasks);
+}
+
+#[test]
+fn a_laid_change_lands_when_its_check_ends() {
+    use super::{arrival, history};
+    use temper_engine_domain_forge_change::State;
+
+    let (mut driver, numbers) = lay_and_open(&small_seed());
+    let cursor = task(&numbers, CURSOR);
+    let row = driver.store.change(cursor).expect("laid change");
+    let repository = row.repository;
+    let State::Checking { head } = row.change.state else { panic!("laid cursor is checking") };
+    let home = main_tip(&mut driver, repository);
+    let due = driver.env.now.saturating_add(CHECK_LEFT);
+    let ends = Wall::from_nanos(START.as_nanos() + CHECK_LEFT.as_nanos());
+    let poll_max = driver.env.limits.forge.client.poll_max;
+    let latest = due.saturating_add(poll_max);
+
+    let before = Time::from_nanos(due.as_nanos() - 1);
+    loop {
+        check_cursor(&mut driver, &numbers);
+        assert_eq!(main_tip(&mut driver, repository), home, "main cannot move while CI is pending");
+        assert_eq!(
+            driver.store.change_hot(cursor).expect("cursor's persisted state").change.state,
+            State::Checking { head }
+        );
+        if driver.env.now == before {
+            break;
+        }
+        let next = driver.root.next_deadline(&driver.env).unwrap_or(before).min(before);
+        driver.advance_to(next);
+        driver.settle();
+    }
+
+    history::connect_worker(&mut driver, 1);
+    assert!(!driver.delivered.iter().any(|out| matches!(out, Delivery::Assigned { .. })));
+    // Finish the check on the forge before the engine runs at this instant.
+    driver.advance_to(due);
+    assert_eq!(driver.env.wall, ends);
+    arrival::publish_ci(&mut driver, repository, head, api::Check::Passed);
+    driver.settle();
+
+    let mut reviewed = false;
+    let (merge, landed) = loop {
+        if !reviewed && driver.delivered.iter().any(|out| matches!(out, Delivery::Assigned { .. })) {
+            arrival::approve(&mut driver, cursor);
+            reviewed = true;
+        }
+        let row = driver.store.change_hot(cursor).expect("cursor's persisted state");
+        if let State::Landed { merge, since } = row.change.state {
+            break (merge, since);
+        }
+        let next = driver.root.next_deadline(&driver.env).filter(|next| *next <= latest);
+        let Some(next) = next else { panic!("cursor did not land within a keep poll: {:?}", row.change.state) };
+        driver.advance_to(next);
+        driver.settle();
+    };
+    assert!(reviewed, "cursor's way requires a review");
+    assert!(
+        (ends.as_nanos()..=ends.as_nanos() + poll_max.as_nanos()).contains(&landed.as_nanos()),
+        "cursor landed at {landed:?}, not within one keep poll after {ends:?}"
+    );
+    assert_ne!(merge, home);
+    assert_eq!(main_tip(&mut driver, repository), merge);
+    let file = driver
+        .forge
+        .as_mut()
+        .expect("fake forge")
+        .read(repository, api::Read::File { head: merge, path: CURSOR_PATH.into(), max_bytes: 64 });
+    let api::Answer::File { bytes, truncated: false, .. } = file else { panic!("cursor's file on main: {file:?}") };
+    assert_eq!(bytes.as_ref(), CURSOR_BYTES);
+}
+
+fn main_tip(driver: &mut Driver, repository: api::Repository) -> api::Commit {
+    let api::Answer::Commit(tip) = driver
+        .forge
+        .as_mut()
+        .expect("fake forge")
+        .read(repository, api::Read::Branch { branch: b"main".as_slice().into() })
+    else {
+        panic!("main exists on the forge")
+    };
+    tip
 }
 
 fn task(numbers: &Numbers, name: &[u8]) -> u64 {

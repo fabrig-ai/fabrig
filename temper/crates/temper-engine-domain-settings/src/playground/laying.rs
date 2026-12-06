@@ -56,6 +56,8 @@ pub struct Site {
     pub limits: jig::tasks::Limits,
     pub ways: Box<[temper_engine_domain_ways::Resolved]>,
     pub checking: Option<Box<forge::change_way::ChangeWay>>,
+    /// Deployment reviewer for the landing floor, as on ordinary change rows.
+    pub review_charter: u32,
 }
 
 /// The commits and pull identities returned by the forge.

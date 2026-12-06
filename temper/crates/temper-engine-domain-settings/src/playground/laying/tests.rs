@@ -97,6 +97,7 @@ fn site() -> Site {
         limits: jig_tasks_kit::LIMITS,
         ways: Box::new([]),
         checking: None,
+        review_charter: 4,
     }
 }
 

@@ -283,7 +283,7 @@ fn change_row(
         queue_repair: None,
         queue_repairs: 0,
         producing_charter: deployment_charter(policy.producer.as_ref()),
-        review_charter: 0,
+        review_charter: site.review_charter,
         producing_llm: None,
         review_llm: None,
         effect_account: None,
