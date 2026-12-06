@@ -114,7 +114,3 @@
 
 - **Not yet:** 1: what Ask temper can read to size temper's own way.
 
-- **Not yet:** *Its instructions*: `ask.txt`'s Views line still names
-  `path`, its `view` example is a path, it reads `see ways` "for the
-  project's path", and its document line asks the project's path drawn
-  [in flight: change 36558].

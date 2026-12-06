@@ -44,6 +44,3 @@
 
 - **Design departs:** 3, from the request `ui-chat-draft` of 2026-11-05, decided by the answer that day to its task `note-scope`: a goal keeps its own note scope, where the request has a goal keep no notes, because a goal's report is a note.
 
-- **Not yet:** 3, *What a document draws*: `ask.txt` still asks Ask
-  temper's document to draw the project's path from its view [in flight:
-  change 36558].

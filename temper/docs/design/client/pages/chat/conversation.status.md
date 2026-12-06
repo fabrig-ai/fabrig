@@ -30,7 +30,3 @@ landing; its later failures are `../../web/testing.status.md`'s, 3 and 6.
 
 - **Departs:** 2, *While a read is out*: the failed-head retry gap remains `skein/docs/design/ui/web/README.status.md`, 7.
 
-- **Not yet:** 3, *Pressed*: Ask temper's page still draws a path
-  whose stops open their cards, with the legend under it
-  (`temper-client-view-parts`' `common/ways.rs`) [in flight: change
-  36557].
