@@ -436,7 +436,10 @@ fn a_parked_chats_model_press_only_amends_its_choice() {
         &mut root,
         Event::Act { action: d::Action::Pages(d::pages::Act::Terminal(d::pages::terminal::Act::Dismiss)) },
     );
-    assert_eq!(super::foot::quiet_left(&root).as_ref(), "● Live · Shop · Claude Haiku 5.5 · high".as_bytes());
+    assert_eq!(
+        super::foot::quiet_left(&root).as_ref(),
+        "● Live · Shop · Claude Haiku 5.5 · high · Personal".as_bytes()
+    );
     f::client(
         &mut root,
         jig_client::Event::Up {

@@ -287,7 +287,7 @@ fn another_payers_readiness_does_not_decide_this_payers() {
 }
 #[test]
 fn the_provider_keeps_its_supplied_name() {
-    assert!(text(&task_root()).contains("Supplied Provider"));
+    assert!(text(&unrun_task_root().0).contains("Supplied Provider"));
 }
 #[test]
 fn the_accounts_banner_is_a_named_region() {
@@ -309,7 +309,7 @@ fn the_picker_is_on_the_composers_hint_row() {
 
 #[test]
 fn changing_is_said_in_the_menu() {
-    let mut root = task_root();
+    let (mut root, _) = unrun_task_root();
     edit(&mut root, d::pages::choice::Act::Model { index: 1, account: None });
     assert!(text(&root).contains("Changing…"));
     assert_eq!(using_text(&root), "chosen");
@@ -395,7 +395,7 @@ fn a_program_line_uses_its_first_usable_sources_name() {
 
 #[test]
 fn the_model_disclosure_holds_its_rows_and_folds_away() {
-    let view = fixtures::page_view(&task_root());
+    let view = fixtures::page_view(&unrun_task_root().0);
     let nodes = chooser_nodes(&view);
     assert!(!nodes[0].states.as_slice().contains(&skein_ui::State::Expanded));
     for name in [b"chosen".as_slice(), b"second"] {
@@ -434,14 +434,10 @@ fn a_live_chat_without_message_keeps_the_line_and_chooser() {
 
 #[test]
 fn choice_feedback_is_in_the_menu_and_waits_stay_above() {
-    let (mut root, me_watch, watch, _, _) =
-        fixtures::root_at_full(Address::Chat { task: 9 }, &fixtures::limits(), b"Shop");
-    let template = task_root();
-    let me = d::pages::accounts::current_me(template.client()).unwrap().clone();
-    let mut task = template.pages().chat().unwrap().task(template.client()).unwrap().clone();
+    let (mut root, watch) = unrun_task_root();
+    let mut task = root.pages().chat().unwrap().task(root.client()).unwrap().clone();
     task.run_wait = Some(c::TaskRunWait::Credential);
-    delivered(&mut root, me_watch, c::Delivery::Me(Box::new(me)));
-    delivered(&mut root, watch.unwrap(), c::Delivery::Task(Box::new(task)));
+    delivered(&mut root, watch, c::Delivery::Task(Box::new(task)));
     let mut out = start_model_press(&mut root);
     let pending = fixtures::page_view(&root);
     assert!(fixtures::find(pending.tree(), Role::Disclosure, b"Model").is_some());
@@ -1330,7 +1326,7 @@ fn answer_model_press(root: &mut d::Domain, out: &mut skein_lib::Queue<d::Reques
 
 #[test]
 fn a_refusal_says_why_in_the_menu() {
-    let mut root = task_root();
+    let (mut root, _) = unrun_task_root();
     let mut out = start_model_press(&mut root);
     answer_model_press(&mut root, &mut out, c::Answer::Refused { refusal: c::Refusal::NotOffered, at: None });
     let view = fixtures::page_view(&root);
@@ -1394,6 +1390,11 @@ pub(crate) fn banner(usable: Option<bool>) -> (d::Domain, Token) {
 
 pub(crate) fn task_root() -> d::Domain {
     account_readiness(None)
+}
+
+fn unrun_task_root() -> (d::Domain, Token) {
+    let (root, _, watch, _) = line_fixture(None, List::with_capacity(0), Some(1), None, None, true);
+    (root, watch.unwrap())
 }
 
 pub(crate) fn account_readiness(ready: Option<c::PayerReadiness>) -> d::Domain {

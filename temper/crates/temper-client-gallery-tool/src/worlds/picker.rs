@@ -27,7 +27,8 @@ pub(super) fn world(name: &str) -> Domain {
     if matches!(name, "chat-started-model-changing" | "chat-started-model-refused") {
         step(
             &mut root,
-            Event::Act { action: Action::Pages(Act::Choice(choice::Act::Model { index: 3, account: None })) },
+            // Press Sonnet under the Claude account this chat runs on.
+            Event::Act { action: Action::Pages(Act::Choice(choice::Act::Model { index: 1, account: Some(1) })) },
             &mut out,
         );
         step(&mut root, Event::Client { event: jig_client::Event::Stored }, &mut out);
@@ -156,7 +157,10 @@ pub(super) fn accounts(doc: &mut c::Accounts, name: &str) {
 }
 pub(super) fn task(task: &mut c::Task, name: &str) {
     *task = chat_work::task("chat-work-running");
-    task.llm = Some(chosen());
+    let mut choice = chosen();
+    choice.account = Some(1);
+    task.llm = Some(choice);
+    task.kept_account = Some(1);
     task.label = CHAT_LABEL;
     task.flags = CHAT_FLAGS;
     task.result = None;

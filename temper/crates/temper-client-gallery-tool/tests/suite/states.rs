@@ -4477,7 +4477,11 @@ static HOLDS: [Holds; samples::N] = [
     Holds {
         name: "chat-model-two-accounts",
         heading: "New chat",
-        parts: &[Part::Described { role: Role::Disclosure, name: "Model", description: "Claude Opus 5.5 · high" }],
+        parts: &[Part::Described {
+            role: Role::Disclosure,
+            name: "Model",
+            description: "Claude Opus 5.5 · high · Claude",
+        }],
     },
     Holds {
         name: "chat-model-sign-in-again",
@@ -4497,7 +4501,7 @@ static HOLDS: [Holds; samples::N] = [
     Holds {
         name: "chat-started-model-changing",
         heading: "T1",
-        parts: &[Part::Described { role: Role::Disclosure, name: "Model", description: "GPT-6.1 Sol · high" }],
+        parts: &[Part::Described { role: Role::Disclosure, name: "Model", description: "Claude Sonnet 5.5 · high" }],
     },
     Holds {
         name: "chat-started-model-refused",
