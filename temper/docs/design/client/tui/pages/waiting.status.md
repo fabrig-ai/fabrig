@@ -2,6 +2,9 @@
 
 2026-12-06. Where the tree's code lags or departs from [waiting.md](waiting.md).
 
+- **Not yet:** 3, *A row's state* and *The lone delegates' reads*: a
+  row with one live delegate it can't name says "waiting on 1"
+  [in flight: change 37734]
 
 - **Design departs:** 2, *Where it stands*: the request has the list
   stand "above the box as a command's list stands"; a command's list

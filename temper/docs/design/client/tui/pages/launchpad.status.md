@@ -2,6 +2,9 @@
 
 2026-12-06. Where the tree's code lags or departs from [launchpad.md](launchpad.md).
 
+- **Not yet:** 4, *Each row*: a cut Chats list kept while a chat stands
+  can stop following its chats for the rest of the run
+  [in flight: change 37732]
 
 
 

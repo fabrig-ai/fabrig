@@ -2,6 +2,9 @@
 
 2026-12-06. Where the tree's code lags or departs from [tasks.md](tasks.md).
 
+- **Not yet:** 1.1: a traversal fired while a chat or task page stands
+  can lose its read to that page's next handle and never end
+  [in flight: change 37732]
 
 
 
