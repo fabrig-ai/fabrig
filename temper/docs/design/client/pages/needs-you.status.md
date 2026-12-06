@@ -19,5 +19,3 @@
   reason's phrase, its account whole with the acts it names, and its
   revision [in flight: change 7579].
 
-- **Not yet:** 1.2: a chat's card's why line and path from its need part's `card`, and its page linking the asker's question [in flight: change 37172].
-- **Not yet:** 1.2, *Its path*: no "suggests" [in flight: change 37170].

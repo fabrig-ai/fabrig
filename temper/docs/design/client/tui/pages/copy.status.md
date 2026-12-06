@@ -38,5 +38,3 @@
   too, where the request read it without: the root reads no width and
   half shows as all below `HALVES`, and the diff adds no forge read.
   The goal's designer's choice, 2026-12-05.
-- **Not yet:** 4 and 8: an attended chat's card drawn under the box and answered there [in flight: change 37172].
-- **Not yet:** 9: the close moving every delegate but a card, and the browser's close sheet listing no card [in flight: change 37172].

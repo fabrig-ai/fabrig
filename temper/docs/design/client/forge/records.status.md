@@ -109,4 +109,3 @@ the page's walk remain `../README.md`, section 5's after-landing work.
 - **Not yet:** the subject `approvals`: `size` filled from the change's approval evidence [in flight: change 534].
 - **Not yet:** the whole document: the first-usable-model real-box walk remains `../pages/accounts-words.status.md`, 1.
 
-- **Not yet:** the `decided` document's `Asked.suggestion` dropped by its tombstone [in flight: change 37170].

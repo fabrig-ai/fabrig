@@ -40,6 +40,3 @@ party and an approval never taken making no sign-in.
 - **Not yet:** 3: a service removed. 
   the unbuilt party acts remain `acts.status.md`, 1. 5: retention.
   orphan note entries remain `acts.status.md`, 2.
-- **Not yet:** 5: a question asked of a listed conversation kept with it, out of its person's inbox [in flight: change 37137].
-- **Not yet:** 6: a listed chat asking its person by a card (`cards.md`, 3 and 4) [in flight: change 37148].
-- **Not yet:** 6: a listed chat's close ending its cards and making its questions its person's (`cards.md`, 5) [in flight: change 37149].
