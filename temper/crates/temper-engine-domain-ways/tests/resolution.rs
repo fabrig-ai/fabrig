@@ -15,6 +15,7 @@ mod landing;
 #[path = "resolution/recipe_choice.rs"]
 mod recipe_choice;
 
+use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary::{GATHERING, RECURRING, settings::templates::Template};
 use jig_domain_tasks::{
     Closer, Contract, EndedBy, Flags, Parameter, PersonAddress, RecipeCharter, RecipeExecutor, ResultsWake, Symbol,
@@ -221,6 +222,7 @@ executor = {{ agent = "draft" }}
 #[test]
 fn delegate_prompts_choose_the_resolved_base_landing_and_start_budget() {
     use temper_engine_domain_ways::capture_delegate_exit;
+    const START_BUDGET: u64 = 10_005; // `tasks.first` in `no_change`.
     let room = Room::new();
     let no_change = br"headline = 'Plain'
 start = 'first'
@@ -243,26 +245,29 @@ landing = { ci = false, up_to_date = true }
 [tasks.implement]
 executor = { agent = 'implementer' }
 contract = 'change'";
-    for (file, budget, prompt) in [
-        (no_change.as_slice(), Some(10_005), b"It lands nothing by itself. It may spend up to 100.05.".as_slice()),
-        (delegates.as_slice(), None, b"Its changes land once up to date."),
+    for (file, budgets, spend, prompt) in [
+        (
+            no_change.as_slice(),
+            Budgets::On,
+            Some(START_BUDGET),
+            b"It lands nothing by itself. It may spend up to 100.05.".as_slice(),
+        ),
+        (no_change.as_slice(), Budgets::Off, Some(START_BUDGET), b"It lands nothing by itself."),
+        (delegates.as_slice(), Budgets::On, None, b"Its changes land once up to date."),
     ] {
         let way = read_way(b"fast", file).unwrap();
         let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).unwrap();
-        let offer = capture_delegate_exit(&way, &work, Box::default(), None).unwrap();
-        assert_eq!((offer.spend, offer.prompt.as_ref()), (budget, prompt));
+        let offer = capture_delegate_exit(&way, &work, Box::default(), None, budgets).unwrap();
+        assert_eq!((offer.spend, offer.prompt.as_ref()), (spend, prompt));
         assert!(offer.recipe.is_empty() && offer.recipe_digest.is_some());
     }
 }
 
-#[test]
-fn offer_prompts_for_each_kind_open_without_a_question() {
-    use temper_engine_domain_forge_vocabulary::OfferGoal;
-    use temper_engine_domain_ways::{ChangeResolving, CharterNames, capture_delegate_exit, capture_landing_exit};
+fn stock_landing_offer(room: &Room) -> temper_engine_domain_forge_vocabulary::OfferExit {
+    use temper_engine_domain_ways::{ChangeResolving, CharterNames, capture_landing_exit};
 
-    let room = Room::new();
     let input = room.input(b"land", &WorkValues::EMPTY);
-    let land = capture_landing_exit(
+    capture_landing_exit(
         &ChangeResolving {
             ways: input.ways,
             stock: input.stock,
@@ -273,11 +278,21 @@ fn offer_prompts_for_each_kind_open_without_a_question() {
         &stock(b"land"),
         input.revision,
         input.text_bytes,
+        Budgets::On,
     )
-    .unwrap();
+    .unwrap()
+}
+
+#[test]
+fn offer_prompts_for_each_kind_open_without_a_question() {
+    use temper_engine_domain_forge_vocabulary::OfferGoal;
+    use temper_engine_domain_ways::capture_delegate_exit;
+
+    let room = Room::new();
+    let land = stock_landing_offer(&room);
     let hand = stock(b"change");
     let hand_work = resolve(&room.input(&hand.name, &WorkValues::EMPTY), &hand).unwrap();
-    let hand = capture_delegate_exit(&hand, &hand_work, Box::default(), None).unwrap();
+    let hand = capture_delegate_exit(&hand, &hand_work, Box::default(), None, Budgets::On).unwrap();
     let milestone = stock(b"milestone");
     let milestone_work = resolve(&room.input(&milestone.name, &WorkValues::EMPTY), &milestone).unwrap();
     let goals = Box::new([OfferGoal {
@@ -288,7 +303,7 @@ fn offer_prompts_for_each_kind_open_without_a_question() {
         budget_line: Some(4),
         words: name(b"Reshape the store."),
     }]);
-    let milestone = capture_delegate_exit(&milestone, &milestone_work, goals, None).unwrap();
+    let milestone = capture_delegate_exit(&milestone, &milestone_work, goals, None, Budgets::On).unwrap();
 
     for (offer, expected) in [
         (land, "It lands after CI, once up to date."),
@@ -304,26 +319,16 @@ fn offer_prompts_for_each_kind_open_without_a_question() {
 }
 
 #[test]
-fn a_milestone_prompt_names_what_lands_first() {
+fn milestone_prompts_keep_landing_waits_and_only_show_spend_while_on() {
     use temper_engine_domain_forge_vocabulary::{OfferGoal, OfferLanding};
-    use temper_engine_domain_ways::{ChangeResolving, CharterNames, capture_delegate_exit, capture_landing_exit};
+    use temper_engine_domain_ways::capture_delegate_exit;
 
+    const LAND_BUDGET: u64 = 500;
+    const GOAL_BUDGET: u64 = 2_000;
+    const GOALS_TOTAL: u64 = 6_000; // Three goals at 20 each.
     let room = Room::new();
-    let input = room.input(b"land", &WorkValues::EMPTY);
-    let land = capture_landing_exit(
-        &ChangeResolving {
-            ways: input.ways,
-            stock: input.stock,
-            questions: input.questions,
-            values: input.values,
-            charters: CharterNames { project: input.charters, composed: input.composed, deployment: input.deployment },
-        },
-        &stock(b"land"),
-        input.revision,
-        input.text_bytes,
-    )
-    .unwrap();
-    let stock_landing = OfferLanding { way: land.way, recipe: land.recipe, spend: land.spend };
+    let land = stock_landing_offer(&room);
+    let stock_landing = OfferLanding { way: land.way, recipe: land.recipe, spend: Some(LAND_BUDGET) };
     let mut at_once = read_change(&stock_landing.recipe).unwrap();
     at_once.landing.ci = false;
     at_once.landing.up_to_date = false;
@@ -332,26 +337,41 @@ fn a_milestone_prompt_names_what_lands_first() {
     let milestone = stock(b"milestone");
     let work = resolve(&room.input(&milestone.name, &WorkValues::EMPTY), &milestone).unwrap();
     let order: [(&[u8], &[&[u8]]); 3] = [(b"shape", &[]), (b"reads", &[b"shape"]), (b"pages", &[b"shape", b"reads"])];
-    let goals: Box<[OfferGoal]> = order
-        .into_iter()
-        .map(|(goal, after)| OfferGoal {
-            name: name(goal),
-            title: name(goal),
-            after: after.iter().copied().map(name).collect(),
-            budget: 2_000,
-            budget_line: None,
-            words: name(goal),
-        })
-        .collect();
-    let work_prompt = "Its goals: shape; reads, after shape; pages, after shape and reads. Each goal lands after CI, once up to date. It may spend up to 60.";
-    for (landing, opening) in [
-        (Some(stock_landing), "First this lands after CI, once up to date; then the work starts. "),
-        (Some(at_once), "First this lands at once; then the work starts. "),
-        (None, ""),
+    let work_prompt = "Its goals: shape; reads, after shape; pages, after shape and reads. Each goal lands after CI, once up to date.";
+    let landing_opening = "First this lands after CI, once up to date; then the work starts. ";
+    let spend_sentence = " It may spend up to 60.";
+    for (budgets, landing, opening, goal_budget, budget_line, total, spend) in [
+        (Budgets::On, Some(&stock_landing), landing_opening, GOAL_BUDGET, Some(4), GOALS_TOTAL, spend_sentence),
+        (
+            Budgets::On,
+            Some(&at_once),
+            "First this lands at once; then the work starts. ",
+            GOAL_BUDGET,
+            Some(4),
+            GOALS_TOTAL,
+            spend_sentence,
+        ),
+        (Budgets::On, None, "", GOAL_BUDGET, Some(4), GOALS_TOTAL, spend_sentence),
+        (Budgets::Off, Some(&stock_landing), landing_opening, GOAL_BUDGET, Some(4), GOALS_TOTAL, ""),
+        (Budgets::Off, None, "", GOAL_BUDGET, Some(4), GOALS_TOTAL, ""),
+        (Budgets::Off, None, "", 0, None, 0, ""),
     ] {
-        let offer = capture_delegate_exit(&milestone, &work, goals.clone(), landing.clone()).unwrap();
-        assert_eq!(offer.prompt.as_ref(), format!("{opening}{work_prompt}").as_bytes());
-        assert_eq!(offer.landing, landing);
+        let goals: Box<[OfferGoal]> = order
+            .into_iter()
+            .map(|(goal, after)| OfferGoal {
+                name: name(goal),
+                title: name(goal),
+                after: after.iter().copied().map(name).collect(),
+                budget: goal_budget,
+                budget_line,
+                words: name(goal),
+            })
+            .collect();
+        let offer = capture_delegate_exit(&milestone, &work, goals.clone(), landing.cloned(), budgets).unwrap();
+        assert_eq!(offer.prompt.as_ref(), format!("{opening}{work_prompt}{spend}").as_bytes());
+        assert_eq!(offer.spend, Some(total));
+        assert_eq!(offer.landing.as_ref(), landing);
+        assert_eq!(offer.goals, goals);
     }
 }
 
@@ -362,7 +382,7 @@ fn a_delegate_digest_pins_resolved_recipe_changes_not_the_catalogue_location() {
     let way = stock(b"change");
     let mut inputs = room.input(&way.name, &WorkValues::EMPTY);
     let captured = |inputs: &Resolving<'_>| {
-        capture_delegate_exit(&way, &resolve(inputs, &way).unwrap(), Box::default(), None).unwrap()
+        capture_delegate_exit(&way, &resolve(inputs, &way).unwrap(), Box::default(), None, Budgets::On).unwrap()
     };
     let before = captured(&inputs);
     assert!(before.recipe_digest.is_some());
@@ -669,6 +689,7 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
         &stock(b"land"),
         origin.revision,
         input.text_bytes,
+        Budgets::On,
     )
     .expect("stock landing resolves apart from the chat");
     assert_eq!(
@@ -741,6 +762,7 @@ contract = 'verdict'
         &landing,
         input.revision,
         input.text_bytes,
+        Budgets::On,
     )
     .expect("the exit resolves with its review charter");
     let handed = read_change(&offer.recipe).expect("kept change text reads");

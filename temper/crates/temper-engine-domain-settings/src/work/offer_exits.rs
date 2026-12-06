@@ -4,6 +4,7 @@ use super::{
     resolution::{Selection, StartRecipe, charter_bindings, questions, resolution_current},
 };
 use alloc::boxed::Box;
+use jig_domain_contract::settings::Budgets;
 use skein_lib::List;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_ways::{
@@ -47,7 +48,7 @@ pub struct StaleExit {
     pub replacement: Option<forge::OfferExit>,
 }
 
-/// The kept project inputs for capture or re-resolution.
+/// Project and deployment inputs for capture or re-resolution.
 #[derive(Debug)]
 pub struct OfferResolution<'a> {
     pub forge: &'a forge::Domain,
@@ -57,6 +58,7 @@ pub struct OfferResolution<'a> {
     pub person: u64,
     pub connector: u16,
     pub text_bytes: u32,
+    pub budgets: Budgets,
 }
 
 impl OfferResolution<'_> {
@@ -102,10 +104,11 @@ impl OfferResolution<'_> {
             };
             let resolved = self.resolve(&selection, &WorkValues::EMPTY)?;
             let StartRecipe::Way(way) = selection.start else { unreachable!("a delegate exit is a way") };
-            let offer = match temper_engine_domain_ways::capture_delegate_exit(&way, &resolved, goals, landing) {
-                Ok(offer) => offer,
-                Err(why) => return Err(Refusal::Unresolved(why)),
-            };
+            let offer =
+                match temper_engine_domain_ways::capture_delegate_exit(&way, &resolved, goals, landing, self.budgets) {
+                    Ok(offer) => offer,
+                    Err(why) => return Err(Refusal::Unresolved(why)),
+                };
             (offer, CapturedStart::Delegate(Box::new(DelegateExit { resolved, takes: way.takes })))
         };
         offer.offered_ways = offered_ways;
@@ -121,7 +124,13 @@ impl OfferResolution<'_> {
             values: &WorkValues::EMPTY,
             charters: bindings.names(),
         };
-        match temper_engine_domain_ways::capture_landing_exit(&input, way, origin.revision, self.text_bytes) {
+        match temper_engine_domain_ways::capture_landing_exit(
+            &input,
+            way,
+            origin.revision,
+            self.text_bytes,
+            self.budgets,
+        ) {
             Ok(offer) => Ok(offer),
             Err(why) => Err(Refusal::Unresolved(why)),
         }
