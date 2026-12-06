@@ -9,7 +9,7 @@ use crate::{
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{
-    Decimal, List, Wall,
+    List, Wall,
     bytes::{concat, copy_of},
 };
 use skein_ui::{Builder, Role, State, phrases::Hole};
@@ -159,14 +159,14 @@ fn copy_close(root: &Domain, words: &Words) -> Option<Options> {
         for started in &copy.started {
             if started.task == delegate.chip.task {
                 state = Some(if let Some(milestone) = &started.milestone {
-                    concat(&[
-                        b"a milestone",
-                        &separator,
-                        Decimal::of(u64::from(milestone.landed)).as_bytes(),
-                        b" of ",
-                        Decimal::of(u64::from(milestone.goals)).as_bytes(),
-                        b" goals in",
-                    ])
+                    words.say(
+                        Word::CopyCloseMilestone,
+                        &[
+                            Hole::Name(separator.clone()),
+                            Hole::Number(u64::from(milestone.landed)),
+                            Hole::Number(u64::from(milestone.goals)),
+                        ],
+                    )
                 } else {
                     copy_of(&started.state)
                 });
@@ -180,17 +180,17 @@ fn copy_close(root: &Domain, words: &Words) -> Option<Options> {
         };
         work.push(concat(&[b"  ", title, &separator, &state])).expect("one line per delegate");
     }
-    let head = b"Close this chat? Its work goes on, and what it asks comes to you.";
+    let head = words.say(Word::CopyCloseHead, &[]);
     Some(Options {
         style: look::OPTION,
-        head: Some(copy_of(head)),
+        head: Some(head.clone()),
         close_work: work.into_boxed(),
         path: None,
         why: None,
-        name: copy_of(head),
+        name: head,
         items: Box::new([
             OptionItem {
-                name: numbered(b"Close it", 1, words),
+                name: numbered(&words.say(Word::CopyCloseIt, &[]), 1, words),
                 words: Box::default(),
                 side: Box::default(),
                 selected: false,
@@ -198,7 +198,7 @@ fn copy_close(root: &Domain, words: &Words) -> Option<Options> {
                 event: Event::Act { act: Act::Confirm },
             },
             OptionItem {
-                name: numbered(b"Keep it open", 2, words),
+                name: numbered(&words.say(Word::CopyKeepOpen, &[]), 2, words),
                 words: Box::default(),
                 side: Box::default(),
                 selected: false,

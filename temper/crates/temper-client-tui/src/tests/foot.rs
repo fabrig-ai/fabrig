@@ -781,6 +781,66 @@ fn read_states() {
 }
 
 #[test]
+fn copy_close_names_its_work_and_numbered_choices() {
+    use f::conversation as chat;
+    use temper_client_protocol_wire::v1 as w;
+
+    const PLAIN: u64 = 16;
+    const MILESTONE: u64 = 17;
+    let mut plain = chat::delegate(PLAIN, b"Index the records").chip;
+    plain.phase = c::Phase::Running;
+    let milestone = chat::delegate(MILESTONE, b"Read barriers").chip;
+    let mut task = chat::task();
+    task.acts = List::from_boxed(Box::new([c::Offered {
+        act: c::ActKind::Cancel,
+        admission: c::Admission::Allowed,
+        effect: None,
+    }]));
+    task.delegates = List::from_boxed(Box::new([
+        c::LiveDelegate { chip: plain, takeover_budget: 1 },
+        c::LiveDelegate { chip: milestone, takeover_budget: 1 },
+    ]));
+    let mut copy = super::copy::held_answer(&[], false);
+    copy.started = List::from_boxed(Box::new([w::CopyStarted {
+        offer: 1,
+        way: b"milestone".as_slice().into(),
+        task: MILESTONE,
+        state: b"running".as_slice().into(),
+        milestone: Some(w::CopyWorkMilestone { goals: 3, landed: 0 }),
+        reds: List::with_capacity(0),
+        questions: List::with_capacity(0),
+        answered: 0,
+        cut: false,
+        title: b"Read barriers".as_slice().into(),
+    }]));
+    let mut root = chat::root(&chat::Input {
+        task: Some(Box::new(task)),
+        copy: Some(chat::CopyFixture::new(chat::CopyRead::Held(copy), None)),
+        delegate_pending: Some(PLAIN),
+        ..chat::Input::empty()
+    });
+    act(&mut root, d::pages::Act::Terminal(d::pages::terminal::Act::Run { command: Command::Close }));
+
+    let mut view = f::view();
+    f::build(&mut view, &Tui::new(f::ADDRESS), &root);
+    let tree = view.tree();
+    let mut previous = None;
+    for (role, words) in [
+        (Role::Text, "Close this chat? Its work goes on, and what it asks comes to you."),
+        (Role::Text, "  Index the records · Running"),
+        (Role::Text, "  Read barriers · a milestone · 0 of 3 goals in"),
+        (Role::MenuItem, "1. Close it"),
+        (Role::MenuItem, "2. Keep it open"),
+    ] {
+        let at = f::index(tree, f::find(tree, role, words.as_bytes()).id);
+        if let Some(before) = previous {
+            assert!(before < at, "{words} stands after the preceding line");
+        }
+        previous = Some(at);
+    }
+}
+
+#[test]
 #[expect(clippy::disallowed_methods, reason = "the notice's row has a left and right status")]
 fn a_closed_notice_is_on_the_quiet_lines_right_in_signal() {
     let root = root_state(true, true, false, false, false, TaskState::Idle);
