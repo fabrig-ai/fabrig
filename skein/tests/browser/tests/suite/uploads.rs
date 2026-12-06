@@ -6,8 +6,6 @@ use skein_browser::wire::decode::{Document, Value};
 use skein_browser_world::world::{Fault, World};
 use skein_lib::{List, Token, base64};
 
-mod hosted;
-
 const PAGE: Token = Token::new(3);
 const OP: Token = Token::new(4);
 const CALL: &[u8] = b"Runtime.callFunctionOn";

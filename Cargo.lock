@@ -3249,12 +3249,10 @@ dependencies = [
  "skein-io",
  "skein-lib",
  "skein-scratch",
- "skein-sim",
  "skein-ui",
  "skein-ui-css",
  "skein-ui-web",
  "skein-world",
- "skein-world-tests",
 ]
 
 [[package]]
@@ -4614,6 +4612,7 @@ dependencies = [
 name = "skein-world-tests"
 version = "0.0.0"
 dependencies = [
+ "skein-browser",
  "skein-fail-stop",
  "skein-fake-machine",
  "skein-fake-peers",

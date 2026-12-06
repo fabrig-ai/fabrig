@@ -20,9 +20,7 @@ skein-ui-css.workspace = true
 skein-ui-web.workspace = true
 skein-io.workspace = true
 skein-heap.workspace = true
-skein-sim.workspace = true
 skein-world.workspace = true
-skein-world-tests = { path = "../world" }
 
 [lints.rust] # harness: tools/lints/design.md, 2.2
 unsafe_code = "forbid"
