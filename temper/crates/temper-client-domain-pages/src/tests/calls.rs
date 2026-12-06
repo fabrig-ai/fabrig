@@ -25,6 +25,21 @@ fn tool_shapes_keep_the_argument_the_line_needs() {
     }
 }
 #[test]
+fn deliver_touches_only_the_first_line_of_its_title() {
+    const TITLE: &[u8] = "Caché the keys".as_bytes();
+    for (input, title, offer) in [
+        (br#"{"fields":{"way":"goal","body":"Draft","title":"Cach\u00e9 the keys\nMore"}}"#.as_slice(), true, true),
+        (br#"{"title":"outer","fields":{"body":"Draft"}}"#, false, false),
+        (br#"{"fields":{"metadata":{"title":"nested","way":"goal"}}}"#, false, false),
+        (br#"{"fields":{"title":"Cach\u00e9 the keys","body":"unfinished"#, true, false),
+        (br#"{"fields":{"title":"unfinished"#, false, false),
+    ] {
+        let title = if title { Some(Box::from(TITLE)) } else { None };
+        assert_eq!(touched(b"deliver", input), Touched::Deliver { title, offer });
+    }
+}
+
+#[test]
 fn an_outcome_stops_at_its_first_line() {
     assert_eq!(first_line(b"summary\nbody"), b"summary");
 }

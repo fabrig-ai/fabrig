@@ -501,7 +501,35 @@ fn tui_line(calls: &[c::Call], current: Option<&c::CurrentCall>, running: bool) 
     for call in calls {
         run.call(call, EIGHT_SECONDS, Some(Wall::EPOCH));
     }
-    run.line(current, running, false, &fixtures::words()).unwrap()
+    run.line(current, crate::shared::RunStatus::running(running), false, &fixtures::words()).unwrap()
+}
+
+#[test]
+fn deliver_groups_drafts_and_offers_and_names_the_live_phase() {
+    const OFFER: &[u8] = br#"{"fields":{"title":"Cache the keys","way":"goal"}}"#;
+    const DRAFT: &[u8] = br#"{"fields":{"title":"Cache the keys"}}"#;
+    let ended = [call(1, b"deliver", OFFER, None), call(2, b"deliver", DRAFT, None), call(3, b"deliver", OFFER, None)];
+    let last_draft = live(b"deliver", DRAFT);
+    let line = tui_line(&ended, Some(&last_draft), true);
+    assert_eq!(line.name.as_ref(), "Making 2 offers, delivering the draft 2×".as_bytes());
+
+    let all = [ended[0].clone(), ended[1].clone(), ended[2].clone(), call(4, b"deliver", DRAFT, None)];
+    let line = tui_line(&all, None, false);
+    assert_eq!(line.name.as_ref(), "Made 2 offers, delivered the draft 2×".as_bytes());
+    for (input, present, past) in
+        [(OFFER, "Making an offer", "Made an offer"), (DRAFT, "Delivering the draft", "Delivered the draft")]
+    {
+        let current = live(b"deliver", input);
+        assert_eq!(tui_line(&[], Some(&current), true).name.as_ref(), present.as_bytes());
+        assert_eq!(tui_line(&[call(1, b"deliver", input, None)], None, false).name.as_ref(), past.as_bytes());
+    }
+
+    let mut run = Run::with_capacity(CALLS);
+    run.call(&ended[0], EIGHT_SECONDS, Some(Wall::EPOCH));
+    let current = live(b"deliver", OFFER);
+    let line = run.line(Some(&current), crate::shared::RunStatus::Writing, false, &fixtures::words()).unwrap();
+    assert_eq!(line.name.as_ref(), b"Making an offer, delivering");
+    assert_eq!(line.call.as_deref(), Some(b"writing it".as_slice()));
 }
 
 #[test]
@@ -525,7 +553,7 @@ fn a_whole_run_keeps_the_opened_rows_and_their_results() {
             run.call(call, EIGHT_SECONDS, Some(Wall::EPOCH));
         }
         run.result(1, &summary);
-        let line = run.line(Some(&current), true, whole, &words).unwrap();
+        let line = run.line(Some(&current), crate::shared::RunStatus::Running, whole, &words).unwrap();
         assert!(run.is_empty());
         if whole {
             let expected = [

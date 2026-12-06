@@ -90,10 +90,10 @@ impl Chat {
         let what = if writing {
             What::Writing
         } else {
-            match self.current_call() {
-                Some(call) if document::writes(call.tool.bytes()) => What::Writing,
-                Some(call) => What::Call(Box::new(call.clone())),
-                None => What::Thinking,
+            match &self.current_call {
+                Some(super::CurrentCall::Making(call)) if document::writes(call.tool.bytes()) => What::Writing,
+                Some(super::CurrentCall::Making(call)) => What::Call(call.clone()),
+                Some(super::CurrentCall::Writing(_)) | None => What::Thinking,
             }
         };
         self.doing.change(now, what);

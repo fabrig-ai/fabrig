@@ -10,27 +10,58 @@ use skein_lib::{Decimal, List, Wall, Writer};
 use skein_ui::{Builder, Key, Role, Run as TextRun, phrases::Hole};
 use temper_client_domain::pages::calls::{self, Touched};
 
+/// The end of a conversation's run, or its live phase (client/pages/chat/conversation.md, 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunStatus {
+    Ended,
+    Running,
+    Writing,
+}
+impl RunStatus {
+    #[must_use]
+    pub const fn running(running: bool) -> Self {
+        if running { Self::Running } else { Self::Ended }
+    }
+}
+
 #[derive(Debug)]
 struct Call<'a> {
     tool: &'a [u8],
     touched: Touched,
     number: Option<u64>,
     failed: bool,
+    writing: bool,
     outcome: Option<&'a c::Text>,
     summary: Option<&'a c::Text>,
     body: Option<Box<[u8]>>,
 }
 impl<'a> Call<'a> {
-    fn current(call: &'a c::CurrentCall) -> Self {
+    fn current(call: &'a c::CurrentCall, writing: bool) -> Self {
         let tool = call.tool.bytes();
         Self {
             tool,
             touched: calls::touched(tool, call.input.bytes()),
             number: None,
             failed: false,
+            writing,
             outcome: None,
             summary: None,
             body: None,
+        }
+    }
+    fn delivery(&self) -> Delivery {
+        if self.writing {
+            return Delivery::Writing;
+        }
+        match &self.touched {
+            Touched::Deliver { offer: true, .. } => Delivery::Offer,
+            Touched::Deliver { offer: false, .. }
+            | Touched::Doc { .. }
+            | Touched::Search { .. }
+            | Touched::Inventory
+            | Touched::Setting { .. }
+            | Touched::SettingHistory
+            | Touched::Other { .. } => Delivery::Draft,
         }
     }
     fn outcome(&self) -> Option<&[u8]> {
@@ -86,6 +117,7 @@ impl<'a> Run<'a> {
                 touched: calls::touched(tool, call.input.bytes()),
                 number: Some(call.number),
                 failed: call.failed,
+                writing: false,
                 outcome: call.outcome.as_ref(),
                 summary: None,
                 body,
@@ -120,13 +152,15 @@ impl<'a> Run<'a> {
     pub fn line(
         &mut self,
         current: Option<&c::CurrentCall>,
-        running: bool,
+        status: RunStatus,
         whole: bool,
         words: &Words,
     ) -> Option<RunLine> {
+        let running = status != RunStatus::Ended;
+        let writing = status == RunStatus::Writing;
         let current = if running { current } else { None };
         let live = match current {
-            Some(call) => Some(Call::current(call)),
+            Some(call) => Some(Call::current(call, writing)),
             None => None,
         };
         let mut counts = List::uncapped();
@@ -142,9 +176,10 @@ impl<'a> Run<'a> {
         let description = if running {
             None
         } else {
-            bounded_description(false, None, true, failed, failure, self.duration(words), words)
+            bounded_description(status, None, true, failed, failure, self.duration(words), words)
         };
         let call = match live.as_ref() {
+            Some(_) if writing => Some(words.say(Word::WorkWritingIt, &[])),
             Some(call) => {
                 let argument = argument(&call.touched, words);
                 if argument.is_empty() { None } else { Some(cut(&argument, 160)) }
@@ -204,19 +239,31 @@ impl<'a> Run<'a> {
         words: &Words,
         terminal: bool,
     ) {
-        self.flush_as(b, current, running, words, terminal, false);
+        self.flush_status(b, current, RunStatus::running(running), words, terminal);
+    }
+
+    /// Draws the run with the phase supplied by the chat's run watch.
+    pub fn flush_status(
+        &mut self,
+        b: &mut Builder,
+        current: Option<&c::CurrentCall>,
+        status: RunStatus,
+        words: &Words,
+        terminal: bool,
+    ) {
+        self.flush_as(b, current, status, words, terminal, false);
     }
 
     /// Draws a committed Tasks run with a hover name and a failure count in either shell.
     pub fn flush_tasks(&mut self, b: &mut Builder, words: &Words) {
-        self.flush_as(b, None, false, words, false, true);
+        self.flush_as(b, None, RunStatus::Ended, words, false, true);
     }
 
     fn flush_as(
         &mut self,
         b: &mut Builder,
         current: Option<&c::CurrentCall>,
-        running: bool,
+        status: RunStatus,
         words: &Words,
         terminal: bool,
         tasks: bool,
@@ -224,13 +271,13 @@ impl<'a> Run<'a> {
         let name = match self.calls.as_slice() {
             [] => {
                 let Some(call) = current else { return };
-                under_way(call, words, true)
+                under_way(call, status == RunStatus::Writing, words, true)
             }
             [call] => alone(call, false, words),
             calls => phrases(calls, None, false, words, None),
         };
         let (failed, failure) = self.failures();
-        let description = bounded_description(running, current, terminal, failed, failure, self.duration(words), words);
+        let description = bounded_description(status, current, terminal, failed, failure, self.duration(words), words);
         b.open(Role::Slot);
         b.key(self.key.unwrap_or(Key { owner: look::owner(), kind: 52, a: 0, b: 0 }));
         b.style(look::TURN);
@@ -238,7 +285,7 @@ impl<'a> Run<'a> {
         b.style(look::WORK);
         b.style(look::TURN_TOOL);
         b.style(look::WORK_RUN);
-        if running {
+        if status != RunStatus::Ended {
             b.style(look::WORK_RUNNING);
         }
         if failed != 0 {
@@ -269,7 +316,7 @@ impl<'a> Run<'a> {
     }
 }
 fn bounded_description(
-    running: bool,
+    status: RunStatus,
     current: Option<&c::CurrentCall>,
     terminal: bool,
     failed: u64,
@@ -284,8 +331,8 @@ fn bounded_description(
             error.get(..end).expect("failure first line").trim_ascii_end(),
         ]);
         with_duration(failure, duration)
-    } else if running {
-        let description = under_way(current?, words, false);
+    } else if status != RunStatus::Ended {
+        let description = under_way(current?, status == RunStatus::Writing, words, false);
         if words.shell == Shell::Terminal { joined(&[&description, "…".as_bytes()]) } else { description }
     } else if failed == 0 {
         duration?
@@ -408,6 +455,9 @@ fn same_group(first: &Call<'_>, other: &Call<'_>, running: bool) -> bool {
             (Some(_), None) | (None, Some(_)) => false,
         };
     }
+    if first.tool == b"deliver" && other.tool == b"deliver" {
+        return first.delivery() == other.delivery();
+    }
     first.tool == other.tool && (running || first.tool != b"propose_settings" || first.failed == other.failed)
 }
 #[derive(Clone, Copy)]
@@ -522,6 +572,28 @@ fn tool_words(tool: &[u8], touched: &Touched) -> Option<ToolWords> {
     };
     Some(ToolWords { count, done, live, numbered, alone, present })
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Delivery {
+    Draft,
+    Offer,
+    Writing,
+}
+fn deliver_words(delivery: Delivery) -> ToolWords {
+    let (done, live) = match delivery {
+        Delivery::Draft => (
+            forms(Word::WorkDeliveredDraft, Word::WorkDeliveredDraftCount),
+            forms(Word::WorkDeliveringDraft, Word::WorkDeliveringDraftCount),
+        ),
+        Delivery::Offer => {
+            (forms(Word::WorkMadeOffer, Word::WorkMadeOffers), forms(Word::WorkMakingOffer, Word::WorkMakingOffers))
+        }
+        Delivery::Writing => (
+            forms(Word::WorkDeliveredDraft, Word::WorkDeliveredDraftCount),
+            forms(Word::WorkDelivering, Word::WorkDelivering),
+        ),
+    };
+    ToolWords { count: Count::Calls, numbered: false, alone: done.one, present: live.one, done, live }
+}
 fn doc_words(touched: &Touched) -> ToolWords {
     let (alone, present) = match touched {
         Touched::Search { .. } => (Word::WorkSearched, Word::WorkSearching),
@@ -529,6 +601,7 @@ fn doc_words(touched: &Touched) -> ToolWords {
         | Touched::Inventory
         | Touched::Setting { .. }
         | Touched::SettingHistory
+        | Touched::Deliver { .. }
         | Touched::Other { .. } => (Word::WorkReadPage, Word::WorkReading),
     };
     ToolWords {
@@ -555,7 +628,8 @@ fn distinct_argument(count: Count, touched: &Touched) -> Option<&[u8]> {
             | Touched::Search { .. }
             | Touched::Inventory
             | Touched::Setting { .. }
-            | Touched::SettingHistory => None,
+            | Touched::SettingHistory
+            | Touched::Deliver { .. } => None,
         },
         Count::Docs => match touched {
             Touched::Doc { topic, .. } => Some(topic),
@@ -563,6 +637,7 @@ fn distinct_argument(count: Count, touched: &Touched) -> Option<&[u8]> {
             | Touched::Inventory
             | Touched::Setting { .. }
             | Touched::SettingHistory
+            | Touched::Deliver { .. }
             | Touched::Other { .. } => None,
         },
     }
@@ -579,6 +654,9 @@ fn counted(tool: &[u8], table: Option<&ToolWords>, count: u64, running: bool, wo
     }
 }
 fn phrase_words(call: &Call<'_>, running: bool) -> Option<ToolWords> {
+    if call.tool == b"deliver" {
+        return Some(deliver_words(call.delivery()));
+    }
     let mut table = tool_words(call.tool, &call.touched)?;
     if !running && call.tool == b"propose_settings" && call.failed {
         table.done = forms(Word::WorkProposalFailed, Word::WorkProposalFailedCount);
@@ -592,7 +670,7 @@ fn alone(call: &Call<'_>, running: bool, words: &Words) -> Box<[u8]> {
     let Some(table) = phrase_words(call, running) else {
         return skein_lib::bytes::copy_of(call.tool);
     };
-    if call.tool == b"propose_settings" {
+    if call.tool == b"propose_settings" || call.tool == b"deliver" {
         return capitalized(counted(call.tool, Some(&table), 1, running, words), true);
     }
     let argument = match &call.touched {
@@ -602,6 +680,7 @@ fn alone(call: &Call<'_>, running: bool, words: &Words) -> Box<[u8]> {
         | Touched::Inventory
         | Touched::Setting { .. }
         | Touched::SettingHistory
+        | Touched::Deliver { .. }
         | Touched::Other { .. } => argument(&call.touched, words),
     };
     let phrase = if argument.is_empty() {
@@ -614,11 +693,16 @@ fn alone(call: &Call<'_>, running: bool, words: &Words) -> Box<[u8]> {
 /// The conversation's lower-case present form (client/pages/chat/conversation.md, 2).
 #[must_use]
 pub fn present(call: &c::CurrentCall, words: &Words) -> Box<[u8]> {
-    under_way(call, words, false)
+    under_way(call, false, words, false)
 }
-fn under_way(call: &c::CurrentCall, words: &Words, capitalize: bool) -> Box<[u8]> {
+fn under_way(call: &c::CurrentCall, writing: bool, words: &Words, capitalize: bool) -> Box<[u8]> {
     if call.tool.bytes() == b"propose_settings" {
         return capitalized(words.say(Word::WorkProposingChange, &[]), capitalize);
+    }
+    if call.tool.bytes() == b"deliver" {
+        let call = Call::current(call, writing);
+        let table = deliver_words(call.delivery());
+        return capitalized(words.say(table.present, &[]), capitalize);
     }
     let touched = calls::touched(call.tool.bytes(), call.input.bytes());
     if let Some(see) = see_words(call.tool.bytes(), &touched) {
@@ -656,7 +740,7 @@ fn argument(touched: &Touched, words: &Words) -> Box<[u8]> {
             Some(number) => words.say(Word::WorkNumber, &[crate::cards::name(kind), Hole::Number(*number)]),
             None => kind.clone(),
         },
-        Touched::Other { argument } => argument.clone().unwrap_or_default(),
+        Touched::Deliver { title: argument, .. } | Touched::Other { argument } => argument.clone().unwrap_or_default(),
     }
 }
 fn trim_result(bytes: &[u8]) -> &[u8] {
@@ -799,7 +883,8 @@ fn address(touched: &Touched) -> Option<&[u8]> {
         | Touched::Search { .. }
         | Touched::Inventory
         | Touched::Setting { .. }
-        | Touched::SettingHistory => None,
+        | Touched::SettingHistory
+        | Touched::Deliver { .. } => None,
     }
 }
 fn first_word(words: &[u8]) -> (&[u8], &[u8]) {

@@ -73,6 +73,12 @@ enum GoalRead {
     Answered(Option<Box<c::Chip>>),
 }
 #[derive(Debug)]
+enum CurrentCall {
+    Making(Box<c::CurrentCall>),
+    Writing(Box<c::CurrentCall>),
+}
+
+#[derive(Debug)]
 #[expect(clippy::partial_pub_fields, reason = "departures are private to the chat refresh and exposed as a slice")]
 #[expect(
     clippy::struct_excessive_bools,
@@ -118,7 +124,7 @@ pub struct Chat {
     current_run: Option<Box<c::RunState>>,
     // Draft reads follow the run state's note call, not the streamed snapshot.
     run_state_notes: bool,
-    current_call: Option<Box<c::CurrentCall>>,
+    current_call: Option<CurrentCall>,
     pub next: u64,
     pub thread: Thread,
     to_end: u64,
@@ -236,10 +242,22 @@ impl Chat {
         false
     }
 
-    /// The supplied call under way (temper/docs/design/client/pages/README.md).
+    /// The supplied call being made, or else the one being written (client/pages/chat/conversation.md, 1).
     #[must_use]
     pub fn current_call(&self) -> Option<&c::CurrentCall> {
-        self.current_call.as_deref()
+        match &self.current_call {
+            Some(CurrentCall::Making(call) | CurrentCall::Writing(call)) => Some(call),
+            None => None,
+        }
+    }
+
+    /// The call being written, distinguished from a made call with no supplied start time.
+    #[must_use]
+    pub fn writing_call(&self) -> Option<&c::CurrentCall> {
+        match &self.current_call {
+            Some(CurrentCall::Writing(call)) => Some(call),
+            Some(CurrentCall::Making(_)) | None => None,
+        }
     }
 
     /// The run state's commands, unchanged by provisional text deliveries.
@@ -979,7 +997,7 @@ impl Chat {
                     self.ask_draft(out);
                 }
                 self.run_state_notes = notes;
-                self.current_call = copy_call(run.call.as_ref());
+                self.current_call = current_call(run.call.as_ref(), run.writing.as_ref());
                 let text = client.text(handle).or(run.writing.as_ref());
                 self.writing_tool = writing_tool(text);
                 self.run_began = run_began(text).or(self.run_began);
@@ -1007,7 +1025,7 @@ impl Chat {
                 self.writing_tool = writing_tool(text);
                 self.run_began = run_began(text).or(self.run_began);
                 self.thread.run(self.current_run.as_deref().unwrap_or(&fallback), text);
-                self.current_call = copy_call(streamed_call(text));
+                self.current_call = current_call(streamed_call(text), text);
             }
             _ => {}
         }
@@ -1963,8 +1981,28 @@ fn streamed_call(text: Option<&c::RunText>) -> Option<&c::CurrentCall> {
     }
 }
 
-fn copy_call(call: Option<&c::CurrentCall>) -> Option<Box<c::CurrentCall>> {
-    Some(Box::new(call?.clone()))
+fn current_call(call: Option<&c::CurrentCall>, text: Option<&c::RunText>) -> Option<CurrentCall> {
+    if let Some(call) = call {
+        return Some(CurrentCall::Making(Box::new(call.clone())));
+    }
+    let text = text?;
+    let writing = text.writing.as_ref()?;
+    Some(CurrentCall::Writing(Box::new(c::CurrentCall {
+        identity: c::CallIdentity {
+            owner: skein_lib::Token::new(text.attempt),
+            sequence: text.turn.number,
+            retry: text.turn.retry,
+            id: writing.id.clone(),
+        },
+        tool: writing.tool.clone(),
+        input: if writing.from == 0 {
+            writing.input.clone()
+        } else {
+            c::Text::new(Box::default(), 0).expect("empty input fits")
+        },
+        cut: writing.cut,
+        began: None,
+    })))
 }
 
 fn run_notes(call: Option<&c::CurrentCall>) -> bool {

@@ -81,8 +81,8 @@ impl Reading<'_> {
     fn push(&mut self, key: Key, entry: Entry) {
         self.entries.push(TranscriptEntry { key, entry }).expect("conversation entries fit memory");
     }
-    fn flush(&mut self, current: Option<&c::CurrentCall>, running: bool) {
-        if let Some(line) = self.run.line(current, running, self.whole, self.words.view()) {
+    fn flush(&mut self, current: Option<&c::CurrentCall>, status: shared::RunStatus) {
+        if let Some(line) = self.run.line(current, status, self.whole, self.words.view()) {
             let live = key(CALLING, 0, 0);
             if self.whole {
                 for (index, call) in line.calls.into_iter().enumerate() {
@@ -97,7 +97,16 @@ impl Reading<'_> {
         self.calls.clear();
     }
     fn end_run(&mut self) {
-        self.flush(None, false);
+        self.flush(None, shared::RunStatus::Ended);
+    }
+    fn live_run(&mut self, chat: &Chat, active: bool) {
+        let current = if active { chat.current_call() } else { None };
+        let status = if active && chat.writing_call().is_some() {
+            shared::RunStatus::Writing
+        } else {
+            shared::RunStatus::running(active && (!self.run.is_empty() || current.is_some()))
+        };
+        self.flush(current, status);
     }
     /// Whether a delegate's start line stands for the call instead of the run.
     fn delegate_call(&mut self, root: &Domain, chat: &Chat, call: &c::Call, position: u64) -> bool {
@@ -696,9 +705,7 @@ pub(super) fn entries(
         return (reading.entries.into_boxed(), reading.recent_changes);
     }
     // Provisional words close the run before them, not a current call that follows them.
-    let current = if active { chat.current_call() } else { None };
-    let running = active && (!reading.run.is_empty() || current.is_some());
-    reading.flush(current, running);
+    reading.live_run(chat, active);
     if let Some(refused) = chat.run_refusal(root.client()) {
         reading.push(key(REFUSED, chat.task, 0), Entry::LiveRefusal(refused));
     }

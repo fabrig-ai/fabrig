@@ -13,12 +13,16 @@ pub enum Touched {
     Inventory,
     Setting { kind: Box<[u8]>, number: Option<u64> },
     SettingHistory,
+    Deliver { title: Option<Box<[u8]>>, offer: bool },
     Other { argument: Option<Box<[u8]>> },
 }
 #[must_use]
 pub fn touched(tool: &[u8], input: &[u8]) -> Touched {
     if tool == b"propose_settings" {
         return Touched::Other { argument: None };
+    }
+    if tool == b"deliver" {
+        return deliver(input);
     }
     let Some(doc) = parse(input) else { return Touched::Other { argument: first_member(input) } };
     if tool == b"read_docs" {
@@ -87,20 +91,94 @@ pub fn status_note_body(input: &[u8], project: u32, task: u64) -> Option<Box<[u8
     Some(string(&doc, 0, b"body")?.into())
 }
 
-fn first_member(input: &[u8]) -> Option<Box<[u8]>> {
+// Read only the direct members of fields. Keep a closed title even when the input ends inside the body.
+fn deliver(input: &[u8]) -> Touched {
+    let mut title = None;
+    let mut offer = false;
+    if let Some(mut feed) = input_feed(input)
+        && open_fields(&mut feed, input.len())
+    {
+        let mut depth = 1_u32;
+        let mut title_key = false;
+        for _step in 0..input.len() {
+            match feed.answer(Request::Next) {
+                Event::Token(Token::Key(key)) if depth == 1 => {
+                    if key.as_ref() == b"title" {
+                        title_key = true;
+                        continue;
+                    }
+                    if !skip_member(&mut feed) {
+                        break;
+                    }
+                    offer |= key.as_ref() == b"way";
+                }
+                Event::Token(Token::String(text)) if title_key => title = Some(bounded(first_line(&text))),
+                Event::Token(Token::ObjectStart | Token::ArrayStart) => depth = depth.saturating_add(1),
+                Event::Token(Token::ObjectEnd | Token::ArrayEnd) => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                Event::Token(_) => (),
+                Event::Long(_) | Event::Skipped(_) | Event::Done | Event::Failed(_) | Event::Closed => break,
+            }
+            title_key = false;
+        }
+    }
+    Touched::Deliver { title, offer }
+}
+
+fn open_fields(feed: &mut Feed<'_>, steps: usize) -> bool {
+    if !open_object(feed) {
+        return false;
+    }
+    for _step in 0..steps {
+        let key = match feed.answer(Request::Next) {
+            Event::Token(Token::Key(key)) => key,
+            Event::Token(_) | Event::Long(_) | Event::Skipped(_) | Event::Done | Event::Failed(_) | Event::Closed => {
+                return false;
+            }
+        };
+        if key.as_ref() == b"fields" {
+            return open_object(feed);
+        }
+        if !skip_member(feed) {
+            return false;
+        }
+    }
+    false
+}
+
+fn open_object(feed: &mut Feed<'_>) -> bool {
+    match feed.answer(Request::Next) {
+        Event::Token(Token::ObjectStart) => true,
+        Event::Token(_) | Event::Long(_) | Event::Skipped(_) | Event::Done | Event::Failed(_) | Event::Closed => false,
+    }
+}
+
+fn skip_member(feed: &mut Feed<'_>) -> bool {
+    match feed.answer(Request::Skip) {
+        Event::Skipped(_) => true,
+        Event::Token(_) | Event::Long(_) | Event::Done | Event::Failed(_) | Event::Closed => false,
+    }
+}
+
+fn input_feed(input: &[u8]) -> Option<Feed<'_>> {
     let length = u32::try_from(input.len()).ok()?;
     if length == u32::MAX {
         return None;
     }
-    let mut feed = Feed::new(
+    Some(Feed::new(
         input,
         &skein_json::tokenizer::Limits { depth: 16, string: length, number: length, chunk: 256, length },
-    );
-    match feed.answer(Request::Next) {
-        Event::Token(Token::ObjectStart) => (),
-        Event::Token(_) | Event::Long(_) | Event::Skipped(_) | Event::Done | Event::Failed(_) | Event::Closed => {
-            return None;
-        }
+    ))
+}
+
+fn first_member(input: &[u8]) -> Option<Box<[u8]>> {
+    let mut feed = input_feed(input)?;
+    if !open_object(&mut feed) {
+        return None;
     }
     let key = match feed.answer(Request::Next) {
         Event::Token(Token::Key(key)) => key,

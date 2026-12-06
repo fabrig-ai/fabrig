@@ -1906,6 +1906,16 @@ pub enum Word {
     WorkSearchingTheFiles,
     WorkSearchingTheFilesCount,
     WorkProposingChangeCount,
+    WorkDeliveredDraft,
+    WorkDeliveredDraftCount,
+    WorkDeliveringDraft,
+    WorkDeliveringDraftCount,
+    WorkMadeOffer,
+    WorkMadeOffers,
+    WorkMakingOffer,
+    WorkMakingOffers,
+    WorkDelivering,
+    WorkWritingIt,
     WorkRepeated,
     WorkNumber,
     ToolSeparator,
@@ -2774,7 +2784,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3382;
+const PHRASES: u32 = 3392;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2814,10 +2824,10 @@ const PHRASES: u32 = 3382;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6297;
+const SEGMENTS: u32 = 6315;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 78798;
-const ALL: [Word; 2580] = [
+const ENGLISH_BYTES: u32 = 78956;
+const ALL: [Word; 2590] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4639,6 +4649,16 @@ const ALL: [Word; 2580] = [
     Word::WorkSearchingTheFiles,
     Word::WorkSearchingTheFilesCount,
     Word::WorkProposingChangeCount,
+    Word::WorkDeliveredDraft,
+    Word::WorkDeliveredDraftCount,
+    Word::WorkDeliveringDraft,
+    Word::WorkDeliveringDraftCount,
+    Word::WorkMadeOffer,
+    Word::WorkMadeOffers,
+    Word::WorkMakingOffer,
+    Word::WorkMakingOffers,
+    Word::WorkDelivering,
+    Word::WorkWritingIt,
     Word::WorkRepeated,
     Word::WorkNumber,
     Word::ToolSeparator,
@@ -7319,6 +7339,16 @@ impl Word {
             Self::WorkSearchingTheFiles => 4536,
             Self::WorkSearchingTheFilesCount => 4537,
             Self::WorkProposingChangeCount => 4538,
+            Self::WorkDeliveredDraft => 12100,
+            Self::WorkDeliveredDraftCount => 12101,
+            Self::WorkDeliveringDraft => 12102,
+            Self::WorkDeliveringDraftCount => 12103,
+            Self::WorkMadeOffer => 12104,
+            Self::WorkMadeOffers => 12105,
+            Self::WorkMakingOffer => 12106,
+            Self::WorkMakingOffers => 12107,
+            Self::WorkDelivering => 12108,
+            Self::WorkWritingIt => 12109,
             Self::WorkNumber => 3781,
             Self::WorkRepeated => 3782,
             Self::ToolSeparator => 1041,
@@ -10479,6 +10509,16 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkSearchingTheFiles => (&[b"searching the files"], &[]),
         Word::WorkSearchingTheFilesCount => (&[b"searching the files ", b"\xc3\x97"], &[Number]),
         Word::WorkProposingChangeCount => (&[b"proposing a change ", b"\xc3\x97"], &[Number]),
+        Word::WorkDeliveredDraft => (&[b"delivered the draft"], &[]),
+        Word::WorkDeliveredDraftCount => (&[b"delivered the draft ", b"\xc3\x97"], &[Number]),
+        Word::WorkDeliveringDraft => (&[b"delivering the draft"], &[]),
+        Word::WorkDeliveringDraftCount => (&[b"delivering the draft ", b"\xc3\x97"], &[Number]),
+        Word::WorkMadeOffer => (&[b"made an offer"], &[]),
+        Word::WorkMadeOffers => (&[b"made ", b" offers"], &[Number]),
+        Word::WorkMakingOffer => (&[b"making an offer"], &[]),
+        Word::WorkMakingOffers => (&[b"making ", b" offers"], &[Number]),
+        Word::WorkDelivering => (&[b"delivering"], &[]),
+        Word::WorkWritingIt => (&[b"writing it"], &[]),
         Word::WorkReadFiles => (&[b"read ", b" files"], &[Number]),
         Word::WorkListedFolder => (&[b"listed ", b" folder"], &[Number]),
         Word::WorkListedFolders => (&[b"listed ", b" folders"], &[Number]),

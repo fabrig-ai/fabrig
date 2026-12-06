@@ -95,6 +95,7 @@ pub struct View {
     built: Option<(u64, u64)>,
     tick: Option<Wall>,
     work_seen: Option<working::FirstSeen>,
+    writing_seen: Option<chat::WritingSeen>,
     shown: u64,
     binds: Binds,
     escape: Option<Event>,
@@ -129,6 +130,7 @@ impl View {
             built: None,
             tick: None,
             work_seen: None,
+            writing_seen: None,
             shown: 0,
             binds: Binds { events: List::with_capacity(limits.bindings) },
             escape: None,
@@ -659,6 +661,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     let refused = refused(root, tui);
     let start_ended = if refused || sign_in_drawn(root, tui) {
         view.work_seen = None;
+        view.writing_seen = None;
         view.back = None;
         view.reply = Box::default();
         view.show_offers = None;
@@ -703,7 +706,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         view.render.finish(b, view.shown, out);
         false
     } else {
-        let body = if tui.place().is_some() {
+        let mut body = if tui.place().is_some() {
             Body::Place(foot::read_notes(root, tui, &view.words))
         } else if starting::shown(root, tui) {
             Body::Starting(starting::read(root, tui, &view.words, wall))
@@ -748,9 +751,10 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         let start_ended = if let Body::Launchpad(part) = &body { part.start == launchpad::Start::Ended } else { false };
         let mut foot = foot::read(root, tui, &view.words, wall);
         view.waiting_first = None;
-        match &body {
+        match &mut body {
             Body::Launchpad(part) => {
                 view.work_seen = None;
+                view.writing_seen = None;
                 // Words kept in the box cannot open a command list while the rows hold focus.
                 if let Some((_, true)) = part.picked
                     && !foot.row_close
@@ -759,6 +763,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                 }
             }
             Body::Chat(part) => {
+                part.time_writing(root.pages().chat(), &mut view.writing_seen);
                 foot.followed_changes(part, tui.follows_end());
                 foot.working = working::read(&mut view.work_seen, root, tui.thinking_shown(), &view.words, wall);
                 if part.carry_on(root, foot.working.active()) {
@@ -785,7 +790,10 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                     foot.waiting = waiting::read(root, foot.columns, wall, &view.words);
                 }
             }
-            Body::Place(_) | Body::Starting(_) | Body::Welcome(_) => view.work_seen = None,
+            Body::Place(_) | Body::Starting(_) | Body::Welcome(_) => {
+                view.work_seen = None;
+                view.writing_seen = None;
+            }
         }
         if !tui.calls_shown() && body.has_run() {
             foot.calls = foot::Calls::Folded;
