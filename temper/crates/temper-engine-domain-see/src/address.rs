@@ -2,6 +2,7 @@
 use alloc::boxed::Box;
 use jig_domain_core::settings::Setting;
 use skein_lib::{List, Writer};
+use temper_engine_domain_translate::SeeGroup;
 
 /// One address, as its line parses in the chat's project (domain/agent/ask-temper.md, 1).
 #[derive(PartialEq, Eq, Debug)]
@@ -29,6 +30,45 @@ pub enum Address {
     Changes,
     Inbox,
     Unknown,
+}
+
+impl Address {
+    /// Whether this address lists the continuation's group.
+    #[must_use]
+    pub fn lists(&self, group: SeeGroup) -> bool {
+        match self {
+            Self::Goals { ended: false } | Self::Tasks => group == SeeGroup::Live,
+            Self::Goals { ended: true } => group == SeeGroup::Ended,
+            Self::Ways
+            | Self::Inventory
+            | Self::Setting(_)
+            | Self::Landing
+            | Self::Gates { .. }
+            | Self::Revisions
+            | Self::Revision { .. }
+            | Self::Proposal { .. }
+            | Self::Page { .. }
+            | Self::Search { .. }
+            | Self::File { .. }
+            | Self::Me
+            | Self::Project
+            | Self::Task { .. }
+            | Self::Tree { .. }
+            | Self::Activity { .. }
+            | Self::Turn { .. }
+            | Self::Change { .. }
+            | Self::Changes
+            | Self::Inbox
+            | Self::Unknown => false,
+        }
+    }
+}
+
+/// Judge a token's group at decode, before the chat's project is known.
+#[must_use]
+pub fn see_lists_group(line: &[u8], group: SeeGroup) -> bool {
+    // Addresses that list groups do not take a project in their grammar.
+    address(line, 0).lists(group)
 }
 
 /// ASCII words; positive decimal numbers and bounded page and repository names.

@@ -6,14 +6,19 @@
 #![expect(clippy::disallowed_types, reason = "test fixtures join expected text in strings")]
 use super::decided;
 use crate::{ADDRESSES, SEE_PART, see_answer};
-use jig_domain_core::settings::Setting;
+use jig_domain_core::{
+    documents as d,
+    reads::{Cursor, Scope},
+    settings::Setting,
+};
+use skein_lib::List;
 use temper_engine_domain::ways::{GalleryKind, GalleryRow, PathRules, WayRow, WaysDocument};
-use temper_engine_domain::{SeeAnswer, Tool};
+use temper_engine_domain::{SeeAnswer, SeeGroup, SeePage, Tool};
 use temper_engine_domain_forge::CopyExitKind;
 
 fn rendered(line: &str, from: u32, answer: SeeAnswer, maximum: u32) -> (String, bool) {
     let (body, error) =
-        see_answer(line.as_bytes(), from, &answer, &[], maximum, crate::ForgeReadBounds::STOCK).into_parts();
+        see_answer(line.as_bytes(), from, None, &answer, &[], maximum, crate::ForgeReadBounds::STOCK).into_parts();
     assert!(body.len() <= usize::try_from(maximum).unwrap());
     (String::from_utf8(body.into_vec()).unwrap(), error)
 }
@@ -39,17 +44,20 @@ fn tokens_round_trip_and_malformed_tokens_stay_unknown() {
         ("settings project-areas", 12, "settings+project-areas@12"),
         ("settings project-triager", 12, "settings+project-triager@12"),
     ] {
-        assert_eq!(crate::see::token(line.as_bytes(), from).as_ref(), token.as_bytes());
+        assert_eq!(crate::see::token(line.as_bytes(), from, None).unwrap().as_ref(), token.as_bytes());
         let input = format!(r#"{{"address":"more {token}"}}"#);
-        assert_eq!(decided(b"see", input.as_bytes()).unwrap().tool, Tool::See { line: line.as_bytes().into(), from });
+        assert_eq!(
+            decided(b"see", input.as_bytes()).unwrap().tool,
+            Tool::See { line: line.as_bytes().into(), from, page: None }
+        );
     }
     assert_eq!(
         decided(b"see", br#"{"address":"more\tsettings+policy+1@6120"}"#).unwrap().tool,
-        Tool::See { line: b"settings policy 1".as_slice().into(), from: 6120 }
+        Tool::See { line: b"settings policy 1".as_slice().into(), from: 6120, page: None }
     );
     assert_eq!(
         decided(b"see", br#"{"address":" settings  policy 1 "}"#).unwrap().tool,
-        Tool::See { line: b"settings  policy 1".as_slice().into(), from: 0 }
+        Tool::See { line: b"settings  policy 1".as_slice().into(), from: 0, page: None }
     );
     for token in
         ["a", "a@", "a@4294967296", "a%20b@1", "a%@1", "a%2b@1", "+a@1", "a+@1", "a++b@1", "@1", "a@-1", "a@1@2"]
@@ -58,16 +66,155 @@ fn tokens_round_trip_and_malformed_tokens_stay_unknown() {
         let input = format!(r#"{{"address":"{line}"}}"#);
         assert_eq!(
             decided(b"see", input.as_bytes()).unwrap().tool,
-            Tool::See { line: line.as_bytes().into(), from: 0 },
+            Tool::See { line: line.as_bytes().into(), from: 0, page: None },
+            "{token}"
+        );
+    }
+}
+
+pub(super) fn task_cursor(group: SeeGroup, order: d::QueryOrder) -> Cursor {
+    let query = d::TaskQuery {
+        parts: List::uncapped(),
+        project: Some(7),
+        requester: None,
+        root: None,
+        parent: None,
+        label: None,
+        phase: (group == SeeGroup::Ended).then_some(d::PhaseClass::Ended),
+        executor: None,
+        tracked: (order != d::QueryOrder::Activity).then_some(true),
+        work_roots: false,
+        order,
+    };
+    let scope = Scope::Tasks { query };
+    if group == SeeGroup::Ended {
+        Cursor::Store { scope, after: None }
+    } else {
+        Cursor::Live { scope, after: d::Cursor::Number { number: 12 }, store_after: None }
+    }
+}
+
+pub(super) fn cursor_hex(cursor: &Cursor) -> String {
+    use core::fmt::Write as _;
+    let mut hex = String::new();
+    for byte in jig_protocol_engine_clients::translate::encode(cursor, 1_024).unwrap() {
+        write!(hex, "{byte:02x}").unwrap();
+    }
+    hex
+}
+
+#[test]
+fn page_tokens_round_trip_and_reject_bad_groups_and_hex() {
+    let cursor = task_cursor(SeeGroup::Ended, d::QueryOrder::Ended);
+    let hex = cursor_hex(&cursor);
+    let token = format!("goals+ended@0.e{hex}");
+    assert_eq!(
+        crate::see::token(b"goals ended", 0, Some((SeeGroup::Ended, &cursor))).unwrap().as_ref(),
+        token.as_bytes()
+    );
+    let input = format!(r#"{{"address":"more {token}"}}"#);
+    assert_eq!(
+        decided(b"see", input.as_bytes()).unwrap().tool,
+        Tool::See {
+            line: b"goals ended".as_slice().into(),
+            from: 0,
+            page: Some(SeePage { group: SeeGroup::Ended, cursor })
+        }
+    );
+    assert_ne!(hex, hex.to_ascii_uppercase());
+    for token in [
+        format!("goals+ended@0.e{hex}0"),
+        format!("goals+ended@0.e{}", hex.to_ascii_uppercase()),
+        format!("goals+ended@0.x{hex}"),
+        format!("goals+ended@0.l{hex}"),
+        format!("settings@0.e{hex}"),
+        "goals+ended@0.e0000".to_owned(),
+    ] {
+        let line = format!("more {token}");
+        let input = format!(r#"{{"address":"{line}"}}"#);
+        assert_eq!(
+            decided(b"see", input.as_bytes()).unwrap().tool,
+            Tool::See { line: line.as_bytes().into(), from: 0, page: None },
             "{token}"
         );
     }
 }
 
 #[test]
+fn a_cursor_too_long_for_see_has_no_next_token() {
+    use jig_domain_core::reads::{Answer, EndedGroup, TaskPage};
+    let cursor = Cursor::Store {
+        scope: Scope::ScopedNotes {
+            scope: jig_domain_core::notes::Scope::Goal { project: 7, goal: 12 },
+            description: Some(Box::new([b'x'; 300])),
+        },
+        after: None,
+    };
+    assert!(format!("more goals+ended@0.e{}", cursor_hex(&cursor)).len() > 512);
+    let answer = person(temper_engine_domain::SeeRead::Goals {
+        ended: true,
+        goals: Answer::Tasks(Box::new(TaskPage {
+            ended_mark: 0,
+            live: List::uncapped(),
+            live_next: None,
+            ended: EndedGroup::Rows { rows: List::uncapped(), next: Some(cursor), cut: false },
+        })),
+        reports: Answer::None(jig_domain_core::reads::Why::Busy),
+    });
+    let (body, error) = rendered("goals ended", 0, answer, 20_000);
+    assert!(!error);
+    assert!(body.lines().next().unwrap().contains("the rest cannot be read on from here"), "{body}");
+    assert!(!body.contains("more:"), "{body}");
+}
+
+#[test]
+fn a_text_cut_reads_the_same_page_before_going_to_the_next_page() {
+    let current = SeePage { group: SeeGroup::Ended, cursor: task_cursor(SeeGroup::Ended, d::QueryOrder::Ended) };
+    let text = "an ended goal\n".repeat(500);
+    let next_page = b"a different page";
+    let (body, error) = crate::see::page(
+        b"goals ended",
+        0,
+        Some(&current),
+        text.as_bytes(),
+        Some(next_page),
+        "task N · goals".as_bytes(),
+        20_000,
+    )
+    .into_parts();
+    assert!(!error);
+    let (part, footer) = core::str::from_utf8(&body).unwrap().split_once("more: ").unwrap();
+    assert!(!part.is_empty() && part.len() < text.len());
+    let from = u32::try_from(part.len()).unwrap();
+    let (token, following) = footer.split_once('\n').unwrap();
+    let input = format!(r#"{{"address":"more {token}"}}"#);
+    assert_eq!(following, "see: task N · goals\n");
+    assert_eq!(
+        decided(b"see", input.as_bytes()).unwrap().tool,
+        Tool::See { line: b"goals ended".as_slice().into(), from, page: Some(current.clone()) }
+    );
+    let (body, error) = crate::see::page(
+        b"goals ended",
+        from,
+        Some(&current),
+        text.as_bytes(),
+        Some(next_page),
+        "task N · goals".as_bytes(),
+        20_000,
+    )
+    .into_parts();
+    assert!(!error);
+    assert_eq!(
+        core::str::from_utf8(&body).unwrap(),
+        format!("{}more: a different page\nsee: task N · goals\n", &text[part.len()..])
+    );
+}
+
+#[test]
 fn parts_keep_lines_characters_offsets_and_the_reply_bound() {
     let long = "short line\n".repeat(700);
-    let (body, error) = crate::see::page(b"help settings", 0, long.as_bytes(), b"help", 20_000).into_parts();
+    let (body, error) =
+        crate::see::page(b"help settings", 0, None, long.as_bytes(), None, b"help", 20_000).into_parts();
     assert!(!error);
     let text = core::str::from_utf8(&body).unwrap();
     let (part, tail) = text.split_once("more: ").unwrap();
@@ -75,34 +222,44 @@ fn parts_keep_lines_characters_offsets_and_the_reply_bound() {
     assert!(part.ends_with('\n'));
     assert_eq!(part, &long[..part.len()]);
     assert!(tail.starts_with(&format!("help+settings@{}\n", part.len())));
-    let (body, error) =
-        crate::see::page(b"help settings", u32::try_from(part.len()).unwrap(), long.as_bytes(), b"help", 20_000)
-            .into_parts();
+    let (body, error) = crate::see::page(
+        b"help settings",
+        u32::try_from(part.len()).unwrap(),
+        None,
+        long.as_bytes(),
+        None,
+        b"help",
+        20_000,
+    )
+    .into_parts();
     assert!(!error);
     assert!(core::str::from_utf8(&body).unwrap().starts_with(&long[part.len()..]));
     let long = format!("{}é{}", "x".repeat(6143), "z".repeat(100));
-    let (body, error) = crate::see::page(b"file a/b x", 0, long.as_bytes(), b"help", 20_000).into_parts();
+    let (body, error) = crate::see::page(b"file a/b x", 0, None, long.as_bytes(), None, b"help", 20_000).into_parts();
     assert!(!error);
     assert!(core::str::from_utf8(&body).unwrap().contains("more: file+a/b+x@6143\n"));
-    let (body, error) = crate::see::page(b"file a/b x", 6144, long.as_bytes(), b"help", 20_000).into_parts();
+    let (body, error) =
+        crate::see::page(b"file a/b x", 6144, None, long.as_bytes(), None, b"help", 20_000).into_parts();
     assert!(!error);
     assert!(body.starts_with(b"zz"));
     let (body, error) =
-        crate::see::page(b"help", 0, b"one\ntwo\nthree\nfour\nfive\nsix\nseven\n", b"help NAME", 40).into_parts();
+        crate::see::page(b"help", 0, None, b"one\ntwo\nthree\nfour\nfive\nsix\nseven\n", None, b"help NAME", 40)
+            .into_parts();
     assert!(!error);
     assert!(body.len() <= 40);
     assert!(core::str::from_utf8(&body).unwrap().contains("more: help@"));
     assert!(body.ends_with(b"see: help NAME\n"));
-    let (body, error) = crate::see::page(b"help", 0, long.as_bytes(), b"help NAME", 1).into_parts();
+    let (body, error) = crate::see::page(b"help", 0, None, long.as_bytes(), None, b"help NAME", 1).into_parts();
     assert!(error);
     assert!(body.len() <= 1);
     let short_lines = "x\n".repeat(100);
-    let (body, error) = crate::see::page(b"help", 0, short_lines.as_bytes(), b"help NAME", 214).into_parts();
+    let (body, error) =
+        crate::see::page(b"help", 0, None, short_lines.as_bytes(), None, b"help NAME", 214).into_parts();
     assert!(!error, "{}", String::from_utf8_lossy(&body));
     assert!(body.len() <= 214);
     assert!(core::str::from_utf8(&body).unwrap().contains("more: help@"));
     for from in [3, 4] {
-        let (body, error) = crate::see::page(b"help", from, b"abc", b"help NAME", 1000).into_parts();
+        let (body, error) = crate::see::page(b"help", from, None, b"abc", None, b"help NAME", 1000).into_parts();
         assert!(error);
         assert_eq!(
             body.as_ref(),
@@ -155,6 +312,10 @@ fn an_unknown_deployment_landing_rule_names_the_project_read_only_when_held() {
     reason = "one contract table covers the text and following addresses of each answer kind"
 )]
 fn errors_and_pages_use_the_address_form() {
+    assert_eq!(
+        rendered("goals ended", 0, SeeAnswer::NotRead(temper_engine_domain::SeeNotRead::PageGone), 20_000),
+        ("see goals ended: not read: that page is gone; see goals ended reads the list from its start.".into(), true)
+    );
     for (line, answer, expected, error) in [
         (
             "task 41 activity",
@@ -231,15 +392,15 @@ fn errors_and_pages_use_the_address_form() {
         (
             jig_domain_core::SettingsAnswer::Inventory(jig_domain_core::documents::Settings {
                 newest: 1,
-                settings: skein_lib::List::with_capacity(0),
-                held: skein_lib::List::with_capacity(0),
-                pending: skein_lib::List::with_capacity(0),
+                settings: List::with_capacity(0),
+                held: List::with_capacity(0),
+                pending: List::with_capacity(0),
             }),
             "settings charter N · settings template N · settings policy N · settings model N · settings worker N · settings provider N · settings forge-charter N · settings rules · settings landing-rule N · settings landing-rule N project · settings landing · settings gates OWNER/NAME · settings project-questions · settings limits · settings temper-limits · revisions · help settings",
         ),
         (
             jig_domain_core::SettingsAnswer::Revisions(jig_domain_core::reads::RevisionsPage {
-                rows: skein_lib::List::with_capacity(0),
+                rows: List::with_capacity(0),
                 next: None,
                 forgotten: false,
             }),

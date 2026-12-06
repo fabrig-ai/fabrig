@@ -12,6 +12,8 @@ use skein_lib::{Reader, Writer};
 /// The cursor family version checked at the client boundary.
 pub const CURSOR_VERSION: u16 = 2;
 
+/// Encode a read continuation within the given byte bound.
+#[must_use]
 pub fn encode(value: &reads::Cursor, limit: u32) -> Option<Box<[u8]>> {
     let cursor = map::cursor_to_record(value).ok()?;
     let owner = c::Owner { cursor };
@@ -38,6 +40,8 @@ fn write(form: c::Form, limit: u32) -> Option<Box<[u8]>> {
     held.write(&C, &mut writer).ok()?;
     Some(writer.finish())
 }
+/// Decode a read continuation, not a document window.
+#[must_use]
 pub fn decode(bytes: &[u8]) -> Option<reads::Cursor> {
     match read_form(bytes)? {
         c::Form::Owner(owner) => map::cursor_to_domain(owner.cursor).ok(),

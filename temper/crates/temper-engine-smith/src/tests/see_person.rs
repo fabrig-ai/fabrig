@@ -1,4 +1,5 @@
 //! Hand-made person documents read as lines (domain/agent/ask-temper.md, 1).
+use super::see::{cursor_hex, task_cursor};
 use jig_domain_core::{
     documents as d,
     reads::{Answer, EndedGroup, TaskPage},
@@ -7,7 +8,7 @@ use jig_domain_core_vocabulary::documents::task_tree::{TaskLlm, TaskLlmGroup, Ta
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Wall};
 use smith_transcript::Record;
-use temper_engine_domain::{SeeAnswer, SeeName, SeeNames, SeePerson, SeeRead, SeeWords};
+use temper_engine_domain::{SeeAnswer, SeeGroup, SeeName, SeeNames, SeePage, SeePerson, SeeRead, SeeWords};
 
 fn text(words: &[u8]) -> d::Text {
     d::Text { bytes: words.into(), cut: false }
@@ -100,7 +101,13 @@ fn tasks_page(rows: &[d::TaskLine]) -> Answer {
 fn list_row(value: d::TaskLine, ended: bool, more: bool) -> Answer {
     let mut rows = List::uncapped();
     rows.push(value).unwrap();
-    let next = more.then_some(continuation());
+    let next = if !more {
+        None
+    } else if ended {
+        Some(task_cursor(SeeGroup::Ended, d::QueryOrder::Ended))
+    } else {
+        Some(task_cursor(SeeGroup::Live, d::QueryOrder::Activity))
+    };
     Answer::Tasks(Box::new(if ended {
         TaskPage {
             ended_mark: 0,
@@ -956,7 +963,7 @@ fn person_answers_read_as_named_bounded_lines() {
         (
             "task 41 activity",
             SeeRead::Activity { number: 41, activity: page(List::uncapped(), false) },
-            "activity of task 41: 0 events, oldest first",
+            "activity of task 41: none, oldest first",
             &[],
             "task N turn A.T · task N · task N tree",
         ),
@@ -1051,7 +1058,7 @@ fn person_answers_read_as_named_bounded_lines() {
                 "requested by: Ada",
                 "executor: an agent, charter 2, the producer's, on gpt-6",
                 "spent: $2.24 of $12.50",
-                "delegates: 0 live",
+                "delegates: none live",
                 "asked: Add CSV export…",
                 "report: The export lands this week.",
                 "The first paragraph.",
@@ -1090,7 +1097,7 @@ fn person_answers_read_as_named_bounded_lines() {
         (
             "tasks",
             SeeRead::Tasks { tasks: tasks_page(&[]) },
-            "live tasks of project 7, Shop: 0, the latest active first",
+            "live tasks of project 7, Shop: none, the latest active first",
             &[],
             TASKS_NEXT,
         ),
@@ -1123,7 +1130,7 @@ fn person_answers_read_as_named_bounded_lines() {
                 repositories: Box::new([]),
             },
             "project 7, Shop",
-            &["repositories: 0", "held tasks: not read"],
+            &["repositories: none", "held tasks: not read"],
             PROJECT_NEXT,
         ),
         (
@@ -1187,15 +1194,22 @@ fn person_answers_read_as_named_bounded_lines() {
                 goals: tasks_page(&[]),
                 reports: Answer::None(jig_domain_core::reads::Why::Busy),
             },
-            "goals of project 7, Shop: 0, by priority",
+            "goals of project 7, Shop: none, by priority",
             &["report: not read"],
             GOALS_NEXT,
         ),
     ] {
         let answer = SeeAnswer::Person(Box::new(SeePerson { read, names: names() }));
-        let (bytes, error) =
-            crate::see_answer(address.as_bytes(), 0, &answer, &catalogue(), 20_000, crate::ForgeReadBounds::STOCK)
-                .into_parts();
+        let (bytes, error) = crate::see_answer(
+            address.as_bytes(),
+            0,
+            None,
+            &answer,
+            &catalogue(),
+            20_000,
+            crate::ForgeReadBounds::STOCK,
+        )
+        .into_parts();
         let rendered = core::str::from_utf8(&bytes).unwrap();
         assert!(!error, "{address}: {rendered}");
         assert_eq!(rendered.lines().next(), Some(first), "{address}");
@@ -1217,7 +1231,110 @@ fn person_answers_read_as_named_bounded_lines() {
         ] {
             assert!(!rendered.contains(hidden), "{address}: {rendered}");
         }
+        if first.contains(" or more") && (address == "goals ended" || address == "tasks") {
+            let (words, group, order, letter) = if address == "goals ended" {
+                ("goals+ended", SeeGroup::Ended, d::QueryOrder::Ended, 'e')
+            } else {
+                ("tasks", SeeGroup::Live, d::QueryOrder::Activity, 'l')
+            };
+            let hex = cursor_hex(&task_cursor(group, order));
+            assert!(rendered.ends_with(&format!("\nmore: {words}@0.{letter}{hex}\nsee: {following}\n")));
+        }
         assert!(rendered.ends_with(&format!("see: {following}\n")), "{address}: {rendered}");
+    }
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the test builds and checks the exact framed UTF-8 answer"
+)]
+fn ended_goal_pages_name_their_rows_and_read_on_or_end() {
+    let cursor = task_cursor(SeeGroup::Ended, d::QueryOrder::Ended);
+    let token = format!("goals+ended@0.e{}", cursor_hex(&cursor));
+    let current = SeePage { group: SeeGroup::Ended, cursor: cursor.clone() };
+    let mut second = goal_row(true);
+    second.chip.number = 13;
+    let row_text = "goal 12, Add CSV export · priority 1 · done · report: The export lands this week.\ngoal 13, Add CSV export · priority 1 · done · no report yet\n";
+    for (rows, next, page, count, suffix) in [
+        (true, Some(cursor.clone()), None, "2 or more", format!("more: {token}\n")),
+        (
+            false,
+            Some(cursor),
+            None,
+            "none on this page",
+            format!("none on this page; read on with more: {token}\nmore: {token}\n"),
+        ),
+        (true, None, Some(&current), "2", "the list ends here.\n".into()),
+        (false, None, Some(&current), "none on this page", "the list ends here.\n".into()),
+        (false, None, None, "none", String::new()),
+    ] {
+        let rendered_rows = if rows { row_text } else { "" };
+        let rows = if rows { List::from_boxed(Box::new([goal_row(true), second.clone()])) } else { List::uncapped() };
+        let answer = SeeAnswer::Person(Box::new(SeePerson {
+            names: names(),
+            read: SeeRead::Goals {
+                ended: true,
+                goals: Answer::Tasks(Box::new(TaskPage {
+                    ended_mark: 0,
+                    live: List::uncapped(),
+                    live_next: None,
+                    ended: EndedGroup::Rows { rows, next, cut: false },
+                })),
+                reports: reports(),
+            },
+        }));
+        let (body, error) =
+            crate::see_answer(b"goals ended", 0, page, &answer, &catalogue(), 20_000, crate::ForgeReadBounds::STOCK)
+                .into_parts();
+        assert!(!error);
+        assert_eq!(
+            core::str::from_utf8(&body).unwrap(),
+            format!(
+                "ended goals of project 7, Shop: {count}, the latest ended first\n{rendered_rows}{suffix}see: task N · goals\n"
+            )
+        );
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test checks framed UTF-8 answer lines")]
+fn goals_give_a_live_page_token_in_both_charters() {
+    for (status, heading, row) in [
+        (
+            false,
+            "goals of project 7, Shop: 1 or more, by priority",
+            "goal 12, Add CSV export · priority 1 · working, waiting on Ada · report: The export lands this week.",
+        ),
+        (
+            true,
+            "goals of project 7, Shop: 1 or more live goals and milestones",
+            "goal 12, Add CSV export: 1 of 3 parts done; working, waiting on Ada",
+        ),
+    ] {
+        let cursor = task_cursor(SeeGroup::Live, d::QueryOrder::Priority);
+        let token = format!("goals@0.l{}", cursor_hex(&cursor));
+        let goals = Answer::Tasks(Box::new(TaskPage {
+            ended_mark: 0,
+            live: List::from_boxed(Box::new([goal_row(false)])),
+            live_next: Some(cursor),
+            ended: EndedGroup::None,
+        }));
+        let read = if status {
+            SeeRead::StatusGoals { goals }
+        } else {
+            SeeRead::Goals { ended: false, goals, reports: reports() }
+        };
+        let answer = SeeAnswer::Person(Box::new(SeePerson { names: names(), read }));
+        let (body, error) =
+            crate::see_answer(b"goals", 0, None, &answer, &catalogue(), 20_000, crate::ForgeReadBounds::STOCK)
+                .into_parts();
+        assert!(!error);
+        assert_eq!(
+            core::str::from_utf8(&body).unwrap(),
+            format!("{heading}\n{row}\nmore: {token}\nsee: task N · task N tree · goals ended\n")
+        );
     }
 }
 
@@ -1259,9 +1376,16 @@ fn see_renders_the_same_words_and_opaque_size_after_summary_enrichment() {
             read: SeeRead::Turn { number: 41, attempt: 3, turn: 2, read: turn_answer(record, withheld) },
             names: names(),
         }));
-        let (bytes, error) =
-            crate::see_answer(b"task 41 turn 3.2", 0, &answer, &catalogue(), 20_000, crate::ForgeReadBounds::STOCK)
-                .into_parts();
+        let (bytes, error) = crate::see_answer(
+            b"task 41 turn 3.2",
+            0,
+            None,
+            &answer,
+            &catalogue(),
+            20_000,
+            crate::ForgeReadBounds::STOCK,
+        )
+        .into_parts();
         assert!(!error);
         assert!(skein_lib::bytes::find(&bytes, b"I will read the charter.").is_some());
         assert!(skein_lib::bytes::find(&bytes, b"opaque 3:").is_some());
@@ -1285,7 +1409,7 @@ fn a_persons_task_names_its_own_question_after_its_phase() {
     let answer =
         SeeAnswer::Person(Box::new(SeePerson { read: SeeRead::Tasks { tasks: tasks_page(&[task]) }, names: names() }));
     let (bytes, error) =
-        crate::see_answer(b"tasks", 0, &answer, &catalogue(), 20_000, crate::ForgeReadBounds::STOCK).into_parts();
+        crate::see_answer(b"tasks", 0, None, &answer, &catalogue(), 20_000, crate::ForgeReadBounds::STOCK).into_parts();
     assert!(!error);
     let expected = b"working, waiting for an answer to its question 7";
     let mut found = false;
@@ -1305,7 +1429,8 @@ fn a_close_refused_hold_names_the_refused_close() {
         names: names(),
     }));
     let (bytes, error) =
-        crate::see_answer(b"change 41", 0, &answer, &catalogue(), 20_000, crate::ForgeReadBounds::STOCK).into_parts();
+        crate::see_answer(b"change 41", 0, None, &answer, &catalogue(), 20_000, crate::ForgeReadBounds::STOCK)
+            .into_parts();
     assert!(!error);
     assert!(skein_lib::bytes::find(&bytes, b"hold: its close check refused the goal's branch").is_some());
 }

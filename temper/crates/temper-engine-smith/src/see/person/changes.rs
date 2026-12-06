@@ -1,5 +1,5 @@
 //! Forge facts in temper's words (temper/docs/design/domain/agent/ask-temper.md, 1).
-use super::{join, project_name, words};
+use super::{count, join, project_name, words};
 use alloc::boxed::Box;
 use skein_lib::List;
 use temper_engine_domain::SeeNames;
@@ -206,9 +206,10 @@ pub(super) fn queues(
         lines.push(join(&[b"changes of ", &project_name(names), b": not read\n"])).expect("unread changes");
         return;
     };
-    let mut queued = u64::from(changes.more);
+    let mut queued = changes.more;
     for queue in &changes.queues {
-        queued = queued.checked_add(skein_lib::len_u64(queue.changes.len())).expect("bounded queues");
+        queued =
+            queued.checked_add(u32::try_from(queue.changes.len()).expect("bounded queue")).expect("bounded queues");
     }
     let landings = match landings {
         Some(Document::Landings(value)) => Some(value),
@@ -230,7 +231,7 @@ pub(super) fn queues(
         | None => None,
     };
     let landing_count = match landings {
-        Some(value) => words::number(skein_lib::len_u64(value.landings.len())),
+        Some(value) => count(u32::try_from(value.landings.len()).expect("bounded landings"), false),
         None => b"not read".as_slice().into(),
     };
     lines
@@ -238,7 +239,7 @@ pub(super) fn queues(
             b"changes of ",
             &project_name(names),
             b": ",
-            &words::number(queued),
+            &count(queued, false),
             b" queued, ",
             &landing_count,
             b" landing by turn\n",
@@ -252,7 +253,7 @@ pub(super) fn queues(
                 b" ",
                 &words::short(&queue.branch, false),
                 b": ",
-                &words::number(skein_lib::len_u64(queue.changes.len())),
+                &count(u32::try_from(queue.changes.len()).expect("bounded queue"), false),
                 b"\n",
             ]))
             .expect("queue heading");
@@ -281,7 +282,11 @@ pub(super) fn queues(
         }
     }
     lines
-        .push(join(&[b"landed lately: ", &words::number(skein_lib::len_u64(changes.landed.len())), b"\n"]))
+        .push(join(&[
+            b"landed lately: ",
+            &count(u32::try_from(changes.landed.len()).expect("bounded landings"), false),
+            b"\n",
+        ]))
         .expect("landed heading");
     for row in &changes.landed {
         // A retained landed row carries no branch; ChangesView::landing names

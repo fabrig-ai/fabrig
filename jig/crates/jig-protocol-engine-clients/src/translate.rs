@@ -33,7 +33,7 @@ mod timeline;
 mod waits;
 pub(crate) mod watches;
 pub use crate::generated::client::table_full_to_record;
-pub use cursor::encode_window;
+pub use cursor::{decode, encode, encode_window};
 pub use objects::document;
 /// Translate a task line without application parts (domain/engine/views.md, 2).
 pub use queries::line as task_line;

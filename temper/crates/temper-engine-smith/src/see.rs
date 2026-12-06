@@ -6,10 +6,12 @@ mod person;
 
 use crate::{Problem, json::Value};
 use alloc::boxed::Box;
+use jig_domain_core::reads::Cursor;
+use jig_protocol_engine_clients::translate as cursor;
 use skein_lib::{Decimal, List, Writer, bytes};
 use smith_domain_run::HostAnswer;
-use temper_engine_domain::Tool;
 use temper_engine_domain::{self as engine, SeeAnswer};
+use temper_engine_domain::{SeeGroup, SeePage, Tool};
 use temper_engine_domain_forge::CopyExitKind;
 
 pub(crate) fn decode(value: &Value) -> Result<Result<Tool, HostAnswer>, Problem> {
@@ -21,19 +23,21 @@ pub(crate) fn decode(value: &Value) -> Result<Result<Tool, HostAnswer>, Problem>
     }
     let address = value.required(b"address")?.text(b"address")?;
     let line = address.trim_ascii();
-    if line.is_empty() || line.len() > 512 {
+    if line.is_empty() || line.len() > ADDRESS_BYTES {
         return Ok(Err(HostAnswer::new(b"see: address takes 1 to 512 bytes, trimmed.".as_slice().into(), true)
             .ok_or(Problem::TooLarge)?));
     }
     if let Some(encoded) = line.strip_prefix(b"more")
         && let Some(first) = encoded.first()
         && first.is_ascii_whitespace()
-        && let Some((line, from)) = untoken(encoded.trim_ascii())
+        && let Some((line, from, page)) = untoken(encoded.trim_ascii())
     {
-        return Ok(Ok(Tool::See { line, from }));
+        return Ok(Ok(Tool::See { line, from, page }));
     }
-    Ok(Ok(Tool::See { line: line.into(), from: 0 }))
+    Ok(Ok(Tool::See { line: line.into(), from: 0, page: None }))
 }
+
+const ADDRESS_BYTES: usize = 512;
 
 /// The most an answer's body holds (domain/agent/ask-temper.md, 1).
 pub const SEE_PART: u32 = 6_144;
@@ -44,17 +48,30 @@ pub use addresses::ADDRESSES;
 pub fn see_answer(
     line: &[u8],
     from: u32,
+    current: Option<&SeePage>,
     answer: &SeeAnswer,
     catalogue: &[jig_domain_core::settings::CatalogueModel],
     max_bytes: u32,
     forge: crate::ForgeReadBounds,
 ) -> HostAnswer {
+    let mut more = None;
     let text = match answer {
         SeeAnswer::Ways(document) => Ok(ways_text(document)),
-        SeeAnswer::Person(value) => Ok(person::text(value, catalogue)),
+        SeeAnswer::Person(value) => {
+            let (body, next_page) = person::text(value, catalogue, line, current.is_some());
+            more = next_page;
+            Ok(body)
+        }
         SeeAnswer::NotRead(why) => {
             let message = match why {
                 engine::SeeNotRead::Unknown => b"not read: nothing you may read in this project is there.".as_slice(),
+                engine::SeeNotRead::PageGone => {
+                    return refused(
+                        line,
+                        &join(&[b"not read: that page is gone; see ", line, b" reads the list from its start."]),
+                        max_bytes,
+                    );
+                }
                 engine::SeeNotRead::Busy => b"not read: temper is busy; read it again.",
                 engine::SeeNotRead::NoPerson => b"not read: this chat has no person to read as.",
             };
@@ -122,7 +139,7 @@ pub fn see_answer(
         SeeAnswer::Proposal(proposal) => proposal_text(proposal, catalogue),
     };
     match text {
-        Ok(text) => page(line, from, &text, following(line, answer), max_bytes),
+        Ok(text) => page(line, from, current, &text, more.as_deref(), following(line, answer), max_bytes),
         Err(message) => refused(line, message, max_bytes),
     }
 }
@@ -619,7 +636,15 @@ fn error(message: &[u8], max_bytes: u32) -> HostAnswer {
     HostAnswer::new(bytes::utf8_prefix(message, maximum).into(), true).expect("host feedback bound")
 }
 
-pub(crate) fn page(line: &[u8], from: u32, text: &[u8], next: &[u8], max_bytes: u32) -> HostAnswer {
+pub(crate) fn page(
+    line: &[u8],
+    from: u32,
+    current: Option<&SeePage>,
+    text: &[u8],
+    next_page: Option<&[u8]>,
+    next: &[u8],
+    max_bytes: u32,
+) -> HostAnswer {
     let maximum = skein_lib::usize_of(max_bytes).min(HostAnswer::CAPACITY);
     let mut start = skein_lib::usize_of(from).min(text.len());
     for _ in 0..3_u8 {
@@ -657,7 +682,20 @@ pub(crate) fn page(line: &[u8], from: u32, text: &[u8], next: &[u8], max_bytes: 
             break;
         }
         let more = if end < text.len() {
-            join(&[b"more: ", &token(line, u32::try_from(end).expect("text offset")), b"\n"])
+            let offset = u32::try_from(end).expect("text offset");
+            let continuation = if let Some(page) = current {
+                token(line, offset, Some((page.group, &page.cursor)))
+            } else {
+                token(line, offset, None)
+            };
+            let Some(token) = continuation else {
+                // A shorter cut may still fit (for example just before the offset gains a digit).
+                room = end.checked_sub(start).expect("forward cut").saturating_sub(1);
+                continue;
+            };
+            join(&[b"more: ", &token, b"\n"])
+        } else if let Some(token) = next_page {
+            join(&[b"more: ", token, b"\n"])
         } else {
             Box::new([])
         };
@@ -694,10 +732,19 @@ fn cut(text: &[u8], start: usize, room: usize) -> usize {
     if line_end == start { end } else { line_end }
 }
 
-pub(crate) fn token(line: &[u8], from: u32) -> Box<[u8]> {
+/// The next list page is read from the start of its text, if its address fits.
+fn list_token(line: &[u8], group: SeeGroup, cursor: &Cursor) -> Option<Box<[u8]>> {
+    token(line, 0, Some((group, cursor)))
+}
+
+pub(crate) fn token(line: &[u8], from: u32, held: Option<(SeeGroup, &Cursor)>) -> Option<Box<[u8]>> {
     let mut text = List::with_capacity(
         u32::try_from(
-            line.len().checked_mul(3).expect("address token bound").checked_add(11).expect("address token bound"),
+            line.len()
+                .checked_mul(3)
+                .expect("address token bound")
+                .checked_add(ADDRESS_BYTES)
+                .expect("address token bound"),
         )
         .expect("address token bound"),
     );
@@ -725,23 +772,39 @@ pub(crate) fn token(line: &[u8], from: u32) -> Box<[u8]> {
     for byte in Decimal::of(u64::from(from)).as_bytes() {
         text.push(*byte).expect("token bound");
     }
-    text.into_boxed()
+    if let Some((group, held)) = held {
+        let room = ADDRESS_BYTES.checked_sub(b"more ".len())?.checked_sub(skein_lib::usize_of(text.len()))?;
+        let room = u32::try_from(room.checked_sub(2)?.checked_div(2)?).ok()?;
+        let raw = cursor::encode(held, room)?;
+        let letter = match group {
+            SeeGroup::Live => b'l',
+            SeeGroup::Ended => b'e',
+            SeeGroup::Needs => b'n',
+            SeeGroup::Activity => b'a',
+        };
+        text.push(b'.').ok()?;
+        text.push(letter).ok()?;
+        for byte in &raw {
+            text.push(bytes::hex_digit(*byte >> 4_u8)).ok()?;
+            text.push(bytes::hex_digit(*byte)).ok()?;
+        }
+    }
+    Some(text.into_boxed())
 }
 
-fn untoken(value: &[u8]) -> Option<(Box<[u8]>, u32)> {
+fn untoken(value: &[u8]) -> Option<(Box<[u8]>, u32, Option<SeePage>)> {
     let at = bytes::find(value, b"@")?;
     let encoded = value.get(..at)?;
-    let digits = value.get(at.checked_add(1)?..)?;
-    if encoded.is_empty() || digits.is_empty() {
+    let tail = value.get(at.checked_add(1)?..)?;
+    let (digits, suffix) = if let Some(dot) = bytes::find(tail, b".") {
+        (tail.get(..dot)?, Some(tail.get(dot.checked_add(1)?..)?))
+    } else {
+        (tail, None)
+    };
+    if encoded.is_empty() {
         return None;
     }
-    let mut from = 0_u32;
-    for byte in digits {
-        if !byte.is_ascii_digit() {
-            return None;
-        }
-        from = from.checked_mul(10)?.checked_add(u32::from(byte.checked_sub(b'0')?))?;
-    }
+    let from = u32::try_from(bytes::decimal(digits)?).ok()?;
     let mut words = List::with_capacity(u32::try_from(encoded.len()).ok()?);
     let mut skip = 0_usize;
     let mut empty = true;
@@ -777,5 +840,35 @@ fn untoken(value: &[u8]) -> Option<(Box<[u8]>, u32)> {
             empty = false;
         }
     }
-    if empty { None } else { Some((words.into_boxed(), from)) }
+    if empty {
+        return None;
+    }
+    let line = words.into_boxed();
+    let page = if let Some(suffix) = suffix { Some(untoken_page(&line, suffix)?) } else { None };
+    Some((line, from, page))
+}
+
+fn untoken_page(line: &[u8], suffix: &[u8]) -> Option<SeePage> {
+    let (letter, hex) = suffix.split_first()?;
+    let group = match *letter {
+        b'l' => SeeGroup::Live,
+        b'e' => SeeGroup::Ended,
+        b'n' => SeeGroup::Needs,
+        b'a' => SeeGroup::Activity,
+        _ => return None,
+    };
+    if !engine::see_lists_group(line, group) {
+        return None;
+    }
+    let mut decoded = Writer::new(hex.len().checked_div(2)?);
+    for pair in hex.chunks(2) {
+        let [high, low] = pair else { return None };
+        if high.is_ascii_uppercase() || low.is_ascii_uppercase() {
+            return None;
+        }
+        let byte = (bytes::hex_value(*high)? << 4_u8) | bytes::hex_value(*low)?;
+        decoded.put(core::slice::from_ref(&byte)).ok()?;
+    }
+    let cursor = cursor::decode(&decoded.finish())?;
+    Some(SeePage { group, cursor })
 }

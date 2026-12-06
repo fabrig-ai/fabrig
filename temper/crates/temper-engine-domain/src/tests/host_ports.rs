@@ -56,7 +56,7 @@ pub(crate) fn next(root: &mut Domain, env: &Env<Limits>) -> Request {
 }
 
 fn see() -> Tool {
-    Tool::See { line: b"settings".as_slice().into(), from: 0 }
+    Tool::See { line: b"settings".as_slice().into(), from: 0, page: None }
 }
 
 #[test]

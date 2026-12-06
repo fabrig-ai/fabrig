@@ -12,6 +12,6 @@ pub mod inventory;
 pub mod person;
 mod view_address;
 
-pub use address::{Address, address};
+pub use address::{Address, address, see_lists_group};
 pub use answer::*;
 pub use view_address::{ViewAddress, view_address};

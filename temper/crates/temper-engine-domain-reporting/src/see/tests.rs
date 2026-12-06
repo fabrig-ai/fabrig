@@ -257,3 +257,79 @@ fn goals_leave_milestones_out_of_live_and_ended_rows() {
         }
     }
 }
+
+#[test]
+fn a_tasks_page_must_name_this_address_and_its_exact_query() {
+    use super::{Access, Flight, FlightRender, SeeAnswer, Start, start};
+    use jig_domain_core::reads::{Cursor, Filter, Group, Scope, Standing};
+    use jig_domain_tasks::Party;
+    use temper_engine_domain_boundary::{SeeGroup, SeePage};
+    let forge = temper_engine_domain_forge::Domain::new(
+        &temper_engine_step_kit::start::limits().forge,
+        7,
+        temper_engine_domain_forge::Config {
+            namespace: b"see-pages".as_slice().into(),
+            writers: Box::new([]),
+            push: None,
+        },
+        &[],
+        &temper_limits_fixtures::start_forge::configured_forges(),
+        false,
+    )
+    .unwrap();
+    let Read::Tasks { query, .. } = task_query(d::QueryOrder::Activity, None, None, None) else {
+        panic!("a task query")
+    };
+    let current = Cursor::Live {
+        scope: Scope::Tasks { query: query.clone() },
+        after: d::Cursor::Number { number: 41 },
+        store_after: None,
+    };
+    let inbox = Scope::Inbox { group: Group::Needs, filter: Filter { project: Some(7), goal: None } };
+    for (line, group, cursor, valid) in [
+        (b"tasks".as_slice(), SeeGroup::Live, current.clone(), true),
+        (b"settings", SeeGroup::Live, current.clone(), false),
+        (b"tasks", SeeGroup::Ended, current, false),
+        (b"tasks", SeeGroup::Live, Cursor::Store { scope: inbox, after: None }, false),
+        (
+            b"tasks",
+            SeeGroup::Live,
+            Cursor::Live {
+                scope: Scope::Tasks { query: d::TaskQuery { project: Some(8), ..query.clone() } },
+                after: d::Cursor::Number { number: 41 },
+                store_after: None,
+            },
+            false,
+        ),
+        (
+            b"tasks",
+            SeeGroup::Live,
+            Cursor::Live {
+                scope: Scope::Tasks { query: d::TaskQuery { tracked: Some(true), ..query.clone() } },
+                after: d::Cursor::Number { number: 41 },
+                store_after: None,
+            },
+            false,
+        ),
+    ] {
+        let mut flight = Flight::new(
+            temper_engine_domain_store::CallKey { task: 30, attempt: 1, completion: 2, position: 0 },
+            b"page".as_slice().into(),
+            b"see".as_slice().into(),
+            FlightRender::Plain,
+        );
+        flight.project = Some(7);
+        flight.requester = Some(Party::Person(1));
+        flight.see_access = Access::ProjectTasks;
+        let page = SeePage { group, cursor: cursor.clone() };
+        let start = start(&forge, 3, &mut flight, line.into(), 0, Some(page));
+        if valid {
+            let Start::Core { standing, read } = start else { panic!("expected a requester read: {start:?}") };
+            assert_eq!(standing, Standing::Requester);
+            assert_eq!(read, Read::Tasks { query: query.clone(), live: Some(cursor), ended: None });
+        } else {
+            let Start::Answer { answer, .. } = start else { panic!("refuse before a read: {start:?}") };
+            assert_eq!(answer, SeeAnswer::Unknown);
+        }
+    }
+}

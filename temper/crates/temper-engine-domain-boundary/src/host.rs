@@ -1,5 +1,5 @@
 //! Typed host requests and deliveries of the engine root.
-use crate::{Call, SeeAnswer};
+use crate::{Call, SeeAnswer, SeePage};
 use alloc::boxed::Box;
 use jig_domain_core::{SettledAnswer, SettledCall};
 use skein_lib::{Duration, ReplyTo, Token};
@@ -117,6 +117,7 @@ pub enum HostDelivery {
         to: ReplyTo,
         line: Box<[u8]>,
         from: u32,
+        page: Option<SeePage>,
         answer: Box<SeeAnswer>,
     },
     /// A `read_ways` answer before printing and paging, not kept as a named call.

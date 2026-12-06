@@ -3,11 +3,12 @@ use crate::{Address, SeeNotRead, SeePerson, SeeRead, SeeWords};
 use alloc::boxed::Box;
 use jig_domain_core::{
     self as core, documents,
-    reads::{Answer, Read, Why},
+    reads::{Answer, Cursor, Read, Scope, Why},
 };
 use jig_domain_core_vocabulary::people::ApplicationScope;
 use skein_lib::{List, Token};
 use temper_engine_domain_forge as forge;
+use temper_engine_domain_translate::{SeeGroup, SeePage};
 
 /// An address's primary reads and its needs-page question words, kept whole until delivery.
 #[derive(Hash, Debug)]
@@ -410,6 +411,27 @@ fn query(project: u32, order: documents::QueryOrder) -> documents::TaskQuery {
 
 fn tasks(query: documents::TaskQuery) -> Read {
     Read::Tasks { query, live: None, ended: None }
+}
+
+/// Set a task group's continuation only for this address's exact query.
+/// Jig checks the cursor's position when it serves the read.
+#[must_use]
+pub fn resume(read: &mut Read, page: &SeePage) -> bool {
+    let Read::Tasks { query, live, ended } = read else { return false };
+    if let (SeeGroup::Live, Cursor::Live { scope: Scope::Tasks { query: owner }, .. }) = (page.group, &page.cursor)
+        && owner == query
+    {
+        *live = Some(page.cursor.clone());
+        true
+    } else if let (SeeGroup::Ended, Cursor::Store { scope: Scope::Tasks { query: owner }, .. }) =
+        (page.group, &page.cursor)
+        && owner == query
+    {
+        *ended = Some(page.cursor.clone());
+        true
+    } else {
+        false
+    }
 }
 
 fn tree(project: u32, number: u64, ended: bool) -> Read {

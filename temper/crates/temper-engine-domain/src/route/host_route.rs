@@ -273,10 +273,10 @@ pub(super) fn admission_refused(
         let file = refusal.check_position > skein_lib::usize_of(staged.first_read_check);
         let rendered = CallAnswer::ToolDenied { answer, findings };
         let mut tool = staged.tool;
-        let render = if let crate::Tool::See { line, from } = staged.body.tool {
+        let render = if let crate::Tool::See { line, from, page } = staged.body.tool {
             let reading = if file { super::see::SeeReading::File } else { super::see::SeeReading::Head };
             FlightRender::Settings {
-                see: Some(Box::new(super::see::SeeFlight { line, reading })),
+                see: Some(Box::new(super::see::SeeFlight { line, page, reading })),
                 from,
                 requested: None,
                 asked: None,

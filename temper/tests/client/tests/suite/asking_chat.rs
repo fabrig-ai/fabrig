@@ -154,7 +154,7 @@ fn propose_in(
 }
 
 fn read_settings(front: &mut Joint, task: u64, completion: u32, address: &[u8]) -> SettingsAnswer {
-    let answer = front.host_tool(task, completion, engine::Tool::See { line: address.into(), from: 0 });
+    let answer = front.host_tool(task, completion, engine::Tool::See { line: address.into(), from: 0, page: None });
     let HostAnswer::See(answer) = answer else { panic!("see settings: {answer:?}") };
     let engine::SeeAnswer::Settings(settings) = *answer else { panic!("see settings: {answer:?}") };
     settings.answer

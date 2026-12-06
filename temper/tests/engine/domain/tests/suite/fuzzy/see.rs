@@ -110,7 +110,8 @@ fn frame(text: &str, next: Option<&str>) -> Option<String> {
 #[test]
 fn seeded_addresses_stay_bounded_framed_and_in_their_project() {
     // Reads commit nothing and do not advance time: every call checks this same snapshot.
-    let mut person = asking_person::world();
+    // Five live tasks in this project, across at least three pages.
+    let mut person = asking_person::world(2);
     let before = person.world.driver.store.rows.clone();
     let mut completion = 0;
     let mut check = |person: &mut PersonWorld, seed, line: &str, next| {
@@ -138,6 +139,12 @@ fn seeded_addresses_stay_bounded_framed_and_in_their_project() {
         }
         if error { None } else { frame(text, next) }
     };
+
+    let next = "task N · goals · inbox";
+    let tasks = check(&mut person, 0, "tasks", Some(next)).expect("task query gives a next page");
+    assert!(tasks.starts_with("tasks@0.l"), "live task token: {tasks}");
+    let later = check(&mut person, 0, &format!("more {tasks}"), Some(next)).expect("the task list has a third page");
+    assert!(later.starts_with("tasks@0.l") && later != tasks, "the cursor advances: {later}");
 
     let turn = format!("task {} turn {}.1", person.producer.task, person.producer.attempt);
     let next = "task N activity · task N";

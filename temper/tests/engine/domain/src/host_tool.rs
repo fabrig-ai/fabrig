@@ -217,12 +217,13 @@ fn read_delivery(driver: &mut Driver) -> Option<(ReplyTo, smith_domain_run::Host
         if let engine::HostDelivery::Ways { to, from, room, answer } = *delivery {
             return Some((to, temper_engine_smith::ways_answer(&answer, from, room)));
         }
-        if let engine::HostDelivery::See { to, line, from, answer } = *delivery {
+        if let engine::HostDelivery::See { to, line, from, page, answer } = *delivery {
             return Some((
                 to,
                 temper_engine_smith::see_answer(
                     &line,
                     from,
+                    page.as_ref(),
                     &answer,
                     &driver.root.catalogue(),
                     driver.env.limits.call_answer_bytes.saturating_sub(3),

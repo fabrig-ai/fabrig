@@ -69,7 +69,7 @@ pub(super) fn activity(task: u64, answer: &Answer, names: &SeeNames, lines: &mut
             &words::number(task),
             b": ",
             &count(page.rows.len(), more),
-            b" events, oldest first\n",
+            if page.rows.is_empty() && !more { b", oldest first\n" } else { b" events, oldest first\n" },
         ]))
         .expect("activity heading");
     // The core supplies its end-page in descending commit position, not wall time.

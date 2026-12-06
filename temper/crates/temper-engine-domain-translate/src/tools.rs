@@ -41,6 +41,22 @@ pub enum WaysRead {
     Take { name: Box<[u8]> },
 }
 
+/// A list named by a `see` continuation (temper/docs/design/domain/agent/see-pages.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SeeGroup {
+    Live,
+    Ended,
+    Needs,
+    Activity,
+}
+
+/// The list page whose text a `see` call reads.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct SeePage {
+    pub group: SeeGroup,
+    pub cursor: jig_domain_core::reads::Cursor,
+}
+
 /// One typed engine tool request from the current worker claim
 /// (domain/root.md, section 3, and domain/routing.md, section 2). Later routes extend this vocabulary.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -76,6 +92,7 @@ pub enum Tool {
     See {
         line: Box<[u8]>,
         from: u32,
+        page: Option<SeePage>,
     },
     /// Write the chat's one document whole, or one section of it (domain/agent/ask-temper.md, 3).
     Document {

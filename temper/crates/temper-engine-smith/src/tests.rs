@@ -832,7 +832,7 @@ fn every_declared_tool_decodes_its_minimum_shape_and_rejects_a_wrong_shape() {
     assert_eq!(decided(b"measure", br#"{"revision":2}"#), Err(Problem::Missing(b"target")));
     assert_eq!(
         decided(b"see", br#"{"address":" settings charter 3 "}"#).unwrap().tool,
-        engine::Tool::See { line: b"settings charter 3".as_slice().into(), from: 0 }
+        engine::Tool::See { line: b"settings charter 3".as_slice().into(), from: 0, page: None }
     );
     for (length, valid) in [(0, false), (512, true), (513, false)] {
         let input = format!(r#"{{"address":"{}"}}"#, "x".repeat(length));

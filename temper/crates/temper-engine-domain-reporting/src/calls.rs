@@ -4,7 +4,7 @@ use jig_domain_contract::{ops, settings::Roster};
 use jig_domain_core::{reads::Read, settings::Setting};
 use jig_domain_core_vocabulary::tasks::Tools;
 use skein_lib::{Map, Token};
-use temper_engine_domain_boundary::{AskHow, Call, RememberAction, wire};
+use temper_engine_domain_boundary::{AskHow, Call, RememberAction, SeePage, wire};
 use temper_engine_domain_see::person::Gathered;
 use temper_engine_domain_store::{
     CallAnswer, CallKey, Changed, DocumentAction, DocumentOutcome, DocumentRefusal, Documented, NoteFamily,
@@ -321,6 +321,7 @@ pub enum Access {
 #[derive(Hash, Debug)]
 pub struct SeeFlight {
     pub line: Box<[u8]>,
+    pub page: Option<SeePage>,
     pub reading: SeeReading,
 }
 

@@ -537,7 +537,7 @@ fn host_delivery(engine: &mut Engine, delivery: root::HostDelivery) {
                 answer: jig_domain_core::SettledAnswer::Host { error, body },
             }));
         }
-        root::HostDelivery::See { to, line, from, answer } => {
+        root::HostDelivery::See { to, line, from, page, answer } => {
             let maximum = engine
                 .env
                 .limits
@@ -547,6 +547,7 @@ fn host_delivery(engine: &mut Engine, delivery: root::HostDelivery) {
             let (body, error) = temper_engine_smith::see_answer(
                 &line,
                 from,
+                page.as_ref(),
                 &answer,
                 &engine.domain.catalogue(),
                 maximum,

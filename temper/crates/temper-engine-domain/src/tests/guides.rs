@@ -209,7 +209,7 @@ fn call(task: u64, attempt: u64, completion: u32) -> Event {
             decoded: crate::CallInput::Tool(crate::Call {
                 completion,
                 position: 0,
-                tool: crate::Tool::See { line: b"settings".as_slice().into(), from: 0 },
+                tool: crate::Tool::See { line: b"settings".as_slice().into(), from: 0, page: None },
             }),
         }),
     })

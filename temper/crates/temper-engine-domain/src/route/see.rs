@@ -1,6 +1,6 @@
 //! Routing `see` reads through the root (temper/docs/design/domain/agent/ask-temper.md, 1).
 use super::{Decision, Delivery, Domain, Env, Limits, ReplyTo, Work, emit};
-use crate::{CallAnswer, CallKey};
+use crate::{CallAnswer, CallKey, SeePage};
 use alloc::boxed::Box;
 use jig_domain_core::{
     self as core,
@@ -19,14 +19,15 @@ pub(crate) fn call(
     env: &Env<Limits>,
     decision: &mut Decision,
     to: ReplyTo,
-    key: CallKey,
     line: Box<[u8]>,
     from: u32,
+    page: Option<SeePage>,
 ) {
     let right = to.into_token();
     let to = ReplyTo::new(right);
     let flight = domain.host_calls.render_mut(&right).expect("admitted see flight");
-    let (line, answer) = match see::start(&domain.forge, domain.config.forge_connector, flight, line, from) {
+    let key = flight.key.expect("decoded see flight");
+    let (line, answer) = match see::start(&domain.forge, domain.config.forge_connector, flight, line, from, page) {
         Start::Ways { line, project, party } => {
             let answer = match super::ways::read_document(domain, env, decision, project, party) {
                 Some(document) => SeeAnswer::Ways(Box::new(document)),
@@ -40,7 +41,7 @@ pub(crate) fn call(
         }
         Start::Answer { line, answer } => (line, answer),
     };
-    emit(decision, &env.limits, Delivery::Host(see::delivery(to, line, from, answer)));
+    emit(decision, &env.limits, Delivery::Host(see::delivery(to, line, from, None, answer)));
 }
 
 fn ask(domain: &mut Domain, to: ReplyTo, key: CallKey, standing: Standing, read: Read) {

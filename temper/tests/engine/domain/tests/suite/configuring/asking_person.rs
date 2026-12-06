@@ -101,7 +101,7 @@ fn wait_assignment(
 }
 
 #[expect(clippy::too_many_lines, reason = "one joined fixture seeds both projects and their real work")]
-pub(crate) fn world() -> PersonWorld {
+pub(crate) fn world(document_rows: u32) -> PersonWorld {
     let mut config = config();
     let mut projects = config.core.seed_projects.into_vec();
     projects.push(core::SeedProject { number: 2, name: "Other-project".into(), policy: projects[0].policy.clone() });
@@ -141,7 +141,7 @@ pub(crate) fn world() -> PersonWorld {
     bounds.tasks.run_inbox = 8;
     bounds.waits.question = skein_lib::Duration::from_secs(1);
     bounds.tasks.depth = 4;
-    bounds.documents.rows = 12;
+    bounds.documents.rows = document_rows;
     bounds.documents.chips = 12;
     bounds.fleet.slots = 6;
     bounds.fleet.attempts = 6;
@@ -376,7 +376,7 @@ fn transcript(text: &[u8]) -> Box<[u8]> {
 #[test]
 #[expect(clippy::too_many_lines, reason = "one table joins the person's addresses, refusals and continuations")]
 fn an_asking_chat_reads_its_project_as_its_person() {
-    let mut person = world();
+    let mut person = world(12);
     let goal = person.goal.task;
     let change = person.change;
     let producer = person.producer.task;
@@ -411,7 +411,7 @@ fn an_asking_chat_reads_its_project_as_its_person() {
         (
             &person.owner,
             "goals ended".to_owned(),
-            "ended goals of project 1, project-1: 0, the latest ended first".to_owned(),
+            "ended goals of project 1, project-1: none, the latest ended first".to_owned(),
             "0",
             Some("task N · goals"),
         ),
@@ -467,7 +467,7 @@ fn an_asking_chat_reads_its_project_as_its_person() {
         (
             &person.owner,
             "changes".to_owned(),
-            "changes of project 1, project-1: 0 queued, 0 landing by turn".to_owned(),
+            "changes of project 1, project-1: none queued, none landing by turn".to_owned(),
             "landing by turn: 0",
             Some("change N · settings landing · ways"),
         ),

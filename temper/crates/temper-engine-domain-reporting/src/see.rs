@@ -8,7 +8,7 @@ use jig_domain_core::{
 use jig_domain_core_vocabulary::tasks::Party;
 use skein_forge::api::{Read as ForgeRead, Repository};
 use skein_lib::{List, ReplyTo, Token};
-use temper_engine_domain_boundary::HostDelivery;
+use temper_engine_domain_boundary::{HostDelivery, SeePage};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_procedures::change::{named_repository, read_repositories};
 use temper_engine_domain_see::{
@@ -29,11 +29,23 @@ pub enum Start {
 
 /// Prepare the flight before the root issues the read.
 #[must_use]
-pub fn start(forge: &forge::Domain, connector: u16, flight: &mut Flight, line: Box<[u8]>, from: u32) -> Start {
+pub fn start(
+    forge: &forge::Domain,
+    connector: u16,
+    flight: &mut Flight,
+    line: Box<[u8]>,
+    from: u32,
+    page: Option<SeePage>,
+) -> Start {
     let project = flight.project.expect("caller project");
     let caller = flight.requester.expect("caller requester");
     let address = address(&line, project);
     if flight.see_access == Access::ProjectTasks && !person::task_address(&address) {
+        return Start::Answer { line, answer: SeeAnswer::Unknown };
+    }
+    if let Some(page) = &page
+        && !address.lists(page.group)
+    {
         return Start::Answer { line, answer: SeeAnswer::Unknown };
     }
     let settings = match address {
@@ -62,11 +74,11 @@ pub fn start(forge: &forge::Domain, connector: u16, flight: &mut Flight, line: B
                 return Start::Answer { line, answer: refused_repository(forge, project, repository) };
             };
             let branch = branch.unwrap_or(adopted.settings.default_branch);
-            flight.render = rendering(line, from, SeeReading::Head);
+            flight.render = rendering(line, from, None, SeeReading::Head);
             return Start::Forge { repository: adopted.provider, read: ForgeRead::Branch { branch } };
         }
         Address::Proposal { proposer, number } => {
-            flight.render = rendering(line, from, SeeReading::Proposal);
+            flight.render = rendering(line, from, None, SeeReading::Proposal);
             let read = Read::Proposal { proposer, proposal: number };
             return Start::Core { standing: Standing::Itself, read };
         }
@@ -84,11 +96,16 @@ pub fn start(forge: &forge::Domain, connector: u16, flight: &mut Flight, line: B
         | Address::Changes
         | Address::Inbox) => {
             let gathered = Gathered::new(connector);
-            let Step::Read(read) = person::next(&address, project, &gathered) else {
+            let Step::Read(mut read) = person::next(&address, project, &gathered) else {
                 unreachable!("first person read")
             };
+            if let Some(page) = &page
+                && !person::resume(&mut read, page)
+            {
+                return Start::Answer { line, answer: SeeAnswer::Unknown };
+            }
             flight.render =
-                rendering(line, from, SeeReading::Person(Box::new(PersonFlight { gathered, naming: None })));
+                rendering(line, from, page, SeeReading::Person(Box::new(PersonFlight { gathered, naming: None })));
             return Start::Core { standing: Standing::Requester, read };
         }
         Address::Unknown => return Start::Answer { line, answer: SeeAnswer::Unknown },
@@ -99,7 +116,7 @@ pub fn start(forge: &forge::Domain, connector: u16, flight: &mut Flight, line: B
         SettingsRead::Inventory | SettingsRead::Revisions { .. } => (None, None),
     };
     flight.render = FlightRender::Settings {
-        see: Some(Box::new(SeeFlight { line, reading: SeeReading::Settings })),
+        see: Some(Box::new(SeeFlight { line, page: None, reading: SeeReading::Settings })),
         from,
         requested,
         asked,
@@ -107,8 +124,13 @@ pub fn start(forge: &forge::Domain, connector: u16, flight: &mut Flight, line: B
     Start::Core { standing: Standing::Itself, read: settings.into_read() }
 }
 
-fn rendering(line: Box<[u8]>, from: u32, reading: SeeReading) -> FlightRender {
-    FlightRender::Settings { see: Some(Box::new(SeeFlight { line, reading })), from, requested: None, asked: None }
+fn rendering(line: Box<[u8]>, from: u32, page: Option<SeePage>, reading: SeeReading) -> FlightRender {
+    FlightRender::Settings {
+        see: Some(Box::new(SeeFlight { line, page, reading })),
+        from,
+        requested: None,
+        asked: None,
+    }
 }
 
 fn refused_repository(forge: &forge::Domain, project: u32, named: Box<[u8]>) -> SeeAnswer {
@@ -179,11 +201,17 @@ pub fn forge_answer(
             }
             Err(_) => {
                 let answer = refused_repository(forge, project, repository);
-                ForgeStep::Deliver(delivery(to, see.line.clone(), from, answer))
+                ForgeStep::Deliver(delivery(to, see.line.clone(), from, see.page.clone(), answer))
             }
         }
     } else {
-        ForgeStep::Deliver(delivery(to, see.line.clone(), from, SeeAnswer::Call { tool, answer: Box::new(answer) }))
+        ForgeStep::Deliver(delivery(
+            to,
+            see.line.clone(),
+            from,
+            see.page.clone(),
+            SeeAnswer::Call { tool, answer: Box::new(answer) },
+        ))
     }
 }
 
@@ -197,7 +225,7 @@ pub fn proposal_answer(flight: &Flight, to: ReplyTo, answer: ProposalRead) -> Bo
         ProposalRead::Decided(proposal) => SeeProposal::Decided(proposal),
         ProposalRead::Unknown => SeeProposal::Unknown,
     };
-    delivery(to, see.line.clone(), *from, SeeAnswer::Proposal(Box::new(proposal)))
+    delivery(to, see.line.clone(), *from, see.page.clone(), SeeAnswer::Proposal(Box::new(proposal)))
 }
 
 #[must_use]
@@ -240,6 +268,7 @@ pub fn person_answer(flight: &mut Flight, to: ReplyTo, answer: Part) -> PersonSt
     let (see, from) = context(&mut flight.render);
     let address = address(&see.line, project);
     let SeeReading::Person(person) = &mut see.reading else { unreachable!("see person flight") };
+    let first = person.gathered.first.is_none();
     person.gathered.push(&address, answer);
     let next = match access {
         Access::General => person::next(&address, project, &person.gathered),
@@ -248,13 +277,14 @@ pub fn person_answer(flight: &mut Flight, to: ReplyTo, answer: Part) -> PersonSt
     let why = match next {
         Step::Read(read) => return PersonStep::Read { key, read },
         Step::Deliver(Some(SeeNotRead::Unknown)) if no_person => SeeNotRead::NoPerson,
+        Step::Deliver(Some(SeeNotRead::Unknown)) if first && see.page.is_some() => SeeNotRead::PageGone,
         Step::Deliver(Some(why)) => why,
         Step::Deliver(None) => match party {
             Some(party) => return PersonStep::Names { party, project },
             None => SeeNotRead::Unknown,
         },
     };
-    PersonStep::Deliver(delivery(to, see.line.clone(), from, SeeAnswer::NotRead(why)))
+    PersonStep::Deliver(delivery(to, see.line.clone(), from, see.page.clone(), SeeAnswer::NotRead(why)))
 }
 
 pub fn naming(flight: &mut Flight, token: Token) {
@@ -299,7 +329,7 @@ pub fn person_named(
         Access::General => person::answer(names, forge, address, party, project, gathered),
         Access::ProjectTasks => person::status_answer(names, forge, address, party, project, gathered),
     };
-    delivery(to, see.line.clone(), from, SeeAnswer::Person(Box::new(answer)))
+    delivery(to, see.line.clone(), from, see.page.clone(), SeeAnswer::Person(Box::new(answer)))
 }
 
 // Display names only: jig independently resolves and checks the reader before this use.
@@ -313,8 +343,14 @@ fn context(render: &mut FlightRender) -> (&mut SeeFlight, u32) {
 }
 
 #[must_use]
-pub fn delivery(to: ReplyTo, line: Box<[u8]>, from: u32, answer: SeeAnswer) -> Box<HostDelivery> {
-    Box::new(HostDelivery::See { to, line, from, answer: Box::new(answer) })
+pub fn delivery(
+    to: ReplyTo,
+    line: Box<[u8]>,
+    from: u32,
+    page: Option<SeePage>,
+    answer: SeeAnswer,
+) -> Box<HostDelivery> {
+    Box::new(HostDelivery::See { to, line, from, page, answer: Box::new(answer) })
 }
 
 #[cfg(test)]
