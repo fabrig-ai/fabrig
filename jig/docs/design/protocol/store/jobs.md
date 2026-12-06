@@ -63,7 +63,8 @@ pub enum Layouts {
   that value type's; no two written jobs of the binary's sets naming one
   value type's `Unplanned`, nor one fingerprint of it twice; a job's count names at most 16, each given once
   within the job, 1 to 32 bytes of ASCII letters, digits and `-`.
-- **jig's set declares one job, `escalation-deciders`.** Every store at
+- **jig's set declares two jobs, in this order: `escalation-deciders`
+  and `ended-work-by-project` (3).** Every store at
   the floor (temper's `draft/archive/store-floor.md`, section 3) needs none of
   its retired jobs. Their done rows stay, inert, and their names stay
   reserved: `milestones`, `live-task-parts`, `projection-parts`,
