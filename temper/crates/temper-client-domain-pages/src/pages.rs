@@ -800,7 +800,16 @@ impl Pages {
         }
         let (Some(me), Some(project)) = (self.me(client), self.project) else { return };
         if let Some(chats) = &mut self.chats {
-            chats.suggest(&env.limits, me, project, words, &self.choice, &mut self.serial, out);
+            chats.suggest(
+                &env.limits,
+                me,
+                project,
+                words,
+                &self.choice,
+                accounts::document(client),
+                &mut self.serial,
+                out,
+            );
             self.shown = self.shown.checked_add(1).expect("pages shown fits");
         }
     }
@@ -3939,11 +3948,19 @@ fn start_chat(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Q
     let me = pages.me(client);
     if let Some(chats) = &mut pages.chats {
         if let Address::Ask { project } | Address::Home { project } = pages.address {
-            chats.ask_chat(me, Some(project), false, &pages.choice, &mut pages.serial, out);
+            chats.ask_chat(me, Some(project), false, &pages.choice, accounts::document(client), &mut pages.serial, out);
         } else if pages.address == Address::NewChat
             && let (Some(me), Some(project)) = (me, pages.project)
         {
-            chats.start_copy(&env.limits, me, project, &pages.choice, &mut pages.serial, out);
+            chats.start_copy(
+                &env.limits,
+                me,
+                project,
+                &pages.choice,
+                accounts::document(client),
+                &mut pages.serial,
+                out,
+            );
         }
     }
 }
@@ -3955,7 +3972,7 @@ fn start_copy_chat(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &
     }
     let Some(me) = pages.me(client) else { return };
     if let Some(chats) = &mut pages.chats {
-        chats.start_copy(&env.limits, me, project, &pages.choice, &mut pages.serial, out);
+        chats.start_copy(&env.limits, me, project, &pages.choice, accounts::document(client), &mut pages.serial, out);
     }
 }
 
@@ -3963,7 +3980,7 @@ fn ask_how(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
     let Address::Ask { project } = pages.address else { return };
     let me = pages.me(client);
     if let Some(chats) = &mut pages.chats {
-        chats.ask_chat(me, Some(project), true, &pages.choice, &mut pages.serial, out);
+        chats.ask_chat(me, Some(project), true, &pages.choice, accounts::document(client), &mut pages.serial, out);
     }
 }
 

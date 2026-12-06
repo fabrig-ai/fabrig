@@ -17,17 +17,19 @@ pub enum CopyRefusal {
 }
 
 impl Chats {
+    #[expect(clippy::too_many_arguments, reason = "the account document supplies the preview’s default account")]
     pub(crate) fn start_copy(
         &mut self,
         limits: &Limits,
         me: &c::Me,
         project: u32,
         choice: &choice::Draft,
+        accounts: Option<&c::Accounts>,
         serial: &mut u64,
         out: &mut Queue<Request>,
     ) {
         if composer::over(&self.words, self.beyond, me.words_bytes) == 0 {
-            self.send_copy(limits, me, project, None, choice, serial, out);
+            self.send_copy(limits, me, project, None, choice, accounts, serial, out);
         }
     }
 
@@ -39,11 +41,12 @@ impl Chats {
         project: u32,
         words: &[u8],
         choice: &choice::Draft,
+        accounts: Option<&c::Accounts>,
         serial: &mut u64,
         out: &mut Queue<Request>,
     ) {
         if words.len() <= usize::try_from(temper_client_protocol_wire::CUE_BYTES).expect("cue bound fits") {
-            self.send_copy(limits, me, project, Some(words), choice, serial, out);
+            self.send_copy(limits, me, project, Some(words), choice, accounts, serial, out);
         }
     }
 
@@ -55,6 +58,7 @@ impl Chats {
         project: u32,
         suggestion: Option<&[u8]>,
         choice: &choice::Draft,
+        accounts: Option<&c::Accounts>,
         serial: &mut u64,
         out: &mut Queue<Request>,
     ) {
@@ -62,7 +66,7 @@ impl Chats {
         if self.start.is_some() || !has_words(words) || !choice.valid(me) {
             return;
         }
-        let llm = match choice.picked_choice(me) {
+        let llm = match choice.start_choice(me, project, jig_client::shapes::CHAT, accounts) {
             Some(choice) => Some(w::WorkLlm {
                 model: Some(choice.main.model.bytes().into()),
                 effort: match &choice.main.effort {
@@ -73,7 +77,7 @@ impl Chats {
                     Some(speed) => Some(speed.bytes().into()),
                     None => None,
                 },
-                account: None,
+                account: choice.account,
             }),
             None => None,
         };

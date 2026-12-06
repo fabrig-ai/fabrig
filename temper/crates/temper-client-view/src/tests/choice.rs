@@ -779,6 +779,47 @@ fn a_new_chats_picker_says_what_create_would_use() {
     assert_eq!(default.main.model.bytes(), b"claude-opus-5-5");
     assert!(root.pages().choice().requested.is_none());
 }
+pub(super) fn with_later_usable_account(two: bool) -> d::Domain {
+    let (mut root, _, watch) = picker_fixture(two, false, false);
+    if two {
+        let mut doc = d::pages::accounts::document(root.client()).unwrap().clone();
+        doc.accounts.get_mut(0).unwrap().sources.get_mut(0).unwrap().usable = false;
+        doc.accounts.get_mut(1).unwrap().facts = super::accounts::email_facts(Some(b"bob@example.com"));
+        delivered(&mut root, watch, c::Delivery::Accounts(Box::new(doc)));
+    }
+    root
+}
+
+#[test]
+fn the_default_row_is_pressed_under_the_usable_account() {
+    let root = with_later_usable_account(true);
+    let view = fixtures::browser_page_view(&root);
+    let nodes = chooser_nodes(&view);
+    let mut heading = None;
+    let mut rows = Vec::new();
+    for (at, node) in nodes.iter().enumerate() {
+        let end = at + usize::try_from(node.size).unwrap();
+        if node.styles.as_slice().contains(&crate::look::MODEL_FROM) {
+            heading = Some(fixtures::nodes_text(&nodes[at..end]));
+        }
+        if node.role == Role::Button && node.name.as_deref() == Some(b"Opus 5.5") {
+            let pressed = node.states.as_slice().contains(&skein_ui::State::Pressed);
+            let marked = (at..end).any(|i| {
+                nodes[i].styles.as_slice().contains(&crate::look::MODEL_TAG)
+                    && fixtures::nodes_text(&nodes[i..i + usize::try_from(nodes[i].size).unwrap()]).as_ref()
+                        == b"default"
+            });
+            rows.push((heading.clone().unwrap(), pressed, marked));
+        }
+    }
+    assert_eq!(
+        rows.iter()
+            .map(|(heading, pressed, marked)| (core::str::from_utf8(heading).unwrap(), *pressed, *marked))
+            .collect::<Vec<_>>(),
+        [("ClaudePersonal", false, false), ("Claudebob@example.com", true, true)]
+    );
+}
+
 #[test]
 fn a_heading_says_what_pays() {
     for (provider, kind, held, expected) in [

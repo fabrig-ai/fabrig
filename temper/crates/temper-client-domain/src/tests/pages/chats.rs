@@ -588,6 +588,7 @@ fn suggestions_keep_the_cue_bound_when_receiving_grows() {
             fixtures::PROJECT,
             &words,
             &crate::pages::choice::Draft::default(),
+            None,
             &mut serial,
             &mut out,
         );

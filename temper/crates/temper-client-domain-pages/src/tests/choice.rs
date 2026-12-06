@@ -64,13 +64,13 @@ fn template_draft(template: u32) -> Draft {
     );
     draft
 }
-fn start_ask(draft: &Draft, me: &c::Me) -> Box<[c::Ask]> {
+fn start_ask(draft: &Draft, me: &c::Me, accounts: Option<&c::Accounts>) -> Box<[c::Ask]> {
     let limits = fixtures::limits();
     let mut chats = Chats::new(1);
     chats.write(Box::from(*b"Hello"), &limits);
     let mut out = Queue::with_capacity(OUTPUTS);
     let mut serial = SERIAL;
-    chats.ask_chat(Some(me), Some(PROJECT), false, draft, &mut serial, &mut out);
+    chats.ask_chat(Some(me), Some(PROJECT), false, draft, accounts, &mut serial, &mut out);
     fixtures::acts::sent(&mut out)
 }
 fn suggest(draft: &Draft, me: &c::Me, words: &[u8]) -> Queue<crate::pages::Request> {
@@ -79,7 +79,7 @@ fn suggest(draft: &Draft, me: &c::Me, words: &[u8]) -> Queue<crate::pages::Reque
     let mut out = Queue::with_capacity(OUTPUTS);
     let mut serial = SERIAL;
     chats.write(Box::from(*b"Composer words"), &limits);
-    chats.suggest(&limits, me, PROJECT, words, draft, &mut serial, &mut out);
+    chats.suggest(&limits, me, PROJECT, words, draft, None, &mut serial, &mut out);
     out
 }
 fn copy_start(out: Queue<crate::pages::Request>) -> w::StartChat {
@@ -161,9 +161,77 @@ fn home_ask(me: c::Me, pick: Option<u32>) -> c::NewTask {
 }
 
 #[test]
-fn an_absent_template_choice_keeps_the_engine_default() {
-    let start = copy_start(home_start(me_with_previews(), None, crate::pages::Act::StartCopyChat));
-    assert_eq!(start.llm, None);
+fn a_home_copy_start_pins_the_preview_with_no_pick() {
+    let me = preview_accounts(&[PRIMARY_ACCOUNT]);
+    let start = copy_start(home_start(me, None, crate::pages::Act::StartCopyChat));
+    assert_eq!(start.llm, Some(sol_start(PRIMARY_ACCOUNT)));
+}
+
+fn preview_accounts(numbers: &[u32]) -> c::Me {
+    let mut me = me_with_previews();
+    for model in me.projects.get_mut(0).unwrap().models.iter_mut() {
+        model.accounts = List::from_boxed(Box::from(numbers));
+    }
+    me
+}
+
+fn account_sources(first: bool, other: bool) -> c::Accounts {
+    let mut accounts = super::accounts::document(None);
+    let mut first_row = accounts.accounts.get(0).unwrap().clone();
+    first_row.sources = List::from_boxed(Box::new([c::AccountSource {
+        name: None,
+        number: PRIMARY_ACCOUNT,
+        place: 1,
+        kind: c::AccountKind::SignIn,
+        state: c::AccountState::Granted,
+        usable: first,
+        expiring: false,
+        attention: false,
+        spent_until: None,
+    }]));
+    let mut other_row = first_row.clone();
+    other_row.number = OTHER_ACCOUNT;
+    other_row.sources.get_mut(0).unwrap().number = OTHER_ACCOUNT;
+    other_row.sources.get_mut(0).unwrap().usable = other;
+    // Deliberately reverse the document order; only the offer supplies priority.
+    accounts.accounts = List::from_boxed(Box::new([other_row, first_row]));
+    accounts
+}
+
+#[test]
+fn default_account_uses_offer_order_and_current_usability() {
+    for (numbers, first, other, expected) in [
+        (&[PRIMARY_ACCOUNT, OTHER_ACCOUNT][..], false, true, OTHER_ACCOUNT),
+        (&[PRIMARY_ACCOUNT, OTHER_ACCOUNT][..], false, false, PRIMARY_ACCOUNT),
+        (&[PRIMARY_ACCOUNT, OTHER_ACCOUNT][..], true, true, PRIMARY_ACCOUNT),
+        (&[PRIMARY_ACCOUNT][..], false, true, PRIMARY_ACCOUNT),
+    ] {
+        let me = preview_accounts(numbers);
+        let model = me.projects.get(0).unwrap().models.get(0).unwrap();
+        assert_eq!(crate::pages::choice::default_account(model, Some(&account_sources(first, other))), Some(expected));
+    }
+}
+
+fn sol_start(account: u32) -> w::WorkLlm {
+    w::WorkLlm { model: Some(SOL.into()), effort: Some(HIGH.into()), speed: None, account: Some(account) }
+}
+
+#[test]
+fn copy_creation_pins_the_preview_and_selected_account() {
+    let accounts = account_sources(false, true);
+    let me = preview_accounts(&[PRIMARY_ACCOUNT, OTHER_ACCOUNT]);
+    for (pick, expected) in [(None, OTHER_ACCOUNT), (Some(PRIMARY_ACCOUNT), PRIMARY_ACCOUNT)] {
+        let mut draft = draft();
+        if let Some(account) = pick {
+            draft.edit(&me, Some(&accounts), Act::Model { index: 0, account: Some(account) });
+        }
+        assert_eq!(start_test_copy(&draft, &me, Some(&accounts)).llm, Some(sol_start(expected)));
+    }
+}
+
+#[test]
+fn a_copy_start_without_a_model_sends_no_choice() {
+    assert_eq!(start_test_copy(&draft(), &me(), None).llm, None);
 }
 
 #[test]
@@ -191,12 +259,12 @@ fn home_and_new_chat_preview_chat_while_ask_previews_ask() {
 }
 
 #[test]
-fn home_ask_without_a_pick_keeps_asks_configured_intent() {
+fn home_ask_without_a_pick_takes_asks_preview() {
     for intent in [None, Some(high_choice(OPUS))] {
         let mut me = me_with_previews();
         configure(&mut me, CHAT, Some(high_choice(SOL)));
         configure(&mut me, ASKING_TEMPLATE, intent.clone());
-        assert_eq!(home_ask(me, None).llm, intent);
+        assert_eq!(home_ask(me, None).llm, Some(high_choice(OPUS)));
     }
 }
 
@@ -209,11 +277,9 @@ fn home_ask_uses_a_pick_even_on_the_default_row() {
 
 #[test]
 fn a_copy_start_uses_homes_explicit_default_row_pick() {
-    let start = copy_start(home_start(me_with_previews(), Some(0), crate::pages::Act::StartCopyChat));
-    assert_eq!(
-        start.llm,
-        Some(w::WorkLlm { model: Some(SOL.into()), effort: Some(HIGH.into()), speed: None, account: None })
-    );
+    let me = preview_accounts(&[PRIMARY_ACCOUNT]);
+    let start = copy_start(home_start(me, Some(0), crate::pages::Act::StartCopyChat));
+    assert_eq!(start.llm, Some(sol_start(PRIMARY_ACCOUNT)));
 }
 
 #[test]
@@ -225,11 +291,11 @@ fn a_main_model_edit_preserves_the_remaining_choice() {
     original.subagents = List::with_capacity(1);
     original.subagents.push(original.main.clone()).unwrap();
     draft.reset(draft.context, Some(&original));
-    draft.edit(&me, Act::Model { index: 1, account: None });
+    draft.edit(&me, None, Act::Model { index: 1, account: None });
     original.main.speed = None;
     original.main.model = fixtures::acts::text(b"second");
     original.account = None;
-    let asks = start_ask(&draft, &me);
+    let asks = start_ask(&draft, &me, None);
     let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
     assert_eq!(tasks.get(0).unwrap().llm, Some(original));
 }
@@ -245,11 +311,11 @@ fn require_effort(model: &mut c::MeModel) {
 fn effort_draft() -> (c::Me, Draft) {
     let me = me_requiring_effort();
     let mut draft = draft();
-    draft.edit(&me, Act::Model { index: 0, account: None });
+    draft.edit(&me, None, Act::Model { index: 0, account: None });
     (me, draft)
 }
 fn amended(mut draft: Draft, task: &c::Task) -> Queue<crate::pages::Request> {
-    draft.edit(&me(), Act::Model { index: 1, account: None });
+    draft.edit(&me(), None, Act::Model { index: 1, account: None });
     let mut out = Queue::with_capacity(OUTPUTS);
     let mut serial = SERIAL;
     draft.amend(&me(), task, &mut serial, &mut out);
@@ -267,7 +333,7 @@ fn a_model_press_sets_its_effort_and_starts_at_once() {
     for original in [None, Some(choice(b"second"))] {
         let mut draft = draft();
         draft.reset(draft.context, original.as_ref());
-        draft.edit(&me, Act::Model { index: 0, account: None });
+        draft.edit(&me, None, Act::Model { index: 0, account: None });
         assert!(draft.valid(&me));
         let start = copy_start(suggest(&draft, &me, b"Hello"));
         assert_eq!(start.llm.unwrap().effort.as_deref(), Some(b"high".as_slice()));
@@ -277,7 +343,7 @@ fn a_model_press_sets_its_effort_and_starts_at_once() {
 #[test]
 fn a_project_change_discards_the_previous_choice() {
     let mut draft = draft();
-    draft.edit(&me(), Act::Model { index: 1, account: None });
+    draft.edit(&me(), None, Act::Model { index: 1, account: None });
     draft.reset(
         Some(Context::Template {
             project: PROJECT + 1,
@@ -292,7 +358,7 @@ fn a_project_change_discards_the_previous_choice() {
 #[test]
 fn a_template_change_replaces_its_previous_default() {
     let mut draft = draft();
-    draft.edit(&me(), Act::Model { index: 1, account: None });
+    draft.edit(&me(), None, Act::Model { index: 1, account: None });
     let original = choice(b"first");
     draft.reset(draft.context, Some(&original));
     assert_eq!(draft.requested, Some(original));
@@ -352,7 +418,7 @@ fn an_absent_amendment_offer_sends_nothing() {
 fn a_suggested_request_carries_the_drafted_model() {
     let me = me();
     let mut draft = draft();
-    draft.edit(&me, Act::Model { index: 1, account: None });
+    draft.edit(&me, None, Act::Model { index: 1, account: None });
     let start = copy_start(suggest(&draft, &me, b"Suggested"));
     assert_eq!(
         start,
@@ -373,13 +439,14 @@ fn a_suggested_request_carries_the_drafted_model() {
 }
 
 #[test]
-fn a_model_edit_from_engine_default_keeps_account_selection_in_the_engine() {
-    let me = with_models(fixtures::chats::asking_me());
-    let mut draft = template_draft(ASKING_TEMPLATE);
-    draft.edit(&me, Act::Model { index: 1, account: None });
-    let asks = start_ask(&draft, &me);
+fn ask_temper_pins_its_preview_to_the_default_account() {
+    let me = preview_accounts(&[PRIMARY_ACCOUNT, OTHER_ACCOUNT]);
+    let draft = template_draft(ASKING_TEMPLATE);
+    let asks = start_ask(&draft, &me, Some(&account_sources(false, true)));
     let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
-    assert_eq!(tasks.get(0).unwrap().llm.as_ref().unwrap().account, None);
+    let mut expected = high_choice(OPUS);
+    expected.account = Some(OTHER_ACCOUNT);
+    assert_eq!(tasks.get(0).unwrap().llm, Some(expected));
 }
 
 #[test]
@@ -413,8 +480,8 @@ fn the_selected_duplicate_models_effort_reaches_the_request() {
     }
     me.projects.get_mut(0).unwrap().models = models;
     let mut draft = draft();
-    draft.edit(&me, Act::Model { index: 1, account: None });
-    draft.edit(&me, Act::Effort { index: 0 });
+    draft.edit(&me, None, Act::Model { index: 1, account: None });
+    draft.edit(&me, None, Act::Effort { index: 0 });
     let start = copy_start(suggest(&draft, &me, b"Hello"));
     assert_eq!(start.llm.unwrap().effort.as_deref(), Some(b"second-effort".as_slice()));
 }
@@ -426,7 +493,7 @@ fn a_templates_unoffered_choice_still_starts() {
     let mut me = with_models(fixtures::chats::asking_me());
     configure(&mut me, ASKING_TEMPLATE, Some(original.clone()));
     draft.reset(draft.context, Some(&original));
-    let asks = start_ask(&draft, &me);
+    let asks = start_ask(&draft, &me, None);
     let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
     assert_eq!(tasks.get(0).unwrap().llm, Some(original));
 }
@@ -537,6 +604,7 @@ fn chat_model_page(
     ran: bool,
 ) -> (crate::pages::Pages, jig_client::Client) {
     let mut me = me();
+    preview(&mut me, b"first", None);
     let models = &mut me.projects.get_mut(0).unwrap().models;
     let mut first = models.get(0).unwrap().clone();
     first.accounts = List::from_boxed(Box::new([PRIMARY_ACCOUNT, OTHER_ACCOUNT]));
@@ -635,6 +703,7 @@ fn allowed_chat_rows_amend_by_their_original_index() {
             b"other-provider",
         ),
         (None, Some(chat_choice(Some(PRIMARY_ACCOUNT))), false, SAME_PROVIDER_ROW, OTHER_ACCOUNT, b"second"),
+        (None, Some(chat_choice(Some(OTHER_ACCOUNT))), false, 0, PRIMARY_ACCOUNT, b"first"),
     ] {
         let (mut pages, client) = chat_model_page(kept, llm, ran);
         let mut out = Queue::uncapped();
@@ -710,8 +779,8 @@ fn the_default_row_goes_back_to_no_choice() {
     let mut me = me();
     preview(&mut me, b"first", None);
     let mut draft = draft();
-    draft.edit(&me, Act::Model { index: 1, account: None });
-    draft.edit(&me, Act::Model { index: 0, account: None });
+    draft.edit(&me, None, Act::Model { index: 1, account: None });
+    draft.edit(&me, None, Act::Model { index: 0, account: None });
     assert_eq!(draft.requested, None);
     assert_eq!(selected_index(&draft), None);
 }
@@ -722,7 +791,7 @@ fn effort_with_no_request_starts_from_the_default() {
     let speed = fixtures::acts::text(b"fast");
     me.projects.get_mut(0).unwrap().defaults.get_mut(0).unwrap().choice.main.speed = Some(speed.clone());
     let mut draft = draft();
-    draft.edit(&me, Act::Effort { index: 0 });
+    draft.edit(&me, None, Act::Effort { index: 0 });
     let main = draft.requested.unwrap().main;
     assert_eq!(main.effort.unwrap().bytes(), b"low");
     assert_eq!(main.speed, Some(speed));
@@ -763,8 +832,8 @@ fn a_second_press_while_changing_does_nothing() {
 #[test]
 fn the_menu_holds_across_a_revision() {
     let (mut pages, _, mut task) = task_page();
-    pages.choice.edit(&me(), Act::All);
-    pages.choice.edit(&me(), Act::Find { words: Box::from(b"FIRST".as_slice()) });
+    pages.choice.edit(&me(), None, Act::All);
+    pages.choice.edit(&me(), None, Act::Find { words: Box::from(b"FIRST".as_slice()) });
     task.spec_revision.value += 1;
     pages.choice.reset(
         Some(Context::Task {
@@ -839,15 +908,20 @@ fn a_speed_on_the_launchpad_is_the_drafts_and_its_chats_take_it() {
     let suggested = copy_start(suggest(draft, &me, b"Hello"));
     assert_eq!(suggested.llm.unwrap().speed.as_deref(), Some(b"ultrafast".as_slice()));
 
+    let composed = start_test_copy(draft, &me, None);
+    assert_eq!(composed.llm.unwrap().speed.as_deref(), Some(b"ultrafast".as_slice()));
+}
+
+fn start_test_copy(draft: &Draft, me: &c::Me, accounts: Option<&c::Accounts>) -> w::StartChat {
     let limits = fixtures::limits();
     let mut chats = Chats::new(1);
     chats.write(Box::from(*b"Hello"), &limits);
     let mut out = Queue::with_capacity(OUTPUTS);
     let mut serial = SERIAL;
-    chats.start_copy(&limits, &me, PROJECT, draft, &mut serial, &mut out);
-    let composed = copy_start(out);
-    assert_eq!(composed.llm.unwrap().speed.as_deref(), Some(b"ultrafast".as_slice()));
+    chats.start_copy(&limits, me, PROJECT, draft, accounts, &mut serial, &mut out);
+    copy_start(out)
 }
+
 #[test]
 fn a_model_press_keeps_a_speed_only_where_the_model_declares_it() {
     let me = me_with_speeds();
@@ -861,7 +935,7 @@ fn a_model_press_keeps_a_speed_only_where_the_model_declares_it() {
         original.main.speed = Some(fixtures::acts::text(named));
         let mut draft = draft();
         draft.reset(draft.context, Some(&original));
-        draft.edit(&me, Act::Model { index, account: None });
+        draft.edit(&me, None, Act::Model { index, account: None });
         let main = &draft.requested.as_ref().unwrap().main;
         let pressed = me.projects.get(0).unwrap().models.get(index).unwrap();
         assert_eq!(main.model, pressed.name);
@@ -879,7 +953,7 @@ fn find_admits_its_bound_and_refuses_one_more_byte() {
     for (size, expected) in [(crate::pages::choice::FIND, true), (crate::pages::choice::FIND + 1, false)] {
         let mut draft = draft();
         let words = skein_lib::bytes::zeroed(usize::try_from(size).unwrap());
-        draft.edit(&me, Act::Find { words: words.clone() });
+        draft.edit(&me, None, Act::Find { words: words.clone() });
         assert_eq!(draft.find == words, expected);
     }
 }

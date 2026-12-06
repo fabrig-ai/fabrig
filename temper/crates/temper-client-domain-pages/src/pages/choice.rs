@@ -251,9 +251,36 @@ impl Draft {
     pub fn chosen<'a>(&'a self, me: &'a c::Me) -> Option<&'a c::LlmChoice> {
         self.requested.as_ref().or(self.resolved(me))
     }
-    /// A preview or configured default is not an override unless the person picked it.
-    pub(crate) fn picked_choice<'a>(&'a self, me: &'a c::Me) -> Option<&'a c::LlmChoice> {
-        if self.picked { self.chosen(me) } else { None }
+    /// Pin the preview on creation, including the account and effort it would take.
+    pub(crate) fn start_choice(
+        &self,
+        me: &c::Me,
+        project: u32,
+        template: u32,
+        accounts: Option<&c::Accounts>,
+    ) -> Option<c::LlmChoice> {
+        let same_template = match self.context {
+            Some(Context::Template { project: shown_project, template: shown_template, .. }) => {
+                shown_project == project && shown_template == template
+            }
+            Some(Context::Task { .. }) | None => false,
+        };
+        // Home previews a copy chat; Ask uses its own template unless a person picked a row there.
+        let from_draft = same_template || (self.project() == Some(project) && self.picked);
+        let shown = if from_draft { self.chosen(me) } else { template_preview(me, project, template) }?;
+        let mut choice = shown.clone();
+        if let Some(models) = offer(me, project) {
+            let index = if from_draft { self.selected(me) } else { model_index(models, &choice.main.model) };
+            if let Some(index) = index
+                && let Some(model) = models.get(index)
+            {
+                choice.account = choice.account.or(default_account(model, accounts));
+                if choice.main.effort.is_none() {
+                    choice.main.effort.clone_from(&model.effort);
+                }
+            }
+        }
+        Some(choice)
     }
     fn resolved<'a>(&self, me: &'a c::Me) -> Option<&'a c::LlmChoice> {
         let template = match self.context? {
@@ -261,15 +288,16 @@ impl Draft {
         };
         jig_client::shapes::resolved_default(me, self.project()?, template)
     }
+    /// The template preview's row, including its account heading.
     #[must_use]
-    pub fn default_row(&self, me: &c::Me) -> Option<u32> {
-        let choice = self.resolved(me)?;
-        for (model, index) in offer(me, self.project()?)?.iter().zip(0u32..) {
-            if model.name == choice.main.model {
-                return Some(index);
-            }
-        }
-        None
+    pub fn is_default_row(&self, me: &c::Me, index: u32, account: Option<u32>, accounts: Option<&c::Accounts>) -> bool {
+        let Some(choice) = self.resolved(me) else { return false };
+        let Some(project) = self.project() else { return false };
+        let Some(models) = offer(me, project) else { return false };
+        let Some(model) = models.get(index) else { return false };
+        model.name == choice.main.model
+            && model_index(models, &choice.main.model) == Some(index)
+            && account == choice.account.or(default_account(model, accounts))
     }
     #[must_use]
     #[expect(
@@ -298,12 +326,7 @@ impl Draft {
             let model = models.get(index)?;
             return if model.name == choice.main.model { Some(index) } else { None };
         }
-        for (model, index) in models.iter().zip(0u32..) {
-            if model.name == choice.main.model {
-                return Some(index);
-            }
-        }
-        None
+        model_index(models, &choice.main.model)
     }
     #[must_use]
     pub fn valid(&self, me: &c::Me) -> bool {
@@ -324,7 +347,7 @@ impl Draft {
         };
         effort && takes_speed(model, choice.main.speed.as_ref())
     }
-    pub(crate) fn edit(&mut self, me: &c::Me, act: Act) -> bool {
+    pub(crate) fn edit(&mut self, me: &c::Me, accounts: Option<&c::Accounts>, act: Act) -> bool {
         if self.pending.is_some() {
             return false;
         }
@@ -333,17 +356,16 @@ impl Draft {
         match act {
             Act::Model { index, account } => {
                 let Some(model) = models.get(index) else { return false };
-                let first = model.accounts.get(0).copied();
-                let row_account = if self.model_account().is_none() { account.or(first) } else { account };
+                let default = default_account(model, accounts);
+                let row_account = if self.model_account().is_none() { account.or(default) } else { account };
                 if !self.allows_model(me, index, row_account) {
                     return false;
                 }
-                let default_account = account.is_none() || account == first;
-                let original_model = match &self.original {
-                    Some(choice) => choice.main.model == model.name,
+                let original_row = match &self.original {
+                    Some(choice) => choice.main.model == model.name && choice.account.or(default) == row_account,
                     None => true,
                 };
-                if self.default_row(me) == Some(index) && default_account && original_model {
+                if original_row && self.is_default_row(me, index, row_account, accounts) {
                     self.context = Context::unselected(self.context);
                     self.requested = self.original.clone();
                     self.picked = true;
@@ -465,6 +487,46 @@ impl Draft {
         false
     }
 }
+fn model_index(models: &List<c::MeModel>, name: &c::Text) -> Option<u32> {
+    for (model, index) in models.iter().zip(0u32..) {
+        if model.name == *name {
+            return Some(index);
+        }
+    }
+    None
+}
+
+/// The configured choice, or the template's resolved default in `me`.
+#[must_use]
+pub fn template_preview(me: &c::Me, project: u32, template: u32) -> Option<&c::LlmChoice> {
+    jig_client::shapes::template(me, project, template)?
+        .llm
+        .as_ref()
+        .or(jig_client::shapes::resolved_default(me, project, template))
+}
+
+/// The first offered account with a usable source, or the first offered account.
+#[must_use]
+pub fn default_account(model: &c::MeModel, accounts: Option<&c::Accounts>) -> Option<u32> {
+    if let Some(accounts) = accounts
+        && model.accounts.len() > 1
+    {
+        for number in &model.accounts {
+            for row in &accounts.accounts {
+                if row.number == *number {
+                    for source in &row.sources {
+                        if source.usable {
+                            return Some(*number);
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    model.accounts.get(0).copied()
+}
+
 pub(crate) fn refresh(pages: &mut Pages, client: &Client) {
     pages.choice.model_scope = ModelScope::Any;
     let Some(me) = accounts::current_me(client) else {
@@ -525,7 +587,7 @@ pub(crate) fn act(pages: &mut Pages, client: &Client, act: Act, out: &mut Queue<
         Act::Model { .. } | Act::Effort { .. } | Act::Speed { .. } => true,
         Act::All | Act::Back | Act::Find { .. } => false,
     };
-    if pages.choice.edit(me, act) && sends {
+    if pages.choice.edit(me, accounts::document(client), act) && sends {
         let task = if let Some(chat) = &pages.chat {
             chat.task(client)
         } else if let Some(task) = &pages.task {

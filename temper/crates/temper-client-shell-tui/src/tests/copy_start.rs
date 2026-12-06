@@ -4,6 +4,8 @@ use temper_client_protocol_wire::{self as wire, v1 as f};
 
 const WORDS: &[u8] = b"Add a CSV export";
 const PROJECT: u32 = 3;
+const FIRST_ACCOUNT: u32 = 1;
+const PICKED_ACCOUNT: u32 = 3;
 
 pub(super) fn forge_writes(duties: &Duties) -> Vec<(skein_lib::Token, w::Scope, f::Request)> {
     let mut writes = Vec::new();
@@ -91,7 +93,17 @@ fn plain_launchpad_words_start_one_chat_in_a_copy() {
     let (_, work) = one_start(&duties);
     assert_eq!(
         (work.project, work.words.as_ref(), work.budget, work.llm),
-        (PROJECT, WORDS, Some(f::WorkBudget::AsAllowed(f::WorkBudgetAllowed { cap: None })), None)
+        (
+            PROJECT,
+            WORDS,
+            Some(f::WorkBudget::AsAllowed(f::WorkBudgetAllowed { cap: None })),
+            Some(f::WorkLlm {
+                model: Some(b"gpt-6.2-sol".as_slice().into()),
+                effort: Some(b"high".as_slice().into()),
+                speed: None,
+                account: Some(FIRST_ACCOUNT),
+            }),
+        )
     );
     assert!(before.contains("● Live · Project · GPT-6.2 Sol · high"), "{before}");
     empty(&host.report(Report::Key(Key::Enter)));
@@ -99,10 +111,13 @@ fn plain_launchpad_words_start_one_chat_in_a_copy() {
 
 #[test]
 fn a_copy_start_takes_the_launchpads_picked_model_and_effort() {
-    let mut host = own::picker_host();
+    let mut model = own::picker_model(List::with_capacity(0));
+    model.accounts = List::from_boxed(Box::new([FIRST_ACCOUNT, PICKED_ACCOUNT]));
+    let mut host = own::picker_host_with_catalogue(&List::from_boxed(Box::new([model])), &List::with_capacity(0));
     key_words(&mut host, "/model");
     host.report(Report::Key(Key::Enter));
     host.frame();
+    host.report(Report::Key(Key::Down));
     host.report(Report::Key(Key::Enter));
     key_words(&mut host, "/effort");
     host.report(Report::Key(Key::Enter));
@@ -116,7 +131,7 @@ fn a_copy_start_takes_the_launchpads_picked_model_and_effort() {
             model: Some(b"model".as_slice().into()),
             effort: Some(b"high".as_slice().into()),
             speed: None,
-            account: None,
+            account: Some(PICKED_ACCOUNT),
         })
     );
 }
