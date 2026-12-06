@@ -2,7 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [copy.md](copy.md).
 
-- **Not yet:** 1, *The launchpad's box*: the engine starts a chat sent with no `llm` on its charter's first usable model, not the chat template's default the picker showed [in flight: change 36096].
 
 - **Design departs:** 10, *Each run's* and *A turn's changes in the
   conversation*: the request has every turn that changed files end
