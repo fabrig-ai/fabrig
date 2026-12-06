@@ -4,6 +4,9 @@
 
 
 
+- **Not yet:** 1: the Work address still resolves to Dashboard instead
+  of its own page [in flight: change 36256].
+
 - **Design departs:** 1, *A need's address* and *A decision's number*: the
   requested paths are kept, but links include a selector for exact needs
   and project context for decisions. A task may have several messages or

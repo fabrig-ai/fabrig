@@ -6,6 +6,9 @@
 
 
 
+- **Not yet:** 1.1, *Its tiles*: Work is not yet a link to the project's
+  Work page [in flight: change 36256].
+
 - **Design departs:** 1.1, *What left it*: the request of 2026-12-02 (draft-11) removes the words of "you last looked" with the rest; Home on All projects, which the same request leaves as it is, still says " · you last looked SPAN ago" in its kicker (`home-across-projects.md`, 1, *the kicker*), so that word stays, for that page alone.
 
 
