@@ -425,6 +425,7 @@ impl Host {
                 }
             }
             Report::Key(key) => {
+                let key = self.page_alias(&key).unwrap_or(key);
                 if let Some(event) = self.key_before_reader(&key) {
                     self.event(event, &mut duties);
                 } else if self.view.waiting_focused() {
@@ -2527,11 +2528,21 @@ impl Host {
         self.view.tree()
     }
 
+    fn page_alias(&self, key: &Key) -> Option<Key> {
+        if let Some(page @ (Key::PageUp | Key::PageDown)) = alias(key, self.view.tree(), &self.focus) {
+            Some(page)
+        } else {
+            None
+        }
+    }
+
     #[must_use]
     pub fn event_of(&self, key: &Key) -> Option<tui::Event> {
         if self.refused() {
             return None;
         }
+        let page = self.page_alias(key);
+        let key = page.as_ref().unwrap_or(key);
         if let Some(event) = self.key_before_reader(key) {
             return Some(event);
         }

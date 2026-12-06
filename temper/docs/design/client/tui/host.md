@@ -176,7 +176,15 @@ The TUI's host and seam are split from [the TUI](README.md).
   again; Ctrl+C closes. Some keys go first to the view, each read as
   the key skein's `alias` says it stands for (skein's `ui/keys.md`,
   2, *Emacs's keys*), and skein's key reader is not asked for one
-  that makes an event there: Ctrl-o, the pane's
+  that makes an event there. A key whose alias is a page key, Ctrl-v
+  as PgDn and Alt-v as PgUp (skein's `ui/keys.md`, 2), the host takes
+  as that page key once, as it takes the key, before any other reading,
+  and `Host::event_of` (below) the same way: the view's keys, the keys
+  screen's, the row's rename and the key reader all read PgUp or PgDn,
+  the catch-up space is let go as for them, and skein's alias table
+  stays the one place naming the alias. A recording keeps the key as it
+  came, with the event the page key makes, so a replay pages alike
+  (`journeys.md`, 3.3). The keys read first: Ctrl-o, the pane's
   (`temper_client_tui::pane_key`, `pages/design-session.md`, 1); Ctrl-t,
   every call's, on a chat or a talk (`temper_client_tui::calls_key`,
   `pages/every-call.md`, 1); on the

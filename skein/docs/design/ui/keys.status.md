@@ -1,6 +1,6 @@
 # keys: status
 
-2026-12-05. Where the tree's code lags or departs from [keys.md](keys.md).
+2026-12-06. Where the tree's code lags or departs from [keys.md](keys.md).
 
 - **Departs:** 2: the terminal keeps Left and Right for caret movement, not
   shortcuts, and Escape treats a form that folds away like any other form.

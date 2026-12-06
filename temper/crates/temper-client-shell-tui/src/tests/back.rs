@@ -501,25 +501,35 @@ fn many_chats() -> Host {
 #[test]
 fn page_keys_move_by_the_seated_window_and_stop_at_either_end() {
     const VISIBLE: u64 = 6; // 18 rows, less the ten launchpad bands, the Open head (or top hint), and the bottom hint.
-    let mut host = many_chats();
-    host.report(Report::Resize(Size { columns: 80, rows: 18 }));
-    host.frame();
-    host.report(Report::Key(Key::Down));
-    for (key, task) in [
-        (Key::PageDown, FIRST + VISIBLE),
-        (Key::PageUp, FIRST),
-        (Key::End, FIRST + CHATS - 1),
-        (Key::PageDown, FIRST + CHATS - 1),
-        (Key::PageUp, FIRST + CHATS - 1 - VISIBLE),
-        (Key::Home, FIRST),
-        (Key::PageUp, FIRST),
+    let mut pages = many_chats();
+    let mut aliases = many_chats();
+    for host in [&mut pages, &mut aliases] {
+        host.report(Report::Resize(Size { columns: 80, rows: 18 }));
+        host.frame();
+        host.report(Report::Key(Key::Down));
+        host.frame();
+    }
+    for (page, alias, task) in [
+        (Key::PageDown, Key::Control(b'v'), FIRST + VISIBLE),
+        (Key::PageUp, Key::Alt('v'), FIRST),
+        (Key::End, Key::End, FIRST + CHATS - 1),
+        (Key::PageDown, Key::Control(b'v'), FIRST + CHATS - 1),
+        (Key::PageUp, Key::Alt('v'), FIRST + CHATS - 1 - VISIBLE),
+        (Key::Home, Key::Home, FIRST),
+        (Key::PageUp, Key::Alt('v'), FIRST),
     ] {
         let row = Row::Chat { task };
-        host.frame();
-        assert_eq!(host.event_of(&key), Some(Event::Picked { row: Some(row) }), "{key:?}");
-        empty(&host.report(Report::Key(key)));
-        assert_eq!(host.view.picked(), Some((row, true)));
-        assert!(host.frame().cursor().is_none());
+        let event = pages.event_of(&page);
+        assert_eq!(event, Some(Event::Picked { row: Some(row) }), "{page:?}");
+        assert_eq!(aliases.event_of(&alias), event, "recording {alias:?}");
+        empty(&pages.report(Report::Key(page)));
+        empty(&aliases.report(Report::Key(alias)));
+        let frame = pages.frame();
+        assert!(frame.cursor().is_none());
+        assert_eq!(aliases.frame().print(), frame.print());
+        assert_eq!(pages.view.picked(), Some((row, true)));
+        assert_eq!(aliases.view.picked(), pages.view.picked());
+        assert_eq!(aliases.view.window_first(), pages.view.window_first());
     }
 }
 

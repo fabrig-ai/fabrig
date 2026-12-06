@@ -289,6 +289,55 @@ fn paging_back_holds_position_until_paging_to_the_end() {
     assert_eq!(last, Some(format!("✦ {LATEST}").as_str()), "{frame}");
 }
 
+#[test]
+fn emacs_paging_holds_and_resumes_follow_like_page_keys() {
+    const TALL_PARAGRAPHS: u32 = 22;
+    const APPENDED: &str = "An answer while you read back.";
+    const LATEST: &str = "An answer after paging to the end.";
+    let reply = paragraphs(TALL_PARAGRAPHS, REPLY);
+    let (mut pages, pages_watch) = chat_with_calls(&reply);
+    let (mut aliases, aliases_watch) = chat_with_calls(&reply);
+    let end = pages.focus.scroll;
+    assert!(end > 0);
+    for (host, key) in [(&mut pages, Key::PageUp), (&mut aliases, Key::Alt('v'))] {
+        let composer = host.focus.node;
+        assert!(host.focus.follow);
+        assert!(composer.is_some());
+        host.report(Report::Key(key));
+        host.frame();
+        assert_eq!(host.focus.node, composer);
+        assert!(!host.focus.follow);
+        assert!(host.focus.scroll < end);
+    }
+    let back = pages.focus.scroll;
+    assert_eq!(aliases.frame().print(), pages.frame().print());
+
+    let appended = reply_line(3, 2, APPENDED);
+    for (host, watch) in [(&mut pages, pages_watch), (&mut aliases, aliases_watch)] {
+        append_reply(host, watch, run_ended(), appended.clone());
+        let shown = text(host);
+        assert!(!shown.contains(APPENDED), "{shown}");
+        assert_eq!(host.focus.scroll, back);
+    }
+    assert_eq!(aliases.frame().print(), pages.frame().print());
+
+    // One page to the former end, one more for the short turn added there.
+    for _ in 0..2 {
+        pages.report(Report::Key(Key::PageDown));
+        aliases.report(Report::Key(Key::Control(b'v')));
+        assert_eq!(aliases.frame().print(), pages.frame().print());
+        assert_eq!(aliases.focus.follow, pages.focus.follow);
+    }
+    for (host, watch) in [(&mut pages, pages_watch), (&mut aliases, aliases_watch)] {
+        assert!(host.focus.follow);
+        append_reply(host, watch, appended.clone(), reply_line(4, 3, LATEST));
+        let shown = text(host);
+        assert!(shown.contains(LATEST), "{shown}");
+        assert!(host.focus.follow);
+    }
+    assert_eq!(aliases.frame().print(), pages.frame().print());
+}
+
 const ECHO_CLOSED: Size = Size { columns: 100, rows: 39 };
 const ECHO_OPEN: Size = Size { columns: 100, rows: 38 };
 const LOADING_EARLIER: &str = "Loading earlier turns…";

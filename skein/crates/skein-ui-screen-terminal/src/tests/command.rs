@@ -198,12 +198,7 @@ fn focus_walks_enabled_bound_controls_and_wraps_both_ends() {
     }
 }
 #[test]
-#[expect(clippy::disallowed_types, reason = "the diagnostic reports every paging row")]
-#[expect(clippy::disallowed_macros, reason = "failed paging rows share one diagnostic")]
-#[expect(clippy::use_debug, reason = "failed rows report the key, command and focus")]
 fn pages_scroll_and_control_c_closes_on_every_focus() {
-    use core::fmt::Write;
-    let mut failures = String::new();
     let tree = focus_tree();
     for (rows, key, start, following, end, follow, wanted) in [
         (0, Key::PageUp, 12, true, 11, false, Command::Moved),
@@ -213,34 +208,36 @@ fn pages_scroll_and_control_c_closes_on_every_focus() {
         (10, Key::PageUp, 12, true, 3, false, Command::Moved),
         (10, Key::PageDown, 12, true, 21, true, Command::Moved),
         (10, Key::PageUp, 0, true, 0, false, Command::Moved),
+        (10, Key::PageUp, 12, false, 3, false, Command::Moved),
+        (10, Key::PageDown, 12, false, 21, false, Command::Moved),
+        (10, Key::PageUp, 4, false, 0, false, Command::Moved),
+        (10, Key::PageUp, 0, false, 0, false, Command::Nothing),
+        (10, Key::PageDown, u32::MAX, false, u32::MAX, false, Command::Nothing),
+        (10, Key::Control(b'c'), 12, false, 12, false, Command::Close),
+        (10, Key::Control(b'c'), 0, false, 0, false, Command::Close),
     ] {
-        let mut focus = Focus { scroll: start, rows, follow: following, ..Focus::default() };
-        let got = command(&key, &tree, &mut focus, &LIMITS);
-        if got != wanted || (focus.scroll, focus.follow) != (end, follow) {
-            writeln!(failures, "{key:?} rows {rows} start {start}: {got:?} {focus:?}").expect("diagnostic");
+        let alias = if key == Key::PageUp {
+            Some(Key::Alt('v'))
+        } else if key == Key::PageDown {
+            Some(Key::Control(b'v'))
+        } else {
+            None
+        };
+        for key in core::iter::once(key).chain(alias) {
+            for index in 0..=tree.len() {
+                let mut initial = Focus { scroll: start, rows, follow: following, ..Focus::default() };
+                if let Some(node) = tree.get(index) {
+                    initial.node = Some(node.id);
+                }
+                let mut focus = initial;
+                let got = command(&key, &tree, &mut focus, &LIMITS);
+                assert_eq!(
+                    (&got, focus),
+                    (&wanted, Focus { scroll: end, follow, ..initial }),
+                    "{key:?}, rows {rows}, start {start}, following {following}"
+                );
+            }
         }
-    }
-    assert!(failures.is_empty(), "{failures}");
-    for node in tree.nodes() {
-        for (key, scroll, expected) in [
-            (Key::PageUp, 3, Command::Moved),
-            (Key::PageDown, 21, Command::Moved),
-            (Key::Control(b'c'), 12, Command::Close),
-        ] {
-            let mut focus = Focus { node: Some(node.id), scroll: 12, rows: 10, ..Focus::default() };
-            assert_eq!(command(&key, &tree, &mut focus, &LIMITS), expected, "{key:?}, {:?}", node.role);
-            assert_eq!(focus.scroll, scroll);
-        }
-    }
-    for (key, start, end, expected) in [
-        (Key::PageUp, 4, 0, Command::Moved),
-        (Key::PageUp, 0, 0, Command::Nothing),
-        (Key::PageDown, u32::MAX, u32::MAX, Command::Nothing),
-        (Key::Control(b'c'), 0, 0, Command::Close),
-    ] {
-        let mut focus = Focus { scroll: start, rows: 10, ..Focus::default() };
-        assert_eq!(command(&key, &tree, &mut focus, &LIMITS), expected);
-        assert_eq!(focus.scroll, end);
     }
 }
 fn shortcuts() -> Tree {
@@ -284,6 +281,25 @@ fn shortcuts_choose_first_enabled_and_plain_never_presses_in_fields() {
         assert_eq!(command(&key, &tree, &mut Focus::default(), &LIMITS), Command::Nothing, "{key:?}");
     }
 }
+#[test]
+fn page_aliases_move_the_body_instead_of_pressing_shortcuts() {
+    let mut b = Builder::new(&LIMITS);
+    b.open(Role::Page);
+    for modifier in [Modifier::Primary, Modifier::Alt] {
+        b.open(Role::Button);
+        b.bind(binding());
+        b.shortcut(Shortcut { key: b'v', modifier });
+        b.close();
+    }
+    b.close();
+    let tree = shown(b);
+    for (key, scroll) in [(Key::Alt('v'), 3), (Key::Control(b'v'), 21)] {
+        let mut focus = Focus { scroll: 12, rows: 10, ..Focus::default() };
+        assert_eq!(command(&key, &tree, &mut focus, &LIMITS), Command::Moved, "{key:?}");
+        assert_eq!(focus.scroll, scroll);
+    }
+}
+
 const EMACS_VALUE: &[u8] = b"abc";
 const EMACS_END: u32 = 3; // The fixture value is three ASCII bytes.
 
@@ -350,6 +366,8 @@ fn alias_gives_navigation_keys_for_the_current_focus() {
     for (key, in_text, elsewhere) in [
         (Key::Control(b'p'), Some(Key::Up), Some(Key::Up)),
         (Key::Control(b'n'), Some(Key::Down), Some(Key::Down)),
+        (Key::Control(b'v'), Some(Key::PageDown), Some(Key::PageDown)),
+        (Key::Alt('v'), Some(Key::PageUp), Some(Key::PageUp)),
         (Key::Control(b'a'), Some(Key::Home), None),
         (Key::Control(b'e'), Some(Key::End), None),
         (Key::Control(b'c'), None, None),

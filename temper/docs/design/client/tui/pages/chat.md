@@ -390,8 +390,9 @@ which a frame's text doesn't show.
   (`copy.md`, 3 and 5).
 - **Every call shown:** Ctrl-t shows every run's calls, each with its
   result whole, as `every-call.md`, 1 draws them.
-- **Reading back:** PgUp and PgDn page the body by its rows while the
-  box keeps the focus (skein's `ui/keys.md`, 2); the body follows the
+- **Reading back:** PgUp and PgDn, or Alt-v and Ctrl-v as in Emacs,
+  page the body by its rows while the box keeps the focus (skein's
+  `ui/keys.md`, 2); the body follows the
   conversation's end as it grows, until the person pages up, and again
   once they page down to it (`../../view.md`, 2 there). There is no
   "Latest ↓" (`../../README.md`, section 5).

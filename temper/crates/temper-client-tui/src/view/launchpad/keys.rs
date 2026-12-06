@@ -9,7 +9,7 @@ use skein_ui::{Builder, Role};
 const WIDE: u16 = 79;
 const GROUP_COLUMNS: usize = 26;
 const KEY_COLUMNS: usize = 11;
-const MOVING: [&str; 4] = ["↑ ↓ ^p ^n", "PgUp PgDn", "Home End", "Esc"];
+const MOVING: [&str; 5] = ["↑ ↓ ^p ^n", "PgUp PgDn", "Alt-v ^v", "Home End", "Esc"];
 const CHAT: [&str; 6] = ["Enter", "r", "d ⌫ Del", "o", "n", "c"];
 const BOX: [&str; 6] = ["Esc", "^g", "←", "?", "/", "/ a word"];
 const TABS: [&str; 3] = ["Tab ⇧Tab", "1 2 3 4 5", "Enter ␣"];
