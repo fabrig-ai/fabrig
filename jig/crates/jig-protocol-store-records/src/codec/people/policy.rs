@@ -258,9 +258,24 @@ pub(crate) fn encode_amendment(
     limits: &wire::Limits,
 ) -> Result<wire::Amendment, wire::Problem> {
     check_amendment(value, limits)?;
-    let domain::Amendment { tracked, addressed, instructions, spec, wake, dependencies, authority, llm, reason, name } =
-        value;
+    let domain::Amendment {
+        tracked,
+        addressed,
+        instructions,
+        spec,
+        wake,
+        dependencies,
+        authority,
+        llm,
+        reason,
+        name,
+        cadence,
+    } = value;
     Ok(wire::Amendment {
+        cadence: match cadence {
+            Some(value) => Some(mapped::cadence_to_record(value)),
+            None => None,
+        },
         llm: match llm {
             Some(value) => Some(mapped::llm_choice_to_record(value)?),
             None => None,
@@ -300,9 +315,24 @@ pub(crate) fn decode_amendment(
     value: wire::Amendment,
     limits: &wire::Limits,
 ) -> Result<domain::Amendment, wire::Problem> {
-    let wire::Amendment { tracked, addressed, instructions, spec, wake, dependencies, authority, llm, reason, name } =
-        value;
+    let wire::Amendment {
+        tracked,
+        addressed,
+        instructions,
+        spec,
+        wake,
+        dependencies,
+        authority,
+        llm,
+        reason,
+        name,
+        cadence,
+    } = value;
     let value = domain::Amendment {
+        cadence: match cadence {
+            Some(value) => Some(mapped::cadence_to_domain(value)),
+            None => None,
+        },
         llm: match llm {
             Some(value) => Some(mapped::llm_choice_to_domain(value)?),
             None => None,

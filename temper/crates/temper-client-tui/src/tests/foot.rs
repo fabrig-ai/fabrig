@@ -55,6 +55,7 @@ pub(super) fn model_defaults() -> List<c::MeDefault> {
 
 pub(super) fn template(number: u32) -> c::Template {
     c::Template {
+        cadence: None,
         name: None,
         number,
         shown: c::DocumentText::complete(text(b"Chat")),
@@ -371,7 +372,7 @@ fn draw(part: foot::Foot) -> crate::View {
 fn a_command_prefix_paints_the_match_and_leaves_other_rows_faint() {
     use skein_ui_screen::{Focus, Frame, Paint, Size, render};
     let mut root = root(true, true, false, false, false);
-    act(&mut root, d::pages::Act::ChatWords { words: Box::from(*b"/o") });
+    act(&mut root, d::pages::Act::ChatWords { words: Box::from(*b"/w") });
     let mut view = f::view();
     f::build(&mut view, &Tui::new(f::ADDRESS), &root);
     let size = Size { columns: 80, rows: 24 };
@@ -385,7 +386,7 @@ fn a_command_prefix_paints_the_match_and_leaves_other_rows_faint() {
         render(view.tree(), &theme, size, &mut focus, &mut frame);
         let text = frame.text();
         let text = core::str::from_utf8(&text).unwrap();
-        let open = text.lines().position(|line| line.starts_with("❯ /open ")).expect("first match is marked");
+        let open = text.lines().position(|line| line.starts_with("❯ /web ")).expect("first match is marked");
         let ask = text
             .lines()
             .position(|line| line.starts_with("  /ask ") && line.contains("Ask temper"))
@@ -417,8 +418,8 @@ fn active_command_name_is_plain_weight() {
         let theme = crate::theme(scheme, None);
         let mut focus = Focus::default();
         let mut frame = Frame::new(size);
-        for active in [b"/ask".as_slice(), b"/open"] {
-            if active == b"/open" {
+        for active in [b"/ask".as_slice(), b"/web"] {
+            if active == b"/web" {
                 focus.active = Some(f::find(view.tree(), Role::MenuItem, active).id);
             }
             render(view.tree(), &theme, size, &mut focus, &mut frame);
@@ -464,6 +465,108 @@ fn command_paints(frame: &skein_ui_screen::Frame, active: &[u8], theme: &skein_u
 #[expect(clippy::disallowed_methods, reason = "test assertions search the rendered tree")]
 fn has(tree: &skein_ui::Tree, style: skein_ui::Style, words: &[u8]) -> bool {
     tree.nodes().iter().any(|node| node.styles.as_slice().contains(&style) && f::text(tree, node).as_ref() == words)
+}
+
+fn foreground_inbox_watch(out: &Queue<d::Request>, project: Option<u32>) -> skein_lib::Token {
+    for request in out {
+        if let d::Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down:
+                        jig_client::Down::Open {
+                            watch,
+                            subject: jig_client::Watchable::Jig(c::Subject::Inbox { project: shown, parts, .. }),
+                            ..
+                        },
+                },
+        } = request
+            && *shown == project
+            && !parts.is_empty()
+        {
+            return *watch;
+        }
+    }
+    panic!("foreground inbox watch for {project:?}");
+}
+
+fn assert_link_line(view: &mut crate::View, tui: &Tui, root: &Domain, left: &str, state: &str, style: skein_ui::Style) {
+    f::build(view, tui, root);
+    let (line, _) = f::bottom_halves(view.tree());
+    assert_eq!(f::text(view.tree(), line).as_ref(), left.as_bytes());
+    assert!(has(view.tree(), style, state.as_bytes()), "{state} has the link's paint");
+}
+
+#[test]
+fn a_dropped_foreground_inbox_marks_the_quiet_line_until_redelivery() {
+    use jig_client::{Link, Up};
+    use temper_fixtures::client_documents::{inbox, inbox_delivery};
+    const PROJECT: u32 = 1;
+    const LIVE: &str = "● Live · Demo · model · high";
+    let mut me = f::me(&[b"Demo"]);
+    let project = me.projects.get_mut(0).unwrap();
+    project.templates = List::from_boxed(Box::new([template(jig_client::shapes::CHAT)]));
+    project.defaults = model_defaults();
+    project.models = List::from_boxed(Box::new([model()]));
+    let mut document = inbox(List::with_capacity(0), 0, c::Count { value: 0, limited: false }, 0, false);
+    document.party = me.party.number;
+    let (mut root, _) = f::live(Some(me));
+    f::event(&mut root, Event::Launchpad);
+    let opened = f::event(&mut root, Event::Went { place: Place::Address(Address::Home { project: PROJECT }) });
+    let watch = foreground_inbox_watch(&opened, Some(PROJECT));
+    f::client(&mut root, jig_client::Event::Up { up: inbox_delivery(watch, document.clone()) });
+    let tui = Tui::new(f::ADDRESS);
+    let mut view = f::view();
+    assert_link_line(&mut view, &tui, &root, LIVE, "● Live", look::LIVE);
+
+    f::client(&mut root, jig_client::Event::Up { up: Up::WatchEnded { watch, end: c::WatchEnd::Dropped } });
+    assert_eq!(root.client().link().state, Link::Live);
+    assert_link_line(&mut view, &tui, &root, "● Live · Behind · Demo · model · high", "● Live · Behind", look::LIVE);
+
+    let env =
+        skein_lib::Env { now: root.client().next_deadline().expect("inbox retry"), wall: f::NOW, limits: f::limits() };
+    let mut out = Queue::uncapped();
+    d::fire(&mut root, &env, &mut out);
+    let reopened = foreground_inbox_watch(&out, Some(PROJECT));
+    assert_ne!(reopened, watch);
+    d::step(
+        &mut root,
+        &env,
+        Event::Client { event: jig_client::Event::Up { up: inbox_delivery(reopened, document) } },
+        &mut out,
+    );
+    assert_link_line(&mut view, &tui, &root, LIVE, "● Live", look::LIVE);
+}
+
+#[test]
+fn a_dropped_me_watch_reads_offline_until_redelivery() {
+    let me = f::me(&[]);
+    let (mut root, watch) = f::live(Some(me.clone()));
+    let tui = Tui::new(f::ADDRESS);
+    let mut view = f::view();
+    f::client(&mut root, jig_client::Event::Up { up: jig_client::Up::WatchEnded { watch, end: c::WatchEnd::Dropped } });
+    assert!(shared::behind(&root));
+    assert_link_line(&mut view, &tui, &root, "● Offline", "● Offline", look::DOWN);
+
+    f::deliver(&mut root, watch, me);
+    assert_link_line(&mut view, &tui, &root, "● Live", "● Live", look::LIVE);
+}
+
+#[test]
+fn connecting_does_not_mark_a_dropped_foreground_inbox() {
+    let mut root = f::signed_out();
+    let opened = f::event(
+        &mut root,
+        Event::Start {
+            address: Address::Inbox { filter: d::address::Filter::ALL },
+            kept: List::with_capacity(0),
+            with: Some(jig_client::With::Transport),
+        },
+    );
+    let watch = foreground_inbox_watch(&opened, None);
+    f::client(&mut root, jig_client::Event::Up { up: jig_client::Up::WatchEnded { watch, end: c::WatchEnd::Dropped } });
+    assert!(shared::behind(&root));
+    assert!(root.pages().me(root.client()).is_none());
+    assert_link_line(&mut f::view(), &Tui::new(f::ADDRESS), &root, "● Connecting", "● Connecting", look::WAITING);
 }
 
 #[test]
@@ -772,6 +875,66 @@ fn read_states() {
         f::build(&mut view, &tui, &f::signed_out());
         skein_ui_screen::render(view.tree(), &crate::theme(Scheme::Dark, None), size, &mut focus, &mut frame);
         assert_eq!(focus.node, Some(f::find(view.tree(), Role::TextField, b"Link").id), "{name}");
+    }
+}
+
+#[test]
+fn copy_close_names_its_work_and_numbered_choices() {
+    use f::conversation as chat;
+    use temper_client_protocol_wire::v1 as w;
+
+    const PLAIN: u64 = 16;
+    const MILESTONE: u64 = 17;
+    let mut plain = chat::delegate(PLAIN, b"Index the records").chip;
+    plain.phase = c::Phase::Running;
+    let milestone = chat::delegate(MILESTONE, b"Read barriers").chip;
+    let mut task = chat::task();
+    task.acts = List::from_boxed(Box::new([c::Offered {
+        act: c::ActKind::Cancel,
+        admission: c::Admission::Allowed,
+        effect: None,
+    }]));
+    task.delegates = List::from_boxed(Box::new([
+        c::LiveDelegate { chip: plain, takeover_budget: 1 },
+        c::LiveDelegate { chip: milestone, takeover_budget: 1 },
+    ]));
+    let mut copy = super::copy::held_answer(&[], false);
+    copy.started = List::from_boxed(Box::new([w::CopyStarted {
+        offer: 1,
+        way: b"milestone".as_slice().into(),
+        task: MILESTONE,
+        state: b"running".as_slice().into(),
+        milestone: Some(w::CopyWorkMilestone { goals: 3, landed: 0 }),
+        reds: List::with_capacity(0),
+        questions: List::with_capacity(0),
+        answered: 0,
+        cut: false,
+        title: b"Read barriers".as_slice().into(),
+    }]));
+    let mut root = chat::root(&chat::Input {
+        task: Some(Box::new(task)),
+        copy: Some(chat::CopyFixture::new(chat::CopyRead::Held(copy), None)),
+        delegate_pending: Some(PLAIN),
+        ..chat::Input::empty()
+    });
+    act(&mut root, d::pages::Act::Terminal(d::pages::terminal::Act::Run { command: Command::Close }));
+
+    let mut view = f::view();
+    f::build(&mut view, &Tui::new(f::ADDRESS), &root);
+    let tree = view.tree();
+    let mut previous = None;
+    for (role, words) in [
+        (Role::Text, "Close this chat? Its work goes on, and what it asks comes to you."),
+        (Role::Text, "  Index the records · Running"),
+        (Role::Text, "  Read barriers · a milestone · 0 of 3 goals in"),
+        (Role::MenuItem, "1. Close it"),
+        (Role::MenuItem, "2. Keep it open"),
+    ] {
+        let at = f::index(tree, f::find(tree, role, words.as_bytes()).id);
+        if let Some(before) = previous {
+            assert!(before < at, "{words} stands after the preceding line");
+        }
+        previous = Some(at);
     }
 }
 
@@ -1125,6 +1288,10 @@ fn speed(name: &[u8]) -> c::SettingSpeed {
 #[expect(clippy::disallowed_methods, clippy::disallowed_types, reason = "quiet rows inspect their rendered parts")]
 #[expect(clippy::too_many_lines, reason = "one table checks quiet-line parts and width boundaries")]
 fn quiet_states() {
+    // 28 columns of status, 4 of spacing, 64 of pane hints and 14 of need.
+    const FULL_HINTS: u16 = 110;
+    // The widening and folding hint, including its separator, takes 28 columns.
+    const SCROLL_HINT: u16 = FULL_HINTS - 28;
     let root = root(true, true, false, false, false);
     let words = f::words();
     let tui = Tui::new(f::ADDRESS);
@@ -1229,7 +1396,7 @@ fn quiet_states() {
         assert!(!has(tree, look::HINT, b"drafter"), "{name}");
         assert_eq!(f::text(tree, second).as_ref(), right.as_bytes(), "{name}");
     }
-    for (name, mode, columns, paused, left, right) in [
+    for (name, mode, columns, paused, left, right, pane_separators) in [
         (
             "folded",
             d::pages::chat::document::Mode::Chat,
@@ -1237,14 +1404,16 @@ fn quiet_states() {
             false,
             "● Live · Demo · model · high",
             "pane: folded · Ctrl-o opens · 1 needs you",
+            1,
         ),
         (
             "half",
             d::pages::chat::document::Mode::Split,
-            110,
+            FULL_HINTS,
             false,
             "● Live · Demo · model · high",
-            "pane: half · Ctrl-o widens · Esc folds · 1 needs you",
+            "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds · 1 needs you",
+            2,
         ),
         (
             "all",
@@ -1253,6 +1422,7 @@ fn quiet_states() {
             false,
             "● Live · Demo · model · high",
             "pane: all · Ctrl-o or Esc folds · 1 needs you",
+            1,
         ),
         (
             "paused pane",
@@ -1260,15 +1430,44 @@ fn quiet_states() {
             150,
             true,
             "● Live · Demo · model · high",
-            "paused · a message resumes it · pane: half · Ctrl-o widens · Esc folds · 1 needs you",
+            "paused · a message resumes it · pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds · 1 needs you",
+            2,
         ),
         (
-            "drop key before model",
+            "both pane keys yield together",
+            d::pages::chat::document::Mode::Split,
+            FULL_HINTS - 1,
+            false,
+            "● Live · Demo · model · high",
+            "pane: half · Alt-PgUp PgDn scroll it · 1 needs you",
+            1,
+        ),
+        (
+            "scroll hint fits exactly",
+            d::pages::chat::document::Mode::Split,
+            SCROLL_HINT,
+            false,
+            "● Live · Demo · model · high",
+            "pane: half · Alt-PgUp PgDn scroll it · 1 needs you",
+            1,
+        ),
+        (
+            "scroll hint yields before model",
+            d::pages::chat::document::Mode::Split,
+            SCROLL_HINT - 1,
+            false,
+            "● Live · Demo · model · high",
+            "pane: half · 1 needs you",
+            0,
+        ),
+        (
+            "pane state and need at 65 columns",
             d::pages::chat::document::Mode::Split,
             65,
             false,
             "● Live · Demo · model · high",
             "pane: half · 1 needs you",
+            0,
         ),
         (
             "drop model next",
@@ -1277,6 +1476,7 @@ fn quiet_states() {
             false,
             "● Live · Demo",
             "pane: half · 1 needs you",
+            0,
         ),
     ] {
         let mut part = foot::read(&root, &tui, &words, f::NOW);
@@ -1299,19 +1499,26 @@ fn quiet_states() {
                     |node| node.styles.as_slice() == [look::HINT] && f::text(tree, node).as_ref() == " · ".as_bytes()
                 )
                 .count(),
-            usize::from(columns > 65),
+            pane_separators,
             "{name}: pane separator is a hint"
         );
     }
-    for (name, case, count, right) in [
-        ("draft", f::GoalCase::READY, 1, "pane: half · Ctrl-o widens · Esc folds · 1 needs you"),
+    for (name, case, count, right, pane_separators) in [
+        (
+            "draft",
+            f::GoalCase::READY,
+            1,
+            "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds · 1 needs you",
+            2,
+        ),
         (
             "linked goal",
             f::GoalCase { linked: true, ..f::GoalCase::READY },
             0,
-            "pane: half · Ctrl-o widens · Esc folds",
+            "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds",
+            2,
         ),
-        ("no pane", f::GoalCase { body: None, linked: true, ..f::GoalCase::READY }, 0, ""),
+        ("no pane", f::GoalCase { body: None, linked: true, ..f::GoalCase::READY }, 0, "", 0),
     ] {
         let root = case.root();
         let mut tui = Tui::new(f::ADDRESS);
@@ -1332,7 +1539,7 @@ fn quiet_states() {
                     |node| node.styles.as_slice() == [look::HINT] && f::text(tree, node).as_ref() == " · ".as_bytes()
                 )
                 .count(),
-            usize::from(!right.is_empty()),
+            pane_separators,
             "{name}: pane separators are hints",
         );
     }
@@ -1678,15 +1885,21 @@ fn calls_key_is_available_on_the_built_conversation() {
 
 #[test]
 fn the_calls_hint_yields_before_the_pane_key() {
-    const PANE: &str = "pane: half · Ctrl-o widens · Esc folds";
-    // 97 columns fit the prior hints plus 12 for " · Esc folds".
-    const FIT: u16 = 109;
+    const PANE: &str = "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds";
+    // Left half (28), right half with calls shown (103), plus 4 spaces.
+    const FIT: u16 = 135;
     let root = f::GoalCase::READY.root();
     let words = f::words();
     let mut tui = Tui::new(f::ADDRESS);
     for (name, columns, flip, notice, right) in [
         ("hidden", FIT, false, false, PANE),
-        ("shown", FIT, true, false, "pane: half · Ctrl-o widens · Esc folds · every call shown · Ctrl-t hides them"),
+        (
+            "shown",
+            FIT,
+            true,
+            false,
+            "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds · every call shown · Ctrl-t hides them",
+        ),
         ("one column short", FIT.checked_sub(1).unwrap(), false, false, PANE),
         ("notice", FIT, false, true, "Still signing in"),
     ] {
@@ -1754,7 +1967,8 @@ const CALLS_COLUMNS: u16 = 150; // The wide quiet line in chat.md, 1, Every call
 const FOLDED_CALLS: &str = "Ctrl-t shows every call";
 const CALLS_AND_NEED: &str = "Ctrl-t shows every call · 1 needs you";
 const ONE_NEED: &str = "1 needs you";
-const DRAFT_CALLS: &str = "pane: half · Ctrl-o widens · Esc folds · Ctrl-t shows every call · 1 needs you";
+const DRAFT_CALLS: &str =
+    "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds · Ctrl-t shows every call · 1 needs you";
 
 fn calls_run() -> c::Block {
     f::conversation::call(1, b"see", br#"{"address":"goals"}"#, false)
@@ -1896,14 +2110,17 @@ fn the_folded_calls_hint_yields_before_the_quiet_line() {
 
 #[test]
 fn the_quiet_line_drops_calls_then_both_pane_keys() {
-    // Left half (34), right half (78), two spaces and two columns of padding.
-    const FIT: u16 = 116;
+    // Left half (34), right half (104), two spaces and two columns of padding.
+    const FIT: u16 = 142;
     const NO_CALLS: u16 = FIT - 26; // " · Ctrl-t shows every call"
-    const PANE_KEYS: &str = "pane: half · Ctrl-o widens · Esc folds · 1 needs you";
+    const PANE_KEYS: &str = "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds · 1 needs you";
     let root = asking_chat_with_calls(d::pages::chat::document::Mode::Split);
-    for (columns, right) in
-        [(FIT, DRAFT_CALLS), (FIT - 1, PANE_KEYS), (NO_CALLS, PANE_KEYS), (NO_CALLS - 1, "pane: half · 1 needs you")]
-    {
+    for (columns, right) in [
+        (FIT, DRAFT_CALLS),
+        (FIT - 1, PANE_KEYS),
+        (NO_CALLS, PANE_KEYS),
+        (NO_CALLS - 1, "pane: half · Alt-PgUp PgDn scroll it · 1 needs you"),
+    ] {
         let mut view = f::view();
         f::build(&mut view, &calls_tui(columns), &root);
         assert_eq!(quiet_right(&view).as_ref(), right.as_bytes(), "{columns}");
@@ -1973,7 +2190,7 @@ fn note_states() {
         "/ask     Ask temper",
         "/model   Change the model, from the next turn",
         "/effort  Change the effort",
-        "/open    Open this on the web",
+        "/web     Open this on the web",
         "/theme   Auto, light or dark",
         "/help    Commands and keys",
         "/quit    Close temper",

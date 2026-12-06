@@ -62,6 +62,7 @@ pub(crate) fn ask(domain: &Ui, object: &Object, target: u32, lent: &jig_client::
                     task: row.chip.task,
                     revision: None,
                     change: Box::new(c::Amendment {
+                        cadence: None,
                         name: None,
                         addressed: None,
                         spec: None,

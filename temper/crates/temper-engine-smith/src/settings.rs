@@ -689,6 +689,7 @@ fn malformed_setting(
         people::SettingFault::Linked => c::SettingFault::Linked,
         people::SettingFault::Accounts => c::SettingFault::Accounts,
         people::SettingFault::Range => c::SettingFault::Range,
+        people::SettingFault::Cadence => c::SettingFault::Cadence,
         people::SettingFault::Name => c::SettingFault::Name,
     };
     settings_form::Refusal::Malformed {

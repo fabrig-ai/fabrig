@@ -80,6 +80,7 @@ fn text(value: &str) -> w::DocumentText {
 fn template(number: u32, name: &str, label: u32, tracked: bool) -> w::Template {
     let task = records::task_record();
     w::Template {
+        cadence: None,
         name: None,
         number,
         shown: text(name),
@@ -383,6 +384,7 @@ impl Project {
                 .expect("landed window");
         }
         panel.queues = List::from_boxed(Box::new([f::ChangesQueue {
+            batch: List::with_capacity(0),
             waiting: changes,
             home: true,
             repository: b"shop/widget".as_slice().into(),

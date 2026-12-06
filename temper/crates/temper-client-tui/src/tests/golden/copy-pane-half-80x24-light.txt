@@ -21,7 +21,7 @@ main at 7c1e2a0.                        │ from main at 7c1e2a0 · 3 files
 ──────────────────────────────────────────────────────────────── What landed… ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
- ● Live · vsr · the default model        pane: half · Ctrl-o widens · Esc folds
+ ● Live · vsr · the default model          pane: half · Alt-PgUp PgDn scroll it
 --
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...b.ccccccccccccccc...............dddeeee.
 aaaaaaaaaaaaaaaa........................b.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa........
@@ -46,7 +46,7 @@ fgggggggggggggggggggggggggggggggggggggggb.......................................
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbccccccccccccbbb
 eebbbbbbbbbbbbbbbbbbbbb.........................................................
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-.ddddddbbbaaabbbaaaaaaaaaaaaaaaaa........aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
+.ddddddbbbaaabbbaaaaaaaaaaaaaaaaa..........aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
 --
 a: fore #7A736A
 b: fore #B5AEA3

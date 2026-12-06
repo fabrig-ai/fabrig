@@ -87,6 +87,7 @@ fn task_instruction_amendment_uses_only_complete_source_without_selecting_it() {
         assert!(domain.confirmation().unwrap().choices.change.is_none());
         drive(&mut domain, Event::Act { action: input(&tree, b"New budget", b"25", &mut bindings) });
         let mut expected = Amendment {
+            cadence: None,
             name: None,
             llm: None,
             addressed: None,

@@ -49,52 +49,53 @@ fn web_linked(host: &mut Host, watch: u64, linked: bool) {
 }
 
 #[test]
-fn web_pressed_or_sent_opens_the_live_link_then_home_and_a_fresh_link() {
+fn web_opens_the_page_and_sign_in_opens_only_the_live_link() {
+    const HOME: &[u8] = b"http://127.0.0.1:8367/fabrig";
     for sent in [false, true] {
         let (mut host, watch) = web_host(true, true);
-        for (name, expected) in [("live", WEB_LINK), ("spent", b"http://127.0.0.1:8367/fabrig".as_slice())] {
-            if name == "spent" {
-                web_linked(&mut host, watch, true);
-                assert!(host.state().live_link().is_none());
-            }
-            key_words(&mut host, "/web");
-            let page = host.root.pages().address().clone();
-            let duties = if sent {
-                assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Web }));
-                host.report(Report::Key(Key::Enter))
-            } else {
-                give(&mut host, Event::Own { command: Own::Web })
-            };
-            assert_eq!(duties.open.as_deref(), Some(expected), "{name}, sent={sent}");
-            assert!(duties.asked.is_empty(), "nothing reaches the root");
-            assert_eq!(host.root.pages().address(), &page);
-            assert_eq!(host.words(), b"");
-            host.report(Report::Opened { opened: true });
-        }
+        check_opens(&mut host, sent, "/web", Own::Web, HOME);
+        check_opens(&mut host, sent, "/sign-in", Own::SignIn, WEB_LINK);
+
+        web_linked(&mut host, watch, true);
+        assert!(host.state().live_link().is_none());
+        check_opens(&mut host, sent, "/web", Own::Web, HOME);
+        key_words(&mut host, "/sign-in");
+        assert_eq!(host.event_of(&Key::Enter), Some(Event::Send), "a spent link is not offered");
+        assert!(host.report(Report::Key(Key::Enter)).open.is_none());
+
         let fresh = b"http://127.0.0.1:8367/sign-in?secret=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA".as_slice();
         host.report(Report::Front(temper_client_tui::BoxLine::Link { url: Secret::new(fresh.into()) }));
         // A repeated true document must not spend a fresh line.
         web_linked(&mut host, watch, true);
-        let duties = give(&mut host, Event::Own { command: Own::Web });
-        assert_eq!(duties.open.as_deref(), Some(fresh));
-        assert_eq!(duties.asked.len(), 0);
+        host.composer_words(Box::default());
+        check_opens(&mut host, sent, "/sign-in", Own::SignIn, fresh);
     }
 }
 
+fn check_opens(host: &mut Host, sent: bool, words: &str, command: Own, expected: &[u8]) {
+    key_words(host, words);
+    let page = host.root.pages().address().clone();
+    let duties = if sent {
+        assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command }));
+        host.report(Report::Key(Key::Enter))
+    } else {
+        give(host, Event::Own { command })
+    };
+    assert_eq!(duties.open.as_deref(), Some(expected), "{words}, sent={sent}");
+    assert!(duties.asked.is_empty(), "nothing reaches the root");
+    assert_eq!(host.root.pages().address(), &page);
+    assert_eq!(host.words(), b"");
+    host.report(Report::Opened { opened: true });
+}
+
 #[test]
-fn web_on_the_welcome_opens_the_root_when_the_link_is_spent_or_absent() {
-    for printed in [false, true] {
+fn web_on_the_welcome_opens_the_root_regardless_of_the_link() {
+    for (printed, spent) in [(false, false), (true, false), (true, true)] {
         let (mut host, watch) = web_host(false, printed);
-        if printed {
+        if spent {
             web_linked(&mut host, watch, true);
         }
-        key_words(&mut host, "/web");
-        let page = host.root.pages().address().clone();
-        let duties = host.report(Report::Key(Key::Enter));
-        assert_eq!(duties.open.as_deref(), Some(b"http://127.0.0.1:8367/".as_slice()));
-        assert_eq!(duties.asked.len(), 0);
-        assert_eq!(host.root.pages().address(), &page);
-        assert_eq!(host.words(), b"");
+        check_opens(&mut host, true, "/web", Own::Web, b"http://127.0.0.1:8367/");
     }
 }
 
@@ -102,11 +103,9 @@ fn web_on_the_welcome_opens_the_root_when_the_link_is_spent_or_absent() {
 fn web_opener_outcomes_choose_the_link_or_page_note() {
     for link in [false, true] {
         for opened in [false, true] {
-            let (mut host, watch) = web_host(true, true);
-            if !link {
-                web_linked(&mut host, watch, true);
-            }
-            give(&mut host, Event::Own { command: Own::Web });
+            let (mut host, _) = web_host(true, true);
+            let command = if link { Own::SignIn } else { Own::Web };
+            give(&mut host, Event::Own { command });
             let before = text(&mut host);
             let duties = host.report(Report::Opened { opened });
             assert_eq!(duties.asked.len(), 0);
@@ -124,7 +123,7 @@ fn web_opener_outcomes_choose_the_link_or_page_note() {
                 assert!(host.state().link_not_opened(), "typing leaves the note standing");
                 give(&mut host, Event::Command { command: Command::Help });
                 assert!(!host.state().link_not_opened(), "the next send lowers it");
-                give(&mut host, Event::Own { command: Own::Web });
+                give(&mut host, Event::Own { command: Own::SignIn });
                 host.report(Report::Opened { opened: false });
                 give(&mut host, Event::Act { act: Act::Go { address: Address::Home { project: 1 } } });
                 assert!(!host.state().link_not_opened(), "the next screen lowers it");

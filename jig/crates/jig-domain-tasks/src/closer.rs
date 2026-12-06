@@ -133,6 +133,7 @@ pub(crate) fn make(domain: &mut Domain, env: &Env<Limits>, task: u64, number: u6
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: crate::CharterScope::Project,
         label: 0,
         flags: crate::Flags::PLAIN,

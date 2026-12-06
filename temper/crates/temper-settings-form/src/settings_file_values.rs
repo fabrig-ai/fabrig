@@ -547,9 +547,10 @@ pub(super) fn template(d: &Decoder<'_>, at: u32) -> Result<c::Template, Error> {
             b"label",
             b"grace",
             b"llm",
+            b"cadence",
         ],
     )?;
-    Ok(c::Template {
+    let mut template = c::Template {
         name: match optional(&fields, b"shown") {
             Some(_) => setting_name(d, optional(&fields, b"name"))?,
             None => None,
@@ -585,7 +586,45 @@ pub(super) fn template(d: &Decoder<'_>, at: u32) -> Result<c::Template, Error> {
         } else {
             Some(llm_choice(d, field(&fields, b"llm")?)?)
         },
-    })
+        cadence: None,
+    };
+    template.cadence = template_cadence(d, optional(&fields, b"cadence"), template.flags.ended_by)?;
+    Ok(template)
+}
+fn template_cadence(d: &Decoder<'_>, at: Option<u32>, ended_by: c::EndedBy) -> Result<Option<c::Cadence>, Error> {
+    let Some(at) = at else { return Ok(None) };
+    if d.kind(at)? == Kind::Null {
+        return Ok(None);
+    }
+    let fields = match d.object(at, &[b"anchor_ms", b"period_ms"]) {
+        Ok(fields) => fields,
+        Err(why) => return Err(why.at(b"template.cadence")),
+    };
+    let cadence = c::Cadence {
+        anchor: Wall::from_nanos(cadence_nanos(d, &fields, b"anchor_ms")?),
+        period: Duration::from_nanos(cadence_nanos(d, &fields, b"period_ms")?),
+    };
+    if ended_by != c::EndedBy::Standing {
+        return Err(error(b"template.cadence", b"requires flags.ended_by standing"));
+    }
+    if !cadence.valid() {
+        return Err(error(b"template.cadence.period_ms", b"outside cadence period bounds"));
+    }
+    Ok(Some(cadence))
+}
+fn cadence_nanos(d: &Decoder<'_>, fields: &super::Fields, member: &[u8]) -> Result<u64, Error> {
+    let at = match field(fields, member) {
+        Ok(at) => at,
+        Err(why) => return Err(why.at(b"template.cadence")),
+    };
+    let millis = match d.number(at) {
+        Ok(millis) => millis,
+        Err(why) => return Err(why.named(member).at(b"template.cadence")),
+    };
+    match millis.checked_mul(1_000_000) {
+        Some(nanos) => Ok(nanos),
+        None => Err(error(member, b"integer bound").at(b"template.cadence")),
+    }
 }
 fn template_shown(d: &Decoder<'_>, fields: &super::Fields) -> Result<c::DocumentText, Error> {
     let at = match optional(fields, b"shown") {

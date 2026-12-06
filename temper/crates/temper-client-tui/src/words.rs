@@ -199,13 +199,13 @@ pub enum Word {
     NamedProjectHint,
     MoneyNeed,
     SignOffNeed,
-    OpenCommand,
+    WebCommand,
     RenameCommand,
     RenamePlaceholder,
     RowRenameKeys,
-    WebCommand,
-    WebOpen,
-    WebFresh,
+    SignInCommand,
+    LinkOpen,
+    LinkFresh,
     BoxStart,
     NewChat,
     NeedsTab,
@@ -234,6 +234,7 @@ pub enum Word {
     PaneNew,
     PaneFolded,
     PaneHalf,
+    PaneScroll,
     PaneAll,
     PaneOpens,
     PaneWidens,
@@ -427,8 +428,12 @@ pub enum Word {
     WaitingOnCommand,
     WaitingOnUnnamedCommand,
     WaitingOnCommands,
+    CopyCloseHead,
+    CopyCloseIt,
+    CopyKeepOpen,
+    CopyCloseMilestone,
 }
-pub(crate) const ALL: [Word; 409] = [
+pub(crate) const ALL: [Word; 414] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::StatusTab,
@@ -612,13 +617,13 @@ pub(crate) const ALL: [Word; 409] = [
     Word::NamedProjectHint,
     Word::MoneyNeed,
     Word::SignOffNeed,
-    Word::OpenCommand,
+    Word::WebCommand,
     Word::RenameCommand,
     Word::RenamePlaceholder,
     Word::RowRenameKeys,
-    Word::WebCommand,
-    Word::WebOpen,
-    Word::WebFresh,
+    Word::SignInCommand,
+    Word::LinkOpen,
+    Word::LinkFresh,
     Word::BoxStart,
     Word::NewChat,
     Word::NeedsTab,
@@ -647,6 +652,7 @@ pub(crate) const ALL: [Word; 409] = [
     Word::PaneNew,
     Word::PaneFolded,
     Word::PaneHalf,
+    Word::PaneScroll,
     Word::PaneAll,
     Word::PaneOpens,
     Word::PaneWidens,
@@ -838,7 +844,13 @@ pub(crate) const ALL: [Word; 409] = [
     Word::WaitingOnCommand,
     Word::WaitingOnUnnamedCommand,
     Word::WaitingOnCommands,
+    Word::CopyCloseHead,
+    Word::CopyCloseIt,
+    Word::CopyKeepOpen,
+    Word::CopyCloseMilestone,
 ];
+
+const SEPARATOR: &[u8] = b" \xc2\xb7 ";
 
 // HTTPS, a 253-byte name and port, then /terminal?code=CODE.
 pub(crate) const APPROVAL_ADDRESS: u32 = 291;
@@ -867,6 +879,7 @@ enum Slot {
     TourCommands,
     LogLine,
     End,
+    Separator,
 }
 impl Slot {
     const fn kind(self) -> HoleKind {
@@ -892,7 +905,8 @@ impl Slot {
             | Self::PlaygroundName
             | Self::TourCommands
             | Self::LogLine
-            | Self::End => HoleKind::Name,
+            | Self::End
+            | Self::Separator => HoleKind::Name,
         }
     }
     fn bytes(self, domain: &Limits) -> u32 {
@@ -934,6 +948,7 @@ impl Slot {
             Self::Port => 5,
             Self::Span | Self::Label => 32,
             Self::Number => 20,
+            Self::Separator => u32::try_from(SEPARATOR.len()).expect("separator length fits"),
             Self::ContextPercent => skein_lib::WideDecimal::DIGITS,
             Self::Moment | Self::Clock => 13,
             Self::State => 320, // A deployment's name and the last TLS failure's words.
@@ -967,7 +982,7 @@ impl Word {
             Self::TabSwitches => 416,
             Self::MoreAbove => 417,
             Self::MoreBelow => 418,
-            Self::LoadingConversation => 542,
+            Self::LoadingConversation => 555,
             Self::LoadingConversationTime => 543,
             Self::ConversationFailed => 544,
             Self::LoadingEarlierTurns => 533,
@@ -1113,13 +1128,13 @@ impl Word {
             Self::NamedProjectHint => 360,
             Self::MoneyNeed => 94,
             Self::SignOffNeed => 95,
-            Self::OpenCommand => 101,
+            Self::WebCommand => 101,
             Self::RenameCommand => 352,
             Self::RenamePlaceholder => 353,
             Self::RowRenameKeys => 440,
-            Self::WebCommand => 210,
-            Self::WebOpen => 211,
-            Self::WebFresh => 212,
+            Self::SignInCommand => 210,
+            Self::LinkOpen => 211,
+            Self::LinkFresh => 212,
             Self::BoxStart => 103,
             Self::NewChat => 291,
             Self::NeedsTab => 267,
@@ -1148,6 +1163,7 @@ impl Word {
             Self::PaneNew => 133,
             Self::PaneFolded => 134,
             Self::PaneHalf => 135,
+            Self::PaneScroll => 542,
             Self::PaneAll => 136,
             Self::PaneOpens => 137,
             Self::PaneWidens => 138,
@@ -1290,10 +1306,10 @@ impl Word {
             Self::DownloadWaiting => 287,
             Self::ReadingProject => 288,
             Self::ReadingChats => 545,
-            Self::ReadingChatsTime => 546,
-            Self::ReadingChatsFailed => 547,
-            Self::ReadingNeeds => 548,
-            Self::ReadingNeedsTime => 549,
+            Self::ReadingChatsTime => 556,
+            Self::ReadingChatsFailed => 557,
+            Self::ReadingNeeds => 558,
+            Self::ReadingNeedsTime => 559,
             Self::ReadingNeedsFailed => 550,
             Self::ReadingTeam => 551,
             Self::ReadingTeamTime => 552,
@@ -1353,6 +1369,10 @@ impl Word {
             Self::ParkedCutNamed => 502,
             Self::ParkedCutMore => 503,
             Self::ParkedCutOne => 504,
+            Self::CopyCloseHead => 546,
+            Self::CopyCloseIt => 547,
+            Self::CopyKeepOpen => 548,
+            Self::CopyCloseMilestone => 549,
         }
     }
     const fn id(self) -> PhraseId {
@@ -1408,6 +1428,7 @@ impl Word {
             Self::PaneNew => (&[b"  new"], &[]),
             Self::PaneFolded => (&[b"pane: folded"], &[]),
             Self::PaneHalf => (&[b"pane: half"], &[]),
+            Self::PaneScroll => (&[b"Alt-PgUp PgDn scroll it"], &[]),
             Self::PaneAll => (&[b"pane: all"], &[]),
             Self::PaneOpens => (&[b"Ctrl-o opens"], &[]),
             Self::PaneWidens => (&[b"Ctrl-o widens"], &[]),
@@ -1532,7 +1553,7 @@ impl Word {
             Self::KeysNotice => (&[b"? for keys"], &[]),
             Self::KeysHead => (&[b"Keys"], &[]),
             Self::KeysClose => (&[b"? or Esc closes"], &[]),
-            Self::KeysMoving => (&[b"Moving\nmove\nscroll\nscroll\nfirst, last\nthe box"], &[]),
+            Self::KeysMoving => (&[b"Moving\nmove\nscroll\nscroll\npane up\npane down\npane down\nfirst, last\nthe box"], &[]),
             Self::KeysChat => (&[b"On a chat\nopen\nrename\nclose\non the web\nnew chat\nclosed chats"], &[]),
             Self::KeysBox => (&[b"The box\nto the list\nto the list\nlist, if empty\nkeys, if empty\ncommands\nits commands"], &[]),
             Self::KeysTabs => (&[b"Tabs\nnext, back\nChats \xe2\x80\xa6 Config\nchange, on Config"], &[]),
@@ -1545,7 +1566,7 @@ impl Word {
             Self::NamedProjectHint => (&[b" \xc2\xb7 /project ", b""], &[Slot::Title]),
             Self::MoneyNeed => (&[b"$"], &[]),
             Self::SignOffNeed => (&[b"\xe2\x9c\x93"], &[]),
-            Self::OpenCommand => (&[b"Open this on the web"], &[]),
+            Self::WebCommand => (&[b"Open this on the web"], &[]),
             Self::RenameCommand => (&[b"Rename this chat"], &[]),
             Self::RenamePlaceholder => (&[b"New name for T", b" \xc2\xb7 Enter renames \xc2\xb7 Esc keeps it"], &[Slot::Number]),
             Self::RowRenameKeys => (&[b"New name \xc2\xb7 Enter renames \xc2\xb7 Esc keeps it"], &[]),
@@ -1639,15 +1660,22 @@ impl Word {
             Self::Restarting => (&[b"", b" restarting"], &[Slot::Step]),
             Self::GaveUp => (&[b"", b" gave up"], &[Slot::Step]),
             Self::GaveUpNote => (&[b"The box gave up: ", b". /log shows why; Ctrl+C closes."], &[Slot::Step]),
-            Self::WebCommand => (&[b"Open temper in your browser"], &[]),
-            Self::WebOpen => (&[b"Open this link in a browser that reaches temper:"], &[]),
-            Self::WebFresh => (&[b"Opened after that, temper makes a fresh one: /web again opens the fresh one."], &[]),
+            Self::SignInCommand => (&[b"Sign in to temper in your browser"], &[]),
+            Self::LinkOpen => (&[b"Open this link in a browser that reaches temper:"], &[]),
+            Self::LinkFresh => (&[b"If used or expired, opening it refreshes it. Try /sign-in again."], &[]),
             Self::LogCommand => (&[b"The box's recent log"], &[]),
             Self::LogHead => (&[b"/log"], &[]),
             Self::LogEmpty => (&[b"Nothing yet."], &[]),
             Self::ExitFront => (&[b"Close temper and stop the box"], &[]),
             Self::KeyCloseFront => (&[b"Ctrl+C closes temper and stops the box"], &[]),
-            Self::Separator => (&[b" \xc2\xb7 "], &[]),
+            Self::Separator => (&[SEPARATOR], &[]),
+            Self::CopyCloseHead => (&[b"Close this chat? Its work goes on, and what it asks comes to you."], &[]),
+            Self::CopyCloseIt => (&[b"Close it"], &[]),
+            Self::CopyKeepOpen => (&[b"Keep it open"], &[]),
+            Self::CopyCloseMilestone => (
+                &[b"a milestone", b"", b" of ", b" goals in"],
+                &[Slot::Separator, Slot::Number, Slot::Number],
+            ),
             Self::Between => (&[b" / "], &[]),
             Self::ContextUsed => (&[b"", b"% of context"], &[Slot::ContextPercent]),
             Self::LookedLandedOne => (&[b"One piece of work landed since you last looked."], &[]),
@@ -1818,6 +1846,9 @@ impl Words {
         Ok(Words { book, view, notice_bytes: domain.client.domain.text })
     }
     fn english_language(domain: &Limits) -> Result<(List<PhraseShape>, Language, PhraseLimits), Invalid> {
+        // The milestone state has a separator and two counts.
+        const HOLES: u16 = 3;
+        const SEGMENTS: u16 = 2 * HOLES + 1;
         let count = u32::try_from(ALL.len()).expect("the word count fits");
         let mut shapes = List::with_capacity(count);
         let mut phrases = List::with_capacity(count);
@@ -1826,25 +1857,25 @@ impl Words {
         let mut hole_bytes = 0_u32;
         for word in ALL {
             let (parts, names) = word.english();
-            let mut holes = List::with_capacity(2);
+            let mut holes = List::with_capacity(u32::from(HOLES));
             for name in names {
                 let bytes = name.bytes(domain);
                 hole_bytes = hole_bytes.max(bytes);
-                holes.push(HoleShape { kind: name.kind(), bytes }).expect("at most two holes");
+                holes.push(HoleShape { kind: name.kind(), bytes }).expect("phrase holes fit");
             }
-            let mut segments = List::with_capacity(5);
+            let mut segments = List::with_capacity(u32::from(SEGMENTS));
             for (index, part) in parts.iter().enumerate() {
                 literal_bytes = literal_bytes
                     .checked_add(u32::try_from(part.len()).ok().ok_or(Invalid::Overflow)?)
                     .ok_or(Invalid::Overflow)?;
-                segments.push(Segment::Text(copy_of(part))).expect("at most five segments");
+                segments.push(Segment::Text(copy_of(part))).expect("phrase segments fit");
                 if index < names.len() {
                     segments
                         .push(Segment::Hole {
-                            index: u16::try_from(index).expect("two holes"),
+                            index: u16::try_from(index).expect("phrase hole index fits"),
                             kind: names.get(index).expect("hole has a shape").kind(),
                         })
-                        .expect("at most five segments");
+                        .expect("phrase segments fit");
                 }
             }
             let other = Form { class: PluralClass::Other, segments: segments.into_boxed() };
@@ -1887,7 +1918,7 @@ impl Words {
         let limits = PhraseLimits {
             languages: 1,
             phrases: count,
-            holes: 2,
+            holes: HOLES,
             segments: segment_count,
             text_bytes: literal_bytes,
             hole_bytes,
@@ -2007,10 +2038,10 @@ pub(crate) const fn place(command: crate::Own) -> Option<(Word, Word)> {
         crate::Own::Talk
         | crate::Own::Project
         | crate::Own::Waiting
-        | crate::Own::Open
+        | crate::Own::Web
         | crate::Own::Rename
         | crate::Own::Close
-        | crate::Own::Web
+        | crate::Own::SignIn
         | crate::Own::Theme => None,
     }
 }

@@ -311,6 +311,11 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
     {
         return Err(RestoreCause::Accounting);
     }
+    if let Some(cadence) = value.cadence()
+        && (value.flags.ended_by != crate::EndedBy::Standing || !cadence.cadence.valid())
+    {
+        return Err(RestoreCause::Accounting);
+    }
     if crate::batch::matches_job(value.executor()) {
         crate::batch::job_member(limits, &value.spec, &value.contract).or(Err(RestoreCause::Accounting))?;
         if !crate::flags::valid(value.flags, value.executor(), value.requester, false) {
@@ -518,7 +523,8 @@ fn payload_bound(value: &TaskRecord, word: &crate::Word, limits: &Limits) -> (Re
         | MessageKind::PersonStalled { .. }
         | MessageKind::Met { .. }
         | MessageKind::QuestionEnded { .. }
-        | MessageKind::Timer { .. } => (RestoreBound::ZeroBytes, 0),
+        | MessageKind::Timer { .. }
+        | MessageKind::Cadence { .. } => (RestoreBound::ZeroBytes, 0),
     }
 }
 
@@ -548,8 +554,15 @@ fn inbox(value: &TaskRecord, limits: &Limits) -> Result<(), RestoreCause> {
     let mut bytes = 0_usize;
     let mut amendments = 0_usize;
     let mut met = 0_usize;
+    let mut cadence_waiting = false;
     let mut ordinary_count = 0_usize;
     for word in &value.inbox {
+        if let MessageKind::Cadence { .. } = word.kind {
+            if cadence_waiting || word.each || value.cadence().is_none() {
+                return Err(RestoreCause::Accounting);
+            }
+            cadence_waiting = true;
+        }
         let size = payload(word, limits)?;
         let (which, limit) = payload_bound(value, word, limits);
         count(which, size, limit)?;

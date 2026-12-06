@@ -83,6 +83,7 @@ fn save(pages: &mut Pages, out: &mut Queue<Request>) {
         task: name.task,
         revision: None,
         change: Box::new(c::Amendment {
+            cadence: None,
             addressed: None,
             spec: None,
             wake: None,

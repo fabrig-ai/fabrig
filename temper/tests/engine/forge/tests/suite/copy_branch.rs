@@ -294,6 +294,7 @@ fn a_restored_copy_hold_releases_to_one_waking_message() {
     world.landing_ci(b"main", true);
     world.event(top::Event::Subscribe {
         subscription: top::Subscriber {
+            named: false,
             task: HOLDER,
             number: 9,
             topic: top::Topic::Copy { holder: HOLDER },

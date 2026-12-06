@@ -177,7 +177,8 @@ The TUI's host and seam are split from [the TUI](README.md).
   the key skein's `alias` says it stands for (skein's `ui/keys.md`,
   2, *Emacs's keys*), and skein's key reader is not asked for one
   that makes an event there. A key whose alias is a page key, Ctrl-v
-  as PgDn and Alt-v as PgUp (skein's `ui/keys.md`, 2), the host takes
+  as PgDn, Alt-v as PgUp and Ctrl-Alt-v as Alt-PgDn (skein's
+  `ui/keys.md`, 2), the host takes
   as that page key once, as it takes the key, before any other reading,
   and `Host::event_of` (below) the same way: the view's keys, the keys
   screen's, the row's rename and the key reader all read PgUp or PgDn,
@@ -185,7 +186,12 @@ The TUI's host and seam are split from [the TUI](README.md).
   stays the one place naming the alias. A recording keeps the key as it
   came, with the event the page key makes, so a replay pages alike
   (`journeys.md`, 3.3). The keys read first: Ctrl-o, the pane's
-  (`temper_client_tui::pane_key`, `pages/design-session.md`, 1); Ctrl-t,
+  (`temper_client_tui::pane_key`, `pages/design-session.md`, 1); on a
+  chat whose pane shows, its keys Alt-PgUp and Alt-PgDn, whatever holds
+  the focus, given to skein's key reader as they are at half, where
+  they page the side region, and as PgUp and PgDn at all, where they
+  page the body and let the catch-up space go as those do, making no
+  event (`pages/design-session.md`, 1, *The pane's keys*); Ctrl-t,
   every call's, on a chat or a talk (`temper_client_tui::calls_key`,
   `pages/every-call.md`, 1); on the
   launchpad, the keys from the box into its list, Tab and Shift-Tab
@@ -323,7 +329,7 @@ The TUI's host and seam are split from [the TUI](README.md).
   | `WalkFrom { object }` | Enter or Right on a need's row of the launchpad's list: the walk, that need first (`pages/launchpad.md`, 6) |
   | `Tab { tab }` | on the launchpad, Tab or Shift-Tab, from its list or from its box while no list stands under it, `1` to `4` from its list, `/new` there, or Left from a chat wanting its row: the tab opened (`temper_client_tui::Tab`: `Chats`, `Needs`, `Team`, `Status`), and from the list the focus on its first row, or in the box where it has none (`pages/keys.md`, 2) |
   | `ClosedChats { shown }` | `c` on Chats while the list holds the focus: the closed chats shown or hidden, the pick kept but on a closed chat hidden (`pages/launchpad.md`, 4, *The closed chats*) |
-  | `Own { command }` | one of the TUI's own commands pressed or sent alone (`pages/README.md`, *The TUI's own commands*), or on a chat's row of the launchpad's list `Rename` by `r` and `Close` by `d`, Delete or Backspace (`pages/keys.md`, 3), `Own::Ask` going to its place not yet started, the launchpad's words kept for it (`pages/README.md`, 1, *Its words kept*), the row picked cleared and a walk ended (`pages/README.md`, 2, *Not yet started*), `Open` the object in focus opened, `Web`, in front, the box's printed link opened while live, else the web's Home (`box.md`, *`/web`, temper in the browser*), `Talk` its list opened, a choice there `Act::Go` to the role's `Talk`, `Project` "/project " left in the box, so the list of projects stands, `Theme` the theme's list opened (`pages/README.md`, *`/theme`*) |
+  | `Own { command }` | one of the TUI's own commands pressed or sent alone (`pages/README.md`, *The TUI's own commands*), or on a chat's row of the launchpad's list `Rename` by `r` and `Close` by `d`, Delete or Backspace (`pages/keys.md`, 3), `Own::Ask` going to its place not yet started, the launchpad's words kept for it (`pages/README.md`, 1, *Its words kept*), the row picked cleared and a walk ended (`pages/README.md`, 2, *Not yet started*), `Web` the object in focus opened, `SignIn`, in front, the box's live printed link opened (`box-web.md`, 1), `Talk` its list opened, a choice there `Act::Go` to the role's `Talk`, `Project` "/project " left in the box, so the list of projects stands, `Theme` the theme's list opened (`pages/README.md`, *`/theme`*) |
   | `Back` | Left at a place not yet started's box's start with no list standing: the place ends, starting nothing, and a root its refused start left at `NewChat` goes to `Home { project }` (`pages/README.md`, 2, *Not yet started*); Left at a chat's box's start, or Ctrl-b on its empty box (`pages/keys.md`, 1, *Ctrl-b on a chat's empty box*), an ended chat's among it: to the launchpad as `New` does, wanting the chat's row (`pages/launchpad.md`, 7, *Back from a chat*) |
   | `Theme { choice }` | on the theme's list, `Some(choice)` taken: the host draws in it, keeps it (`theme.md`, *The theme chosen*) and gives its notice; `None`, Esc there: the list lowered |
   | `Open { address }` | a page opened through the opener, the whole address the view made: Enter or Right on a live or retained ended piece's row, and `o` on a row with an opener, the row staying picked (`pages/keys.md`, 3, *Its page on the web*); a sign-off's "Review on FORGE ↗", "Open it on the web" (`pages/launchpad.md`, 4 and 6) |
@@ -341,11 +347,11 @@ The TUI's host and seam are split from [the TUI](README.md).
   a talk it sends the box's other words as the talk's
   (`pages/talk.md`).
   `Duties.open`, which opens the approval's tab, carries a page's
-  address the same way, and in front `/web`'s printed link, the one
-  secret it ever carries (`box.md`, *`/web`, temper in the browser*).
+  address the same way, and in front `/sign-in`'s printed link, the one
+  secret it ever carries (`box-web.md`, 1).
   Every address the TUI opens is its origin's,
   `Origin::print` and then the page's path: the approval's tab
-  (`../sign-in.md`, 1.1), `/open` and the walk's "Open it on the web" (a
+  (`../sign-in.md`, 1.1), `/web` and the walk's "Open it on the web" (a
   sign-off's "Review on FORGE ↗" keeps the forge's own address), so
   that at a name a page opens on the deployment the TUI reads, `https://dev.fabrig.ai/chats/T2` (`../../draft/tui-remote.md`, 3).
 

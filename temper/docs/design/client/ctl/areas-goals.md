@@ -82,11 +82,13 @@ This document holds goals and plans through ctl, split from [`areas.md`](areas.m
      | `--tasks N` | the tasks its subtree may make over its life, the rest of its authority restated as shown |
      | `--to-party PARTY` \| `--to-role ROLE` | a person task's address: party PARTY, or the project's role ROLE, at the person revision the tool's read shows |
      | `--title WORDS` | its name, WORDS as given, its title from then on (*`--title WORDS` names it*, below) |
+     | `--cadence TIME/PERIOD` | a standing task's cadence, set anew and counted from the amendment's decision (*`--cadence` sets a standing task's turns*, below) |
 
      FILE is a path, or `-` for stdin, used once, as TEXT is. The form's
      positions keep their numbers: `--to-party` and `--to-role` follow
-     `--tasks`, `--budget` after `--to-role`, and `--title` is its last,
-     after `--budget`, as the synopsis names it last of the changes; the help's
+     `--tasks`, `--budget` after `--to-role`, `--title` after `--budget`,
+     and `--cadence` is its last, after `--title`, as the synopsis names
+     it last of the changes; the help's
      synopsis names `[--budget AMOUNT]` before `[--tasks N]`, as the
      table does. Its line in `help`: `--budget AMOUNT: an amount with at
      most two decimals, as 130 or 1.25; optional. Its budget, as task
@@ -108,6 +110,24 @@ This document holds goals and plans through ctl, split from [`areas.md`](areas.m
      release never erases tasks already made. A hold whose lack the task's
      authority does not hold (a project's period, a pool) names `project
      fund` instead, and a hold no amendment lifts names the cancel.
+   - **`--cadence` sets a standing task's turns,** a standing role's
+     among them (`../../domain/agent/standing.md`, 2): TIME/PERIOD read
+     as `role start --cadence`'s (`tools-acts.md`, 1), TIME a turn and
+     PERIOD the span between turns, to jig's `Amendment.cadence` (jig's
+     `domain/tasks/cadence.md`, 2). The new cadence counts from the
+     amendment's decision, so the old one's next turn wakes nothing: `task
+     amend 52 --rev 4 --cadence 2026-12-07T09:00Z/1d "daily at nine"`.
+     A TIME or PERIOD that doesn't read, or a period outside jig's
+     bounds, one hour to 366 days, is usage, exit 1, nothing sent; a task
+     that doesn't stand is jig's refusal, `Malformed`, naming the
+     cadence, exit 2 (`results.md`, 3). It names `--rev` as any change
+     but a priority, a title or an address does. The task's document
+     shows no cadence, so the amendment editor never compares it away:
+     naming the cadence a task has is sent, and sets its last turn to the
+     decision's instant all the same (`../root.md`, 1.7). Whoever holds
+     the task's `amend` act may, as for any change; it is the one way a
+     live task's cadence changes, an Ask temper proposal changing a
+     template's alone (`../../domain/agent/standing.md`, 2).
    - **`--rev REV` is the spec's revision** that `task show TASK`
      prints, as the task's offered `amend` act carries it: `task show
      TASK`'s acts print it as `task amend 41 --rev 8 CHANGE... REASON

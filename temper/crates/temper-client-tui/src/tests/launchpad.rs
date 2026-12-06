@@ -1228,7 +1228,7 @@ fn status_words_and_openers_follow_the_ended_work_rows() {
         assert!(crate::focus(&view).is_none());
         assert!(crate::arrow(&view, crate::Arrow::Open).is_none());
         assert!(crate::arrow(&view, crate::Arrow::Web).is_none());
-        assert!(crate::command_for_input(&root, &tui, view.words(), b"/open").is_none());
+        assert!(crate::command_for_input(&root, &tui, view.words(), b"/web").is_none());
     }
 }
 
@@ -1269,7 +1269,7 @@ fn status_show_more_is_reachable_in_a_small_body_even_without_pieces() {
             Some(crate::Event::Act { act: d::pages::Act::MoreEndedWork { project: PROJECT } })
         );
         assert!(crate::arrow(&view, crate::Arrow::Web).is_none());
-        assert!(crate::command_for_input(&root, &tui, view.words(), b"/open").is_none());
+        assert!(crate::command_for_input(&root, &tui, view.words(), b"/web").is_none());
     }
 }
 
@@ -1678,21 +1678,22 @@ fn rename_and_its_help_are_offered_only_on_picked_chat_rows() {
 }
 
 #[test]
-fn close_follows_open_before_web_and_tell() {
+fn close_follows_rename_before_sign_in() {
     use crate::{Own, Row};
     let mut root = close_rows(0);
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
     tui.step(Told::Stage { stage: crate::BoxStage::Running, at: NOW });
+    tui.step(super::front::printed_link());
     pick(&mut tui, Some(Row::Chat { task: CHAT }), false);
     slash_words(&mut root);
     let view = build(&root, &tui);
-    let expected = [b"/open".as_slice(), b"/rename", b"/close", b"/web", b"/theme"];
+    let expected = [b"/web".as_slice(), b"/rename", b"/close", b"/sign-in", b"/theme"];
     let mut own = List::with_capacity(u32::try_from(expected.len()).unwrap());
     for node in view.tree().nodes() {
         if node.role == Role::MenuItem
             && let Some(name) = node.name.as_deref()
-            && (!own.is_empty() || name == b"/open")
+            && (!own.is_empty() || name == b"/web")
         {
             own.push(name).unwrap();
             if usize::try_from(own.len()).unwrap() == expected.len() {
@@ -1955,14 +1956,14 @@ fn the_launchpad_surface_follows_the_displayed_facts() {
         (
             "brief and need",
             SurfacePage::Home { brief: true, needs: true },
-            &[Own::Ask, Own::Project, Own::Open, Own::Theme][..],
+            &[Own::Ask, Own::Project, Own::Web, Own::Theme][..],
         ),
         (
             "neither",
             SurfacePage::Home { brief: false, needs: false },
-            &[Own::Ask, Own::Project, Own::Open, Own::Theme][..],
+            &[Own::Ask, Own::Project, Own::Web, Own::Theme][..],
         ),
-        ("chat", SurfacePage::Chat, &[Own::Open, Own::Theme][..]),
+        ("chat", SurfacePage::Chat, &[Own::Web, Own::Theme][..]),
         ("no project", SurfacePage::NoProject, &[Own::Theme][..]),
         ("signed out", SurfacePage::SignedOut, &[Own::Theme][..]),
     ] {
@@ -2267,19 +2268,17 @@ fn project_needs(local: bool, third: bool) -> List<c::InboxEntry> {
     needs
 }
 
+fn read_needs_home(
+    project: u32,
+    rows: &List<c::InboxEntry>,
+    third: bool,
+    loading: Option<&mut Loading>,
+) -> (Domain, HomeWatches) {
+    read_home(Some(true), &[], &[], rows, None, Address::Home { project }, &BRIEF_POINTS, me(third), None, loading)
+}
+
 fn needs_home(local: bool, third: bool) -> (Domain, skein_lib::Token) {
-    let (root, watches) = read_home(
-        Some(true),
-        &[],
-        &[],
-        &project_needs(local, third),
-        None,
-        Address::Home { project: PROJECT },
-        &BRIEF_POINTS,
-        me(third),
-        None,
-        None,
-    );
+    let (root, watches) = read_needs_home(PROJECT, &project_needs(local, third), third, None);
     (root, watches.rail.expect("party-wide watch"))
 }
 
@@ -2333,10 +2332,10 @@ fn project_list_watch(out: &Queue<Request>, subject: &Watchable) -> Option<skein
     None
 }
 
-#[expect(clippy::manual_find, reason = "find Demo by its menu item role and name without a closure")]
-fn demo_item(view: &crate::View) -> Option<&skein_ui::Node> {
+#[expect(clippy::manual_find, reason = "find the project by its menu item role and name without a closure")]
+fn project_item<'a>(view: &'a crate::View, name: &[u8]) -> Option<&'a skein_ui::Node> {
     for node in view.tree().nodes() {
-        if node.role == Role::MenuItem && node.name.as_deref() == Some(b"/project Demo".as_slice()) {
+        if node.role == Role::MenuItem && node.name.as_deref() == Some(name) {
             return Some(node);
         }
     }
@@ -2360,7 +2359,7 @@ fn project_picker_words_join_needs_and_dated_activity() {
         let root = project_list_home(needs, activity);
         let mut view = f::view();
         crate::build(&mut view, &Tui::new(f::ADDRESS), &root, SATURDAY, &mut Queue::uncapped());
-        let demo = demo_item(&view).expect("Demo's picker item");
+        let demo = project_item(&view, b"/project Demo").expect("Demo's picker item");
         assert_eq!(demo.description.as_deref().unwrap_or_default(), expected.as_bytes(), "{expected}");
     }
 }
@@ -2397,6 +2396,64 @@ fn the_other_needs_line_sums_projects_and_marks_cut_counts() {
         let view = build(&root, &tui);
         assert_eq!(body(view.tree()).last().unwrap().as_ref(), expected.as_bytes());
     }
+}
+
+#[test]
+fn the_picker_and_other_projects_use_the_cut_standing_count() {
+    let rows = project_needs(true, false);
+    let (mut root, watches) = read_needs_home(OTHER_PROJECT, &rows, false, None);
+    // The standing window has three rows; the next one is outside it.
+    let total = rows.len().checked_add(1).unwrap();
+    deliver_cut_needs(&mut root, watches.rail.expect("standing inbox"), rows, total);
+    let tui = on(Tab::Needs);
+    let view = build(&root, &tui);
+    assert_eq!(body(view.tree()).last().unwrap().as_ref(), "  Also 1+ in Hello · /project Hello".as_bytes());
+
+    chat_words(&mut root, b"/project ");
+    let view = build(&root, &tui);
+    let hello = project_item(&view, b"/project Hello").expect("Hello's picker item");
+    assert_eq!(hello.description.as_deref(), Some(b"1+ need you".as_slice()));
+}
+
+fn deliver_cut_needs(root: &mut Domain, watch: skein_lib::Token, rows: List<c::InboxEntry>, total: u32) {
+    let document =
+        temper_fixtures::client_documents::inbox(rows, total, c::Count { value: 0, limited: false }, 0, true);
+    f::client(root, jig_client::Event::Up { up: temper_fixtures::client_documents::inbox_delivery(watch, document) });
+}
+
+#[test]
+fn the_tab_and_quiet_line_use_the_home_count() {
+    // With the hold in Hello, two of its three rows are in the standing window.
+    const HELLO_TOTAL: u32 = 3;
+    const PARTY_TOTAL: u32 = HELLO_TOTAL + 1; // shop's question.
+    let mut loading = Loading::holding(None);
+    let mut rows = project_needs(true, false);
+    for row in rows.iter_mut() {
+        if row.card_key() == c::ObjectKey::Escalation(SHOP_HOLD) {
+            row.project = Some(PROJECT);
+        }
+    }
+    let (mut root, watches) = read_needs_home(PROJECT, &rows, false, Some(&mut loading));
+    let local = matching_needs(&rows, Some(PROJECT));
+    deliver_cut_needs(&mut root, watches.rail.expect("standing inbox"), rows, PARTY_TOTAL);
+    deliver_cut_needs(&mut root, loading.project_inbox.expect("project inbox"), local, HELLO_TOTAL);
+    let facts = d::pages::rail::facts(&root, PROJECT, NOW);
+    assert_eq!((facts.needs, facts.needs_cut), (HELLO_TOTAL, false));
+    let view = build(&root, &on(Tab::Needs));
+    let tree = view.tree();
+    assert_eq!(f::find(tree, Role::Text, b" 3").styles.as_slice(), &[look::TAB_COUNT]);
+    assert_eq!(f::text(tree, f::bottom_halves(tree).1).as_ref(), "3 need you · Tab".as_bytes());
+}
+
+#[test]
+fn the_empty_sentence_uses_the_rails_uncut_count() {
+    // The local inbox is known and empty; the approvals watch signals more rows.
+    const APPROVALS_OFF_WINDOW: u32 = 1;
+    let (mut root, standing) = needs_home(false, false);
+    temper_client_view_kit::needs::approvals(&mut root, &[], APPROVALS_OFF_WINDOW);
+    refuse_inbox(&mut root, standing);
+    let view = build(&root, &on(Tab::Needs));
+    assert_eq!(body(view.tree()).get(0).unwrap().as_ref(), b"Nothing needs you.");
 }
 
 #[test]
@@ -2498,6 +2555,21 @@ fn a_launchpad_budget_hold_changes_from_money_to_an_ordinary_mark() {
     }
 }
 
+fn refuse_inbox(root: &mut Domain, watch: skein_lib::Token) {
+    f::client(
+        root,
+        jig_client::Event::Up {
+            up: Up::Watched {
+                watch,
+                event: c::WatchEvent::TooLarge {
+                    refused: jig_client::TooLarge { field: "Charter.alternatives", bound: 16 },
+                    digest: Some([1; 32]),
+                },
+            },
+        },
+    );
+}
+
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the test checks adjacent lines on the terminal screen")]
 fn launchpad_inbox_refusal_replaces_its_rows_until_the_next_delivery() {
@@ -2526,18 +2598,7 @@ fn launchpad_inbox_refusal_replaces_its_rows_until_the_next_delivery() {
     };
     assert!(str::from_utf8(&print(&build(&root, &tui))).unwrap().contains("comma or semicolon?"));
     for watch in [watch, watches.rail.expect("standing inbox watch")] {
-        f::client(
-            &mut root,
-            jig_client::Event::Up {
-                up: Up::Watched {
-                    watch,
-                    event: c::WatchEvent::TooLarge {
-                        refused: jig_client::TooLarge { field: "Charter.alternatives", bound: 16 },
-                        digest: Some([1; 32]),
-                    },
-                },
-            },
-        );
+        refuse_inbox(&mut root, watch);
     }
     let printed = print(&build(&root, &tui));
     let frame = str::from_utf8(&printed).unwrap();

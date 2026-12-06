@@ -5,8 +5,14 @@ use super::{
     wire_me_model, wire_needs, wire_party_kind, wire_pool_ledger, wire_provider_offer, wire_task_contract_document,
     wire_task_flags, wire_template_budget, wire_template_deadline, wire_template_executor,
 };
+fn wire_cadence(value: Option<c::Cadence>) -> Option<w::Cadence> {
+    let cadence = value?;
+    Some(w::Cadence { anchor: cadence.anchor.as_nanos(), period: cadence.period })
+}
+
 pub(in crate::codec) fn wire_template(value: &c::Template, limits: &w::Limits) -> Result<w::Template, w::Problem> {
     Ok(w::Template {
+        cadence: wire_cadence(value.cadence),
         name: value.name.clone(),
         resources: skein_lib::List::with_capacity(0),
         number: value.number,

@@ -55,6 +55,7 @@ pub(super) fn party_amend(world: &mut World) -> Result<(), Violation> {
                         authority: None,
                         llm: None,
                         reason: b"party evidence".as_slice().into(),
+                        cadence: None,
                     }),
                     release: None,
                 },
@@ -84,6 +85,7 @@ pub(super) fn run_amend(world: &mut World) {
                 authority: None,
                 llm: None,
                 reason: b"run evidence".as_slice().into(),
+                cadence: None,
             },
         },
     );

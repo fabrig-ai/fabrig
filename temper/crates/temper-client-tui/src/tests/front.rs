@@ -23,7 +23,7 @@ pub(super) fn working(task: u64, title: &[u8], activity: u64) -> c::TaskLine {
 }
 
 #[test]
-fn web_is_offered_only_on_a_running_fronts_pages() {
+fn sign_in_is_offered_only_on_a_running_fronts_pages_with_a_live_link() {
     use crate::{BoxEnd, BoxStage, Own};
     let home = launchpad::home_read(Some(true), &[], true, None);
     let welcome = f::live(Some(f::me(&[]))).0;
@@ -41,21 +41,26 @@ fn web_is_offered_only_on_a_running_fronts_pages() {
     ] {
         let mut tui = front();
         tui.step(Told::Place { command });
+        let without_link = crate::offered_own(root, &tui);
+        assert!(!without_link.contains(&Own::SignIn), "{name}: no link");
+        assert_eq!(without_link.contains(&Own::Web), expected, "{name}: page command");
+        tui.step(printed_link());
         let commands = crate::offered_own(root, &tui);
-        assert_eq!(commands.contains(&Own::Web), expected, "{name}");
-        for (at, command) in commands.iter().enumerate() {
-            if *command == Own::Open {
-                assert_eq!(commands.get(at + 1), Some(&Own::Web), "{name}: after Open");
-            }
+        assert_eq!(commands.contains(&Own::SignIn), expected, "{name}: live link");
+        if name == "welcome" {
+            assert_eq!(commands.first(), Some(&Own::SignIn));
         }
+        tui.step(Told::Linked { linked: true });
+        assert_eq!(crate::offered_own(root, &tui), without_link, "{name}: spent link");
     }
-    assert_eq!(crate::offered_own(&welcome, &front()).first(), Some(&Own::Web));
     let mut starting = front();
     starting.step(Told::Front { set_up: true, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
-    assert!(!crate::offered_own(&connecting, &starting).contains(&Own::Web), "starting screen");
+    starting.step(printed_link());
+    assert!(!crate::offered_own(&connecting, &starting).contains(&Own::SignIn), "starting screen");
     let mut ordinary = Tui::new(f::ADDRESS);
     ordinary.step(Told::Stage { stage: BoxStage::Running, at: f::NOW });
-    assert!(!crate::offered_own(&home, &ordinary).contains(&Own::Web), "out of front");
+    ordinary.step(printed_link());
+    assert!(!crate::offered_own(&home, &ordinary).contains(&Own::SignIn), "out of front");
     for stage in [
         BoxStage::Finding,
         BoxStage::Fetching { done: 1, total: None },
@@ -65,12 +70,14 @@ fn web_is_offered_only_on_a_running_fronts_pages() {
         BoxStage::Failed { why: b"failed".as_slice().into() },
     ] {
         let mut tui = front();
+        tui.step(printed_link());
         tui.step(Told::Stage { stage: stage.clone(), at: f::NOW });
-        assert!(!crate::offered_own(&home, &tui).contains(&Own::Web), "{stage:?}");
+        assert!(!crate::offered_own(&home, &tui).contains(&Own::SignIn), "{stage:?}");
     }
     let mut gave_up = front();
+    gave_up.step(printed_link());
     gave_up.step(Told::BoxLine { line: BoxLine::GaveUp { step: b"serve".as_slice().into() } });
-    assert!(!crate::offered_own(&home, &gave_up).contains(&Own::Web));
+    assert!(!crate::offered_own(&home, &gave_up).contains(&Own::SignIn));
 }
 
 #[test]
@@ -297,7 +304,7 @@ fn the_web_note_wraps_the_latest_link_at_its_own_column() {
     f::find(view.tree(), Role::Paragraph, link);
     for hint in [
         b"It signs you in as this temper's owner, once, within 2 hours.".as_slice(),
-        b"Opened after that, temper makes a fresh one: /web again opens the fresh one.",
+        b"If used or expired, opening it refreshes it. Try /sign-in again.",
         b"From another machine, tunnel port 8367 to this one first.",
     ] {
         assert!(f::find(view.tree(), Role::Paragraph, hint).styles.as_slice().contains(&look::HINT));
@@ -331,6 +338,11 @@ fn the_web_note_wraps_the_latest_link_at_its_own_column() {
         let node = f::find(view.tree(), role, words.as_bytes());
         assert!(f::index(view.tree(), node.id) < f::index(view.tree(), web.id), "the brief precedes the web note");
     }
+}
+
+pub(super) fn printed_link() -> Told {
+    let url = b"http://127.0.0.1:8367/sign-in?secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    Told::BoxLine { line: BoxLine::Link { url: skein_lib::Secret::new(url.as_slice().into()) } }
 }
 
 fn front() -> Tui {

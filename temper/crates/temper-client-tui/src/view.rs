@@ -682,7 +682,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     if view.built == Some((root_shown, revision)) && !ticked {
         return false;
     }
-    view.page = page_focus(root, tui.address());
+    view.page = page_focus(root, tui);
     view.focus = view.page.clone();
     view.kept_work.clear_build();
     let refused = refused(root, tui);
@@ -1318,9 +1318,13 @@ pub fn arrow(view: &View, arrow: Arrow) -> Option<Event> {
     Some(Event::Picked { row: view.rows.get(next).copied() })
 }
 
-fn page_focus(root: &Domain, origin: &crate::Origin) -> Option<Box<[u8]>> {
+fn page_focus(root: &Domain, tui: &Tui) -> Option<Box<[u8]>> {
     if root.client().link().state == Link::SignedOut {
         return None;
+    }
+    let origin = tui.address();
+    if box_web_ready(root, tui) && welcome::shown(root, tui) {
+        return Some(crate::origin::page(origin, b"/"));
     }
     let page = if let Some(chat) = root.pages().chat() {
         if let Some(talk) = chat.talk() {
@@ -1347,8 +1351,8 @@ fn page_address(root: &Domain, origin: &crate::Origin, page: &Address) -> Box<[u
 pub fn focus(view: &View) -> Option<&[u8]> {
     view.focus.as_deref()
 }
-// In front alone, beside the screen under a place not yet started (client/tui/box.md, `/web`).
-fn web_offered(root: &Domain, tui: &Tui) -> bool {
+// In front alone, beside the screen under a place not yet started (client/tui/box-web.md, 1).
+fn box_web_ready(root: &Domain, tui: &Tui) -> bool {
     tui.front()
         && !landing(root)
         && tui.box_stage() == &crate::BoxStage::Running
@@ -1400,9 +1404,13 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
         return Box::new([Own::Theme]);
     }
     let mut commands = List::with_capacity(u32::try_from(Own::ALL.len()).expect("own commands fit"));
-    let web = web_offered(root, tui);
+    let box_ready = box_web_ready(root, tui);
+    let sign_in = box_ready && tui.live_link().is_some();
     if welcome::shown(root, tui) {
-        if web {
+        if sign_in {
+            commands.push(Own::SignIn).expect("sign-in counted");
+        }
+        if box_ready {
             commands.push(Own::Web).expect("web counted");
         }
         commands.push(Own::Theme).expect("one theme command");
@@ -1412,18 +1420,18 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
         if conversation_drawn(root, tui) && waiting::list::first(root).is_some() {
             commands.push(Own::Waiting).expect("chat commands counted");
         }
-        commands.push(Own::Open).expect("chat commands counted");
+        commands.push(Own::Web).expect("chat commands counted");
         if rename_target(root, tui).is_some() {
             commands.push(Own::Rename).expect("chat commands counted");
         }
-        if web {
-            commands.push(Own::Web).expect("web counted");
+        if sign_in {
+            commands.push(Own::SignIn).expect("sign-in counted");
         }
     } else if let Some(project) = root.pages().project() {
         for command in Own::ALL {
             let offered = match command {
                 Own::Ask => true,
-                Own::Open => match tui.picked() {
+                Own::Web => match tui.picked() {
                     Some((row, _)) => !row.blocks_open(),
                     None => true,
                 },
@@ -1432,7 +1440,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
                 Own::Talk => talk::available(root, project),
                 Own::Project => foot::lists::other_projects(root, tui).is_some(),
                 Own::Theme | Own::Waiting => false,
-                Own::Web => web,
+                Own::SignIn => sign_in,
             };
             if offered {
                 commands.push(command).expect("at most Own::ALL commands");

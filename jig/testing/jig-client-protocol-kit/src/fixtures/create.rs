@@ -11,6 +11,7 @@ pub fn create_tasks() -> List<c::NewTask> {
         }
         tasks
             .push(c::NewTask {
+                cadence: None,
                 symbols: List::with_capacity(0),
                 llm: None,
                 deadline: jig_client_domain::contract::NewDeadline::Named,

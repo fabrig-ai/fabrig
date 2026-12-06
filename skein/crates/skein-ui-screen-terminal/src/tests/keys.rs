@@ -192,6 +192,40 @@ fn shell_editing_sequences_decode_whole_and_across_reads() {
 }
 
 #[test]
+fn other_window_keys_decode_whole_and_across_reads() {
+    for (bytes, expected) in [(b"\x1b[5;3~".as_slice(), Key::AltPageUp), (b"\x1b[6;3~", Key::AltPageDown)] {
+        other_window_sequence(bytes, Some(expected));
+    }
+    for byte in 0_u8..=0x1f {
+        let expected = match byte {
+            0x08 => Some(Key::AltBackspace),
+            0x00 | b'\t' | b'\r' | b'\n' | 0x1b..=0x1f => None,
+            _ => Some(Key::ControlAlt(b'a'.saturating_add(byte.saturating_sub(1)))),
+        };
+        other_window_sequence(&[0x1b, byte], expected);
+    }
+    other_window_sequence(b"\x1b\x7f", Some(Key::AltBackspace));
+}
+
+fn other_window_sequence(bytes: &[u8], expected: Option<Key>) {
+    let source = bytes::concat(&[bytes, b"a"]);
+    for split in 0..=bytes.len() {
+        let mut decoder = Decoder::new(0);
+        if split == 1 {
+            decoder.answers(); // Only during the background wait can a lone ESC be held.
+        }
+        let mut keys = Queue::with_capacity(KEY_ROOM);
+        let (prefix, suffix) = source.split_at(split);
+        decoder.read(prefix, &mut keys);
+        decoder.read(suffix, &mut keys);
+        if let Some(key) = &expected {
+            assert_eq!(keys.pop().as_ref(), Some(key), "{bytes:?}, split {split}");
+        }
+        check(&mut keys, &[Key::Char('a')], bytes, split);
+    }
+}
+
+#[test]
 fn a_read_ending_in_escape_delivers_it_immediately() {
     for (first, next, expected) in [
         (b"\x1b".as_slice(), b"".as_slice(), &[Key::Escape][..]),

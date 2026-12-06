@@ -813,6 +813,7 @@ fn release_ninth_dependency(front: &mut Joint, sign_in: u64, ninth: u64) {
                 revision,
                 change: Amending::People {
                     amendment: Box::new(people::Amendment {
+                        cadence: None,
                         dependencies: Some(Box::new([])),
                         reason: b"Plan the ninth stretch on its own".as_slice().into(),
                         name: None,

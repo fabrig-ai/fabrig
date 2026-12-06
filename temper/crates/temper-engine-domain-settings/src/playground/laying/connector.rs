@@ -151,6 +151,7 @@ fn copy_topic(lay: &mut Laying, row: &mut t::TaskRecord, site: &Site, number: u6
         kind: t::SubscriptionKind::Topic { connector: site.connector, topic: number },
     }]);
     lay.forge(forge::Stored::Subscription(forge::Subscriber {
+        named: false,
         task: row.number,
         number,
         topic: forge::Topic::Copy { holder: row.number },

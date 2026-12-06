@@ -199,6 +199,10 @@ pub(crate) fn wire_amendment(value: &c::Amendment, limits: &w::Limits) -> Result
         None => None,
     };
     Ok(w::Amendment {
+        cadence: match &value.cadence {
+            Some(value) => Some(client::cadence_to_record(value)),
+            None => None,
+        },
         addressed: opt0,
         spec: opt1,
         wake: opt2,

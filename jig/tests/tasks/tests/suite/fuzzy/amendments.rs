@@ -225,6 +225,7 @@ fn draw(world: &World, random: &mut Rng) -> Operation {
                         message: row.last_message + at + 1,
                         stop_run: false,
                         amendment: Box::new(Amendment {
+                            cadence: None,
                             name: None,
                             tracked: None,
                             addressed: None,
@@ -292,6 +293,7 @@ fn amend(world: &mut World, task: u64, dependencies: &[u64], seen: &mut BTreeSet
             message: before.last_message + 1,
             stop_run: false,
             amendment: Box::new(Amendment {
+                cadence: None,
                 name: None,
                 tracked: None,
                 addressed: None,

@@ -841,8 +841,6 @@ pub enum ChangeWord {
     WayQueue,
     WayTurn,
     InLanding,
-    Train,
-    TrainFlight,
     Round,
     Merge,
     Squash,
@@ -870,7 +868,6 @@ pub enum ChangeWord {
     TakingBranch,
     TakingKept,
     ProbingByTest,
-    ProbingByTestAt,
     FlakeHold,
     NoTestHold,
     OutboxRoom,
@@ -881,7 +878,7 @@ pub enum ChangeWord {
     GoalBaseHold,
 }
 pub type ChangeRow = (ChangeWord, &'static [&'static [u8]], &'static [HoleKind]);
-pub const CHANGES: [ChangeRow; 149] = [
+pub const CHANGES: [ChangeRow; 146] = [
     (ChangeWord::Tag, &[b"Change \xc2\xb7 Task ", b""], &[Number]),
     (ChangeWord::Pull, &[b"PR #", b" \xc2\xb7 "], &[Number]),
     (ChangeWord::NoPull, &[b"No pull request yet \xc2\xb7 "], &[]),
@@ -994,12 +991,6 @@ pub const CHANGES: [ChangeRow; 149] = [
     (ChangeWord::WayQueue, &[b"Way: queue."], &[]),
     (ChangeWord::WayTurn, &[b"Way: turn."], &[]),
     (ChangeWord::InLanding, &[b"Landing: task ", b"."], &[Number]),
-    (ChangeWord::Train, &[b"Train \xc2\xb7 ", b" ", b""], &[Name, Name]),
-    (
-        ChangeWord::TrainFlight,
-        &[b"Landing ", b" \xc2\xb7 member ", b" \xc2\xb7 round ", b""],
-        &[Number, Number, Number],
-    ),
     (ChangeWord::Round, &[b"Round ", b""], &[Number]),
     (ChangeWord::Merge, &[b"merge"], &[]),
     (ChangeWord::Squash, &[b"squash"], &[]),
@@ -1027,7 +1018,6 @@ pub const CHANGES: [ChangeRow; 149] = [
     (ChangeWord::TakingBranch, &[b"taking ", b""], &[Name]),
     (ChangeWord::TakingKept, &[b"taking ", b" ", b""], &[Name, Name]),
     (ChangeWord::ProbingByTest, &[b"probing by test"], &[]),
-    (ChangeWord::ProbingByTestAt, &[b"probing by test at ", b""], &[Name]),
     (ChangeWord::FlakeHold, &[b"its repair found only flakes"], &[]),
     (ChangeWord::NoTestHold, &[b"its repair found no failed test"], &[]),
     (ChangeWord::RunnerHold, &[b"CI's runner kept failing"], &[]),
@@ -1065,14 +1055,7 @@ pub fn change_name_bytes(word: ChangeWord, index: usize) -> u32 {
                 64
             }
         }
-        ChangeWord::Train => {
-            if index == 0 {
-                2048
-            } else {
-                1024
-            }
-        }
-        ChangeWord::RoundHead | ChangeWord::PrefixJudgement | ChangeWord::ProbingAt | ChangeWord::ProbingByTestAt => 64,
+        ChangeWord::RoundHead | ChangeWord::PrefixJudgement | ChangeWord::ProbingAt => 64,
         ChangeWord::SearchGreen | ChangeWord::SearchRed | ChangeWord::LeftBlamed => {
             if index == 0 {
                 0
@@ -1099,7 +1082,6 @@ pub fn change_name_bytes(word: ChangeWord, index: usize) -> u32 {
         ChangeWord::WayQueue
         | ChangeWord::WayTurn
         | ChangeWord::InLanding
-        | ChangeWord::TrainFlight
         | ChangeWord::Round
         | ChangeWord::Merge
         | ChangeWord::Squash

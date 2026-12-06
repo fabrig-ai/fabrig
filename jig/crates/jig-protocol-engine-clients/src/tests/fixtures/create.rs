@@ -68,6 +68,7 @@ fn member(role: bool, authority: w::Authority, expected: p::Authority) -> (w::Ne
         w::Executor::Agent(w::ExecutorAgent { charter: CHARTER })
     };
     let task = w::NewTask {
+        cadence: None,
         symbols: List::with_capacity(0),
         llm: if role { None } else { Some(careful_and_quick()) },
         deadline: w::NewDeadline::Named,
@@ -92,6 +93,7 @@ fn member(role: bool, authority: w::Authority, expected: p::Authority) -> (w::Ne
 }
 fn expected_member(role: bool, expected: p::Authority) -> p::Member {
     p::Member {
+        cadence: None,
         charter: None,
         recipe: None,
         recipes: None,

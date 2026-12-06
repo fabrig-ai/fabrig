@@ -206,6 +206,7 @@ fn site() -> Site {
     let project = 1;
     let person = 2;
     let ask = jig::Template {
+        cadence: None,
         number: 5,
         name: None,
         shown: Box::new([]),

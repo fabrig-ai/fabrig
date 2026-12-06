@@ -604,6 +604,10 @@ fn restore_template_override(value: &w::TemplateOverride) -> c::TemplateOverride
 }
 fn wire_template(value: &c::Template, limits: &w::Limits) -> Result<w::Template, w::Problem> {
     Ok(w::Template {
+        cadence: match &value.cadence {
+            Some(value) => Some(client::cadence_to_record(value)),
+            None => None,
+        },
         name: value.name.clone(),
         resources: super::documents::me::wire_symbols(&value.resources),
         number: value.number,

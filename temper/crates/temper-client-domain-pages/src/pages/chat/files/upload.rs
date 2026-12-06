@@ -1,10 +1,20 @@
 //! The composer's ordered upload (temper/docs/design/client/pages/chat/files.md, 2.2).
-use super::{Attachment, AttachmentNotice, AttachmentState, Chat, PIECE, Sending};
-use crate::{Limits, forge, owner::Owner, pages::Request};
+use super::{Attachment, AttachmentNotice, AttachmentState, Chat, Sending};
+use crate::{
+    Limits,
+    forge::{
+        self,
+        files::{Reply, Step},
+    },
+    owner::Owner,
+    pages::Request,
+};
 use alloc::boxed::Box;
 use jig_client::{Client, Key, Outcome, contract as c};
-use skein_lib::{Env, Queue, RequestKey, Wall, sha256, usize_of};
-use temper_client_protocol_wire::v1 as w;
+use skein_lib::{Env, Queue, RequestKey, Wall, sha256};
+
+const UNKNOWN: &[u8] = b"the engine no longer knows this request";
+const UNEXPECTED_ACK: &[u8] = b"unexpected file acknowledgement";
 
 #[derive(Debug)]
 pub(super) struct Upload {
@@ -13,13 +23,7 @@ pub(super) struct Upload {
     key: Key,
     index: u32,
     count: u32,
-    stage: Stage,
-}
-
-#[derive(Debug)]
-enum Stage {
-    Start,
-    Piece { number: u64, offset: u32 },
+    step: Step,
 }
 
 impl Upload {
@@ -31,30 +35,6 @@ impl Upload {
         self.key
     }
 
-    fn accepts(&self, task: u64, size: u32, ack: &w::FileSent) -> bool {
-        let expected = match self.stage {
-            Stage::Start => ack.received == 0,
-            Stage::Piece { number, offset } => ack.number == number && ack.received == piece_end(offset, size),
-        };
-        ack.task == task && ack.number != 0 && expected && ack.admitted == (ack.received == size)
-    }
-
-    fn request(&self, task: u64, file: &Attachment) -> w::Request {
-        match self.stage {
-            Stage::Start => w::Request::SendFile(w::SendFile {
-                task,
-                name: file.name.clone(),
-                size: file.size,
-                sha256: file.sha256,
-            }),
-            Stage::Piece { number, offset } => {
-                let end = piece_end(offset, file.size);
-                let bytes = file.bytes.get(usize_of(offset)..usize_of(end)).expect("the next piece fits the file");
-                w::Request::FilePiece(w::FilePiece { task, number, offset, bytes: bytes.into() })
-            }
-        }
-    }
-
     // Jig retains this name with the request across a lost link. The time and file
     // identity distinguish sends whose local serials start over in another root.
     fn name(&self, task: u64, file: &Attachment) -> RequestKey {
@@ -64,9 +44,9 @@ impl Upload {
         hash.update(&self.serial.to_be_bytes());
         hash.update(&self.began.as_nanos().to_be_bytes());
         hash.update(&self.index.to_be_bytes());
-        match self.stage {
-            Stage::Start => hash.update(&[0]),
-            Stage::Piece { number, offset } => {
+        match self.step {
+            Step::Start => hash.update(&[0]),
+            Step::Piece { number, offset } => {
                 hash.update(&[1]);
                 hash.update(&number.to_be_bytes());
                 hash.update(&offset.to_be_bytes());
@@ -121,23 +101,19 @@ impl Chat {
             key,
             index: 0,
             count: self.files.attached.len(),
-            stage: Stage::Start,
+            step: Step::Start,
         };
-        self.ask_upload(env.limits.forge, upload, out);
+        self.ask_upload(env.limits.forge, upload, 0, out);
     }
 
-    fn ask_upload(&mut self, limits: forge::Limits, upload: Upload, out: &mut Queue<Request>) {
+    fn ask_upload(&mut self, limits: forge::Limits, upload: Upload, received: u32, out: &mut Queue<Request>) {
         let file = self.files.attached.get_mut(upload.index).expect("file of this send");
-        let request = upload.request(self.task, file);
+        let request = upload.step.request(self.task, &file.name, &file.bytes, file.sha256);
         let Some(request) = forge::family::scoped_request(c::Scope::Deployment, request, &limits) else {
-            self.fail_upload(upload.index, b"the file request doesn't fit the wire's bounds");
+            self.fail_upload(upload.index, b"the file request doesn't fit the wire's bounds".as_slice().into());
             return;
         };
         let name = upload.name(self.task, file);
-        let received = match upload.stage {
-            Stage::Start => 0,
-            Stage::Piece { offset, .. } => offset,
-        };
         file.state = AttachmentState::Sending { received };
         out.push(Request::Client(jig_client::Event::Send { key: upload.key, name: Some(name), request }));
         self.files.upload = Some(upload);
@@ -152,42 +128,55 @@ impl Chat {
         out: &mut Queue<Request>,
     ) {
         let mut upload = self.files.upload.take().expect("answer for this upload");
-        let ack = forge::family::outcome(outcome, env.limits.forge);
-        if let Some(w::Outcome::FileRefused(refused)) = ack {
-            self.fail_upload(upload.index, &refused.words);
-            return;
-        }
-        let Some(w::Outcome::FileSent(ack)) = ack else {
-            self.fail_upload(upload.index, upload_failure(outcome));
-            return;
-        };
         let file = self.files.attached.get_mut(upload.index).expect("file of this send");
-        if !upload.accepts(self.task, file.size, &ack) {
-            self.fail_upload(upload.index, b"unexpected file acknowledgement");
-            return;
-        }
-        if ack.admitted {
-            file.state = AttachmentState::Admitted { number: ack.number };
-            file.bytes = Box::default();
-            upload.index = upload.index.checked_add(1).expect("bounded attachment count");
-            if upload.index == upload.count {
-                self.files.sent();
-                if !self.words.is_empty() {
-                    self.send_composer_words(env, client, serial, out);
+        let reply = match forge::wire_limits(&env.limits.forge) {
+            Some(limits) => upload.step.reply(self.task, file.size, outcome, &limits),
+            None => Reply::Other,
+        };
+        let received = match reply {
+            Reply::Admitted { number } => {
+                file.state = AttachmentState::Admitted { number };
+                file.bytes = Box::default();
+                upload.index = upload.index.checked_add(1).expect("bounded attachment count");
+                if upload.index == upload.count {
+                    self.files.sent();
+                    if !self.words.is_empty() {
+                        self.send_composer_words(env, client, serial, out);
+                    }
+                    return;
                 }
+                upload.step = Step::Start;
+                0
+            }
+            Reply::Next(step) => {
+                let received = upload.step.reaches(file.size);
+                upload.step = step;
+                received
+            }
+            Reply::Refused { words } => {
+                self.fail_upload(upload.index, words);
                 return;
             }
-            upload.stage = Stage::Start;
-        } else {
-            upload.stage = Stage::Piece { number: ack.number, offset: ack.received };
-        }
+            Reply::Unknown => {
+                self.fail_upload(upload.index, UNKNOWN.into());
+                return;
+            }
+            Reply::Unexpected => {
+                self.fail_upload(upload.index, UNEXPECTED_ACK.into());
+                return;
+            }
+            Reply::Other => {
+                self.fail_upload(upload.index, upload_failure(outcome).into());
+                return;
+            }
+        };
         upload.key = next_key(serial);
-        self.ask_upload(env.limits.forge, upload, out);
+        self.ask_upload(env.limits.forge, upload, received, out);
     }
 
-    fn fail_upload(&mut self, index: u32, why: &[u8]) {
+    fn fail_upload(&mut self, index: u32, why: Box<[u8]>) {
         let name = self.files.attached.get(index).expect("file of this send").name.clone();
-        self.files.say(AttachmentNotice::NotSent { name, why: why.into() });
+        self.files.say(AttachmentNotice::NotSent { name, why });
         self.files.sent();
     }
 
@@ -202,14 +191,11 @@ fn next_key(serial: &mut u64) -> Key {
     Key { asker: Owner::Pages.asker(), number: *serial }
 }
 
-fn piece_end(offset: u32, size: u32) -> u32 {
-    offset.saturating_add(PIECE).min(size)
-}
-
 fn upload_failure(outcome: &Outcome) -> &'static [u8] {
     match outcome {
-        Outcome::Lost | Outcome::Unknown | Outcome::Unconfirmed | Outcome::Unsent => b"the engine didn't answer",
-        Outcome::Answered(_) => b"unexpected file acknowledgement",
+        Outcome::Unknown => UNKNOWN,
+        Outcome::Lost | Outcome::Unconfirmed | Outcome::Unsent => b"the engine didn't answer",
+        Outcome::Answered(_) => UNEXPECTED_ACK,
         Outcome::Full { .. } | Outcome::Limit => b"too many requests are pending",
         Outcome::NotKept => b"the client couldn't keep the request",
         Outcome::Held => b"the client is already sending this request",

@@ -23,6 +23,9 @@ const KEYS: &[Key] = &[
     Key::Control(b'k'),
     Key::Control(b'u'),
     Key::Control(b'y'),
+    Key::AltPageUp,
+    Key::AltPageDown,
+    Key::ControlAlt(b'v'),
 ];
 
 #[test]
@@ -131,7 +134,13 @@ impl Model {
             Key::Delete | Key::Control(b'd') if at < end => {
                 self.text.remove(at);
             }
-            Key::Backspace | Key::Delete | Key::Control(b'd') => {}
+            Key::Backspace
+            | Key::Delete
+            | Key::Control(b'd')
+            // No side region is laid in the editor.
+            | Key::AltPageUp
+            | Key::AltPageDown
+            | Key::ControlAlt(b'v') => {}
             Key::AltBackspace => return self.kill(self.word_before(), at),
             Key::Alt('d') => return self.kill(at, self.word_after()),
             Key::Control(b'w') => {

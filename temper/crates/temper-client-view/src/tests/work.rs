@@ -19,7 +19,7 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 
 use temper_fixtures::client_documents::{offered_ways, way_root};
 
-fn rooted(task: u64, title: &[u8], way: &[u8]) -> c::TaskLine {
+pub(super) fn rooted(task: u64, title: &[u8], way: &[u8]) -> c::TaskLine {
     let mut row = line(task, title);
     way_root(&mut row, way);
     row
@@ -356,6 +356,7 @@ fn work_changes(full: bool) -> w::ChangesPanel {
         project: f::PROJECT,
         landing: b"main".as_slice().into(),
         queues: list(&[w::ChangesQueue {
+            batch: List::with_capacity(0),
             waiting: 0,
             home: false,
             way: w::Way::Queue,
@@ -502,6 +503,7 @@ fn work_marks_a_lone_held_change_then_clears_it() {
 
     let queued = w::ChangesPanel {
         queues: list(&[w::ChangesQueue {
+            batch: List::with_capacity(0),
             waiting: 0,
             home: false,
             repository: b"owner/repo".as_slice().into(),

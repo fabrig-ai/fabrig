@@ -43,7 +43,7 @@ temper's:
     (`../protocol/setup/box-supervision.md`, 1), serve's line, and at a public
     origin `https://NAME/sign-in?secret=SECRET`; the engine's local
     link at rest (`tui/directory.md`, 1); the link the box hands the TUI
-    in front of it, which its welcome and `/web`'s note show as given
+    in front of it, which its welcome and `/sign-in`'s note show as given
     (`tui/box.md`, *The welcome*); ctl's asked link (`ctl/command-line.md`,
     1.1); and the TUI's link field's placeholder
     (`tui/pages/sign-in.md`, 1). The help that shows the link shows it

@@ -447,6 +447,7 @@ fn owner(root: &Domain, chat: &Chat, line: &c::Activity, words: &Words, columns:
                 | c::MessageKind::Question
                 | c::MessageKind::Answer { .. }
                 | c::MessageKind::Notice { .. }
+                | c::MessageKind::Cadence { .. }
                 | c::MessageKind::Timer { .. }
                 | c::MessageKind::News { .. }
                 | c::MessageKind::Result(_)

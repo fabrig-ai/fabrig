@@ -587,6 +587,17 @@ fn member_mark(client: &Client, project: u32) -> Option<u64> {
     }
     None
 }
+
+// The Work lists keep the rail's people count until the membership mark moves.
+fn follows_members_mark(address: &Address) -> bool {
+    if let Address::Home { .. } | Address::WorkOverview { .. } | Address::Goals { .. } | Address::Changes { .. } =
+        address
+    {
+        return true;
+    }
+    false
+}
+
 impl Team {
     pub(crate) fn role_title(&self, task: u64) -> Option<Box<[u8]>> {
         self.standing.title(task)
@@ -621,9 +632,7 @@ impl Team {
             self.reading = Reading::Refresh;
         }
         let members_mark = member_mark(client, project);
-        // Home and Work's family hold this document for the rail's people count.
-        // Only the project's membership mark makes that count stale.
-        if super::milestones_project(address).is_some()
+        if follows_members_mark(address)
             && self.reading != Reading::Asked
             && members_mark.is_some()
             && members_mark != self.members_mark
@@ -759,7 +768,7 @@ impl Team {
         *self = Self::default();
     }
     pub(super) fn me_changed(&mut self, address: &Address, client: &Client) {
-        if super::milestones_project(address).is_none()
+        if !follows_members_mark(address)
             && self.reading != Reading::Asked
             && let Some(project) = self.project
             && member_mark(client, project).is_some()

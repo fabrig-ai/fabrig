@@ -4288,6 +4288,7 @@ fn base_frame(person: &str, project: &str) -> c::Me {
     let mut templates = List::with_capacity(1);
     templates
         .push(c::Template {
+            cadence: None,
             name: None,
             resources: List::with_capacity(0),
             number: 1,
@@ -5071,24 +5072,39 @@ pub(super) fn changes_world(name: &str) -> Domain {
             }
             Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                 let watching = wire::decode_watching(&record.bytes, &v::CEILINGS).expect("gallery watch");
-                if let v::Watch::Changes(_) = &watching.watch {
-                    for up in [
-                        Up::Watched { watch, event: c::WatchEvent::Opened },
-                        Up::FamilyDelivered {
-                            watch,
-                            record: jig_client::Family {
-                                family: wire::FORGE,
-                                version: wire::CLIENT_VERSION,
-                                bytes: wire::changes_panel(&panel),
-                            },
-                            digest: [0; 32],
-                        },
-                    ] {
-                        step(&mut root, Event::Client { event: jig_client::Event::Up { up } }, &mut out);
+                let bytes = match &watching.watch {
+                    v::Watch::Changes(_) => wire::changes_panel(&panel),
+                    v::Watch::Ways(ways) => {
+                        wire::ways_panel(&documents::offered_ways(ways.project, &[b"goal", b"change"]))
                     }
-                } else if let v::Watch::Forges = &watching.watch {
-                    forges_watched(&mut root, Reference, watch, &mut out);
+                    v::Watch::Forges => {
+                        forges_watched(&mut root, Reference, watch, &mut out);
+                        continue;
+                    }
+                    _ => continue,
+                };
+                for up in [
+                    Up::Watched { watch, event: c::WatchEvent::Opened },
+                    Up::FamilyDelivered {
+                        watch,
+                        record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                        digest: [0; 32],
+                    },
+                ] {
+                    step(&mut root, Event::Client { event: jig_client::Event::Up { up } }, &mut out);
                 }
+            }
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } if query.work_roots => {
+                let mut change = task_line(base_task(102, "Help typo in server.md"));
+                documents::way_root(&mut change, b"change");
+                let rows =
+                    if name == "changes" { List::from_boxed(Box::new([change])) } else { List::with_capacity(0) };
+                deliver(
+                    &mut root,
+                    watch,
+                    c::Delivery::Tasks(Box::new(c::Tasks { rows, more: false, live_tail: None, ended_mark: 0 })),
+                    &mut out,
+                );
             }
             Down::Open { watch, subject: Watchable::Jig(c::Subject::Settings), .. } => {
                 deliver(
@@ -5163,6 +5179,7 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
         }
         queues
             .push(v::ChangesQueue {
+                batch: List::with_capacity(0),
                 waiting: 0,
                 home: false,
                 way: v::Way::Queue,
@@ -5190,7 +5207,7 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
                     milestone: None,
                     signed: skein_lib::List::with_capacity(8),
                     commit: [0xab; 32],
-                    default_branch: true,
+                    default_branch: task != 106,
                     task,
                     title: title.as_bytes().into(),
                     at: offset(Reference, minute).as_nanos(),
@@ -5213,9 +5230,10 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
             })
             .expect("one landing");
     }
+    let landed_default = List::from_boxed(landed.iter().filter(|row| row.default_branch).cloned().collect());
     v::ChangesPanel {
         catching_up: None,
-        landed_default: landed.clone(),
+        landed_default,
         landed_default_more: 0,
         landed_signoffs: None,
         project: PROJECT,

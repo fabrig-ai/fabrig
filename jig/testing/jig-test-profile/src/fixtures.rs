@@ -53,6 +53,7 @@ pub fn templates() -> Box<[jig_domain_core::Template]> {
     use jig_domain_tasks::{Contract, Flags, Retention};
     Box::new([
         jig_domain_core::Template {
+            cadence: None,
             name: None,
             resources: Box::new([]),
             number: 1,
@@ -74,6 +75,7 @@ pub fn templates() -> Box<[jig_domain_core::Template]> {
             llm: None,
         },
         jig_domain_core::Template {
+            cadence: None,
             name: None,
             resources: Box::new([]),
             number: 2,
@@ -101,6 +103,7 @@ pub fn templates() -> Box<[jig_domain_core::Template]> {
 #[must_use]
 pub fn person_unchanged(reason: &[u8]) -> jig_domain_people::Amendment {
     jig_domain_people::Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: None,
@@ -118,6 +121,7 @@ pub fn person_unchanged(reason: &[u8]) -> jig_domain_people::Amendment {
 #[must_use]
 pub fn unchanged(reason: &[u8]) -> tasks::Amendment {
     tasks::Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: None,
@@ -157,6 +161,7 @@ pub fn propose_goal(ask: jig_domain_people::PartyIntent) -> jig_domain_people::P
 pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
     use jig_domain_people as people;
     people::Member {
+        cadence: None,
         charter: None,
         recipe: None,
         recipes: None,
@@ -425,6 +430,7 @@ pub fn forgettable_conversation() -> jig_domain_people::PartyIntent {
 #[must_use]
 pub fn conversation_member(forgettable: bool) -> people::Member {
     people::Member {
+        cadence: None,
         charter: None,
         recipe: None,
         recipes: None,

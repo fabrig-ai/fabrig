@@ -510,8 +510,10 @@ may change with them.
   and what it takes from the same specification as help, including its
   bound: `temper ctl: task activity: --limit COUNT takes a count from 1 to 32; temper ctl help task activity`.
   The line is at most 240 bytes, ends with the tool's help call, and is
-  the same for argv and `--call`. Missing, repeated and excessive
-  arguments name the rule they broke. A call that names no tool keeps
+  the same for argv and `--call`. If listing a word set would exceed
+  the bound, the refusal gives the number of choices and says the
+  tool's help lists them. Missing, repeated and excessive arguments
+  name the rule they broke. A call that names no tool keeps
   the usage line; an unknown group or tool names it and where help
   lists it.
 - **2 is the engine's answer alone:** what it decided about the

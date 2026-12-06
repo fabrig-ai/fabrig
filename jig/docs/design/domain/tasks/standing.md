@@ -34,6 +34,9 @@ standing task's Now alone.
   fresh. An engine restart ends none.
 - **A talk** (5.6): a person opens one with their words, and the session
   it begins stays warm while they are there; leaving ends it.
+- **Its cadence** (`cadence.md`): the turns at which jig wakes it, an
+  anchor and a period set at its making or by an amendment, each turn a
+  `cadence` message.
 - **Its Now** (section 6): the note described `now` in its own scope,
   written by its runs, whole in every brief, read by its project's
   people; each write leaves its first line in the activity, so that

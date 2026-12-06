@@ -202,6 +202,7 @@ fn kept_rows(core: &Core) -> [(Setting, Value); 4] {
     };
     let template = |number, executor| {
         Value::Template(Box::new(crate::Template {
+            cadence: None,
             name: None,
             resources: Box::new([]),
             number,
@@ -271,6 +272,7 @@ fn stored_numbers_are_collected_before_the_whole_check() {
     let mut charter = core.charter(1).unwrap().clone();
     charter.number = 70;
     let template = crate::Template {
+        cadence: None,
         name: None,
         resources: Box::new([]),
         number: 65,

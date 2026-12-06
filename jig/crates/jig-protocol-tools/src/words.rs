@@ -40,6 +40,7 @@ pub fn words(word: &tasks::Word) -> Box<[u8]> {
                 return word.words.clone();
             }
         },
+        tasks::MessageKind::Cadence { turn } => return joined(&[b"Cadence turn: ", &turn.utc_second()]),
         tasks::MessageKind::PassedQuestion { question } => {
             let from = Decimal::of(source_number(word.from));
             let question = Decimal::of(question);

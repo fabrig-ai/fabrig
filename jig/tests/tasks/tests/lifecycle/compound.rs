@@ -96,6 +96,7 @@ fn the_deployments_grace_and_its_ask_to_finish_survive_a_restart() {
 fn the_deployments_compound_refuses_any_other_operation_or_project_whole() {
     use jig_domain_tasks::{Amendment, MessageKind, Refusal, Word};
     let amendment = Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: None,

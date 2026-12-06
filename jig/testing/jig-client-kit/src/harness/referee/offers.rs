@@ -127,6 +127,7 @@ impl Offers {
                 (
                     *project,
                     GoalDraft {
+                        cadence: None,
                         words: task.spec.words.clone(),
                         executor: task.executor,
                         budget: task.authority.spend,

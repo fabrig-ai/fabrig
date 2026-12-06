@@ -13,6 +13,7 @@ const PAIR: u32 = 2;
 
 fn amendment(world: &World, release: bool) -> Amendment {
     Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: None,

@@ -38,7 +38,7 @@ pub(crate) fn category(kind: &MessageKind) -> u8 {
         MessageFamily::Spoken(Spoken::Answer { .. }) => 2,
         MessageFamily::Result => 3,
         MessageFamily::Hint(Hint::Notice { .. }) => 4,
-        MessageFamily::Hint(Hint::Timer { .. }) => 5,
+        MessageFamily::Hint(Hint::Timer { .. } | Hint::Cadence) => 5,
         MessageFamily::Hint(Hint::News { .. }) | MessageFamily::Slot(Slot::PersonStalled) => 6,
         MessageFamily::Slot(
             Slot::EffectNotMade
@@ -128,7 +128,7 @@ pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
             }
         },
         MessageKind::Notice { .. } => task.wake.notices,
-        MessageKind::Timer { .. } => {
+        MessageKind::Timer { .. } | MessageKind::Cadence { .. } => {
             if task.wake.timers {
                 WakeRule::Immediate
             } else {
@@ -327,7 +327,8 @@ pub(crate) fn after_message(
             | MessageKind::Answer { .. }
             | MessageKind::Result(_)
             | MessageKind::Notice { .. }
-            | MessageKind::Timer { .. } => WakeRule::Immediate,
+            | MessageKind::Timer { .. }
+            | MessageKind::Cadence { .. } => WakeRule::Immediate,
         },
         crate::Executor::Agent { .. } => rule(domain, number, &word),
         crate::Executor::Person(_) | crate::Executor::Job { .. } => WakeRule::Never,

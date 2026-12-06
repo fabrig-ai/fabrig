@@ -40,6 +40,7 @@ pub(crate) fn kind(p: &Path, what: What) -> Refusal {
         | What::Digest
         | What::Reserve { .. }
         | What::Budget { .. }
+        | What::Cadence { .. }
         | What::Grace { .. }
         | What::Operations { .. }
         | What::Capacity { .. }
