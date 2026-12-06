@@ -95,9 +95,11 @@ and the project's name. Their records, and each field's source, are
 - **A task's card:** the line of one public task, its lineage up to
   its public goal as public identifiers, and its delegates' lines,
   folded past the bound.
-- **A public line:** the task's public identifier; its title, the spec's
-  first line cut at 256 bytes on a character boundary, saying whether
-  cut; its parent's identifier, or none for a public goal, whose
+- **A public line:** the task's public identifier; its title, its name
+  where its requester gave one, else the spec's first line
+  (`../tasks/README.md`, 3, *Its title*), cut at 256 bytes on a
+  character boundary, saying whether cut, and remade when it is renamed;
+  its parent's identifier, or none for a public goal, whose
   ancestry is never shown; whether it is
   a goal, and its priority; its executor's kind alone, never who
   or which; its phase, if held, the hold's kind without
@@ -108,7 +110,7 @@ and the project's name. Their records, and each field's source, are
 - **No text but titles and the project's name.** The task's title and
   the project's name cross without an author flag or a human
   publication capability. Nothing else a person or an agent could
-  have written crosses: no spec beyond its first line, instructions,
+  have written crosses: no spec beyond its title, instructions,
   inputs, results, words, questions and answers, turns and transcripts,
   notes, reason, label's meaning, proposal or escalation; no charter's,
   procedure's or role's name. No person's or party's name, login or
@@ -116,8 +118,10 @@ and the project's name. Their records, and each field's source, are
   application's projection adds. A human publication capability for
   the other configured names is Later (`README.md`, section 11).
 - **A title can carry a chat's words.** A title is the first line of a
-  spec an agent wrote from what a person said, so what was said in a
-  chat can reach a stranger. Titles cross all the same: the user's
+  spec an agent wrote from what a person said, or the name its requester
+  gave it, so what was said in a chat can reach a stranger. Titles
+  cross all the same, a name as any title (the user's request of
+  2026-12-06, a task's one title for everyone who sees it): the user's
   decision, reaffirmed on 2026-11-06 (the request `ui-public-3`), on the
   condition that making a project public says so. temper's words, in
   each place it offers that (temper's `client/ctl/tools-acts.md`, 1), are:

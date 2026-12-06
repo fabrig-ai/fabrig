@@ -77,6 +77,8 @@ tasks family's `Stored::Summary(Box<TaskSummary>)` at
   - its title: the first line of its spec's words, at most 256 bytes,
     cut at a character's boundary, and whether it was cut;
   - its name, whole and at most 256 bytes, or none if it was never named;
+    a read of the summary names the task by the name where there is one,
+    else by the first line (`../../domain/tasks/README.md`, 3, *Its title*);
   - its ending, as the chip shows it: done, failed or cancelled (with
     who cancelled and when); the result's kind; and its words (a
     report's words, a change's title, a verdict's code and words, an
