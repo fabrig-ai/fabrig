@@ -18,12 +18,15 @@ fn enter_starts_one_chat_and_the_composer_keeps_the_focus() {
     let tier = Tier::demo("composer");
     let mut owner = tier.playground_face();
     let mut stories = Stories::of_person(1);
-    let mut steps = signed_in_steps();
+    let mut steps = temper_client_browser_world::page_opens();
+    // The playground's forge and model don't count as first-run setup.
+    // The card appears once the reader's signed-in Welcome has its facts.
+    steps.push(see(Find::exactly_named(Role::Link, b"Set up temper")));
     stories.begin("composer", &steps);
     steps.extend(composer_steps());
     steps.extend(model_picker_steps());
+    steps.extend(go_in_playground(b"/chats"));
     steps.extend([
-        go(b"/chats"),
         see(Find::exactly_named(Role::Link, FIRST_CHAT)),
         press(Role::Link, FIRST_CHAT),
         see(message()),
@@ -45,9 +48,8 @@ fn enter_starts_one_chat_and_the_composer_keeps_the_focus() {
     stories.assert_done(temper_client_browser_world::harness(setup).run(&mut [&mut owner, &mut script]));
 }
 
-fn composer_steps() -> Vec<Step> {
-    vec![
-        go(b"/chats/new"),
+fn composer_steps() -> impl Iterator<Item = Step> {
+    go_in_playground(b"/chats/new").chain([
         see(composer()),
         Step::Type { find: composer(), words: b"Hello".as_slice().into() },
         Step::KeyWithShift(Key::Enter),
@@ -66,7 +68,7 @@ fn composer_steps() -> Vec<Step> {
         Step::Key(Key::Enter),
         see(paragraph(b"By the key")),
         Step::Focused(message()),
-    ]
+    ])
 }
 
 const HOME: &[u8] = b"/Demo";
@@ -284,7 +286,7 @@ fn model_picker_steps() -> Vec<Step> {
     ]
 }
 
-fn rename_steps() -> Vec<Step> {
+fn rename_steps() -> impl Iterator<Item = Step> {
     let summary = |name: &[u8]| Find::named(Role::Disclosure, name);
     let main_unfocused = || Step::Keep {
         selector: b"main:not(:focus)".as_slice().into(),
@@ -292,8 +294,7 @@ fn rename_steps() -> Vec<Step> {
         name: b"main-without-focus".as_slice().into(),
     };
     let rename = || Find::exactly_named(Role::TextField, b"Rename");
-    vec![
-        go(HOME),
+    go_in_playground(HOME).chain([
         see(summary(b"Demo")),
         Step::Person(PersonStep::Press { find: summary(b"Demo") }),
         press(Role::Button, b"Rename Demo"),
@@ -308,13 +309,16 @@ fn rename_steps() -> Vec<Step> {
         see(summary(b"New-name")),
         Step::Focused(summary(b"New-name")),
         main_unfocused(),
+        // The renamed address folds the switcher; reopen it for the Save path.
+        address(b"/New-name"),
+        Step::Person(PersonStep::Press { find: summary(b"New-name") }),
         press(Role::Button, b"Rename New-name"),
         Step::Person(PersonStep::Type { find: rename(), words: b"Saved-name".as_slice().into() }),
         press(Role::Button, b"Save"),
         see(summary(b"Saved-name")),
         Step::Focused(summary(b"Saved-name")),
         main_unfocused(),
-    ]
+    ])
 }
 
 fn signed_in_steps() -> Vec<Step> {
