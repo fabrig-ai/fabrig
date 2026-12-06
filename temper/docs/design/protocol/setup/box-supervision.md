@@ -30,10 +30,27 @@ This document holds the box's supervision, split from [`box.md`](box.md).
   revoke: it serves its seed afresh, without the bot, so that forge stops
   alone until the engine's next start takes the handover its preparation
   drew again (`playground.md`).
+- **Starts a long step again at once** when it exits with status 75, a
+  planned restart: `temper-box serve`'s laid end, after it has laid the
+  playground (`playground-laying.md`, 5.3 and 5.4); no other step exits so.
+  It runs again the once steps just before it, as any restart does, but
+  with no backoff; the exit is not counted among the step's exits within
+  `box.window_ms`, so it moves neither `box.restarts` nor the backoff;
+  and the machine emits no restart fact, so the terminal shows no
+  `restarting` line and no failure's tail. Its own log says `Starting
+  serve`, as at any start; serve's line for it, `temper: the playground
+  is laid; starting again`, goes to its stderr, so to `serve.log` alone.
+  The serve started again draws its own first secret, as a restarted
+  serve does, and its link is printed as a fresh link (below), since the
+  link printed before may have died with the serve that took it. A
+  status 75 during the box's or the group's stop is an exit as any
+  other: the stop goes on and nothing is restarted. Chosen by the user,
+  2026-12-06, over the ordinary restart, whose backoff and count a
+  playground's start would pay each time.
 - **Gives up,** exit 1, naming the step, when a once or link step fails,
   but a dormant group's before its `started`, which answers `failed`
   (`box.md`, 1), or a long one exits more than `box.restarts` times within
-  `box.window_ms`. The backoff is counted from a step's exits within the
+  `box.window_ms`, its planned restarts (above) not counted. The backoff is counted from a step's exits within the
   window, so it starts again from `box.backoff_ms` once a step has run a
   window without exiting. Its stop treats a step still starting as the box's
   stop does. With `--front`, it then exits 1 (`box-front.md`, 1).

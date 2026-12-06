@@ -368,8 +368,8 @@ adoption, which needs the forge connected, and the arrival, is laid.
 ### 5.4 Started again
 
 - **By the restart** (`../../draft/playground-seed.md`, 8, its first
-  question): the box starts serve again once it ends
-  (`box-supervision.md`, 1); the browser's world starts its service's
+  question): serve ends with status 75, which the box takes as a planned
+  restart, starting it again at once (`box-supervision.md`, 1); the browser's world starts its service's
   process again, on the same disk.
 - **Its clients reconnect:** a page or `ctl playground start` that sent
   the start loses its answer with the connection, and reads the
