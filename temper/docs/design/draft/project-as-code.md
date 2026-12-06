@@ -74,7 +74,7 @@ for the pages and Ask temper (section 10).
 | Home | Holds | Changed by | Ask temper |
 |---|---|---|---|
 | The project: its home repository's `.temper/` | its ways, the chat's recipe with its model and effort, its charters, what reaches a person, path sets and rules by path, hooks, gates and tiers, its landing rules and how it lands, the sign-off | a landing, judged by the guards in force (section 5) | explains, writes the request, hands it to a chat in its own copy |
-| The deployment: temper's store | accounts, forges, the models the picker offers, workers, members and their roles, limits and the agents' figures, the deployment's landing rules (kind 1), the forge's charters (kind 3), charters' words (kind 9) | a proposal of settings an owner accepts, or the owner's own act on Deployment | proposes |
+| The deployment: temper's store | accounts, forges, the models the picker offers, workers, members and their roles, limits and the agents' figures, the hooks' ceiling and the live copies a person may hold (4.1), the deployment's landing rules (kind 1), the forge's charters (kind 3), charters' words (kind 9) | a proposal of settings an owner accepts, or the owner's own act on Deployment | proposes |
 | A person: temper's store | their dial per project, what Ask temper remembers about them | the person | remembers, or names the page |
 | The machine: `temper.toml` | what a start needs before its store opens, and the machine's own places ([config.md](config.md), 3) | its operator, by hand, then a restart | names the line |
 
@@ -83,6 +83,9 @@ for the pages and Ask temper (section 10).
   the deployment runs on or what it may spend is the store's. A
   project's members and their roles are people, not method: they stay
   the store's, on Deployment's Members (`../client/pages/settings.md`, 1).
+  A cap on what one job or one person holds is the store's too (4.1);
+  how often work retries or repairs is the project's method, bounded by
+  the deployment's figures.
 - **The deployment's floor stays stored:** kind 1's rules hold over
   every project's own and no landing reaches them. A deployment with
   one owner needs none, and the stock gives none.
@@ -166,9 +169,25 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
   `checkout.rerun_processes`, is a fault of the file, refused at the
   check before landing (`../domain/forge/temper-dir.md`, 4), never cut
   to the figure.
-- **The hooks' ceiling,** `hook_timeout_max_seconds`, joins `[landing]`
-  with the others. `../protocol/hooks.md`, 2.3 kept it where a change
-  can't reach it; the sign-off keeps it now (section 5).
+- **Two caps leave the project for the deployment's limits** (the
+  user, 2026-12-06): kind 4's `hook_timeout_max_seconds` and
+  `live_copies_per_person` spend a worker's time and a person's share of
+  workers, so they become names of temper's limits, kind 22
+  (`../protocol/configuration/limit-settings.md`, 2.3), one figure for
+  every project:
+
+  | Name | Unit | Stock | Applies |
+  |---|---|---|---|
+  | `forge.hook_timeout_max_ms` | milliseconds | 3,600,000, kind 4's 3,600 seconds | at once, a ceiling read at each job's start (`limit-settings.md`, 5.2) |
+  | `forge.live_copies_per_person` | count | 16 | at once, read at each copy's start |
+
+  The hooks' ceiling stays where a change can't reach it, as
+  `../protocol/hooks.md`, 2.3 keeps it; a worker's items carry it in
+  whole seconds as today (`../protocol/wires.md`). The upgrade (4.3)
+  writes a project's stored value as an override only where it departs
+  from the stock, and where projects differ, the largest, with a reason
+  naming the projects. `[landing]` naming either is a fault naming the
+  limit.
 - **`ci.toml` over `[landing]`:** a gate's `gate_retries` and
   `gate_timeout_ms` and a tier's `tier_retries` in `ci.toml` win for
   that gate or tier, as they win over kind 4's today
@@ -203,7 +222,9 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
      or 4 value that differs from the stored one while the file holds,
      naming the file. `temper ctl settings show project-landing
      --as-file` and Ask temper's `see settings landing` write the
-     stored kinds 2 and 4 out as the file.
+     stored kinds 2 and 4 out as the file. The same build reads the
+     two caps from kind 22, a project's stored kind 4 value written as
+     an override where it departs (4.1).
   2. fabrig lands its `landing.toml` from dev.fabrig.ai's stored values,
      `by = "turn"` and `batch = 4` among them ([config.execution.md](config.execution.md),
      1, N5). Its `ci.toml` already holds its gates and tiers.
@@ -350,27 +371,34 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
    would let through; a settings test refusing a differing kind 2 or 4
    value while the file holds; the write-out reads back to the stored
    values.
-3. **Guards from the base, and the sign-off in the file** (section 5).
+3. **The two caps as limits** (4.1). The names table gains
+   `forge.hook_timeout_max_ms` and `forge.live_copies_per_person`; the
+   jobs and a copy's start read them in place of kind 4's members; the
+   upgrade writes a stored departure as an override. *Check:* the names
+   table's focused tests; a forge world where a copy past the limit is
+   refused naming it, and a raise is taken with no restart; the upgrade
+   test with two projects' differing ceilings.
+4. **Guards from the base, and the sign-off in the file** (section 5).
    *Check:* a forge world where a change lowering a rule, and one turning
    `sign_off` off, each wait under the rules and the sign-off of the
    base, and land once they're met; one where a rule landed on the base
    holds a live change at its next step.
-4. **The stock where nothing reads** (section 6). *Check:* a forge world
+5. **The stock where nothing reads** (section 6). *Check:* a forge world
    whose last good revision a lowered bound refuses at a start: the
    project runs the stock's ways and rule, the fault is said once on
    Needs you, and a landing that fixes it waits for an owner.
-5. **A restart said** (section 7, its last item). *Check:* the client's
+6. **A restart said** (section 7, its last item). *Check:* the client's
    gallery state with a revision waiting, on Deployment and in `temper
    ctl status`; none after the start that takes it.
-6. **Ask temper and the pages** (section 8). *Check:* `see`'s address
+7. **Ask temper and the pages** (section 8). *Check:* `see`'s address
    table reading from a file; `propose_settings` refusing each retired
    kind; the How work runs walk without the select and with "+ A rule"
    opening a chat.
-7. **Kinds 2, 4, 5 and 6 retire,** after fabrig lands its
+8. **Kinds 2, 4, 5 and 6 retire,** after fabrig lands its
    `landing.toml` and dev.fabrig.ai runs part 2's build (4.3, step 3).
    *Check:* a store upgrade test where each stored value decodes empty;
    the forge refuses each, naming the file.
-8. **Taken at the next train** (section 7). *Check:* a forge world
+9. **Taken at the next train** (section 7). *Check:* a forge world
    where `ci.toml` lands while a train is in flight: the train ends on
    its own revision's gates, the next forms with the new ones, and no
    restart.
@@ -399,17 +427,11 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
 - **Its file** (4.1): `landing.toml`, or a `[landing]` and `[[rules]]`
   in `ways.toml`. Default: `landing.toml`, since `ways.toml`'s
   `[defaults]` are what a way may lower and these are the floor.
-- **The project's caps** (4.1): `live_copies_per_person`,
-  `copy_idle_ask_seconds`, the hooks' ceiling, `findings` and `repairs`
-  spend workers and money, which section 2's rule gives the store.
-  Default: the project's file, guarded by the sign-off, while a
-  deployment has one owner; the store's if a team needs them out of a
-  project's hands.
 - **The stock while nothing reads** (section 6): it may drop a
   project's approval rule. Default: it runs, said to the owners; hold
   every landing but `.temper/`'s fix if one is ever lost that way.
 - **Taken at the next train** (section 7): in this draft's parts, or a
-  draft of its own. Default: part 8, last, with part 5's line first.
+  draft of its own. Default: part 9, last, with part 6's line first.
 - **jig's project settings:** the project's templates, whose deadlines
   and priorities a way's recipe falls back to
   (`../domain/ways/README.md`, 3), and its policy, stay stored. Default:

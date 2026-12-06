@@ -37,5 +37,16 @@ the user on 2026-12-06.
   that until then the pages say a restart is needed. A train and a
   proof keep the gates they formed with, so a landed revision can be
   taken at the next train rather than the next start.
-- **Goal 37099** was named by the user beside the question route; this
-  chat could not read it.
+- **N7, the caps:** the user chose (2026-12-06) that the hooks' ceiling
+  and the live copies a person may hold leave the project for the
+  deployment's limits, kind 22: each caps what one job or one person
+  holds of the deployment's workers, so it is the deployment's to give,
+  and kind 22 already takes a ceiling read at each use with no restart.
+  The other spend-like members, `copy_idle_ask_seconds`, `findings`,
+  `repairs` and `landing_attempts`, say how often a project's work asks,
+  retries or repairs, and stay its method in `landing.toml`.
+- **N8, goal 37099,** "Answered where asked", reshapes `up`'s chain:
+  each hop, from implementer to designer to the requesting chat to its
+  person, answers or asks its own requester by a question of its own.
+  The user judged it apart from this draft, which removes `none` alone
+  and takes `up` as that goal leaves it.
