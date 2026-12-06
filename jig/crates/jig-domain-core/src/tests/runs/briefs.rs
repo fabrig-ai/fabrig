@@ -705,16 +705,10 @@ fn activate(engine: &mut Engine, env: &Env<Limits>) -> Box<[Request]> {
     out.into_boxed()
 }
 
-#[test]
-fn a_full_worker_returns_preparation_to_due_before_planning() {
-    const BLOCKER: Token = Token::new(1);
-    const BLOCKING_RUN: Token = Token::new(100);
-    let (mut engine, env) = agent(&[SERVING], 6);
-    engine.core.lifecycle.set_opened_for_test(true);
-    crate::routing::children::remember_due(&mut engine.core, TASK, false);
-    let out = activate(&mut engine, &env);
-    assert!(notes_load(&out).is_some(), "activation is waiting on the index");
-    let abandoned = prepared_attempt(&engine);
+const BLOCKER: Token = Token::new(1);
+const BLOCKING_RUN: Token = Token::new(100);
+
+fn fill_worker(engine: &mut Engine, env: &Env<Limits>) -> Token {
     let placement = engine.core.run_choice(TASK).expect("an eligible slot").placement;
     let fleet_env = env.with(env.limits.fleet);
     let mut fleet_out = Queue::uncapped();
@@ -736,6 +730,35 @@ fn a_full_worker_returns_preparation_to_due_before_planning() {
     );
     fleet::resume(&mut engine.core.fleet, &fleet_env, true, &mut fleet_out);
     assert!(!engine.core.fleet.placement_available(placement));
+    placement.channel
+}
+
+fn free_worker(engine: &mut Engine, env: &Env<Limits>, channel: Token) {
+    let fleet_env = env.with(env.limits.fleet);
+    let mut fleet_out = Queue::uncapped();
+    for event in [
+        fleet::Event::Answer {
+            channel,
+            run: BLOCKER,
+            attempt: BLOCKING_RUN,
+            answer: fleet::Answer::Ended,
+            terminal: terminal_fixture(fleet::Outcome::End(tasks::End::Parked)),
+        },
+        fleet::Event::Acknowledge { run: BLOCKER, attempt: BLOCKING_RUN },
+    ] {
+        fleet::step(&mut engine.core.fleet, &fleet_env, event, &mut fleet_out);
+    }
+}
+
+#[test]
+fn a_full_worker_returns_preparation_to_due_before_planning() {
+    let (mut engine, env) = agent(&[SERVING], 6);
+    engine.core.lifecycle.set_opened_for_test(true);
+    crate::routing::children::remember_due(&mut engine.core, TASK, false);
+    let out = activate(&mut engine, &env);
+    assert!(notes_load(&out).is_some(), "activation is waiting on the index");
+    let abandoned = prepared_attempt(&engine);
+    let channel = fill_worker(&mut engine, &env);
 
     let out = empty_index(&mut engine, &env, out);
     assert!(parts_asks(&out).is_empty(), "readiness never reaches a connector");
@@ -749,18 +772,7 @@ fn a_full_worker_returns_preparation_to_due_before_planning() {
     assert!(!engine.core.due_ready(env.now, env.wall));
     assert_ne!(due(&engine, env.now, env.wall, engine::Admit::All), Some(Timer::Activate));
 
-    for event in [
-        fleet::Event::Answer {
-            channel: placement.channel,
-            run: BLOCKER,
-            attempt: BLOCKING_RUN,
-            answer: fleet::Answer::Ended,
-            terminal: terminal_fixture(fleet::Outcome::End(tasks::End::Parked)),
-        },
-        fleet::Event::Acknowledge { run: BLOCKER, attempt: BLOCKING_RUN },
-    ] {
-        fleet::step(&mut engine.core.fleet, &fleet_env, event, &mut fleet_out);
-    }
+    free_worker(&mut engine, &env, channel);
     let out = activate(&mut engine, &env);
     let out = empty_index(&mut engine, &env, out);
     let asks = parts_asks(&out);
@@ -770,6 +782,59 @@ fn a_full_worker_returns_preparation_to_due_before_planning() {
     assert_eq!(plan.write_verdict, contract::effects::Answer::Allow);
     let out = planned(&mut engine, &env, TASK, Box::new([]));
     assert_eq!(prepared(&out, TASK), plan.attempt);
+}
+
+#[test]
+fn a_run_waiting_for_worker_room_offers_all_pending_words_when_it_prepares_again() {
+    let (mut engine, env) = agent(&[SERVING], 6);
+    engine.core.lifecycle.set_opened_for_test(true);
+    pending_words(&mut engine, &env, 1, b"Go ahead.");
+    crate::routing::children::remember_due(&mut engine.core, TASK, false);
+    let out = activate(&mut engine, &env);
+    let channel = fill_worker(&mut engine, &env);
+    let out = empty_index(&mut engine, &env, out);
+    assert_eq!(engine.core.tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
+    assert!(parts_asks(&out).is_empty());
+
+    pending_words(&mut engine, &env, 2, b"The work is done.");
+    free_worker(&mut engine, &env, channel);
+    let out = activate(&mut engine, &env);
+    let out = empty_index(&mut engine, &env, out);
+    let asks = parts_asks(&out);
+    let [(SERVING, parts::Ask::Plan(plan))] = asks.as_slice() else { panic!("one fresh plan: {asks:?}") };
+    let out = planned(&mut engine, &env, TASK, Box::new([]));
+    let assignment = brief_assignment(&out);
+    assert_eq!(assignment.attempt, plan.attempt);
+    let mut offered = List::with_capacity(env.limits.tasks.run_inbox);
+    for word in &assignment.messages {
+        offered.push(word.words.as_ref()).expect("bounded run inbox");
+    }
+    assert_eq!(offered.as_slice(), [b"Go ahead.".as_slice(), b"The work is done.".as_slice()]);
+}
+
+fn pending_words(engine: &mut Engine, env: &Env<Limits>, number: u64, words: &[u8]) {
+    send_task(
+        &mut engine.core,
+        &env.limits,
+        tasks::Event::Message {
+            reply_to: ReplyTo::new(Token::new(number)),
+            project: 1,
+            operation: tasks::Message {
+                task: TASK,
+                word: tasks::Word {
+                    number,
+                    from: tasks::Party::Task(OWNER_TASK),
+                    kind: tasks::MessageKind::Words,
+                    words: words.into(),
+                    at: env.wall,
+                    hits: 1,
+                    eligible: true,
+                    each: false,
+                    passed: None,
+                },
+            },
+        },
+    );
 }
 
 fn prepared_attempt(engine: &Engine) -> u64 {
