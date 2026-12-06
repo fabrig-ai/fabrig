@@ -2,9 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [working-row.md](working-row.md).
 
-- **Not yet:** 1, *Where it stands*, *Before the conversation's first
-  lines* and *While a kept chat catches up*: the row under lines at the
-  body's bottom, its place kept there when the catch-up's words go [in flight: change 37394].
 - **Design departs:** 1, *Where it stands*: the
   user's request of 2026-12-04 has the row sit, once the conversation
   fills the body, where it stood before, just above the box. It does

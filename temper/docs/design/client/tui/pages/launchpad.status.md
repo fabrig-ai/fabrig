@@ -2,8 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [launchpad.md](launchpad.md).
 
-- **Not yet:** 2, *A tab still reading*: the Chats, Needs you and Team
-  tabs' lines after the start's wait (`loading.md`, 2) [in flight: change 37398].
 
 
 
