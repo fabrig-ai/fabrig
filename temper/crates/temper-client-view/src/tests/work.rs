@@ -898,6 +898,6 @@ fn browser_home_links_enter_work_and_work_keeps_details_in_the_frame() {
     assert!(has(view.tree(), "Getting started: reading what was asked."));
     let details = f::find(view.tree(), Role::Link, b"Details").expect("legacy Details link");
     assert_eq!(crate::href(&mut view, details, Some(&me)).as_deref(), Some(b"/tasks/1".as_slice()));
-    let home = f::find(view.tree(), Role::Link, "Shop · Work".as_bytes()).expect("project trail");
-    assert_eq!(crate::href(&mut view, home, Some(&me)).as_deref(), Some(b"/Shop?view=dashboard".as_slice()));
+    let overview = f::find(view.tree(), Role::Link, "Shop · Work".as_bytes()).expect("project trail");
+    assert_eq!(crate::href(&mut view, overview, Some(&me)).as_deref(), Some(b"/Shop/work".as_slice()));
 }
