@@ -3,8 +3,7 @@ use crate::{Event, Request, Write};
 use core::engine::store::{Answer, Rows};
 use skein_lib::{List, Token, Wall};
 use tasks::timeline::{
-    NeedIdentity, NeedObject, NeedQuestion, NeedScope, NeedText, TimelineEvent, TimelineFact, TimelineKind,
-    TimelineSeal, TimelineTask,
+    NeedIdentity, NeedObject, NeedQuestion, NeedScope, NeedText, TimelineEvent, TimelineKind, TimelineRow, TimelineTask,
 };
 
 fn owner(store: &mut Store) {
@@ -18,19 +17,15 @@ fn owner(store: &mut Store) {
     );
 }
 
-fn fact(source: u64, number: u64, at: u64) -> Write {
-    event(source, number, at, TimelineKind::FirstStart)
-}
-
-fn event(source: u64, number: u64, at: u64, kind: TimelineKind) -> Write {
-    fixtures::save(core::Record::Tasks(tasks::Stored::Timeline(Box::new(TimelineFact {
+fn event(address: u64, source: u64, number: u64, at: u64, kind: TimelineKind) -> Write {
+    fixtures::save(core::Record::Tasks(tasks::Stored::Timeline(Box::new(TimelineRow {
+        address,
         event: TimelineEvent {
             number,
             at: Wall::from_nanos(at),
             task: TimelineTask { task: source, title: Box::from(&b"One part"[..]) },
             kind,
         },
-        also: if source == CHILD { Box::new([GOAL]) } else { Box::new([]) },
     }))))
 }
 
@@ -59,22 +54,19 @@ fn read(
     rows.page
 }
 
-fn written(store: &mut Store, source: u64, first: u64, last: u64) {
-    for number in first..=last {
-        let next = store.stores.store.last().checked_add(1).expect("test commit room");
-        let at = if source == CHILD || (number <= 36 && number % 2 == 0) {
-            44
-        } else if number <= 36 {
-            40
-        } else {
-            42
+fn forty(store: &mut Store) {
+    owner(store);
+    for number in 1_u64..=40 {
+        let at = number.checked_mul(2).unwrap();
+        let (source, kind) = match number {
+            1 => (CHILD, asked()),
+            2 => (CHILD, answered()),
+            _ => (GOAL, TimelineKind::FirstStart),
         };
-        let write = match (source, number) {
-            (CHILD, 1) => event(source, number, at, asked()),
-            (CHILD, 18) => event(source, number, at, answered()),
-            _ => fact(source, number, at),
-        };
-        fixtures::committed(store, Box::new([fixtures::header(next), write]));
+        fixtures::committed(
+            store,
+            Box::new([fixtures::header(number.checked_add(1).unwrap()), event(GOAL, source, number, at, kind)]),
+        );
     }
 }
 
@@ -96,19 +88,47 @@ fn answered() -> TimelineKind {
     TimelineKind::NeedAnswered { need: NEED, scope: need_scope(), actor: tasks::Party::Person(ALICE + 1), choice: None }
 }
 
+const BYTES: u64 = 32_768;
+
+fn position(task: u64, at: u64, source: u64, number: u64) -> reads::TimelinePosition {
+    reads::TimelinePosition { task, at: tasks::Newest::of(at), source, number }
+}
+
+fn numbers(page: &reads::TimelinePage) -> Box<[u64]> {
+    let mut found = List::with_capacity(page.events.len());
+    for event in &page.events {
+        found.push(event.number).unwrap();
+    }
+    found.into_boxed()
+}
+
 #[test]
-fn timeline_seek_keeps_the_wall_order_and_original_commit_cut_across_restart() {
+fn timeline_seeks_32_then_8_then_none_with_the_same_rows_after_restart() {
     let mut store = fixtures::opened_with_budget(131_072);
-    owner(&mut store);
-    written(&mut store, GOAL, 1, 36);
-    written(&mut store, CHILD, 1, 18);
-    let first = read(&mut store, ALICE, None, 32_768).unwrap();
-    assert_eq!(first.events.len(), 32);
-    assert_eq!(first.events.get(18).unwrap().kind, asked());
-    assert_eq!(first.events.get(18).unwrap().task.task, CHILD, "the relay key is not the asker");
-    let cursor = first.next.unwrap();
-    assert_eq!(read(&mut store, ALICE + 1, Some(cursor), 32_768), Err(reads::Why::Malformed));
-    written(&mut store, GOAL, 37, 100);
+    forty(&mut store);
+    let first = read(&mut store, ALICE, None, BYTES).unwrap();
+    assert_eq!(
+        numbers(&first).as_ref(),
+        &[
+            40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14,
+            13, 12, 11, 10, 9,
+        ]
+    );
+    assert_eq!(first.next, Some(position(GOAL, 18, GOAL, 9)));
+    let second = read(&mut store, ALICE, first.next, BYTES).unwrap();
+    assert_eq!(numbers(&second).as_ref(), &[8, 7, 6, 5, 4, 3, 2, 1]);
+    let [resolved, asked_row] = second.events.as_slice().get(6..).unwrap() else { panic!("two need events") };
+    assert_eq!(resolved.kind, answered());
+    assert_eq!(asked_row.kind, asked());
+    assert_eq!(asked_row.task, resolved.task);
+    assert_eq!(asked_row.task.task, CHILD, "the address is not the asker");
+    assert_eq!(asked_row.task.title.as_ref(), b"One part");
+    assert!(second.next.is_none());
+    let last = Some(position(GOAL, 2, CHILD, 1));
+    let empty = read(&mut store, ALICE, last, BYTES).unwrap();
+    assert!(empty.events.is_empty() && empty.next.is_none());
+    assert_eq!(read(&mut store, ALICE, Some(position(CHILD, 18, GOAL, 9)), BYTES), Err(reads::Why::Malformed));
+    assert_eq!(read(&mut store, ALICE, None, 1), Err(reads::Why::Busy));
 
     let mut store = fixtures::reopen(store);
     let opened = fixtures::run(
@@ -120,95 +140,78 @@ fn timeline_seek_keeps_the_wall_order_and_original_commit_cut_across_restart() {
             installation: fixtures::INSTALLATION,
         },
     );
-    let Some(Event::Opened { last: 119, .. }) = opened.first() else { panic!("{opened:?}") };
-    let mut seen = List::with_capacity(54);
-    for event in &first.events {
-        seen.push((event.at.as_nanos(), event.task.task, event.number)).unwrap();
-    }
-    let mut after = Some(cursor);
-    for turn in 0_u8..4 {
-        let page = read(&mut store, ALICE, after, 32_768).unwrap();
-        if cursor == after.unwrap() {
-            assert_eq!(page.events.len(), 4, "only the old remainder at wall 44 precedes the cut");
-            assert_eq!(
-                page.events.get(3).unwrap().kind,
-                answered(),
-                "the cold resolution is joined after the lifecycle page cut"
-            );
-        } else if turn == 1 {
-            assert!(page.events.is_empty() && page.next.is_some());
-        }
-        for event in &page.events {
-            seen.push((event.at.as_nanos(), event.task.task, event.number)).unwrap();
-        }
-        after = page.next;
-        if after.is_none() {
-            break;
-        }
-    }
-    assert!(after.is_none());
-    let mut expected = List::with_capacity(54);
-    for n in 1_u64..=36 {
-        if n % 2 == 0 {
-            expected.push((44, GOAL, n)).unwrap();
-        }
-    }
-    for n in 1_u64..=18 {
-        expected.push((44, CHILD, n)).unwrap();
-    }
-    for n in 1_u64..=36 {
-        if n % 2 != 0 {
-            expected.push((40, GOAL, n)).unwrap();
-        }
-    }
-    assert_eq!(seen.as_slice(), expected.as_slice());
-    let fresh = read(&mut store, ALICE, None, 32_768).unwrap();
-    let fresh = read(&mut store, ALICE, fresh.next, 32_768).unwrap();
-    assert_eq!(fresh.events.get(4).unwrap().at, Wall::from_nanos(42));
+    let Some(Event::Opened { last: 41, .. }) = opened.first() else { panic!("{opened:?}") };
+    assert_eq!(read(&mut store, ALICE, None, BYTES).unwrap(), first);
+    assert_eq!(read(&mut store, ALICE, first.next, BYTES).unwrap(), second);
+    assert_eq!(read(&mut store, ALICE, last, BYTES).unwrap(), empty);
 }
 
 #[test]
-fn timeline_retention_hides_before_erasure_and_invalidates_the_parent_cut() {
+fn timeline_continuation_seeks_the_key_even_after_it_is_erased_and_the_clock_steps_back() {
+    let mut store = fixtures::opened_with_budget(131_072);
+    forty(&mut store);
+    let first = read(&mut store, ALICE, None, BYTES).unwrap();
+    let cursor = first.next.unwrap();
+    fixtures::committed(
+        &mut store,
+        Box::new([
+            fixtures::header(42),
+            Write::Erase(key(cursor)),
+            event(GOAL, GOAL, 41, 100, TimelineKind::FirstStart),
+            event(GOAL, GOAL, 42, 16, TimelineKind::FirstStart),
+        ]),
+    );
+    fixtures::committed(
+        &mut store,
+        Box::new([fixtures::header(43), event(GOAL, CHILD, 3, 16, TimelineKind::FirstStart)]),
+    );
+    let second = read(&mut store, ALICE, Some(cursor), BYTES).unwrap();
+    assert_eq!(numbers(&second).as_ref(), &[8, 42, 3, 7, 6, 5, 4, 3, 2, 1]);
+    assert_eq!(second.events.get(2).unwrap().task.task, CHILD, "wall ties sort by source, then number");
+    assert!(second.next.is_none());
+    assert_eq!(read(&mut store, ALICE, None, BYTES).unwrap().events.get(0).unwrap().number, 41);
+}
+
+fn key(cursor: reads::TimelinePosition) -> core::Key {
+    core::Key::Tasks(tasks::Key::Timeline {
+        task: cursor.task,
+        at: cursor.at,
+        source: cursor.source,
+        number: cursor.number,
+    })
+}
+
+fn erase(store: &mut Store, task: u64, commit: u64) -> core::Key {
+    let result = load(store, fixtures::read(ALICE, reads::Scope::TaskOwnRows { task }));
+    let Answer::Rows(Rows::Read { rows, next: None }) = result else { panic!("task rows: {result:?}") };
+    let [row] = rows.as_ref() else { panic!("one timeline row: {rows:?}") };
+    let key = row.value.key();
+    fixtures::committed(
+        store,
+        Box::new([fixtures::header(commit), Write::Erase(key.clone()), Write::DropHistory { task }]),
+    );
+    key
+}
+
+#[test]
+fn timeline_erasure_removes_owned_rows_without_touching_ancestor_copies() {
     let mut store = fixtures::opened();
     owner(&mut store);
-    fixtures::committed(&mut store, Box::new([fixtures::header(2), fact(CHILD, 1, 30), fact(GOAL, 1, 20)]));
-    let index = core::Key::Tasks(tasks::Key::TimelineIndex {
-        address: GOAL,
-        at: tasks::Newest::of(30),
-        source: CHILD,
-        number: 1,
-    });
-    let index = crate::keys::encode(&index, store.limits.store.key).unwrap();
-    assert!(fixtures::get_kv(&mut store, &index).is_some());
-    let cursor = read(&mut store, ALICE, None, 200).unwrap().next.unwrap();
     fixtures::committed(
         &mut store,
-        Box::new([
-            fixtures::header(3),
-            fixtures::save(core::Record::Tasks(tasks::Stored::TimelineSeal(TimelineSeal {
-                task: CHILD,
-                epoch: 0,
-                hidden: true,
-            }))),
-            fixtures::save(core::Record::Tasks(tasks::Stored::TimelineSeal(TimelineSeal {
-                task: GOAL,
-                epoch: 0,
-                hidden: false,
-            }))),
-        ]),
+        Box::new([fixtures::header(2), event(CHILD, CHILD, 1, 30, asked()), event(GOAL, CHILD, 1, 30, asked())]),
     );
-    assert_eq!(read(&mut store, ALICE, Some(cursor), 32_768), Err(reads::Why::Gone));
-    let page = read(&mut store, ALICE, None, 32_768).unwrap();
-    assert_eq!(page.events.len(), 1);
-    assert_eq!(page.events.as_slice().first().unwrap().task.task, GOAL);
-    fixtures::committed(
-        &mut store,
-        Box::new([
-            fixtures::header(4),
-            Write::Erase(core::Key::Tasks(tasks::Key::Timeline { task: CHILD, number: 1 })),
-        ]),
-    );
-    assert_eq!(fixtures::get_kv(&mut store, &index), None);
-    assert_eq!(read(&mut store, ALICE, None, 32_768), Ok(page));
-    assert_eq!(read(&mut store, ALICE, None, 1), Err(reads::Why::Busy));
+    let own = key(position(CHILD, 30, CHILD, 1));
+    let parent = key(position(GOAL, 30, CHILD, 1));
+    let own_bytes = crate::keys::encode(&own, store.limits.store.key).unwrap();
+    let parent_bytes = crate::keys::encode(&parent, store.limits.store.key).unwrap();
+    let before = fixtures::get_kv(&mut store, &own_bytes).expect("child's stored event");
+    assert_eq!(fixtures::get_kv(&mut store, &parent_bytes), Some(before), "both values are just the event");
+    assert_eq!(erase(&mut store, CHILD, 3), own);
+    assert_eq!(fixtures::get_kv(&mut store, &own_bytes), None);
+    let copied = read(&mut store, ALICE, None, BYTES).unwrap();
+    assert_eq!(copied.events.get(0).unwrap().kind, asked());
+    assert_eq!(copied.events.get(0).unwrap().task.task, CHILD);
+    assert_eq!(erase(&mut store, GOAL, 4), parent);
+    assert_eq!(fixtures::get_kv(&mut store, &parent_bytes), None);
 }

@@ -340,7 +340,11 @@ fn rehearsal_decodes_the_work_of_a_way_started_gathering() {
 
     let families = crate::STORE_FAMILIES.map(|family| {
         if family.name == TASKS_FAMILY {
-            crate::KeptFamily { types: fixtures::types_before_work(&family), ..family }
+            crate::KeptFamily {
+                types: fixtures::types_before_work(&family),
+                keys: fixtures::TASK_KEYS_BEFORE_WORK,
+                ..family
+            }
         } else {
             family
         }

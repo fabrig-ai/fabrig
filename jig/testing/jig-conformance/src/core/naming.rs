@@ -47,8 +47,6 @@ pub fn naming(key: &core::Key, record: &core::Record) -> Option<r::Naming> {
             | tasks::Key::History { task, .. }
             | tasks::Key::Attempt { task, .. }
             | tasks::Key::Timeline { task, .. }
-            | tasks::Key::TimelineSeal(task)
-            | tasks::Key::TimelineIndex { source: task, .. }
             | tasks::Key::Hold { task, .. }
             | tasks::Key::Activity { task, .. }
             | tasks::Key::Delegate { task, .. }
@@ -169,8 +167,6 @@ fn record_names(record: &core::Record, name: &mut r::Naming) {
             | tasks::Stored::Activity(_)
             | tasks::Stored::Attempt(_)
             | tasks::Stored::Timeline(_)
-            | tasks::Stored::TimelineIndex(_)
-            | tasks::Stored::TimelineSeal(_)
             | tasks::Stored::Hold(_)
             | tasks::Stored::ClosedLedger(_)
             | tasks::Stored::History(_)

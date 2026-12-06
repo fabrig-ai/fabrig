@@ -354,9 +354,6 @@ record TimelineNeedAsked { need: NeedIdentity question: NeedQuestion scope: Need
 record TimelineNeedAnswered { need: NeedIdentity actor: Party choice: option bytes 256 scope: NeedScope }
 enum TimelineKind { made: TimelineMade, delegated: TimelineDelegated, first_start, ended: TimelineEnded, words: TimelineWords, amended: TimelineActor, held: TimelineHeld, released: TimelineActor, need_asked: TimelineNeedAsked, need_answered: TimelineNeedAnswered }
 record TimelineEvent { number: u64 at: u64 task: TimelineTask kind: TimelineKind }
-record TimelineFact { event: TimelineEvent also: list 128 Number }
-record TimelineIndex { address: u64 at: u64 source: u64 number: u64 commit: u64 }
-record TimelineSeal { task: u64 epoch: u64 hidden: bool }
 record TaskHistory {
     last_activity: u64
     ended_below: Endings
@@ -546,7 +543,7 @@ record RetentionRow { stage: RetentionStage since: u64 number: u64 }
 
 record EndedWorkByProject { project: u32 ended_at: u64 task: u64 }
 
-enum Value { ledger: FundingRecord, closed_ledger: FundingRecord, writer: WriterSlot, pool: PoolSlots, history: boxed History, person_proposal: PersonProposal, decided_proposal: PersonProposal, activity: ActivityLine, ended: BeforeTalk, stub: Stub, update: Update, result: ResultRow, ended_delegate: Edge, delegate: Edge, ended_by_party: EndedByParty, ended_by_project: EndedByProject, placed_hold: PlacedHold, ended_talk: TaskRecord, attempt: AttemptRow, hold: HoldRow, live_hot: LiveHot, live_cold: LiveCold, summary: boxed TaskSummary, retention: RetentionRow, work: boxed WorkRecord, ended_work_by_project: EndedWorkByProject, timeline: boxed TimelineFact, timeline_index: TimelineIndex, timeline_seal: TimelineSeal }
+enum Value { ledger: FundingRecord, closed_ledger: FundingRecord, writer: WriterSlot, pool: PoolSlots, history: boxed History, person_proposal: PersonProposal, decided_proposal: PersonProposal, activity: ActivityLine, ended: BeforeTalk, stub: Stub, update: Update, result: ResultRow, ended_delegate: Edge, delegate: Edge, ended_by_party: EndedByParty, ended_by_project: EndedByProject, placed_hold: PlacedHold, ended_talk: TaskRecord, attempt: AttemptRow, hold: HoldRow, live_hot: LiveHot, live_cold: LiveCold, summary: boxed TaskSummary, retention: RetentionRow, work: boxed WorkRecord, ended_work_by_project: EndedWorkByProject, timeline: boxed TimelineEvent }
 record ModelName { value: text 4096 }
 versioned record Row { value: Value models: list 64 ModelName }
 record CapacityActionBatch { first: option u64 members: u32 }

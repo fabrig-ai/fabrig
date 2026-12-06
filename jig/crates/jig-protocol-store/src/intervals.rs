@@ -366,7 +366,7 @@ fn task_rows(task: u64, broad: bool) -> Box<[Range]> {
         numbered_prefix(&[keys::JIG, 1, 11], task),
         numbered_prefix(&[keys::JIG, 1, 22], task),
         numbered_prefix(&[keys::JIG, 1, 23], task),
-        numbered_prefix(&[keys::JIG, 1, 34], task),
+        numbered_prefix(&[keys::JIG, 1, 35], task),
         numbered_prefix(&[keys::JIG, 2, 7], task),
     ] {
         ranges.push(range).expect("ten own ranges");

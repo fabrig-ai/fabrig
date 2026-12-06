@@ -392,15 +392,10 @@ fn every_generated_family_routes_only_its_history_keys() {
         key_family(&mut seen, &key);
     }
     // Timeline rows are kept in the map, not the history log.
-    for key in [
-        tasks::Key::Timeline { task: CHILD, number: 2 },
-        tasks::Key::TimelineIndex { address: CHILD, at: tasks::Newest::of(3), source: GRANDCHILD, number: 2 },
-        tasks::Key::TimelineSeal(CHILD),
-    ] {
-        let encoded = keys::encode(&Key::Tasks(key), fixtures::KEY_LIMIT).unwrap();
-        assert_eq!(keys::logged(&encoded), None);
-        key_family(&mut seen, &encoded);
-    }
+    let timeline = tasks::Key::Timeline { task: CHILD, at: tasks::Newest::of(3), source: GRANDCHILD, number: 2 };
+    let encoded = keys::encode(&Key::Tasks(timeline), fixtures::KEY_LIMIT).unwrap();
+    assert_eq!(keys::logged(&encoded), None);
+    key_family(&mut seen, &encoded);
     for &(prefix, name) in keys::KEYSPACES {
         // Retired milestones keep a census range, not a domain key.
         if prefix != [1, 1, 10] {

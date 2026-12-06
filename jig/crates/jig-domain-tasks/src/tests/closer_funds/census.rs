@@ -43,7 +43,7 @@ fn assert_ended_closer(h: &Harness, task: u64, status: SummaryEnding) {
             && fact.event.task.task == task
             && let crate::timeline::TimelineKind::Ended { .. } = fact.event.kind
         {
-            assert_eq!(fact.also.as_ref(), &[]);
+            assert_eq!(fact.address, fact.event.task.task);
             lifecycle = lifecycle.checked_add(1).unwrap();
         }
         if let Stored::Timeline(fact) = value

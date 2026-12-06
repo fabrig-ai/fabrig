@@ -42,10 +42,15 @@ pub fn registered_store_limits() -> crate::Limits {
     let mut limits = store_limits();
     limits.store.budget = 2_097_152;
     // The first commit includes the map and frame registries, plus the root's writes.
-    // Timeline adds its layout and order rows and its job's done row.
-    limits.store.ops = 144 + 3;
+    // Timeline adds its layout and order rows.
+    limits.store.ops = 144 + 2;
     limits
 }
+
+pub const TASK_KEYS_BEFORE_WORK: &[crate::Keys] = &[
+    crate::Keys { from: &[1, 1], to: &[1, 1, 10], root: "Row" },
+    crate::Keys { from: &[1, 1, 11], to: &[1, 2], root: "Row" },
+];
 
 #[expect(clippy::disallowed_methods, reason = "test owner sets live for the duration of the process")]
 pub fn types_before_work(family: &crate::KeptFamily) -> &'static [crate::ValueType] {

@@ -93,8 +93,8 @@ pub fn decode_with_specs(
         domain::Key::Tasks(jig_domain_core_vocabulary::tasks::Key::LiveCold(number)) => Some(domain::Record::Tasks(
             tasks::decode_cold_with_specs(*number, bytes, &limits.tasks, names, specs).ok()?,
         )),
-        domain::Key::Tasks(_) => {
-            Some(domain::Record::Tasks(tasks::decode_with_specs(bytes, &limits.tasks, names, specs).ok()?))
+        domain::Key::Tasks(key) => {
+            Some(domain::Record::Tasks(tasks::decode_with_specs(Some(key), bytes, &limits.tasks, names, specs).ok()?))
         }
         domain::Key::People(_) => Some(domain::Record::People(people::decode(bytes, &limits.people, names).ok()?)),
         domain::Key::Notes(_) => Some(domain::Record::Notes(notes::decode(bytes, &limits.notes).ok()?)),

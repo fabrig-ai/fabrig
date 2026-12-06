@@ -294,7 +294,6 @@ fn erase_record(
             tasks::Party::Task(_) | tasks::Party::Deployment { .. } => false,
         };
     let summary = tasks::TaskSummary::of(record);
-    super::hide_timeline(&summary, out);
     walk.task = Some(Erasing { record: Box::new(summary), mode: Mode::Record { row, whole }, phase: Phase::Rows });
     super::own_rows(core, env, out, walk, None);
 }

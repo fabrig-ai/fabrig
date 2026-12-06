@@ -111,9 +111,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             Some(total)
         }
         Stored::Attempt(row) => run_sources_bytes(row.sources.as_ref()),
-        Stored::TimelineIndex(_)
-        | Stored::TimelineSeal(_)
-        | Stored::Retention(_)
+        Stored::Retention(_)
         | Stored::Result(_)
         | Stored::EndedByParty(_)
         | Stored::EndedByProject(_)

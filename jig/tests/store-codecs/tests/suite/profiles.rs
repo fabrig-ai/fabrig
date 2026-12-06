@@ -4,7 +4,7 @@ use jig_protocol_store::codec;
 use jig_protocol_store::tasks_v13::Record;
 
 use jig_client_protocol_wire as wire;
-use jig_domain_tasks::timeline::{TimelineEvent, TimelineFact, TimelineKind, TimelineTask};
+use jig_domain_tasks::timeline::{TimelineEvent, TimelineKind, TimelineRow, TimelineTask};
 use skein_lib::{List, Reader, Wall};
 
 // Standard's development figures (protocol/limits.md), with small's other limits.
@@ -52,7 +52,8 @@ fn the_tasks_codec_keeps_the_whole_delegated_batch_in_the_timeline() {
     let batch = jig_protocol_store::tasks_v13::CEILINGS.task_interests_result_followups;
     core.tasks.batch = batch;
     let limits = codec::limits(&core).expect("timeline records must fit the existing batch ceiling");
-    let row = jig_domain_tasks::Stored::Timeline(Box::new(TimelineFact {
+    let row = jig_domain_tasks::Stored::Timeline(Box::new(TimelineRow {
+        address: 1,
         event: TimelineEvent {
             number: 1,
             at: Wall::from_nanos(42),
@@ -64,10 +65,10 @@ fn the_tasks_codec_keeps_the_whole_delegated_batch_in_the_timeline() {
                     .collect(),
             },
         },
-        also: Box::new([]),
     }));
     let bytes = codec::tasks::encode(&row, &limits.tasks, &[]).expect("keep all delegated members");
-    assert_eq!(codec::tasks::decode(&bytes, &limits.tasks, &[]), Ok(row));
+    let row = jig_domain_core::Record::Tasks(row);
+    assert_eq!(codec::decode(&row.key(), &bytes, &limits, &[]), Some(row));
     core.tasks.batch += 1;
     assert!(codec::limits(&core).is_none(), "one past the existing batch ceiling");
 }

@@ -159,8 +159,6 @@ impl crate::Stored {
             | crate::Stored::Activity(_)
             | crate::Stored::Attempt(_)
             | crate::Stored::Timeline(_)
-            | crate::Stored::TimelineIndex(_)
-            | crate::Stored::TimelineSeal(_)
             | crate::Stored::Hold(_)
             | crate::Stored::ClosedLedger(_)
             | crate::Stored::PlacedHold(_)

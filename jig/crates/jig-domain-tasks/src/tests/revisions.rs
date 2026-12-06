@@ -2341,7 +2341,7 @@ fn timeline_keeps_the_admitted_batches_not_their_walls_or_retries() {
     });
     let Some(Stored::Timeline(amended)) = amended else { panic!("has accepted amendment") };
     assert_eq!(amended.event.task.task, 3);
-    assert!(amended.also.is_empty());
+    assert_eq!(amended.address, 3);
     let seen: Vec<_> = h
         .stored
         .values()
@@ -2349,7 +2349,7 @@ fn timeline_keeps_the_admitted_batches_not_their_walls_or_retries() {
             let Stored::Timeline(row) = row else { return None };
             let TimelineKind::Delegated { first, members } = &row.event.kind else { return None };
             assert_eq!(row.event.task.task, 1);
-            assert!(row.also.is_empty());
+            assert_eq!(row.address, 1);
             Some((*first, members.iter().map(|member| member.task).collect::<Vec<_>>()))
         })
         .collect();
@@ -2375,15 +2375,25 @@ fn timeline_keeps_the_admitted_batches_not_their_walls_or_retries() {
         });
         h.send(Event::EffectsSettled { task: number });
         h.send(Event::Settled { task: number });
-        let ending = h.stored.values().find(|row| {
-            let Stored::Timeline(fact) = row else { return false };
-            fact.event.task.task == number
-                && fact.event.kind
-                    == TimelineKind::Ended {
-                        ending: crate::timeline::TimelineEnding::Cancelled { by: Party::Person(9) },
-                    }
-        });
-        let Some(Stored::Timeline(ending)) = ending else { panic!("settled ending is retained") };
-        assert_eq!(ending.also.as_ref(), [parent]);
+        let endings: Vec<_> = h
+            .stored
+            .values()
+            .filter_map(|row| {
+                let Stored::Timeline(row) = row else { return None };
+                if row.event.task.task == number
+                    && row.event.kind
+                        == (TimelineKind::Ended {
+                            ending: crate::timeline::TimelineEnding::Cancelled { by: Party::Person(9) },
+                        })
+                {
+                    Some(row.as_ref())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let [on_parent, on_child] = endings.as_slice() else { panic!("two copies of the ending: {endings:?}") };
+        assert_eq!((on_parent.address, on_child.address), (parent, number));
+        assert_eq!(on_parent.event, on_child.event);
     }
 }

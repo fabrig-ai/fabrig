@@ -24,8 +24,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
     let mut source = MapReader::new(&before.store);
     let mut target = MapReader::new(&after.store);
     let ended_work = ended_work_index(before, &mut source, &mut target, &delegation.limits);
-    let mut chronological = chronology::timeline(before, after, &mut source, &mut target, &delegation.limits);
-    chronological.extend(chronology::wall(before, after, &mut source, &mut target));
+    let mut chronological = chronology::wall(before, after, &mut source, &mut target);
     let mut release = stock_release(before, &mut source, &mut target, upgrade_started);
     let mut allowed = Vec::new();
     for key in keys {

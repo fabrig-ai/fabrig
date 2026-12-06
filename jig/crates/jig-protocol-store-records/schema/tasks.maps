@@ -388,9 +388,6 @@ record TimelineNeedAsked
 record TimelineNeedAnswered
 enum TimelineKind = tl::TimelineKind
 record TimelineEvent = tl::TimelineEvent { at via s::wall }
-record TimelineFact = tl::TimelineFact { also slice }
-record TimelineIndex = tl::TimelineIndex { at via s::wall }
-record TimelineSeal = tl::TimelineSeal
 
 record TaskHistory by hand # part of the flat TaskRecord
 record TaskRun by hand # part of the flat TaskRecord
