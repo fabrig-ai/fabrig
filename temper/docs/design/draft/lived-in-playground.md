@@ -20,8 +20,8 @@ rounds of mockups with the user, kept on their machine; sections 2 and
 - **A project already alive** (section 4): on arrival the project
   `whiteboard` has a milestone half done with a goal asking the person
   something, a fix in CI, a change landing, seven pieces landed today,
-  chats and a standing Triager. Every record is real: temper made it
-  at the start.
+  chats and a standing Triager. Every record is real: temper's own
+  record kinds, laid at the start (`playground-seed.md`).
 - **The project, a collaborative whiteboard** (section 3): a TypeScript
   canvas client, a small Rust sync server and a protocol, about sixty
   placeholder files, set up for real, so no "To begin" shows.
@@ -36,10 +36,11 @@ rounds of mockups with the user, kept on their machine; sections 2 and
   names the repository, every piece of work, how each ends and where it
   stands on arrival, and the tours' steps. The fakes' scripts are
   expanded from it at the start.
-- **History made by temper itself** (section 6): at the start, the
-  screenplay's pieces run on the real engine with no latency, so the
-  web client, the terminal and `ctl` read the same records. What is
-  still in flight on arrival holds where the screenplay says.
+- **Arrival laid from a seed** (section 6): at the start, the
+  screenplay's arrival is laid into temper's store and the fake forge
+  in milliseconds, with no history played (`playground-seed.md`), so
+  the web client, the terminal and `ctl` read the same records. What is
+  still in flight on arrival goes on by the ordinary rules.
 - **A pace a person can follow** (section 7): the scripted model and
   the fake CI take time in the box too, from the screenplay.
 - **One story for both hosts** (section 10): the box and the browser
@@ -208,8 +209,8 @@ named `whiteboard`, after it, where the playground's project was
 - **Three issues,** seeded with the repository, numbered from 12: #12
   "Cursor jitters when zoomed past 400%", #13 "Export to PDF?" and #14
   "The board list doesn't sort by last edit".
-- **The Triager** is started by the prelude (6.1) as any standing
-  Triager is: charter 14 with `change` in its grant, and the project's
+- **The Triager** is laid with the arrival (6.1) as any standing
+  Triager is kept: charter 14 with `change` in its grant, and the project's
   triager setting naming it (`../domain/areas.md`). Its first session
   reads the issues with `read_issues` (`../domain/agent/tools-forge.md`),
   starts a change for #12, writes in its Now that #13 and #14 are left
@@ -219,7 +220,7 @@ named `whiteboard`, after it, where the playground's project was
 
 ## 4. On arrival
 
-What the person finds, made by the prelude (section 6). Each piece's
+What the person finds, laid from the seed (section 6). Each piece's
 way is in brackets.
 
 - **In flight (3):**
@@ -261,12 +262,11 @@ person may answer at any time, or never.
   - *the repository:* its files, each a path and its few lines (3.1);
     its issues (3.3);
   - *the pieces of work,* each a name, its way, its title and words,
-    who starts it (a prelude act, 6.1, a chat's offer, a goal, the
+    who starts it (the person, a chat's offer, a goal, the
     Triager), what it is `after`, how it ends (lands; asks a question
     and goes on by the answer; fails CI once and is repaired; is
-    offered by a chat), its files and their new lines, and its pace
-    (section 7);
-  - *the prelude's acts* (6.1) and its arrival's marks (6.2);
+    offered by a chat), its files and their new lines, its pace
+    (section 7), and where it stands on arrival (6.1);
   - *the tours* (section 8): each a name, its request, its steps.
 - **Expanded at the start** into the fakes' documents, in the forms
   they read (`../protocol/setup/playground.md`, 4 and 9): the fake LLM's
@@ -285,7 +285,7 @@ The expander writes every agent's turns that a piece's way runs,
 from start to landing (`../domain/ways/README.md`):
 
 - **land:** the chat edits its copy and delivers a `land` offer; the
-  prelude accepts it; temper pushes and lands it on CI, with no agent.
+  person accepts it; temper pushes and lands it on CI, with no agent.
 - **change:** the implementer reads, edits and finishes with the
   `change` form; the reviewer reads and gives its verdict, approve, or
   for the pair tour's first head a request for one change with its
@@ -335,57 +335,34 @@ from start to landing (`../domain/ways/README.md`):
   from every other brief the story makes, each chain complete, and the
   expansion within the fakes' bounds.
 
-## 6. History made by temper
+## 6. The arrival, laid
 
-### 6.1 The prelude
+### 6.1 The seed
 
-- **After the start's acts** (`../protocol/setup/playground.md`, 2:
-  the account, the project, the uses, the adoption), the start makes
-  the screenplay's prelude, in order, each under the sign-in of the
-  person who sent the start, with a key derived from the start's, as
-  those acts are, and each admitted as its client's or `ctl`'s
-  equivalent is:
-  - *start a chat* in the project with its words, as `NewChat` does, or
-    an Ask temper chat;
-  - *accept* a chat's offer, once the chat has made it;
-  - *start work* in a way with its title and words, as `ctl work start`
-    does, `--after` a piece where the screenplay says;
-  - *start the Triager,* as `role start` does, and set the project's
-    triager to it (3.3).
-- **In order, by what it answered:** an act that names an earlier
-  piece waits for that piece's number from its answer, and an offer's
-  accept waits for the offer. A refusal ends the start, *start failed*,
-  naming the act; an answer that comes after a reset is dropped.
-- **The engine's own loop does the rest:** the scripted model plays the
-  agents, the fake forge pushes, checks and merges, and temper lands
-  what lands. Nothing is written into the store by hand, so every page,
-  the terminal and `ctl` read what they read on any project.
-- **No latency** in the prelude's scripts and CI (section 7), so it
-  runs as fast as the engine does.
+- **Laid, not played** (`playground-seed.md`; the user, 2026-12-06): the
+  screenplay says where each piece stands on arrival, and the start
+  lays those facts into temper's store and the fake forge, in one
+  laying that numbers them all, then temper opens on them as after any
+  restart. No act runs and no history plays: the start takes
+  milliseconds, not the minute a played history took.
+- **Real records:** each row is the owning domain's own record kind,
+  so every page, the terminal and `ctl` read what they read on any
+  project.
 - **Where it holds:** the question waits for the person; the cursor
-  fix's CI and the translations' landing take their own minutes, longer
-  than arrival can take (6.2), so they are still moving when the person
-  arrives.
+  fix's CI and the translations' landing are laid in flight, with the
+  time their checks have left, so they are still moving when the
+  person arrives and go on by the ordinary rules.
 
 ### 6.2 Arrival
 
-- **Its marks,** the screenplay's: the seven pieces landed, the
-  question asked, the Triager's Now written, the cursor fix's CI
-  started, the translations' landing started, Home's brief written.
-- **The start is answered *running* at arrival,** once every mark
-  holds. Until then the welcome shows the playground's start as
-  "Starting", as today. Past the start's deadline it is answered *start
-  failed*, "its history did not finish", apart from the acts' refusals.
+- **The start is answered *running*** once temper has opened on the
+  laid records and the fake forge is connected
+  (`playground-seed.md`, 3.3).
 - **Then the client opens the project's Home** with the dialog
   (2.1, 2.2).
-- **Its time is measured first** (section 13), natively and in the
-  browser's world. If it is more than about fifteen seconds in the
-  browser, the browser playground is answered *running* at the acts
-  instead, and the person watches the last pieces land, as fresh times
-  allow.
 - **Start over and a restart** are as today's: a reset removes the
   project, forge and account (`../protocol/setup/playground.md`, 3),
-  and a start makes them and the prelude again.
+  and a start lays them again.
 
 ## 7. Pace
 
@@ -396,7 +373,8 @@ from start to landing (`../domain/ways/README.md`):
 - **Per script and per CI job,** each a range drawn from the world's
   seed at each reply and each job, the document's as the default, zero
   where the screenplay says zero, each at most the fakes' 60 seconds.
-  The prelude's scripts and CI are zero; the tours' a person's pace:
+  What is laid on arrival has no pace, since none of it is played
+  (6.1); the tours' scripts and CI take a person's pace:
   0.8 to 1.6 s before a reply, CI 6 to 10 s a job; the cursor fix's
   and the translations' jobs about a minute each.
 - **CI's three jobs,** lint, unit and end-to-end, each a context of its
@@ -480,8 +458,7 @@ from start to landing (`../domain/ways/README.md`):
   story (`../playground.md`, 9).
 - **Handed to the engine** in the playground's typed settings, which
   both compositions already pass it (today the provider and the
-  deadline): extended with the prelude, the arrival's marks and the
-  tours. The box's fake constructors take the same expansion in place
+  deadline): extended with the arrival's seed (6.1) and the tours. The box's fake constructors take the same expansion in place
   of the embedded scripts and the stock seed tree, and the seed, the
   adoption and the read name the repository from the same settings.
 - **Which binaries carry it:** `temper-box` and the browser
@@ -508,8 +485,8 @@ from start to landing (`../domain/ways/README.md`):
 ## 11. Testing
 
 - **The arrival, walked natively** in `tests/playground`: the start, the
-  prelude, and on arrival the marks of 6.2 and the records section 4
-  lists, by count and title.
+  laying (6.1), and on arrival the records section 4 lists, by count and
+  title (`playground-seed.md`, 5).
 - **Each tour walked natively,** by skein's fake person through the web
   client's host, as story A's walk is (`../playground.md`, 9): the
   pair tour to its change landed, the milestone tour to its milestone
