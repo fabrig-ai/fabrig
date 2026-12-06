@@ -112,18 +112,24 @@ re-derived (5).
 ### 3.2 The shared words
 
 - **The line,** for a chat with a count above zero, as parts a view
-  lays out: the lead, "Waiting on " and the first named one's tag in the
-  row's form ("Waiting on a milestone", "Waiting on your answer") for
-  one, "Waiting on N" for several, N the count; its title, the first
-  named one's (`delegation::facts`'s `title`, on one line); for
-  several, ", and M more", M the count less one, named or not; for
-  one, its state ("waiting on you" for the person's
-  question, else the card's, `shared::delegation_line`'s `state`) and
-  its time since its document's `made`, with when those words next
-  change (`../client/tui/pages/waiting.md`, 3, *Its state* and *Its
-  time*). With none named, the lead alone, "Waiting on 1" or "Waiting
-  on N", so that the line stands from the chat's document on, where
-  the TUI drew no row until a delegate's document arrived.
+  lays out, the TUI's row's words (`../client/tui/pages/waiting.md`,
+  1, *One delegate* and *Several*):
+  - *for one:* the lead, "Waiting on " and its tag in the row's form
+    ("Waiting on a milestone", "Waiting on your answer"); ": " and its
+    title (`delegation::facts`'s `title`, on one line); its state
+    ("waiting on you" for the person's question, else the card's,
+    `shared::delegation_line`'s `state`); and its time since its
+    document's `made`, with when those words next change (3, *Its
+    state* and *Its time*): "Waiting on a milestone: Agents judge;
+    mechanics wait and prove · Running · 2 min".
+  - *for several:* the lead, "Waiting on N", N the count; ": ", the
+    first named one's tag in the row's form, ", " and its title; then
+    ", and M more", M the count less one, named or not; no state and no
+    time: "Waiting on 3: your answer, Which run should the fix start
+    from?, and 2 more".
+  - *with none named:* the lead alone, "Waiting on 1" or "Waiting on
+    N", so that the line stands from the chat's document on, where the
+    TUI drew no row until a delegate's document arrived.
 - **A row's state** on the launchpad, Home and the Chats page, for a
   chat whose wait is its delegates: "waiting on a goal" for one whose
   lone delegate's line has answered, "waiting on N" for several, and
@@ -216,9 +222,9 @@ words.
   `forge::family::outcome`.
 - **One module,** `temper_client_domain_forge::forge::files`, beside
   `forge::family`, below both crates:
-  - *its bounds:* a piece's 65,536 bytes and a file's 1,048,576
-    (`../client/pages/chat/files.md`, 5); a file's name checked by the
-    engine's rule, 1 to 128 bytes of UTF-8 with no `/`, no control
+  - *its bounds:* a piece's 65,536 bytes; a download's bound its
+    caller's (4, *Their behaviours made one*); a file's name checked by
+    the engine's rule, 1 to 128 bytes of UTF-8 with no `/`, no control
     character, not starting with `.`
     (`../domain/copies/files.md`, 2, *Names*);
   - *a send's step,* its start or a piece at an offset: the request it
@@ -236,9 +242,40 @@ words.
   names, its wait, its printed receipts and exit statuses, its read
   that explains a hidden task, and its stdout or file. Each passes the
   module its own decoding limits, as today.
-- **Their behaviours made one,** each as open question 1 recommends:
-  where they differ today, on a busy read, a download's bound, a name's
-  check, the files a send takes, and an engine's unknown answer.
+- **Their behaviours made one** where they differ today (the user,
+  2026-12-06):
+  - *a busy read:* `temper ctl`'s download, which stops at a busy
+    answer today, reads the same piece again a second later while its
+    call's wait lasts, as its history reads do
+    (`temper-client-tools`, `landing/history.rs`), on a timer of the
+    same kind; past the wait it prints "busy" as they do. A local limit
+    is printed at once, as today. It writes and prints no byte of the
+    file until the file is whole and checked. The root waits and reads
+    again as now.
+  - *a download's bound:* each caller gives its own. The root keeps
+    1 MiB, a bound on what it holds in memory
+    (`../client/pages/chat/files.md`, 5); `temper ctl` keeps none, so
+    that it writes what a deployment hands, a deployment's
+    `chat_file_bytes` allowing more than the stock's. What `temper ctl`
+    sends is unchanged: each file at most 1,048,576 bytes, read before
+    it asks anything (`../domain/copies/files.md`, 5.2).
+  - *a name's check:* both check the engine's whole rule before anything
+    is sent: `temper ctl` before its first request, in place of its own
+    empty-or-past-128-bytes test; the root's composer as it attaches a
+    file, the file not attached, with a notice naming it and the
+    engine's words for the rule (`../client/pages/chat/files.md`, 2.1,
+    *Not attached*).
+  - *the files a send takes:* unchanged, `temper ctl` up to 16 and the
+    composer 4, the engine's refusal saying where a deployment takes
+    fewer.
+  - *the engine's `Unknown` answer to a send,* which carries no words,
+    the engine keeping no answer to the request: both say it as jig's
+    unknown outcome, as `temper ctl` does today ("unknown past
+    retention"). The root's notice names the file and says "the engine
+    no longer knows this request", for that answer and for jig's
+    `Outcome::Unknown` alike; "unexpected file acknowledgement" stays
+    for an answer it can't read, and "the engine didn't answer" for a
+    request lost, unconfirmed or unsent.
 
 ## 5. The other facts
 
@@ -268,8 +305,12 @@ words.
   doesn't depend on; the TUI never says it.
 - **Then:** `behind` goes to the shared surface, in
   `temper-client-view-parts`, which the TUI depends on already, its
-  scope unchanged, and the TUI's link state says it as open question 2
-  settles, each view drawing it in its own way
+  scope unchanged: `me`'s document or the foreground inbox's. The TUI's
+  link state says "● Live · Behind" while it holds and the TUI draws
+  "Live", never after "Connecting" (it draws "Connecting" on a live
+  link until `me` is read), and "● Live" again once the watch catches up
+  (the user, 2026-12-06), so that a person knows what they see may be
+  stale; each view draws it in its own way
   (`../client/view-navigation.md`, 1).
 
 ### 5.3 The TUI's own words
@@ -333,14 +374,23 @@ compiled, run after landing.
 - **G2, one file protocol** (4): the module's own tests, each ack and
   piece accepted or refused, a file of 0 bytes, one past the bound, a
   disagreeing piece and a SHA-256 that doesn't match; the root's and
-  `temper ctl`'s file tests passing unchanged but where open question 1
-  changes a behaviour, each such change with its test.
-- **G3, the other facts** (5), after change 8571: the TUI's Needs tab,
-  its empty list's sentence and the rail giving the same count where a
-  fresher read holds another; "Behind" said by the TUI as open
-  question 4 settles, only while Live, and gone once the watch catches
-  up; the close confirmation's words from the TUI's phrasebook, the
-  TUI shell's test of that close unchanged.
+  `temper ctl`'s file tests passing unchanged but where 4, *Their
+  behaviours made one*, changes a behaviour, each such change with its
+  test: in `temper ctl`, a busy answer on a later piece read again at
+  the same offset, nothing written before the file checks, and "busy"
+  once the wait runs out, and a name breaking the engine's rule
+  refused before any request; in the root, a name refused as it is
+  attached with its notice, and an encoded forge `Unknown` said as the
+  unknown outcome, apart from a malformed answer and a lost request.
+- **G3, the other facts** (5), after change 8571: the rail, the TUI's
+  Needs tab, its quiet line, its `/project` list and its empty list's
+  sentence giving the same count and the same "+" as
+  `../client/pages/needs-you-state.md`, 1, *The rail's count* says once
+  that change lands, a cut watch among the cases; "● Live · Behind"
+  said by the TUI (5.2) while `me`'s document and while the foreground
+  inbox's is behind, not while the TUI draws "Connecting", and gone
+  once the watch catches up; the close confirmation's words from the
+  TUI's phrasebook, the TUI shell's test of that close unchanged.
 
 ## 9. Later
 
@@ -355,32 +405,4 @@ compiled, run after landing.
 
 ## 10. Open questions
 
-1. **The file protocol's differences** (4), each recommended as below:
-   - *a busy read:* `temper ctl`'s download stops; the root waits and
-     reads again. Recommended: `temper ctl` reads the same piece again
-     within its call's wait, as its history reads do, a busy answer
-     and a local limit alike, printing nothing until the file is whole.
-   - *a download's bound:* `temper ctl` takes any size; the root
-     refuses one past 1 MiB before reading, a bound on what it holds in
-     memory (`../client/pages/chat/files.md`, 5), though a deployment
-     may hand larger. Recommended: `temper ctl` keeps no bound, writing
-     what the deployment hands; the module takes the bound as its
-     caller's.
-   - *a name's check:* `temper ctl` refuses an empty name or one past
-     128 bytes, by a figure of its own; the root leaves it to the
-     engine. Recommended: both check the engine's whole rule before
-     anything is sent, `temper ctl` before its first request and the
-     root's composer as a file's notice.
-   - *the files a send takes:* `temper ctl` takes up to 16; the
-     composer 4, the stock's. Recommended: `temper ctl` keeps 16, the
-     engine's refusal saying where a deployment takes fewer, as
-     `../client/pages/chat/files.md`, 5 has it for the composer.
-   - *the engine's `Unknown` answer to a send,* which carries no words:
-     `temper ctl` says the client's unknown outcome; the root says
-     "unexpected file acknowledgement", as for a malformed answer.
-     Recommended: both say the client's unknown outcome, apart from a
-     malformed answer and a lost request.
-2. **The TUI and "Behind"** (5.2): the TUI's link state saying
-   "● Live · Behind" while a page's watch reopens, as the browser's
-   frame says "Behind"; or not. Recommended: said, only while Live, so
-   that a person knows what they see may be stale.
+None.
