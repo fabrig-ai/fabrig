@@ -1642,9 +1642,9 @@ fn history_query(project: u32) -> c::TaskQuery {
     }
 }
 
-type HistoryRead = (Token, c::TaskQuery, Option<c::Cursor>);
+pub(super) type HistoryRead = (Token, c::TaskQuery, Option<c::Cursor>);
 
-fn history_reads(out: &Queue<Request>) -> List<HistoryRead> {
+pub(super) fn history_reads(out: &Queue<Request>) -> List<HistoryRead> {
     let mut reads = List::uncapped();
     for down in wire_requests(out).into_boxed() {
         if let Down::Read { read, what: Readable::Jig(c::Read::Tasks { query, live, ended }) } = down
@@ -1658,7 +1658,7 @@ fn history_reads(out: &Queue<Request>) -> List<HistoryRead> {
     reads
 }
 
-fn next_history(out: &Queue<Request>, project: u32, after: Option<c::Cursor>) -> Token {
+pub(super) fn next_history(out: &Queue<Request>, project: u32, after: Option<c::Cursor>) -> Token {
     let reads = history_reads(out);
     let [(token, query, cursor)] = reads.as_slice() else { panic!("one history read: {reads:?}") };
     assert_eq!((query, cursor), (&history_query(project), &after));
@@ -1669,7 +1669,7 @@ fn cursor() -> c::Cursor {
     c::Cursor::new(Box::from(b"opaque cursor".as_slice()), jig_client_protocol_wire::CEILINGS.cursor_value).unwrap()
 }
 
-fn history_page(mark: u64, rows: &[c::TaskLine], after: Option<c::Cursor>) -> c::ReadValue {
+pub(super) fn history_page(mark: u64, rows: &[c::TaskLine], after: Option<c::Cursor>) -> c::ReadValue {
     c::ReadValue::Tasks(Box::new(c::TaskPage {
         ended_mark: mark,
         live: List::uncapped(),

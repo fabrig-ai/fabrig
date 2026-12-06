@@ -7,19 +7,35 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{List, bytes::concat};
 use skein_ui::phrases::Hole;
+use temper_client_view_words::words::Word as Shared;
+
+#[derive(Clone, Copy)]
+pub(super) enum RowHeading {
+    ClosedChats,
+    EndedWork,
+}
+
+impl RowHeading {
+    pub(super) fn say(self, words: &Words) -> Box<[u8]> {
+        match self {
+            Self::ClosedChats => words.say(Word::ClosedHead, &[]),
+            Self::EndedWork => words.view().say(Shared::WorkEndedSection, &[]),
+        }
+    }
+}
 
 #[derive(Debug)]
 pub(super) struct Window {
     pub first: usize,
     pub after: usize,
     pub top: bool,
-    pub closed: bool,
+    pub heading: bool,
     pub lower: bool,
 }
 
 impl Window {
     pub(super) const fn new(first: usize, after: usize) -> Self {
-        Self { first, after, top: true, closed: true, lower: true }
+        Self { first, after, top: true, heading: true, lower: true }
     }
 }
 
@@ -54,16 +70,19 @@ impl Launchpad {
                 Some(pick) => held.min(pick),
                 None => 0,
             };
-            window = self.fit(first, room, words);
+            let heading = self.measure_heading(words);
+            window = self.fit(first, room, heading, words);
             if let Some(pick) = picked {
                 while window.after <= pick {
-                    window = self.fit(window.first.saturating_add(1), room, words);
+                    window = self.fit(window.first.saturating_add(1), room, heading, words);
                 }
             }
         }
         for entry in self.entries.as_slice().iter().take(window.after).skip(window.first) {
-            if let Entry::Activity(row) = entry {
-                add_tick(&mut self.tick, row.tick);
+            match entry {
+                Entry::Activity(row) => add_tick(&mut self.tick, row.tick),
+                Entry::Ended(row) => add_tick(&mut self.tick, row.tick()),
+                Entry::MoreEnded { .. } | Entry::Need(_) | Entry::Team(_) | Entry::Preference(_) => {}
             }
         }
         self.window = window;
@@ -102,54 +121,62 @@ impl Launchpad {
         }
     }
 
-    fn closed_heading_rows(&self, words: &Words) -> usize {
-        1_usize.saturating_add(wrapped(&words.say(Word::ClosedHead, &[]), self.inner()))
-    }
-
     fn lower_rows(&self, after: usize, words: &Words) -> usize {
         let lower = self.below(after, words);
         if lower.is_empty() { 0 } else { wrapped(&lower, self.inner()) }
     }
 
-    fn fit(&self, first: usize, rows: usize, words: &Words) -> Window {
+    fn measure_heading(&self, words: &Words) -> Option<(usize, usize)> {
+        let (at, kind) = self.row_heading()?;
+        Some((at, 1_usize.saturating_add(wrapped(&kind.say(words), self.inner()))))
+    }
+
+    fn fit(&self, first: usize, rows: usize, heading: Option<(usize, usize)>, words: &Words) -> Window {
         let len = self.entries.as_slice().len();
         let upper = self.top_rows(first, words);
         let most = len.min(first.saturating_add(rows.max(1)));
-        let closed_head = self.closed_heading_rows(words);
         for after in (first.saturating_add(1)..=most).rev() {
             let lower = self.lower_rows(after, words);
-            let head = if self.closed_head(first, after) { closed_head } else { 0 };
+            let head = heading_rows(heading, first, after);
             let used = after.saturating_sub(first).saturating_add(upper).saturating_add(lower).saturating_add(head);
             if used <= rows {
                 return Window::new(first, after);
             }
         }
         let mut window = Window::new(first, first.saturating_add(1));
-        if self.tab == Some(Tab::Chats) {
-            self.chat_edges(&mut window, rows.saturating_sub(1), words);
+        if heading.is_some() {
+            self.row_edges(&mut window, rows.saturating_sub(1), heading, words);
         }
         window
     }
 
     // A one-row window takes the row before its headings and hints.
-    fn chat_edges(&self, window: &mut Window, mut spare: usize, words: &Words) {
+    fn row_edges(&self, window: &mut Window, mut spare: usize, heading: Option<(usize, usize)>, words: &Words) {
         let top = self.top_rows(window.first, words);
         window.top = top <= spare;
         if window.top {
             spare = spare.saturating_sub(top);
         }
-        if self.closed_head(window.first, window.after) {
-            let closed = self.closed_heading_rows(words);
-            window.closed = closed <= spare;
-            if window.closed {
-                spare = spare.saturating_sub(closed);
-            }
+        let heading = heading_rows(heading, window.first, window.after);
+        window.heading = heading <= spare;
+        if window.heading {
+            spare = spare.saturating_sub(heading);
         }
         window.lower = self.lower_rows(window.after, words) <= spare;
     }
 
-    pub(super) fn closed_head(&self, first: usize, after: usize) -> bool {
-        self.tab == Some(Tab::Chats) && first <= self.open_chats && after > self.open_chats
+    pub(super) fn row_heading(&self) -> Option<(usize, RowHeading)> {
+        if self.tab == Some(Tab::Chats) {
+            return Some((self.open_chats, RowHeading::ClosedChats));
+        }
+        if self.tab == Some(Tab::Status) {
+            for (at, entry) in self.entries.iter().enumerate() {
+                if let Entry::Ended(_) | Entry::MoreEnded { .. } = entry {
+                    return Some((at, RowHeading::EndedWork));
+                }
+            }
+        }
+        None
     }
 
     pub(super) fn below(&self, after: usize, words: &Words) -> Box<[u8]> {
@@ -177,6 +204,17 @@ impl Launchpad {
             return concat(&[b"  ", &more, separator, &hint]);
         }
         if more.is_empty() { more } else { concat(&[b"  ", &more]) }
+    }
+}
+
+fn heading_rows(heading: Option<(usize, usize)>, first: usize, after: usize) -> usize {
+    if let Some((at, rows)) = heading
+        && first <= at
+        && at < after
+    {
+        rows
+    } else {
+        0
     }
 }
 

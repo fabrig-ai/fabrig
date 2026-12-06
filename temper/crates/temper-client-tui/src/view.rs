@@ -837,8 +837,8 @@ fn launchpad_keys(view: &mut View, signed: &Signed, root: &Domain) -> Option<Wor
             Some(page) => Some(page_address(root, &part.address, &page)),
             None => None,
         };
-        view.row_event = Some(row_event(row, address.as_deref()));
-        if address.is_some() {
+        view.row_event = row_event(row, address.as_deref());
+        if address.is_some() || row.blocks_open() {
             view.focus = address;
         }
         return if part.renaming() {
@@ -1155,19 +1155,21 @@ fn row_page(row: Row, project: Option<u32>) -> Option<Address> {
         Row::Goal { task } => Address::Task { task },
         Row::Need { .. } => Address::Inbox { filter: Filter { project, ..Filter::ALL } },
         Row::Role { project, task } => Address::Team { project, role: Some(task) },
-        Row::Preference { .. } => return None,
+        Row::Preference { .. } | Row::EndedSummary { .. } | Row::ShowMoreEnded { .. } => return None,
     })
 }
 
-fn row_event(row: Row, web: Option<&[u8]>) -> Event {
+fn row_event(row: Row, web: Option<&[u8]>) -> Option<Event> {
     use temper_client_domain::pages::Act;
-    match row {
+    Some(match row {
         Row::Chat { task } => Event::Act { act: Act::Go { address: Address::Chat { task } } },
-        Row::Goal { .. } => Event::Open { address: copy_of(web.expect("a goal has a page")) },
+        Row::Goal { .. } => Event::Open { address: copy_of(web.expect("the piece has a page")) },
+        Row::EndedSummary { .. } => return None,
+        Row::ShowMoreEnded { project } => Event::Act { act: Act::MoreEndedWork { project } },
         Row::Need { object } => Event::WalkFrom { object },
         Row::Role { project, task } => Event::Act { act: Act::Go { address: Address::Talk { project, task } } },
         Row::Preference { preference } => Event::ChangePreference { preference },
-    }
+    })
 }
 
 fn turn_tab(tab: Tab, forward: bool) -> Tab {
@@ -1371,7 +1373,11 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
     } else if let Some(project) = root.pages().project() {
         for command in Own::ALL {
             let offered = match command {
-                Own::Ask | Own::Open => true,
+                Own::Ask => true,
+                Own::Open => match tui.picked() {
+                    Some((row, _)) => !row.blocks_open(),
+                    None => true,
+                },
                 Own::Rename => rename_target(root, tui).is_some(),
                 Own::Close => picked_closable_chat(root, tui).is_some(),
                 Own::Talk => talk::available(root, project),

@@ -1297,12 +1297,14 @@ fn step_inner(
             }
         }
         Event::Act { act: Act::MoreEndedWork { project } } => {
-            if pages.address == (Address::Work { project })
-                && pages.project == Some(project)
-                && client.link().state == Link::Live
-                && let Some(roots) = &mut pages.work_roots
-            {
-                roots.more_ended(project, out);
+            if pages.project == Some(project) && client.link().state == Link::Live {
+                if pages.address == (Address::Work { project })
+                    && let Some(roots) = &mut pages.work_roots
+                {
+                    roots.more_ended(project, out);
+                } else if pages.on_launchpad() && pages.address == (Address::Home { project }) {
+                    launchpad::more_ended(pages, project, out);
+                }
             }
         }
         Event::Act { act: Act::GoalsFilter { filter } } => {
@@ -1832,8 +1834,8 @@ fn step_inner(
     }
     configure_work_roots(pages, env, client, signed_in, out);
     // Home's project watches join the opening batch after the hello, beside the lists.
-    if let (Some(me), Some(home)) = (work_me, &mut pages.home) {
-        home.configure(me, &mut pages.next, &env.limits, out);
+    if signed_in && let Some(home) = &mut pages.home {
+        home.configure(client, &mut pages.next, &env.limits, out);
     }
     launchpad::configure_projects(pages, env, client, out);
     launchpad::Kept::configure(pages, env, client, out);
@@ -3784,10 +3786,9 @@ fn me_changed(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
             work::expand::leave(pages, out);
             leave_work_roots(pages, out);
             leave_work_ways(pages, out);
-            if let Some(home) = &mut pages.home
-                && !home.launchpad
-            {
-                home.reset_status(out);
+            launchpad::Kept::reset_status_reader(pages, out);
+            if let Some(home) = &mut pages.home {
+                home.reset_status_reader(true, out);
             }
         }
         if pages.party != Some(me.party.number) {
@@ -3855,9 +3856,7 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             leave_task_detail(pages, out);
             if let Some(home) = &mut pages.home {
                 home.pause_looks();
-                if !home.launchpad {
-                    home.reset_status(out);
-                }
+                home.reset_status_reader(false, out);
             }
             pages.live_me_digest = None;
             if let Some(page) = &mut pages.waits {
