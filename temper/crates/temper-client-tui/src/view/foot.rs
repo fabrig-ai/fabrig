@@ -325,6 +325,15 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             crate::Handshake::Failed => Word::TlsFailed,
         };
         (words.say(word, &[Hole::Name(crate::place(tui.address(), false))]), look::DOWN)
+    } else if state == Shared::Live && shared::behind(root) {
+        (
+            concat(&[
+                &words.view().say(state, &[]),
+                &words.say(Word::Separator, &[]),
+                &words.view().say(Shared::Behind, &[]),
+            ]),
+            style,
+        )
     } else {
         (words.view().say(state, &[]), style)
     };
