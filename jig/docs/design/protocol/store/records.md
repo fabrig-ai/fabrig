@@ -11,9 +11,14 @@ explanation. A live task keeps its reasons and, with its claim, the kinds
 its attempt is offered (`../../domain/tasks/README.md`, section 3, and `../../domain/tasks/messages.md`, section 6), each one
 `u32` of bits: bit 0 `first`, then `question`, `question_answered`,
 `question_ended`, `question_owed`, `escalation`, `proposal`,
-`person_stalled`, `result`, `notice`, `nothing_awaited`, `news`, `timer`
-and `words` at bits 1 to 13, in that order, and no other bit set; the
-offered kinds of a run under a charter with no parts are all fourteen. An
+`person_stalled`, `result`, `notice`, `nothing_awaited`, `news`, `timer`,
+`words` and `cadence` at bits 1 to 14, in that order, and no other bit set; the
+offered kinds of a run under a charter with no parts are all fifteen. A
+standing task's agent part keeps its cadence, an anchor and a period, and
+its last turn, each an added member whose default is none, and the
+durable `MessageKind` holds `Cadence { turn }`, an added variant; the
+settings family's template keeps its cadence, an added member whose
+default is none (`../../domain/tasks/cadence.md`, section 4). An
 LLM choice, the tasks', the people's and a template's in the settings
 family alike, keeps its optional `later`, a main model with its effort and
 its sub-agents' models with theirs, and no account (`../../domain/tasks/README.md`,
