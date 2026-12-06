@@ -7,6 +7,8 @@ pub use jig_domain_link::{
 
 pub mod fit;
 mod refusals;
+#[cfg(test)]
+mod tests;
 
 pub use refusals::{CallRefusal, RefusalContext};
 
@@ -260,14 +262,7 @@ impl CallPart {
                         None => true,
                     }
             }
-            CallPart::Carded { asker, question, task } => {
-                *asker != 0
-                    && *asker <= deployment.tasks
-                    && *task != 0
-                    && *task <= deployment.tasks
-                    && *question != 0
-                    && *question <= deployment.messages
-            }
+            CallPart::Carded { asker, question, task } => valid_card(*asker, *question, *task, deployment),
             CallPart::CardRefused { why, .. } => valid_card_refusal(*why, deployment),
             CallPart::WordsRecorded { recorded, unknown } => recording_valid(recorded, unknown),
             CallPart::NoteWritten { name, revision, lines, added, first, recorded, unknown, .. } => {
@@ -318,6 +313,15 @@ impl CallPart {
             },
         }
     }
+}
+
+fn valid_card(asker: u64, question: u64, task: u64, deployment: &Deployment) -> bool {
+    asker != 0
+        && asker <= deployment.tasks
+        && task != 0
+        && task <= deployment.tasks
+        && question != 0
+        && question <= deployment.messages
 }
 
 fn valid_card_refusal(why: jig_domain_tasks::CardRefusal, deployment: &Deployment) -> bool {
