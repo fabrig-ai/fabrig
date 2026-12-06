@@ -110,6 +110,24 @@ fn plain_launchpad_words_start_one_chat_in_a_copy() {
 }
 
 #[test]
+fn undo_stops_when_a_copy_start_takes_the_draft() {
+    let mut host = previewed_host();
+    host.frame();
+    empty(&host.report(Report::Key(Key::Paste(WORDS.into()))));
+    host.frame();
+    assert_eq!(host.event_of(&Key::ControlUnderscore), Some(Event::Typed { value: Box::default() }));
+
+    let duties = host.report(Report::Key(Key::Enter));
+    let duties = stored(&mut host, duties);
+    assert_eq!(one_start(&duties).1.words.as_ref(), WORDS);
+    assert_eq!(host.words(), WORDS, "the launchpad still displays the submitted draft");
+    host.frame();
+    assert_eq!(host.event_of(&Key::ControlUnderscore), None);
+    empty(&host.report(Report::Key(Key::ControlUnderscore)));
+    assert_eq!(host.words(), WORDS);
+}
+
+#[test]
 fn a_copy_start_takes_the_launchpads_picked_model_and_effort() {
     let mut model = own::picker_model(List::with_capacity(0));
     model.accounts = List::from_boxed(Box::new([FIRST_ACCOUNT, PICKED_ACCOUNT]));

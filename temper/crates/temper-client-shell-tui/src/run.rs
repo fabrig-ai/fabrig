@@ -908,6 +908,7 @@ impl Run {
                 Key::Alt(_)
                 | Key::Char(_)
                 | Key::Control(_)
+                | Key::ControlUnderscore
                 | Key::Paste(_)
                 | Key::PasteTooLong
                 | Key::Enter

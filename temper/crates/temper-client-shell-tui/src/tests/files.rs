@@ -69,8 +69,23 @@ fn start(duties: &Duties) -> Token {
 }
 
 #[test]
-fn enter_without_words_starts_the_attached_file() {
-    start(&enter(&mut attached()));
+fn undo_cannot_restore_words_into_an_in_flight_file_send() {
+    let mut host = attached();
+    host.frame();
+    empty(&host.report(Report::Key(Key::Char('x'))));
+    empty(&host.report(Report::Key(Key::Backspace)));
+    assert_eq!(host.event_of(&Key::ControlUnderscore), Some(Event::Typed { value: b"x".as_slice().into() }));
+
+    let exchange = start(&enter(&mut host));
+    host.frame();
+    assert_eq!(host.event_of(&Key::ControlUnderscore), None);
+    empty(&host.report(Report::Key(Key::ControlUnderscore)));
+    assert_eq!(host.words(), b"");
+
+    let piece = acknowledge(&mut host, exchange, 0, false);
+    let writes = copy_start::forge_writes(&piece);
+    let [(exchange, _, f::Request::FilePiece(_))] = writes.as_slice() else { panic!("one file piece") };
+    assert!(sent_ask(&acknowledge(&mut host, *exchange, SIZE, true)).is_empty(), "the file sends without words");
 }
 
 #[test]

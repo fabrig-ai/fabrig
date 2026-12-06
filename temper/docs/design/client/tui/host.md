@@ -197,9 +197,16 @@ The TUI's host and seam are split from [the TUI](README.md).
   (`pages/README.md`, 1, *← at its start*); in the box, a paste, and
   Backspace right after a placeholder (`pages/paste.md`, 1), and on the
   sign-in screen a paste, cut to the link's 512 bytes (`pages/sign-in.md`,
-  1, *The paste*). The host keeps the key
-  reader's last deletion beside its focus for its run (skein's
-  `ui/keys.md`, 2, *The last deletion*). Any other key goes to the
+  1, *The paste*). Ctrl+_ (`ControlUnderscore`) is the prompt's undo
+  (`pages/keys.md`, 1). The host keeps up to 32 edits and 512 KiB of
+  snapshot bytes, including paste text, dropping the oldest to make
+  room. It keeps the old caret, words and pastes before an edit changes
+  them. Undo takes the newest snapshot without keeping another, and a
+  different draft or a replacement of the prompt's words outside an
+  edit drops the history. So does a send in flight, even if a chat start
+  or file upload still shows the same words. The key reader's last
+  deletion stays beside the focus for the run, independent of undo
+  (skein's `ui/keys.md`, 2, *The last deletion*). Any other key goes to the
   key reader. Escape, which no node of the TUI's names, makes the event
   the view says (`temper_client_tui::escape`): while it draws a list,
   `Dismiss` on a command's list, `Aside` on the chat's question or a

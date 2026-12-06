@@ -1,6 +1,7 @@
 //! Reports in and duties out (temper/docs/design/client/tui/host.md, 1).
 mod paste;
 mod tour;
+mod undo;
 
 use crate::limits::{self, Limits};
 use jig_client::{Link, Message, With, contract::LoginExit};
@@ -215,6 +216,7 @@ pub struct Host {
     focus: Focus,
     behind_keys: Option<(u32, bool, Option<Anchor>)>,
     deleted: Box<[u8]>,
+    undo: undo::History,
     frame: Frame,
     #[cfg(test)]
     built_for: u16,
@@ -300,6 +302,7 @@ impl Host {
             focus: Focus::default(),
             behind_keys: None,
             deleted: Box::default(),
+            undo: undo::History::default(),
             frame: Frame::new(limits.most),
             #[cfg(test)]
             built_for: 0,
@@ -441,12 +444,16 @@ impl Host {
                         let result = command(&key, self.view.tree(), &mut self.focus, &mut self.deleted, &self.bounds);
                         assert!(matches!(result, Command::Moved | Command::Nothing), "page keys only scroll");
                     }
+                } else if key == Key::ControlUnderscore {
+                    self.undo_edit(&mut duties);
                 } else if let Some(edit) = self.paste_key(&key) {
                     self.apply_edit_key(edit, &mut duties);
                 } else {
+                    let before = self.focus;
                     match list_command(&self.view, &key, &mut self.focus, &mut self.deleted, &self.bounds) {
                         Command::Act { node, act } => {
                             if let Some(event) = tui::event(&self.view, node, act) {
+                                self.remember_edit(node, &event, &before);
                                 self.event(event, &mut duties);
                             }
                         }
@@ -492,6 +499,7 @@ impl Host {
             },
         }
         if self.refused() {
+            self.undo.clear();
             self.out.clear();
             let mut duties = Duties { answer: duties.answer, unlisten: duties.unlisten, ..Duties::default() };
             self.unlisten(&mut duties);
@@ -571,6 +579,7 @@ impl Host {
             self.tell(Told::Linked { linked });
         }
         self.draw_report(&mut duties);
+        self.forget_stale_undo();
         self.read_history(&mut duties);
         if !self.closed
             && let Some(project) = self.project_drawn()
@@ -2367,6 +2376,7 @@ impl Host {
         // The native shell closes its exchanges in the same step as this duty;
         // a new leave queued here would be dropped. Let that lease expire.
         self.attending = None;
+        self.undo.clear();
         self.closed = true;
         duties.close = true;
     }
@@ -2549,6 +2559,9 @@ impl Host {
         if self.view.keys_shown() || self.view.waiting_focused() {
             return None;
         }
+        if *key == Key::ControlUnderscore {
+            return self.undo_event();
+        }
         if let Some(edit) = self.paste_key(key) {
             return match edit {
                 paste::EditKey::Input { event, .. } => Some(event),
@@ -2636,6 +2649,7 @@ impl Host {
             | Key::AltRight
             | Key::Escape
             | Key::Control(_)
+            | Key::ControlUnderscore
             | Key::Alt(_) => return None,
         };
         tui::arrow(&self.view, arrow)

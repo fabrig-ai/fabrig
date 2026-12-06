@@ -128,6 +128,7 @@ fn shell_editing_key_words_print_in_journey_pages() {
         (Key::AltBackspace, "alt-backspace"),
         (Key::ControlLeft, "control-left"),
         (Key::ControlRight, "control-right"),
+        (Key::ControlUnderscore, "control-underscore"),
         (Key::AltLeft, "alt-left"),
         (Key::AltRight, "alt-right"),
         (Key::PasteTooLong, "paste-too-long"),

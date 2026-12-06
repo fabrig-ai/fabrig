@@ -69,6 +69,7 @@ pub(crate) fn key_bytes(key: &Key) -> Vec<u8> {
         Key::PageDown => b"\x1b[6~".to_vec(),
         Key::Escape => b"\x1b".to_vec(),
         Key::Control(letter) => vec![letter.to_ascii_lowercase().saturating_sub(b'a').saturating_add(1)],
+        Key::ControlUnderscore => b"\x1f".to_vec(),
         Key::Char(character) => character.to_string().into_bytes(),
         Key::Alt(character) => {
             let mut bytes = vec![0x1b];
@@ -146,6 +147,7 @@ mod tests {
     fn shell_editing_walk_keys_are_terminal_bytes() {
         check_key_bytes(&[
             (Key::AltBackspace, b"\x1b\x7f"),
+            (Key::ControlUnderscore, b"\x1f"),
             (Key::ControlLeft, b"\x1b[1;5D"),
             (Key::ControlRight, b"\x1b[1;5C"),
             (Key::AltLeft, b"\x1b[1;3D"),
