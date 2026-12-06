@@ -316,7 +316,15 @@ mechanical once the task's work is done (temper's `domain/forge/branches-closer.
   when it is made. That fact stays on its task and ended summary even if
   the parent clears its live link or creates a replacement. A parent's
   ordinary-delegate tally counts live and non-cancelled ended delegates,
-  omitting closers. The existing all-delegate counts and dependency rules
+  omitting closers. Its live ones are *waiting* where nothing runs for
+  them, the first of: held; waiting on a party, an entry in its live
+  subtree (`../engine/views.md`, 3, *a party*); kept by its own question
+  to its requester; kept by its dependencies (1) with no live delegate;
+  not yet started. Every other live one is *running*: at work, or with
+  work under it, whatever it waits on itself, so a procedure waiting on
+  its delegate, or kept but stepping with a live delegate, runs. The
+  rule reads the waits the line's walk computes (`../engine/views.md`,
+  3), within the same tasks per tree. The existing all-delegate counts and dependency rules
   are unchanged. The client can read both the marker and the ordinary
   tally on task lines. A retained parent link can establish the fact for
   an older live closer; where older storage kept no evidence, it does

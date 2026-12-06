@@ -107,7 +107,10 @@ versioned record WorkPart { attention: option Attention reds_owed: u32 closing: 
   direct tasks of a gathering may supply a common state and waiting count
   as for `MilestonePart`, without the nested task lines; other roots
   need no common state. The part is supplemental: the root's task line
-  still names it and carries its whole direct count. A missing part
+  still names it and carries its whole direct count, and In flight's bar
+  counts that line's ordinary tally (`../pages/work.md`, 1, *How a bar
+  counts*), so no page reads `waiting_tasks`; it goes, with its
+  tombstone, in a change of its own (7). A missing part
   doesn't remove the piece. `source_chat` carries jig's work origin
   words only for the party who accepted the start: the source chat's
   title, its name where renamed, when jig can establish it from a live or
@@ -540,3 +543,7 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
   again. Default: nothing kept, as the draft's section 8 keeps nothing.
 - **A goal page's own report** (`../pages/goal.md`): it reads the whole
   report, beyond a row's headline, as before. Default: it stays a read.
+- **`WorkPart`'s `waiting_tasks`** has no reader once In flight counts
+  its root line's ordinary tally (3, *`WorkPart`*). Default: the engine
+  keeps sending it until a change of its own drops it with its
+  tombstone (`skein/docs/design/data/codec/README.md`, 3).

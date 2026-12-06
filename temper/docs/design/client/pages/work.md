@@ -190,32 +190,89 @@
       name first, never the mark. Its title is Home's reds line's title
       (`home.md`, 1, *Work*). Owed reds still rank in attention, never
       replace the state.
-    - **Bar:** 100 px × 5 px; one segment per direct task, 3 px gaps, up
+    - **Bar:** 100 px × 5 px; one segment per part, 3 px gaps, up
       to and including eight. Done in `--gf-ink`, live in `--gf-goal-running`,
       waiting segments outlined in `--gf-line-2`, and the rest `--gf-line`.
       Past eight, one continuous proportional bar with the same categories.
-      Use whole direct summaries, not the opened rows or subtree census;
-      the count includes a change procedure's own writer and reviewer.
+      Its figures are the root line's ordinary tally (jig's
+      `domain/tasks/lifecycle-endings.md`, 3), counted as *How a bar
+      counts* (below) says: whole, never the opened rows or a subtree
+      census, and no read of its own.
+      - *No parts yet:* a root with no part that is no change draws the
+        bar as an empty track, `temper-flight-empty`: the bar's own size
+        and place, its ground `--gf-line`, named "no parts yet", and no
+        count. While its state is moving, a soft light crosses it,
+        `temper-flight-sweep`: a band 40% of the track's width, a
+        gradient from transparent to `--gf-goal-running` and back, from
+        left to right in the first 60% of every 3.2 s, then still,
+        clipped by the track; under reduced motion, the track alone.
+        Nothing else on the line moves. Waiting, paused or needing you,
+        it is the track alone.
+      - *A change* has no bar and no count (*A change's step*, below).
     - **Count:** done and total, "10 / 16", muted 12 px mono, right in
-      52 px. No bar or count at zero.
+      52 px. None on the empty track or for a change.
     - **State:** the domain's same state as Home's Work tile (`home.md`,
       1, *Work*), its title on hover. At 13 px: needs you, stuck and
       failed `--gf-signal`; landing `--gf-good`; waiting and paused
-      `--gf-muted`; moving and repairing `--gf-ink-2`.
+      `--gf-muted`; moving and repairing `--gf-ink-2`. A change whose
+      state would be moving says its step instead (*A change's step*),
+      in moving's colour.
+  - **How a bar counts** (the look request `work-states`, 4): every bar
+    of a piece counts its parts, its ordinary direct delegates, alike:
+    In flight's line, a piece's own bar and a part's row on its page
+    (`piece.md`, 2). A part is:
+    - *done,* ended done, landed among them;
+    - *waiting,* live with nothing running for it: held, paused among
+      them; waiting on a party's answer, a need in its live subtree
+      (jig's *a party*, `jig/docs/design/domain/engine/views.md`, 3);
+      kept by its own question to its requester; kept by its
+      dependencies with no live delegate; or not yet started, waiting
+      for room;
+    - *live,* any other live part: at work, or with work under it,
+      whatever it waits on itself. A change whose implementer runs is
+      live, though the change waits for it, and so is a kept change
+      building from its checked dependencies;
+    - *the rest,* ended otherwise: failed, closed or set aside.
+
+    jig's ordinary tally splits a line's live delegates by this rule, so
+    In flight's line and a part's row take their figures from it. A
+    piece's own page counts its rows instead, each by the state its row
+    says from the same facts, so that its bar and its rows never
+    disagree. The rule's why: a part's own phase alone counted a change
+    waiting on its own implementer as waiting, and a goal's bar said six
+    of ten waiting while two of its rows said running.
+  - **A change's step:** a change, the task the forge's change procedure
+    runs (its chip's executor), is how its tasks, a build, repairs,
+    resolutions, merges and reviews, get done, and their number grows
+    with trouble, so it is never counted as parts. Wherever a change is
+    a row, a part's on its piece's page or a piece of its own on In
+    flight, it has no bar and no count, and where its state would be
+    moving or running it says what it is doing: "building" while its
+    producer writes it, "repairing" while a repair after a red check or
+    a rejected review runs, "resolving" while a merge conflict is
+    resolved, "in review" while a review runs, and "running" where its
+    facts don't tell these apart. Its other states, waiting, paused,
+    needing you, stuck, landing, and its ending are said as for any
+    row. Today's facts tell repairing alone (`ChangePart`'s attention,
+    `../forge/parts.md`, 3); the rest wait on the change's own step
+    (section 2, *A change's step on the wire*).
   - **Opening a line:** its tag button has `aria-expanded` false while
     folded, true while open; a second act folds it. Open, a 1 px inset
     outline in the tag's foreground. Multiple may be open, each by its
     own task. A delivery does not fold them; leaving the list (including
     switching to Brief), changing project or changing credential drops them.
     Direct tasks in task order sit below the name, no cancelled ones.
-    Give the mark (✓ in `--gf-good` for landed or done, ▸ running,
-    · waiting, – closed), then the recipe's name, muted 12 px mono in a
+    Give the mark (✓ in `--gf-good` for landed or done, ▸ live,
+    · waiting, – closed, as *How a bar counts* counts the task), then
+    the recipe's name, muted 12 px mono in a
     58 px column, then the linked task title at 13.5 px on 22 px. Use
     the retained recipe name, including a change procedure's named
     writer and review recipes; leave the column blank for an unnamed
     child. The count column gives the recorded clock where the task
-    landed. The muted state is "landed", "done", "running", "waiting"
-    or "closed". The direct delegates' live watch and ended read start
+    landed. The muted state is "landed", "done" or "closed" once it
+    ended, and while live the word its row says on its piece's page
+    (`piece.md`, 2, *Parts · N*): a change's step, "running",
+    "waiting", "paused" or "waiting on you". The direct delegates' live watch and ended read start
     only on opening; release them on folding, departure or removal.
   - **The landing window:** `landed_default` (`../forge/records.md`, 9)
     in the person's current clock hour and the 23 before it, including
@@ -339,7 +396,7 @@
   - **Its filters:** "All", "Needs you", "Under way", "Ended", the chosen one
     pressed, and no "Start one" (`goal.md`, 3). Under them, the rows, or, once its lists have answered (*Its intro*), "None.";
     "Needs you" is state needs,
-    "Under way" running, planning, paused, waits and waits for room, "Ended"
+    "Under way" running, paused, waits and waits for room, "Ended"
     landed, closed and failed.
   - **"More goals",** a quiet button after the rows while the ended page has
     more, reading the next ended page in its place as "more closed chats"; the
@@ -421,21 +478,26 @@
   | paused | live, held by a placed hold of mode Stop over its own subtree | "paused by you" |
   | waits | live, its chip's phase `ChipPhase::Waiting` listing a dependency, or with `more` | "waits for you" where a dependency is the reader's own need (below); else "waits on NAME" for one, "waits on NAME and NAME" for two whose lines are held, "waits on N tasks" for any other, N its listed dependencies, "N+" with `more` |
   | waits for room | live, its phase `ChipPhase::Waiting` with no dependency listed and `holds` | "waits for its resources"; "waits for room" once a project names a capacity (`../../draft/milestones.md`, section 11), which none does yet |
-  | planning | live, no report, no delegates | "planning" |
   | running | any other live | "running" |
   | landed | ended, done | "landed " and its end in the clock form (`../view.md`, 6) |
   | closed | ended, cancelled | "closed" |
   | failed | ended, failed | "failed" |
 
+  No state says "planning" (the look request `work-states`, 1): a goal
+  under way with no parts yet says "running", as any goal under way
+  does, until ways declare phases of their own. Its headline below, and
+  a goal page's planning words and dots (`goal.md`, 2), still say what
+  its agent does, not its state, and stay.
+
   A row's **headline** is its report's. With no report: "Planning from the
-  draft." planning; "N of M tasks done." running or paused, N and M in
+  draft." running with no delegates; "N of M tasks done." running or paused, N and M in
   number words to nine, digits after, its first word capitalised, "Five
   of six tasks done.", "Five of 12 tasks done.", "None of six tasks
   done." for none (`../../draft/home-for-a-person.md`, 3), N its direct
   delegates ended done, whatever they did, since `TaskLine` counts no landings
   (`../README.md`, section 5); "Landed." landed;
   "Closed by you." closed; "Failed." failed; a goal that needs the person
-  takes running's words, or planning's with no delegates. A goal that waits
+  takes running's words, "Planning from the draft." with no delegates. A goal that waits
   has no report yet, so its headline is its wait as a sentence, its first
   word capitalised: "Waits on S6.", "Waits on S5 and S6.", "Waits on 3
   tasks.", "Waits for you.", "Waits for its resources."
@@ -472,6 +534,13 @@
 
 ## 2. Open questions
 
+- **A change's step on the wire** (1, *A change's step*): the client
+  isn't told whether a change's build, repair, resolution or review
+  runs; the engine knows its step (`../../domain/forge/change/README.md`).
+  Sending it is one field appended to `ChangePart`, a change of the
+  client wire's layout, so it is the user's (`../web/look-requests.md`,
+  6), asked on 2026-12-06. Default until answered: the words today's
+  facts tell, "repairing" and "running".
 - **A piece's detail:** the full wait, repair or other reason belongs on a
   piece's page rather than below its line. Such pages can say more later.
 - **A goal row's count of landings** (1, *Goals*; `goal.md`, 2): `TaskLine` counts a goal's
