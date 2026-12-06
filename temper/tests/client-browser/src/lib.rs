@@ -204,14 +204,37 @@ pub fn scripted_playground_ready() -> Vec<Step> {
 }
 fn playground_button(button: &[u8]) -> Vec<Step> {
     let see = |find| Step::Person(PersonStep::See { find, within: WITHIN });
-    vec![
-        see(Find::exactly_named(Role::Button, button)),
-        Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Button, button) }),
+    let button = Find::exactly_named(Role::Button, button);
+    let mut steps = vec![see(button.clone()), Step::Person(PersonStep::Press { find: button })];
+    steps.extend(dismiss_playground_guide());
+    // The running tag and arrival dialog mark readiness (temper/docs/design/client/pages/welcome.md, 2).
+    steps.extend([
         see(Find::exactly_named(Role::Region, b"Playground")),
         Step::Person(PersonStep::Gone { find: Find::exactly_named(Role::Status, b"Starting"), within: WITHIN }),
-        see(Find::exactly_named(Role::Status, b"Ready")),
+        see(Find::exactly_named(Role::Button, "Playground · scripted model, in-memory forge".as_bytes()).within(
+            Box::new([skein_fake_person::Target::ExactRole {
+                role: Role::Region,
+                name: b"Playground".as_slice().into(),
+            }]),
+        )),
         see(live()),
         connected(),
+    ]);
+    steps
+}
+
+/// The arrival dialog opens in each fresh client in the running playground
+/// (temper/docs/design/client/pages/welcome.md, 2).
+#[must_use]
+pub fn dismiss_playground_guide() -> [Step; 3] {
+    const GUIDE: &[u8] = b"This is the playground";
+    let dialog = Find::exactly_named(Role::Dialog, GUIDE);
+    let close = Find::exactly_named(Role::Button, b"Close playground guide")
+        .within(Box::new([skein_fake_person::Target::ExactRole { role: Role::Dialog, name: GUIDE.into() }]));
+    [
+        Step::Person(PersonStep::See { find: dialog.clone(), within: WITHIN }),
+        Step::Person(PersonStep::Press { find: close }),
+        Step::Person(PersonStep::Gone { find: dialog, within: ABSENT }),
     ]
 }
 /// From the ready playground, start a chat with `words` and accept the CSV offer, if requested.

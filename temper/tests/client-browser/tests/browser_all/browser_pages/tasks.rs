@@ -17,10 +17,11 @@ fn tasks_document_follows_only_from_its_live_tail() {
     let _model = tier.scripted_model();
     let inputs: Vec<_> = (OLDER..=reading::TASKS_INITIAL).map(reading::tasks_input).collect();
     let inputs: Vec<_> = inputs.iter().map(String::as_str).collect();
-    let mut ctl = tier.ctl_face(tier.ctl_chat(reading::TASKS_TITLE, &inputs));
+    let mut ctl = tier.ctl_face(vec![]);
     let mut stories = Stories::of_person(1);
     let mut steps = temper_client_browser_world::page_opens();
     steps.extend(temper_client_browser_world::scripted_playground_ready());
+    steps.extend(tier.ctl_next_chat(TASK, reading::TASKS_TITLE, &inputs));
     stories.begin(STORY, &steps);
     steps.extend(open_and_return());
     steps.extend(earlier_and_follow(&tier));
@@ -43,33 +44,35 @@ fn open_and_return() -> Vec<Step> {
     let row = || Find::exactly_named(Role::Link, reading::TASKS_TITLE.as_bytes());
     let head = || Find::exactly_named(Role::Heading { level: 2 }, b"Transcript, as each turn commits");
     let tail = || reply_paragraph(reading::TASKS_INITIAL);
-    vec![
-        Step::Viewport { width: WIDTH, height: HEIGHT },
-        go(LIST),
-        see(row()),
-        mark(row(), "list-before"),
-        Step::Person(PersonStep::Press { find: row() }),
-        address(DETAIL),
-        see(reply(reading::TASKS_INITIAL)),
-        gone(Find::named(Role::Log, b"")),
-        mark(tail(), "opened"),
-        mark(head(), "head-at-tail"),
-        Step::Key(Key::PageUp),
-        mark(tail(), "paged-up"),
-        mark(head(), "head-after-page-up"),
-        Step::Key(Key::PageDown),
-        mark(tail(), "paged-down"),
-        Step::Key(Key::PageUp),
-        mark(tail(), "detail-before"),
-        Step::Back,
-        address(LIST),
-        see(row()),
-        mark(row(), "list-back"),
-        Step::Forward,
-        address(DETAIL),
-        see(reply(reading::TASKS_INITIAL)),
-        mark(tail(), "detail-forward"),
-    ]
+    [Step::Viewport { width: WIDTH, height: HEIGHT }]
+        .into_iter()
+        .chain(go_in_playground(LIST))
+        .chain([
+            see(row()),
+            mark(row(), "list-before"),
+            Step::Person(PersonStep::Press { find: row() }),
+            address(DETAIL),
+            see(reply(reading::TASKS_INITIAL)),
+            gone(Find::named(Role::Log, b"")),
+            mark(tail(), "opened"),
+            mark(head(), "head-at-tail"),
+            Step::Key(Key::PageUp),
+            mark(tail(), "paged-up"),
+            mark(head(), "head-after-page-up"),
+            Step::Key(Key::PageDown),
+            mark(tail(), "paged-down"),
+            Step::Key(Key::PageUp),
+            mark(tail(), "detail-before"),
+            Step::Back,
+            address(LIST),
+            see(row()),
+            mark(row(), "list-back"),
+            Step::Forward,
+            address(DETAIL),
+            see(reply(reading::TASKS_INITIAL)),
+            mark(tail(), "detail-forward"),
+        ])
+        .collect()
 }
 
 fn earlier_and_follow(tier: &Tier) -> Vec<Step> {
@@ -80,7 +83,8 @@ fn earlier_and_follow(tier: &Tier) -> Vec<Step> {
         Step::Key(Key::PageDown),
         Step::Key(Key::PageDown),
         mark(tail(), "before-earlier"),
-        Step::Person(PersonStep::Press { find: earlier() }),
+        // The fixed Playground tag covers the centre of the scrolled transcript's sticky control.
+        Step::PressAt { find: earlier(), at: skein_browser::boundary::Point { x: 14, y: 3 } },
         // The small activity page omitted this turn on opening.
         see(reply(OLDER)),
         mark(tail(), "after-earlier"),

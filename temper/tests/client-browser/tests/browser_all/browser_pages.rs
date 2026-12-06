@@ -92,7 +92,7 @@ fn history_keeps_the_chat_focus_and_filter_across_reload_and_back() {
     stories.begin("phone ask", &steps);
     steps.extend(phone_ask_steps());
     stories.begin("history", &steps);
-    steps.push(go(b"/chats"));
+    steps.extend(go_in_playground(b"/chats"));
     steps.extend(temper_client_browser_world::start_change());
     // One browser start supplies both the replaced NewChat entry and the scripted call line.
     steps.extend([
@@ -157,22 +157,28 @@ fn phone_ask_steps() -> Vec<Step> {
     let tabs = Find::exactly_named(Role::Navigation, b"Sections");
     let ask_tab = Find::exactly_named(Role::Link, b"Ask temper")
         .within(Box::new([Target::Role { role: Role::Navigation, name: b"Sections".as_slice().into() }]));
-    vec![
-        Step::Viewport { width: 420, height: 900 },
-        go(HOME),
-        see(ask_tab.clone()),
-        Step::Person(PersonStep::Press { find: ask_tab }),
-        see(ask.clone()),
-        address(b"/Demo/ask"),
-        see(picker.clone()),
-        see(tabs.clone()),
-        keep_box(ask, "phone-ask/composer"),
-        keep_box(picker, "phone-ask/picker"),
-        keep_box(tabs, "phone-ask/tab-bar"),
-        Step::Back,
-        address(HOME),
-        Step::Viewport { width: 1280, height: 800 },
-    ]
+    [Step::Viewport { width: 420, height: 900 }]
+        .into_iter()
+        .chain(go_in_playground(HOME))
+        .chain([
+            see(ask_tab.clone()),
+            Step::Person(PersonStep::Press { find: ask_tab }),
+            see(ask.clone()),
+            address(b"/Demo/ask"),
+            see(picker.clone()),
+            see(tabs.clone()),
+            keep_box(ask, "phone-ask/composer"),
+            keep_box(picker, "phone-ask/picker"),
+            keep_box(tabs, "phone-ask/tab-bar"),
+            Step::Back,
+            address(HOME),
+            Step::Viewport { width: 1280, height: 800 },
+        ])
+        .collect()
+}
+
+fn go_in_playground(path: &[u8]) -> impl Iterator<Item = Step> {
+    std::iter::once(go(path)).chain(temper_client_browser_world::dismiss_playground_guide())
 }
 
 fn phone_ask_geometry(harness: &Harness) {
@@ -189,25 +195,18 @@ fn phone_ask_geometry(harness: &Harness) {
     );
 }
 
-fn night_steps() -> [Step; 8] {
+fn night_steps() -> impl Iterator<Item = Step> {
     const NIGHT: &[u8] = b"Night mode";
     let owner = Find::exactly_named(Role::Button, b"Owner");
-    [
-        go(b"/chats"),
-        // The signed-in person's menu marks the settled rail beside Night mode.
-        see(owner.clone()),
-        press(Role::Button, NIGHT),
-        pressed(NIGHT),
-        go(b"/chats"),
-        pressed(NIGHT),
-        see(owner),
-        press(Role::Button, NIGHT),
-    ]
+    // The signed-in person's menu marks the settled rail beside Night mode.
+    go_in_playground(b"/chats")
+        .chain([see(owner.clone()), press(Role::Button, NIGHT), pressed(NIGHT)])
+        .chain(go_in_playground(b"/chats"))
+        .chain([pressed(NIGHT), see(owner), press(Role::Button, NIGHT)])
 }
 
-fn home_replaces(path: &[u8], previous: &[u8]) -> [Step; 8] {
-    [
-        go(path),
+fn home_replaces(path: &[u8], previous: &[u8]) -> impl Iterator<Item = Step> {
+    go_in_playground(path).chain([
         see(Find::exactly_named(Role::Link, b"New change")),
         Step::Keep {
             selector: b"main.temper-home".as_slice().into(),
@@ -219,25 +218,23 @@ fn home_replaces(path: &[u8], previous: &[u8]) -> [Step; 8] {
         address(previous),
         Step::Forward,
         address(HOME),
-    ]
+    ])
 }
 
-fn filter_steps() -> [Step; 11] {
+fn filter_steps() -> impl Iterator<Item = Step> {
     const CLOSED: &[u8] = b"/chats?state=closed";
-    [
-        go(b"/chats"),
-        pressed(b"All"),
-        press(Role::Button, b"Closed"),
-        address(CLOSED),
-        go(CLOSED),
-        pressed(b"Closed"),
-        address(CLOSED),
-        // The fresh load with internal settings added an entry of its own.
-        Step::Back,
-        Step::Back,
-        pressed(b"All"),
-        address(b"/chats"),
-    ]
+    go_in_playground(b"/chats")
+        .chain([pressed(b"All"), press(Role::Button, b"Closed"), address(CLOSED)])
+        .chain(go_in_playground(CLOSED))
+        .chain([
+            pressed(b"Closed"),
+            address(CLOSED),
+            // The fresh load with internal settings added an entry of its own.
+            Step::Back,
+            Step::Back,
+            pressed(b"All"),
+            address(b"/chats"),
+        ])
 }
 
 fn call_line_steps() -> Vec<Step> {
@@ -358,18 +355,19 @@ fn keep_node(selector: &str, name: &str) -> Step {
 fn a_chat_opens_at_its_end_and_reads_back_keeping_its_place() {
     let tier = Tier::reading("reading");
     let _model = tier.scripted_model();
-    let mut calls = tier.ctl_chat(reading::SHORT_START, &[]);
+    let mut calls = tier.ctl_next_chat(1, reading::SHORT_START, &[]);
     let position: Vec<_> = (1..=reading::POSITION_MESSAGES).map(reading::position_words).collect();
     let position: Vec<_> = position.iter().map(|words| std::str::from_utf8(words).expect("position words")).collect();
     calls.extend(tier.ctl_next_chat(2, position[0], &position[1..]));
     let long: Vec<_> = (1..=reading::LONG_MESSAGES).map(reading::long_words).collect();
     let long: Vec<_> = long.iter().map(|words| std::str::from_utf8(words).expect("long words")).collect();
     calls.extend(tier.ctl_next_chat(3, long[0], &long[1..]));
-    let mut ctl = tier.ctl_face(calls);
+    let mut ctl = tier.ctl_face(vec![]);
     let mut stories = Stories::of_person(1);
     let mut steps = temper_client_browser_world::page_opens();
     steps.extend(temper_client_browser_world::scripted_playground_ready());
-    steps.push(Step::Person(PersonStep::Go { address: temper_client_browser_world::page_address(FIRST_CHAT_ADDRESS) }));
+    steps.extend(calls);
+    steps.extend(go_in_playground(FIRST_CHAT_ADDRESS));
     stories.begin("short", &steps);
     steps.extend(short_steps());
     stories.begin("latest", &steps);
@@ -427,14 +425,13 @@ fn latest_steps(tier: &Tier) -> Vec<Step> {
     let composer = || Find::exactly_named(Role::TextArea, b"Message");
     let latest = || Find::exactly_named(Role::Button, b"Latest");
     let words = reading::latest_words;
-    let mut steps = vec![
-        Step::Person(PersonStep::Go { address: temper_client_browser_world::page_address(b"/chats".as_slice()) }),
-        see(Find::named(Role::Heading { level: 1 }, b"Talk to an agent")),
-    ];
+    let mut steps: Vec<_> = go_in_playground(b"/chats")
+        .chain([see(Find::named(Role::Heading { level: 1 }, b"Talk to an agent"))])
+        .collect();
     let history: Vec<_> = (1..=reading::LATEST_MESSAGES).map(words).collect();
     let then: Vec<_> = history.iter().map(|words| std::str::from_utf8(words).expect("latest words")).collect();
     steps.extend(tier.ctl_messages(1, 0, &then));
-    steps.push(Step::Person(PersonStep::Go { address: temper_client_browser_world::page_address(FIRST_CHAT_ADDRESS) }));
+    steps.extend(go_in_playground(FIRST_CHAT_ADDRESS));
     steps.extend([see(paragraph(&words(reading::LATEST_MESSAGES))), see(paragraph(&words(1)))]);
     steps.extend([
         gone(latest()),
@@ -470,14 +467,15 @@ fn latest_steps(tier: &Tier) -> Vec<Step> {
 }
 
 fn reading_chat(address: &[u8], last: &[u8], second_last: &[u8]) -> Vec<Step> {
-    vec![
-        Step::Person(PersonStep::Go { address: temper_client_browser_world::page_address(address) }),
-        see(paragraph(last)),
-        // Opening holds only a weight; the second-last message comes by the log's near read.
-        see(paragraph(second_last)),
-        gone(loading_earlier()),
-        gone(Find::exactly_named(Role::Button, b"Latest")),
-    ]
+    go_in_playground(address)
+        .chain([
+            see(paragraph(last)),
+            // Opening holds only a weight; the second-last message comes by the log's near read.
+            see(paragraph(second_last)),
+            gone(loading_earlier()),
+            gone(Find::exactly_named(Role::Button, b"Latest")),
+        ])
+        .collect()
 }
 
 fn unanchored_steps(steps: &mut ReadingSteps<'_>) {
