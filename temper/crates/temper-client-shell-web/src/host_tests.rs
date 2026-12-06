@@ -637,6 +637,7 @@ fn the_github_rows_external_web_link_has_its_address_and_noopener() {
                 pictures: &[],
                 components: &[],
                 elements: temper_client_view::look::ELEMENTS,
+                decorative_text: &[temper_client_view::look::PIECE_DOT],
                 wrapped_disclosure_names: &[],
                 draw: |_, _, _, _, _| false,
             },

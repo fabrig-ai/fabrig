@@ -2696,6 +2696,78 @@ pub enum Word {
     PieceAside,
     PieceClosedByYou,
     PieceAt,
+    PieceTimeline,
+    PieceEarlier,
+    PieceToday,
+    PieceYesterday,
+    PieceStarted,
+    PieceStartedYou,
+    PieceStartedChat,
+    PieceStartedYouChat,
+    PiecePlanned,
+    PiecePlannedBy,
+    PiecePlanOne,
+    PiecePlanMany,
+    PiecePlanTwoTitles,
+    PiecePlanThreeTitles,
+    PieceAddNone,
+    PieceAddOne,
+    PieceAddPair,
+    PieceAddLast,
+    PiecePlanning,
+    PieceStartNone,
+    PieceStartOne,
+    PieceStartPair,
+    PieceStartLast,
+    PieceListTitle,
+    PieceLanded,
+    PieceLandedOn,
+    PiecePartLanded,
+    PieceDone,
+    PiecePartDone,
+    PieceSetAside,
+    PiecePartAside,
+    PieceFailed,
+    PiecePartFailed,
+    PieceClosed,
+    PieceClosedYou,
+    PiecePartClosed,
+    PieceEnded,
+    PiecePartEnded,
+    PieceAsk,
+    PiecePartAsk,
+    PieceAskFallback,
+    PieceAskApproval,
+    PieceAnswered,
+    PieceAnsweredChoice,
+    PieceAnsweredYou,
+    PieceAnsweredYouChoice,
+    PieceWords,
+    PieceWordsYou,
+    PieceWordsSnippet,
+    PieceAmended,
+    PieceAmendedBy,
+    PieceAmendedYou,
+    PieceHeld,
+    PiecePausedYou,
+    PieceResumed,
+    PieceReady,
+    PieceConflict,
+    PieceConflictBranch,
+    PieceConflictEarlier,
+    PieceResolved,
+    PieceResolvedBranch,
+    PieceResolvedEarlier,
+    PieceChecksStarted,
+    PieceChecksPassed,
+    PieceRedTitleOne,
+    PieceRedTitleMany,
+    PieceRedTitle,
+    PieceRedOne,
+    PieceRedMany,
+    PieceRed,
+    PieceRedClearedTitle,
+    PieceRedCleared,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -2787,7 +2859,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3395;
+const PHRASES: u32 = 3467;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2827,10 +2899,10 @@ const PHRASES: u32 = 3395;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6330;
+const SEGMENTS: u32 = 6492;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 78976;
-const ALL: [Word; 2593] = [
+const ENGLISH_BYTES: u32 = 80138;
+const ALL: [Word; 2665] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5424,6 +5496,78 @@ const ALL: [Word; 2593] = [
     Word::PieceAside,
     Word::PieceClosedByYou,
     Word::PieceAt,
+    Word::PieceTimeline,
+    Word::PieceEarlier,
+    Word::PieceToday,
+    Word::PieceYesterday,
+    Word::PieceStarted,
+    Word::PieceStartedYou,
+    Word::PieceStartedChat,
+    Word::PieceStartedYouChat,
+    Word::PiecePlanned,
+    Word::PiecePlannedBy,
+    Word::PiecePlanOne,
+    Word::PiecePlanMany,
+    Word::PiecePlanTwoTitles,
+    Word::PiecePlanThreeTitles,
+    Word::PieceAddNone,
+    Word::PieceAddOne,
+    Word::PieceAddPair,
+    Word::PieceAddLast,
+    Word::PiecePlanning,
+    Word::PieceStartNone,
+    Word::PieceStartOne,
+    Word::PieceStartPair,
+    Word::PieceStartLast,
+    Word::PieceListTitle,
+    Word::PieceLanded,
+    Word::PieceLandedOn,
+    Word::PiecePartLanded,
+    Word::PieceDone,
+    Word::PiecePartDone,
+    Word::PieceSetAside,
+    Word::PiecePartAside,
+    Word::PieceFailed,
+    Word::PiecePartFailed,
+    Word::PieceClosed,
+    Word::PieceClosedYou,
+    Word::PiecePartClosed,
+    Word::PieceEnded,
+    Word::PiecePartEnded,
+    Word::PieceAsk,
+    Word::PiecePartAsk,
+    Word::PieceAskFallback,
+    Word::PieceAskApproval,
+    Word::PieceAnswered,
+    Word::PieceAnsweredChoice,
+    Word::PieceAnsweredYou,
+    Word::PieceAnsweredYouChoice,
+    Word::PieceWords,
+    Word::PieceWordsYou,
+    Word::PieceWordsSnippet,
+    Word::PieceAmended,
+    Word::PieceAmendedBy,
+    Word::PieceAmendedYou,
+    Word::PieceHeld,
+    Word::PiecePausedYou,
+    Word::PieceResumed,
+    Word::PieceReady,
+    Word::PieceConflict,
+    Word::PieceConflictBranch,
+    Word::PieceConflictEarlier,
+    Word::PieceResolved,
+    Word::PieceResolvedBranch,
+    Word::PieceResolvedEarlier,
+    Word::PieceChecksStarted,
+    Word::PieceChecksPassed,
+    Word::PieceRedTitleOne,
+    Word::PieceRedTitleMany,
+    Word::PieceRedTitle,
+    Word::PieceRedOne,
+    Word::PieceRedMany,
+    Word::PieceRed,
+    Word::PieceRedClearedTitle,
+    Word::PieceRedCleared,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -8062,6 +8206,78 @@ impl Word {
             Self::PieceAside => 11515,
             Self::PieceClosedByYou => 11516,
             Self::PieceAt => 11517,
+            Self::PieceTimeline => 11520,
+            Self::PieceEarlier => 11521,
+            Self::PieceToday => 11522,
+            Self::PieceYesterday => 11523,
+            Self::PieceStarted => 11524,
+            Self::PieceStartedYou => 11525,
+            Self::PieceStartedChat => 11526,
+            Self::PieceStartedYouChat => 11527,
+            Self::PiecePlanned => 11528,
+            Self::PiecePlannedBy => 11529,
+            Self::PiecePlanOne => 11530,
+            Self::PiecePlanMany => 11531,
+            Self::PiecePlanTwoTitles => 11532,
+            Self::PiecePlanThreeTitles => 11533,
+            Self::PieceAddNone => 11534,
+            Self::PieceAddOne => 11535,
+            Self::PieceAddPair => 11536,
+            Self::PieceAddLast => 11537,
+            Self::PiecePlanning => 11538,
+            Self::PieceStartNone => 11539,
+            Self::PieceStartOne => 11540,
+            Self::PieceStartPair => 11541,
+            Self::PieceStartLast => 11542,
+            Self::PieceListTitle => 11543,
+            Self::PieceLanded => 11544,
+            Self::PieceLandedOn => 11545,
+            Self::PiecePartLanded => 11546,
+            Self::PieceDone => 11547,
+            Self::PiecePartDone => 11548,
+            Self::PieceSetAside => 11549,
+            Self::PiecePartAside => 11550,
+            Self::PieceFailed => 11551,
+            Self::PiecePartFailed => 11552,
+            Self::PieceClosed => 11553,
+            Self::PieceClosedYou => 11554,
+            Self::PiecePartClosed => 11555,
+            Self::PieceEnded => 11556,
+            Self::PiecePartEnded => 11557,
+            Self::PieceAsk => 11558,
+            Self::PiecePartAsk => 11559,
+            Self::PieceAskFallback => 11560,
+            Self::PieceAskApproval => 11561,
+            Self::PieceAnswered => 11562,
+            Self::PieceAnsweredChoice => 11563,
+            Self::PieceAnsweredYou => 11564,
+            Self::PieceAnsweredYouChoice => 11565,
+            Self::PieceWords => 11566,
+            Self::PieceWordsYou => 11567,
+            Self::PieceWordsSnippet => 11568,
+            Self::PieceAmended => 11569,
+            Self::PieceAmendedBy => 11570,
+            Self::PieceAmendedYou => 11571,
+            Self::PieceHeld => 11572,
+            Self::PiecePausedYou => 11573,
+            Self::PieceResumed => 11574,
+            Self::PieceReady => 11575,
+            Self::PieceConflict => 11576,
+            Self::PieceConflictBranch => 11577,
+            Self::PieceConflictEarlier => 11578,
+            Self::PieceResolved => 11579,
+            Self::PieceResolvedBranch => 11580,
+            Self::PieceResolvedEarlier => 11581,
+            Self::PieceChecksStarted => 11582,
+            Self::PieceChecksPassed => 11583,
+            Self::PieceRedTitleOne => 11584,
+            Self::PieceRedTitleMany => 11585,
+            Self::PieceRedTitle => 11586,
+            Self::PieceRedOne => 11587,
+            Self::PieceRedMany => 11588,
+            Self::PieceRed => 11589,
+            Self::PieceRedClearedTitle => 11590,
+            Self::PieceRedCleared => 11591,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -8136,6 +8352,9 @@ pub const NEED_PATH_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS
 
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
+    if [Word::PieceLandedOn, Word::PieceConflictBranch, Word::PieceResolvedBranch].contains(&word) {
+        return Ok(temper_client_protocol_wire::v1::CEILINGS.history_destination_branch);
+    }
     if kind == HoleKind::Name && (word == Word::PlaygroundProgress || word == Word::PlaygroundStart) {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
     }
@@ -8501,7 +8720,7 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
         // A refusal names sixteen 32-byte areas, separated by comma-space.
         return Ok(joined.max(542));
     }
-    Ok(if kind == HoleKind::Name { joined } else { 0 })
+    Ok(if kind == HoleKind::Name || kind == HoleKind::Reference { joined } else { 0 })
 }
 // The closed words, number and segment kinds do not depend on the client's
 // connector or text limit. Only the owned forms and their hole bounds do.
@@ -8755,7 +8974,8 @@ impl Words {
                 .max(temper_client_domain::forge::PLAYGROUND_WHY_BYTES)
                 .max(temper_client_domain::forge::OWNED_PASSWORD_BYTES)
                 .max(SET_UP_FAILURE_BYTES)
-                .max(temper_client_domain::forge::change::ADDRESS_BYTES),
+                .max(temper_client_domain::forge::change::ADDRESS_BYTES)
+                .max(temper_client_protocol_wire::v1::CEILINGS.history_destination_branch),
         };
         let book = Phrasebook::load(shapes.into_boxed(), Box::new([language]), &limits)?;
         let mut words = Words {
@@ -8788,7 +9008,12 @@ impl Words {
 
     #[must_use]
     pub fn say(&self, word: Word, holes: &[Hole]) -> Box<[u8]> {
-        self.book().say(self.language, word.id(self.connector), holes).expect("checked forge phrase").text
+        self.saying(word, holes).text
+    }
+    /// A phrase with references still marked for the view to bind.
+    #[must_use]
+    pub fn saying(&self, word: Word, holes: &[Hole]) -> skein_ui::phrases::Saying {
+        self.book().say(self.language, word.id(self.connector), holes).expect("checked forge phrase")
     }
     #[must_use]
     pub fn deadline(&self, at: skein_lib::Wall) -> Box<[u8]> {
@@ -8911,7 +9136,7 @@ impl Words {
 #[expect(clippy::too_many_lines, reason = "one exhaustive table of the client's English words")]
 #[expect(clippy::match_same_arms, reason = "welcome phrases stay independent of the other pages in translations")]
 const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'static [HoleKind]) {
-    use HoleKind::{Name, Number};
+    use HoleKind::{Name, Number, Reference};
     match word {
         Word::ViewAsking => (&[b"Drawing ", b"\xe2\x80\xa6"], &[Name]),
         Word::ViewFailed => (&[b"Couldn't draw ", b"."], &[Name]),
@@ -9472,6 +9697,78 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PieceAside => (&[b"set aside"], &[]),
         Word::PieceClosedByYou => (&[b"closed by you"], &[]),
         Word::PieceAt => (&[b" at ", b""], &[Name]),
+        Word::PieceTimeline => (&[b"Timeline"], &[]),
+        Word::PieceEarlier => (&[b"Show earlier"], &[]),
+        Word::PieceToday => (&[b"Today"], &[]),
+        Word::PieceYesterday => (&[b"Yesterday"], &[]),
+        Word::PieceStarted => (&[b"Started."], &[]),
+        Word::PieceStartedYou => (&[b"Started by you."], &[]),
+        Word::PieceStartedChat => (&[b"Started from the chat \xe2\x80\x9c", b"\xe2\x80\x9d."], &[Reference]),
+        Word::PieceStartedYouChat => (&[b"Started by you, from your chat \xe2\x80\x9c", b"\xe2\x80\x9d."], &[Reference]),
+        Word::PiecePlanned => (&[b"Planned."], &[]),
+        Word::PiecePlannedBy => (&[b"Planned by ", b"."], &[Reference]),
+        Word::PiecePlanOne => (&[b"Planned 1 part."], &[]),
+        Word::PiecePlanMany => (&[b"Planned ", b" parts."], &[Number]),
+        Word::PiecePlanTwoTitles => (&[b"Planned ", b" parts: ", b" and ", b"."], &[Number, Reference, Reference]),
+        Word::PiecePlanThreeTitles => (&[b"Planned ", b" parts: ", b", ", b", and ", b"."], &[Number, Reference, Reference, Reference]),
+        Word::PieceAddNone => (&[b"A part was added."], &[]),
+        Word::PieceAddOne => (&[b"", b" added."], &[Reference]),
+        Word::PieceAddPair => (&[b"", b" and ", b" added."], &[Reference, Reference]),
+        Word::PieceAddLast => (&[b"", b", and ", b" added."], &[Reference, Reference]),
+        Word::PiecePlanning => (&[b"Planning started."], &[]),
+        Word::PieceStartNone => (&[b"A part started."], &[]),
+        Word::PieceStartOne => (&[b"", b" started."], &[Reference]),
+        Word::PieceStartPair => (&[b"", b" and ", b" started."], &[Reference, Reference]),
+        Word::PieceStartLast => (&[b"", b", and ", b" started."], &[Reference, Reference]),
+        Word::PieceListTitle => (&[b"", b", "], &[Reference]),
+        Word::PieceLanded => (&[b"Landed."], &[]),
+        Word::PieceLandedOn => (&[b"Landed on ", b"."], &[Name]),
+        Word::PiecePartLanded => (&[b"", b" landed."], &[Reference]),
+        Word::PieceDone => (&[b"Done."], &[]),
+        Word::PiecePartDone => (&[b"", b" done."], &[Reference]),
+        Word::PieceSetAside => (&[b"Set aside."], &[]),
+        Word::PiecePartAside => (&[b"", b" set aside."], &[Reference]),
+        Word::PieceFailed => (&[b"Failed."], &[]),
+        Word::PiecePartFailed => (&[b"", b" failed."], &[Reference]),
+        Word::PieceClosed => (&[b"Closed."], &[]),
+        Word::PieceClosedYou => (&[b"Closed by you."], &[]),
+        Word::PiecePartClosed => (&[b"", b" closed."], &[Reference]),
+        Word::PieceEnded => (&[b"Ended."], &[]),
+        Word::PiecePartEnded => (&[b"", b" ended."], &[Reference]),
+        Word::PieceAsk => (&[b"Asks you: ", b""], &[Name]),
+        Word::PiecePartAsk => (&[b"", b" asks you: ", b""], &[Reference, Name]),
+        Word::PieceAskFallback => (&[b"A response is needed."], &[]),
+        Word::PieceAskApproval => (&[b"Approve this proposal?"], &[]),
+        Word::PieceAnswered => (&[b"Answered."], &[]),
+        Word::PieceAnsweredChoice => (&[b"Answered: ", b"."], &[Name]),
+        Word::PieceAnsweredYou => (&[b"You answered."], &[]),
+        Word::PieceAnsweredYouChoice => (&[b"You answered: ", b"."], &[Name]),
+        Word::PieceWords => (&[b"A message was added."], &[]),
+        Word::PieceWordsYou => (&[b"You added to it."], &[]),
+        Word::PieceWordsSnippet => (&[b"You added to it: \xe2\x80\x9c", b"\xe2\x80\x9d"], &[Name]),
+        Word::PieceAmended => (&[b"Its plan changed."], &[]),
+        Word::PieceAmendedBy => (&[b"", b" changed its plan."], &[Reference]),
+        Word::PieceAmendedYou => (&[b"You changed its plan."], &[]),
+        Word::PieceHeld => (&[b"Held: ", b""], &[Name]),
+        Word::PiecePausedYou => (&[b"Paused by you."], &[]),
+        Word::PieceResumed => (&[b"Resumed."], &[]),
+        Word::PieceReady => (&[b"Ready to land."], &[]),
+        Word::PieceConflict => (&[b"Conflicted."], &[]),
+        Word::PieceConflictBranch => (&[b"Conflicted with ", b"."], &[Name]),
+        Word::PieceConflictEarlier => (&[b"Conflicted with an earlier change."], &[]),
+        Word::PieceResolved => (&[b"The conflict was resolved."], &[]),
+        Word::PieceResolvedBranch => (&[b"The conflict with ", b" was resolved."], &[Name]),
+        Word::PieceResolvedEarlier => (&[b"The conflict with an earlier change was resolved."], &[]),
+        Word::PieceChecksStarted => (&[b"Checks started for landing."], &[]),
+        Word::PieceChecksPassed => (&[b"Checks passed."], &[]),
+        Word::PieceRedTitleOne => (&[b"1 test failed after ", b" landed."], &[Reference]),
+        Word::PieceRedTitleMany => (&[b"", b" tests failed after ", b" landed."], &[Number, Reference]),
+        Word::PieceRedTitle => (&[b"Tests failed after ", b" landed."], &[Reference]),
+        Word::PieceRedOne => (&[b"1 test failed after landing."], &[]),
+        Word::PieceRedMany => (&[b"", b" tests failed after landing."], &[Number]),
+        Word::PieceRed => (&[b"Tests failed after landing."], &[]),
+        Word::PieceRedClearedTitle => (&[b"The red after ", b" landed cleared."], &[Reference]),
+        Word::PieceRedCleared => (&[b"The red after landing cleared."], &[]),
         Word::PlaygroundSetUp => (&[b"set up temper"], &[]),
         Word::BannerSetUp => (&[b"Set up temper"], &[]),
         Word::PublicBoardHeld => (&[b"Work that ended before this project went public, or before temper last restarted, isn't shown."], &[]),
@@ -11626,6 +11923,8 @@ pub enum TimeForm {
     Dated,
     Weekday,
     Day,
+    /// A compact day divider for a list of clocked events.
+    DayDivider,
 }
 const MINUTE: u64 = 60_000_000_000;
 const HOUR: u64 = 3_600_000_000_000;
@@ -11734,7 +12033,8 @@ impl Times {
             | TimeForm::Clock
             | TimeForm::Dated
             | TimeForm::Weekday
-            | TimeForm::Day => text,
+            | TimeForm::Day
+            | TimeForm::DayDivider => text,
         }
     }
 }
@@ -11754,7 +12054,12 @@ impl Words {
             TimeForm::ShortSpan if (HOUR..DAY).contains(&elapsed) => Some(HOUR),
             TimeForm::Span | TimeForm::ShortSpan | TimeForm::Looked if elapsed < DAY => Some(MINUTE),
             TimeForm::Span | TimeForm::ShortSpan | TimeForm::Looked => Some(DAY),
-            TimeForm::Ago | TimeForm::Clock | TimeForm::Dated | TimeForm::Day | TimeForm::Weekday => None,
+            TimeForm::Ago
+            | TimeForm::Clock
+            | TimeForm::Dated
+            | TimeForm::Day
+            | TimeForm::DayDivider
+            | TimeForm::Weekday => None,
         };
         let next = next_tick(at, now, elapsed, unit, self.zone_minutes);
         let said = match form {
@@ -11764,9 +12069,12 @@ impl Words {
             TimeForm::Span | TimeForm::ShortSpan => self.time_span(minutes),
             TimeForm::Ago if minutes == 0 => self.say(Word::TimeJustNow, &[]),
             TimeForm::Ago if minutes < 720 => self.say(Word::TimeAgo, &[Hole::Name(self.time_span(minutes))]),
-            TimeForm::Ago | TimeForm::Clock | TimeForm::Dated | TimeForm::Day | TimeForm::Weekday => {
-                self.calendar_time(form, at, now)
-            }
+            TimeForm::Ago
+            | TimeForm::Clock
+            | TimeForm::Dated
+            | TimeForm::Day
+            | TimeForm::DayDivider
+            | TimeForm::Weekday => self.calendar_time(form, at, now),
         };
         (said, next)
     }
@@ -11847,7 +12155,9 @@ impl Words {
                 self.say(Word::TimePair, &[Hole::Name(date), Hole::Name(clock)])
             }
             TimeForm::Weekday => self.time_weekday(day, true),
-            TimeForm::Day => {
+            TimeForm::DayDivider if day == today => self.say(Word::PieceToday, &[]),
+            TimeForm::DayDivider if days == Some(1) => self.say(Word::PieceYesterday, &[]),
+            TimeForm::Day | TimeForm::DayDivider => {
                 let date = self.say(
                     Word::TimePair,
                     &[Hole::Name(self.time_weekday(day, true)), Hole::Name(self.time_date(at, now))],

@@ -142,6 +142,7 @@ pub fn look() -> crate::Look<'static> {
     crate::Look {
         components: &[],
         elements: &[],
+        decorative_text: &[],
         wrapped_disclosure_names: &[],
         names: NAMES,
         pictures: &[(OWNER, &[b"picture.png"])],

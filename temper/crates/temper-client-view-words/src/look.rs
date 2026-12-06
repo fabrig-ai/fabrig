@@ -2014,6 +2014,18 @@ pub const NAMES: Names<'static> = Names {
         b"temper-piece-tell",
         b"temper-piece-foot",
         b"temper-piece-fact",
+        b"temper-piece-timeline",
+        b"temper-piece-events",
+        b"temper-piece-day",
+        b"temper-piece-event",
+        b"temper-piece-dot",
+        b"temper-piece-dot-start",
+        b"temper-piece-dot-step",
+        b"temper-piece-dot-good",
+        b"temper-piece-dot-ask",
+        b"temper-piece-dot-you",
+        b"temper-piece-dot-red",
+        b"temper-piece-dot-aside",
     ],
     regions: &[b"temper-link"],
 };
@@ -2844,6 +2856,18 @@ pub const PIECE_NEED_WHEN: Style = Style { owner: owner(), token: 1196 };
 pub const PIECE_TELL: Style = Style { owner: owner(), token: 1197 };
 pub const PIECE_FOOT: Style = Style { owner: owner(), token: 1198 };
 pub const PIECE_FACT: Style = Style { owner: owner(), token: 1199 };
+pub const PIECE_TIMELINE: Style = Style { owner: owner(), token: 1200 };
+pub const PIECE_EVENTS: Style = Style { owner: owner(), token: 1201 };
+pub const PIECE_DAY: Style = Style { owner: owner(), token: 1202 };
+pub const PIECE_EVENT: Style = Style { owner: owner(), token: 1203 };
+pub const PIECE_DOT: Style = Style { owner: owner(), token: 1204 };
+pub const PIECE_DOT_START: Style = Style { owner: owner(), token: 1205 };
+pub const PIECE_DOT_STEP: Style = Style { owner: owner(), token: 1206 };
+pub const PIECE_DOT_GOOD: Style = Style { owner: owner(), token: 1207 };
+pub const PIECE_DOT_ASK: Style = Style { owner: owner(), token: 1208 };
+pub const PIECE_DOT_YOU: Style = Style { owner: owner(), token: 1209 };
+pub const PIECE_DOT_RED: Style = Style { owner: owner(), token: 1210 };
+pub const PIECE_DOT_ASIDE: Style = Style { owner: owner(), token: 1211 };
 
 pub const NEED_DETAIL: Style = Style { owner: owner(), token: 1010 };
 pub const NEED_BOX: Style = Style { owner: owner(), token: 1011 };

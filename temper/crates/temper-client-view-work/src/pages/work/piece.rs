@@ -1,4 +1,6 @@
 //! The browser's Work page (temper/docs/design/client/pages/piece.md, 1–3).
+mod timeline;
+
 use super::{flight, link, look, text};
 use crate::{
     bindings::Bindings,
@@ -38,7 +40,7 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
                 view.need(b, root, need);
             }
             view.parts(b, piece);
-            // The Timeline goes here, after Parts and before Tell it.
+            view.timeline(b, piece);
             if offers.message
                 && let Some(me) = me
             {
@@ -73,7 +75,13 @@ struct View<'a> {
 impl View<'_> {
     fn head(&mut self, b: &mut Builder, piece: &Piece, task: &c::Task, me: Option<&c::Me>, offers: Offers) {
         let title = first_line(task.chip.title.bytes());
-        let progress = piece.progress();
+        let mut progress = piece.progress();
+        // A no-change part is settled, not a part that was done (piece-page, state 02).
+        for part in piece.parts() {
+            if let Some(End { state: Ending::SetAside, .. }) = part.end() {
+                progress.done = progress.done.checked_sub(1).expect("settled parts include those set aside");
+            }
+        }
         let end = piece.end();
         let by_you = closed_by_you(task, me);
         b.open(Role::Slot);

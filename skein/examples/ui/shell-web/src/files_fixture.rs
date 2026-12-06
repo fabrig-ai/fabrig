@@ -67,6 +67,7 @@ fn look() -> Look<'static> {
         pictures: &[],
         components: &[],
         elements: &[],
+        decorative_text: &[],
         wrapped_disclosure_names: &[],
         draw: skein_ui_example_view::draw::draw,
     }

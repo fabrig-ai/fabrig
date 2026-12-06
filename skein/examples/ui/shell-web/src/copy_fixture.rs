@@ -37,6 +37,7 @@ pub(super) fn start(mount: web_sys::Element, primary: Primary) {
             pictures: &[],
             components: &[],
             elements: &[],
+            decorative_text: &[],
             wrapped_disclosure_names: &[],
             draw: skein_ui_example_view::draw::draw,
         },
