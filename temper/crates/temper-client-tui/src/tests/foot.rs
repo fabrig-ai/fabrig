@@ -55,6 +55,7 @@ pub(super) fn model_defaults() -> List<c::MeDefault> {
 
 pub(super) fn template(number: u32) -> c::Template {
     c::Template {
+        cadence: None,
         name: None,
         number,
         shown: c::DocumentText::complete(text(b"Chat")),

@@ -12,11 +12,11 @@ temper-charter-set.workspace = true
 skein-lib.workspace = true
 skein-json.workspace = true
 skein-codec.workspace = true
-jig-client-domain.workspace = true
 jig-client-protocol-wire.workspace = true
 temper-client-protocol-wire.workspace = true
 
 [dev-dependencies]
+jig-client-domain.workspace = true
 skein-codegen.workspace = true
 skein-scratch.workspace = true
 temper-test-env.workspace = true

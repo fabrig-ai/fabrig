@@ -40,6 +40,7 @@ fn speed(name: &[u8]) -> c::SettingSpeed {
 }
 fn template(number: u32) -> c::Template {
     c::Template {
+        cadence: None,
         name: None,
         number,
         shown: c::DocumentText::complete(text(b"Chat")),
@@ -418,6 +419,7 @@ fn a_parked_chats_model_press_only_amends_its_choice() {
             task: PICKER_CHAT,
             revision: Some(task.spec_revision),
             change: Box::new(c::Amendment {
+                cadence: None,
                 llm: Some(choice.clone()),
                 name: None,
                 addressed: None,

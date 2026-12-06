@@ -1,6 +1,5 @@
 //! Neutral whole settings values and the four settings read views.
 use alloc::boxed::Box;
-pub use jig_client_domain::contract::Cadence;
 use skein_lib::{Duration, List, Wall};
 pub const AUTHORITY_MODELS: u32 = 64;
 /// Mirrors jig-domain-people's settings numbers.
@@ -573,6 +572,21 @@ pub struct TaskFlags {
     pub retention: Retention,
     pub ended_by: EndedBy,
 }
+/// The phase and fixed period of a standing task's turns (jig/docs/design/domain/tasks/cadence.md, 2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Cadence {
+    pub anchor: Wall,
+    pub period: Duration,
+}
+
+impl Cadence {
+    /// Whether the period is within the inclusive range of one hour to 366 days.
+    #[must_use]
+    pub fn valid(self) -> bool {
+        self.period >= Duration::from_secs(3_600) && self.period <= Duration::from_secs(31_622_400)
+    }
+}
+
 /// A whole task template (jig/docs/design/protocol/configuration-templates.md, 1).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Template {
