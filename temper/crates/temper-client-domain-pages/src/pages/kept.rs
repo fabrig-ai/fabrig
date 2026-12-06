@@ -2,6 +2,10 @@
 use super::{Pages, chats::Chats};
 use crate::limits::KeptChats;
 use jig_client::{Client, Link, contract as c, facts, thread::Kept};
+
+mod ahead;
+pub use ahead::read_ahead;
+pub(super) use ahead::{answered, owns};
 use skein_lib::{List, Queue};
 
 #[derive(Debug)]
@@ -9,6 +13,7 @@ pub(super) struct Store {
     // Least recently used at the head. Taking a window preserves the rest's order.
     windows: Queue<Entry>,
     bytes: u64,
+    ahead: ahead::Ahead,
 }
 
 #[derive(Debug)]
@@ -60,12 +65,30 @@ impl RowState {
 
 impl Store {
     pub(super) fn new() -> Self {
-        Self { windows: Queue::with_capacity(0), bytes: 0 }
+        Self { windows: Queue::with_capacity(0), bytes: 0, ahead: ahead::Ahead::new() }
     }
 
     pub(super) fn clear(&mut self) {
         self.windows.clear();
         self.bytes = 0;
+        self.ahead = ahead::Ahead::new();
+    }
+
+    pub(super) fn shown(&mut self) {
+        self.ahead.shown();
+    }
+
+    pub(super) fn closed(&mut self, task: u64, project: u32) {
+        self.ahead.close(task, project);
+        drop(self.take(task));
+    }
+
+    pub(super) fn open(&mut self, task: u64) -> Option<Kept> {
+        if let Some(window) = self.ahead.take(task) {
+            return Some(window);
+        }
+        let (window, _) = self.take(task)?;
+        Some(window)
     }
 
     pub(super) fn insert(&mut self, task: u64, window: Kept, row: Row, limits: KeptChats) {
@@ -108,6 +131,7 @@ impl Store {
     }
 
     fn retain_listed(&mut self, project: u32, rows: &List<c::TaskLine>) {
+        self.ahead.retain_listed(project, rows);
         for _ in 0..self.windows.len() {
             let mut entry = self.windows.pop().expect("rotation has a kept window");
             if entry.row.project.is_some() && entry.row.project != Some(project) {

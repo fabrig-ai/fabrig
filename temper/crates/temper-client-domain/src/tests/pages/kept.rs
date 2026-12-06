@@ -1,3 +1,5 @@
+mod ahead;
+
 use super::fixtures as f;
 use crate::{
     Action, Address, Domain, Event, Limits, Place, Request,
@@ -37,13 +39,18 @@ struct World {
 }
 
 impl World {
+    fn starting(limits: &Limits, address: Address) -> (Self, Token) {
+        let mut root = crate::unlinked(limits, f::SEED);
+        root.enable_chat_thinking();
+        let me = f::start_at(&mut root, List::uncapped(), address);
+        let mut world = Self { root, limits: *limits, task_watch: None };
+        world.event(Event::Launchpad);
+        (world, me)
+    }
+
     fn new(kept: KeptChats) -> Self {
         let limits = Limits { opening: Opening::Tail, kept, ..f::limits() };
-        let mut root = crate::unlinked(&limits, f::SEED);
-        root.enable_chat_thinking();
-        let me = f::start(&mut root, List::uncapped());
-        let mut world = Self { root, limits, task_watch: None };
-        world.event(Event::Launchpad);
+        let (mut world, me) = Self::starting(&limits, Address::Adopt { project: f::PROJECT });
         world.deliver(me, c::Delivery::Me(Box::new(f::chats::me())));
         world
     }
@@ -89,6 +96,10 @@ impl World {
             row.chip.task = task;
             rows.push(row).unwrap();
         }
+        self.live_rows(watch, rows, more)
+    }
+
+    fn live_rows(&mut self, watch: Token, rows: List<c::TaskLine>, more: bool) -> Queue<Request> {
         self.deliver(watch, c::Delivery::Tasks(Box::new(c::Tasks { rows, more, ended_mark: 0, live_tail: None })))
     }
 
@@ -103,34 +114,43 @@ impl World {
     }
 
     fn page(&mut self, read: Token, positions: &[u64], before: Option<c::Cursor>) -> Queue<Request> {
-        let task = self.chat().task;
+        self.chat_page(read, self.chat().task, positions, before)
+    }
+
+    fn chat_page(&mut self, read: Token, task: u64, positions: &[u64], before: Option<c::Cursor>) -> Queue<Request> {
         let mut rows = List::with_capacity(u32::try_from(positions.len()).unwrap());
         for &position in positions.iter().rev() {
-            let row = c::DecodedActivityLine {
-                source: Box::new(c::ActivityLine {
-                    task,
-                    position,
-                    at: Wall::EPOCH,
-                    line: c::Activity::Turn {
-                        reply: 0,
-                        attempt: f::chat::ATTEMPT,
-                        turn: u32::try_from(position).unwrap(),
-                        read: None,
-                    },
-                }),
-                decoded: None,
-            };
-            rows.push(row).unwrap();
+            rows.push(turn_line(task, position)).unwrap();
         }
-        let page = c::ActivityPage { rows, before, after: None, cut: false };
-        self.up(Up::ReadDone {
-            read,
-            result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(Box::new(page)))),
-        })
+        self.activity_page(read, rows, before)
+    }
+
+    fn activity_page(
+        &mut self,
+        read: Token,
+        rows: List<c::DecodedActivityLine>,
+        before: Option<c::Cursor>,
+    ) -> Queue<Request> {
+        self.value(read, c::ReadValue::Activity(Box::new(c::ActivityPage { rows, before, after: None, cut: false })))
+    }
+
+    fn value(&mut self, read: Token, value: c::ReadValue) -> Queue<Request> {
+        self.up(Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(value)) })
     }
 
     fn chat(&self) -> &Chat {
         self.root.pages().chat().expect("the chat stands")
+    }
+
+    fn close_chat(&mut self) {
+        self.document(3);
+        self.act(Act::Close);
+        self.act(Act::Confirm);
+        let (key, kind) = *self.chat().pending.get(0).expect("close was sent");
+        assert_eq!(kind, Sending::Close);
+        let task = self.chat().task;
+        let done = c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::Cancelled { task }));
+        self.told(Told::Answered { key, outcome: jig_client::Outcome::Answered(jig_client::Answered::Jig(done)) });
     }
 
     fn fill(&mut self, address: Address) {
@@ -165,6 +185,23 @@ impl World {
         assert_eq!(self.positions().as_slice(), positions);
         assert!(!self.chat().opening_history());
         assert_eq!(self.chat().catch_up(), Some(CatchUp::Checking));
+    }
+}
+
+fn turn_line(task: u64, position: u64) -> c::DecodedActivityLine {
+    c::DecodedActivityLine {
+        source: Box::new(c::ActivityLine {
+            task,
+            position,
+            at: Wall::EPOCH,
+            line: c::Activity::Turn {
+                reply: 0,
+                attempt: f::chat::ATTEMPT,
+                turn: u32::try_from(position).unwrap(),
+                read: None,
+            },
+        }),
+        decoded: None,
     }
 }
 
@@ -365,13 +402,7 @@ fn a_partial_home_live_list_does_not_retire_a_chat() {
 fn a_chat_closed_here_is_not_kept_on_leaving() {
     let mut world = World::new(TERMINAL);
     world.fill(CHAT_ADDRESS);
-    world.document(3);
-    world.act(Act::Close);
-    world.act(Act::Confirm);
-    let (key, kind) = *world.chat().pending.get(0).expect("close was sent");
-    assert_eq!(kind, Sending::Close);
-    let done = c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::Cancelled { task: CHAT }));
-    world.told(Told::Answered { key, outcome: jig_client::Outcome::Answered(jig_client::Answered::Jig(done)) });
+    world.close_chat();
     let out = world.leave_and_reopen_chat();
     world.expect_cold(&out);
 }

@@ -286,14 +286,7 @@ impl Chat {
         let document = handle(first);
         let activity = handle(first.checked_add(1).expect("chat handles fit"));
         let resumed = kept.is_some();
-        let thread = match kept {
-            Some(kept) => Thread::resume(kept),
-            None => Thread::new(task, &thread_limits(limits)),
-        };
-        let mut thread = thread.with_catch_up(limits.kept.catch_up);
-        if thinking {
-            thread = thread.with_thinking();
-        }
+        let mut thread = conversation_thread(task, limits, thinking, kept);
         out.push(Request::Client(jig_client::Event::Watch {
             handle: document,
             subject: Watchable::Jig(c::Subject::Task { task }),
@@ -402,6 +395,11 @@ impl Chat {
 
     pub(super) fn keep_on_leave(&self) -> bool {
         self.talking.is_none() && !self.discard_on_leave && !self.sending(Sending::Close)
+    }
+
+    pub(super) fn closed_here(&self) -> bool {
+        let Some(outcome) = &self.outcome else { return false };
+        self.talking.is_none() && self.outcome_kind == Some(Sending::Close) && super::seen_answered(outcome)
     }
 
     pub fn leave(&self, out: &mut Queue<Request>) -> u64 {
@@ -1979,6 +1977,15 @@ fn ran_in(rows: &List<c::DecodedActivityLine>, task: u64) -> bool {
         }
     }
     false
+}
+
+pub(super) fn conversation_thread(task: u64, limits: &Limits, thinking: bool, kept: Option<Kept>) -> Thread {
+    let thread = match kept {
+        Some(window) => Thread::resume(window),
+        None => Thread::new(task, &thread_limits(limits)),
+    };
+    let thread = thread.with_catch_up(limits.kept.catch_up);
+    if thinking { thread.with_thinking() } else { thread }
 }
 
 /// A screen and a half as a chat's opening reads hold it: the held lines'

@@ -154,7 +154,7 @@ pub fn step(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<
     crate::approve::progress(root, env, out);
     crate::asked::progress(root);
     welcome(root, out);
-    refresh_dashboard(root, env, out, before);
+    finish_routing(root, env, out, before);
 }
 pub fn fire(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let before = shown(root);
@@ -177,7 +177,7 @@ pub fn fire(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::approve::progress(root, env, out);
     crate::asked::progress(root);
     welcome(root, out);
-    refresh_dashboard(root, env, out, before);
+    finish_routing(root, env, out, before);
 }
 /// Settle once after routing the iteration (jig/docs/design/client/domain/root.md, 3).
 pub fn settle(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
@@ -185,13 +185,15 @@ pub fn settle(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let mut client = Queue::uncapped();
     root.client.settle(env.now, env.wall, &mut client);
     route::route_client(root, env, &mut client, out);
-    refresh_dashboard(root, env, out, before);
+    finish_routing(root, env, out, before);
 }
 
-fn refresh_dashboard(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>, before: u64) {
-    if shown(root) != before {
-        crate::pages::home::dashboard::refresh(&mut route::Routed { root, out }, env.now);
+fn finish_routing(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>, before: u64) {
+    let mut routed = route::Routed { root, out };
+    if shown(routed.root) != before {
+        crate::pages::home::dashboard::refresh(&mut routed, env.now);
     }
+    crate::pages::read_ahead(&mut routed, env);
 }
 
 #[must_use]

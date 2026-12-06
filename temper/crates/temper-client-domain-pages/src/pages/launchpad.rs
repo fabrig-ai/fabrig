@@ -56,6 +56,7 @@ impl Kept {
     }
 
     pub(super) fn enter(pages: &mut Pages, project: u32, out: &mut Queue<Request>) {
+        pages.kept_chats.shown();
         if let Some(kept) = pages.kept_launchpad.take() {
             assert!(kept.project == project, "a different project's launchpad was left before entry");
             pages.home = Some(kept.home);
@@ -864,7 +865,7 @@ pub(super) fn send_close(pages: &mut Pages, client: &Client, out: &mut Queue<Req
     out.push(Request::Client(jig_client::Event::Send { key, name: None, request: jig_client::Ask::Jig(ask) }));
 }
 
-pub(super) fn close_answer(pages: &mut Pages, told: &Told) -> bool {
+pub(super) fn close_answer(pages: &mut Pages, told: &Told, limits: crate::limits::KeptChats) -> bool {
     if let Told::Answered { key, outcome } = told
         && let Some(RowClose::Sent { key: sent }) = &pages.row_close
         && key == sent
@@ -872,6 +873,13 @@ pub(super) fn close_answer(pages: &mut Pages, told: &Told) -> bool {
         if let Some(open) = &pages.confirm
             && open.sent == Some(*key)
         {
+            if limits.ahead != 0
+                && super::seen_answered(outcome)
+                && let Address::Home { project } = pages.address
+                && let c::ObjectKey::Task(task) = open.object
+            {
+                pages.kept_chats.closed(task, project);
+            }
             pages.confirm = None;
         }
         pages.row_close = Some(RowClose::Answered { outcome: outcome.clone() });
