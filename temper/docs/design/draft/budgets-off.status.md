@@ -7,4 +7,4 @@
   - 4: the prompt names the spend on and off (`../domain/copies/offers.md`, 2, *Its prompt*).
   - 5: the Exits section names no goals file (`../domain/copies/README.md`, 4, *Exits*).
   - 6: an accept judges no goal kept with none, and its milestone's sum refusal doesn't say it holds only while on (`../domain/copies/offers.md`, 3.1, step 1).
-- **Open:** 10.1, an offer made off and accepted on; 10.2, `delegate`'s budget member while off; 10.3, charters' and ask temper's words while off.
+- **Open:** 10.1, `delegate`'s budget member while off; 10.2, charters' and ask temper's words while off.

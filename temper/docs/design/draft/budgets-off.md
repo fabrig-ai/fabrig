@@ -37,7 +37,7 @@ budgets on is refused (6).
 ## 2. Seen
 
 - **The refusal:** a chat delivering for `milestone` is refused at
-  admission, ``documents/goals.md:4: goal `reads` gives no `Budget:`,
+  admission, ``<documents>/goals.md:4: goal `reads` gives no `Budget:`,
   and way `milestone` sets none for its goals``
   (`../domain/copies/offers.md`, 2.1, *Checked at admission*). The
   stock `milestone` way and fabrig's both set no budget on their goal
@@ -52,7 +52,7 @@ budgets on is refused (6).
 - **Learnt by refusal:** nothing tells a chat about the goals file. Its
   brief's Exits section (`../domain/copies/README.md`, 4, *Exits*) gives
   each exit's headline, line and way; the chat charter and the help
-  pages don't name `goals.md`. A chat learns the file from its first
+  pages don't name `<documents>/goals.md`. A chat learns the file from its first
   refusal, ``…which you haven't written``, then its budget from the
   second.
 - **The offer's words:** an offer's prompt ends ``It may spend up to
@@ -112,10 +112,10 @@ budgets on is refused (6).
   *Exits*), in the line of an exit whose start is a gathering, after its
   line and its ``Accepting it lands…`` sentence, before how to deliver
   for it.
-- **Its words, off:** ``Write its goals in `documents/goals.md` first:
-  a line `## name: Title` for each, then `After: name, name` where it
-  waits for goals above it, then its words.``, `documents` the
-  directory's name as the brief's Documents section gives it.
+- **Its words, off:** ``Write its goals in `<documents>/goals.md`
+  first: a line `## name: Title` for each, then `After: name, name`
+  where it waits for goals above it, then its words.``, `<documents>`
+  written as the directory's name the brief's Documents section gives.
 - **Its words, on,** where the `gathers` recipe sets no budget: the
   same, with ``, a line `Budget: AMOUNT` `` after the `After:` clause.
   Where the recipe sets one, as off.
@@ -139,6 +139,13 @@ budgets on is refused (6).
   delivers it again``. The recipe resolved at the accept is the one it
   was offered at, since a changed one is refused or offered again first
   (3.1, step 2 there).
+- **Why refuse** (the user, 2026-12-06): its goals made with none would
+  each hold for its budget at its first run, as one that spent past its
+  budget while off does (jig's `domain/authority-budgets.md`, 2,
+  *Switching*), starting work that stops at once; and carving the
+  milestone's `--budget` equally is the hidden share the user ruled out
+  for scripts' goals (2026-11-17, `../domain/milestones.md`, 4, *Its
+  budget*).
 - **Told:** the refusal reaches the chat as news kept for its next
   turn, as 3.1's refusals do (`../domain/copies/offers.md`, 5, *Told*).
   Its brief then asks for `Budget:` lines (5).
@@ -155,12 +162,12 @@ budgets on is refused (6).
   (`temper/crates/temper-docs/help/reference/host-tools.md`); any figure
   is admitted while off, and the charters' requester protocol already
   gives 0. Making it optional is a host-tools contract version for a
-  member that refuses nothing (10, question 2).
+  member that refuses nothing (10, question 1).
 - **smith's run budget,** the brief's Budget section: a run's turns,
   time and spend cap stay real while off, the cap each run's guard
   against a loop that never ends.
 - **Charters and help pages** keep their words on budgets: none refuses
-  while off (10, question 3). In fabrig, most of the charters' budgets
+  while off (10, question 2). In fabrig, most of the charters' budgets
   are the test tiers' (`tools/tiers/budgets.md`), another thing.
 - **People's pages,** already as `../client/pages/shared-behaviour.md`,
   1, *Budgets off* says.
@@ -204,18 +211,10 @@ Focused suites only; walk = false.
 
 ## 10. Open questions
 
-1. **An offer made off and accepted on** (6). Recommended: refuse it,
-   naming why, so its chat delivers again with budgets. The other ways:
-   make its goals with none and let each hold for its budget at its
-   first run, as one that spent past its budget while off is (jig's
-   `domain/authority-budgets.md`, 2, *Switching*), which starts work
-   that stops at once; or carve the milestone's `--budget` equally,
-   which the user ruled out for scripts' goals (2026-11-17,
-   `../domain/milestones.md`, 4, *Its budget*).
-2. **`delegate`'s budget member optional while off.** Recommended: not
+1. **`delegate`'s budget member optional while off.** Recommended: not
    now; it refuses nothing while off, and the requester protocol gives
    0. Revisit with budgets' UX, when the tools contract next moves.
-3. **Charters' and ask temper's words on budgets while off**
+2. **Charters' and ask temper's words on budgets while off**
    (`temper/crates/temper-engine-service-stock/src/stock/ask.txt` says
    spend draws on a weekly budget). Recommended: leave them until
    budgets' story is written, since nothing refuses; a brief part saying
