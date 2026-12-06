@@ -856,7 +856,7 @@ pub struct OfferGoal {
     pub title: Box<[u8]>,
     pub after: Box<[Box<[u8]>]>,
     pub budget: u64,
-    /// The file's budget line, or none for the way's `gathers` recipe.
+    /// The file's budget line; none if the goal did not give one.
     pub budget_line: Option<u32>,
     pub words: Box<[u8]>,
 }

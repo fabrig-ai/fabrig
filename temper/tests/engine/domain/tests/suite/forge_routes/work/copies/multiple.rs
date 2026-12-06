@@ -13,6 +13,7 @@ const PROMPTS: [&[u8]; 3] = [
 ];
 
 pub(super) const GOALS: &[u8] = b"# Goals\n\n## shape: The store's new shape\nBudget: 20\n\nRewrite the store to the shape the draft names.\n\n## reads: Reads of the new shape\nAfter: shape\nBudget: 20\n\nThe reads the pages draw.\n\n## pages: Draw the pages\nAfter: shape, reads\nBudget: 20\n";
+pub(super) const UNBUDGETED_GOALS: &[u8] = b"## reads: Reads\n\n## pages: Pages\nAfter: reads\n";
 
 fn goals_on_wire(file: &[u8]) -> wire::DeliveryGoals {
     use engine::wire::goals;
@@ -56,11 +57,21 @@ pub(super) fn deliver_exit_with_body(
     edit: &[u8],
     body: &[u8],
 ) -> u64 {
-    let (branch, offer_ref) = paths(run);
-    let commit = world.run_push_edit(run, &branch, b"chat.txt", edit, 1);
     let mut facts = offer_facts(wire::FinishHook::Same, Some(way), Some(HOOK));
     facts.body = body.into();
     facts.goals = if way == MILE { goals_on_wire(GOALS) } else { wire::DeliveryGoals::None };
+    deliver_facts(world, run, edit, facts)
+}
+
+pub(super) fn deliver_milestone(world: &mut World, run: &engine::Assignment, file: &[u8]) -> u64 {
+    let mut facts = offer_facts(wire::FinishHook::Same, Some(MILE), Some(HOOK));
+    facts.goals = goals_on_wire(file);
+    deliver_facts(world, run, b"Milestone patch", facts)
+}
+
+fn deliver_facts(world: &mut World, run: &engine::Assignment, edit: &[u8], facts: wire::OfferFacts) -> u64 {
+    let (branch, offer_ref) = paths(run);
+    let commit = world.run_push_edit(run, &branch, b"chat.txt", edit, 1);
     assert_eq!(
         deliver_as(world, run, commit, facts),
         wire::Landing::Landed(wire::Commit { commit: translate::commit(commit) })
@@ -352,13 +363,13 @@ fn a_chat_can_repair_only_in_the_way_of_its_older_accepted_offer_after_restart()
 
 #[test]
 fn only_a_gathering_refuses_bad_goals_and_overlong_titles_before_a_push() {
-    let (mut world, task) = start_watched_chat();
+    let (mut world, task) = start_watched_chat_in(adopted(unadopted().with_budgets_on()));
     let first = first_turn(&mut world, task);
     let (branch, _) = paths(&first);
     let long = "é".repeat(72);
     let bad_wait = str::from_utf8(GOALS).unwrap().replacen("After: shape", "After: pages", 1);
     let fault = b"documents/goals.md:9: `After:` names `pages`, which no goal before this one is";
-    let no_budget = b"# Goals\n\nIntro\n## reads: Reads";
+    let no_budget = b"# Goals\n\nIntro\n## reads: Reads\n\n## pages: Pages\nAfter: reads\nBudget: 20\n";
     let cases: [(wire::DeliveryGoals, &[u8], &[u8]); 4] = [
         (
             wire::DeliveryGoals::None,
@@ -397,6 +408,19 @@ fn only_a_gathering_refuses_bad_goals_and_overlong_titles_before_a_push() {
     let hand = copy(&world, task).offer(1).unwrap();
     assert!(hand.goals.is_empty());
     assert_eq!(hand.prompt.as_ref(), PROMPTS[1]);
+
+    let run = say(&mut world, task, 215);
+    deliver_milestone(&mut world, &run, GOALS);
+    let pages = &copy(&world, task).offer(2).unwrap().goals[2];
+    assert_eq!((pages.name.as_ref(), pages.budget, pages.budget_line), (b"pages".as_slice(), 2_000, Some(16)));
+
+    budgets_off(&mut world, 216);
+    let run = say(&mut world, task, 217);
+    deliver_milestone(&mut world, &run, no_budget);
+    let offer = copy(&world, task).offer(3).expect("the same goals are offered with budgets off");
+    let [reads, pages] = offer.goals.as_ref() else { panic!("two offered goals") };
+    assert_eq!((reads.name.as_ref(), reads.budget, reads.budget_line), (b"reads".as_slice(), 0, None));
+    assert_eq!((pages.name.as_ref(), pages.budget, pages.budget_line), (b"pages".as_slice(), 2_000, Some(8)));
     world.close();
 }
 

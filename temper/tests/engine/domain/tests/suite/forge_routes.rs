@@ -20,11 +20,11 @@ use temper_engine_domain_world::{protocol, walking};
 use temper_engine_forge_world::{self as forge_world, translate};
 
 fn budgets_off(world: &mut World, key: u8) {
-    use jig_domain_contract::{
-        ops::{Act, Actor, Op},
-        settings::Budgets,
-    };
-    let budgets = Budgets::Off;
+    set_budgets(world, key, jig_domain_contract::settings::Budgets::Off);
+}
+
+fn set_budgets(world: &mut World, key: u8, budgets: jig_domain_contract::settings::Budgets) {
+    use jig_domain_contract::ops::{Act, Actor, Op};
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new(Act::one(
             Actor::Party {

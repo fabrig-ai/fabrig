@@ -5,14 +5,15 @@ use alloc::boxed::Box;
 use jig_domain_contract::{
     Up,
     ops::Op,
-    recipes::WorkOrigin,
+    recipes::{TemplateBudget, WorkOrigin},
     requests::{self, ApplicationScope, PartyIntent},
+    settings::Budgets,
 };
 pub(super) use preliminary::land_first;
 use skein_lib::{Decimal, List, Queue, ReplyTo, Token, bytes};
-use temper_engine_domain_translate::offered_goals::{amount, short_budget};
+use temper_engine_domain_translate::offered_goals::{amount, missing_budget, short_budget};
 use temper_engine_domain_ways::work::accept::{
-    DelegateExit,
+    DelegateExit, gathering,
     milestone::{failure_words, goal_dependencies, place, request_for, same_request},
     offer_inputs,
 };
@@ -46,7 +47,7 @@ pub(super) fn start(
 ) {
     let judge = crate::translate::environment_forge(env);
     let Admission { request, token, retention } = admission;
-    if !admit(domain, env, admission, call, &offer, true, out) {
+    if !admit(domain, env, admission, call, &offer, &exit, out) {
         return;
     }
     let (words, documents) = offer_inputs(&offer.offer, &exit.takes);
@@ -87,23 +88,33 @@ fn admit(
     admission: Admission,
     call: forge::AcceptOffer,
     offer: &forge::HandedOffer,
-    gathering: bool,
+    exit: &DelegateExit,
     out: &mut Queue<forge::Request>,
 ) -> bool {
     let Admission { request, token, retention } = admission;
-    if gathering
-        && domain.deployment().budgets == jig_domain_contract::settings::Budgets::On
-        && let Some(words) = short_budget(call, &offer.offer.goals)
-    {
-        domain.forge.opening(
-            &crate::translate::environment_forge(env),
-            request,
-            token,
-            retention,
-            Some(refused(call, forge::LandRefusal::Words { words })),
-            out,
-        );
-        return false;
+    if domain.deployment().budgets == Budgets::On && gathering(exit) {
+        let judge = crate::translate::environment_forge(env);
+        let recipes = &exit.resolved.recipes;
+        let root = recipes.named(&exit.resolved.start).expect("resolved gathering recipe");
+        let name = root.gathers.as_deref().expect("a gathering names its goal recipe");
+        let goal_recipe = recipes.named(name).expect("resolved goal recipe");
+        if goal_recipe.template.budget == TemplateBudget::Given
+            && let Some(words) = missing_budget(call, &offer.offer.goals)
+        {
+            domain.forge.refuse_missing_goal_budget(&judge, request, token, retention, call, words, out);
+            return false;
+        }
+        if let Some(words) = short_budget(call, &offer.offer.goals) {
+            domain.forge.opening(
+                &judge,
+                request,
+                token,
+                retention,
+                Some(refused(call, forge::LandRefusal::Words { words })),
+                out,
+            );
+            return false;
+        }
     }
     let copy = domain.forge.copy(call.task).expect("selected copy");
     if copy.milestones.len() >= skein_lib::usize_of(forge::COPY_MILESTONE_LIMIT) {

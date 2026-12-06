@@ -1,5 +1,6 @@
 //! A delegate offer's goals from the delivered documents (temper/docs/design/domain/copies/offers.md, 2.1).
 use alloc::boxed::Box;
+use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary::spend::SpendAmount;
 use skein_lib::{Decimal, List, bytes};
 use temper_engine_domain_forge as forge;
@@ -12,6 +13,7 @@ pub fn milestone_goals(
     directory: &[u8],
     delivery: goals::Delivery,
     recipe_budget: Option<u64>,
+    budgets: Budgets,
 ) -> Result<Box<[forge::OfferGoal]>, Box<[u8]>> {
     let file = bytes::concat(&[directory, b"/", goals::FILE]);
     let read = match delivery {
@@ -34,6 +36,8 @@ pub fn milestone_goals(
             (budget, goal.budget_line)
         } else if let Some(budget) = recipe_budget {
             (budget, None)
+        } else if budgets == Budgets::Off {
+            (0, None)
         } else {
             let why = bytes::concat(&[
                 b"goal `",
@@ -86,6 +90,22 @@ pub fn amount(units: u128) -> Box<[u8]> {
     let amount = SpendAmount::of(cents);
     let [_, fraction] = amount.parts();
     bytes::concat(&[whole.as_bytes(), fraction])
+}
+
+#[must_use]
+pub fn missing_budget(call: forge::AcceptOffer, goals: &[forge::OfferGoal]) -> Option<Box<[u8]>> {
+    for goal in goals {
+        if goal.budget_line.is_none() {
+            return Some(bytes::concat(&[
+                b"offer ",
+                Decimal::of(u64::from(call.offer)).as_bytes(),
+                b"'s goal `",
+                &goal.name,
+                b"` has no budget: it was offered while budgets were off; the chat delivers it again",
+            ]));
+        }
+    }
+    None
 }
 
 #[must_use]
