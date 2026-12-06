@@ -16,9 +16,6 @@
   lists no commands: it is the commands a word after "/" begins
   (`README.md`, 2, *The list*). The goal's designer's choice,
   2026-12-05.
-- **Not yet:** 2, 6 and 7: Alt-v and Ctrl-v neither page the list nor
-  the keys screen, and Moving has no "Alt-v ^v" row [in flight: change
-  36882].
 - **Design departs:** 6: Moving names the page keys' Emacs aliases on a
   row of their own, "Alt-v ^v   scroll" under "PgUp PgDn  scroll",
   where the request of 2026-12-06 suggests "PgUp/Alt-v PgDn/Ctrl-v":
