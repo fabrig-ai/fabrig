@@ -20,6 +20,8 @@ mod own;
 mod editing;
 #[path = "tests/events.rs"]
 mod events;
+#[path = "tests/files.rs"]
+mod files;
 #[path = "tests/follow.rs"]
 mod follow;
 #[path = "tests/goal.rs"]
@@ -154,6 +156,7 @@ fn empty(duties: &Duties) {
     assert!(duties.keep.is_none());
     assert!(duties.note.is_none());
     assert!(!duties.local);
+    assert!(duties.read.is_none());
     assert!(duties.address.is_none());
     assert!(duties.visited.is_none());
     assert!(duties.open.is_none());

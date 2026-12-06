@@ -9,7 +9,7 @@ use skein_ui::{Patch, phrases::Hole};
 use skein_ui_screen::{Anchor, Cell, Focus, Frame, Rgb, Size, Theme};
 use skein_ui_screen_terminal::{Command, Key, alias, command};
 use temper_client_domain::{
-    self as root, Address, Event, Place,
+    self as root, Address, Event, Given, Place,
     address::Filter,
     pages::{
         Act, chat_name,
@@ -107,6 +107,8 @@ pub enum Report {
     Local {
         link: Option<Secret>,
     },
+    /// The result of the composer's `read` duty.
+    Read(Given),
     Handshake {
         failed: Option<tui::Handshake>,
     },
@@ -147,6 +149,8 @@ pub struct Duties {
     pub address: Option<tui::Origin>,
     pub visited: Option<u32>,
     pub local: bool,
+    /// The attachment's path exactly as it was typed.
+    pub read: Option<Box<[u8]>>,
     pub open: Option<Box<[u8]>>,
     pub listen: bool,
     pub unlisten: bool,
@@ -206,6 +210,7 @@ pub struct Host {
     credential: Option<Secret>,
     signing: Set<Token>,
     local: bool,
+    reading: bool,
     note: Option<Note>,
     project: Option<u32>,
     need: Option<Need>,
@@ -290,6 +295,7 @@ impl Host {
             credential: None,
             signing: Set::with_capacity(temper_client_shell_terminal::limits::EXCHANGES),
             local: false,
+            reading: false,
             note: None,
             project: None,
             need: None,
@@ -346,6 +352,7 @@ impl Host {
                 | Report::Opened { .. }
                 | Report::Handshake { .. }
                 | Report::Local { .. }
+                | Report::Read(_)
                 | Report::Front(_)
                 | Report::Stage(_)
                 | Report::Lent { .. } => {}
@@ -366,6 +373,11 @@ impl Host {
             Report::Returned(returned) => duties.answer = Some(self.returned(&returned)),
             Report::Lent { number, exit } => self.lent(number, exit),
             Report::Local { link } => self.found(link),
+            Report::Read(file) => {
+                if core::mem::take(&mut self.reading) {
+                    self.step(Event::Files { files: List::from_boxed(Box::new([file])), more: 0 });
+                }
+            }
             Report::Handshake { failed } => self.tell(Told::Handshake { failed }),
             Report::Front(line) => {
                 if let tui::BoxLine::Started { name } = &line {
@@ -1449,6 +1461,21 @@ impl Host {
         if self.root.pages().chat_name().is_some() {
             self.rename_noticed = false;
             self.act(Act::ChatName(chat_name::Act::Save));
+            return;
+        }
+        if matches!(self.box_key(), Some(BoxKey::Chat { .. }))
+            && let Some(path) = self.words().strip_prefix(b"/send ").filter(|path| !path.is_empty())
+        {
+            if !self.reading {
+                if self.beyond() != 0 {
+                    self.notice(tui::Notice::NotSent { over: self.beyond() });
+                    return;
+                }
+                duties.read = Some(path.into());
+                self.reading = true;
+            }
+            self.composer_words(Box::default());
+            self.tell(Told::Cleared);
             return;
         }
         let pastes = self.state().pastes();

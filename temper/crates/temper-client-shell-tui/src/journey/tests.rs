@@ -573,6 +573,7 @@ fn duties_keep_the_seams_order_and_fields() {
         unlend: false,
         stop: Some(crate::host::Stop::First),
         local: true,
+        read: Some(b"/data/a.txt".as_slice().into()),
         note: Some(temper_client_tui::Note::SignedOut),
         asked: vec![
             Request::Exchange {
@@ -609,6 +610,7 @@ fn duties_keep_the_seams_order_and_fields() {
         Line::Signed(b"http://127.0.0.1:8367".as_slice().into()),
         Line::Visited(crate::host::tests::SECOND_PROJECT),
         Line::Read,
+        Line::ReadFile(b"/data/a.txt".as_slice().into()),
         Line::Browse(b"browse".as_slice().into()),
         Line::Listen,
         Line::Unlisten,

@@ -14,7 +14,7 @@ use skein_ui_screen_terminal::{Depth, ENTER, LEAVE};
 use temper_client_shell_tui::{
     limits,
     opener::Opener,
-    run::{PreparedOrigin, Run, Settings},
+    run::{AttachmentRoot, PreparedOrigin, Run, Settings},
     start,
 };
 use temper_client_tui::{Note, Origin, Scheme};
@@ -200,6 +200,7 @@ impl World {
             let fd = files.open(root, b".", skein_fake_machine::How::Directory).expect("captured cwd");
             sim.root(pid, Handle::new(fd.raw()))
         });
+        let attachment_root = files.open(root, b".", How::Directory).expect("attachment root");
         let root = sim.root(pid, Handle::new(root.raw()));
         let input = sim.open_inherited_read(pid);
         let output = sim.open_inherited_write(pid);
@@ -207,6 +208,10 @@ impl World {
         let engine = approval.then(|| Engine::new(&mut sim));
         let port = deployment.as_ref().map_or(if front { 9000 } else { 8367 }, |(port, _)| *port);
         let settings = Settings {
+            attachment_root: Some(AttachmentRoot {
+                root: sim.root(pid, Handle::new(attachment_root.raw())),
+                working: b"/data".as_slice().into(),
+            }),
             record: recording,
             front: spawn_root.map(|directory| temper_client_shell_tui::run::Front {
                 set_up: false,
@@ -1581,11 +1586,11 @@ impl World {
         let root = self.files.reopen_root(0);
         let file = self.files.open(root, path, skein_fake_machine::How::ReadNoFollow);
         let result = file.ok().map(|file| {
-            let mode = self.files.stat(file).mode;
-            let bytes =
-                self.files.read(file, 0, u32::try_from(ROOM).expect("test recording bound")).expect("recording");
+            let stat = self.files.stat(file);
+            let size = u32::try_from(stat.size).expect("test fixture size fits");
+            let bytes = self.files.read(file, 0, size).expect("recording");
             self.files.close(file);
-            (bytes, mode)
+            (bytes, stat.mode)
         });
         self.files.close(root);
         result
@@ -2141,6 +2146,108 @@ fn local_file_is_read_and_reported_before_sign_in() {
         world.keys(b"\x03");
         world.drained(false);
     }
+}
+
+const ATTACHMENT_NAME: &[u8] = b"a.txt";
+const ATTACHMENT_PATH: &[u8] = b"/data/a.txt";
+const ATTACHMENT_BYTES: u32 = temper_client_domain::pages::chat::files::FILE_BYTES;
+
+fn put_attachment_fixture(files: &mut Machine, root: skein_fake_machine::Opened, path: &[u8], bytes: &[u8]) {
+    let file = files.open(root, path, How::Create { mode: 0o600 }).expect("fixture file");
+    files.write(file, 0, bytes).expect("fixture contents");
+    files.close(file);
+}
+
+fn attachment_world(bytes: &[u8]) -> World {
+    const LAUNCHPAD_WAIT: Duration = Duration::from_secs(3); // The TUI's first-live wait.
+    let mut world = World::options(
+        false,
+        true,
+        false,
+        Outcome::Success,
+        Recording::Root,
+        Some(Scheme::Dark),
+        Some(b"printed-link"),
+        false,
+        None,
+    );
+    let root = world.files.reopen_root(0);
+    world.files.make_directory(root, b"data", 0o700).expect("startup directory");
+    put_attachment_fixture(&mut world.files, root, b"printed-link", LOCAL_LINK);
+    put_attachment_fixture(&mut world.files, root, b"data/a.txt", bytes);
+    world.files.close(root);
+    world.engine.as_mut().expect("engine").committed_chat = Some(CommittedChat::landing(LANDING_REPLY.as_bytes()));
+    world.horizon = world.horizon.saturating_add(LAUNCHPAD_WAIT);
+    world.settle();
+    world.keys(b"\x1b[B\r");
+    world
+}
+
+fn read_attachment(world: &mut World, path: &[u8]) {
+    world.keys(&[b"/send ", path, b"\r"].concat());
+}
+
+fn attachment_records(world: &mut World) -> Vec<temper_client_shell_tui::journey::Line> {
+    world.draining = true;
+    world.keys(b"\x03");
+    assert!(world.run.is_empty(), "the attachment files are drained");
+    world.sim.assert_no_open_fds(world.pid);
+    assert_eq!(world.files.open_handles(), 0);
+    replay(&world.recording_file().expect("attachment recording").0)
+}
+
+fn file_records(lines: &[temper_client_shell_tui::journey::Line]) -> Vec<&temper_client_shell_tui::journey::Line> {
+    use temper_client_shell_tui::journey::Line;
+    lines.iter().filter(|line| matches!(line, Line::ReadFile(_) | Line::FileRead { .. })).collect()
+}
+
+#[test]
+fn attachment_reads_whole_at_the_bound_and_replays() {
+    use temper_client_shell_tui::journey::{FileRead, Line};
+    let bytes = vec![b'x'; skein_lib::usize_of(ATTACHMENT_BYTES)];
+    let mut world = attachment_world(&bytes);
+    read_attachment(&mut world, ATTACHMENT_PATH);
+    let lines = attachment_records(&mut world);
+    assert!(
+        file_records(&lines)
+            == [
+                &Line::ReadFile(ATTACHMENT_PATH.into()),
+                &Line::FileRead { name: ATTACHMENT_NAME.into(), contents: FileRead::Whole(bytes.into()) },
+            ],
+        "read duty and whole report"
+    );
+}
+
+#[test]
+fn an_attachment_read_reports_the_size_past_the_bound() {
+    use temper_client_shell_tui::journey::{FileRead, Line};
+    let size = ATTACHMENT_BYTES + 1;
+    let mut world = attachment_world(&vec![b'x'; skein_lib::usize_of(size)]);
+    read_attachment(&mut world, ATTACHMENT_NAME);
+    let lines = attachment_records(&mut world);
+    assert!(
+        file_records(&lines)
+            == [
+                &Line::ReadFile(ATTACHMENT_NAME.into()),
+                &Line::FileRead { name: ATTACHMENT_NAME.into(), contents: FileRead::Past(u64::from(size)) },
+            ]
+    );
+}
+
+#[test]
+fn attachment_reads_report_paths_without_regular_files_as_unread() {
+    use temper_client_shell_tui::journey::{FileRead, Line};
+    let mut world = attachment_world(b"hello");
+    let mut expected = Vec::new();
+    for (path, name) in
+        [(b"/data/missing".as_slice(), b"missing".as_slice()), (b"/data", b"data"), (b"/data/a.txt/", b"")]
+    {
+        read_attachment(&mut world, path);
+        expected.push(Line::ReadFile(path.into()));
+        expected.push(Line::FileRead { name: name.into(), contents: FileRead::Unread });
+    }
+    let lines = attachment_records(&mut world);
+    assert!(file_records(&lines) == expected.iter().collect::<Vec<_>>());
 }
 
 #[test]

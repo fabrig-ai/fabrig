@@ -1,5 +1,5 @@
 //! TUI originals and fields (temper/docs/design/client/tui/journeys.md, 5).
-use super::{Framing, Kind, Line, Originals, Sent, Streamed, Unreadable};
+use super::{FileRead, Framing, Kind, Line, Originals, Sent, Streamed, Unreadable};
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use skein_lib::{
@@ -96,7 +96,12 @@ pub fn fields_mut(line: &mut Line) -> Vec<(&mut Box<[u8]>, Framing)> {
         }
         Line::Answer(crate::loopback::Answer::Redirect { to }) => vec![(to, Text)],
         Line::Found(bytes) => bytes.iter_mut().map(|bytes| (bytes, Text)).collect(),
-        Line::Lend { name: bytes, .. }
+        Line::FileRead { name, contents } => match contents {
+            FileRead::Whole(bytes) => vec![(name, Text), (bytes, Text)],
+            FileRead::Past(_) | FileRead::Unread => vec![(name, Text)],
+        },
+        Line::ReadFile(bytes)
+        | Line::Lend { name: bytes, .. }
         | Line::BoxLog(bytes)
         | Line::Site(bytes)
         | Line::BoxLine(bytes)
@@ -202,6 +207,8 @@ pub fn originals(lines: &[Line], given: &[Box<[u8]>]) -> Originals {
                 }
             }
             Line::Found(None)
+            | Line::FileRead { .. }
+            | Line::ReadFile(_)
             | Line::Journey { .. }
             | Line::Front
             | Line::SetUp

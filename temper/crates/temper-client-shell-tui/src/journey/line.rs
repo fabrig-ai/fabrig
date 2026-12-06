@@ -43,6 +43,7 @@ pub enum Line {
     Kept { written: bool },
     Opened { opened: bool },
     Found(Option<Box<[u8]>>),
+    FileRead { name: Box<[u8]>, contents: FileRead },
     Handshake(Option<Handshake>),
     Listening(Option<u16>),
     Returned(Returned),
@@ -67,11 +68,19 @@ pub enum Line {
     Signed(Box<[u8]>),
     Visited(u32),
     Read,
+    ReadFile(Box<[u8]>),
     Browse(Box<[u8]>),
     Quit,
     Deadline(Option<Time>),
     Mark(Option<Box<[u8]>>),
     End(Option<Box<[u8]>>),
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub enum FileRead {
+    Whole(Box<[u8]>),
+    Past(u64),
+    Unread,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -282,6 +291,21 @@ impl Line {
             Self::Noted(note) | Self::Note(note) => w.note(*note),
             Self::Project(project) | Self::Visited(project) => w.number(u64::from(*project)),
             Self::Found(bytes) | Self::Stream(bytes) | Self::Keep(bytes) => w.optional(bytes.as_deref()),
+            Self::ReadFile(path) => w.bytes(path),
+            Self::FileRead { name, contents } => {
+                w.bytes(name);
+                match contents {
+                    FileRead::Whole(bytes) => {
+                        w.word(b"whole");
+                        w.bytes(bytes);
+                    }
+                    FileRead::Past(size) => {
+                        w.word(b"past");
+                        w.number(*size);
+                    }
+                    FileRead::Unread => w.word(b"unread"),
+                }
+            }
             Self::Deadline(deadline) => {
                 if let Some(time) = deadline {
                     w.number(time.as_nanos());
@@ -325,6 +349,7 @@ impl Line {
             Self::Noted(_) => "noted",
             Self::Project(_) => "project",
             Self::Found(_) => "found",
+            Self::FileRead { .. } => "file-read",
             Self::Handshake(_) => "handshake",
             Self::Listening(_) => "listening",
             Self::Returned(_) => "returned",
@@ -333,6 +358,7 @@ impl Line {
             Self::Answer(_) => "answer",
             Self::Note(_) => "note",
             Self::Read => "read",
+            Self::ReadFile(_) => "read-file",
             Self::Stored { .. } => "stored",
             Self::Credential(_) => "credential",
             Self::Turn { .. } => "turn",
@@ -733,6 +759,16 @@ fn read(line: &[u8]) -> Result<Line, &'static str> {
         b"noted" => Line::Noted(r.note()?),
         b"project" => Line::Project(r.count()?),
         b"found" => Line::Found(r.optional()?),
+        b"file-read" => {
+            let name = r.bytes()?;
+            let contents = match r.word()? {
+                b"whole" => FileRead::Whole(r.bytes()?),
+                b"past" => FileRead::Past(r.number()?),
+                b"unread" => FileRead::Unread,
+                _ => return Err("unknown file read result"),
+            };
+            Line::FileRead { name, contents }
+        }
         b"handshake" => Line::Handshake(match r.word()? {
             b"untrusted" => Some(Handshake::Untrusted),
             b"expired" => Some(Handshake::Expired),
@@ -766,6 +802,7 @@ fn read(line: &[u8]) -> Result<Line, &'static str> {
         }),
         b"note" => Line::Note(r.note()?),
         b"read" => Line::Read,
+        b"read-file" => Line::ReadFile(r.bytes()?),
         b"address" => Line::Address(r.bytes()?),
         b"stored" => Line::Stored { key: r.bytes()?, bytes: r.bytes()? },
         b"credential" => Line::Credential(r.bytes()?),
