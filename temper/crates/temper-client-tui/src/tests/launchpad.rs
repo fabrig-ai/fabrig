@@ -206,11 +206,11 @@ fn home_team(
     read_home(brief, chats, work, needs, playground, address, points, me(third_project), team, None).0
 }
 
-// A start fixture sees each delivery separately and can hold the project's findings.
+// A start fixture sees each delivery separately and can hold one of the start's reads.
 struct Loading {
     staged: Option<Staged>,
-    hold_findings: bool,
-    findings: Option<Up>,
+    holding: Option<LoadRead>,
+    held: Option<Up>,
     project_inbox: Option<skein_lib::Token>,
 }
 struct Staged {
@@ -219,6 +219,10 @@ struct Staged {
     last: LoadRead,
 }
 impl Loading {
+    fn holding(holding: Option<LoadRead>) -> Self {
+        Self { staged: None, holding, held: None, project_inbox: None }
+    }
+
     fn frame_after(&mut self, root: &Domain, kind: LoadRead) {
         if let Some(staged) = &mut self.staged {
             frame_at(&mut staged.view, &mut staged.tui, root, NOW);
@@ -620,10 +624,9 @@ fn read_home(
             | Down::Read { .. } => continue,
         };
         if let Some(loading) = &mut loading
-            && loading.hold_findings
-            && kind == LoadRead::Findings
+            && loading.holding == Some(kind)
         {
-            assert!(loading.findings.replace(up).is_none(), "one findings document is held back");
+            assert!(loading.held.replace(up).is_none(), "one document is held back");
             continue;
         }
         append(&mut out, client(&mut root, jig_client::Event::Up { up }));
@@ -754,7 +757,7 @@ fn start_home(loading: &mut Loading) -> Domain {
     .0
 }
 fn all_start_reads() -> Domain {
-    start_home(&mut Loading { staged: None, hold_findings: false, findings: None, project_inbox: None })
+    start_home(&mut Loading::holding(None))
 }
 
 #[expect(clippy::disallowed_methods, reason = "the frame print is validated UTF-8 for its row assertions")]
@@ -764,7 +767,7 @@ fn only_reading(view: &crate::View, root: &Domain, tui: &Tui, at: Wall, kind: Lo
     assert_eq!(body(tree).as_slice(), &[Box::from(READING.as_bytes())], "after {kind:?}");
     let reading = f::find(tree, Role::Paragraph, READING.as_bytes());
     assert_eq!(reading.styles.as_slice(), &[look::HINT]);
-    assert!(launchpad::read(root, tui, view.words(), at).rows().is_empty());
+    assert!(launchpad::read(root, tui, view.words(), at, &mut launchpad::FirstShown::new()).rows().is_empty());
     assert!(crate::arrow(view, crate::Arrow::Up).is_none());
     assert!(crate::arrow(view, crate::Arrow::Tab).is_none());
     assert_eq!(view.tab(), None);
@@ -784,9 +787,7 @@ fn only_reading(view: &crate::View, root: &Domain, tui: &Tui, at: Wall, kind: Lo
 fn the_start_draws_tabs_after_its_last_answer() {
     let mut loading = Loading {
         staged: Some(Staged { view: f::view(), tui: live_at(NOW), last: LoadRead::Other }),
-        hold_findings: false,
-        findings: None,
-        project_inbox: None,
+        ..Loading::holding(None)
     };
     let root = start_home(&mut loading);
     assert!(root.pages().launchpad_status_tab().is_none());
@@ -802,7 +803,7 @@ fn the_start_draws_tabs_after_its_last_answer() {
 
 #[test]
 fn the_start_draws_at_its_bound_then_takes_late_reads() {
-    let mut loading = Loading { staged: None, hold_findings: true, findings: None, project_inbox: None };
+    let mut loading = Loading::holding(Some(LoadRead::Findings));
     let mut root = start_home(&mut loading);
     let mut tui = live_at(NOW);
     let mut view = f::view();
@@ -817,20 +818,66 @@ fn the_start_draws_at_its_bound_then_takes_late_reads() {
     frame_at(&mut view, &mut tui, &root, bound);
     let partial = body(view.tree());
     assert!(skein_lib::bytes::find(need_row_words(&partial, b"Prover"), b"tests").is_none());
-    f::client(&mut root, jig_client::Event::Up { up: loading.findings.take().expect("findings read") });
+    f::client(&mut root, jig_client::Event::Up { up: loading.held.take().expect("findings read") });
     frame_at(&mut view, &mut tui, &root, bound);
     let complete = body(view.tree());
     assert!(skein_lib::bytes::find(need_row_words(&complete, b"Prover"), b"tests").is_some());
 }
 
+fn start_parts() -> [(d::pages::launchpad::Part, LoadRead); 3] {
+    use d::pages::launchpad::Part;
+    [(Part::Chats, LoadRead::Chats), (Part::Needs, LoadRead::Approvals), (Part::Team, LoadRead::Findings)]
+}
+
+fn held_part(read: LoadRead) -> (Domain, Up) {
+    let mut loading = Loading::holding(Some(read));
+    let root = start_home(&mut loading);
+    (root, loading.held.expect("the part's last delivery"))
+}
+
+#[test]
+fn only_the_held_launchpad_part_is_out() {
+    use d::pages::launchpad::{ReadState, read_state};
+    for (held, read) in start_parts() {
+        let (root, _) = held_part(read);
+        for (part, _) in start_parts() {
+            let expected = if part == held { ReadState::Out } else { ReadState::Answered };
+            assert_eq!(read_state(&root, PROJECT, part), expected, "held {held:?}, read {part:?}");
+        }
+    }
+}
+
+#[test]
+fn the_held_parts_late_value_finishes_the_start() {
+    use d::pages::launchpad::{ReadState, answered, read_state};
+    for (part, read) in start_parts() {
+        let (mut root, up) = held_part(read);
+        f::client(&mut root, jig_client::Event::Up { up });
+        assert_eq!(read_state(&root, PROJECT, part), ReadState::Answered, "{part:?}");
+        assert!(answered(&root, PROJECT), "{part:?}");
+    }
+}
+
+#[test]
+fn a_refused_part_does_not_finish_the_start() {
+    use d::pages::launchpad::{ReadState, answered, read_state};
+    for (part, read) in start_parts() {
+        let (mut root, held) = held_part(read);
+        let (Up::Watched { watch, .. } | Up::FamilyDelivered { watch, .. }) = held else {
+            panic!("a watched part's delivery")
+        };
+        let up = Up::WatchEnded { watch, end: c::WatchEnd::NotAllowed };
+        f::client(&mut root, jig_client::Event::Up { up });
+        assert_eq!(read_state(&root, PROJECT, part), ReadState::Failed, "{part:?}");
+        assert!(!answered(&root, PROJECT), "{part:?}");
+    }
+}
+
 #[test]
 fn returning_to_home_never_restarts_the_wait() {
     for end in [NOW, later(NOW, START_BOUND)] {
-        let mut root = if end == NOW {
-            all_start_reads()
-        } else {
-            start_home(&mut Loading { staged: None, hold_findings: true, findings: None, project_inbox: None })
-        };
+        let mut root =
+            if end == NOW { all_start_reads() } else { start_home(&mut Loading::holding(Some(LoadRead::Findings))) };
         let mut tui = live_at(NOW);
         let mut view = f::view();
         frame_at(&mut view, &mut tui, &root, end);
@@ -1967,7 +2014,8 @@ fn needs_age_and_overdue_stay_whole_when_the_words_are_cut() {
 fn the_tab_band_sits_under_the_header_and_above_the_body() {
     let root = home(None, &[]);
     for section in [true, false] {
-        let mut part = launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW);
+        let mut part =
+            launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW, &mut launchpad::FirstShown::new());
         if !section {
             part.project = None;
             part.tab = None;
@@ -2378,7 +2426,7 @@ fn the_tab_and_quiet_line_use_the_home_count() {
     // With the hold in Hello, two of its three rows are in the standing window.
     const HELLO_TOTAL: u32 = 3;
     const PARTY_TOTAL: u32 = HELLO_TOTAL + 1; // shop's question.
-    let mut loading = Loading { staged: None, hold_findings: false, findings: None, project_inbox: None };
+    let mut loading = Loading::holding(None);
     let mut rows = project_needs(true, false);
     for row in rows.iter_mut() {
         if row.card_key() == c::ObjectKey::Escalation(SHOP_HOLD) {
@@ -2410,7 +2458,8 @@ fn the_empty_sentence_uses_the_rails_uncut_count() {
 
 #[test]
 fn other_projects_alone_do_not_add_a_local_need() {
-    let (root, _) = needs_home(false, false);
+    let (mut root, _) = needs_home(false, false);
+    temper_client_view_kit::needs::approvals(&mut root, &[], 0);
     let tui = on(Tab::Needs);
     let view = build(&root, &tui);
     let lines = body(view.tree());
@@ -2525,7 +2574,7 @@ fn refuse_inbox(root: &mut Domain, watch: skein_lib::Token) {
 #[expect(clippy::disallowed_methods, reason = "the test checks adjacent lines on the terminal screen")]
 fn launchpad_inbox_refusal_replaces_its_rows_until_the_next_delivery() {
     use skein_ui_screen::{Focus, Frame, Size, render};
-    let mut loading = Loading { staged: None, hold_findings: false, findings: None, project_inbox: None };
+    let mut loading = Loading::holding(None);
     let rows = project_needs(true, false);
     let (mut root, watches) = read_home(
         Some(true),
@@ -2564,6 +2613,7 @@ fn launchpad_inbox_refusal_replaces_its_rows_until_the_next_delivery() {
     }
     assert!(!frame.contains("comma or semicolon?"));
     assert!(!frame.contains("1 need you"));
+    assert!(!frame.contains("Couldn't read what needs you."), "{frame}");
     let mut document = inbox();
     document.needs = matching_needs(&rows, Some(PROJECT));
     document.cached_needs = document.needs.len();

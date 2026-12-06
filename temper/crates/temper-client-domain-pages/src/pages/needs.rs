@@ -622,6 +622,21 @@ impl Session {
         }
         true
     }
+    pub(super) fn launchpad_failed(&self, inbox: &Inbox, approvals: &Approvals) -> bool {
+        for card in inbox.needs() {
+            if !self.answered_here(card.object) && card.card_failed() {
+                return true;
+            }
+        }
+        for entry in self.launchpad_needs(inbox, approvals) {
+            if let Some(Need::Card(card)) = entry
+                && card.task_failed()
+            {
+                return true;
+            }
+        }
+        false
+    }
     pub(super) fn launchpad_needs<'a>(
         &self,
         inbox: &'a Inbox,

@@ -469,17 +469,20 @@ impl Chats {
         query.project == Some(project) && self.page_delivered && self.live_answered(client)
     }
     // The start waits for the watch, not its live traversal or closed page.
-    pub(super) fn first_window_answered(&self, client: &Client) -> bool {
+    pub(super) fn first_window(&self, client: &Client) -> super::launchpad::ReadState {
+        use super::launchpad::ReadState;
         if self.live_list.query.is_none() {
-            return true;
+            return ReadState::Answered;
         }
-        let Some(document) = client.document(self.live) else { return false };
+        let Some(document) = client.document(self.live) else {
+            return if self.live_list.ended() { ReadState::Failed } else { ReadState::Out };
+        };
         if document.too_large.is_some() || document.state == jig_client::State::Ended {
-            return false;
+            return ReadState::Failed;
         }
         match document.latest {
-            Some(Latest::Jig(Delivery::Tasks(_))) => true,
-            Some(Latest::Jig(_) | Latest::Family(_)) | None => false,
+            Some(Latest::Jig(Delivery::Tasks(_))) => ReadState::Answered,
+            Some(Latest::Jig(_) | Latest::Family(_)) | None => ReadState::Out,
         }
     }
     fn live_answered(&self, client: &Client) -> bool {

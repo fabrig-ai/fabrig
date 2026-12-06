@@ -172,7 +172,7 @@ fn a_grant_takes_the_ask_and_keeps_the_credential_before_launching() {
     host.report(Report::Due);
     let frame = text(&mut host);
     assert!(frame.contains("Chats   Needs you   Team   Status   Config") && frame.contains("● Live"), "{frame}");
-    assert!(frame.contains("c shows closed") && frame.contains("What do you want to do in Project?"), "{frame}");
+    assert!(frame.contains("Reading chats · 3 s") && frame.contains("What do you want to do in Project?"), "{frame}");
     empty(&host.report(Report::Resize(Size { columns: 80, rows: 24 })));
     not_found(&host.report(Report::Returned(returned())));
     typed(&mut host, b"/as");
@@ -297,6 +297,19 @@ fn unwanted_listeners_close_on_replacement_and_late_listening() {
     assert!(duties.close && duties.unlisten);
     assert!(host.report(Report::Listening { port: Some(PORT) }).unlisten);
     empty(&host.report(Report::Due));
+}
+
+#[test]
+fn named_sign_in_says_it_is_asking_for_a_code() {
+    const ASKING: &str = "Asking temper for a code…";
+    let mut host = host();
+    start_name(&mut host, None, None);
+    let opening_listener = text(&mut host);
+    host.report(Report::Listening { port: Some(PORT) });
+    let awaiting_engine = text(&mut host);
+    for frame in [opening_listener, awaiting_engine] {
+        assert!(frame.contains(ASKING), "{frame}");
+    }
 }
 
 #[test]

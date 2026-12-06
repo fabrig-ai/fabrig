@@ -114,6 +114,14 @@ impl Approvals {
             State::Unknown | State::Ended => false,
         }
     }
+    /// Whether the approvals watch ended or was refused without a value.
+    #[must_use]
+    pub fn failed(&self, client: &jig_client::Client) -> bool {
+        if let State::Ended = self.state {
+            return true;
+        }
+        if let Some(document) = client.document(handle()) { document.too_large.is_some() } else { false }
+    }
     /// The delivered rows, oldest wait first; empty until delivered or once ended.
     #[must_use]
     pub fn rows(&self) -> &[Row] {
