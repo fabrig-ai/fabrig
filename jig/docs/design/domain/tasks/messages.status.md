@@ -11,6 +11,6 @@
    widening, moves, successors and surviving questions remain `changes.status.md` (Not yet, the whole document). 3: markers.
    the missing stories remain `README.status.md`, 7.
 - **Not yet:** 5, *A conversation's questions*: a listed conversation's questions kept with it, answered by it or its application [in flight: change 37137].
-- **Not yet:** 5, *A conversation's questions*: its card (`../people/cards.md`, 3).
+- **Not yet:** 5, *A conversation's questions*: its card (`../people/cards.md`, 3) [in flight: change 37148].
 - **Not yet:** 2, *A question left past its bound passes up*: never while its escalation link stands [in flight: change 37138].
 

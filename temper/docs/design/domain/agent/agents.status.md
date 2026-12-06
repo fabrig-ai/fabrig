@@ -44,3 +44,4 @@
 
 - **Design departs:** 3, from the request `ui-chat-draft` of 2026-11-05, decided by the answer that day to its task `note-scope`: a goal keeps its own note scope, where the request has a goal keep no notes, because a goal's report is a note.
 
+- **Not yet:** 2, *A chat offers work*: its work's question the chat's, answered by it or asked of its person by its card [in flight: change 37171].
