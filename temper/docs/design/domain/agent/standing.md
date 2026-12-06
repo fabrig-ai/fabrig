@@ -41,7 +41,8 @@ the triager first, are charters 14 to 16
 - **Its cadence and its topics** (sections 2 and 6): template 7 carries
   its cadence, the stock's every Monday at 06:00 UTC, and `role start`
   may name another and the topics it hears, which the core keeps
-  (`../forge/topics.md`, 1.4).
+  (`../forge/topics.md`, 1.4); `task amend --cadence` changes a live
+  role's.
 
 ## 2. Its charter and its template
 
@@ -72,7 +73,13 @@ the triager first, are charters 14 to 16
   replace, and which an owner changes for roles started after by
   accepting an Ask temper proposal of template 7 whole, its cadence among
   its members in the configuration's form (`ask-temper.md`, 2; jig's
-  `protocol/configuration.md`, 9); and no topics, which `role start`
+  `protocol/configuration.md`, 9). A live role's cadence its person, or
+  whoever holds its `amend` act, changes by an amendment, `temper ctl
+  task amend --cadence`, counted from the amendment's decision
+  (`../../client/ctl/areas-goals.md`, 1; jig's `domain/tasks/cadence.md`,
+  2); no Ask temper proposal changes it, since jig lets no task propose
+  amending a task outside its tree (jig's `domain/tasks/proposals.md`,
+  1); and no topics, which `role start`
   names (`../forge/topics.md`, 1.4). Its spec's words say how it works;
   what it owns is
   the areas naming it as their owner, or as the project's triager
@@ -285,7 +292,8 @@ From `../../draft/standing-roles.md`, section 7.
   Team links it, and `role show --report` prints it
   (`../../client/ctl/tools-reads.md`, 1).
 - **Its cadence needs no tool:** it is data its template and `role
-  start` set. The timers and subscriptions it makes itself still need the
+  start` set, and its person's `task amend --cadence` changes (section
+  2). The timers and subscriptions it makes itself still need the
   subscribe family, which the stock's policy gives to a project's people
   (`../../protocol/configuration/stock.md`), as section 2 has its first
   part do.
@@ -323,8 +331,10 @@ From `../../draft/standing-roles.md`, section 7.
   restart, a turn neither repeated nor skipped; a role started with a
   named topic hearing its news, and an amendment dropping the topic
   unsubscribing it; `role start --cadence` and `--hears` parsed, written
-  and refused as section 6 and `../forge/topics.md`, 1.4 say; the stock's
-  charters 13 to 16 naming `cadence` in a part's `on`.
+  and refused as section 6 and `../forge/topics.md`, 1.4 say; `task
+  amend --cadence` sent as the amendment's cadence and refused as
+  `../../client/ctl/areas-goals.md`, 1 says; the stock's charters 13 to
+  16 naming `cadence` in a part's `on`.
 - **Its story on a box** is `../../draft/standing-roles.md`, section 11's,
   once its areas and talking with it have landed.
 
