@@ -5,6 +5,7 @@ use jig_client::{Client, Told};
 use skein_lib::{Env, List, Queue, Time};
 use temper_client_domain_forge::owner::Owner;
 use temper_client_protocol_wire::waits;
+use temper_client_tools_attention::amend;
 pub(crate) const DIAGNOSTIC_PREFIX: &[u8] = b"temper ctl";
 pub const RUNNER: Owner = Owner::Runner;
 #[derive(Debug)]
@@ -460,7 +461,7 @@ fn drain(
                 }
                 runner::Out::DraftAmendment { called, task } => {
                     let prepared = match runner::acts::me(&root.runner, &root.client) {
-                        Some(me) => runner::acts::amend::prepare(&called.call, &task, me, &env.limits.tools),
+                        Some(me) => amend::prepare(&called.call, &task, me, &env.limits.tools),
                         None => Err(runner::acts::Failed::Fixed(b"signed out")),
                     };
                     runner::acts::prepared(&mut root.runner, &root.client, &tools_env(env), *called, prepared, child);

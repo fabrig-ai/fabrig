@@ -1,14 +1,15 @@
 //! Draft task controls through the amendment editor (temper/docs/design/client/ctl/areas-goals.md, 1).
-use crate::jig::{
-    Limits,
-    call::{Call, Value, number, value},
-    rows::{AMEND_CADENCE, AMEND_TITLE},
-    runner::acts::{Failed, Prepared, Request, choice, words},
-};
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{List, Writer};
+use temper_client_tools_jig::jig::{
+    Limits, argv,
+    call::{Call, Value, Values, number, value},
+    rows::{AMEND_CADENCE, AMEND_TITLE},
+    runner::acts::{Failed, Prepared, Request, choice, words},
+};
 
+#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
 pub fn prepare(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits) -> Prepared {
     let address = if let Some(party) = number(call, 14) {
         Some(c::PersonAddress::Party(party))
@@ -150,7 +151,7 @@ fn title(call: &Call) -> Result<Option<c::Text>, Failed> {
 
 fn cadence(call: &Call) -> Option<c::Cadence> {
     let Some(Value::Text(text)) = value(call, usize::from(AMEND_CADENCE)) else { return None };
-    Some(crate::jig::argv::cadence(text).expect("checked cadence"))
+    Some(argv::cadence(text).expect("checked cadence"))
 }
 
 // A named replacement is written even when it already equals today's value.
@@ -191,7 +192,7 @@ fn named_draft(
         spec.specification.words = c::DocumentText::complete(words(call, 7, limits)?);
         change.spec = Some(spec.whole().ok_or(Failed::Fixed(b"task spec is cut"))?);
     }
-    if let Some(Some(crate::jig::call::Values::Many(values))) = call.values.get(8) {
+    if let Some(Some(Values::Many(values))) = call.values.get(8) {
         let mut dependencies = List::with_capacity(u32::try_from(values.len()).expect("dependencies fit"));
         for value in values {
             let Value::Number(number) = value else { return Err(Failed::Fixed(b"dependency not loaded")) };
@@ -215,7 +216,7 @@ fn named_authority(call: &Call, task: &c::Task) -> Result<Option<c::Authority>, 
     };
     if value(call, 4).is_some() || value(call, 5).is_some() {
         authority.deadline = match value(call, 4) {
-            Some(Value::Text(text)) => Some(crate::jig::argv::deadline(text).expect("checked deadline")),
+            Some(Value::Text(text)) => Some(argv::deadline(text).expect("checked deadline")),
             _ => None,
         };
     }
@@ -278,7 +279,7 @@ fn controls(
         draft.track(c::Tracking::Untracked);
     }
     if let Some(Value::Text(text)) = value(call, 4) {
-        whole(draft.deadline(Some(crate::jig::argv::deadline(text).expect("checked deadline"))), task)?;
+        whole(draft.deadline(Some(argv::deadline(text).expect("checked deadline"))), task)?;
     } else if value(call, 5).is_some() {
         whole(draft.deadline(None), task)?;
     }
@@ -294,7 +295,7 @@ fn controls(
     if value(call, 7).is_some() {
         whole(draft.words(words(call, 7, limits)?), task)?;
     }
-    if let Some(Some(crate::jig::call::Values::Many(values))) = call.values.get(8) {
+    if let Some(Some(Values::Many(values))) = call.values.get(8) {
         let mut dependencies = List::with_capacity(u32::try_from(values.len()).expect("parsed dependencies"));
         for value in values {
             let Value::Number(number) = value else { return Err(Failed::Fixed(b"dependency not loaded")) };
