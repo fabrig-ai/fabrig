@@ -76,6 +76,56 @@ fn peer_image_keeps_the_shared_endpoint_and_restores_it_before_the_first_pass() 
     world.settle();
 }
 #[test]
+fn peer_image_anchors_a_check_to_the_restored_peers_first_pass() {
+    use skein_fake_forge_domain::{Config, api};
+    use skein_lib::Duration;
+    let left = Duration::from_secs(30);
+    let shared = fixtures::configured_checks_forge(
+        SEED,
+        Config { latency_min: Duration::ZERO, latency_max: Duration::ZERO, ..fixtures::fake_config() },
+        false,
+        api::Checks {
+            sequence: None,
+            head_pace: Box::new([]),
+            cues: Box::new([]),
+            contexts: Box::new([fixtures::boxed(b"ci")]),
+            latency_min: left,
+            latency_max: left,
+            silent: 0,
+            passes: 1000,
+            reruns: 0,
+            cue: None,
+        },
+    );
+    let mut source = World::with_forge(SEED, shared);
+    let (commit, _, pushed) = source.git_push();
+    assert_eq!(source.peer.next_policy_deadline(), Some(pushed.saturating_add(left)));
+    let image = source.peer.image().expect("only the check remains pending");
+    source.settle();
+
+    let mut restored = World::new();
+    restored.peer.restore(&image).expect("restore before the first pass");
+    let start = Time::from_nanos(Duration::from_secs(10_000).as_nanos());
+    let due = start.saturating_add(left);
+    for (at, state) in [
+        (start, api::Check::Pending),
+        (Time::from_nanos(due.as_nanos() - 1), api::Check::Pending),
+        (due, api::Check::Passed),
+    ] {
+        restored.sim.advance_to(at);
+        restored.pass_now();
+        let forge = restored.forge.borrow();
+        let read = api::Read::Checks { commit };
+        let api::Answer::Checks(checks) = forge.domain.inspect(&forge.config, fixtures::REPOSITORY, &read).unwrap()
+        else {
+            panic!("checks for the restored head");
+        };
+        assert_eq!(checks[0].status.state, state, "check at {at:?}");
+    }
+    restored.settle();
+}
+
+#[test]
 fn forge_peer_refuses_unusable_configuration_before_effects() {
     for case in fixtures::refusals() {
         assert_eq!(

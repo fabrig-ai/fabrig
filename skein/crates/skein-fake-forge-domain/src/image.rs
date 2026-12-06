@@ -3,7 +3,7 @@
 //! Big-endian counts prefix byte strings and collections. Tagged options and
 //! enums have explicit discriminants. Repository records are in slot order;
 //! indexes and handles are rebuilt. Timers store durations from the last pass,
-//! and the restored world's deadline origin is zero. Reply rights, deliveries,
+//! anchored to the restored world's first reading. Reply rights, deliveries,
 //! rate windows, observations and tallies do not cross this boundary.
 mod codec;
 mod fields;
@@ -62,8 +62,9 @@ impl Domain {
     }
 
     /// Restores lasting state under `config`, with no calls awaiting replies,
-    /// hooks, rate windows or undrained observations. Deadlines start at zero;
-    /// forge timestamps have the saved reading as their floor.
+    /// hooks, rate windows or undrained observations. Timers keep their time
+    /// left from the first host clock reading; forge timestamps have the saved
+    /// reading as their floor.
     pub fn from_image(config: &Config, bytes: &[u8]) -> Result<Domain, Refusal> {
         validate::config(config)?;
         if u32::try_from(bytes.len()).is_err() {
@@ -155,6 +156,7 @@ impl Domain {
         require(input.is_empty(), "trailing bytes")?;
         validate::sequences(&domain)?;
         restore_runs(&mut domain, config);
+        domain.timers_unanchored = !domain.timers.is_empty();
         Ok(domain)
     }
 }

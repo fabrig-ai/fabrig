@@ -37,7 +37,9 @@ impl World {
         Self::configured(SEED, fake_config(), false)
     }
     fn configured(seed: u64, domain: domain::Config, hooked: bool) -> Self {
-        let forge = configured_forge(seed, domain, hooked);
+        Self::with_forge(seed, configured_forge(seed, domain, hooked))
+    }
+    pub fn with_forge(seed: u64, forge: Rc<RefCell<Forge>>) -> Self {
         let peer = Peer::new(address(), limits(), config(), protocol_limits(), Rc::clone(&forge), seed)
             .expect("checked forge fixture");
         let mut sim = Sim::new(seed, skein_sim::Config::calm());
@@ -60,6 +62,14 @@ impl World {
         }
     }
     pub fn pass(&mut self) {
+        self.pass_now();
+        if !self.peer.work_pending(self.sim.now())
+            && let Some(next) = [self.sim.next_due(), self.peer.next_deadline()].into_iter().flatten().min()
+        {
+            self.sim.advance_to(next);
+        }
+    }
+    pub fn pass_now(&mut self) {
         self.passes += 1;
         assert!(self.passes <= MAX_PASSES, "forge world settles within its pass bound");
         self.sim.reap(self.peer_pid, self.peer.completions());
@@ -72,11 +82,6 @@ impl World {
         self.sim.submit(self.peer_pid, self.peer.submissions());
         if let Some(receiver) = &mut self.receiver {
             receiver.reset_if_connecting(&mut self.sim, self.connects);
-        }
-        if !self.peer.work_pending(self.sim.now())
-            && let Some(next) = [self.sim.next_due(), self.peer.next_deadline()].into_iter().flatten().min()
-        {
-            self.sim.advance_to(next);
         }
     }
     pub fn adopt_listener(&mut self) -> SocketAddr {
