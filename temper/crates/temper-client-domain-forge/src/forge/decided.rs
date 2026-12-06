@@ -132,13 +132,7 @@ mod tests {
             answered: None,
         };
         let linked = w::Decision { number: 2, answered: Some(answered.clone()), ..ordinary.clone() };
-        let suggestion = w::Suggestion {
-            options: List::from_boxed(Box::new([b"Small".as_slice().into(), b"Large".as_slice().into()])),
-            took: 0,
-            why: b"It fits".as_slice().into(),
-        };
-        let asked =
-            w::Asked { number: 3, task: 17, at: 0, reach, answered: Some(answered), suggestion: Some(suggestion) };
+        let asked = w::Asked { number: 3, task: 17, at: 0, reach, answered: Some(answered) };
         let decisions = w::Decisions {
             project: 1,
             rows: List::from_boxed(Box::new([ordinary, linked])),

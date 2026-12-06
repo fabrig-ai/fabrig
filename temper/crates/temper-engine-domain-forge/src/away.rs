@@ -62,18 +62,11 @@ pub(crate) fn decided(
             question: answered.question,
             words: skein_lib::bytes::concat(&[words, b"\n\n", &call.why]),
         }),
-        Some(answered) => Some(QuestionDecision::Suggest { question: answered.question, choice: Some(words.clone()) }),
+        Some(answered) => Some(QuestionDecision::Ask { question: answered.question }),
         None => None,
     };
-    let (options, index, why, suggestion) = if took.is_some() {
-        (call.options, Some(call.took), call.why, None)
-    } else if answered.is_some() {
-        let suggestion = Suggestion { options: call.options, took: call.took, why: call.why };
-        (Box::default(), None, Box::default(), Some(suggestion))
-    } else {
-        (Box::default(), None, Box::default(), None)
-    };
-    let answered_question = if let Some(answer) = &answered { Some(answer.question) } else { None };
+    let (options, index, why) =
+        if took.is_some() { (call.options, Some(call.took), call.why) } else { (Box::default(), None, Box::default()) };
     let row = Decided {
         project,
         number: 0,
@@ -88,15 +81,8 @@ pub(crate) fn decided(
         reach,
         goal: None,
         answered,
-        suggestion,
     };
-    let (took, question) = if d.write_decided(env, row, out).is_some() {
-        (took, question)
-    } else if let Some(question) = answered_question {
-        (None, Some(QuestionDecision::Suggest { question, choice: None }))
-    } else {
-        (None, None)
-    };
+    let (took, question) = if d.write_decided(env, row, out).is_some() { (took, question) } else { (None, None) };
     out.push(Request::Decided { to, key, took, reach: Some(reach), question });
 }
 
@@ -353,7 +339,6 @@ impl Domain {
                             at: row.at,
                             reach: row.reach,
                             answered: row.answered.clone(),
-                            suggestion: row.suggestion.clone(),
                         })
                         .expect("document room checked");
                 }

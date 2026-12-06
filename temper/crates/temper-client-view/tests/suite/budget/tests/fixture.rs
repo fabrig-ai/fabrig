@@ -50,6 +50,7 @@ fn need(number: u64, project: u32, goal: Option<u64>, left_off: bool) -> Box<[u8
             requester: None,
             milestone: Some(from(1000, "Needs milestone")),
             path: List::with_capacity(0),
+            card: None,
         };
         List::from_boxed(Box::new([w::RowPart::Value(owned(
             part.encode(&f::CEILINGS).expect("need part"),

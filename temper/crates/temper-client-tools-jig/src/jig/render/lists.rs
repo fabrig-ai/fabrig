@@ -269,15 +269,6 @@ pub(super) fn inboxes(
                     }
                     if let c::InboxObject::Question { message } = row.object {
                         question(reading, (row.task.number(), message), out);
-                        if let Some(Some(suggestion)) = reading.inbox.suggestion(row) {
-                            out.put(b"  chat ");
-                            out.number(suggestion.chat);
-                            out.put(b" suggests: ");
-                            out.single_line_words(&skein_lib::bytes::utf8_replaced(&suggestion.took));
-                            out.put(b" (");
-                            out.single_line_words(&skein_lib::bytes::utf8_replaced(&suggestion.why));
-                            out.put(b")\n");
-                        }
                     }
                 }
             }

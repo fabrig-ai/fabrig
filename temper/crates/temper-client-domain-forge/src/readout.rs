@@ -110,13 +110,6 @@ fn work_text(work: &w::CopyStarted, out: &mut Text) {
         out.number(question.number);
         out.put(b" of task ");
         out.number(question.task);
-        if let Some(suggestion) = &question.suggestion {
-            out.put(b": suggested: ");
-            out.single_line_words(&bytes::utf8_replaced(&suggestion.took));
-            out.put(b" (");
-            out.single_line_words(&bytes::utf8_replaced(&suggestion.why));
-            out.put(b")");
-        }
         out.put(b"\n");
     }
     if work.answered != 0 {
@@ -314,15 +307,6 @@ fn work_json(work: &w::CopyStarted, out: &mut Encoder) {
             out.unsigned(question.task);
             out.key(b"number");
             out.unsigned(question.number);
-            if let Some(suggestion) = &question.suggestion {
-                out.key(b"suggestion");
-                out.object_start();
-                out.key(b"took");
-                out.string(&bytes::utf8_replaced(&suggestion.took));
-                out.key(b"why");
-                out.string(&bytes::utf8_replaced(&suggestion.why));
-                out.object_end();
-            }
             out.object_end();
         }
         out.array_end();

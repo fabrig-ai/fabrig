@@ -22,7 +22,7 @@ const PROJECT: jig::table::Argument =
 pub const LIST: Tool = Tool {
     name: b"decided list",
     line: b"Read what was decided for you and what asked you",
-    prints: b"Decided rows, then asked rows, with any chat answers or suggestions; says when more rows exist",
+    prints: b"Decided rows, then asked rows, with any chat answers; says when more rows exist",
     result: b"decisions",
     forms: &[&[PROJECT]],
     keyed: Keyed::Never,

@@ -17,7 +17,7 @@ use jig_client::{
     contract::{self, ActKind, ObjectKey, ReadValue, Text},
 };
 use skein_lib::{Duration, Env, List, Map, Queue, Time, Wall};
-use temper_client_protocol_wire::v1::{Asked, Decisions, NeedNode, NeedNodeKind, Suggestion};
+use temper_client_protocol_wire::v1::{Asked, Decisions, NeedNode, NeedNodeKind};
 use temper_protocol_reaches::Reach;
 
 pub const HOLD: Duration = Duration::from_secs(5);
@@ -143,16 +143,16 @@ pub enum Holds {
 }
 /// A question's route and the judgement at its chat (temper/docs/design/client/pages/needs-you.md, 1, Its path).
 #[derive(Debug)]
-pub struct Path<'a> {
+pub struct Path {
     pub nodes: List<NeedNode>,
-    pub judgement: Judgement<'a>,
+    pub judgement: Judgement,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum Judgement<'a> {
+pub enum Judgement {
     Unknown,
     Unjudged,
-    Asked { reach: Reach, suggestion: Option<&'a [u8]> },
+    Asked { reach: Reach },
 }
 
 fn nodes(root: &dyn Root, card: &Card) -> Option<List<NeedNode>> {
@@ -196,7 +196,7 @@ fn chat_asked<'a>(document: &'a Decisions, nodes: &[NeedNode], question: u64) ->
 
 /// The nodes are known even if the project's document cannot say whether the chat judged it.
 #[must_use]
-pub fn path<'a>(root: &'a dyn Root, need: Need<'_>) -> Option<Path<'a>> {
+pub fn path(root: &dyn Root, need: Need<'_>) -> Option<Path> {
     let Need::Card(card) = need else { return None };
     let Some(ReadValue::Question(question)) = &card.page else { return None };
     let nodes = nodes(root, card)?;
@@ -207,7 +207,7 @@ pub fn path<'a>(root: &'a dyn Root, need: Need<'_>) -> Option<Path<'a>> {
         super::decided::Document::Delivered(document) => {
             if let Some(row) = chat_asked(document, nodes.as_slice(), question.message) {
                 match temper_protocol_reaches::reach_from(&row.reach) {
-                    Some(reach) => Judgement::Asked { reach, suggestion: taken_option(row.suggestion.as_ref()) },
+                    Some(reach) => Judgement::Asked { reach },
                     None => Judgement::Unknown,
                 }
             } else if document.cut {
@@ -222,12 +222,6 @@ pub fn path<'a>(root: &'a dyn Root, need: Need<'_>) -> Option<Path<'a>> {
         | super::decided::Document::TooLarge(_) => Judgement::Unknown,
     };
     Some(Path { nodes, judgement })
-}
-
-fn taken_option(suggestion: Option<&Suggestion>) -> Option<&[u8]> {
-    let suggestion = suggestion?;
-    let words = suggestion.options.get(u32::from(suggestion.took))?;
-    if skein_lib::bytes::is_utf8(words) { Some(words) } else { None }
 }
 
 fn asking(card: &Card) -> Option<(Option<u64>, Option<Wall>)> {

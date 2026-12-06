@@ -231,7 +231,7 @@ tui mark
 "#,
     );
     // The playground's first chat is T1; the producer asks its change, T2.
-    // T2 passes question 3 to the chat, which releases it with a suggestion.
+    // T2 passes question 3 to the chat, which records its judgement without a choice.
     fs::write(
         f.root().join(TUI).join("question/scripts.json"),
         r###"{
@@ -253,7 +253,7 @@ tui mark
         "why": "Text is easier to skim.", "kind": "implementation"
       }}], "finish": "tool_calls", "tokens": 32
     }],
-    "inputs": [{"cue": "Your suggestion Text waits beside question", "turn": 2},
+    "inputs": [{"cue": "implementation asks your person", "turn": 2},
                {"cue": "report-format: text or table?", "turn": 3},
                {"cue": "offer 1, way `change`", "turn": 2},
                {"cue": "file created", "turn": 1}, {"cue": "", "turn": 0}]
@@ -296,7 +296,8 @@ tui mark
     assert!(launchpad_html.contains("data-journey-key=\"down\" data-journey-next=\"02.html\""), "{launchpad_html}");
     let prompt = String::from_utf8_lossy(&pages[Path::new("02.txt")]);
     assert!(prompt.contains("report-format: text or table?"), "{prompt}");
-    assert!(prompt.contains("suggests Text"), "{prompt}");
+    assert!(prompt.contains("asks you (implementation)"), "{prompt}");
+    assert!(!prompt.contains("; suggests"), "{prompt}");
     assert!(prompt.contains("❯ 1. Text"), "the recommended choice is active: {prompt}");
     assert!(prompt.contains("2. Table"), "{prompt}");
     let prompt_html = String::from_utf8_lossy(&pages[Path::new("02.html")]);

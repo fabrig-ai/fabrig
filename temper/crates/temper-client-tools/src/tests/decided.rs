@@ -90,11 +90,6 @@ fn document() -> w::Decisions {
             at: f::DECIDED_AT.as_nanos(),
             reach: w::Reach { dial: w::ReachDial::HandsOn, ..reach(w::ReachClass::Ask) },
             answered: Some(head()),
-            suggestion: Some(w::Suggestion {
-                options: List::from_boxed(Box::new([b"Use a file".as_slice().into(), TOOK.into()])),
-                took: 1,
-                why: b"fewer parts".as_slice().into(),
-            }),
         }])),
         cut: true,
     }
@@ -125,10 +120,10 @@ fn listed(flags: &[&str]) -> crate::jig::Printed {
 }
 
 #[test]
-fn decided_list_marks_chat_answers_and_prints_suggestions() {
+fn decided_list_marks_chat_answers_but_prints_no_choice_for_asks() {
     let answer = listed(&[]);
     assert_eq!(answer.status, 0);
-    assert_eq!(answer.stdout.as_ref(), "row 1, task 41, 1970-01-01T14:02Z: Use a socket? · took: Use a socket\n  from your chat: task 42's question 17, at 0123456789ab\nrow 2, task 41, 1970-01-01T14:02Z: Use a socket? · took: Use a socket\nrow 3, task 41, 1970-01-01T14:02Z: Use a socket? · took: Use a socket · overturned\nrow 4, task 41, 1970-01-01T14:02Z: ask: implementation\n  chat 41 suggests: Use a socket (fewer parts)\nmore rows not shown\n".as_bytes());
+    assert_eq!(answer.stdout.as_ref(), "row 1, task 41, 1970-01-01T14:02Z: Use a socket? · took: Use a socket\n  from your chat: task 42's question 17, at 0123456789ab\nrow 2, task 41, 1970-01-01T14:02Z: Use a socket? · took: Use a socket\nrow 3, task 41, 1970-01-01T14:02Z: Use a socket? · took: Use a socket · overturned\nrow 4, task 41, 1970-01-01T14:02Z: ask: implementation\nmore rows not shown\n".as_bytes());
 }
 
 #[test]
@@ -140,7 +135,7 @@ fn decided_list_json_keeps_the_forge_record_fields() {
         r#"{"project":1,"cut":true,"rows":[{"number":1,"task":41,"at":50520000000000,"reach":{ "kind":"implementation","class":"decide","reason":"kind","under":0,"sets":0,"matched":0,"dial":"hands-off"},"answered":{"asker":42,"question":17,"head":"0123456789abcdef0123456789abcdef01234567"},"question":"Use a socket?","took":"Use a socket","why":"fewer parts","overturned":false,"facts":{"title":"The chat","milestone":null,"ended":{"at":50520000000000,"done":true}},"goal":null},"#,
         r#"{"number":2,"task":41,"at":50520000000000,"reach":{"kind":"implementation","class":"decide","reason":"kind","under":0,"sets":0,"matched":0,"dial":"as-set"},"answered":null,"question":"Use a socket?","took":"Use a socket","why":"fewer parts","overturned":false,"facts":null,"goal":53},"#,
         r#"{"number":3,"task":41,"at":50520000000000,"reach":{"kind":"implementation","class":"decide","reason":"kind","under":0,"sets":0,"matched":0,"dial":"as-set"},"answered":null,"question":"Use a socket?","took":"Use a socket","why":"fewer parts","overturned":true,"facts":null,"goal":53}],"#,
-        r#""asked":[{"number":4,"task":41,"at":50520000000000,"reach":{"kind":"implementation","class":"ask","reason":"kind","under":0,"sets":0,"matched":0,"dial":"hands-on"},"answered":{"asker":42,"question":17,"head":"0123456789abcdef0123456789abcdef01234567"},"suggestion":{"options":["Use a file","Use a socket"],"took":1,"why":"fewer parts"}}]}"#,
+        r#""asked":[{"number":4,"task":41,"at":50520000000000,"reach":{"kind":"implementation","class":"ask","reason":"kind","under":0,"sets":0,"matched":0,"dial":"hands-on"},"answered":{"asker":42,"question":17,"head":"0123456789abcdef0123456789abcdef01234567"}}]}"#,
     )).expect("fixture JSON");
     assert_eq!(printed, expected);
 }

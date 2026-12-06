@@ -798,6 +798,7 @@ fn decided_feedback(
             text.add(b" for your person.")?;
             false
         }
+        DecidedFeedback::Carded { .. } | DecidedFeedback::Uncarded { .. } => return Err(Problem::Malformed),
     };
     text.finish(error)
 }

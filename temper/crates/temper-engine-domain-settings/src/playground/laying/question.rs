@@ -39,7 +39,6 @@ pub(super) fn ask(
     numbers: &Numbers,
     piece: &SeedPiece,
     words: &[u8],
-    choices: &[Box<[u8]>],
 ) {
     let entry = numbers.get(&piece.name);
     let number = numbers.question(&piece.name).expect("an asking piece has a numbered question");
@@ -87,7 +86,6 @@ pub(super) fn ask(
             words: None,
         },
         answered: Some(forge::DecisionAnswer { asker: row.number, question: number, head: None }),
-        suggestion: Some(forge::Suggestion { options: Box::from(choices), took: 0, why: Box::new([]) }),
         goal: None,
     }));
 }

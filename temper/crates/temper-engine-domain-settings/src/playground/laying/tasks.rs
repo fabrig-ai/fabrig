@@ -220,9 +220,9 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
     }
     turns(lay, &mut row, entry, &piece.conversation, site);
     match &piece.state {
-        PieceState::Asking { question: words, choices } => {
+        PieceState::Asking { question: words, .. } => {
             connector::goal(lay, site, &mut row, main_after_landings(seed, numbers, forged));
-            question::ask(lay, &mut row, seed, numbers, piece, words, choices);
+            question::ask(lay, &mut row, seed, numbers, piece, words);
         }
         PieceState::Waiting => {
             row.phase = t::Phase::Waiting;

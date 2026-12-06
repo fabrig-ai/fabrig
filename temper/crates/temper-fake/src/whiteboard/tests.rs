@@ -631,13 +631,8 @@ fn check_question(doc: &llm::Document, toured: bool) {
         pending.push(receipts_at(1, &[credit]));
         assert_eq!(one(&reply(doc, "", pending, true), b"decided")["answers"], 273);
     }
-    let suggested = step(
-        doc,
-        &chat,
-        &["Ask: its way asks. Your suggestion is waiting beside question 273 for your person."],
-        toured,
-    );
-    one(&suggested, b"wait");
+    let asked = step(doc, &chat, &["Not decided: implementation always waits for your person."], toured);
+    one(&asked, b"wait");
     for (answer, policy) in choices {
         let build = one(&reply(doc, &goal, vec![user(answer)], toured), b"start");
         let words = build["words"].as_str().expect("build words");

@@ -2771,7 +2771,6 @@ pub enum Word {
     NeedPathStep,
     NeedPathUnjudged,
     NeedPathAsks,
-    NeedPathSuggests,
     NeedPathSet,
     NeedPathAlways,
     CatalogueIn,
@@ -3067,7 +3066,7 @@ const PHRASES: u32 = 3632;
 const SEGMENTS: u32 = 6820;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
 const ENGLISH_BYTES: u32 = 82795;
-const ALL: [Word; 2830] = [
+const ALL: [Word; 2829] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5736,7 +5735,6 @@ const ALL: [Word; 2830] = [
     Word::NeedPathStep,
     Word::NeedPathUnjudged,
     Word::NeedPathAsks,
-    Word::NeedPathSuggests,
     Word::NeedPathSet,
     Word::NeedPathAlways,
     Word::CatalogueIn,
@@ -8611,7 +8609,6 @@ impl Word {
             Self::NeedPathStep => 4562,
             Self::NeedPathUnjudged => 4563,
             Self::NeedPathAsks => 4564,
-            Self::NeedPathSuggests => 4565,
             Self::NeedPathSet => 4566,
             Self::NeedPathAlways => 4567,
             Self::CatalogueIn => 4568,
@@ -8837,13 +8834,12 @@ const FOLLOW_WORDS: [Word; 12] = [
     Word::HowTiersWords,
     Word::HowTierChecks,
 ];
-/// A node's longest prefix and 20 digits, with a separator, plus the two suffixes.
+/// A node's longest prefix and 20 digits, with a separator, plus the judgement suffix.
 pub const NEED_PATH_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS
     .need_part_path
     .saturating_mul(35)
     .saturating_add(24)
-    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.reach_set_name)
-    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.suggestion_options_item);
+    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.reach_set_name);
 
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
@@ -8861,9 +8857,6 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     }
     if word == Word::NeedPathAsks {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.reach_set_name);
-    }
-    if word == Word::NeedPathSuggests {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.suggestion_options_item);
     }
     // Output process labels keep the wire's 256-byte bound independently of receiving.text.
     if kind == HoleKind::Name && (word == Word::OutputOf || (word == Word::OutputRow && !last)) {
@@ -10511,7 +10504,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NeedPathStep => (&[b" \xe2\x86\x92 "], &[]),
         Word::NeedPathUnjudged => (&[b": didn't judge it"], &[]),
         Word::NeedPathAsks => (&[b": asks you (", b")"], &[Name]),
-        Word::NeedPathSuggests => (&[b"; suggests ", b""], &[Name]),
         Word::NeedPathSet => (&[b"a path set"], &[]),
         Word::WayRailJudgement => (&[b"judgement"], &[]),
         Word::WayRailAuthority => (&[b"authority"], &[]),

@@ -387,12 +387,8 @@ fn asked_row(name: &str, prototype: &c::Question) -> Option<w::Asked> {
         dial: Dial::AsSet,
         words: None,
     };
-    let (task, answered, suggestion) = match name {
-        "needs-path" => (
-            PATH_CHAT,
-            Some(w::Answered { asker: PATH_CHANGE, question: PATH_QUESTION, head: None }),
-            Some(documents::dependency_suggestion()),
-        ),
+    let (task, answered) = match name {
+        "needs-path" => (PATH_CHAT, Some(w::Answered { asker: PATH_CHANGE, question: PATH_QUESTION, head: None })),
         "needs-why" => {
             reach.kind = Kind::Implementation;
             reach.under = 2;
@@ -401,11 +397,11 @@ fn asked_row(name: &str, prototype: &c::Question) -> Option<w::Asked> {
                 Some(c::Requester::Task(task)) => task,
                 Some(c::Requester::Person(_) | c::Requester::Deployment { .. }) | None => 1,
             };
-            (task, None, None)
+            (task, None)
         }
         _ => return None,
     };
-    Some(w::Asked { number: 1, task, at: 0, reach: reach_record(&reach), answered, suggestion })
+    Some(w::Asked { number: 1, task, at: 0, reach: reach_record(&reach), answered })
 }
 
 fn control(

@@ -804,7 +804,7 @@ fn complete(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut reading
         runner.active.insert(reading.called.call_number, reading);
         return;
     }
-    if reading.called.call.tool == 1 && inbox::advance(runner, &mut reading, env.limits.rows, out) {
+    if reading.called.call.tool == 1 && inbox::advance(runner, &mut reading, out) {
         runner.active.insert(reading.called.call_number, reading);
         return;
     }

@@ -361,13 +361,7 @@ fn passed_question(
     );
     scene.receipt(
         b"decided",
-        concat(&[
-            b"Ask: implementation always waits for your person. Your suggestion ",
-            suggestion,
-            b" waits beside question ",
-            question.as_bytes(),
-            b" for your person.",
-        ]),
+        copy_of(b"Not decided: implementation always waits for your person. Nothing you hold asks anyone: decide within your brief, or leave the choice and your recommendation in your result."),
     );
     Some(())
 }

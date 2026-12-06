@@ -86,7 +86,7 @@ enum Part {
     StyleCount { style: skein_ui::Style, count: usize },
     HomeCards { primary: &'static [&'static str], projects: &'static [&'static str] },
     RowLinks { style: skein_ui::Style, links: &'static [(&'static str, &'static str)] },
-    AskedPath { tasks: &'static [u64], suggestion: &'static str },
+    AskedPath { tasks: &'static [u64] },
     ExpandedDisclosure { name: &'static str },
     Disabled { name: &'static str },
     Destination { name: &'static str, href: &'static str },
@@ -2404,7 +2404,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Which checksum should it use?",
         parts: &[
             PROJECT_NEEDS,
-            Part::AskedPath { tasks: &[3, 2, 1], suggestion: "crc32fast" },
+            Part::AskedPath { tasks: &[3, 2, 1] },
             Part::Text { text: "Why you" },
             Part::Text { text: "it adds a dependency, which asks you unless your dial is hands-off" },
         ],
@@ -5407,7 +5407,7 @@ fn states(project_home: bool) {
                     );
                     assert!(node.binding.is_none(), "{}: {name} inert", sample.name);
                 }
-                Part::AskedPath { tasks, suggestion } => {
+                Part::AskedPath { tasks } => {
                     use temper_client_domain::pages::{findings::Need, needs};
                     let inbox = root.pages().inbox().expect("detail inbox");
                     let Some(Need::Existing(need)) = root.pages().needs().open_all(inbox, root.forge().approvals())
@@ -5416,9 +5416,8 @@ fn states(project_home: bool) {
                     };
                     let path = needs::path(&root, need).expect("the asking path");
                     assert_eq!(path.nodes.iter().map(|node| node.task).collect::<Vec<_>>(), *tasks);
-                    assert!(
-                        matches!(path.judgement, needs::Judgement::Asked { suggestion: Some(took), .. } if took == suggestion.as_bytes())
-                    );
+                    assert!(matches!(path.judgement, needs::Judgement::Asked { reach }
+                        if reach.kind == temper_protocol_reaches::Kind::Dependency));
                 }
                 Part::FirstButton { disclosure, name } => {
                     let nodes = descendants(tree, Role::Disclosure, disclosure, sample.name);

@@ -329,7 +329,8 @@ fn need_part_keeps_four_nodes_and_three_titles_at_their_bounds() {
         v1::NeedNode { task: GOAL, kind: Goal },
         v1::NeedNode { task: CHAT, kind: Chat },
     ]));
-    let mut part = v1::NeedPart { requester: from(CHANGE), milestone: from(MILESTONE), goal: from(GOAL), path };
+    let mut part =
+        v1::NeedPart { requester: from(CHANGE), milestone: from(MILESTONE), goal: from(GOAL), path, card: None };
     let limits = &v1::CEILINGS;
     let encoded = part.encode(limits).expect("four nodes and three titles at the schema bound");
     assert!(encoded.len() <= usize::try_from(crate::NEED_PART_BYTES).expect("need kind bound"));
@@ -352,11 +353,13 @@ fn a_need_part_without_the_path_field_defaults_to_empty() {
         milestone: None,
         goal: None,
         path: List::with_capacity(0),
+        card: None,
     };
     let encoded = part.encode(limits).expect("need part");
-    let legacy = encoded.strip_suffix(&0_u32.to_be_bytes()).expect("empty path count");
+    let before_card = without_last_byte(&encoded, 0);
+    let legacy = before_card.strip_suffix(&0_u32.to_be_bytes()).expect("empty path count");
+    assert!(crate::decode_need_part(without_last_byte(before_card, 0), limits).is_none());
     assert_eq!(crate::decode_need_part(legacy, limits), Some(part));
-    assert!(crate::decode_need_part(without_last_byte(&encoded, 0), limits).is_none());
 }
 
 #[test]

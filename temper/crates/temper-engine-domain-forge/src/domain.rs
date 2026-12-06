@@ -12184,6 +12184,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored, out: &m
         | Stored::HistoryLast(_)
         | Stored::HandedPiece { .. }
         | Stored::LimitHold(_)
+        | Stored::ChatCard(_)
         // The store keeps family 41 until its removal job; the forge keeps no state for it.
         | Stored::LandedDraft(_) => {}
         Stored::WaitingFile(row) => sent_files::restore_file(d, row),

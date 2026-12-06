@@ -63,6 +63,7 @@ fn registered_value_type_numbers_are_pinned() {
         (63, "Row", Some("waiting_piece"), &[63]),
         (64, "Row", Some("handed_file"), &[64]),
         (65, "Row", Some("handed_piece"), &[132]),
+        (66, "Row", Some("chat_card"), &[65]),
         (41, "Row", Some("history_project"), &[127]),
         (42, "Row", Some("history_event"), &[128]),
         (43, "Row", Some("history_change"), &[129]),

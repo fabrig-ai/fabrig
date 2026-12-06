@@ -730,16 +730,11 @@ mod tests;
 #[derive(Debug)]
 pub struct Parts;
 impl jig::render::Parts for Parts {
-    fn inbox_watch(&self, subject: runner::inbox::Subject) -> Option<jig_client::Watchable> {
-        Some(crate::inbox::watch(subject))
+    fn inbox_watch(&self) -> Option<jig_client::Watchable> {
+        Some(crate::attention::offers_watch())
     }
-    fn inbox_delivery(
-        &self,
-        subject: runner::inbox::Subject,
-        record: &jig_client::Family,
-        inbox: &mut runner::inbox::Inbox,
-    ) -> bool {
-        crate::inbox::delivery(subject, record, inbox)
+    fn inbox_delivery(&self, record: &jig_client::Family, inbox: &mut runner::inbox::Inbox) -> bool {
+        crate::inbox::delivery(record, inbox)
     }
     fn inbox_offers_text(&self, inbox: &runner::inbox::Inbox, out: &mut jig::render::Text) {
         crate::inbox::offers_text(inbox, out);

@@ -293,7 +293,6 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
                 words: None,
             },
             answered: None,
-            suggestion: None,
         }),
         RecordKind::Device => Stored::Device(Device {
             party: n,

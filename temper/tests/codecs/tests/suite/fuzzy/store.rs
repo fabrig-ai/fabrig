@@ -826,7 +826,6 @@ fn dial_and_decided_rows(mutations: &mut temper_codecs_world::MutationBatch, rng
             words: None,
         },
         answered: None,
-        suggestion: None,
     });
     row_and_key(mutations, &row, rng, bounds);
     if let forge::Stored::Decided(mut row) = row {

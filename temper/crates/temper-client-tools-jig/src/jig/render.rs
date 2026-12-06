@@ -274,15 +274,10 @@ impl Part<'_> {
 }
 /// Application vocabulary for enum phrases, parts and changes, borrowed for this step alone.
 pub trait Parts: core::fmt::Debug {
-    fn inbox_watch(&self, _subject: crate::jig::runner::inbox::Subject) -> Option<jig_client::Watchable> {
+    fn inbox_watch(&self) -> Option<jig_client::Watchable> {
         None
     }
-    fn inbox_delivery(
-        &self,
-        _subject: crate::jig::runner::inbox::Subject,
-        _record: &jig_client::Family,
-        _inbox: &mut crate::jig::runner::inbox::Inbox,
-    ) -> bool {
+    fn inbox_delivery(&self, _record: &jig_client::Family, _inbox: &mut crate::jig::runner::inbox::Inbox) -> bool {
         false
     }
     fn inbox_offers_text(&self, _inbox: &crate::jig::runner::inbox::Inbox, _out: &mut Text) {}

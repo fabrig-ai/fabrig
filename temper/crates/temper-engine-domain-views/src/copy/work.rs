@@ -380,7 +380,7 @@ fn attention(domain: &Copies<'_>, project: u32, chat: u64, person: u64, started:
                     if work.questions.len() == forge::COPY_WORK_QUESTIONS {
                         work.cut = true;
                     } else {
-                        let question = forge::CopyWorkQuestion { task: asker, number: message, suggestion: None };
+                        let question = forge::CopyWorkQuestion { task: asker, number: message, card: None };
                         work.questions.insert(message, question).expect("room checked");
                     }
                 }
@@ -401,11 +401,6 @@ fn attention(domain: &Copies<'_>, project: u32, chat: u64, person: u64, started:
         let Some(work) = started.work(domain, project, answer.asker) else { continue };
         if row.took.is_some() {
             work.answered = work.answered.saturating_add(1);
-        } else if let Some(question) = work.questions.get_mut(&answer.question)
-            && let Some(suggestion) = &row.suggestion
-            && let Some(took) = suggestion.options.get(usize::from(suggestion.took))
-        {
-            question.suggestion = Some(forge::CopyWorkSuggestion { took: took.clone(), why: suggestion.why.clone() });
         }
     }
 }

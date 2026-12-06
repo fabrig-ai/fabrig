@@ -957,16 +957,22 @@ pub fn decode_change_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Chang
 #[must_use]
 pub fn decode_need_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::NeedPart> {
     let mut reader = Reader::new(bytes);
-    match v1::NeedPart::decode(limits, &mut reader) {
-        Ok(part) if reader.is_empty() => Some(part),
+    let defaults: &[u8] = match v1::NeedPart::decode(limits, &mut reader) {
+        Ok(part) if reader.is_empty() => return Some(part),
         Err(problem)
             if reader.is_empty() && problem == v1::paths::NEED_PART_PATH.problem(skein_codec::Reason::Short) =>
         {
-            let bytes = with_part_defaults(bytes, &0_u32.to_be_bytes())?;
-            v1::NeedPart::decode(limits, &mut Reader::new(&bytes)).ok()
+            &[0; 5]
         }
-        Ok(_) | Err(_) => None,
-    }
+        Err(problem)
+            if reader.is_empty() && problem == v1::paths::NEED_PART_CARD.problem(skein_codec::Reason::Short) =>
+        {
+            &[0]
+        }
+        Ok(_) | Err(_) => return None,
+    };
+    let bytes = with_part_defaults(bytes, defaults)?;
+    v1::NeedPart::decode(limits, &mut Reader::new(&bytes)).ok()
 }
 
 // Opaque parts carry the owner's version only. Default only a tail ending

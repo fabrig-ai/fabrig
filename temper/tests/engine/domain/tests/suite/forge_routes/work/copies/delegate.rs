@@ -515,10 +515,7 @@ fn the_handover_producers_question_waits_with_the_chat_for_its_person() {
     let [work] = view.started.as_ref() else { panic!("one handover") };
     assert_eq!(work.state.as_ref(), b"asks you");
     assert_eq!(work.title, task_header(&mut world, change).0);
-    assert_eq!(
-        work.questions.as_ref(),
-        &[forge_top::CopyWorkQuestion { task: change, number: message, suggestion: None }]
-    );
+    assert_eq!(work.questions.as_ref(), &[forge_top::CopyWorkQuestion { task: change, number: message, card: None }]);
     world.close();
 }
 
@@ -1126,7 +1123,6 @@ fn a_copy_chat_answers_its_handover_in_one_commit_and_replays() {
     assert_eq!(row.reach.class, Class::Decide);
     assert_eq!(row.answered, Some(forge_top::DecisionAnswer { asker: change, question, head }));
     assert!(row.answered.expect("linked decision").head.is_some());
-    assert!(row.suggestion.is_none());
     assert_eq!(
         jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(chat.task, question),
         None
@@ -1176,7 +1172,7 @@ fn a_copy_read_counts_the_two_questions_the_chat_answered() {
 }
 
 #[test]
-fn a_copy_chat_keeps_its_suggestion_and_does_not_judge_an_open_question_twice() {
+fn a_copy_chat_keeps_an_ask_without_a_choice_and_does_not_judge_twice() {
     let AskingHandover { mut world, chat, change, question, .. } =
         asking_handover("must-ask", Class::Decide, Always::Neither, false, 8);
     let answer = world.scripted_call(&chat, 201, decided::question_tool(question + 1));
@@ -1185,39 +1181,27 @@ fn a_copy_chat_keeps_its_suggestion_and_does_not_judge_an_open_question_twice() 
     assert_eq!(question_needs(&world, question), [chat.task], "a refused call leaves the question open");
     let tool = decided::question_tool(question);
     let answer = world.scripted_call(&chat, 202, tool.clone());
-    decided::assert_feedback(
-        &answer,
-        &format!(
-            "Ask: implementation asks your person, whatever their dial. Your suggestion Small waits beside question {question} for your person."
-        ),
-        false,
-    );
-    let [row] = decided::rows(&world).try_into().expect("one suggestion");
-    let engine::Tool::Decided(input) = tool.clone() else { panic!("decided call") };
-    assert_eq!(row.answered, Some(forge_top::DecisionAnswer { asker: change, question, head: None }));
     assert_eq!(
-        row.suggestion,
-        Some(forge_top::Suggestion { options: input.options, took: input.took, why: input.why })
+        answer,
+        engine::CallAnswer::Decided {
+            took: None,
+            reach: Some(decided::reach(Kind::Implementation, Class::MustAsk, false)),
+            feedback: None,
+        }
     );
+    let [row] = decided::rows(&world).try_into().expect("one asked row");
+    assert_eq!(row.answered, Some(forge_top::DecisionAnswer { asker: change, question, head: None }));
     assert_eq!(row.took, None);
+    assert!(row.options.is_empty());
+    assert!(row.why.is_empty());
     assert_eq!(
         jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(chat.task, question),
         Some(1)
     );
     let view = world.party_copy(PROJECT, chat.task).expect("chat copy");
     let [work] = view.started.as_ref() else { panic!("one handover") };
-    assert_eq!(work.answered, 0, "a suggestion did not answer the question");
-    assert_eq!(
-        work.questions.as_ref(),
-        &[forge_top::CopyWorkQuestion {
-            task: change,
-            number: question,
-            suggestion: Some(forge_top::CopyWorkSuggestion {
-                took: b"Small".as_slice().into(),
-                why: b"Fits the design".as_slice().into()
-            }),
-        }]
-    );
+    assert_eq!(work.answered, 0, "an ask did not answer the question");
+    assert_eq!(work.questions.as_ref(), &[forge_top::CopyWorkQuestion { task: change, number: question, card: None }]);
     let answer = world.scripted_call(&chat, 203, tool.clone());
     decided::assert_feedback(&answer, &format!("answers: question {question} was judged by your call already"), true);
     assert_eq!(decided::rows(&world), std::slice::from_ref(&row));
@@ -1226,7 +1210,7 @@ fn a_copy_chat_keeps_its_suggestion_and_does_not_judge_an_open_question_twice() 
     decided::assert_feedback(&answer, &format!("answers: question {question} is not open in your inbox"), true);
     assert_eq!(decided::rows(&world), [row]);
     let view = world.party_copy(PROJECT, chat.task).expect("chat copy");
-    assert!(view.started[0].questions.is_empty(), "the kept suggestion leaves with the question");
+    assert!(view.started[0].questions.is_empty(), "the answered question leaves the copy read");
     world.close();
 }
 
@@ -1236,16 +1220,9 @@ fn always_in_either_tasks_words_lifts_the_askers_classes() {
         let AskingHandover { mut world, chat, question, .. } =
             asking_handover("decide", Class::Decide, always, false, 8);
         let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
-        assert!(
-            matches!(answer, engine::CallAnswer::Decided { reach: Some(reach), .. } if reach.reason == Reason::Always)
-        );
-        decided::assert_feedback(
-            &answer,
-            &format!(
-                "Ask: your words say Asks: always. Your suggestion Small waits beside question {question} for your person."
-            ),
-            false,
-        );
+        assert!(matches!(answer,
+            engine::CallAnswer::Decided { took: None, reach: Some(reach), feedback: None }
+                if reach.reason == Reason::Always));
         world.close();
     }
 }
@@ -1310,7 +1287,7 @@ fn a_question_without_a_started_offer_is_not_of_the_chats_work() {
 }
 
 #[test]
-fn a_full_list_does_not_reply_or_keep_a_suggestion_for_the_next_question() {
+fn a_full_list_neither_answers_the_next_question_nor_keeps_its_ask() {
     let AskingHandover { mut world, chat, change, producer, question, .. } =
         asking_handover("decide", Class::MustAsk, Always::Neither, false, 1);
     let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
@@ -1342,7 +1319,7 @@ fn a_full_list_does_not_reply_or_keep_a_suggestion_for_the_next_question() {
     let copy = world.party_copy(PROJECT, chat.task).expect("chat copy");
     let [asked] = copy.started[0].questions.as_ref() else { panic!("one question: {copy:?}") };
     assert_eq!(asked.number, next);
-    assert!(asked.suggestion.is_none());
+    assert!(asked.card.is_none());
     world.close();
 }
 

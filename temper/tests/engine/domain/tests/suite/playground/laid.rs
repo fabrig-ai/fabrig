@@ -1057,10 +1057,8 @@ fn check_question(driver: &mut Driver, numbers: &Numbers) {
         .expect("Needs you's passed decision");
     assert_eq!((decision.party, decision.task, decision.took), (PERSON, plan, None));
     assert_eq!(decision.question.as_ref(), QUESTION);
-    assert_eq!(
-        decision.suggestion.as_ref().expect("options passed to the person").options,
-        CHOICES.map(Box::from).into()
-    );
+    assert!(decision.options.is_empty());
+    assert_eq!(decision.answered.as_ref().expect("passed question").question, message);
 }
 
 fn check_cursor(driver: &mut Driver, numbers: &Numbers) {

@@ -186,10 +186,8 @@ fn check_needs(driver: &mut Driver, numbers: &Numbers) {
     };
     let [asked] = decisions.asked.as_ref() else { panic!("one forwarded question: {decisions:?}") };
     assert_eq!(asked.task, holder);
-    assert_eq!(
-        asked.suggestion.as_ref().expect("question choices").options.as_ref(),
-        [Box::from(b"Keep the last move".as_slice()), Box::from(b"Keep both and flag it".as_slice()),]
-    );
+    let answered = asked.answered.as_ref().expect("the link to the passed question");
+    assert_eq!((answered.asker, answered.question), (task(numbers, b"conflict"), message));
 }
 
 fn check_chats(driver: &mut Driver) {

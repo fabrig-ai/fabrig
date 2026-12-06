@@ -267,6 +267,7 @@ fn below_milestone(milestone: u64, goal: u64, goal_title: &[u8], requester: w::C
         milestone: Some(from(milestone, MILESTONE_TITLE)),
         goal: Some(from(goal, goal_title)),
         path: List::with_capacity(0),
+        card: None,
     }
 }
 
@@ -341,7 +342,13 @@ fn a_goals_need_names_itself_below_its_requesting_milestone() {
 }
 
 fn requester_only(task: u64) -> w::NeedPart {
-    w::NeedPart { requester: Some(from(task, GOAL_TITLE)), milestone: None, goal: None, path: List::with_capacity(0) }
+    w::NeedPart {
+        requester: Some(from(task, GOAL_TITLE)),
+        milestone: None,
+        goal: None,
+        path: List::with_capacity(0),
+        card: None,
+    }
 }
 
 #[test]

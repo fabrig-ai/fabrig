@@ -1127,7 +1127,6 @@ fn launchpad_home_counts_and_explains_its_project_needs() {
         at: 0,
         reach: temper_protocol_reaches::reach_record(&reach),
         answered: None,
-        suggestion: None,
     }]));
     fixture.family(
         fixture.decided_watch(FIRST),

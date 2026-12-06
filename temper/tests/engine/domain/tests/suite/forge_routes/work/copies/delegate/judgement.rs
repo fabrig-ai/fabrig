@@ -38,7 +38,7 @@ fn change_walk() -> (World, engine::Assignment, u64, engine::Assignment) {
 }
 
 #[test]
-fn on_as_set_the_chat_keeps_a_suggestion_for_the_waiting_dependency_question() {
+fn on_as_set_the_chat_keeps_no_choice_for_the_waiting_dependency_question() {
     let (mut world, first, change, builder) = change_walk();
     let answer = world.scripted_call(&builder, 1, dependency(None));
     assert_eq!(
@@ -60,29 +60,29 @@ fn on_as_set_the_chat_keeps_a_suggestion_for_the_waiting_dependency_question() {
     let before = world.party_copy(PROJECT, chat.task).expect("chat copy");
     let [asked] = before.started[0].questions.as_ref() else { panic!("one waiting question") };
     assert_eq!(asked.number, question);
-    assert!(asked.suggestion.is_none());
+    assert!(asked.card.is_none());
     assert_eq!(before.started[0].state.as_ref(), b"asks you");
 
     let answer = world.scripted_call(&chat, 201, dependency(Some(question)));
-    decided::assert_feedback(
-        &answer,
-        &format!(
-            "Ask: dependency asks your person unless their dial is hands-off. Your suggestion crc32fast waits beside question {question} for your person."
-        ),
-        false,
+    assert_eq!(
+        answer,
+        engine::CallAnswer::Decided {
+            took: None,
+            reach: Some(decided::reach(Kind::Dependency, Class::Ask, false)),
+            feedback: None,
+        }
     );
     assert_eq!(question_needs(&world, question), [chat.task]);
     let [_, row] = decided::rows(&world).try_into().expect("builder and chat asked rows");
     assert_eq!(row.task, chat.task);
     assert_eq!(row.took, None);
     assert_eq!(row.answered, Some(forge_top::DecisionAnswer { asker: change, question, head: None }));
-    let engine::Tool::Decided(call) = dependency(Some(question)) else { unreachable!("decided call") };
-    assert_eq!(row.suggestion, Some(forge_top::Suggestion { options: call.options, took: call.took, why: call.why }));
+    assert!(row.options.is_empty());
+    assert!(row.why.is_empty());
     let copy = world.party_copy(PROJECT, chat.task).expect("chat copy");
     let [asked] = copy.started[0].questions.as_ref() else { panic!("one question: {copy:?}") };
     assert_eq!(asked.number, question);
-    let suggestion = asked.suggestion.as_ref().expect("the waiting question now has the suggestion");
-    assert_eq!(suggestion.took.as_ref(), b"crc32fast");
+    assert!(asked.card.is_none());
     world.close();
 }
 

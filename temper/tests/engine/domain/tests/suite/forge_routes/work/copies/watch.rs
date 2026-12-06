@@ -124,7 +124,7 @@ fn a_copy_watch_follows_a_milestones_goals_made_and_landed() {
 }
 
 #[test]
-fn a_copy_watch_follows_its_chats_answer_and_suggestion() {
+fn a_copy_watch_follows_its_chats_answer_and_keeps_the_asked_question() {
     use crate::forge_routes::decided;
     for (class, answered) in [("decide", true), ("must-ask", false)] {
         let delegate::AskingHandover { mut world, chat, question, .. } =
@@ -135,22 +135,18 @@ fn a_copy_watch_follows_its_chats_answer_and_suggestion() {
         assert_eq!(work.answered, 0);
         let [open] = work.questions.as_slice() else { panic!("one open question: {work:?}") };
         assert_eq!(open.number, question);
-        assert!(open.suggestion.is_none());
+        assert!(open.card.is_none());
 
         let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
         assert!(matches!(answer, engine::CallAnswer::Decided { .. }), "{answer:?}");
         if answered {
             assert!(next_work(&mut world, |work| work.answered == 1).questions.is_empty());
         } else {
-            let work = next_work(
-                &mut world,
-                |work| matches!(work.questions.as_slice(), [question] if question.suggestion.is_some()),
-            );
-            let [ask] = work.questions.as_slice() else { panic!("one suggested answer: {work:?}") };
-            assert_eq!(ask.number, question);
-            let suggestion = ask.suggestion.as_ref().expect("suggestion present");
-            assert_eq!(suggestion.took.as_ref(), b"Small");
-            assert_eq!(suggestion.why.as_ref(), b"Fits the design");
+            assert!(matches!(answer, engine::CallAnswer::Decided { took: None, feedback: None, .. }));
+            let after = watched_copy(&mut world);
+            let [work] = after.started.as_slice() else { panic!("one work row: {after:?}") };
+            assert_eq!(work.answered, 0);
+            assert_eq!(work.questions.as_slice(), std::slice::from_ref(open));
         }
         world.close();
     }

@@ -695,6 +695,7 @@ fn opening_value(
         | forge::Stored::Looked(_)
         | forge::Stored::Dial(_)
         | forge::Stored::Decided(_)
+        | forge::Stored::ChatCard(_)
         | forge::Stored::Device(_)
         | forge::Stored::Finding(_)
         | forge::Stored::Escalation(_)

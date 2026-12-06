@@ -31,7 +31,6 @@ fn decision(number: u32) -> Decided {
         overturned: false,
         reach: reach(Kind::Retry, Class::Decide, false, Reason::Kind),
         answered: None,
-        suggestion: None,
         goal: None,
     }
 }

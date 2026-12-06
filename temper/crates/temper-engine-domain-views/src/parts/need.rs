@@ -36,7 +36,7 @@ pub(super) fn of(forge: &forge::Domain, line: &TaskLine, facts: &TaskFacts) -> O
         Some(path) => path,
         None => List::with_capacity(0),
     };
-    Some(NeedPart { requester, milestone, goal, path })
+    Some(NeedPart { requester, milestone, goal, path, card: None })
 }
 
 fn path(forge: &forge::Domain, facts: &TaskFacts) -> Option<List<NeedNode>> {

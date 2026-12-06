@@ -546,7 +546,7 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "subscription"),
     (Owner::Application, "temper-store", "copy"),
     (Owner::Application, "temper-store", "dial"), // The away-dial job replaces the Away layout.
-    (Owner::Application, "temper-store", "decided"), // Answered question and suggestion default to none.
+    (Owner::Application, "temper-store", "decided"), // Answered question defaults to none.
     (Owner::Application, "temper-store", "change_cold"),
     (Owner::Application, "temper-store", "writes"),
     (Owner::Application, "temper-store", "kept_documents"),

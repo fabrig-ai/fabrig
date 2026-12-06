@@ -97,10 +97,10 @@ pub use devices::{
 };
 pub mod findings;
 pub use away::{
-    AskedView, DECIDED_DAY_NS, DECIDED_KEPT_NS, DECIDED_OPTION_BYTES, DECIDED_OPTIONS, DECIDED_QUESTION_BYTES,
-    DECIDED_WHY_BYTES, DECISIONS_SHOWN, DIAL_SUBJECT, Decided, DecidedCall, DecidedFeedback, DecisionAnswer,
-    DecisionView, DecisionsView, Dial, DialPosition, DialsView, OverturnAnswer, QuestionDecision, SetDialAnswer,
-    Suggestion, decided_answer_bytes, decided_subject,
+    AskedView, CardWhy, ChatCard, DECIDED_DAY_NS, DECIDED_KEPT_NS, DECIDED_OPTION_BYTES, DECIDED_OPTIONS,
+    DECIDED_QUESTION_BYTES, DECIDED_WHY_BYTES, DECISIONS_SHOWN, DIAL_SUBJECT, Decided, DecidedCall, DecidedFeedback,
+    DecisionAnswer, DecisionView, DecisionsView, Dial, DialPosition, DialsView, OverturnAnswer, QuestionDecision,
+    SetDialAnswer, decided_answer_bytes, decided_subject,
 };
 pub use findings::{
     AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because, BlameAct, Delivery, EscalateAct,

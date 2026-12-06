@@ -379,6 +379,7 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
         | Stored::Looked(_)
         | Stored::Dial(_)
         | Stored::Decided(_)
+        | Stored::ChatCard(_)
         | Stored::Device(_)
         | Stored::Finding(_)
         | Stored::Escalation(_)

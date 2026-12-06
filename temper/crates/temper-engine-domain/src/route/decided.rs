@@ -85,7 +85,7 @@ pub(super) fn judged(
     question: Option<forge::QuestionDecision>,
 ) {
     use forge::{DecidedFeedback as Feedback, QuestionDecision};
-    let feedback = match question {
+    match question {
         Some(QuestionDecision::Answer { asker, question, words }) => {
             let right = to.into_token();
             let project = super::call_project(domain, key, right).expect("the admitted call's project");
@@ -117,16 +117,9 @@ pub(super) fn judged(
             super::route_engine_requests(domain, env, decision, routed);
             return;
         }
-        Some(QuestionDecision::Suggest { question, choice }) => {
-            if let Some(choice) = choice {
-                Some(Feedback::Suggested { question, choice })
-            } else {
-                None
-            }
-        }
-        None => None,
-    };
-    decide_call(domain, env, decision, to, key, CallAnswer::Decided { took, reach, feedback });
+        Some(QuestionDecision::Ask { .. }) | None => {}
+    }
+    decide_call(domain, env, decision, to, key, CallAnswer::Decided { took, reach, feedback: None });
 }
 
 fn written_part(outputs: &skein_lib::Queue<super::core::Request>, key: CallKey) -> Option<&super::core::CallPart> {

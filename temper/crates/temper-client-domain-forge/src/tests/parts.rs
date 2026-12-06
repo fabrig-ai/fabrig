@@ -100,6 +100,7 @@ fn need_record() -> w::NeedPart {
         milestone: None,
         goal: None,
         path: List::with_capacity(0),
+        card: None,
     }
 }
 
