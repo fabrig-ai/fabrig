@@ -476,7 +476,7 @@ impl Domain {
         let published = task.published.as_mut().expect("restored task has a published row");
         published.authority.delegation.kinds.clone_from(&kinds);
         task.record.authority.delegation.kinds = kinds;
-        (Stored::Live(Box::new(task.record.clone())), cold(task))
+        (Stored::Live(Box::new(task.record.clone())), task.record.live_cold())
     }
 
     /// The park an uninterrupted timer activation can carry through its next park.
@@ -1938,20 +1938,7 @@ pub(crate) fn save_cold(task: &Task, out: &mut Queue<Request>) {
         }
     };
     if changed {
-        out.push(Request::Save { record: cold(task) });
-    }
-}
-
-fn cold(task: &Task) -> Stored {
-    Stored::LiveCold {
-        number: task.record.number,
-        spec: Box::new(task.record.spec.clone()),
-        contract: task.record.contract.clone(),
-        authority: task.record.authority.clone(),
-        instructions: match task.record.instructions() {
-            Some(words) => Some(Box::from(words)),
-            None => None,
-        },
+        out.push(Request::Save { record: task.record.live_cold() });
     }
 }
 

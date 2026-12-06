@@ -1,0 +1,554 @@
+//! A seed committed before the restart (temper/docs/design/protocol/setup/playground-laying.md, 6).
+use super::{Driver, ForgeStand, Store, fixtures};
+use jig_domain_core::{self as core, reads, tasks as t};
+use skein_fake_llm_domain::api as llm;
+use skein_forge::api;
+use skein_lib::{Duration, ReplyTo, Token, Wall};
+use temper_engine_domain::{self as engine, Delivery, ways};
+use temper_engine_domain_forge::{self as forge, playground_story::*};
+use temper_engine_domain_settings::playground::laying::{self, Forged, ForgedChange, Numbers, Site};
+use temper_engine_domain_world::{starting, stock};
+
+const PLAN: &[u8] = b"plan";
+const OFFLINE: &[u8] = b"offline";
+const MERGE: &[u8] = b"merge";
+const PRESENCE: &[u8] = b"presence";
+const CURSOR: &[u8] = b"cursor";
+const SLOW: &[u8] = b"slow";
+const PROJECT: u32 = 1; // The world's ordinary seeded project.
+const PERSON: u64 = 1; // The first sign-in, by the configured owner.
+// Four outer allotments share the world's ordinary project period of 1,000.
+const ROOT_SPEND: u64 = 200;
+const GOAL_SPEND: u64 = 20; // Each of the milestone's two goal allotments.
+// Main, two copy refs, an asking goal ref and a change ref; room for new work.
+const ARRIVAL_BRANCHES: u32 = 8;
+const CHECK_LEFT: Duration = Duration::from_secs(120);
+const START: Wall = Wall::from_nanos(Duration::from_secs(300).as_nanos());
+const QUESTION: &[u8] = b"Two people moved the same shape while offline: keep the last move, or keep both and flag it?";
+const CHOICES: [&[u8]; 2] = [b"Keep the last move", b"Keep both and flag it"];
+const SLOW_FIRST: &[u8] = b"A big board loads every shape before it can draw the first one.";
+const SLOW_NEXT: &[u8] = b"Load the visible shapes first, then fill in the rest.";
+
+pub(super) fn small_seed() -> Seed {
+    let milestone = b"Offline mode".as_slice();
+    let plan = b"Plan offline mode".as_slice();
+    let slow = b"Why does a big board load slowly?".as_slice();
+    let chats = Box::new([
+        SeedChat {
+            name: PLAN.into(),
+            kind: ChatKind::Copy,
+            words: plan.into(),
+            offer: Some(SeedOffer {
+                way: b"milestone".as_slice().into(),
+                title: milestone.into(),
+                words: Box::new([]),
+                accepted: true,
+            }),
+            conversation: conversation(&script(b"copy chat", &[b"The Offline mode plan is ready."]), plan),
+            times: past(120, 45),
+        },
+        SeedChat {
+            name: SLOW.into(),
+            kind: ChatKind::AskTemper,
+            words: slow.into(),
+            offer: None,
+            conversation: conversation(&slow_script(), slow),
+            times: past(50, 40),
+        },
+    ]);
+    let mut asking = piece(
+        MERGE,
+        b"goal",
+        b"Merge edits made offline on reconnect",
+        Requester::Piece(OFFLINE.into()),
+        PieceState::Asking { question: QUESTION.into(), choices: CHOICES.map(Box::from).into() },
+    );
+    asking.spend = Some(GOAL_SPEND);
+    let mut waiting =
+        piece(PRESENCE, b"goal", b"Show who's offline", Requester::Piece(OFFLINE.into()), PieceState::Waiting);
+    waiting.after = Box::new([MERGE.into()]);
+    waiting.spend = Some(GOAL_SPEND);
+    let cursor = piece(
+        CURSOR,
+        b"change",
+        b"Fix cursor jitter at high zoom",
+        Requester::Person,
+        PieceState::Checking {
+            files: Box::new([SeedFile {
+                path: b"board".as_slice().into(),
+                content: b"stable cursor\n".as_slice().into(),
+            }]),
+            ci_left: CHECK_LEFT,
+        },
+    );
+    Seed {
+        chats,
+        pieces: Box::new([
+            piece(OFFLINE, b"milestone", milestone, Requester::Chat(PLAN.into()), PieceState::Running),
+            asking,
+            waiting,
+            cursor,
+        ]),
+    }
+}
+
+fn past(created: u64, activity: u64) -> SeedTimes {
+    SeedTimes { created: Duration::from_secs(created), activity: Duration::from_secs(activity) }
+}
+
+fn piece(name: &[u8], way: &[u8], title: &[u8], requester: Requester, state: PieceState) -> SeedPiece {
+    SeedPiece {
+        name: name.into(),
+        way: way.into(),
+        title: title.into(),
+        words: Box::new([]),
+        requester,
+        after: Box::new([]),
+        spend: None,
+        conversation: Box::new([]),
+        times: past(60, 2),
+        state,
+    }
+}
+
+pub(super) fn slow_script() -> llm::Script {
+    script(b"Ask temper", &[SLOW_FIRST, SLOW_NEXT])
+}
+
+fn script(cue: &[u8], answers: &[&[u8]]) -> llm::Script {
+    llm::Script {
+        cue: cue.into(),
+        pace: None,
+        turns: answers
+            .iter()
+            .map(|text| llm::Turn {
+                lines: Box::new([llm::Line::Text { text: Box::from(*text) }]),
+                finish: llm::Finish::Stop,
+                tokens: 16,
+            })
+            .collect(),
+    }
+}
+
+fn conversation(script: &llm::Script, opening: &[u8]) -> Conversation {
+    let model = stock::box_model();
+    let wire = temper_fake::transcript::Model {
+        endpoint: b"openai".as_slice().into(),
+        name: model.name,
+        dialect: 3,
+        affinity: [1; 16],
+    };
+    temper_fake::transcript::text_prefix(script, 1, opening, &wire).expect("first scripted text turn")
+}
+
+struct World {
+    store: Store,
+    config: engine::Config,
+    limits: engine::Limits,
+    forge: ForgeStand,
+    site: Site,
+}
+
+fn ordinary_world() -> World {
+    let source = starting::unadopted();
+    let mut config = source.restart_configuration();
+    let limits = source.env.limits;
+    drop(source);
+    config.core.budgets = core::settings::Budgets::Off;
+    let mut driver = Driver::configured(
+        Store::with_limits(&limits),
+        [
+            temper_engine_domain_world::oracle::config::copy(&config),
+            temper_engine_domain_world::oracle::config::copy(&config),
+        ],
+        &limits,
+    );
+    driver.forge = Some(ForgeStand::with_branch_room(&[(b"org", b"repo", 2)], ARRIVAL_BRANCHES));
+    driver.connect_forges();
+    driver.settle();
+    driver.sign_in();
+    driver.settle();
+    super::super::applications::adopt(&mut driver, fixtures::adoption(1), 95);
+    let site = site(&driver, &config, &limits);
+    let forge = driver.forge.take().expect("ordinary forge");
+    let store = driver.take_store();
+    World { store, config, limits, forge, site }
+}
+
+fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits) -> Site {
+    use temper_protocol_temper_dir as method;
+    let repo = driver.root.project_home(PROJECT).expect("ordinary adoption");
+    let shapes = config.core.defaults.templates.as_ref();
+    let named: Vec<_> =
+        config.core.defaults.charters.iter().filter_map(|row| Some((row.name.clone()?, row.number))).collect();
+    let connector = config.core.connectors[0];
+    let mut input = ways::Resolving {
+        ways: None,
+        stock: true,
+        name: b"chat".as_slice().into(),
+        source: b"stock playground".as_slice().into(),
+        revision: 0,
+        questions: method::Questions::Up,
+        values: &ways::WorkValues::EMPTY,
+        charters: &[],
+        composed: &[],
+        deployment: &named,
+        shapes,
+        text_bytes: limits.tasks.spec_bytes,
+        requester: t::PersonAddress::Person(PERSON),
+        forge: connector,
+    };
+    let copy = ways::resolve_chat(&input, &method::stock_chat()).expect("stock copy way");
+    let mut ways = vec![copy];
+    for name in [b"milestone".as_slice(), b"goal", b"change"] {
+        input.name = name.into();
+        let way = ways::work::offers::named(b"project", &ways::work::offers::Catalog::Stock, name).expect("stock way");
+        ways.push(ways::resolve(&input, &way).expect("resolve the stock way"));
+    }
+    let mut authority =
+        jig_domain_core_vocabulary::translate::task_authority(&config.core.seed_projects[0].policy.policy.ceiling);
+    authority.budget.spend = ROOT_SPEND;
+    let source = t::Funder::Period { project: PROJECT, period: 1 };
+    let key = engine::Key::Core(core::Key::Tasks(t::Key::Ledger(source)));
+    let Some(engine::Record::Core(core::Record::Tasks(t::Stored::Ledger(funding)))) = driver.store.rows.get(&key)
+    else {
+        panic!("the ordinary project period is open");
+    };
+    Site {
+        repository: repo.provider,
+        project: PROJECT,
+        landing: repo.landing.clone(),
+        person: PERSON,
+        connector,
+        settings: driver.root.settings_revision(),
+        charters: 0,
+        authority,
+        funding: *funding,
+        last_decision: 0,
+        ask: shapes.iter().find(|row| row.number == 5).expect("stock Ask temper template").clone(),
+        limits: limits.tasks,
+        ways: ways.into_boxed_slice(),
+        checking: Some(Box::new(checking_way())),
+    }
+}
+
+fn checking_way() -> forge::change_way::ChangeWay {
+    use forge::change_way as w;
+    use temper_engine_domain_forge_change::Freshness;
+    w::ChangeWay {
+        producer: Some(w::WayCharter::Deployment(2)),
+        producer_recipe: Some(b"build".as_slice().into()),
+        landing: w::WayRequirements { ci: true, up_to_date: true, approvals: Box::new([]) },
+        gates: Box::new([w::WayGate {
+            name: b"review".as_slice().into(),
+            defaults: false,
+            charter: w::WayCharter::Deployment(4),
+            path_only: false,
+            llm: None,
+            blocking: true,
+            freshness: Freshness::Clean,
+            lens: None,
+        }]),
+        rules: Box::new([]),
+        way: Some(b"change".as_slice().into()),
+        priority: None,
+        share: None,
+    }
+}
+
+fn forge_part(peer: &mut ForgeStand, site: &Site, seed: &Seed, numbers: &Numbers, limits: &engine::Limits) -> Forged {
+    let repository = site.repository;
+    let api::Answer::Commit(home) = peer.read(repository, api::Read::Branch { branch: site.landing.clone() }) else {
+        panic!("the adopted base has a head");
+    };
+    for chat in &seed.chats {
+        if chat.kind == ChatKind::Copy {
+            for marker in *b"po" {
+                let branch = numbers.workspace_branch(seed, &chat.name, marker);
+                create_branch(peer, repository, branch, home, limits);
+            }
+        }
+    }
+    let mut changes = Vec::new();
+    for piece in &seed.pieces {
+        let (files, ci_left) = match &piece.state {
+            PieceState::Asking { .. } => {
+                let branch = numbers.workspace_branch(seed, &piece.name, b'g');
+                create_branch(peer, repository, branch, home, limits);
+                continue;
+            }
+            PieceState::Checking { files, ci_left } => (files, ci_left),
+            PieceState::Running | PieceState::Waiting => continue,
+        };
+        let pending_age = piece.times.activity.as_nanos() + ci_left.as_nanos();
+        assert!(
+            limits.forge.change_policy.stall.as_nanos() > pending_age,
+            "the pending check ends before the stall bound"
+        );
+        let branch = numbers.branch(&piece.name).expect("numbered change branch");
+        create_branch(peer, repository, branch.into(), home, limits);
+        let mut head = home;
+        for file in files {
+            head = peer.advance_file(repository.repository, branch, &file.path, &file.content);
+        }
+        let api::Answer::Created(pull) = write(
+            peer,
+            repository,
+            api::Write::OpenPull {
+                title: piece.title.clone(),
+                body: piece.words.clone(),
+                head: branch.into(),
+                base: site.landing.clone(),
+            },
+            limits,
+        ) else {
+            panic!("the laid branch opens a pull")
+        };
+        assert_eq!(
+            write(
+                peer,
+                repository,
+                api::Write::Status {
+                    commit: head,
+                    context: b"build".as_slice().into(),
+                    check: api::Check::Pending,
+                    description: Box::new([]),
+                    link: Box::new([]),
+                },
+                limits
+            ),
+            api::Answer::Done
+        );
+        changes.push(ForgedChange { name: piece.name.clone(), head, pull, base: home });
+    }
+    Forged { home, changes: changes.into_boxed_slice() }
+}
+
+fn create_branch(
+    peer: &mut ForgeStand,
+    repository: api::Repository,
+    branch: Box<[u8]>,
+    commit: api::Commit,
+    limits: &engine::Limits,
+) {
+    assert_eq!(
+        write(peer, repository, api::Write::CreateBranch { branch, commit }, limits),
+        api::Answer::Branch(api::BranchCreation::Created)
+    );
+}
+
+fn write(peer: &mut ForgeStand, repository: api::Repository, op: api::Write, limits: &engine::Limits) -> api::Answer {
+    peer.call(Token::new(89), repository, api::Op::Write(op), &limits.forge.client);
+    let [event]: [engine::Event; 1] = peer.replies().try_into().expect("one fake write terminal");
+    let engine::Event::Forge(answer) = event else { panic!("a forge write answers through its connector") };
+    let forge::Event::Client(skein_forge_client::Event::Answered { result: Ok(answer), .. }) = *answer else {
+        panic!("the fake forge must make the laid write: {answer:?}");
+    };
+    answer
+}
+
+struct Laid {
+    store: Store,
+    config: engine::Config,
+    limits: engine::Limits,
+    forge: ForgeStand,
+    numbers: Numbers,
+}
+
+fn lay(world: World, seed: &Seed) -> Laid {
+    let World { mut store, config, limits, mut forge, site } = world;
+    let deployment = store.header();
+    let numbers = laying::number(seed, &deployment);
+    let forged = forge_part(&mut forge, &site, seed, &numbers, &limits);
+    let numbers = numbers.at_site(site);
+    let rows = laying::rows(seed, &numbers, &forged, START);
+    let next = deployment.commits + 1;
+    store.submit(next, rows.into_vec().into_iter().map(engine::Write::Save).collect(), 0);
+    assert_eq!(store.tick(false), Ok(Some(next)), "one ordinary commit lays the entire seed");
+    assert_eq!(store.applied, deployment.commits + 1);
+    Laid { store, config, limits, forge, numbers }
+}
+
+fn open(laid: Laid) -> (Driver, Numbers) {
+    let Laid { store, config, limits, forge, numbers } = laid;
+    let mut driver = Driver::cold(store, config, &limits);
+    driver.env.wall = START;
+    driver.period_sent = true;
+    driver.forge = Some(forge);
+    driver.connect_forges();
+    driver.settle();
+    (driver, numbers)
+}
+
+pub(super) fn lay_and_open(seed: &Seed) -> (Driver, Numbers) {
+    open(lay(ordinary_world(), seed))
+}
+
+#[test]
+fn a_laid_seed_opens_as_laid() {
+    let seed = small_seed();
+    let (mut driver, numbers) = lay_and_open(&seed);
+    assert!(!driver.stopped, "open: {:?}", driver.root.start_stop());
+    assert!(driver.root.ready());
+    let (before, laid) = numbers.deployments();
+    let header = driver.store.header();
+    for name in [PLAN, SLOW, OFFLINE, MERGE, PRESENCE, CURSOR] {
+        let task = task(&numbers, name);
+        assert!(task > before.tasks && task <= laid.tasks && task <= header.tasks);
+        let row = driver.task(task).expect("a numbered seed task is live");
+        assert!(row.open_attempt().is_none(), "no open attempt at arrival");
+        assert!(
+            matches!(row.phase, t::Phase::Waiting | t::Phase::Active(t::Active::Idle)),
+            "{name:?}: not due or running"
+        );
+    }
+    let merge = task(&numbers, MERGE);
+    let milestone = driver.task(task(&numbers, OFFLINE)).expect("the milestone is live");
+    assert_eq!(milestone.delegates.as_ref(), [merge, task(&numbers, PRESENCE)]);
+    assert!(milestone.procedure().expect("milestone gathers goals").concluded.is_some());
+    let presence = driver.task(task(&numbers, PRESENCE)).expect("the dependent is live");
+    assert_eq!(presence.phase, t::Phase::Waiting);
+    assert_eq!(presence.dependencies.as_ref(), [merge]);
+    driver.sign_in();
+    driver.settle();
+    check_question(&mut driver, &numbers);
+    check_cursor(&mut driver, &numbers);
+    check_chats(&mut driver, &numbers, &seed);
+    assert!(!driver.delivered.iter().any(|out| matches!(out, Delivery::Assigned { .. })));
+    let work = engine::StartWork {
+        project: PROJECT,
+        way: Some(b"change".as_slice().into()),
+        words: b"Work after the laid seed".as_slice().into(),
+        after: Box::new([]),
+        values: ways::WorkValues::EMPTY,
+        repository: None,
+        into: None,
+        from: None,
+        llm: None,
+    };
+    let next = driver.start_work(91, work);
+    assert!(next > laid.tasks);
+}
+
+fn task(numbers: &Numbers, name: &[u8]) -> u64 {
+    numbers.task(name).expect("named task was allocated")
+}
+
+fn check_question(driver: &mut Driver, numbers: &Numbers) {
+    let plan = task(numbers, PLAN);
+    let merge = driver.task(task(numbers, MERGE)).expect("asking goal");
+    assert_eq!(merge.phase, t::Phase::Active(t::Active::Idle));
+    let [question] = merge.questions.as_ref() else { panic!("one unanswered question") };
+    assert_eq!(question.asked, t::Party::Task(plan));
+    assert_eq!(question.answerer, t::Party::Person(PERSON));
+    let holder = driver.task(plan).expect("question's holder");
+    let [word] = holder.inbox.as_ref() else { panic!("one held question") };
+    assert_eq!(word.number, question.number);
+    assert_eq!(word.words.as_ref(), QUESTION);
+    let message = question.number;
+    let answer = read(
+        driver,
+        reads::Read::Inbox {
+            group: reads::Group::Needs,
+            filter: reads::Filter { project: Some(PROJECT), goal: None },
+            from: None,
+        },
+    );
+    let reads::Answer::Page(page) = answer else { panic!("the person can read Needs you: {answer:?}") };
+    let [reads::PageRow::Inbox(need)] = page.rows.as_slice() else { panic!("one need: {page:?}") };
+    assert_eq!(need.object, core::documents::InboxObject::Question { message });
+    let decision = driver
+        .store
+        .rows
+        .values()
+        .find_map(|row| match row {
+            engine::Record::Forge { row } => match row.as_ref() {
+                forge::Stored::Decided(d) => Some(d),
+                _ => None,
+            },
+            engine::Record::Core(_) => None,
+        })
+        .expect("Needs you's passed decision");
+    assert_eq!((decision.party, decision.task, decision.took), (PERSON, plan, None));
+    assert_eq!(decision.question.as_ref(), QUESTION);
+    assert_eq!(
+        decision.suggestion.as_ref().expect("options passed to the person").options,
+        CHOICES.map(Box::from).into()
+    );
+}
+
+fn check_cursor(driver: &mut Driver, numbers: &Numbers) {
+    let cursor = task(numbers, CURSOR);
+    let branch = numbers.branch(CURSOR).expect("change branch");
+    let row =
+        driver.root.forge().changes().find_map(|(id, row)| (*id == cursor).then_some(row)).expect("checking change");
+    assert!(driver.root.forge().catching_up(row.repository.forge).is_none(), "forge has read afresh");
+    let api::Answer::Commit(head) =
+        driver.forge.as_mut().expect("fake forge").read(row.repository, api::Read::Branch { branch: branch.into() })
+    else {
+        panic!("change's branch exists");
+    };
+    assert_eq!(row.change.state, temper_engine_domain_forge_change::State::Checking { head });
+    assert!(row.drift.is_none());
+    let api::Answer::Pull(pull) = driver
+        .forge
+        .as_mut()
+        .expect("fake forge")
+        .read(row.repository, api::Read::Pull { number: row.pull.expect("saved open pull"), ci: true })
+    else {
+        panic!("open pull exists")
+    };
+    assert_eq!((pull.commit, pull.state, pull.ci), (head, api::State::Open, api::Ci::Pending));
+}
+
+fn check_chats(driver: &mut Driver, numbers: &Numbers, seed: &Seed) {
+    for chat in &seed.chats {
+        let task = task(numbers, &chat.name);
+        let row = driver.task(task).expect("chat is live");
+        assert_eq!(row.phase, t::Phase::Active(t::Active::Idle));
+        let attempt = row.attempt;
+        let turn = row.turn();
+        let [body] = chat.conversation.as_ref() else { panic!("one seeded turn") };
+        let answer = read(driver, reads::Read::Turn { task, attempt, turn });
+        let reads::Answer::Ended(ended) = answer else { panic!("the engine loads the laid turn: {answer:?}") };
+        let reads::EndedValue::Turn(saved) = ended.value else {
+            panic!("the engine returns the opaque turn: {ended:?}")
+        };
+        assert_eq!(&saved.transcript, body);
+    }
+}
+
+fn read(driver: &mut Driver, read: reads::Read) -> reads::Answer {
+    let token = Token::new(98);
+    driver.send(engine::Event::Party(engine::PartyInput::Read {
+        reply_to: ReplyTo::new(token),
+        sign_in: driver.session(),
+        read: Box::new(read),
+    }));
+    driver.settle();
+    driver
+        .delivered
+        .iter()
+        .rev()
+        .find_map(|value| match value {
+            Delivery::Read { reply: found, answer } if *found == ReplyTo::new(token) => Some(answer.clone()),
+            _ => None,
+        })
+        .expect("answered person read")
+}
+
+#[test]
+#[ignore = "host timing diagnostic; not a timing assertion"]
+fn laying_timing() {
+    let seed = small_seed();
+    let world = ordinary_world();
+    let clock = skein_shell::Clock::new();
+    let begin = clock.now().now;
+    let laid = lay(world, &seed);
+    let committed = clock.now().now;
+    let opened = open(laid);
+    let settled = clock.now().now;
+    eprintln!("timing laying: wall_ns={}", committed.as_nanos() - begin.as_nanos());
+    eprintln!("timing open: wall_ns={}", settled.as_nanos() - committed.as_nanos());
+    drop(opened);
+}
