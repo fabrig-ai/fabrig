@@ -69,7 +69,7 @@ It replaces the pause `jig/docs/design/domain/tasks/messages.md` 3 specifies for
 
 ## 7. The bound is the backstop
 
-- **Unmoved.** A deferral moves no bound. The question passes up at its bound as bounded waits made it: `waits.question` at a task and `waits.party` at a person, each capped by its asker's deadline (`bounded-waits.md`, 4.1 and 4.2; `jig/docs/design/domain/engine/waits.md`, 5). At equality the bound wins.
+- **Unmoved.** A deferral moves no bound. The question passes up at its bound as bounded waits made it: `waits.question` at a task and `waits.party` at a person, each capped by its asker's deadline (`bounded-waits.md`, 4.1 and 4.2; `jig/docs/design/domain/engine/waits.md`, 5). At equality the bound wins. [answered-where-asked.md](answered-where-asked.md), 5.1 revises one kind: a question its holder asked above about, linked to that question or person task, isn't passed up while the link stands.
 - **Passed up, the new holder starts afresh.** The old holding's deferral becomes context: its `until` and reason are shown to the new holder, its condition is disarmed, and its suppression ends. The new holding is unseen, with no deferral and its once unspent. The new holder may defer it in turn.
 - **Who answers is unchanged.** The question's first holder keeps its right to answer, beside its current holder, and the first answer settles it (`jig/docs/design/domain/tasks/messages.md`, 2). A settlement disarms every condition a deferral of it holds.
 - **At the last holder** the question is overdue, as today. A deferral there still quiets its wakes. No alarm follows.

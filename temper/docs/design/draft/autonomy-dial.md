@@ -25,9 +25,10 @@ true (section 6). It revises:
 - `../domain/agent/agents.md`, section 2.
 
 It wins where they differ. Its example is fabrig's own repository
-(section 3). `answered-where-asked.md` revises its chain (5.2): the chat
-answers its work's questions, asking its person a question of its own
-where it may not decide.
+(section 3). `answered-where-asked.md` revises its chain (5.2, 5.3's second
+walk, 6's card path and 8's parts 3 and 4): the chat answers its work's
+questions, asking its person a question of its own, a card with its pick
+recommended, where it may not decide; jig's hold retires.
 
 ## 1. In one page
 
