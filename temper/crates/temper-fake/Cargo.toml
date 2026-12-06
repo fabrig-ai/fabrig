@@ -9,7 +9,6 @@ publish.workspace = true
 
 [dependencies]
 smith-domain-tools.workspace = true
-smith-protocol-llm.workspace = true
 smith-transcript.workspace = true
 jig-domain-contract.workspace = true
 jig-domain-core-vocabulary.workspace = true
@@ -47,6 +46,7 @@ skein-sim.workspace = true
 jig-domain-core.workspace = true
 smith-domain.workspace = true
 smith-domain-run.workspace = true
+smith-protocol-llm.workspace = true
 smith-protocol-translate.workspace = true
 smith-shapes.workspace = true
 smith-agent-world.workspace = true

@@ -156,8 +156,7 @@ impl Input {
     }
 
     fn workspace(id: &[u8], record: wire::Outcome, outcome: &Outcome) -> Option<Self> {
-        let (text, error) =
-            smith_protocol_llm::render_outcome(outcome, &tools::Namespace::One, crate::ANSWER_BYTES).ok()?;
+        let (text, error) = tools::render_outcome(outcome, &tools::Namespace::One, crate::ANSWER_BYTES).ok()?;
         Some(Self::result(id, wire::Returned::Outcome(wire::OwnedOutcome { value: record }), text, error))
     }
 
