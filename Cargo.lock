@@ -8197,7 +8197,9 @@ dependencies = [
 name = "temper-fake"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-contract",
  "jig-domain-core",
+ "jig-domain-core-vocabulary",
  "jig-protocol-config",
  "serde_json",
  "skein-fake-forge-domain",
@@ -8230,6 +8232,7 @@ dependencies = [
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-issues",
  "temper-engine-domain-forge-vocabulary",
+ "temper-engine-domain-settings",
  "temper-engine-service-startup",
  "temper-engine-service-stock",
  "temper-engine-service-vocabulary",
