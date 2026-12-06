@@ -153,8 +153,9 @@ re-derived (5).
   account, and a chat at rest keep their words.
 - **The chat's status line,** in the browser's look
   (`../client/pages/chat/README.md`, 1, *Its status line*), says the
-  line after its "✦", whole: "✦ Waiting on a milestone: Agents judge;
-  mechanics wait and prove · Running · 2 min". Its look
+  line after its "✦", whole, as the TUI's row says it (the user,
+  2026-12-06): "✦ Waiting on a milestone: Agents judge; mechanics wait
+  and prove · Running · 2 min". Its look
   (`../client/web/look-chats.md`, *A chat's status line*) cuts the
   title alone with an ellipsis where the line's width runs out, the
   lead, state and time kept, and the line's name keeps its whole words
@@ -234,7 +235,7 @@ words.
   names, its wait, its printed receipts and exit statuses, its read
   that explains a hidden task, and its stdout or file. Each passes the
   module its own decoding limits, as today.
-- **Their behaviours made one,** each as open question 3 recommends:
+- **Their behaviours made one,** each as open question 2 recommends:
   where they differ today, on a busy read, a download's bound, a name's
   check, the files a send takes, and an engine's unknown answer.
 
@@ -266,7 +267,7 @@ words.
   doesn't depend on; the TUI never says it.
 - **Then:** `behind` goes to the shared surface, in
   `temper-client-view-parts`, which the TUI depends on already, its
-  scope unchanged, and the TUI's link state says it as open question 4
+  scope unchanged, and the TUI's link state says it as open question 3
   settles, each view drawing it in its own way
   (`../client/view-navigation.md`, 1).
 
@@ -331,7 +332,7 @@ compiled, run after landing.
 - **G2, one file protocol** (4): the module's own tests, each ack and
   piece accepted or refused, a file of 0 bytes, one past the bound, a
   disagreeing piece and a SHA-256 that doesn't match; the root's and
-  `temper ctl`'s file tests passing unchanged but where open question 3
+  `temper ctl`'s file tests passing unchanged but where open question 2
   changes a behaviour, each such change with its test.
 - **G3, the other facts** (5), after change 8571: the TUI's Needs tab,
   its empty list's sentence and the rail giving the same count where a
@@ -353,17 +354,12 @@ compiled, run after landing.
 
 ## 10. Open questions
 
-1. **How much of the line the web says** (3.3), on its status line and
-   its terminal look's running line: the TUI's whole words, lead,
-   title, state and time; or the lead and title alone, the card above
-   it showing the state and time. Recommended: the whole words, so
-   that all three say the same thing.
-2. **The web's lists** (3.3): Home's rows and the Chats page's lines
+1. **The web's lists** (3.3): Home's rows and the Chats page's lines
    saying "waiting on a goal" as the launchpad does, opening the lone
    delegates' reads there; or keeping "waiting on 1 delegate" on lists,
    with no new reads. Recommended: aligned, so that a row says the same
    thing in both.
-3. **The file protocol's differences** (4), each recommended as below:
+2. **The file protocol's differences** (4), each recommended as below:
    - *a busy read:* `temper ctl`'s download stops; the root waits and
      reads again. Recommended: `temper ctl` reads the same piece again
      within its call's wait, as its history reads do, a busy answer
@@ -388,7 +384,7 @@ compiled, run after landing.
      "unexpected file acknowledgement", as for a malformed answer.
      Recommended: both say the client's unknown outcome, apart from a
      malformed answer and a lost request.
-4. **The TUI and "Behind"** (5.2): the TUI's link state saying
+3. **The TUI and "Behind"** (5.2): the TUI's link state saying
    "● Live · Behind" while a page's watch reopens, as the browser's
    frame says "Behind"; or not. Recommended: said, only while Live, so
    that a person knows what they see may be stale.
