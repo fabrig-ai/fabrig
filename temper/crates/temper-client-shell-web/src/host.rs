@@ -11,11 +11,15 @@ use temper_client_domain::{
 };
 use temper_client_view as view;
 
+mod files;
+pub use files::{FileAct, FileReport};
+
 /// One report of a turn, as the shell gives it to the host (client/web/journeys.md, 2).
 pub enum Report {
     Push(root::pages::told::Report),
     Screen(skein_ui_web::screen::Report),
     Copied { token: u32, written: root::copy::Written },
+    File(FileReport),
     Start,
     Due,
     TabRefused,
@@ -59,6 +63,7 @@ pub struct Duties {
     pub keep_look: Option<[u8; 4]>,
     pub tab: Vec<TabAct>,
     pub copy: Option<(u32, Box<[u8]>)>,
+    pub files: Vec<FileAct>,
     pub asked: Vec<Asked>,
     pub writes: u32,
     pub navigate: Option<Box<[u8]>>,
@@ -274,6 +279,11 @@ impl Host {
                 skein_ui_web::screen::Report::Entered | skein_ui_web::screen::Report::Refused => {}
             },
             Report::Copied { token, written } => self.event(Event::Copied { token, written }),
+            Report::File(report) => {
+                if let Some(event) = report.event() {
+                    self.event(event);
+                }
+            }
             Report::Start => {}
             Report::Due => self.due(),
             Report::TabRefused => self.event(Event::TabRefused),
@@ -299,14 +309,21 @@ impl Host {
             Report::Carried { reports, writes } => self.carried(reports, writes),
         }
         self.choose_playground();
-        let (asked, writes, tab) = self.duties();
-        let show = self.show.take();
-        let pushed = show.as_ref().is_some_and(|(_, replace)| !replace);
+        let mut duties = self.duties();
+        duties.push = std::mem::take(&mut self.push);
+        duties.screen = self.screen.take();
+        duties.keep_look = self.keep_look.take();
+        duties.copy = self.copy.take();
+        duties.navigate = self.navigate.take();
+        duties.replace = self.replace.take();
+        duties.reload = std::mem::take(&mut self.reload);
+        duties.show = self.show.take();
+        let pushed = duties.show.as_ref().is_some_and(|(_, replace)| !replace);
         let list_picks = pushed && before.is_some() && before == tasks_list_project(&self.address);
-        let toggled = show.as_ref().is_some_and(|(_, replace)| *replace)
+        let toggled = duties.show.as_ref().is_some_and(|(_, replace)| *replace)
             && detail
                 .is_some_and(|(project, task, raw)| tasks_detail_mode(&self.address) == Some((project, task, !raw)));
-        let viewport = (traversed || show.is_some()).then_some({
+        duties.viewport = (traversed || duties.show.is_some()).then_some({
             if !traversed && !returned && list_picks {
                 Viewport::Keep
             } else if !traversed && !returned && toggled {
@@ -317,20 +334,7 @@ impl Host {
                 Viewport::Restore
             }
         });
-        Duties {
-            push: std::mem::take(&mut self.push),
-            screen: self.screen.take(),
-            keep_look: self.keep_look.take(),
-            tab,
-            asked,
-            writes,
-            copy: self.copy.take(),
-            navigate: self.navigate.take(),
-            replace: self.replace.take(),
-            reload: std::mem::take(&mut self.reload),
-            show,
-            viewport,
-        }
+        duties
     }
     /// A refused page reloads once; only a live, served link clears its marker (protocol/wires.md, 8).
     #[cfg(any(target_arch = "wasm32", test))]
@@ -492,18 +496,16 @@ impl Host {
     }
     #[cfg(test)]
     pub fn requests(&mut self) -> Vec<Asked> {
-        self.duties().0
+        self.duties().asked
     }
-    fn duties(&mut self) -> (Vec<Asked>, u32, Vec<TabAct>) {
-        let mut tab = Vec::new();
-        let mut asked = Vec::new();
-        let mut writes = 0_u32;
+    fn duties(&mut self) -> Duties {
+        let mut duties = Duties::default();
         while let Some(request) = self.out.pop() {
             match request {
                 Request::Push(duty) => self.push.push(duty),
                 Request::Screen { on } => self.screen = Some(on),
                 Request::KeepLook { look } => self.keep_look = Some(records::encode_look(look)),
-                Request::Tab { tab: request } => tab.push(match request {
+                Request::Tab { tab: request } => duties.tab.push(match request {
                     root::Tab::Open { opening } => {
                         TabAct::Open { words: view::opening_tab(&self.view, &self.root, opening) }
                     }
@@ -515,7 +517,7 @@ impl Host {
                     root::Tab::Close => TabAct::Close,
                 }),
                 Request::KeepSignIn { source, address, refused } => {
-                    asked.push(Asked::Save {
+                    duties.asked.push(Asked::Save {
                         key: records::SIGN_IN_KEY.into(),
                         value: records::encode_sign_in(&records::SignIn { source, address, refused }),
                     });
@@ -523,9 +525,9 @@ impl Host {
                 Request::Copy { token, words } => self.copy = Some((token, words)),
                 Request::Client { request } => {
                     if matches!(request, jig_client::Request::Save { .. } | jig_client::Request::Erase { .. }) {
-                        writes = writes.checked_add(1).expect("bounded client write batches");
+                        duties.writes = duties.writes.checked_add(1).expect("bounded client write batches");
                     }
-                    self.carry(request, &mut asked);
+                    self.carry(request, &mut duties.asked);
                 }
                 Request::Show { address, replace } => {
                     let authorizing = self.root.authorization().is_some();
@@ -550,12 +552,13 @@ impl Host {
                     }
                 }
                 Request::SignOut => self.client(jig_client::Event::SignOut),
-                // The browser doesn't carry chat file requests yet.
-                Request::Pick { .. }
-                | Request::Save { .. }
-                | Request::Unlinked { .. }
-                | Request::Dropped { .. }
-                | Request::Fact { .. } => {}
+                Request::Pick { files, bytes } => {
+                    duties.files.push(FileAct::Pick(skein_ui_web::files::Bound { files, bytes }))
+                }
+                Request::Save { task, number, name, bytes } => {
+                    duties.files.push(FileAct::Save { task, number, name, bytes })
+                }
+                Request::Unlinked { .. } | Request::Dropped { .. } | Request::Fact { .. } => {}
             }
         }
         root::settle(&mut self.root, &self.env, &mut self.out);
@@ -563,11 +566,11 @@ impl Host {
             let Request::Client { request } = request else {
                 unreachable!("settling only hands out client transport");
             };
-            self.carry(request, &mut asked);
+            self.carry(request, &mut duties.asked);
         }
         root::take(&mut self.root, &self.env, &mut self.out);
         self.renamed();
-        (asked, writes, tab)
+        duties
     }
     // A learned or renamed project name changes the path without reopening the page.
     fn renamed(&mut self) {
