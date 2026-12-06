@@ -1,6 +1,10 @@
 # chat: status
 
-2026-12-05. Where the tree's code lags or departs from [chat.md](chat.md).
+2026-12-06. Where the tree's code lags or departs from [chat.md](chat.md).
+
+- **Not yet:** 1, *a run of calls*: a call being written isn't drawn, and a
+  `deliver` under way is its bare name with no line beneath and no time.
+  [in flight: change 36595]
 
 
 

@@ -1,6 +1,9 @@
 # channel: status
 
-2026-12-02. Where smith's code lags or departs from [channel.md](channel.md).
+2026-12-06. Where smith's code lags or departs from [channel.md](channel.md).
+
+- **Not yet:** 4, *A piece of live content*: a call's start sends no piece;
+  its first input piece comes with its first input bytes. [in flight: change 36596]
 
 
 
