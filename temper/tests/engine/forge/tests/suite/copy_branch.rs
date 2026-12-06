@@ -107,7 +107,7 @@ pub(super) fn claim(world: &mut World, attempt: u64) {
         designs: Box::new([]),
         holders: Box::new([]),
     });
-    world.event(top::Event::CopyAssigned { task: HOLDER, turn: top::CopyTurn { attempt, start: None } });
+    world.event(top::Event::CopyAssigned { task: HOLDER, turn: top::CopyTurn { attempt, start: None }, files: None });
 }
 
 pub(super) fn finish_turn(world: &mut World, attempt: u64) {

@@ -1,18 +1,19 @@
 //! The forge arm's brief bindings and the assignment handoff
 //! (jig/docs/design/domain/engine/briefs.md, 1.4; jig/docs/design/domain/root.md, 7).
-use crate::boundary::{BriefBody, BriefConnector, BriefKind, BriefSection, ForgeBriefKind, Work};
+use crate::boundary::{BriefSection, Work};
 use crate::domain::Domain;
 use crate::limits::Limits;
 use crate::route::{forge_route, forge_up};
 use alloc::boxed::Box;
-use jig_domain_contract::{Up, ops, parts};
+use jig_domain_contract::{Up, parts};
 use jig_domain_core as core;
 use jig_domain_core::engine::host::{Assembled, Job};
-use jig_domain_core_vocabulary::brief::{GatherMissing, GatherPlaced};
+use jig_domain_core_vocabulary::brief::GatherPlaced;
 use jig_domain_core_vocabulary::tasks;
-use skein_lib::{Env, List, Map, Token};
+use skein_lib::{Env, Token};
 use temper_engine_domain_forge as forge;
-use temper_engine_domain_forge_change as forge_change;
+pub(crate) use temper_engine_domain_reporting::briefs::forge_brief_name;
+use temper_engine_domain_reporting::briefs::planning::{self, Planning};
 
 pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled {
     let core::Claimed { task, attempt, project, workspace, requester, run, in_work } = claimed;
@@ -33,7 +34,13 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
             );
             let transcript_bytes = crate::budget::transcript_bytes(&assignment.transcript, &assignment.parts);
             domain.hold_bytes(transcript_bytes);
-            let answered = call_records(domain, &assignment.answered, settled_parts, unrendered);
+            let answered = temper_engine_domain_procedures::worker_link::call_records(
+                &domain.forge,
+                domain.limits.call_records,
+                &assignment.answered,
+                settled_parts,
+                unrendered,
+            );
             let brief = ::core::mem::replace(&mut assignment.brief, Box::new([]));
             let application_parts = crate::boundary::AssignmentParts {
                 // A chat's copy recipe is not a way of work.
@@ -75,36 +82,6 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
     }
 }
 
-fn call_records(
-    domain: &Domain,
-    settled: &[core::Settled],
-    settled_parts: Box<[(core::CallKey, core::CallPart)]>,
-    unrendered: Box<[(core::CallKey, core::CallPart)]>,
-) -> Box<[crate::CallRecord]> {
-    // Opaque answers stay in settlement order on the core assignment. Temper's
-    // call records instead travel in key order, regardless of rendering.
-    let mut by_key = Map::with_capacity(domain.limits.call_records);
-    assert_eq!(settled.len(), settled_parts.len(), "one typed part per settled answer");
-    for (core::Settled { key, call }, (part_key, part)) in settled.iter().zip(settled_parts) {
-        assert_eq!(*key, part_key, "settled part names the assignment's answer");
-        let answer = forge_route::effect_answer(domain, *key, &part);
-        let record = crate::CallRecord { key: *key, answer, settled: Some(call.clone()) };
-        assert!(by_key.insert(*key, record) == Ok(None), "one retained answer per call key");
-    }
-    for (key, part) in unrendered {
-        let answer = forge_route::effect_answer(domain, key, &part);
-        let record = crate::CallRecord { key, answer, settled: None };
-        assert!(by_key.insert(key, record) == Ok(None), "unrendered calls have no settled answer");
-    }
-    let mut records = List::with_capacity(by_key.len());
-    for _ in 0..by_key.len() {
-        let (&key, _) = by_key.first().expect("one key per call record");
-        let record = by_key.remove(&key).expect("the first key belongs to the map");
-        records.push(record).expect("one record per retained key");
-    }
-    records.into_boxed()
-}
-
 fn take_workspace(domain: &mut Domain, task: u64, workspace: &[parts::PartRef]) -> (crate::ForgeWorkspace, u64, bool) {
     match workspace {
         [] => (crate::ForgeWorkspace::default(), task, false),
@@ -125,243 +102,47 @@ pub(crate) fn gather(
     budget: u32,
     deadline: skein_lib::Time,
 ) {
-    let Some(row) = domain.brief_connectors.get(&section) else { return };
-    if row.task != task {
-        return;
-    }
-    if row.gatherable {
-        domain.work.push(Work::Forge(forge::Event::GatherPlanned {
-            task,
-            section,
-            parts: limits.brief.parts,
-            bytes: budget,
-            ci_budget: limits.brief.budgets.ci,
-            deadline,
-        }));
-    } else {
-        let failure = parts::Failure {
-            fate: parts::Fate::Permanent,
-            section: forge_brief_name(row.kind),
-            words: Box::from(b"the connector cannot hold this section".as_slice()),
-        };
-        forge_up(domain, Up::Parts(parts::Up::Failed { task, section, failure }));
+    if let Some(work) = planning::gather(
+        &domain.brief_connectors,
+        domain.config.forge_connector,
+        limits,
+        task,
+        section,
+        budget,
+        deadline,
+    ) {
+        domain.work.push(work);
     }
 }
 
 pub(crate) fn cut(domain: &mut Domain, task: u64, section: Token, size: u32) {
-    if let Some(row) = domain.brief_connectors.get(&section)
-        && row.task == task
-    {
-        domain.work.push(Work::Forge(forge::Event::CutBrief { section, bytes: size }));
+    if let Some(work) = planning::cut(&domain.brief_connectors, task, section, size) {
+        domain.work.push(work);
     }
 }
 
 pub(crate) fn drop_section(domain: &mut Domain, task: u64, section: Token) {
-    retire_connector(domain, task, section);
+    planning::retire(&mut domain.brief_connectors, task, section);
     domain.work.push(Work::Forge(forge::Event::DropBrief { section }));
 }
 
-fn retire_connector(domain: &mut Domain, task: u64, section: Token) {
-    if let Some(row) = domain.brief_connectors.get(&section)
-        && row.task == task
-    {
-        domain.brief_connectors.remove(&section);
-    }
-}
-
-/// Turn the engine's ordered brief into owned assignment sections, charging it once.
 pub(crate) fn take_sections(
     domain: &mut Domain,
     task: u64,
     brief: Box<[GatherPlaced]>,
     dropped_design: bool,
 ) -> Box<[BriefSection]> {
-    let mut sections = List::with_capacity(u32::try_from(brief.len()).expect("bounded brief sections"));
-    for placed in brief {
-        let section = match placed {
-            GatherPlaced::Core { kind, text } => {
-                BriefSection { kind: BriefKind::Core(kind), body: BriefBody::Text(text) }
-            }
-            GatherPlaced::CoreMissing { kind, why } => {
-                BriefSection { kind: BriefKind::Core(kind), body: BriefBody::Missing(why) }
-            }
-            GatherPlaced::Connector { connector, kind, token, size } => {
-                assert_eq!(connector, domain.config.forge_connector, "only the forge serves sections");
-                retire_connector(domain, task, token);
-                let body = match domain.forge.take_brief(token) {
-                    Some(bytes) if skein_lib::len_u64(bytes.len()) == u64::from(size) => BriefBody::Text(bytes),
-                    Some(_) | None => BriefBody::Missing(GatherMissing::Failed),
-                };
-                BriefSection { kind: BriefKind::Forge(placed_brief_kind(domain, task, kind)), body }
-            }
-            GatherPlaced::Missing { connector, kind, why } => {
-                assert_eq!(connector, domain.config.forge_connector, "only the forge serves sections");
-                BriefSection {
-                    kind: BriefKind::Forge(placed_brief_kind(domain, task, kind)),
-                    body: BriefBody::Missing(why),
-                }
-            }
-        };
-        // The Home section from a design plan describes delivery, not inspection.
-        if !dropped_design || section.kind != BriefKind::Forge(ForgeBriefKind::Home) {
-            sections.push(section).expect("at most one section per placed input");
-        }
-    }
-    drop(domain.brief_document_titles.remove(&task));
-    domain.hold_bytes(crate::budget::section_bytes(sections.as_slice()));
-    sections.into_boxed()
-}
-
-fn placed_brief_kind(domain: &Domain, task: u64, kind: u16) -> ForgeBriefKind {
-    let Some(index) = kind.checked_sub(DOCUMENT_KINDS) else { return numbered_brief_kind(kind) };
-    let titles = domain.brief_document_titles.get(&task).expect("planned document titles");
-    ForgeBriefKind::Document(titles.get(usize::from(index)).expect("document kind index").clone())
-}
-
-fn numbered_brief_kind(kind: u16) -> ForgeBriefKind {
-    match kind {
-        1 => ForgeBriefKind::Ci,
-        2 => ForgeBriefKind::Reviews,
-        3 => ForgeBriefKind::Pull,
-        4 => ForgeBriefKind::Home,
-        5 => ForgeBriefKind::Exits,
-        6 => ForgeBriefKind::Documents,
-        7 => ForgeBriefKind::Ways,
-        8 => ForgeBriefKind::Recipes,
-        _ => unreachable!("unknown fixed forge section kind"),
-    }
-}
-
-pub(crate) use temper_engine_domain_reporting::briefs::forge_brief_name;
-/// Charter document kinds keep their order apart from the forge's fixed kinds
-/// (temper/docs/design/protocol/configuration/settings.md, 6).
-use temper_engine_domain_reporting::briefs::{
-    DOCUMENT_KINDS, document_source, document_title, forge_brief_budget, forge_brief_kind, forge_kind_number,
-};
-
-fn bind_documents(domain: &mut Domain, context: &parts::Preparation, plan: &mut List<parts::Section>) {
-    if context.documents.is_empty() {
-        return;
-    }
-    // Index titles by the preparation's document indices, even if another connector owns one.
-    let mut titles = List::with_capacity(domain.limits.tasks.charter_documents);
-    for (index, document) in context.documents.iter().enumerate() {
-        if document.connector != domain.config.forge_connector {
-            titles.push(Box::<[u8]>::from([])).expect("charter document limit");
-            continue;
-        }
-        let source = document_source(document);
-        titles.push(document_title(document, source.as_ref())).expect("charter document limit");
-        let index = u16::try_from(index).expect("bounded document index");
-        let kind = DOCUMENT_KINDS.checked_add(index).expect("document kind");
-        let token = bind(domain, context.task, kind, source.is_some());
-        if let Some(document) = source {
-            domain.work.push(Work::Forge(forge::Event::PlanDocument { section: token, document: Box::new(document) }));
-        }
-        plan.push(parts::Section {
-            token,
-            kind,
-            name: b"document",
-            size: 0,
-            limit: domain.limits.brief.budgets.document,
-            priority: parts::DOCUMENT_PRIORITY,
-            required: false,
-            document: Some(index),
-        })
-        .expect("one section per charter document");
-    }
-    drop(domain.brief_document_titles.insert(context.task, titles.into_boxed()).expect("one title list per live task"));
-}
-
-fn plan_home_access(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    context: &parts::Preparation,
-    parent: Option<u64>,
-    design: Option<forge::DotGoal>,
-    documents: Option<u64>,
-    plan: &mut List<parts::Section>,
-) {
-    let Some(home) = domain.forge.home(context.project) else { return };
-    if let Some(parent) = parent
-        && let Some(change) = domain.forge.change(parent)
-        && let Some((child, _)) = change.delegate
-        && child == context.task
-    {
-        return;
-    }
-    if design.is_none()
-        && temper_engine_domain_procedures::workspace::unheld_run_branch(
-            &domain.forge,
-            domain.config.forge_connector,
-            &env.limits,
-            context.root,
-            context.task,
-            home,
-        ) != Some(true)
-    {
-        return;
-    }
-    let source = forge::BriefSource::Home {
-        repository: home.provider,
-        design: design.is_some(),
-        dot_goal: design.unwrap_or_default(),
-        documents,
-    };
-    let limit = forge_brief_budget(&ForgeBriefKind::Home, &domain.limits.brief);
-    plan_forge_section(domain, context.task, source, None, 5, limit, plan);
-}
-
-fn bind(domain: &mut Domain, task: u64, kind: u16, gatherable: bool) -> Token {
-    let token = domain.fresh_part();
-    domain
-        .brief_connectors
-        .insert(token, BriefConnector { task, kind, gatherable })
-        .expect("one binding per planned token");
-    token
-}
-
-fn plan_forge_section(
-    domain: &mut Domain,
-    task: u64,
-    source: forge::BriefSource,
-    partner: Option<Token>,
-    priority: u16,
-    limit: u32,
-    plan: &mut List<parts::Section>,
-) -> Token {
-    let kind = forge_kind_number(&forge_brief_kind(&source));
-    // An owner can work without the guide, but a change needs to know its pinned input.
-    let required = match &source {
-        forge::BriefSource::ChatFiles { .. } => false,
-        forge::BriefSource::Documents { from, .. } => match from {
-            forge::DocumentsBrief::Chat | forge::DocumentsBrief::Work => false,
-            forge::DocumentsBrief::Goal(_) | forge::DocumentsBrief::Handed(_) => true,
-        },
-        forge::BriefSource::Home { .. }
-        | forge::BriefSource::Exits { .. }
-        | forge::BriefSource::Ways { .. }
-        | forge::BriefSource::Recipes { .. }
-        | forge::BriefSource::Ci { .. }
-        | forge::BriefSource::Reviews { .. }
-        | forge::BriefSource::Pull { .. }
-        | forge::BriefSource::Document
-        | forge::BriefSource::Request { .. } => true,
-    };
-    let token = bind(domain, task, kind, true);
-    domain.work.push(Work::Forge(forge::Event::PlanBrief { section: token, source, partner }));
-    plan.push(parts::Section {
-        name: forge_brief_name(kind),
-        kind,
-        token,
-        size: 0,
-        limit,
-        priority,
-        required,
-        document: None,
-    })
-    .expect("one section per planned source");
-    token
+    let sections = planning::take_sections(
+        &mut domain.forge,
+        domain.config.forge_connector,
+        &mut domain.brief_connectors,
+        &mut domain.brief_document_titles,
+        task,
+        brief,
+        dropped_design,
+    );
+    domain.hold_bytes(crate::budget::section_bytes(&sections));
+    sections
 }
 
 pub(crate) fn finish_brief_plan(
@@ -373,91 +154,16 @@ pub(crate) fn finish_brief_plan(
     documents: Option<forge::BriefSource>,
     start: Option<forge::BriefSource>,
 ) {
-    let parent = match context.requester {
-        ops::Party::Task(parent) => Some(parent),
-        ops::Party::Person(_) | ops::Party::Deployment { .. } => None,
-    };
-    let mut plan =
-        List::with_capacity(u32::try_from(context.documents.len()).expect("bounded documents").saturating_add(4));
-    if let ops::Executor::Agent { .. } = context.executor {
-        // The copy holder identifies both a chat and a Pair from the previous build.
-        if domain.forge.copy(context.task).is_some() {
-            let limit = forge_brief_budget(&ForgeBriefKind::Exits, &domain.limits.brief);
-            let source = forge::BriefSource::Exits { project: context.project };
-            plan_forge_section(domain, context.task, source, None, 5, limit, &mut plan);
-        } else if let Some(source) = start {
-            let limit = forge_brief_budget(&forge_brief_kind(&source), &domain.limits.brief);
-            plan_forge_section(domain, context.task, source, None, 5, limit, &mut plan);
-        }
-        let mut home_documents = None;
-        if let Some(source) = documents {
-            let limit = if let forge::BriefSource::ChatFiles { .. } = &source {
-                forge::CHAT_FILES_SECTION_BYTES
-            } else {
-                forge::DOCUMENTS_SECTION_BYTES
-            };
-            if let forge::BriefSource::Documents { directory, .. } = &source
-                && design.is_some()
-            {
-                home_documents = Some(*directory);
-            } else {
-                plan_forge_section(domain, context.task, source, None, 5, limit, &mut plan);
-            }
-        }
-        plan_home_access(domain, env, context, parent, design, home_documents, &mut plan);
-        bind_documents(domain, context, &mut plan);
-        if let Some(parent) = parent {
-            plan_delegate(domain, context, parent, &mut plan);
-        }
+    let sections = Planning {
+        connector: domain.config.forge_connector,
+        limits: &domain.limits,
+        name_limits: &env.limits,
+        forge: &domain.forge,
+        bindings: &mut domain.brief_connectors,
+        titles: &mut domain.brief_document_titles,
+        names: &mut domain.parts_names,
+        work: &mut domain.work,
     }
-    forge_up(domain, Up::Parts(parts::Up::Planned { task: context.task, sections: plan.into_boxed(), workspace }));
-}
-
-fn plan_delegate(domain: &mut Domain, context: &parts::Preparation, parent: u64, plan: &mut List<parts::Section>) {
-    let Some(row) = domain.forge.change(parent) else { return };
-    let Some((child, ref delegate)) = row.delegate else { return };
-    if row.terminal() || child != context.task {
-        return;
-    }
-    let Some((number, _, _, head)) = row.review_target() else { return };
-    let item = forge::BriefItem { repository: row.repository.repository, number };
-    let head = forge::BriefCommit(head);
-    let pull = forge::BriefSource::Pull { item, head };
-    let why = match delegate {
-        forge_change::Delegate::Repair(forge_change::Repair::Review { head: reviewed }) => {
-            Some(forge::BriefSource::Request { item, head, reviewed: forge::BriefCommit(*reviewed) })
-        }
-        forge_change::Delegate::Repair(forge_change::Repair::Gate(_)) => {
-            Some(forge::BriefSource::Reviews { item, head })
-        }
-        forge_change::Delegate::Repair(
-            forge_change::Repair::Ci
-            | forge_change::Repair::LandingAt { .. }
-            | forge_change::Repair::Landing { .. }
-            | forge_change::Repair::Semantic,
-        ) => Some(forge::BriefSource::Ci { item, head }),
-        forge_change::Delegate::Repair(forge_change::Repair::TemperDir { .. } | forge_change::Repair::Owner { .. })
-        | forge_change::Delegate::Resolve { .. }
-        | forge_change::Delegate::Merge { .. }
-        | forge_change::Delegate::Produce
-        | forge_change::Delegate::Close
-        | forge_change::Delegate::Head { .. }
-        | forge_change::Delegate::Finish
-        | forge_change::Delegate::Gate { .. } => None,
-    };
-    let mut pull_limit = domain.limits.brief.budgets.pull;
-    let mut reason = None;
-    if let Some(why) = why {
-        let limit = forge_brief_budget(&forge_brief_kind(&why), &domain.limits.brief);
-        let mut left = context.budget.saturating_sub(limit);
-        for claim in &context.core {
-            left = left.saturating_sub(claim.size.min(claim.limit));
-        }
-        // If the claims leave nothing, the sizes and priorities decide after gathering.
-        if left > 0 {
-            pull_limit = pull_limit.min(left);
-        }
-        reason = Some(plan_forge_section(domain, context.task, why, None, 5, limit, plan));
-    }
-    plan_forge_section(domain, context.task, pull, reason, 6, pull_limit, plan);
+    .plan(context, design, documents, start);
+    forge_up(domain, Up::Parts(parts::Up::Planned { task: context.task, sections, workspace }));
 }

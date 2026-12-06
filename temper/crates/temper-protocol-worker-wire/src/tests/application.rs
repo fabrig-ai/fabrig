@@ -129,10 +129,10 @@ fn temper_roots_round_trip_in_their_carried_directions() {
     // default on the way back. The payloads use the real temper encoders.
     let mut text = wire::TEXT.replace("account: option u64 save:", "dropped account: option u64 = none save:");
     for end in [
-        "check_offer_way: bool = false }",
+        "files: option FilesItem = none }",
         "replayed: list 64 Replayed = [] }",
         "record Guides { guides: list 64 Guide }",
-        "documents: option Landing = none }",
+        "unhanded_more: u32 = 0 }",
         "record Tag { tag: u64 }",
         "droppable outdated: bool = false }",
         "email: text 256 }",
@@ -271,11 +271,34 @@ fn push_admission_keeps_the_wire_version_and_defaults_old_items() {
     let without_copy = before_copies();
     let (before, field) = without_copy.split_once(" admit:").expect("the appended Repository field");
     let (_, after) = field.split_once(" }").expect("the end of Repository");
-    let text = format!("{before} }}{after}")
-        .replace("record Admit { tag: u64 branch: bytes 1024 expected: option fixed 32 commit: fixed 32 }\n", "")
+    let mut text = format!("{before} }}{after}")
         .replace(", admit: Admit", "")
-        .replace("record Unadmitted { words: bytes 512 }\n", "")
-        .replace(", admitted, unadmitted: Unadmitted", "");
+        .replace(", admitted, unadmitted: Unadmitted", "")
+        .replace(" files: option FilesItem = none", "")
+        .replace(" unhanded: list 16 Unhanded = [] unhanded_more: u32 = 0", "")
+        .replace(", waiting_piece: WaitingPiece, received: Received, hand: HandPiece", "")
+        .replace(", piece: Piece, handed: Handed, not_waiting", "");
+    for line in without_copy.split_inclusive('\n') {
+        for prefix in [
+            "record Admit ",
+            "record Unadmitted ",
+            "record WaitingFile ",
+            "record HandBounds ",
+            "record FilesItem ",
+            "enum Unhand ",
+            "record Unhanded ",
+            "record WaitingPiece ",
+            "record Received ",
+            "record HandPiece ",
+            "record Piece ",
+            "record Handed ",
+        ] {
+            if line.starts_with(prefix) {
+                text = text.replace(line, "");
+                break;
+            }
+        }
+    }
     let worker = parse(text.as_bytes()).unwrap();
     let mut peer = peer(&worker);
     let mut out = skein_lib::Buffer::with_capacity(1024);

@@ -1,6 +1,6 @@
 //! The admitted step and ordered journal release (jig's domain/root.md, 3).
 
-use crate::boundary::{BriefConnector, Event, Fact, Read, Released, Request, Work};
+use crate::boundary::{Event, Fact, Read, Released, Request, Work};
 use crate::limits::{Limits, backlog, core_limits, environment_core, run_policy_bound, valid};
 use crate::route::{forge_route, policy_translate, route_engine_requests, route_into, step_routed};
 use crate::store_route::request_load;
@@ -18,6 +18,8 @@ use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Duration, Env, List, Map, Queue, ReplyTo, Slab, Time, Token, Wall};
 use temper_engine_domain_calendar as calendar;
 use temper_engine_domain_forge as forge;
+use temper_engine_domain_procedures::worker_link::RunDiagnostics;
+use temper_engine_domain_reporting::briefs::planning::BriefConnector;
 
 /// Time for a copy chat to judge before its person sees the question (domain/copies/following.md, 5).
 const CHAT_QUESTION_HOLD: Duration = Duration::from_secs(10 * 60);
@@ -136,7 +138,7 @@ pub struct Domain {
     pub(crate) worker_admissions: Map<Token, crate::link::Worker>,
     pub(crate) claimed_runs: Map<u64, crate::link::Run>,
     pub(crate) job_workspaces: Map<u64, crate::boundary::JobWorkspace>,
-    pub(crate) push_claims: Map<u64, forge_route::push_admission::Claim>,
+    pub(crate) push_claims: temper_engine_domain_procedures::workspace_claims::Claims,
     pub(crate) forge: forge::Domain,
     pub(crate) forge_limit_holds: temper_engine_domain_procedures::limit_holds::Holds,
     pub(crate) landing: temper_engine_domain_procedures::landing::Flights,
@@ -214,22 +216,6 @@ pub struct Domain {
     pub(crate) startup_warnings: Queue<Box<[u8]>>,
     pub(crate) run_diagnostics: RunDiagnostics,
     pub(crate) facts_lost: u64,
-}
-
-/// Volatile operator queues (temper/docs/design/domain/worker/hosted-runs.md, 1.3).
-#[derive(Hash, Debug)]
-pub(crate) struct RunDiagnostics {
-    /// Accepted failed answers awaiting the operator sink.
-    pub(crate) failed: Queue<crate::RunDiagnostic>,
-    pub(crate) jobs: Queue<crate::JobDiagnostic>,
-    /// Accepted refused assignments awaiting the operator sink.
-    pub(crate) refused: Queue<crate::RunRefusalDiagnostic>,
-}
-
-impl RunDiagnostics {
-    fn new() -> Self {
-        Self { failed: Queue::uncapped(), refused: Queue::uncapped(), jobs: Queue::uncapped() }
-    }
 }
 
 impl Domain {
@@ -907,7 +893,7 @@ impl Domain {
             worker_admissions: Map::with_capacity(limits.fleet.workers),
             claimed_runs: Map::with_capacity(limits.tasks.tasks),
             job_workspaces: Map::with_capacity(limits.tasks.tasks),
-            push_claims: Map::with_capacity(limits.tasks.tasks),
+            push_claims: temper_engine_domain_procedures::workspace_claims::Claims::new(limits.tasks.tasks),
             forge,
             application: None,
             handed_made: Map::uncapped(),
@@ -987,7 +973,7 @@ impl Domain {
             facts: Queue::with_capacity(crate::limits::FACTS),
             // At most one warning per restored repository, taken once by the service.
             startup_warnings: Queue::uncapped(),
-            run_diagnostics: RunDiagnostics::new(),
+            run_diagnostics: RunDiagnostics::default(),
             facts_lost: 0,
             config: root_config,
             limits: *limits,

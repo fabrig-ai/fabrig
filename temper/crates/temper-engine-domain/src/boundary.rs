@@ -27,13 +27,6 @@ pub use temper_engine_domain_boundary::{
 
 pub(crate) use temper_engine_domain_boundary::routing::{GoalWords, Work};
 
-#[derive(Hash, Debug)]
-pub(crate) struct BriefConnector {
-    pub(crate) task: u64,
-    pub(crate) kind: u16,
-    pub(crate) gatherable: bool,
-}
-
 /// A claimed job's workspace items, kept for every offer of its attempt: a
 /// worker that answers busy has the same attempt placed again (jig's
 /// `domain/engine/executors.md`, 5). They go when the attempt answers or its
@@ -46,18 +39,7 @@ pub(crate) struct JobWorkspace {
     pub(crate) offered: bool,
 }
 
-/// Temper's connector parts beside the link's prepared assignment
-/// (temper/docs/design/domain/root-translation.md, 2.1).
-#[derive(Hash, Debug)]
-pub(crate) struct AssignmentParts {
-    pub in_work: bool,
-    pub sections: Box<[BriefSection]>,
-    pub saved: Box<[u64]>,
-    pub workstream: u64,
-    pub workspace: ForgeWorkspace,
-    pub answered: Box<[crate::CallRecord]>,
-    pub transcript_bytes: u64,
-}
+pub(crate) use temper_engine_domain_procedures::worker_link::AssignmentParts;
 
 /// A single archive load can feed both document joins.
 

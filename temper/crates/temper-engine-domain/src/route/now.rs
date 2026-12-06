@@ -8,84 +8,28 @@ use jig_domain_core::engine::{
     application::{Facts, Read},
     party,
 };
-
-fn workspace_facts_waiting(domain: &Domain, context: &parts::Preparation) -> bool {
-    if domain.forge.workspace_reads_waiting() {
-        return true;
-    }
-    match context.requester {
-        jig_domain_contract::ops::Party::Task(parent) => domain.forge.producer_workspace_waiting(context.task, parent),
-        jig_domain_contract::ops::Party::Person(_) | jig_domain_contract::ops::Party::Deployment { .. } => false,
-    }
-}
-
-fn waiting_for_goal_workspace(domain: &Domain, context: &parts::Preparation) -> bool {
-    if domain.forge.copy_waiting(context.task) {
-        return true;
-    }
-    let Some(policy) = context.workspace_policy else { return false };
-    !temper_engine_domain_procedures::workspace::workspace_disabled(policy)
-        && domain.forge.goal_workspace_waiting(context.task, policy.modify)
-}
+use temper_engine_domain_procedures::workspace::preparation;
 
 pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<parts::Preparation>) {
-    if waiting_for_goal_workspace(domain, &context) {
+    if preparation::waiting_for_goal_workspace(&domain.forge, &context) {
         keep_plan_wait(domain, context);
         return;
     }
     let workspace = forge_route::run_workspace(domain, env, &context);
-    if workspace.is_none() && workspace_facts_waiting(domain, &context) {
+    if workspace.is_none() && preparation::workspace_facts_waiting(&domain.forge, &context) {
         keep_plan_wait(domain, context);
         return;
     }
-    let design = match &workspace {
-        Some(workspace) if !workspace.run.designs.is_empty() => {
-            let mut dot_goal = forge::DotGoal::Unrecorded;
-            if let Some(home) = domain.forge.home(context.project) {
-                for branch in &workspace.run.designs {
-                    if branch.forge == home.provider.forge && branch.repository == home.provider.repository {
-                        dot_goal = domain.forge.dot_goal(branch);
-                        break;
-                    }
-                }
-            }
-            Some(dot_goal)
-        }
-        Some(_) | None => None,
-    };
-    let mut documents = None;
-    let workspace = match workspace {
+    let design = preparation::design(&domain.forge, context.project, workspace.as_ref());
+    let (workspace, documents) = match workspace {
         Some(workspace) => {
-            let items = &workspace.run.workspace;
-            let directory = if items.documents.is_some() {
-                Some(temper_engine_domain_procedures::workspace::documents::directory_index(&items.repositories))
-            } else {
-                None
-            };
-            let document_brief = if let Some(files) = &items.files {
-                Some(forge::BriefSource::ChatFiles {
-                    documents: directory,
-                    received: files.received.clone(),
-                    to_hand: files.to_hand.clone(),
-                    hand: files.hand,
-                })
-            } else if let Some(item) = &items.documents {
-                Some(forge::BriefSource::Documents {
-                    directory: directory.expect("a documents directory is named"),
-                    from: forge_route::documents::brief(&domain.forge, context.task, context.requester, item),
-                })
-            } else {
-                None
-            };
+            let brief = preparation::brief(&domain.forge, &context, &workspace.run.workspace);
             match keep_workspace(domain, env, context.task, workspace) {
-                Some(items) => {
-                    documents = document_brief;
-                    parts::Workspace::Items(items)
-                }
-                None => parts::Workspace::Unprepared,
+                Some(items) => (parts::Workspace::Items(items), brief),
+                None => (parts::Workspace::Unprepared, None),
             }
         }
-        None => parts::Workspace::Unprepared,
+        None => (parts::Workspace::Unprepared, None),
     };
     let start = start_brief(domain, env, &context);
     finish_brief_plan(domain, env, &context, workspace, design, documents, start);
@@ -109,32 +53,8 @@ fn keep_workspace(
     task: u64,
     mut plan: forge_route::WorkspacePlan,
 ) -> Option<parts::Items> {
-    let workspace = &mut plan.run;
-    let mut holds = List::with_capacity(env.limits.tasks.holdings);
-    for name in &workspace.names {
-        holds.push(forge_route::hub_name(domain.config.forge_connector, name, &env.limits.tasks)?).ok()?;
-    }
-    let mut credentials = List::with_capacity(env.limits.forge.resources_per_task.saturating_add(1));
-    for repository in &workspace.workspace.repositories {
-        if !credentials.as_slice().contains(&repository.identity) {
-            credentials.push(repository.identity).expect("one identity per repository");
-        }
-    }
-    if let Some(documents) = &workspace.workspace.documents
-        && !credentials.as_slice().contains(&documents.identity)
-    {
-        credentials.push(documents.identity).expect("one extra identity for documents");
-    }
-    let token = domain.fresh_part();
-    let items = parts::Items {
-        optional: ::core::mem::replace(&mut plan.optional_writes, Box::new([])),
-        guide_limit: u32::try_from(workspace.workspace.repositories.len()).expect("bounded workspace"),
-        token,
-        size: workspace.size,
-        writes: ::core::mem::replace(&mut workspace.writes, Box::new([])),
-        holds: holds.into_boxed(),
-        credentials: credentials.into_boxed(),
-    };
+    let items = preparation::prepare(&mut plan, &env.limits, domain.config.forge_connector, &mut domain.parts_names)?;
+    let token = items.token;
     let inserted = domain.run_workspaces.insert((task, token), plan);
     assert!(inserted.expect("one part per live task").is_none(), "one workspace per token");
     Some(items)
@@ -155,7 +75,7 @@ pub(super) fn abandon_brief(domain: &mut Domain, task: u64) {
 pub(super) fn resume_workspaces(domain: &mut Domain, env: &Env<Limits>) {
     let mut ready = List::with_capacity(env.limits.tasks.tasks);
     for (&task, preparation) in &domain.waiting_workspaces {
-        if !waiting_for_goal_workspace(domain, preparation) {
+        if !preparation::waiting_for_goal_workspace(&domain.forge, preparation) {
             ready.push(task).expect("waiting workspaces bounded by live tasks");
         }
     }

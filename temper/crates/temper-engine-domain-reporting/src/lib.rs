@@ -8,6 +8,7 @@ pub mod briefs;
 pub mod calls;
 pub mod copies;
 pub mod findings;
+pub mod handed_file;
 pub mod host_reads;
 pub mod outlook;
 pub mod reds;

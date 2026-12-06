@@ -12,6 +12,7 @@ use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_limits::Limits;
 pub mod documents;
+pub mod preparation;
 
 fn inspect_only(repository: &mut ForgeRepository) {
     // A design writer may merge a saved run head into g. An inspector just reads g

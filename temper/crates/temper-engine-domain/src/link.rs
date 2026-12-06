@@ -11,26 +11,9 @@ use jig_domain_core_vocabulary::tasks;
 use jig_domain_host as host;
 use skein_lib::Token;
 use temper_engine_domain_forge as forge;
-use temper_engine_domain_translate::review;
+use temper_engine_domain_procedures::worker_link;
 pub use temper_engine_domain_translate::{inbox_sender, inbox_words};
-
-/// A worker's answer part, inert until the fleet hands the answer on.
-#[derive(Hash, Debug)]
-pub(crate) struct AnswerPart {
-    copy: Option<Box<forge::CopyWork>>,
-    documents: Option<Box<forge::CopyLanding>>,
-    pushed: Box<[forge::Pushed]>,
-    preparation: Option<crate::Preparation>,
-    diagnostic: Option<Diagnostic>,
-    job: Option<job_history::Answer>,
-}
-
-#[derive(Hash, Debug)]
-enum Diagnostic {
-    RunFailed(crate::RunDiagnostic),
-    RunRefused(crate::RunRefusalDiagnostic),
-    Job { kind: Option<u32>, ending: crate::JobDiagnosticEnding },
-}
+pub(crate) use worker_link::AnswerPart;
 
 /// Facts the engine gives with a claim or restores with its proof.
 #[derive(Hash, Debug)]
@@ -67,52 +50,37 @@ impl Domain {
             return None;
         };
         let heads = self.forge.reported_heads(&self.limits.forge, task, attempt, &parts.pushed);
-        (connector == self.config.forge_connector).then_some((connector, kind, settled_resource(&heads)?))
+        (connector == self.config.forge_connector).then_some((connector, kind, worker_link::settled_resource(&heads)?))
     }
 
     /// Read the application's typed parts and default review end at arrival.
     /// A successful run's result codec supplies its end beside these readings.
     #[must_use]
-    pub fn decode_answer(&self, run: Token, attempt: Token, mut answer: port::Answer, parts: Parts) -> Link {
-        let stopped = match &mut answer {
-            port::Answer::Run(answer) => {
-                match tasks::RunStop::new(answer.bound.take(), ::core::mem::replace(&mut answer.cut, Box::new([]))) {
-                    Some(stopped) => stopped,
-                    None => tasks::RunStop::empty(),
-                }
-            }
-            port::Answer::Job(_) => tasks::RunStop::empty(),
-        };
-        let invalid = !parts.within(self.limits.tasks.saved_resources, self.limits.forge.resources_per_task);
-        let parts = if invalid { Parts::none() } else { parts };
-        let (saved, invalid_saved) = match &parts.saved {
-            Some(tags) => match crate::route::forge_route::saved_resources(self.config.forge_connector, tags) {
-                Some(resources) => (Some(resources), false),
-                None => (None, true),
-            },
-            None => (None, false),
-        };
-        let end = if invalid { None } else { fail_review(self, run.raw(), attempt.raw(), &answer) };
-        Link::Ended {
-            ended: Box::new(port::Ended {
-                run,
-                attempt,
-                answer,
-                end,
-                saved,
-                invalid_saved,
-                invalid,
-                part: None,
-                stopped,
-            }),
+    pub fn decode_answer(&self, run: Token, attempt: Token, answer: port::Answer, parts: Parts) -> Link {
+        let requester = attempt_requester(self, run.raw(), attempt.raw());
+        worker_link::decode_answer(
+            &self.forge,
+            &self.limits,
+            self.config.forge_connector,
+            requester,
+            (run, attempt),
+            answer,
             parts,
-        }
+        )
     }
 }
 
-pub(crate) fn settled_resource(heads: &[(forge::Name, skein_forge::api::Commit, bool)]) -> Option<u64> {
-    let [(name, _, _)] = heads else { return None };
-    Some(u64::from(name.repository))
+fn attempt_requester(domain: &Domain, task: u64, attempt: u64) -> Option<tasks::Party> {
+    if let Some(run) = domain.claimed_run(task, attempt) { Some(run.requester) } else { None }
+}
+
+fn attempt_executor(domain: &Domain, task: u64, attempt: u64) -> Option<tasks::Executor> {
+    if let Some(run) = domain.claimed_run(task, attempt) { Some(run.executor) } else { None }
+}
+
+#[cfg(test)]
+fn current_review(domain: &Domain, task: u64, attempt: u64) -> bool {
+    worker_link::current_review(&domain.forge, attempt_requester(domain, task, attempt), task)
 }
 
 pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> core::Event {
@@ -131,13 +99,9 @@ pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> core::
         Link::Ended { mut ended, parts } => {
             let part = domain.fresh_part();
             let (task, attempt) = (ended.run.raw(), ended.attempt.raw());
-            let diagnostic = diagnostic(domain, task, attempt, &ended.answer);
-            let job = job_history::answer(task, attempt, &ended.answer);
-            let Parts { copy, documents, pushed, preparation, .. } = parts;
-            domain
-                .answer_parts
-                .insert(part, AnswerPart { copy, documents, pushed, preparation, diagnostic, job })
-                .expect("one part per answer");
+            let executor = attempt_executor(domain, task, attempt);
+            let answer = AnswerPart::stage(task, attempt, executor, &ended.answer, parts);
+            domain.answer_parts.insert(part, answer).expect("one part per answer");
             ended.part = Some((Connector(domain.config.forge_connector), part));
             port::In::Ended(ended)
         }
@@ -169,42 +133,6 @@ pub(crate) fn now(domain: &mut Domain, env: &skein_lib::Env<crate::Limits>, chan
     }
 }
 
-fn diagnostic(domain: &Domain, task: u64, attempt: u64, answer: &port::Answer) -> Option<Diagnostic> {
-    match answer {
-        port::Answer::Run(answer) => match &answer.ending {
-            host::Ending::Failed { failure, detail, .. } => Some(Diagnostic::RunFailed(crate::RunDiagnostic {
-                task,
-                run: task,
-                attempt,
-                failure: *failure,
-                detail: detail.clone(),
-            })),
-            host::Ending::Refused(reason) => Some(Diagnostic::RunRefused(crate::RunRefusalDiagnostic {
-                task,
-                run: task,
-                attempt,
-                reason: reason.clone(),
-            })),
-            host::Ending::Ended { .. } | host::Ending::Parked { .. } => None,
-        },
-        port::Answer::Job(ending) => {
-            let ending = match ending.as_ref() {
-                host::JobEnding::Failed { failure, detail, .. } => {
-                    crate::JobDiagnosticEnding::Failed { failure: *failure, detail: detail.clone() }
-                }
-                host::JobEnding::Refused(reason) => crate::JobDiagnosticEnding::Refused(reason.clone()),
-                host::JobEnding::Finished { .. } => return None,
-            };
-            Some(Diagnostic::Job { kind: job_kind(domain, task, attempt), ending })
-        }
-    }
-}
-
-fn job_kind(domain: &Domain, task: u64, attempt: u64) -> Option<u32> {
-    let tasks::Executor::Job { kind } = domain.claimed_run(task, attempt)?.executor else { return None };
-    Some(kind)
-}
-
 /// An answered job attempt's items go, as the link forgets its job at its answer.
 fn forget_job_workspace(domain: &mut Domain, task: u64, attempt: u64) {
     if let Some(kept) = domain.job_workspaces.get(&task)
@@ -212,23 +140,6 @@ fn forget_job_workspace(domain: &mut Domain, task: u64, attempt: u64) {
     {
         drop(domain.job_workspaces.remove(&task));
     }
-}
-
-// A run that cannot judge supplies no verdict (temper/docs/design/domain/forge/change/gates.md, 1).
-fn fail_review(domain: &Domain, task: u64, attempt: u64, answer: &port::Answer) -> Option<tasks::End> {
-    let port::Answer::Run(answer) = answer else { return None };
-    let host::Ending::Failed { failure: host::Failure::Run(failure), model, .. } = &answer.ending else { return None };
-    if !current_review(domain, task, attempt) {
-        return None;
-    }
-    review::failed_end(failure, model.as_ref())
-}
-
-fn current_review(domain: &Domain, task: u64, attempt: u64) -> bool {
-    let Some(task_row) = domain.claimed_run(task, attempt) else { return false };
-    let tasks::Party::Task(parent) = task_row.requester else { return false };
-    let Some(row) = domain.forge.change(parent) else { return false };
-    review::is_current(row, task)
 }
 
 /// Translate the engine's deliveries through temper's workspace and tool rendering.
@@ -270,7 +181,7 @@ pub(crate) fn delivery(
             if let Some(workspace) = &workspace {
                 crate::route::forge_route::push_admission::keep(domain, job.task, job.attempt, workspace, false);
             }
-            let job = job_assignment(*job);
+            let job = worker_link::job_assignment(*job);
             crate::Delivery::AssignedJob { channel, workspace, job }
         }
         port::Down::Message { run, attempt, word } => {
@@ -298,22 +209,6 @@ pub(crate) fn delivery(
             crate::Delivery::PartBusy { channel, task: run.raw(), attempt: attempt.raw(), part }
         }
         port::Down::Refuse { hello } => crate::Delivery::Refuse { channel, hello },
-    }
-}
-
-fn job_assignment(job: port::Job) -> host::JobAssignment {
-    host::JobAssignment {
-        run: Token::new(job.task),
-        attempt: Token::new(job.attempt),
-        kind: job.kind,
-        spec: job.spec,
-        deadline: job.deadline,
-        workspace: if job.workspace.is_some() {
-            Some(host::Workspace { workstream: job.workstream, items: Token::new(job.task) })
-        } else {
-            None
-        },
-        grants: job.grants,
     }
 }
 
@@ -352,19 +247,11 @@ pub(crate) fn left(
     attempt: u64,
     part: Token,
 ) -> Option<job_history::Answer> {
-    let AnswerPart { copy, documents, pushed, preparation, diagnostic, job } =
-        domain.answer_parts.remove(&part).expect("the fleet returns each answer part once");
+    let part = domain.answer_parts.remove(&part).expect("the fleet returns each answer part once");
     forget_job_workspace(domain, task, attempt);
-    match diagnostic {
-        Some(Diagnostic::RunFailed(row)) => domain.run_diagnostics.failed.push(row),
-        Some(Diagnostic::RunRefused(row)) => domain.run_diagnostics.refused.push(row),
-        Some(Diagnostic::Job { kind, ending }) => {
-            if let Some(kind) = kind.or(job_kind(domain, task, attempt)) {
-                domain.run_diagnostics.jobs.push(crate::JobDiagnostic { task, run: task, attempt, kind, ending });
-            }
-        }
-        None => {}
-    }
+    let executor = attempt_executor(domain, task, attempt);
+    let worker_link::Evidence { copy, documents, preparation, pushed, job } =
+        part.accept(&mut domain.run_diagnostics, task, attempt, executor);
     if let Some(outcome) = documents
         && let Some(name) = crate::route::forge_route::push_admission::documents_destination(domain, task, attempt)
     {
@@ -405,29 +292,7 @@ pub(crate) fn left(
 
 pub(crate) fn assignment(domain: &mut Domain, assignment: core::Assignment) -> crate::Assignment {
     let parts = domain.assignment_parts.remove(&assignment.task).expect("prepared temper assignment parts");
-    crate::Assignment {
-        task: assignment.task,
-        attempt: assignment.attempt,
-        conversation: assignment.conversation,
-        live: host::LiveAsk {
-            text: assignment.live.text,
-            reasoning: assignment.live.reasoning,
-            input: assignment.live.input,
-        },
-        charter: assignment.charter,
-        run: assignment.run,
-        in_work: parts.in_work,
-        sections: parts.sections,
-        messages: assignment.messages,
-        saved: parts.saved,
-        workstream: parts.workstream,
-        workspace: parts.workspace,
-        transcript: assignment.transcript,
-        answered: parts.answered,
-        parts: assignment.parts,
-        settled: assignment.answered,
-        grants: assignment.grants,
-    }
+    worker_link::assignment(assignment, parts)
 }
 
 #[cfg(test)]

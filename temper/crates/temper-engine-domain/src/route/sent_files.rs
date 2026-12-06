@@ -1,18 +1,14 @@
 //! Party visibility and attempt fencing for sent chat files (temper/docs/design/domain/copies/files.md, 3).
-use super::{Decision, Delivery, Domain, Env, Limits, Work, forge, forge_route};
-use crate::wire::{Answer, Asking, NO_LIVE_FILE_ATTEMPT};
-use alloc::boxed::Box;
-use jig_domain_contract::{
-    ops::{Active, Party, Phase, Was},
-    requests::PartyKind,
-};
+use super::{Decision, Domain, Env, Limits, Work, forge, forge_route};
+use jig_domain_contract::requests::PartyKind;
 use jig_domain_core::{
     engine::application::{Facts, Read},
     reads::{self, Why},
 };
 use jig_domain_core_vocabulary::people::{Again, ApplicationScope};
 use skein_lib::{Duration, Queue, Token};
-use temper_engine_domain_views::{documents::scoped_project, task_lineage::task_document};
+use temper_engine_domain_procedures::workspace_claims::files;
+use temper_engine_domain_views::documents::scoped_project;
 
 #[derive(Debug, Hash)]
 pub(crate) struct Pending {
@@ -79,76 +75,8 @@ pub(super) fn visible(
 }
 
 fn chat(domain: &mut Domain, env: &Env<Limits>, task: u64, answer: &reads::Answer) -> Option<forge::FileChat> {
-    domain.forge.copy(task)?;
-    let row = task_document(answer)?;
-    if !row.flags.conversation {
-        return None;
-    }
-    let Party::Person(requester) = row.requester else { return None };
-    let default = forge::routing::RECEIVED_DIRECTORY;
-    let Facts::TaskContext(Some(context)) = super::application::facts(domain, env, Read::TaskContext { task }) else {
-        return Some(forge::FileChat { requester, closed: true, during_turn: false, received: default.into() });
-    };
-    let closed = context.in_grace
-        || match &context.phase {
-            Phase::Closing(_) | Phase::Ended(_) | Phase::Held { was: Was::Closing(_), .. } => true,
-            Phase::Waiting | Phase::Active(_) | Phase::Held { was: Was::Waiting | Was::Active(_), .. } => false,
-        };
-    // Jig's phase leaves the attempt at its answer, even when no copy save was attempted.
-    let during_turn = match &context.phase {
-        Phase::Active(Active::Claimed { .. } | Active::Running { .. })
-        | Phase::Held { was: Was::Active(Active::Claimed { .. } | Active::Running { .. }), .. } => true,
-        Phase::Active(_) | Phase::Held { .. } | Phase::Waiting | Phase::Closing(_) | Phase::Ended(_) => false,
-    };
-    let received = match temper_engine_domain_procedures::workspace::received_directory(
-        &domain.forge,
-        env,
-        domain.config.forge_connector,
-        &context,
-    ) {
-        Some(name) => name,
-        None => default.into(),
-    };
-    Some(forge::FileChat { requester, closed, during_turn, received })
-}
-
-fn unadmitted(words: &[u8]) -> Answer {
-    Answer::Unadmitted { words: words.into() }
-}
-
-pub(super) fn waiting_piece(domain: &Domain, asking: Asking, number: u64, offset: u32) -> Answer {
-    let task = asking.run.raw();
-    let Some(assigned) = forge_route::push_admission::sent_files(domain, task, asking.attempt.raw()) else {
-        return unadmitted(NO_LIVE_FILE_ATTEMPT);
-    };
-    match domain.forge.waiting_piece(task, number, offset, assigned.contains(&number)) {
-        forge::WaitingPiece::Piece(bytes) => Answer::Piece { bytes },
-        forge::WaitingPiece::NotWaiting => Answer::NotWaiting,
-        forge::WaitingPiece::Unadmitted => unadmitted(b"no waiting piece at this offset in this attempt's files"),
-    }
-}
-
-pub(super) fn received(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    asking: Asking,
-    numbers: &[u64],
-) {
-    let task = asking.run.raw();
-    let attempt = asking.attempt.raw();
-    let mut out = Queue::uncapped();
-    let answer = if forge_route::push_admission::sent_files(domain, task, attempt).is_some() {
-        domain.forge.received_files(task, attempt, numbers, &mut out);
-        Answer::Kept
-    } else {
-        unadmitted(NO_LIVE_FILE_ATTEMPT)
-    };
-    let delivery = Delivery::Host(Box::new(crate::HostDelivery::Asked { asking, answer, refused_at_fence: false }));
-    if out.is_empty() {
-        let _sent = crate::domain::now(domain, crate::boundary::delivery_output(delivery));
-    } else {
-        forge_route::outputs(domain, env, decision, &mut out);
-        super::emit(decision, &env.limits, delivery);
-    }
+    let requester = files::requester(&domain.forge, task, answer)?;
+    let facts = super::application::facts(domain, env, Read::TaskContext { task });
+    let context = if let Facts::TaskContext(Some(context)) = &facts { Some(context.as_ref()) } else { None };
+    Some(files::chat(&domain.forge, env, domain.config.forge_connector, requester, context))
 }

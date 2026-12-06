@@ -14,11 +14,11 @@ A task is one numbered piece of work in a project, done by an agent, a procedure
   or `documents: none`. On a chat, each standing offer names its documents
   commit. Use `documents show TASK`, `documents versions TASK` or
   `documents change TASK FROM [TO]` to read the files and their changes.
-- **Its chat files:** a chat in its own copy lists the files it handed and
-  the files you sent. `task file TASK NUMBER` reads a handed file's bytes
-  on stdout; add `--out PATH` to write a new file without replacing one.
-  `task message TASK [WORDS] --file PATH --key KEY` sends a file to a
-  chat. Repeated `--file` flags are sent in order before any words.
+- **Its chat files:** a chat in its own copy lists files it handed and
+  files you sent. `task file TASK NUMBER` writes a handed file's bytes to
+  stdout, or with `--out PATH` to a new file without replacing one.
+  `task message TASK [WORDS] --file PATH --key KEY` sends files to a chat.
+  Repeated `--file`s send in order before words.
 - **A person task** prints `taken by:` naming its holder, or `none`.
   Once an answer has ended the task, `answered by:` takes its place.
   A closing person task with no holder prints neither line.
@@ -194,4 +194,4 @@ A cut page of `task text`, or of `task turn --part`, names its page, of how
 many, and the call that reads on in its first line as well as its last.
 `task text --json` gives `task`, `field`, `from`, `total`, `text` and `next`;
 null `next` ends the read. Printed offsets keep UTF-8 characters whole.
-After an amendment or a settings revision change, restart at zero.
+Restart at zero after an amendment or settings revision change.

@@ -8,6 +8,7 @@ use jig_domain_contract::{Connector, ops::RunContext};
 use jig_domain_core::engine::host;
 use jig_domain_link::AskAnswer;
 use skein_lib::{Queue, Token};
+use temper_engine_domain_procedures::workspace_claims::{Attempt, files};
 
 pub(super) fn arrival(
     domain: &mut Domain,
@@ -31,7 +32,7 @@ pub(super) fn arrival(
             let owner = domain.fresh_part();
             let connector = Connector(domain.config.forge_connector);
             let workspace = if let Ask::Admit { copy, .. } = ask.as_ref() {
-                copy.offer.is_some() && !forge_route::push_admission::has_claim(domain, run.raw(), attempt.raw())
+                copy.offer.is_some() && !domain.push_claims.contains(run.raw(), attempt.raw())
             } else {
                 false
             };
@@ -86,6 +87,7 @@ pub(super) fn take_up(
 ) {
     let ask = domain.host_calls.take_ask(&owner).expect("take up the one staged ask");
     let attempt = asking.attempt.raw();
+    let turn = Attempt { task: asking.run.raw(), attempt };
     let answer = match *ask {
         Ask::Admit { tag, branch, expected, commit, copy, goals, documents, documents_parent } => {
             forge_route::push_admission::ask(
@@ -122,13 +124,23 @@ pub(super) fn take_up(
             context,
             super::publication::Proposed { tag, branch: &branch, base, commit },
         ),
-        Ask::WaitingPiece { number, offset } => super::sent_files::waiting_piece(domain, asking, number, offset),
+        Ask::WaitingPiece { number, offset } => {
+            files::waiting_piece(&domain.push_claims, &domain.forge, turn, number, offset)
+        }
         Ask::Received { numbers } => {
-            super::sent_files::received(domain, env, decision, asking, &numbers);
+            let mut out = Queue::uncapped();
+            let answer = files::received(&domain.push_claims, &mut domain.forge, turn, &numbers, &mut out);
+            workspace_asked(domain, env, decision, asking, answer, &mut out);
             return;
         }
         Ask::Hand { name, size, sha256, offset, bytes } => {
-            hand(domain, env, decision, asking, context, super::forge::HandPiece { name, size, sha256, offset, bytes });
+            let mut out = Queue::uncapped();
+            let assigned =
+                domain.push_claims.hand(turn.task, attempt, domain.claimed_run(turn.task, attempt).is_some());
+            let piece = super::forge::HandPiece { name, size, sha256, offset, bytes };
+            let answer =
+                files::hand(&mut domain.forge, &env.with(env.limits.forge), turn, context, assigned, piece, &mut out);
+            workspace_asked(domain, env, decision, asking, answer, &mut out);
             return;
         }
         ask @ (Ask::Reds | Ask::Landed { .. } | Ask::CheckOfferWay { .. }) => {
@@ -138,32 +150,18 @@ pub(super) fn take_up(
     immediate(domain, asking, answer);
 }
 
-fn hand(
+fn workspace_asked(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
     asking: Asking,
-    context: &RunContext,
-    piece: super::forge::HandPiece,
+    answer: Answer,
+    out: &mut Queue<super::forge::Request>,
 ) {
-    let task = asking.run.raw();
-    let attempt = asking.attempt.raw();
-    let mut out = Queue::uncapped();
-    let answer = if super::forge::copy_closed(&context.phase, context.in_grace) {
-        Answer::Unadmitted { words: super::forge::hand_closed_words(task) }
-    } else if !forge_route::push_admission::hand_claim(domain, task, attempt) {
-        Answer::Unadmitted { words: super::forge::HAND_ATTEMPT_WORDS.into() }
-    } else {
-        match domain.forge.hand_piece(&env.with(env.limits.forge), task, attempt, piece, &mut out) {
-            Ok(None) => Answer::Kept,
-            Ok(Some(number)) => Answer::Handed { number },
-            Err(words) => Answer::Unadmitted { words },
-        }
-    };
     if out.is_empty() {
         immediate(domain, asking, answer);
     } else {
-        forge_route::outputs(domain, env, decision, &mut out);
+        forge_route::outputs(domain, env, decision, out);
         super::emit(
             decision,
             &env.limits,

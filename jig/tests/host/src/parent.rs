@@ -344,7 +344,8 @@ impl Parent {
             Request::DeliverJob { owner, workspace, .. }
             | Request::DeliverUnchecked { owner, workspace, .. }
             | Request::Deliver { owner, workspace, .. } => self.delivery(owner, workspace),
-            Request::Save { owner, workspace } => self.save(owner, workspace),
+            Request::Save { owner, workspace } => self.finish_workspace(owner, workspace, true),
+            Request::FinishWorkspace { owner, workspace } => self.finish_workspace(owner, workspace, false),
             Request::Release { workspace } => self.release(workspace),
             Request::Agent(ToAgent::Grant { .. } | ToAgent::Renewals { .. }) => Vec::new(),
             Request::Up(
@@ -625,13 +626,23 @@ impl Parent {
         vec![host(after, Event::Delivered { owner: call, delivery })]
     }
 
-    fn save(&mut self, owner: Token, workspace: Token) -> Vec<Out> {
-        self.tally.saves += 1;
-        self.check_quiet(workspace, "saved");
+    fn finish_workspace(&mut self, owner: Token, workspace: Token, save: bool) -> Vec<Out> {
+        self.check_quiet(workspace, if save { "saved" } else { "finished" });
         let space = self.spaces.get_mut(&workspace).expect("checked above");
-        assert!(space.owner == owner && !space.saving, "a run saves once, in its workspace");
+        assert!(space.owner == owner && !space.saving, "a run saves or finishes once, in its workspace");
         space.saving = true;
-        let at = if self.rng.chance(self.script.moved) {
+        let at = if save {
+            self.tally.saves += 1;
+            self.save_outcome(workspace)
+        } else {
+            None
+        };
+        let after = self.script.delivery.draw(&mut self.rng);
+        vec![host(after, Event::Saved { owner, at })]
+    }
+
+    fn save_outcome(&mut self, workspace: Token) -> Option<Token> {
+        if self.rng.chance(self.script.moved) {
             self.tally.saves_stale += 1;
             None
         } else if self.rng.chance(self.script.failed) {
@@ -639,9 +650,7 @@ impl Parent {
             None
         } else {
             Some(workspace)
-        };
-        let after = self.script.delivery.draw(&mut self.rng);
-        vec![host(after, Event::Saved { owner, at })]
+        }
     }
 
     fn release(&mut self, workspace: Token) -> Vec<Out> {

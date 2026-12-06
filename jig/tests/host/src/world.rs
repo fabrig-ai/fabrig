@@ -664,7 +664,7 @@ impl World {
             }
             Event::Down(LinkDown::AssignJob { job }) => Taken::JobAssign { run: job.run, attempt: job.attempt },
             Event::Down(LinkDown::Acknowledge { run, attempt }) => Taken::Acknowledged { run: *run, attempt: *attempt },
-            Event::Down(LinkDown::Assign { assignment }) => {
+            Event::Down(LinkDown::Assign { assignment }) | Event::AssignFinishing { assignment } => {
                 Taken::Assign { run: assignment.assignment.run, attempt: assignment.assignment.attempt }
             }
             Event::Agent(FromAgent::Started { owner, agent }) => Taken::Started { owner: *owner, agent: *agent },
@@ -897,6 +897,7 @@ impl World {
             | Request::DeliverUnchecked { .. }
             | Request::Deliver { .. }
             | Request::Save { .. }
+            | Request::FinishWorkspace { .. }
             | Request::Release { .. } => panic!("an assignment is refused or prepared: {request:?}"),
         }
     }
@@ -1063,6 +1064,7 @@ impl World {
             | Request::DeliverUnchecked { .. }
             | Request::Deliver { .. }
             | Request::Save { .. }
+            | Request::FinishWorkspace { .. }
             | Request::Release { .. }
             | Request::Agent(ToAgent::Grant { .. } | ToAgent::Renewals { .. }) => self.parcel(request),
         }

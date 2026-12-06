@@ -745,6 +745,10 @@ impl World {
                 self.stats.saves += 1;
                 self.events.push_back(Event::Saved { owner, at: Some(Token::new(8)) });
             }
+            Request::FinishWorkspace { owner, workspace } => {
+                assert!(!self.agent_live && self.space_live && workspace == SPACE);
+                self.events.push_back(Event::Saved { owner, at: None });
+            }
             Request::Release { workspace } => {
                 assert!(!self.agent_live && workspace == SPACE && self.space_live);
                 self.space_live = false;

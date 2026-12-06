@@ -139,7 +139,7 @@ impl Measured {
                 }
                 Request::Agent(ToAgent::Start { .. }) => Asked::Start,
                 Request::Prepare { owner, .. } => Asked::Prepare { owner },
-                Request::Save { owner, .. } => Asked::Save { owner },
+                Request::Save { owner, .. } | Request::FinishWorkspace { owner, .. } => Asked::Save { owner },
                 Request::Hello { hello } => Asked::Hosting { runs: hello.hosting.len() },
                 Request::CancelRelay { run, attempt, call } => {
                     cancelled.push(Event::RelayCancelled { run, attempt, call });
@@ -585,6 +585,7 @@ fn source_replacement_at_capacity_completes_every_check() {
                 | Request::Prepare { .. }
                 | Request::Abort { .. }
                 | Request::Save { .. }
+                | Request::FinishWorkspace { .. }
                 | Request::Job(_)
                 | Request::DeliverJob { .. }
                 | Request::Release { .. }) => panic!("unexpected source output: {other:?}"),
