@@ -414,7 +414,7 @@ fn refuse_read(host: &mut Host, read: ReplySlot) -> Duties {
     reply_slot(host, read, out.finish())
 }
 
-fn forge_reads(duties: &Duties) -> Vec<(ReplySlot, temper_client_protocol_wire::v1::Read)> {
+pub(super) fn forge_reads(duties: &Duties) -> Vec<(ReplySlot, temper_client_protocol_wire::v1::Read)> {
     use temper_client_protocol_wire as wire;
     playground::messages(duties)
         .into_iter()

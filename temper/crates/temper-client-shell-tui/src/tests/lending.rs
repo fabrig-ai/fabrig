@@ -45,7 +45,12 @@ fn only_a_front_start_offers_its_seeded_terminal_once() {
     use core::mem::discriminant;
     for front in [false, true] {
         for seed in [7, 19] {
-            let mut host = Host::new(&Settings { limits: limits::tui() }, seed, Time::ZERO, Wall::EPOCH);
+            let mut host = Host::new(
+                &Settings { limits: limits::tui(), download_directory: false },
+                seed,
+                Time::ZERO,
+                Wall::EPOCH,
+            );
             start_local(&mut host, front, false, None, None);
             let lends = discriminant(&root::Event::Lends { terminal: 0 });
             let launchpad = discriminant(&root::Event::Launchpad);

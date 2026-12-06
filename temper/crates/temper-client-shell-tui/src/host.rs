@@ -9,7 +9,7 @@ use skein_ui::{Patch, phrases::Hole};
 use skein_ui_screen::{Anchor, Cell, Focus, Frame, Rgb, Size, Theme};
 use skein_ui_screen_terminal::{Command, Key, alias, command};
 use temper_client_domain::{
-    self as root, Address, Event, Place,
+    self as root, Address, Event, Given, Place,
     address::Filter,
     pages::{
         Act, chat_name,
@@ -107,6 +107,14 @@ pub enum Report {
     Local {
         link: Option<Secret>,
     },
+    /// The result of the composer's `read` duty.
+    Read(Given),
+    /// The result of the download's `save` duty.
+    Written {
+        task: u64,
+        number: u64,
+        written: Result<Box<[u8]>, Box<[u8]>>,
+    },
     Handshake {
         failed: Option<tui::Handshake>,
     },
@@ -138,6 +146,15 @@ pub struct Lend {
     pub line: Box<[u8]>,
 }
 
+/// A checked download ready for the run to write.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Save {
+    pub task: u64,
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub bytes: Box<[u8]>,
+}
+
 #[expect(clippy::struct_excessive_bools, reason = "independent duties of the host seam")]
 #[derive(Default)]
 pub struct Duties {
@@ -147,6 +164,9 @@ pub struct Duties {
     pub address: Option<tui::Origin>,
     pub visited: Option<u32>,
     pub local: bool,
+    /// The attachment's path exactly as it was typed.
+    pub read: Option<Box<[u8]>>,
+    pub save: Option<Save>,
     pub open: Option<Box<[u8]>>,
     pub listen: bool,
     pub unlisten: bool,
@@ -159,6 +179,8 @@ pub struct Duties {
 
 pub struct Settings {
     pub limits: Limits,
+    /// Whether the run has a download directory; only the run needs its path.
+    pub download_directory: bool,
 }
 
 #[expect(
@@ -206,6 +228,8 @@ pub struct Host {
     credential: Option<Secret>,
     signing: Set<Token>,
     local: bool,
+    reading: bool,
+    download_directory: bool,
     note: Option<Note>,
     project: Option<u32>,
     need: Option<Need>,
@@ -290,6 +314,8 @@ impl Host {
             credential: None,
             signing: Set::with_capacity(temper_client_shell_terminal::limits::EXCHANGES),
             local: false,
+            reading: false,
+            download_directory: settings.download_directory,
             note: None,
             project: None,
             need: None,
@@ -346,6 +372,8 @@ impl Host {
                 | Report::Opened { .. }
                 | Report::Handshake { .. }
                 | Report::Local { .. }
+                | Report::Read(_)
+                | Report::Written { .. }
                 | Report::Front(_)
                 | Report::Stage(_)
                 | Report::Lent { .. } => {}
@@ -366,6 +394,12 @@ impl Host {
             Report::Returned(returned) => duties.answer = Some(self.returned(&returned)),
             Report::Lent { number, exit } => self.lent(number, exit),
             Report::Local { link } => self.found(link),
+            Report::Read(file) => {
+                if core::mem::take(&mut self.reading) {
+                    self.step(Event::Files { files: List::from_boxed(Box::new([file])), more: 0 });
+                }
+            }
+            Report::Written { task, number, written } => self.written(task, number, written),
             Report::Handshake { failed } => self.tell(Told::Handshake { failed }),
             Report::Front(line) => {
                 if let tui::BoxLine::Started { name } = &line {
@@ -1451,6 +1485,21 @@ impl Host {
             self.act(Act::ChatName(chat_name::Act::Save));
             return;
         }
+        if matches!(self.box_key(), Some(BoxKey::Chat { .. }))
+            && let Some(path) = self.words().strip_prefix(b"/send ").filter(|path| !path.is_empty())
+        {
+            if !self.reading {
+                if self.beyond() != 0 {
+                    self.notice(tui::Notice::NotSent { over: self.beyond() });
+                    return;
+                }
+                duties.read = Some(path.into());
+                self.reading = true;
+            }
+            self.composer_words(Box::default());
+            self.tell(Told::Cleared);
+            return;
+        }
         let pastes = self.state().pastes();
         match pastes.expand(self.words(), self.long_text()) {
             Ok(value) => self.send_words(value, duties),
@@ -2200,9 +2249,25 @@ impl Host {
                 Down::Duty(Duty::Copy { token }) => {
                     self.step(Event::Copied { token, written: root::copy::Written::Refused });
                 }
+                Down::Duty(Duty::Save { task, number, name, bytes }) => {
+                    if self.download_directory {
+                        assert!(duties.save.is_none(), "one download duty per report");
+                        duties.save = Some(Save { task, number, name, bytes });
+                    } else {
+                        self.written(task, number, Err(b"no download directory is set".as_slice().into()));
+                    }
+                }
                 Down::Duty(Duty::Show { address, .. }) => self.show(address),
             }
         }
+    }
+
+    fn written(&mut self, task: u64, number: u64, written: Result<Box<[u8]>, Box<[u8]>>) {
+        let saved = match written {
+            Ok(path) => root::Saved::Written { path },
+            Err(why) => root::Saved::Failed { why },
+        };
+        self.step(Event::Saved { task, number, saved });
     }
 
     fn keep_theme(&mut self, choice: ThemeChoice, duties: &mut Duties) {

@@ -1,12 +1,13 @@
 //! Replay and prove through the shipped host (temper/docs/design/client/tui/journeys.md, 4).
 use super::{
-    Facts, Line, Streamed, Unreadable, lines,
+    Facts, FileRead, Line, Streamed, Unreadable, lines,
     record::{asked, duty_order, is_ask},
 };
 use crate::host::{Host, Report};
 use skein_lib::{Secret, Token};
 use skein_ui_screen::Frame;
 use skein_ui_screen_terminal::Key;
+use temper_client_domain::Given;
 
 pub struct Mark {
     pub frame: Frame,
@@ -121,6 +122,7 @@ impl Replay {
                 | Line::BoxLog(_)
                 | Line::Site(_)
                 | Line::Local
+                | Line::DownloadDirectory
                 | Line::Noted(_)
                 | Line::Project(_)
                 | Line::Address(_)
@@ -148,6 +150,8 @@ impl Replay {
                 | Line::Returned(_)
                 | Line::Handshake(_)
                 | Line::Found(_)
+                | Line::FileRead { .. }
+                | Line::FileWritten { .. }
                 | Line::Opened { .. }
                 | Line::Send { .. }
                 | Line::Stream(_)
@@ -157,6 +161,8 @@ impl Replay {
                 | Line::Erase(_)
                 | Line::Note(_)
                 | Line::Read
+                | Line::ReadFile(_)
+                | Line::WriteFile { .. }
                 | Line::Keep(_)
                 | Line::Signed(_)
                 | Line::Visited(_)
@@ -201,6 +207,10 @@ impl Replay {
         Ok(())
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "exhaustively translate recorded reports and reject duties in their place"
+    )]
     fn report(&mut self) -> Result<Report, Stale> {
         let line = self.lines.get(self.at).expect("validated report line");
         let report = match line {
@@ -246,6 +256,14 @@ impl Replay {
             Line::Listening(port) => Report::Listening { port: *port },
             Line::Returned(returned) => Report::Returned(returned.clone()),
             Line::Found(bytes) => Report::Local { link: bytes.clone().map(Secret::new) },
+            Line::FileRead { name, contents } => Report::Read(match contents {
+                FileRead::Whole(bytes) => Given::Whole { name: name.clone(), bytes: bytes.clone() },
+                FileRead::Past(size) => Given::Past { name: name.clone(), size: *size },
+                FileRead::Unread => Given::Unread { name: name.clone() },
+            }),
+            Line::FileWritten { task, number, written } => {
+                Report::Written { task: *task, number: *number, written: written.clone() }
+            }
             Line::BoxLine(bytes) => Report::Front(temper_client_tui::BoxLine::read(bytes).expect("validated box line")),
             Line::BoxStage(bytes) => {
                 Report::Stage(temper_client_tui::BoxStage::read(bytes).expect("validated box stage"))
@@ -264,6 +282,7 @@ impl Replay {
             | Line::BoxLog(_)
             | Line::Site(_)
             | Line::Local
+            | Line::DownloadDirectory
             | Line::Noted(_)
             | Line::Project(_)
             | Line::Address(_)
@@ -278,6 +297,8 @@ impl Replay {
             | Line::Erase(_)
             | Line::Note(_)
             | Line::Read
+            | Line::ReadFile(_)
+            | Line::WriteFile { .. }
             | Line::Keep(_)
             | Line::Signed(_)
             | Line::Visited(_)
@@ -368,6 +389,10 @@ pub(super) fn facts(lines: &[Line]) -> Result<(Facts, usize), Unreadable> {
     if local {
         at += 1;
     }
+    let download_directory = lines.get(at) == Some(&Line::DownloadDirectory);
+    if download_directory {
+        at += 1;
+    }
     let mut boxed = lines.get(at) == Some(&Line::Box);
     if boxed {
         at += 1;
@@ -433,6 +458,7 @@ pub(super) fn facts(lines: &[Line]) -> Result<(Facts, usize), Unreadable> {
             boxed,
             address,
             local,
+            download_directory,
             front,
             set_up,
             box_log,
@@ -512,6 +538,8 @@ fn envelope(lines: &[Line], at: usize) -> Result<(), Unreadable> {
             | Line::Returned(_)
             | Line::Handshake(_)
             | Line::Found(_)
+            | Line::FileRead { .. }
+            | Line::FileWritten { .. }
             | Line::Opened { .. } => {
                 if !in_turn || !started {
                     return Err(bad());
@@ -538,6 +566,8 @@ fn envelope(lines: &[Line], at: usize) -> Result<(), Unreadable> {
             | Line::Erase(_)
             | Line::Note(_)
             | Line::Read
+            | Line::ReadFile(_)
+            | Line::WriteFile { .. }
             | Line::Keep(_)
             | Line::Signed(_)
             | Line::Visited(_)
@@ -572,6 +602,7 @@ fn envelope(lines: &[Line], at: usize) -> Result<(), Unreadable> {
             | Line::BoxLog(_)
             | Line::Site(_)
             | Line::Local
+            | Line::DownloadDirectory
             | Line::Noted(_)
             | Line::Project(_)
             | Line::Address(_)

@@ -14,6 +14,7 @@ use skein_ui_screen::Size;
 use skein_ui_screen_terminal::{Background, Depth, Key, Terminal};
 use temper_client_tui::{BoxLine, Note, Origin, Scheme};
 
+mod attachment;
 mod front;
 mod lending;
 mod loopback;
@@ -53,6 +54,8 @@ fn handshake_report(
     Some(host::Report::Handshake { failed: failed.map(handshake) })
 }
 
+pub use attachment::AttachmentRoot;
+
 const ROOM: u32 = 64;
 const OPENER: Token = Token::new(u64::MAX);
 
@@ -67,6 +70,9 @@ pub struct Settings {
     pub version: Box<[u8]>,
     pub boxed: bool,
     pub link_file: Option<Box<[u8]>>,
+    pub attachment_root: Option<AttachmentRoot>,
+    /// A download directory in the filesystem of `attachment_root`, relative to its working directory or absolute.
+    pub download_directory: Option<Box<[u8]>>,
     pub note: Option<Note>,
     pub project: Option<u32>,
     pub files: Option<Fd>,
@@ -77,6 +83,14 @@ pub struct Settings {
     pub record: Option<Fd>,
     /// How to fetch and start the box.
     pub front: Option<Front>,
+}
+
+impl Settings {
+    fn host(&self, seed: u64) -> host::Host {
+        let settings =
+            host::Settings { limits: self.limits.clone(), download_directory: self.download_directory.is_some() };
+        host::Host::new(&settings, seed, Time::ZERO, Wall::EPOCH)
+    }
 }
 
 /// The captured box start (temper/docs/design/client/tui/box.md).
@@ -155,6 +169,7 @@ pub struct Run {
     held: Queue<jig_client::Request>,
     link_file: Option<Box<[u8]>>,
     local: LocalFile,
+    attachment: attachment::Attachment,
     note: Option<Note>,
     project: Option<u32>,
     preferences: Vec<jig_client::Record>,
@@ -184,7 +199,7 @@ impl Run {
         output: Fd,
         signals: Fd,
     ) -> Result<Run, Fd> {
-        let host = host::Host::new(&host::Settings { limits: settings.limits.clone() }, seed, Time::ZERO, Wall::EPOCH);
+        let host = settings.host(seed);
         let terminal_settings = limits::terminal(&settings.limits, settings.depth, settings.scheme.is_some());
         let mut shell = jig_client_shell_native::Shell::new(jig_client_shell_native::Settings {
             mapping: jig_client_protocol_http::Mapping::with_page(b"/jig", temper_client_domain::sign_in::LINK_PAGE)
@@ -224,14 +239,15 @@ impl Run {
         let box_child = settings.front.map(front::Child::new);
         let recording = settings.record.map(|root| Recording::new(root, user, seed));
         let notes = settings.files.map(|root| FileSave::new(root, user, seed, &settings.directory, b"sign-in"));
+        // Each optional file lane has one operation and room for its cancellation.
+        let file_lanes = u32::from(notes.is_some()) + u32::from(front) + u32::from(recording.is_some());
         let operations = shell
             .operations()
             .checked_add(Terminal::operations(&terminal_settings).expect("checked terminal operations"))
             .and_then(|n| n.checked_add(io::operations(&limits).expect("run io operations")))
-            .and_then(|n| n.checked_add(3 + if notes.is_some() { 2 } else { 0 } + if front { 2 } else { 0 }))
+            .and_then(|n| n.checked_add(3 + 2 * file_lanes))
+            .and_then(|n| n.checked_add(if settings.attachment_root.is_some() { attachment::OPERATIONS } else { 0 }))
             .expect("combined operations");
-        let operations =
-            operations.checked_add(if recording.is_some() { 2 } else { 0 }).expect("file and cancel operations");
         let capacity = operations.checked_mul(2).expect("completion and submission room");
         Ok(Self {
             plain: settings.plain,
@@ -268,6 +284,7 @@ impl Run {
             held: Queue::uncapped(),
             link_file: settings.link_file,
             local: LocalFile::new(root, user),
+            attachment: attachment::Attachment::new(settings.attachment_root, settings.download_directory, seed),
             note: settings.note,
             project: settings.project,
             preferences: settings.preferences,
@@ -387,7 +404,7 @@ impl Run {
             return;
         }
         let lane = complete.op.tag();
-        if lane == 3 || lane == 4 || lane == 5 {
+        if matches!(lane, 3 | 4 | 5 | attachment::LANE) {
             complete.op = Token::new(complete.op.untagged());
             if let Op::Cancel { target } = &mut complete.kind {
                 *target = Token::new(target.untagged());
@@ -396,8 +413,10 @@ impl Run {
                 self.notes.as_mut().expect("note completion").complete(self.env.now, complete);
             } else if lane == 4 {
                 self.local.complete(self.env.now, complete);
-            } else {
+            } else if lane == 5 {
                 self.spawn_root.as_mut().expect("spawn root completion").complete(self.env.now, complete);
+            } else {
+                self.attachment.complete(self.env.now, complete);
             }
             return;
         }
@@ -518,7 +537,7 @@ impl Run {
             root.closing = true;
         }
         let saving = self.recording.is_some();
-        if !saving && self.notes.is_none() && self.local.closed() {
+        if !saving && self.notes.is_none() && self.local.closed() && self.attachment.closed() {
             self.terminal.close();
         }
         self.shell.close();
@@ -611,6 +630,12 @@ impl Run {
         if duties.close {
             self.close();
         }
+        if let Some(path) = duties.read {
+            self.attachment.read(path);
+        }
+        if let Some(save) = duties.save {
+            self.attachment.save(save);
+        }
         if duties.local {
             if !self.front_ready() {
                 self.local_wait = true;
@@ -700,6 +725,7 @@ impl Run {
                 site: start.site.clone(),
                 note: start.note,
                 project: start.project,
+                download_directory: self.attachment.download_directory(),
                 kept: start.kept.clone(),
                 credential: start.credential.clone(),
             });
@@ -776,6 +802,10 @@ impl Run {
             reported |= self.loopback_reports();
             if let Some(link) = self.local.result.take() {
                 self.report(host::Report::Local { link });
+                reported = true;
+            }
+            if let Some(report) = self.attachment.result() {
+                self.report(report);
                 reported = true;
             }
             if let Some(opened) = self.opened.take() {
@@ -909,6 +939,7 @@ impl Run {
             publish_files(&mut notes.submissions, &mut self.submit, 3);
         }
         publish_files(&mut self.local.submissions, &mut self.submit, 4);
+        publish_files(&mut self.attachment.submissions, &mut self.submit, attachment::LANE);
         if let Some(root) = &mut self.spawn_root {
             publish_files(&mut root.submissions, &mut self.submit, 5);
         }
@@ -965,7 +996,7 @@ impl Host for Run {
         self.loopback.fire(now, wall);
         self.reports();
         if let Some(recording) = &mut self.recording {
-            if self.closing && self.shell.is_empty() && !recording.closing {
+            if self.closing && self.shell.is_empty() && self.attachment.effects_done() && !recording.closing {
                 recording.save.pending = recording.recorder.as_ref().map(|recorder| recorder.save(&mut self.host));
                 recording.closing = true;
                 recording.save.closing = true;
@@ -973,6 +1004,7 @@ impl Host for Run {
             recording.save.progress(now);
         }
         self.local.progress(now);
+        self.attachment.progress(now, self.closing);
         if let Some(root) = &mut self.spawn_root {
             root.progress(now);
         }
@@ -981,7 +1013,12 @@ impl Host for Run {
             notes.progress(now);
         }
         let recorded = self.recording.as_ref().is_none_or(|recording| recording.save.closed());
-        if self.closing && recorded && self.notes.as_ref().is_none_or(FileSave::closed) && self.local.closed() {
+        if self.closing
+            && recorded
+            && self.notes.as_ref().is_none_or(FileSave::closed)
+            && self.local.closed()
+            && self.attachment.closed()
+        {
             self.terminal.close();
         }
         self.io.reclaim();
@@ -1012,6 +1049,7 @@ impl Host for Run {
             || self.spawn_root.as_ref().is_some_and(|root| root.pending() || root.io.is_due(now))
             || self.local.pending()
             || self.local.io.is_due(now)
+            || self.attachment.pending(now)
             || self.notes.as_ref().is_some_and(|notes| notes.pending() || notes.io.is_due(now))
             || !self.loopback.requests.is_empty()
             || (!self.loopback.reports.is_empty() && self.size.is_some())
@@ -1035,6 +1073,7 @@ impl Host for Run {
             self.io.next_deadline(),
             recording,
             self.local.io.next_deadline(),
+            self.attachment.deadline(),
             self.spawn_root.as_ref().and_then(|root| root.io.next_deadline()),
             self.notes.as_ref().and_then(|notes| notes.io.next_deadline()),
         ]
@@ -1059,6 +1098,7 @@ impl Host for Run {
         self.closing
             && !self.lending.busy()
             && self.local.closed()
+            && self.attachment.closed()
             && self.spawn_root.as_ref().is_none_or(LocalFile::closed)
             && self.notes.as_ref().is_none_or(FileSave::closed)
             && self.terminal.closed()
@@ -1513,6 +1553,15 @@ impl LocalFile {
             && self.io.takes()
             && self.pending.is_none()
             && self.submissions.is_empty()
+    }
+}
+
+pub(crate) mod testing {
+    use super::{Run, host};
+
+    /// Give the simulated run a save duty without adding a terminal gesture.
+    pub fn save(run: &mut Run, save: host::Save) {
+        run.attachment.save(save);
     }
 }
 

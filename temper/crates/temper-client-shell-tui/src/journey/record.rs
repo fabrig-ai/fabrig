@@ -1,5 +1,5 @@
 //! Keep the host's seam (temper/docs/design/client/tui/journeys.md, 3.1–3.4).
-use super::{Line, Sent, Streamed};
+use super::{FileRead, Line, Sent, Streamed};
 use crate::{
     host::{Duties, Host, Report, Settings, Start},
     limits,
@@ -8,6 +8,7 @@ use jig_client::{Event, Request};
 use skein_lib::{Secret, Time, Wall};
 use skein_ui_screen::{Rgb, Size};
 use skein_ui_screen_terminal::Key;
+use temper_client_domain::Given;
 use temper_client_tui::{Note, Origin, Scheme};
 
 /// The start's facts, in the file's order.
@@ -26,6 +27,7 @@ pub struct Facts {
     pub version: Box<[u8]>,
     pub address: Origin,
     pub local: bool,
+    pub download_directory: bool,
     pub front: bool,
     pub set_up: bool,
     pub box_log: Box<[u8]>,
@@ -41,7 +43,13 @@ impl Facts {
     #[must_use]
     pub fn start(&self) -> (Host, Report) {
         let (limits, words) = limits::checked_tui();
-        let host = Host::with_checked_words(&Settings { limits }, words, self.seed, self.now, self.wall);
+        let host = Host::with_checked_words(
+            &Settings { limits, download_directory: self.download_directory },
+            words,
+            self.seed,
+            self.now,
+            self.wall,
+        );
         let report = Report::Start(Start {
             size: self.size,
             scheme: self.scheme,
@@ -103,6 +111,9 @@ impl Recorder {
         if facts.local {
             this.keep(&Line::Local);
         }
+        if facts.download_directory {
+            this.keep(&Line::DownloadDirectory);
+        }
         if facts.boxed {
             this.keep(&Line::Box);
         }
@@ -152,6 +163,16 @@ impl Recorder {
             Report::Listening { port } => Line::Listening(*port),
             Report::Returned(returned) => Line::Returned(returned.clone()),
             Report::Local { link } => Line::Found(link.as_ref().map(|link| link.expose().into())),
+            Report::Read(file) => match file {
+                Given::Whole { name, bytes } => {
+                    Line::FileRead { name: name.clone(), contents: FileRead::Whole(bytes.clone()) }
+                }
+                Given::Past { name, size } => Line::FileRead { name: name.clone(), contents: FileRead::Past(*size) },
+                Given::Unread { name } => Line::FileRead { name: name.clone(), contents: FileRead::Unread },
+            },
+            Report::Written { task, number, written } => {
+                Line::FileWritten { task: *task, number: *number, written: written.clone() }
+            }
             Report::Start(_) => Line::Start,
             Report::Due => Line::Due,
             Report::Key(key) => {
@@ -315,6 +336,17 @@ pub(super) fn asked(duties: &Duties) -> Vec<Line> {
     if duties.local {
         lines.push(Line::Read);
     }
+    if let Some(path) = &duties.read {
+        lines.push(Line::ReadFile(path.clone()));
+    }
+    if let Some(save) = &duties.save {
+        lines.push(Line::WriteFile {
+            task: save.task,
+            number: save.number,
+            name: save.name.clone(),
+            bytes: save.bytes.clone(),
+        });
+    }
     if let Some(address) = &duties.open {
         lines.push(Line::Browse(address.clone()));
     }
@@ -361,7 +393,7 @@ pub(super) fn duty_order(line: &Line) -> Option<u8> {
         Line::Note(_) => Some(2),
         Line::Signed(_) => Some(3),
         Line::Visited(_) => Some(4),
-        Line::Read => Some(5),
+        Line::Read | Line::ReadFile(_) | Line::WriteFile { .. } => Some(5),
         Line::Browse(_) => Some(6),
         Line::Listen => Some(7),
         Line::Unlisten => Some(8),
@@ -387,6 +419,7 @@ pub(super) fn duty_order(line: &Line) -> Option<u8> {
         | Line::BoxStage(_)
         | Line::Lent { .. }
         | Line::Local
+        | Line::DownloadDirectory
         | Line::Stored { .. }
         | Line::Credential(_)
         | Line::Noted(_)
@@ -410,6 +443,8 @@ pub(super) fn duty_order(line: &Line) -> Option<u8> {
         | Line::Listening(_)
         | Line::Returned(_)
         | Line::Found(_)
+        | Line::FileRead { .. }
+        | Line::FileWritten { .. }
         | Line::Deadline(_)
         | Line::Mark(_)
         | Line::End(_) => None,

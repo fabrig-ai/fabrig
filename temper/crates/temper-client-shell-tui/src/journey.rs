@@ -6,7 +6,7 @@ mod replay;
 mod scan;
 mod walk;
 
-pub use line::{Line, Sent, Streamed, Unreadable, lines};
+pub use line::{FileRead, Line, Sent, Streamed, Unreadable, lines};
 pub use record::{Facts, Recorder, event};
 pub use redact::{Redacted, fields_mut, originals, redact};
 pub use replay::{Mark, Refusal, Replay, Stale, prove};
