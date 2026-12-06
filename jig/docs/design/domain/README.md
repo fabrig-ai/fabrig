@@ -54,6 +54,7 @@ mechanics are those of skein's `programming-model.md`.
    requests as jig's operations, inboxes, chats as a template, person
    tasks, notifications.
    - **people/held-questions.md:** a question to a conversation held for its application's judgement.
+   - **people/cards.md:** a conversation that answers its own questions, and its card, a person task asking its person about one.
 8. **hosts/README.md:** agents and their hosts: the contract, the three shapes,
    the agent's two kinds, both smith's, the one host for runs wherever
    their agents run, smith's payloads it carries, workspaces, and what

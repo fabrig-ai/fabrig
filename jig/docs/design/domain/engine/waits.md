@@ -228,7 +228,9 @@ A closed set, so that every view, test and tool reads the same names.
   in jig's standard profile (the draft's status, Open). Its bound is its
   *since* plus the figure, or the task's deadline where that comes first.
   An `account` or `host` wait with a known reset counts the figure from
-  the reset instead, where that is later.
+  the reset instead, where that is later, and a `question` wait whose
+  holding's escalation link cleared counts it from the clearing, its
+  `recount` (`../tasks/deferrals.md`, 6.2), where that is later.
 - **A `dependency` or `delegate` wait** is bound by the task's deadline.
   Every deadline a bound takes here is the one the task is held at, its
   deadline moved later by the time the task spent suspended
@@ -243,6 +245,11 @@ A closed set, so that every view, test and tool reads the same names.
   - *behind task N:* a wait behind another task, a turn or a room, which
     that task's own waits bound (the draft, 4.1), reported (6);
   - *an operator's hold:* reported (6);
+  - *asked above:* a `question` wait whose holding's escalation link
+    stands (`../tasks/deferrals.md`, 6.2), naming the holder's own
+    question or person task that carries it; where its asker has a
+    deadline, that is its bound instead, as the deadline caps every
+    wait;
   - *behind an outage:* a procedure's wait behind an outage its
     connector records of what the wait's object names (the draft, 4.1
     and 4.3), reported (6). Its *since* is the outage's start where the
