@@ -3973,19 +3973,33 @@ fn looked_and_status_translate_both_ways() {
         );
     }
 }
-fn worst_changes_document(limits: &crate::limits::Limits) -> forge::Document {
+fn worst_changes_queues(limits: &crate::limits::Limits, from: &forge::ChangeFrom) -> Box<[forge::ChangesQueue]> {
     const REPOSITORY_BYTES: usize = 2048; // ChangesQueue.repository, the wire ceiling.
-    let from = Some(forge::ChangeFrom { task: 1, title: Box::from([b'f'; 256]) });
-    let work = Some(forge::WorkLanding {
-        piece: forge::ChangeFrom { task: 2, title: Box::from([b'p'; 256]) },
-        inside: Some(forge::ChangeFrom { task: 3, title: Box::from([b'i'; 256]) }),
-    });
-    let mut queues = List::with_capacity(32);
-    // The view retains at most 32 queues; each train can have a live landing and a waiting change.
-    for task in 0..limits.forge.changes.min(32) {
+    const FIRST_BATCH_TASK: u64 = 2_000; // Above the task numbers used for the other rows.
+    let from = Some(from.clone());
+    let queue_count = limits.forge.changes.min(w::CEILINGS.changes_panel_queues);
+    let mut queues = List::with_capacity(queue_count);
+    // Each retained queue can hold a waiting change and a landing with a full batch.
+    let batch_rows = w::CEILINGS.changes_queue_batch;
+    let mut next_batch_task = FIRST_BATCH_TASK;
+    for task in 0..queue_count {
+        let waiter = forge::ChangesQueued {
+            goal: from.clone(),
+            chat: from.clone(),
+            milestone: from.clone(),
+            task: u64::from(task),
+            title: Box::from([b't'; forge::LOGGED_TITLE_BYTES]),
+            ready_since: skein_lib::Wall::EPOCH,
+            checks_since: None,
+        };
+        let mut batch = List::with_capacity(batch_rows);
+        for _ in 0..batch_rows {
+            batch.push(forge::ChangesQueued { task: next_batch_task, ..waiter.clone() }).unwrap();
+            next_batch_task = next_batch_task.checked_add(1).unwrap();
+        }
         queues
             .push(forge::ChangesQueue {
-                batch: Box::new([]),
+                batch: batch.into_boxed(),
                 waiting: 1,
                 home: false,
                 way: change::Way::Turn,
@@ -4000,24 +4014,27 @@ fn worst_changes_document(limits: &crate::limits::Limits) -> forge::Document {
                     probe: Some([0x33; 32]),
                     title: Box::from([b't'; forge::LOGGED_TITLE_BYTES]),
                     ready_since: skein_lib::Wall::EPOCH,
-                    members: u16::try_from(limits.forge.landing_members).unwrap(),
+                    members: u16::try_from(limits.forge.landing_members.max(batch_rows + 1)).unwrap(),
                     since: skein_lib::Wall::from_nanos(u64::MAX),
                 }),
                 repository: Box::from([b'r'; REPOSITORY_BYTES]),
                 branch: repeated(b'b', limits.forge.name_bytes),
                 red: true,
-                changes: Box::new([forge::ChangesQueued {
-                    goal: from.clone(),
-                    chat: from.clone(),
-                    milestone: from.clone(),
-                    task: u64::from(task),
-                    title: Box::from([b't'; forge::LOGGED_TITLE_BYTES]),
-                    ready_since: skein_lib::Wall::EPOCH,
-                    checks_since: None,
-                }]),
+                changes: Box::new([waiter]),
             })
             .unwrap();
     }
+    queues.into_boxed()
+}
+
+fn worst_changes_document(limits: &crate::limits::Limits) -> forge::Document {
+    let from = forge::ChangeFrom { task: 1, title: Box::from([b'f'; forge::LOGGED_TITLE_BYTES]) };
+    let queues = worst_changes_queues(limits, &from);
+    let from = Some(from);
+    let work = Some(forge::WorkLanding {
+        piece: forge::ChangeFrom { task: 2, title: Box::from([b'p'; 256]) },
+        inside: Some(forge::ChangeFrom { task: 3, title: Box::from([b'i'; 256]) }),
+    });
     let mut signed = List::with_capacity(u32::try_from(forge::SIGN_OFFS).unwrap());
     for _ in 0..forge::SIGN_OFFS {
         signed
@@ -4065,7 +4082,7 @@ fn worst_changes_document(limits: &crate::limits::Limits) -> forge::Document {
         landed_signoffs: Some(forge::ChangesSignOffHistory { rows: signoffs.into_boxed(), more: 0 }),
         project: 1,
         landing: repeated(b'b', limits.forge.name_bytes),
-        queues: queues.into_boxed(),
+        queues,
         more: 0,
         landed: landed.into_boxed(),
         landed_more: 0,
@@ -4076,6 +4093,8 @@ fn worst_changes_document(limits: &crate::limits::Limits) -> forge::Document {
 
 #[test]
 fn the_worst_small_changes_document_fits_its_decision() {
+    // The base includes every queue's inline batch slice, not its owned rows.
+    const BASE_BYTES: usize = 204_824;
     let limits = crate::limits::stock();
     let document = worst_changes_document(&limits);
     let bytes = document.owned_bytes();
@@ -4084,9 +4103,14 @@ fn the_worst_small_changes_document_fits_its_decision() {
         + 6 * forge::LOGGED_TITLE_BYTES
         + forge::SIGN_OFFS * (size_of::<forge::ChangesSigned>() + 256);
     let bytes_per_signoff = size_of::<forge::ChangesSignOff>() + forge::SIGN_OFFS * size_of::<u64>();
+    // A row owns its title and the goal, chat and milestone titles.
+    let bytes_per_batch_row = size_of::<forge::ChangesQueued>() + 4 * forge::LOGGED_TITLE_BYTES;
+    let queue_count = limits.forge.changes.min(w::CEILINGS.changes_panel_queues);
+    let batch_rows = usize::try_from(queue_count * w::CEILINGS.changes_queue_batch).unwrap();
     assert_eq!(
         bytes,
-        204_312
+        BASE_BYTES
+            + batch_rows * bytes_per_batch_row
             + 2 * usize::try_from(limits.forge.changes_landed).unwrap()
                 * (size_of::<Option<forge::WorkLanding>>() + 2 * forge::LOGGED_TITLE_BYTES)
             + usize::try_from(limits.forge.changes_landed_default - limits.forge.changes_landed).unwrap()
@@ -4100,7 +4124,11 @@ fn the_worst_small_changes_document_fits_its_decision() {
     );
     let jig = jig_protocol_config::stock();
     let panel_bound = w::ChangesPanel::encoded_bound(&w::CEILINGS).unwrap();
-    assert!(panel_bound <= u64::from(jig.clients.wire.owned_record));
+    assert!(
+        panel_bound <= u64::from(jig.clients.wire.owned_record),
+        "ChangesPanel bound {panel_bound} bytes; allowance {}",
+        jig.clients.wire.owned_record
+    );
     let bytes = family::document(document, &fixtures::forge_table(&[]), &w::CEILINGS).unwrap();
     assert!(u64::try_from(bytes.len()).unwrap() <= panel_bound);
     let record = jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes };
@@ -4109,6 +4137,11 @@ fn the_worst_small_changes_document_fits_its_decision() {
         temper_client_domain_forge::forge::Limits { field_bytes: 256, checks: 8 },
     )
     .unwrap();
+    assert_eq!(got.queues.len(), queue_count);
+    for queue in &got.queues {
+        assert_eq!(queue.batch.len(), w::CEILINGS.changes_queue_batch);
+        assert!(u32::from(queue.in_flight.as_ref().unwrap().members) > queue.batch.len());
+    }
     assert_eq!(got.landed.len(), limits.forge.changes_landed);
     assert_eq!(got.landed_default.len(), limits.forge.changes_landed_default);
     assert_eq!(got.landed_default.last().unwrap().task, 999 + u64::from(limits.forge.changes_landed_default));
