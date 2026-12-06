@@ -36,7 +36,18 @@
     take, with no account: the draft's LLM choice, or with none the supplied
     `resolved_default` of the chat's template (jig's `client/domain/contract/documents.md`,
     1), an Ask temper chat's its charter's template, 5, any other's template 1;
-    "the default model" where neither names one. "Claude" goes before the shown
+    "the default model" where neither names one. The launchpad's and the web's
+    new chat alike preview template 1, since each starts a chat in its own copy
+    (`../../tui/pages/copy.md`, 1), and that chat starts on exactly this
+    default, which the engine takes for a start naming none
+    (`../../../domain/copies/README.md`, 6). Which source wins: the person's
+    choice; else the chat template's configured choice; else the first model,
+    in the order of the chat template's charter, that an account usable now
+    serves, at its default effort, that charter being the project's own of its
+    name where the project's charters hold one (jig's
+    `domain/engine/project-charters.md`, 4). The deployment's order of models
+    counts only as that charter's rest, and a project's `[chat]` model gives way
+    to this default (`../../../protocol/way-file.md`, 6.1). "Claude" goes before the shown
     name of a model of the `anthropic` provider and no other provider's name
     goes before one, so "Claude Opus 5.5 · high" and "GPT-6.2 Sol · high · ultrafast". Its
     effort is the one the choice names or, where it names none, that model's
