@@ -96,13 +96,10 @@ enum Part {
     WorkLines { section: &'static str, titles: &'static [&'static str] },
     StyledText { style: skein_ui::Style, text: &'static [&'static str] },
     GroupLines { name: &'static str, lines: &'static [&'static str] },
-    OwnWay,
     Catalogue { picked: &'static str, own: bool },
     RailStop { name: &'static str, actor: temper_client_protocol_wire::v1::Actor },
     RailCard { stop: &'static str, heading: &'static str },
-    Path { stops: &'static [&'static str] },
     Drawing { style: skein_ui::Style, count: usize },
-    Expanded { name: &'static str },
     Folded { name: &'static str },
     WaysDone { value: bool },
     Reader { role: jig_client::contract::HeldRole },
@@ -1307,7 +1304,10 @@ static HOLDS: [Holds; samples::N] = [
             Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
             Part::Pressed { name: "Night mode" },
-            Part::Named { role: Role::Region, name: "How work runs" },
+            Part::Absent { role: Role::Region, name: "How work runs" },
+            Part::Named { role: Role::List, name: "Suggested questions" },
+            Part::Named { role: Role::Button, name: "How does temper work?" },
+            Part::Named { role: Role::Button, name: "What can I configure here?" },
             Part::Value { role: Role::TextArea, name: "Ask temper, or tell it how you work", value: "" },
         ],
     },
@@ -3883,96 +3883,13 @@ static HOLDS: [Holds; samples::N] = [
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
             Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
-            Part::Named { role: Role::Region, name: "How work runs" },
-            Part::OwnWay,
-            Part::Named { role: Role::Group, name: "How work runs" },
-            Part::Absent { role: Role::Button, name: "Keep it" },
+            Part::Absent { role: Role::Region, name: "How work runs" },
+            Part::Named { role: Role::List, name: "Suggested questions" },
+            Part::Named { role: Role::Button, name: "How does temper work?" },
+            Part::Named { role: Role::Button, name: "What can I configure here?" },
             Part::WaysDone { value: false },
             Part::Reader { role: jig_client::contract::HeldRole::Owner },
-            Part::Absent { role: Role::Heading { level: 2 }, name: "Ways to begin" },
-            Part::Path {
-                stops: &[
-                    "you ask, a person",
-                    "produce, an agent",
-                    "check, code",
-                    "review, an agent",
-                    "repair, an agent",
-                    "check, code",
-                    "conflict, code",
-                    "resolve, an agent",
-                    "merge, code",
-                    "main, a branch",
-                ],
-            },
             Part::Value { role: Role::TextArea, name: "Ask temper, or tell it how you work", value: "" },
-        ],
-    },
-    Holds {
-        name: "ask-ways-card",
-        heading: "Ask temper",
-        parts: &[
-            Part::Named { role: Role::Group, name: "How work runs" },
-            Part::Named { role: Role::Region, name: "Review" },
-            Part::Expanded { name: "review, an agent" },
-            Part::Drawing { style: temper_client_view::look::WAYS_CARET, count: 1 },
-            Part::Drawing { style: temper_client_view::look::WAYS_HALO, count: 1 },
-            Part::Text { text: "an agent · holds a change until it approves" },
-            Part::Named { role: Role::Link, name: "Open the reviewer ›" },
-            Part::Named { role: Role::Term, name: "Model" },
-            Part::Named { role: Role::Description, name: "Claude Opus 5.5 · high" },
-            Part::Named { role: Role::Term, name: "Can" },
-            Part::Named { role: Role::Description, name: "read the change and its checks; never edit, push or merge" },
-            Part::Named { role: Role::Term, name: "Asked to" },
-            Part::Named {
-                role: Role::Description,
-                name: "“Review the change at the named head: read its pull request, the files it changes and its checks, and judge them against what the change was asked to do.”",
-            },
-        ],
-    },
-    Holds {
-        name: "ask-ways-card-person",
-        heading: "Ask temper",
-        parts: &[
-            Part::Named { role: Role::Group, name: "How work runs" },
-            Part::Named { role: Role::Region, name: "You approve" },
-            Part::Expanded { name: "you approve, a person" },
-            Part::Text { text: "a person · decides whether it lands" },
-            Part::Named { role: Role::Term, name: "Role" },
-            Part::Named { role: Role::Description, name: "owner" },
-            Part::Named { role: Role::Term, name: "Asks" },
-            Part::Named { role: Role::Description, name: "1 of them" },
-        ],
-    },
-    Holds {
-        name: "ask-ways-yours",
-        heading: "Ask temper",
-        parts: &[
-            Part::OwnWay,
-            Part::Named { role: Role::Group, name: "How work runs" },
-            Part::Path { stops: &["you ask, a person", "produce, an agent", "merge, code", "main, a branch"] },
-            Part::Absent { role: Role::Button, name: "Use this" },
-            Part::Absent { role: Role::Button, name: "Keep it" },
-        ],
-    },
-    Holds {
-        name: "ask-ways-yours-bare",
-        heading: "Ask temper",
-        parts: &[
-            Part::OwnWay,
-            Part::Text { text: "Hello runs settings of its own." },
-            Part::Named { role: Role::Group, name: "How work runs" },
-        ],
-    },
-    Holds {
-        name: "ask-ways-member",
-        heading: "Ask temper",
-        parts: &[
-            Part::OwnWay,
-            Part::Named { role: Role::Group, name: "How work runs" },
-            Part::Named { role: Role::List, name: "The way a change goes" },
-            Part::Reader { role: jig_client::contract::HeldRole::Member },
-            Part::Absent { role: Role::Button, name: "Use this" },
-            Part::Absent { role: Role::Button, name: "Keep it" },
         ],
     },
     Holds {
@@ -3983,7 +3900,10 @@ static HOLDS: [Holds; samples::N] = [
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
             Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
-            Part::Named { role: Role::Region, name: "How work runs" },
+            Part::Absent { role: Role::Region, name: "How work runs" },
+            Part::Named { role: Role::List, name: "Suggested questions" },
+            Part::Named { role: Role::Button, name: "How does temper work?" },
+            Part::Named { role: Role::Button, name: "What can I configure here?" },
             Part::Value {
                 role: Role::TextArea,
                 name: "Ask temper, or tell it how you work",
@@ -3999,7 +3919,10 @@ static HOLDS: [Holds; samples::N] = [
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
             Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
-            Part::Named { role: Role::Region, name: "How work runs" },
+            Part::Absent { role: Role::Region, name: "How work runs" },
+            Part::Named { role: Role::List, name: "Suggested questions" },
+            Part::Named { role: Role::Button, name: "How does temper work?" },
+            Part::Named { role: Role::Button, name: "What can I configure here?" },
             Part::Value {
                 role: Role::TextArea,
                 name: "Ask temper, or tell it how you work",
@@ -4015,7 +3938,10 @@ static HOLDS: [Holds; samples::N] = [
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
             Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
-            Part::Named { role: Role::Region, name: "How work runs" },
+            Part::Absent { role: Role::Region, name: "How work runs" },
+            Part::Named { role: Role::List, name: "Suggested questions" },
+            Part::Named { role: Role::Button, name: "How does temper work?" },
+            Part::Named { role: Role::Button, name: "What can I configure here?" },
             Part::Value {
                 role: Role::TextArea,
                 name: "Ask temper, or tell it how you work",
@@ -5127,8 +5053,8 @@ fn catalogue(tree: &skein_ui::Tree, root: &temper_client_domain::Domain, sample:
         assert!(!nodes.iter().any(|n| n.name.as_deref() == Some(absent)), "{}: {absent:?} absent", sample.name);
     }
     assert!(
-        !nodes.iter().any(|n| n.styles.as_slice().contains(&look::WAY_ASK)),
-        "{}: no Ask-temper path picker",
+        !nodes.iter().any(|n| n.styles.as_slice().contains(&look::ASK_CARDS)),
+        "{}: no Ask temper question cards",
         sample.name
     );
 }
@@ -5537,42 +5463,9 @@ fn states(project_home: bool) {
                         .collect();
                     assert_eq!(actual, *text, "{}: row text", sample.name);
                 }
-                Part::OwnWay => {
-                    let ways = root.pages().project_ways().expect("ways shown");
-                    assert!(ways.path().is_some(), "{}: project's path", sample.name);
-                    for absent in [b"Keep it".as_slice(), b"Use this", b"Stock ways", b"Stock ways:"] {
-                        assert!(
-                            !tree.nodes().iter().any(|node| node.name.as_deref() == Some(absent)),
-                            "{}: {absent:?} absent",
-                            sample.name
-                        );
-                    }
-                    assert!(!tree.nodes().iter().any(|node| node.role == Role::Tabs), "{}: no tabs", sample.name);
-                    let foot = tree
-                        .nodes()
-                        .iter()
-                        .position(|n| n.styles.as_slice().contains(&temper_client_view::look::WAYS_FOOT))
-                        .expect("ways footer");
-                    let end = foot + usize::try_from(tree.nodes()[foot].size).expect("ways footer span");
-                    let buttons: Vec<_> = tree.nodes()[foot..end]
-                        .iter()
-                        .filter(|n| n.role == Role::Button)
-                        .map(|n| n.name.as_deref())
-                        .collect();
-                    assert_eq!(buttons, [Some(b"How does temper work?".as_slice())]);
-                }
                 Part::Catalogue { picked, own } => catalogue(tree, &root, &sample, picked, *own),
                 Part::RailStop { name, actor } => rail_stop(tree, &root, &sample, name, actor),
                 Part::RailCard { stop, heading } => rail_card(tree, &sample, stop, heading),
-                Part::Path { stops } => {
-                    let path = descendants(tree, Role::List, "The way a change goes", sample.name);
-                    let actual: Vec<_> = path
-                        .iter()
-                        .filter(|node| node.role == Role::Item)
-                        .map(|node| std::str::from_utf8(node.name.as_deref().expect("stop words")).expect("UTF-8 stop"))
-                        .collect();
-                    assert_eq!(actual, *stops, "{}: path stops and actors", sample.name);
-                }
                 Part::Drawing { style, count } => {
                     let drawing = tree
                         .nodes()
@@ -5592,9 +5485,8 @@ fn states(project_home: bool) {
                         .count();
                     assert_eq!(actual, *count, "{}: drawing {style:?}", sample.name);
                 }
-                Part::Expanded { name } | Part::ExpandedDisclosure { name } => {
-                    let role = if matches!(part, Part::Expanded { .. }) { Role::Button } else { Role::Disclosure };
-                    let id = find(tree, role, name, sample.name);
+                Part::ExpandedDisclosure { name } => {
+                    let id = find(tree, Role::Disclosure, name, sample.name);
                     assert!(
                         tree.find(id).expect("stop").states.as_slice().contains(&skein_ui::State::Expanded),
                         "{}: open stop",

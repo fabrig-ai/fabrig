@@ -1,7 +1,7 @@
 //! Width alone chooses the path's layout (temper/docs/design/client/pages/chat/conversation.md, 3).
 
-use super::{Decoded, KIND, Mark, decode};
-use crate::look::{WAYS_AUTH, WAYS_CARET};
+use super::{KIND, Mark, Stop, decode};
+use crate::look::WAYS_AUTH;
 use skein_ui::{
     DrawingKind,
     scene::{Point, Scene},
@@ -38,9 +38,9 @@ struct Layout {
 }
 
 impl Layout {
-    fn new(data: &Decoded<'_>, width: u16) -> Option<Layout> {
-        let count = data.stops.len();
-        let bar = data.stops.last()?.mark == Mark::Bar;
+    fn new(stops: &skein_lib::List<Stop<'_>>, width: u16) -> Option<Layout> {
+        let count = stops.len();
+        let bar = stops.last()?.mark == Mark::Bar;
         let places = count.checked_sub(u32::from(bar))?;
         let gaps = places.saturating_sub(1);
         let width = u32::from(width);
@@ -58,9 +58,7 @@ impl Layout {
                 .checked_add(if bar { 38 } else { 0 })?
                 .checked_mul(100)?
         };
-        let closed = if across { 140 } else { end.checked_div(100)?.checked_add(if bar { 14 } else { 24 })? };
-        let room = if data.open.is_some() { if drawn == width { 14 } else { scaled(14, drawn, width)? } } else { 0 };
-        let height = u16::try_from(closed.checked_add(room)?).ok()?;
+        let height = if across { 140 } else { end.checked_div(100)?.checked_add(if bar { 14 } else { 24 })? };
         Some(Layout {
             across,
             drawn,
@@ -69,7 +67,7 @@ impl Layout {
             gaps,
             offset: width.saturating_sub(360).checked_div(2)?.checked_mul(100)?,
             end,
-            height,
+            height: u16::try_from(height).ok()?,
         })
     }
 
@@ -102,11 +100,6 @@ impl Layout {
     }
 }
 
-/// Round a box's pixels to the scene's pixels, with halves rounded up.
-fn scaled(pixels: u32, drawn: u32, width: u32) -> Option<u32> {
-    pixels.checked_mul(drawn)?.checked_add(width.checked_div(2)?)?.checked_div(width)
-}
-
 fn judgement(mark: Mark) -> bool {
     match mark {
         Mark::Person | Mark::Agent => true,
@@ -125,8 +118,8 @@ pub fn draw(kind: DrawingKind, data: &[u8], width: u16, _height: u16, scene: &mu
     paint(&data, width, scene).is_some()
 }
 
-fn paint(data: &Decoded<'_>, width: u16, scene: &mut Scene) -> Option<()> {
-    let layout = Layout::new(data, width)?;
+fn paint(stops: &skein_lib::List<Stop<'_>>, width: u16, scene: &mut Scene) -> Option<()> {
+    let layout = Layout::new(stops, width)?;
     let (from, to) = if layout.across {
         (Point { x: 0, y: 72 }, Point { x: u16::try_from(layout.drawn).ok()?, y: 72 })
     } else {
@@ -136,29 +129,12 @@ fn paint(data: &Decoded<'_>, width: u16, scene: &mut Scene) -> Option<()> {
     if !scene.line(from, to, &[WAYS_AUTH]) {
         return None;
     }
-    line::draw(data.stops.as_slice(), &layout, scene)?;
-    for (index, stop) in data.stops.iter().enumerate() {
+    line::draw(stops.as_slice(), &layout, scene)?;
+    for (index, stop) in stops.iter().enumerate() {
         let index = u32::try_from(index).ok()?;
-        let end = stop.mark == Mark::Bar && index.checked_add(1)? == data.stops.len();
+        let end = stop.mark == Mark::Bar && index.checked_add(1)? == stops.len();
         let at = layout.position(layout.along(index, end)?, judgement(stop.mark))?;
-        marks::draw(*stop, index, end, at, data, &layout, scene)?;
-    }
-    if layout.across
-        && let Some(index) = data.open
-    {
-        let x = u16::try_from(layout.along(index, false)?.checked_div(100)?).ok()?;
-        let c = u16::try_from(scaled(6, layout.drawn, layout.width)?).ok()?;
-        let height = layout.height;
-        if !scene.polyline(
-            &[
-                Point { x: x.checked_sub(c)?, y: height },
-                Point { x, y: height.checked_sub(c)? },
-                Point { x: x.checked_add(c)?, y: height },
-            ],
-            &[WAYS_CARET],
-        ) {
-            return None;
-        }
+        marks::draw(*stop, index, end, at, &layout, scene)?;
     }
     scene.set_height(layout.height);
     if layout.drawn != layout.width {

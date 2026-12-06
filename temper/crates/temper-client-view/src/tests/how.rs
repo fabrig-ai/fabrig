@@ -395,7 +395,7 @@ fn settings_starts_with_the_catalogue_then_reaches_and_roles() {
             let tab = named(tabs, Role::Tab, b"Patch a small thing");
             assert!(tab.states.as_slice().contains(&State::Selected));
             named(main, Role::Paragraph, b"Make a small change, then review it.");
-            assert!(!main.iter().any(|n| n.styles.as_slice().contains(&look::WAY_ASK)));
+            assert!(!main.iter().any(|n| n.styles.as_slice().contains(&look::ASK_CARDS)));
             for (id, charter) in role_links {
                 assert_eq!(
                     crate::act(&mut view, id, Act::Press),

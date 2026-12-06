@@ -669,6 +669,7 @@ pub fn page(bounds: &skein_ui::Limits, primary: Primary) -> Page<'static> {
             draw: view::paths::draw_any,
             components: &[],
             elements: view::look::ELEMENTS,
+            button_labels: temper_client_view::look::ASK_BUTTON_LABELS,
             wrapped_disclosure_names: &[view::look::TASKS_RUN],
         },
         bounds,

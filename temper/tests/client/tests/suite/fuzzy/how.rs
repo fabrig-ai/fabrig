@@ -143,7 +143,7 @@ fn check_drawing(path: &w::BranchPath, bounds: &skein_ui::Limits, seed: u64, ste
         })
         .collect();
     let mut builder = Builder::new(bounds);
-    let result = paths::path(&mut builder, b"The way a change goes", &stops, None);
+    let result = paths::path(&mut builder, b"The way a change goes", &stops);
     let tree = builder.finish();
     if path.stops.is_empty() {
         assert_eq!(result, Err(paths::Problem::Stops));

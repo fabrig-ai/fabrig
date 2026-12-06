@@ -551,7 +551,7 @@ fn a_flow_or_path_draws_on_temper_page_and_keeps_its_fallback() {
         if flow {
             skein_ui::markdown::read(HOW_HELLO_WORKS, 1, &mut builder);
         } else {
-            paths::path(&mut builder, b"The way a change goes", &stops, None).expect("bounded path");
+            paths::path(&mut builder, b"The way a change goes", &stops).expect("bounded path");
         }
         builder.close();
         builder.close();
@@ -637,6 +637,7 @@ fn the_github_rows_external_web_link_has_its_address_and_noopener() {
                 pictures: &[],
                 components: &[],
                 elements: temper_client_view::look::ELEMENTS,
+                button_labels: temper_client_view::look::ASK_BUTTON_LABELS,
                 wrapped_disclosure_names: &[],
                 draw: |_, _, _, _, _| false,
             },

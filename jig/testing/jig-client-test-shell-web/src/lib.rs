@@ -89,6 +89,7 @@ pub fn start() {
             draw: |_, _, _, _, _| false,
             components: &[],
             elements: &[],
+            button_labels: &[],
             wrapped_disclosure_names: &[],
         },
         &host.bounds.tree,

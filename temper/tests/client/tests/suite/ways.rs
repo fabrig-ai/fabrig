@@ -90,15 +90,6 @@ fn no_acts(nodes: &[Node]) {
     assert!(!named(nodes, Role::List, b"Stock ways:"));
     assert!(!named(nodes, Role::Menu, b"Stock ways"));
 }
-fn drawn_path(nodes: &[Node]) -> String {
-    under(nodes, Role::List, b"The way a change goes")
-        .iter()
-        .filter(|node| node.role == Role::Item)
-        .map(|node| std::str::from_utf8(node.name.as_deref().expect("named stop")).expect("stop words"))
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
 fn offered<'a>(world: &'a Clients, person: ClientId, name: &[u8]) -> &'a w::WayRow {
     panel(world, person).offered.iter().find(|row| row.name.as_ref() == name).expect("engine offers the way")
 }
@@ -193,21 +184,14 @@ fn how_work_runs_draws_the_project_roles() {
     );
 }
 
-const WITH_CHECKS: &str = "you ask, a person\nproduce, an agent\ncheck, code\nreview, an agent\nrepair, an agent, when needed (tests, review)\ncheck, code\nconflict, code, when needed\nresolve, an agent, when needed\nmerge, code\nverify, code\nmain, a branch";
-const WITHOUT_CHECKS: &str = "you ask, a person\nproduce, an agent\nreview, an agent\nrepair, an agent, when needed (review)\nconflict, code, when needed\nresolve, an agent, when needed\nmerge, code\nmain, a branch";
-
 #[test]
-fn ask_and_how_work_runs_draw_their_own_starts_with_or_without_checks() {
-    for (repository, expected, checks) in
-        [(Repository::CiAndTiers, WITH_CHECKS, true), (Repository::Neither, WITHOUT_CHECKS, false)]
-    {
+fn how_work_runs_draws_the_way_with_or_without_checks() {
+    for (repository, checks) in [(Repository::CiAndTiers, true), (Repository::Neither, false)] {
         let (mut world, person) = with_repository(Reader::Owner, Some(repository));
         assert_eq!(panel(&world, person).own.repository.as_deref(), Some(b"acme/shop".as_slice()));
         let nodes = world.tree(person).nodes();
-        assert_eq!(drawn_path(under(nodes, Role::Group, b"How work runs")), expected);
-        assert_eq!(words(styled(nodes, look::WAY_LINE)), "project-1 runs settings of its own.");
-        assert!(!named(nodes, Role::Heading { level: 1 }, b"A way of its own"));
-        no_acts(nodes);
+        assert!(!named(nodes, Role::Region, b"How work runs"));
+        assert!(!named(nodes, Role::List, b"The way a change goes"));
 
         act(&mut world, person, Act::Go { address: Address::Settings { project: PROJECT } });
         let land = offered(&world, person, b"land");
@@ -365,44 +349,51 @@ fn keep_without_edits_returns_home_and_only_completes_the_ways_step() {
 }
 
 #[test]
-fn a_custom_rule_draws_yours_without_checks_or_acts() {
-    let (world, person) = with_repository(Reader::Owner, Some(Repository::Yours));
+fn a_custom_rule_is_read_on_how_work_runs_not_ask() {
+    let (mut world, person) = with_repository(Reader::Owner, Some(Repository::Yours));
     let nodes = world.tree(person).nodes();
     assert!(!nodes.iter().any(|node| node.role == Role::Tabs));
-    let own = under(nodes, Role::Group, b"How work runs");
-    assert!(!drawn_path(own).lines().any(|line| line == "check, code"));
+    assert!(!named(nodes, Role::List, b"The way a change goes"));
+    assert!(!panel(&world, person).own.stops.iter().any(|stop| stop.words.as_ref() == b"check"));
     no_acts(nodes);
-}
-
-#[test]
-fn a_review_stop_links_to_its_role_and_closes_when_leaving() {
-    let (mut world, person) = world(Reader::Owner);
-    act(&mut world, person, Act::WayStop { project: PROJECT, stop: 2 });
-    let review = under(world.tree(person).nodes(), Role::Region, b"Review");
-    for label in [b"Model".as_slice(), b"Can", b"Asked to"] {
-        assert!(named(review, Role::Term, label));
-    }
-    let open = review
-        .iter()
-        .find(|node| node.role == Role::Link && node.name.as_deref() == Some("Open the reviewer ›".as_bytes()))
-        .expect("reviewer's role link")
-        .id;
-    world.act(person, open, skein_ui::Act::Press);
-    settle(&mut world);
-    let nodes = world.tree(person).nodes();
-    let at = nodes.iter().position(|node| node.role == Role::Main).expect("role page's main");
-    let main = subtree(nodes, at);
-    assert!(named(main, Role::Heading { level: 1 }, b"The reviewer"));
-    assert!(named(main, Role::Term, b"Asked to"));
-    act(&mut world, person, Act::Go { address: Address::Ask { project: PROJECT } });
-    assert!(!named(world.tree(person).nodes(), Role::Region, b"Review"));
+    act(&mut world, person, Act::Go { address: Address::Settings { project: PROJECT } });
+    let land = offered(&world, person, b"land");
+    assert_rail(world.tree(person).nodes(), land);
 }
 
 #[test]
 fn a_member_reads_the_ways_without_an_act() {
-    let (world, person) = world(Reader::Member);
+    let (mut world, person) = world(Reader::Member);
     assert!(!panel(&world, person).may_change);
+    act(&mut world, person, Act::Go { address: Address::Settings { project: PROJECT } });
     let nodes = world.tree(person).nodes();
-    assert_eq!(drawn_path(under(nodes, Role::Group, b"How work runs")), WITHOUT_CHECKS);
+    assert_rail(nodes, offered(&world, person, b"land"));
     no_acts(nodes);
+}
+
+#[test]
+fn configure_question_opens_ask_temper_with_its_own_first_message() {
+    const QUESTION: &[u8] = b"What can I configure here?";
+    const MESSAGE: &[u8] = b"What can I configure through you, and what is set in Project-1's .temper/ files instead?";
+    const COMPOSER: &[u8] = b"Leave my draft alone";
+    let mut world = World::new(
+        Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() },
+        Joint::with_asking(fixtures::SEED, fixtures::domain_limits(), false),
+    );
+    world.randomness(0, 0, 0);
+    let person = world.client(fixtures::PARTY, Address::Ask { project: PROJECT });
+    settle(&mut world);
+    act(&mut world, person, Act::ChatWords { words: COMPOSER.into() });
+    press(&mut world, person, Role::Button, QUESTION);
+    let front = world.front();
+    assert_eq!(front.assignments.len(), 1, "one start");
+    let assignment = front.assignments.last().expect("assigned Ask temper's run");
+    assert_eq!(assignment.charter, 11);
+    assert!(assignment.workspace.repositories.is_empty());
+    let task = assignment.task;
+    assert_eq!(front.engine.task(task).expect("asking chat").spec.words.as_ref(), MESSAGE);
+    assert_eq!(world.root(person).person().pages().address(), &Address::Chat { task });
+    let nodes = world.tree(person).nodes();
+    assert!(words(nodes).contains(std::str::from_utf8(MESSAGE).unwrap()));
+    assert!(!named(nodes, Role::Button, QUESTION));
 }
