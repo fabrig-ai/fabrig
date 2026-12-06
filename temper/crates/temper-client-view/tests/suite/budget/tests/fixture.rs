@@ -287,7 +287,7 @@ impl Project {
             needs: vec![(1, 100)],
             extra_needs: 0,
             left_off: Vec::new(),
-            status: status(),
+            status: status(changes),
             full_rail: false,
             ended_mark: 0,
             beginning: false,
@@ -384,8 +384,8 @@ impl Project {
         }
         panel.queues = List::from_boxed(Box::new([f::ChangesQueue {
             batch: List::with_capacity(0),
-            waiting: 0,
-            home: false,
+            waiting: changes,
+            home: true,
             repository: b"shop/widget".as_slice().into(),
             branch: b"main".as_slice().into(),
             red: false,
@@ -745,7 +745,7 @@ impl Project {
     }
 }
 
-pub fn status() -> f::ProjectStatus {
+fn status(queued: u32) -> f::ProjectStatus {
     f::ProjectStatus {
         project: PROJECT,
         landed: 9,
@@ -772,7 +772,7 @@ pub fn status() -> f::ProjectStatus {
         previous: Some(RECENT - 1),
         seen: 2,
         seen_main: 2,
-        queued: 3,
+        queued,
         red: false,
         branch: b"main".as_slice().into(),
         unpaid: false,

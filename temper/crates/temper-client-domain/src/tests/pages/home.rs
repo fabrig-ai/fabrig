@@ -288,6 +288,7 @@ fn the_three_steps_count_only_what_is_left() {
             skip: Skip::NotSkipped,
             skip_refused: false,
             status: home::Status::Unknown,
+            landing_queue: Ok(None),
         };
         assert_eq!(facts.left(), left);
     }
@@ -4033,7 +4034,7 @@ fn dashboard_reads_the_whole_home_train_not_listed_rows() {
     panel.queues = List::from_boxed(Box::new([goal, train]));
     deliver_progress_changes(&mut f, &opening, &panel);
 
-    let queue = tile_facts(&f, Wall::from_nanos(TILE_NOW)).landing_queue.unwrap();
+    let queue = home::facts(&f.root, f::PROJECT, Wall::from_nanos(TILE_NOW)).landing_queue.unwrap().unwrap();
     assert_eq!(queue.count(), 43);
     assert_eq!(
         queue,

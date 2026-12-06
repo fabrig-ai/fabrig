@@ -1309,9 +1309,19 @@ const MOVED_118_MINUTES_AGO: u64 = STATUS_NOW - 118 * STATUS_MINUTE;
 const CHAT_SENTENCE: &str = "A chat suits one change.";
 
 fn status_home(parts: w::ProjectStatus, answered: bool, beginning: bool, goals: bool) -> d::Domain {
+    status_home_with_changes(parts, answered, beginning, goals, None)
+}
+
+fn status_home_with_changes(
+    parts: w::ProjectStatus,
+    answered: bool,
+    beginning: bool,
+    goals: bool,
+    changes: Option<w::ChangesPanel>,
+) -> d::Domain {
     let fixture = StatusFixture {
         document: Some(parts),
-        changes: None,
+        changes,
         answered,
         goals,
         shown: goals,
@@ -1425,7 +1435,7 @@ fn home_draws_the_first_sitting_before_or_after_the_look_answers() {
     for text in &first {
         contains(text, "your last sitting ended 9 hours ago");
         contains(text, "Two pieces of work landed since your last sitting.");
-        contains(text, "Landing: 3 queued");
+        contains(text, "Landing: main last moved 6 min ago · nothing on the way");
     }
 
     let (mut answered, second_watch, second_attempt) = home_status_entry();
@@ -1443,12 +1453,11 @@ fn home_draws_the_first_sitting_before_or_after_the_look_answers() {
     same_home_drawings(&root, &first, "only the sitting in the document moved");
 
     status.main += 1;
-    status.queued = 2;
     status.last_main = Some(STATUS_NOW - STATUS_MINUTE);
     deliver_status(&mut root, watch, &status);
     for text in home_drawings(&root) {
         contains(&text, "Three pieces of work landed since your last sitting.");
-        contains(&text, "Landing: 2 queued · last landed a minute ago");
+        contains(&text, "Landing: main last moved a minute ago · nothing on the way");
     }
 
     // A brief with no main count can only be new by the first sitting's time.
@@ -1472,55 +1481,66 @@ fn home_draws_the_first_sitting_before_or_after_the_look_answers() {
 }
 
 #[test]
-fn the_foot_says_what_is_queued() {
-    for (queued, last, red, branch, expected) in [
+fn the_foot_keeps_branch_age_and_red() {
+    const WAITING: u32 = 3;
+    for (waiting, last, red, branch, expected) in [
         (
-            3,
+            WAITING,
             Some(STATUS_NOW - 6 * STATUS_MINUTE),
             false,
             b"main".as_slice(),
-            "Landing: 3 queued · last landed 6 min ago · Changes",
+            "Landing: 3 on the way · last landed 6 min ago · Changes",
         ),
         (
-            3,
+            WAITING,
             Some(STATUS_NOW - STATUS_MINUTE),
             false,
             b"main".as_slice(),
-            "Landing: 3 queued · last landed a minute ago · Changes",
+            "Landing: 3 on the way · last landed a minute ago · Changes",
         ),
         (
             0,
             Some(STATUS_NOW - 60 * STATUS_MINUTE),
             false,
             b"main".as_slice(),
-            "Landing: main last moved 1 h ago · nothing queued · Changes",
+            "Landing: main last moved 1 h ago · nothing on the way · Changes",
         ),
         (
             0,
             Some(MOVED_118_MINUTES_AGO),
             false,
             b"main".as_slice(),
-            "Landing: main last moved 1 h 58 min ago · nothing queued · Changes",
+            "Landing: main last moved 1 h 58 min ago · nothing on the way · Changes",
         ),
         (
             0,
             Some(STATUS_NOW),
             false,
             b"main".as_slice(),
-            "Landing: main last moved just now · nothing queued · Changes",
+            "Landing: main last moved just now · nothing on the way · Changes",
         ),
-        (0, None, false, b"main".as_slice(), "Landing: nothing has landed yet · Changes"),
-        (0, None, true, b"main".as_slice(), "Landing: nothing has landed yet · main red · Changes"),
-        (0, None, true, b"".as_slice(), "Landing: nothing has landed yet · landing red · Changes"),
+        (0, None, false, b"main".as_slice(), "Landing: nothing has landed yet · nothing on the way · Changes"),
+        (
+            0,
+            None,
+            true,
+            b"main".as_slice(),
+            "Landing: nothing has landed yet · nothing on the way · main red · Changes",
+        ),
+        (0, None, true, b"".as_slice(), "Landing: nothing has landed yet · nothing on the way · landing red · Changes"),
     ] {
         let mut parts = status_parts();
-        parts.queued = queued;
         parts.main = u64::from(last.is_some());
         parts.last_landed = Some(STATUS_NOW - STATUS_MINUTE);
         parts.last_main = last;
         parts.red = red;
         parts.branch = branch.into();
-        let root = status_home(parts, true, false, false);
+        let panel = w::ChangesPanel {
+            queues: List::from_boxed(Box::new([home_queue(w::Way::Turn, waiting)])),
+            more: waiting,
+            ..f::home::empty_changes()
+        };
+        let root = status_home_with_changes(parts, true, false, false, Some(panel));
         for browser in [false, true] {
             let view = status_view(&root, browser);
             let foot = home_foot(view.tree());
@@ -4393,6 +4413,57 @@ fn dashboard_links_the_queue_with_recent_movement_and_red() {
             deliver_tile_queue(&mut page, queue, 0);
         }
         check_queue_tile(&page.root, count, lines, signal);
+    }
+}
+
+#[test]
+fn home_counts_only_its_landing_branch_in_tile_and_foot() {
+    const MEMBERS: u16 = 1;
+    const GATE_STARTED: u64 = STATUS_NOW - 2 * STATUS_MINUTE;
+    const MOVED: u64 = STATUS_NOW - 7 * STATUS_MINUTE;
+    const GOAL_LANDING: u64 = TILE_WORK + 2;
+    const GOAL_MEMBER: u64 = TILE_WORK + 3;
+    let mut page = f::home::home_dashboard_entry();
+    let mut status = dashboard_status();
+    status.queued = 0; // Both batches are already in flight, not queued.
+    status.last_main = Some(MOVED);
+    f::home::deliver_status(&mut page.root, page.status, &status);
+
+    let mut main = home_queue(w::Way::Turn, 0);
+    main.in_flight = Some(batch(w::LandingStep::Proving, MEMBERS, GATE_STARTED));
+    let goal = w::ChangesQueue {
+        branch: b"goal/fit".as_slice().into(),
+        home: false,
+        in_flight: Some(w::TrainLanding {
+            task: GOAL_LANDING,
+            member: GOAL_MEMBER,
+            ..batch(w::LandingStep::Proving, MEMBERS, GATE_STARTED)
+        }),
+        ..home_queue(w::Way::Turn, 0)
+    };
+    for (queues, count, lines, foot) in [
+        (
+            List::from_boxed(Box::new([main, goal])),
+            "1",
+            &["batch of 1 change", "gate running 2 min", "main moved 7 min ago"][..],
+            "Landing: 1 on the way · last landed 7 min ago · Changes",
+        ),
+        (
+            List::with_capacity(0),
+            "0",
+            &["nothing queued", "main moved 7 min ago"][..],
+            "Landing: main last moved 7 min ago · nothing on the way · Changes",
+        ),
+    ] {
+        let panel = w::ChangesPanel { queues, ..f::home::empty_changes() };
+        f::home::deliver_changes(&mut page.root, page.changes, &panel);
+        for browser in [true, false] {
+            let mut view = status_view(&page.root, browser);
+            let tree = view.tree();
+            let line = f::nodes_text(subtree(tree, home_foot(tree).id));
+            assert_eq!(line.as_ref(), foot.as_bytes());
+            check_tile(&mut view, QUEUE_LABEL, count, lines, Some(QUEUE_ADDRESS), browser);
+        }
     }
 }
 
