@@ -10,7 +10,7 @@ workspace; the other charters keep their repository selection.
 
 - **Not yet:** 2.2: a goal's design writer's brief line: no brief says
   that `deliver` pushes Markdown straight to the goal branch
-  (`temper-engine-domain/src/assemble.rs`, `plan_home_access`).
+  (`temper-engine-domain-reporting/src/briefs/planning.rs`, `plan_home_access`).
 - **Not yet:** 2.2: a section for each
   document a charter names (the forge's brief sources are CI, reviews, the
   pull request and the home: `temper-engine-domain-forge/src/boundary.rs`,

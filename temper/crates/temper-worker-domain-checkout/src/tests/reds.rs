@@ -15,7 +15,7 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
     let mut marked = false;
     for _ in 0..32_u32 {
         let done = match &op {
-            Op::Documents { .. } | Op::Tracked { .. } | Op::PushLeased { .. } => {
+            Op::Documents { .. } | Op::ChatFiles { .. } | Op::Tracked { .. } | Op::PushLeased { .. } => {
                 panic!("not a checkout-owned operation")
             }
             Op::Reds { at, action: Reds::Prepare { wait_ms, rerun_processes } } => {
@@ -68,6 +68,8 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Request::CheckOfferWay { .. }
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
+            | Request::AskFiles { .. }
+            | Request::FilesHanded { .. }
             | Request::TellDocuments { .. }
             | Request::ResultsEnd { .. }
             | Request::Held { .. }

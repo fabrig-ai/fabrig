@@ -64,7 +64,7 @@ impl Harness for Hosted {
         (declarations.endpoints[0].limits.head, declarations.endpoints[0].limits.idle) = (HEAD, IDLE);
     }
     fn agent_workspace_roots() -> u32 {
-        2 // the chat's copy and its sibling documents directory
+        4 // the copy, documents, received and to-hand
     }
     fn agent_settings() -> temper_service::settings::Agent {
         settings().0

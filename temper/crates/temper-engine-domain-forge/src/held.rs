@@ -308,6 +308,7 @@ pub(crate) fn stand_on_partner(domain: &mut Domain, section: Token, at_cutoff: b
             BriefSource::Pull { .. }
             | BriefSource::Document
             | BriefSource::Documents { .. }
+            | BriefSource::ChatFiles { .. }
             | BriefSource::Home { .. }
             | BriefSource::Exits { .. }
             | BriefSource::Ways { .. }
@@ -332,6 +333,7 @@ fn source_repository(d: &Domain, source: &BriefSource, repository: skein_forge::
     match *source {
         BriefSource::Document
         | BriefSource::Documents { .. }
+        | BriefSource::ChatFiles { .. }
         | BriefSource::Exits { .. }
         | BriefSource::Ways { .. }
         | BriefSource::Recipes { .. } => false,

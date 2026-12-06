@@ -176,7 +176,7 @@ pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
             | temper_worker_domain_checkout::documents::Operation::Commit { .. }
             | temper_worker_domain_checkout::documents::Operation::Push { .. } => at.git.as_deref(),
         },
-        git::Op::Keep { .. } | git::Op::Make { .. } => None,
+        git::Op::ChatFiles { .. } | git::Op::Keep { .. } | git::Op::Make { .. } => None,
         git::Op::Store { git, .. } => git.as_deref(),
         git::Op::Clone { at, .. }
         | git::Op::Reds { at, .. }
@@ -242,6 +242,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
             | git::Op::WriteFiles { .. }
             | git::Op::Commit { .. }
             | git::Op::Tracked { .. }
+            | git::Op::ChatFiles { .. }
             | git::Op::Documents { .. }
             | git::Op::PushLeased { .. } => unreachable!("ancestry is part of a push"),
         },
@@ -443,6 +444,7 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
             }
             at
         }
+        git::Op::ChatFiles { .. } => unreachable!("chat files do not run git"),
         git::Op::Store { .. } | git::Op::Keep { .. } | git::Op::Make { .. } => return arguments(command),
         git::Op::Reds { at, .. }
         | git::Op::Reset { at, .. }
@@ -895,6 +897,7 @@ fn tree_objects(out: &mut List<Box<[u8]>>, at: &git::Place) {
 pub fn environment(home: &[u8], kind: Option<git::Kind>, identity: Option<&Identity>) -> Box<[Box<[u8]>]> {
     environment_for(home, kind, identity, true, None, None)
 }
+#[expect(clippy::too_many_lines, reason = "separate local and remote operations share one git environment table")]
 pub(crate) fn environment_for(
     home: &[u8],
     kind: Option<git::Kind>,
@@ -929,6 +932,7 @@ pub(crate) fn environment_for(
             | git::Kind::Message
             | git::Kind::Brings
             | git::Kind::IsAncestor
+            | git::Kind::Files
             | git::Kind::Keep
             | git::Kind::Make,
         ) => None,
@@ -997,6 +1001,7 @@ pub(crate) fn environment_for(
             | git::Kind::Message
             | git::Kind::Brings
             | git::Kind::IsAncestor
+            | git::Kind::Files
             | git::Kind::Keep
             | git::Kind::Make,
         ) => {}

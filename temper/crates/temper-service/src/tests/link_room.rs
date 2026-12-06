@@ -82,10 +82,10 @@ fn stock_profiles_make_both_links_and_fit_every_nonstart_frame() {
 #[test]
 fn the_checkout_and_its_raise_fit_both_stock_links() {
     for (profile, conflicts, saved, answer) in [
-        (Base::Fixture, 512, 397_862, 471_975),
-        (Base::Fixture, 1024, 795_686, 869_799),
-        (Base::Stock, 512, 397_862, 599_446),
-        (Base::Stock, 1024, 795_686, 997_270),
+        (Base::Fixture, 512, 408_254, 482_367),
+        (Base::Fixture, 1024, 806_078, 880_191),
+        (Base::Stock, 512, 408_254, 609_838),
+        (Base::Stock, 1024, 806_078, 1_007_662),
     ] {
         let mut settings = settings(profile);
         assert_eq!(settings.limits.checkout.conflicts, 512);

@@ -83,6 +83,77 @@ fn live_rows_match_the_design_for_temper_and_jig() {
     );
 }
 
+const WAITING_FILES: &[u8] = b"forge.chat_waiting_files";
+const KEPT_FILES: &[u8] = b"forge.chat_kept_files";
+const HAND_FILES: &[u8] = b"forge.chat_hand_files";
+const FILE_BYTES: &[u8] = b"forge.chat_file_bytes";
+const WAITING_BYTES: &[u8] = b"forge.chat_waiting_bytes";
+const HAND_BYTES: &[u8] = b"forge.chat_hand_bytes";
+const KEPT_BYTES: &[u8] = b"forge.chat_kept_bytes";
+// The two wire ceilings and the stock file size (temper/docs/design/domain/copies/files.md, 6).
+const WAITING_CEILING: u64 = 16;
+const KEPT_CEILING: u64 = 64;
+const FILE_SIZE: u64 = 1_048_576;
+const TURN_FILES: u64 = 8; // A turn that fills the stock retention count.
+
+fn chat_limit_profile() -> (jig_protocol_config::Limits, temper_engine_service_startup::limits::Limits) {
+    use temper_engine_service_startup::limits;
+    let stock = limits::stock();
+    let (jig, mut own) =
+        limits::base(stock.live_goals, stock.tool_payload, temper_service_core::derived::STOCK).unwrap();
+    for (name, value) in [
+        (WAITING_FILES, WAITING_CEILING),
+        (HAND_FILES, TURN_FILES),
+        (WAITING_BYTES, FILE_SIZE),
+        (HAND_BYTES, FILE_SIZE),
+        (KEPT_BYTES, FILE_SIZE),
+    ] {
+        limits::apply(&mut own, name, value).unwrap();
+    }
+    (jig, own)
+}
+
+#[test]
+fn startup_accepts_chat_file_limits_at_their_bounds() {
+    use temper_engine_service_startup::limits;
+    let (mut jig, mut own) = chat_limit_profile();
+    for name in [KEPT_FILES, HAND_FILES] {
+        limits::apply(&mut own, name, KEPT_CEILING).unwrap();
+    }
+    temper_engine_service_startup::startup::engine_limits(&mut jig, &own, None).expect("wire counts and budgets fit");
+}
+
+#[test]
+fn startup_names_the_chat_file_limits_that_conflict() {
+    use temper_engine_service_startup::{
+        limits,
+        startup::{self, What},
+    };
+    let (jig, own) = chat_limit_profile();
+    let range = What::Override(limits::Refused::Range);
+    for (change, value, refused, why) in [
+        (WAITING_FILES, WAITING_CEILING + 1, WAITING_FILES, range),
+        (KEPT_FILES, KEPT_CEILING + 1, KEPT_FILES, range),
+        (HAND_FILES, TURN_FILES + 1, HAND_FILES, What::Against { other: KEPT_FILES }),
+        (HAND_BYTES, FILE_SIZE + 1, HAND_BYTES, What::Against { other: KEPT_BYTES }),
+        (WAITING_BYTES, FILE_SIZE - 1, FILE_BYTES, What::Against { other: WAITING_BYTES }),
+        (HAND_BYTES, FILE_SIZE - 1, FILE_BYTES, What::Against { other: HAND_BYTES }),
+        (KEPT_BYTES, FILE_SIZE - 1, FILE_BYTES, What::Against { other: KEPT_BYTES }),
+    ] {
+        let (mut jig, mut own) = (jig, own);
+        limits::apply(&mut own, change, value).unwrap();
+        let found = startup::engine_limits(&mut jig, &own, None).expect_err("startup refuses the conflicting bound");
+        let path = temper_service_core::startup::own(refused);
+        let mut named = false;
+        for problem in &found.problems {
+            if problem.path == path && problem.what == why {
+                named = true;
+            }
+        }
+        assert!(named, "{found:?}");
+    }
+}
+
 #[test]
 fn jig_and_temper_names_are_disjoint() {
     for name in &NAMES {

@@ -333,6 +333,8 @@ fn record() -> w::CopyAnswer {
         started: List::with_capacity(0),
         attended: false,
         repair_holding: None,
+        sent_files: List::with_capacity(0),
+        handed_files: List::with_capacity(0),
     }
 }
 

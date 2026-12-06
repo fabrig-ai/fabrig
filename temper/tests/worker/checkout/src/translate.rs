@@ -14,6 +14,7 @@ use temper_worker_domain_checkout::{
     goal_plan::{Compare, Compared, Entry, Scan},
 };
 
+mod chat;
 mod machine;
 pub use machine::{cut, perform_with_capacity, used, writes};
 
@@ -65,6 +66,7 @@ pub fn disk_snapshot(disk: &Checkout) -> BTreeMap<Vec<u8>, (Vec<u8>, u64)> {
 pub fn workspace(op: &Op) -> Option<Token> {
     match op {
         Op::Documents { at, .. } => Some(at.workspace),
+        Op::ChatFiles { at, .. } => Some(at.workspace),
         Op::Store { .. } => None,
         Op::Keep { workspace, .. } | Op::Make { workspace, .. } => Some(*workspace),
         Op::Clone { at, .. }
@@ -112,7 +114,8 @@ pub fn identity(op: &Op) -> Option<u32> {
         | Op::Commit { identity, .. }
         | Op::Push { identity, .. }
         | Op::PushLeased { identity, .. } => Some(*identity),
-        Op::Reds { .. }
+        Op::ChatFiles { .. }
+        | Op::Reds { .. }
         | Op::Reset { .. }
         | Op::Pack { .. }
         | Op::Point { .. }
@@ -146,7 +149,8 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::Push { remote, .. }
         | Op::PushLeased { remote, .. } => Some(remote),
         Op::Commit { snapshot, .. } => snapshot.as_ref().map(|snapshot| snapshot.remote.as_ref()),
-        Op::ProjectHead { .. }
+        Op::ChatFiles { .. }
+        | Op::ProjectHead { .. }
         | Op::WriteFiles { .. }
         | Op::Reds { .. }
         | Op::Reset { .. }
@@ -178,6 +182,7 @@ pub fn perform(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Chec
 #[expect(clippy::too_many_lines, reason = "the world translates every checkout operation in one table")]
 fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Checkout, op: Op) -> Done {
     match op {
+        Op::ChatFiles { at, operation } => chat::perform(disk, &at, *operation),
         Op::Documents { at, operation } => {
             temper_fake_git::documents::perform(forge, disk, &dir(at.workspace), &at, *operation)
         }

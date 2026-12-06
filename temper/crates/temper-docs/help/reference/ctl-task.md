@@ -2,7 +2,7 @@
 
 Kind: reference
 
-Tasks: read one and its parts, and act on it.
+Tasks: read one and its parts, exchange chat files, and act on it.
 
 ## task list
 
@@ -49,6 +49,7 @@ colon and a reason is refused as it stands; one marked `proposed
 to` asks another party first. A change task adds `next:` and the
 call that reads its change. An ended task prints its result.
 A model choice with a named speed ends with `at SPEED`.
+A chat in its own copy lists handed and sent files after its documents.
 Text reads and waits fill `asked:` from the specification within their output
 bounds. If words remain, `task text TASK --field specification --from OFFSET`
 reads on from the first undisplayed byte. JSON keeps the bounded overview
@@ -116,13 +117,17 @@ With `--until ended`, it returns when the run ends, or at once when the task has
 ## task message
 
 ```
-task message TASK TEXT --key KEY
+task message TASK [WORDS] [--file PATH]... --key KEY
   TASK (task): a number; required. The task's number
-  TEXT (text): text, at most 1048576 bytes, or - to read stdin; required. The words
-Send words to a task
-Prints: `done: task N, message`, where N is the task that took the words
+  WORDS (text): text, at most 1048576 bytes, or - to read stdin; optional. The words; required when there is no --file
+  --file PATH: text, at most 1048576 bytes; repeated, at most 16. A regular file to send to a chat in its own copy
+Send words to a task or files to a chat
+Prints: Each `sent file K: NAME, SIZE bytes`, then `done: task N, message` if it took words
 --json: the record message.
 Key: --key KEY, required.
+All paths must be readable regular files, each at most 1048576 bytes locally.
+Files are sent in order, then the words, if any. If a file is refused, files
+already admitted stay waiting and the words aren't sent.
 Words to a change reach its producer when the producer is active or held while active.
 An act that is not offered exits 2: task message: task N takes no words; to direct it, amend it: task amend N --spec FILE REASON
 ```
@@ -402,4 +407,19 @@ Prints: Process labels, endings and durations, then kept stdout and stderr in or
 --json: the record task-output.
 Key: none.
 Follow the printed call until no more. Kept output is dropped with the task's turns.
+```
+
+## task file
+
+```
+task file TASK NUMBER [--out PATH]
+  TASK (task): a number from 1 to 18446744073709551615; required. The chat's task number
+  NUMBER (number): a number from 1 to 18446744073709551615; required. The handed file's number from task show
+  --out PATH: text, at most 1048576 bytes; optional. Write to this path instead of stdout; it must not exist
+Download a file handed by a chat
+Prints: The file's bytes, or `wrote PATH: NAME, SIZE bytes` with --out
+--json: the record handed-file.
+Key: none.
+Checks the whole file's SHA-256 before writing any bytes. Without --out,
+stdout is the file itself, even with --json.
 ```

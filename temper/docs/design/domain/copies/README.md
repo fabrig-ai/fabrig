@@ -18,7 +18,9 @@ its exits, offers, accepts, its change's repairs and its move after
 landing are `offers.md`; following its work is `following.md`; the work its
 copy hands it as jig's holdings is `holdings.md`; and the files it changed
 and their diff, read for the pane, are `changes.md`; the ways its copy
-holds, judged as they would land and drawn as views, are `ways.md`. The forge child keeps
+holds, judged as they would land and drawn as views, are `ways.md`; the
+files its person sends it and the files it hands its person are
+`files.md`. The forge child keeps
 a copy's records, as it keeps a change's. The chats today's pages start,
 from templates, hold no copy and run as before (`../agent/agents.md`).
 
@@ -75,7 +77,8 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   started from (`changes.md`, 2); the last save, its outcome and when;
   its offers (`offers.md`, 2); its change and the offer that change landed
   (`offers.md`, 3); a repair's or a replay's due start (`offers.md`, 5
-  and 6); and its asks.
+  and 6); its asks; and its counts of sent and handed files and the
+  record of the files sent to it (`files.md`, 3.5).
 - **Written by its chat's runs alone,** one at a time, through the
   host (3, *Saved*; `offers.md`, 2), and by the move after landing
   (`offers.md`, 6). The engine admits a push to the copy from its
@@ -314,7 +317,8 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   offers (`offers.md`, 2): each number, way, commit, its documents'
   commit, title, the edits after it and its prompt; its change and that
   change's state; its asks, the change's repair hold and the idle hold;
-  and its documents' line (`../documents/README.md`, 8). The client's wire
+  its documents' line (`../documents/README.md`, 8); and its handed and
+  sent files (`files.md`, 5.4). The client's wire
   serves the joined details on read, and the copy's record (`offers.md`, 8)
   is watched by its `Copy { task }` watch under the read's visibility,
   delivered again at each change to the record and as its work moves

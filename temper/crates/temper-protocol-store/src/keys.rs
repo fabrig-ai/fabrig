@@ -65,11 +65,15 @@ pub const KEYSPACES: jig_protocol_store::Keyspaces = jig_protocol_store::Keyspac
         (ESCALATION, "temper.escalations"),
         (REPOSITORY_REVISION, "temper.repository-revision"),
         (PERSON_LINK, "temper.person-links"),
+        (WAITING_FILE, "temper.waiting-files"),
+        (WAITING_PIECE, "temper.waiting-pieces"),
+        (HANDED_FILE, "temper.handed-files"),
         (127, "temper.history-project"),
         (128, "temper.landing-history"),
         (129, "temper.history-change"),
         (130, "temper.history-landing"),
         (131, "temper.history-last"),
+        (HANDED_PIECE, "temper.handed-pieces"),
     ],
 };
 
@@ -141,6 +145,12 @@ pub const ESCALATION: u8 = 59;
 /// A writable repository's own revision (temper/docs/design/protocol/store.md, 2).
 pub const REPOSITORY_REVISION: u8 = 60;
 pub const PERSON_LINK: u8 = 61;
+/// Waiting and handed chat files (temper/docs/design/domain/copies/files.md, 3.2 and 4.2).
+pub const WAITING_FILE: u8 = 62;
+pub const WAITING_PIECE: u8 = 63;
+pub const HANDED_FILE: u8 = 64;
+/// Kept handed pieces are loaded on demand, outside the startup walk.
+pub const HANDED_PIECE: u8 = 132;
 /// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
 pub const HISTORY_EVENT: u8 = 128;
 /// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
@@ -295,6 +305,18 @@ pub fn encode(key: &forge::Key, limit: u32) -> Option<Box<[u8]>> {
                 return None;
             }
             writer.tag(PERSON_LINK).u64(u64::from(*forge)).u64(*person);
+        }
+        forge::Key::WaitingFile { task, number } => {
+            writer.tag(WAITING_FILE).u64(*task).u64(*number);
+        }
+        forge::Key::WaitingPiece { task, number, index } => {
+            writer.tag(WAITING_PIECE).u64(*task).u64(*number).u64(u64::from(*index));
+        }
+        forge::Key::HandedFile { task, number } => {
+            writer.tag(HANDED_FILE).u64(*task).u64(*number);
+        }
+        forge::Key::HandedPiece { task, number, index } => {
+            writer.tag(HANDED_PIECE).u64(*task).u64(*number).u64(u64::from(*index));
         }
         forge::Key::ForgeNumber => {
             writer.tag(FORGE_NUMBER);
@@ -518,6 +540,18 @@ pub fn decode(bytes: &[u8], limits: &forge::Limits) -> Option<forge::Key> {
             }
             forge::Key::PersonLink { forge, person }
         }
+        WAITING_FILE => forge::Key::WaitingFile { task: reader.u64()?, number: reader.u64()? },
+        WAITING_PIECE => forge::Key::WaitingPiece {
+            task: reader.u64()?,
+            number: reader.u64()?,
+            index: u32::try_from(reader.u64()?).ok()?,
+        },
+        HANDED_FILE => forge::Key::HandedFile { task: reader.u64()?, number: reader.u64()? },
+        HANDED_PIECE => forge::Key::HandedPiece {
+            task: reader.u64()?,
+            number: reader.u64()?,
+            index: u32::try_from(reader.u64()?).ok()?,
+        },
         PLAYGROUND => forge::Key::Playground,
         0 => forge::Key::Call(forge::NamedCall {
             task: reader.u64()?,

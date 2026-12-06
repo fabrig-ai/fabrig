@@ -42,6 +42,7 @@ impl World {
             | Request::CancelRelay { .. }
             | Request::Abort { .. }
             | Request::Save { .. }
+            | Request::FinishWorkspace { .. }
             | Request::Release { .. }) => panic!("a job is refused, prepared, or run: {other:?}"),
         }
     }

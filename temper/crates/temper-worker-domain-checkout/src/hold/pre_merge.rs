@@ -159,6 +159,7 @@ pub(super) fn git_done(holding: &Holding, repository: u32, phase: Phase, done: D
         | Done::Exists
         | Done::Rejected
         | Done::DocumentFiles { .. }
+        | Done::ChatFiles(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }

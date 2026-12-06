@@ -420,6 +420,10 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::Landing(_)
         | forge::Key::Forge(_)
         | forge::Key::PersonLink { .. }
+        | forge::Key::WaitingFile { .. }
+        | forge::Key::WaitingPiece { .. }
+        | forge::Key::HandedFile { .. }
+        | forge::Key::HandedPiece { .. }
         | forge::Key::ForgeNumber
         | forge::Key::Playground
         | forge::Key::Finding { .. }
@@ -527,6 +531,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
             | forge::ApplicationOutcome::WaysPushed(_)
             | forge::ApplicationOutcome::WaysWriting(_)
             | forge::ApplicationOutcome::WaysWriteFailed(_)
+            | forge::ApplicationOutcome::File(_)
             | forge::ApplicationOutcome::Work(_) => false,
         },
         forge::Stored::Landing(row) => row.landing.members.iter().any(|member| {
@@ -577,6 +582,10 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         | forge::Stored::Flight { .. }
         | forge::Stored::Forge(_)
         | forge::Stored::PersonLink(_)
+        | forge::Stored::WaitingFile(_)
+        | forge::Stored::WaitingPiece { .. }
+        | forge::Stored::HandedFile(_)
+        | forge::Stored::HandedPiece { .. }
         | forge::Stored::ForgeNumber { .. }
         | forge::Stored::Playground(_)
         | forge::Stored::Dismissed { .. }

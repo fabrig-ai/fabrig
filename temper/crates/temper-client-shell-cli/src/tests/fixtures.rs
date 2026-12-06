@@ -24,6 +24,7 @@ mod batch;
 pub mod changes;
 pub mod charter;
 pub mod chat;
+pub mod chat_files;
 pub mod local;
 pub mod moves;
 pub mod recovery;
@@ -122,6 +123,7 @@ pub struct Frame {
     change: bool,
     activity: Option<activity::Read>,
     chat: Option<chat::Read>,
+    pub download: Option<chat_files::Download>,
     read_unreachable: bool,
     stream: Option<Fd>,
     opening: Option<w::Hello>,
@@ -260,6 +262,7 @@ impl Frame {
             change: false,
             activity: None,
             chat: None,
+            download: None,
             read_unreachable: false,
             stream: None,
             opening: None,
@@ -471,6 +474,9 @@ impl Frame {
         if let Some(opened) = self.open_charter(root, path, how) {
             return opened;
         }
+        if let Some(opened) = self.open_download(path, how) {
+            return opened;
+        }
         if self.service_mode && path == b"record" && how == OpenHow::ReadNoFollow && !self.record_exists {
             return Err(Error::NotFound);
         }
@@ -586,9 +592,8 @@ impl Frame {
                 file[at..].copy_from_slice(bytes);
                 Ok(Done::Count(u32::try_from(bytes.len()).expect("written size")))
             }
-            Op::Rename { from, to, to_dir, no_replace, .. } => {
-                self.charter_rename(from, *to_dir, to, *no_replace)?;
-                self.rename_file(from, to)
+            Op::Rename { from, from_dir, to, to_dir, no_replace } => {
+                self.publish_file(from, *from_dir, to, *to_dir, *no_replace)
             }
             Op::Stat { fd } => Ok(self.stat(*fd)),
             Op::Read { fd, buf, at } => {
@@ -621,6 +626,7 @@ impl Frame {
             }
             Op::Sync { fd } if Some(*fd) == self.record_fd || *fd == FILE_PARENT => self.record_sync(*fd),
             Op::Remove { name, dir, .. } if name.as_ref() == b"record" => self.record_remove(*dir),
+            Op::Remove { name, .. } if self.download.is_some() => Ok(self.remove_download_temp(name)),
             Op::Sync { .. } if self.fail_store.is_some() => Err(Error::Permission),
             Op::Connect { addr, .. } => {
                 self.first_connect = self.first_connect.or(Some(*addr));

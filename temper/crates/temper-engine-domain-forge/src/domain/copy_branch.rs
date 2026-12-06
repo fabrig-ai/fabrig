@@ -151,6 +151,8 @@ impl Domain {
             exits: Box::default(),
             started: Box::default(),
             attended: false,
+            sent_files: super::sent_files::view(self, row),
+            handed_files: super::handed_files::lines(self, row.task),
             repair_holding: match &row.repair_holding {
                 Some(holding) => holding.view(),
                 None => None,
@@ -284,7 +286,9 @@ pub(super) fn end_reads(d: &mut Domain, task: u64) {
 }
 
 pub(super) fn released(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
+    super::handed_files::closed(d, task, out);
     super::copy_holdings::closing_chat(d, task, out);
+    super::sent_files::close(d, task, out);
     if let Some(copy) = d.copies.remove(&task) {
         for start in &copy.milestones {
             assert_eq!(
@@ -385,7 +389,7 @@ pub(super) fn save(row: &CopyRecord, out: &mut Queue<Request>) {
     marked(row.task, out);
 }
 
-fn marked(task: u64, out: &mut Queue<Request>) {
+pub(super) fn marked(task: u64, out: &mut Queue<Request>) {
     emit(out, Request::Marked { tasks: Box::new([crate::copy_subject(task)]) });
 }
 
@@ -690,7 +694,7 @@ pub(super) fn finish_change(
     super::copy_repair::news(d, holder, crate::Class::Kept, &words, out);
 }
 
-pub(super) fn assigned(d: &mut Domain, task: u64, turn: CopyTurn, out: &mut Queue<Request>) {
+pub(super) fn assigned(d: &mut Domain, task: u64, turn: CopyTurn, files: Option<Box<[u64]>>, out: &mut Queue<Request>) {
     let Some(row) = d.copies.get_mut(&task) else { return };
     if let Some(kept) = row.turn
         && kept.attempt >= turn.attempt
@@ -700,6 +704,7 @@ pub(super) fn assigned(d: &mut Domain, task: u64, turn: CopyTurn, out: &mut Queu
     // A turn can park without a save or replay report clearing its assignment.
     row.turn_from = Some(row.copy_head);
     row.turn = Some(turn);
+    row.turn_files = files;
     save(row, out);
 }
 
@@ -716,9 +721,9 @@ pub(super) fn answered(
     if turn.attempt != attempt {
         return;
     }
-    let mut answered = false;
     let mut saved_news: Option<&[u8]> = None;
     let mut replay_conflict = false;
+    let mut home_reported = false;
     for saved in work.saved {
         if saved.tag != row.repository {
             continue;
@@ -734,9 +739,9 @@ pub(super) fn answered(
             }),
             CopyLanding::Landed { .. } | CopyLanding::Unchanged => None,
         };
+        home_reported = true;
         row.saved = Some(CopySave { at: env.wall, outcome: saved.outcome });
         count_saved(row, row.copy_head);
-        answered = true;
         break;
     }
     if let Some(CopyDue::Replay { .. }) = turn.start
@@ -750,19 +755,23 @@ pub(super) fn answered(
                         break;
                     }
                 }
+                home_reported = true;
                 row.conflicts = files.into_boxed();
                 row.due = None;
                 replay_conflict = !row.conflicts.is_empty();
-                answered = true;
                 break;
             }
         }
     }
-    if !answered {
-        return;
+    // A turn's answer retires its file snapshot, but only the home's own report settles the copy turn.
+    let had_turn_files = row.turn_files.take().is_some();
+    if home_reported {
+        row.turn = None;
     }
-    row.turn = None;
-    save(row, out);
+    if home_reported || had_turn_files {
+        save(row, out);
+    }
+    super::handed_files::news(d, &env.limits, task, work.unhanded, work.unhanded_more, out);
     if let Some(words) = saved_news {
         super::copy_repair::news(d, task, crate::Class::Kept, words, out);
     }

@@ -3,10 +3,8 @@
 2026-12-05. Where the design lags or departs from [chat-files.md](chat-files.md).
 
 - **Design lags:**
-  - 2: a chat's workspace holds its repositories and its documents alone (`../domain/documents/README.md`, 3); the brief names no other directory.
-  - 3: a run's end saves the copy and the documents alone (`../domain/worker/hosted-runs.md`, 1.2); nothing takes a file to the engine or keeps it there.
-  - 4: nothing sends a file to a chat; a copy's holdings are a repair, unsaved documents and a work line (`../domain/copies/holdings.md`, 2); a run's assignment carries no waiting files (`../domain/worker/hosted-runs.md`, 1.1).
-  - 5: no read serves a file's bytes from the engine, and `temper ctl` has no `task file`.
-  - 6: none of these bounds is a limit of temper's stock.
-  - 7: the terminal's and the web's chat pages draw no files (`../client/tui/pages/copy.md`): its pane, opened by Ctrl-o alone, holds the copy's changes, and a turn's row in the conversation names the copy's changed files alone (10; 12, *Files between a chat and its person*); skein's file picker part waits for its first application (skein's `ui/web/README.md`, 12).
-- **Open:** 12.1 to 12.3.
+  - 7: the terminal's and the web's chat pages draw no files (`../client/tui/pages/copy.md`): its pane, opened by Ctrl-o alone, holds the copy's changes, and a turn's row in the conversation names the copy's changed files alone (10; 12, *Files between a chat and its person*); skein's file picker part waits for its first application (skein's `ui/web/README.md`, 12). With them wait 3's handed file's line in the conversation, 4's composer and the words of a closed chat's files that never reached it, and 5's terminal and browser downloads (`../domain/copies/files.md`, 3.6 and 4.2).
+- **Design departs:**
+  - 4, *Into the workspace*, and 6, *The worker's link*: the assignment names the waiting files, never their bytes, and prepare fetches their pieces from the engine on the worker's link, then tells it the workspace has them (`../domain/copies/files.md`, 3.4). Carried whole, 4 MiB more in each slot's assignment would grow each slot's share of the link's u32 cap, which sizes the stock's `fleet.slots`, 40 and nearly full (jig's `protocol/limits.md`, 3); pieces fit the frames the link has. The worker's tell is the one sure word that a workspace has them, since no record of a run's start reaches temper's engine; it names the files, so the engine keeps no record of them by attempt. The goal's designer, 2026-12-05.
+  - 6, *a waiting file's pieces*: read as 4 has it, a file not whole an hour after its start is dropped, and a whole one waits until a workspace has it or its chat closes (`../domain/copies/files.md`, 3.1), since 4 keeps a waiting file until a run's workspace has it. The goal's designer, 2026-12-05.
+- **Open:** 12.3.

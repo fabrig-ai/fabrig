@@ -50,6 +50,13 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
         v1::Ask::AdmitPublication(v1::AdmitPublication { tag, branch, base, commit }) => {
             engine::wire::Ask::AdmitPublication { tag, branch, base, commit }
         }
+        v1::Ask::WaitingPiece(v1::WaitingPiece { number, offset }) => {
+            engine::wire::Ask::WaitingPiece { number, offset }
+        }
+        v1::Ask::Received(v1::Received { numbers }) => engine::wire::Ask::Received { numbers: numbers.into_boxed() },
+        v1::Ask::Hand(v1::HandPiece { name, size, sha256, offset, bytes }) => {
+            engine::wire::Ask::Hand { name, size, sha256, offset, bytes }
+        }
         v1::Ask::Admit(v1::Admit { tag, branch, expected, commit, offer, rewind, documents, documents_parent }) => {
             let (offer, goals) = match offer {
                 Some(facts) => (
@@ -111,6 +118,9 @@ pub fn answer(answer: engine::wire::Answer, limits: &v1::Limits) -> Result<Box<[
         engine::wire::Answer::Landed => v1::Answer::Landed,
         engine::wire::Answer::Unlanded => v1::Answer::Unlanded,
         engine::wire::Answer::Unadmitted { words } => v1::Answer::Unadmitted(v1::Unadmitted { words }),
+        engine::wire::Answer::Piece { bytes } => v1::Answer::Piece(v1::Piece { bytes }),
+        engine::wire::Answer::Handed { number } => v1::Answer::Handed(v1::Handed { number }),
+        engine::wire::Answer::NotWaiting => v1::Answer::NotWaiting,
         engine::wire::Answer::Reds { reds } => {
             let mut rows = List::with_capacity(limits.reds_reds);
             // A row is checked before it takes room; no later row is checked once the list refuses one.
@@ -133,12 +143,28 @@ pub fn incoming_ask(asking: engine::wire::Asking, bytes: &[u8], limits: &v1::Lim
 
 /// Return a typed application answer through the fleet's ask fence.
 #[must_use]
-pub fn asked(asking: engine::wire::Asking, value: engine::wire::Answer, limits: &v1::Limits) -> engine::WorkerInput {
+pub fn asked(
+    asking: engine::wire::Asking,
+    value: engine::wire::Answer,
+    refused_at_fence: bool,
+    limits: &v1::Limits,
+) -> engine::WorkerInput {
     let answer = match answer(value, limits) {
         Ok(bytes) => jig_domain_link::AskAnswer::Bytes(bytes),
         Err(_) => jig_domain_link::AskAnswer::Refused,
     };
-    engine::WorkerInput::Asked { asking, answer }
+    engine::WorkerInput::Asked { asking, answer, refused_at_fence }
+}
+
+/// Carry the fleet's refusal as the file protocol's unadmitted terminal.
+#[must_use]
+pub fn refused_file_ask(asking: engine::wire::Asking, limits: &v1::Limits) -> jig_domain_link::LinkDown {
+    let value = engine::wire::Answer::Unadmitted { words: engine::wire::NO_LIVE_FILE_ATTEMPT.into() };
+    let answer = match answer(value, limits) {
+        Ok(bytes) => jig_domain_link::AskAnswer::Bytes(bytes),
+        Err(_) => jig_domain_link::AskAnswer::Refused,
+    };
+    jig_domain_link::LinkDown::Asked { run: asking.run, attempt: asking.attempt, number: asking.number, answer }
 }
 
 /// A workspace's remotes and programs, made from each configured forge.
@@ -158,7 +184,7 @@ pub(crate) fn workspace_items(
     tokens: &crate::forge::tokens::Tokens,
     limits: &v1::Limits,
 ) -> Result<Option<v1::Items>, v1::Problem> {
-    if workspace.repositories.is_empty() && workspace.documents.is_none() {
+    if workspace.repositories.is_empty() && workspace.documents.is_none() && workspace.files.is_none() {
         return Ok(None);
     }
     let mut repositories = List::with_capacity(limits.items_repositories);
@@ -178,6 +204,10 @@ pub(crate) fn workspace_items(
         hook_timeout_max_seconds: workspace.hook_timeout_max_seconds,
         documents: match &workspace.documents {
             Some(item) => Some(documents_item(item, forges, tokens, limits)?),
+            None => None,
+        },
+        files: match &workspace.files {
+            Some(item) => Some(worker_wire::files_item_to_record(item)?),
             None => None,
         },
     }))
@@ -352,15 +382,23 @@ pub fn parts(left: Option<v1::Left>, saved: Option<v1::Saved>, preparation: Opti
         }
     }
     let mut saved_outcomes = List::uncapped();
-    let (saved, documents) = match saved {
+    let mut unhanded = List::with_capacity(match &saved {
+        Some(saved) => saved.unhanded.len(),
+        None => 0,
+    });
+    let (saved, documents, unhanded_more) = match saved {
         Some(saved) => {
+            for row in saved.unhanded.into_boxed() {
+                unhanded.push(worker_wire::unhanded_to_domain(row)).expect("one output per unhanded file");
+            }
+            let unhanded_more = saved.unhanded_more;
             let documents = match saved.documents {
                 Some(outcome) => Some(Box::new(copy_landing(outcome))),
                 None => None,
             };
-            // A documents-only report does not replace the last saved repository set.
-            if documents.is_some() && saved.repositories.is_empty() {
-                (None, documents)
+            // A report only about documents or chat files does not replace the saved repository set.
+            if saved.repositories.is_empty() && (documents.is_some() || !unhanded.is_empty() || unhanded_more != 0) {
+                (None, documents, unhanded_more)
             } else {
                 let mut tags = List::with_capacity(saved.repositories.len());
                 for repository in saved.repositories.into_boxed() {
@@ -380,10 +418,10 @@ pub fn parts(left: Option<v1::Left>, saved: Option<v1::Saved>, preparation: Opti
                         .push(forge::CopySaved { tag: repository.tag, outcome: copy_landing(repository.landing) })
                         .expect("bounded saved outcomes");
                 }
-                (Some(tags.into_boxed()), documents)
+                (Some(tags.into_boxed()), documents, unhanded_more)
             }
         }
-        None => (None, None),
+        None => (None, None, 0),
     };
     let preparation = match preparation {
         Some(v1::Preparation::Missing(missed)) => {
@@ -401,10 +439,15 @@ pub fn parts(left: Option<v1::Left>, saved: Option<v1::Saved>, preparation: Opti
         documents,
         saved,
         preparation,
-        copy: if saved_outcomes.is_empty() && replayed.is_empty() {
+        copy: if saved_outcomes.is_empty() && replayed.is_empty() && unhanded.is_empty() && unhanded_more == 0 {
             None
         } else {
-            Some(Box::new(forge::CopyWork { saved: saved_outcomes.into_boxed(), replayed: replayed.into_boxed() }))
+            Some(Box::new(forge::CopyWork {
+                saved: saved_outcomes.into_boxed(),
+                replayed: replayed.into_boxed(),
+                unhanded: unhanded.into_boxed(),
+                unhanded_more,
+            }))
         },
     }
 }

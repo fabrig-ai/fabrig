@@ -40,7 +40,7 @@ impl Harness for Golden {
     type Service = Observer;
     type Process = HarnessProcess;
     fn agent_workspace_roots() -> u32 {
-        2 // the copy and its sibling documents directory
+        4 // the copy, documents, received and to-hand
     }
     fn seeds(_: u64) -> temper_service::settings::Seeds {
         fixtures::seeds()

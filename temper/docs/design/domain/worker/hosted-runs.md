@@ -94,6 +94,11 @@ temper's workspace items beside it:
   repositories; a writable one is saved at each delivery and at step 7
   (`../documents/README.md`, 4). Dropped for a worker whose layout lacks
   it, as `droppable` (`../../protocol/wires.md`, 5).
+- **Files,** for a chat's run in its own copy (`../copies/files.md`, 2
+  and 3.4): the names of its `received` and `to-hand` directories, the
+  chat's waiting files by number, name, size and SHA-256, never their
+  bytes, and the bounds of what its end hands. Not droppable: an older
+  worker's layout refuses it, and the run waits for one that has it.
 - **Charter.** smith's, as the engine wrote it (../agent/charter.md),
   carried as bytes. The worker gives it to the agent with the workspace
   it prepared: where the repositories sit, which may be written, and for
@@ -131,6 +136,8 @@ A hosted run's lifecycle is the hub's, in nine steps (jig's
 - **Step 2, prepare:** the checkout prepares the workspace from the items
   (`checkouts.md`), a few preparations at a time, runs' and jobs' alike:
   one queued for its turn holds its run's slot and nothing in flight.
+  With a files item, it ends by fetching the waiting files into
+  `received` and telling the engine so (`../copies/files.md`, 3.4).
 - **Step 3, start:** smith's agent process (`agent-processes.md`, section 1), with the charter
   and the transcript decoded by hand-out, and the workspace as the
   checkout prepared it.
@@ -144,7 +151,8 @@ A hosted run's lifecycle is the hub's, in nine steps (jig's
   to each repository's own saved-work destination, where one is named,
   so a later run on any worker starts from it, and save the run's
   writable documents to their ref, whatever the end
-  (`../documents/README.md`, 4).
+  (`../documents/README.md`, 4); then, with a files item, hand the
+  files of `to-hand` to the engine (`../copies/files.md`, 4.1).
   A run that ended with a landed change has nothing left to save, and
   nor has one whose agent never started. A run that started from a merge
   in progress saves it as a merge commit once its conflicts are resolved;

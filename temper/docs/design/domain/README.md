@@ -145,7 +145,10 @@ all. Then temper's:
     - `changes.md`: the files a chat changed in its copy and their diff,
       from its base or its last turn, read for the pane;
     - `ways.md`: the ways a chat's copy holds, judged as they would
-      land and drawn as the views `way NAME tN` and `way NAME`.
+      land and drawn as the views `way NAME tN` and `way NAME`;
+    - `files.md`: the files a chat's person sends it and the files it
+      hands its person: its `received` and `to-hand` directories, the
+      engine's waiting and handed files, and their reads.
 
 ## 2. Structure
 

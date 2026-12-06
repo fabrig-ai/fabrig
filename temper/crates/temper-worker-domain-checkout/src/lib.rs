@@ -38,6 +38,7 @@ pub mod documents;
 pub use temper_protocol_ways::goals;
 mod domain;
 mod facts;
+pub mod files;
 pub mod git;
 pub mod goal_plan;
 mod hold;

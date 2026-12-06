@@ -57,6 +57,10 @@ fn limits_take_each_bound_from_its_source_field() {
             repository_remote: 48,
             repository_git_some: 4096,
             items_repositories: 2,
+            files_item_received: 1024,
+            files_item_to_hand: 1024,
+            files_item_waiting: 16,
+            waiting_file_name: 128,
             documents_item_name: 1024,
             documents_item_remote: 48,
             documents_item_git_some: 4096,
@@ -79,6 +83,8 @@ fn limits_take_each_bound_from_its_source_field() {
             files_files_item: 8,
             diagnostic_output: 512,
             saved_repositories: 2,
+            saved_unhanded: 16,
+            unhanded_name: 128,
             token_token: 40,
             entries_entries: 3,
             entry_token: 24,
@@ -118,6 +124,10 @@ fn limits_take_each_bound_from_its_source_field() {
             goals_fault_why: v1::CEILINGS.goals_fault_why,
             unadmitted_words: 512,
             offered_way_some: 32,
+            received_numbers: 16,
+            hand_piece_name: 128,
+            hand_piece_bytes: 65_536,
+            piece_bytes: 65_536,
         }
     );
     let bounds = crate::Bounds { repositories: 65, ..fixtures::BOUNDS };
@@ -206,8 +216,9 @@ fn saved_conflicts_past_their_count_are_refused() {
     let repository = v1::SavedRepository { tag: 1, from_saved: false, landing: v1::Landing::Conflicted(conflicts) };
     let mut repositories = List::with_capacity(1);
     repositories.push(repository).expect("counted room");
-    let problem =
-        v1::Saved { repositories, documents: None }.encode(&fixtures::limits()).expect_err("past the conflicts count");
+    let problem = v1::Saved { unhanded: List::with_capacity(0), unhanded_more: 0, repositories, documents: None }
+        .encode(&fixtures::limits())
+        .expect_err("past the conflicts count");
     assert_eq!(problem, v1::Problem { path: v1::paths::FILES_FILES, reason: skein_codec::Reason::Bound });
 }
 
@@ -226,8 +237,8 @@ fn largest_parts_are_the_generated_encoded_bounds() {
     // At ceilings: 64 * 15,435-byte repositories (including the copy flag), a four-byte list length, the two-byte version,
     // the five-byte optional rerun bound (a one-byte tag and a four-byte value), and the
     // four-byte hook_timeout_max_seconds ceiling and three one-byte capability flags.
-    // The optional documents item adds a one-byte tag and an 8,269-byte DocumentsItem at ceilings.
-    assert_eq!(largest, 996_128);
+    // Documents and files each add a tag and the whole item's ceiling.
+    assert_eq!(largest, 996_129 + v1::FilesItem::encoded_bound(&v1::CEILINGS).unwrap());
     assert!(largest <= 1_048_576);
     let one_more =
         largest + u64::from(v1::CEILINGS.items_repositories) * (4 + u64::from(v1::CEILINGS.prefixes_branches_item));
@@ -289,6 +300,7 @@ fn largest_writable_items_count_the_own_delivery_head() {
         writable: true,
     };
     let items = v1::Items {
+        files: Some(fixtures::files_item()),
         offer_answers: false,
         check_offer_way: false,
         read_goals: true,

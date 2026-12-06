@@ -1,5 +1,6 @@
 //! Classification uses the tools' single argument table.
 use temper_client_tools::{
+    chat_files,
     jig::{
         argv::Usage,
         call::{Call, Parsed, Source, Value, Values},
@@ -72,6 +73,9 @@ pub fn file_root(parsed: &Parsed) -> Option<Box<[u8]>> {
             return crate::directory::copy::Destination::new(into).map(|destination| destination.anchor);
         }
         Parsed::Call { call, .. } => {
+            if let Some(path) = chat_files::destination(call) {
+                return Some(parent(path).into());
+            }
             let name = TOOLS[usize::from(call.tool)].name;
             if class(call) == Class::Help
                 || name == b"finding file"
@@ -90,14 +94,15 @@ pub fn file_root(parsed: &Parsed) -> Option<Box<[u8]>> {
     if path == b"-" {
         return None;
     }
-    Some(
-        match path.iter().rposition(|byte| *byte == b'/') {
-            Some(0) => b"/".as_slice(),
-            Some(at) => &path[..at],
-            None => b".",
-        }
-        .into(),
-    )
+    Some(parent(path).into())
+}
+
+fn parent(path: &[u8]) -> &[u8] {
+    match path.iter().rposition(|byte| *byte == b'/') {
+        Some(0) => b"/",
+        Some(at) => &path[..at],
+        None => b".",
+    }
 }
 #[must_use]
 pub fn class(call: &Call) -> Class {
@@ -147,11 +152,18 @@ pub(crate) fn key_file(call: &Call) -> Option<&[u8]> {
     }
 }
 
-/// Amendment text files each get their own parent, opened before the loop.
+/// Text inputs and message attachments each get their own parent, opened before the loop.
 #[must_use]
 pub fn text_files(parsed: &Parsed) -> Vec<(u8, Box<[u8]>)> {
     let mut files = Vec::new();
     let Parsed::Call { call, .. } = parsed else { return files };
+    if let Some(paths) = chat_files::paths(call) {
+        for (index, path) in paths.iter().enumerate() {
+            let Value::Text(path) = path else { unreachable!("checked --file path") };
+            files.push((u8::try_from(index).expect("file index"), parent(path).into()));
+        }
+        return files;
+    }
     let name = TOOLS[usize::from(call.tool)].name;
     if name != b"task amend"
         && name != b"settings apply"
@@ -169,13 +181,8 @@ pub fn text_files(parsed: &Parsed) -> Vec<(u8, Box<[u8]>)> {
         };
         for (ordinal, value) in values.iter().enumerate() {
             if let Value::File(path) = value {
-                let parent = match path.iter().rposition(|byte| *byte == b'/') {
-                    Some(0) => b"/".as_slice(),
-                    Some(at) => &path[..at],
-                    None => b".",
-                };
                 let id = if name == b"settings apply" { ordinal } else { index };
-                files.push((u8::try_from(id).expect("input index"), parent.into()));
+                files.push((u8::try_from(id).expect("input index"), parent(path).into()));
             }
         }
     }

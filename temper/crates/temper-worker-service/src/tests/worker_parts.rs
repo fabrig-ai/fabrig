@@ -198,6 +198,8 @@ fn items_whose_bytes_do_not_decode_are_undecodable() {
 #[test]
 fn left_and_saved_go_up_under_the_tokens_the_answer_names() {
     let work = wire::Work {
+        unhanded: Box::new([]),
+        unhanded_more: 0,
         documents: None,
         replayed: Box::new([]),
         landed: Box::new([wire::Landed { tag: 3, commit: [7; 32], checked: false }]),
@@ -217,15 +219,28 @@ fn left_and_saved_go_up_under_the_tokens_the_answer_names() {
     let saved = v1::Saved::decode(&fixtures::wire_limits(), &mut Reader::new(&parts[1].bytes)).unwrap();
     let row = saved.repositories.get(0).unwrap();
     assert_eq!((row.tag, row.from_saved, &row.landing), (3, true, &v1::Landing::Moved));
-    let (_, saved) =
-        translate::work(&wire::Work { documents: None, replayed: Box::new([]), landed: Box::new([]), saved: None });
+    let (_, saved) = translate::work(&wire::Work {
+        unhanded: Box::new([]),
+        unhanded_more: 0,
+        documents: None,
+        replayed: Box::new([]),
+        landed: Box::new([]),
+        saved: None,
+    });
     assert_eq!(saved, None);
 }
 
 #[test]
 fn a_permanent_preparation_goes_up_by_tag_and_a_transient_one_not() {
     let limits = fixtures::wire_limits();
-    let work = wire::Work { documents: None, replayed: Box::new([]), landed: Box::new([]), saved: None };
+    let work = wire::Work {
+        unhanded: Box::new([]),
+        unhanded_more: 0,
+        documents: None,
+        replayed: Box::new([]),
+        landed: Box::new([]),
+        saved: None,
+    };
     for (row, why, expected) in preparation_rows() {
         let answer = fixtures::answer(host::Ending::Failed {
             failure: host::Failure::Unprepared(host::Preparation::Permanent { resource: Some(Token::new(13)) }),
@@ -501,4 +516,40 @@ fn resumed_turn_versions_are_not_malformed_transcripts() {
         };
         assert_eq!(worker_route::decode(RUN, source, &agent).unwrap_err(), expected);
     }
+}
+
+#[test]
+fn a_files_item_reaches_the_workers_assignment() {
+    let assignment = fixtures::worker_assignment();
+    let workspace = assignment.assignment.workspace.as_ref().expect("workspace fixture");
+    let name = b"shot.png".as_slice();
+    let mut waiting = skein_lib::List::with_capacity(1);
+    waiting.push(v1::WaitingFile { number: 3, name: name.into(), size: 70_000, sha256: [7; 32] }).unwrap();
+    let files = v1::FilesItem {
+        received: b"received-2".as_slice().into(),
+        to_hand: b"to-hand".as_slice().into(),
+        waiting,
+        hand: v1::HandBounds { file_bytes: 1_048_576, files: 4, bytes: 4_194_304 },
+    };
+    let items = v1::Items {
+        repositories: skein_lib::List::with_capacity(0),
+        rerun: None,
+        hook_timeout_max_seconds: 3600,
+        documents: None,
+        read_goals: false,
+        offer_answers: false,
+        check_offer_way: false,
+        files: Some(files),
+    };
+    let part = Part { token: workspace.items, bytes: payload::items(&items) };
+    let assigned = worker_route::items(&assignment, &[part], &fixtures::wire_limits()).unwrap();
+    assert_eq!(
+        assigned.files,
+        Some(wire::FilesItem {
+            received: b"received-2".as_slice().into(),
+            to_hand: b"to-hand".as_slice().into(),
+            waiting: Box::new([wire::WaitingFile { number: 3, name: name.into(), size: 70_000, sha256: [7; 32] }]),
+            hand: wire::HandBounds { file_bytes: 1_048_576, files: 4, bytes: 4_194_304 },
+        })
+    );
 }

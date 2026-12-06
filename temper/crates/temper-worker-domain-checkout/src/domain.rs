@@ -150,6 +150,8 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         Event::DependencyLanded { hold, landed } => hold::dependency_landed(domain, env, hold, landed, out),
         Event::PushAdmission { hold, answer } => hold::push_admission(domain, env, hold, answer, out),
         Event::DocumentsTold { hold, answer } => hold::documents_told(domain, env, hold, answer, out),
+        Event::FilesAnswered { hold, answer } => hold::files_answered(domain, env, hold, answer, out),
+        Event::HandFiles { hold } => hold::hand_files(domain, env, hold, out),
         Event::Reds { hold, action } => hold::reds(domain, env, hold, action, out),
         Event::Prepare { client, spec } => hold::prepare(domain, env, client, spec, false, out),
         Event::PrepareMergeJob { client, spec } => hold::prepare(domain, env, client, spec, true, out),

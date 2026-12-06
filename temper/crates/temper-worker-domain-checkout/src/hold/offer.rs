@@ -151,6 +151,7 @@ pub(super) fn after(
             | Done::Committed { .. }
             | Done::Unchanged
             | Done::DocumentFiles { .. }
+            | Done::ChatFiles(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }

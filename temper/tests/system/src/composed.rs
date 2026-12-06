@@ -1382,11 +1382,22 @@ impl World {
                 }
             },
             engine::Request::Worker(engine::WorkerRequest::Deliver(Delivery::Host(delivery))) => match *delivery {
-                engine::HostDelivery::Asked { asking, answer } => temper_engine_service_vocabulary::translate::asked(
-                    asking,
-                    answer,
-                    &temper_protocol_worker_wire::v1::CEILINGS,
-                ),
+                engine::HostDelivery::Asked { asking, answer, refused_at_fence } => {
+                    temper_engine_service_vocabulary::translate::asked(
+                        asking,
+                        answer,
+                        refused_at_fence,
+                        &temper_protocol_worker_wire::v1::CEILINGS,
+                    )
+                }
+                engine::HostDelivery::FileAskRefused { asking } => {
+                    let down = temper_engine_service_vocabulary::translate::refused_file_ask(
+                        asking,
+                        &temper_protocol_worker_wire::v1::CEILINGS,
+                    );
+                    self.delivery(Delivery::Link { channel: asking.channel, down });
+                    return Ok(Vec::new());
+                }
                 engine::HostDelivery::Render { to, answer, tool, key, read, job, page, ask, .. } => {
                     engine::WorkerInput::RenderedHostCall {
                         to,
@@ -2646,7 +2657,8 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::Push { remote, .. }
         | Op::PushLeased { remote, .. } => remote,
         Op::Commit { snapshot: Some(snapshot), .. } => &mut snapshot.remote,
-        Op::Reds { .. }
+        Op::ChatFiles { .. }
+        | Op::Reds { .. }
         | Op::Reset { .. }
         | Op::Pack { .. }
         | Op::Point { .. }

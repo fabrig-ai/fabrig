@@ -66,6 +66,45 @@ pub(crate) fn check(items: &Workspace, limits: &Limits) -> Result<(), &'static [
             return Err(b"documents git");
         }
     }
+    if let Some(item) = &items.files {
+        let directories = count.saturating_add(u64::from(items.documents.is_some())).saturating_add(2);
+        if directories > u64::from(crate::agent::MAX_DIRECTORIES) {
+            return Err(b"too many directories with chat files");
+        }
+        file_directory(items, limits, &item.received, b"received directory name", b"received directory collides")?;
+        file_directory(items, limits, &item.to_hand, b"to-hand directory name", b"to-hand directory collides")?;
+        if item.received == item.to_hand {
+            return Err(b"received and to-hand collide");
+        }
+        for file in &item.waiting {
+            if !checkout::files::valid_name(&file.name) {
+                return Err(b"waiting file name");
+            }
+        }
+    }
+    Ok(())
+}
+
+fn file_directory(
+    items: &Workspace,
+    limits: &Limits,
+    directory: &[u8],
+    invalid: &'static [u8],
+    collision: &'static [u8],
+) -> Result<(), &'static [u8]> {
+    if !name(directory, limits) || !component(directory) {
+        return Err(invalid);
+    }
+    for repository in &items.repositories {
+        if repository.name.as_ref() == directory {
+            return Err(collision);
+        }
+    }
+    if let Some(documents) = &items.documents
+        && documents.name.as_ref() == directory
+    {
+        return Err(collision);
+    }
     Ok(())
 }
 

@@ -608,6 +608,7 @@ fn root_at_with_documents(
                 | w::Read::TaskDetails(_)
                 | w::Read::DocumentsShow(_)
                 | w::Read::DocumentsVersions(_)
+                | w::Read::HandedFile(_)
                 | w::Read::CopyChanges(_)
                 | w::Read::WaysBatch(_)
                 | w::Read::Chats(_)

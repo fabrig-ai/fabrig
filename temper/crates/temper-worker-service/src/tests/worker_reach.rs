@@ -191,6 +191,7 @@ mod confined {
                         starts.push((at, store));
                         Done::Succeeded
                     }
+                    Op::ChatFiles { .. } => unreachable!("this fixture has no chat files"),
                     Op::Documents { .. } => Done::DocumentFiles { files: Box::new([]) },
                     make @ Op::Make { .. } => make_workspace(stand, owner, make),
                     Op::Reds { .. }
@@ -274,6 +275,7 @@ mod confined {
                 fixtures::one_repository()
             } else {
                 wire::Workspace {
+                    files: None,
                     repositories: Box::new([]),
                     documents: None,
                     hook_timeout_max_seconds: 3600,

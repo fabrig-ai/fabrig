@@ -102,6 +102,7 @@ impl Component {
                 crate::files::Phase::Reds(_)
                 | crate::files::Phase::Results(_)
                 | crate::files::Phase::Documents(_)
+                | crate::files::Phase::ChatFiles(_)
                 | crate::files::Phase::Layout(_, _)
                 | crate::files::Phase::KeptLayout(_)
                 | crate::files::Phase::Keep(_)
@@ -298,7 +299,8 @@ impl Component {
             | git::Op::Commit { .. }
             | git::Op::Push { .. }
             | git::Op::PushLeased { .. } => true,
-            git::Op::Reds { .. }
+            git::Op::ChatFiles { .. }
+            | git::Op::Reds { .. }
             | git::Op::Reset { .. }
             | git::Op::Pack { .. }
             | git::Op::Point { .. }
@@ -503,6 +505,7 @@ impl Component {
             | Next::Results { .. }
             | Next::Reds { .. }
             | Next::Run(_)
+            | Next::ChatFiles
             | Next::Keep
             | Next::Make
             | Next::Look { .. }
@@ -589,6 +592,16 @@ impl Component {
                 };
                 self.file_start(id, Task::make(*workspace, stores.clone(), *trees), out);
             }
+            Next::ChatFiles => {
+                let Some(git::Op::ChatFiles { at, operation }) =
+                    &mut self.slots.get_mut(id).expect("live chat file operation").op
+                else {
+                    unreachable!("chat file sequence");
+                };
+                let operation = core::mem::replace(operation.as_mut(), checkout::files::Operation::Make);
+                let task = Task::chat_files(at.clone(), operation);
+                self.file_start(id, task, out);
+            }
             Next::ReadDocuments => self.documents_files(id, None, out),
             Next::WriteDocuments { files } => self.documents_files(id, Some(files), out),
             Next::Look { directory } => self.file_start(id, Task::look(directory), out),
@@ -660,6 +673,7 @@ impl Component {
                     | git::Op::WriteFiles { .. }
                     | git::Op::Contents { .. }
                     | git::Op::Push { .. }
+                    | git::Op::ChatFiles { .. }
                     | git::Op::Documents { .. }
                     | git::Op::PushLeased { .. } => unreachable!("scan sequence"),
                 };
@@ -868,7 +882,11 @@ impl Component {
             }
             Action::Operation(mut next) => {
                 let operation = self.slots.get(id).expect("live index");
-                if let Some(fault) = operation.stop {
+                // Chat file tasks settle their own cancellation: a successful
+                // exclusive write hands cleanup ownership to the checkout.
+                if let Some(fault) = operation.stop
+                    && !task.is_chat_files()
+                {
                     next = if operation.ran {
                         sequence::failed(fault, b"", 0)
                     } else {

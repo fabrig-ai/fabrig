@@ -20,6 +20,7 @@ mod catalogue_windows;
 
 mod account_acts;
 
+mod chat_files;
 mod choices;
 mod copy;
 

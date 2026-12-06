@@ -69,6 +69,7 @@ mod fuzzy {
     mod escalation;
     mod findings;
     mod follows;
+    mod handed_files;
     mod landing_settings;
     mod loads;
     mod opening;
@@ -77,6 +78,7 @@ mod fuzzy {
     mod restarts;
     mod roles;
     mod see;
+    mod sent_files;
     mod walking;
     mod work_source;
     mod workload;

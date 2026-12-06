@@ -265,6 +265,7 @@ impl Engine {
             | Request::DeliverUnchecked { .. }
             | Request::Deliver { .. }
             | Request::Save { .. }
+            | Request::FinishWorkspace { .. }
             | Request::Release { .. } => {
                 unreachable!("for the top level or the parent")
             }

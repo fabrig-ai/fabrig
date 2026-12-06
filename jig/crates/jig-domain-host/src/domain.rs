@@ -488,6 +488,7 @@ pub fn step(domain: &mut Hub, env: &Env<Limits>, event: Event, out: &mut Queue<R
                 run.guides = Some(bytes);
             }
         }
+        Event::AssignFinishing { assignment } => hosted::assign(domain, env, assignment, true, out),
         Event::Down(down) => match down {
             LinkDown::Asked { run, attempt, number, answer } => {
                 crate::asks::asked(domain, env, run, attempt, number, answer, out);
@@ -512,7 +513,7 @@ pub fn step(domain: &mut Hub, env: &Env<Limits>, event: Event, out: &mut Queue<R
                 );
             }
             LinkDown::AssignJob { job } => crate::jobs::assign(domain, env, job, out),
-            LinkDown::Assign { assignment } => hosted::assign(domain, env, assignment, out),
+            LinkDown::Assign { assignment } => hosted::assign(domain, env, assignment, false, out),
             LinkDown::PartKept { run, attempt, part } => {
                 domain.turns.acknowledge_part(run, attempt, part);
                 domain.turns.admit(run, attempt, false, &env.limits, out);

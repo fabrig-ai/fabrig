@@ -56,9 +56,50 @@ fn a_documents_end_without_a_push_answers_without_a_decision() {
     assert_eq!(
         out.pop(),
         Some(Request::Worker(WorkerRequest::Deliver(Delivery::Host(Box::new(HostDelivery::Asked {
+            refused_at_fence: false,
             asking,
             answer: Answer::Unadmitted { words: b"no documents push awaits its end".as_slice().into() },
         })))))
     );
     assert!(out.is_empty());
+}
+
+#[test]
+fn chat_file_asks_without_a_copy_claim_are_unadmitted() {
+    use crate::tests::guides::{ATTEMPT, CHANNEL, claimed_in};
+    use crate::{Event, WorkerInput};
+    let (mut domain, env, task) = claimed_in(jig_domain_link::Phase::Active);
+    jig_domain_core::test_access::core_mut(&mut domain.engine).counters =
+        jig_domain_core::Counters::new(domain.deployment());
+    for (number, ask, words) in [
+        (1, Ask::WaitingPiece { number: 3, offset: 0 }, b"no live attempt of this chat asks for files".as_slice()),
+        (2, Ask::Received { numbers: Box::new([3]) }, b"no live attempt of this chat asks for files".as_slice()),
+        (
+            3,
+            Ask::Hand {
+                name: b"shot.png".as_slice().into(),
+                size: 2,
+                sha256: [7; 32],
+                offset: 0,
+                bytes: Box::new([1, 2]),
+            },
+            super::super::forge::HAND_ATTEMPT_WORDS,
+        ),
+    ] {
+        let asking = Asking { channel: CHANNEL, run: Token::new(task), attempt: Token::new(ATTEMPT), number };
+        crate::try_step(&mut domain, &env, Event::Worker(WorkerInput::Ask { asking, decoded: Some(Box::new(ask)) }))
+            .expect("worker ask delivered");
+        let mut out = Queue::uncapped();
+        crate::release(&mut domain, &env, &mut out);
+        crate::release(&mut domain, &env, &mut out);
+        assert_eq!(
+            out.pop(),
+            Some(Request::Worker(WorkerRequest::Deliver(Delivery::Host(Box::new(HostDelivery::Asked {
+                refused_at_fence: false,
+                asking,
+                answer: Answer::Unadmitted { words: words.into() }
+            })))))
+        );
+        assert!(out.is_empty());
+    }
 }

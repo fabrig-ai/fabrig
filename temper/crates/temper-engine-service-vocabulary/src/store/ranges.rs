@@ -28,7 +28,8 @@ pub(super) fn starting(range: &Range) -> bool {
             | CoreRange::Turns { .. }
             | CoreRange::ApplicationNotes(_),
         )
-        | Range::History(_) => false,
+        | Range::History(_)
+        | Range::HandedPiece { .. } => false,
     }
 }
 
@@ -43,7 +44,7 @@ pub(super) fn keeps(range: &Range, key: &Key) -> bool {
             let Key::Core(core::Key::Core(core::CoreKey::RunProof(_))) = key else { return false };
             true
         }
-        Range::Core(_) | Range::Forge | Range::History(_) => range.contains(key),
+        Range::Core(_) | Range::Forge | Range::History(_) | Range::HandedPiece { .. } => range.contains(key),
     }
 }
 
@@ -60,7 +61,10 @@ pub(super) fn cursor(range: &Range, key: &Key) -> Option<store::Cursor> {
             return store::intervals::cursor(range.restore_ranges(), &after);
         }
         (Range::History(range), Key::Forge(key)) => history_cursor(range, key)?,
-        (Range::Core(_) | Range::Census(_) | Range::Forge | Range::History(_), Key::Core(_) | Key::Forge(_)) => 0,
+        (
+            Range::Core(_) | Range::Census(_) | Range::Forge | Range::History(_) | Range::HandedPiece { .. },
+            Key::Core(_) | Key::Forge(_),
+        ) => 0,
     };
     Some(store::Cursor { interval, after })
 }
@@ -81,6 +85,17 @@ pub(super) fn request(owner: skein_lib::Token, flight: &Flight) -> Result<store:
             return Ok(store::Request::Load {
                 owner,
                 range: store::Load::Application(history_intervals(range).ok_or(LoadWhy::Range)?),
+                after,
+                rows,
+                bytes,
+            });
+        }
+        Range::HandedPiece { task, number, index } => {
+            let key = temper_engine_domain_forge::Key::HandedPiece { task: *task, number: *number, index: *index };
+            let key = temper_protocol_store::keys::encode(&key, u32::MAX).ok_or(LoadWhy::Range)?;
+            return Ok(store::Request::Load {
+                owner,
+                range: store::Load::Application(Box::new([skein_kv::Range::prefix(&key)])),
                 after,
                 rows,
                 bytes,

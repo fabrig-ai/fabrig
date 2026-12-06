@@ -72,6 +72,8 @@ pub(crate) fn start(
         Ask::StartPlayground => Some(Answered::StartPlayground(crate::StartAnswer::NotOffered)),
         Ask::EndPlayground => Some(Answered::EndPlayground(crate::EndAnswer::NotOffered)),
         Ask::Connect { .. }
+        | Ask::SendFile(_)
+        | Ask::FilePiece(_)
         | Ask::Replace { .. }
         | Ask::DismissMaking { .. }
         | Ask::MakeRepository { .. }
@@ -121,6 +123,8 @@ pub(crate) fn start(
         | Ask::SetUp { .. }
         | Ask::RemoveForge { .. }
         | Ask::StartPlayground
+        | Ask::SendFile(_)
+        | Ask::FilePiece(_)
         | Ask::EndPlayground => unreachable!("connect admission"),
     };
     let (connected, connecting) = match d.connection(forge) {
@@ -202,6 +206,8 @@ fn resolve(
         ask @ (Ask::Connect { forge: crate::Making::Kept(_), .. }
         | Ask::RemoveForge { .. }
         | Ask::StartPlayground
+        | Ask::SendFile(_)
+        | Ask::FilePiece(_)
         | Ask::EndPlayground
         | Ask::DismissMaking { .. }
         | Ask::MakeRepository { .. }
@@ -366,6 +372,8 @@ fn send(d: &mut Domain, request: Token, forge: u16, ask: Ask, carried: Option<Ca
         | Ask::SetUp { .. }
         | Ask::RemoveForge { .. }
         | Ask::StartPlayground
+        | Ask::SendFile(_)
+        | Ask::FilePiece(_)
         | Ask::EndPlayground => unreachable!("connect admission"),
     }
 }

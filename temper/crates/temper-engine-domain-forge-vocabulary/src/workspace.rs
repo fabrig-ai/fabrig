@@ -85,6 +85,30 @@ pub struct DocumentsItem {
     pub destination: Option<Box<[u8]>>,
 }
 
+/// A chat's file directories and waiting file metadata (temper/docs/design/domain/copies/files.md, 3.4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FilesItem {
+    pub received: Box<[u8]>,
+    pub to_hand: Box<[u8]>,
+    pub waiting: Box<[WaitingFile]>,
+    pub hand: HandBounds,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WaitingFile {
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct HandBounds {
+    pub file_bytes: u32,
+    pub files: u32,
+    pub bytes: u32,
+}
+
 /// Concrete checkout roots for one assignment; the workstream that owns
 /// their cache is the hub's (jig's `domain/hosts/README.md`, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -95,6 +119,7 @@ pub struct ForgeWorkspace {
     pub hook_timeout_max_seconds: u32,
     pub repositories: Box<[ForgeRepository]>,
     pub documents: Option<Box<DocumentsItem>>,
+    pub files: Option<Box<FilesItem>>,
 }
 
 impl Default for ForgeWorkspace {
@@ -104,6 +129,7 @@ impl Default for ForgeWorkspace {
             hook_timeout_max_seconds: crate::settings::ProjectLanding::default().hook_timeout_max_seconds,
             repositories: Box::new([]),
             documents: None,
+            files: None,
         }
     }
 }

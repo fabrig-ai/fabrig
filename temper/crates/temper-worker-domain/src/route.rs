@@ -57,6 +57,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
         }
         Event::Link(host::LinkDown::Assign { assignment }) => {
             let items = wire::Workspace {
+                files: None,
                 documents: None,
                 hook_timeout_max_seconds: 3600,
                 rerun: None,
@@ -199,16 +200,18 @@ fn assign(
             );
         }
     };
-    let checked =
-        if (!items.repositories.is_empty() || items.documents.is_some()) && assignment.assignment.workspace.is_none() {
-            Err(&b"workstream"[..])
-        } else if crate::assignment::has_publication(&items) {
-            Err(b"create-only access requires publish ways".as_slice())
-        } else if crate::assignment::has_prefixes(&items) {
-            Err(b"prefixes require temper prepare".as_slice())
-        } else {
-            crate::assignment::check(&items, &env.limits)
-        };
+    let finishing = items.files.is_some();
+    let checked = if (!items.repositories.is_empty() || items.documents.is_some() || finishing)
+        && assignment.assignment.workspace.is_none()
+    {
+        Err(&b"workstream"[..])
+    } else if crate::assignment::has_publication(&items) {
+        Err(b"create-only access requires publish ways".as_slice())
+    } else if crate::assignment::has_prefixes(&items) {
+        Err(b"prefixes require temper prepare".as_slice())
+    } else {
+        crate::assignment::check(&items, &env.limits)
+    };
     if let Err(why) = checked {
         let why = words(why, env.limits.host.detail_bytes);
         return refuse(
@@ -219,6 +222,7 @@ fn assign(
         );
     }
     match workspace::stage(domain, assignment, items) {
+        Some(assignment) if finishing => host_step(domain, env, host::Event::AssignFinishing { assignment }),
         Some(assignment) => host_step(domain, env, host::Event::Down(host::LinkDown::Assign { assignment })),
         None => refuse(run, attempt, host::Refusal::Busy, out),
     }
@@ -241,7 +245,14 @@ fn refuse(run: Token, attempt: Token, refusal: host::Refusal, out: &mut Queue<Re
         spent: 0,
         ending: host::Ending::Refused(refusal),
     };
-    let work = wire::Work { documents: None, landed: Box::new([]), saved: None, replayed: Box::new([]) };
+    let work = wire::Work {
+        unhanded: Box::new([]),
+        unhanded_more: 0,
+        documents: None,
+        landed: Box::new([]),
+        saved: None,
+        replayed: Box::new([]),
+    };
     out.push(Request::Answer { run, attempt, answer, work, preparation: None });
 }
 
@@ -412,6 +423,7 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
             workspace::write(domain, env, owner, workspace, Write::Push { title, body, way: context });
         }
         host::Request::Save { owner, workspace } => workspace::save(domain, env, owner, workspace),
+        host::Request::FinishWorkspace { owner, workspace } => workspace::finish(domain, env, owner, workspace),
         host::Request::Release { workspace } => workspace::release(domain, env, workspace),
         host::Request::Job(host::ToJob::Run { owner, kind, spec: _, deadline, workspace }) => {
             jobs::run(domain, env, owner, kind, deadline, workspace, out);
@@ -497,6 +509,7 @@ fn note_git(domain: &Domain, hold: Token, op: &checkout::git::Op, out: &mut Queu
         | Op::Commit { .. }
         | Op::Push { .. }
         | Op::PushLeased { .. }
+        | Op::ChatFiles { .. }
         | Op::Documents { .. } => return,
     };
     let Some(owner) = workspace::hold_owner(domain, hold) else { return };
@@ -522,6 +535,10 @@ fn from_checkout(domain: &mut Domain, env: &Env<Limits>, request: checkout::Requ
         checkout::Request::TellDocuments { client, hold, outcome, phase } => {
             crate::push_admission::settled(domain, env, client, hold, (*outcome, phase), out);
         }
+        checkout::Request::AskFiles { client, hold, ask } => {
+            crate::push_admission::files(domain, env, client, hold, ask, out);
+        }
+        checkout::Request::FilesHanded { client, report } => workspace::handed(domain, env, client, report),
         checkout::Request::WithdrawAdmission { client } => crate::push_admission::withdraw(domain, client),
         checkout::Request::DependencyLanded { client, head } => {
             workspace::dependency_landed(domain, env, client, head, out);

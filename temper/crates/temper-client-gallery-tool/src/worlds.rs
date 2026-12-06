@@ -1087,6 +1087,7 @@ fn world_in_layout(
                         | v1::Read::TaskDetails(_)
                         | v1::Read::DocumentsShow(_)
                         | v1::Read::DocumentsVersions(_)
+                        | v1::Read::HandedFile(_)
                         | v1::Read::CopyChanges(_)
                         | v1::Read::WaysBatch(_)
                         | v1::Read::Chats(_)

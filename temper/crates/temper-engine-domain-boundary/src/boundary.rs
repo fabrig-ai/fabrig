@@ -451,7 +451,7 @@ pub enum WorkerInput {
     /// An application ask decoded at the protocol boundary. `None` is a decode refusal.
     Ask { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },
     /// The protocol encoded the root's application answer, sent through the fleet's fence.
-    Asked { asking: crate::wire::Asking, answer: jig_domain_link::AskAnswer },
+    Asked { asking: crate::wire::Asking, answer: jig_domain_link::AskAnswer, refused_at_fence: bool },
     /// An authenticated opening, kept independently of the worker's hello (protocol/wires.md, 10.1).
     Opened { worker: Box<str>, statement: crate::WorkerStatement },
     /// A worker channel's hello, record or loss.
@@ -521,6 +521,7 @@ pub enum ApplicationAnswer {
     StartPlayground(forge::StartAnswer),
     EndPlayground(forge::EndAnswer),
     StartTour(forge::playground_story::TourStart),
+    File(forge::FileAnswer),
     Connect(forge::ConnectAnswer),
     Install(forge::InstallAnswer),
     LinkAccount(forge::LinkAccountAnswer),
@@ -565,6 +566,11 @@ pub enum ForgeRead {
     CopyChanges {
         task: u64,
         query: CopyChangesQuery,
+    },
+    HandedFile {
+        task: u64,
+        number: u64,
+        from: u32,
     },
     /// The service supplies rows after the root authorizes the read and counts held bytes.
     Limits {
@@ -644,6 +650,23 @@ pub struct HeldAreas {
     pub names: Box<[Box<[u8]>]>,
 }
 
+/// A handed file's read from the store (temper/docs/design/domain/copies/files.md, 5.1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum HandedFileResult {
+    Piece(HandedFilePiece),
+    Dropped,
+    Unknown,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HandedFilePiece {
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+    pub from: u32,
+    pub bytes: Box<[u8]>,
+}
+
 /// Typed forge read answers, encoded at the clients' boundary.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeReadAnswer {
@@ -657,6 +680,7 @@ pub enum ForgeReadAnswer {
     DocumentsShow(Result<Box<DocumentsVersion>, Box<[u8]>>),
     DocumentsVersions(Result<Box<DocumentsVersionsPage>, Box<[u8]>>),
     CopyChanges(Result<Box<CopyChanges>, Box<[u8]>>),
+    HandedFile(HandedFileResult),
     Limits {
         after: Option<Box<[u8]>>,
         held: u64,

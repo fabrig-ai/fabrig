@@ -8,7 +8,6 @@ use super::{
 };
 use crate::commit_text;
 pub(crate) use effect_routes::EffectFlight;
-use effect_routes::claim_names;
 pub(super) use effect_routes::{resource_report, task_hold};
 use forge::change_words::news_words;
 #[cfg(test)]
@@ -41,8 +40,8 @@ use jig_domain_core::engine;
 pub use forge::routing::adopt_repository_part;
 pub(crate) use forge::routing::{
     adoption_failure, adoption_parts, append, branch_what, change_delegate_status, change_parameters, decimal,
-    hub_name, outbox_outcome, permission_number, repair_verdict, repository_name, resource_name, saved_resources,
-    saved_tags, topic_name, tree_branch, write_holding,
+    hub_name, outbox_outcome, permission_number, repair_verdict, repository_name, resource_name, saved_tags,
+    topic_name, tree_branch, write_holding,
 };
 
 pub(crate) use temper_engine_domain_translate::GOAL_BRANCH_SYMBOL;
@@ -77,7 +76,10 @@ mod tier_route;
 pub(crate) use tier_route::start_tier_step;
 use tier_route::{start_tier_run, tier_decision};
 
+#[cfg(test)]
+use temper_engine_domain_translate::saved_resources;
 pub(crate) mod job_history;
+use temper_engine_domain_procedures::workspace::preparation as workspace_parts;
 mod landing_route;
 use landing_route::landing_decision;
 #[cfg(test)]
@@ -90,7 +92,6 @@ pub(crate) use temper_engine_domain_procedures::landing::Unavailable as LandingU
 pub(super) mod reds;
 pub(crate) use reds::landed_for_run;
 pub use reds::{RunRed, reds_for_run};
-pub(crate) use temper_engine_domain_translate::workspaces::documents;
 pub(crate) mod project_charters;
 pub(crate) mod push_admission;
 pub(super) mod reads;
@@ -1082,27 +1083,11 @@ pub(super) fn claim_workspace(
     optional: &[bool],
 ) -> bool {
     let Some(plan) = domain.run_workspaces.get_mut(&(task, part)) else { return false };
-    if plan.select_pushes(env.limits.forge.resources_per_task, optional).is_none() {
-        return false;
-    }
-    let workspace = &plan.run;
-    if workspace.names.is_empty() && workspace.designs.is_empty() {
-        return true;
-    }
-    let Some(resources) = claim_names(&domain.forge, &env.limits, task, &workspace.names, &workspace.designs) else {
-        return false;
-    };
-    let own_holds = workspace.own_holds.clone();
     let mut out = Queue::uncapped();
     let forge_env = super::environment_forge(env);
-    forge::step(&mut domain.forge, &forge_env, forge::Event::Names { task, resources }, &mut out);
-    for resource in own_holds {
-        forge::step(
-            &mut domain.forge,
-            &forge_env,
-            forge::Event::Hold { entry: 0, task, resource, from: None },
-            &mut out,
-        );
+    if let Some(taken) = workspace_parts::take_claim(&mut domain.forge, env, &forge_env, task, plan, optional, &mut out)
+    {
+        return taken;
     }
     if super::refuse_forge_fit(domain) {
         return false;
@@ -1121,26 +1106,11 @@ pub(super) fn workspace_claimed(
     part: Token,
 ) {
     let workspace = &domain.run_workspaces.get(&(task, part)).expect("claimed forge workspace").run.workspace;
-    let (writes, designs, holders) = temper_engine_domain_procedures::workspace::claimed_writes(
-        &domain.forge,
-        domain.config.forge_connector,
-        env,
-        task,
-        workspace,
-    )
-    .expect("the claim retains its bounded forge writes");
-    let mut copy_turn = None;
-    for repository in &workspace.repositories {
-        if let Some(copy) = &repository.copy {
-            copy_turn = Some(forge::CopyTurn { attempt, start: copy.due });
-            break;
-        }
-    }
-    if !writes.is_empty() || !designs.is_empty() {
-        super::forge_event(domain, env, decision, forge::Event::Claim { task, attempt, writes, designs, holders });
-    }
-    if let Some(turn) = copy_turn {
-        super::forge_event(domain, env, decision, forge::Event::CopyAssigned { task, turn });
+    for event in workspace_parts::claimed(&domain.forge, domain.config.forge_connector, env, task, attempt, workspace)
+        .into_iter()
+        .flatten()
+    {
+        super::forge_event(domain, env, decision, event);
     }
 }
 
@@ -2727,6 +2697,7 @@ fn outputs_judging(
                 let _answer = super::findings::file_verdict(domain, env, decision, task, filing, None);
             }
             forge::Request::News { task, subscription, topic, news, class } => {
+                let each = if let forge::News::UnhandedFile { .. } = news { true } else { topic.delivers_each() };
                 // A subscribed reader need not be a procedure or a resource holder.
                 // Jig checks that the subscription and its task still accept news.
                 super::forge_up(
@@ -2736,7 +2707,7 @@ fn outputs_judging(
                         subscription,
                         topic: subscription,
                         class: class.news_class(),
-                        each: topic.delivers_each(),
+                        each,
                         words: news_words(&news, env.limits.tasks.message_bytes),
                     }),
                 );
@@ -3333,15 +3304,8 @@ fn return_call_room(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
     outputs(domain, env, decision, &mut out);
 }
 
-/// Assemble connector evidence without replacing the core's status decision.
 pub(crate) fn effect_answer(domain: &Domain, key: CallKey, part: &jig_domain_core::CallPart) -> CallAnswer {
-    // The question's core part records the message; its complementary payload is the call's reply.
-    if let Some(forge::CallPayload::Decided { took, reach, feedback }) =
-        domain.forge.named_answer(crate::translate::named_call(key))
-    {
-        return CallAnswer::Decided { took, reach, feedback };
-    }
-    effect_routes::effect_answer(&domain.forge, key, part)
+    temper_engine_domain_procedures::worker_link::effect_answer(&domain.forge, key, part)
 }
 
 /// The root only translates each handoff that the core selected.

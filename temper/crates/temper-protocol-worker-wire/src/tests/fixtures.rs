@@ -52,6 +52,7 @@ pub fn items(count: u32) -> v1::Items {
         repositories.push(repository).expect("counted room");
     }
     v1::Items {
+        files: None,
         offer_answers: false,
         check_offer_way: false,
         read_goals: false,
@@ -59,6 +60,22 @@ pub fn items(count: u32) -> v1::Items {
         repositories,
         rerun: None,
         hook_timeout_max_seconds: 3600,
+    }
+}
+
+pub fn files_item() -> v1::FilesItem {
+    use skein_lib::bytes::zeroed;
+    let mut waiting = List::with_capacity(v1::CEILINGS.files_item_waiting);
+    for number in 1..=v1::CEILINGS.files_item_waiting {
+        waiting
+            .push(v1::WaitingFile { number: u64::from(number), name: zeroed(128), size: 65_536, sha256: [7; 32] })
+            .unwrap();
+    }
+    v1::FilesItem {
+        received: zeroed(1024),
+        to_hand: zeroed(1024),
+        waiting,
+        hand: v1::HandBounds { file_bytes: 1_048_576, files: 4, bytes: 4_194_304 },
     }
 }
 

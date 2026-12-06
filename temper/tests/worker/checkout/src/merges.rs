@@ -15,6 +15,7 @@ use temper_worker_domain_checkout::{
     goal_plan::Why,
 };
 
+pub mod chat;
 pub mod documents;
 
 #[derive(Clone, Copy, Debug)]
@@ -175,7 +176,11 @@ impl World {
             let mut pending = None;
             let mut held = false;
             while let Some(request) = self.out.pop() {
-                self.trace.push(format!("{request:?}"));
+                if matches!(&request, Request::Io { op: Op::ChatFiles { .. }, .. } | Request::AskFiles { .. }) {
+                    self.trace.push("chat files".to_owned());
+                } else {
+                    self.trace.push(format!("{request:?}"));
+                }
                 match request {
                     Request::Held { hold, .. } => {
                         assert!(!held, "one hold per prepare");
@@ -193,6 +198,8 @@ impl World {
                     | Request::CheckOfferWay { .. }
                     | Request::AdmitPush { .. }
                     | Request::WithdrawAdmission { .. }
+                    | Request::AskFiles { .. }
+                    | Request::FilesHanded { .. }
                     | Request::TellDocuments { .. }
                     | Request::Prepared { .. }
                     | Request::Pushed { .. }
@@ -293,6 +300,8 @@ impl World {
             | Request::CheckOfferWay { .. }
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
+            | Request::AskFiles { .. }
+            | Request::FilesHanded { .. }
             | Request::TellDocuments { .. }
             | Request::Results { .. }
             | Request::ResultsEnd { .. }
@@ -311,6 +320,7 @@ impl World {
 
 fn merge_spec(world: &World, case: Case) -> Spec {
     Spec {
+        files: None,
         documents: None,
         rerun: None,
         key: b"merge".as_slice().into(),
@@ -517,6 +527,7 @@ pub fn replaced_pin(case: PinCase) {
         save: Some(b"saved".as_slice().into()),
     };
     let spec = |repository| Spec {
+        files: None,
         documents: None,
         rerun: None,
         key: b"merge".as_slice().into(),
@@ -619,6 +630,7 @@ pub fn resolution_conflict(pushed: bool) {
     let expected = if pushed { Some(translate::commit(ours)) } else { None };
     assert_eq!(world.forge.branch(b"forge/temper", push), expected.map(translate::fake));
     let spec = Spec {
+        files: None,
         documents: None,
         rerun: None,
         key: b"resolution".as_slice().into(),
@@ -832,6 +844,7 @@ fn resume_saved_work(world: &mut World, workspace: Token) {
     let hold = world.hold.expect("first held");
     world.finish(Event::Release { hold }, false);
     let spec = Spec {
+        files: None,
         documents: None,
         rerun: None,
         key: b"merge".as_slice().into(),
@@ -876,6 +889,7 @@ pub fn retry_existing_change(movement: Option<bool>, ambiguous: bool) {
     let mut world = World::new(91, Case::Unchanged, 64);
     let base = world.forge.advance(b"forge/temper", b"main", b"README.md", b"# app\n");
     let spec = |retry| Spec {
+        files: None,
         documents: None,
         rerun: None,
         key: b"retry".as_slice().into(),
@@ -957,6 +971,7 @@ pub fn retry_existing_change(movement: Option<bool>, ambiguous: bool) {
 
 fn heads_spec(heads: &[u64]) -> Spec {
     Spec {
+        files: None,
         documents: None,
         rerun: None,
         key: b"heads".as_slice().into(),
@@ -1124,6 +1139,7 @@ pub fn goal_later_run(case: Case) {
     }
     world.forge.moves();
     let spec = Spec {
+        files: None,
         documents: None,
         rerun: None,
         key: b"goal".as_slice().into(),
@@ -1243,6 +1259,7 @@ fn design_world() -> World {
 
 fn design_spec(tip: u64) -> Spec {
     Spec {
+        files: None,
         documents: None,
         rerun: None,
         key: b"design".as_slice().into(),

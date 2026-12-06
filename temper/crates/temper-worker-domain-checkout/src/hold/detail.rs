@@ -32,6 +32,7 @@ pub(super) fn preparation_detail(
         | Done::Exists
         | Done::Rejected
         | Done::DocumentFiles { .. }
+        | Done::ChatFiles(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -73,6 +74,7 @@ pub(super) fn preparation_detail(
         PrepareStep::Reds { .. } | PrepareStep::Pack { .. } | PrepareStep::Mark | PrepareStep::Marked => {
             return Box::new([]);
         }
+        PrepareStep::Files => (b"prepare chat files", None),
         PrepareStep::Documents => (b"prepare documents", Some(super::count(holding.repositories.len()))),
         PrepareStep::Store { repository, .. } => (b"store", Some(repository)),
         PrepareStep::Look { repository, .. } => (b"look", Some(repository)),

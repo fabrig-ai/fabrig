@@ -30,6 +30,7 @@ enum Mode {
     Push,
     Offer,
     Publication,
+    Files,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -183,6 +184,7 @@ fn request(
         | wire::Ask::Reds
         | wire::Ask::Results(_)
         | wire::Ask::Landed { .. } => Mode::Push,
+        wire::Ask::WaitingPiece { .. } | wire::Ask::Received { .. } | wire::Ask::Hand { .. } => Mode::Files,
     };
     let pending =
         Pending { hold, run, attempt, cookie, deadline: deadline(env), phase: Phase::Encoding, mode, settlement };
@@ -294,7 +296,10 @@ pub(crate) fn decoded(
                 | wire::Answer::Offered { .. }
                 | wire::Answer::Landed
                 | wire::Answer::Unlanded
-                | wire::Answer::Reds { .. },
+                | wire::Answer::Reds { .. }
+                | wire::Answer::Piece { .. }
+                | wire::Answer::Handed { .. }
+                | wire::Answer::NotWaiting,
             )
             | None => {
                 retry(pending, env);
@@ -309,6 +314,10 @@ pub(crate) fn decoded(
         return;
     }
     let pending = domain.push_admits.pending.remove(&client).expect("just found");
+    if pending.mode == Mode::Files {
+        file_reply(domain, env, pending.hold, file_answer(answer));
+        return;
+    }
     let answer = match answer {
         Some(wire::Answer::Offered { number, way, standing }) if pending.mode == Mode::Offer => {
             let offer = checkout::Offer { number, way };
@@ -326,7 +335,10 @@ pub(crate) fn decoded(
             | wire::Answer::Landed
             | wire::Answer::Unlanded
             | wire::Answer::Reds { .. }
-            | wire::Answer::Offered { .. },
+            | wire::Answer::Offered { .. }
+            | wire::Answer::Piece { .. }
+            | wire::Answer::Handed { .. }
+            | wire::Answer::NotWaiting,
         ) => Err(b"the engine answered a different ask".as_slice().into()),
         None => Err(b"the engine's answer did not decode".as_slice().into()),
     };
@@ -381,9 +393,57 @@ fn due(state: &Admits, now: Time) -> Option<Token> {
 
 fn deny(domain: &mut Domain, env: &Env<Limits>, client: Token, why: &[u8]) {
     let pending = domain.push_admits.pending.remove(&client).expect("waiting admission");
-    reply(domain, env, pending.hold, Err(why.into()));
+    if pending.mode == Mode::Files {
+        file_reply(domain, env, pending.hold, checkout::files::Answer::Unanswered);
+    } else {
+        reply(domain, env, pending.hold, Err(why.into()));
+    }
 }
 
 fn reply(domain: &mut Domain, env: &Env<Limits>, hold: Token, answer: Result<checkout::Admitted, Box<[u8]>>) {
     route::checkout_step(domain, env, checkout::Event::PushAdmission { hold, answer });
+}
+
+pub(crate) fn files(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    client: Token,
+    hold: Token,
+    ask: checkout::files::Ask,
+    out: &mut Queue<Request>,
+) {
+    let owner = workspace::report_owner(domain, client).expect("the file exchange's workspace");
+    let hosting = domain.host.hosting(owner).expect("prepare and step 7 keep the run hosted");
+    let ask = match ask {
+        checkout::files::Ask::WaitingPiece { number, offset } => wire::Ask::WaitingPiece { number, offset },
+        checkout::files::Ask::Received { numbers } => wire::Ask::Received { numbers },
+        checkout::files::Ask::Hand { name, size, sha256, offset, bytes } => {
+            wire::Ask::Hand { name, size, sha256, offset, bytes }
+        }
+    };
+    request(domain, env, client, hold, (hosting.run, hosting.attempt), ask, None, out);
+}
+
+fn file_answer(answer: Option<wire::Answer>) -> checkout::files::Answer {
+    use checkout::files::Answer;
+    match answer {
+        Some(wire::Answer::Piece { bytes }) => Answer::Piece { bytes },
+        Some(wire::Answer::NotWaiting) => Answer::NotWaiting,
+        Some(wire::Answer::Kept) => Answer::Kept,
+        Some(wire::Answer::Handed { .. }) => Answer::Handed,
+        Some(wire::Answer::Unadmitted { words }) => Answer::Unadmitted { words },
+        Some(
+            wire::Answer::Offered { .. }
+            | wire::Answer::Admitted
+            | wire::Answer::PublicationAdmitted
+            | wire::Answer::Landed
+            | wire::Answer::Unlanded
+            | wire::Answer::Reds { .. },
+        )
+        | None => Answer::Unanswered,
+    }
+}
+
+fn file_reply(domain: &mut Domain, env: &Env<Limits>, hold: Token, answer: checkout::files::Answer) {
+    route::checkout_step(domain, env, checkout::Event::FilesAnswered { hold, answer });
 }

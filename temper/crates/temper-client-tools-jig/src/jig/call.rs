@@ -78,7 +78,8 @@ pub fn value(call: &Call, index: usize) -> Option<&Value> {
         _ => None,
     }
 }
-pub(crate) fn repeated(call: &Call, index: usize) -> Option<&[Value]> {
+#[must_use]
+pub fn repeated(call: &Call, index: usize) -> Option<&[Value]> {
     let Some(Some(Values::Many(values))) = call.values.get(index) else { return None };
     Some(values)
 }

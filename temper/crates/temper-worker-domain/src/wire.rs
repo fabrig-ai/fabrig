@@ -68,6 +68,20 @@ pub enum Ask {
         head: [u8; 32],
     },
     Documents(DocumentsEnd),
+    WaitingPiece {
+        number: u64,
+        offset: u32,
+    },
+    Received {
+        numbers: Box<[u64]>,
+    },
+    Hand {
+        name: Box<[u8]>,
+        size: u32,
+        sha256: [u8; 32],
+        offset: u32,
+        bytes: Box<[u8]>,
+    },
 }
 
 #[derive(PartialEq, Eq, Debug)]
@@ -105,6 +119,9 @@ pub enum Answer {
     Unadmitted { words: Box<[u8]> },
     Offered { number: u32, way: Option<Box<[u8]>>, standing: bool },
     Reds { reds: Box<[Red]> },
+    Piece { bytes: Box<[u8]> },
+    Handed { number: u64 },
+    NotWaiting,
 }
 
 #[derive(PartialEq, Eq, Debug)]
@@ -197,15 +214,21 @@ pub struct DocumentsItem {
     pub destination: Option<Box<[u8]>>,
 }
 
-/// The repositories a run works in (`domain/worker/hosted-runs.md`, 1.1). The checkout
-/// that holds them is keyed by jig's workstream, the holding task's number;
-/// with no repositories or documents there are no workspace items.
+/// A chat's file directories and waiting file metadata (temper/docs/design/domain/copies/files.md, 3.4).
+pub use temper_worker_domain_checkout::files::{FilesItem, HandBounds, WaitingFile};
+
+/// Entries still in the chat's hand directory and why (temper/docs/design/domain/copies/files.md, 4.1).
+pub use temper_worker_domain_checkout::files::{Unhand, Unhanded};
+
+/// The items a run works with (`domain/worker/hosted-runs.md`, 1.1). The checkout
+/// that holds them is keyed by jig's workstream, the holding task's number.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct Workspace {
     pub rerun: Option<u32>,
     pub hook_timeout_max_seconds: u32,
     pub repositories: Box<[Repository]>,
     pub documents: Option<DocumentsItem>,
+    pub files: Option<FilesItem>,
 }
 
 /// A repository of a workspace. Names are compared byte for byte.
@@ -375,6 +398,8 @@ pub struct Work {
     /// The writable documents directory's terminal save outcome, independent of repository saves.
     pub documents: Option<Box<Landing>>,
     pub replayed: Box<[Replayed]>,
+    pub unhanded: Box<[Unhanded]>,
+    pub unhanded_more: u32,
 }
 
 /// A replay that conflicted and kept the old copy.

@@ -2,6 +2,7 @@
 use crate::v1::Record;
 mod checkpoints;
 mod drift;
+mod files;
 mod findings;
 mod fixtures;
 mod follow_needs;

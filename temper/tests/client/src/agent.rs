@@ -147,6 +147,10 @@ pub fn step(agent: &mut Agent, env: &Env<domain::Limits>, event: Event, out: &mu
             agent.calls = number;
             root::step(&mut agent.root, &env, root::Event::Call { number, call, json, value }, &mut requests);
         }
+        Event::MessageFiles { number, call, json, files } => {
+            agent.calls = number;
+            root::step(&mut agent.root, &env, root::Event::MessageFiles { number, call, json, files }, &mut requests);
+        }
     }
     drain(agent, &mut requests, out);
 }
@@ -173,7 +177,8 @@ fn drain(agent: &mut Agent, requests: &mut Queue<root::Request>, out: &mut Queue
     }
 }
 fn released_tasks(printed: &Printed) -> Vec<u64> {
-    let stdout = std::str::from_utf8(&printed.stdout).expect("printed document UTF-8");
+    // A handed file writes raw bytes rather than a task document.
+    let Ok(stdout) = std::str::from_utf8(&printed.stdout) else { return Vec::new() };
     stdout
         .lines()
         .skip_while(|line| *line != "acts:")

@@ -600,10 +600,11 @@ impl Protocol {
             },
             engine::Request::Worker(engine::WorkerRequest::Deliver(engine::Delivery::Host(delivery))) => {
                 match *delivery {
-                    engine::HostDelivery::Asked { asking, answer } => {
+                    engine::HostDelivery::Asked { asking, answer, refused_at_fence } => {
                         Ok(vec![engine::Event::Worker(temper_engine_service_vocabulary::translate::asked(
                             asking,
                             answer,
+                            refused_at_fence,
                             &temper_protocol_worker_wire::v1::CEILINGS,
                         ))])
                     }
@@ -655,7 +656,8 @@ impl Protocol {
                     engine::HostDelivery::Ways { to, from, room, answer } if self.host_calls => {
                         Ok(vec![temper_engine_service_vocabulary::tools::render_ways(to, &answer, from, room)])
                     }
-                    other @ (engine::HostDelivery::Settings { .. }
+                    other @ (engine::HostDelivery::FileAskRefused { .. }
+                    | engine::HostDelivery::Settings { .. }
                     | engine::HostDelivery::Ways { .. }
                     | engine::HostDelivery::See { .. }
                     | engine::HostDelivery::Message { .. }

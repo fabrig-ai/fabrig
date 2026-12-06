@@ -44,7 +44,8 @@ pub(crate) fn request_load(
             };
             (*most).min(domain.limits.loads.rows)
         }
-        Range::Core(
+        Range::HandedPiece { .. }
+        | Range::Core(
             crate::CoreRange::Deployment
             | crate::CoreRange::RequesterWord { .. }
             | crate::CoreRange::TaskResult { .. }
@@ -80,6 +81,7 @@ pub(crate) fn request_load(
         }
         match range {
             Range::History(_) => crate::archive::history_failed(domain, waiter),
+            Range::HandedPiece { .. } => crate::route::handed_file::failed(domain, waiter),
             Range::Core(crate::CoreRange::RequesterWord { .. }) => goal_failed(domain, waiter),
             Range::Core(crate::CoreRange::ApplicationNotes(_)) => note_failed(domain, waiter),
             Range::Core(
@@ -143,6 +145,13 @@ pub(crate) fn load_outputs(
                         if cut.is_none() && next.is_none() { Some(rows) } else { None },
                     ),
                     Some(Waiting::History) => crate::archive::history_loaded(domain, waiter, rows, next, cut),
+                    Some(Waiting::HandedFile) => crate::route::handed_file::loaded(
+                        domain,
+                        env,
+                        decision.as_mut().expect("admitted piece read"),
+                        waiter,
+                        if cut.is_none() && next.is_none() { Some(rows) } else { None },
+                    ),
                     Some(Waiting::Parts) => crate::route::parts::loaded(
                         domain,
                         env,
@@ -186,6 +195,7 @@ pub(crate) fn load_outputs(
                         None,
                     ),
                     Some(Waiting::History) => crate::archive::history_failed(domain, waiter),
+                    Some(Waiting::HandedFile) => crate::route::handed_file::failed(domain, waiter),
                     Some(Waiting::Parts) => crate::route::parts::failed(
                         domain,
                         env,

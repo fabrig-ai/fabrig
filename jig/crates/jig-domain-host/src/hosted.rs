@@ -44,6 +44,7 @@ pub(crate) struct Hosted {
     pub(crate) guides: Option<Box<[u8]>>,
     /// Whether the workspace saves unfinished work before release.
     save: bool,
+    finish_workspace: bool,
     pub(crate) live: crate::LiveAsk,
     /// The application's token for the last delivery that changed the workspace.
     left: Option<Token>,
@@ -145,7 +146,13 @@ enum RunEnding {
 // Entry points, one per event: look the run up, take its state out, run the
 // cell's handler, conclude from the run's new state.
 
-pub(crate) fn assign(domain: &mut Hub, env: &Env<Limits>, next: Assignment, out: &mut Queue<Request>) {
+pub(crate) fn assign(
+    domain: &mut Hub,
+    env: &Env<Limits>,
+    next: Assignment,
+    finish_workspace: bool,
+    out: &mut Queue<Request>,
+) {
     let Assignment { assignment, turns, answered, messages, parts, tell_parts } = next;
     if !assignment::messages_fit(&messages, &env.limits) {
         refuse(&assignment, Refusal::Invalid(crate::Invalid::Messages), out);
@@ -162,6 +169,7 @@ pub(crate) fn assign(domain: &mut Hub, env: &Env<Limits>, next: Assignment, out:
         env,
         assignment,
         Runtime { start: Some(conversation), turns: 0, parts: 0, spent: 0, read: None, stopped: RunStop::empty() },
+        finish_workspace,
         out,
     );
 }
@@ -212,6 +220,7 @@ fn assign_runtime(
     env: &Env<Limits>,
     assignment: RunAssignment,
     runtime: Runtime,
+    finish_workspace: bool,
     out: &mut Queue<Request>,
 ) {
     // The parent deduplicates wire retries before handing an assignment down.
@@ -258,6 +267,7 @@ fn assign_runtime(
         guides: None,
         refusals: crate::refusals::Refusals::new(env.limits.inbox),
         save: save && workspace.is_some(),
+        finish_workspace,
         live,
         left: None,
         relays: Set::with_capacity(env.limits.run_calls),
@@ -1079,6 +1089,10 @@ fn settle(
             out.push(Request::Save { owner: id.token(), workspace });
             State::Saving { workspace, ending }
         }
+        Some(workspace) if entry.finish_workspace => {
+            out.push(Request::FinishWorkspace { owner: id.token(), workspace });
+            State::Saving { workspace, ending }
+        }
         Some(_) | None => release(entry, facts, workspace, ending, None, out),
     }
 }
@@ -1595,6 +1609,7 @@ impl Hosted {
             tell_parts: false,
             refusals: crate::refusals::Refusals::new(0),
             save: false,
+            finish_workspace: false,
             live: crate::LiveAsk::NONE,
             left: None,
             relays: Set::with_capacity(0),

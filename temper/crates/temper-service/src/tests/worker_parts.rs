@@ -131,7 +131,13 @@ fn an_engine_s_items_reach_the_worker_s_workspace_field_for_field() {
     }
     assert_eq!(
         translate::workspace(None),
-        wire::Workspace { documents: None, hook_timeout_max_seconds: 3600, rerun: None, repositories: Box::new([]) }
+        wire::Workspace {
+            files: None,
+            documents: None,
+            hook_timeout_max_seconds: 3600,
+            rerun: None,
+            repositories: Box::new([])
+        }
     );
 }
 

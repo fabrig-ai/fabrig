@@ -284,6 +284,7 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
                 | ApplicationOutcome::OfferStarted { .. }
                 | ApplicationOutcome::LandRefused { .. }
                 | ApplicationOutcome::Work(_)
+                | ApplicationOutcome::File(_)
                 | ApplicationOutcome::CoreRefused(_)
                 | ApplicationOutcome::ForgeRefused(_)
                 | ApplicationOutcome::MakeKept
@@ -360,6 +361,10 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
         | Stored::RefusedSetting(_)
         | Stored::Flight { .. }
         | Stored::PersonLink(_)
+        | Stored::WaitingFile(_)
+        | Stored::WaitingPiece { .. }
+        | Stored::HandedFile(_)
+        | Stored::HandedPiece { .. }
         | Stored::Forge(_)
         | Stored::ForgeNumber { .. }
         | Stored::Playground(_)

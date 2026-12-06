@@ -115,6 +115,14 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `forge.red_key_bytes` | bytes | 256 | next start | Bounds a goal red's key. |
 | `forge.history_days` | count | 14 | next start | Days a change's history stays after its last event, from 1 to 3,650. |
 | `forge.history_events` | count | 131,072 | next start | Events retained per project, at least 1; oldest last-event changes swept whole past it. |
+| `forge.chat_file_bytes` | bytes | 1,048,576 | next start | Bounds a single file sent to or handed by a chat. |
+| `forge.chat_waiting_files` | count | 4 | next start | Bounds a chat's incoming and waiting sent files, at most 16. |
+| `forge.chat_waiting_bytes` | bytes | 4,194,304 | next start | Bounds the total bytes in a chat's incoming and waiting sent files. |
+| `forge.chat_incoming_seconds` | count | 3,600 | next start | Seconds a sent file has to arrive whole. |
+| `forge.chat_hand_files` | count | 4 | next start | Bounds the files a chat can hand in one turn. |
+| `forge.chat_hand_bytes` | bytes | 4,194,304 | next start | Bounds the bytes a chat can hand in one turn. |
+| `forge.chat_kept_files` | count | 8 | next start | Bounds a chat's kept handed files, at most 64. |
+| `forge.chat_kept_bytes` | bytes | 8,388,608 | next start | Bounds the total bytes in a chat's kept handed files. |
 | `forge.findings_per_project` | count | 256 | next start | Bounds retained findings per project. |
 | `forge.decided_per_project` | count | 1,024 | next start | Bounds retained decided and asked rows per project. |
 | `forge.judge_projects` | count | 16 | next start | Bounds project judge tables retained beside committed policy. |

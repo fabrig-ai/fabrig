@@ -17,6 +17,8 @@
 //! What moved on the forge is what it observed: every move of a branch,
 //! drained by the world as [`Move`]s.
 
+pub mod chat;
+
 use skein_fake_forge_domain::api::{self, Answer, Checks, Error, File, Git, Op, Permission, Read, Setup, What};
 use skein_fake_forge_domain::{Config, Domain, Event, Limits, Observation, Request, Skew};
 use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};

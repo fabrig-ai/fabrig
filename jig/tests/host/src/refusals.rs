@@ -54,6 +54,7 @@ impl Referee {
             | Event::CancelAll { .. }
             | Event::Opened { .. }
             | Event::Down(_)
+            | Event::AssignFinishing { .. }
             | Event::Prepared { .. }
             | Event::Unprepared { .. }
             | Event::Delivered { .. }
@@ -112,6 +113,7 @@ impl Referee {
             | Request::Prepare { .. }
             | Request::Abort { .. }
             | Request::Save { .. }
+            | Request::FinishWorkspace { .. }
             | Request::Release { .. } => {}
         }
         Ok(())

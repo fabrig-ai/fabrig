@@ -172,6 +172,7 @@ pub fn items(names: &[&[u8]]) -> wire::Workspace {
         repositories.push(repository).expect("room for each name");
     }
     wire::Workspace {
+        files: None,
         documents: None,
         hook_timeout_max_seconds: 3600,
         rerun: None,
@@ -194,7 +195,14 @@ pub fn refused(why: &[u8]) -> Request {
             spent: 0,
             ending: host::Ending::Refused(refusal),
         },
-        work: wire::Work { documents: None, replayed: Box::new([]), landed: Box::new([]), saved: None },
+        work: wire::Work {
+            unhanded: Box::new([]),
+            unhanded_more: 0,
+            documents: None,
+            replayed: Box::new([]),
+            landed: Box::new([]),
+            saved: None,
+        },
         preparation: None,
     }
 }

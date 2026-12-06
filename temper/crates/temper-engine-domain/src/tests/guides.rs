@@ -267,7 +267,10 @@ fn staged_asks_leave_no_payload_after_drop_or_take_up() {
             let Some(Request::Worker(WorkerRequest::Deliver(Delivery::Host(delivery)))) = out.pop() else {
                 panic!("the admitted ask has an immediate typed answer: {out:?}")
             };
-            assert_eq!(*delivery, HostDelivery::Asked { asking, answer: Answer::Reds { reds: Box::new([]) } });
+            assert_eq!(
+                *delivery,
+                HostDelivery::Asked { refused_at_fence: false, asking, answer: Answer::Reds { reds: Box::new([]) } }
+            );
             assert!(root.host_calls.asks_empty(), "the answered ask no longer owns a staged payload");
         } else {
             assert_eq!(

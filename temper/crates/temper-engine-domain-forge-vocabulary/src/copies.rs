@@ -102,6 +102,86 @@ pub const fn copy_task(subject: u64) -> Option<u64> {
     if subject > COPY_SUBJECT_BIT { Some(subject & !COPY_SUBJECT_BIT) } else { None }
 }
 
+/// Start sending a file to a chat (temper/docs/design/domain/copies/files.md, 3.1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct SendFile {
+    pub task: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+}
+
+/// The next piece of a file being sent (temper/docs/design/domain/copies/files.md, 3.1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FilePiece {
+    pub task: u64,
+    pub number: u64,
+    pub offset: u32,
+    pub bytes: Box<[u8]>,
+}
+
+/// The file forms after the root has checked the named task's visibility.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum FileUpload {
+    Start(SendFile),
+    Piece(FilePiece),
+}
+
+impl FileUpload {
+    #[must_use]
+    pub fn task(&self) -> u64 {
+        match self {
+            Self::Start(call) => call.task,
+            Self::Piece(call) => call.task,
+        }
+    }
+}
+
+/// The person and lifecycle of a visible chat, joined by the root.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FileChat {
+    pub requester: u64,
+    pub closed: bool,
+    pub during_turn: bool,
+    pub received: Box<[u8]>,
+}
+
+/// The terminal answer to a start or a piece (temper/docs/design/domain/copies/files.md, 3.1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum FileAnswer {
+    Sent { task: u64, number: u64, received: u32, admitted: bool },
+    Refused(Box<[u8]>),
+}
+
+/// A sent file as listed in task show (temper/docs/design/domain/copies/files.md, 5.4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct SentFileLine {
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+    pub at: Wall,
+    pub state: SentFileState,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SentFileState {
+    Incoming { received: u32 },
+    Waiting,
+    Sent { run: u64 },
+}
+
+/// A handed file as listed in task show (temper/docs/design/domain/copies/files.md, 5.4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HandedFileLine {
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+    pub run: u64,
+    pub at: Wall,
+}
+
 /// The copy's readable facts, joined to the holder and change at the root.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyView {
@@ -119,6 +199,8 @@ pub struct CopyView {
     pub started: Box<[CopyStartedView]>,
     pub attended: bool,
     pub repair_holding: Option<HoldingView>,
+    pub sent_files: Box<[SentFileLine]>,
+    pub handed_files: Box<[HandedFileLine]>,
 }
 
 impl CopyView {
@@ -130,7 +212,15 @@ impl CopyView {
             .saturating_add(size_of_val(self.asks.as_ref()))
             .saturating_add(size_of_val(self.exits.as_ref()))
             .saturating_add(size_of_val(self.offers.as_ref()))
-            .saturating_add(size_of_val(self.started.as_ref()));
+            .saturating_add(size_of_val(self.started.as_ref()))
+            .saturating_add(size_of_val(self.sent_files.as_ref()))
+            .saturating_add(size_of_val(self.handed_files.as_ref()));
+        for file in &self.sent_files {
+            size = size.saturating_add(file.name.len());
+        }
+        for file in &self.handed_files {
+            size = size.saturating_add(file.name.len());
+        }
         for work in &self.started {
             size =
                 size.saturating_add(work.way.len()).saturating_add(work.state.len()).saturating_add(work.title.len());
@@ -331,11 +421,63 @@ pub struct CopyRecord {
     pub asks: Box<[u64]>,
     pub saves_after: u32,
     pub turn: Option<CopyTurn>,
+    /// The files item named by `turn`, retained for a reattached attempt.
+    pub turn_files: Option<Box<[u64]>>,
     pub turn_from: Option<Commit>,
     pub milestones: Box<[MilestoneStart]>,
     /// Number of work lines sent, including those jig refused to hold.
     pub work_lines: u64,
     pub repair_holding: Option<CopyHolding>,
+    /// Last number given to a sent file, including those still waiting.
+    pub sent_files: u64,
+    /// Last number given to a kept handed file.
+    pub handed_files: u64,
+    /// Files recorded as sent, newest last (temper/docs/design/domain/copies/files.md, 3.5).
+    pub sent: Box<[SentFile]>,
+}
+
+/// Waiting or incoming file metadata (temper/docs/design/domain/copies/files.md, 3.2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WaitingFileRecord {
+    pub task: u64,
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+    pub started: u64,
+    pub received: u32,
+    pub admitted: Option<u64>,
+    pub holding: Option<CopyHolding>,
+}
+
+/// Handed file metadata (temper/docs/design/domain/copies/files.md, 4.2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HandedFileRecord {
+    pub task: u64,
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+    pub attempt: u64,
+    pub at: u64,
+    pub received: u32,
+}
+
+/// One row of file bytes; its identity is in the key.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChatFilePiece {
+    pub bytes: Box<[u8]>,
+}
+
+/// A file that reached a workspace, without its bytes.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct SentFile {
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+    pub at: u64,
+    pub attempt: u64,
 }
 
 /// A copy holding reuses the finding's state, and keeps the original line for retries
@@ -354,12 +496,14 @@ impl CopyHolding {
 }
 
 pub const REPAIR_HOLDING_PREFIX: &[u8] = b"repair of change ";
+pub const SENT_FILE_HOLDING_PREFIX: &[u8] = b"sent file ";
 pub const UNSAVED_DOCUMENTS: &[u8] = b"unsaved documents";
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum CopyHoldingKind {
     Repair(u64),
     Documents,
+    SentFile(u64),
 }
 
 impl CopyHoldingKind {
@@ -368,6 +512,7 @@ impl CopyHoldingKind {
         match self {
             Self::Repair(change) => bytes::concat(&[REPAIR_HOLDING_PREFIX, Decimal::of(change).as_bytes()]),
             Self::Documents => UNSAVED_DOCUMENTS.into(),
+            Self::SentFile(number) => bytes::concat(&[SENT_FILE_HOLDING_PREFIX, Decimal::of(number).as_bytes()]),
         }
     }
 }
@@ -408,6 +553,11 @@ pub struct OlderOffer {
 }
 
 impl CopyRecord {
+    #[must_use]
+    pub fn file_assignment(&self, attempt: u64) -> Option<&[u64]> {
+        if self.turn?.attempt == attempt { self.turn_files.as_deref() } else { None }
+    }
+
     /// The pinned start of the latest turn, when known (domain/copies/changes.md, 2).
     #[must_use]
     pub const fn last_turn_start(&self) -> Option<Commit> {
@@ -511,10 +661,14 @@ impl CopyRecord {
             asks: Box::new([]),
             saves_after: 0,
             turn: None,
+            turn_files: None,
             turn_from: None,
             milestones: Box::default(),
             work_lines: 0,
             repair_holding: None,
+            sent_files: 0,
+            handed_files: 0,
+            sent: Box::default(),
         }
     }
 }
@@ -836,4 +990,24 @@ pub struct CopyReplayed {
 pub struct CopyWork {
     pub saved: Box<[CopySaved]>,
     pub replayed: Box<[CopyReplayed]>,
+    pub unhanded: Box<[Unhanded]>,
+    pub unhanded_more: u32,
+}
+
+/// An entry still in the chat's hand directory (temper/docs/design/domain/copies/files.md, 4.1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Unhanded {
+    pub name: Box<[u8]>,
+    pub why: Unhand,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Unhand {
+    NotRegular,
+    Name,
+    TooLarge,
+    PastTurn,
+    Unreadable,
+    Refused { words: Box<[u8]> },
+    Unanswered,
 }

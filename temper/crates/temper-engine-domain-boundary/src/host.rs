@@ -91,8 +91,14 @@ pub struct TakenFile {
 pub enum HostDelivery {
     /// A push admission's answer, after its write record has committed.
     Asked {
+        refused_at_fence: bool,
         asking: crate::wire::Asking,
         answer: crate::wire::Answer,
+    },
+    /// The fleet refused this file ask before connector admission. Its typed
+    /// refusal only answers the link; it must not re-enter the attempt fence.
+    FileAskRefused {
+        asking: crate::wire::Asking,
     },
     /// Settings reads have no durable call part; inventories include project repositories and people.
     Settings {

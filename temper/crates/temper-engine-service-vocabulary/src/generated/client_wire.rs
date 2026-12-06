@@ -1257,6 +1257,28 @@ pub fn ways_batch_read_to_domain(record: temper_client_protocol_wire::v1::WaysBa
 }
 
 #[must_use]
+pub fn send_file_to_domain(record: temper_client_protocol_wire::v1::SendFile) -> temper_engine_domain_forge::SendFile {
+    let temper_client_protocol_wire::v1::SendFile { task: field_000000, name: field_000001, size: field_000002, sha256: field_000003 } = record;
+    temper_engine_domain_forge::SendFile {
+        task: field_000000,
+        name: field_000001,
+        size: field_000002,
+        sha256: field_000003
+    }
+}
+
+#[must_use]
+pub fn file_piece_to_domain(record: temper_client_protocol_wire::v1::FilePiece) -> temper_engine_domain_forge::FilePiece {
+    let temper_client_protocol_wire::v1::FilePiece { task: field_000000, number: field_000001, offset: field_000002, bytes: field_000003 } = record;
+    temper_engine_domain_forge::FilePiece {
+        task: field_000000,
+        number: field_000001,
+        offset: field_000002,
+        bytes: field_000003
+    }
+}
+
+#[must_use]
 pub fn forge_table_to_record(value: &temper_engine_domain_forge::ForgeTable) -> temper_client_protocol_wire::v1::ForgeTable {
     match value {
         temper_engine_domain_forge::ForgeTable::Forges => temper_client_protocol_wire::v1::ForgeTable::Forges,
@@ -2959,8 +2981,48 @@ pub fn copy_ask_to_record(value: &temper_engine_domain_forge::CopyAsk) -> temper
     }
 }
 
+#[must_use]
+pub fn sent_file_state_to_record(value: &temper_engine_domain_forge::SentFileState) -> temper_client_protocol_wire::v1::SentFileState {
+    match value {
+        temper_engine_domain_forge::SentFileState::Incoming { received: field_000000 } => temper_client_protocol_wire::v1::SentFileState::Incoming(temper_client_protocol_wire::v1::SentIncoming {
+            received: *field_000000
+        }),
+        temper_engine_domain_forge::SentFileState::Waiting => temper_client_protocol_wire::v1::SentFileState::Waiting,
+        temper_engine_domain_forge::SentFileState::Sent { run: field_000000 } => temper_client_protocol_wire::v1::SentFileState::Sent(temper_client_protocol_wire::v1::SentReached {
+            run: *field_000000
+        }),
+    }
+}
+
+#[must_use]
+pub fn sent_file_line_to_record(value: &temper_engine_domain_forge::SentFileLine) -> temper_client_protocol_wire::v1::SentFileLine {
+    let temper_engine_domain_forge::SentFileLine { number: field_000000, name: field_000001, size: field_000002, sha256: field_000003, at: field_000004, state: field_000005 } = value;
+    temper_client_protocol_wire::v1::SentFileLine {
+        number: *field_000000,
+        name: field_000001.clone(),
+        size: *field_000002,
+        sha256: *field_000003,
+        at: skein_codec::convert::wall_to_record(field_000004),
+        state: sent_file_state_to_record(field_000005)
+    }
+}
+
+#[must_use]
+pub fn handed_file_line_to_record(value: &temper_engine_domain_forge::HandedFileLine) -> temper_client_protocol_wire::v1::HandedFileLine {
+    let temper_engine_domain_forge::HandedFileLine { number: field_000000, name: field_000001, size: field_000002, sha256: field_000003, run: field_000004, at: field_000005 } = value;
+    temper_client_protocol_wire::v1::HandedFileLine {
+        number: *field_000000,
+        name: field_000001.clone(),
+        size: *field_000002,
+        sha256: *field_000003,
+        run: *field_000004,
+        at: skein_codec::convert::wall_to_record(field_000005)
+    }
+}
+
+#[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn copy_answer_to_record(value: &temper_engine_domain_forge::CopyView) -> Result<temper_client_protocol_wire::v1::CopyAnswer, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::CopyView { branch: field_000000, head: field_000001, base: field_000002, saved: field_000003, conflicts: field_000004, offer: field_000005, change: field_000006, asks: field_000007, state: field_000008, exits: field_000009, offers: field_000010, started: field_000011, attended: field_000012, repair_holding: field_000013 } = value;
+    let temper_engine_domain_forge::CopyView { branch: field_000000, head: field_000001, base: field_000002, saved: field_000003, conflicts: field_000004, offer: field_000005, change: field_000006, asks: field_000007, state: field_000008, exits: field_000009, offers: field_000010, started: field_000011, attended: field_000012, repair_holding: field_000013, sent_files: field_000014, handed_files: field_000015 } = value;
     Ok(temper_client_protocol_wire::v1::CopyAnswer {
         branch: field_000000.clone(),
         head: *field_000001,
@@ -3044,6 +3106,26 @@ pub fn copy_answer_to_record(value: &temper_engine_domain_forge::CopyView) -> Re
                 Some(converted)
             }
             None => None,
+        },
+        sent_files: {
+            let source = field_000014;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::COPY_ANSWER_SENT_FILES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = sent_file_line_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        handed_files: {
+            let source = field_000015;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::COPY_ANSWER_HANDED_FILES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = handed_file_line_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
         }
     })
 }

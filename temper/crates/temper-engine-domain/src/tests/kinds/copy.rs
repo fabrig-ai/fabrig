@@ -542,3 +542,40 @@ fn copy_changes_names_a_forge_error_during_the_walk() {
     );
     assert!(domain.task_forge_reading.is_empty());
 }
+
+fn handed_file_read(task: u64) -> crate::ForgeRead {
+    const NUMBER: u64 = 7;
+    const FROM: u32 = 32;
+    crate::ForgeRead::HandedFile { task, number: NUMBER, from: FROM }
+}
+
+#[test]
+fn handed_file_reads_refuse_as_task_show_does() {
+    for (role, scope) in
+        [(None, ApplicationScope::Deployment), (Some(Role::Observer), ApplicationScope::Project(PROJECT + 1))]
+    {
+        let (mut domain, env, holder, _) = paired(role, IMMEDIATE);
+        let refusal = read_forge(&mut domain, &env, READ_SIGN_IN, scope, handed_file_read(holder));
+        assert_eq!(
+            refusal,
+            Delivery::Read {
+                reply: READ_REPLY,
+                answer: jig_domain_core::reads::Answer::None(jig_domain_core::reads::Why::Unknown)
+            }
+        );
+    }
+}
+
+#[test]
+fn a_visible_task_with_no_handed_file_answers_unknown() {
+    let (mut domain, env, holder, _) = paired(Some(Role::Observer), IMMEDIATE);
+    let reply =
+        read_forge(&mut domain, &env, READ_SIGN_IN, ApplicationScope::Project(PROJECT), handed_file_read(holder));
+    assert_eq!(
+        reply,
+        Delivery::ForgeRead {
+            reply: READ_REPLY,
+            answer: crate::ForgeReadAnswer::HandedFile(crate::HandedFileResult::Unknown)
+        }
+    );
+}

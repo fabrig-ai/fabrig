@@ -81,6 +81,7 @@ pub const FINDING_BLAME_NONE_CALL: &[&str] =
     &["finding", "blame", "1/3", "--none", "no landing", "--key", "blame-none"];
 pub const ACCEPT_OFFER: &[&str] = &["task", "accept", "5", "2", "--as-allowed", "--key", "accept-offer"];
 pub const EVERY_TOOL: &[&[&str]] = &[
+    &["task", "file", "41", "1", "--out", "output.bin"],
     &["link", "--out", "record"],
     &["deployment", "checkpoint"],
     &["deployment", "budgets"],

@@ -428,6 +428,15 @@ fn check_form(table: &[&Tool], call: &Call, limits: &Limits) -> Result<(), Usage
     if tool.name == b"inbox" {
         check_inbox(call)?;
     }
+    if tool.name == super::rows::MESSAGE.name && super::call::value(call, 1).is_none() {
+        let has_file = match super::call::repeated(call, 2) {
+            Some(paths) => !paths.is_empty(),
+            None => false,
+        };
+        if !has_file {
+            return Err(Usage::Missing { tool: call.tool, form: call.form, argument: 1 });
+        }
+    }
     check_watch(tool, call)?;
     Ok(())
 }

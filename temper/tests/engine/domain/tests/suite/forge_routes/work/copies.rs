@@ -19,10 +19,14 @@ pub(crate) mod delegate;
 pub(crate) use delegate::hearing::accepted_goal;
 #[path = "copies/exits.rs"]
 mod exits;
+#[path = "copies/handed.rs"]
+pub(crate) mod handed;
 #[path = "copies/holdings.rs"]
 mod holdings;
 #[path = "copies/land_first.rs"]
 mod land_first;
+#[path = "copies/sent_files.rs"]
+pub(crate) mod sent_files;
 
 #[path = "copies/milestone.rs"]
 mod milestone;
@@ -160,6 +164,8 @@ fn keep_saved(world: &mut World, run: &engine::Assignment, commit: u64) {
             from_saved: false,
             landing: wire::Landing::Landed(wire::Commit { commit: commit_id }),
         }])),
+        unhanded: skein_lib::List::with_capacity(0),
+        unhanded_more: 0,
     };
     let left = wire::Left {
         landed: skein_lib::List::from_boxed(Box::new([wire::Landed { tag, commit: commit_id, checked: false }])),
@@ -356,7 +362,10 @@ fn stock_chat_gets_checked_copy_tools_and_inherits_shell() {
         let documents = run.workspace.documents.as_ref().expect("a chat with a copy writes its own documents");
         assert_eq!(documents.reference.as_ref(), format!("refs/temper/temper/{task}/d{task}").as_bytes());
         assert_eq!((documents.tag, documents.start, documents.writable), (item.tag, None, true));
-        super::super::work_documents::assert_line(&run, &super::super::work_documents::chat_line("documents"));
+        assert_eq!(
+            super::super::work_documents::documents_text(&run).split(|b| *b == b'\n').next(),
+            Some(super::super::work_documents::chat_line("documents").as_bytes()),
+        );
         assert!(item.delivers);
         assert!(item.copy.is_some() && item.landing.is_none(), "deliver to the offer, not to a goal's design");
         assert_eq!(run.charter, 17);

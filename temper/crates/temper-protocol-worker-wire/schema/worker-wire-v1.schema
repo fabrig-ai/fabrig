@@ -15,7 +15,11 @@ record Prefixes { branches: list 5 bytes 1024 }
 enum Access { writable: Writable, read_only, prefixes: Prefixes, create_only: Branch }
 record Repository { tag: u64 name: bytes 1024 remote: bytes 1024 git: option bytes 4096 start: Start access: Access identity: u32 account: option u64 save: option bytes 1024 admit: bool = false copy: bool = false }
 record DocumentsItem { tag: u64 name: bytes 1024 remote: bytes 1024 git: option bytes 4096 identity: u32 account: option u64 reference: bytes 1024 start: option fixed 32 writable: bool droppable destination: option bytes 1024 = none }
-versioned record Items { repositories: list 64 Repository rerun: option u32 = none hook_timeout_max_seconds: u32 = 3600 droppable documents: option DocumentsItem = none read_goals: bool = false offer_answers: bool = false check_offer_way: bool = false }
+# The chat's file directories and its waiting files' metadata (domain/copies/files.md, 3.4).
+record WaitingFile { number: u64 name: bytes 128 size: u32 sha256: fixed 32 }
+record HandBounds { file_bytes: u32 files: u32 bytes: u32 }
+record FilesItem { received: bytes 1024 to_hand: bytes 1024 waiting: list 16 WaitingFile hand: HandBounds }
+versioned record Items { repositories: list 64 Repository rerun: option u32 = none hook_timeout_max_seconds: u32 = 3600 droppable documents: option DocumentsItem = none read_goals: bool = false offer_answers: bool = false check_offer_way: bool = false files: option FilesItem = none }
 
 # A job's command path and bounded request file (temper/docs/design/protocol/tooling.md, 2 and 6).
 record JobSpec { command: bytes 4096 request: bytes 1048576 refusal: bool = false droppable result: u32 = 512 droppable outdated: bool = false }
@@ -35,7 +39,11 @@ record Diagnostic { output: bytes 512 cut: u64 }
 record PushFailure { repository: option u32 reason: PushReason diagnostic: Diagnostic }
 enum Landing { conflicted: Files, explained: PushFailure, landed: Commit, moved, failed, refused, unchanged }
 record SavedRepository { tag: u64 from_saved: bool landing: Landing }
-record Saved { repositories: list 64 SavedRepository documents: option Landing = none }
+record Unadmitted { words: bytes 512 }
+# Entries left in to-hand (domain/copies/files.md, 4.1).
+enum Unhand { not_regular, name, too_large, past_turn, unreadable, refused: Unadmitted, unanswered }
+record Unhanded { name: bytes 128 why: Unhand }
+record Saved { repositories: list 64 SavedRepository documents: option Landing = none unhanded: list 16 Unhanded = [] unhanded_more: u32 = 0 }
 enum Missing { repository, branch, commit }
 record Missed { tag: u64 missing: Missing }
 record Tag { tag: u64 }
@@ -73,12 +81,17 @@ enum DocumentsSavePhase { delivery, run_end }
 record DocumentsEnd { landing: DocumentsLanding phase: option DocumentsSavePhase = none }
 # Read before publishing any part of a chat delivery; the offer write checks again.
 record CheckOfferWay { tag: u64 branch: bytes 1024 way: option bytes 32 }
-enum Ask { reds, results: CheckResults, landed: Head, admit: Admit, documents: DocumentsEnd, check_offer_way: CheckOfferWay, admit_publication: AdmitPublication }
+# Workspace file pieces and the worker's tell (domain/copies/files.md, 3.4 and 4.1).
+record WaitingPiece { number: u64 offset: u32 }
+record Received { numbers: list 16 u64 }
+record HandPiece { name: bytes 128 size: u32 sha256: fixed 32 offset: u32 bytes: bytes 65536 }
+enum Ask { reds, results: CheckResults, landed: Head, admit: Admit, documents: DocumentsEnd, check_offer_way: CheckOfferWay, admit_publication: AdmitPublication, waiting_piece: WaitingPiece, received: Received, hand: HandPiece }
 record Red { key: bytes 512 head: bytes 32 }
 record Reds { reds: list 256 Red }
-record Unadmitted { words: bytes 512 }
 record Offered { number: u32 way: option bytes 32 standing: bool }
-enum Answer { reds: Reds, kept, landed, unlanded, admitted, unadmitted: Unadmitted, offered: Offered, publication_admitted }
+record Piece { bytes: bytes 65536 }
+record Handed { number: u64 }
+enum Answer { reds: Reds, kept, landed, unlanded, admitted, unadmitted: Unadmitted, offered: Offered, publication_admitted, piece: Piece, handed: Handed, not_waiting }
 
 # The finish job's request and result (temper/docs/design/domain/worker/jobs.md, 1).
 record FinishRequest { hook: bool push: bool }

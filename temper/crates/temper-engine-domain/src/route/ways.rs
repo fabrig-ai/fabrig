@@ -180,6 +180,10 @@ pub(crate) fn erased(domain: &mut Domain, key: &forge::Key) {
         | forge::Key::Receipt(_)
         | forge::Key::Forge(_)
         | forge::Key::PersonLink { .. }
+        | forge::Key::WaitingFile { .. }
+        | forge::Key::WaitingPiece { .. }
+        | forge::Key::HandedFile { .. }
+        | forge::Key::HandedPiece { .. }
         | forge::Key::ForgeNumber
         | forge::Key::Playground
         | forge::Key::Tier { .. }

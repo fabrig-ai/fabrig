@@ -17,7 +17,7 @@ impl Harness for Clients {
     }
     type Process = Native;
     fn agent_workspace_roots() -> u32 {
-        2 // the copy and its sibling documents directory
+        4 // the copy, documents, received and to-hand
     }
     fn prepare(
         disk: &mut skein_fake_machine::Machine,

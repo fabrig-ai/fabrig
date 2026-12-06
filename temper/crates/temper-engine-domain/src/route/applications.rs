@@ -66,7 +66,8 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         | Application::AddDevice(_)
         | Application::LinkAccount(_)
         | Application::RemoveDevice { .. }
-        | Application::Attend(_) => people::ApplicationScope::Own,
+        | Application::Attend(_)
+        | Application::Forge(forge::Ask::SendFile(_) | forge::Ask::FilePiece(_)) => people::ApplicationScope::Own,
         Application::Dismiss {
             what:
                 forge::PersonFact::ToBegin { project }
@@ -337,6 +338,32 @@ pub(super) fn admitted(
         Application::Dismiss { what } => {
             domain.work.push(Work::Forge(forge::Event::Dismiss { request, token, party: person, what }));
         }
+        Application::Forge(forge::Ask::SendFile(call)) => {
+            return_unused(domain, carried);
+            let admission = super::work::Admission { request, token, retention };
+            super::sent_files::start(
+                domain,
+                env,
+                decision,
+                admission,
+                person,
+                facts.kind,
+                forge::FileUpload::Start(call),
+            );
+        }
+        Application::Forge(forge::Ask::FilePiece(call)) => {
+            return_unused(domain, carried);
+            let admission = super::work::Admission { request, token, retention };
+            super::sent_files::start(
+                domain,
+                env,
+                decision,
+                admission,
+                person,
+                facts.kind,
+                forge::FileUpload::Piece(call),
+            );
+        }
         Application::Forge(ask) => {
             if let forge::Ask::SetUp { forge: forge::Making::New(forge::ForgeAsk::Owned), .. } = &ask {
                 domain.forge.setup_person(request, facts.login);
@@ -462,6 +489,7 @@ pub(super) fn answer(domain: &Domain, token: Token) -> Option<ApplicationAnswer>
         Some(forge::Answered::StartPlayground(answer)) => Some(ApplicationAnswer::StartPlayground(answer)),
         Some(forge::Answered::EndPlayground(answer)) => Some(ApplicationAnswer::EndPlayground(answer)),
         Some(forge::Answered::StartTour(answer)) => Some(ApplicationAnswer::StartTour(answer)),
+        Some(forge::Answered::File(answer)) => Some(ApplicationAnswer::File(answer)),
         Some(forge::Answered::Connect(answer)) => Some(ApplicationAnswer::Connect(answer)),
         Some(forge::Answered::Reachable(answer)) => Some(ApplicationAnswer::Reachable(answer)),
         Some(forge::Answered::Accept(answer)) => Some(ApplicationAnswer::Accept(answer)),

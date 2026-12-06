@@ -320,6 +320,8 @@ fn end_answer(outcome: &jig_client::Outcome, limits: Limits) -> Option<EndAnswer
         | w::Outcome::WaysRefused(_)
         | w::Outcome::WaysPushed(_)
         | w::Outcome::TourStarted
+        | w::Outcome::FileSent(_)
+        | w::Outcome::FileRefused(_)
         | w::Outcome::TourRefused
         | w::Outcome::OfferLanding(_)
         | w::Outcome::Attended
@@ -416,6 +418,8 @@ pub fn answer(value: &jig_client::Answered, limits: &Limits) -> Option<StartAnsw
         | w::Outcome::WaysRefused(_)
         | w::Outcome::WaysPushed(_)
         | w::Outcome::TourStarted
+        | w::Outcome::FileSent(_)
+        | w::Outcome::FileRefused(_)
         | w::Outcome::TourRefused
         | w::Outcome::OfferLanding(_)
         | w::Outcome::Attended

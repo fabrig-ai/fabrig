@@ -92,6 +92,8 @@ pub(super) fn copy(offers: &[f::StandingOffer]) -> f::CopyAnswer {
         started: List::with_capacity(0),
         attended: false,
         repair_holding: None,
+        sent_files: skein_lib::List::with_capacity(0),
+        handed_files: skein_lib::List::with_capacity(0),
     }
 }
 

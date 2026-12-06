@@ -1,6 +1,7 @@
 use super::*;
 use jig_domain_core::test_access;
 use skein_lib::Queue;
+use temper_engine_domain_translate::review;
 
 #[test]
 fn review_failures_leave_cancellation_and_account_waits_to_the_core() {
@@ -410,4 +411,54 @@ fn left_applies_the_answer_diagnostic_and_preparation_once() {
     };
     assert_eq!((named, at, found), (task, attempt, preparation));
     assert!(domain.facts.is_empty());
+}
+
+#[test]
+fn an_unhanded_file_report_reaches_copy_answered() {
+    use crate::tests::guides::{ATTEMPT, CHANNEL, claimed_in};
+    let (mut domain, env, task) = claimed_in(jig_domain_link::Phase::Active);
+    let row = forge::CopyRecord::new(task, forge::tag(1, 1), [5; 32]);
+    domain.forge.restore_begin(env.wall);
+    forge::step(
+        &mut domain.forge,
+        &crate::translate::environment_forge(&env),
+        forge::Event::Restore { record: forge::Stored::Copy(Box::new(row)) },
+        &mut Queue::uncapped(),
+    );
+    let work = forge::CopyWork {
+        unhanded: Box::new([forge::Unhanded {
+            name: b"shot.png".as_slice().into(),
+            why: forge::Unhand::Refused { words: b"past this turn".as_slice().into() },
+        }]),
+        unhanded_more: 3,
+        ..forge::CopyWork::default()
+    };
+    // The Saved decoder hands link these Parts, even if it reported no repository saves.
+    let answer = port::Answer::Run(Box::new(host::RunAnswer {
+        bound: None,
+        cut: Box::new([]),
+        read: None,
+        refused: Box::new([]),
+        turns: 0,
+        spent: 0,
+        ending: host::Ending::Parked { work: host::Work { left: None, saved: Some(Token::new(11)) } },
+    }));
+    let link = domain.decode_answer(
+        Token::new(task),
+        Token::new(ATTEMPT),
+        answer,
+        Parts { copy: Some(Box::new(work.clone())), ..Parts::none() },
+    );
+    let core::Event::Host(_, port::In::Ended(ended)) = receive(&mut domain, CHANNEL, link) else {
+        panic!("the answer carries an ending")
+    };
+    let (_, part) = ended.part.expect("staged answer part");
+    assert!(left(&mut domain, &env, task, ATTEMPT, part).is_none());
+    let (named, attempt, reported) = loop {
+        let next = domain.work.pop().expect("the copy's answer reaches the forge");
+        if let Work::Forge(forge::Event::CopyAnswered { task, attempt, work }) = next {
+            break (task, attempt, work);
+        }
+    };
+    assert_eq!((named, attempt, *reported), (task, ATTEMPT, work));
 }

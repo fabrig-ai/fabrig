@@ -1,4 +1,4 @@
-//! Durable repair and unsaved documents holdings (temper/docs/design/domain/copies/holdings.md, 2–8).
+//! Durable copy holdings (temper/docs/design/domain/copies/holdings.md, 2–8).
 use super::{Domain, Request, Stored, copy_branch};
 use crate::findings::{HOLDING_RAISE_AFTER, holding_next_due};
 use crate::{CopyHolding, CopyHoldingKind as Kind, CopyLanding, CopyRecord, Documents, FindingHolding, HoldingState};
@@ -22,6 +22,7 @@ fn get(d: &Domain, task: u64, kind: Kind) -> Option<&CopyHolding> {
     match kind {
         Kind::Repair(change) => repair(d.copy(task)?, change),
         Kind::Documents => d.documents(task)?.unsaved_holding.as_ref(),
+        Kind::SentFile(number) => d.waiting_files.get(&(task, number))?.holding.as_ref(),
     }
 }
 
@@ -42,6 +43,11 @@ fn keep(d: &mut Domain, task: u64, kind: Kind, record: CopyHolding, out: &mut Qu
             let row = d.documents.get_mut(&task).expect("holding's documents exist");
             row.unsaved_holding = Some(record);
             out.push(Request::Save { record: Stored::Documents(row.clone()), read_afresh: None, release: None });
+        }
+        Kind::SentFile(number) => {
+            let row = d.waiting_files.get_mut(&(task, number)).expect("the holding's sent file exists");
+            row.holding = Some(record);
+            out.push(Request::Save { record: Stored::WaitingFile(row.clone()), read_afresh: None, release: None });
         }
     }
     replace(d, previous, next);

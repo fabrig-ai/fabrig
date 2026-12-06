@@ -69,6 +69,7 @@ ChangeStatus: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ChangeWay: ceilings encoded=84751 decoded=110040; at_most(3) encoded=627 decoded=1611
 CharterValue: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 CharterWords: ceilings encoded=124 decoded=120; at_most(3) encoded=7 decoded=3
+ChatFilePiece: ceilings encoded=65540 decoded=65536; at_most(3) encoded=7 decoded=3
 Check: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ChecksAnswer: ceilings encoded=2097156 decoded=2097152; at_most(3) encoded=7 decoded=3
 ChecksRevision: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
@@ -125,7 +126,7 @@ CopyOffer: ceilings encoded=566866 decoded=570752; at_most(3) encoded=459 decode
 CopyOfferState: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 CopyPushFailure: ceilings encoded=530 decoded=512; at_most(3) encoded=21 decoded=3
 CopyPushReason: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-CopyRecord: ceilings encoded=15375442 decoded=15534056; at_most(3) encoded=3573 decoded=5901
+CopyRecord: ceilings encoded=15387883 decoded=15547496; at_most(3) encoded=3823 decoded=6174
 CopyRef: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 CopyRepair: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 CopyReplay: ceilings encoded=64 decoded=0; at_most(3) encoded=64 decoded=0
@@ -277,6 +278,7 @@ GoalBranchLanding: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=
 GoalFrom: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 GoalView: ceilings encoded=134440998 decoded=134479872; at_most(3) encoded=143 decoded=219
 HandedDocuments: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
+HandedFileRecord: ceilings encoded=204 decoded=128; at_most(3) encoded=79 decoded=3
 HeadBeside: ceilings encoded=65 decoded=0; at_most(3) encoded=65 decoded=0
 Held: ceilings encoded=262174 decoded=262144; at_most(3) encoded=33 decoded=3
 HistoryAfter: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -593,7 +595,7 @@ Review: ceilings encoded=2097228 decoded=2097152; at_most(3) encoded=82 decoded=
 ReviewsAnswer: ceilings encoded=2097158 decoded=2097152; at_most(3) encoded=9 decoded=3
 Role: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Route: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-Row: ceilings encoded=3226013845 decoded=3226140672; at_most(3) encoded=4691 decoded=7045
+Row: ceilings encoded=3226013845 decoded=3226140672; at_most(3) encoded=4691 decoded=7398
 RuleApproval: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 RuleGate: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 RulePattern: ceilings encoded=69641 decoded=69632; at_most(3) encoded=15 decoded=6
@@ -603,6 +605,7 @@ RunnerCi: ceilings encoded=53253 decoded=57344; at_most(3) encoded=161 decoded=1
 RunnerHold: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 Segment: ceilings encoded=4100 decoded=4096; at_most(3) encoded=7 decoded=3
 Segments: ceilings encoded=65540 decoded=65536; at_most(3) encoded=7 decoded=3
+SentFile: ceilings encoded=192 decoded=128; at_most(3) encoded=67 decoded=3
 SetReviewers: ceilings encoded=524300 decoded=524288; at_most(3) encoded=36 decoded=24
 SetStatus: ceilings encoded=1050809 decoded=1050764; at_most(3) encoded=54 decoded=9
 SettingEdit: ceilings encoded=1114250 decoded=1114408; at_most(3) encoded=196 decoded=678
@@ -680,12 +683,17 @@ UpdateCondition: ceilings encoded=64 decoded=0; at_most(3) encoded=64 decoded=0
 UpdateStyle: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 UpdateWrite: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Updating: ceilings encoded=72 decoded=0; at_most(3) encoded=72 decoded=0
-Value: ceilings encoded=3226013843 decoded=3226140672; at_most(3) encoded=4689 decoded=7045
+UploadAnswer: ceilings encoded=1029 decoded=1024; at_most(3) encoded=22 decoded=3
+UploadOutcome: ceilings encoded=1029 decoded=1024; at_most(3) encoded=22 decoded=3
+UploadRefused: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
+UploadSent: ceilings encoded=21 decoded=0; at_most(3) encoded=21 decoded=0
+Value: ceilings encoded=3226013843 decoded=3226140672; at_most(3) encoded=4689 decoded=7398
 Verdict: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 VerdictFiling: ceilings encoded=473354 decoded=710608; at_most(3) encoded=436 decoded=624
 Verification: ceilings encoded=34213838 decoded=34608640; at_most(3) encoded=421 decoded=636
 Waiting: ceilings encoded=262173 decoded=262144; at_most(3) encoded=32 decoded=3
 WaitingCopy: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
+WaitingFileRecord: ceilings encoded=728 decoded=584; at_most(3) encoded=153 decoded=9
 WaitingProducer: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 Watch: ceilings encoded=4108 decoded=4096; at_most(3) encoded=16 decoded=3
 Way: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -730,4 +738,4 @@ WrittenPull: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 WrittenPush: ceilings encoded=65 decoded=0; at_most(3) encoded=65 decoded=0
 WrittenRetarget: ceilings encoded=2097168 decoded=2097152; at_most(3) encoded=22 decoded=6
 WrittenUpdate: ceilings encoded=105 decoded=0; at_most(3) encoded=105 decoded=0
-family: ceilings encoded=3226013845 decoded=3226140672; at_most(3) encoded=4691 decoded=7045
+family: ceilings encoded=3226013845 decoded=3226140672; at_most(3) encoded=4691 decoded=7398

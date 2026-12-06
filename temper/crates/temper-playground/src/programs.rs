@@ -114,7 +114,7 @@ impl Harness for () {
     type Service = ();
     type Process = Never;
     fn agent_workspace_roots() -> u32 {
-        2 // the copy and its sibling documents directory
+        4 // the copy, documents, received and to-hand
     }
 }
 /// An uninhabited process when there is no harness.

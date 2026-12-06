@@ -10,12 +10,13 @@ pub use temper_engine_domain_boundary::{
     CopyChanges, CopyChangesQuery, CopyFileChange, CopyFileRename, CopyLineCounts, CopyLines, CopySince, DocumentEdit,
     DocumentsChange, DocumentsCommit, DocumentsItem, DocumentsRead, DocumentsSummary, DocumentsVersion,
     DocumentsVersionsPage, EditedDocument, Event, Fact, FollowNeed, ForgeBriefKind, ForgeRead, ForgeReadAnswer,
-    ForgeRepository, ForgeStart, ForgeWorkspace, HeldAreas, JobDiagnostic, JobDiagnosticEnding, JournalStop, Link,
-    LinkedDocument, Missing, OfferedWorkWay, Parts, PartyInput, PartyRequest, Preparation, ProjectChartersDiagnostic,
-    ProjectChartersFault, Released, Request, RunDiagnostic, RunRefusalDiagnostic, SetupEnd, SetupOutcome, StartChat,
-    StartWork, StockKind, StoreInput, StoreRequest, TRIALS_SUBJECT, TakenFile, TakenStock, TaskDetails, TrialRow,
-    TryAnswer, Unsettled, WaysAnswer, WaysBatchAnswer, WaysBatchRead, WorkApproval, WorkClassesDiagnostic,
-    WorkFreshness, WorkLlm, WorkWays, WorkWaysState, WorkerInput, WorkerRequest, YourReview,
+    ForgeRepository, ForgeStart, ForgeWorkspace, HandedFilePiece, HandedFileResult, HeldAreas, JobDiagnostic,
+    JobDiagnosticEnding, JournalStop, Link, LinkedDocument, Missing, OfferedWorkWay, Parts, PartyInput, PartyRequest,
+    Preparation, ProjectChartersDiagnostic, ProjectChartersFault, Released, Request, RunDiagnostic,
+    RunRefusalDiagnostic, SetupEnd, SetupOutcome, StartChat, StartWork, StockKind, StoreInput, StoreRequest,
+    TRIALS_SUBJECT, TakenFile, TakenStock, TaskDetails, TrialRow, TryAnswer, Unsettled, WaysAnswer, WaysBatchAnswer,
+    WaysBatchRead, WorkApproval, WorkClassesDiagnostic, WorkFreshness, WorkLlm, WorkWays, WorkWaysState, WorkerInput,
+    WorkerRequest, YourReview,
 };
 pub use temper_engine_domain_boundary::{
     Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, DocumentAction,
@@ -25,13 +26,6 @@ pub use temper_engine_domain_boundary::{
 };
 
 pub(crate) use temper_engine_domain_boundary::routing::{GoalWords, Work};
-
-#[derive(Hash, Debug)]
-pub(crate) struct BriefConnector {
-    pub(crate) task: u64,
-    pub(crate) kind: u16,
-    pub(crate) gatherable: bool,
-}
 
 /// A claimed job's workspace items, kept for every offer of its attempt: a
 /// worker that answers busy has the same attempt placed again (jig's
@@ -45,18 +39,7 @@ pub(crate) struct JobWorkspace {
     pub(crate) offered: bool,
 }
 
-/// Temper's connector parts beside the link's prepared assignment
-/// (temper/docs/design/domain/root-translation.md, 2.1).
-#[derive(Hash, Debug)]
-pub(crate) struct AssignmentParts {
-    pub in_work: bool,
-    pub sections: Box<[BriefSection]>,
-    pub saved: Box<[u64]>,
-    pub workstream: u64,
-    pub workspace: ForgeWorkspace,
-    pub answered: Box<[crate::CallRecord]>,
-    pub transcript_bytes: u64,
-}
+pub(crate) use temper_engine_domain_procedures::worker_link::AssignmentParts;
 
 /// A single archive load can feed both document joins.
 
@@ -65,6 +48,7 @@ pub(crate) enum Read {
     ChangeDelegate { task: u64, child: u64, step: u64, revision: u64 },
     LandHolder(crate::route::land_offer::ReadHolder),
     History { load: u64, most: u32 },
+    HandedFile(crate::route::handed_file::Flight),
     GoalWords(Box<GoalWords>),
     SettingsNote { to: Token, call: Box<Call> },
     Parts(Box<temper_engine_domain_views::parts::Flight>),

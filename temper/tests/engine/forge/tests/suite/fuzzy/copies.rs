@@ -105,6 +105,8 @@ fn mixed_copy_turns(seed: u64) -> Vec<(u32, Option<top::CopyOffer>)> {
             task: HOLDER,
             attempt,
             work: Box::new(top::CopyWork {
+                unhanded: Box::new([]),
+                unhanded_more: 0,
                 saved: Box::new([top::CopySaved {
                     tag: top::tag(REPO.forge, REPO.repository),
                     outcome: top::CopyLanding::Landed { commit: tip },

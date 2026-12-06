@@ -220,7 +220,9 @@ record WaysBatchRead { project: u32 offer: list 64 text 32 default: option text 
 record WriteWays { batch: WaysBatchRead }
 record StartTour { project: u32 name: bytes 64 }
 # The reserved request tag carries no act. Keep the following request bytes stable for keyed replay.
-enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_dial was set_away: SetDial, overturn: Overturn, try_account: TryAccount, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, reserved_24, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays, start_chat: StartChat, start_tour: StartTour }
+record SendFile { task: u64 name: bytes 128 size: u32 sha256: fixed 32 }
+record FilePiece { task: u64 number: u64 offset: u32 bytes: bytes 65536 }
+enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_dial was set_away: SetDial, overturn: Overturn, try_account: TryAccount, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, reserved_24, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays, start_chat: StartChat, start_tour: StartTour, send_file: SendFile, file_piece: FilePiece }
 versioned record Requesting { request: Request }
 enum ForgeTable { forges, setup_runs }
 record ForgeFull { table: ForgeTable figure: u32 }
@@ -444,7 +446,8 @@ record DocumentsVersionsRead { task: u64 page: u32 = 1 }
 enum CopySince { base, turn }
 record CopyChangesRead { task: u64 since: CopySince path: option bytes 4096 = none diff: bool = false }
 record ChatsRead { project: option u32 }
-enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, chats: ChatsRead, copy_changes: CopyChangesRead }
+record HandedFileRead { task: u64 number: u64 from: u32 }
+enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, chats: ChatsRead, copy_changes: CopyChangesRead, handed_file: HandedFileRead }
 versioned record Reading { read: Read }
 
 # temper/docs/design/domain/copies/README.md, 6: no readable copy is no record.
@@ -466,9 +469,18 @@ record CopyStarted { offer: u32 way: text 32 task: u64 state: text 16 milestone:
 record ChatRow { chat: u64 project: u32 title: text 240 last_activity: u64 state: CopyState change: option CopyChange started: list 16 CopyStarted cut: bool }
 versioned record Chats { rows: list 32 ChatRow cut: bool }
 record CopyAsk { task: u64 revision: u64 words: text 1024 }
-versioned record CopyAnswer { branch: bytes 1024 head: fixed 32 base: fixed 32 saved: option CopySaved conflicts: list 64 bytes 4096 offer: option StandingOffer change: option CopyChange asks: list 2 CopyAsk state: CopyState exits: list 64 ChatExit = [] offers: list 16 StandingOffer = [] started: list 272 CopyStarted = [] attended: bool = false repair_holding: option FindingHeld = none }
+record SentIncoming { received: u32 }
+record SentReached { run: u64 }
+enum SentFileState { incoming: SentIncoming, waiting, sent: SentReached }
+record SentFileLine { number: u64 name: bytes 128 size: u32 sha256: fixed 32 at: u64 state: SentFileState }
+record HandedFileLine { number: u64 name: bytes 128 size: u32 sha256: fixed 32 run: u64 at: u64 }
+versioned record CopyAnswer { branch: bytes 1024 head: fixed 32 base: fixed 32 saved: option CopySaved conflicts: list 64 bytes 4096 offer: option StandingOffer change: option CopyChange asks: list 2 CopyAsk state: CopyState exits: list 64 ChatExit = [] offers: list 16 StandingOffer = [] started: list 272 CopyStarted = [] attended: bool = false repair_holding: option FindingHeld = none sent_files: list 80 SentFileLine = [] handed_files: list 64 HandedFileLine = [] }
 
 # temper/docs/design/domain/documents/README.md, 8.
+record HandedFilePiece { name: bytes 128 size: u32 sha256: fixed 32 from: u32 bytes: bytes 65536 }
+enum HandedFileResult { piece: HandedFilePiece, dropped, unknown }
+versioned record HandedFileAnswer { result: HandedFileResult }
+
 record DocumentsSummary { reference: bytes 1024 head: option fixed 32 = none saved: option CopySaved = none unsaved_holding: option FindingHeld = none }
 versioned record TaskDetailsAnswer { copy: option CopyAnswer = none documents: option DocumentsSummary = none }
 record LinkedDocument { name: bytes 128 bytes: bytes 65536 link: bytes 12288 }
@@ -685,7 +697,9 @@ record CheckpointRefused { why: CheckpointWhy }
 
 record WaysPushed { branch: bytes 1024 commit: fixed 32 }
 record WaysRefused { faults: list 16 text 1024 past: u32 }
-enum Outcome { adopted: Adopted, core_refused: CoreRefused, forge_refused: ForgeRefused, unknown, setting_up, set_up_refused: SetUpRefused, running, start_refused: StartRefused, start_failed: StartFailed, connecting, link: Link, connect_refused: ConnectRefused, page: Page, accepted: AcceptedInstallation, removed, remove_refused: RemoveRefused, reset, end_refused: EndRefused, dismissed, make_kept, make_refused: MakeRefused, looked, dial was away, overturned, overturn_refused: OverturnRefused, tried, not_theirs, follow: FollowOutcome, device_added: DeviceAdded, device_removed, device_refused: DeviceRefused, filed: Filed, handed, triaged: Triaged, finding_refused: FindingRefused, tier: TierOutcome, opened: Opened, open_refused: OpenRefused, checkpointed: Checkpointed, checkpoint_refused: CheckpointRefused, started: Started, work_refused: WorkRefused, unread, work_moved: WorkMoved, offer_landing: OfferLanding, land_refused: LandRefused, link_client_kept, linked: Linked, link_refused: LinkRefused, offer_started: OfferStarted, attended, ways_refused: WaysRefused, ways_pushed: WaysPushed, tour_started, tour_refused }
+record FileSent { task: u64 number: u64 received: u32 admitted: bool }
+record FileRefused { words: bytes 1024 }
+enum Outcome { adopted: Adopted, core_refused: CoreRefused, forge_refused: ForgeRefused, unknown, setting_up, set_up_refused: SetUpRefused, running, start_refused: StartRefused, start_failed: StartFailed, connecting, link: Link, connect_refused: ConnectRefused, page: Page, accepted: AcceptedInstallation, removed, remove_refused: RemoveRefused, reset, end_refused: EndRefused, dismissed, make_kept, make_refused: MakeRefused, looked, dial was away, overturned, overturn_refused: OverturnRefused, tried, not_theirs, follow: FollowOutcome, device_added: DeviceAdded, device_removed, device_refused: DeviceRefused, filed: Filed, handed, triaged: Triaged, finding_refused: FindingRefused, tier: TierOutcome, opened: Opened, open_refused: OpenRefused, checkpointed: Checkpointed, checkpoint_refused: CheckpointRefused, started: Started, work_refused: WorkRefused, unread, work_moved: WorkMoved, offer_landing: OfferLanding, land_refused: LandRefused, link_client_kept, linked: Linked, link_refused: LinkRefused, offer_started: OfferStarted, attended, ways_refused: WaysRefused, ways_pushed: WaysPushed, tour_started, tour_refused, file_sent: FileSent, file_refused: FileRefused }
 versioned record Answer { outcome: Outcome }
 
 # Values of temper's settings kinds (temper/docs/design/domain/routing.md, 6;

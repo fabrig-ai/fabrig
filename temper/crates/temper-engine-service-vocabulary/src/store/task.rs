@@ -52,7 +52,8 @@ pub(super) fn page(range: &Range) -> Option<u64> {
         )
         | Range::Census(_)
         | Range::Forge
-        | Range::History(_) => None,
+        | Range::History(_)
+        | Range::HandedPiece { .. } => None,
     }
 }
 

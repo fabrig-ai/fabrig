@@ -6,7 +6,7 @@ help  Read the page ctl and the groups, a group's tools, or one tool's record
 me  Read your party: its projects, what it may start, and what waits on it
 inbox  Read what waits on your party, then its updates
 waits  Read a project's live waits, overdue first
-task  Tasks: read one and its parts, and act on it
+task  Tasks: read one and its parts, exchange chat files, and act on it
 documents  Documents: read a task's files, their versions and their changes
 chat  Chats: start, read, attend or close one
 offer  Offers: read your chats' standing offers

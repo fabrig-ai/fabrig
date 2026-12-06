@@ -27,6 +27,7 @@ enum Stage {
     Token,
     Link,
     RecordCheck,
+    Download,
     RecordCreate,
     RecordWrite,
     RecordSync,
@@ -66,12 +67,14 @@ pub(crate) struct Directory {
     link_max: u32,
     ask_bytes: u32,
     settings_input: Option<()>,
+    attachment_path: Option<Box<[u8]>>,
     key: Option<Token>,
     record: Option<Token>,
     record_path: Option<Box<[u8]>>,
     record_given: Option<Box<[u8]>>,
     record_bytes: Option<Box<[u8]>>,
     reissue_output: Option<()>,
+    download: Option<()>,
     pub(crate) created: bool,
     pub(crate) checked_output: Option<()>,
     service_input: Option<()>,
@@ -94,14 +97,22 @@ pub(crate) struct Directory {
     pub(crate) submissions: Queue<Submit>,
 }
 impl Directory {
-    pub(crate) fn new(startup: Startup, leaf: Box<[u8]>, class: Class, files: Vec<(u8, Fd)>, ask_bytes: u32) -> Self {
+    pub(crate) fn new(
+        startup: Startup,
+        leaf: Box<[u8]>,
+        class: Class,
+        files: Vec<(u8, Fd)>,
+        ask_bytes: u32,
+        download: bool,
+    ) -> Self {
         let Startup { parent, file_parent, user, seed, .. } = startup;
         let timeout = Duration::from_secs(30);
         let limits = Limits {
             files: FILE_SLOTS + u32::try_from(files.len()).expect("input files"),
             read: ask_bytes,
             entries: 64,
-            whole: ask_bytes,
+            // A verified download can be as large as its wire size field.
+            whole: if download { u32::MAX } else { ask_bytes },
             timeout,
         };
         let mut io = FileIo::with_limits(&limits).with_effective_user(user);
@@ -136,12 +147,14 @@ impl Directory {
             link_path: None,
             link_max: limits::LINK,
             settings_input: None,
+            attachment_path: None,
             key: None,
             record: None,
             record_path: None,
             record_given: None,
             record_bytes: None,
             reissue_output: None,
+            download: download.then_some(()),
             created: false,
             checked_output: None,
             service_input: None,
@@ -235,14 +248,11 @@ impl Directory {
             }
         }
         if self.stage == Stage::RecordCheck && !self.closing {
-            if let file::Event::Failed { error: Error::NotFound, .. } = event {
-                self.checked_output = Some(());
-                self.stage = Stage::Ready;
-            } else {
-                let mut message = self.record_given.as_deref().expect("output path").to_vec();
-                message.extend_from_slice(b" exists or could not be checked");
-                self.fail(&message);
-            }
+            self.output_checked(&event);
+            return;
+        }
+        if self.stage == Stage::Download && !self.closing {
+            self.download_answer(&event);
             return;
         }
         if self.stage == Stage::RecordRemove {
@@ -282,6 +292,7 @@ impl Directory {
                 Stage::KeyOpen | Stage::KeyStat | Stage::KeyRead | Stage::KeyClose => "key file",
                 Stage::Link => "link",
                 Stage::RecordCheck
+                | Stage::Download
                 | Stage::RecordCreate
                 | Stage::RecordWrite
                 | Stage::RecordSync
@@ -304,8 +315,19 @@ impl Directory {
         match (self.stage, event) {
             (Stage::KeyOpen | Stage::KeyStat | Stage::KeyRead | Stage::KeyClose, event) => self.answer_key(event),
             (Stage::Link, file::Event::Loaded { bytes, .. }) => {
+                self.attachment_path = None;
                 self.link = Some(bytes);
                 self.stage = Stage::Ready;
+            }
+            (Stage::Link, event) if self.attachment_path.is_some() => {
+                let mut message = self.attachment_path.take().expect("loading an attachment").into_vec();
+                if matches!(event, file::Event::TooLarge { .. }) {
+                    let bound = temper_client_tools::chat_files::UPLOAD_BYTES;
+                    message.extend_from_slice(format!(": local file bound is {bound} bytes").as_bytes());
+                } else {
+                    message.extend_from_slice(b": not a readable regular file");
+                }
+                self.fail(&message);
             }
             (Stage::Link, file::Event::TooLarge { .. }) if self.settings_input.is_some() => {
                 self.fail(format!("settings file: file bytes: bound {}", self.link_max).as_bytes());
@@ -372,6 +394,7 @@ impl Directory {
                     Stage::Address => format!("DIRECTORY could not be read: address: {words}"),
                     Stage::Token => format!("DIRECTORY could not be read: token: {words}"),
                     Stage::RecordCheck
+                    | Stage::Download
                     | Stage::RecordCreate
                     | Stage::RecordWrite
                     | Stage::RecordSync
@@ -504,6 +527,14 @@ impl Directory {
                 root: self.io.descriptor(self.file_root.expect("output parent")).expect("output descriptor"),
                 name: self.record_path.as_ref().expect("output leaf").clone(),
             },
+            Stage::Download => file::Request::Store {
+                owner: OWNER,
+                root: self.file_root.expect("download parent"),
+                path: self.record_path.as_ref().expect("download leaf").clone(),
+                bytes: self.record_bytes.take().expect("verified download"),
+                expected: file::Expect::Absent,
+                no_follow: true,
+            },
             Stage::RecordCreate => file::Request::CreateNoFollow {
                 owner: OWNER,
                 root: self.io.descriptor(self.file_root.expect("record parent")).expect("record descriptor"),
@@ -629,12 +660,52 @@ impl Directory {
     }
     pub(crate) fn check_output(&mut self, path: &[u8]) {
         if self.file_root.is_none() {
-            self.fail(b"service file could not be checked: file has no parent");
+            let why = if self.download.is_some() { b"output path".as_slice() } else { b"service file" };
+            self.fail(&[why, b" could not be checked: file has no parent"].concat());
             return;
         }
         self.record_path = Some(Self::file_leaf(path));
         self.record_given = Some(path.into());
         self.stage = Stage::RecordCheck;
+    }
+    fn output_checked(&mut self, event: &file::Event) {
+        if let file::Event::Failed { error: Error::NotFound, .. } = event {
+            self.checked_output = Some(());
+            self.stage = Stage::Ready;
+        } else {
+            let path = self.record_given.as_deref().expect("output path");
+            let words = if self.download.is_some()
+                && matches!(
+                    event,
+                    file::Event::Opened { .. }
+                        | file::Event::Failed { error: Error::TooManyLinks | Error::Exists | Error::IsADirectory, .. }
+                ) {
+                b" exists".as_slice()
+            } else {
+                b" exists or could not be checked"
+            };
+            self.fail(&[path, words].concat());
+        }
+    }
+    pub(crate) fn save_download(&mut self, path: &[u8], bytes: Box<[u8]>) {
+        assert!(self.download.is_some() && self.checked_output.is_some(), "destination prechecked before downloading");
+        assert_eq!(self.record_given.as_deref(), Some(path), "same destination after download");
+        self.record_bytes = Some(bytes);
+        self.stage = Stage::Download;
+    }
+    fn download_answer(&mut self, event: &file::Event) {
+        if let file::Event::Stored { .. } = event {
+            self.stage = Stage::Ready;
+            self.recorded = Some(Ok(()));
+        } else {
+            let path = self.record_given.as_deref().expect("download destination");
+            if matches!(event, file::Event::Conflict { .. }) {
+                self.fail(&[path, b" exists"].concat());
+            } else {
+                let why = answer_words(event);
+                self.fail(&[path, b" could not be written: ", why.as_bytes()].concat());
+            }
+        }
     }
     pub(crate) fn store_service(&mut self, bytes: &skein_lib::Secret) {
         self.record_bytes = Some(bytes.expose().into());
@@ -705,6 +776,11 @@ impl Directory {
     fn close_text_root(&mut self) -> Option<Token> {
         let (_, root) = self.text_roots.pop()?;
         Some(root)
+    }
+    pub(crate) fn load_attachment(&mut self, index: u8, path: &[u8]) {
+        self.load_text(index, path, false);
+        self.link_max = temper_client_tools::chat_files::UPLOAD_BYTES;
+        self.attachment_path = Some(path.into());
     }
     pub(crate) fn load_text(&mut self, index: u8, path: &[u8], settings_input: bool) {
         self.settings_input = if settings_input { Some(()) } else { None };

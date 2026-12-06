@@ -85,6 +85,15 @@ pub struct Limits {
     /// Whole-change history retention (temper/docs/design/domain/landing-history.md, 6).
     pub history_days: u32,
     pub history_events: u64,
+    // Chat file bounds (temper/docs/design/domain/copies/files.md, 6).
+    pub chat_file_bytes: u32,
+    pub chat_waiting_files: u32,
+    pub chat_waiting_bytes: u32,
+    pub chat_incoming_seconds: u32,
+    pub chat_hand_files: u32,
+    pub chat_hand_bytes: u32,
+    pub chat_kept_files: u32,
+    pub chat_kept_bytes: u32,
     /// Criteria in each deployment or project judge table.
     pub judge_criteria: u32,
     /// Rules per scope, configured by `forge.landing_rules` (protocol/configuration/settings-kinds.md, 1).

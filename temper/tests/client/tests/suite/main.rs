@@ -15,6 +15,7 @@ mod change_panel;
 mod chat;
 mod chat_accept;
 mod chat_draft;
+mod chat_files;
 mod choice;
 mod clearing;
 mod composer;

@@ -405,7 +405,7 @@ pub static PAGES: [Page; 85] = [
         name: "ctl-task",
         kind: Kind::Reference,
         title: "temper ctl task",
-        summary: "Tasks: read one and its parts, and act on it.",
+        summary: "Tasks: read one and its parts, exchange chat files, and act on it.",
         text: include_str!("../help/reference/ctl-task.md"),
     },
     Page {

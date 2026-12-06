@@ -25,7 +25,7 @@ fn payloads() -> [(Carried, &'static str, Box<[u8]>); 9] {
     let left = v1::Left { replayed: List::with_capacity(0), landed };
     let mut repositories = List::with_capacity(1);
     repositories.push(v1::SavedRepository { tag: 19, from_saved: true, landing: v1::Landing::Moved }).unwrap();
-    let saved = v1::Saved { repositories, documents: None };
+    let saved = v1::Saved { unhanded: List::with_capacity(0), unhanded_more: 0, repositories, documents: None };
     let preparation = v1::Preparation::Refused(v1::Tag { tag: 23 });
     let identity = crate::identity(&fixtures::identity(b"token"));
     [
@@ -129,10 +129,10 @@ fn temper_roots_round_trip_in_their_carried_directions() {
     // default on the way back. The payloads use the real temper encoders.
     let mut text = wire::TEXT.replace("account: option u64 save:", "dropped account: option u64 = none save:");
     for end in [
-        "check_offer_way: bool = false }",
+        "files: option FilesItem = none }",
         "replayed: list 64 Replayed = [] }",
         "record Guides { guides: list 64 Guide }",
-        "documents: option Landing = none }",
+        "unhanded_more: u32 = 0 }",
         "record Tag { tag: u64 }",
         "droppable outdated: bool = false }",
         "email: text 256 }",
@@ -271,11 +271,34 @@ fn push_admission_keeps_the_wire_version_and_defaults_old_items() {
     let without_copy = before_copies();
     let (before, field) = without_copy.split_once(" admit:").expect("the appended Repository field");
     let (_, after) = field.split_once(" }").expect("the end of Repository");
-    let text = format!("{before} }}{after}")
-        .replace("record Admit { tag: u64 branch: bytes 1024 expected: option fixed 32 commit: fixed 32 }\n", "")
+    let mut text = format!("{before} }}{after}")
         .replace(", admit: Admit", "")
-        .replace("record Unadmitted { words: bytes 512 }\n", "")
-        .replace(", admitted, unadmitted: Unadmitted", "");
+        .replace(", admitted, unadmitted: Unadmitted", "")
+        .replace(" files: option FilesItem = none", "")
+        .replace(" unhanded: list 16 Unhanded = [] unhanded_more: u32 = 0", "")
+        .replace(", waiting_piece: WaitingPiece, received: Received, hand: HandPiece", "")
+        .replace(", piece: Piece, handed: Handed, not_waiting", "");
+    for line in without_copy.split_inclusive('\n') {
+        for prefix in [
+            "record Admit ",
+            "record Unadmitted ",
+            "record WaitingFile ",
+            "record HandBounds ",
+            "record FilesItem ",
+            "enum Unhand ",
+            "record Unhanded ",
+            "record WaitingPiece ",
+            "record Received ",
+            "record HandPiece ",
+            "record Piece ",
+            "record Handed ",
+        ] {
+            if line.starts_with(prefix) {
+                text = text.replace(line, "");
+                break;
+            }
+        }
+    }
     let worker = parse(text.as_bytes()).unwrap();
     let mut peer = peer(&worker);
     let mut out = skein_lib::Buffer::with_capacity(1024);
@@ -661,6 +684,111 @@ fn before_documents_end() -> Box<str> {
     text.into_boxed_str()
 }
 
+#[test]
+fn chat_file_wire_values_round_trip_at_their_ceilings() {
+    use skein_lib::{Reader, bytes::zeroed};
+    const PIECE_BYTES: usize = 65_536;
+    const NAME_BYTES: usize = 128;
+    const FILES: u32 = 16;
+    let limits = fixtures::limits();
+    let files = fixtures::files_item();
+    assert_eq!(u64::from(files.measure(&limits).unwrap()), v1::FilesItem::encoded_bound(&limits).unwrap());
+    let mut items = fixtures::items(1);
+    items.files = Some(files);
+    let bytes = crate::items(&items);
+    let mut reader = Reader::new(&bytes);
+    assert_eq!(v1::Items::decode(&limits, &mut reader).unwrap(), items);
+    assert!(reader.is_empty());
+
+    let mut numbers = List::with_capacity(FILES);
+    for number in 1..=FILES {
+        numbers.push(u64::from(number)).unwrap();
+    }
+    for ask in [
+        v1::Ask::WaitingPiece(v1::WaitingPiece { number: u64::MAX, offset: u32::MAX }),
+        v1::Ask::Received(v1::Received { numbers }),
+        v1::Ask::Hand(v1::HandPiece {
+            name: zeroed(NAME_BYTES),
+            size: 2 * u32::try_from(PIECE_BYTES).unwrap(),
+            sha256: [7; 32],
+            offset: u32::try_from(PIECE_BYTES).unwrap(),
+            bytes: zeroed(PIECE_BYTES),
+        }),
+    ] {
+        let bytes = crate::ask(&ask);
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(v1::Ask::decode(&limits, &mut reader).unwrap(), ask);
+        assert!(reader.is_empty());
+    }
+    for answer in [
+        v1::Answer::Piece(v1::Piece { bytes: zeroed(PIECE_BYTES) }),
+        v1::Answer::Handed(v1::Handed { number: u64::MAX }),
+        v1::Answer::NotWaiting,
+    ] {
+        let bytes = crate::answer(&answer);
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(v1::Answer::decode(&limits, &mut reader).unwrap(), answer);
+        assert!(reader.is_empty());
+    }
+
+    let mut unhanded = List::with_capacity(FILES);
+    for why in [
+        v1::Unhand::NotRegular,
+        v1::Unhand::Name,
+        v1::Unhand::TooLarge,
+        v1::Unhand::PastTurn,
+        v1::Unhand::Unreadable,
+        v1::Unhand::Unanswered,
+    ] {
+        unhanded.push(v1::Unhanded { name: zeroed(NAME_BYTES), why }).unwrap();
+    }
+    for _ in unhanded.len()..FILES {
+        let why = v1::Unhand::Refused(v1::Unadmitted { words: zeroed(512) });
+        unhanded.push(v1::Unhanded { name: zeroed(NAME_BYTES), why }).unwrap();
+    }
+    let saved = v1::Saved { repositories: List::with_capacity(0), documents: None, unhanded, unhanded_more: 3 };
+    let bytes = crate::saved(&saved);
+    let mut reader = Reader::new(&bytes);
+    assert_eq!(v1::Saved::decode(&limits, &mut reader).unwrap(), saved);
+    assert!(reader.is_empty());
+}
+
+#[test]
+fn a_worker_without_files_items_accepts_none_but_not_some() {
+    use jig_protocol_worker_wire::layouts::{Cause, Nested};
+    use skein_codec::{layout::Mode, schema::parse};
+    let current = parse(wire::TEXT.as_bytes()).unwrap();
+    let mut previous = wire::TEXT
+        .replace(" droppable files: option FilesItem", " files: option FilesItem")
+        .replace(" files: option FilesItem = none", "");
+    for line in wire::TEXT.split_inclusive('\n') {
+        if line.starts_with("record FilesItem ")
+            || line.starts_with("record WaitingFile ")
+            || line.starts_with("record HandBounds ")
+        {
+            previous = previous.replace(line, "");
+        }
+    }
+    let previous = parse(previous.as_bytes()).expect("layout without the files item");
+    let mut older = peer(&previous);
+    let root = Nested::Carried(Carried::Items);
+    let mut items = fixtures::items(1);
+    let mut out = skein_lib::Buffer::with_capacity(16_384);
+    let bytes = crate::items(&items);
+    older.down(root, &bytes, &mut out).expect("the default keeps the old assignment");
+    let restored = transcode(Mode::Read, &previous, &current, "Items", out.as_slice());
+    assert_eq!(&*restored, &*bytes);
+    let mut reader = skein_lib::Reader::new(&restored);
+    assert_eq!(v1::Items::decode(&fixtures::limits(), &mut reader).unwrap(), items);
+    assert!(reader.is_empty());
+
+    items.files = Some(fixtures::files_item());
+    let refusal = older.down(root, &crate::items(&items), &mut out).expect_err("files are not droppable");
+    assert_eq!(refusal.cause, Cause::Field);
+    assert_eq!(refusal.part.as_ref(), "files");
+    assert_eq!(out.as_slice(), []);
+}
+
 // The layout before documents lacks the three optional members and the
 // declarations that only those members reach.
 fn before_documents() -> skein_codec::schema::Schema {
@@ -756,7 +884,7 @@ fn older_saved_and_admit_read_with_no_documents() {
     let mut out = skein_lib::Buffer::with_capacity(1024);
     let mut repositories = List::with_capacity(1);
     repositories.push(v1::SavedRepository { tag: 7, from_saved: false, landing: v1::Landing::Moved }).unwrap();
-    let saved = v1::Saved { repositories, documents: None };
+    let saved = v1::Saved { unhanded: List::with_capacity(0), unhanded_more: 0, repositories, documents: None };
     let ask = v1::Ask::Admit(v1::Admit {
         documents_parent: None,
         tag: 7,

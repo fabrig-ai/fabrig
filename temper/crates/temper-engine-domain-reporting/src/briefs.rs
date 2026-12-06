@@ -5,6 +5,8 @@ use skein_lib::Writer;
 use temper_engine_domain_boundary::ForgeBriefKind;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_limits::BriefLimits;
+pub mod planning;
+
 pub const DOCUMENT_KINDS: u16 = 16;
 
 #[must_use]
@@ -76,7 +78,7 @@ pub fn forge_brief_kind(source: &forge::BriefSource) -> ForgeBriefKind {
         forge::BriefSource::Exits { .. } => ForgeBriefKind::Exits,
         forge::BriefSource::Ways { .. } => ForgeBriefKind::Ways,
         forge::BriefSource::Recipes { .. } => ForgeBriefKind::Recipes,
-        forge::BriefSource::Documents { .. } => ForgeBriefKind::Documents,
+        forge::BriefSource::Documents { .. } | forge::BriefSource::ChatFiles { .. } => ForgeBriefKind::Documents,
         forge::BriefSource::Ci { .. } => ForgeBriefKind::Ci,
         forge::BriefSource::Reviews { .. } | forge::BriefSource::Request { .. } => ForgeBriefKind::Reviews,
         forge::BriefSource::Pull { .. } => ForgeBriefKind::Pull,

@@ -47,6 +47,7 @@ pub struct Workspace {
     used: Use,
     borrowing: Box<[Box<[u8]>]>,
     documents: Option<Box<[u8]>>,
+    files: bool,
 }
 
 /// What a workspace's directory holds.
@@ -278,6 +279,7 @@ impl Cache {
                 used: Use::Idle { since: self.releases },
                 borrowing: Box::new([]),
                 documents: None,
+                files: false,
             };
             let id = self.workspaces.insert(workspace).expect("checked capacity");
             self.keys.insert(key, id).expect("workspace capacity");
@@ -319,9 +321,10 @@ impl Cache {
         key: Box<[u8]>,
         repositories: &[Repository],
         documents: Option<&crate::documents::Item>,
+        files: bool,
     ) -> Result<Granted, Refusal> {
         let name = if let Some(item) = documents { Some(item.name.as_ref()) } else { None };
-        let (workspace, cached) = self.workspace(key, repositories, name)?;
+        let (workspace, cached) = self.workspace(key, repositories, name, files)?;
         let capacity = count(repositories.len())
             .checked_add(u32::from(documents.is_some()))
             .expect("one extra store for documents");
@@ -334,6 +337,7 @@ impl Cache {
         }
         let entry = self.workspaces.get_mut(workspace).expect("held workspace");
         entry.borrowing = remotes.into_boxed();
+        entry.files = files;
         entry.documents = if let Some(name) = name { Some(copy_of(name)) } else { None };
         let mut stores = List::with_capacity(capacity);
         for index in 0..capacity {
@@ -464,6 +468,7 @@ impl Cache {
         key: Box<[u8]>,
         repositories: &[Repository],
         documents: Option<&[u8]>,
+        files: bool,
     ) -> Result<(Id<Workspace>, Cached), Refusal> {
         if let Some(found) = self.keys.get(&*key) {
             let id = *found;
@@ -479,7 +484,8 @@ impl Cache {
             }
             // Restoring a saved commit starts with an empty directory. Local untracked
             // leftovers never accompany the retained transcript into its saved tree.
-            if workspace.documents.as_deref() == documents
+            if (!workspace.files || files)
+                && workspace.documents.as_deref() == documents
                 && !starts_saved(repositories)
                 && holds_exactly(&workspace.disk, repositories)
             {
@@ -497,6 +503,7 @@ impl Cache {
                 used: Use::Held,
                 borrowing: Box::new([]),
                 documents: None,
+                files: false,
             };
             self.next_token = self.next_token.checked_add(1_u64 << 32).expect("workspace token lifetime");
             let id = self.workspaces.insert(workspace).expect("checked for room above");
@@ -504,7 +511,12 @@ impl Cache {
             assert!(made.is_none(), "a workstream has one workspace");
             return Ok((
                 id,
-                if self.reuse && !repositories.is_empty() && !has_copy(repositories) && !starts_saved(repositories) {
+                if self.reuse
+                    && !files
+                    && !repositories.is_empty()
+                    && !has_copy(repositories)
+                    && !starts_saved(repositories)
+                {
                     Cached::Looking
                 } else {
                     Cached::New
@@ -522,6 +534,8 @@ impl Cache {
         assert!(gone == Some(id), "a workspace is keyed by its workstream");
         let kept = workspace.kept.is_none()
             && workspace.documents.is_none()
+            && !workspace.files
+            && !files
             && !repositories.is_empty()
             && self.reuse
             && !has_copy(repositories)
@@ -536,6 +550,7 @@ impl Cache {
             used: Use::Held,
             borrowing: Box::new([]),
             documents: None,
+            files: false,
         };
         let made = self.keys.insert(key, id).expect("room for the key of the workspace evicted");
         assert!(made.is_none(), "a workstream has one workspace");
@@ -620,7 +635,8 @@ impl Cache {
             | Op::Commit { snapshot: None, .. }
             | Op::Push { .. }
             | Op::PushLeased { .. }
-            | Op::Documents { .. } => {}
+            | Op::Documents { .. }
+            | Op::ChatFiles { .. } => {}
         }
     }
 

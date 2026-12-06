@@ -188,6 +188,100 @@ pub fn copy_json(copy: &w::CopyAnswer, out: &mut Encoder) {
     out.object_end();
 }
 
+/// Append a chat's handed and sent files after its documents line.
+pub fn files_text(copy: &w::CopyAnswer, out: &mut Text) {
+    for file in &copy.handed_files {
+        file_text(b"handed file ", file.number, &file.name, file.size, out);
+        out.put(b", run ");
+        out.number(file.run);
+        out.put(b"\n");
+    }
+    for file in &copy.sent_files {
+        file_text(b"sent file ", file.number, &file.name, file.size, out);
+        match &file.state {
+            w::SentFileState::Incoming(row) => {
+                out.put(b", incoming, ");
+                out.number(u64::from(row.received));
+                out.put(b" bytes so far");
+            }
+            w::SentFileState::Waiting => out.put(b", waiting"),
+            w::SentFileState::Sent(row) => {
+                out.put(b", in run ");
+                out.number(row.run);
+                out.put(b"'s workspace");
+            }
+        }
+        out.put(b"\n");
+    }
+}
+
+/// The text prefix shared by `task show` and `task message --file`.
+pub fn file_text(prefix: &[u8], number: u64, name: &[u8], size: u32, out: &mut Text) {
+    out.put(prefix);
+    out.number(number);
+    out.put(b": ");
+    // The engine admits only single-line names; the whole name is part of the row.
+    out.put(name);
+    out.put(b", ");
+    out.number(u64::from(size));
+    out.put(b" bytes");
+}
+
+/// Append the two file lists to the task's JSON object in wire order.
+pub fn files_json(copy: &w::CopyAnswer, out: &mut Encoder) {
+    out.key(b"handed_files");
+    out.array_start();
+    for file in &copy.handed_files {
+        out.object_start();
+        file_json(file.number, &file.name, file.size, out);
+        file_details_json(&file.sha256, file.at, out);
+        out.key(b"run");
+        out.unsigned(file.run);
+        out.object_end();
+    }
+    out.array_end();
+    out.key(b"sent_files");
+    out.array_start();
+    for file in &copy.sent_files {
+        out.object_start();
+        file_json(file.number, &file.name, file.size, out);
+        file_details_json(&file.sha256, file.at, out);
+        out.key(b"state");
+        match &file.state {
+            w::SentFileState::Incoming(row) => {
+                out.string(b"incoming");
+                out.key(b"received");
+                out.unsigned(u64::from(row.received));
+            }
+            w::SentFileState::Waiting => out.string(b"waiting"),
+            w::SentFileState::Sent(row) => {
+                out.string(b"sent");
+                out.key(b"run");
+                out.unsigned(row.run);
+            }
+        }
+        out.object_end();
+    }
+    out.array_end();
+}
+
+/// The identity and size shared by file list entries and send receipts.
+pub fn file_json(number: u64, name: &[u8], size: u32, out: &mut Encoder) {
+    out.key(b"number");
+    out.unsigned(number);
+    out.key(b"name");
+    out.string(&bytes::utf8_replaced(name));
+    out.key(b"size");
+    out.unsigned(u64::from(size));
+}
+
+fn file_details_json(sha256: &[u8; 32], at: u64, out: &mut Encoder) {
+    out.key(b"sha256");
+    out.string(&hex(sha256));
+    out.key(b"at");
+    out.unsigned(at);
+}
+
 fn work_json(work: &w::CopyStarted, out: &mut Encoder) {
     if let Some(milestone) = &work.milestone {
         out.key(b"milestone");

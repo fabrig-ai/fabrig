@@ -43,6 +43,8 @@ fn held(work: bool) -> f::CopyAnswer {
         started,
         attended: false,
         repair_holding: None,
+        sent_files: skein_lib::List::with_capacity(0),
+        handed_files: skein_lib::List::with_capacity(0),
     }
 }
 

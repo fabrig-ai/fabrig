@@ -258,10 +258,12 @@ fn work_wire_round_trips_without_moving_existing_tags() {
     }
 }
 
-fn copy_answer() -> w::CopyAnswer {
+pub(super) fn copy_answer() -> w::CopyAnswer {
     w::CopyAnswer {
         attended: false,
         repair_holding: None,
+        sent_files: List::with_capacity(0),
+        handed_files: List::with_capacity(0),
         started: List::with_capacity(0),
         offers: List::with_capacity(0),
         branch: b"temper/7/p7".as_slice().into(),

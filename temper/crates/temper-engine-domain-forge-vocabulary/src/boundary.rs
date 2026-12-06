@@ -50,6 +50,8 @@ pub enum BriefSource {
     Home { repository: skein_forge::api::Repository, design: bool, dot_goal: DotGoal, documents: Option<u64> },
     /// The documents appearing in this workspace.
     Documents { directory: u64, from: DocumentsBrief },
+    /// A chat's documents and file directories in workspace order.
+    ChatFiles { documents: Option<u64>, received: Box<[u8]>, to_hand: Box<[u8]>, hand: crate::workspace::HandBounds },
     /// The chat's exits from the project's newest good ways revision.
     Exits { project: u32 },
     /// A role's grant, applied to the project's newest good ways revision.
@@ -288,6 +290,8 @@ pub enum Ask {
     },
     StartPlayground,
     EndPlayground,
+    SendFile(crate::SendFile),
+    FilePiece(crate::FilePiece),
     Connect {
         forge: Making,
         how: How,
@@ -357,6 +361,7 @@ pub enum Answered {
     StartPlayground(StartAnswer),
     EndPlayground(EndAnswer),
     StartTour(crate::playground_story::TourStart),
+    File(crate::FileAnswer),
     Connect(ConnectAnswer),
     Install(InstallAnswer),
     LinkAccount(LinkAccountAnswer),
@@ -928,6 +933,7 @@ pub enum ApplicationOutcome {
     Opened { task: u64 },
     OpenRefused(OpenRefusal),
     Work(WorkOutcome),
+    File(crate::FileAnswer),
     OfferLanding { task: u64 },
     LandRefused { task: u64, offer: u32, reason: LandRefusal },
     OfferStarted { task: u64, after: Option<u64>, goals: Box<[u64]> },
@@ -1288,6 +1294,9 @@ pub enum News {
     Copy {
         words: Box<[u8]>,
         class: Class,
+    },
+    UnhandedFile {
+        words: Box<[u8]>,
     },
 }
 /// A live subscription and its known paths for landing overlap.
@@ -2667,6 +2676,20 @@ pub enum Stored {
     /// A task held on a configured limit (protocol/configuration/limit-settings.md, 6).
     LimitHold(LimitHold),
     Copy(Box<crate::CopyRecord>),
+    WaitingFile(crate::WaitingFileRecord),
+    WaitingPiece {
+        task: u64,
+        number: u64,
+        index: u32,
+        piece: crate::ChatFilePiece,
+    },
+    HandedFile(crate::HandedFileRecord),
+    HandedPiece {
+        task: u64,
+        number: u64,
+        index: u32,
+        piece: crate::ChatFilePiece,
+    },
     /// One held resource.
     Hold(Hold),
     /// A live task's resources, or a kept task's repositories (temper/docs/design/domain/forge/adoption-connection.md, 1).
@@ -2878,11 +2901,15 @@ pub enum Key {
     Escalation { task: u64 },
     RepositoryRevision { forge: u16, repository: u32 },
     PersonLink { forge: u16, person: u64 },
+    WaitingFile { task: u64, number: u64 },
+    WaitingPiece { task: u64, number: u64, index: u32 },
+    HandedFile { task: u64, number: u64 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
     HistoryChange { project: u32, change: u64, number: u64 },
     HistoryLanding { project: u32, landing: u64, number: u64 },
     HistoryLast { project: u32, number: u64, change: u64 },
+    HandedPiece { task: u64, number: u64, index: u32 },
 }
 pub use jig_domain_contract::lifecycle::RestartStage;
 /// Volatile connection information, rebuilt from routing at every start (domain/forge/adoption-connection.md, 1).
@@ -3284,6 +3311,14 @@ pub enum Event {
         state: Option<Installation>,
     },
     /// Decide one core-admitted keyed adoption and keep its outcome.
+    FileUpload {
+        request: Token,
+        token: Token,
+        retention: skein_lib::Duration,
+        person: Option<u64>,
+        upload: crate::FileUpload,
+        chat: Option<crate::FileChat>,
+    },
     Application {
         request: Token,
         token: Token,
@@ -3432,6 +3467,7 @@ pub enum Event {
     CopyAssigned {
         task: u64,
         turn: crate::CopyTurn,
+        files: Option<Box<[u64]>>,
     },
     /// A fenced answer from a copy's turn.
     CopyAnswered {

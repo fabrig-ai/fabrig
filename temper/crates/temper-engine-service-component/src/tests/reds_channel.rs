@@ -247,7 +247,10 @@ fn exchange(
         | temper_worker_domain::wire::Ask::CheckOfferWay { .. }
         | temper_worker_domain::wire::Ask::AdmitPublication { .. }
         | temper_worker_domain::wire::Ask::Admit { .. }
-        | temper_worker_domain::wire::Ask::Documents(_) => false,
+        | temper_worker_domain::wire::Ask::Documents(_)
+        | temper_worker_domain::wire::Ask::WaitingPiece { .. }
+        | temper_worker_domain::wire::Ask::Received { .. }
+        | temper_worker_domain::wire::Ask::Hand { .. } => false,
         temper_worker_domain::wire::Ask::Results(_) => {
             reds::seed_check_change(&mut service, run.task);
             true

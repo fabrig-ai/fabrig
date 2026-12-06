@@ -196,6 +196,7 @@ impl Worker {
                 | host::Request::Deliver { .. }
                 | host::Request::Abort { .. }
                 | host::Request::Save { .. }
+                | host::Request::FinishWorkspace { .. }
                 | host::Request::Release { .. } => unreachable!("own worker has no workspace"),
             };
             host::step(&mut self.hub, &env, event, &mut requests);

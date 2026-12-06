@@ -65,6 +65,20 @@ pub enum Ask {
         head: [u8; 32],
     },
     Documents(temper_engine_domain_forge::CopyLanding, Option<temper_engine_domain_forge::DocumentsSavePhase>),
+    WaitingPiece {
+        number: u64,
+        offset: u32,
+    },
+    Received {
+        numbers: Box<[u64]>,
+    },
+    Hand {
+        name: Box<[u8]>,
+        size: u32,
+        sha256: [u8; 32],
+        offset: u32,
+        bytes: Box<[u8]>,
+    },
 }
 
 /// The address of an application ask and its answer.
@@ -76,6 +90,8 @@ pub struct Asking {
     pub number: u64,
 }
 
+pub const NO_LIVE_FILE_ATTEMPT: &[u8] = b"no live attempt of this chat asks for files";
+
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Answer {
     Admitted,
@@ -86,4 +102,7 @@ pub enum Answer {
     Unadmitted { words: Box<[u8]> },
     Offered { number: u32, way: Option<Box<[u8]>>, standing: bool },
     Reds { reds: Box<[RunRed]> },
+    Piece { bytes: Box<[u8]> },
+    Handed { number: u64 },
+    NotWaiting,
 }

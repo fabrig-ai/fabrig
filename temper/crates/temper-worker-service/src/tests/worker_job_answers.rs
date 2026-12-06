@@ -51,6 +51,7 @@ fn merge_assignment() -> root::Event {
 fn merge_git(op: root::checkout::git::Op) -> root::checkout::git::Done {
     use root::checkout::git::{Commit, Done, Op, Want};
     match op {
+        Op::ChatFiles { .. } => unreachable!("this fixture has no chat files"),
         Op::Documents { .. } => unreachable!("merge job has no documents"),
         Op::Look { .. } => Done::Looked { holds: false },
         Op::Fetch { want, .. } => Done::Fetched {
@@ -534,7 +535,14 @@ fn hosted_preparation_answers_keep_the_head_at_the_wire_bound() {
                 failure: hub::Preparation::Transient,
                 detail: detail.into(),
             });
-            let work = root::wire::Work { documents: None, replayed: Box::new([]), landed: Box::new([]), saved: None };
+            let work = root::wire::Work {
+                unhanded: Box::new([]),
+                unhanded_more: 0,
+                documents: None,
+                replayed: Box::new([]),
+                landed: Box::new([]),
+                saved: None,
+            };
             if job {
                 worker.route(root::Request::JobAnswer {
                     run: JOB,

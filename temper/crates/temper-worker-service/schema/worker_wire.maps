@@ -17,6 +17,9 @@ record Prefixes { branches slice }
 enum Access = w::Access
 record Repository by hand
 record DocumentsItem = w::DocumentsItem
+record WaitingFile = w::WaitingFile
+record HandBounds = w::HandBounds
+record FilesItem = w::FilesItem { waiting slice }
 record Items by hand
 record JobSpec by hand
 record Landed = w::Landed to record
@@ -28,6 +31,9 @@ record Diagnostic by hand
 record PushFailure = w::PushFailure to record
 enum Landing by hand
 record SavedRepository = w::SavedRepository to record
+record Unadmitted
+enum Unhand = w::Unhand to record
+record Unhanded = w::Unhanded to record
 record Saved by hand
 enum Missing = w::Missing to record
 record Missed
@@ -63,9 +69,13 @@ enum DocumentsLanding by hand
 enum DocumentsSavePhase = w::DocumentsSavePhase to record
 record DocumentsEnd = w::DocumentsEnd to record
 record CheckOfferWay
+record WaitingPiece
+record Received { numbers slice }
+record HandPiece
 enum Ask = w::Ask to record { results tuple, documents tuple }
 record Red = w::Red { head via own::head }
 record Reds { reds slice }
-record Unadmitted
 record Offered
+record Piece
+record Handed
 enum Answer = w::Answer

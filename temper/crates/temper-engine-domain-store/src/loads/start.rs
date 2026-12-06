@@ -100,7 +100,8 @@ impl Walk {
                         | CoreRange::ApplicationNotes(_),
                     )
                     | Range::Forge
-                    | Range::History(_) => unreachable!("only engine start walks use this adapter"),
+                    | Range::History(_)
+                    | Range::HandedPiece { .. } => unreachable!("only engine start walks use this adapter"),
                 };
                 Place::Page { range: Range::Core(range), after: None }
             }

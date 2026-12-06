@@ -82,6 +82,7 @@ impl Referee {
                 other @ (git::Done::ParentUnreachable { .. }
                 | git::Done::Looked { .. }
                 | git::Done::DocumentFiles { .. }
+                | git::Done::ChatFiles(_)
                 | git::Done::InvalidDocuments(_)
                 | git::Done::Results { .. }
                 | git::Done::Paths { .. }

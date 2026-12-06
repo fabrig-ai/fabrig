@@ -45,6 +45,7 @@ pub(super) fn update(
         | State::Preparing { .. }
         | State::Waiting { .. }
         | State::Unprepared
+        | State::Handing { .. }
         | State::Pushing { .. }
         | State::Keeping { .. }
         | State::Closed) => {
@@ -72,6 +73,7 @@ pub(super) fn done(
                     git::Done::Paths { .. }
                     | git::Done::ParentUnreachable { .. }
                     | git::Done::DocumentFiles { .. }
+                    | git::Done::ChatFiles(_)
                     | git::Done::InvalidDocuments(_)
                     | git::Done::Looked { .. }
                     | git::Done::IsAncestor { .. }

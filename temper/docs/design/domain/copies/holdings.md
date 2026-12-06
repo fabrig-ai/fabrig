@@ -1,19 +1,21 @@
 # A copy's holdings
 
 Provisional, 2026-12-01, from `../../draft/hint-backstop.md`, sections 5,
-8 and 10's rows for temper's copies. Three kinds of work temper's copies
+8 and 10's rows for temper's copies, revised 2026-12-05 for a file its
+person sends a chat (`files.md`, 3.3). Four kinds of work temper's copies
 hand a task are holdings of jig's
 (`jig/docs/design/domain/tasks/holdings.md`), the forge connector their
 owner as it is findings' (`../finding-holdings.md`): a person's yes to a
-chat's repair, a work's documents left unsaved as a run ended, and each
-line a chat hears of its work. Why: each reached its holder as news of
+chat's repair, a work's documents left unsaved as a run ended, each
+line a chat hears of its work, and a file its person sent it. Why: each reached its holder as news of
 the copy topic alone, merged with the topic's other news past the
 inbox's room, so a later one could replace it unread, and nothing knew.
 
 ## 1. In one page
 
-- **Three kinds** (2): `repair of change C`, `unsaved documents` and
-  `work line K`, each with its holder, its line and its generation.
+- **Four kinds** (2): `repair of change C`, `unsaved documents`, `work
+  line K` and `sent file K`, each with its holder, its line and its
+  generation.
 - **Started** (3) in the decision that tells its holder: the person's
   release of a change's hold for its chat, a save failing as a run ends
   after one that didn't, a line of the chat's work.
@@ -36,9 +38,12 @@ inbox's room, so a later one could replace it unread, and nothing knew.
 | `repair of change C` | the chat whose copy change C is linked to (`README.md`, 2) | `Person N asks you to repair it at HEAD: WHAT`, as the yes's news says it (`offers.md`, 5, *The yes*) | the chat's copy |
 | `unsaved documents` | the work whose documents' save failed as its run ended, a goal or a chat (`../documents/README.md`, 2) | the failure's news, `Your documents weren't saved as run R ended: WHY. …` (`../documents/README.md`, 4) | the work's documents |
 | `work line K` | the chat hearing its work (`following.md`, 3) | the line's words | the chat's copy, its count of lines alone |
+| `sent file K` | the chat its person sent file K (`files.md`, 3.1) | `Your person sent NAME, SIZE bytes: …` (`files.md`, 3.3) | the chat's waiting file K |
 
-- **Subjects:** C the change's task number, K the copy's count of lines,
-  from 1, one more for each line, never reused; numbers in decimal.
+- **Subjects:** C the change's task number; K, for a work line, the
+  copy's count of lines, from 1, one more for each line, never reused,
+  and for a sent file the chat's count of sent files (`files.md`, 3.1);
+  numbers in decimal.
 - **Lines:** cut to 256 bytes at a character's boundary, one line, as
   their news has no control character.
 - **Generations:** a repair's and unsaved documents' each its record's
@@ -51,6 +56,11 @@ inbox's room, so a later one could replace it unread, and nothing knew.
   raised, and its receipt. A work line keeps nothing on the record but
   the count: jig keeps it until it is heard, and its owner settles it
   then (4).
+- **A sent file's** holding is started, settled and kept as `files.md`,
+  3.3 says: started, generation 1, as the file is admitted, waking the
+  chat; settled once a workspace has the file, as it is replaced, or as
+  its chat closes; its state a repair's, on the waiting file's record;
+  deferred and backstopped as a repair is (5 and 6).
 
 ## 3. Started
 

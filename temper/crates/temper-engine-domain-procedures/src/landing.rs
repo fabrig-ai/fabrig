@@ -359,6 +359,7 @@ pub fn prepare_workspace(
     checkout.prefixes = branches.into_boxed();
     checkout.save = None;
     let workspace = ForgeWorkspace {
+        files: None,
         documents: None,
         rerun: crate::workspace::rerun_bound(forge, project),
         hook_timeout_max_seconds: crate::workspace::hook_timeout_max_seconds(forge, project),

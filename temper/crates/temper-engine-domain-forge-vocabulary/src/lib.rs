@@ -390,6 +390,14 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::HistoryLast(row) => Key::HistoryLast { project: row.project, number: row.number, change: row.change },
         Stored::Forge(row) => Key::Forge(row.number),
         Stored::PersonLink(row) => Key::PersonLink { forge: row.forge, person: row.person },
+        Stored::WaitingFile(row) => Key::WaitingFile { task: row.task, number: row.number },
+        Stored::WaitingPiece { task, number, index, piece: _ } => {
+            Key::WaitingPiece { task: *task, number: *number, index: *index }
+        }
+        Stored::HandedFile(row) => Key::HandedFile { task: row.task, number: row.number },
+        Stored::HandedPiece { task, number, index, piece: _ } => {
+            Key::HandedPiece { task: *task, number: *number, index: *index }
+        }
         Stored::ForgeNumber { .. } => Key::ForgeNumber,
         Stored::Red(row) => Key::Red { goal: row.goal, key: row.key.clone() },
         Stored::RedNumber { .. } => Key::RedNumber,
@@ -875,6 +883,10 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                     Some(held)
                 }
             },
+            ApplicationOutcome::File(answer) => Some(match answer {
+                FileAnswer::Sent { .. } => 0,
+                FileAnswer::Refused(words) => bytes(words),
+            }),
             ApplicationOutcome::Work(work) => match work {
                 WorkOutcome::Started { way, source, ignored, .. } => {
                     let mut held = bytes(way).checked_add(bytes(source))?.checked_add(
@@ -1002,6 +1014,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         Stored::DotTemperRevision(row) => temper_revision_bytes(&row.files, row.refused.as_ref()),
         Stored::RepositoryRevision(row) => temper_revision_bytes(&row.files, row.refused.as_ref()),
         Stored::PullState(row) => name(&row.name),
+        Stored::HandedFile(row) => Some(bytes(&row.name)),
+        Stored::HandedPiece { piece, .. } => Some(bytes(&piece.bytes)),
         Stored::LandedDraft(row) => bytes(&row.path).checked_add(bytes(&row.branch))?.checked_add(bytes(&row.title)),
         Stored::Copy(_)
         | Stored::HistoryChange(_)
@@ -1013,6 +1027,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         | Stored::Looked(_)
         | Stored::Dismissed { .. }
         | Stored::PersonLink(_)
+        | Stored::WaitingFile(_)
+        | Stored::WaitingPiece { .. }
         | Stored::ForgeNumber { .. }
         | Stored::Playground(_)
         | Stored::Ci(_)

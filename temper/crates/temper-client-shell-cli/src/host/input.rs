@@ -1,7 +1,7 @@
 //! Load and check external input before DIRECTORY opens (client/ctl/command-line.md, 1.2).
 use super::{Class, Down, OneShot, Parsed, Read, Time, Up, arguments, io, limits};
 use temper_client_tools::{
-    help,
+    chat_files, help,
     jig::{
         self,
         call::{Source, Value, Values},
@@ -70,7 +70,13 @@ impl OneShot {
             }
             Parsed::Call { call, .. } if super::settings_input::settings(call) => self.start_settings_input(),
             Parsed::Call { call, .. } => {
-                if let Some((index, path)) = text_file(call) {
+                if let Some(path) = chat_files::destination(call)
+                    && self.directory.checked_output.is_none()
+                {
+                    self.directory.check_output(path);
+                } else if let Some((index, path)) = super::chat_files::next_attachment(call, self.attachments.len()) {
+                    self.directory.load_attachment(index, path);
+                } else if let Some((index, path)) = text_file(call) {
                     self.directory.load_text(
                         index,
                         path,
@@ -128,7 +134,7 @@ impl OneShot {
             }
             return;
         }
-        if self.finish_settings_input() {
+        if self.finish_chat_file_input() || self.finish_settings_input() {
             return;
         }
         let Some(bytes) = self.directory.link.take() else { return };
@@ -145,6 +151,10 @@ impl OneShot {
                     Ok(call)
                 }) {
                 Ok(call) => {
+                    if chat_files::paths(&call).is_some() || chat_files::destination(&call).is_some() {
+                        self.fail(b"chat file paths must come from command-line arguments, not --call");
+                        return;
+                    }
                     if matches!(
                         call.tool,
                         temper_client_tools::table::CHARTER_COPY_AT | temper_client_tools::table::WAY_COPY_AT
@@ -274,6 +284,8 @@ impl OneShot {
                     || self.service_file.as_ref().is_some_and(|service| service.path.is_some())
                     || arguments::key_file(call).is_some()
                     || text_file(call).is_some()
+                    || chat_files::destination(call).is_some()
+                    || super::chat_files::next_attachment(call, self.attachments.len()).is_some()
             }
             _ => false,
         }

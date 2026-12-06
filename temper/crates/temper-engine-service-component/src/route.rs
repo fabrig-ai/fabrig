@@ -276,6 +276,7 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
                         | root::ForgeReadAnswer::DocumentsShow(_)
                         | root::ForgeReadAnswer::DocumentsVersions(_)
                         | root::ForgeReadAnswer::CopyChanges(_)
+                        | root::ForgeReadAnswer::HandedFile(_)
                         | root::ForgeReadAnswer::LimitHolds { .. }
                         | root::ForgeReadAnswer::Milestone(_)
                         | root::ForgeReadAnswer::Ways(_)
@@ -495,12 +496,17 @@ pub(crate) fn forge_rows(
 
 fn host_delivery(engine: &mut Engine, delivery: root::HostDelivery) {
     match delivery {
-        root::HostDelivery::Asked { asking, answer } => {
+        root::HostDelivery::Asked { asking, answer, refused_at_fence } => {
             engine.events.push(root::Event::Worker(crate::translate::asked(
                 asking,
                 answer,
+                refused_at_fence,
                 &engine.workers.encoding.limits,
             )));
+        }
+        root::HostDelivery::FileAskRefused { asking } => {
+            let down = crate::translate::refused_file_ask(asking, &engine.workers.encoding.limits);
+            engine.workers.send(engine.env.now, asking.channel, down, &engine.values, &mut engine.worker_inputs);
         }
         root::HostDelivery::Settings {
             to,

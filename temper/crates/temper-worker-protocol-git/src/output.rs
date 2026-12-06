@@ -271,6 +271,7 @@ fn classify_failure(tail: &[u8], cut: u64, kind: git::Kind) -> Result<(), git::F
         | git::Kind::Message
         | git::Kind::Brings
         | git::Kind::IsAncestor
+        | git::Kind::Files
         | git::Kind::Keep
         | git::Kind::Make
         | git::Kind::Commit

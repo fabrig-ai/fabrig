@@ -19,6 +19,7 @@ use temper_worker_domain::{
 
 use crate::protocol;
 
+pub mod chat;
 pub mod close;
 pub mod documents;
 pub mod faults;
@@ -121,6 +122,7 @@ struct World {
     report: Report,
     opening: Option<Box<agent::Start>>,
     documents: Option<bool>,
+    files: chat::Files,
     copy_offers: Option<offers::Copy>,
     documents_admits: Vec<wire::Ask>,
     documents_titles: Vec<Box<[u8]>>,
@@ -188,6 +190,7 @@ impl World {
             busy: Vec::new(),
             opening: None,
             documents: None,
+            files: chat::Files::default(),
             copy_offers: None,
             documents_admits: Vec::new(),
             documents_titles: Vec::new(),
@@ -263,6 +266,17 @@ impl World {
     }
 
     fn admit_ask(&mut self, ask: wire::Ask) -> Box<[u8]> {
+        use temper_worker_domain::checkout::files::Ask;
+        let ask = match ask {
+            wire::Ask::WaitingPiece { number, offset } => {
+                return self.files.encode(Ask::WaitingPiece { number, offset });
+            }
+            wire::Ask::Received { numbers } => return self.files.encode(Ask::Received { numbers }),
+            wire::Ask::Hand { name, size, sha256, offset, bytes } => {
+                return self.files.encode(Ask::Hand { name, size, sha256, offset, bytes });
+            }
+            other => other,
+        };
         if let Some(copy) = &mut self.copy_offers {
             return copy.ask(ask);
         }
@@ -293,6 +307,7 @@ impl World {
             }
             Request::AdmitAnswer { client, cookie, bytes } => {
                 let answer = match &*bytes {
+                    b"chat files" => self.files.reply.take().expect("the engine answered the file ask"),
                     b"admitted" => wire::Answer::Admitted,
                     b"kept" => wire::Answer::Kept,
                     b"unadmitted" => wire::Answer::Unadmitted { words: documents::UNADMITTED.into() },
@@ -406,6 +421,14 @@ impl World {
             }
             // The scripted engine has no inherited reds for these delivery checks.
             host::LinkUp::Ask { run, attempt, number, bytes } => {
+                if bytes.as_ref() == b"chat files" {
+                    if let Some(event) =
+                        self.files.ask(run, attempt, number, (self.report.saves, self.document_settlements.len()))
+                    {
+                        self.owed.push_back(event);
+                    }
+                    return;
+                }
                 let answer = if let Some(copy) = &self.copy_offers
                     && bytes.as_ref() != b"reds"
                 {
@@ -572,7 +595,10 @@ impl World {
                     observer.started(self.attempt);
                 }
                 assert_eq!(start.activation, self.attempt.raw());
-                assert_eq!(start.directories.len(), 1 + usize::from(self.documents.is_some()));
+                assert_eq!(
+                    start.directories.len(),
+                    1 + usize::from(self.documents.is_some()) + 2 * usize::from(self.files.enabled)
+                );
                 if let Some(writable) = self.documents {
                     let documents = &start.directories[1];
                     assert_eq!(&*documents.name, b"documents");
@@ -1165,6 +1191,7 @@ fn assignment(first: u64, run: Token, workstream: u64, start: wire::Start) -> Ev
         },
     };
     let items = wire::Workspace {
+        files: None,
         documents: None,
         hook_timeout_max_seconds: 3600,
         rerun: None,
