@@ -2,6 +2,7 @@
 mod actions;
 mod needs;
 mod parts;
+pub mod timeline;
 
 pub use actions::{Control, Offers};
 pub use needs::Need;
@@ -11,7 +12,7 @@ use crate::pages::{self, Request, decided, project_ways, report, task};
 use crate::{Address, Limits};
 use alloc::boxed::Box;
 use jig_client::{Client, Family, Handle, Latest, Readable, Readout, Told, Watchable, Why, contract as c};
-use skein_lib::{List, Queue, Wall, bytes::copy_of};
+use skein_lib::{Env, List, Map, Queue, Time, Wall, bytes::copy_of};
 use temper_client_protocol_wire::v1 as w;
 
 #[derive(Debug)]
@@ -46,6 +47,7 @@ pub struct Piece {
     ancestor: Option<(u64, Handle)>,
     related: Option<Related>,
     actions: actions::Actions,
+    timeline: timeline::Timeline,
 }
 
 #[derive(Debug)]
@@ -57,6 +59,7 @@ struct Related {
     headline: Option<Box<[u8]>>,
     ways: Option<Handle>,
     offered: List<w::WayRow>,
+    change: Option<Handle>,
     parts: parts::Parts,
     needs: needs::Needs,
 }
@@ -76,6 +79,7 @@ impl Piece {
             ancestor: None,
             related: None,
             actions: actions::Actions::new(),
+            timeline: timeline::Timeline::new(),
         }
     }
 
@@ -163,7 +167,20 @@ impl Piece {
     }
     #[must_use]
     pub fn end(&self) -> Option<End> {
-        parts::task_end(self.document()?, self.retained_at)
+        let end = parts::task_end(self.document()?, self.retained_at)?;
+        Some(parts::timeline_end(end, self.timeline.outcome(self.number)))
+    }
+    #[must_use]
+    pub const fn timeline(&self) -> &timeline::Timeline {
+        &self.timeline
+    }
+    #[must_use]
+    pub fn landing(&self) -> Option<&timeline::Landing> {
+        self.timeline.outcome(self.number)?.landing()
+    }
+
+    pub(in crate::pages) fn show_earlier(&mut self, next: &mut u64, out: &mut Queue<Request>) {
+        self.timeline.earlier(next, out);
     }
 
     #[must_use]
@@ -212,12 +229,21 @@ impl Piece {
         self.actions.send(task, kind, pages::accounts::current_me(client), limits, serial, out)
     }
 
+    pub(in crate::pages) const fn next_deadline(&self) -> Option<Time> {
+        self.timeline.next_deadline()
+    }
+
+    pub(in crate::pages) fn fire(&mut self, now: Time, next: &mut u64, out: &mut Queue<Request>) {
+        self.timeline.fire(now, next, out);
+    }
+
     fn acting_document(&self) -> Option<&c::Task> {
         if self.document_read == task::DocumentRead::Ready { self.document() } else { None }
     }
 
     pub(in crate::pages) fn leave(&self, out: &mut Queue<Request>) {
         pages::unwatch(self.watch, out);
+        self.timeline.leave(out);
         if let Some(handle) = self.retained {
             pages::unwatch(handle, out);
         }
@@ -232,11 +258,12 @@ impl Piece {
     pub(in crate::pages) fn told(
         &mut self,
         client: &Client,
-        limits: &Limits,
+        env: &Env<Limits>,
         told: &Told,
         next: &mut u64,
         out: &mut Queue<Request>,
     ) -> bool {
+        let limits = &env.limits;
         match told {
             Told::Changed { handle } if *handle == self.watch => {
                 if let Some(document) = client.document(*handle)
@@ -244,7 +271,8 @@ impl Piece {
                     && let Some(Latest::Jig(c::Delivery::Task(task))) = document.latest
                     && task.chip.task == self.number
                 {
-                    self.receive(task, None, limits, next, out);
+                    let marked = self.receive(task, None, limits, next, out);
+                    self.sync_timeline(client, marked, next, out);
                 }
                 return true;
             }
@@ -260,6 +288,8 @@ impl Piece {
                         self.document = None;
                         self.trail.clear();
                         self.ancestor_way = None;
+                        self.timeline.leave(out);
+                        self.timeline = timeline::Timeline::new();
                         if let Some((_, handle)) = self.ancestor.take() {
                             pages::unwatch(handle, out);
                         }
@@ -273,7 +303,8 @@ impl Piece {
             Told::Page { handle, page } if Some(*handle) == self.retained => {
                 self.retained = None;
                 if let Some((task, at)) = decided::task_read(page, self.number) {
-                    self.receive(task, at, limits, next, out);
+                    let marked = self.receive(task, at, limits, next, out);
+                    self.sync_timeline(client, marked, next, out);
                 } else {
                     self.document_read =
                         task::DocumentRead::Ended { why: pages::activity::read_end(client, page), retry_at: None };
@@ -299,6 +330,7 @@ impl Piece {
                     }
                     self.trail.push(link).expect("one link per readable requester");
                     self.read_ancestor(task, next, out);
+                    self.sync_timeline(client, false, next, out);
                 }
                 return true;
             }
@@ -314,10 +346,57 @@ impl Piece {
         }
         let Some(document) = &self.document else { return false };
         let Some(related) = &mut self.related else { return false };
-        related.told(document, client, limits, told, next, out)
+        if self.timeline.told(env.now, told, next, out) {
+            related.parts.apply_history(&self.timeline);
+            return true;
+        }
+        if !related.told(document, client, limits, told, next, out) {
+            return false;
+        }
+        let marked = related.history_mark(client, limits, told);
+        self.sync_timeline(client, marked, next, out);
+        true
     }
 
-    fn receive(&mut self, task: &c::Task, at: Option<Wall>, limits: &Limits, next: &mut u64, out: &mut Queue<Request>) {
+    fn sync_timeline(&mut self, client: &Client, marked: bool, next: &mut u64, out: &mut Queue<Request>) {
+        let Some(document) = &self.document else { return };
+        let Some(related) = &mut self.related else { return };
+        let mut trail = Map::with_capacity(self.trail.len());
+        for link in &self.trail {
+            let title = timeline::Title { title: link.title.clone(), address: Some(link.address()) };
+            trail.insert(link.task, title).expect("one history link per requester");
+        }
+        let context = timeline::Context {
+            project: document.project,
+            task: self.number,
+            party: match pages::accounts::current_me(client) {
+                Some(me) => Some(me.party.number),
+                None => None,
+            },
+            ready: related.parts.history_ready(),
+            head: timeline::Subject {
+                title: timeline::Title {
+                    title: copy_of(document.chip.title.bytes()),
+                    address: Some(Address::Work { task: self.number }),
+                },
+                forge: head_history(document),
+                end: parts::task_end(document, self.retained_at),
+            },
+            direct: related.parts.history.clone(),
+            trail,
+        };
+        self.timeline.sync(context, marked, next, out);
+        related.parts.apply_history(&self.timeline);
+    }
+
+    fn receive(
+        &mut self,
+        task: &c::Task,
+        at: Option<Wall>,
+        limits: &Limits,
+        next: &mut u64,
+        out: &mut Queue<Request>,
+    ) -> bool {
         let (activity, lineage) = if let Some(old) = &self.document {
             (
                 old.last_activity != task.last_activity,
@@ -341,6 +420,8 @@ impl Piece {
             && related.parts.project() != task.project
         {
             self.related.take().expect("old project reads").leave(out);
+            self.timeline.leave(out);
+            self.timeline = timeline::Timeline::new();
         }
         if let Some(related) = &mut self.related {
             if activity {
@@ -351,6 +432,7 @@ impl Piece {
         } else {
             self.related = Some(Related::open(task, limits, next, out));
         }
+        activity || lineage
     }
 
     fn ancestor_handle(&self) -> Option<Handle> {
@@ -390,8 +472,16 @@ impl Related {
         } else {
             None
         };
+        let mut change = None;
+        if head_history(task)
+            && let Some(subject) =
+                temper_client_domain_forge::forge::history::change_watching(task.project, task.chip.task)
+        {
+            change = Some(watch(subject, next, out));
+        }
         let mut related = Self {
             tree,
+            change,
             inbox,
             report,
             ways,
@@ -435,6 +525,7 @@ impl Related {
                 }
                 true
             }
+            Told::Changed { handle } if Some(*handle) == self.change => true,
             Told::Changed { handle } if Some(*handle) == self.ways => {
                 if let Some(record) = family(client, *handle)
                     && let Some(panel) = project_ways::panel(record, limits.forge)
@@ -486,8 +577,27 @@ impl Related {
         }
         self.needs.titles(task.chip.task, tree, self.parts.rows.as_slice());
     }
+    fn history_mark(&self, client: &Client, limits: &Limits, told: &Told) -> bool {
+        let Told::Changed { handle } = told else { return false };
+        if self.parts.history_mark(client, limits, *handle) {
+            return true;
+        }
+        if Some(*handle) == self.change {
+            return family(client, *handle).is_some();
+        }
+        if (*handle == self.tree || *handle == self.inbox)
+            && let Some(document) = client.document(*handle)
+            && document.too_large.is_none()
+            && let Some(Latest::Jig(c::Delivery::Tree(_) | c::Delivery::Inbox(_))) = document.latest
+        {
+            return true;
+        }
+        false
+    }
     fn leave(&self, out: &mut Queue<Request>) {
-        for handle in [Some(self.tree), Some(self.inbox), Some(self.report), self.ways].into_iter().flatten() {
+        for handle in
+            [Some(self.tree), Some(self.inbox), Some(self.report), self.ways, self.change].into_iter().flatten()
+        {
             pages::unwatch(handle, out);
         }
         self.parts.leave(out);
@@ -521,6 +631,13 @@ impl Flight {
     fn finish(&mut self) -> bool {
         core::mem::replace(self, Self::Idle) == Self::Again
     }
+}
+
+fn head_history(task: &c::Task) -> bool {
+    if let c::TaskContractDocument::Change { connector, .. } = task.result_contract {
+        return connector == temper_client_protocol_wire::FORGE;
+    }
+    parts::forge_history(&task.chip)
 }
 
 fn watch(subject: Watchable, next: &mut u64, out: &mut Queue<Request>) -> Handle {

@@ -1034,6 +1034,7 @@ fn words_title(page: &ReadValue) -> Option<&contract::DocumentText> {
         | ReadValue::Result(_)
         | ReadValue::EndedPage(_)
         | ReadValue::History(_)
+        | ReadValue::Timeline(_)
         | ReadValue::Turn(_)
         | ReadValue::Activity(_)
         | ReadValue::Inbox(_)

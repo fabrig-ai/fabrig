@@ -1702,6 +1702,7 @@ impl Chat {
             | Act::Playground
             | Act::Suggest { .. }
             | Act::MoreGoals
+            | Act::ShowEarlierWork { .. }
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier

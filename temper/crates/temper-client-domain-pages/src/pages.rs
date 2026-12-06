@@ -357,6 +357,10 @@ pub enum Act {
     },
     ClosedChats,
     MoreGoals,
+    /// Reveal the next window of the open piece's public timeline.
+    ShowEarlierWork {
+        task: u64,
+    },
     MoreWaits,
     RefreshWaits,
     TasksEarlier,
@@ -1341,6 +1345,13 @@ fn step_inner(
                 page.more(&mut pages.next, out);
             }
         }
+        Event::Act { act: Act::ShowEarlierWork { task } } => {
+            if let Some(piece) = &mut pages.piece
+                && piece.number() == task
+            {
+                piece.show_earlier(&mut pages.next, out);
+            }
+        }
         Event::Act { act: Act::MoreGoals } => {
             if let Some(goals) = &mut pages.goals {
                 goals.older(out);
@@ -2116,7 +2127,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         }
     }
     if let Some(piece) = &mut pages.piece
-        && piece.told(client, &env.limits, &told, &mut pages.next, out)
+        && piece.told(client, env, &told, &mut pages.next, out)
     {
         return true;
     }
@@ -2433,9 +2444,16 @@ pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Que
     if let Some(task) = &mut pages.task {
         task.fire(env.now, out);
     }
+    if let Some(piece) = &mut pages.piece {
+        piece.fire(env.now, &mut pages.next, out);
+    }
 }
 #[must_use]
 pub fn next_deadline(pages: &Pages) -> Option<Time> {
+    let piece = match &pages.piece {
+        Some(piece) => piece.next_deadline(),
+        None => None,
+    };
     let task = match &pages.task {
         Some(task) => task.next_deadline(),
         None => None,
@@ -2496,7 +2514,7 @@ pub fn next_deadline(pages: &Pages) -> Option<Time> {
             pages.limit_settings.next_deadline(),
         ),
         activity::earliest(
-            activity::earliest(task, chat),
+            activity::earliest(activity::earliest(task, chat), piece),
             activity::earliest(
                 activity::earliest(pages.needs.next_deadline(), home::next_deadline(pages)),
                 match &pages.tasks {
@@ -3671,6 +3689,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::ShowProcess { .. }
         | Act::GoalsFilter { .. }
         | Act::MoreGoals
+        | Act::ShowEarlierWork { .. }
         | Act::MoreWaits
         | Act::RefreshWaits
         | Act::TasksEarlier

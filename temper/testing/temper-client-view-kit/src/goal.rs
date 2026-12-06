@@ -415,6 +415,7 @@ pub fn read_value(
         | c::Read::Result { .. }
         | c::Read::Ended { .. }
         | c::Read::History { .. }
+        | c::Read::Timeline { .. }
         | c::Read::Spend { .. }
         | c::Read::Project { .. }
         | c::Read::Waits { .. }

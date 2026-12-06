@@ -1,13 +1,13 @@
 //! Direct ordinary parts and the piece's exact owed-red watches (client/pages/piece.md, 3).
-use super::{Flight, Need, family, read, watch};
+use super::{Flight, Need, family, read, timeline, watch};
 use crate::pages::{self, Request};
 use crate::{Address, Limits, forge};
 use jig_client::{Client, Handle, Latest, Readout, Told, Watchable, contract as c};
-use skein_lib::{List, Map, Queue, Wall};
+use skein_lib::{List, Map, Queue, Wall, bytes::copy_of};
 use temper_client_domain_forge::delegation;
-use temper_client_protocol_wire::v1 as w;
+use temper_client_protocol_wire::{self as wire, v1 as w};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Ending {
     Landed,
     Done,
@@ -36,32 +36,33 @@ pub struct Progress {
 }
 
 #[derive(Debug)]
+#[expect(clippy::partial_pub_fields, reason = "history evidence is projected through end and landing")]
 pub struct Part {
     pub line: c::TaskLine,
     pub reds_owed: Option<u32>,
     pub waiting_on_you: bool,
     pub change: Option<w::ChangePart>,
+    outcome: Option<timeline::Outcome>,
 }
 impl Part {
     #[must_use]
     pub const fn address(&self) -> Address {
-        let task = self.line.chip.task;
-        if self.line.tracked.is_some() || self.line.ordinary_delegates.total != 0 {
-            Address::Work { task }
-        } else {
-            Address::Task { task }
-        }
+        address(&self.line)
     }
     #[must_use]
     pub fn end(&self) -> Option<End> {
-        let mut end = line_end(&self.line)?;
-        if let Some(change) = &self.change
-            && change.goal_branch_landing.is_some()
-            && (end.state == Ending::Done || end.state == Ending::Ended)
-        {
-            end.state = Ending::Landed;
+        let end = base_end(&self.line, self.change.as_ref())?;
+        Some(timeline_end(end, self.outcome.as_ref()))
+    }
+    #[must_use]
+    pub fn landing(&self) -> Option<&timeline::Landing> {
+        self.outcome.as_ref()?.landing()
+    }
+    fn on_landing_branch(&self) -> bool {
+        match self.landing() {
+            Some(timeline::Landing { landing_branch: Some(on_branch), .. }) => *on_branch,
+            Some(timeline::Landing { landing_branch: None, .. }) | None => true,
         }
-        Some(end)
     }
     #[must_use]
     pub fn recipe(&self) -> Option<&[u8]> {
@@ -95,6 +96,48 @@ impl Part {
     }
 }
 
+const fn address(line: &c::TaskLine) -> Address {
+    let task = line.chip.task;
+    if line.tracked.is_some() || line.ordinary_delegates.total != 0 {
+        Address::Work { task }
+    } else {
+        Address::Task { task }
+    }
+}
+
+pub(super) fn timeline_end(end: End, evidence: Option<&timeline::Outcome>) -> End {
+    if let Ending::Done | Ending::Ended | Ending::Landed = end.state
+        && let Some(evidence) = evidence
+    {
+        return evidence.refine(end);
+    }
+    end
+}
+
+fn base_end(line: &c::TaskLine, change: Option<&w::ChangePart>) -> Option<End> {
+    let mut end = line_end(line)?;
+    if let Some(change) = change
+        && change.goal_branch_landing.is_some()
+        && (end.state == Ending::Done || end.state == Ending::Ended)
+    {
+        end.state = Ending::Landed;
+    }
+    Some(end)
+}
+
+/// The connector reference and the retained result identify an owner; an
+/// unclassified older summary gets a keyed check, never an executor-name test.
+pub(super) fn forge_history(chip: &c::Chip) -> bool {
+    match &chip.details.details.ending {
+        Some(c::ChipEnding::Done(c::ResultValue::Change { part, .. })) => return part.connector == wire::FORGE,
+        Some(c::ChipEnding::Done(_) | c::ChipEnding::Failed(_) | c::ChipEnding::Cancelled { .. }) | None => {}
+    }
+    match &chip.details.details.procedure {
+        Some(part) => part.connector == wire::FORGE,
+        None => true,
+    }
+}
+
 fn within(mut task: u64, part: u64, tree: &[c::TreeRow]) -> bool {
     // Depth strictly decreases along supplied rows, even in a cut window.
     let mut before = u32::MAX;
@@ -122,7 +165,7 @@ pub(super) fn progress(parts: &[Part]) -> Progress {
         match part.end() {
             Some(End { state: state @ (Ending::Landed | Ending::Done | Ending::SetAside), .. }) => {
                 progress.done = progress.done.checked_add(1).expect("ordinary part count fits");
-                if state == Ending::Landed {
+                if state == Ending::Landed && part.on_landing_branch() {
                     progress.landed = progress.landed.checked_add(1).expect("ordinary part count fits");
                 }
             }
@@ -233,6 +276,7 @@ struct Group {
     rows: Map<u64, c::TaskLine>,
     across: Map<u64, c::TaskLine>,
     mark: Option<u64>,
+    complete: bool,
 }
 impl Group {
     fn new(next: &mut u64) -> Self {
@@ -242,6 +286,7 @@ impl Group {
             rows: Map::uncapped(),
             across: Map::uncapped(),
             mark: None,
+            complete: false,
         }
     }
     fn start(&mut self, query: &c::TaskQuery, ended: bool, out: &mut Queue<Request>) {
@@ -282,6 +327,7 @@ impl Group {
             self.mark = Some(page.ended_mark);
         }
         self.across = Map::uncapped();
+        self.complete = true;
         if self.flight.finish() {
             self.start(query, ended, out);
         }
@@ -303,9 +349,11 @@ pub(super) struct Parts {
     ended: Group,
     watch_rows: Map<u64, c::TaskLine>,
     live_more: bool,
+    received_live: bool,
     watch_mark: u64,
     reds: Map<u64, Red>,
     pub(super) rows: List<Part>,
+    pub(super) history: Map<u64, timeline::Subject>,
 }
 impl Parts {
     pub(super) fn open(task: &c::Task, limits: &Limits, next: &mut u64, out: &mut Queue<Request>) -> Self {
@@ -323,9 +371,11 @@ impl Parts {
             ended: Group::new(next),
             watch_rows: Map::uncapped(),
             live_more: false,
+            received_live: false,
             watch_mark: 0,
             reds: Map::with_capacity(limits.client.domain.handles.min(limits.client.domain.watches)),
             rows: List::uncapped(),
+            history: Map::uncapped(),
         };
         parts.ended.start(&parts.query, true, out);
         parts.watch_reds(parts.head, limits, next, out);
@@ -342,6 +392,31 @@ impl Parts {
     }
     pub(super) fn reds(&self, task: u64) -> Option<u32> {
         self.reds.get(&task)?.count
+    }
+    pub(super) const fn history_ready(&self) -> bool {
+        self.ended.complete && self.received_live && (!self.live_more || self.live.complete)
+    }
+    pub(super) fn history_mark(&self, client: &Client, limits: &Limits, handle: Handle) -> bool {
+        if let Some(head_reds) = self.reds.get(&self.head)
+            && handle == head_reds.handle
+            && let Some(record) = family(client, handle)
+            && let Some(document) = forge::findings::document(record, &limits.forge)
+        {
+            return document.project == self.project();
+        }
+        if handle == self.watch
+            && let Some(document) = client.document(handle)
+            && document.too_large.is_none()
+            && let Some(Latest::Jig(c::Delivery::Tasks(_))) = document.latest
+        {
+            return true;
+        }
+        false
+    }
+    pub(super) fn apply_history(&mut self, timeline: &timeline::Timeline) {
+        for part in self.rows.iter_mut() {
+            part.outcome = timeline.outcome(part.line.chip.task).cloned();
+        }
     }
     pub(super) fn leave(&self, out: &mut Queue<Request>) {
         for handle in [self.watch, self.live.handle, self.ended.handle] {
@@ -365,6 +440,7 @@ impl Parts {
                     && document.too_large.is_none()
                     && let Some(Latest::Jig(c::Delivery::Tasks(tasks))) = document.latest
                 {
+                    self.received_live = true;
                     self.watch_rows = Map::uncapped();
                     collect(&self.query, &mut self.watch_rows, tasks.rows.as_slice());
                     self.live_more = tasks.more;
@@ -391,6 +467,13 @@ impl Parts {
                 }
             }
             Told::Changed { handle } => return self.red_told(client, *handle, limits),
+            Told::Ended { handle, .. } if *handle == self.watch => {
+                if !self.received_live {
+                    self.received_live = true;
+                    self.live_more = true;
+                    self.live.start(&self.query, false, out);
+                }
+            }
             Told::Ended { .. }
             | Told::Page { .. }
             | Told::Text { .. }
@@ -455,8 +538,17 @@ impl Parts {
             joined.insert(*task, line).expect("watched live rows fit");
         }
         let mut rows = List::with_capacity(joined.len());
+        let mut history = Map::with_capacity(joined.len());
         for (task, line) in &joined {
-            if line.closer || line.chip.phase == c::Phase::Cancelled {
+            if line.closer {
+                continue;
+            }
+            let change = temper_client_domain_forge::parts::change(line);
+            let end = base_end(line, change.as_ref());
+            let title = timeline::Title { title: copy_of(line.chip.title.bytes()), address: Some(address(line)) };
+            let forge = forge_part(line, change.as_ref());
+            history.insert(*task, timeline::Subject { title, forge, end }).expect("ordinary direct subjects fit");
+            if line.chip.phase == c::Phase::Cancelled {
                 continue;
             }
             if let Some(c::ChipEnding::Cancelled { .. }) = &line.chip.details.details.ending {
@@ -466,11 +558,13 @@ impl Parts {
                 line: (*line).clone(),
                 reds_owed: self.reds(*task),
                 waiting_on_you: false,
-                change: temper_client_domain_forge::parts::change(line),
+                change,
+                outcome: None,
             })
             .expect("one ordinary part per joined row");
         }
         self.rows = rows;
+        self.history = history;
         // Release disappearing watches before reserving watches for new parts.
         let mut removed = List::uncapped();
         for (task, red) in &self.reds {
@@ -487,6 +581,18 @@ impl Parts {
             self.watch_reds(task, limits, next, out);
         }
     }
+}
+
+fn forge_part(line: &c::TaskLine, change: Option<&w::ChangePart>) -> bool {
+    if let Some(change) = change
+        && change.goal_branch_landing.is_some()
+    {
+        return true;
+    }
+    if let Some(c::RowPart::Nothing) = line.parts.get(0) {
+        return false;
+    }
+    forge_history(&line.chip)
 }
 
 fn has_part(rows: &List<Part>, task: u64) -> bool {
