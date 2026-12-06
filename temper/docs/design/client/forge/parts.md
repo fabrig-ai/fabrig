@@ -50,7 +50,7 @@ version `CLIENT_VERSION`.
 | `CHAT_PART` | 2 | 1,024 | `notes` | its document's description |
 | `MILESTONE_PART` | 3 | 32,768 | `line`, `delegates`, `delegate_notes`, `records` | whole or so far; its totals; at most 16 of its goals, each its line and its report's headline; how many more; what needs attention |
 | `CHANGE_PART` | 4 | 1,024 | `records` | what needs attention |
-| `NEED_PART` | 5 | 1,024 | `line` | its task's requester; the milestone and the goal it comes from; its path up to a chat |
+| `NEED_PART` | 5 | 2,048 | `line` | its task's requester; the milestone and the goal it comes from; its path up to a chat; a chat's card's question |
 | `WORK_PART` | 6 | 2,048 | `line`, `records` | a work root's attention, reds, closing and direct live task facts |
 
 - **Within the window:** the browser's and the terminal's windows are 16
