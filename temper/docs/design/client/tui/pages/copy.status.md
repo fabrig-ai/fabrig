@@ -2,10 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [copy.md](copy.md).
 
-- **Not yet:** 10, *Its reads*, *A diff on its way*, and *Loading the
-  diff*: the root's `Chat::copy_diff_loading`, and the pane's row in
-  the diff's place with its time from a second on.
-  [in flight: change 36566]
 
 - **Design departs:** 10, *Each run's* and *A turn's changes in the
   conversation*: the request has every turn that changed files end
