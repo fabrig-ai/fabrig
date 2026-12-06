@@ -313,6 +313,30 @@ impl Domain {
         super::domain::copy_branch::link(self, offer, task, out);
     }
 
+    /// Retain the refusal and tell the chat without replacing its standing offer.
+    #[expect(clippy::too_many_arguments, reason = "the keyed application envelope accompanies the refusal")]
+    pub fn refuse_missing_goal_budget(
+        &mut self,
+        env: &Env<Limits>,
+        request: Token,
+        token: Token,
+        retention: Duration,
+        call: crate::AcceptOffer,
+        words: Box<[u8]>,
+        out: &mut Queue<Request>,
+    ) {
+        if !room(self, env, request, out) {
+            return;
+        }
+        let notice =
+            bytes::concat(&[b"Accept of offer ", Decimal::of(u64::from(call.offer)).as_bytes(), b" refused: ", &words]);
+        super::domain::copy_repair::news(self, call.task, crate::Class::Kept, &notice, out);
+        let pending = Pending { token, retention, observed: None, opening: None };
+        let reason = crate::LandRefusal::Words { words };
+        let outcome = ApplicationOutcome::LandRefused { task: call.task, offer: call.offer, reason };
+        finish(self, env, request, pending, outcome, out);
+    }
+
     /// Retain the refusal and (if possible) replace the standing offer in the same decision.
     #[expect(clippy::too_many_arguments, reason = "the keyed application envelope accompanies the refusal")]
     pub fn refuse_stale_offer(

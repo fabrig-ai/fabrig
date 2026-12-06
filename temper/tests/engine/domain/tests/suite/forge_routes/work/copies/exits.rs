@@ -5,7 +5,7 @@ use jig_domain_core::test_access;
 const STOCK: &[u8] = b"- `land`, a landing exit: Land. The change you made together, checked by CI, lands in main. Deliver with way `land`.\n\
 - `change`, a delegate exit: Change. Describe a change. One agent writes it, another reviews it, and temper lands it. Deliver with way `change`.\n\
 - `goal`, a delegate exit: Goal. Build one goal on its own branch and land it when done. Deliver with way `goal`.\n\
-- `milestone`, a delegate exit: Milestone. Design first. Each goal is built on its own branch and lands when done. Deliver with way `milestone`.";
+- `milestone`, a delegate exit: Milestone. Design first. Each goal is built on its own branch and lands when done. Write its goals in `documents/goals.md` first: a line `## name: Title` for each, then `After: name, name` where it waits for goals above it, then its words. Deliver with way `milestone`.";
 const SHIP: &[u8] = b".temper/ways/ship.toml";
 const HANDOFF: &[u8] = b".temper/ways/deliver.toml";
 const CHAT_CHARTER: &[u8] = b".temper/charters/chat.md";
@@ -79,12 +79,31 @@ fn a_delegate_exit_taking_diff_names_the_landing_exit_it_lands_through() {
     assert_eq!(
         section(&chat).as_deref(),
         Some(
-            b"- `milestone`, a delegate exit: Milestone. Design first. Accepting it lands what you made through `ship` first, then starts the work. Deliver with way `milestone`.\n\
+            b"- `milestone`, a delegate exit: Milestone. Design first. Accepting it lands what you made through `ship` first, then starts the work. Write its goals in `documents/goals.md` first: a line `## name: Title` for each, then `After: name, name` where it waits for goals above it, then its words. Deliver with way `milestone`.\n\
 - `ship`, a landing exit: Ship the patch. Deliver with way `ship`."
                 .as_slice()
         )
     );
     reply(&mut world, &chat, engine::Parts::none());
+    world.close();
+}
+
+#[test]
+fn a_chats_next_turn_reads_the_deployments_budget_switch() {
+    const BUDGET_LINE: &[u8] = b", a line `Budget: AMOUNT`";
+    const TURN_KEY: u8 = 182;
+    const BUDGET_KEY: u8 = 183;
+    let mut world = adopted(unadopted().with_budgets_on());
+    let first = start_chat(&mut world);
+    let on = section(&first).expect("first turn's Exits");
+    reply(&mut world, &first, engine::Parts::none());
+
+    crate::forge_routes::budgets_off(&mut world, BUDGET_KEY);
+    let next = say(&mut world, first.task, TURN_KEY);
+    let off = section(&next).expect("next turn's Exits");
+    assert!(skein_lib::bytes::find(&on, BUDGET_LINE).is_some());
+    assert_eq!(off.as_ref(), STOCK);
+    reply(&mut world, &next, engine::Parts::none());
     world.close();
 }
 

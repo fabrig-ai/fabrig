@@ -222,6 +222,22 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   first, then starts the work.``, naming the project's landing exit
   (`../../protocol/way-file.md`, 4.4), before how to deliver for it. A
   way's line describes the way for a person and an agent alike.
+- **A gathering's goals file in its line:** an exit whose start is a
+  gathering says where its goals go and their form
+  (`offers.md`, 2.1), after its line and any ``Accepting it lands…``
+  sentence, before how to deliver for it: ``Write its goals in
+  `<documents>/goals.md` first: a line `## name: Title` for each, then
+  `After: name, name` where it waits for goals above it, then its
+  words.``, `<documents>` the directory's name the brief's Documents
+  section gives. While budgets are on and its `gathers` recipe sets no
+  budget (`../../draft/budgets-off.md`, 5), ``, a line `Budget: AMOUNT` ``
+  follows the `After:` clause, since admission then refuses a goal
+  without one; off, or where the recipe sets one, the sentence names no
+  budget, so an agent never needs a figure while nothing enforces it.
+  Names' form, the 16 goals and the titles' bounds stay in admission's
+  faults, which name the line. The part keeps its byte bound, a project
+  whose exits pass it cut as any part is, and is read at each run's
+  start, so a switch reaches the chat's next run.
 - **The host pushes to its copy and offer alone** (2), and the agent
   holds no forge credential, as an implementer holds none
   (`../forge/writes.md`, 2).
@@ -428,7 +444,9 @@ Focused, with fuzzy where it says; a story in temper's world.
   project's ways without one and with or without `chat.md`; with no
   home; a `--way` refused; a `--template` starting today's chat.
 - **Its brief:** the *Exits* section, with the stock `land`, a
-  project's landing exit, and none.
+  project's landing exit, and none; a gathering exit's goals file
+  sentence off, on with a `gathers` recipe without a budget, and on
+  with one, another exit's line unchanged, the part within its bound.
 - **Its words:** the stock charter's, in the stock's own tests: each
   part 4 gives it, the paragraph on how work runs among them, naming
   no command and one proposal, where it says an offer is none, and
