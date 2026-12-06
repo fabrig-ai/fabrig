@@ -160,10 +160,10 @@ Status, 06:58: Two landings behind; porting the witness catch-up check
   Illustrative: ` ● Live · vsr-rs · Porter      this session 9 min · 0.60 · 2 need you`.
 - **Its commands** (`README.md`, section 2, *Offered*): `/new`, "Start
   a new chat", `/waiting` while it has a delegate (`waiting.md`, 2),
-  `/open`, in front of a box `/web` (`../box.md`, *`/web`, temper in the
-  browser*), `/theme`, `/help` and `/quit`, and `/exit` whole to
+  `/web`, in front of a running box with a live link `/sign-in`
+  (`../box-web.md`, 1), `/theme`, `/help` and `/quit`, and `/exit` whole to
   leave; none of a chat's own, and no `/chats` or `/tell` (the user's
-  request of 2026-12-05). `/open` opens the role's card on Team,
+  request of 2026-12-05). `/web` opens the role's card on Team,
   `Team { project, role: Some(TASK) }` (`../../pages/team.md`, 1), where its
   sessions, earlier talks among them, are read.
 - **Where it departs from its mockup** (`tui/whole-story/role.html`;

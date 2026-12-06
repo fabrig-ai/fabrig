@@ -460,13 +460,15 @@ fn a_parked_chats_model_press_only_amends_its_choice() {
 }
 
 fn front_commands(words: &crate::words::Words) {
-    let all_front = ["/ask", "/open", "/web", "/theme", "/help", "/log", "/quit"];
-    let all_other = ["/ask", "/open", "/theme", "/help", "/quit"];
+    let all_front = ["/ask", "/web", "/sign-in", "/theme", "/help", "/log", "/quit"];
+    let all_other = ["/ask", "/web", "/theme", "/help", "/quit"];
     for (name, front, prefix, active, expected) in [
         ("in front", true, "/", None, all_front.as_slice()),
         ("log prefix", true, "/l", Some("/log"), all_front.as_slice()),
         ("q prefix", false, "/q", Some("/quit"), all_other.as_slice()),
         ("qu prefix", false, "/qu", Some("/quit"), all_other.as_slice()),
+        ("old browser command", true, "/open", None, &[][..]),
+        ("sign in out of front", false, "/sign-in", None, &[][..]),
         ("exit prefix", false, "/ex", None, &[][..]),
         ("exi prefix", false, "/exi", None, &[][..]),
         ("exit alias", false, "/exit", None, &[][..]),
@@ -486,6 +488,7 @@ fn front_commands(words: &crate::words::Words) {
                 site: b"fabrig.ai".as_slice().into(),
             });
             tui.step(crate::Told::Stage { stage: crate::BoxStage::Running, at: f::NOW });
+            tui.step(super::front::printed_link());
         }
         let part = crate::view::foot::read(&root, &tui, words, f::NOW);
         let items = match &part.list {
@@ -516,7 +519,7 @@ fn a_prefix_keeps_all_offered_command_rows() {
     use skein_ui::{Role, State};
     let mut root = super::launchpad::home_read(Some(true), &[], false, None);
     let tui = crate::Tui::new(f::ADDRESS);
-    let [whole, narrowed] = [b"/".as_slice(), b"/o"].map(|prefix| {
+    let [whole, narrowed] = [b"/".as_slice(), b"/w"].map(|prefix| {
         f::event(&mut root, Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: prefix.into() }) });
         let mut view = f::view();
         f::build(&mut view, &tui, &root);
@@ -526,12 +529,12 @@ fn a_prefix_keeps_all_offered_command_rows() {
     let mut open = false;
     for node in narrowed.tree().nodes().iter().filter(|node| node.role == Role::MenuItem) {
         assert_eq!(node.name, before.next().expect("command in the whole list").name);
-        let matches = node.name.as_deref() == Some(b"/open");
+        let matches = node.name.as_deref() == Some(b"/web");
         open |= matches;
         assert_eq!(node.states.as_slice().contains(&State::Disabled), !matches, "{:?}", node.name);
         assert_eq!(node.styles.as_slice(), [if matches { crate::look::COMMAND } else { crate::look::FAINT }]);
     }
-    assert!(open, "only /open matches");
+    assert!(open, "only /web matches");
     assert!(before.next().is_none(), "every offered command keeps its row");
 }
 
@@ -566,7 +569,7 @@ fn own_commands(words: &crate::words::Words) {
             false,
             true,
             false,
-            &["/ask", "/model", "/effort", "/open", "/theme", "/help", "/quit"][..],
+            &["/ask", "/model", "/effort", "/web", "/theme", "/help", "/quit"][..],
         ),
         (
             "neither",
@@ -576,7 +579,7 @@ fn own_commands(words: &crate::words::Words) {
             false,
             true,
             false,
-            &["/ask", "/project", "/open", "/theme", "/help", "/quit"][..],
+            &["/ask", "/project", "/web", "/theme", "/help", "/quit"][..],
         ),
         ("c prefix", true, true, "/c", false, true, false, &[][..]),
         ("p prefix with two projects", true, false, "/p", false, true, false, &["/project"][..]),
@@ -591,10 +594,19 @@ fn own_commands(words: &crate::words::Words) {
             true,
             true,
             false,
-            &["/pause", "/close", "/new", "/open", "/rename", "/theme", "/help", "/quit"][..],
+            &["/pause", "/close", "/new", "/web", "/rename", "/theme", "/help", "/quit"][..],
         ),
         ("no project", false, false, "/", false, false, false, &["/theme", "/help", "/quit"][..]),
-        ("welcome", false, false, "/", false, false, true, &["/web", "/theme", "/help", "/log", "/quit"][..]),
+        (
+            "welcome",
+            false,
+            false,
+            "/",
+            false,
+            false,
+            true,
+            &["/sign-in", "/web", "/theme", "/help", "/log", "/quit"][..],
+        ),
         (
             "front",
             true,
@@ -603,7 +615,7 @@ fn own_commands(words: &crate::words::Words) {
             false,
             true,
             true,
-            &["/ask", "/project", "/open", "/web", "/theme", "/help", "/log", "/quit"][..],
+            &["/ask", "/project", "/web", "/sign-in", "/theme", "/help", "/log", "/quit"][..],
         ),
     ] {
         let mut root = if name == "brief and need" {
@@ -625,6 +637,7 @@ fn own_commands(words: &crate::words::Words) {
         if front {
             tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
             tui.step(Told::Stage { stage: crate::BoxStage::Running, at: f::NOW });
+            tui.step(super::front::printed_link());
         }
         if !project {
             tui.step(Told::CommandWords { value: prefix.as_bytes().into() });
@@ -641,9 +654,9 @@ fn own_commands(words: &crate::words::Words) {
             for (own, description) in [
                 (Own::Ask, "Ask temper"),
                 (Own::Project, "Open another project"),
-                (Own::Open, "Open this on the web"),
+                (Own::Web, "Open this on the web"),
                 (Own::Rename, "Rename this chat"),
-                (Own::Web, "Open temper in your browser"),
+                (Own::SignIn, "Sign in to temper in your browser"),
                 (Own::Theme, "Auto, light or dark"),
             ] {
                 if own.name() == expected.as_bytes() {
@@ -676,7 +689,7 @@ fn own_commands(words: &crate::words::Words) {
         }
         assert!(!notes.lines.iter().any(|line| line.as_ref() == b"n walks what needs you"), "help {name}");
         if name == "brief and need" {
-            for line in [b"/ask     Ask temper".as_slice(), b"/open    Open this on the web"] {
+            for line in [b"/ask     Ask temper".as_slice(), b"/web     Open this on the web"] {
                 assert!(notes.lines.iter().any(|found| found.as_ref() == line), "help padding and words: {line:?}");
             }
             assert!(notes.lines.iter().any(|line| line.as_ref() == b"? shows the keys"));
@@ -689,7 +702,7 @@ fn own_commands(words: &crate::words::Words) {
     );
     let part = crate::view::foot::read(&root, &Tui::new(f::ADDRESS), words, f::NOW);
     let list = part.list.unwrap();
-    let expected = ["/ask", "/model", "/effort", "/open", "/theme", "/help", "/quit"];
+    let expected = ["/ask", "/model", "/effort", "/web", "/theme", "/help", "/quit"];
     for (item, expected) in list.items.iter().zip(expected) {
         assert_eq!(item.name.as_ref(), expected.as_bytes());
     }
@@ -714,7 +727,7 @@ fn rename_follows_open_only_on_a_renamable_chat() {
         );
         let part = foot::read(&root, &tui, &words, f::NOW);
         let items = part.list.expect("commands under slash").items;
-        let open = items.iter().position(|item| item.name.as_ref() == b"/open").expect("open is offered");
+        let open = items.iter().position(|item| item.name.as_ref() == b"/web").expect("open is offered");
         let following = items.get(open.checked_add(1).unwrap()..).unwrap();
         if offered {
             assert_eq!(following[0].name.as_ref(), b"/rename");
@@ -899,7 +912,7 @@ fn theme_is_own_on_every_screen() {
         assert_eq!(items[index].event, crate::Event::Own { command: crate::Own::Theme }, "{name}");
         assert_eq!(items[index + 1].name.as_ref(), b"/help", "{name}");
         if index > 0 {
-            assert_eq!(items[index - 1].name.as_ref(), if chat { b"/rename".as_slice() } else { b"/open" }, "{name}");
+            assert_eq!(items[index - 1].name.as_ref(), if chat { b"/rename".as_slice() } else { b"/web" }, "{name}");
         }
     }
 }
@@ -916,7 +929,7 @@ fn each_offered_command_has_its_place_in_the_list_and_help() {
             true,
             Some(row),
             &[
-                "/talk", "/ask", "/model", "/effort", "/speed", "/project", "/open", "/rename", "/close", "/web",
+                "/talk", "/ask", "/model", "/effort", "/speed", "/project", "/web", "/rename", "/close", "/sign-in",
                 "/theme", "/help", "/log", "/quit",
             ][..],
         ),
@@ -932,20 +945,21 @@ fn each_offered_command_has_its_place_in_the_list_and_help() {
                 "/close",
                 "/start-over",
                 "/new",
-                "/open",
-                "/rename",
                 "/web",
+                "/rename",
+                "/sign-in",
                 "/theme",
                 "/help",
                 "/quit",
             ][..],
         ),
-        (&mut talk, false, None, &["/new", "/open", "/theme", "/help", "/quit"][..]),
+        (&mut talk, false, None, &["/new", "/web", "/theme", "/help", "/quit"][..]),
     ] {
         let mut tui = crate::Tui::new(f::ADDRESS);
         if front {
             tui.step(crate::Told::Front { set_up: false, box_log: Box::default(), site: Box::default() });
             tui.step(crate::Told::Stage { stage: crate::BoxStage::Running, at: f::NOW });
+            tui.step(super::front::printed_link());
         }
         tui.step(crate::Told::Picked { row, in_list: false });
         assert_list_and_help_order(root, &tui, expected);
@@ -956,8 +970,8 @@ fn each_offered_command_has_its_place_in_the_list_and_help() {
         &mut ordinary,
         &tui,
         &[
-            "/talk", "/ask", "/model", "/effort", "/speed", "/project", "/open", "/rename", "/close", "/theme",
-            "/help", "/quit",
+            "/talk", "/ask", "/model", "/effort", "/speed", "/project", "/web", "/rename", "/close", "/theme", "/help",
+            "/quit",
         ],
     );
 }

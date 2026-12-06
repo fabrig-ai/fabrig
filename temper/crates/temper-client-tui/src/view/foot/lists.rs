@@ -600,25 +600,15 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
             Own::Talk | Own::Ask => {
                 items.push(own_item(*command, words)).expect("own commands counted");
             }
-            Own::Web => {
-                if !own.contains(&Own::Open) {
-                    items.push(own_item(*command, words)).expect("web counted");
-                }
-            }
-            Own::Project | Own::Waiting | Own::Open | Own::Rename | Own::Close | Own::Theme => {}
+            Own::Project | Own::Waiting | Own::Web | Own::Rename | Own::Close | Own::SignIn | Own::Theme => {}
         }
     }
     for command in commands {
         if command == Command::Help {
             for command in &own {
                 match command {
-                    Own::Project | Own::Waiting | Own::Open | Own::Rename | Own::Close | Own::Theme => {
+                    Own::Project | Own::Waiting | Own::Web | Own::Rename | Own::Close | Own::SignIn | Own::Theme => {
                         items.push(own_item(*command, words)).expect("own commands counted");
-                    }
-                    Own::Web => {
-                        if own.contains(&Own::Open) {
-                            items.push(own_item(*command, words)).expect("web counted");
-                        }
                     }
                     Own::Talk | Own::Ask => {}
                 }
@@ -656,9 +646,9 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
         Own::Ask => words.say(Word::AskTemper, &[]),
         Own::Project => words.say(Word::ProjectCommand, &[]),
         Own::Waiting => words.say(Word::WaitingCommand, &[]),
-        Own::Open => words.say(Word::OpenCommand, &[]),
-        Own::Rename => words.say(Word::RenameCommand, &[]),
         Own::Web => words.say(Word::WebCommand, &[]),
+        Own::Rename => words.say(Word::RenameCommand, &[]),
+        Own::SignIn => words.say(Word::SignInCommand, &[]),
         Own::Theme => words.say(Word::ThemeCommand, &[]),
     };
     OptionItem {

@@ -1181,7 +1181,7 @@ fn status_words_and_openers_follow_the_ended_work_rows() {
         assert!(crate::focus(&view).is_none());
         assert!(crate::arrow(&view, crate::Arrow::Open).is_none());
         assert!(crate::arrow(&view, crate::Arrow::Web).is_none());
-        assert!(crate::command_for_input(&root, &tui, view.words(), b"/open").is_none());
+        assert!(crate::command_for_input(&root, &tui, view.words(), b"/web").is_none());
     }
 }
 
@@ -1222,7 +1222,7 @@ fn status_show_more_is_reachable_in_a_small_body_even_without_pieces() {
             Some(crate::Event::Act { act: d::pages::Act::MoreEndedWork { project: PROJECT } })
         );
         assert!(crate::arrow(&view, crate::Arrow::Web).is_none());
-        assert!(crate::command_for_input(&root, &tui, view.words(), b"/open").is_none());
+        assert!(crate::command_for_input(&root, &tui, view.words(), b"/web").is_none());
     }
 }
 
@@ -1631,21 +1631,22 @@ fn rename_and_its_help_are_offered_only_on_picked_chat_rows() {
 }
 
 #[test]
-fn close_follows_open_before_web_and_tell() {
+fn close_follows_rename_before_sign_in() {
     use crate::{Own, Row};
     let mut root = close_rows(0);
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
     tui.step(Told::Stage { stage: crate::BoxStage::Running, at: NOW });
+    tui.step(super::front::printed_link());
     pick(&mut tui, Some(Row::Chat { task: CHAT }), false);
     slash_words(&mut root);
     let view = build(&root, &tui);
-    let expected = [b"/open".as_slice(), b"/rename", b"/close", b"/web", b"/theme"];
+    let expected = [b"/web".as_slice(), b"/rename", b"/close", b"/sign-in", b"/theme"];
     let mut own = List::with_capacity(u32::try_from(expected.len()).unwrap());
     for node in view.tree().nodes() {
         if node.role == Role::MenuItem
             && let Some(name) = node.name.as_deref()
-            && (!own.is_empty() || name == b"/open")
+            && (!own.is_empty() || name == b"/web")
         {
             own.push(name).unwrap();
             if usize::try_from(own.len()).unwrap() == expected.len() {
@@ -1908,14 +1909,14 @@ fn the_launchpad_surface_follows_the_displayed_facts() {
         (
             "brief and need",
             SurfacePage::Home { brief: true, needs: true },
-            &[Own::Ask, Own::Project, Own::Open, Own::Theme][..],
+            &[Own::Ask, Own::Project, Own::Web, Own::Theme][..],
         ),
         (
             "neither",
             SurfacePage::Home { brief: false, needs: false },
-            &[Own::Ask, Own::Project, Own::Open, Own::Theme][..],
+            &[Own::Ask, Own::Project, Own::Web, Own::Theme][..],
         ),
-        ("chat", SurfacePage::Chat, &[Own::Open, Own::Theme][..]),
+        ("chat", SurfacePage::Chat, &[Own::Web, Own::Theme][..]),
         ("no project", SurfacePage::NoProject, &[Own::Theme][..]),
         ("signed out", SurfacePage::SignedOut, &[Own::Theme][..]),
     ] {

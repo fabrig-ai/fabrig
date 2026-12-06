@@ -92,7 +92,7 @@ holding words:
   - *a row no longer drawn,* a chat ended or closed elsewhere or a
     need answered.
 - **The object in focus:** words that begin with "/", typed so, keep
-  the row picked, `tui-picked` still drawn, so that `/open` opens its
+  the row picked, `tui-picked` still drawn, so that `/web` opens its
   page (3, *Its page on the web*), and `/rename` and `/close` act on an
   open chat's (3, *`/rename` and `/close`*); other words, and Esc on a
   command's list, clear it; leaving the launchpad keeps it for the
@@ -192,21 +192,21 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
 - **A preference's row** (Config, `config.md`): Enter, Right and Space
   change it to its next value (`config.md`, 2); it has no page, so `o`
   does nothing.
-- **Its page on the web,** opened as `/open` opens a page (`README.md`,
-  2, *`/open`*), which opens the same page for the row picked: a
+- **Its page on the web,** opened as `/web` opens a page (`README.md`,
+  2, *`/web`*), which opens the same page for the row picked: a
   chat's, `/chats/T`; a piece's, `/tasks/T`; a need's, Needs you for
   the project, `/<project>/needs` (`../../web/addresses.md`, 1), whatever
   its kind, the page the walk's "Open it on the web" opens
   (`launchpad.md`, 6); a role's, Team
   with the role open, `Team { project, role: Some(task) }`, as a talk
-  with it opens (`README.md`, 2, *`/open`*). Opening a page leaves the
+  with it opens (`README.md`, 2, *`/web`*). Opening a page leaves the
   launchpad as it stands: the row stays picked, the list holding the
   focus, so that `o` on another row opens it in turn.
 - **`/rename` and `/close`** (the user's request of 2026-12-02, "basic
   editing in the launchpad, e.g. renaming a chat and deleting it
   (closing)"): an open chat's row of Chats, picked, in the list or kept
   by words that begin with "/", is the object `/rename` and `/close`
-  act on, the TUI's own, each offered only then, after `/open`
+  act on, the TUI's own, each offered only then, after `/web`
   (`README.md`, 2, *Offered*), their words "Rename this chat" and the
   chat's own close's, "Close this chat; it stays in Chats"
   (`shared::description`). `/close` is offered, and `d`, Delete and

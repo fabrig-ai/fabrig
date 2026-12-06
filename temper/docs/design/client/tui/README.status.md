@@ -6,7 +6,7 @@
   change 10574].
 
 `host.md`, section 1 and `pages/README.md` keep the selected launchpad row while composing a
-slash command. Host tests cover typed `/open` for a chat, a goal and Home,
+slash command. Host tests cover typed `/web` for a chat, a goal and Home,
 its opener fallback, and selection clearing on ordinary words, Esc and
 navigation. No known gap remains in these rules.
 
@@ -95,7 +95,7 @@ and the quiet line's count; the walk
 from a need's row, a question's choices, "Tell it something else" and "Next", a
 sign-off's "Review on FORGE ↗" and another kind's "Open it on the
 web", ending in "Nothing else needs you."; the TUI's own commands in
-the list and in `/help`'s note, `/ask WORDS`, and `/open` handing
+the list and in `/help`'s note, `/ask WORDS`, and `/web` handing
 the opener the page's address alone, else noting it; and a reply's
 `view` blocks printed by `view::printed`, a stop a line after its
 actor's mark, code's stops and a branch's bar four columns in, a way's

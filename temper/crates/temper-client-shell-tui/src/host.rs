@@ -1266,24 +1266,17 @@ impl Host {
                 self.tell(Told::ThemeList { open: true });
                 self.focus.active = None;
             }
-            tui::Own::Web => {
-                self.act(Act::Terminal(terminal::Act::Dismiss));
-                self.tell(Told::Cleared);
+            tui::Own::SignIn => {
                 if let Some(link) = self.state().live_link() {
                     duties.open = Some(link.expose().into());
                     self.opens.push(Opening::Link);
-                } else {
-                    let path = self.root.pages().project().and_then(|project| {
-                        root::address::print(&Address::Home { project }, self.root.pages().me(self.root.client()))
-                    });
-                    let address =
-                        skein_lib::bytes::concat(&[&self.state().address().print(), path.as_deref().unwrap_or(b"/")]);
-                    self.open(address, duties);
+                    self.act(Act::Terminal(terminal::Act::Dismiss));
+                    self.tell(Told::Cleared);
                 }
             }
             tui::Own::Rename => self.rename(),
             tui::Own::Close => self.prepare_row_close(),
-            tui::Own::Open => {
+            tui::Own::Web => {
                 if let Some(address) = tui::focus(&self.view) {
                     let address = address.into();
                     self.act(Act::Terminal(terminal::Act::Dismiss));

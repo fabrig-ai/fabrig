@@ -376,7 +376,7 @@ fn draw(part: foot::Foot) -> crate::View {
 fn a_command_prefix_paints_the_match_and_leaves_other_rows_faint() {
     use skein_ui_screen::{Focus, Frame, Paint, Size, render};
     let mut root = root(true, true, false, false, false);
-    act(&mut root, d::pages::Act::ChatWords { words: Box::from(*b"/o") });
+    act(&mut root, d::pages::Act::ChatWords { words: Box::from(*b"/w") });
     let mut view = f::view();
     f::build(&mut view, &Tui::new(f::ADDRESS), &root);
     let size = Size { columns: 80, rows: 24 };
@@ -390,7 +390,7 @@ fn a_command_prefix_paints_the_match_and_leaves_other_rows_faint() {
         render(view.tree(), &theme, size, &mut focus, &mut frame);
         let text = frame.text();
         let text = core::str::from_utf8(&text).unwrap();
-        let open = text.lines().position(|line| line.starts_with("❯ /open ")).expect("first match is marked");
+        let open = text.lines().position(|line| line.starts_with("❯ /web ")).expect("first match is marked");
         let ask = text
             .lines()
             .position(|line| line.starts_with("  /ask ") && line.contains("Ask temper"))
@@ -422,8 +422,8 @@ fn active_command_name_is_plain_weight() {
         let theme = crate::theme(scheme, None);
         let mut focus = Focus::default();
         let mut frame = Frame::new(size);
-        for active in [b"/ask".as_slice(), b"/open"] {
-            if active == b"/open" {
+        for active in [b"/ask".as_slice(), b"/web"] {
+            if active == b"/web" {
                 focus.active = Some(f::find(view.tree(), Role::MenuItem, active).id);
             }
             render(view.tree(), &theme, size, &mut focus, &mut frame);
@@ -1978,7 +1978,7 @@ fn note_states() {
         "/ask     Ask temper",
         "/model   Change the model, from the next turn",
         "/effort  Change the effort",
-        "/open    Open this on the web",
+        "/web     Open this on the web",
         "/theme   Auto, light or dark",
         "/help    Commands and keys",
         "/quit    Close temper",

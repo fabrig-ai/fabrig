@@ -29,7 +29,7 @@ fn check_own_view(event: &Event, walking: bool, open: Option<&[u8]>) {
 
 #[test]
 fn own_open_opens_the_project_and_ends_the_walk() {
-    check_own_view(&Event::Own { command: Own::Open }, false, Some(b"http://127.0.0.1:8367/Project"));
+    check_own_view(&Event::Own { command: Own::Web }, false, Some(b"http://127.0.0.1:8367/Project"));
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn open_uses_the_selected_chat_or_linked_goal() {
         if selected {
             host.report(Report::Key(Key::Down));
         }
-        assert_eq!(give(&mut host, Event::Own { command: Own::Open }).open.as_deref(), address);
+        assert_eq!(give(&mut host, Event::Own { command: Own::Web }).open.as_deref(), address);
     }
 }
 
@@ -149,9 +149,9 @@ fn a_walk_next_advances_without_answering() {
 fn open_clears_the_composer_and_standing_list() {
     let mut host = waiting_at(false);
     give(&mut host, Event::Command { command: Command::Model });
-    typed(&mut host, b"/open");
+    typed(&mut host, b"/web");
     let before = host.state().box_written();
-    give(&mut host, Event::Own { command: Own::Open });
+    give(&mut host, Event::Own { command: Own::Web });
     assert_eq!(host.words(), b"");
     assert!(host.root.pages().listing().is_none());
     assert!(host.state().box_written() > before);
@@ -659,7 +659,7 @@ fn open_on_a_named_chat_uses_its_https_origin() {
     host.tell(Told::Address {
         address: temper_client_tui::Origin::Https { name: b"dev.fabrig.ai".as_slice().into(), port: 443 },
     });
-    typed(&mut host, b"/open");
+    typed(&mut host, b"/web");
     host.frame();
     let duties = host.report(Report::Key(Key::Enter));
     assert_eq!(duties.open.as_deref(), Some(b"https://dev.fabrig.ai/chats/9".as_slice()));
