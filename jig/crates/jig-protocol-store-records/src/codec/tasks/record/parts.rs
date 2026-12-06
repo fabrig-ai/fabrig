@@ -1,5 +1,5 @@
 //! A stored field outside its executor's part must be at its written value (jig/docs/design/domain/tasks/record.md, 3).
-use super::{domain, mapped, wire};
+use super::{mapped, wire};
 use wire::paths;
 
 #[derive(Clone, Copy)]
@@ -84,7 +84,7 @@ fn check_hosted(source: &wire::BeforeTalk, layout: Layout) -> Result<(), wire::P
     let run = &source.run;
     let history = &source.history;
     let outcome = &source.outcome;
-    let initial = domain::HostedRun::initial();
+    let initial = super::absent_hosted_run();
     at_default(
         source.activation_open == initial.activation_open,
         layout.path(paths::BEFORE_TALK_ACTIVATION_OPEN, paths::LIVE_HOT_ACTIVATION_OPEN),

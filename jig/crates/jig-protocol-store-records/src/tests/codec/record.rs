@@ -103,6 +103,7 @@ fn hosted_runs_round_trip_in_live_and_ended_tasks() {
     }
 }
 
+const ABSENT_OFFERED: u32 = 0x3fff;
 const NO_TRIES: wire::Tries =
     wire::Tries { transient: 0, permanent: 0, run: 0, agent: 0, lost: 0, invalid: 0, infrastructure: 0 };
 
@@ -146,7 +147,7 @@ fn non_hosted_tasks_write_only_creation_values_for_runs() {
                 } else {
                     panic!("expected live hot or ended task");
                 };
-            assert_eq!((run.reasons, run.offered), (domain::Reasons::FIRST.0, domain::Reasons::ALL.0));
+            assert_eq!((run.reasons, run.offered), (domain::Reasons::FIRST.0, ABSENT_OFFERED));
             assert_eq!((activation_open, run_since, retry_notice), (false, None, &None));
             assert!(!run.narrowing);
             assert!(run.open_attempt.is_none());

@@ -397,12 +397,18 @@ fn read_saved(
     Ok(members.into_boxed())
 }
 
+// Non-hosted tasks have no run. Keep their flat row's offered-reasons
+// placeholder fixed, independent of which reasons hosted runs can offer.
+fn absent_hosted_run() -> domain::HostedRun {
+    domain::HostedRun { offered: domain::Reasons(0x3fff), ..domain::HostedRun::initial() }
+}
+
 /// Translate every retained task field.
 // The live and ended tags without a talk keep this payload.
 fn before_talk(source: &domain::TaskRecord, context: &mut Context<'_>) -> Result<wire::BeforeTalk, wire::Problem> {
     let limits = context.limits;
-    let initial = domain::HostedRun::initial();
-    let hosted = source.run().unwrap_or(&initial);
+    let absent = absent_hosted_run();
+    let hosted = source.run().unwrap_or(&absent);
     Ok(wire::BeforeTalk {
         activation_open: hosted.activation_open,
         session: match source.session() {
@@ -1019,8 +1025,8 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
         phase,
         asked_requester,
     } = source;
-    let initial = domain::HostedRun::initial();
-    let hosted = source.run().unwrap_or(&initial);
+    let absent = absent_hosted_run();
+    let hosted = source.run().unwrap_or(&absent);
     let (scope, composed_scope) = write_scope(source.scope());
     let history = wire::HotHistory {
         last_activity: last_activity.as_nanos(),
