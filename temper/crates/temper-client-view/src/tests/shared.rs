@@ -168,7 +168,7 @@ fn state(w: &Words) -> Row {
     let line = super::chats::line();
     page.live_chats(core::slice::from_ref(&line));
     let me = page.root.pages().me(page.root.client()).unwrap();
-    let state = shared::chat_state(&line, me, w);
+    let state = shared::chat_state(&page.root, &line, me, w);
     let view = f::browser_page_view(&page.root);
     let browser = view
         .tree()

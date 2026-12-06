@@ -46,7 +46,14 @@ pub fn failure_notice(words: &Words, outcome: &jig_client::Outcome) -> Box<[u8]>
     }
 }
 
-pub(crate) fn row_state(line: &TaskLine, me: &jig_client::contract::Me, words: &Words) -> (skein_ui::Style, Box<[u8]>) {
+pub(crate) fn row_state(
+    root: Option<&Domain>,
+    line: &TaskLine,
+    me: &jig_client::contract::Me,
+    words: &Words,
+) -> (skein_ui::Style, Box<[u8]>) {
+    use jig_client::contract::WaitsOn;
+    use temper_client_domain::pages::{chat, delegation};
     if line.ended_at.is_some() || ended(&line.chip) {
         return (crate::look::STATUS_QUIET, words.say(Word::HomeClosed, &[]));
     }
@@ -54,6 +61,27 @@ pub(crate) fn row_state(line: &TaskLine, me: &jig_client::contract::Me, words: &
         jig_client::facts::chat_status(&line.chip, &line.waits_on, None, line.project, me)
     {
         return (crate::look::STATUS_YOURS, words.say(Word::HomeWaiting, &[]));
+    }
+    let count = line.chip.details.details.live_delegates;
+    if let Some(root) = root
+        && count > 0
+        && (line.waits_on == WaitsOn::Delegates || line.waits_on == WaitsOn::News)
+        && !chat::paused(&line.chip, me)
+    {
+        let wait = if count == 1
+            && let Some(delegate) = root.pages().lone_delegate(root.client(), line.chip.task)
+        {
+            let tag = crate::shared::tag_words(
+                delegation::line_tag(delegate),
+                Some(me.party.number),
+                crate::shared::TagForm::Row,
+                words,
+            );
+            words.say(Word::ChatWaitTag, &[Hole::Name(tag)])
+        } else {
+            words.say(Word::ChatWaitCount, &[Hole::Number(u64::from(count))])
+        };
+        return (crate::look::STATUS_WAITING, wait);
     }
     status_words(&line.chip, (&line.waits_on, None, None), (line.project, line.requester), None, me, words)
 }

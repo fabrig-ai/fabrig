@@ -421,7 +421,7 @@ fn chats(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, pro
         for line in live_rows.iter().chain(ended.iter()).take(ROWS) {
             b.open(Role::Item);
             let status = match root.pages().me(root.client()) {
-                Some(me) => crate::shared::chat_state(line, me, w),
+                Some(me) => crate::shared::chat_state(root, line, me, w),
                 None => Box::default(),
             };
             let age = times.say(w, TimeForm::Span, line.ended_at.unwrap_or(line.last_activity));

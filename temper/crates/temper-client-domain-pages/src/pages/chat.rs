@@ -90,6 +90,23 @@ enum CurrentCall {
     Writing(Box<c::CurrentCall>),
 }
 
+/// What a chat waits on: its live delegates (temper/docs/design/client/tui/pages/waiting.md, 3).
+#[derive(Debug)]
+pub struct Waited<'a> {
+    /// The chip's count, less listed delegates that ended, plus unlisted live delegates.
+    pub count: u32,
+    /// Delegates whose documents have arrived, in the order that most needs the person.
+    pub named: List<WaitedDelegate<'a>>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct WaitedDelegate<'a> {
+    pub task: &'a c::Task,
+    pub tag: delegation::Tag<'a>,
+    /// The delegate's phase is a person's, and its executor is the signed-in person.
+    pub you: bool,
+}
+
 #[derive(Debug)]
 #[expect(clippy::partial_pub_fields, reason = "departures are private to the chat refresh and exposed as a slice")]
 #[expect(
@@ -1167,35 +1184,68 @@ impl Chat {
     /// Reconcile independently delivered chat and card documents (client/pages/README.md).
     #[must_use]
     pub fn waiting_delegates(&self, client: &Client) -> u32 {
-        let Some(task) = self.task(client) else { return 0 };
-        let c::ChipPhaseFacts { details, .. } = task.chip.details.as_ref();
-        let mut count = details.live_delegates;
+        self.waited(client, None).count
+    }
+
+    /// `me` is the signed-in person's party number, absent until `me` answers.
+    #[must_use]
+    pub fn waited<'a>(&'a self, client: &'a Client, me: Option<u64>) -> Waited<'a> {
+        let Some(task) = self.task(client) else { return Waited { count: 0, named: List::with_capacity(0) } };
+        let mut ended = 0_u32;
+        let mut unlisted = 0_u32;
+        let mut ordered = Map::with_capacity(self.delegations.len());
         for delegation in &self.delegations {
-            let Some(document) = self.requested(client, delegation.task) else { continue };
-            let mut live = false;
+            let mut listed = false;
             for delegate in &task.delegates {
                 if delegate.chip.task == delegation.task {
-                    live = true;
+                    listed = true;
                     break;
                 }
             }
-            let running = match delegation::facts(document).state {
-                delegation::State::Running | delegation::State::Held => true,
+            let document =
+                if listed { self.delegation(client, delegation.task) } else { self.requested(client, delegation.task) };
+            let Some(document) = document else { continue };
+            let held = match delegation::facts(document).state {
+                delegation::State::Running => false,
+                delegation::State::Held => true,
                 delegation::State::Landed
                 | delegation::State::Cleared
                 | delegation::State::Uncleared
                 | delegation::State::Done
                 | delegation::State::Failed
                 | delegation::State::Cancelled
-                | delegation::State::Ended => false,
+                | delegation::State::Ended => {
+                    if listed {
+                        ended = ended.saturating_add(1);
+                    }
+                    continue;
+                }
             };
-            match (live, running) {
-                (true, false) => count = count.saturating_sub(1),
-                (false, true) => count = count.saturating_add(1),
-                (true, true) | (false, false) => {}
+            if !listed {
+                unlisted = unlisted.saturating_add(1);
             }
+            let you = your_question(&document.chip, me);
+            let need = if you {
+                0_u8
+            } else if held {
+                1
+            } else {
+                match document.chip.details.details.retry {
+                    Some(c::RetryNotice::Failed { .. } | c::RetryNotice::OwnerFailed { .. }) => 2,
+                    Some(c::RetryNotice::Refused { .. }) | None => 3,
+                }
+            };
+            let key = (need, core::cmp::Reverse(document.made), delegation.task);
+            let _previous = ordered
+                .insert(key, WaitedDelegate { task: document, tag: delegation::tag(document), you })
+                .expect("one slot per watched delegate");
         }
-        count
+        let mut named = List::with_capacity(ordered.len());
+        for (_, delegate) in &ordered {
+            named.push(*delegate).expect("one slot per ordered delegate");
+        }
+        let count = task.chip.details.details.live_delegates.saturating_sub(ended).saturating_add(unlisted);
+        Waited { count, named }
     }
     fn heard_result(&self, task: u64) -> bool {
         for line in &self.thread.lines.rows {
@@ -2024,6 +2074,23 @@ pub fn thread_limits(limits: &Limits) -> jig_client::thread::Limits {
         live: limits.client.domain.long_text,
     }
 }
+fn your_question(chip: &c::Chip, me: Option<u64>) -> bool {
+    match chip.details.phase {
+        c::ChipPhase::Person { .. } => match chip.executor {
+            c::ChipExecutor::Party { party } => me == Some(party),
+            c::ChipExecutor::Agent { .. }
+            | c::ChipExecutor::Procedure { .. }
+            | c::ChipExecutor::Role { .. }
+            | c::ChipExecutor::Job { .. } => false,
+        },
+        c::ChipPhase::Waiting { .. }
+        | c::ChipPhase::Active(_)
+        | c::ChipPhase::Closing(_)
+        | c::ChipPhase::Held { .. }
+        | c::ChipPhase::Ended => false,
+    }
+}
+
 #[expect(clippy::manual_find, reason = "step code uses a loop without a closure")]
 fn named_chip(chips: &List<c::Chip>, task: u64) -> Option<&c::Chip> {
     for chip in chips {

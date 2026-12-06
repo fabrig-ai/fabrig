@@ -3564,6 +3564,17 @@ fn chats_keep_live_then_ended_status_age_names_and_events() {
 }
 
 #[test]
+fn home_chat_rows_name_the_delegate_count() {
+    const CHATS: usize = 1; // One live chat and no closed chats.
+    let mut chats = chat_fixture(CHATS, 0, false, false);
+    let row = chats.live.rows.get_mut(0).unwrap();
+    row.waits_on = c::WaitsOn::Delegates;
+    row.chip.details.details.live_delegates = f::chats::DELEGATES;
+    let view = timed_view(&home_chats(chats), true);
+    assert!(f::find(view.tree(), Role::Link, b"README, waiting on 3, 4 min").is_some());
+}
+
+#[test]
 fn home_does_not_count_an_unfinished_live_chat_window() {
     let root = home_chats(chat_fixture(2, 0, true, false));
     for browser in [false, true] {
