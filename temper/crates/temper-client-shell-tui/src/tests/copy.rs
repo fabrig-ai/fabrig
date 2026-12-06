@@ -16,17 +16,7 @@ fn copy_host_with_history(rows: &[w::DecodedActivityLine]) -> (Host, u64) {
     let (mut host, _, _) = signed_host(true);
     let duties = give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: CHAT } } });
     let duties = admit_watches(&mut host, duties);
-    let copy = all_openings(&duties)
-        .into_iter()
-        .find(|open| {
-            if open.subject.owner != w::Owner::Family(w::Family { number: wire::FORGE }) {
-                return false;
-            }
-            let envelope = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap();
-            wire::decode_watching(&envelope.record, &f::CEILINGS)
-                .is_some_and(|watching| watching.watch == f::Watch::Copy(f::CopySubject { task: CHAT }))
-        })
-        .expect("copy watch");
+    let copy = copy_watch(&duties, CHAT);
     let watch = watch(&duties, &w::Subject::Task(w::SubjectTask { task: CHAT }));
     let activity = read_exchange(&duties, "activity");
     let mut task = records::task_record();
@@ -40,7 +30,22 @@ fn copy_host_with_history(rows: &[w::DecodedActivityLine]) -> (Host, u64) {
     admit(&mut host, duties);
     follow::read_activity(&mut host, activity, rows);
     host.report(Report::Resize(Size { columns: 120, rows: 24 }));
-    (host, copy.watch)
+    (host, copy)
+}
+
+pub(super) fn copy_watch(duties: &Duties, task: u64) -> u64 {
+    all_openings(duties)
+        .into_iter()
+        .find(|open| {
+            if open.subject.owner != w::Owner::Family(w::Family { number: wire::FORGE }) {
+                return false;
+            }
+            let envelope = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap();
+            wire::decode_watching(&envelope.record, &f::CEILINGS)
+                .is_some_and(|watching| watching.watch == f::Watch::Copy(f::CopySubject { task }))
+        })
+        .expect("copy watch")
+        .watch
 }
 
 fn offer(number: u32, title: &[u8], way: Option<&[u8]>) -> f::StandingOffer {
@@ -56,7 +61,7 @@ fn offer(number: u32, title: &[u8], way: Option<&[u8]>) -> f::StandingOffer {
     }
 }
 
-fn copy(offers: &[f::StandingOffer]) -> f::CopyAnswer {
+pub(super) fn copy(offers: &[f::StandingOffer]) -> f::CopyAnswer {
     f::CopyAnswer {
         branch: b"copy".as_slice().into(),
         head: [1; 32],
@@ -90,7 +95,7 @@ fn copy(offers: &[f::StandingOffer]) -> f::CopyAnswer {
     }
 }
 
-fn copy_delivery(host: &mut Host, watch: u64, copy: &f::CopyAnswer) -> Duties {
+pub(super) fn copy_delivery(host: &mut Host, watch: u64, copy: &f::CopyAnswer) -> Duties {
     let document = w::Owned {
         owner: w::Owner::Family(w::Family { number: wire::FORGE }),
         version: wire::CLIENT_VERSION,

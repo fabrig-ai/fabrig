@@ -125,6 +125,12 @@ impl Chat {
         }));
     }
 
+    pub(super) fn copy_reading(&self) -> bool {
+        let Some(copy) = &self.copy else { return false };
+        let Some(changes) = &copy.changes else { return false };
+        changes.reading()
+    }
+
     pub(super) fn leave_copy(&self, out: &mut Queue<Request>) {
         if let Some(copy) = &self.copy {
             unwatch(copy.handle, out);

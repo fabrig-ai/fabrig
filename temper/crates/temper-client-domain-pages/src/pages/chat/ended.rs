@@ -48,6 +48,10 @@ impl Chat {
 }
 
 impl Ended {
+    pub(super) const fn reading(&self) -> bool {
+        self.read.reading()
+    }
+
     pub(super) fn leave(&self, out: &mut Queue<Request>) {
         // Both the watch and any outstanding page read use this handle.
         unwatch(self.handle, out);

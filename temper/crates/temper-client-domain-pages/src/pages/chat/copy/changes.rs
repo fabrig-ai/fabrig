@@ -71,6 +71,17 @@ impl Spans {
         }
     }
 
+    pub(super) fn reading(&self) -> bool {
+        for span in [&self.base, &self.turn] {
+            if let Some(read) = &span.latest
+                && pending(&read.state)
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     pub(super) fn shown(&self, since: w::CopySince) -> Option<&w::CopyChangesShown> {
         let span = match since {
             w::CopySince::Base => &self.base,

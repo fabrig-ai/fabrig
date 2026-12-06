@@ -63,6 +63,7 @@ pub struct Tui {
     written: u64,
     columns: u16,
     body_rows: u16,
+    history_hidden: bool,
     follows_end: bool,
     aside: Option<ObjectKey>,
     offers_aside: Map<u64, u32>,
@@ -283,6 +284,9 @@ pub enum Told {
     Body {
         rows: u16,
     },
+    History {
+        hidden: bool,
+    },
     /// Whether the host's conversation body follows the end.
     Following {
         end: bool,
@@ -437,6 +441,7 @@ impl Tui {
             written: 0,
             columns: 0,
             body_rows: 0,
+            history_hidden: false,
             follows_end: false,
             aside: None,
             offers_aside: Map::uncapped(),
@@ -598,6 +603,11 @@ impl Tui {
     #[must_use]
     pub const fn body_rows(&self) -> u16 {
         self.body_rows
+    }
+
+    #[must_use]
+    pub const fn history_hidden(&self) -> bool {
+        self.history_hidden
     }
 
     #[must_use]
@@ -1175,6 +1185,11 @@ impl Tui {
             Told::Size { columns } => {
                 let changed = self.columns != columns;
                 self.columns = columns;
+                changed
+            }
+            Told::History { hidden } => {
+                let changed = self.history_hidden != hidden;
+                self.history_hidden = hidden;
                 changed
             }
             Told::Body { rows } => {

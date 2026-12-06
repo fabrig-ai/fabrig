@@ -458,6 +458,7 @@ fn status_updates_are_quiet_rows_and_the_open_note_keeps_its_body() {
 const BACK: Size = Size { columns: 80, rows: 9 };
 const EARLIER: &[u8] = b"earlier";
 const OLDEST: &[u8] = b"oldest";
+const BEFORE_FIRST: &[u8] = b"before first";
 
 fn history_reply(position: u64, reply: &[u8]) -> c::DecodedActivityLine {
     let mut row = f::conversation::turn(&[c::Block::Text(f::conversation::text(reply))]);
@@ -491,15 +492,17 @@ fn open_in_three_pages(view: &mut crate::View, at_start: bool) -> (Domain, skein
     let mut focus = Focus { follow: true, ..Focus::default() };
     let waiting = back_frame(view, &root, &tui, &mut focus);
     assert!(waiting.contains("a standing role") && waiting.contains("Reply"), "{waiting}");
-    let out = reply_activity(&mut root, watches.activity.unwrap(), input.rows, Some(EARLIER));
-    assert_eq!(back_frame(view, &root, &tui, &mut focus), waiting);
-    let out = reply_activity(
+    reply_activity(&mut root, watches.activity.unwrap(), input.rows, Some(EARLIER));
+    let end = back_frame(view, &root, &tui, &mut focus);
+    assert!(end.contains("Final reply") && end.contains("the newest."), "{end}");
+    let read = activity_read(older(&mut root), EARLIER);
+    reply_activity(
         &mut root,
-        activity_read(out, EARLIER),
+        read,
         Box::new([history_reply(6, b"Middle reply"), history_reply(7, b"Later reply")]),
         Some(OLDEST),
     );
-    assert_eq!(back_frame(view, &root, &tui, &mut focus), waiting);
+    assert_eq!(back_frame(view, &root, &tui, &mut focus), end);
 
     let (rows, before): (Box<[_]>, _) = if at_start {
         (
@@ -511,10 +514,10 @@ fn open_in_three_pages(view: &mut crate::View, at_start: bool) -> (Domain, skein
             None,
         )
     } else {
-        // The third page repeats its incoming cursor, so the opening ends here.
-        (Box::new([history_reply(5, b"First held reply")]), Some(OLDEST))
+        (Box::new([history_reply(5, b"First held reply")]), Some(BEFORE_FIRST))
     };
-    reply_activity(&mut root, activity_read(out, OLDEST), rows, before);
+    let read = activity_read(older(&mut root), OLDEST);
+    reply_activity(&mut root, read, rows, before);
     let end = back_frame(view, &root, &tui, &mut focus);
     (root, watches.task.unwrap(), focus, end)
 }
@@ -531,7 +534,7 @@ fn back_tui() -> Tui {
 }
 
 #[test]
-fn a_talk_opens_once_at_the_end_after_three_pages() {
+fn a_talk_draws_its_end_before_two_earlier_pages_arrive() {
     let (root, _, focus, end) = open_in_three_pages(&mut f::view(), true);
     assert!(end.contains("Final reply") && end.contains("the newest."), "{end}");
     assert!(!end.contains("First held reply"), "{end}");
@@ -548,8 +551,6 @@ fn a_talk_read_back_keeps_its_top_line_across_activity_and_now_reads() {
     let tui = back_tui();
     let mut task = root.pages().chat().unwrap().task(root.client()).unwrap().clone();
     deliver_task(&mut root, watch, &task);
-    let read = activity_read(older(&mut root), OLDEST);
-    reply_activity(&mut root, read, Box::new([history_reply(5, b"First held reply")]), Some(OLDEST));
     assert_eq!(back_frame(view, &root, &tui, &mut focus), end);
 
     // Page Up keeps the composer focused and moves the scroll by one page.
@@ -559,7 +560,7 @@ fn a_talk_read_back_keeps_its_top_line_across_activity_and_now_reads() {
     let line_at_top = page.lines().next().unwrap();
     assert!(line_at_top.starts_with("✦ "), "{page}");
     let scroll = focus.scroll;
-    let read = activity_read(older(&mut root), OLDEST);
+    let read = activity_read(older(&mut root), BEFORE_FIRST);
     reply_activity(
         &mut root,
         read,

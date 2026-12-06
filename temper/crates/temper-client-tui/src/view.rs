@@ -305,6 +305,12 @@ impl View {
     pub fn tick(&self) -> Option<Wall> {
         self.tick
     }
+    /// Whether the tree last built has a chat or talk body.
+    #[must_use]
+    pub const fn conversation(&self) -> bool {
+        self.conversation
+    }
+
     /// The pane state in the tree last built, absent when it cannot show.
     #[must_use]
     pub fn pane_mode(&self) -> Option<Mode> {

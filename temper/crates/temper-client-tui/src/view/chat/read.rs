@@ -20,7 +20,7 @@ use temper_client_domain::{
     Domain,
     pages::{
         calls,
-        chat::{Chat, Copy, document},
+        chat::{Chat, Copy, Earlier, document},
         delegation,
     },
     views::{self, Part},
@@ -619,7 +619,7 @@ pub(super) fn entries(
         shown_starts: List::uncapped(),
         shown_ends: List::uncapped(),
     };
-    if chat.thread.lines.edges.after == Edge::End {
+    if chat.earlier() == Earlier::Start {
         if chat.talk().is_none()
             && let Some(task) = chat.task(root.client())
         {

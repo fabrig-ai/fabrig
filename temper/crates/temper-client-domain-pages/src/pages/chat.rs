@@ -40,6 +40,15 @@ fn run_began(text: Option<&c::RunText>) -> Option<Wall> {
 }
 pub use talking::Talking;
 pub use views::Shown;
+
+/// The older edge of the terminal's retained conversation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Earlier {
+    Start,
+    More,
+    Bounded,
+    Failed,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sending {
     Message,
@@ -113,6 +122,7 @@ pub struct Chat {
     initial_pages: u32,
     opening: Opening,
     opening_history: bool,
+    earlier_failed: bool,
     pub words: Box<[u8]>,
     pub beyond: u64,
     pub composer_focus: u64,
@@ -154,10 +164,72 @@ impl Chat {
         self.to_end
     }
 
-    /// Whether a whole opening still has history reads to settle.
+    /// Whether the terminal's first history page has yet to settle.
     #[must_use]
-    pub fn opening_history(&self) -> bool {
+    pub const fn opening_history(&self) -> bool {
         self.opening_history
+    }
+
+    #[must_use]
+    pub fn earlier(&self) -> Earlier {
+        if self.earlier_failed {
+            Earlier::Failed
+        } else if self.thread.lines.edges.reaches(End::After) {
+            Earlier::Start
+        } else if self.initial_pages == 0 {
+            Earlier::Bounded
+        } else {
+            Earlier::More
+        }
+    }
+
+    /// The terminal can read one more older page. Filling the first screen
+    /// takes precedence; the background lead yields to other reads of this page.
+    #[must_use]
+    pub fn can_read_earlier(&self, client: &Client, opening: bool) -> bool {
+        self.opening == Opening::Tail
+            && !self.opening_history
+            && self.earlier() == Earlier::More
+            && self.thread.reading.is_none()
+            && (opening || !self.page_reading(client))
+    }
+
+    fn page_reading(&self, client: &Client) -> bool {
+        if client.reading(self.document)
+            || client.reading(self.goal_read)
+            || self.draft_asking.reading()
+            || self.request.reading()
+            || self.views.reading()
+            || self.copy_reading()
+        {
+            return true;
+        }
+        if let Some(talk) = &self.talking
+            && talk.reading()
+        {
+            return true;
+        }
+        if let Some(ended) = &self.ended
+            && ended.reading()
+        {
+            return true;
+        }
+        for (handle, _) in &self.decisions {
+            if client.reading(*handle) {
+                return true;
+            }
+        }
+        for read in &self.card_reads {
+            if read.asking.reading() {
+                return true;
+            }
+        }
+        for delegation in &self.delegations {
+            if client.reading(delegation.handle) {
+                return true;
+            }
+        }
+        false
     }
 
     /// The supplied call under way (temper/docs/design/client/pages/README.md).
@@ -238,7 +310,8 @@ impl Chat {
             next: first.checked_add(4).expect("chat handles fit"),
             initial_pages: thread.limits.lines,
             opening: limits.opening,
-            opening_history: limits.opening == Opening::Whole,
+            opening_history: limits.opening == Opening::Tail,
+            earlier_failed: false,
             thread,
             to_end: 0,
             words: Box::default(),
@@ -740,7 +813,10 @@ impl Chat {
         let why = super::activity::read_end(client, &page);
         if let Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(page))) = page {
             self.asking.answered();
-            let read = self.accept_activity(*page);
+            let read = match self.opening {
+                Opening::Weight => self.accept_activity(*page),
+                Opening::Tail => self.accept_tail(*page),
+            };
             ask_activity(&mut self.asking, self.activity, read, out);
         } else if let Readout::Jig(c::ReadResult::None(c::ReadNone::SignedOut)) = page
             && client.link().state == jig_client::Link::Starting
@@ -752,29 +828,80 @@ impl Chat {
             self.asking.ended(now);
         } else {
             self.asking.answered();
-            self.initial_pages = 0;
+            if self.opening == Opening::Weight || self.opening_history || self.reading_older() {
+                self.initial_pages = 0;
+                self.earlier_failed = self.opening == Opening::Tail;
+            }
             self.opening_history = false;
             self.thread.failed();
         }
     }
+    fn accept_tail(&mut self, page: c::ActivityPage) -> Option<c::Read> {
+        let older = self.reading_older();
+        let opening = core::mem::replace(&mut self.opening_history, false);
+        let previous = self.thread.lines.edges.after.clone();
+        if older && !self.older_fits(&page) {
+            self.initial_pages = 0;
+            self.thread.reading = None;
+            return self.thread.moved(self.thread.committed);
+        }
+        if opening || older {
+            self.initial_pages = self.initial_pages.saturating_sub(1);
+        }
+        let empty = page.rows.is_empty();
+        let mut read = self.thread.page(page);
+        if empty && self.thread.loaded == 0 && !self.thread.lines.edges.reaches(End::After) {
+            // An empty page can still advance by cursor; don't jump back to the tail.
+            self.thread.reading = None;
+            read = None;
+        }
+        if self.thread.lines.edges.reaches(End::After) {
+            self.earlier_failed = false;
+        } else if older && self.thread.lines.edges.after == previous {
+            self.earlier_failed = true;
+            self.initial_pages = 0;
+        } else if self.thread.lines.rows.len() == self.thread.limits.lines
+            || self.held_weight() >= self.thread.limits.bytes
+        {
+            self.initial_pages = 0;
+        }
+        read
+    }
+
+    fn reading_older(&self) -> bool {
+        use jig_client::thread::Reading;
+        match self.thread.reading {
+            Some(Reading::Older) => true,
+            Some(Reading::Latest { .. } | Reading::Newer) | None => false,
+        }
+    }
+
+    fn held_weight(&self) -> u64 {
+        let mut weight = 0_u64;
+        for row in &self.thread.lines.rows {
+            weight = weight.saturating_add(self.thread.activity_weight(row));
+        }
+        weight
+    }
+
+    fn older_fits(&self, page: &c::ActivityPage) -> bool {
+        let mut weight = self.held_weight();
+        for row in &page.rows {
+            weight = weight.saturating_add(self.thread.activity_weight(row));
+        }
+        weight <= self.thread.limits.bytes
+            && self.thread.lines.rows.len().saturating_add(page.rows.len()) <= self.thread.limits.lines
+    }
+
     fn accept_activity(&mut self, page: c::ActivityPage) -> Option<c::Read> {
         let previous = self.thread.lines.edges.after.clone();
         let empty = page.rows.is_empty();
         let filling = self.initial_pages > 0;
         if self.initial_pages > 0 {
-            if let Some(jig_client::thread::Reading::Older) = self.thread.reading {
-                let mut weight = 0_u64;
-                for row in self.thread.lines.rows.iter().chain(page.rows.iter()) {
-                    weight = weight.saturating_add(self.thread.activity_weight(row));
-                }
-                if weight > self.thread.limits.bytes
-                    || self.thread.lines.rows.len().saturating_add(page.rows.len()) > self.thread.limits.lines
-                {
-                    self.initial_pages = 0;
-                    self.opening_history = false;
-                    self.thread.reading = None;
-                    return self.thread.moved(self.thread.committed);
-                }
+            if self.reading_older() && !self.older_fits(&page) {
+                self.initial_pages = 0;
+                self.thread.reading = None;
+                return self.thread.moved(self.thread.committed);
             }
             self.initial_pages = self.initial_pages.saturating_sub(1);
         }
@@ -786,19 +913,12 @@ impl Chat {
                 return Some(read);
             }
         }
-        let mut weight = 0_u64;
-        for row in &self.thread.lines.rows {
-            weight = weight.saturating_add(self.thread.activity_weight(row));
-        }
+        let weight = self.held_weight();
         let more = match &self.thread.lines.edges.after {
             Edge::More(_) => true,
             Edge::End | Edge::Dropped => false,
         };
-        // A whole opening stops at the window's bounds below alone.
-        let held = match self.opening {
-            Opening::Weight => weight >= OPENING_WEIGHT,
-            Opening::Whole => false,
-        };
+        let held = weight >= OPENING_WEIGHT;
         if more
             && previous != self.thread.lines.edges.after
             && ((self.initial_pages > 0 && !held) || (!filling && empty))
@@ -808,7 +928,6 @@ impl Chat {
         {
             return self.thread.older();
         }
-        self.opening_history = false;
         // An empty chat keeps its remaining initial budget for its first committed history.
         if !empty || self.thread.loaded > 0 {
             self.initial_pages = 0;
@@ -1488,7 +1607,11 @@ impl Chat {
                 self.shown_count = self.shown_count.checked_add(1).expect("shown count fits");
             }
             Act::Newer => ask_activity(&mut self.asking, self.activity, self.thread.newer(), out),
-            Act::Older => ask_activity(&mut self.asking, self.activity, self.thread.older(), out),
+            Act::Older => {
+                if self.opening == Opening::Weight || self.can_read_earlier(client, true) {
+                    ask_activity(&mut self.asking, self.activity, self.thread.older(), out);
+                }
+            }
             Act::Latest => self.request_end(out),
             Act::AddDraft => {
                 let Some(task) = self.task(client) else { return };
