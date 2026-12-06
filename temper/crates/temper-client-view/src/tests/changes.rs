@@ -51,6 +51,7 @@ fn queue(repository: &[u8], branch: &[u8], count: u32, red: bool) -> w::ChangesQ
             .unwrap();
     }
     w::ChangesQueue {
+        batch: List::with_capacity(0),
         waiting: 0,
         home: false,
         way: w::Way::Queue,
@@ -518,6 +519,123 @@ fn on_the_way_uses_train_order_and_the_members_ways_times_and_steps() {
     parts.more = 0;
     page.show(&parts);
     named(self::view(&page.root, true).tree(), Role::Paragraph, b"and 2 more");
+}
+
+const BATCH_SECOND: u64 = 102;
+const BATCH_THIRD: u64 = 103;
+const NEXT_WAITER: u64 = 104;
+const SECOND_TITLE: &[u8] = b"Second in the batch";
+const THIRD_TITLE: &[u8] = b"Third in the batch";
+const WAITING_TITLE: &[u8] = b"Waiting for the train";
+
+fn train_row(task: u64, title: &[u8]) -> w::ChangesQueued {
+    w::ChangesQueued {
+        task,
+        title: title.into(),
+        ready_since: SIX_MIN_AGO,
+        checks_since: None,
+        goal: None,
+        chat: None,
+        milestone: None,
+    }
+}
+
+fn proving_home(members: u16, batch: &[w::ChangesQueued], waiting: &[w::ChangesQueued]) -> w::ChangesQueue {
+    let mut home = queue(b"owner/home", b"main", 0, false);
+    home.home = true;
+    home.way = w::Way::Turn;
+    home.in_flight =
+        Some(w::TrainLanding { members, ..flight(HOME_LANDING, LAND_TITLE, w::LandingStep::Proving, ago(minutes(3))) });
+    home.batch = List::from_boxed(batch.into());
+    home.changes = List::from_boxed(waiting.into());
+    home.waiting = home.changes.len();
+    home
+}
+
+#[test]
+fn a_proving_batch_draws_each_member_before_the_waiters() {
+    const MEMBERS: u16 = 3;
+    let home = proving_home(
+        MEMBERS,
+        &[train_row(BATCH_SECOND, SECOND_TITLE), train_row(BATCH_THIRD, THIRD_TITLE)],
+        &[train_row(NEXT_WAITER, WAITING_TITLE)],
+    );
+    let (mut root, watch) = opened();
+    show(&mut root, watch, &panel(&[home], 0, false, b"main"));
+    let view = view(&root, true);
+    let tree = view.tree();
+    named(tree, Role::Heading { level: 1 }, b"4 on the way.");
+    let text = f::main_text(tree);
+    in_order(
+        &text,
+        &[str::from_utf8(LAND_TITLE).unwrap(), "Second in the batch", "Third in the batch", "Waiting for the train"],
+    );
+    assert!(!has_style(tree, look::WORK_DAY_FOLD));
+    for title in [LAND_TITLE, SECOND_TITLE, THIRD_TITLE] {
+        assert_row(
+            tree,
+            &RowWords {
+                title,
+                tag: None,
+                inside: None,
+                age: b"3 min",
+                status: b"checking",
+                hint: b"its tests run on top of main; it lands when they pass.",
+                colour: Some(look::FLIGHT_GOOD),
+            },
+        );
+    }
+    assert_row(
+        tree,
+        &RowWords {
+            title: WAITING_TITLE,
+            tag: None,
+            inside: None,
+            age: b"6 min",
+            status: b"queued",
+            hint: b"it waits for the change ahead of it.",
+            colour: None,
+        },
+    );
+}
+
+#[test]
+fn the_fold_counts_only_batch_members_without_a_row() {
+    const MEMBERS: u16 = 4;
+    let home = proving_home(MEMBERS, &[train_row(BATCH_SECOND, SECOND_TITLE)], &[]);
+    let (mut root, watch) = opened();
+    show(&mut root, watch, &panel(&[home], 0, false, b"main"));
+    let text = main_words(&root);
+    in_order(&text, &[str::from_utf8(LAND_TITLE).unwrap(), "Second in the batch", "and 2 more"]);
+}
+
+#[test]
+fn a_batch_row_uses_its_goal_and_the_landings_clock() {
+    const MEMBERS: u16 = 2;
+    let mut row = train_row(BATCH_SECOND, SECOND_TITLE);
+    row.goal = Some(origin(GOAL, GOAL_TITLE));
+    let mut goal = proving_home(MEMBERS, &[row], &[]);
+    goal.home = false;
+    goal.branch = b"goal/102".as_slice().into();
+    let mut page = Opened::new();
+    page.roots(&[]);
+    page.ways(&[b"change"]);
+    for (since, age) in [(ago(minutes(3)), b"3 min".as_slice()), (0, b"6 min".as_slice())] {
+        goal.in_flight.as_mut().unwrap().since = since;
+        page.show(&panel(core::slice::from_ref(&goal), 0, false, b"main"));
+        assert_row(
+            view(&page.root, true).tree(),
+            &RowWords {
+                title: SECOND_TITLE,
+                tag: Some((b"change", look::FLIGHT_WAY_1)),
+                inside: Some(b" in Work rows say what each part is doing"),
+                age,
+                status: b"checking",
+                hint: b"its tests run on top of its goal's branch; it lands when they pass.",
+                colour: Some(look::FLIGHT_GOOD),
+            },
+        );
+    }
 }
 
 struct RowWords<'a> {

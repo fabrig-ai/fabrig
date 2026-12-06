@@ -5178,6 +5178,7 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
         }
         queues
             .push(v::ChangesQueue {
+                batch: List::with_capacity(0),
                 waiting: 0,
                 home: false,
                 way: v::Way::Queue,

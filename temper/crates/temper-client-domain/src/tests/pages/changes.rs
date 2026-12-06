@@ -62,6 +62,7 @@ fn panel(tasks: &[u64], landed: &[u64]) -> w::ChangesPanel {
     let mut queues = List::with_capacity(32);
     queues
         .push(w::ChangesQueue {
+            batch: List::with_capacity(0),
             waiting: 0,
             home: false,
             way: w::Way::Queue,

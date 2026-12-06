@@ -12,6 +12,7 @@ use temper_engine_domain_forge_change::{Ready, Way};
 pub use temper_engine_domain_forge_vocabulary::views::changes::*;
 
 const QUEUES: u32 = 32;
+const BATCH_ROWS: u32 = 32;
 
 type Branches = Map<(Box<[u8]>, Box<[u8]>, Repository), u64>;
 type HistoryKey = ((Reverse<Wall>, Repository, Commit), u64);
@@ -151,26 +152,16 @@ impl Domain {
                     break;
                 }
                 let row = self.changes.get(task)?;
-                let ready_since = match crate::panel::ready(row) {
-                    Some(ready) => ready.since,
-                    None => ready_since(row),
-                };
                 let checks_since =
                     if row.change.way == Way::Queue && changes.is_empty() { Some(row.change.since) } else { None };
-                changes
-                    .push(ChangesQueued {
-                        goal: None,
-                        chat: None,
-                        milestone: None,
-                        task: *task,
-                        title: crate::text::fit(&row.title, crate::LOGGED_TITLE_BYTES, "…".as_bytes()),
-                        ready_since,
-                        checks_since,
-                    })
-                    .ok()?;
+                changes.push(queued_row(row, checks_since)).ok()?;
                 left = left.checked_sub(1)?;
             }
             more = more.checked_add(waiting.checked_sub(changes.len())?)?;
+            let (in_flight, batch) = match self.train_landing(row) {
+                Some((landing, batch)) => (Some(landing), batch),
+                None => (None, Box::default()),
+            };
             queues
                 .push(ChangesQueue {
                     waiting,
@@ -180,7 +171,8 @@ impl Domain {
                     red: self.branch_red(row.repository, &row.base),
                     changes: changes.into_boxed(),
                     way: row.change.way,
-                    in_flight: self.train_landing(row),
+                    in_flight,
+                    batch,
                 })
                 .ok()?;
         }
@@ -289,28 +281,37 @@ impl Domain {
         self.catching_up(forge?)
     }
 
-    fn train_landing(&self, change: &ChangeRow) -> Option<TrainLanding> {
-        let (row, member) = self.train_member(change)?;
+    fn train_landing(&self, change: &ChangeRow) -> Option<(TrainLanding, Box<[ChangesQueued]>)> {
+        let (row, first) = self.train_member(change)?;
         let mut members = 0_u16;
+        let mut batch = List::with_capacity(BATCH_ROWS);
         for member in &row.landing.members {
-            if member.left.is_none() {
-                members = members.checked_add(1)?;
+            if member.left.is_some() {
+                continue;
+            }
+            members = members.checked_add(1)?;
+            if member.change != first.task
+                && batch.len() < BATCH_ROWS
+                && let Some(change) = self.changes.get(&member.change)
+            {
+                batch.push(queued_row(change, None)).ok()?;
             }
         }
-        Some(TrainLanding {
+        let landing = TrainLanding {
             members,
             since: row.step_since.unwrap_or(Wall::EPOCH),
             goal: None,
             chat: None,
             milestone: None,
             task: row.landing.task,
-            member: member.task,
+            member: first.task,
             round: row.landing.preparation,
             step: super::landing_step(self, &row.landing),
             probe: super::landing_probe(self, &row.landing),
-            title: crate::text::fit(&member.title, crate::LOGGED_TITLE_BYTES, "…".as_bytes()),
-            ready_since: ready_since(member),
-        })
+            title: crate::text::fit(&first.title, crate::LOGGED_TITLE_BYTES, "…".as_bytes()),
+            ready_since: ready_since(first),
+        };
+        Some((landing, batch.into_boxed()))
     }
 
     fn train_member(&self, change: &ChangeRow) -> Option<(&crate::LandingRow, &ChangeRow)> {
@@ -325,10 +326,12 @@ impl Domain {
                 continue;
             }
             for member in &row.landing.members {
-                if member.repository.forge == change.repository.forge
+                if member.left.is_none()
+                    && member.repository.forge == change.repository.forge
                     && member.repository.repository == change.repository.repository
+                    && let Some(first) = self.changes.get(&member.change)
                 {
-                    return Some((row, self.changes.get(&member.change)?));
+                    return Some((row, first));
                 }
             }
         }
@@ -500,6 +503,21 @@ pub(crate) fn signed(signs: &[SignOff]) -> Box<[ChangesSigned]> {
             .expect("one document sign-off per logged sign-off");
     }
     rows.into_boxed()
+}
+
+fn queued_row(row: &ChangeRow, checks_since: Option<Wall>) -> ChangesQueued {
+    ChangesQueued {
+        goal: None,
+        chat: None,
+        milestone: None,
+        task: row.task,
+        title: crate::text::fit(&row.title, crate::LOGGED_TITLE_BYTES, "…".as_bytes()),
+        ready_since: match crate::panel::ready(row) {
+            Some(ready) => ready.since,
+            None => ready_since(row),
+        },
+        checks_since,
+    }
 }
 
 fn ready_since(row: &ChangeRow) -> Wall {

@@ -19,7 +19,7 @@ fn train() -> (Domain, LandingRow) {
     (d, landing)
 }
 
-fn turn_ready(task: u64) -> ChangeRow {
+pub(super) fn turn_ready(task: u64) -> ChangeRow {
     let mut change = queued(task, 0, 0);
     change.change.way = change::Way::Turn;
     change.change.state = change::State::Ready { head: fixtures::HEAD, ready_since: env().wall };
@@ -180,7 +180,7 @@ fn a_forge_queue_counts_past_the_rows_it_lists() {
 
 const HOME_BRANCH: &[u8] = b"staging";
 
-fn restore(d: &mut Domain, record: Stored, limits: &Limits) {
+pub(super) fn restore(d: &mut Domain, record: Stored, limits: &Limits) {
     d.restore_begin(Wall::EPOCH);
     step(d, &env().with(*limits), Event::Restore { record }, &mut Queue::uncapped());
 }

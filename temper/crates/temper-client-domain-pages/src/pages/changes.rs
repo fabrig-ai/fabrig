@@ -130,7 +130,7 @@ impl Changes {
             {
                 return (flight.goal.as_ref(), flight.chat.as_ref());
             }
-            for row in &queue.changes {
+            for row in queue.batch.iter().chain(&queue.changes) {
                 if row.task == task {
                     return (row.goal.as_ref(), row.chat.as_ref());
                 }

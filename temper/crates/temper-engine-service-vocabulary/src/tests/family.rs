@@ -3323,6 +3323,15 @@ fn changes_document_encodes_and_decodes() {
         more: 3,
         landed_more: 4,
         queues: Box::new([forge::ChangesQueue {
+            batch: Box::new([forge::ChangesQueued {
+                goal: None,
+                chat: None,
+                milestone: None,
+                task: 53,
+                title: b"Also in flight".as_slice().into(),
+                ready_since: skein_lib::Wall::from_nanos(234),
+                checks_since: None,
+            }]),
             waiting: WAITING_BEFORE_CUT,
             home: true,
             way: change::Way::Turn,
@@ -3380,7 +3389,7 @@ fn changes_document_encodes_and_decodes() {
         attending_more: 0,
     };
     for queue in &mut value.queues {
-        for row in &mut queue.changes {
+        for row in queue.changes.iter_mut().chain(&mut queue.batch) {
             row.goal = from.clone();
             row.chat = from.clone();
             row.milestone = from.clone();
@@ -3419,7 +3428,11 @@ fn changes_document_encodes_and_decodes() {
     );
     assert_eq!((&flight.goal, &flight.chat, &flight.milestone), (&expected, &expected, &expected));
     assert_eq!(queue.changes.len(), 2);
-    for (wire, domain) in queue.changes.iter().zip(value.queues[0].changes.iter()) {
+    assert_eq!(queue.batch.len(), 1);
+    let source = &value.queues[0];
+    let wire_rows = queue.changes.iter().chain(&queue.batch);
+    let source_rows = source.changes.iter().chain(&source.batch);
+    for (wire, domain) in wire_rows.zip(source_rows) {
         assert_eq!((&wire.goal, &wire.chat, &wire.milestone), (&expected, &expected, &expected));
         assert_eq!(
             (wire.task, wire.title.as_ref(), wire.ready_since, wire.checks_since),
@@ -3972,6 +3985,7 @@ fn worst_changes_document(limits: &crate::limits::Limits) -> forge::Document {
     for task in 0..limits.forge.changes.min(32) {
         queues
             .push(forge::ChangesQueue {
+                batch: Box::new([]),
                 waiting: 1,
                 home: false,
                 way: change::Way::Turn,

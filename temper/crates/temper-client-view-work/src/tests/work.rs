@@ -378,6 +378,7 @@ impl Fixture {
             project: f::PROJECT,
             landing: b"main".as_slice().into(),
             queues: list(&[w::ChangesQueue {
+                batch: List::with_capacity(0),
                 waiting: 0,
                 home: false,
                 way: w::Way::Queue,

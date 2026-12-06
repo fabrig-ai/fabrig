@@ -2958,6 +2958,7 @@ fn progress_changes(queued: usize) -> w::ChangesPanel {
         project: f::PROJECT,
         landing: b"main".as_slice().into(),
         queues: List::from_boxed(Box::new([w::ChangesQueue {
+            batch: List::with_capacity(0),
             waiting: 0,
             home: false,
             way: w::Way::Queue,

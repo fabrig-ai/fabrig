@@ -260,16 +260,17 @@ struct Counts {
 
 impl Counts {
     fn of(panel: &w::ChangesPanel) -> Self {
-        let mut hidden = 0_u64;
+        let mut total = queued(panel);
+        let mut more = u64::from(panel.more);
         for queue in &panel.queues {
             if let Some(landing) = &queue.in_flight {
-                hidden = hidden.checked_add(u64::from(landing.members.saturating_sub(1))).expect("wire counts fit");
+                let batch = u32::from(landing.members.saturating_sub(1));
+                let named = queue.batch.len();
+                total = total.checked_add(u64::from(batch.max(named))).expect("wire counts fit");
+                more = more.checked_add(u64::from(batch.saturating_sub(named))).expect("wire counts fit");
             }
         }
-        Self {
-            total: queued(panel).checked_add(hidden).expect("wire counts fit"),
-            more: u64::from(panel.more).checked_add(hidden).expect("wire counts fit"),
-        }
+        Self { total, more }
     }
 }
 
@@ -282,7 +283,7 @@ fn goal_branch(queue: &w::ChangesQueue) -> bool {
     {
         return true;
     }
-    for change in &queue.changes {
+    for change in queue.batch.iter().chain(&queue.changes) {
         if change.goal.is_some() {
             return true;
         }
@@ -304,6 +305,19 @@ struct Row<'a> {
     milestone: Option<&'a w::ChangeFrom>,
     status: Status,
     since: u64,
+}
+
+impl<'a> Row<'a> {
+    fn change(change: &'a w::ChangesQueued, status: Status, since: u64) -> Self {
+        Self {
+            task: change.task,
+            title: &change.title,
+            goal: change.goal.as_ref(),
+            milestone: change.milestone.as_ref(),
+            status,
+            since,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -385,25 +399,26 @@ impl Rows<'_> {
         let goal = goal_branch(queue);
         let branch = if goal { self.words.say(Word::ChangesGoalBranch, &[]) } else { queue.branch.clone() };
         if let Some(landing) = &queue.in_flight {
+            let status = Status::of(&landing.step);
             let row = Row {
                 task: landing.member,
                 title: &landing.title,
                 goal: landing.goal.as_ref(),
                 milestone: landing.milestone.as_ref(),
-                status: Status::of(&landing.step),
-                since: if landing.since == 0 { landing.ready_since } else { landing.since },
+                status,
+                since: flight_since(landing.since, landing.ready_since),
             };
             self.row(b, &row, queue.home, goal, &branch);
+            for change in &queue.batch {
+                let row = Row::change(change, status, flight_since(landing.since, change.ready_since));
+                self.row(b, &row, queue.home, goal, &branch);
+            }
         }
         for (index, change) in queue.changes.iter().enumerate() {
-            let checking = queue.way == w::Way::Queue && index == 0;
-            let row = Row {
-                task: change.task,
-                title: &change.title,
-                goal: change.goal.as_ref(),
-                milestone: change.milestone.as_ref(),
-                status: if checking { Status::Checking } else { Status::Waiting },
-                since: if checking { change.checks_since.unwrap_or(change.ready_since) } else { change.ready_since },
+            let row = if queue.way == w::Way::Queue && index == 0 {
+                Row::change(change, Status::Checking, change.checks_since.unwrap_or(change.ready_since))
+            } else {
+                Row::change(change, Status::Waiting, change.ready_since)
             };
             self.row(b, &row, queue.home, goal, &branch);
         }
@@ -450,6 +465,10 @@ impl Rows<'_> {
         }
         None
     }
+}
+
+const fn flight_since(since: u64, ready_since: u64) -> u64 {
+    if since == 0 { ready_since } else { since }
 }
 
 fn landings(b: &mut Builder, words: &Words, bindings: &mut Bindings, times: &mut Times, panel: &w::ChangesPanel) {

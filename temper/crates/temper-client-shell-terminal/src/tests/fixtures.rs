@@ -338,6 +338,7 @@ fn populate_page(
                     let mut queues = skein_lib::List::with_capacity(1);
                     queues
                         .push(w::ChangesQueue {
+                            batch: skein_lib::List::with_capacity(0),
                             waiting: 0,
                             home: false,
                             way: w::Way::Queue,
