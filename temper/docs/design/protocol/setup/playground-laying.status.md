@@ -4,3 +4,6 @@
 
 - **Not yet:** 3.3 and 4: the adoption and the playground's row are not laid, the row has no *laid* state, and a restart resets every row reading *starting* or *running*, so no tour is armed, bound or read on the laid arrival `[in flight: change 36818]`.
 - **Not yet:** 5.3: the box's fake forge starts from its seed alone, never from a laid domain's image `[in flight: change 36817]`.
+- **Not yet:** 5.1 and 5.2: the start adopts by act and plays the prelude; the root asks no laying and no service lays at its stop `[in flight: change 36823]`.
+- **Not yet:** 5.3, 5.4 and 6: the browser's world neither lays on its forge nor starts its service again, and is neither checked nor timed so `[in flight: change 36824]`.
+- **Not yet:** 5.3, 5.4 and 6: serve neither lays nor writes the forge's image nor ends to be started again, and the box's start is neither checked nor timed so `[in flight: change 36825]`.
