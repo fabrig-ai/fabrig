@@ -3,12 +3,27 @@ use super::{Script, VecDeque, World, engine, parties};
 use temper_engine_domain_world::fixtures::{SECOND_LLM_ACCOUNT, add_second_account};
 
 const RANK: super::Token = super::Token::new(973);
+const ANSWER: super::Token = super::Token::new(902);
 
 pub(super) fn ranked(to: super::Token, reply: &super::people::Reply) -> bool {
     if to != RANK {
         return false;
     }
     assert_eq!(*reply, super::people::Reply::Outcome(super::people::Outcome::AccountChanged));
+    true
+}
+
+pub(super) fn answered(to: super::Token, reply: &super::people::Reply) -> bool {
+    if to != ANSWER {
+        return false;
+    }
+    assert!(
+        matches!(
+            reply,
+            super::people::Reply::Outcome(super::people::Outcome::QuestionAnswered { task: 1, question: 1, .. })
+        ),
+        "{reply:?}"
+    );
     true
 }
 
@@ -143,7 +158,7 @@ impl World {
         }
     }
 
-    /// Answer the delegate's question through the requester's person.
+    /// Answer the delegate's question through the person of the unlisted conversation.
     pub fn answer_delegate_question(&mut self, words: &[u8]) {
         self.root_events.push_back(engine::Event::Party(engine::PartyInput::Act {
             act: Box::new({
@@ -157,7 +172,7 @@ impl World {
                 );
                 jig_domain_contract::ops::Act {
                     by: jig_domain_contract::ops::Actor::Party {
-                        reply: super::ReplyTo::new(super::Token::new(902)),
+                        reply: super::ReplyTo::new(ANSWER),
                         sign_in: self.party.sign_in.expect("authenticated requester"),
                         key: [72; 16],
                     },

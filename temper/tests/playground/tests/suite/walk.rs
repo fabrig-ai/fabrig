@@ -4,7 +4,10 @@ use skein_fake_forge_domain::api;
 use skein_fake_person::{Person, Step};
 use skein_lib::{Duration, Wall};
 use skein_ui_web::log;
-use temper_client_walk_world::web::{Page, Walked};
+use temper_client_walk_world::{
+    facts,
+    web::{Page, Walked},
+};
 use temper_playground::{
     documents, programs,
     stories::{A, WHITEBOARD, WHITEBOARD_RECORDING},
@@ -29,7 +32,7 @@ fn doubled_byte_bounds(mut deployment: documents::Configuration) -> documents::C
 
 #[test]
 fn story_a_walks_from_the_welcome_to_the_csv_change_landed() {
-    let mut page = Page::start(A.start(SEED, Wall::EPOCH), b"a").expect("story A starts");
+    let mut page = Page::start(facts::story_a(SEED, Wall::EPOCH), b"a").expect("story A starts");
     let mut script = stories::a();
     // Landing follows green CI at the change's head. The fake also runs CI on
     // main's new head, at the story's 4-second pace (playground.md, 5.2).

@@ -45,6 +45,20 @@ pub(crate) fn boxed_whiteboard(document: &documents::Configuration) -> bool {
     document["world_settings"]["boxed_whiteboard"] == true
 }
 
+/// Story A with the native walk's hosted agent, without a box's setup.
+#[must_use]
+pub fn story_a(seed: u64, wall: Wall) -> Start {
+    let mut start = stories::A.start(seed, wall);
+    hosted_agent_bounds(&mut start.deployment);
+    start
+}
+
+fn hosted_agent_bounds(deployment: &mut documents::Configuration) {
+    let agent = crate::harness::Clients::agent_settings();
+    deployment.temper_over("checkout.message_bytes", agent.tool_payload);
+    deployment.agent_bounds(&agent);
+}
+
 /// Own story A's start with a box's bounds, its listener and optional model scripts.
 pub fn start(scripts: Option<&[u8]>) -> Result<Start, String> {
     let mut start = stories::A.start_at(SEED, WALL, FORGE.parse().expect("fixed forge address"));
@@ -58,9 +72,8 @@ pub fn start(scripts: Option<&[u8]>) -> Result<Start, String> {
         ("tasks.inbox_bytes", CARD_INBOX),
     ]);
     start.deployment.temper_over("forge.client.op_bytes", CARD_REPORT);
-    start.deployment.temper_over("checkout.message_bytes", CARD_TOOL_PAYLOAD);
     start.deployment.jig_over("people.amendment_bytes", stock.jig_value("people.amendment_bytes"));
-    start.deployment.agent_bounds(&crate::harness::Clients::agent_settings());
+    hosted_agent_bounds(&mut start.deployment);
     // The owned preparation's default person, on the composition's same forge.
     start.fakes.peer.setup_mut().account(b"owner", false, b"");
     start.deployment.document["application"]["clients"]["listener"]["socket"] = SERVICE.into();

@@ -1863,7 +1863,7 @@ impl World {
         if self.notes.answered(to, &reply) {
             return;
         }
-        if delegates::ranked(to, &reply) {
+        if delegates::ranked(to, &reply) || delegates::answered(to, &reply) {
             return;
         }
         if next_turn::picked(to, &reply) {
