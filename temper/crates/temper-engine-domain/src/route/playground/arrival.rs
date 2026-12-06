@@ -69,7 +69,14 @@ pub(crate) fn waiting(domain: &Domain, reply: Token) -> bool {
 pub(crate) fn answered(domain: &mut Domain, answer: Answer, facts: Option<Box<ApplicationFacts>>) {
     let flight = domain.playground_arrival_read.take().expect("the reply names the pending read");
     let Some(attempt) = arriving(domain) else { return };
-    match flight.answered(attempt, domain.commit_position(), domain.deployment().commits, answer, facts.as_deref()) {
+    match flight.answered(
+        attempt,
+        domain.commit_position(),
+        domain.deployment().commits,
+        answer,
+        facts.as_deref(),
+        &domain.forge,
+    ) {
         Seen::Wait => {}
         Seen::Now => need(domain),
         Seen::Need => ready(domain),

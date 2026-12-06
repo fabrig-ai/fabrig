@@ -310,7 +310,8 @@ fn arrival_waits_for_the_owners_saved_home_brief() {
     let goal = receipt(&d, CONFLICT);
     let milestone = receipt(&d, MILESTONE);
     save_now(&mut d, project, role);
-    ask_at_chat(&mut d, goal, milestone, chat, QUESTION);
+    let question = ask_at_chat(&mut d, goal, milestone, chat, QUESTION);
+    ask_by_card(&mut d, chat, goal, question);
     assert!(
         !d.delivered
             .iter()
@@ -362,6 +363,32 @@ pub(super) fn ask_at_chat(d: &mut Driver, goal: u64, requester: u64, chat: u64, 
         .message
 }
 
+pub(super) fn ask_by_card(d: &mut Driver, chat: u64, asker: u64, question: u64) -> u64 {
+    let run = assignment(d, |a| a.task == chat);
+    let turn = d.task(chat).expect("chat").turn() + 1;
+    let input = serde_json::json!({
+        "answers": question, "kind": "implementation", "question": "How should the work proceed?",
+        "why": "The choice changes the result.", "options": ["Use the first policy", "Use the alternative"], "took": 0
+    });
+    let (answer, error) = host_tool(d, &run, turn, b"decided", input.to_string().as_bytes());
+    let text = std::str::from_utf8(&answer).expect("decided reply");
+    assert!(!error && text.contains("waits for your person as task"), "{text}");
+    d.settle();
+    let cards = d.root.forge().chat_cards(chat);
+    let [card] = cards.as_slice() else { panic!("one card: {cards:?}") };
+    assert_eq!((card.asker, card.question), (asker, question));
+    card.card
+}
+
+pub(super) fn relay_answer(d: &mut Driver, chat: u64, asker: u64, question: u64, words: &str) {
+    let run = assignment(d, |a| a.task == chat);
+    let turn = d.task(chat).expect("chat").turn() + 1;
+    let input = serde_json::json!({"target": asker, "form": "answer", "question": question, "words": words});
+    let (answer, error) = host_tool(d, &run, turn, b"message", input.to_string().as_bytes());
+    assert!(!error, "relay the person's choice: {}", String::from_utf8_lossy(&answer));
+    d.settle();
+}
+
 fn milestone_acts() -> [Act; 2] {
     [
         Act::Chat { name: COPY.into(), words: b"Plan offline work".as_slice().into(), ask_temper: false },
@@ -393,8 +420,8 @@ fn open_milestone(d: &mut Driver, project: u32, slots: u32) -> u64 {
 }
 
 #[test]
-fn a_question_is_a_visible_arrival_need_at_once() {
-    const SLOTS: u32 = 2; // The two accepted goals; the copy parks then wakes on a question.
+fn arrival_waits_for_the_chats_visible_card() {
+    const SLOTS: u32 = 3; // Two accepted goals and the chat waking on a question.
     let story = Story {
         prelude: Box::new(milestone_acts()),
         arrival: Arrival { question: Some(CONFLICT.into()), ..Arrival::default() },
@@ -407,7 +434,19 @@ fn a_question_is_a_visible_arrival_need_at_once() {
     let goal = receipt(&d, CONFLICT);
     let milestone = receipt(&d, MILESTONE);
     starting(&d);
-    ask_at_chat(&mut d, goal, milestone, chat, QUESTION);
+    let question = ask_at_chat(&mut d, goal, milestone, chat, QUESTION);
+    starting(&d);
+    let card = ask_by_card(&mut d, chat, goal, question);
+    let core = jig_domain_core::test_access::core(d.root.test_engine());
+    let needs = core.people.inbox_needs(OWNER).expect("owner's needs");
+    let asks: Vec<_> = needs
+        .iter()
+        .filter_map(|entry| match entry.kind {
+            people::EntryKind::PersonTask | people::EntryKind::Question { .. } => Some((entry.task, entry.kind)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(asks, [(card, people::EntryKind::PersonTask)]);
     assert_eq!(history::started(&d, 81), [&forge::StartAnswer::Running]);
     end(&mut d, sign_in);
 }

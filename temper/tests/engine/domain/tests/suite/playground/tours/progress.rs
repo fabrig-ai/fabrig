@@ -141,13 +141,16 @@ fn a_milestone_tour_follows_only_its_accepted_work() {
     assert!(phase(&tour.driver, pins) && phase(&tour.driver, mentions), "both bound goals now have slots");
     tour.reached(4, Some(work(&[pins, mentions])));
 
-    arrival::ask_at_chat(&mut tour.driver, conflict, offline, offline_chat, OFFLINE_QUESTION);
+    let unbound_question = arrival::ask_at_chat(&mut tour.driver, conflict, offline, offline_chat, OFFLINE_QUESTION);
     let unbound = arrival::start_change(&mut tour.driver, conflict, 2, "recipe", OFFLINE_PATCH);
     retained_ci(&mut tour.driver, unbound, RED_HEAD, change::Status::Failed);
     tour.reached(4, Some(work(&[pins, mentions])));
     park(&mut tour.driver, conflict, 0);
+    arrival::ask_by_card(&mut tour.driver, offline_chat, conflict, unbound_question);
+    park(&mut tour.driver, offline_chat, 0);
 
-    let (landing, sibling) = ci_tasks(&mut tour.driver, tour.project, pins, mentions);
+    let (landing_row, sibling) = ci_tasks(&mut tour.driver, tour.project, pins, mentions);
+    let landing = landing_row.task;
     tour.reached(4, Some(work(&[pins, mentions])));
     let red = Some(client::TourFocus::FailedCheck { task: landing });
     retained_ci(&mut tour.driver, landing, RED_HEAD, change::Status::Failed);
@@ -161,6 +164,8 @@ fn a_milestone_tour_follows_only_its_accepted_work() {
 
     park(&mut tour.driver, pins, 0);
     let question = arrival::ask_at_chat(&mut tour.driver, mentions, task, tour.chat, COMMENT_QUESTION);
+    tour.reached(6, Some(work(&[pins])));
+    arrival::ask_by_card(&mut tour.driver, tour.chat, mentions, question);
     let need = Some(client::TourFocus::Need { task: tour.chat, message: question });
     tour.reached(7, need.clone());
     park(&mut tour.driver, mentions, 0);
@@ -171,6 +176,9 @@ fn a_milestone_tour_follows_only_its_accepted_work() {
     tour.reached(7, need);
     milestone_end(&mut tour.driver, task, forge::MilestoneOutcome::Complete);
     tour.reached(8, Some(work(&[task])));
+    // Put the bound change's connector row back before the real reset and cold
+    // comparison; only the guide reads above use its synthetic main-landing fact.
+    observe_forge(&mut tour.driver, forge::Event::Restore { record: forge::Stored::Change(Box::new(landing_row)) });
     end(&mut tour.driver, tour.person);
 }
 
@@ -209,12 +217,13 @@ fn repair_pins(d: &mut Driver, task: u64) -> api::Commit {
     commit
 }
 
-fn ci_tasks(d: &mut Driver, project: u32, pins: u64, mentions: u64) -> (u64, u64) {
+fn ci_tasks(d: &mut Driver, project: u32, pins: u64, mentions: u64) -> (forge::ChangeRow, u64) {
     // Admit the Land task used by the focus read. Use the retained forge
     // projections for leaf CI and closer provenance rather than replaying
     // the whole history of each goal branch.
     let landing = arrival::start_change(d, pins, 1, "recipe", PINS_LAND);
-    let mut change = d.root.forge().change(landing).expect("ordinary change").clone();
+    let original = d.root.forge().change(landing).expect("ordinary change").clone();
+    let mut change = original.clone();
     let mut child = change.clone();
     child.task = CLOSE;
     child.change.task = CLOSE;
@@ -244,7 +253,7 @@ fn ci_tasks(d: &mut Driver, project: u32, pins: u64, mentions: u64) -> (u64, u64
             record: forge::Stored::Closer(closer_fact(MENTIONS_CLOSER, mentions, SIBLING_LAND, Box::new([]))),
         },
     );
-    (landing, SIBLING_LAND)
+    (original, SIBLING_LAND)
 }
 
 fn closer_fact(task: u64, goal: u64, land: u64, close_changes: Box<[u64]>) -> forge::CloserRow {

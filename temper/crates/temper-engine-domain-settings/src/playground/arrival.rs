@@ -8,7 +8,7 @@ use jig_domain_core::{
     documents::NoteLocation,
     reads::{Answer, ApplicationFacts, Cursor, Filter, Group, PageRow, Read, Reader},
 };
-use jig_domain_core_vocabulary::{notes, tasks};
+use jig_domain_core_vocabulary::{notes, people, tasks};
 use skein_lib::{ReplyTo, Token, Wall};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as change;
@@ -186,6 +186,7 @@ impl Flight {
         written: u64,
         answer: Answer,
         facts: Option<&ApplicationFacts>,
+        forge: &forge::Domain,
     ) -> Seen {
         if attempt.request != self.request || commit != self.commit || written != self.commit {
             return Seen::Wait;
@@ -209,7 +210,10 @@ impl Flight {
             Mark::Need { goal } => {
                 if let Some(ApplicationFacts::ProjectNeeds(needs)) = facts {
                     for need in needs {
-                        if need.asker == Some(goal) && need.entry.project == attempt.project {
+                        if need.entry.project == attempt.project
+                            && need.entry.kind == people::EntryKind::PersonTask
+                            && forge.is_card_for(goal, need.entry.task)
+                        {
                             return Seen::Need;
                         }
                     }

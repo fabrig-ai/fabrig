@@ -297,15 +297,25 @@ impl Ledger {
         if self.active(forge) != Some(read.instance) || commit != read.commit || durable != read.commit {
             return None;
         }
-        let goals = &self.armed.get(read.armed)?.work.as_ref()?.goals;
+        let armed = self.armed.get(read.armed)?;
+        let goals = &armed.work.as_ref()?.goals;
         let Some(ApplicationFacts::ProjectNeeds(needs)) = facts else { return None };
         for need in needs {
-            if need.entry.project == read.instance.project
-                && let Some(asker) = need.asker
+            if need.entry.project != read.instance.project {
+                continue;
+            }
+            if need.entry.kind == people::EntryKind::PersonTask
+                && let Some(chat) = armed.chat
+                && let Some(card) = forge.chat_card(chat, need.entry.task)
+                && goals.contains(&card.asker)
+            {
+                // Keep the focus naming the question at its holder.
+                return Some(TourFocus::Need { task: chat, message: card.question });
+            }
+            if let Some(asker) = need.asker
                 && goals.contains(&asker)
                 && let people::EntryKind::Question { message } = need.entry.kind
             {
-                // A passed-up question's link may be the chat, not its asker.
                 return Some(TourFocus::Need { task: need.entry.task, message });
             }
         }

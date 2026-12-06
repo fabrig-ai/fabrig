@@ -51,6 +51,17 @@ impl Domain {
         cards
     }
 
+    /// Whether this person task serves one of the asker's questions.
+    #[must_use]
+    pub fn is_card_for(&self, asker: u64, task: u64) -> bool {
+        for ((_, _, card), ()) in self.cards.by_asker.range((asker, 0, 0)..=(asker, u64::MAX, u64::MAX)) {
+            if *card == task {
+                return true;
+            }
+        }
+        false
+    }
+
     /// The asker's emitted task rows own its open question credits.
     #[must_use]
     pub fn settled_cards(&self, asker: u64, open: &[tasks::QuestionCredit]) -> List<ChatCard> {

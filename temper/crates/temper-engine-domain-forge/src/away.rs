@@ -65,7 +65,7 @@ pub(crate) fn decided(
         Some((answered, original)) => Some(QuestionDecision::Ask {
             asker: answered.asker,
             question: answered.question,
-            words: card_words(&call, original, words),
+            words: decided_card_words(&call, original, words),
         }),
         None => None,
     };
@@ -104,7 +104,9 @@ pub(crate) fn decided(
     out.push(Request::Decided { to, key, took, reach: Some(reach), question });
 }
 
-fn card_words(call: &DecidedCall, original: &[u8], recommended: &[u8]) -> Box<[u8]> {
+/// Render the card's words from an admitted call, also used to lay a playground card.
+#[must_use]
+pub fn decided_card_words(call: &DecidedCall, original: &[u8], recommended: &[u8]) -> Box<[u8]> {
     let first = original.get(..bytes::line_end(original).unwrap_or(original.len())).expect("first line");
     let first = bytes::utf8_prefix(first, DECIDED_QUESTION_BYTES);
     // The call bounds (400 + 400 + six 120-byte choices) and the original's

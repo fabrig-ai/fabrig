@@ -37,6 +37,7 @@ struct Numbered {
     task: u64,
     attempt: Option<u64>,
     question: Option<u64>,
+    card: Option<CardNumbers>,
     note: Option<u64>,
     offer: Option<u32>,
     copy_topic: Option<u64>,
@@ -44,6 +45,12 @@ struct Numbered {
     closer: Option<Box<CloserNumbers>>,
     decision: Option<u32>,
     branch: Option<Box<[u8]>>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct CardNumbers {
+    task: u64,
+    watch: u64,
 }
 
 #[derive(Debug)]
@@ -153,6 +160,11 @@ impl Numbers {
     }
 
     #[must_use]
+    pub fn card(&self, asker: &[u8]) -> Option<u64> {
+        Some(self.names.get(asker)?.card?.task)
+    }
+
+    #[must_use]
     pub fn note(&self, name: &[u8]) -> Option<u64> {
         self.names.get(name)?.note
     }
@@ -237,8 +249,16 @@ pub fn number(seed: &Seed, deployment: &Deployment) -> Numbers {
             numbers.triager(seed);
         }
         let branch = piece_branch(seed, &numbers, piece);
+        let card = if let PieceState::Asking { .. } = piece.state
+            && question::through(seed, &numbers, piece).is_some()
+        {
+            Some(CardNumbers { task: next(&mut counters, Family::Task), watch: next(&mut counters, Family::Message) })
+        } else {
+            None
+        };
         let entry = numbers.names.get_mut(piece.name.as_ref()).expect("numbered piece");
         entry.branch = branch;
+        entry.card = card;
         if let PieceState::Landed { .. } = piece.state
             && piece.way.as_ref() == b"goal"
         {
@@ -281,6 +301,7 @@ fn take(counters: &mut Counters, ran: bool) -> Numbered {
         task,
         attempt,
         question: None,
+        card: None,
         note: None,
         offer: None,
         copy_topic: None,

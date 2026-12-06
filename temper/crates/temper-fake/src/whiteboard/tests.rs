@@ -208,7 +208,7 @@ fn whiteboard_arrives_with_work_chats_and_a_brief() {
     assert_eq!(texts(&piece(seed, "offline-peers").after), ["conflict"]);
     let conflict = piece(seed, "conflict");
     assert_eq!(conflict.requester, Requester::Piece(Box::from(b"offline".as_slice())));
-    let Asking { question, choices } = &conflict.state else { panic!("conflict is asking") };
+    let Asking { question, choices, .. } = &conflict.state else { panic!("conflict is asking") };
     assert_eq!(
         utf8(question),
         "Two people moved the same shape while offline: keep the last move, or keep both and flag it?"
@@ -617,7 +617,7 @@ fn check_question(doc: &llm::Document, toured: bool) {
     let received = format!("Question from task 97 (passed from task 109):\n{words}");
     let read = one(&step(doc, &chat, &[&received], toured), b"read_task");
     assert_eq!(read["task"], 97, "read the named asker, not the conversation or the milestone");
-    let credit = "Task 97, spec revision 0\nState: active\nDependencies:\nAnswer target 97, question 273 answerer person 42, activity 5\nWords from 0:";
+    let credit = "Task 97, spec revision 0\nState: active\nDependencies:\nAnswer target 97, question 273 answerer task 88, activity 5\nWords from 0:";
     let release = one(&step(doc, &chat, &[credit], toured), b"decided");
     assert_eq!(release["answers"], 273);
     assert_eq!(release["kind"], "implementation");
@@ -631,10 +631,18 @@ fn check_question(doc: &llm::Document, toured: bool) {
         pending.push(receipts_at(1, &[credit]));
         assert_eq!(one(&reply(doc, "", pending, true), b"decided")["answers"], 273);
     }
-    let asked = step(doc, &chat, &["Not decided: implementation always waits for your person."], toured);
-    one(&asked, b"wait");
+    let carded = "Ask: your words say Asks: always. Your question waits for your person as task 303; once they answer, answer question 273 with `message`, in the answer form.";
+    one(&step(doc, &chat, &[carded], toured), b"wait");
     for (answer, policy) in choices {
-        let build = one(&reply(doc, &goal, vec![user(answer)], toured), b"start");
+        let result = format!("Result from task 303:\n{answer}\nA private note for the chat only.");
+        let history = vec![user(&received), user(credit), user(carded), previous(), user(&result)];
+        let relayed = one(&reply(doc, &chat, history, toured), b"message");
+        assert_eq!(relayed["target"], 97);
+        assert_eq!(relayed["question"], 273);
+        assert_eq!(relayed["form"], "answer");
+        let words = relayed["words"].as_str().expect("the chat's answer");
+        assert_eq!(words, format!("{answer}\n\nUse that policy in the change for this goal."));
+        let build = one(&reply(doc, &goal, vec![user(words)], toured), b"start");
         let words = build["words"].as_str().expect("build words");
         assert!(words.contains(&format!("\nChosen policy: {policy}\n")));
         assert_eq!(build["recipe"], "change");

@@ -408,19 +408,14 @@ fn answer_comments(walk: &mut Walk, milestone: u64, resolve: u64) -> u64 {
     let run = arrival::assignment(&walk.driver, |run| run.task == resolve);
     walk.driver.answer(history::CHANNEL, resolve, run.attempt, 0, tasks::End::Parked, engine::Parts::none());
     walk.driver.settle();
-    let read = laid::read(&mut walk.driver, core::reads::Read::Question { task: walk.chat, message: question });
-    let core::reads::Answer::Document(document) = read else { panic!("the person can read the question: {read:?}") };
-    let core::documents::Document::Question(visible) = document.as_ref() else { panic!("question document") };
-    assert_eq!(visible.words.bytes.as_ref(), COMMENT_QUESTION.as_bytes());
-    laid::person_act(
-        &mut walk.driver,
-        116,
-        Op::Message {
-            task: walk.chat,
-            kind: jig_domain_contract::ops::MessageKind::Answer { question },
-            words: ANSWER.as_bytes().into(),
-        },
-    );
+    let card = arrival::ask_by_card(&mut walk.driver, walk.chat, resolve, question);
+    let row = walk.driver.task(card).expect("the person can answer the chat's card");
+    assert_eq!(row.card, Some(tasks::CardLink { asker: resolve, question }));
+    let chat_run = arrival::assignment(&walk.driver, |run| run.task == walk.chat);
+    walk.driver.answer(history::CHANNEL, walk.chat, chat_run.attempt, 0, tasks::End::Parked, engine::Parts::none());
+    walk.driver.settle();
+    laid::answer_person_card(&mut walk.driver, 116, card, ANSWER.as_bytes());
+    arrival::relay_answer(&mut walk.driver, walk.chat, resolve, question, ANSWER);
     let run = arrival::assignment(&walk.driver, |run| run.task == resolve);
     run.messages
         .iter()

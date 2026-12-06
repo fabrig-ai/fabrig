@@ -32,6 +32,7 @@ const ARRIVAL_BRANCHES: u32 = 8;
 const CHECK_LEFT: Duration = Duration::from_secs(120);
 pub(super) const START: Wall = Wall::from_nanos(Duration::from_secs(300).as_nanos());
 const QUESTION: &[u8] = b"Two people moved the same shape while offline: keep the last move, or keep both and flag it?";
+const CARD_QUESTION: &[u8] = b"Which policy should we use for conflicting offline moves?";
 const CHOICES: [&[u8]; 2] = [b"Keep the last move", b"Keep both and flag it"];
 const SLOW_FIRST: &[u8] = b"A big board loads every shape before it can draw the first one.";
 const SLOW_NEXT: &[u8] = b"Load the visible shapes first, then fill in the rest.";
@@ -69,7 +70,12 @@ pub(super) fn small_seed() -> Seed {
         b"goal",
         b"Merge edits made offline on reconnect",
         Requester::Piece(OFFLINE.into()),
-        PieceState::Asking { question: QUESTION.into(), choices: CHOICES.map(Box::from).into() },
+        PieceState::Asking {
+            question: QUESTION.into(),
+            choices: CHOICES.map(Box::from).into(),
+            card_question: CARD_QUESTION.into(),
+            why: b"The last move keeps one shape.".as_slice().into(),
+        },
     );
     asking.spend = Some(GOAL_SPEND);
     let mut waiting =
@@ -812,12 +818,14 @@ fn answering_the_laid_question_lands_its_goal_and_runs_its_dependent() {
         panic!("the laid goal owes one answer");
     };
     let question = credit.number;
-    let answer = jig_domain_contract::ops::Op::Message {
-        task: task(&numbers, PLAN),
-        kind: jig_domain_contract::ops::MessageKind::Answer { question },
-        words: CHOICES[1].into(),
-    };
-    person_act(&mut driver, 96, answer);
+    let card = numbers.card(MERGE).expect("laid card");
+    answer_person_card(&mut driver, 96, card, CHOICES[1]);
+    let chat = task(&numbers, PLAN);
+    let holder = arrival::assignment(&driver, |a| a.task == chat);
+    assert!(holder.messages.iter().any(|message| message.kind == t::MessageKind::DeferralMet { question }));
+    arrival::relay_answer(&mut driver, chat, merge, question, std::str::from_utf8(CHOICES[1]).expect("choice"));
+    driver.answer(history::CHANNEL, chat, holder.attempt, 0, t::End::Parked, engine::Parts::none());
+    driver.settle();
     let run = arrival::assignment(&driver, |a| a.task == merge);
     let answer = run
         .messages
@@ -970,6 +978,16 @@ pub(super) fn person_act(driver: &mut Driver, key: u8, op: jig_domain_contract::
     driver.settle();
 }
 
+pub(super) fn answer_person_card(driver: &mut Driver, key: u8, card: u64, words: &[u8]) {
+    use jig_domain_contract::ops::{Op, party::PersonResult};
+    let revision = driver.task(card).expect("live card").revisions.person;
+    person_act(
+        driver,
+        key,
+        Op::AnswerPerson { task: card, revision, result: PersonResult::Report { words: words.into() } },
+    );
+}
+
 pub(super) fn assert_waiting(driver: &Driver, presence: u64) {
     assert_eq!(driver.task(presence).expect("live dependent").phase, t::Phase::Waiting);
     assert!(
@@ -1022,11 +1040,11 @@ fn check_question(driver: &mut Driver, numbers: &Numbers) {
     assert_eq!(merge.phase, t::Phase::Active(t::Active::Idle));
     let [question] = merge.questions.as_ref() else { panic!("one unanswered question") };
     assert_eq!(question.asked, t::Party::Task(plan));
-    assert_eq!(question.answerer, t::Party::Person(PERSON));
+    assert_eq!(question.answerer, t::Party::Task(plan));
     let holder = driver.task(plan).expect("question's holder");
     let [word] = holder.inbox.as_ref() else { panic!("one held question") };
     assert_eq!(word.number, question.number);
-    assert_eq!(word.words.as_ref(), QUESTION);
+    assert!(word.words.starts_with(QUESTION));
     let message = question.number;
     let answer = read(
         driver,
@@ -1038,11 +1056,12 @@ fn check_question(driver: &mut Driver, numbers: &Numbers) {
     );
     let reads::Answer::Page(page) = answer else { panic!("the person can read Needs you: {answer:?}") };
     let [reads::PageRow::Inbox(need)] = page.rows.as_slice() else { panic!("one need: {page:?}") };
-    assert_eq!(need.object, core::documents::InboxObject::Question { message });
-    let answer = read(driver, reads::Read::Question { task: plan, message });
-    let reads::Answer::Document(document) = answer else { panic!("the passed question is readable: {answer:?}") };
-    let core::documents::Document::Question(question) = document.as_ref() else { panic!("question: {document:?}") };
-    assert_eq!(question.words.bytes.as_ref(), QUESTION);
+    let card = numbers.card(MERGE).expect("numbered card");
+    assert_eq!(need.object, core::documents::InboxObject::PersonTask);
+    assert!(matches!(&need.task, core::documents::TaskLink::Live(chip) if chip.number == card));
+    let row = driver.task(card).expect("live person task");
+    assert!(row.spec.words.starts_with(CARD_QUESTION));
+    assert_eq!(row.contract, t::Contract::Report { words: 4096 });
     let decision = driver
         .store
         .rows
@@ -1056,7 +1075,7 @@ fn check_question(driver: &mut Driver, numbers: &Numbers) {
         })
         .expect("Needs you's passed decision");
     assert_eq!((decision.party, decision.task, decision.took), (PERSON, plan, None));
-    assert_eq!(decision.question.as_ref(), QUESTION);
+    assert_eq!(decision.question.as_ref(), CARD_QUESTION);
     assert!(decision.options.is_empty());
     assert_eq!(decision.answered.as_ref().expect("passed question").question, message);
 }
