@@ -119,6 +119,15 @@ Show 12 lines, not 12 raw records, then Show earlier when more remain.
 Reveal 12 more with each activation, reading the next pages as needed.
 Each event or grouped sentence draws once, without printing its key.
 
-## 9. Later
+## 5. Checks
+
+Follow `../../draft/piece-page.md`, 8: focused address and reservation
+checks; page reduction with a milestone and an open need, nested parts,
+an ended land, new work without a note, and a project's own way; and
+focused rendering and merge cases for words, links, direct children, wall
+order, day groups and the twelve-line boundary. The browser tier's Home to
+piece to part story is compiled here and run after landing.
+
+## 6. Later
 
 The terminal’s Work page, a single replacement for the existing Task layouts, a person’s field separate from the report headline, and timeline search or filters.

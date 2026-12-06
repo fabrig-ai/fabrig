@@ -361,6 +361,7 @@ forge, temper adds:
   - `client/journey-walks-world.md`: executing a walk in a world.
   - `client/pages/README.md`: the pages' overview, reads and deferred checks.
   - `client/pages/address-contracts.md`: the pages' addresses, watches, reads and acts.
+  - `client/pages/piece.md`: a piece's browser page, with its parts and timeline.
   - `client/pages/shared-behaviour.md`: task titles and terminal approval across pages.
   - `client/pages/needs-you.md`: the browser's needs and Only you.
   - `client/pages/needs-you-terminal.md`: the terminal inbox and its cards.
