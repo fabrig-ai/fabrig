@@ -43,7 +43,8 @@ impl Traffic {
         use jig_client::Message;
         match message {
             Message::Watch(bytes) => {
-                self.openings.push(wire::Open::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("watch opening"))
+                self.openings
+                    .push(wire::Open::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("watch opening"));
             }
             Message::Batch(bytes) => {
                 let batch = wire::Batch::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("batch");
