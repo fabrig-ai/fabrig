@@ -7,7 +7,7 @@ pub(super) mod repair;
 pub(super) mod tool;
 
 use super::{Decision, Domain, Env, Limits, Work, forge, forge_route, people, tasks};
-use crate::{StartChat, StartWork as Start};
+use crate::{StartChat, StartWork as Start, WorkLlm};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     Up,
@@ -184,16 +184,65 @@ fn start_chat(
     let mut call = temper_engine_domain_ways::work::creation(project, chat.words);
     call.values.budget = chat.budget;
     call.values.deadline = chat.deadline;
-    call.llm = chat.llm;
     call.after = chat.after;
+    forge_route::project_charters::ensure(domain, env, decision, project, selection.origin.revision);
+    call.llm = match chat.llm {
+        Some(llm) => Some(llm),
+        None => chat_default(domain, env, decision, person, project),
+    };
     let values = Making {
         call: &call,
         requester: Requester::Person(person),
         offer: facts.creating_offer.as_deref(),
         caller: None,
     };
-    forge_route::project_charters::ensure(domain, env, decision, project, selection.origin.revision);
     work_opening::chat(members::inputs(domain), env, values, &selection)
+}
+
+/// The same preview `me` serves, taken as this start's model flags (domain/copies/README.md, 6).
+fn chat_default(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    person: u64,
+    project: u32,
+) -> Option<WorkLlm> {
+    const CHAT_TEMPLATE: u32 = 1;
+    let frame = super::page_reads::frame_for(domain, env, decision, person)?;
+    for row in &frame.projects {
+        if row.project != project {
+            continue;
+        }
+        for (template, choice) in &row.defaults {
+            if *template == CHAT_TEMPLATE {
+                return chat_model_flags(&domain.models, choice.main);
+            }
+        }
+        break;
+    }
+    None
+}
+
+fn chat_model_flags(catalogue: &[jig_domain_core::Model], choice: tasks::ModelEffort) -> Option<WorkLlm> {
+    let model = catalogue.get(usize::from(choice.model))?;
+    if model.is_hole() {
+        return None;
+    }
+    let mut flags = WorkLlm { model: Some(model.name.clone()), effort: None, speed: None };
+    let effort = if let Some(position) = choice.effort {
+        let Some(name) = model.efforts.get(usize::from(position)) else { return Some(flags) };
+        Some(name.clone())
+    } else {
+        None
+    };
+    let speed = match &choice.speed {
+        Some(speed) if model.takes_speed(Some(speed.as_bytes())) => Some(bytes::copy_of(speed.as_bytes())),
+        Some(_) => return Some(flags),
+        None => None,
+    };
+    flags.effort = effort;
+    flags.speed = speed;
+    Some(flags)
 }
 
 pub(super) use temper_engine_domain_settings::work::offer_exits::{CapturedStart, ExitCheck, LandingExit, StaleExit};
