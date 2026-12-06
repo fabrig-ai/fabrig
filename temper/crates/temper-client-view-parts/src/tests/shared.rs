@@ -12,6 +12,53 @@ use temper_client_domain::{self as d, Event, pages::Act};
 use temper_protocol_reaches::{Class, Classes, Dial, Item, Kind, Reach, Reason, Subject};
 
 #[test]
+fn a_dropped_me_watch_is_behind_until_redelivery() {
+    let (mut root, watch) = f::root_with_watch(None);
+    let me = root.pages().me(root.client()).unwrap().clone();
+    assert!(!shared::behind(&root));
+
+    f::root_event(
+        &mut root,
+        Event::Client {
+            event: jig_client::Event::Up { up: jig_client::Up::WatchEnded { watch, end: c::WatchEnd::Dropped } },
+        },
+    );
+    assert!(shared::behind(&root));
+
+    f::deliver_me(&mut root, watch, me);
+    assert!(!shared::behind(&root));
+}
+
+#[test]
+fn a_dropped_foreground_inbox_is_behind_until_redelivery() {
+    let mut page = f::ReadPage::new(d::Address::Inbox { filter: d::address::Filter::ALL });
+    page.refresh_inbox();
+    assert!(!shared::behind(&page.root), "both documents delivered");
+
+    let entries = page.root.pages().inbox().unwrap().entries;
+    let Some(jig_client::Latest::Jig(c::Delivery::Inbox(inbox))) = page.root.client().document(entries).unwrap().latest
+    else {
+        panic!("delivered foreground inbox");
+    };
+    let inbox = inbox.clone();
+    let watch = page.inbox.expect("foreground inbox watch");
+    page.up(jig_client::Up::WatchEnded { watch, end: c::WatchEnd::Dropped });
+    assert!(shared::behind(&page.root));
+
+    let env = skein_lib::Env {
+        now: page.root.client().next_deadline().expect("inbox retry"),
+        wall: f::NOW,
+        limits: f::domain_limits(),
+    };
+    d::fire(&mut page.root, &env, &mut page.out);
+    let reopened = f::needs::cards_watch(&page.out).expect("reopened foreground inbox");
+    assert_ne!(reopened, watch);
+    let up = temper_fixtures::client_documents::inbox_delivery(reopened, *inbox);
+    d::step(&mut page.root, &env, Event::Client { event: jig_client::Event::Up { up } }, &mut page.out);
+    assert!(!shared::behind(&page.root));
+}
+
+#[test]
 fn the_terminal_names_the_worker_that_started_without_tools() {
     let mut task = f::terminal::state_task(1);
     task.run_wait = Some(c::TaskRunWait::Account {

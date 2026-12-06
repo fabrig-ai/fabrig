@@ -192,6 +192,15 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     of the projects' counts, which counts a row of several projects in each.
     `me`'s `needs_total`, with every row of `approvals` added, is shown
     nowhere outside a project: the top bar offers no navigation (`../view.md`, 1).
+    For one project, this count is one function of the root,
+    `rail::count(root, project)`, which `rail::facts` calls on a page of
+    one project and both views show (`../../draft/shared-layer.md`, 5.1):
+    the browser's rail and its phone tab; the TUI's Needs you tab, its
+    quiet line, its `/project` list, Needs you's line of other projects
+    and its empty list's sentence (`../tui/pages/launchpad.md`, 2 and 5).
+    So no two places say two counts of one project's needs at once. For a
+    project no page of it shows, it is the standing watch's count above.
+    Across projects the count stays the rail's own, in `rail::facts`.
   - *The project's needs* (`../../draft/steady-pages.md`, section 4): one
     watch of `inbox` by project (jig's `client/domain/contract/cards.md`,
     2), its window the client's rows and its parts the need part alone

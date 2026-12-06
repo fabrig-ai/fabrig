@@ -1,6 +1,7 @@
 # records: status
 
-2026-12-04. Where the tree's code lags or departs from [records.md](records.md).
+2026-12-06. Where the tree's code lags or departs from [records.md](records.md).
+
 
 
 
@@ -44,10 +45,6 @@
   activity, so an Ask temper chat not closed but past that window isn't
   seen and they open `Ask { project }`; before the chats' rows arrive, the rail's link opens the page before its first words; the landings of `configure-temper-name`
   and `ask-temper-place` accepted it, raising no bound for one link.
-  `../pages/README.md`, `records.md`, Changes: the queue's first says "checking" at whichever step of
-  its turn, and "checks started" gives when that step began
-  (`temper-engine-domain-forge`'s `views/changes.rs`, `Change.since`), where
-  the request of 2026-11-05 has when its checks began: nothing keeps that time.
   the whole document: `changes_view` reads every `ChangeRow`'s repository with `?`, and no
   step erases a closed change's row (`../../domain/after-landing.status.md`), so
   once a forge's removal erases a repository with a closed change, no project

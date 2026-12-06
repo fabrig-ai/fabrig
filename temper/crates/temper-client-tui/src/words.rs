@@ -408,8 +408,12 @@ pub enum Word {
     WaitingOnCommand,
     WaitingOnUnnamedCommand,
     WaitingOnCommands,
+    CopyCloseHead,
+    CopyCloseIt,
+    CopyKeepOpen,
+    CopyCloseMilestone,
 }
-pub(crate) const ALL: [Word; 390] = [
+pub(crate) const ALL: [Word; 394] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::StatusTab,
@@ -800,7 +804,13 @@ pub(crate) const ALL: [Word; 390] = [
     Word::WaitingOnCommand,
     Word::WaitingOnUnnamedCommand,
     Word::WaitingOnCommands,
+    Word::CopyCloseHead,
+    Word::CopyCloseIt,
+    Word::CopyKeepOpen,
+    Word::CopyCloseMilestone,
 ];
+
+const SEPARATOR: &[u8] = b" \xc2\xb7 ";
 
 // HTTPS, a 253-byte name and port, then /terminal?code=CODE.
 pub(crate) const APPROVAL_ADDRESS: u32 = 291;
@@ -828,6 +838,7 @@ enum Slot {
     TourCommands,
     LogLine,
     End,
+    Separator,
 }
 impl Slot {
     const fn kind(self) -> HoleKind {
@@ -852,7 +863,8 @@ impl Slot {
             | Self::PlaygroundName
             | Self::TourCommands
             | Self::LogLine
-            | Self::End => HoleKind::Name,
+            | Self::End
+            | Self::Separator => HoleKind::Name,
         }
     }
     fn bytes(self, domain: &Limits) -> u32 {
@@ -892,6 +904,7 @@ impl Slot {
             Self::Port => 5,
             Self::Span | Self::Label => 32,
             Self::Number => 20,
+            Self::Separator => u32::try_from(SEPARATOR.len()).expect("separator length fits"),
             Self::ContextPercent => skein_lib::WideDecimal::DIGITS,
             Self::Moment | Self::Clock => 13,
             Self::State => 320, // A deployment's name and the last TLS failure's words.
@@ -1292,6 +1305,10 @@ impl Word {
             Self::ParkedCutNamed => 502,
             Self::ParkedCutMore => 503,
             Self::ParkedCutOne => 504,
+            Self::CopyCloseHead => 546,
+            Self::CopyCloseIt => 547,
+            Self::CopyKeepOpen => 548,
+            Self::CopyCloseMilestone => 549,
         }
     }
     const fn id(self) -> PhraseId {
@@ -1567,7 +1584,14 @@ impl Word {
             Self::LogEmpty => (&[b"Nothing yet."], &[]),
             Self::ExitFront => (&[b"Close temper and stop the box"], &[]),
             Self::KeyCloseFront => (&[b"Ctrl+C closes temper and stops the box"], &[]),
-            Self::Separator => (&[b" \xc2\xb7 "], &[]),
+            Self::Separator => (&[SEPARATOR], &[]),
+            Self::CopyCloseHead => (&[b"Close this chat? Its work goes on, and what it asks comes to you."], &[]),
+            Self::CopyCloseIt => (&[b"Close it"], &[]),
+            Self::CopyKeepOpen => (&[b"Keep it open"], &[]),
+            Self::CopyCloseMilestone => (
+                &[b"a milestone", b"", b" of ", b" goals in"],
+                &[Slot::Separator, Slot::Number, Slot::Number],
+            ),
             Self::Between => (&[b" / "], &[]),
             Self::ContextUsed => (&[b"", b"% of context"], &[Slot::ContextPercent]),
             Self::LookedLandedOne => (&[b"One piece of work landed since you last looked."], &[]),
@@ -1738,6 +1762,9 @@ impl Words {
         Ok(Words { book, view, notice_bytes: domain.client.domain.text })
     }
     fn english_language(domain: &Limits) -> Result<(List<PhraseShape>, Language, PhraseLimits), Invalid> {
+        // The milestone state has a separator and two counts.
+        const HOLES: u16 = 3;
+        const SEGMENTS: u16 = 2 * HOLES + 1;
         let count = u32::try_from(ALL.len()).expect("the word count fits");
         let mut shapes = List::with_capacity(count);
         let mut phrases = List::with_capacity(count);
@@ -1746,25 +1773,25 @@ impl Words {
         let mut hole_bytes = 0_u32;
         for word in ALL {
             let (parts, names) = word.english();
-            let mut holes = List::with_capacity(2);
+            let mut holes = List::with_capacity(u32::from(HOLES));
             for name in names {
                 let bytes = name.bytes(domain);
                 hole_bytes = hole_bytes.max(bytes);
-                holes.push(HoleShape { kind: name.kind(), bytes }).expect("at most two holes");
+                holes.push(HoleShape { kind: name.kind(), bytes }).expect("phrase holes fit");
             }
-            let mut segments = List::with_capacity(5);
+            let mut segments = List::with_capacity(u32::from(SEGMENTS));
             for (index, part) in parts.iter().enumerate() {
                 literal_bytes = literal_bytes
                     .checked_add(u32::try_from(part.len()).ok().ok_or(Invalid::Overflow)?)
                     .ok_or(Invalid::Overflow)?;
-                segments.push(Segment::Text(copy_of(part))).expect("at most five segments");
+                segments.push(Segment::Text(copy_of(part))).expect("phrase segments fit");
                 if index < names.len() {
                     segments
                         .push(Segment::Hole {
-                            index: u16::try_from(index).expect("two holes"),
+                            index: u16::try_from(index).expect("phrase hole index fits"),
                             kind: names.get(index).expect("hole has a shape").kind(),
                         })
-                        .expect("at most five segments");
+                        .expect("phrase segments fit");
                 }
             }
             let other = Form { class: PluralClass::Other, segments: segments.into_boxed() };
@@ -1807,7 +1834,7 @@ impl Words {
         let limits = PhraseLimits {
             languages: 1,
             phrases: count,
-            holes: 2,
+            holes: HOLES,
             segments: segment_count,
             text_bytes: literal_bytes,
             hole_bytes,

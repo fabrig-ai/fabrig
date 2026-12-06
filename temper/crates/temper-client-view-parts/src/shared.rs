@@ -30,6 +30,25 @@ pub use words::{
     row_title, running, say, too_large_details, work_state_with_class,
 };
 
+/// Whether `me`'s or the foreground inbox's watch is reopening
+/// (temper/docs/design/client/view-navigation.md, 1).
+#[must_use]
+pub fn behind(root: &temper_client_domain::Domain) -> bool {
+    let pages = root.pages();
+    let me_behind = match root.client().document(temper_client_domain::pages::me_handle()) {
+        Some(document) => document.state == jig_client::State::Behind,
+        None => false,
+    };
+    let page_behind = match pages.inbox() {
+        Some(inbox) => match root.client().document(inbox.entries) {
+            Some(document) => document.state == jig_client::State::Behind,
+            None => false,
+        },
+        None => false,
+    };
+    me_behind || page_behind
+}
+
 /// Read the live switch; a reader without `me` sees no budget facts.
 #[must_use]
 pub fn budgets(root: &temper_client_domain::Domain) -> Budgets {

@@ -13,7 +13,7 @@ use skein_lib::{
 use skein_ui::{Binding, Builder, Role, State, Style, phrases::Hole};
 use temper_client_domain::{
     Domain,
-    pages::{Act, chat, chat_name, chats, choice, needs::Count, terminal::Command},
+    pages::{Act, chat, chat_name, chats, choice, needs::Count, rail, terminal::Command},
 };
 use temper_client_view_parts::{
     choice::picker,
@@ -325,6 +325,15 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             crate::Handshake::Failed => Word::TlsFailed,
         };
         (words.say(word, &[Hole::Name(crate::place(tui.address(), false))]), look::DOWN)
+    } else if state == Shared::Live && shared::behind(root) {
+        (
+            concat(&[
+                &words.view().say(state, &[]),
+                &words.say(Word::Separator, &[]),
+                &words.view().say(Shared::Behind, &[]),
+            ]),
+            style,
+        )
     } else {
         (words.view().say(state, &[]), style)
     };
@@ -419,7 +428,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         pause: rename.is_none() && talking.is_none() && shared::offered(root, task, Command::Pause),
         launchpad: place.is_none() && chat.is_none(),
         needs: match project {
-            Some(project) => root.pages().needs().count(root.client(), root.forge().approvals(), project),
+            Some(project) => rail::count(root, project),
             None => Count::default(),
         },
         closed: if picker { Some(shared::closed_line(root, task, words.view())) } else { None },

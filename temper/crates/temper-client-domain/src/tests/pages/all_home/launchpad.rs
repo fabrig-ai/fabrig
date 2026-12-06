@@ -622,6 +622,7 @@ fn work_changes(fixture: &mut Across, watch: Token, landing: Option<u64>) {
     if let Some(task) = landing {
         queues
             .push(w::ChangesQueue {
+                batch: List::with_capacity(0),
                 waiting: 0,
                 home: false,
                 way: w::Way::Queue,

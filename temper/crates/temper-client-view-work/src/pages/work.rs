@@ -1,6 +1,6 @@
-//! Work, Dashboard sections and the Goals and Changes heading (temper/docs/design/client/pages/work.md, 1).
-mod flight;
-mod last_day;
+//! Work, Dashboard sections and the Goals heading (temper/docs/design/client/pages/work.md, 1).
+pub(super) mod flight;
+pub(super) mod last_day;
 pub mod piece;
 pub(super) use flight::Rows;
 
@@ -81,7 +81,7 @@ impl Rows<'_> {
             && let Some(landed) = landed
             && !landed.rows.is_empty()
         {
-            last_day::draw(b, self.words, self.bindings, self.project, self.times, landed);
+            last_day::draw(b, self.words, self.bindings, last_day::Head::Link(self.project), self.times, landed);
         }
     }
 
@@ -110,7 +110,7 @@ fn flight_refusals(b: &mut Builder, root: &Domain, words: &Words, project: u32) 
     }
 }
 
-/// Goals and Changes retain their shared filter heading.
+/// Goals keeps the count heading, landing line and filters.
 pub(crate) fn head(
     b: &mut Builder,
     root: &Domain,
@@ -145,8 +145,7 @@ pub(crate) fn head(
         b.style(look::WORK_LANDING);
         super::changes::landing_parts(b, &super::changes::landing_line(&facts, words, times), words);
         b.close();
-    } else if root.pages().address() != &(Address::Changes { project })
-        && let Some(changes) = root.pages().changes()
+    } else if let Some(changes) = root.pages().changes()
         && let Some(refused) = changes.too_large(root.client())
     {
         crate::common::too_large::part(b, words, &words.say(Word::Changes, &[]), refused);
@@ -280,15 +279,18 @@ fn goals_current(address: &Address, project: u32) -> bool {
 }
 
 fn project_label(words: &Words, me: Option<&jig_client::contract::Me>, project: u32) -> Box<[u8]> {
-    let name = match super::project_name(me, project) {
+    words.say(Word::WorkKicker, &[Hole::Name(project_name(words, me, project))])
+}
+
+pub(super) fn project_name(words: &Words, me: Option<&jig_client::contract::Me>, project: u32) -> Box<[u8]> {
+    match super::project_name(me, project) {
         Some(name) => name,
         None => words.say(Word::Project, &[Hole::Number(u64::from(project))]),
-    };
-    words.say(Word::WorkKicker, &[Hole::Name(name)])
+    }
 }
 
 // Without a byline, the caller closes the head after any right-side link.
-fn section(b: &mut Builder, words: &Words, title: &[u8], label: Option<&[u8]>, quiet: Option<Word>) {
+pub(super) fn section(b: &mut Builder, words: &Words, title: &[u8], label: Option<&[u8]>, quiet: Option<Word>) {
     b.open(Role::Region);
     b.name(label.unwrap_or(title));
     b.style(look::WORK_SECTION);
@@ -311,14 +313,14 @@ pub(super) fn panel(root: &Domain) -> Option<&w::ChangesPanel> {
         State::Loading | State::Ended => None,
     }
 }
-fn text(b: &mut Builder, role: Role, style: Style, value: &[u8]) {
+pub(super) fn text(b: &mut Builder, role: Role, style: Style, value: &[u8]) {
     b.open(role);
     b.style(style);
     b.name(value);
     b.text(Run::Plain, value);
     b.close();
 }
-fn link(b: &mut Builder, _words: &Words, bindings: &mut Bindings, label: &[u8], address: Address) {
+pub(super) fn link(b: &mut Builder, _words: &Words, bindings: &mut Bindings, label: &[u8], address: Address) {
     crate::bindings::link(b, label, bindings.insert(Act::Go { address }));
     b.text(Run::Plain, label);
 }

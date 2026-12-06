@@ -497,6 +497,10 @@ const LAND_HEADLINE: &str = "Land";
 const HOME: Option<(&[u8], Option<&[u8]>)> = Some((b"cowsql", Some(b"main")));
 
 fn held(exits: &[&str], change: bool) -> c::CopyRead {
+    c::CopyRead::Held(held_answer(exits, change))
+}
+
+pub(super) fn held_answer(exits: &[&str], change: bool) -> Box<w::CopyAnswer> {
     let mut base = [0; 32];
     for (at, byte) in [0x3f, 0x9c, 0x2a, 0x15].into_iter().enumerate() {
         *base.get_mut(at).unwrap() = byte;
@@ -513,7 +517,7 @@ fn held(exits: &[&str], change: bool) -> c::CopyRead {
             })
             .unwrap();
     }
-    c::CopyRead::Held(Box::new(w::CopyAnswer {
+    Box::new(w::CopyAnswer {
         branch: b"temper/9/chat".as_slice().into(),
         head: [0; 32],
         base,
@@ -530,7 +534,7 @@ fn held(exits: &[&str], change: bool) -> c::CopyRead {
         repair_holding: None,
         sent_files: List::with_capacity(0),
         handed_files: List::with_capacity(0),
-    }))
+    })
 }
 
 fn drawn(copy: c::CopyFixture) -> crate::View {

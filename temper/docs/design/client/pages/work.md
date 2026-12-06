@@ -61,8 +61,12 @@
       cost requests that keeping them doesn't.
     - *The page's members in the batch* are its reads above, with the
       frame's and the session's. Work opens its first ended page there
-      too. On Goals and Changes, the lists the filters use also open in
-      the batch, with their ended reads.
+      too. On Goals, the lists the filters use also open in the batch,
+      with their ended reads. Changes opens none of them: its reads are
+      the changes document, the live work's roots and the ways
+      (`../forge/pages.md`, *Changes*), and on entering it the goals,
+      milestones and chats lists and the project's needs close, to open
+      again on Home or Goals.
     - *Its test,* focused, in `temper-client-view`'s suite: the linked
       client root (`temper_client_domain::Domain::new`) and the view, with
       an engine double that answers every exchange of a wave at once and
@@ -94,7 +98,10 @@
       rail's `inbox` among them, with no request; a list's row changed and
       a need added, each drawn after at most one exchange; and a need
       replaced past the rail's window, drawn from the project's needs
-      watch with none.
+      watch with none. On Changes, which holds no project needs, a
+      changed rail `inbox` sends nothing and moves nothing the page
+      draws, and an equal `me` reads the rail's people again only when
+      its `members` mark moves.
     - *Beyond the window:* in a focused joined client and engine world,
       start nine equal-priority live goals in a project with an eight-row
       window, open Home's Dashboard, then start a tenth goal on its own.
@@ -120,13 +127,14 @@
       batch's deliveries; and the shell's, kept and hidden, no drawing
       across a run of deliveries, then one at shown
       (`../web/shell.md`, 1).
-  - **Its head:** Goals and Changes keep their shared kicker, count
-    heading and landing line (`../forge/pages.md`, *Changes*); Dashboard
-    does not draw that head. While its counts are pending the browser
-    holds the heading line unnamed and the terminal prints no line.
-    The counts use words to nine, then digits. Their shared filters keep
-    their counts; “All” opens Home on Dashboard. Waits keeps its own
-    filters and reads.
+  - **Its head:** Goals keeps the shared kicker, count heading, landing
+    line (`../forge/pages.md`, *The landing's line*) and filters;
+    Changes no longer does, its head being Work's with Goals and Waits
+    as quiet links (`../forge/pages.md`, *Changes*), and Dashboard does
+    not draw that head. While its counts are pending the browser holds
+    the heading line unnamed and the terminal prints no line. The counts
+    use words to nine, then digits. Its filters keep their counts; “All”
+    opens Home on Dashboard. Waits keeps its own filters and reads.
   - **All** is Dashboard's two sections in order, In flight and Landed, each drawn
     only while it has rows. Each draws as soon as its lists and those of
     the sections above it have answered. In flight needs the complete
@@ -286,8 +294,9 @@
     piece at its newest such landing, by the work root of the landed
     task. Keep a landing with no piece under its own change task. Sort
     newest first, then lower change task; keep the chosen row's commit,
-    names and wall together. Home's Landed tile and its Work sections
-    use the same selection; redraw at the next local hour even without news.
+    names and wall together. Home's Landed tile, its Work sections and
+    Changes' Landed, last 24 h (`../forge/pages.md`, *Changes*) use the
+    same selection; redraw at the next local hour even without news.
     `ChangesLanded` appends `work: option WorkLanding = none`, with
     `WorkLanding { piece: ChangeFrom, inside: option ChangeFrom }`, the
     log's provenance (`../../domain/after-landing-storage.md`, 1).
