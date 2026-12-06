@@ -55,7 +55,7 @@ pub enum Reply {
 pub enum StartReply {
     Account,
     Project { account: u32, project: u32 },
-    Adopt,
+    Lay,
     Prelude(Option<people::Outcome>),
     Failed(forge::StartFailure),
 }
@@ -149,7 +149,7 @@ impl Calls {
             }
             Reply::Uses => {
                 if let Some(Outcome::AccountChanged) = outcome {
-                    StartReply::Adopt
+                    StartReply::Lay
                 } else {
                     StartReply::Failed(forge::StartFailure::Account)
                 }

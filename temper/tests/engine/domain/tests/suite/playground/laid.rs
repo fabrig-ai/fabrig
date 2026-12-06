@@ -359,6 +359,7 @@ fn site(
         ask: shapes.iter().find(|row| row.number == 5).expect("stock Ask temper template").clone(),
         triager: standing,
         transcript_endpoint: stock::box_model().endpoint,
+        transcript_source: Some(fixtures::FIRST_LLM_SOURCE),
         limits: limits.tasks,
         ways: ways.into_boxed_slice(),
         checking: Some(Box::new(checking_way())),
@@ -553,6 +554,20 @@ fn lay_with(
 pub(super) fn commit(store: &mut Store, numbers: &Numbers, rows: Box<[engine::Record]>) {
     let (deployment, _) = numbers.deployments();
     let next = deployment.commits + 1;
+    commit_rows(store, next, rows);
+}
+
+pub(super) fn commit_shared(
+    store: &mut Store,
+    header: engine::Deployment,
+    laid: temper_engine_service_vocabulary::Laid,
+) {
+    let mut rows = laid.rows.into_vec();
+    rows.push(engine::Record::Core(core::Record::Core(core::CoreRecord::Deployment(laid.deployment))));
+    commit_rows(store, header.commits + 1, rows.into_boxed_slice());
+}
+
+fn commit_rows(store: &mut Store, next: u64, rows: Box<[engine::Record]>) {
     store.submit(next, rows.into_vec().into_iter().map(engine::Write::Save).collect(), 0);
     assert_eq!(store.tick(false), Ok(Some(next)), "one ordinary commit lays the entire seed");
     assert_eq!(store.applied, next);
@@ -587,7 +602,7 @@ fn connect_laid(driver: &mut Driver) {
     driver.keep_laid_playground(PROJECT);
 }
 
-fn restart_disconnected(
+pub(super) fn restart_disconnected(
     store: Store,
     config: engine::Config,
     limits: &engine::Limits,
@@ -605,7 +620,15 @@ fn restart_disconnected(
         }
         driver.advance(true);
     }
-    assert!(driver.root.ready(), "laid restart: {:?}", driver.root.start_stop());
+    assert!(
+        driver.root.ready(),
+        "laid restart: {:?}, phase={:?}, last load={:?}, in_flight={}, inputs={:?}",
+        driver.root.start_stop(),
+        driver.root.start_phase(),
+        driver.loads.last(),
+        driver.root.commits_in_flight(),
+        driver.events.front()
+    );
     driver.settle();
     driver
 }
@@ -614,7 +637,7 @@ pub(super) fn lay_and_open(seed: &Seed) -> (Driver, Numbers) {
     open(lay(ordinary_world(seed), seed))
 }
 
-fn empty_seed() -> Seed {
+pub(super) fn empty_seed() -> Seed {
     Seed { chats: Box::new([]), pieces: Box::new([]), triager: None, brief: None }
 }
 
@@ -909,7 +932,7 @@ pub(super) fn scripted_start(
             finish_requested: t::finish_requested(word),
         })
         .collect();
-    start.grants[0].name.account = fixtures::FIRST_LLM_SOURCE;
+    start.grants[0].name.account = start.charter.llm.account.expect("assigned direct credential");
     (settings, endpoints, start)
 }
 

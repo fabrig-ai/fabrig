@@ -67,11 +67,14 @@ impl Directory {
         if let Some(sets) = sets {
             store.owner_sets(sets);
         }
-        store.adopt(self.fd, 0).expect("directory adopted");
+        self.adopt(store);
         service
     }
-    pub fn open(&mut self, store: &mut Store) -> Event {
+    pub fn adopt(&self, store: &mut Store) {
         store.adopt(self.fd, 0).expect("directory adopted");
+    }
+    pub fn open(&mut self, store: &mut Store) -> Event {
+        self.adopt(store);
         for _ in 0..PASSES {
             self.io(store);
             if let Some(event) = store.events().pop() {
@@ -88,7 +91,10 @@ impl Directory {
     }
     /// Drive the whole service, including its listener and worker IO.
     pub fn full_turn(&mut self, service: &mut Service) {
-        crate::iterate(service, Time::from_nanos(1), Wall::from_nanos(1));
+        self.full_turn_at(service, Time::from_nanos(1), Wall::from_nanos(1));
+    }
+    pub fn full_turn_at(&mut self, service: &mut Service, now: Time, wall: Wall) {
+        crate::iterate(service, now, wall);
         self.sim.submit(self.pid, service.submissions());
         serve(&mut self.machine, &mut self.sim);
         self.sim.reap(self.pid, service.completions());

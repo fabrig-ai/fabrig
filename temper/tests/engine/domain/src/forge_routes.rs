@@ -3803,6 +3803,7 @@ impl World {
                     assert!(self.drained.is_none(), "the restart word precedes Drained");
                     self.restarting.push((wait, self.store.header().commits));
                 }
+                engine::Request::LayPlayground(_) => panic!("this world does not lay playgrounds"),
                 engine::Request::Drained => {
                     assert!(self.drained.is_none(), "drained once");
                     self.drained = Some(self.store.header().commits);

@@ -72,22 +72,18 @@ fn connect(d: &mut Domain) -> Box<[Request]> {
     outputs(d, Event::Connection { forge, state: Connection::Connected { id: 7, login: b"temper".as_slice().into() } })
 }
 
-fn adopted(d: &mut Domain) {
-    assert!(d.playground_progress(Some(5), Some(3)).is_some());
-    outputs(d, Event::PlaygroundAdopted { request: Token::new(1) });
-}
-
 fn running() -> Domain {
     running_in(true)
 }
 
 fn running_in(under_box: bool) -> Domain {
     let mut d = deployment(under_box);
-    let start = ask(&mut d, 1, Ask::StartPlayground);
-    assert_eq!(start.contains(&Request::BoxGroup { forge: 1, kind: BoxKind::Fake, request: Token::new(1) }), under_box);
+    ask(&mut d, 1, Ask::StartPlayground);
+    let row = Playground { state: PlaygroundState::Laid, forge: 1, project: Some(5), account: Some(3) };
+    outputs(&mut d, Event::Restore { record: Stored::Playground(row) });
+    let mut out = Queue::uncapped();
+    crate::playground::restart(&mut d, env().now, &mut out);
     connect(&mut d);
-    adopted(&mut d);
-    outputs(&mut d, Event::PlaygroundMade { request: Token::new(1) });
     d
 }
 
@@ -101,7 +97,7 @@ fn reset_act(sent: &[Request]) -> ([u8; 16], ResetAct) {
 }
 
 #[test]
-fn start_makes_a_fake_forge_and_asks_the_box_for_its_group() {
+fn chosen_keeps_the_starting_forge_without_asking_for_a_group() {
     let mut d = configured();
     let sent = ask(&mut d, 1, Ask::StartPlayground);
     let row = *d.playground().unwrap();
@@ -113,16 +109,18 @@ fn start_makes_a_fake_forge_and_asks_the_box_for_its_group() {
     assert_eq!(forge.bot.login.as_ref(), b"temper");
     assert!(!forge.asked);
     assert_eq!(forge.first, None);
-    assert!(sent.contains(&Request::BoxGroup { forge: row.forge, kind: BoxKind::Fake, request: Token::new(1) }));
+    assert!(!sent.iter().any(|request| if let Request::BoxGroup { .. } = request { true } else { false }));
     let save = sent
         .iter()
         .position(
             |request| if let Request::Save { record: Stored::Playground(_), .. } = request { true } else { false },
         )
         .unwrap();
-    let group =
-        sent.iter().position(|request| if let Request::BoxGroup { .. } = request { true } else { false }).unwrap();
-    assert!(save < group);
+    let acts = sent
+        .iter()
+        .position(|request| *request == Request::PlaygroundActs { request: Token::new(1), forge: 1 })
+        .unwrap();
+    assert!(save < acts);
 }
 
 #[test]
@@ -154,37 +152,22 @@ fn a_real_forge_kept_refuses_the_start_not_offered() {
 }
 
 #[test]
-fn the_acts_wait_for_the_fake_forge_to_connect() {
-    let mut d = configured();
-    let sent = ask(&mut d, 1, Ask::StartPlayground);
-    assert!(!sent.iter().any(|request| if let Request::PlaygroundActs { .. } = request { true } else { false }));
-    assert!(connect(&mut d).contains(&Request::PlaygroundActs { request: Token::new(1), forge: 1 }));
-    assert!(!connect(&mut d).iter().any(|request| if let Request::PlaygroundActs { .. } = request {
-        true
-    } else {
-        false
-    }));
-}
-
-#[test]
-fn made_saves_running_and_answers_held_starts() {
-    let mut d = configured();
-    ask(&mut d, 1, Ask::StartPlayground);
+fn connecting_a_laid_forge_saves_running_and_answers_held_starts() {
+    let (mut d, _) = laid_at_open(false, None);
+    assert!(ask(&mut d, 1, Ask::StartPlayground).is_empty());
     assert!(ask(&mut d, 2, Ask::StartPlayground).is_empty());
-    connect(&mut d);
-    adopted(&mut d);
-    let sent = outputs(&mut d, Event::PlaygroundMade { request: Token::new(1) });
+    let sent = connect(&mut d);
     let row = Playground { state: PlaygroundState::Running, forge: 1, project: Some(5), account: Some(3) };
-    assert_eq!(
-        sent.first(),
-        Some(&Request::Save { record: Stored::Playground(row), release: None, read_afresh: None })
-    );
+    let saved = Request::Save { record: Stored::Playground(row), release: None, read_afresh: None };
+    let saved = sent.iter().position(|request| *request == saved).unwrap();
     assert_eq!(d.playground(), Some(&row));
     for number in [1, 2] {
-        assert!(sent.contains(&Request::ApplicationDone {
+        let answer = Request::ApplicationDone {
             request: Token::new(number),
-            token: Token::new(number.checked_add(100).unwrap())
-        }));
+            token: Token::new(number.checked_add(100).unwrap()),
+        };
+        let answer = sent.iter().position(|request| *request == answer).unwrap();
+        assert!(saved < answer, "keep Running before releasing a held start");
         assert_eq!(
             d.application_answer(Token::new(number.checked_add(100).unwrap())),
             Some(Answered::StartPlayground(StartAnswer::Running))

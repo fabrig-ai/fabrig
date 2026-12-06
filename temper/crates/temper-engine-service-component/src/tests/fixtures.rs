@@ -440,6 +440,7 @@ pub(super) fn completed_store_for(settings: settings::Engine) -> crate::store::S
                 | root::Request::Account(_)
                 | root::Request::Busy(_)
                 | root::Request::Restarting { .. }
+                | root::Request::LayPlayground(_)
                 | root::Request::Drained
                 | root::Request::LimitSettingsCommitted { .. }
                 | root::Request::Stop) => panic!("first-start fixture output: {request:?}"),
@@ -1177,6 +1178,7 @@ pub fn settle_root_with_party(
                 | root::Request::Busy(_)
                 | root::Request::Unsettled(_)
                 | root::Request::Restarting { .. }
+                | root::Request::LayPlayground(_)
                 | root::Request::Drained
                 | root::Request::Stop => {
                     panic!("unexpected chat request")

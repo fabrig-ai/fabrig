@@ -1078,7 +1078,7 @@ fn adoption_collaborators(
 }
 
 /// The forge's answers that an adoption keeps, apart from the repository's number.
-#[derive(Clone, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AdoptionFacts {
     pub permission: api::Permission,
     pub protection: Protection,

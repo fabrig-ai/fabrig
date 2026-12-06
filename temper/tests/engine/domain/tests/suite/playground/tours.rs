@@ -323,7 +323,7 @@ fn a_tour_reaches_only_on_its_persons_first_successful_matching_chat() {
     let demo = fixture();
     let (mut d, sign_in) = history::history_driver(&demo);
     let (owner, repository, _) = demo.story.repository();
-    d.forge = Some(ForgeStand::with(&[(owner, repository, 2), (b"org", b"repo", 3)]));
+    d.forge = Some(ForgeStand::with(&[(owner, repository, 1), (b"org", b"repo", 3)]));
     start(&mut d, sign_in);
     let project = row(&d).expect("playground").project.expect("project");
     let other = other_home(&mut d, sign_in);

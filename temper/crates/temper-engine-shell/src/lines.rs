@@ -181,7 +181,7 @@ pub fn ending_with_binary(
             Stop::Hooks => format!("{binary} serve: webhooks listener failed\n"),
             Stop::Listener { listener, address, error } => listener_failed_line(binary, *listener, *address, *error),
         },
-        None | Some(End::Drained | End::Aborted) => String::new(),
+        None | Some(End::Drained | End::Aborted | End::Laid) => String::new(),
     };
     if end == Some(&End::Drained) {
         use std::fmt::Write as _;
@@ -576,6 +576,12 @@ fn refused_store_load(binary: &str, note: temper_engine_service::LoadRefusal) ->
 #[must_use]
 pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
     match note {
+        temper_engine_service::Note::LayRefused { why } => {
+            format!("{binary} serve: playground laying refused: {}", String::from_utf8_lossy(&why.line()))
+        }
+        temper_engine_service::Note::LayCommitRefused { number, why } => {
+            format!("{binary} serve: playground laying: {}\n", commit_why(number, why))
+        }
         temper_engine_service::Note::StoreRequestRefused(note) => refused_store_load(binary, note),
         temper_engine_service::Note::ClientStreamFailed { sign_in, why } => {
             format!("{binary} serve: client stream closed: sign_in={sign_in} reason={why:?}\n")

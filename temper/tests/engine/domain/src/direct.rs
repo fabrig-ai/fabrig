@@ -274,6 +274,16 @@ impl Driver {
                 self.events.push_back(event);
             }
         }
+        // A playground creates its fake after configuration, not from a seed entry.
+        if let Some(row) = self.root.playground()
+            && row.state == temper_engine_domain_forge::PlaygroundState::Laid
+            && !self.restart_config.forges.iter().any(|forge| forge.number == row.forge)
+        {
+            self.events.push_back(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Connection {
+                forge: row.forge,
+                state: temper_engine_domain_forge::Connection::Connected { id: 1, login: b"temper".as_slice().into() },
+            })));
+        }
     }
 
     /// Offer one input through admission; an input the journal cannot take
@@ -497,6 +507,7 @@ impl Driver {
                 | engine::Request::Busy(_)
                 | engine::Request::Unsettled(_)
                 | engine::Request::Restarting { .. }
+                | engine::Request::LayPlayground(_)
                 | engine::Request::Drained) => self.immediate.push(other),
             }
             assert!(

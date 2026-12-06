@@ -542,6 +542,7 @@ fn stopping_continues_projection_deferred_finishing_without_new_commits() {
                 | Request::ForgeGone { .. }
                 | Request::ChoosePlace { .. }
                 | Request::BoxGroup { .. }
+                | Request::LayPlayground(_)
                 | Request::PlaygroundActs { .. }
                 | Request::ResetAct { .. }
                 | Request::BoxRemove { .. }

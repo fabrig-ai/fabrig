@@ -311,7 +311,6 @@ pub struct Domain {
     pub(crate) playground_answers: Map<Token, crate::Answered>,
     pub(crate) playground_due: Option<skein_lib::Time>,
     pub(crate) playground_request: Option<Token>,
-    pub(crate) playground_history_started: bool,
     bindings: Map<Box<[u8]>, Box<[u8]>>,
     pub(crate) making_acts: Set<crate::MakingKey>,
     pub(crate) repository_makings: Map<crate::MakingKey, crate::RepositoryMaking>,
@@ -1212,7 +1211,6 @@ impl Domain {
             playground_answers: Map::with_capacity(l.applications.saturating_mul(2)),
             playground_due: None,
             playground_request: None,
-            playground_history_started: false,
             bindings: Map::with_capacity(l.bindings),
             repository_makings: Map::with_capacity(l.makings),
             making_acts: Set::with_capacity(l.makings),
@@ -2343,8 +2341,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             child(d, env, skein_forge_client::Event::Settle, out);
         }
         Event::Bind { request, address, subject } => bind(d, request, address, subject, out),
-        Event::PlaygroundAdopted { request } => crate::playground::adopted(d, request, out),
-        Event::PlaygroundMade { request } => crate::playground::made(d, request, out),
+        Event::PlaygroundAdopted { .. } | Event::PlaygroundMade { .. } => {}
         Event::PlaygroundFailed { request, why } => crate::playground::failed(d, request, why, out),
         Event::ResetActAnswered { key, keep } => crate::playground::act_answered(d, key, keep, out),
         Event::BoxClosed => {

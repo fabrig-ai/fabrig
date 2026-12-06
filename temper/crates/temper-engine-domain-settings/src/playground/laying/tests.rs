@@ -263,6 +263,7 @@ fn site() -> Site {
         ask,
         triager: None,
         transcript_endpoint: 1,
+        transcript_source: None,
         limits: jig_tasks_kit::LIMITS,
         ways: Box::new([]),
         checking: None,

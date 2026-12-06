@@ -141,6 +141,7 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
         }
         root::Request::Restarting { wait } => engine.workers.restarting(wait, &mut engine.worker_inputs),
         root::Request::Start { .. } | root::Request::StartRefused { .. } => {}
+        root::Request::LayPlayground(site) => crate::lay_stop::request(engine, site),
         root::Request::Drained => stop::drained(engine),
         root::Request::Stop => stop::root(engine),
         root::Request::Worker(request) => worker(engine, request),
