@@ -36,7 +36,15 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
     core.runs.discard_results(task);
     let Some(workspace) = core.preparation.workspace(task) else { return out };
     if workspace.unprepared {
-        return hold(core, work, task, tasks::Hold::Effects);
+        clear_failed_preparation(core, task, &mut out);
+        work.push(Work::Tasks(tasks::Event::HoldFrom {
+            task,
+            why: tasks::Hold::Effects,
+            source: Box::new(tasks::HoldSource::Preparation {
+                words: Box::from(b"The run's required workspace could not be prepared".as_slice()),
+            }),
+        }));
+        return out;
     }
     let guide_limit = workspace.guide_limit;
     let attempt = core.preparation.attempt(task).expect("workspace owns a preparation attempt");
@@ -309,14 +317,14 @@ pub(crate) fn start_proof(
     proof
 }
 
-enum WorkspaceAdmission {
+pub(super) enum WorkspaceAdmission {
     Agent(Box<crate::RunAllowance>),
     Job,
     Wait,
     Hold(tasks::Hold),
 }
 
-fn admission(
+pub(super) fn admission(
     core: &Core,
     env: &Env<Limits>,
     context: &tasks::RunContext,

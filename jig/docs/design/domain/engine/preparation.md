@@ -143,6 +143,13 @@ no section.
   takes; its task's executor, spec and saved resources
   (`../tasks/README.md`, section 3). A connector reads its own records beside
   it, never the core's.
+- **Before `Plan`, the engine checks run admission without writes,** with
+  the same available funds and readiness as activation. A wait discards
+  the preparation and returns the task to due without a retry; the next
+  activation prepares afresh, with no cached verdict. A hard admission
+  hold keeps its own cause. A plan carries `Allow`, or `Refuse` for a
+  charter that forbids modification, never `Wait`. This does not admit
+  any write: the workspace's writes are checked below.
 - **A job plans too.** A job's preparation asks `Plan` at its activation,
   with no documents, no core sections, no slots and no budget. It places no
   brief: the sections its plans name are dropped.
@@ -154,6 +161,8 @@ no section.
   bounds together (`authority.writes`, `tasks.holdings`,
   `accounts.credentials`); or a job's workspaces past `Limits::run_bytes`
   together: each holds the task (`Hold::Effects`) and ends the preparation.
+  The hold keeps a bounded preparation source naming the run's required
+  workspace, not a failed effect (`../tasks/lifecycle-holds.md`, 1).
   Otherwise the writes go to the run's admission, the credentials to its
   grants and its readiness, and the holds to its claim's writer slots
   (`executors.md`, 1, steps 1 to 3, and 5).

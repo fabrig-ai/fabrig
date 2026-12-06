@@ -128,7 +128,10 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   task's `s` branch; and its check's baseline, `refs/temper/landing`,
   pinned at the copy's base. A turn that starts after its change landed,
   or while its change waits for its repair, starts as `offers.md`, 6 and
-  5 say.
+  5 say. The engine waits for worker readiness before asking for a plan
+  (jig's `domain/engine/preparation.md`, 3). With a settled verdict, the
+  forge's plan may wait for both refs to be confirmed. A copy needs both
+  writable destinations; it never falls back to a read-only checkout.
 - **Warm between turns:** the worker's workspace for the chat's
   workstream (`../worker/checkouts.md`, 1) is reused, never rebuilt
   empty as a saved start's is (`../worker/checkouts-push.md`, 8): its

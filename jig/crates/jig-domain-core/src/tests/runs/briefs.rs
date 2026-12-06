@@ -23,7 +23,15 @@ pub(super) fn tree_core_with_sections(serving: &[u16], bounds: brief::Limits) ->
 
 pub(in crate::tests) fn tree_with_sections(serving: &[u16], bounds: brief::Limits) -> (Core, Limits) {
     let (core, limits) = tree_core_with_sections(serving, bounds);
-    (make_tree_in(core, &limits), limits)
+    let mut core = make_tree_in(core, &limits);
+    ready_worker(&mut core, &limits);
+    (core, limits)
+}
+
+pub(super) fn ready_worker(core: &mut Core, limits: &Limits) {
+    runs::run_choice::host(core, limits, Token::new(7), &[b"scripted"]);
+    runs::run_choice::account(core, limits, accounts::Event::Want);
+    runs::run_choice::granted(core, limits, 1);
 }
 
 pub(super) fn prepare(core: &mut Core, limits: &Limits, task: u64) {
@@ -83,9 +91,7 @@ fn ready_agent(mut core: Core, limits: &Limits, holdings: Box<[tasks::Holding]>)
         );
     }
     let mut core = make_tree_with_holds(core, limits, holdings);
-    runs::run_choice::host(&mut core, limits, Token::new(7), &[b"scripted"]);
-    runs::run_choice::account(&mut core, limits, accounts::Event::Want);
-    runs::run_choice::granted(&mut core, limits, 1);
+    ready_worker(&mut core, limits);
     (Engine::from_core(core), Env { now: Time::from_nanos(17), wall: Wall::EPOCH, limits: *limits })
 }
 
@@ -106,7 +112,7 @@ fn answer(engine: &mut Engine, env: &Env<Limits>, connector: u16, up: parts::Up)
 pub(in crate::tests) fn finish_index(engine: &mut Engine, env: &Env<Limits>, task: u64) -> Box<[Request]> {
     prepare(&mut engine.core, &env.limits, task);
     let load = fixture_window(&mut engine.core, task, (1, 1));
-    let mut out = step(
+    let out = step(
         engine,
         env,
         Event::Store(engine_store::In::Loaded {
@@ -114,6 +120,10 @@ pub(in crate::tests) fn finish_index(engine: &mut Engine, env: &Env<Limits>, tas
             result: engine_store::Answer::Rows(engine_store::Rows::Turns { turns: Box::new([]), more: false }),
         }),
     );
+    empty_index(engine, env, out)
+}
+
+fn empty_index(engine: &mut Engine, env: &Env<Limits>, mut out: Box<[Request]>) -> Box<[Request]> {
     for _ in 0..env.limits.notes.scopes {
         let Some(next) = notes_load(&out) else { break };
         assert!(parts_asks(&out).is_empty(), "no ask before the notes index is in");
@@ -688,6 +698,85 @@ fn a_writer_wait_lands_the_claim_and_restores_the_previous_proof() {
     drop(finish_decision(&mut engine.core, &env));
 }
 
+fn activate(engine: &mut Engine, env: &Env<Limits>) -> Box<[Request]> {
+    assert_eq!(due(engine, env.now, env.wall, engine::Admit::All), Some(Timer::Activate));
+    let mut out = Queue::uncapped();
+    engine::fire(engine, env, Timer::Activate, &mut out);
+    out.into_boxed()
+}
+
+#[test]
+fn a_full_worker_returns_preparation_to_due_before_planning() {
+    const BLOCKER: Token = Token::new(1);
+    const BLOCKING_RUN: Token = Token::new(100);
+    let (mut engine, env) = agent(&[SERVING], 6);
+    engine.core.lifecycle.set_opened_for_test(true);
+    crate::routing::children::remember_due(&mut engine.core, TASK, false);
+    let out = activate(&mut engine, &env);
+    assert!(notes_load(&out).is_some(), "activation is waiting on the index");
+    let abandoned = prepared_attempt(&engine);
+    let placement = engine.core.run_choice(TASK).expect("an eligible slot").placement;
+    let fleet_env = env.with(env.limits.fleet);
+    let mut fleet_out = Queue::uncapped();
+    fleet::step(
+        &mut engine.core.fleet,
+        &fleet_env,
+        fleet::Event::Start {
+            reply_to: ReplyTo::new(BLOCKER),
+            run: BLOCKER,
+            attempt: BLOCKING_RUN,
+            workstream: BLOCKER.raw(),
+            kinds: fleet::Kinds::Workers,
+            version: fleet::Version { charter: 1, revision: 1 },
+            placement: Some(placement),
+            assignment: fleet::Assignment { turns: BLOCKER, answered: BLOCKER },
+            grants: Box::new([]),
+        },
+        &mut fleet_out,
+    );
+    fleet::resume(&mut engine.core.fleet, &fleet_env, true, &mut fleet_out);
+    assert!(!engine.core.fleet.placement_available(placement));
+
+    let out = empty_index(&mut engine, &env, out);
+    assert!(parts_asks(&out).is_empty(), "readiness never reaches a connector");
+    assert!(claimed(&out).is_empty());
+    assert_no_claim(&engine.core, TASK);
+    let row = engine.core.tasks.task(TASK).unwrap();
+    assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
+    assert_eq!(row.tries(), tasks::Tries::NONE);
+    assert!(row.retry_notice().is_none());
+    assert!(engine.core.preparation.attempt(TASK).is_none());
+    assert!(!engine.core.due_ready(env.now, env.wall));
+    assert_ne!(due(&engine, env.now, env.wall, engine::Admit::All), Some(Timer::Activate));
+
+    for event in [
+        fleet::Event::Answer {
+            channel: placement.channel,
+            run: BLOCKER,
+            attempt: BLOCKING_RUN,
+            answer: fleet::Answer::Ended,
+            terminal: terminal_fixture(fleet::Outcome::End(tasks::End::Parked)),
+        },
+        fleet::Event::Acknowledge { run: BLOCKER, attempt: BLOCKING_RUN },
+    ] {
+        fleet::step(&mut engine.core.fleet, &fleet_env, event, &mut fleet_out);
+    }
+    let out = activate(&mut engine, &env);
+    let out = empty_index(&mut engine, &env, out);
+    let asks = parts_asks(&out);
+    let [(SERVING, parts::Ask::Plan(plan))] = asks.as_slice() else { panic!("one fresh plan: {asks:?}") };
+    assert_eq!(plan.task, TASK);
+    assert_ne!(plan.attempt, abandoned);
+    assert_eq!(plan.write_verdict, contract::effects::Answer::Allow);
+    let out = planned(&mut engine, &env, TASK, Box::new([]));
+    assert_eq!(prepared(&out, TASK), plan.attempt);
+}
+
+fn prepared_attempt(engine: &Engine) -> u64 {
+    assert_eq!(engine.core.tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
+    engine.core.preparation.attempt(TASK).expect("an in-flight preparation")
+}
+
 #[test]
 fn a_required_write_refusal_still_holds_the_task() {
     let (mut engine, env, slot) = workspace_agent(WORKSPACE_READ, REQUIRED_AND_OPTIONAL, SINGLE_WRITE);
@@ -1181,6 +1270,14 @@ fn an_unprepared_workspace_holds_the_task_after_its_brief_and_drops_the_sections
     let out = sized(&mut engine, &env, TASK, PULL, 9);
     assert_eq!(drops(&out, TASK).as_slice(), [HOME, PULL]);
     assert_effects_hold(&engine);
+    let row = engine.core.tasks.task(TASK).unwrap();
+    let tasks::Phase::Held { source: Some(source), .. } = &row.phase else { panic!("retained workspace cause") };
+    let tasks::HoldSource::Preparation { words } = source.as_ref() else { panic!("a preparation source") };
+    assert!(!words.is_empty());
+    let words = tasks::hold_words(Some(&engine.core.tasks), row).expect("a held task's public words");
+    assert!(words.bytes.starts_with(b"The run's required workspace could not be prepared."));
+    assert_eq!(row.tries(), tasks::Tries::NONE);
+    assert!(claimed(&out).is_empty());
 }
 
 #[test]

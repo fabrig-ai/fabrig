@@ -86,7 +86,7 @@ fn cause(
     placed: Option<&crate::PlacedHold>,
     since: Wall,
 ) {
-    if crate::gathering::executor(row.executor())
+    if (why == Hold::Effects || crate::gathering::executor(row.executor()))
         && let Some(HoldSource::Preparation { words }) = source
     {
         note.put(words);
