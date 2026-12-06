@@ -4959,9 +4959,22 @@ fn no_state_reads_of_zero(sample: &Sample, view: &temper_client_view::View) {
         }
     }
 }
-// A browser's button, tab and option show their name as their text (skein/docs/design/ui/web/elements.md), so text under one
-// is more words; recommended/default/new tags, Work's project way and All models' count are intentional children (temper/docs/design/client/pages/README.md).
-fn no_named_control_draws_a_text_child_in_any_state(sample: &Sample, view: &temper_client_view::View) {
+fn ask_question_card(nodes: &[skein_ui::Node]) -> bool {
+    let [button, icon, label, caption] = nodes else { return false };
+    button.role == Role::Button
+        && look::ASK_BUTTON_LABELS.iter().any(|style| button.styles.as_slice().contains(style))
+        && [(icon, look::ASK_ICON), (label, look::ASK_Q), (caption, look::ASK_D)]
+            .iter()
+            .all(|(node, style)| node.role == Role::Text && node.styles.as_slice() == [*style])
+        && button.text.is_empty()
+        && icon.text.is_empty()
+        && button.name.as_deref() == Some(temper_client_view_kit::nodes_text(core::slice::from_ref(label)).as_ref())
+        && !caption.text.is_empty()
+}
+
+// A named button, tab or option shows its name unless it has an intentional text child:
+// a tag, a count, or Ask's question and caption (temper/docs/design/client/pages/ask-temper.md, 1).
+fn named_controls_draw_only_intentional_text_children(sample: &Sample, view: &temper_client_view::View) {
     let nodes = view.tree().nodes();
     for (index, node) in nodes.iter().enumerate() {
         if node.name.is_none() || !matches!(node.role, Role::Button | Role::Tab | Role::Option) {
@@ -4970,9 +4983,8 @@ fn no_named_control_draws_a_text_child_in_any_state(sample: &Sample, view: &temp
         let mut text = Vec::new();
         let mut tagged = Vec::new();
         let mut tag_end = 0;
-        for (offset, inner) in
-            nodes.iter().enumerate().skip(index).take(usize::try_from(node.size).expect("control span"))
-        {
+        let control = &nodes[index..index + usize::try_from(node.size).expect("control span")];
+        for (offset, inner) in control.iter().enumerate() {
             if inner.styles.as_slice().contains(&temper_client_view::look::MODEL_TAG) {
                 tag_end = offset + usize::try_from(inner.size).expect("child span");
             }
@@ -4990,14 +5002,8 @@ fn no_named_control_draws_a_text_child_in_any_state(sample: &Sample, view: &temp
                 || tagged == b"defaultnew"
                 || (node.styles.as_slice().contains(&temper_client_view::look::MODEL_ALL)
                     && tagged.iter().all(u8::is_ascii_digit)));
-        let path_stop = node.role == Role::Button
-            && node.name.as_deref() == Some(text.as_slice())
-            && nodes[..index].iter().enumerate().any(|(start, ancestor)| {
-                ancestor.drawing.as_ref().is_some_and(|drawing| drawing.kind == temper_client_view::paths::KIND)
-                    && index < start + usize::try_from(ancestor.size).expect("drawing span")
-            });
         assert!(
-            text.is_empty() || text == b"recommended" || model_tag || path_stop,
+            text.is_empty() || text == b"recommended" || model_tag || ask_question_card(control),
             "{}: {:?} {:?} also draws the text {:?}",
             sample.name,
             node.role,
@@ -5680,7 +5686,7 @@ fn states(project_home: bool) {
         }
         each_chat_reads_its_allotment(&sample, &view);
         no_state_reads_of_zero(&sample, &view);
-        no_named_control_draws_a_text_child_in_any_state(&sample, &view);
+        named_controls_draw_only_intentional_text_children(&sample, &view);
         navigation_links_have_addresses_and_install_action_links_keep_their_binding(&sample, &root, &mut view);
         inputs = ViewInputs::from_view(view, limits);
     }
