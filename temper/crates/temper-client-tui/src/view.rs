@@ -95,6 +95,7 @@ pub struct View {
     built: Option<(u64, u64)>,
     tick: Option<Wall>,
     work_seen: Option<working::FirstSeen>,
+    kept_work: working::KeptRow,
     shown: u64,
     binds: Binds,
     escape: Option<Event>,
@@ -129,6 +130,7 @@ impl View {
             built: None,
             tick: None,
             work_seen: None,
+            kept_work: working::KeptRow::new(),
             shown: 0,
             binds: Binds { events: List::with_capacity(limits.bindings) },
             escape: None,
@@ -154,6 +156,24 @@ impl View {
             chat_return_seen: false,
         }
     }
+    /// Whether this tree includes the catch-up hint in its scrolling body.
+    #[must_use]
+    pub const fn catch_up_hint_in_body(&self) -> bool {
+        self.kept_work.hint_in_body()
+    }
+
+    /// Keep a catch-up row's place only if it was presented at the end of a full body.
+    pub const fn presented_body(&mut self, full_end: bool) {
+        self.kept_work.presented(full_end);
+    }
+
+    /// Paging and resizing lay out the end afresh.
+    pub fn release_catch_up_space(&mut self) {
+        if self.kept_work.release() {
+            self.built = None;
+        }
+    }
+
     /// The pick on the displayed launchpad, absent if the row is no longer drawn.
     #[must_use]
     pub fn picked(&self) -> Option<(Row, bool)> {
@@ -656,6 +676,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     }
     view.page = page_focus(root, tui.address());
     view.focus = view.page.clone();
+    view.kept_work.clear_build();
     let refused = refused(root, tui);
     let start_ended = if refused || sign_in_drawn(root, tui) {
         view.work_seen = None;
@@ -760,7 +781,8 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
             }
             Body::Chat(part) => {
                 foot.followed_changes(part, tui.follows_end());
-                foot.working = working::read(&mut view.work_seen, root, tui.thinking_shown(), &view.words, wall);
+                let row = working::read(&mut view.work_seen, root, tui.thinking_shown(), &view.words, wall);
+                foot.working = view.kept_work.read(row, part, root, tui.body_rows());
                 if part.carry_on(root, foot.working.active()) {
                     foot.carry_on(&view.words);
                 }
