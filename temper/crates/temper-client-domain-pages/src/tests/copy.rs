@@ -3,14 +3,14 @@ use crate::{
     Address,
     pages::{
         self, Act, Event, Pages, Request,
-        chat::{ACCEPTS, Accepted, Chat, Copy, HandedRead, Shown, document::Mode},
+        chat::{ACCEPTS, Accepted, Chat, Copy, Shown, document::Mode},
     },
 };
 use jig_client::{
     Answered, Ask, Down, Family, Handle, Key, Readable, Readout, Told, UnlinkedRequest, Up, Watchable, contract as c,
 };
 use jig_client_protocol_wire as j;
-use skein_lib::{Duration, List, Queue, RequestEnvelope, Time, Token, Wall, usize_of};
+use skein_lib::{Duration, List, Queue, RequestEnvelope, Time, Token, Wall};
 use temper_client_protocol_wire::{
     self as wire,
     v1::{self as w, Record},
@@ -22,17 +22,6 @@ const OFFER: u32 = 3;
 const CHANGE: u64 = 15;
 const WORK: u64 = 16;
 const OTHER_WORK: u64 = 17;
-const CHART: u64 = 2;
-const ANOTHER_FILE: u64 = 3;
-const CHART_NAME: &[u8] = b"chart.png";
-const CHART_SIZE: u32 = 70_000;
-const FIRST_PIECE: u32 = 65_536;
-const CHART_TAIL: u32 = 4_464;
-// SHA-256 of 65,536 'a' bytes followed by 4,464 'b' bytes.
-const CHART_HASH: [u8; 32] = [
-    149, 10, 10, 249, 31, 135, 152, 189, 33, 69, 209, 250, 8, 105, 156, 147, 115, 199, 57, 173, 100, 20, 103, 46, 200,
-    124, 100, 209, 122, 51, 104, 63,
-];
 const NEXT_HEAD: [u8; 32] = [4; 32];
 const NEXT_BASE: [u8; 32] = [2; 32];
 const LATER_HEAD: [u8; 32] = [5; 32];
@@ -217,46 +206,6 @@ impl Harness {
     fn changes_answer(&mut self, handle: Handle, result: &w::CopyChangesShown) {
         let record = w::CopyChangesAnswer { result: result.clone() }.encode(&w::CEILINGS).unwrap();
         self.page(handle, Readout::Family { family: wire::FORGE, record: Some(record) });
-    }
-
-    fn read_handed(&mut self, number: u64) {
-        self.step(Event::Act { act: Act::ReadHandedFile { number } });
-    }
-
-    fn handed_reads(&mut self, want: &[(u64, u32)]) -> Box<[Handle]> {
-        let mut asked = List::uncapped();
-        let mut handles = List::uncapped();
-        while let Some(request) = self.out.pop() {
-            if let Request::Client(jig_client::Event::Read { handle, read: Readable::Family { scope, window, record } }) =
-                request
-                && let Some(w::Reading { read: w::Read::HandedFile(read) }) =
-                    wire::decode_reading(&record.bytes, &w::CEILINGS)
-            {
-                assert_eq!(record.family, wire::FORGE);
-                assert_eq!(record.version, wire::CLIENT_VERSION);
-                assert_eq!(scope, c::Scope::Deployment);
-                assert_eq!(window, c::Window { rows: 1, after: None });
-                assert_eq!(read.task, f::TASK);
-                asked.push((read.number, read.from)).expect("read requests fit");
-                handles.push(handle).expect("read handles fit");
-            }
-        }
-        assert_eq!(asked.as_slice(), want);
-        handles.into_boxed()
-    }
-
-    fn handed_handle(&mut self, number: u64, from: u32) -> Handle {
-        let [handle] = *self.handed_reads(&[(number, from)]) else { panic!("one read of a handed piece") };
-        handle
-    }
-
-    fn handed_answer(&mut self, handle: Handle, result: w::HandedFileResult) {
-        let record = w::HandedFileAnswer { result }.encode(&w::CEILINGS).expect("handed answer fits");
-        self.page(handle, Readout::Family { family: wire::FORGE, record: Some(record) });
-    }
-
-    fn handed_piece(&mut self, handle: Handle, piece: w::HandedFilePiece) {
-        self.handed_answer(handle, w::HandedFileResult::Piece(piece));
     }
 
     fn page(&mut self, handle: Handle, page: Readout) {
@@ -464,36 +413,6 @@ fn run_ended(position: u64, attempt: u64) -> c::DecodedActivityLine {
 
 fn two_ended_runs() -> Box<[c::DecodedActivityLine]> {
     Box::new([run_ended(FIRST_END, f::ATTEMPT), run_ended(SECOND_END, SECOND_ATTEMPT)])
-}
-
-fn chart_piece(from: u32) -> w::HandedFilePiece {
-    let (len, byte) = if from == 0 { (FIRST_PIECE, b'a') } else { (CHART_TAIL, b'b') };
-    w::HandedFilePiece { name: CHART_NAME.into(), size: CHART_SIZE, sha256: CHART_HASH, from, bytes: filled(len, byte) }
-}
-
-fn filled(len: u32, byte: u8) -> Box<[u8]> {
-    let mut bytes = skein_lib::bytes::zeroed(usize_of(len));
-    bytes.fill(byte);
-    bytes
-}
-
-fn start_chart() -> (Harness, Handle) {
-    let (mut h, _, _) = Harness::with_copy(false);
-    h.read_handed(CHART);
-    let handle = h.handed_handle(CHART, 0);
-    (h, handle)
-}
-
-fn after_first_chart_piece() -> (Harness, Handle) {
-    let (mut h, first) = start_chart();
-    h.handed_piece(first, chart_piece(0));
-    let second = h.handed_handle(CHART, FIRST_PIECE);
-    (h, second)
-}
-
-fn assert_chart_read(h: &Harness) {
-    let bytes = skein_lib::bytes::concat(&[&chart_piece(0).bytes, &chart_piece(FIRST_PIECE).bytes]);
-    assert_eq!(h.chat().handed_read(), Some(&HandedRead::Read { number: CHART, name: CHART_NAME.into(), bytes }));
 }
 
 fn refusal() -> w::CopyChangesShown {
@@ -892,150 +811,6 @@ fn leaving_a_copy_cancels_both_pending_spans() {
         }
         assert!(released, "pending span {handle:?} is released");
     }
-}
-
-#[test]
-fn reads_a_handed_file_whole_in_pieces() {
-    let (mut h, first) = start_chart();
-    assert_eq!(h.chat().handed_read(), Some(&HandedRead::Reading { number: CHART, read: 0 }));
-    h.handed_piece(first, chart_piece(0));
-    assert_eq!(h.chat().handed_read(), Some(&HandedRead::Reading { number: CHART, read: FIRST_PIECE }));
-    let second = h.handed_handle(CHART, FIRST_PIECE);
-    h.handed_piece(second, chart_piece(FIRST_PIECE));
-    assert_chart_read(&h);
-    h.handed_reads(&[]);
-}
-
-#[test]
-fn a_handed_file_can_be_dropped_mid_read() {
-    let (mut h, pending) = after_first_chart_piece();
-    h.handed_answer(pending, w::HandedFileResult::Dropped);
-    assert_eq!(h.chat().handed_read(), Some(&HandedRead::Dropped { number: CHART }));
-    h.handed_reads(&[]);
-}
-
-#[test]
-fn a_file_never_handed_is_unknown() {
-    let (mut h, pending) = start_chart();
-    h.handed_answer(pending, w::HandedFileResult::Unknown);
-    assert_eq!(h.chat().handed_read(), Some(&HandedRead::Unknown { number: CHART }));
-    h.handed_reads(&[]);
-}
-
-#[test]
-fn handed_bytes_against_the_digest_end_in_mismatch() {
-    let (mut h, pending) = after_first_chart_piece();
-    let tail = chart_piece(FIRST_PIECE);
-    let bytes = filled(CHART_TAIL, b'x');
-    h.handed_piece(pending, w::HandedFilePiece { bytes, ..tail });
-    assert_eq!(h.chat().handed_read(), Some(&HandedRead::Mismatch { number: CHART }));
-    h.handed_reads(&[]);
-}
-
-#[test]
-fn disagreeing_handed_pieces_end_in_mismatch() {
-    const DIFFERENT_SIZE: u32 = 70_001;
-    let tail = chart_piece(FIRST_PIECE);
-    for piece in [
-        w::HandedFilePiece { name: b"other.png".as_slice().into(), ..tail.clone() },
-        w::HandedFilePiece { size: DIFFERENT_SIZE, ..tail.clone() },
-        w::HandedFilePiece { sha256: [0; 32], ..tail.clone() },
-        w::HandedFilePiece { from: 0, ..tail.clone() },
-        w::HandedFilePiece { bytes: Box::default(), ..tail },
-    ] {
-        let (mut h, pending) = after_first_chart_piece();
-        h.handed_piece(pending, piece);
-        assert_eq!(h.chat().handed_read(), Some(&HandedRead::Mismatch { number: CHART }));
-        h.handed_reads(&[]);
-    }
-}
-
-#[test]
-fn a_handed_file_past_the_client_bound_stops() {
-    // One byte over the bound in client/pages/chat/files.md, 4.
-    const SIZE: u32 = 1_048_577;
-    let (mut h, pending) = start_chart();
-    h.handed_piece(pending, w::HandedFilePiece { size: SIZE, ..chart_piece(0) });
-    assert_eq!(h.chat().handed_read(), Some(&HandedRead::TooLarge { number: CHART, size: SIZE }));
-    h.handed_reads(&[]);
-}
-
-#[test]
-fn an_absent_handed_read_keeps_task_shows_refusal() {
-    let (mut h, pending) = start_chart();
-    h.page(pending, Readout::Family { family: wire::FORGE, record: None });
-    let mut reads = List::uncapped();
-    while let Some(request) = h.out.pop() {
-        if let Request::Client(jig_client::Event::Read { handle, read: Readable::Jig(c::Read::Task { task }) }) =
-            request
-        {
-            reads.push((handle, task)).expect("task requests fit");
-        }
-    }
-    let [(handle, task)] = reads.as_slice() else { panic!("one task read to explain the absence: {reads:?}") };
-    assert_eq!(*task, f::TASK);
-    let end = Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown));
-    h.page(*handle, end.clone());
-    assert_eq!(h.chat().handed_read(), Some(&HandedRead::Refused { number: CHART, end }));
-    h.handed_reads(&[]);
-}
-
-#[test]
-fn busy_retries_the_same_handed_offset_with_backoff() {
-    let (mut h, mut pending) = after_first_chart_piece();
-    for seconds in [1, 2, 4, 8, 16, 30, 30] {
-        h.page(pending, Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)));
-        assert_eq!(h.chat().handed_read(), Some(&HandedRead::Reading { number: CHART, read: FIRST_PIECE }));
-        let due = h.now.saturating_add(Duration::from_secs(seconds));
-        assert_eq!(pages::next_deadline(&h.root), Some(due));
-        h.fire(h.now);
-        h.handed_reads(&[]);
-        h.fire(due);
-        pending = h.handed_handle(CHART, FIRST_PIECE);
-    }
-    h.handed_piece(pending, chart_piece(FIRST_PIECE));
-    assert_eq!(pages::next_deadline(&h.root), None);
-    assert_chart_read(&h);
-}
-
-#[test]
-fn a_handed_read_in_progress_excludes_another() {
-    let (mut h, pending) = after_first_chart_piece();
-    h.read_handed(ANOTHER_FILE);
-    h.handed_reads(&[]);
-    h.page(pending, Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)));
-    h.read_handed(ANOTHER_FILE);
-    h.handed_reads(&[]);
-    assert_eq!(h.chat().handed_read(), Some(&HandedRead::Reading { number: CHART, read: FIRST_PIECE }));
-}
-
-#[test]
-fn a_new_handed_read_replaces_the_prior_end() {
-    let (mut h, pending) = after_first_chart_piece();
-    h.handed_answer(pending, w::HandedFileResult::Dropped);
-    h.read_handed(ANOTHER_FILE);
-    h.handed_reads(&[(ANOTHER_FILE, 0)]);
-    assert_eq!(h.chat().handed_read(), Some(&HandedRead::Reading { number: ANOTHER_FILE, read: 0 }));
-}
-
-#[test]
-fn leaving_a_chat_releases_its_pending_handed_read() {
-    let (mut h, pending) = after_first_chart_piece();
-    h.went(Address::AllHome);
-    assert!(h.out.into_boxed().contains(&Request::Client(jig_client::Event::Unwatch { handle: pending })));
-}
-
-#[test]
-fn handed_reads_require_an_answered_copy() {
-    let mut h = Harness::new(false, CHAT);
-    let (_, watch) = h.open_copy();
-    h.read_handed(CHART);
-    h.handed_reads(&[]);
-    assert_eq!(h.chat().handed_read(), None);
-    h.deliver(watch, None);
-    h.read_handed(CHART);
-    h.handed_reads(&[]);
-    assert_eq!(h.chat().handed_read(), None);
 }
 
 #[test]
