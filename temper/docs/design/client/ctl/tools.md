@@ -47,7 +47,9 @@
   `TURN`, `DIGEST`, `CONDITION`, `DURATION`, `TIME`, `PERIOD` (a
   cadence's period, shown `TIME/PERIOD`, `areas-goals.md`, 1), `PRIORITY`,
   `MODEL`, `EFFORT`, `AMOUNT`, `OWNER`, `ORG`, `REPOSITORY`, `BRANCH`,
-  `PREFIX`, `GATE`, `LABEL`, `IDS`, `APP`, `ROLE`, `FILE`, `TEXT`,
+  `PREFIX`, `GATE`, `LABEL`, `IDS`, `APP`, `ROLE`, `TOPIC` (a forge topic
+  a role hears, `role start --hears`, `../../domain/forge/topics.md`, 1.4),
+  `FILE`, `TEXT`,
   `REASON`, `KEY`, `AREA` (an area's name, `../../domain/areas.md`, section
   2), `PARTY` (a party's number), and `WORKER`, `PLACES` and `SHA256` (`workers.md`, 1). FINDING is written `P/N`, its
   project's number or name, then its number in the project. A step test refuses any other `shown` name.
