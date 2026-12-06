@@ -109,17 +109,20 @@ pub struct JobRefusal {
 }
 
 pub(crate) const ENDED_WORK_BY_PROJECT: &str = "ended-work-by-project";
+pub(crate) const ENDED_TRACKED_BY_PROJECT: &str = "ended-tracked-by-project";
+pub(crate) use ended_by_project::RANGES as ENDED_BY_PROJECT_RANGES;
 
 /// Routes a page to its named jig job (protocol/store/jobs.md, 3–4).
 pub fn page(job: &str, page: &JobPage, store: &mut crate::Store) -> Result<JobAnswer, JobRefusal> {
     match job {
         "escalation-deciders" => escalation_deciders::page(page, store),
-        ENDED_WORK_BY_PROJECT => ended_work_by_project::page(page, store),
+        ENDED_WORK_BY_PROJECT => ended_by_project::page(ended_by_project::Index::Work, page, store),
+        ENDED_TRACKED_BY_PROJECT => ended_by_project::page(ended_by_project::Index::Tracked, page, store),
         _ => Err(JobRefusal { key: None, why: Box::from("no such jig job") }),
     }
 }
 
-mod ended_work_by_project;
+mod ended_by_project;
 mod escalation_deciders;
 
 pub(crate) mod admission;

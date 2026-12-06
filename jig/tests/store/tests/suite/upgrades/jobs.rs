@@ -5,6 +5,7 @@ use jig_store_world::{
     upgrade_fixtures::{self, BASE, Records, SETS},
 };
 
+mod ended_tracked;
 mod ended_work;
 
 #[test]

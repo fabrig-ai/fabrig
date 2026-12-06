@@ -77,7 +77,7 @@ fn old_sets() -> OwnerSets {
             crate::OwnerSet { families: Box::leak(Box::new([smith])), level: Some(0), ..crate::SMITH_SET },
             crate::OwnerSet {
                 families: Box::leak(Box::new(families)),
-                jobs: &crate::JIG_STORE_SET.jobs[..1], // Keep the fixture's completed decider job, not the backfill.
+                jobs: &crate::JIG_STORE_SET.jobs[..1], // Keep the fixture's completed decider job, not the backfills.
                 ..crate::JIG_STORE_SET
             },
         ])),
@@ -101,20 +101,18 @@ fn opened(events: &[Event], pending: bool) -> u64 {
 }
 fn open_with_backfill(disk: &mut Disk, store: &mut Store, expected_rows: u64) -> u64 {
     let mut events = disk.open(store);
-    let mut ended_work = false;
+    let mut jobs = [crate::jobs::ENDED_WORK_BY_PROJECT, crate::jobs::ENDED_TRACKED_BY_PROJECT].into_iter();
     for _ in 0_u8..64 {
         let mut next = None;
         for (index, event) in events.iter().enumerate() {
             if let Event::Job { owner, of: crate::Owner::Jig, job, page } = event {
                 let answer = crate::jobs::page(job, page, store).unwrap();
                 next = Some((*owner, answer));
-            } else if let Event::Ran { of: crate::Owner::Jig, job, rows, .. } = event
-                && job.as_ref() == "ended-work-by-project"
-            {
+            } else if let Event::Ran { of: crate::Owner::Jig, job, rows, .. } = event {
+                assert_eq!(Some(job.as_ref()), jobs.next());
                 assert_eq!(*rows, expected_rows);
-                ended_work = true;
             } else if let Event::Opened { .. } = event {
-                assert!(ended_work);
+                assert_eq!(jobs.next(), None);
                 return opened(events.get(index..).expect("open suffix"), true);
             }
         }

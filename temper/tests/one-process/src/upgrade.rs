@@ -16,9 +16,11 @@ use std::{
 /// Pending production jobs upgrade the second build without moving any owner's level.
 pub(super) const JOB: &str = "deleted-repository-forge-rows";
 const ENDED_WORK: &str = "ended-work-by-project";
-pub(super) const JOBS: [&str; 9] = [
+const ENDED_TRACKED: &str = "ended-tracked-by-project";
+pub(super) const JOBS: [&str; 10] = [
     "escalation-deciders",
     ENDED_WORK,
+    ENDED_TRACKED,
     "test-ids-landing",
     "test-ids-receipt",
     "test-ids-tier",
@@ -28,7 +30,7 @@ pub(super) const JOBS: [&str; 9] = [
     "away-dial",
 ];
 pub(super) fn job_owner(name: &str) -> Owner {
-    if matches!(name, "escalation-deciders" | ENDED_WORK) { Owner::Jig } else { Owner::Application }
+    if matches!(name, "escalation-deciders" | ENDED_WORK | ENDED_TRACKED) { Owner::Jig } else { Owner::Application }
 }
 pub(super) const CURRENT_SETS: OwnerSets = temper_engine_service::store::OWNER_SETS;
 

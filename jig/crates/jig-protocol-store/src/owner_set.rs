@@ -12,10 +12,13 @@ pub const JIG_STORE_SET: OwnerSet = OwnerSet {
         },
         Job {
             name: crate::jobs::ENDED_WORK_BY_PROJECT,
-            keys: &[
-                KeyRange { from: &[1, 1, 30], to: &[1, 1, 31] },
-                KeyRange { from: &[1, 1, 31, 3], to: &[1, 1, 31, 4] },
-            ],
+            keys: crate::jobs::ENDED_BY_PROJECT_RANGES,
+            converts: None,
+            counts: &[],
+        },
+        Job {
+            name: crate::jobs::ENDED_TRACKED_BY_PROJECT,
+            keys: crate::jobs::ENDED_BY_PROJECT_RANGES,
             converts: None,
             counts: &[],
         },

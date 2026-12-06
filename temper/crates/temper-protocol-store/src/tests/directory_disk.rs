@@ -31,7 +31,8 @@ impl Disk {
         // EndedWorkByProject adds its layout and order rows (sharing the tasks schema text)
         // and the ended-work-by-project job's done row.
         // Timeline and EndedTrackedByProject each add layout and order rows, sharing the tasks schema text.
-        const FIRST_COMMIT_OPS: u32 = 260 + 3 + 2 + 4 * 2 + 3 + 2 + 2;
+        // The ended-tracked-by-project job also adds its done row.
+        const FIRST_COMMIT_OPS: u32 = 260 + 3 + 2 + 4 * 2 + 3 + 2 + 2 + 1;
         let mut limits = jig_protocol_config_fixtures::small().store;
         limits.store.budget = 4_194_304;
         limits.store.ops = FIRST_COMMIT_OPS;
