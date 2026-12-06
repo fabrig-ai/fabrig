@@ -281,6 +281,8 @@ pub fn root_with_side_and_me(
             | Request::Dropped { .. }
             | Request::Screen { .. }
             | Request::KeepLook { .. }
+            | Request::Pick { .. }
+            | Request::Save { .. }
             | Request::KeepSignIn { .. }
             | Request::Tab { .. }
             | Request::Copy { .. }

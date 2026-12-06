@@ -1198,7 +1198,10 @@ fn task_live(
     };
     let ended = match ended::ended_part(&query) {
         ended::EndedPart::None => EndedGroup::None,
-        ended::EndedPart::ByParty { .. } | ended::EndedPart::ByProject { .. } | ended::EndedPart::Delegates { .. } => {
+        ended::EndedPart::ByParty { .. }
+        | ended::EndedPart::ByProject { .. }
+        | ended::EndedPart::WorkByProject { .. }
+        | ended::EndedPart::Delegates { .. } => {
             EndedGroup::Rows { rows: List::with_capacity(0), next: None, cut: false }
         }
     };

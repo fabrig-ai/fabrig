@@ -70,7 +70,9 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   the hold is taken, the taking's effect, from one read, and the copy's
   record keeps that commit as the copy's **base**. A make that errors is
   retried as a goal branch's is, and held past its bound. No turn is
-  assigned until both are made.
+  assigned until both are confirmed. Confirming them needs no worker
+  place; waiting for a worker neither fails the make nor makes the copy
+  read-only (section 3).
 - **Its record,** the forge's, keyed by the chat's task: the
   repository; the base; the copy's head and the offer's, as their
   settled writes leave them; `turn_from`, the head its latest turn
@@ -129,7 +131,10 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   task's `s` branch; and its check's baseline, `refs/temper/landing`,
   pinned at the copy's base. A turn that starts after its change landed,
   or while its change waits for its repair, starts as `offers.md`, 6 and
-  5 say.
+  5 say. The engine waits for worker readiness before asking for a plan
+  (jig's `domain/engine/preparation.md`, 3). With a settled verdict, the
+  forge's plan may wait for both refs to be confirmed. A copy needs both
+  writable destinations; it never falls back to a read-only checkout.
 - **Warm between turns:** the worker's workspace for the chat's
   workstream (`../worker/checkouts.md`, 1) is reused, never rebuilt
   empty as a saved start's is (`../worker/checkouts-push.md`, 8): its
@@ -303,6 +308,21 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   its documents at each turn's end, where whoever can read the repository
   can read them.` A `chat start` naming a template runs as today, a
   chat with no copy.
+- **Its model** (`../../client/pages/chat/composer.md`, 1, *Its closed
+  line*): a `StartChat` naming no `llm` takes, as its own, the chat
+  template's default that its person's `me` reports in the project,
+  template 1's `resolved_default` (jig's
+  `client/domain/contract/documents.md`, 1), read in the decision that
+  starts it, so that the chat starts on the model and effort the
+  launchpad and the web's new chat showed, whoever starts it. Its model,
+  effort and speed then go in as a start's `--model`, `--effort` and
+  `--speed` do (`../ways/README.md`, 3): over `[chat]`'s own, whose
+  `sub_agents` and `later` stay, dropped and said where the chat's
+  charter doesn't offer them. With no default reported, it names none,
+  as before. A client's start sends none where its person chose none
+  (`../../client/tui/pages/copy.md`, 1): the default is the engine's to
+  take, from the one place `me` reads it, and a client never turns the
+  preview into a choice (jig's `client/domain/contract/documents.md`, 1).
 - **Its record,** made with it as a way's work's is
   (`../ways/README.md`, 6): jig's recipes named `chat`, a name no way's
   file may take (`../../protocol/way-file.md`, 2), with their source and

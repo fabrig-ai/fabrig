@@ -22,7 +22,9 @@ fn check(segments: &[&[u8]], expected: ResourceWord, name: Option<&[u8]>, number
                 assert_eq!(Some(value), numbers.get(number));
                 number = number.checked_add(1).expect("two numbers");
             }
-            Hole::Amount(_) | Hole::Span(_) | Hole::Wall(_) | Hole::Reference { .. } => panic!("resource hole"),
+            Hole::WideNumber(_) | Hole::Amount(_) | Hole::Span(_) | Hole::Wall(_) | Hole::Reference { .. } => {
+                panic!("resource hole")
+            }
         }
     }
     assert_eq!(number, numbers.len());

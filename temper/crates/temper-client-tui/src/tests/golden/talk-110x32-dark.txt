@@ -24,7 +24,7 @@ Worked for 18 s · 00:00
 
 
 
-───────────────────────────────────────────────────────────────────── talking with Porter on 127.0.0.1:8367 ──
+─────────────────────────────────────────────────────────────────────────────────────── talking with Porter ──
 ❯
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ 1. Yes, add it              it applies from my next run
@@ -57,7 +57,7 @@ bbbbbbbbbbbbbbbbbbbbbbb.........................................................
 ..............................................................................................................
 ..............................................................................................................
 ..............................................................................................................
-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbbbbbbbbbbbbbaaaaaabbbbbbbbbbbbbbbbbbfff
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbbbbbbbbbbbbbaaaaaafff
 ee............................................................................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 ccccccccccccccccccccccccccccccggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh

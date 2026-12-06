@@ -152,3 +152,101 @@ fn task_file_refuses_a_person_without_task_visibility() {
     let file = call(&mut world, outside, &[b"task", b"file", task.as_bytes(), FIRST]);
     assert_eq!((file.status, file.stdout.as_ref(), file.stderr.as_ref()), (2, b"".as_slice(), show.stderr.as_ref()));
 }
+
+fn file_act(act: temper_client_domain::pages::Act) -> Event {
+    temper_client_domain::Event::Act { action: temper_client_domain::Action::Pages(act) }.into()
+}
+
+fn until(world: &mut ChatWorld, mut seen: impl FnMut(&mut ChatWorld) -> bool) {
+    use jig_client_kit::harness::Until;
+    for _ in 0..4096 {
+        if seen(world) {
+            return;
+        }
+        world.run(Until::Steps(2));
+    }
+    panic!("chat file world did not reach the expected state");
+}
+
+#[test]
+fn the_copy_chat_page_uploads_files_before_message_words() {
+    use temper_client_domain::{Address, Event, Given, pages::Act};
+
+    const WORDS: &[u8] = b"Read the attached log";
+    let (mut world, _, run) = chat();
+    let person = world.client(f::PARTY, Address::Chat { task: run.task });
+    until(&mut world, |world| {
+        let root = world.root(person).person();
+        root.pages().chat().is_some_and(|chat| chat.takes_files(root.client()))
+    });
+    world.event(
+        person,
+        Event::Files {
+            files: skein_lib::List::from_boxed(Box::new([Given::Whole { name: WAITING.into(), bytes: BYTES.into() }])),
+            more: 0,
+        }
+        .into(),
+    );
+    world.event(person, file_act(Act::MessageWords { words: WORDS.into() }));
+    world.event(person, file_act(Act::Send));
+    until(&mut world, |world| {
+        let chat = world.root(person).person().pages().chat().expect("copy chat stays open");
+        let words_accepted = matches!(
+            chat.outcome,
+            Some(jig_client::Outcome::Answered(jig_client::Answered::Jig(jig_client::contract::Answer::Done(_))))
+        );
+        let file_waiting = match chat.copy() {
+            temper_client_domain::pages::chat::Copy::Held(copy) => copy.sent_files.iter().any(|file| {
+                file.name.as_ref() == WAITING
+                    && file.size == 3
+                    && file.state == temper_client_protocol_wire::v1::SentFileState::Waiting
+            }),
+            _ => false,
+        };
+        words_accepted && file_waiting
+    });
+
+    let front = world.front();
+    front.engine.answer(
+        f::QUESTION_WORKER,
+        run.task,
+        run.attempt,
+        0,
+        jig_domain_tasks::End::Finished {
+            result: jig_domain_tasks::TaskResult::Report { words: b"Ready".as_slice().into() },
+            cancel_delegates: false,
+        },
+        engine::Parts::none(),
+    );
+    front.engine.settle();
+    until(&mut world, |world| world.front().hosted_attempt(run.task).is_some_and(|attempt| attempt != run.attempt));
+    let next = world.front().engine.last_assignment();
+    assert_eq!(next.task, run.task);
+    assert!(next.messages.iter().any(|message| message.words.as_ref() == WORDS));
+    let files = next.workspace.files.expect("the next turn takes the waiting file");
+    let [file] = files.waiting.as_ref() else { panic!("one waiting file, got {:?}", files.waiting) };
+    assert_eq!(file.name.as_ref(), WAITING);
+    assert_eq!(file.sha256, skein_lib::sha256::digest(BYTES));
+}
+
+#[test]
+fn the_copy_chat_page_saves_bytes_handed_by_the_chat() {
+    use temper_client_domain::{
+        Address, Request,
+        pages::{Act, chat::Copy},
+    };
+
+    let (mut world, _, run) = chat();
+    hand(&mut world, run.task, run.attempt, HANDED);
+    let person = world.client(f::PARTY, Address::Chat { task: run.task });
+    until(&mut world, |world| {
+        let chat = world.root(person).person().pages().chat().expect("copy chat opened");
+        matches!(chat.copy(), Copy::Held(copy) if copy.handed_files.iter().any(|file| file.number == 1 && file.name.as_ref() == HANDED))
+    });
+    world.event(person, file_act(Act::Download { number: 1 }));
+    until(&mut world, |world| !world.front().saved_files.is_empty());
+    assert_eq!(
+        world.front().saved_files.as_slice(),
+        [(person, Request::Save { task: run.task, number: 1, name: HANDED.into(), bytes: BYTES.into() })]
+    );
+}

@@ -411,21 +411,17 @@ pub fn picker_fixture(two: bool, openai: bool, hidden: bool) -> (d::Domain, Toke
             models.push(row).unwrap();
         }
     }
+    if openai {
+        me = fixtures::roots::asking_me(me);
+    }
     let project = me.projects.get_mut(0).unwrap();
     project.models = models;
-    project.defaults = List::from_boxed(Box::new([c::MeDefault {
-        template: jig_client::shapes::CHAT,
-        choice: c::LlmChoice {
-            later: None,
-            account: None,
-            main: c::ModelEffort {
-                model: model_text(b"claude-opus-5-5"),
-                effort: Some(model_text(b"high")),
-                speed: None,
-            },
-            subagents: List::with_capacity(0),
-        },
-    }]));
+    // The chat and, where offered, Ask temper have separate defaults.
+    project.defaults = List::with_capacity(2);
+    project.defaults.push(picker_default(jig_client::shapes::CHAT, b"claude-opus-5-5", b"high")).unwrap();
+    if openai {
+        project.defaults.push(picker_default(d::pages::chats::ASKING_TEMPLATE, b"gpt-6.1-sol", b"low")).unwrap();
+    }
     delivered(&mut root, watch, c::Delivery::Me(Box::new(me)));
     let mut doc = d::pages::accounts::document(root.client()).unwrap().clone();
     doc.accounts = List::with_capacity(3);
@@ -444,6 +440,18 @@ pub fn picker_fixture(two: bool, openai: bool, hidden: bool) -> (d::Domain, Toke
     }
     delivered(&mut root, accounts_watch, c::Delivery::Accounts(Box::new(doc)));
     (root, watch, accounts_watch)
+}
+
+fn picker_default(template: u32, model: &[u8], effort: &[u8]) -> c::MeDefault {
+    c::MeDefault {
+        template,
+        choice: c::LlmChoice {
+            later: None,
+            account: None,
+            main: c::ModelEffort { model: model_text(model), effort: Some(model_text(effort)), speed: None },
+            subagents: List::with_capacity(0),
+        },
+    }
 }
 
 #[must_use]

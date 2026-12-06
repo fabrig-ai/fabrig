@@ -576,13 +576,16 @@
 
   **In the TUI** (`../tui/pages/launchpad.md`), Home is the root's page under
   the launchpad, its look the terminal's (`../tui/host.md`, 1, *The look*), and its
-  composer, which no browser draws, asks Ask temper, as `Ask { project }`'s
-  does (`ask-temper.md`, 1, *Ask temper's page*): `Act::ChatWords` writes Home's
-  composer words; while Home is open the picker's choice is refreshed
-  against template 5's `resolved_default`, as on `Ask`; `Act::StartChat`
-  starts a new Ask temper chat in the project through the chats' Ask
-  start, always a new one, with the choice made, and its chat's page
-  opens as `Ask`'s does; and a send's words that begin with "/" and hold
+  composer, which no browser draws, starts a chat in its own copy
+  (`../tui/pages/copy.md`, 1): `Act::ChatWords` writes Home's composer
+  words; while Home is open the picker's choice is refreshed against
+  template 1's `resolved_default`, the chat's, as on `NewChat`
+  (`chat/composer.md`, 1, *Its closed line*); `Act::StartCopyChat` starts
+  that chat, with the choice where the person made one; `Act::StartChat`,
+  `/ask WORDS`'s, starts a new Ask temper chat in the project through the
+  chats' Ask start, always a new one, with the person's choice where they
+  made one, else Ask temper's template's own, and its chat's page opens as
+  `Ask`'s does; and a send's words that begin with "/" and hold
   no white space are the terminal's (`chat/terminal.md`, 1, *Commands*)
   where the look is the terminal's, as on the pages it draws. The
   browser's Home sends neither `ChatWords` nor `StartChat` and draws no

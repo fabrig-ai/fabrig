@@ -109,6 +109,7 @@ fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crat
         | Stored::Update(_)
         | Stored::EndedByParty(_)
         | Stored::EndedByProject(_)
+        | Stored::EndedWorkByProject(_)
         | Stored::EndedDelegate(_)
         | Stored::Delegate(_)
         | Stored::Result(_)
@@ -147,6 +148,7 @@ fn failed(domain: &mut Domain, failure: crate::RestoreFailure, out: &mut Queue<R
         | crate::Key::Result { .. }
         | crate::Key::EndedByParty { .. }
         | crate::Key::EndedByProject { .. }
+        | crate::Key::EndedWorkByProject { .. }
         | crate::Key::EndedDelegate { .. }
         | crate::Key::Delegate { .. } => {
             assert!(failure.key.live(), "fit failures belong to live rows");

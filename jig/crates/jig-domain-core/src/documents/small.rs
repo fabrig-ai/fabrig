@@ -1,5 +1,6 @@
 //! Small live documents and the shared bounded chip construction.
 //! Closed at once (jig/docs/design/domain/people/acts.md, 2).
+//! Template previews follow project charter binding (jig/docs/design/domain/engine/views.md, 1).
 
 use crate::{
     Core, Limits,
@@ -50,6 +51,7 @@ pub(super) fn frame(core: &Core, limits: &Limits, party: u64) -> Result<Frame, M
     let identity = core.people.identity(party).ok_or(Missing::Unknown)?;
     let roles = core.people.project_roles(party).ok_or(Missing::Unknown)?;
     let list_left_out = super::accounts::left_out(core, party);
+    let settings = core.settings.current();
     let mut projects = List::with_capacity(limits.documents.lines);
     let mut cut = false;
     for role in &roles {
@@ -78,25 +80,32 @@ pub(super) fn frame(core: &Core, limits: &Limits, party: u64) -> Result<Frame, M
         let mut defaults = List::with_capacity(limits.templates);
         let mut templates = List::with_capacity(limits.templates);
         for template in merged {
-            let chat = match template.executor {
-                people::TemplateExecutor::Charter(number) if template.number == 1 => {
-                    core.settings.current().charter(number)
-                }
-                people::TemplateExecutor::Charter(_) | people::TemplateExecutor::Chosen => None,
-            };
-            if let Some(charter) = chat {
-                left_out = crate::settings::charters::left_out(
-                    charter,
-                    &crate::settings::catalogue::entries(core.settings.current()),
+            let charter = match template.executor {
+                people::TemplateExecutor::Charter(number) => match core.bind_charter(
                     limits,
-                );
-            }
-            let preview = match template.executor {
-                people::TemplateExecutor::Chosen => None,
-                people::TemplateExecutor::Charter(charter) => match &template.llm {
-                    Some(choice) => Some(choice.clone()),
-                    None => core.preview_llm(charter, core.settings.current().newest(), allowed, payer, role.project),
+                    role.project,
+                    tasks::Executor::Agent { charter: number },
+                    tasks::CharterScope::Project,
+                ) {
+                    Ok(Some(binding)) => Some(binding.charter),
+                    Ok(None) => Some(number),
+                    Err(_) => None,
                 },
+                people::TemplateExecutor::Chosen => None,
+            };
+            if template.number == 1
+                && let Some(number) = charter
+                && let Some(chat) = settings.charter(number)
+            {
+                left_out =
+                    crate::settings::charters::left_out(chat, &crate::settings::catalogue::entries(settings), limits);
+            }
+            let preview = if let Some(choice) = &template.llm {
+                Some(choice.clone())
+            } else if let Some(charter) = charter {
+                core.preview_llm(charter, settings.newest(), allowed, payer, role.project)
+            } else {
+                None
             };
             if let Some(mut choice) = preview {
                 choice.account = None;

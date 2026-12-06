@@ -20,7 +20,7 @@ Illustrative, at 100 columns, a run parked mid-work:
 
 ⏸ Stopped without replying, and its command "Run the brief's exit tests" was cut short. Send
   anything to carry on.
-───────────────────────────────────────────────────────── ways description on dev.fabrig.ai ──
+────────────────────────────────────────────────────────────────────────── ways description ──
 ❯ Send anything to carry on, or ← to leave.
 ```
 

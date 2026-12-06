@@ -25,8 +25,8 @@ into the reply box, sees their placeholder, and sends the lines.
 - `04.html` and `04.txt`: the Ask temper chat from its first row, the
   person's question and "Hello from the **local** *fake* model.": `local`
   is bold and `fake` italic in HTML, with the same words in the text
-  print. The rule above the Reply box reads "Hello / What can you tell… T2 on
-  127.0.0.1:10001"; the foot says "Live · Hello · fake".
+  print. The rule above the Reply box shows "What can you tell…" and the
+  context figure when known. The quiet line says "● Live · Hello · fake".
 - `05.html` and `05.txt`: the reply box holds `[Pasted text #1 +3 lines]`.
   Enter sends the three lines.
 - `06.html` and `06.txt`: the conversation shows "First pasted line",

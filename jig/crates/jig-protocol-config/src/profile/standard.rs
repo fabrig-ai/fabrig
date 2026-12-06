@@ -203,7 +203,8 @@ pub(super) const DOCUMENTS: core::documents::DocumentLimits = core::documents::D
 pub(super) const CORE: core::Limits = core::Limits {
     public: core::PublicIndexLimits::OFF,
     // The sum of child route bounds when this configured hand-off bound was set.
-    routes: 151_655,
+    // Ending can add one ended-work index save per live task (768).
+    routes: 152_423,
     settings: core::settings::Limits {
         revisions: 8,
         versions: 16,
@@ -417,8 +418,9 @@ pub(super) const CLIENTS: jig_protocol_engine_clients::Limits = jig_protocol_eng
 // Close cancellation adds one output per pending sign-in: four in Standard (protocol/llm.md, 5.2).
 // Account moves count 56 core route positions for their emitted outputs.
 // Retained-revision release adds 2 * 8 heads + 16 versions + one extent = 33.
-// Placed holds: tightened core room plus 18 connector slots needs 151,673 writes.
-const JOURNAL: super::JournalSizes = super::JournalSizes { commits: 3, writes: 151_673, door: 1024, release: 1024 };
+// Core routes plus 18 connector slots. The 768 ending saves also cover a
+// read mark erasing one index per cached result (8 + 1 witness), or one cleanup.
+const JOURNAL: super::JournalSizes = super::JournalSizes { commits: 3, writes: 152_441, door: 1024, release: 1024 };
 // check_commits sizes the largest map value at 122,116,311 bytes (jig/docs/design/protocol/store/records.md, 4).
 // Settings history includes named speeds in model choices, providers, limit overrides, setting names and replaced values.
 // The template carriers in settings history include each creation's charter scope.
@@ -431,13 +433,13 @@ const JOURNAL: super::JournalSizes = super::JournalSizes { commits: 3, writes: 1
 // The snapshot ceiling bounds crash replay independently of commit sizing (jig/docs/design/protocol/store/README.md, 8).
 const STORE_KV: skein_kv::Limits = skein_kv::Limits {
     value: 122_116_311,
-    ops: 455_024,
-    // 1 GiB values + 455,024 operations * (2,079 key + 9 framing) + 26 frame bytes.
-    commit: 2_023_831_962,
+    ops: 457_328,
+    // 1 GiB values + 457,328 operations * (2,079 key + 9 framing) + 26 frame bytes.
+    commit: 2_028_642_714,
     // Three queued commits; segment holds two.
-    queued_bytes: 6_071_495_886,
+    queued_bytes: 6_085_928_142,
     budget: CORE.fill_mark,
-    segment: 4_047_663_924,
+    segment: 4_057_285_428,
     snapshot_after: 16_777_216,
     chunk: 122_118_410,
     page: skein_kv::Page { rows: 2, bytes: 122_118_390 },

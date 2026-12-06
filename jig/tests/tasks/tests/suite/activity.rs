@@ -16,6 +16,7 @@ fn lines(world: &World, task: u64) -> Vec<ActivityLine> {
             | Stored::Result(_)
             | Stored::EndedByParty(_)
             | Stored::EndedByProject(_)
+            | Stored::EndedWorkByProject(_)
             | Stored::EndedDelegate(_)
             | Stored::Delegate(_)
             | Stored::Update(_)

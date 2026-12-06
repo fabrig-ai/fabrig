@@ -64,7 +64,7 @@ fn existing(
             from(b, root, *need, across, w, bindings, times);
         }
         let question = match need {
-            needs::Need::Card(card) => ask::question(&ask::read(card, w, budgets), w, budgets),
+            needs::Need::Card(card) => ask::question(&ask::read(card, w, budgets), w),
             needs::Need::Approval(_) | needs::Need::Follow { .. } => Some(super::home::need_words(need, w, budgets).1),
         };
         if let Some(question) = question {

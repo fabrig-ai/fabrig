@@ -18,7 +18,7 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed                 +96 �
  140 + static void test_short_write_retried_once(void)
  141 + {
 
-─────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
+──────────────────────────────────────────────────────────────── What landed… ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · vsr · the default model                 since main · PgUp PgDn scroll
@@ -43,7 +43,7 @@ ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 fffffccccccccccccccccccccccccccccccccccccccccccccccccc..........................
 fffffccc........................................................................
 ................................................................................
-ffffffffffffffffffffffffffffffffffffffffffffaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbfff
+fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffaaaaaaaaaaaafff
 eefffffffffffffffffffff.........................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 .ccccccfffbbbfffbbbbbbbbbbbbbbbbb.................bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.

@@ -1,6 +1,7 @@
 # copy: status
 
-2026-12-05. Where the tree's code lags or departs from [copy.md](copy.md).
+2026-12-06. Where the tree's code lags or departs from [copy.md](copy.md).
+
 
 - **Design departs:** 10, *Each run's* and *A turn's changes in the
   conversation*: the request has every turn that changed files end

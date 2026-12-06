@@ -41,6 +41,8 @@ pub fn down(request: client::Request) -> Down {
         client::Request::Push(_)
         | client::Request::Screen { .. }
         | client::Request::KeepLook { .. }
+        | client::Request::Pick { .. }
+        | client::Request::Save { .. }
         | client::Request::KeepSignIn { .. } => Down::Notice(Notice::Unasked),
         client::Request::Tab { tab } => match tab {
             client::Tab::Point { to } | client::Tab::PointOnOrigin { to } => Down::Notice(Notice::Leave { to }),

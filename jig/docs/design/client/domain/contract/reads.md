@@ -183,13 +183,11 @@ party reads is therefore never lost by a crash.
 - **A task query** selects tasks by a fixed set of keys, any conjunction
   of them: project; requester (a party, or a task); root; parent;
   label; phase class (working, waiting, held, closing, ended); executor
-  kind; tracked; work roots only. Work roots are tasks that identify
-  themselves as their work and carry its recipes' names
-  (`../../../domain/tasks/recipes.md`, 8), not requester-tree roots.
-  The key is off by default; it filters both groups before rows are taken
-  and is part of the cursor's query. It gives the ended group no new index.
-  The client wire and opaque cursor add the key at their current versions
-  with default false; no stored task layout changes for it.
+  kind; tracked; work roots only. A work root identifies itself as its
+  work, not necessarily as its requester-tree root. Live roots also
+  resolve their work's recipe names (`../../../domain/tasks/recipes.md`,
+  8); ended roots qualify whether names were kept or not. The key is
+  off by default and part of the cursor's query.
   It orders by number, ascending; last change or last
   activity, latest first; priority, ascending, tracked tasks before
   untracked; or ended at, latest first, its live group, which has no
@@ -201,7 +199,9 @@ party reads is therefore never lost by a crash.
 - **Live first, then ended,** in two groups, each with its own cursor.
 - **Parts and the ended mark:** a query may name an application's parts,
   which each row carries, and its answers carry its ended group's mark
-  (`parts.md`).
+  (`parts.md`). For the project's ended-work index, that mark moves on
+  puts and erases of its rows, unlisted roots included, and still moves
+  when an ended row's shown recipe names change.
 - **Live tasks are scanned,** in the order asked: the tasks child keeps
   no secondary index, and its live tasks are bounded by its limits, so
   any conjunction of the keys costs no more than one scan. The fixed set
@@ -209,18 +209,25 @@ party reads is therefore never lost by a crash.
   filtering.
 - **Ended tasks are found through the store's indexes**
   (`../../../protocol/store/keys.md`, 1.4, and `../../../protocol/store/loads.md`, 3 and 4), in each index's order,
-  within a label the latest ended first:
+  regardless of the live group's order:
   - *by requester:* every ended task whose requester is a party, by that
-    party and label;
-  - *by project:* only ended tasks flagged *listed*, by project and
-    label;
-  - *by requester task:* a task's ended delegates, in their family.
+    party and label, latest ended first within a label;
+  - *by requester task or parent:* a task's ended delegates, by task;
+  - *by project with work roots only:* ended work roots, latest ended
+    first, ties by ascending task number;
+  - *otherwise by project:* only ended tasks flagged *listed*, by project
+    and label, latest ended first within a label.
 
-  A query's ended group is served by one index, chosen by its keys in
-  this order: a requester party; a requester task or a parent; a
-  project. Its other keys filter the index's pages as they are scanned,
-  and a page so filtered may come back cut, saying so. A query naming
-  none of these has no ended group, and its page says so.
+  A phase excluding ended tasks has no ended group. Otherwise the first
+  applicable index above serves it. If none applies the query has no
+  ended group. Other keys filter the scanned pages, including label
+  for the ended-work index; a page so filtered may come back cut, even
+  empty, with its cursor after the last key examined.
+- **A cursor belongs to its index and prefix.** The query's wire keys and
+  cursor envelope are unchanged. A cursor from the listed project index
+  cannot continue an ended-work page; the engine refuses it as unknown.
+  On that refusal, the reader discards the cursor and starts at the first
+  page, replacing rather than appending to the old list.
 - **What it does not serve:** full-text search
   (`../../../protocol/store/README.md`, section 11); ended tasks filtered by
   outcome, resource or spend; keys valued by a procedure's parameters,

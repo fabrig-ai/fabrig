@@ -170,6 +170,10 @@ impl Draft {
     pub fn chosen<'a>(&'a self, me: &'a c::Me) -> Option<&'a c::LlmChoice> {
         self.requested.as_ref().or(self.resolved(me))
     }
+    /// A preview or configured default is not an override unless the person picked it.
+    pub(crate) fn picked_choice<'a>(&'a self, me: &'a c::Me) -> Option<&'a c::LlmChoice> {
+        if self.picked { self.chosen(me) } else { None }
+    }
     fn resolved<'a>(&self, me: &'a c::Me) -> Option<&'a c::LlmChoice> {
         let template = match self.context? {
             Context::Template { template, .. } | Context::Task { template, .. } => template,
@@ -403,7 +407,7 @@ pub(crate) fn refresh(pages: &mut Pages, client: &Client) {
             task.llm.as_ref(),
         );
     } else if pages.chats.is_some() {
-        let template = if let Address::Ask { .. } | Address::Home { .. } = pages.address() {
+        let template = if let Address::Ask { .. } = pages.address() {
             super::chats::ASKING_TEMPLATE
         } else {
             jig_client::shapes::CHAT

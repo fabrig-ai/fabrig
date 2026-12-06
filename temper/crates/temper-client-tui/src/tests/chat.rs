@@ -105,9 +105,9 @@ fn draw_into(
     foot.columns = columns;
     foot.launchpad = false;
     foot.rule = Some(foot::Rule {
-        kind: foot::RuleKind::Chat { task: Some(TASK) },
+        kind: foot::RuleKind::Chat,
         title: chat::cut(&shared::heading(request), view.words()),
-        place: f::ADDRESS.authority(),
+        context: None,
     });
     foot.closed = Some("Claude Opus 5.5 · high".as_bytes().into());
     foot.needs = d::pages::needs::Count { count: 1, cut: false };
@@ -569,7 +569,7 @@ fn the_chat_cards_are_their_goldens() {
     clippy::disallowed_types,
     reason = "the request's frame rows are compared as text"
 )]
-fn the_request_rule_names_its_place() {
+fn the_request_rule_without_usage_is_just_its_title() {
     use skein_ui_screen::{Focus, Frame, Size, render};
     let request = b"What can you tell me about Hello?";
     let mut task = task();
@@ -577,9 +577,7 @@ fn the_request_rule_names_its_place() {
     task.spec.specification.words = c::DocumentText::complete(c::Text::new(request.as_slice().into(), 64).unwrap());
     let root = root(&Input { task: Some(Box::new(task)), ..Input::empty() });
     let mut view = f::view();
-    for (boxed, expected) in
-        [(true, "What can you tell… T2 on box:40691"), (false, "What can you tell… T2 on 127.0.0.1:40691")]
-    {
+    for boxed in [true, false] {
         let mut tui = Tui::new(&crate::Origin::Http("127.0.0.1:40691".parse().expect("fixture socket")));
         tui.step(Told::Size { columns: 80 });
         if boxed {
@@ -593,9 +591,75 @@ fn the_request_rule_names_its_place() {
             let printed = String::from_utf8(frame.print().into_vec()).unwrap();
             assert_eq!(printed.lines().next(), Some("❯ What can you tell me about Hello?"));
             let rule = printed.lines().find(|line| line.starts_with('─')).unwrap();
-            assert_eq!(rule.trim_matches('─').trim(), expected);
+            assert_eq!(rule.trim_matches('─').trim(), "What can you tell…");
             assert!(rule.ends_with(" ──"), "{rule}");
         }
+    }
+}
+
+pub(super) const CONTEXT_USAGE: c::Usage = c::Usage { input: 60, cached: 40, cache_written: 100, output: 60 };
+const NO_USAGE: c::Usage = c::Usage { input: 0, cached: 0, cache_written: 0, output: 0 };
+
+pub(super) fn context_root(for_role: bool, usage: Option<c::Usage>, window: Option<u32>) -> Domain {
+    use temper_client_view_kit::choice::offer_row;
+    let mut task = task();
+    task.llm = Some(c::LlmChoice {
+        later: None,
+        account: None,
+        main: c::ModelEffort { model: text(b"picked"), effort: None, speed: None },
+        subagents: List::with_capacity(0),
+    });
+    if for_role {
+        task.chip.title = c::DocumentText::complete(text(b"Porter"));
+        task.talk = Some(c::Talk { party: 73, opened: f::NOW, last: f::NOW });
+    }
+    let rows = if let Some(usage) = usage {
+        let mut row = turn(&[]);
+        let c::TurnRead::Decoded(turn) = &mut row.decoded.as_mut().unwrap().turn else { panic!("decoded fixture") };
+        turn.llm = Some(c::ModelEffort { model: text(b"ran"), effort: None, speed: None });
+        turn.used = usage;
+        Box::from([row])
+    } else {
+        Box::<[c::DecodedActivityLine]>::default()
+    };
+    let mut root = root(&Input { talk: for_role, task: Some(Box::new(task)), rows, ..Input::empty() });
+    let mut me = f::me(&[b"Hello"]);
+    if let Some(window) = window {
+        let mut ran = offer_row(b"ran", None);
+        ran.window = if for_role { window } else { 2000 };
+        let mut picked = offer_row(b"picked", None);
+        picked.shown = Some(text(b"Picked model"));
+        picked.number = 2;
+        picked.window = if for_role { 2000 } else { window };
+        me.projects.get_mut(0).unwrap().models = List::from_boxed(Box::new([ran, picked]));
+    }
+    f::deliver(&mut root, skein_lib::Token::new(0), me);
+    root
+}
+
+#[test]
+fn a_chats_context_uses_all_four_counts_and_the_pickers_window() {
+    const MAX_USAGE: c::Usage =
+        c::Usage { input: u64::MAX, cached: u64::MAX, cache_written: u64::MAX, output: u64::MAX };
+    for (usage, window, expected) in [
+        (Some(CONTEXT_USAGE), Some(1_000), Some(b"26% of context".as_slice())),
+        (Some(CONTEXT_USAGE), Some(975), Some(b"26% of context")),
+        (Some(CONTEXT_USAGE), Some(200), Some(b"130% of context")),
+        (Some(c::Usage { input: 1, ..NO_USAGE }), Some(1_000), Some(b"0% of context")),
+        (Some(MAX_USAGE), Some(1), Some(b"7378697629483820646000% of context")),
+        (None, Some(1_000), None),
+        (Some(NO_USAGE), Some(1_000), None),
+        (Some(CONTEXT_USAGE), None, None),
+        (Some(CONTEXT_USAGE), Some(0), None),
+    ] {
+        let root = context_root(false, usage, window);
+        let part = foot::read(&root, &Tui::new(f::ADDRESS), &f::words(), f::NOW);
+        if window.is_some() {
+            assert_eq!(part.closed.as_deref(), Some(b"Picked model".as_slice()));
+        }
+        let rule = part.rule.expect("chat's rule");
+        assert_eq!(rule.title.as_ref(), "What landed…".as_bytes());
+        assert_eq!(rule.context.as_deref(), expected, "window {window:?}, usage {usage:?}");
     }
 }
 
@@ -1339,8 +1403,6 @@ fn pane_golden(mode: d::pages::chat::document::Mode, columns: u16, linked: bool)
     let mut foot = foot::read(&root, &tui, &f::words(), f::NOW);
     foot.project = Some(b"cowsql".as_slice().into());
     foot.closed = Some("Opus 5.5 · xhigh".as_bytes().into());
-    let rule = foot.rule.as_mut().unwrap();
-    rule.place = b"box".as_slice().into();
     let composer = foot.composer.as_mut().unwrap();
     composer.value = b"1".as_slice().into();
     composer.focus = 1;
@@ -1774,8 +1836,10 @@ fn active_at_words() -> Domain {
 
 #[expect(clippy::disallowed_methods, reason = "the frame's validated text is compared a row at a time")]
 fn foot_rows(frame: &[u8]) -> (&str, &str, &str) {
-    let (_, rule) = frame_row(frame, " T2 on ");
-    let (body, _foot) = core::str::from_utf8(frame).unwrap().split_once(rule).unwrap();
+    let printed = core::str::from_utf8(frame).unwrap();
+    let rule =
+        printed.lines().find(|line| line.starts_with('─') && line.ends_with(" ──")).expect("the box's titled rule");
+    let (body, _foot) = printed.split_once(rule).unwrap();
     let (head, row) = body.strip_suffix('\n').unwrap().rsplit_once('\n').unwrap();
     let (body, blank) = head.rsplit_once('\n').unwrap();
     (body, blank, row)
@@ -2405,7 +2469,7 @@ fn the_working_row_moves_with_a_short_conversation() {
         let frame = run_frame(&mut view(), &tui, root, wall_ms(6_400)).text();
         let (last, _) = frame_row(&frame, last);
         let (working, _) = frame_row(&frame, "Working · 6 s · Esc stops it");
-        let (rule, _) = frame_row(&frame, " T2 on ");
+        let (rule, _) = frame_row(&frame, " What landed… ──");
         assert_eq!(working, last + 2);
         assert!(rule > working + 1);
         positions.push(working).unwrap();

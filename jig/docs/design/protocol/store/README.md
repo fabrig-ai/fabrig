@@ -70,7 +70,8 @@ section 9. Read it with skein's `data/kv.md`. What is still open is listed in
   from its transcript, take io.
 - **Ended tasks are found through indexes,** the tasks child's: by their
   requester party, and by their project for those flagged listed, each
-  by label and newest ended first. Live tasks are the tasks child's
+  by label and newest ended first, and by project for work roots,
+  newest ended first across labels. Live tasks are the tasks child's
   memory, never the store's to list (`loads.md`, 3, 4).
 - **History in task logs:** a task's history and its turns are two of
   skein-kv's payload logs in the store's generation, each record synced
@@ -412,9 +413,9 @@ none (`loads.md`, 2; `../../domain/people/README.md`, section 5);
 
 Each party's inbox by time; ended tasks by requester party, and by
 project for those flagged listed, each keyed by label and ended at
-reversed, the flag read from the task, never from a template; each
-task's ended delegates; a subtree's delegates for its history (`loads.md`, 3, 4
-);
+reversed, the flag read from the task, never from a template; ended
+work roots by project and ended at reversed; each task's ended
+delegates; a subtree's delegates for its history (`loads.md`, 3, 4).
 
 ### 10.4 Turns as the store keeps them
 

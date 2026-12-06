@@ -7,7 +7,7 @@ use jig_client_domain::contract::{
     HeldRole, HistoryHolder, HoldCategory, InboxGroup, InboxReadGroup, Message, MessageKind, MessageProposalKind,
     ObjectKey, Offered, Outcome, PersonAddress, PersonAnswer, Phase, ProposalAction, ProposalChoice,
     ProposalHistoryState, ProposeAction, Proposer, Read, ReadValue, Recipient, Requester, Result, ResultValue, RunEnd,
-    RunStage, RunWhy, Runtime, Speaker, Task, Turn, TurnName, TurnRead, Usage,
+    RunStage, RunWhy, Runtime, Speaker, Task, Turn, TurnKind, TurnName, TurnRead, Usage,
 };
 use jig_client_scripted_engine::{Change, Rows, Rule, Source};
 use skein_lib::{Time, Wall};
@@ -71,6 +71,7 @@ pub(super) fn park_with_reply(task: &mut Task, party: u64, reply: &[u8]) -> Chan
     task.context.as_mut().expect("chat context").runtime = Runtime::Idle;
     let turn = Turn {
         messages: list([Message { speaker: Speaker::Assistant, blocks: list([Block::Text(fixture::text(reply))]) }]),
+        kind: TurnKind::Ordinary,
         used: Usage { input: 1, output: 1, cached: 0, cache_written: 0 },
         spent: 1,
         read_through: None,
@@ -604,6 +605,7 @@ fn proposal_turn(words: &[u8], key: jig_client_domain::contract::ProposalKey) ->
                 parts: list([]),
             })]),
         }]),
+        kind: TurnKind::Ordinary,
         used: Usage { input: 1, output: 1, cached: 0, cache_written: 0 },
         spent: 1,
         read_through: None,

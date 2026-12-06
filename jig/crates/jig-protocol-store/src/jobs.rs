@@ -108,14 +108,18 @@ pub struct JobRefusal {
     pub why: Box<str>,
 }
 
+pub(crate) const ENDED_WORK_BY_PROJECT: &str = "ended-work-by-project";
+
 /// Routes a page to its named jig job (protocol/store/jobs.md, 3–4).
 pub fn page(job: &str, page: &JobPage, store: &mut crate::Store) -> Result<JobAnswer, JobRefusal> {
     match job {
         "escalation-deciders" => escalation_deciders::page(page, store),
+        ENDED_WORK_BY_PROJECT => ended_work_by_project::page(page, store),
         _ => Err(JobRefusal { key: None, why: Box::from("no such jig job") }),
     }
 }
 
+mod ended_work_by_project;
 mod escalation_deciders;
 
 pub(crate) mod admission;

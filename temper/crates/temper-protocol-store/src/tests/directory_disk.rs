@@ -28,7 +28,9 @@ impl Disk {
         // plus the job spec's layout row, order row and schema text, and
         // OutputRecord's layout and order rows (it shares the core schema text).
         // Each of the four chat-file types adds a layout and order row, sharing the temper-store text.
-        const FIRST_COMMIT_OPS: u32 = 260 + 3 + 2 + 4 * 2;
+        // EndedWorkByProject adds its layout and order rows (sharing the tasks schema text)
+        // and the ended-work-by-project job's done row.
+        const FIRST_COMMIT_OPS: u32 = 260 + 3 + 2 + 4 * 2 + 3;
         let mut limits = jig_protocol_config_fixtures::small().store;
         limits.store.budget = 4_194_304;
         limits.store.ops = FIRST_COMMIT_OPS;

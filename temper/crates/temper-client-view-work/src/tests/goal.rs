@@ -1623,6 +1623,24 @@ fn no_choices_says_answer_or_open() {
 }
 
 #[test]
+fn a_stuck_band_keeps_the_short_reason_but_not_its_diagnostic_words() {
+    let mut row = funds_row(&[c::ActKind::Release]);
+    let c::ReadValue::Escalation(escalation) = &mut row.2 else { panic!("hold fixture") };
+    let hold = escalation.task.hold.as_mut().unwrap();
+    hold.reason = c::HoldCategory::EffectFailed;
+    hold.words = Some(text(
+        b"An effect failed for good. Held since 2026-12-06T00:41Z. Release it for its executor to decide afresh.",
+    ));
+    let root = bands_root(&[row]);
+    for words in [fixtures::browser_words(), fixtures::words()] {
+        let tree = draw(&root, &words).0;
+        let band = fixtures::node_text(&tree, bands(&tree)[0]);
+        assert!(skein_lib::bytes::find(&band, b"One of its steps failed and won't be retried on its own.").is_some());
+        assert!(skein_lib::bytes::find(&band, b"Held since").is_none());
+    }
+}
+
+#[test]
 fn a_funds_band_offers_release_and_leave_held() {
     for kinds in
         [&[c::ActKind::Release, c::ActKind::LeaveHeld][..], &[c::ActKind::Release], &[c::ActKind::LeaveHeld], &[]]

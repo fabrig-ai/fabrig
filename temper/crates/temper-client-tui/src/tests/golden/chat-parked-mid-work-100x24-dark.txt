@@ -18,7 +18,7 @@ anything to carry on.
 
 
 
-─────────────────────────────────────────────────────────── ways description T2 on 127.0.0.1:8367 ──
+──────────────────────────────────────────────────────────────────────────────── ways description ──
 ❯ Send anything to carry on, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model                                         Ctrl-t shows every call
@@ -43,7 +43,7 @@ ddddddddddddddddddddd...........................................................
 ....................................................................................................
 ....................................................................................................
 ....................................................................................................
-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffggggggggggggggggdddddddddddddddddddddfff
+fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffggggggggggggggggfff
 ccfffffffffffffffffffffffffffffffffffffffff.........................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 .hhhhhhfffdddddfffddddddddddddddddd.........................................ddddddddddddddddddddddd.

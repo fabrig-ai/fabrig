@@ -22,7 +22,7 @@ Status, 06:58: Two landings behind; porting the witness catch-up check
   1. Yes, add it — it applies from my next run
   2. Just for this port
   3. Tell it something else
-────────────────────────────────────────────────── talking with Porter on box ──
+──────────────────────────────────────── talking with Porter · 26% of context ──
 ❯
 ────────────────────────────────────────────────────────────────────────────────
 ❯ 1. Yes, add it  it applies from my next run
@@ -49,13 +49,13 @@ Status, 06:58: Two landings behind; porting the witness catch-up check
 - **The rule above the box** names the talk, as a chat's names its chat,
   aligned to its end (`tui-rule-title`): "talking with " (`tui-hint`),
   NAME (`tui-name`), NAME the role's (`Talking::name`), or "role TN"
-  before its task is read, then " on " (`tui-hint`) and the place
-  (`tui-address`, `temper_client_tui::place`), so "talking with triager
-  on dev.fabrig.ai". NAME is cut as a chat's title is, to at most 20
-  characters; the place and its " on " go first where the window is
-  narrow, then skein leaves out what still does not fit, whole (`chat.md`,
-  1, *The title*, *A narrow terminal*). No project: the quiet line names
-  it.
+  before its task is read. Then " · " (`tui-faint`) and the role's
+  context figure (`tui-hint`), read from its thread as for a chat with
+  no picker (`chat.md`, 1, *The context figure*). NAME is cut as a
+  chat's title is, to at most 20 characters. The figure and its
+  separator go first where the window is narrow; then skein leaves out
+  what still does not fit, whole. No place or project: the quiet line
+  names the project.
 - **The head,** the conversation's first block, as a chat's request
   heads its conversation (`chat.md`, 1, *The conversation*): drawn
   wherever the window holds the talk's start, a blank row between it and

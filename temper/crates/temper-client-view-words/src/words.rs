@@ -2518,6 +2518,8 @@ pub enum Word {
     NeedsWhyYou,
     NeedsThrough,
     NeedsThroughUnjudged,
+    NeedKindStuck,
+    NeedsLeaveIt,
     NeedKindQuestion,
     NeedKindProposal,
     NeedKindFunds,
@@ -2767,7 +2769,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3337;
+const PHRASES: u32 = 3377;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2807,10 +2809,10 @@ const PHRASES: u32 = 3337;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6238;
+const SEGMENTS: u32 = 6288;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 77361;
-const ALL: [Word; 2573] = [
+const ENGLISH_BYTES: u32 = 78723;
+const ALL: [Word; 2575] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5227,6 +5229,8 @@ const ALL: [Word; 2573] = [
     Word::NeedsWhyYou,
     Word::NeedsThrough,
     Word::NeedsThroughUnjudged,
+    Word::NeedKindStuck,
+    Word::NeedsLeaveIt,
     Word::NeedKindQuestion,
     Word::NeedKindProposal,
     Word::NeedKindFunds,
@@ -7816,6 +7820,8 @@ impl Word {
             Self::NeedsWhyYou => 11324,
             Self::NeedsThrough => 11325,
             Self::NeedsThroughUnjudged => 11326,
+            Self::NeedKindStuck => 11358,
+            Self::NeedsLeaveIt => 11359,
             Self::NeedKindQuestion => 11327,
             Self::NeedKindProposal => 11328,
             Self::NeedKindFunds => 11329,
@@ -9531,6 +9537,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NeedsWhyYou => (&[b"Why you"], &[]),
         Word::NeedsThrough => (&[b"Through"], &[]),
         Word::NeedsThroughUnjudged => (&[b" \xc2\xb7 your chat, which didn't judge it"], &[]),
+        Word::NeedKindStuck => (&[b"stuck"], &[]),
+        Word::NeedsLeaveIt => (&[b"Leave it"], &[]),
         Word::NeedKindQuestion => (&[b"question"], &[]),
         Word::NeedKindProposal => (&[b"proposal"], &[]),
         Word::NeedKindFunds => (&[b"funds"], &[]),
@@ -9541,7 +9549,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NeedKindMessage => (&[b"message"], &[]),
         Word::WhyFactDirect => (&[b"asked of you directly"], &[]),
         Word::WhyFactProposal => (&[b"a proposal always waits for whoever may accept it"], &[]),
-        Word::WhyFactHeld => (&[b"a held task always waits for whoever may release it"], &[]),
+        Word::WhyFactHeld => (&[b"It can't go on until you decide."], &[]),
         Word::WhyFactFunds => (&[b"money past a budget always waits for you"], &[]),
         Word::WhyFactArea => (&[b"you own ", b""], &[Name]),
         Word::WhyFactTriager => (&[b"you triage ", b"\xe2\x80\x99s findings that no area owns"], &[Name]),
@@ -10644,7 +10652,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WhyPluralAlways => (&[b"These reached you because their goals always ask you."], &[]),
         Word::WhyPluralDirect => (&[b"These reached you because they were asked of you directly."], &[]),
         Word::WhyPluralProposal => (&[b"These reached you because proposals always wait for whoever may accept them."], &[]),
-        Word::WhyPluralHeld => (&[b"These reached you because held tasks always wait for whoever may release them."], &[]),
+        Word::WhyPluralHeld => (&[b"They can't go on until you decide."], &[]),
         Word::WhyPluralFunds => (&[b"These reached you because money past a budget always waits for you."], &[]),
         Word::WhyPluralFindingArea => (&[b"These reached you as ", b"\xe2\x80\x99s owner."], &[Name]),
         Word::WhyPluralFindingTriager => (&[b"These reached you as ", b"\xe2\x80\x99s triager: findings that no area owns come to you."], &[Name]),
@@ -10674,7 +10682,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WhyAlways => (&[b"Reached you because its goal always asks you."], &[]),
         Word::WhyDirect => (&[b"Reached you because it was asked of you directly."], &[]),
         Word::WhyProposal => (&[b"Reached you because a proposal always waits for whoever may accept it."], &[]),
-        Word::WhyHeld => (&[b"Reached you because a held task always waits for whoever may release it."], &[]),
+        Word::WhyHeld => (&[b"It can't go on until you decide."], &[]),
         Word::WhyFunds => (&[b"Reached you because money past a budget always waits for you."], &[]),
         Word::ReachSet => (&[b"changes to ", b""], &[Name]),
         Word::HandAreaPropose => (&[b"Propose"], &[]),

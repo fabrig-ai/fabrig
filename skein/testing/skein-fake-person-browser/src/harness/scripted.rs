@@ -168,6 +168,7 @@ impl Scripted {
             Request::Find { op, .. } => refused(op, "scoped Find"),
             Request::Await { op, .. } => refused(op, "scoped Await"),
             Request::Go { op, .. } => refused(op, "Go without an address"),
+            Request::Choose { op, .. } | Request::Drop { op, .. } | Request::Paste { op, .. } => Event::Done { op },
             Request::Press { op, .. } => refused(op, "Press"),
             Request::Type { op, .. } => refused(op, "Type"),
             Request::Compose { op, .. } => refused(op, "Compose"),

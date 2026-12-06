@@ -37,3 +37,39 @@ impl Decimal {
         self.digits.get(self.first..).expect("the first digit is within the digits")
     }
 }
+
+/// The decimal digits of a `u128`, for counts that can exceed `u64`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct WideDecimal {
+    digits: [u8; 39],
+    first: usize,
+}
+
+impl WideDecimal {
+    /// The largest count fits in this many digits.
+    pub const DIGITS: u32 = 39;
+
+    /// `n` in decimal digits.
+    #[must_use]
+    pub fn of(n: u128) -> Self {
+        let mut digits = [b'0'; 39];
+        let mut rest = n;
+        let mut first = 38;
+        for (index, digit) in digits.iter_mut().enumerate().rev() {
+            let value = u8::try_from(rest.checked_rem(10).unwrap_or(0)).expect("a digit fits in a byte");
+            *digit = b'0'.saturating_add(value);
+            first = index;
+            rest = rest.checked_div(10).unwrap_or(0);
+            if rest == 0 {
+                break;
+            }
+        }
+        Self { digits, first }
+    }
+
+    /// The digits, most significant first.
+    #[must_use]
+    pub fn as_bytes(&self) -> &[u8] {
+        self.digits.get(self.first..).expect("the first digit is within the digits")
+    }
+}

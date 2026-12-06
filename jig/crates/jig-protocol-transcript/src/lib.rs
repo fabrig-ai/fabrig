@@ -17,7 +17,7 @@
 extern crate alloc;
 
 use alloc::boxed::Box;
-pub use jig_client_domain::contract::{Block, Call, Speaker, Turn, TurnLimits};
+pub use jig_client_domain::contract::{Block, Call, Speaker, Turn, TurnKind, TurnLimits};
 use jig_client_domain::contract::{Message, ModelEffort, Text, Usage};
 use skein_lib::{Decimal, List, Reader, length::len_u64};
 use smith_transcript::{Record, v8 as smith};
@@ -161,6 +161,10 @@ fn translate(limits: TurnLimits, source: &smith::Turn, whole: bool, thinking: bo
     }
     let usage = &source.usage;
     Turn {
+        kind: match source.kind {
+            smith::TurnKind::Ordinary => TurnKind::Ordinary,
+            smith::TurnKind::Window => TurnKind::Window,
+        },
         messages,
         // The contract's counts are plain: one the provider did not report shows
         // as zero, as smith reported it before its counts became optional.

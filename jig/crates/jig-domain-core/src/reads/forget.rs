@@ -93,6 +93,7 @@ pub(crate) fn forget(core: &mut Core, now: Wall, work: &mut Queue<Work>, owner: 
     if core.people.ready() && owner.result_position <= core.counters.deployment().messages {
         let party = owner.party;
         core.ended_index_changed(tasks::Party::Person(party), owner.project, owner.label, owner.listed);
+        core.ended_work_changed(owner.project);
         work.push(Work::People(people::Event::Forget {
             project: owner.project,
             task: owner.task,
@@ -118,7 +119,7 @@ pub(crate) fn forget(core: &mut Core, now: Wall, work: &mut Queue<Work>, owner: 
 
 /// Keys named by a party-requested ended record (protocol/store/loads.md, 4).
 pub(crate) fn record_keys(owner: &Owner) -> List<tasks::Key> {
-    let mut keys = List::with_capacity(5);
+    let mut keys = List::with_capacity(6);
     let update =
         tasks::Update { party: owner.party, at: owner.ended_at, task: owner.task, object: tasks::UpdateObject::Result };
     let index =
@@ -128,8 +129,10 @@ pub(crate) fn record_keys(owner: &Owner) -> List<tasks::Key> {
         update.key(),
         index.key(),
         tasks::Key::Result { party: owner.party, position: owner.result_position },
+        // The cached result does not say whether this task was a work root.
+        tasks::EndedWorkByProject { project: owner.project, ended_at: owner.ended_at, task: owner.task }.key(),
     ] {
-        keys.push(key).expect("four record keys");
+        keys.push(key).expect("five record keys");
     }
     if owner.listed {
         keys.push(
@@ -141,7 +144,7 @@ pub(crate) fn record_keys(owner: &Owner) -> List<tasks::Key> {
             }
             .key(),
         )
-        .expect("optional fifth record key");
+        .expect("optional sixth record key");
     }
     keys
 }

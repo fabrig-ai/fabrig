@@ -26,7 +26,7 @@ Replace raft with vsr in cowsql.
 
 
 
-───────────────────────────────────────────────────────────────────────────────────── Raft to vsr T2 on box ──
+─────────────────────────────────────────────────────────────────────────────────────────────── Raft to vsr ──
 ❯ 1
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · cowsql · Opus 5.5 · xhigh                                           pane: all · Ctrl-o or Esc folds
@@ -59,15 +59,15 @@ aaaaaaaaaaaaaaaaaaaaaaaaa.......................................................
 ..............................................................................................................
 ..............................................................................................................
 ..............................................................................................................
-ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaaaaaaaddddddddddccc
-ee............................................................................................................
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaaaaaaaccc
+dd............................................................................................................
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-.ffffffcccddddddcccdddddddddddddddd...........................................ddddddddddddddddddddddddddddddd.
+.eeeeeecccffffffcccffffffffffffffff...........................................fffffffffffffffffffffffffffffff.
 --
 a: bold
 b: fore #B8664E bold
 c: fore #B5AEA3
-d: fore #7A736A
-e: fore #B8664E
-f: fore #3F7D4E
+d: fore #B8664E
+e: fore #3F7D4E
+f: fore #7A736A
 cursor 29 3

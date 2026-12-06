@@ -611,6 +611,7 @@ fn smith_smallest_fixed_value_decodes_at_its_whole_length() {
         value,
         Turn {
             messages: List::with_capacity(0),
+            kind: TurnKind::Ordinary,
             used: Usage { input: 0, output: 0, cached: 0, cache_written: 0 },
             spent: 0,
             read_through: None,
@@ -618,6 +619,14 @@ fn smith_smallest_fixed_value_decodes_at_its_whole_length() {
             cut: false
         }
     );
+}
+
+#[test]
+fn window_turns_keep_their_kind_in_the_client() {
+    let mut source = source(&[]);
+    source.kind = smith::TurnKind::Window;
+    let bytes = encode(&source);
+    assert_eq!(conversation(&limits(), &bytes).unwrap().kind, TurnKind::Window);
 }
 
 #[test]
@@ -633,6 +642,7 @@ fn smith_full_fixed_value_preserves_maximum_usage_at_its_whole_length() {
         decode(&limits(), bytes).unwrap(),
         Turn {
             messages,
+            kind: TurnKind::Ordinary,
             used: Usage { input: u64::MAX, output: u64::MAX, cached: u64::MAX, cache_written: u64::MAX },
             spent: u64::MAX,
             read_through: None,

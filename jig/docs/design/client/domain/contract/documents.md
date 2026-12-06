@@ -30,7 +30,9 @@
     number and name, `charters`, so that a client takes a charter's name
     from any party, as a template's, and sends its number. The preview is what a run's check of a task
     given none and keeping no account would take now
-    (`../../../domain/accounts-uses.md`, 1.3): the first model in charter order with
+    (`../../../domain/accounts-uses.md`, 1.3): the first model, in the order of
+    the template's charter bound by name in the project as a task made from it is
+    (`../../../domain/engine/project-charters.md`, 4), with
     an account usable now, at its default
     effort and naming no speed, under the effective creating authority and the current receiving
     party as payer (`../../../domain/engine/views.md`, 1), so that it is one of

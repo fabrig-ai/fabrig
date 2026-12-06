@@ -378,3 +378,26 @@ fn only_wall_values_fill_wall_date_and_moment_holes() {
         }
     }
 }
+
+#[test]
+fn a_wide_number_hole_measures_and_writes_the_full_count() {
+    let shapes = Box::new([PhraseShape {
+        id: ID,
+        holes: Box::new([HoleShape { kind: HoleKind::WideNumber, bytes: 0 }]),
+        plural: None,
+    }]);
+    let mut language = language(false);
+    language.phrases = Box::new([Phrase {
+        id: ID,
+        forms: Box::new([Form {
+            class: PluralClass::Other,
+            segments: Box::new([Segment::Hole { index: 0, kind: HoleKind::WideNumber }]),
+        }]),
+    }]);
+    let book = Phrasebook::load(shapes, Box::new([language]), &LIMITS).unwrap();
+    assert_eq!(book.capacity(ID), Some(39));
+    for (count, expected) in [(0, b"0".as_slice()), (u128::MAX, b"340282366920938463463374607431768211455")] {
+        assert_eq!(book.say(0, ID, &[Hole::WideNumber(count)]).unwrap().text.as_ref(), expected);
+    }
+    assert_eq!(book.say(0, ID, &[Hole::Number(0)]), Err(Invalid::Values { id: ID }));
+}

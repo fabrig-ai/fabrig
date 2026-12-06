@@ -24,8 +24,8 @@ fn the_document_names_the_files_its_caller_reads() {
 fn both_jig_profiles_have_usable_store_edges() {
     // Each profile’s store envelope has room for every derived row.
     for (label, name, value, commit, ops) in [
-        ("small", crate::limits::small(&jig_protocol_config_fixtures::small()), 39_720_900, 398_741_298, 62_407),
-        ("standard", crate::limits::stock(&jig_protocol_config::stock()), 122_116_311, 2_023_829_874, 455_023),
+        ("small", crate::limits::small(&jig_protocol_config_fixtures::small()), 39_720_900, 398_797_674, 62_434),
+        ("standard", crate::limits::stock(&jig_protocol_config::stock()), 122_116_311, 2_028_640_626, 457_327),
     ] {
         let limits = name;
         let sizes = jig_protocol_store::sizes::check_commits(

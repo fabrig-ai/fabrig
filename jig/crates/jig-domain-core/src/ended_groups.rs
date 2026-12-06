@@ -14,6 +14,7 @@ pub(crate) enum Key {
     Party(u64, Option<u32>),
     Delegates(u64),
     Project(u32, Option<u32>),
+    ProjectWork(u32),
     Rows,
 }
 
@@ -43,6 +44,7 @@ impl Marks {
             EndedPart::ByParty { party, label } => Key::Party(party, label),
             EndedPart::Delegates { requester } => Key::Delegates(requester),
             EndedPart::ByProject { project, label } => Key::Project(project, label),
+            EndedPart::WorkByProject { project } => Key::ProjectWork(project),
         };
         self.get(key).max(self.get(Key::Rows))
     }
@@ -88,6 +90,10 @@ impl Core {
 
     pub(crate) fn ended_rows_changed(&mut self) {
         self.ended_key_changed(Key::Rows);
+    }
+
+    pub(crate) fn ended_work_changed(&mut self, project: u32) {
+        self.ended_key_changed(Key::ProjectWork(project));
     }
 
     pub(crate) fn ended_index_changed(&mut self, requester: tasks::Party, project: u32, label: u32, listed: bool) {

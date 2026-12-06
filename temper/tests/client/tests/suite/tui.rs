@@ -336,7 +336,9 @@ fn a_person_talks_with_a_standing_role_in_the_tui_and_leaves() {
     assert!(tui.text().contains("Owns the tests"), "{}", tui.text());
     tui.press(&mut world, vec![Key::Enter]);
     tui.run(&mut world, fixtures::WITHIN);
-    assert!(tui.text().contains("talking with Owns the tests"), "{}", tui.text());
+    let shown = tui.text();
+    let separator = shown.lines().find(|row| row.starts_with('─') && row.contains("talking with Owns the tests"));
+    assert!(separator.is_some_and(|row| !row.contains(" on ")), "{shown}");
     tui.type_words(&mut world, WORDS);
     tui.press(&mut world, vec![Key::Enter]);
     tui.run(&mut world, fixtures::WITHIN);

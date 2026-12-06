@@ -18,7 +18,7 @@ A chat with its own copy of vsr, from main at 7c1e2a0.
 
 
 
-─────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
+──────────────────────────────────────────────────────────────── What landed… ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · vsr · the default model                      3 files changed · Ctrl-o
@@ -43,7 +43,7 @@ bccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 ................................................................................
 ................................................................................
 ................................................................................
-ddddddddddddddddddddddddddddddddddddddddddddeeeeeeeeeeeeaaaaaaaaaaaaaaaaaaaaaddd
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddeeeeeeeeeeeeddd
 ffddddddddddddddddddddd.........................................................
 dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 .ggggggdddaaadddaaaaaaaaaaaaaaaaa......................aaaaaaaaaaaaaaaaaaaaaaaa.

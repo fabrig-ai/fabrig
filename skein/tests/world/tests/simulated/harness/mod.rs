@@ -9,6 +9,7 @@ use skein_world::{Delegate, Host, HostedProgram, Inherited, Memory, Referee, Wor
 use skein_world_tests::hosted::{Act, RootMachine, Script};
 
 mod commands;
+mod files;
 mod keeps;
 mod wake;
 mod peers {

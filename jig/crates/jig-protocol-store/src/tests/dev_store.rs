@@ -74,7 +74,11 @@ fn old_sets() -> OwnerSets {
         sets: Box::leak(Box::new([
             crate::SKEIN_SET,
             crate::OwnerSet { families: Box::leak(Box::new([smith])), level: Some(0), ..crate::SMITH_SET },
-            crate::OwnerSet { families: Box::leak(Box::new(families)), ..crate::JIG_STORE_SET },
+            crate::OwnerSet {
+                families: Box::leak(Box::new(families)),
+                jobs: &crate::JIG_STORE_SET.jobs[..1], // Keep the fixture's completed decider job, not the backfill.
+                ..crate::JIG_STORE_SET
+            },
         ])),
     }
 }
@@ -93,6 +97,26 @@ fn opened(events: &[Event], pending: bool) -> u64 {
     };
     assert_eq!(*found, pending);
     *last
+}
+fn open_with_backfill(disk: &mut Disk, store: &mut Store, expected_rows: u64) -> u64 {
+    let mut events = disk.open(store);
+    for _ in 0..=expected_rows {
+        let [Event::Job { owner, of: crate::Owner::Jig, job, page }] = events.as_ref() else {
+            panic!("backfill page: {events:?}");
+        };
+        assert_eq!(job.as_ref(), "ended-work-by-project");
+        let answer = crate::jobs::page(job, page, store).unwrap();
+        let end = page.end;
+        events = disk.request(store, Request::Job { owner: *owner, answer: Ok(answer) });
+        if end {
+            let [Event::Ran { of: crate::Owner::Jig, job, rows, .. }, opened_events @ ..] = events.as_ref() else {
+                panic!("backfill completion: {events:?}");
+            };
+            assert_eq!((job.as_ref(), *rows), ("ended-work-by-project", expected_rows));
+            return opened(opened_events, true);
+        }
+    }
+    panic!("backfill did not reach its empty end page")
 }
 fn key(row: &Record) -> Box<[u8]> {
     keys::encode(&row.key(), fixtures::KEY_LIMIT).unwrap()
@@ -421,8 +445,11 @@ fn dev_layouts_with_refusals_and_sharded_history_open_and_restore_twice() {
         let mut rows: Vec<_> = records(task).iter().map(|row| encoded(&old, row)).collect();
         rows.sort_by(|left, right| left.0.cmp(&right.0));
         let mut ops = append_operations(&mut old, task, rows.into_boxed_slice(), true).into_vec();
+        let Record::Tasks(tasks::Stored::Ended(ended)) = fixtures::ended_task(task) else { panic!("ended fixture") };
+        let summary = tasks::TaskSummary::of(&ended);
         for row in [
             call.clone(),
+            Record::Tasks(tasks::Stored::Summary(Box::new(summary))),
             fixtures::result_index(ALICE, task, task),
             Record::People(jig_domain_people::Stored::EndedRead { task, party: ALICE, through: 1 }),
         ] {
@@ -439,10 +466,11 @@ fn dev_layouts_with_refusals_and_sharded_history_open_and_restore_twice() {
     let source: Vec<_> = disk.contents().into_iter().filter(|(path, ..)| path.starts_with(b"generations/1/")).collect();
     let mut disk = Disk::new(&disk.items());
     let mut current = store(&disk, CURRENT);
-    let last = opened(&disk.open(&mut current), true);
+    let last = open_with_backfill(&mut disk, &mut current, 2);
     assert!(last > old.stores.store.last(), "open registers changed binary layouts and seals a new generation");
     read_back(&mut disk, &mut current, &calls, &activities);
     for task in TASKS {
+        assert_dev_summary_without_work(&mut disk, &mut current, task);
         let path = skein_kv::log_path(logs::history(task).unwrap());
         let source = [b"generations/1/store/".as_slice(), path.as_ref()].concat();
         let target = [b"generations/2/store/".as_slice(), path.as_ref()].concat();
@@ -470,6 +498,19 @@ fn dev_layouts_with_refusals_and_sharded_history_open_and_restore_twice() {
     assert_eq!(opened(&disk.open(&mut again), false), last);
     assert!(!disk.tree().iter().any(|(path, ..)| path.starts_with(b"generations/3")));
     read_back(&mut disk, &mut again, &calls, &activities);
+}
+
+fn assert_dev_summary_without_work(disk: &mut Disk, store: &mut Store, task: u64) {
+    let events =
+        disk.request(store, Request::Get { owner: OWNER, key: Get::Jig(core::Key::Tasks(tasks::Key::Summary(task))) });
+    let [Event::Got { row: Some(Row::Jig(Record::Tasks(tasks::Stored::Summary(summary)))), .. }] = events.as_ref()
+    else {
+        panic!("dev summary: {events:?}");
+    };
+    assert_eq!(summary.work, 0, "the dev layout predates work");
+    let index = tasks::EndedWorkByProject { project: summary.project, ended_at: summary.ended_at, task };
+    let events = disk.request(store, Request::Get { owner: OWNER, key: Get::Jig(core::Key::Tasks(index.key())) });
+    let [Event::Got { row: None, .. }] = events.as_ref() else { panic!("no work to index: {events:?}") };
 }
 
 pub(super) fn first_frame_commit(disk: &mut Disk) -> Store {
@@ -613,9 +654,11 @@ fn a_registered_person_wait_opens_with_its_offer_or_the_older_default() {
         }
         let mut disk = Disk::new(&disk.items());
         let mut reader = store(&disk, CURRENT);
-        let events = disk.open(&mut reader);
-        assert!(events.len() == 2, "registered person wait from older={older}: {events:?}");
-        opened(&events, older);
+        if older {
+            open_with_backfill(&mut disk, &mut reader, 0);
+        } else {
+            opened(&disk.open(&mut reader), false);
+        }
         let live = restore(&mut disk, &mut reader, Restore::Jig(Box::new(RestoreRange::LIVE)));
         let row = live
             .iter()
@@ -787,7 +830,7 @@ fn old_stop_compound_and_leave_answers_open_with_the_default_reason() {
     raw_dev(&mut disk, &mut old, ops);
     let mut disk = Disk::new(&disk.items());
     let mut current = store(&disk, CURRENT);
-    opened(&disk.open(&mut current), true);
+    open_with_backfill(&mut disk, &mut current, 0);
     assert_eq!(restore(&mut disk, &mut current, Restore::Jig(Box::new([RestoreRange::People]))), rows);
 }
 

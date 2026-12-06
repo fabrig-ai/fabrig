@@ -456,6 +456,9 @@ pub fn encode_with_specs(
         domain::Stored::EndedDelegate(row) => wire::Value::EndedDelegate(mapped::edge_to_record(row)),
         domain::Stored::EndedByParty(row) => wire::Value::EndedByParty(mapped::ended_by_party_to_record(row)),
         domain::Stored::EndedByProject(row) => wire::Value::EndedByProject(mapped::ended_by_project_to_record(row)),
+        domain::Stored::EndedWorkByProject(row) => {
+            wire::Value::EndedWorkByProject(mapped::ended_work_by_project_to_record(row))
+        }
         domain::Stored::Delegate(row) => wire::Value::Delegate(mapped::edge_to_record(row)),
         domain::Stored::Activity(row) => wire::Value::Activity(mapped::activity_line_to_record(row, context)?),
         domain::Stored::Live(row) => wire::Value::LiveHot(record::live_hot(row, context)?),
@@ -502,6 +505,9 @@ pub fn decode_with_specs(
         wire::Value::EndedDelegate(row) => domain::Stored::EndedDelegate(mapped::edge_to_domain(row)),
         wire::Value::EndedByParty(row) => domain::Stored::EndedByParty(mapped::ended_by_party_to_domain(row)),
         wire::Value::EndedByProject(row) => domain::Stored::EndedByProject(mapped::ended_by_project_to_domain(row)),
+        wire::Value::EndedWorkByProject(row) => {
+            domain::Stored::EndedWorkByProject(mapped::ended_work_by_project_to_domain(row))
+        }
         wire::Value::Delegate(row) => domain::Stored::Delegate(mapped::edge_to_domain(row)),
         wire::Value::Activity(row) => domain::Stored::Activity(mapped::activity_line_to_domain(row, context)?),
         wire::Value::Ended(row) => domain::Stored::Ended(Box::new(record::read_before_talk(row, context)?)),
@@ -568,6 +574,7 @@ pub fn decode_cold_with_specs(
         | wire::Value::Delegate(_)
         | wire::Value::EndedByParty(_)
         | wire::Value::EndedByProject(_)
+        | wire::Value::EndedWorkByProject(_)
         | wire::Value::Attempt(_)
         | wire::Value::Hold(_)
         | wire::Value::PlacedHold(_)
@@ -628,6 +635,7 @@ pub fn decode_live_with_specs(
         | wire::Value::Delegate(_)
         | wire::Value::EndedByParty(_)
         | wire::Value::EndedByProject(_)
+        | wire::Value::EndedWorkByProject(_)
         | wire::Value::Attempt(_)
         | wire::Value::Hold(_)
         | wire::Value::PlacedHold(_)
@@ -658,6 +666,7 @@ pub fn decode_live_with_specs(
         | wire::Value::Delegate(_)
         | wire::Value::EndedByParty(_)
         | wire::Value::EndedByProject(_)
+        | wire::Value::EndedWorkByProject(_)
         | wire::Value::Attempt(_)
         | wire::Value::Hold(_)
         | wire::Value::PlacedHold(_)
@@ -681,6 +690,7 @@ pub fn decode_live_with_specs(
         | domain::Stored::Result(_)
         | domain::Stored::EndedByParty(_)
         | domain::Stored::EndedByProject(_)
+        | domain::Stored::EndedWorkByProject(_)
         | domain::Stored::EndedDelegate(_)
         | domain::Stored::Delegate(_)
         | domain::Stored::Activity(_)

@@ -533,6 +533,32 @@ fn an_independent_work_uses_its_own_edges_without_spending_its_parents_edge() {
         assert_eq!(world.record(3).work, 2);
         assert_eq!(world.make(Party::Task(1), vec![ordinary]), Reply::Made(vec![4]));
         assert_eq!(world.record(4).work, u64::from(in_work));
+
+        if in_work {
+            assert_eq!(
+                response(&mut world, |reply_to| Event::Move {
+                    operation: t::Move { task: 2, reason: Box::new([]) },
+                    reply_to,
+                    person: PERSON,
+                    period: 0,
+                    pool_budget: 1_000,
+                    period_budget: 10_000,
+                }),
+                Reply::Done
+            );
+            let root = world.record(2);
+            assert_eq!((root.work, root.requester), (2, PERSON_PARTY));
+        }
+        finish(&mut world, 3, TaskResult::Report { words: Box::new([1]) });
+        cancel(&mut world, 2);
+        world.settle(2);
+        let index = |task| {
+            let t::Stored::Ended(row) = &world.records[&t::Key::Ended(task)] else { panic!("ended task {task}") };
+            t::EndedWorkByProject { project: 1, ended_at: row.ended_at.unwrap(), task }
+        };
+        let nested = index(2);
+        assert_eq!(world.records.get(&nested.key()), Some(&t::Stored::EndedWorkByProject(nested)));
+        assert!(!world.records.contains_key(&index(3).key()));
     }
 }
 

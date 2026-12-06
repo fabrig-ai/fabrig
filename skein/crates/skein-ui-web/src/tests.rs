@@ -1,5 +1,6 @@
 mod bridge;
 mod clipboard;
+mod files;
 mod fixtures;
 mod log;
 mod mapping;

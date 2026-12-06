@@ -19,7 +19,7 @@ Illustrative (the request's 03, with the look request
   csv-export's last task waits on you: whether the file separates its
   values with a comma or a▌
 
-────────────────────────────────────────────────────── What landed… T2 on box ──
+─────────────────────────────────────────────── What landed… · 26% of context ──
 ❯ Reply
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · Claude Opus 5.5 · high                            1 needs you
@@ -35,14 +35,13 @@ which a frame's text doesn't show.
   end, as Claude Code's is: the box region's level-1 heading, which
   skein draws in its top rule (skein's `ui/screen.md`, 5.2), its parts
   each aligned to the end (`tui-rule-title`), so that they end two
-  glyphs across before the rule's end: the title (`tui-name`), " T2",
-  the chat's number, and " on " (`tui-hint`), then the engine's place
-  (`tui-address`). The
-  look request `tui-chat-title-below` (2026-11-08) moved it there from a
-  top line, freeing the screen's first row for the conversation; no
-  "✦" goes with it. No project: a chat's project is fixed, and the
-  quiet line's left already names it (the user's request of
-  2026-12-05).
+  glyphs across before the rule's end: the title (`tui-name`), then
+  " · " (`tui-faint`) and "N% of context" (`tui-hint`) when known. The
+  look request `tui-chat-title-below` (2026-11-08) moved the title from a
+  top line, freeing the screen's first row for the conversation. No
+  "✦", task number, engine place or project; when the task read is
+  refused, its number "TN" stands as the title. The quiet line names
+  the project, and `/open` reaches the chat on the web with its number.
   - *The title:* the chat's short heading as the browser's bar shows it,
     its name where it has one (`../../pages/chat/README.md`, 1, *A
     chat's heading is short*, *A chat's name*; `shared::heading`), cut to at
@@ -51,19 +50,21 @@ which a frame's text doesn't show.
     trailing spaces dropped, then "…" ("What can you tell…"); where its
     first word alone does not fit, its first 19 characters and "…". A
     character is a Unicode scalar value.
-  - *The place,* `temper_client_tui::place(origin: &Origin, boxed: bool)
-    -> Box<[u8]>`, the one function that words it, which `temper box`'s
-    own header may call too: on a box (`../directory.md`, 1, *On a box*)
-    "box" where the origin's port is 8367, `temper-box init`'s default,
-    and "box:PORT" at another port; an engine on loopback not on a box,
-    `HOST:PORT`, the origin's authority; a deployment by name, NAME,
-    `dev.fabrig.ai`, with `:PORT` where the port isn't 443, so "CSV
-    export T2 on dev.fabrig.ai" (`../../../draft/tui-remote.md`, 3).
-    An origin by name is never on a box (`../directory.md`, 1).
-  - *A narrow terminal:* while the title's parts and six columns are
-    wider than the window's columns, the place and its " on " are left
-    out first; skein leaves out what still does not fit, whole (skein's
-    `ui/screen.md`, 5.2), and the rule stands bare.
+  - *The context figure* uses `Thread::latest_usage` (jig's
+    `client/domain/client/conversations.md`, 2). Add the newest
+    ordinary turn's input, cache reads, cache writes and output; divide
+    100 times that sum by the model's window, rounding down without a
+    cap. Use `MeModel.window` from the project's offered models by name:
+    the model in the quiet line's picker, or, with no picker, the model
+    in `Thread.latest_llm`. With no ordinary turn, all four counts zero,
+    or no matching nonzero window, leave the figure out. It updates as
+    turns commit, even mid-run, and stays while reading back. If a smaller
+    model is chosen, it can read over 100% before the next turn compacts.
+    It is not the agent's compaction threshold.
+  - *A narrow terminal:* if the title, separator, figure and six spare
+    columns don't fit, leave the separator and figure out together.
+    If the title still doesn't fit, skein leaves it out, whole
+    (skein's `ui/screen.md`, 5.2).
   - *While a list stands* under the box (the commands, a question), the
     rule above the box keeps the title; on the launchpad the box's rule
     has no title, and its framed header stays as it is.
@@ -572,7 +573,7 @@ which a frame's text doesn't show.
 
 
 
-    ──────────────────────────────────────────────────────── What landed… T2 on box ──
+    ───────────────────────────────────────────────── What landed… · 26% of context ──
     ❯ Reply
     ```
 
@@ -607,7 +608,7 @@ which a frame's text doesn't show.
     ▸ Listing goals, reading 6 tasks…
 
     ✶ Working · 23 s · Esc stops it
-    ───────────────────────────────────── can you print a… T29827 on dev.fabrig.ai ──
+    ───────────────────────────────────────────────────────────── can you print a… ──
     ❯ Reply, or ← to leave.
     ```
 
@@ -770,7 +771,7 @@ Illustrative (the request's 04):
 ```
 ❯ Answer it with a comma
 
-────────────────────────────────────────────────────── What landed… T2 on box ──
+─────────────────────────────────────────────── What landed… · 26% of context ──
 ❯
 ────────────────────────────────────────────────────────────────────────────────
 Answer csv-export's question with "Comma"?

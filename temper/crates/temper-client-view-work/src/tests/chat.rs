@@ -374,6 +374,7 @@ fn the_end_goes_when_the_turn_commits() {
                     .unwrap();
                 messages
             },
+            kind: c::TurnKind::Ordinary,
             used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },
             spent: 0,
             read_through: None,
@@ -723,6 +724,7 @@ fn conversation_turn(messages: &[c::Message], cut: bool) -> Thread {
     }
     let turn = c::Turn {
         messages: kept,
+        kind: c::TurnKind::Ordinary,
         used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },
         spent: 0,
         read_through: None,
@@ -1872,6 +1874,8 @@ fn place_read_root(
             | Request::Dropped { .. }
             | Request::Screen { .. }
             | Request::KeepLook { .. }
+            | Request::Pick { .. }
+            | Request::Save { .. }
             | Request::KeepSignIn { .. }
             | Request::Tab { .. }
             | Request::Copy { .. }

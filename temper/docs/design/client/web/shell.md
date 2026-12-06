@@ -34,7 +34,10 @@ The browser's shell and its host are split from [the browser overview](README.md
     sign-in's tab*; `../forge/deployment.md`, *GitHub's way, in a new
     tab*), as skein's
     platform's, the opening before the turn's transport, and a refusal
-    given back as a report of that turn; jig's
+    given back as a report of that turn; skein's files part, made at the
+    start, its reports given to the root as `Files`, the root's `Pick`
+    carried in its turn as a tab's opening is, and its `Save` as the
+    browser's own download (`../pages/chat/files.md`, 4.1); jig's
     mapping under `/jig` and its stream; the root's requests to jig's
     adapter (`jig-client-shell-web`'s `adapter`) and skein's transport,
     and their reports back to the root, the root settled once per report

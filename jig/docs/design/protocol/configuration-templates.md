@@ -117,7 +117,9 @@
 - **A served preview is separate from configuration.** `me` adds
   `resolved_default: Option<LlmChoice>` beside each effective template's
   configured intent, what a run's check would take now for a task keeping no
-  account (`../domain/accounts-uses.md`, 1.3), in charter order,
+  account (`../domain/accounts-uses.md`, 1.3), in the order of the template's
+  charter bound by name in the project as a task made from it is
+  (`../domain/engine/project-charters.md`, 4),
   under the effective creating authority and current receiving-party payer
   (`../domain/engine/views.md`, 1). Explicit intent previews itself; omitted
   intent with a chosen executor or no usable model gives `None`. It is not a

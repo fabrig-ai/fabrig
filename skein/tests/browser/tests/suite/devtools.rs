@@ -52,8 +52,30 @@ fn opening_enables_only_domains_the_page_reports_on() {
         if requests {
             expected.extend([b"Network.enable".as_slice(), b"Page.getFrameTree"]);
         }
-        expected.extend([b"Emulation.setDeviceMetricsOverride".as_slice(), b"Page.navigate"]);
+        expected.extend([
+            b"Page.setInterceptFileChooserDialog".as_slice(),
+            b"Emulation.setDeviceMetricsOverride",
+            b"Page.navigate",
+        ]);
         assert_eq!(page_commands, expected, "requests: {requests}");
+        let intercept = sent
+            .iter()
+            .position(|method| method.as_ref() == b"Page.setInterceptFileChooserDialog")
+            .expect("chooser interception command");
+        let command = skein_browser::wire::decode::Document::parse(
+            world.sent[intercept].strip_suffix(b"\0").expect("frame"),
+            world.env.limits.command,
+        )
+        .expect("interception command");
+        assert_eq!(
+            command
+                .root()
+                .get(b"params")
+                .expect("params")
+                .get(b"enabled")
+                .and_then(skein_browser::wire::decode::Value::bool),
+            Some(true)
+        );
     }
 }
 

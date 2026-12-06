@@ -138,10 +138,14 @@ Nothing the core decides depends on a view arriving.
   carries `resolved_default: Option<LlmChoice>` beside its configured
   LLM choice. An explicit template choice previews itself. For an omitted
   choice, the core takes what a run's check would take now for a task
-  keeping no account (../accounts-uses.md, 1.3): the first model in charter order
+  keeping no account (../accounts-uses.md, 1.3) made from the template in
+  that project: the first model in the order of its charter, the template's
+  executor bound by name through the project's newest set as that task's
+  would be (`project-charters.md`, 4),
   with an account usable now, at its default effort, under the effective
   creating authority and with the
-  current receiving party as payer. No usable model, or an executor still
+  current receiving party as payer. A project's newest set taken moves
+  the `me` of every party with a role in the project. No usable model, or an executor still
   *chosen*, gives `None`. This is an observation, never admission or
   an account reservation. The client's shapes keep the configured
   intent, never copy the preview into a request. A task made with an
@@ -169,7 +173,8 @@ Nothing the core decides depends on a view arriving.
 
 - **One query for every list of tasks.** A task query names keys, an
   order and a window: its keys among project, requester (a party or a
-  task), root, parent, label, phase class, executor kind and tracked;
+  task), root, parent, label, phase class, executor kind, tracked and
+  work roots only;
   its order one of number, last change, last activity, priority and
   ended at; its window by cursor (`../../client/domain/contract/reads.md`, 1.1).
   Its rows are task lines, the one record every list of tasks is made of
@@ -191,9 +196,10 @@ Nothing the core decides depends on a view arriving.
     party and the label;
   - *the ended delegates',* for a query naming a requester task or a
     parent: that task's ended delegates;
-  - *by project:* only the ended tasks flagged *listed*, by their project
-    and the label. The flag is the task's, set when it was made, so the
-    core reads no template to index.
+  - *by project with work roots only:* ended work roots, by project;
+  - *otherwise by project:* only the ended tasks flagged *listed*, by
+    their project and label. The flag is the task's, set when it was
+    made, so the core reads no template to index.
 
   A query's keys choose one index, in that order: a requester party; a
   requester task or a parent; a project (`../../protocol/store/loads.md`, 3).
@@ -285,8 +291,9 @@ Nothing the core decides depends on a view arriving.
 - **The ended group's mark** (`../../client/domain/contract/parts.md`,
   6): the core keeps, in a bounded table, the commit position at which
   each ended index key last changed: a party and a label, a requester task,
-  a project and a label (`../../protocol/store/loads.md`, 3), moved by the
-  decision that ends a task into it and by the one that erases its rows;
+  a project and a label, or a project's work roots
+  (`../../protocol/store/loads.md`, 3), moved by the decision that ends
+  a task into it and by the one that erases its rows;
   and per project, or the deployment for a query naming none, the position
   at which an ended row's part last moved. An entry the table lets go
   raises its floor, and every key reads at least the floor, which starts

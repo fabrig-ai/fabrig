@@ -28,7 +28,7 @@
     its detail with the list's filter. Keep the existing order and count
     (`needs-you-state.md`, 1, *The open cards*). As on Tasks, use a 7 px
     dot in `--gf-signal` and a muted 12 px mono kind on the 94 px track:
-    "question", "proposal", "held", "person task", "approval", "funds",
+    "question", "proposal", "stuck", "person task", "approval", "funds",
     or "finding". The middle has its SHORT at 14 px in ink, whole up to
     70% of the cell, and "in TITLE" at 13 px muted, cut first. TITLE is
     the nearest goal, else milestone, else chat or asking task; lead
@@ -37,10 +37,14 @@
     origin and age without waiting for its card. The 64 px right track
     has the right-aligned muted 12 px mono age in Tasks' short form
     ("48 min", "3 h"); append "Overdue" in signal ink when the row's
-    overdue bound has passed. Rule the rows, pad 7 px vertically,
-    underline the title on hover, and give the link the untruncated
-    question in its accessible name. An unread card opens by a bounded
-    read (`needs-you-state.md`, 1).
+    overdue bound has passed. As on Tasks, give the list −8 px inline
+    margins and each row 8 px inline padding. The rule and the whole-row
+    hover fill (`--gf-home-row-hover`, by theme) extend into that gutter;
+    the words stay aligned with the section head. Do not underline the
+    title on hover. Keep the keyboard focus ring. Pad rows 7 px vertically,
+    12 px at 760 px or narrower. Give the link the untruncated question in
+    its accessible name. An unread card opens by a bounded read
+    (`needs-you-state.md`, 1).
   - *A need's page:* the same Work column and frame, not an overlay and
     with no dimming, scroll lock or close button. The filter's kicker is
     a link back to its list; Escape follows it outside a field when no
@@ -114,13 +118,13 @@
     confirmation, "Withdraw this proposal?", which sends `Withdraw` from
     the card's key and project with no read of its own; a card whose
     read was refused offers it too, when its key names the signed-in
-    party. Answered, the card leaves the rows with the entry. A
-    held task: why it's held as its question (*Why it's held*, below),
-    then its words, then Release (primary) and Leave held (plain, its
-    reason's textarea as Reject's). Its title is in its In fact or
-     Home's from line, and
-    its words are those past their first line (*Its title once*,
-    below). A held job's card ends with the link "Its output" to its
+    party. Answered, the card leaves the rows with the entry. A stuck
+    task: its kind is "stuck", and its question is why it stopped
+    (*Why it's held*, below). Under the question comes its account on the
+    need's own page, then the task's words and Release (primary) and
+    Leave it (plain, its reason's textarea as Reject's). Its title is in
+    its In fact or Home's from line, and its words are those past their
+    first line (*Its title once*, below). A stuck job's card ends with the link "Its output" to its
     task's page (`task-output.md`, 6). A task held because a task it waits on failed or
     was cancelled (jig's `HoldReason::Dependency { task, how }`) says which
     and what releasing needs as its question (`../../draft/milestones.md`,
@@ -130,7 +134,7 @@
     as a wait names it (`work.md`, 1, *A wait's names*), "task N" where its
     title is not held. A funds card: "S of L used." as the
     question, in the task page's money form, plain numbers, then its
-    words, its hold's words, and Release and Leave held; there is no
+    words, what a person can do, and Release and Leave it; there is no
     "Add $10". Its hold's
     words say what a person can do: accept a proposal for more budget, if one
     waits, then release it; otherwise close it and start the work again once
@@ -164,36 +168,49 @@
     line names "PROJECT › TN TITLE", and its body keeps the title as its
     heading, over its words whole, left out where they are only the
     title (`shared-behaviour.md`, 1, *A task's words after its title*).
-  - *Why it's held:* a held card's question is why it's held, in one
-    sentence for a person, on this page, on Home and in the terminal's
-    inbox, by one function of the shared parts,
-    `shared::hold_sentence`, from its task's hold (jig's `ChipHold`):
-    - a dependency's: its question, as above;
-    - a hold with words (`ChipHold::words`, the account its engine or
-      connector kept), not empty: their first clause, up to the first
-      "; " or line feed, its first letter upper-cased where it is an
-      ASCII lower-case letter, then "." unless it ends in ".", "!", "?"
-      or "…"; words cut before either end in "…" instead. "forge could
-      not release this task's resources; resolve this reason, then task
-      release 6978 --hold 1; or task cancel 6978 REASON" says "Forge
-      could not release this task's resources."; an empty first clause
-      says as a hold with none;
-    - otherwise its reason's phrase, the words `cards::hold_phrase`
-      gives its `HoldCategory` and its number, made a sentence the same
-      way: "An effect failed permanently.", "The executor stopped
-      progressing.";
-    - with no hold in its document, "This task is held."
+  - *Why it's held:* one short sentence for the person, shared by the
+    Needs you row and page, Home's cards, the terminal inbox and Tasks'
+    row and detail (`tasks.md`, 2–3). Say what happened, without the
+    engine's clock, recovery instructions or execution terms. A dependency
+    keeps its own question, as above; use the known title and ending, not
+    a guessed one. Otherwise, give the reason from the task's hold:
+    "One of its steps failed and won't be retried on its own." for a
+    failed action; say that it stopped making progress, failed N times
+    in a row (using its count for that failure), reached a limit, was
+    stopped or paused by someone, ran past its deadline or ran out of
+    budget. Say that a step may or may not have happened when its outcome
+    is unknown; distinguish waiting too long, waiting for resources it
+    cannot get, losing a slot, a resource changing, tasks waiting on
+    each other, and a step asking for a decision. With no reason in a
+    read card, say "This task is stuck." An unread row still uses its
+    known title or number. Keep the existing rules for budgets off
+    (`shared-behaviour.md`, 1).
 
-    A funds card's question stays "S of L used.", with its Budget
-    phrase under it, the words that say what a person can do (*By its
-    kind*). Past that, neither card draws its hold: the account whole,
-    a reason's phrase beside it, "Hold revision N", the acts the
-    account names (`task release`, `task cancel`) and its
-    specification's parameters ("Parameter 1: 2") are its task's
-    page's, whose own held card draws the hold (`task.md`, 2, *Its
-    parts, in order*; 3, *Its hold*). In the terminal's inbox the
-    question comes after the title, before the words; Release and Leave
-    held follow, as on the card here.
+    If the connector kept a reason in its own words, use its first
+    clause instead. Stop at the first sentence, `; ` or line feed,
+    whichever comes first; preserve terminal punctuation, capitalize an
+    initial ASCII lowercase letter and otherwise add a period. If the
+    words were cut within the clause, it ends in an ellipsis. An empty
+    clause uses the reason as above. For example, "forge could not
+    release this task's resources. Please fix the forge." says "Forge
+    could not release this task's resources." Jig's generated cause,
+    “Held since” and instructions are not the connector's words. Keep a
+    supplied reason inside a generated account without that wrapper.
+
+    On the need's own page, the account beneath the sentence says what
+    failed, including the step's entry or system when named, and what
+    Release will do or what must change before it helps. Use the existing
+    Asked fact for when this began; don't repeat its time in the account.
+    Keep the available evidence in the connector's own words, without
+    repeating the heading or exposing an engine command as an instruction.
+    For an action whose outcome is unknown, explain checking what
+    happened before choosing whether to repeat it. For a failed step,
+    Release lets the task continue and decide how to proceed; it does
+    not promise to repeat a particular action. A funds card keeps
+    "S of L used." and the guidance under *By its kind*. The technical
+    account, parameters and revision stay on the task's own page
+    (`task.md`, 2–3). In the terminal inbox the sentence comes after the
+    title, before the task's words and the Release and Leave it acts.
   - *An approval,* a change waiting on a review on the forge: a row of the
     subject `approvals` (`../forge/records.md`), its kind "an approval", its question, context,
     size, review link and "Open" as `../forge/README.md`, 4.1 has them, the review link
@@ -235,7 +252,8 @@
     the rest", to its task's page (the requester's, for a person task in
     words), whose conversation holds them. No question is cut without it.
   - *SHORT:* a question's line or a person task in words' question; a
-    proposal's reason's first sentence; a held task's hold sentence; a
+    proposal's reason's first sentence; a stuck task's sentence (*Why
+    it's held*); a
     funds card's "S of L used"; an ordinary person task's or finding's
     title; an approval's question. Home and the terminal keep their
     existing from lines and compact forms (*Its title once*, above).
@@ -305,8 +323,8 @@
       line. A row whose reach says decided, which an option past the call's
       leaves, reads as none.
     - *A proposal,* "Reached you because a proposal always waits for whoever
-      may accept it."; *held,* "Reached you because a held task always waits
-      for whoever may release it."; *funds,* "Reached you because money past
+      may accept it."; *stuck,* "It can't go on until you decide.";
+      *funds,* "Reached you because money past
       a budget always waits for you." An approval, whose rule its context
       names, and a person task not in words, the person's own work, have
       no line.
@@ -355,8 +373,8 @@
       " under “WORDS”" and CLASS as they are. Then "These reached you
       because their goals always ask you.", "These reached you because
       they were asked of you directly.", "These reached you because
-      proposals always wait for whoever may accept them.", "These reached
-      you because held tasks always wait for whoever may release them.",
+      proposals always wait for whoever may accept them.", "They can't go
+      on until you decide.",
       "These reached you because money past a budget always waits for
       you.", and a finding's "These reached you as AREA’s owner.", "These
       reached you as PROJECT’s triager: findings that no area owns come to
@@ -476,7 +494,7 @@
   Default: the terminal's list alone draws them.
 - **"Add $10" on a funds card** (the greenfield mock's `needs.html`; that
   request puts budgets last): an act that widens the budget in place. Default:
-  Release and Leave held, the hold's own acts.
+  Release and Leave it, the hold's own acts.
 - **A chat's own question, as a card** (the mock's `n-license`; that request):
   a chat's question in its words stays in its conversation, with no inbox
   entry. Default: as it is.

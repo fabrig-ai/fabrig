@@ -510,6 +510,58 @@ fn invalid_work_definitions_name_the_section_two_fault() {
 }
 
 #[test]
+fn ended_work_membership_does_not_depend_on_executor_label_or_listed_flag() {
+    const GATHERING: Executor = Executor::Procedure { connector: u16::MAX, code: 2 };
+    const PERSON: crate::PersonAddress = crate::PersonAddress::Person(9);
+    const CHANGE: Executor = Executor::Procedure { connector: 1, code: 1 };
+    let agent = RecipeExecutor::Agent(RecipeCharter::Deployment(1));
+    let small_report = crate::Contract::Report { words: 32 };
+    let change = crate::Contract::Change { connector: 1, kind: 2, words: 32, choices: Box::new([]) };
+    for (executor, recipe_executor, contract, label, listed) in [
+        (Executor::Agent { charter: 1 }, agent, small_report.clone(), 0, false),
+        (CHANGE, RecipeExecutor::Procedure { connector: 1, code: 1 }, change, 5, true),
+        (GATHERING, RecipeExecutor::Procedure { connector: u16::MAX, code: 2 }, small_report, 7, false),
+        (
+            Executor::Person(PERSON),
+            RecipeExecutor::Person(PERSON),
+            crate::Contract::Report { words: crate::REPORT_FLOOR },
+            11,
+            false,
+        ),
+    ] {
+        let mut h = Harness::with_person_reports();
+        let mut set = recipes(1, 1);
+        let template = &mut set.recipes[0].template;
+        template.executor = recipe_executor;
+        template.contract = contract.clone();
+        template.label = label;
+        template.flags.listed = listed;
+        if executor == GATHERING {
+            template.flags.ended_by = crate::EndedBy::Requester;
+        }
+        let flags = template.flags;
+        let mut new = root(set);
+        new.executor = executor;
+        new.contract = contract;
+        new.label = label;
+        new.flags = flags;
+        h.make(vec![new]);
+        assert_eq!(h.domain.task(1).expect("admitted recipe root").work, 1);
+        end(&mut h, 1);
+        assert_end_indexes(&h, 1, true, listed);
+    }
+}
+
+fn assert_end_indexes(h: &Harness, task: u64, root: bool, listed: bool) {
+    let crate::Stored::Ended(row) = &h.stored[&crate::Key::Ended(task)] else { panic!("ended task") };
+    let index = crate::EndedWorkByProject { project: row.project, ended_at: row.ended_at.unwrap(), task };
+    assert_eq!(h.stored.get(&index.key()), root.then_some(&crate::Stored::EndedWorkByProject(index)));
+    let listed_key =
+        crate::EndedByProject { project: row.project, label: row.label, ended_at: index.ended_at, task }.key();
+    assert_eq!(h.stored.contains_key(&listed_key), listed);
+}
+
+#[test]
 fn a_detached_member_keeps_its_work_after_the_root_ends_and_restarts() {
     let mut h = Harness::new();
     let (starting, next) = (7, 8);
@@ -536,6 +588,7 @@ fn a_detached_member_keeps_its_work_after_the_root_ends_and_restarts() {
     );
     h.domain.set_project_charters(1, next);
     end(&mut h, 1);
+    assert_end_indexes(&h, 1, true, false);
     let kept = crate::WorkRecipes {
         name: b"sample".as_slice().into(),
         shown: b"Starting work".as_slice().into(),
@@ -568,6 +621,7 @@ fn a_detached_member_keeps_its_work_after_the_root_ends_and_restarts() {
     assert_eq!(h.domain.work(3), Some(&set));
     end(&mut h, 3);
     end(&mut h, 2);
+    assert_end_indexes(&h, 2, false, false);
     assert!(!h.domain.holds_project_charters(1, starting));
     assert!(!h.domain.holds_project_charters(1, next));
     assert!(!h.stored.contains_key(&crate::Key::Work(1)));

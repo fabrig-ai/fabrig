@@ -126,13 +126,15 @@ pub fn picker(b: &mut Builder, root: &Domain, task: Option<&c::Task>, w: &Words,
     b.close();
 }
 
-/// The model and effort the next run takes (client/pages/README.md).
+/// The choice named in the closed picker, before wording its model and effort.
 #[must_use]
-pub fn closed_line(root: &Domain, task: Option<&c::Task>, w: &Words) -> Box<[u8]> {
-    let me = temper_client_domain::pages::accounts::current_me(root.client());
-    let draft = root.pages().choice();
+pub fn closed_choice<'a>(
+    root: &'a Domain,
+    me: Option<&'a c::Me>,
+    task: Option<&'a c::Task>,
+) -> Option<&'a c::LlmChoice> {
     let choice = match me {
-        Some(me) => draft.chosen(me),
+        Some(me) => root.pages().choice().chosen(me),
         None => None,
     }
     .or(match task {
@@ -140,7 +142,7 @@ pub fn closed_line(root: &Domain, task: Option<&c::Task>, w: &Words) -> Box<[u8]
         None => None,
     });
     // Ready has no choice context; it previews the same chat template.
-    let choice = choice.or(match (me, root.pages().project()) {
+    choice.or(match (me, root.pages().project()) {
         (Some(me), Some(project)) => match jig_client::shapes::template(me, project, jig_client::shapes::CHAT) {
             Some(template) => {
                 template.llm.as_ref().or(jig_client::shapes::resolved_default(me, project, jig_client::shapes::CHAT))
@@ -148,7 +150,15 @@ pub fn closed_line(root: &Domain, task: Option<&c::Task>, w: &Words) -> Box<[u8]
             None => None,
         },
         (Some(_), None) | (None, _) => None,
-    });
+    })
+}
+
+/// The model and effort the next run takes (client/pages/README.md).
+#[must_use]
+pub fn closed_line(root: &Domain, task: Option<&c::Task>, w: &Words) -> Box<[u8]> {
+    let me = temper_client_domain::pages::accounts::current_me(root.client());
+    let draft = root.pages().choice();
+    let choice = closed_choice(root, me, task);
     let Some(choice) = choice else { return w.say(W::DefaultModel, &[]) };
     let models = match (me, root.pages().project()) {
         (Some(me), Some(project)) => choice::offer(me, project),
@@ -194,8 +204,10 @@ fn current_speed<'a>(chosen: Option<&'a c::LlmChoice>, model: Option<&'a c::MeMo
     }
     choice::STANDARD
 }
+/// Finds a model in the project's offers by its configured name.
+#[must_use]
 #[expect(clippy::manual_find, reason = "the programming model uses bounded loops, not closures")]
-fn offered_model<'a>(models: Option<&'a skein_lib::List<c::MeModel>>, name: &c::Text) -> Option<&'a c::MeModel> {
+pub fn offered_model<'a>(models: Option<&'a skein_lib::List<c::MeModel>>, name: &c::Text) -> Option<&'a c::MeModel> {
     for model in models? {
         if model.name == *name {
             return Some(model);

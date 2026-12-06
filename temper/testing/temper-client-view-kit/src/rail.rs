@@ -71,6 +71,8 @@ pub fn with_goal_fact(root: &mut d::Domain, me_watch: Token, delivered: Option<b
                 | d::Request::Dropped { .. }
                 | d::Request::Screen { .. }
                 | d::Request::KeepLook { .. }
+                | d::Request::Pick { .. }
+                | d::Request::Save { .. }
                 | d::Request::KeepSignIn { .. }
                 | d::Request::Tab { .. }
                 | d::Request::Copy { .. }

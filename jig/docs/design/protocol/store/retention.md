@@ -41,7 +41,7 @@ retention bounds both the map and the logs.
 | live tasks, claims, holds, slots, pools | tasks child | while live | the decisions that end them, as today |
 | an ended task's turns (its transcript's file and places) and its jobs' output (its output log, `output.md`) | component, for the tasks child | `retention.turns_ms` after it ends (14 days) | the turns stage (6.1) |
 | an ended task's full record, history, milestones, activity, terminals, decisions on its own proposals and escalations, its result's index row, its read positions, and its updates | tasks child, core, people child | `retention.records_ms` after it ends (30 days), and while live work names it or its requester has not read it | the record stage (6.2) |
-| an ended task's summary and its rows in the ended indexes (by requester, by project, ended delegates) | tasks child | `retention.summaries_ms` after it ends (a year) | the summary stage (6.3) |
+| an ended task's summary and its rows in the ended indexes (by requester, by project for listed tasks and for work roots, ended delegates) | tasks child | `retention.summaries_ms` after it ends (a year) | the summary stage (6.3) |
 | a task forgotten once read: what its forget leaves | tasks child | until the next pass | the forgotten stage (6.4) |
 | a person's decided proposal, its decision and its update | tasks child, core | `retention.records_ms` after its decision | the proposal stage (6.5) |
 | goals' projections | core | until the goal ends | the core's projections, as today |
@@ -219,17 +219,21 @@ fields and nothing more.
 
 - **Loads** the task's summary. With none, the row is erased alone.
 - **Otherwise,** in one decision: the summary, its rows in the ended
-  indexes (by requester, by project for a listed task, its ended
-  delegate's row for a task requester), and the row. Nothing of the task
-  is left.
+  indexes, and the retention row. This includes the project's ended-work
+  row if the summary names the task as its work. Project erasure also
+  erases that row, in the task's index cleanup. The indexed root stays
+  listed when only its full record shrinks (6.2).
 
 ### 6.4 Forgotten
 
 The forget of a task forgotten once read (`../../domain/people/README.md`,
 section 5) erases its record, its result's update, its rows in the ended
-indexes and its read position in one decision, as today, and now puts a
-`Forgotten` row with `since` the forget's time. Its remains go at the next
-pass:
+indexes and its read position in one decision, and puts a `Forgotten`
+row with `since` the forget's time. The cached result provides the
+project, original end time and task, but not the work: the decision
+always erases the ended-work key, whether it exists or not, with no
+lookup. Count the extra index write in the ending and erasure decisions'
+write and byte bounds (`records.md`, 4). Its remains go at the next pass:
 
 - **Loads** the task's summary, for its requester. With none, the row is
   erased alone.
@@ -282,10 +286,11 @@ also puts a `Proposal` row, `since` the decision's time.
 
 ## 8. At the upgrade
 
-No backfill job runs at open: every store at the floor keeps each
-ended task's summary and retention row and each decided proposal's row
-(temper's `draft/archive/store-floor.md`, section 3). Retention's timers keep
-running as section 6 says.
+Every store at the floor already keeps each ended task's summary and
+retention row and each decided proposal's row (temper's
+`draft/archive/store-floor.md`, section 3). The ended-work backfill
+uses those summaries and the `Forgotten` range before retention starts
+(`jobs.md`, 3). Retention's timers keep running as section 6 says.
 
 ## 9. Connectors
 
@@ -313,7 +318,10 @@ running as section 6 says.
   or unread by its person requester, is deferred and goes once released
   or read; a forgotten task's remains go at the next pass; a decided
   person proposal goes past its horizon; a restart runs a pass at once;
-  a deleted project's tasks go whole while a pass waits behind it.
+  a deleted project's tasks go whole while a pass waits behind it. The
+  ended-work row stays through ordinary shrink and goes on final expiry,
+  forget once read or project erasure; an absent ended-work row does not
+  prevent forgetting.
   Focused cases name each stage; a fuzzy sweep interleaves ends, reads,
   forgets, deletions and passes and checks that nothing of a task
   outlives its last stage and nothing goes before its horizon.

@@ -88,6 +88,26 @@ pub enum Request {
         key: Key,
         shift: bool,
     },
+    /// Arm the page's next file chooser. An empty list cancels it.
+    Choose {
+        page: Token,
+        op: Token,
+        files: List<Upload>,
+    },
+    /// Drop files at the centre of a node's box.
+    Drop {
+        page: Token,
+        op: Token,
+        node: Node,
+        files: List<Upload>,
+    },
+    /// Focus the node and paste files into it.
+    Paste {
+        page: Token,
+        op: Token,
+        node: Node,
+        files: List<Upload>,
+    },
     /// Set the viewport in CSS pixels; terminal `Done` or `Refused`.
     Viewport {
         page: Token,
@@ -253,6 +273,14 @@ pub enum Ending {
     Unanswered,
 }
 
+/// A file given to a page from memory (skein/docs/design/testing/browser-vocabulary.md, 1).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Upload {
+    pub name: Box<[u8]>,
+    pub kind: Box<[u8]>,
+    pub bytes: Box<[u8]>,
+}
+
 /// A person's other tab, as the browser lists it (skein/docs/design/testing/browser-operations.md, 1).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Tab {
@@ -404,6 +432,7 @@ pub enum Trouble {
     Log,
     Crash,
     Dialog,
+    FileChooser,
     Download,
     Request,
 }

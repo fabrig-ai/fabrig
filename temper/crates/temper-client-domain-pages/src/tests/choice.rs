@@ -3,7 +3,7 @@ use crate::pages::{
     chats::{ASKING_TEMPLATE, Chats},
     choice::{Act, Context, Draft},
 };
-use jig_client::contract as c;
+use jig_client::{contract as c, shapes::CHAT};
 use skein_lib::{List, Queue, Reader};
 use temper_client_protocol_wire::v1::{self as w, Record};
 const PROJECT: u32 = fixtures::PROJECT;
@@ -49,7 +49,7 @@ fn with_models(mut me: c::Me) -> c::Me {
     me
 }
 fn draft() -> Draft {
-    template_draft(jig_client::shapes::CHAT)
+    template_draft(CHAT)
 }
 fn template_draft(template: u32) -> Draft {
     let mut draft = Draft::default();
@@ -100,24 +100,80 @@ fn copy_start(out: Queue<crate::pages::Request>) -> w::StartChat {
     };
     start
 }
+const SOL: &[u8] = b"gpt-6.2-sol";
+const OPUS: &[u8] = b"claude-opus-5-5";
+const HIGH: &[u8] = b"high";
+
+fn high_choice(model: &[u8]) -> c::LlmChoice {
+    let mut choice = choice(model);
+    choice.account = None;
+    choice.main.effort = Some(fixtures::acts::text(HIGH));
+    choice
+}
+
+fn me_with_previews() -> c::Me {
+    let mut me = with_models(fixtures::chats::asking_me());
+    let project = me.projects.get_mut(0).expect("project");
+    for (model, name) in project.models.iter_mut().zip([SOL, OPUS]) {
+        model.name = fixtures::acts::text(name);
+        require_effort(model);
+    }
+    project.defaults = List::from_boxed(Box::new([
+        c::MeDefault { template: ASKING_TEMPLATE, choice: high_choice(OPUS) },
+        c::MeDefault { template: CHAT, choice: high_choice(SOL) },
+    ]));
+    me
+}
+
+fn configure(me: &mut c::Me, number: u32, choice: Option<c::LlmChoice>) {
+    for template in me.projects.get_mut(0).unwrap().templates.iter_mut() {
+        if template.number == number {
+            template.llm = choice;
+            return;
+        }
+    }
+    panic!("template {number} is offered");
+}
+
+fn home_start(me: c::Me, pick: Option<u32>, start: crate::pages::Act) -> Queue<crate::pages::Request> {
+    use crate::{Address, pages};
+    let mut page = fixtures::chats::Page::new(me, Address::Home { project: PROJECT });
+    let limits = fixtures::limits();
+    let env = fixtures::env(&limits);
+    let mut out = Queue::uncapped();
+    page.pages.enable_launchpad(&mut out);
+    if let Some(index) = pick {
+        let act = pages::Act::Choice(Act::Model { index, account: None });
+        pages::step(&mut page.pages, &env, &page.client, pages::Event::Act { act }, &mut out);
+    }
+    let act = pages::Act::ChatWords { words: Box::from(*b"Hello") };
+    pages::step(&mut page.pages, &env, &page.client, pages::Event::Act { act }, &mut out);
+    pages::step(&mut page.pages, &env, &page.client, pages::Event::Act { act: start }, &mut out);
+    out
+}
+
+fn home_ask(me: c::Me, pick: Option<u32>) -> c::NewTask {
+    let asks = fixtures::acts::sent(&mut home_start(me, pick, crate::pages::Act::StartChat));
+    let [c::Ask::Create { project: PROJECT, tasks }] = asks.as_ref() else { panic!("one Ask temper create") };
+    let [task] = tasks.as_slice() else { panic!("one Ask temper task") };
+    assert_eq!(task.executor, c::Executor::Agent { charter: ASKING_TEMPLATE });
+    task.clone()
+}
+
 #[test]
 fn an_absent_template_choice_keeps_the_engine_default() {
-    let start = copy_start(suggest(&draft(), &me(), b"Hello"));
+    let start = copy_start(home_start(me_with_previews(), None, crate::pages::Act::StartCopyChat));
     assert_eq!(start.llm, None);
 }
+
 #[test]
-fn home_chooses_the_ask_template_and_new_chat_keeps_its_own() {
+fn home_and_new_chat_preview_chat_while_ask_previews_ask() {
     use crate::Address;
-    const ASK: u32 = 5;
-    let mut me = fixtures::chats::asking_me();
-    let project = me.projects.get_mut(0).expect("project");
-    project.defaults = List::from_boxed(Box::new([
-        c::MeDefault { template: ASK, choice: choice(b"asking") },
-        c::MeDefault { template: jig_client::shapes::CHAT, choice: choice(b"ordinary") },
-    ]));
+    let me = me_with_previews();
     for (address, template, model) in [
-        (Address::Home { project: PROJECT }, ASK, b"asking".as_slice()),
-        (Address::NewChat, jig_client::shapes::CHAT, b"ordinary".as_slice()),
+        (Address::Home { project: PROJECT }, CHAT, SOL),
+        (Address::Ask { project: PROJECT }, ASKING_TEMPLATE, OPUS),
+        (Address::NewChat, CHAT, SOL),
     ] {
         let page = fixtures::chats::Page::new(me.clone(), address);
         let draft = page.pages.choice();
@@ -130,9 +186,33 @@ fn home_chooses_the_ask_template_and_new_chat_keeps_its_own() {
                 model_index: None,
             })
         );
-        assert_eq!(draft.chosen(&me), Some(&choice(model)));
+        assert_eq!(draft.chosen(&me), Some(&high_choice(model)));
     }
 }
+
+#[test]
+fn home_ask_without_a_pick_keeps_asks_configured_intent() {
+    for intent in [None, Some(high_choice(OPUS))] {
+        let mut me = me_with_previews();
+        configure(&mut me, CHAT, Some(high_choice(SOL)));
+        configure(&mut me, ASKING_TEMPLATE, intent.clone());
+        assert_eq!(home_ask(me, None).llm, intent);
+    }
+}
+
+#[test]
+fn home_ask_uses_a_pick_even_on_the_default_row() {
+    for (index, model) in [(0, SOL), (1, OPUS)] {
+        assert_eq!(home_ask(me_with_previews(), Some(index)).llm, Some(high_choice(model)));
+    }
+}
+
+#[test]
+fn a_copy_start_uses_homes_explicit_default_row_pick() {
+    let start = copy_start(home_start(me_with_previews(), Some(0), crate::pages::Act::StartCopyChat));
+    assert_eq!(start.llm, Some(w::WorkLlm { model: Some(SOL.into()), effort: Some(HIGH.into()), speed: None }));
+}
+
 #[test]
 fn a_main_model_edit_preserves_the_remaining_choice() {
     let me = with_models(fixtures::chats::asking_me());
@@ -198,7 +278,7 @@ fn a_project_change_discards_the_previous_choice() {
     draft.reset(
         Some(Context::Template {
             project: PROJECT + 1,
-            template: jig_client::shapes::CHAT,
+            template: CHAT,
             executor: c::TemplateExecutor::Charter(1),
             model_index: None,
         }),
@@ -220,13 +300,7 @@ fn an_amendment_names_the_shown_spec_revision() {
     let task = fixtures::chat::task();
     let revision = c::Revision { value: task.spec_revision.value + 1 };
     draft.reset(
-        Some(Context::Task {
-            project: PROJECT,
-            task: task.chip.task,
-            template: jig_client::shapes::CHAT,
-            revision,
-            model_index: None,
-        }),
+        Some(Context::Task { project: PROJECT, task: task.chip.task, template: CHAT, revision, model_index: None }),
         None,
     );
     let mut task = task;
@@ -245,7 +319,7 @@ fn a_refused_amendment_sends_nothing() {
         Some(Context::Task {
             project: PROJECT,
             task: task.chip.task,
-            template: jig_client::shapes::CHAT,
+            template: CHAT,
             revision: task.spec_revision,
             model_index: None,
         }),
@@ -262,7 +336,7 @@ fn an_absent_amendment_offer_sends_nothing() {
         Some(Context::Task {
             project: PROJECT,
             task: task.chip.task,
-            template: jig_client::shapes::CHAT,
+            template: CHAT,
             revision: task.spec_revision,
             model_index: None,
         }),
@@ -342,11 +416,7 @@ fn a_templates_unoffered_choice_still_starts() {
     let mut draft = template_draft(ASKING_TEMPLATE);
     let original = choice(b"unoffered");
     let mut me = with_models(fixtures::chats::asking_me());
-    for template in me.projects.get_mut(0).unwrap().templates.iter_mut() {
-        if template.number == ASKING_TEMPLATE {
-            template.llm = Some(original.clone());
-        }
-    }
+    configure(&mut me, ASKING_TEMPLATE, Some(original.clone()));
     draft.reset(draft.context, Some(&original));
     let asks = start_ask(&draft, &me);
     let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
@@ -361,7 +431,7 @@ fn a_tasks_unoffered_choice_stays_valid() {
         Some(Context::Task {
             project: PROJECT,
             task: task.chip.task,
-            template: jig_client::shapes::CHAT,
+            template: CHAT,
             revision: task.spec_revision,
             model_index: None,
         }),
@@ -378,7 +448,7 @@ fn preview(me: &mut c::Me, model: &[u8], effort: Option<&[u8]>) {
         None => None,
     };
     me.projects.get_mut(0).unwrap().defaults =
-        List::from_boxed(Box::new([c::MeDefault { template: jig_client::shapes::CHAT, choice: chosen }]));
+        List::from_boxed(Box::new([c::MeDefault { template: CHAT, choice: chosen }]));
 }
 fn task_page() -> (crate::pages::Pages, jig_client::Client, c::Task) {
     task_page_with_me(me())
@@ -568,7 +638,7 @@ fn the_menu_holds_across_a_revision() {
         Some(Context::Task {
             project: PROJECT,
             task: task.chip.task,
-            template: jig_client::shapes::CHAT,
+            template: CHAT,
             revision: task.spec_revision,
             model_index: None,
         }),

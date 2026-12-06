@@ -75,6 +75,7 @@ pub(super) fn examined(range: &Range, previous: Option<&Position>, next: &Positi
                 tasks::Key::Update { .. }
                 | tasks::Key::EndedByParty { .. }
                 | tasks::Key::EndedByProject { .. }
+                | tasks::Key::EndedWorkByProject { .. }
                 | tasks::Key::EndedDelegate { .. },
             )
             | Key::Notes(notes::Key::Line { .. }),

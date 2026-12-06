@@ -18,7 +18,7 @@
 
 
 
-────────────────────────────────────────────────────────── I don't see your… T2 on 127.0.0.1:8367 ──
+─────────────────────────────────────────────────────────────────────────────── I don't see your… ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model                                         Ctrl-t shows every call
@@ -43,7 +43,7 @@ d.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.................
 ....................................................................................................
 ....................................................................................................
 ....................................................................................................
-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeefffffffffffffffffccccccccccccccccccccceee
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeefffffffffffffffffeee
 ddeeeeeeeeeeeeeeeeeeeee.............................................................................
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 .ggggggeeeccccceeeccccccccccccccccc.........................................ccccccccccccccccccccccc.

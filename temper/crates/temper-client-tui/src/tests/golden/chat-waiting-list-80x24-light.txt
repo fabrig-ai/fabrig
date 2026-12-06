@@ -18,7 +18,7 @@ Waiting on                                          Enter opens on the web · Es
 Ended
   question   Does this test question look right…  Completed · Looks right  14:05
   milestone  Fuzz targets for skein's HTTP…       Completed                12:41
-─────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
+──────────────────────────────────────────────────────────────── What landed… ──
   Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model                       ↑↓ moves · Esc closes
@@ -43,7 +43,7 @@ ffggggggggfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffggggg
 ddddd...........................................................................
 ..eeeeeeee........................................eeeeeeeeeiiieeeeeeeeeee..eeeee
 ..eeeeeeeee.......................................eeeeeeeee................eeeee
-iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiddddddddddddeeeeeeeeeeeeeeeeeeeeeiii
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiddddddddddddiii
 eeiiiiiiiiiiiiiiiiiiiii.........................................................
 iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 .jjjjjjiiieeeeeiiieeeeeeeeeeeeeeeee.......................eeeeeeeeeeeeeeeeeeeee.

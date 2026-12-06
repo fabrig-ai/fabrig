@@ -37,6 +37,22 @@ fn model() -> c::MeModel {
         speed: None,
     }
 }
+fn high_choice(name: &[u8]) -> c::LlmChoice {
+    c::LlmChoice {
+        account: Some(1),
+        main: c::ModelEffort { model: text(name), effort: Some(text(b"high")), speed: None },
+        subagents: List::with_capacity(0),
+        later: None,
+    }
+}
+
+pub(super) fn model_defaults() -> List<c::MeDefault> {
+    List::from_boxed(Box::new([
+        c::MeDefault { template: jig_client::shapes::CHAT, choice: high_choice(b"model") },
+        c::MeDefault { template: d::pages::chats::ASKING_TEMPLATE, choice: high_choice(b"model") },
+    ]))
+}
+
 pub(super) fn template(number: u32) -> c::Template {
     c::Template {
         name: None,
@@ -99,15 +115,7 @@ fn root_state_with_name(
             draft
         }]));
         if picker {
-            project.defaults = List::from_boxed(Box::new([c::MeDefault {
-                template: d::pages::chats::ASKING_TEMPLATE,
-                choice: c::LlmChoice {
-                    account: Some(1),
-                    main: c::ModelEffort { model: text(b"model"), effort: Some(text(b"high")), speed: None },
-                    subagents: List::with_capacity(0),
-                    later: None,
-                },
-            }]));
+            project.defaults = model_defaults();
             project.models = List::from_boxed(Box::new([model()]));
         }
     }
@@ -207,12 +215,7 @@ fn root_state_with_name(
             c::Offered { act: c::ActKind::Stop, admission: c::Admission::Allowed, effect: None },
             c::Offered { act: c::ActKind::Cancel, admission: c::Admission::Allowed, effect: None },
         ]));
-        task.llm = Some(c::LlmChoice {
-            account: Some(1),
-            main: c::ModelEffort { model: text(b"model"), effort: Some(text(b"high")), speed: None },
-            subagents: List::with_capacity(0),
-            later: None,
-        });
+        task.llm = Some(high_choice(b"model"));
         let mut out = f::client(
             &mut root,
             jig_client::Event::Up {
@@ -906,6 +909,127 @@ fn the_launchpads_quiet_line_names_a_speed_other_than_standard() {
     let left = f::text(view.tree(), first);
     assert!(left.ends_with("· GPT-6.2 Sol · high · ultrafast".as_bytes()), "{left:?}");
 }
+const PREVIEW_PROJECT: u32 = 1;
+const PREVIEW_CHAT: u64 = 9;
+const SOL: &[u8] = b"gpt-6.2-sol";
+const OPUS: &[u8] = b"claude-opus-5-5";
+
+fn previewed_launchpad() -> Domain {
+    use d::pages::chats::ASKING_TEMPLATE;
+    use jig_client::shapes::CHAT;
+    let mut me = f::me(&[b"Hello"]);
+    let project = me.projects.get_mut(0).unwrap();
+    let mut ask = template(ASKING_TEMPLATE);
+    ask.executor = c::TemplateExecutor::Charter(ASKING_TEMPLATE);
+    project.templates = List::from_boxed(Box::new([template(CHAT), ask]));
+    project.defaults = List::from_boxed(Box::new([
+        c::MeDefault { template: CHAT, choice: high_choice(SOL) },
+        c::MeDefault { template: ASKING_TEMPLATE, choice: high_choice(OPUS) },
+    ]));
+    project.models =
+        List::from_boxed(Box::new([named_model(SOL, b"GPT-6.2 Sol"), named_model(OPUS, b"Claude Opus 5.5")]));
+    let (mut root, _) = f::live(Some(me));
+    f::client(
+        &mut root,
+        jig_client::Event::Up {
+            up: jig_client::Up::FamilyServed { family: temper_client_protocol_wire::FORGE, served: true },
+        },
+    );
+    f::event(&mut root, Event::Launchpad);
+    f::event(&mut root, Event::Went { place: Place::Address(Address::Home { project: PREVIEW_PROJECT }) });
+    root
+}
+
+fn named_model(name: &[u8], shown: &[u8]) -> c::MeModel {
+    c::MeModel { name: text(name), shown: Some(text(shown)), ..model() }
+}
+
+fn open_previewed_chat(root: &mut Domain) {
+    use jig_client::{Answered, Down, Family, UnlinkedRequest, Up};
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    act(root, d::pages::Act::ChatWords { words: Box::from(*b"Hello") });
+    let mut sent = f::event(root, Event::Act { action: d::Action::Pages(d::pages::Act::StartCopyChat) });
+    let attempt = loop {
+        let request = sent.pop().expect("copy start");
+        if let d::Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Send { attempt, .. } } } = request {
+            break attempt;
+        }
+    };
+    let outcome = w::Outcome::Started(w::Started {
+        task: PREVIEW_CHAT,
+        way: b"chat".as_slice().into(),
+        source: b"stock".as_slice().into(),
+        ignored: List::with_capacity(0),
+    });
+    let mut answered = f::client(
+        root,
+        jig_client::Event::Up {
+            up: Up::Answer {
+                attempt,
+                envelope: skein_lib::RequestEnvelope::Final,
+                why: None,
+                answer: Some(Answered::Family(Family {
+                    family: wire::FORGE,
+                    version: wire::CLIENT_VERSION,
+                    bytes: wire::answer(&w::Answer { outcome }),
+                })),
+            },
+        },
+    );
+    let address = loop {
+        let request = answered.pop().expect("open the started chat");
+        if let d::Request::Show { address, .. } = request {
+            break address;
+        }
+    };
+    let mut opened = f::event(root, Event::Went { place: Place::Address(address) });
+    let watch = loop {
+        let request = opened.pop().expect("watch the started chat");
+        if let d::Request::Unlinked {
+            request:
+                UnlinkedRequest::Down {
+                    down:
+                        Down::Open {
+                            watch,
+                            subject: jig_client::Watchable::Jig(c::Subject::Task { task: PREVIEW_CHAT }),
+                            ..
+                        },
+                },
+        } = request
+        {
+            break watch;
+        }
+    };
+    let link = jig_client_protocol_link::Limits::new(f::limits().client.domain, 8).unwrap();
+    let mut task =
+        jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), &link).unwrap();
+    task.chip.task = PREVIEW_CHAT;
+    task.project = PREVIEW_PROJECT;
+    task.llm = Some(high_choice(SOL));
+    f::client(
+        root,
+        jig_client::Event::Up {
+            up: Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task))) },
+        },
+    );
+}
+
+fn quiet_left(root: &Domain) -> Box<[u8]> {
+    let view = draw(foot::read(root, &Tui::new(f::ADDRESS), &f::words(), f::NOW));
+    let (left, _) = f::bottom_halves(view.tree());
+    f::text(view.tree(), left)
+}
+
+#[test]
+fn the_launchpad_and_its_started_chat_name_the_same_model() {
+    let mut root = previewed_launchpad();
+    let before = quiet_left(&root);
+    open_previewed_chat(&mut root);
+    let after = quiet_left(&root);
+    let expected = "● Live · Hello · GPT-6.2 Sol · high".as_bytes();
+    assert_eq!([before.as_ref(), after.as_ref()], [expected, expected]);
+}
+
 fn speed(name: &[u8]) -> c::SettingSpeed {
     c::SettingSpeed {
         name: text(name),
@@ -1154,22 +1278,20 @@ fn quiet_states() {
 fn rule_states() {
     use skein_ui_screen::{Focus, Frame, Size, render};
     const TITLE: &str = "hello, the autonomy…";
-    const TASK: u64 = 34557;
-    const PLACE: &[u8] = b"dev.fabrig.ai";
-    const FULL: &str = "hello, the autonomy… T34557 on dev.fabrig.ai";
-    const SHORT: &str = "hello, the autonomy… T34557";
+    const CONTEXT: &str = "26% of context";
+    const FULL: &str = "hello, the autonomy… · 26% of context";
     const WIDE: u16 = 100;
-    const TITLE_AND_NUMBER: u16 = 33; // Title (20), number (7), rule's allowance (6).
-    const WITH_PLACE: u16 = 50; // Add " on " (4) and the place (13).
-    const FULL_PAINTS: &[skein_ui::Style] = &[look::NAME, look::HINT, look::HINT, look::ADDRESS];
-    const SHORT_PAINTS: &[skein_ui::Style] = &[look::NAME, look::HINT];
+    const TITLE_ALONE: u16 = 26; // Title (20), rule's allowance (6).
+    const WITH_CONTEXT: u16 = 43; // Add " · " (3) and the figure (14).
+    const FULL_PAINTS: &[skein_ui::Style] = &[look::NAME, look::FAINT, look::HINT];
+    const SHORT_PAINTS: &[skein_ui::Style] = &[look::NAME];
     let words = f::words();
     for (columns, expected, semantic) in [
         (WIDE, FULL, FULL_PAINTS),
-        (WITH_PLACE, FULL, FULL_PAINTS),
-        (WITH_PLACE.checked_sub(1).unwrap(), SHORT, SHORT_PAINTS),
-        (TITLE_AND_NUMBER, SHORT, SHORT_PAINTS),
-        (TITLE_AND_NUMBER.checked_sub(1).unwrap(), "", SHORT_PAINTS),
+        (WITH_CONTEXT, FULL, FULL_PAINTS),
+        (WITH_CONTEXT - 1, TITLE, SHORT_PAINTS),
+        (TITLE_ALONE, TITLE, SHORT_PAINTS),
+        (TITLE_ALONE - 1, "", SHORT_PAINTS),
         (0, FULL, FULL_PAINTS),
     ] {
         for list in [false, true] {
@@ -1177,19 +1299,14 @@ fn rule_states() {
             if list {
                 act(&mut root, d::pages::Act::MessageWords { words: b"/".as_slice().into() });
             }
-            let mut tui = Tui::new(&crate::Origin::Http("127.0.0.1:40691".parse().expect("fixture socket")));
+            let mut tui = Tui::new(f::ADDRESS);
             tui.step(Told::Size { columns });
-            tui.step(Told::Boxed);
             let mut part = foot::read(&root, &tui, &words, f::NOW);
-            let read = part.rule.as_ref().unwrap();
-            let foot::RuleKind::Chat { task } = read.kind else { panic!("expected a chat rule") };
-            assert_eq!(task, Some(9));
-            assert_eq!(read.place.as_ref(), b"box:40691");
             assert_eq!(part.list.is_some(), list);
             part.rule = Some(foot::Rule {
-                kind: foot::RuleKind::Chat { task: Some(TASK) },
+                kind: foot::RuleKind::Chat,
                 title: TITLE.as_bytes().into(),
-                place: PLACE.into(),
+                context: Some(CONTEXT.as_bytes().into()),
             });
             let view = draw(part);
             let tree = view.tree();
@@ -1222,14 +1339,6 @@ fn rule_states() {
             }
         }
     }
-    let root = root(true, true, true, false, false);
-    let part = foot::read(
-        &root,
-        &Tui::new(&crate::Origin::Http("127.0.0.1:40691".parse().expect("fixture socket"))),
-        &words,
-        f::NOW,
-    );
-    assert_eq!(part.rule.unwrap().place.as_ref(), b"127.0.0.1:40691");
 }
 fn question(primary: Option<usize>, empty: bool) -> shared::Question {
     shared::Question {
@@ -1923,11 +2032,10 @@ fn the_foots_are_their_goldens() {
         part.needs = d::pages::needs::Count { count: 1, cut: false };
         part.columns = size.columns;
         if *kind == 2 {
-            part.rule = Some(foot::Rule {
-                kind: foot::RuleKind::Chat { task: Some(2) },
-                title: "What landed…".as_bytes().into(),
-                place: b"box".as_slice().into(),
-            });
+            part.rule =
+                Some(foot::Rule {
+                    kind: foot::RuleKind::Chat, title: "What landed…".as_bytes().into(), context: None
+                });
             part.list = foot::lists::question_list(question(Some(1), false), None, &words);
         }
         views.push(draw(part)).unwrap();
@@ -2371,15 +2479,7 @@ fn walk_path_root(choices: bool, path: WalkPath) -> Domain {
             draft
         }]));
         project.models = List::from_boxed(Box::new([super::commands::model()]));
-        project.defaults = List::from_boxed(Box::new([c::MeDefault {
-            template: d::pages::chats::ASKING_TEMPLATE,
-            choice: c::LlmChoice {
-                account: Some(1),
-                main: c::ModelEffort { model: text(b"model"), effort: Some(text(b"high")), speed: None },
-                subagents: List::with_capacity(0),
-                later: None,
-            },
-        }]));
+        project.defaults = model_defaults();
         Up::Watched { watch: skein_lib::Token::new(0), event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) }
     };
     let mut me_output = f::client(&mut root, jig_client::Event::Up { up: me_opened });
@@ -2728,7 +2828,7 @@ fn walk_states() {
         let head = if prefix == "review" {
             "A change: Approve A change on Forgejo"
         } else if name == "second need" {
-            "Held task: Held task"
+            "Held task: This task is stuck."
         } else {
             "csv-export: comma or semicolon?"
         };
@@ -3052,7 +3152,7 @@ fn the_places_before_their_first_words_are_empty_chats() {
         assert_eq!(rule.title.as_ref(), title.as_bytes());
         let foot::RuleKind::Start { project } = &rule.kind else { panic!("expected a start rule") };
         assert_eq!(project.as_ref(), b"Demo");
-        assert_eq!(rule.place, f::ADDRESS.authority());
+        assert!(rule.context.is_none());
         assert!(!part.launchpad);
         assert!(part.pane.is_none());
         for node in view.tree().nodes() {
@@ -3083,13 +3183,8 @@ fn the_box_rule_cuts_the_chat_name_at_twenty() {
 }
 
 #[test]
-fn a_named_chats_rule_and_walk_web_page_use_the_origin() {
-    let root = root(true, true, true, false, false);
+fn a_walks_web_page_uses_the_named_origin() {
     let mut tui = Tui::new(&super::origin::named(443));
-    let part = foot::read(&root, &tui, &f::words(), f::NOW);
-    assert_eq!(part.rule.as_ref().expect("chat rule").place.as_ref(), b"dev.fabrig.ai");
-    let view = draw(part);
-    assert!(has(view.tree(), look::ADDRESS, b"dev.fabrig.ai"));
     let root = walk_root(true);
     tui.step(Told::Walk { first: WALK_QUESTION });
     tui.step(Told::Walked { object: WALK_QUESTION });

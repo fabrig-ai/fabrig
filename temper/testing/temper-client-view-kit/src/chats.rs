@@ -376,6 +376,8 @@ pub fn deployment_chats_root(welcome: Option<bool>, me: Option<Me>) -> Domain {
             | Request::Dropped { .. }
             | Request::Screen { .. }
             | Request::KeepLook { .. }
+            | Request::Pick { .. }
+            | Request::Save { .. }
             | Request::KeepSignIn { .. }
             | Request::Tab { .. }
             | Request::Copy { .. }

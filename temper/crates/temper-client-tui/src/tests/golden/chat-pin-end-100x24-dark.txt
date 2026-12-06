@@ -18,7 +18,7 @@
 
   The final row is still included in the exported file.
 
-─────────────────────────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
+──────────────────────────────────────────────────────────────────────────────────── What landed… ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model                                     pane: folded · Ctrl-o opens
@@ -43,16 +43,16 @@ abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 ....................................................................................................
 ....................................................................................................
 ....................................................................................................
-ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccddddddddddddeeeeeeeeeeeeeeeeeeeeeccc
-ffccccccccccccccccccccc.............................................................................
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccddddddddddddccc
+eeccccccccccccccccccccc.............................................................................
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-.ggggggccceeeeeccceeeeeeeeeeeeeeeee.....................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+.ffffffcccgggggcccggggggggggggggggg.....................................ggggggggggggggggggggggggggg.
 --
 a: fore #B1B9F9 back #2D2C2A bold
 b: back #2D2C2A
 c: fore #6A655C
 d: bold
-e: fore #9A9388
-f: fore #B1B9F9
-g: fore #8FC28F
+e: fore #B1B9F9
+f: fore #8FC28F
+g: fore #9A9388
 cursor 21 2

@@ -169,7 +169,8 @@ new `me` watch, including after restart.
   leaving, or a sign-in or a check begun or ended, marks the `accounts` of
   the parties it concerns and the `deployment`'s, and their `me`, whose
   offer and previews read the same facts. Membership and effective-executor
-  changes
+  changes, a project's newest charter set taken among them, which marks the
+  `me` of every party with a role in its project,
   also invalidate affected `resolved_default` previews (`documents.md`, 1). Matching a
   task against the open queries is bounded by the watches the engine
   allows, each a fixed set of keys. A connector marks its own subjects,

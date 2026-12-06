@@ -62,6 +62,10 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
         Event::Visibility { shown } => crate::pages::home::visibility(&mut Routed { root, out }, env, shown),
         Event::LookKept { look } => root.pages.restore_look(look),
         Event::Copied { token, written } => root.copy.copied(env.now, token, written),
+        Event::Files { files, more } => pages(root, env, crate::pages::Event::Files { files, more }, out),
+        Event::Saved { task, number, saved } => {
+            pages(root, env, crate::pages::Event::Saved { task, number, saved }, out);
+        }
         Event::Start { address, kept, with } => {
             if !root.unlinked {
                 client(root, env, jig_client::Event::Start { kept }, out);
@@ -170,6 +174,8 @@ pub(crate) fn pages(root: &mut Domain, env: &Env<Limits>, event: crate::pages::E
             None => false,
         },
         crate::pages::Event::Push(_)
+        | crate::pages::Event::Files { .. }
+        | crate::pages::Event::Saved { .. }
         | crate::pages::Event::Started
         | crate::pages::Event::Root
         | crate::pages::Event::Named { .. }
@@ -271,6 +277,10 @@ fn route_pages(
 fn page_request(root: &mut Domain, env: &Env<Limits>, request: crate::pages::Request, out: &mut Queue<Request>) {
     match request {
         crate::pages::Request::Push(duty) => out.push(Request::Push(duty)),
+        crate::pages::Request::Pick { files, bytes } => out.push(Request::Pick { files, bytes }),
+        crate::pages::Request::Save { task, number, name, bytes } => {
+            out.push(Request::Save { task, number, name, bytes });
+        }
         crate::pages::Request::Screen { on } => out.push(Request::Screen { on }),
         crate::pages::Request::KeepLook { look } => out.push(Request::KeepLook { look }),
         crate::pages::Request::OpenTab { provider } => {

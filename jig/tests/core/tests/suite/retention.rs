@@ -29,6 +29,41 @@ fn setup(seed: u64, forgotten: bool, lifetime: Duration) -> Setup {
     let initial = forgotten.then(jig_test_profile::fixtures::forgettable_conversation);
     Setup { seed, configuration: Some(config), limits, initial, ..Setup::default() }
 }
+fn make_work_chat(world: &mut World, forgotten: bool, key: u8, revision: u64) {
+    use jig_domain_contract::ops::{Batch, Op};
+    let mut member = jig_test_profile::fixtures::conversation_member(forgotten);
+    let mut recipe = crate::application_delegates::party_recipe(b"start", &member);
+    recipe.template.flags.retention =
+        if forgotten { tasks::Retention::ForgottenOnceRead } else { tasks::Retention::Kept };
+    crate::application_delegates::party_work(&mut member, b"retained-work", Box::new([recipe]));
+    let op = Op::Create { batch: Batch::People(Box::new([member])) };
+    let outcome = crate::application_delegates::party_part(world, key, revision, op);
+    assert!(matches!(outcome, people::Outcome::Created { .. }), "work creation: {outcome:?}");
+}
+
+pub(super) fn work_world(seed: u64, forgotten: bool) -> World {
+    // Sign in without the usual initial task. The application supplies the recipes in its keyed part.
+    let initial = people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Own,
+        jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: 0 } },
+    );
+    let mut setup = setup(seed, forgotten, Duration::from_nanos(800 * DAY));
+    // Keep room for the work, both requester marks and the ended rows mark.
+    setup.limits.engine.tasks.tasks = 4;
+    let mut world = World::new(Setup { initial: Some(initial), require_assignment: false, ..setup });
+    make_work_chat(&mut world, forgotten, 73, 0);
+    world
+}
+
+pub(super) fn work_index(record: &tasks::TaskRecord) -> root::Key {
+    key(tasks::EndedWorkByProject {
+        project: record.project,
+        ended_at: record.ended_at.expect("ended work address"),
+        task: record.number,
+    }
+    .key())
+}
+
 pub(super) fn key(key: tasks::Key) -> root::Key {
     root::Key::Core(core::Key::Tasks(key))
 }
@@ -96,6 +131,7 @@ pub(super) fn indexes(world: &World, task: u64) -> usize {
         .filter(|key| {
             matches!(key, root::Key::Core(core::Key::Tasks(
         tasks::Key::EndedByParty { task: n, .. } | tasks::Key::EndedByProject { task: n, .. }
+        | tasks::Key::EndedWorkByProject { task: n, .. }
         | tasks::Key::EndedDelegate { task: n, .. })) if *n == task)
         })
         .count()
@@ -212,15 +248,20 @@ fn record_stage_keeps_only_summary_and_ended_indexes_at_day_thirty_one() {
 
 #[test]
 fn summary_stage_leaves_nothing_at_day_three_hundred_sixty_six() {
-    let mut w = world(4003, false);
+    let mut w = work_world(4003, false);
     let record = finish(&mut w);
+    let index = work_index(&record);
+    assert_eq!(record.work, record.number, "real work root");
+    assert!(w.store.rows.contains_key(&index));
     read(&mut w, &record);
     at(&mut w, &record, 31);
     pass(&mut w);
+    assert!(!has(&w, record.number), "full record shrank before summary expiry");
     assert!(summary(&w, record.number));
     at(&mut w, &record, 364);
     pass(&mut w);
     assert!(summary(&w, record.number), "summary stays before horizon");
+    assert!(w.store.rows.contains_key(&index), "ended work stays through ordinary shrink");
     at(&mut w, &record, 366);
     pass(&mut w);
     assert!(!summary(&w, record.number), "summary stage erases owner");
@@ -393,6 +434,26 @@ fn proposal_stage_erases_the_decided_proposal_decision_and_update() {
 }
 
 #[test]
+fn reading_a_forgettable_result_erases_its_work_key_even_if_absent() {
+    const SEED: u64 = 4031;
+    for indexed in [false, true] {
+        let mut w = if indexed { work_world(SEED, true) } else { world(SEED, true) };
+        let record = finish(&mut w);
+        let index = work_index(&record);
+        assert_eq!(w.store.rows.contains_key(&index), indexed);
+        let before = w.commits.len();
+        read(&mut w, &record);
+        assert!(!has(&w, record.number));
+        assert!(!w.store.rows.contains_key(&index));
+        let decision = w.commits[before..]
+            .iter()
+            .find(|writes| writes.contains(&root::Write::Erase(key(tasks::Key::Ended(record.number)))))
+            .expect("read mark erases the ended record");
+        assert!(decision.contains(&root::Write::Erase(index)), "forget erases the key whether or not a row exists");
+    }
+}
+
+#[test]
 fn forgotten_stage_erases_the_remains_on_the_next_pass() {
     let mut w = world(4005, true);
     let record = finish(&mut w);
@@ -452,18 +513,19 @@ fn leftover_retention_rows_are_erased_alone() {
 
 #[test]
 fn deletion_takes_shrunk_summaries_and_indexes_before_a_queued_pass() {
-    let mut w = world(4008, false);
+    let mut w = work_world(4008, false);
     let record = finish(&mut w);
     read(&mut w, &record);
     at(&mut w, &record, 31);
     pass(&mut w);
     assert!(!has(&w, record.number));
     assert!(summary(&w, record.number));
-    let ask = jig_core_world::fixtures::chat(&w, 1, b"recent ended task".as_slice().into());
-    request(&mut w, 74, ask);
+    assert!(w.store.rows.contains_key(&work_index(&record)), "shrunk work still indexed");
+    make_work_chat(&mut w, false, 74, 1);
     let recent = finish(&mut w);
     at(&mut w, &recent, 1);
     assert!(has(&w, recent.number), "the second task still has its full record");
+    assert!(w.store.rows.contains_key(&work_index(&recent)), "recent work indexed");
     let before = w.commits.len();
     w.send_all(vec![
         root::Event::Engine(jig_domain_core::Event::Application(jig_core_world::fixtures::deployment_event(

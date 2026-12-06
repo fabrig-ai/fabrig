@@ -760,17 +760,19 @@ fn a_new_chats_picker_says_what_create_would_use() {
     let (root, _, _) = picker_fixture(false, true, false);
     for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
         assert_eq!(picker_line(&view), "Claude Opus 5.5 · high".as_bytes());
-        let model = fixtures::find(view.tree(), Role::Button, b"Opus 5.5").unwrap();
-        assert!(
-            view.tree()
-                .nodes()
-                .iter()
-                .find(|n| n.id == model)
-                .unwrap()
-                .states
-                .as_slice()
-                .contains(&skein_ui::State::Pressed)
-        );
+        let nodes = view.tree().nodes();
+        for (name, expected_default) in [(b"Opus 5.5".as_slice(), true), (b"GPT-6.1 Sol", false)] {
+            let id = fixtures::find(view.tree(), Role::Button, name).unwrap();
+            let at = nodes.iter().position(|node| node.id == id).unwrap();
+            let button = &nodes[at];
+            let end = at + usize::try_from(button.size).unwrap();
+            let marked = (at..end).any(|index| {
+                nodes[index].styles.as_slice().contains(&crate::look::MODEL_TAG)
+                    && fixtures::node_text(view.tree(), index).ends_with(b"default")
+            });
+            assert_eq!(marked, expected_default, "default tag on {name:?}");
+            assert_eq!(button.states.as_slice().contains(&skein_ui::State::Pressed), expected_default);
+        }
     }
     let me = d::pages::accounts::current_me(root.client()).unwrap();
     let default = jig_client::shapes::resolved_default(me, fixtures::PROJECT, jig_client::shapes::CHAT).unwrap();

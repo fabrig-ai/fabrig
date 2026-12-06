@@ -1,4 +1,5 @@
 //! The example supplies its names to the kit's browser-shell stories.
+use skein_browser::boundary::Upload;
 use skein_fake_person::{Find, Step};
 use skein_fake_person_browser::{Outcome, Script, Setup, harness, stories};
 use skein_lib::Duration;
@@ -54,6 +55,139 @@ fn a_clipboard_write_keeps_the_press_and_reports_once() {
         see(b"Refused active, 1"),
     ]));
     assert_eq!(harness::Harness::new(setup()).run(&mut [&mut pressed, &mut at_start, &mut missing]), Outcome::Done);
+}
+
+fn files_page(address: &[u8]) -> harness::Step {
+    harness::Step::Person(Step::Go { address: address.into() })
+}
+
+fn see_files(find: Find) -> harness::Step {
+    harness::Step::Person(Step::See { find, within: Duration::from_secs(10) })
+}
+
+fn file_row(words: &str) -> harness::Step {
+    see_files(Find::paragraph_text(words.as_bytes()))
+}
+
+fn file_picker() -> Find {
+    Find::exactly_named(Role::Button, b"Pick files")
+}
+
+fn pick_files() -> harness::Step {
+    harness::Step::Person(Step::Press { find: file_picker() })
+}
+
+fn upload(name: &[u8], bytes: &[u8]) -> Upload {
+    Upload { name: name.into(), kind: b"text/plain".as_slice().into(), bytes: bytes.into() }
+}
+
+/// The files part reports picker results (skein/docs/design/ui/web/testing.md, 3).
+#[test]
+fn picking_files_lists_them_in_order_up_to_the_count_bound() {
+    const A: &str = "a.txt · text/plain · 5 bytes · Whole";
+    const B: &str = "b.txt · text/plain · 3 bytes · Whole";
+    let mut one = Script::new(Box::new([
+        files_page(b"/test/files"),
+        see_files(Find::text(b"Ready")),
+        harness::Step::Choose { files: Box::new([upload(b"a.txt", b"hello")]) },
+        pick_files(),
+        file_row("Picked 1"),
+        file_row(A),
+        file_row("More: 0"),
+    ]));
+    // Choose in reverse name order and compare the rows' positions, not just their presence.
+    let keep_row = |words: &str, name: &[u8]| harness::Step::KeepBox {
+        find: Find::paragraph_text(words.as_bytes()),
+        name: name.into(),
+    };
+    let two_steps = [
+        files_page(b"/test/files"),
+        see_files(Find::text(b"Ready")),
+        harness::Step::Choose { files: Box::new([upload(b"b.txt", b"bye"), upload(b"a.txt", b"hello")]) },
+        pick_files(),
+        file_row("Picked 1"),
+        file_row("More: 0"),
+        keep_row(B, b"b.txt"),
+        keep_row(A, b"a.txt"),
+    ];
+    let complete = skein_lib::len_u64(two_steps.len());
+    let mut two = Script::new(Box::new(two_steps));
+    let mut three = Script::new(Box::new([
+        files_page(b"/test/files"),
+        see_files(Find::text(b"Ready")),
+        harness::Step::Choose {
+            files: Box::new([upload(b"a.txt", b"hello"), upload(b"b.txt", b"bye"), upload(b"c.txt", b"!")]),
+        },
+        pick_files(),
+        file_row("Picked 1"),
+        file_row(A),
+        file_row(B),
+        file_row("More: 1"),
+        harness::Step::Person(Step::Gone { find: Find::text(b"c.txt"), within: Duration::from_secs(2) }),
+    ]));
+    let mut harness = harness::Harness::new(setup());
+    assert_eq!(harness.run(&mut [&mut one, &mut two, &mut three]), Outcome::Done);
+    // A starved run can end before the two-file story has kept both rows.
+    if u64::from(harness::Play::at(&two)) == complete {
+        let [b, a] = harness.kept() else { panic!("expected both file row positions") };
+        let y = |kept: &harness::Kept| {
+            let position = std::str::from_utf8(&kept.value).expect("box as y and height");
+            position.split_once(' ').expect("y and height").0.parse::<i64>().expect("row y")
+        };
+        assert!(y(b) < y(a), "b.txt should be above a.txt: {b:?}, {a:?}");
+    }
+}
+
+#[test]
+fn a_picked_file_of_seventeen_bytes_is_past_the_byte_bound() {
+    let mut person = Script::new(Box::new([
+        files_page(b"/test/files"),
+        see_files(Find::text(b"Ready")),
+        harness::Step::Choose { files: Box::new([upload(b"large.txt", b"0123456789abcdefg")]) },
+        pick_files(),
+        file_row("Picked 1"),
+        file_row("large.txt · text/plain · 17 bytes · Past"),
+        file_row("More: 0"),
+    ]));
+    assert_eq!(harness::Harness::new(setup()).run(&mut [&mut person]), Outcome::Done);
+}
+
+#[test]
+fn cancelling_a_pick_and_picking_without_a_press_are_refused() {
+    let mut cancel = Script::new(Box::new([
+        files_page(b"/test/files"),
+        see_files(Find::text(b"Ready")),
+        harness::Step::Choose { files: Box::new([]) },
+        pick_files(),
+        file_row("Refused 1"),
+    ]));
+    let mut at_start = Script::new(Box::new([files_page(b"/test/files?at-start"), file_row("Refused 1")]));
+    assert_eq!(harness::Harness::new(setup()).run(&mut [&mut cancel, &mut at_start]), Outcome::Done);
+}
+
+#[test]
+fn files_dropped_and_pasted_on_the_page_are_listed_whole() {
+    let mut dropped = Script::new(Box::new([
+        files_page(b"/test/files"),
+        see_files(Find::text(b"Ready")),
+        harness::Step::Drop {
+            find: Find::exactly_named(Role::Main, b""),
+            files: Box::new([upload(b"drop.txt", b"drop")]),
+        },
+        file_row("Dropped"),
+        file_row("drop.txt · text/plain · 4 bytes · Whole"),
+        file_row("More: 0"),
+    ]));
+    let mut pasted = Script::new(Box::new([
+        files_page(b"/test/files"),
+        see_files(Find::text(b"Ready")),
+        // Focus the existing button without pressing it; the document receives the paste.
+        harness::Step::Paste { find: file_picker(), files: Box::new([upload(b"paste.txt", b"paste")]) },
+        file_row("Pasted"),
+        file_row("paste.txt · text/plain · 5 bytes · Whole"),
+        file_row("More: 0"),
+    ]));
+    assert_eq!(harness::Harness::new(setup()).run(&mut [&mut dropped, &mut pasted]), Outcome::Done);
 }
 
 #[test]

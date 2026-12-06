@@ -9,6 +9,7 @@ mod downloads;
 mod requests;
 mod scope;
 mod tabs;
+mod uploads;
 mod viewport;
 mod waits;
 use skein_fake_person_browser::{
@@ -159,6 +160,7 @@ enum Stage {
 #[derive(Clone, Copy, Debug)]
 pub enum Scenario {
     Viewport,
+    FileGiving,
     Requests,
     Button,
     MissingHeading,
@@ -219,6 +221,7 @@ impl Scenario {
             | Scenario::Reduction
             | Scenario::ScopeReload
             | Scenario::Viewport
+            | Scenario::FileGiving
             | Scenario::Attribute { .. } => "/facts",
         }
     }
@@ -632,6 +635,14 @@ impl Rig {
         } else {
             event
         };
+        let event = if matches!(self.scenario, Scenario::FileGiving) {
+            match self.upload_event(event) {
+                Ok(()) => return,
+                Err(event) => event,
+            }
+        } else {
+            event
+        };
         if self.choice.is_some() {
             self.choice_event(&event);
             return;
@@ -739,6 +750,7 @@ impl Rig {
                     | Scenario::Tabs
                     | Scenario::TabBeside
                     | Scenario::Viewport
+                    | Scenario::FileGiving
                     | Scenario::Attribute { .. } => {
                         unreachable!("dialog scenario handled above")
                     }
@@ -858,6 +870,7 @@ impl Rig {
                     | Scenario::Tabs
                     | Scenario::TabBeside
                     | Scenario::Viewport
+                    | Scenario::FileGiving
                     | Scenario::Attribute { .. } => {
                         unreachable!("dialog scenario handled above")
                     }
@@ -973,6 +986,7 @@ impl Rig {
                         | Scenario::Tabs
                         | Scenario::TabBeside
                         | Scenario::Viewport
+                        | Scenario::FileGiving
                         | Scenario::Attribute { .. } => {
                             panic!("no action should complete for {:?}", self.scenario)
                         }

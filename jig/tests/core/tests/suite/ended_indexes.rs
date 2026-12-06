@@ -253,6 +253,142 @@ fn a_query_naming_no_index_says_it_has_no_ended_part() {
     assert_eq!(core::reads::ended::ended_part(&unindexed), core::reads::ended::EndedPart::None);
 }
 
+pub(super) fn work_query() -> core::documents::TaskQuery {
+    core::documents::TaskQuery {
+        project: Some(1),
+        requester: None,
+        work_roots: true,
+        ..jig_test_profile::fixtures::own_tasks()
+    }
+}
+
+fn end_work(
+    world: &mut jig_core_world::world::World,
+    revision: u8,
+    at: skein_lib::Wall,
+    listed: bool,
+    label: u32,
+) -> tasks::EndedWorkByProject {
+    use jig_domain_contract::ops::{Batch, Op};
+    use jig_domain_people::Outcome;
+
+    world.set_clock(world.clocks().0, at);
+    let mut member = jig_test_profile::fixtures::conversation_member(false);
+    member.label = label;
+    member.flags.listed = listed;
+    member.flags.conversation = !listed;
+    let recipe = crate::application_delegates::party_recipe(b"start", &member);
+    crate::application_delegates::party_work(&mut member, b"indexed-work", Box::new([recipe]));
+    let outcome = crate::application_delegates::party_part(
+        world,
+        81 + revision,
+        u64::from(revision),
+        Op::Create { batch: Batch::People(Box::new([member])) },
+    );
+    let Outcome::Created { first: task, .. } = outcome else { panic!("work creation: {outcome:?}") };
+    assert_eq!(world.task(), task);
+    if listed {
+        jig_core_world::fixtures::finish_chat(world, 0, b"work ended");
+    } else {
+        crate::parking::finish_and_close(world, 0, b"work ended", 101 + revision);
+    }
+    let index = tasks::EndedWorkByProject { project: 1, ended_at: at, task };
+    assert_eq!(
+        world.store.rows.get(&crate::retention::key(index.key())),
+        Some(&root::Record::Core(core::Record::Tasks(tasks::Stored::EndedWorkByProject(index))))
+    );
+    let listed_key = tasks::EndedByProject { project: 1, label, ended_at: at, task }.key();
+    assert_eq!(world.store.rows.contains_key(&crate::retention::key(listed_key)), listed);
+    index
+}
+
+#[test]
+fn a_projects_ended_work_pages_across_labels_in_end_order() {
+    use jig_client_test_records::{CHAT, GOAL};
+    use skein_lib::{Duration, Wall};
+
+    let mut world = crate::read_support::world_with_rows(835, 1);
+    crate::parking::finish_and_close(&mut world, 0, b"ordinary chat ended", 59);
+    let at = world.clocks().1.as_nanos();
+    let tie = Wall::from_nanos(at + Duration::from_secs(20).as_nanos());
+    let later = Wall::from_nanos(at + Duration::from_secs(30).as_nanos());
+    let first = end_work(&mut world, 0, tie, false, CHAT);
+    let second = end_work(&mut world, 1, tie, true, CHAT);
+    let newest = end_work(&mut world, 2, later, true, GOAL);
+    assert!(first.task < second.task && second.task < newest.task);
+    let numbers = |lines: Vec<core::documents::TaskLine>| lines.iter().map(|line| line.chip.number).collect::<Vec<_>>();
+    assert_eq!(numbers(query_ended(&mut world, &work_query())), [newest.task, first.task, second.task]);
+
+    let query = core::documents::TaskQuery { label: Some(CHAT), ..work_query() };
+    let cut = query_page(&mut world, query.clone(), None);
+    assert!(cut.cut);
+    assert!(cut.rows.is_empty());
+    assert_eq!(cut.next, Some(work_cursor(&query, newest.key())));
+    let first_match = query_page(&mut world, query.clone(), cut.next);
+    assert_eq!(page_numbers(&first_match), [first.task]);
+    assert_eq!(first_match.next, Some(work_cursor(&query, first.key())));
+    let last = query_page(&mut world, query, first_match.next);
+    assert_eq!(page_numbers(&last), [second.task]);
+    assert!(!last.cut);
+    assert_eq!(last.next, None);
+}
+
+fn work_cursor(query: &core::documents::TaskQuery, key: tasks::Key) -> core::reads::Cursor {
+    core::reads::Cursor::Store {
+        scope: core::reads::Scope::Tasks { query: query.clone() },
+        after: Some(core::reads::Position::Owner(core::Key::Tasks(key))),
+    }
+}
+
+fn page_numbers(page: &core::reads::Page) -> Vec<u64> {
+    page.rows
+        .iter()
+        .map(|row| {
+            let core::reads::PageRow::Line(line) = row else { panic!("ended task line") };
+            line.chip.number
+        })
+        .collect()
+}
+
+#[test]
+fn a_foreign_ended_work_position_is_refused_before_a_fresh_first_page() {
+    use core::reads::{Answer, Cursor, Position, Read, Why};
+    use jig_client_test_records::{CHAT, GOAL};
+    let mut world = crate::read_support::world_with_rows(836, 1);
+    crate::parking::finish_and_close(&mut world, 0, b"ordinary chat ended", 59);
+    let at = world.clocks().1;
+    let listed = end_work(&mut world, 0, at, true, GOAL);
+    end_work(&mut world, 1, at, true, GOAL);
+    world.advance(skein_lib::Duration::from_secs(1));
+    let later = world.clocks().1;
+    let unlisted = end_work(&mut world, 2, later, false, CHAT);
+    let query = work_query();
+    // Both listed rows are work roots, so the former selector returned the
+    // listed group's first page but held the work query in the cursor scope.
+    let listed_query = core::documents::TaskQuery { work_roots: false, ..query.clone() };
+    let mut group = query_page(&mut world, listed_query, None);
+    let Some(Cursor::Store { after: Some(Position::Owner(core::Key::Tasks(listed_key))), .. }) = &group.next else {
+        panic!("listed index position")
+    };
+    assert_eq!(*listed_key, tasks::EndedByProject { project: 1, label: GOAL, ended_at: at, task: listed.task }.key());
+    let keys = [
+        *listed_key,
+        tasks::EndedWorkByProject { project: 2, ..listed }.key(),
+        tasks::EndedByParty { party: REQUESTER, label: GOAL, ended_at: at, task: listed.task }.key(),
+    ];
+    let loads = world.reads.as_ref().expect("read peer").loads.len();
+    for key in keys {
+        let read = Read::Tasks { query: query.clone(), live: None, ended: Some(work_cursor(&query, key)) };
+        jig_core_world::reads::ask(&mut world, 901, read);
+        assert_eq!(jig_core_world::reads::latest(&world), &Answer::None(Why::Unknown), "{key:?}");
+    }
+    assert_eq!(world.reads.as_ref().expect("read peer").loads.len(), loads, "refused before a store load");
+    assert_eq!(page_numbers(&group), [listed.task], "refusal supplies no continuation rows");
+    group = query_page(&mut world, query, None);
+    assert_eq!(page_numbers(&group), [unlisted.task], "the fresh read replaces the old group");
+    assert_eq!(group.next, Some(work_cursor(&work_query(), unlisted.key())));
+}
+
 // Nine successful endings exceed the standard document page of eight rows.
 const DONE_DELEGATES: u32 = 9;
 const DOCUMENT_ROWS: u32 = 8;

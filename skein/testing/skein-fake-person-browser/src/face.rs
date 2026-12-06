@@ -1,7 +1,7 @@
 //! Queries and acts translated without executing script in the page.
-use skein_browser::boundary::{Event, Go, Key, Match, Query, Read, Refusal, Request, Seen};
+use skein_browser::boundary::{Event, Go, Key, Match, Query, Read, Refusal, Request, Seen, Upload};
 use skein_fake_person::{Doing, Face, Find, Found, Target};
-use skein_lib::{Duration, Time, Token};
+use skein_lib::{Duration, List, Time, Token};
 use skein_ui::{Act, NodeId, Role};
 use skein_ui_web::mapping::accessible;
 use std::{os::unix::ffi::OsStrExt, path::PathBuf};
@@ -392,6 +392,24 @@ impl<'a> BrowserFace<'a> {
         let op = self.token();
         self.acting = Some(op);
         self.requests.push(Request::Press { page: self.page, op, node: backend, at: Some(at) });
+        Ok(())
+    }
+    pub(crate) fn choose(&mut self, files: Box<[Upload]>) {
+        self.refusal = None;
+        let op = self.token();
+        self.acting = Some(op);
+        self.requests.push(Request::Choose { page: self.page, op, files: List::from_boxed(files) });
+    }
+    pub(crate) fn give_files(&mut self, node: NodeId, files: Box<[Upload]>, paste: bool) -> Result<(), String> {
+        let node = self.seen(node).ok_or("unknown file target")?.node;
+        self.refusal = None;
+        let page = self.page;
+        let op = self.token();
+        self.acting = Some(op);
+        let files = List::from_boxed(files);
+        let request =
+            if paste { Request::Paste { page, op, node, files } } else { Request::Drop { page, op, node, files } };
+        self.requests.push(request);
         Ok(())
     }
     /// Press a key into the focused control, optionally with Shift held.

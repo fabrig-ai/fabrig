@@ -18,7 +18,7 @@ Read RUSTFLAGS as in the cache doc <https://example.org/cache>.
 
 
 
-─────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
+──────────────────────────────────────────────────────────────── What landed… ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model             pane: all · Ctrl-o or Esc folds
@@ -43,10 +43,10 @@ deee.........ffffffffffffffff...................................................
 ................................................................................
 ................................................................................
 ................................................................................
-ddddddddddddddddddddddddddddddddddddddddddddaaaaaaaaaaaagggggggggggggggggggggddd
-hhddddddddddddddddddddd.........................................................
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddaaaaaaaaaaaaddd
+ggddddddddddddddddddddd.........................................................
 dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-.iiiiiidddgggggdddggggggggggggggggg.............ggggggggggggggggggggggggggggggg.
+.hhhhhhdddiiiiidddiiiiiiiiiiiiiiiii.............iiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
 --
 a: bold
 b: fore #24706B
@@ -54,7 +54,7 @@ c: fore #B8664E underline
 d: fore #B5AEA3
 e: fore #9C4A8C
 f: fore #80600F
-g: fore #7A736A
-h: fore #B8664E
-i: fore #3F7D4E
+g: fore #B8664E
+h: fore #3F7D4E
+i: fore #7A736A
 cursor 21 2
