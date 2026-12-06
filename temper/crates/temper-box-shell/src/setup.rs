@@ -89,7 +89,7 @@ pub(crate) fn playground(demo: &temper_fake::demo::Demo) -> temper_service::sett
         provider: demo.provider(),
         key_file: demo.llm().key().into(),
         story: demo.story().clone(),
-        wait_for_arrival: true,
+        wait_for_arrival: false,
         cues: demo.llm().asked().iter().map(|script| script.cue.clone()).collect(),
     }
 }

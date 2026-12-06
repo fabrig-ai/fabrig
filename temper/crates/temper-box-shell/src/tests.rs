@@ -367,7 +367,7 @@ fn the_box_builds_its_playground_from_the_scripted_provider_but_an_engine_alone_
     assert_eq!(demo.key_file.as_ref(), b"/data/demo/llm.key");
     let screenplay = temper_fake::whiteboard::load().expect("Whiteboard");
     assert_eq!(&demo.story, screenplay.story());
-    assert!(demo.wait_for_arrival);
+    assert!(!demo.wait_for_arrival, "the stock box answers at adoption");
     assert_eq!(
         demo.cues.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
         [b"Snap shapes to a grid while dragging".as_slice(), b"Add comments to boards"]
