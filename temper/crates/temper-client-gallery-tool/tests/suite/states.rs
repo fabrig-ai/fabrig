@@ -2644,7 +2644,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Chats" },
             Part::Text { text: "Landing: " },
-            Part::Text { text: "3 queued" },
+            Part::Text { text: "3 on the way" },
             Part::Text { text: "last landed 6 min ago" },
             Part::Named { role: Role::Link, name: "Changes" },
         ],
@@ -2663,7 +2663,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Two pieces of work landed since your last sitting.",
         parts: &[
             Part::Named { role: Role::Paragraph, name: "Thursday, 21:19 · your last sitting ended 9 hours ago" },
-            Part::Text { text: "3 queued" },
+            Part::Text { text: "3 on the way" },
             Part::Text { text: "last landed 6 min ago" },
             Part::Named { role: Role::Link, name: "Changes" },
         ],
@@ -2673,7 +2673,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Two pieces of work landed since your last sitting.",
         parts: &[
             Part::Named { role: Role::Paragraph, name: "Thursday, 21:19" },
-            Part::Text { text: "3 queued" },
+            Part::Text { text: "3 on the way" },
             Part::Named { role: Role::Link, name: "Changes" },
         ],
     },
@@ -2687,7 +2687,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Two pieces of work landed since your last sitting.",
         parts: &[
             Part::Text { text: "main last moved 1 h ago" },
-            Part::Text { text: "nothing queued" },
+            Part::Text { text: "nothing on the way" },
             Part::Text { text: "main red" },
         ],
     },
