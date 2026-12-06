@@ -422,7 +422,7 @@ fn argument_words(
                 out.put(if long { b" is too long" } else { b" has an invalid value" })?;
             } else {
                 out.put(b" takes ")?;
-                help::argument_type(spec.kind, out)?;
+                help::argument_type(row, spec, out)?;
                 help::argument_bound(spec, &crate::limits::tools(), out)?;
             }
         }

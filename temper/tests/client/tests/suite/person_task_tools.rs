@@ -622,7 +622,7 @@ fn a_stock_owners_standing_role_reports_at_its_cadence() {
     let (mut ctl, task) = parked_stock_role();
     advance_standing_world(&mut ctl.front, STOCK_TURN);
     let run = ctl.front.assignments.last().expect("cadence assignment").clone();
-    assert_cadence_run(&ctl, task, &run);
+    assert_cadence_run(&ctl, task, &run, STOCK_TURN);
     let input =
         format!(r#"{{"scope":{{"kind":"goal","project":1,"goal":{task}}},"description":"report","body":"{REPORT}"}}"#);
     let (answer, failed) =
@@ -643,7 +643,7 @@ fn a_stock_roles_missed_turn_is_taken_once_across_restarts() {
     let (mut ctl, task) = parked_stock_role();
     restart_standing_engine(&mut ctl, REOPEN);
     let run = ctl.front.engine.last_assignment();
-    assert_cadence_run(&ctl, task, &run);
+    assert_cadence_run(&ctl, task, &run, STOCK_TURN);
     role_turn_reading(&mut ctl.front, &run, run.messages[0].number, b"This week's report is ready.");
     role_park(&mut ctl, &run);
 
@@ -657,6 +657,39 @@ fn a_stock_roles_missed_turn_is_taken_once_across_restarts() {
     )));
 }
 
+#[test]
+fn a_person_amends_a_standing_roles_cadence_and_replaces_its_next_turn() {
+    // Sunday at nine is already past at the decision, so the first new turn is Monday at nine.
+    const DAILY: &[u8] = b"2026-12-06T09:00Z/1d";
+    const DAILY_TURN: Wall = Wall::from_nanos(1_796_634_000_000_000_000);
+    let (mut ctl, task) = parked_stock_role();
+    let revision = ctl.front.engine.task(task).expect("standing role").revisions.spec.to_string();
+    let number = task.to_string();
+    let printed = ctl.text(&[
+        b"task",
+        b"amend",
+        number.as_bytes(),
+        b"--rev",
+        revision.as_bytes(),
+        b"--cadence",
+        DAILY,
+        b"daily at nine",
+    ]);
+    assert_eq!(printed, format!("done: task {task}, amend\n"));
+    let run = ctl.front.assignments.last().expect("amendment wakes the role").clone();
+    role_turn(&mut ctl, &run, b"I will report at nine each day.");
+    role_park(&mut ctl, &run);
+
+    let assignments = ctl.front.assignments.len();
+    advance_standing_world(&mut ctl.front, STOCK_TURN);
+    assert_eq!(ctl.front.assignments.len(), assignments, "the former Monday turn wakes nothing");
+
+    advance_standing_world(&mut ctl.front, DAILY_TURN);
+    assert_eq!(ctl.front.assignments.len(), assignments + 1);
+    let run = ctl.front.assignments.last().expect("daily cadence wakes the role");
+    assert_cadence_run(&ctl, task, run, DAILY_TURN);
+}
+
 fn parked_stock_role() -> (Ctl, u64) {
     // Sign in one second before the turn, within the world's sign-in lifetime.
     const BEFORE_TURN: Wall = Wall::from_nanos(1_796_623_199_000_000_000);
@@ -666,7 +699,7 @@ fn parked_stock_role() -> (Ctl, u64) {
     (ctl, task)
 }
 
-fn assert_cadence_run(ctl: &Ctl, task: u64, run: &engine::Assignment) {
+fn assert_cadence_run(ctl: &Ctl, task: u64, run: &engine::Assignment, turn: Wall) {
     let driver = &ctl.front.engine;
     let row = driver.task(task).expect("standing role");
     assert_eq!(
@@ -679,7 +712,7 @@ fn assert_cadence_run(ctl: &Ctl, task: u64, run: &engine::Assignment) {
     assert_eq!(run.task, task);
     assert_eq!(run.attempt, row.attempt);
     let [message] = run.messages.as_ref() else { panic!("one cadence message, got {:?}", run.messages) };
-    assert_eq!(message.kind, tasks::MessageKind::Cadence { turn: STOCK_TURN });
+    assert_eq!(message.kind, tasks::MessageKind::Cadence { turn });
 }
 
 fn restart_standing_engine(ctl: &mut Ctl, wall: Wall) {

@@ -6,7 +6,7 @@ use crate::{
     tests::fixtures as f,
 };
 use jig_client::contract as c;
-use skein_lib::{List, Wall};
+use skein_lib::{Duration, List, Wall, Writer};
 
 const REVISION: Option<c::Revision> = Some(c::Revision { value: 7 });
 const DEADLINE: Wall = Wall::from_nanos(1_893_553_440_000_000_000); // 2030-01-02T03:04Z.
@@ -63,6 +63,89 @@ fn refuses(argv: &[&str], task: c::Task, error: &[u8]) {
     let answer = root.answer(call).expect("local refusal");
     assert_eq!((answer.status, answer.stderr.as_ref()), (1, error));
 }
+const DAILY: &str = "2026-12-07T09:00Z/1d";
+const CADENCE_REASON: &str = "daily at nine";
+const CADENCE_CALL: &[&str] = &["task", "amend", "52", "--rev", "4", "--cadence", DAILY, CADENCE_REASON];
+fn cadence_task() -> c::Task {
+    let mut task = task();
+    task.chip.task = 52;
+    task.spec_revision = c::Revision { value: 4 };
+    task
+}
+
+#[test]
+fn amend_sends_cadence_at_the_shown_revision_with_other_controls_untouched() {
+    const CADENCE: c::Cadence =
+        c::Cadence { anchor: Wall::from_nanos(1_796_634_000_000_000_000), period: Duration::from_secs(86_400) };
+    for (flags, name) in [
+        ([].as_slice(), None),
+        (&["--title", TITLE], Some(TITLE)),
+        (&["--key", "daily-at-nine", "--title", TITLE], Some(TITLE)),
+    ] {
+        let argv = f::extended(CADENCE_CALL, flags);
+        sends(
+            argv.as_slice(),
+            cadence_task(),
+            c::Ask::Amend {
+                project: f::PROJECT,
+                task: 52,
+                revision: Some(c::Revision { value: 4 }),
+                change: Box::new(c::Amendment {
+                    cadence: Some(CADENCE),
+                    name: match name {
+                        Some(title) => Some(f::act_text(title.as_bytes())),
+                        None => None,
+                    },
+                    ..no_change()
+                }),
+                reason: f::act_text(CADENCE_REASON.as_bytes()),
+            },
+        );
+    }
+}
+
+#[test]
+fn amend_refuses_an_invalid_cadence_or_missing_revision_before_sending() {
+    use crate::jig::rows::{AMEND_AT, AMEND_CADENCE};
+    amend_usage(
+        &["task", "amend", "52", "--cadence", DAILY, CADENCE_REASON],
+        Usage::AmendmentRevision,
+        b"task amend needs --rev REV",
+    );
+
+    for cadence in ["2026-12-32T09:00Z/1d", "2026-12-07T09:00Z/3600", "2026-12-07T09:00Z/59m", "2026-12-07T09:00Z/367d"]
+    {
+        amend_usage(
+            &["task", "amend", "52", "--rev", "4", "--cadence", cadence, CADENCE_REASON],
+            Usage::Kind { tool: AMEND_AT, form: 0, argument: AMEND_CADENCE },
+            b"task amend: --cadence TIME/PERIOD takes a UTC minute and a whole period with m, h or d from 1h to 366d, as 2026-12-07T06:00Z/7d, at most 1048576 bytes; temper ctl help task amend"
+        );
+    }
+}
+
+fn amend_usage(argv: &[&str], refusal: Usage, line: &[u8]) {
+    assert_eq!(f::parse(argv), Err(refusal), "{argv:?}");
+    let mut measured = Writer::measure(240);
+    crate::table::refusal(refusal, &[], &mut measured).expect("usage line fits");
+    let mut out = Writer::new(measured.written());
+    crate::table::refusal(refusal, &[], &mut out).expect("measured usage line");
+    assert_eq!(out.finish().as_ref(), line);
+}
+
+#[test]
+fn amend_renders_the_engines_malformed_cadence_refusal() {
+    let (mut root, call) = f::send_choice_amend(CADENCE_CALL, cadence_task());
+    root.answered(
+        call,
+        c::Answer::Refused { refusal: c::Refusal::Malformed { at: 0, why: c::Malformed::Cadence }, at: None },
+    );
+    let answer = root.answer(call).expect("engine refused a cadence on a non-standing task");
+    assert_eq!(
+        (answer.status, answer.stderr.as_ref()),
+        (2, b"task amend: Invalid cadence at member 0: only standing tasks can have a cadence, with a period of one hour to 366 days\n".as_slice())
+    );
+}
+
 fn deadline_change(task: &c::Task, deadline: Option<Wall>) -> c::Amendment {
     let mut authority = task.authority.whole().expect("whole authority");
     authority.deadline = deadline;

@@ -2,7 +2,7 @@
 use crate::jig::{
     Limits,
     call::{Call, Value, number, value},
-    rows::AMEND_TITLE,
+    rows::{AMEND_CADENCE, AMEND_TITLE},
     runner::acts::{Failed, Prepared, Request, choice, words},
 };
 use alloc::boxed::Box;
@@ -53,12 +53,16 @@ pub(crate) fn prepare(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits) 
     }
     controls(&mut draft, call, task, me, limits)?;
     let name = title(call)?;
+    let cadence = cadence(call);
     let drafted = if call.key.is_some() {
-        let change = named_draft(call, task, me, limits, addressed, name)?;
+        let change = named_draft(call, task, me, limits, addressed, name, cadence)?;
         Some(temper_client_domain_forge::amend::Drafted { revision: draft.revision_for(&change), change })
     } else {
         if let Some(name) = name {
             draft.name(name);
+        }
+        if let Some(cadence) = cadence {
+            draft.cadence(cadence);
         }
         draft.amendment()
     };
@@ -144,6 +148,11 @@ fn title(call: &Call) -> Result<Option<c::Text>, Failed> {
     }
 }
 
+fn cadence(call: &Call) -> Option<c::Cadence> {
+    let Some(Value::Text(text)) = value(call, usize::from(AMEND_CADENCE)) else { return None };
+    Some(crate::jig::argv::cadence(text).expect("checked cadence"))
+}
+
 // A named replacement is written even when it already equals today's value.
 // Comparing it away (or rejecting yesterday's revision locally) prevents the
 // engine from recognizing its retained key after the amendment has taken effect.
@@ -154,9 +163,10 @@ fn named_draft(
     limits: &Limits,
     addressed: Option<c::AddressChange>,
     name: Option<c::Text>,
+    cadence: Option<c::Cadence>,
 ) -> Result<c::Amendment, Failed> {
     let mut change = c::Amendment {
-        cadence: None,
+        cadence,
         name,
         addressed,
         spec: None,

@@ -2,7 +2,7 @@ use super::fixtures;
 use crate::amend::{Cut, Draft, Drafted, address};
 use fixtures::acts::text;
 use jig_client::contract as c;
-use skein_lib::{List, Wall};
+use skein_lib::{Duration, List, Wall};
 
 const REVISION: c::Revision = c::Revision { value: 7 };
 const LATER_REVISION: c::Revision = c::Revision { value: 8 };
@@ -160,6 +160,18 @@ fn an_address_always_changes_at_the_base_spec_revision() {
     assert_eq!(
         draft.amendment(),
         Some(Drafted { revision: Some(REVISION), change: c::Amendment { addressed: Some(change), ..no_change() } })
+    );
+}
+#[test]
+fn a_cadence_alone_always_changes_at_the_base_spec_revision() {
+    const DAILY: c::Cadence =
+        c::Cadence { anchor: Wall::from_nanos(1_796_634_000_000_000_000), period: Duration::from_secs(86_400) };
+    let mut draft = Draft::of(&goal());
+    assert!(draft.amendment().is_none());
+    draft.cadence(DAILY);
+    assert_eq!(
+        draft.amendment(),
+        Some(Drafted { revision: Some(REVISION), change: c::Amendment { cadence: Some(DAILY), ..no_change() } })
     );
 }
 #[test]

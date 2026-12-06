@@ -925,6 +925,8 @@ pub(crate) const AMEND_CHOICE: ChoiceFlags =
     ChoiceFlags { model: 10, effort: 11, speed: 17, subagent: None, subagent_speed: 18 };
 /// The amendment's title follows the two speed flags.
 pub const AMEND_TITLE: usize = 19;
+/// The amendment's last control, after its title.
+pub const AMEND_CADENCE: u8 = 20;
 
 /// The published whole dependency list fits one client document window.
 pub const DEPENDENCIES: u32 = 32;
@@ -962,6 +964,7 @@ pub const AMEND: Tool = Tool {
         SPEED,
         SUBAGENT_SPEED,
         flag(b"title", b"WORDS", Kind::Literal, Optional, b"Its requester's alone"),
+        flag(b"cadence", b"TIME/PERIOD", Kind::Literal, Optional, b"Set a standing task's cadence, counted from the amendment"),
     ]],
     keyed: Keyed::Optional,
     area: 2,
