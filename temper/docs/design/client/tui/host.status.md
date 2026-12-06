@@ -1,7 +1,10 @@
 # host: status
 
-2026-12-05. Where the tree's code lags or departs from [host.md](host.md).
+2026-12-06. Where the tree's code lags or departs from [host.md](host.md).
 
+- **Not yet:** 1, *A key*: a key whose alias is a page key, Ctrl-v or
+  Alt-v, is not taken as PgDn or PgUp where the host takes a key or in
+  `Host::event_of` [in flight: change 36882].
 
 
 - **Not yet:** 1: the events table's `Act { act }` row: a close done
