@@ -87,6 +87,8 @@ default-filter = """
       test(/^roots::/)
       | test(/^playground::arrival::/)
       | test(=playground::laid::a_laid_change_lands_when_its_check_ends)
+      | test(=playground::laid::a_laid_chat_answers_new_words_by_its_script)
+      | test(=playground::laid::a_laid_seed_opens_as_laid)
       | test(/^playground::tours::/)
       | test(/^configuring::drafter_notes::/)
       | test(=forge_routes::fabrig_ways::fabrigs_home_ways_start_work_and_offer_chat_exits)

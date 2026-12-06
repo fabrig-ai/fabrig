@@ -1,4 +1,5 @@
-//! A seed committed before the restart (temper/docs/design/protocol/setup/playground-laying.md, 6).
+//! A seed committed before the restart (temper/docs/design/protocol/setup/playground-laying.md, 6)
+//! and continued after it (temper/docs/design/draft/playground-seed.md, 5.3).
 use super::{Driver, ForgeStand, Store, fixtures};
 use jig_domain_core::{self as core, reads, tasks as t};
 use skein_fake_llm_domain::api as llm;
@@ -30,6 +31,7 @@ const QUESTION: &[u8] = b"Two people moved the same shape while offline: keep th
 const CHOICES: [&[u8]; 2] = [b"Keep the last move", b"Keep both and flag it"];
 const SLOW_FIRST: &[u8] = b"A big board loads every shape before it can draw the first one.";
 const SLOW_NEXT: &[u8] = b"Load the visible shapes first, then fill in the rest.";
+const TRANSCRIPT_ENDPOINT: &[u8] = b"openai";
 
 pub(super) fn small_seed() -> Seed {
     let milestone = b"Offline mode".as_slice();
@@ -111,7 +113,8 @@ fn piece(name: &[u8], way: &[u8], title: &[u8], requester: Requester, state: Pie
 }
 
 pub(super) fn slow_script() -> llm::Script {
-    script(b"Ask temper", &[SLOW_FIRST, SLOW_NEXT])
+    // Match the opening of the stock Ask temper charter's system text.
+    script(b"You are temper;", &[SLOW_FIRST, SLOW_NEXT])
 }
 
 fn script(cue: &[u8], answers: &[&[u8]]) -> llm::Script {
@@ -132,9 +135,10 @@ fn script(cue: &[u8], answers: &[&[u8]]) -> llm::Script {
 fn conversation(script: &llm::Script, opening: &[u8]) -> Conversation {
     let model = stock::box_model();
     let wire = temper_fake::transcript::Model {
-        endpoint: b"openai".as_slice().into(),
+        endpoint: TRANSCRIPT_ENDPOINT.into(),
         name: model.name,
-        dialect: 3,
+        dialect: model.dialect,
+        account: Some(fixtures::FIRST_LLM_SOURCE),
         affinity: [1; 16],
     };
     temper_fake::transcript::text_prefix(script, 1, opening, &wire).expect("first scripted text turn")
@@ -225,6 +229,7 @@ fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits) -> Si
         funding: *funding,
         last_decision: 0,
         ask: shapes.iter().find(|row| row.number == 5).expect("stock Ask temper template").clone(),
+        transcript_endpoint: stock::box_model().endpoint,
         limits: limits.tasks,
         ways: ways.into_boxed_slice(),
         checking: Some(Box::new(checking_way())),
@@ -428,6 +433,128 @@ fn a_laid_seed_opens_as_laid() {
     };
     let next = driver.start_work(91, work);
     assert!(next > laid.tasks);
+}
+
+#[test]
+fn a_laid_chat_answers_new_words_by_its_script() {
+    use super::history::{CHANNEL, connect_worker};
+    use jig_domain_host::LinkUp;
+    use smith_domain_session::llm::{Block, Role};
+    use temper_engine_domain_world::protocol;
+
+    const NEW_WORDS: u8 = b'A';
+    const NEXT_PLACE: u32 = 2; // The conversation has one laid turn.
+    let seed = small_seed();
+    let (mut driver, numbers) = lay_and_open(&seed);
+    let slow = task(&numbers, SLOW);
+    let laid_attempt = driver.task(slow).expect("laid chat").attempt;
+    driver.use_service_window_text();
+    connect_worker(&mut driver, 1);
+    driver.sign_in();
+    driver.settle();
+
+    let message = driver.say(slow, NEW_WORDS);
+    let run = driver.last_assignment();
+    let chat = seed.chats.iter().find(|chat| chat.name.as_ref() == SLOW).expect("slow seed");
+    assert_eq!(run.task, slow);
+    assert!(run.attempt > laid_attempt);
+    assert!(run.run.policy.resume);
+    assert_eq!(run.transcript, chat.conversation);
+
+    let (turn, model_turn) = answer_slow(&run);
+    assert_eq!(turn.read, Some(Token::new(message)));
+    assert!(!turn.opens_window);
+    assert_eq!(model_turn.sequence, NEXT_PLACE);
+    let replies: Vec<_> = model_turn.messages.iter().filter(|words| words.role == Role::Assistant).collect();
+    let [reply] = replies.as_slice() else { panic!("one assistant reply: {replies:?}") };
+    let [Block::Text { text, .. }] = reply.content.as_ref() else { panic!("one text block: {reply:?}") };
+    assert_eq!(text.as_ref(), SLOW_NEXT);
+
+    let read_turn = reads::Read::Turn { task: slow, attempt: run.attempt, turn: turn.turn };
+    let body = turn.body.clone();
+    driver.send(protocol::up(
+        CHANNEL,
+        LinkUp::Turn { run: Token::new(slow), attempt: Token::new(run.attempt), turn },
+        engine::Parts::none(),
+    ));
+    let answer = read(&mut driver, read_turn);
+    let reads::Answer::Ended(ended) = answer else { panic!("the engine keeps the new turn: {answer:?}") };
+    let reads::EndedValue::Turn(saved) = ended.value else { panic!("the engine returns the new turn: {ended:?}") };
+    assert_eq!(saved.transcript, body);
+}
+
+fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain::Turn) {
+    use jig_protocol_worker_agents::route;
+    use skein_lib::List;
+    use smith_agent_world::messages_referee::Seen;
+    use smith_protocol_channel::{Endpoint, Endpoints, decode_transcript, transcript_piece};
+
+    const SEED: u64 = 191;
+    const SCRIPT_STEPS: u32 = 20_000;
+    let model = &run.run.policy.model;
+    let endpoints = Endpoints::new(List::from_boxed(Box::new([Endpoint {
+        number: model.endpoint,
+        dialect: model.dialect,
+        name: TRANSCRIPT_ENDPOINT.into(),
+    }])));
+    let mut charter = temper_engine_smith::charter(run);
+    let mut settings = smith_agent_world::Settings::calm(SEED);
+    // The laid world runs with engine budgets off; stay inside Smith's fixture ceiling.
+    charter.budget.spend = charter.budget.spend.min(settings.budget.spend);
+    settings.endpoint = charter.llm.endpoint.0;
+    settings.window = model.window;
+    settings.output = model.output;
+    settings.limits.run.host_tools = u32::try_from(charter.grants.host_tools.len()).expect("host tools");
+    settings.limits.run.brief_sections = u32::try_from(charter.brief.sections.len()).expect("brief sections");
+    let mut start = smith_agent_world::fixture::start(charter, true);
+    start.host_run = Token::new(run.task);
+    start.activation = run.attempt;
+    let piece = transcript_piece(&run.transcript).expect("the worker's length-framed transcript");
+    let turns = u32::try_from(piece.len() / 4).expect("bound by the framed bytes");
+    let limits = smith_transcript::CEILINGS;
+    start.transcript =
+        decode_transcript(&piece, turns, limits.found_hits, &limits, &endpoints).expect("Smith decodes the laid turns");
+    start.messages = run
+        .messages
+        .iter()
+        .map(|word| smith_domain_run::Message {
+            name: Token::new(word.number),
+            label: temper_engine_domain_translate::inbox_sender(word),
+            text: temper_engine_domain_translate::inbox_words(run.task, word),
+            finish_requested: t::finish_requested(word),
+        })
+        .collect();
+    start.grants[0].name.account = fixtures::FIRST_LLM_SOURCE;
+    let mut agent = smith_agent_world::World::with_workspace_scripts_start(
+        settings,
+        temper_fake_checkout::Checkout::new(),
+        Box::new([slow_script()]),
+        smith_domain::Event::Start(start),
+    );
+    agent.acknowledge_each_turn();
+    agent.run(SCRIPT_STEPS);
+    let turns: Vec<_> =
+        agent.messages_seen().iter().map(|(_, seen)| seen).filter(|seen| matches!(seen, Seen::Turn { .. })).collect();
+    let [Seen::Turn { number, opens_window, read, spent, turn }] = turns.as_slice() else {
+        panic!(
+            "expected one new turn, got {}: {:?} ({})",
+            turns.len(),
+            agent.answer(),
+            String::from_utf8_lossy(agent.answer_detail())
+        );
+    };
+    let turn = turn.as_ref().clone();
+    let capacity = smith_domain::max_turn_bytes(&settings.limits).expect("bounded turn ownership");
+    let envelope = smith_host_domain::Turn {
+        opens_window: *opens_window,
+        number: *number,
+        read: *read,
+        spent: spent.units,
+        body: smith_host_domain::TurnValue::new(turn.clone(), capacity).expect("the worker owns the new turn"),
+    };
+    let up = route::encode_turn(envelope, &smith_host_protocol_fixtures::small(), &endpoints)
+        .expect("the worker encodes the new turn");
+    (up, turn)
 }
 
 #[test]

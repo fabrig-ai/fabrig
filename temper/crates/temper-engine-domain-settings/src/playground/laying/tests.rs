@@ -94,6 +94,7 @@ fn site() -> Site {
         },
         last_decision: 0,
         ask,
+        transcript_endpoint: 1,
         limits: jig_tasks_kit::LIMITS,
         ways: Box::new([]),
         checking: None,

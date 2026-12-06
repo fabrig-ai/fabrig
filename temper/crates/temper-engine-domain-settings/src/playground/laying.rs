@@ -53,6 +53,8 @@ pub struct Site {
     pub funding: jig::tasks::FundingRecord,
     pub last_decision: u32,
     pub ask: jig::Template,
+    /// Deployment endpoint used to render the seed's conversation windows.
+    pub transcript_endpoint: u32,
     pub limits: jig::tasks::Limits,
     pub ways: Box<[temper_engine_domain_ways::Resolved]>,
     pub checking: Option<Box<forge::change_way::ChangeWay>>,

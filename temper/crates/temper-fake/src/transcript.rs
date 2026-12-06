@@ -11,6 +11,7 @@ pub struct Model {
     pub endpoint: Box<[u8]>,
     pub name: Box<[u8]>,
     pub dialect: u32,
+    pub account: Option<u32>,
     pub affinity: [u8; 16],
 }
 
@@ -52,7 +53,7 @@ pub fn text_prefix(script: &Script, count: u32, opening_words: &[u8], model: &Mo
                 .ok()?;
             Some(wire::Opening {
                 affinity: wire::Affinity { key: model.affinity, thread: 0 },
-                account: None,
+                account: model.account,
                 backend: wire::Backend::Direct,
             })
         } else {

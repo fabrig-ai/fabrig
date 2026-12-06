@@ -37,7 +37,7 @@ pub(super) fn chat(lay: &mut Laying, seed: &Seed, numbers: &Numbers, chat: &Seed
         lay,
     );
     topology(&mut row, seed, numbers, &chat.name);
-    turns(lay, &mut row, entry, &chat.conversation, site.limits.inbox_messages);
+    turns(lay, &mut row, entry, &chat.conversation, site);
     question::inbox(lay, &mut row, seed, numbers, &chat.name);
     match chat.kind {
         ChatKind::Copy => connector::copy(lay, &mut row, seed, numbers, chat, base),
@@ -104,7 +104,7 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
         t::Party::Task(requester) => lay.task(t::Stored::Delegate(t::Edge { requester, task: entry.task })),
         t::Party::Person(_) | t::Party::Deployment { .. } => {}
     }
-    turns(lay, &mut row, entry, &piece.conversation, site.limits.inbox_messages);
+    turns(lay, &mut row, entry, &piece.conversation, site);
     let mut after = List::uncapped();
     for name in &piece.after {
         after.push(numbers.get(name).task).expect("one dependency per after name");
@@ -367,13 +367,8 @@ fn task(site: &Site, entry: &Numbered, shape: Shape, member: Member, lay: &Layin
     }
 }
 
-fn turns(
-    lay: &mut Laying,
-    row: &mut t::TaskRecord,
-    entry: &Numbered,
-    conversation: &Conversation,
-    inbox_messages: u32,
-) {
+fn turns(lay: &mut Laying, row: &mut t::TaskRecord, entry: &Numbered, conversation: &Conversation, site: &Site) {
+    let inbox_messages = site.limits.inbox_messages;
     let Some(attempt) = entry.attempt else { return };
     let mut turn = 0_u32;
     let task = row.number;
@@ -400,6 +395,7 @@ fn turns(
     }
     let terminal = jig::TerminalRecord { task, attempt, cumulative: 0, end: t::End::Parked };
     let mut proof = jig::RunProof::claimed(task, attempt, attempt, None, jig::fleet::HostKind::Worker);
+    proof.endpoint = Some(site.transcript_endpoint);
     proof.window = Some(jig::CurrentWindow { attempt, turn: 1, closed: false });
     proof.turn = Some(jig::TurnProof { turn, cumulative: 0, read: None });
     proof.terminal = Some(Box::new(terminal.clone()));
