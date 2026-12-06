@@ -327,6 +327,7 @@ fn read_subject(read: &core::reads::Read) -> Option<Subject> {
         | core::reads::Read::Reply { .. }
         | core::reads::Read::Turn { .. }
         | core::reads::Read::EndedDelegates { .. }
+        | core::reads::Read::Timeline { .. }
         | core::reads::Read::History { .. }
         | core::reads::Read::Activity { .. }
         | core::reads::Read::ActivityBeside { .. }

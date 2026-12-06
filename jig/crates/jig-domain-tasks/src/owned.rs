@@ -35,6 +35,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             | crate::Line::RunBegan { .. }
             | crate::Line::Turn { .. } => Some(0),
         },
+        Stored::Timeline(row) => crate::timeline::owned(row),
         Stored::Hold(row) => held_bytes(&row.held.was, row.held.source.as_deref()),
         Stored::PersonProposal(row) | Stored::DecidedProposal(row) => {
             let action = match &row.action {
@@ -86,7 +87,9 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             Some(total)
         }
         Stored::Attempt(row) => run_sources_bytes(row.sources.as_ref()),
-        Stored::Retention(_)
+        Stored::TimelineIndex(_)
+        | Stored::TimelineSeal(_)
+        | Stored::Retention(_)
         | Stored::Result(_)
         | Stored::EndedByParty(_)
         | Stored::EndedByProject(_)

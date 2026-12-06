@@ -39,3 +39,5 @@ pub mod gathering {
 pub mod recipes {
     pub use jig_domain_tasks::recipes::{Edge, WorkOrigin};
 }
+
+pub use jig_domain_tasks::timeline;

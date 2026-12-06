@@ -154,6 +154,7 @@ mod settings;
 mod settings_moves;
 mod standing;
 mod summary;
+pub mod timeline;
 pub use summary::{
     RetentionRow, RetentionStage, SUMMARY_TEXT, SummaryEnding, SummaryEndings, SummaryResult, SummaryResultKind,
     TaskSummary,

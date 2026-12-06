@@ -100,21 +100,25 @@ fn opened(events: &[Event], pending: bool) -> u64 {
 }
 fn open_with_backfill(disk: &mut Disk, store: &mut Store, expected_rows: u64) -> u64 {
     let mut events = disk.open(store);
-    for _ in 0..=expected_rows {
-        let [Event::Job { owner, of: crate::Owner::Jig, job, page }] = events.as_ref() else {
-            panic!("backfill page: {events:?}");
-        };
-        assert_eq!(job.as_ref(), "ended-work-by-project");
-        let answer = crate::jobs::page(job, page, store).unwrap();
-        let end = page.end;
-        events = disk.request(store, Request::Job { owner: *owner, answer: Ok(answer) });
-        if end {
-            let [Event::Ran { of: crate::Owner::Jig, job, rows, .. }, opened_events @ ..] = events.as_ref() else {
-                panic!("backfill completion: {events:?}");
-            };
-            assert_eq!((job.as_ref(), *rows), ("ended-work-by-project", expected_rows));
-            return opened(opened_events, true);
+    let mut ended_work = false;
+    for _ in 0_u8..64 {
+        let mut next = None;
+        for (index, event) in events.iter().enumerate() {
+            if let Event::Job { owner, of: crate::Owner::Jig, job, page } = event {
+                let answer = crate::jobs::page(job, page, store).unwrap();
+                next = Some((*owner, answer));
+            } else if let Event::Ran { of: crate::Owner::Jig, job, rows, .. } = event
+                && job.as_ref() == "ended-work-by-project"
+            {
+                assert_eq!(*rows, expected_rows);
+                ended_work = true;
+            } else if let Event::Opened { .. } = event {
+                assert!(ended_work);
+                return opened(events.get(index..).expect("open suffix"), true);
+            }
         }
+        let (owner, answer) = next.unwrap_or_else(|| panic!("backfill page: {events:?}"));
+        events = disk.request(store, Request::Job { owner, answer: Ok(answer) });
     }
     panic!("backfill did not reach its empty end page")
 }
@@ -285,7 +289,9 @@ fn registry(store: &mut Store) {
         let family = crate::STORE_FAMILIES.iter().find(|held| held.name == family).unwrap();
         let schema = schema::parse(text.as_bytes()).unwrap();
         for ty in family.types {
-            if schema.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes)).is_none() {
+            if (family.name == crate::owner_set::TASKS_FAMILY && ty.number == crate::owner_set::TIMELINE_TYPE)
+                || schema.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes)).is_none()
+            {
                 continue;
             }
             let id = schema.version();
@@ -401,6 +407,17 @@ fn read_back(disk: &mut Disk, store: &mut Store, calls: &[Record], activities: &
             range.after,
             found.iter().map(Record::key).collect::<Vec<_>>()
         );
+        let mut timeline = 0_u32;
+        found.retain(|row| {
+            if let Record::Tasks(tasks::Stored::Timeline(fact)) = row {
+                assert_eq!(fact.event.task.task, task);
+                timeline = timeline.checked_add(1).unwrap();
+                false
+            } else {
+                true
+            }
+        });
+        assert_eq!(timeline, 2, "the opening job kept making and settlement separately");
         assert_eq!(
             found,
             [

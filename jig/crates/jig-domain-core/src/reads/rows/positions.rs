@@ -25,6 +25,7 @@ fn subtree(scope: &Scope) -> bool {
         | Scope::Reply { .. }
         | Scope::Turn { .. }
         | Scope::EndedDelegates { .. }
+        | Scope::Timeline { .. }
         | Scope::History { subtree: false, .. }
         | Scope::Activity { .. }
         | Scope::Inbox { .. }
@@ -48,7 +49,7 @@ fn history_task(position: &Position) -> Option<u64> {
         Position::Owner(Key::Tasks(
             tasks::Key::History { task, .. } | tasks::Key::Attempt { task, .. } | tasks::Key::Hold { task, .. },
         )) => Some(*task),
-        Position::Owner(_) | Position::Inbox { .. } => None,
+        Position::Owner(_) | Position::Inbox { .. } | Position::Timeline(_) => None,
     }
 }
 
@@ -83,7 +84,7 @@ pub(super) fn examined(range: &Range, previous: Option<&Position>, next: &Positi
             Some(previous) => next >= previous,
             None => true,
         },
-        Position::Owner(_) | Position::Inbox { .. } => false,
+        Position::Owner(_) | Position::Inbox { .. } | Position::Timeline(_) => false,
     }
 }
 

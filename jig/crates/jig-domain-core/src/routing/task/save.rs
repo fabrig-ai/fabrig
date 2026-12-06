@@ -158,6 +158,9 @@ fn prepare_record(core: &mut Core, env: &Env<Limits>, record: tasks::Stored, out
         }
         tasks::Stored::Live(_)
         | tasks::Stored::Attempt(_)
+        | tasks::Stored::Timeline(_)
+        | tasks::Stored::TimelineIndex(_)
+        | tasks::Stored::TimelineSeal(_)
         | tasks::Stored::Hold(_)
         | tasks::Stored::Activity(_)
         | tasks::Stored::Writer(_)
@@ -210,6 +213,9 @@ fn task_saved(
                 tasks::Stored::Ended(_) => false,
                 tasks::Stored::Activity(_)
                 | tasks::Stored::Attempt(_)
+                | tasks::Stored::Timeline(_)
+                | tasks::Stored::TimelineIndex(_)
+                | tasks::Stored::TimelineSeal(_)
                 | tasks::Stored::Hold(_)
                 | tasks::Stored::PersonProposal(_)
                 | tasks::Stored::History(_)
@@ -300,6 +306,9 @@ fn touch_record(core: &mut Core, env: &Env<Limits>, record: &tasks::Stored) {
         | tasks::Stored::Pool(_)
         | tasks::Stored::History(_)
         | tasks::Stored::Attempt(_)
+        | tasks::Stored::Timeline(_)
+        | tasks::Stored::TimelineIndex(_)
+        | tasks::Stored::TimelineSeal(_)
         | tasks::Stored::Hold(_)
         | tasks::Stored::Activity(_)
         | tasks::Stored::PlacedHold(_)
@@ -345,6 +354,9 @@ fn waiting(
         | tasks::Stored::ClosedLedger(_)
         | tasks::Stored::History(_)
         | tasks::Stored::Attempt(_)
+        | tasks::Stored::Timeline(_)
+        | tasks::Stored::TimelineIndex(_)
+        | tasks::Stored::TimelineSeal(_)
         | tasks::Stored::Hold(_)
         | tasks::Stored::Activity(_)
         | tasks::Stored::PlacedHold(_)
@@ -398,7 +410,10 @@ fn history(core: &mut Core, env: &Env<Limits>, record: &tasks::Stored, out: &mut
             },
             out,
         ),
-        tasks::Stored::Attempt(_)
+        tasks::Stored::Timeline(_)
+        | tasks::Stored::TimelineSeal(_)
+        | tasks::Stored::TimelineIndex(_)
+        | tasks::Stored::Attempt(_)
         | tasks::Stored::Activity(_)
         | tasks::Stored::Live(_)
         | tasks::Stored::PersonProposal(_)

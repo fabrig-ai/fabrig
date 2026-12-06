@@ -2529,6 +2529,133 @@ pub fn inbox_group_to_record(value: &jig_client_domain::contract::InboxGroup) ->
 }
 
 #[must_use]
+pub fn timeline_task_to_domain(record: jig_client_protocol_wire::v44::TimelineTask) -> jig_client_domain::contract::TimelineTask {
+    let jig_client_protocol_wire::v44::TimelineTask { task: field_000000, title: field_000001 } = record;
+    jig_client_domain::contract::TimelineTask {
+        task: field_000000,
+        title: field_000001
+    }
+}
+
+#[must_use]
+pub fn timeline_ending_to_domain(record: jig_client_protocol_wire::v44::TimelineEnding) -> jig_client_domain::contract::TimelineEnding {
+    match record {
+        jig_client_protocol_wire::v44::TimelineEnding::Done => jig_client_domain::contract::TimelineEnding::Done,
+        jig_client_protocol_wire::v44::TimelineEnding::Failed => jig_client_domain::contract::TimelineEnding::Failed,
+        jig_client_protocol_wire::v44::TimelineEnding::Cancelled(held) => {
+            let jig_client_protocol_wire::v44::TimelineCancelled { by: field_000000 } = held;
+            jig_client_domain::contract::TimelineEnding::Cancelled {
+                by: actor_to_domain(field_000000)
+            }
+        },
+    }
+}
+
+#[must_use]
+pub fn timeline_kind_to_domain(record: jig_client_protocol_wire::v44::TimelineKind) -> jig_client_domain::contract::TimelineKind {
+    match record {
+        jig_client_protocol_wire::v44::TimelineKind::Made(held) => {
+            let jig_client_protocol_wire::v44::TimelineMade { actor: field_000000, requester: field_000001, source: field_000002 } = held;
+            jig_client_domain::contract::TimelineKind::Made {
+                actor: match field_000000 {
+                    Some(item) => {
+                        let converted = actor_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                },
+                requester: match field_000001 {
+                    Some(item) => {
+                        let converted = actor_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                },
+                source: match field_000002 {
+                    Some(item) => {
+                        let converted = timeline_task_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                }
+            }
+        },
+        jig_client_protocol_wire::v44::TimelineKind::Delegated(held) => {
+            let jig_client_protocol_wire::v44::TimelineDelegated { first: field_000000, members: field_000001 } = held;
+            jig_client_domain::contract::TimelineKind::Delegated {
+                first: field_000000,
+                members: {
+                    let source = field_000001;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = timeline_task_to_domain(item);
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                }
+            }
+        },
+        jig_client_protocol_wire::v44::TimelineKind::FirstStart => jig_client_domain::contract::TimelineKind::FirstStart,
+        jig_client_protocol_wire::v44::TimelineKind::Ended(held) => {
+            let jig_client_protocol_wire::v44::TimelineEnded { ending: field_000000 } = held;
+            jig_client_domain::contract::TimelineKind::Ended {
+                ending: timeline_ending_to_domain(field_000000)
+            }
+        },
+        jig_client_protocol_wire::v44::TimelineKind::Words(held) => {
+            let jig_client_protocol_wire::v44::TimelineWords { sender: field_000000, snippet: field_000001 } = held;
+            jig_client_domain::contract::TimelineKind::Words {
+                sender: field_000000,
+                snippet: match field_000001 {
+                    Some(item) => {
+                        let converted = item;
+                        Some(converted)
+                    }
+                    None => None,
+                }
+            }
+        },
+        jig_client_protocol_wire::v44::TimelineKind::Amended(held) => {
+            let jig_client_protocol_wire::v44::TimelineActor { actor: field_000000 } = held;
+            jig_client_domain::contract::TimelineKind::Amended {
+                actor: actor_to_domain(field_000000)
+            }
+        },
+        jig_client_protocol_wire::v44::TimelineKind::Held(held) => {
+            let jig_client_protocol_wire::v44::TimelineHeld { actor: field_000000, why: field_000001 } = held;
+            jig_client_domain::contract::TimelineKind::Held {
+                actor: match field_000000 {
+                    Some(item) => {
+                        let converted = actor_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                },
+                why: hold_category_to_domain(field_000001)
+            }
+        },
+        jig_client_protocol_wire::v44::TimelineKind::Released(held) => {
+            let jig_client_protocol_wire::v44::TimelineActor { actor: field_000000 } = held;
+            jig_client_domain::contract::TimelineKind::Released {
+                actor: actor_to_domain(field_000000)
+            }
+        },
+    }
+}
+
+#[must_use]
+pub fn timeline_event_to_domain(record: jig_client_protocol_wire::v44::TimelineEvent) -> jig_client_domain::contract::TimelineEvent {
+    let jig_client_protocol_wire::v44::TimelineEvent { number: field_000000, at: field_000001, task: field_000002, kind: field_000003 } = record;
+    jig_client_domain::contract::TimelineEvent {
+        number: field_000000,
+        at: skein_codec::convert::wall_to_domain(field_000001),
+        task: timeline_task_to_domain(field_000002),
+        kind: timeline_kind_to_domain(field_000003)
+    }
+}
+
+#[must_use]
 pub fn activity_side_to_record(value: &jig_client_domain::contract::Side) -> jig_client_protocol_wire::v44::ActivitySide {
     match value {
         jig_client_domain::contract::Side::Earlier => jig_client_protocol_wire::v44::ActivitySide::Earlier,

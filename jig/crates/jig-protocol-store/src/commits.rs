@@ -33,7 +33,8 @@ pub(crate) fn submit(
     crate::directory::events_up(store, false, &mut events, above, below);
 }
 fn prepare(store: &mut Store, number: u64, ops: Box<[skein_kv::Op]>) -> Result<Box<[skein_kv::Op]>, CommitCheck> {
-    let mut ops = unique(ops, store.limits.store.ops).ok_or(CommitCheck::Capacity)?;
+    let ops = unique(ops, store.limits.store.ops).ok_or(CommitCheck::Capacity)?;
+    let mut ops = crate::logs::timeline::route(store, number, ops)?;
     for op in &mut ops {
         if let skein_kv::Op::Put { key, value } = op {
             store.registry.write(key, value).or(Err(CommitCheck::Encoding))?;
@@ -91,6 +92,16 @@ pub(crate) fn operations(
             Write::DropHistory { task } => {
                 let log = crate::logs::history(task).ok_or(Refusal::Check(CommitCheck::Capacity))?;
                 history_drops.push(task);
+                ops.push(
+                    crate::logs::timeline::erase(
+                        store,
+                        &jig_domain_core_vocabulary::Key::Tasks(jig_domain_core_vocabulary::tasks::Key::TimelineSeal(
+                            task,
+                        )),
+                    )
+                    .or(Err(Refusal::Check(CommitCheck::Encoding)))?,
+                )
+                .or(Err(Refusal::Check(CommitCheck::Capacity)))?;
                 ops.push(skein_kv::Op::Drop { log }).ok().ok_or(Refusal::Check(CommitCheck::Capacity))?;
                 let op = match operation(store, Write::DropHistory { task }) {
                     Ok(op) => op,

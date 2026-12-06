@@ -172,6 +172,30 @@ impl Party {
         }).expect("decoded final answer")
     }
 
+    fn timeline(&mut self, world: &mut World, task: u64) -> c::TimelinePage {
+        let requests = self.step(client::Event::Read {
+            handle: client::Handle { asker: client::Asker::JIG, number: 12 },
+            read: client::Readable::Jig(c::Read::Timeline { task, after: None }),
+        });
+        self.exchange(world, requests)
+            .into_iter()
+            .find_map(|request| {
+                if let client::Request::Told {
+                    told:
+                        client::Told::Page {
+                            page: client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Timeline(page))),
+                            ..
+                        },
+                } = request
+                {
+                    Some(*page)
+                } else {
+                    None
+                }
+            })
+            .expect("decoded timeline page")
+    }
+
     fn task(&mut self, world: &mut World, task: u64) -> Box<c::Task> {
         let requests = self.step(client::Event::Read {
             handle: client::Handle { asker: client::Asker::JIG, number: 9 },
@@ -282,4 +306,20 @@ fn a_client_reads_a_stopped_goals_hold_and_only_its_owner_lifts_it() {
     );
     assert!(owner_client.task(&mut world, goal).hold.is_none());
     assert!(owner_client.task(&mut world, child).hold.is_none());
+
+    let page = owner_client.timeline(&mut world, goal);
+    assert!(page.next.is_none());
+    assert!(page.events.iter().any(|e| e.task.task == goal
+        && e.kind
+            == c::TimelineKind::Held {
+                actor: Some(c::Actor::Party(owner)),
+                why: c::HoldCategory::Placed { hold: number },
+            }));
+    assert!(
+        page.events
+            .iter()
+            .any(|e| e.task.task == goal && e.kind == c::TimelineKind::Released { actor: c::Actor::Party(owner) })
+    );
+    assert!(page.events.iter().any(|e| e.task.task == child && e.kind == c::TimelineKind::FirstStart));
+    assert!(page.events.iter().all(|e| e.task.task != child || e.kind == c::TimelineKind::FirstStart));
 }

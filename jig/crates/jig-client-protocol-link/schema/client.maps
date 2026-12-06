@@ -372,6 +372,20 @@ record ReadWords
 record ReadPersonTask
 record ReadResult
 record ReadEnded
+record ReadTimeline
+record TimelineTask = c::TimelineTask
+record TimelineMade
+record TimelineDelegated { members slice }
+record TimelineCancelled
+enum TimelineEnding = c::TimelineEnding
+record TimelineEnded
+record TimelineWords
+record TimelineActor
+record TimelineHeld
+enum TimelineKind = c::TimelineKind
+record TimelineEvent = c::TimelineEvent { at via s::wall }
+record TimelinePage by hand
+
 record ReadHistory
 record ReadActivity
 enum ActivitySide = c::Side to record
@@ -993,3 +1007,4 @@ enum SettingOrigin = c::SettingOrigin { default tuple, change tuple }
 enum ReviewValue = c::ReviewValue { value tuple, too_large tuple }
 record ApplicationReview = c::ApplicationReview
 record ReviewItem = c::ReviewItem
+

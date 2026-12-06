@@ -86,6 +86,7 @@ pub(crate) fn person_answer(answer: Answer) -> Answer {
         | Answer::Processes(_)
         | Answer::Output(_)
         | Answer::Document(_)
+        | Answer::Timeline(_)
         | Answer::None(_)) => answer,
     }
 }

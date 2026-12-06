@@ -29,6 +29,7 @@ pub(crate) mod refusals;
 pub mod settings;
 pub mod task;
 pub mod task_wait;
+mod timeline;
 mod waits;
 pub(crate) mod watches;
 pub use crate::generated::client::table_full_to_record;

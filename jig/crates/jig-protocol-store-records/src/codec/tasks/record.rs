@@ -484,6 +484,7 @@ fn task_history(
         retry_notice: optional_retry_notice(hosted.retry_notice.as_ref()),
         ended_at: value::wall(source.ended_at),
         revision: source.revision,
+        timeline: write_timeline(source.timeline),
     })
 }
 
@@ -736,6 +737,7 @@ fn read_before_talk_at(
         closer,
         purpose: domain::TaskPurpose::from_closer_marker(generated_closer),
         ordinary_endings: super::summary::decode_endings(ordinary_endings),
+        timeline: read_timeline(history.timeline),
         asked_requester,
         label: definition.label,
         flags: mapped::flags_to_domain(definition.flags),
@@ -948,6 +950,7 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
         closer,
         purpose,
         ordinary_endings,
+        timeline,
         placed,
         settings,
         charters,
@@ -1031,6 +1034,7 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
         retry_notice: optional_retry_notice(hosted.retry_notice.as_ref()),
         ended_at: value::wall(*ended_at),
         revision: *revision,
+        timeline: write_timeline(*timeline),
     };
     let run = task_run(source, hosted, context)?;
     let definition = wire::HotDefinition {
@@ -1222,6 +1226,7 @@ pub(super) fn read_live(
         retry_notice,
         ended_at,
         revision,
+        timeline,
     } = history;
     let history = wire::TaskHistory {
         last_activity,
@@ -1246,6 +1251,7 @@ pub(super) fn read_live(
         retry_notice,
         ended_at,
         revision,
+        timeline,
     };
     let wire::HotDefinition {
         label,
@@ -1389,5 +1395,18 @@ pub(super) fn decode_recipes(
     match source {
         Some(source) => Ok(Some(Box::new(mapped::recipes_to_domain(source, &mut Context::new(limits, None))?))),
         None => Ok(None),
+    }
+}
+
+fn write_timeline(value: Option<domain::timeline::TimelineProgress>) -> Option<wire::TimelineProgress> {
+    match value {
+        Some(value) => Some(mapped::timeline_progress_to_record(&value)),
+        None => None,
+    }
+}
+fn read_timeline(value: Option<wire::TimelineProgress>) -> Option<domain::timeline::TimelineProgress> {
+    match value {
+        Some(value) => Some(mapped::timeline_progress_to_domain(value)),
+        None => None,
     }
 }

@@ -201,6 +201,7 @@ pub(crate) fn read_result(
                 | ReadValue::Processes(_)
                 | ReadValue::Output(_)
                 | ReadValue::Me(_)
+                | ReadValue::Timeline(_)
                 | ReadValue::History(_)
                 | ReadValue::Activity(_)
                 | ReadValue::Turn(_)
@@ -237,6 +238,7 @@ fn key(what: &Read) -> Option<ObjectKey> {
         | Read::Output { .. }
         | Read::Me
         | Read::Ended { .. }
+        | Read::Timeline { .. }
         | Read::History { .. }
         | Read::Activity { .. }
         | Read::ActivityBeside { .. }

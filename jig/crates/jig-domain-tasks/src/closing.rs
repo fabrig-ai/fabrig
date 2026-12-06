@@ -350,6 +350,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     }
     crate::person_proposals::ended(domain, env, number, out);
     crate::funders::end(domain, env, number, out);
+    crate::timeline::ended(&mut ended, env.wall, &ending, out);
     ended.phase = Phase::Ended(ending.clone());
     if let Some(agent) = ended.agent_mut() {
         agent.parked_result = None;

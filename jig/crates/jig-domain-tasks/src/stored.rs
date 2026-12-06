@@ -24,6 +24,7 @@ pub(crate) fn restore(domain: &mut Domain, env: &Env<Limits>, stored: Stored, ou
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "the restore gate distinguishes every stored family")]
 fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crate::RestoreCause> {
     let key = stored.key();
     match stored {
@@ -117,6 +118,9 @@ fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crat
         | Stored::ClosedLedger(_)
         | Stored::Ended(_)
         | Stored::Attempt(_)
+        | Stored::Timeline(_)
+        | Stored::TimelineIndex(_)
+        | Stored::TimelineSeal(_)
         | Stored::Hold(_)
         | Stored::History(_)
         | Stored::Activity(_) => {
@@ -142,6 +146,9 @@ fn failed(domain: &mut Domain, failure: crate::RestoreFailure, out: &mut Queue<R
         | crate::Key::DecidedProposal(_)
         | crate::Key::History { .. }
         | crate::Key::Attempt { .. }
+        | crate::Key::Timeline { .. }
+        | crate::Key::TimelineIndex { .. }
+        | crate::Key::TimelineSeal(_)
         | crate::Key::Hold { .. }
         | crate::Key::Activity { .. }
         | crate::Key::Update { .. }

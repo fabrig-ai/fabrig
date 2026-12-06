@@ -125,6 +125,11 @@ pub enum Read {
         subtree: bool,
         after: Option<Cursor>,
     },
+    /// Public lifecycle history, newest first.
+    Timeline {
+        task: u64,
+        after: Option<Box<[u8]>>,
+    },
     /// Activity read from the end.
     Activity {
         task: u64,
@@ -247,6 +252,7 @@ pub enum ReadValue {
     EndedPage(Box<super::EndedPage>),
     /// History lines.
     History(Box<HistoryPage>),
+    Timeline(Box<TimelinePage>),
     /// Committed activity.
     Activity(Box<ActivityPage>),
     /// Exact owner Inbox rows selected under the original query.
@@ -313,4 +319,45 @@ pub struct TaskText {
     pub total: u64,
     pub next: Option<u64>,
     pub text: Text,
+}
+
+/// One public history page; a continuing cut can have no visible events.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TimelinePage {
+    pub events: List<TimelineEvent>,
+    pub next: Option<Box<[u8]>>,
+}
+
+/// `(task.task, number)` identifies this fact in every stream carrying it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TimelineEvent {
+    pub number: u64,
+    pub at: skein_lib::Wall,
+    pub task: TimelineTask,
+    pub kind: TimelineKind,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TimelineTask {
+    pub task: u64,
+    pub title: Box<[u8]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TimelineEnding {
+    Done,
+    Failed,
+    Cancelled { by: super::Actor },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum TimelineKind {
+    Made { actor: Option<super::Actor>, requester: Option<super::Actor>, source: Option<TimelineTask> },
+    Delegated { first: bool, members: Box<[TimelineTask]> },
+    FirstStart,
+    Ended { ending: TimelineEnding },
+    Words { sender: u64, snippet: Option<Box<[u8]>> },
+    Amended { actor: super::Actor },
+    Held { actor: Option<super::Actor>, why: super::HoldCategory },
+    Released { actor: super::Actor },
 }

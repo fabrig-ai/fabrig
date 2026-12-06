@@ -379,6 +379,7 @@ pub const fn query_filter(query: Option<&Read>) -> Option<Filter> {
             | Read::PersonTask { .. }
             | Read::Result { .. }
             | Read::Ended { .. }
+            | Read::Timeline { .. }
             | Read::History { .. }
             | Read::Activity { .. }
             | Read::ActivityBeside { .. }

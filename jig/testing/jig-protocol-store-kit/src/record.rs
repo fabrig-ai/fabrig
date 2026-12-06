@@ -72,6 +72,7 @@ fn assemble(new: jig_domain_tasks::New, mut part: jig_domain_tasks::ExecutorPart
         closer: None,
         purpose: task::TaskPurpose::Ordinary,
         ordinary_endings: None,
+        timeline: None,
         asked_requester: false,
         placed: None,
         settings: task::SettingsRevision { task: 3, run: Some(2) },

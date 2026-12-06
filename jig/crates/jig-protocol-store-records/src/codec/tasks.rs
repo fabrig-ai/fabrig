@@ -25,6 +25,10 @@ use skein_lib::Reader;
 /// Fixed item sizes without any collection or byte payload (protocol/store/records.md, 1).
 #[cfg(test)]
 pub(crate) const EMPTY: wire::Limits = wire::Limits {
+    timeline_delegated_members: 0,
+    timeline_fact_also: 0,
+    timeline_task_title: 0,
+    timeline_words_snippet_some: 0,
     hot_definition_effort_names_some: 0,
     task_definition_effort_names_some: 0,
     settings_effort_names_some: 0,
@@ -216,6 +220,10 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         true,
     )?;
     let limits = wire::Limits {
+        timeline_delegated_members: domain.batch,
+        timeline_fact_also: domain.depth,
+        timeline_task_title: wire::CEILINGS.timeline_task_title,
+        timeline_words_snippet_some: wire::CEILINGS.timeline_words_snippet_some,
         charter_project_value: wire::CEILINGS.charter_project_value,
         charter_composed_way: wire::CEILINGS.charter_composed_way,
         charter_composed_recipe: wire::CEILINGS.charter_composed_recipe,
@@ -444,6 +452,9 @@ pub fn encode_with_specs(
             wire::Value::History(Box::new(mapped::history_to_record(row, context)?))
         }
         domain::Stored::Attempt(row) => wire::Value::Attempt(mapped::attempt_row_to_record(row)?),
+        domain::Stored::Timeline(row) => wire::Value::Timeline(Box::new(mapped::timeline_fact_to_record(row)?)),
+        domain::Stored::TimelineIndex(row) => wire::Value::TimelineIndex(mapped::timeline_index_to_record(row)),
+        domain::Stored::TimelineSeal(row) => wire::Value::TimelineSeal(mapped::timeline_seal_to_record(row)),
         domain::Stored::Hold(row) => wire::Value::Hold(mapped::hold_row_to_record(row, context)?),
         domain::Stored::PersonProposal(row) => {
             wire::Value::PersonProposal(mapped::person_proposal_to_record(row, context)?)
@@ -519,6 +530,9 @@ pub fn decode_with_specs(
             domain::Stored::History(row)
         }
         wire::Value::Attempt(row) => domain::Stored::Attempt(mapped::attempt_row_to_domain(row)?),
+        wire::Value::Timeline(row) => domain::Stored::Timeline(Box::new(mapped::timeline_fact_to_domain(*row))),
+        wire::Value::TimelineIndex(row) => domain::Stored::TimelineIndex(mapped::timeline_index_to_domain(row)),
+        wire::Value::TimelineSeal(row) => domain::Stored::TimelineSeal(mapped::timeline_seal_to_domain(row)),
         wire::Value::Hold(row) => domain::Stored::Hold(mapped::hold_row_to_domain(row, context)?),
         wire::Value::PersonProposal(value) => {
             domain::Stored::PersonProposal(Box::new(mapped::person_proposal_to_domain(value, context)?))
@@ -576,6 +590,9 @@ pub fn decode_cold_with_specs(
         | wire::Value::EndedByProject(_)
         | wire::Value::EndedWorkByProject(_)
         | wire::Value::Attempt(_)
+        | wire::Value::Timeline(_)
+        | wire::Value::TimelineIndex(_)
+        | wire::Value::TimelineSeal(_)
         | wire::Value::Hold(_)
         | wire::Value::PlacedHold(_)
         | wire::Value::EndedTalk(_)
@@ -604,6 +621,7 @@ pub fn decode_live(
     decode_live_with_specs(hot, cold, limits, names, JobSpecs::Undeclared)
 }
 
+#[expect(clippy::too_many_lines, reason = "the keyed live decoder rejects every other stored family explicitly")]
 pub fn decode_live_with_specs(
     hot: &[u8],
     cold: &[u8],
@@ -637,6 +655,9 @@ pub fn decode_live_with_specs(
         | wire::Value::EndedByProject(_)
         | wire::Value::EndedWorkByProject(_)
         | wire::Value::Attempt(_)
+        | wire::Value::Timeline(_)
+        | wire::Value::TimelineIndex(_)
+        | wire::Value::TimelineSeal(_)
         | wire::Value::Hold(_)
         | wire::Value::PlacedHold(_)
         | wire::Value::EndedTalk(_)
@@ -668,6 +689,9 @@ pub fn decode_live_with_specs(
         | wire::Value::EndedByProject(_)
         | wire::Value::EndedWorkByProject(_)
         | wire::Value::Attempt(_)
+        | wire::Value::Timeline(_)
+        | wire::Value::TimelineIndex(_)
+        | wire::Value::TimelineSeal(_)
         | wire::Value::Hold(_)
         | wire::Value::PlacedHold(_)
         | wire::Value::EndedTalk(_)
@@ -684,6 +708,9 @@ pub fn decode_live_with_specs(
         domain::Stored::Summary(_)
         | domain::Stored::Retention(_)
         | domain::Stored::Attempt(_)
+        | domain::Stored::Timeline(_)
+        | domain::Stored::TimelineIndex(_)
+        | domain::Stored::TimelineSeal(_)
         | domain::Stored::Hold(_)
         | domain::Stored::PlacedHold(_)
         | domain::Stored::Update(_)

@@ -128,6 +128,7 @@ impl Component {
                 | core::reads::Answer::Waits(_)
                 | core::reads::Answer::Document(_)
                 | core::reads::Answer::Ended(_)
+                | core::reads::Answer::Timeline(_)
                 | core::reads::Answer::Page(_) => {
                     self.pending.exchanges.insert(exchange, waiting).expect("same unrelated slot");
                 }

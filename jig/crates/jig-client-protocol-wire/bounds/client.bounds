@@ -798,6 +798,7 @@ ReadSpend: ceilings encoded=1065 decoded=1056; at_most(3) encoded=12 decoded=3
 ReadTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 ReadTaskText: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 ReadTasks: ceilings encoded=2212 decoded=2160; at_most(3) encoded=96 decoded=42
+ReadTimeline: ceilings encoded=1069 decoded=1056; at_most(3) encoded=16 decoded=3
 ReadTooLinked: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 ReadTurn: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
 ReadValue: ceilings encoded=1291572117 decoded=1291673004; at_most(3) encoded=3082 decoded=6358
@@ -1110,6 +1111,18 @@ TemplateSpan: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Terminal: ceilings encoded=46 decoded=32; at_most(3) encoded=17 decoded=3
 TerminalLogin: ceilings encoded=45 decoded=32; at_most(3) encoded=16 decoded=3
 Thing: ceilings encoded=21 decoded=0; at_most(3) encoded=21 decoded=0
+TimelineActor: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+TimelineCancelled: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+TimelineDelegated: ceilings encoded=34309 decoded=35840; at_most(3) encoded=50 decoded=81
+TimelineEnded: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
+TimelineEnding: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
+TimelineEvent: ceilings encoded=34594 decoded=36096; at_most(3) encoded=82 decoded=84
+TimelineHeld: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
+TimelineKind: ceilings encoded=34310 decoded=35840; at_most(3) encoded=51 decoded=81
+TimelineMade: ceilings encoded=289 decoded=256; at_most(3) encoded=36 decoded=3
+TimelinePage: ceilings encoded=1108073 decoded=1159200; at_most(3) encoded=258 decoded=543
+TimelineTask: ceilings encoded=268 decoded=256; at_most(3) encoded=15 decoded=3
+TimelineWords: ceilings encoded=269 decoded=256; at_most(3) encoded=16 decoded=3
 Tracking: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 TrackingTracked: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Tree: ceilings encoded=33557173 decoded=33557280; at_most(3) encoded=186 decoded=177

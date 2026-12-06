@@ -63,6 +63,9 @@ pub fn position(query: &TaskQuery, key: &Key) -> bool {
             | tasks::Key::PlacedHold(_)
             | tasks::Key::History { .. }
             | tasks::Key::Attempt { .. }
+            | tasks::Key::Timeline { .. }
+            | tasks::Key::TimelineIndex { .. }
+            | tasks::Key::TimelineSeal(_)
             | tasks::Key::Hold { .. }
             | tasks::Key::Activity { .. }
             | tasks::Key::Update { .. }

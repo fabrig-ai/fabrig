@@ -37,6 +37,24 @@ fn assert_ended_closer(h: &Harness, task: u64, status: SummaryEnding) {
     assert!(row.is_closer());
     assert!(summary.is_closer());
     assert_eq!(summary.ending, status);
+    let mut lifecycle = 0_u32;
+    for value in h.stored.values() {
+        if let Stored::Timeline(fact) = value
+            && fact.event.task.task == task
+            && let crate::timeline::TimelineKind::Ended { .. } = fact.event.kind
+        {
+            assert_eq!(fact.also.as_ref(), &[]);
+            lifecycle = lifecycle.checked_add(1).unwrap();
+        }
+        if let Stored::Timeline(fact) = value
+            && let crate::timeline::TimelineKind::Delegated { members, .. } = &fact.event.kind
+        {
+            for member in members {
+                assert_ne!(member.task, task);
+            }
+        }
+    }
+    assert_eq!(lifecycle, 1);
 }
 
 #[test]

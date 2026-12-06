@@ -107,6 +107,7 @@ fn proposal_answer(to: ReplyTo, key: crate::CallKey, value: Answer) -> Queue<Out
         | Answer::Waits(_)
         | Answer::Processes(_)
         | Answer::Output(_)
+        | Answer::Timeline(_)
         | Answer::Page(_) => unreachable!("proposal read answer"),
     };
     run_answer(to, key, RunReadKind::Proposal, value)
@@ -139,7 +140,10 @@ pub(super) fn proposal_loaded(
     let project = core.tasks.task(key.task).expect("current reading task").project;
     let value = match result {
         engine_store::Answer::Rows(
-            engine_store::Rows::Records { .. } | engine_store::Rows::Turns { .. } | engine_store::Rows::Start { .. },
+            engine_store::Rows::Timeline(_)
+            | engine_store::Rows::Records { .. }
+            | engine_store::Rows::Turns { .. }
+            | engine_store::Rows::Start { .. },
         )
         | engine_store::Answer::Cut { .. }
         | engine_store::Answer::Output(_)
@@ -210,6 +214,7 @@ pub(super) fn run(
         | Read::Reply { .. }
         | Read::Turn { .. }
         | Read::EndedDelegates { .. }
+        | Read::Timeline { .. }
         | Read::History { .. }
         | Read::Activity { .. }
         | Read::ActivityBeside { .. }
@@ -355,6 +360,7 @@ pub(super) fn answer(core: &Core, destination: super::Destination, value: Answer
         | Answer::Processes(_)
         | Answer::Output(_)
         | Answer::Ended(_)
+        | Answer::Timeline(_)
         | Answer::Page(_) => unreachable!("settings reads answer settings documents"),
     };
     run_answer(to, key, RunReadKind::Settings, value)
@@ -372,7 +378,10 @@ pub(super) fn run_loaded(
     core.loads.retire(name);
     let value = match result {
         engine_store::Answer::Rows(
-            engine_store::Rows::Records { .. } | engine_store::Rows::Turns { .. } | engine_store::Rows::Start { .. },
+            engine_store::Rows::Timeline(_)
+            | engine_store::Rows::Records { .. }
+            | engine_store::Rows::Turns { .. }
+            | engine_store::Rows::Start { .. },
         )
         | engine_store::Answer::Cut { .. }
         | engine_store::Answer::Output(_)
@@ -834,7 +843,8 @@ pub(super) fn project_proposal_loaded(
     } else {
         match result {
             engine_store::Answer::Rows(
-                engine_store::Rows::Records { .. }
+                engine_store::Rows::Timeline(_)
+                | engine_store::Rows::Records { .. }
                 | engine_store::Rows::Turns { .. }
                 | engine_store::Rows::Start { .. },
             )
@@ -880,7 +890,8 @@ pub(super) fn metadata_loaded(
     } else {
         match result {
             engine_store::Answer::Rows(
-                engine_store::Rows::Records { .. }
+                engine_store::Rows::Timeline(_)
+                | engine_store::Rows::Records { .. }
                 | engine_store::Rows::Turns { .. }
                 | engine_store::Rows::Start { .. },
             )
@@ -1047,6 +1058,7 @@ fn selected(scope: &Scope) -> (u32, u32, u32, bool) {
         | Scope::Reply { .. }
         | Scope::Turn { .. }
         | Scope::EndedDelegates { .. }
+        | Scope::Timeline { .. }
         | Scope::History { .. }
         | Scope::Activity { .. }
         | Scope::Inbox { .. }
@@ -1518,6 +1530,7 @@ mod tests {
                 | Answer::Processes(_)
                 | Answer::Output(_)
                 | Answer::Ended(_)
+                | Answer::Timeline(_)
                 | Answer::Page(_)
                 | Answer::None(_)) => panic!("project-scoped proposal answer: {other:?}"),
             };

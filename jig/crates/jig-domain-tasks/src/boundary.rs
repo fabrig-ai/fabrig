@@ -503,6 +503,7 @@ pub struct TaskRecord {
     pub ended_delegates: crate::Endings,
     /// Direct ordinary done and failed delegates; when absent, use `ended_delegates`.
     pub ordinary_endings: Option<crate::SummaryEndings>,
+    pub timeline: Option<crate::timeline::TimelineProgress>,
     /// Newest question and answer activity positions, at most `inbox_messages`.
     pub question_lines: Box<[crate::QuestionLine]>,
     /// Latest hold milestone; zero before the first hold.
@@ -1001,6 +1002,9 @@ pub use crate::index::Key;
 /// funding, writer slots and pool counts are restored before admission.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Stored {
+    Timeline(Box<crate::timeline::TimelineFact>),
+    TimelineIndex(crate::timeline::TimelineIndex),
+    TimelineSeal(crate::timeline::TimelineSeal),
     Summary(Box<crate::TaskSummary>),
     Retention(crate::RetentionRow),
     /// A standing hold, or a lifted hold still named by live tasks.
@@ -1078,6 +1082,14 @@ impl Stored {
             Stored::Activity(row) => Key::Activity { task: row.task, position: row.position },
             Stored::Attempt(row) => Key::Attempt { task: row.task, attempt: row.attempt },
             Stored::Hold(row) => Key::Hold { task: row.task, position: row.position },
+            Stored::Timeline(row) => Key::Timeline { task: row.event.task.task, number: row.event.number },
+            Stored::TimelineIndex(row) => Key::TimelineIndex {
+                address: row.address,
+                at: crate::Newest::of(row.at.as_nanos()),
+                source: row.source,
+                number: row.number,
+            },
+            Stored::TimelineSeal(row) => Key::TimelineSeal(row.task),
             Stored::Live(record) => Key::Live(record.number),
             Stored::LiveCold { number, .. } => Key::LiveCold(*number),
             Stored::Work(row) => Key::Work(row.root),

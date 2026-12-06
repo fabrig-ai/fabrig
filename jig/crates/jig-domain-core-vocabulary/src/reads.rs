@@ -92,6 +92,7 @@ pub fn admits(party: u64, scope: &Scope, key: &crate::Key) -> bool {
         | Scope::Escalation { .. }
         | Scope::Question { .. }
         | Scope::Turn { .. }
+        | Scope::Timeline { .. }
         | Scope::History { subtree: true, .. }
         | Scope::Activity { .. }
         | Scope::Inbox {

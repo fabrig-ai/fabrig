@@ -15,7 +15,9 @@ fn activity_position(range: &reads::Range, task: u64) -> Result<Option<u64>, Fai
         {
             Ok(Some(*position))
         }
-        Some(reads::Position::Owner(_) | reads::Position::Inbox { .. }) => Err(Failure::Corrupt),
+        Some(reads::Position::Owner(_) | reads::Position::Inbox { .. } | reads::Position::Timeline(_)) => {
+            Err(Failure::Corrupt)
+        }
         None => Ok(None),
     }
 }
@@ -143,7 +145,7 @@ pub(super) fn decode(store: &mut Store, row: skein_kv::Row) -> Result<core::Reco
 pub(super) fn cursor(range: &reads::Range, intervals: &[Range]) -> Result<Option<Cursor>, Failure> {
     let key = match &range.after {
         Some(reads::Position::Owner(key)) => keys::encode(key, u32::MAX).ok_or(Failure::Corrupt)?,
-        Some(reads::Position::Inbox { .. }) => return Err(Failure::Corrupt),
+        Some(reads::Position::Inbox { .. } | reads::Position::Timeline(_)) => return Err(Failure::Corrupt),
         None => return Ok(None),
     };
     for (index, interval) in intervals.iter().enumerate() {
@@ -234,6 +236,7 @@ pub(super) fn notes(store: &mut Store, range: &reads::Range, spent: &mut Spent) 
             | reads::Scope::Reply { .. }
             | reads::Scope::Turn { .. }
             | reads::Scope::EndedDelegates { .. }
+            | reads::Scope::Timeline { .. }
             | reads::Scope::History { .. }
             | reads::Scope::Activity { .. }
             | reads::Scope::Inbox { .. }

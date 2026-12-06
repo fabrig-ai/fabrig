@@ -1,6 +1,7 @@
 # Tasks translation (skein/docs/design/data/codec/maps.md, 2–5).
 records crate::tasks_v13
 use d = jig_domain_core_vocabulary::tasks
+use tl = jig_domain_core_vocabulary::tasks::timeline
 use s = skein_codec::convert
 use h = crate::codec::tasks
 by hand crate::codec::tasks
@@ -358,6 +359,23 @@ record Update = d::Update { at via s::wall }
 record ResultRow = d::ResultRow
 record Edge = d::Edge
 record TranscriptState stands for ever_turned
+record TimelineProgress = tl::TimelineProgress
+record TimelineTask = tl::TimelineTask
+record TimelineSource = tl::TimelineSource
+record TimelineMade
+record TimelineDelegated { members slice }
+record TimelineCancelled
+enum TimelineEnding = tl::TimelineEnding
+record TimelineEnded
+record TimelineWords
+record TimelineActor
+record TimelineHeld
+enum TimelineKind = tl::TimelineKind
+record TimelineEvent = tl::TimelineEvent { at via s::wall }
+record TimelineFact = tl::TimelineFact { also slice }
+record TimelineIndex = tl::TimelineIndex { at via s::wall }
+record TimelineSeal = tl::TimelineSeal
+
 record TaskHistory by hand # part of the flat TaskRecord
 record TaskRun by hand # part of the flat TaskRecord
 record Added = d::Added { at via s::wall }
@@ -462,3 +480,4 @@ enum End = d::End { failed tuple, exceeded tuple, suspended tuple }
 record EndRecord stands for value
 record PhaseRecord stands for value
 record ChangeRecord stands for value
+

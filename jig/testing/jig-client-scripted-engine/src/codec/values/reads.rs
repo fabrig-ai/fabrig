@@ -26,7 +26,7 @@ pub(in crate::codec) fn wire_read_value(value: &c::ReadValue, limits: &w::Limits
             words: Box::from(value.text.bytes()),
         }),
         c::ReadValue::Revisions(value) => w::ReadValue::Revisions(wire_revisions_page(value)),
-        c::ReadValue::Waits(_) | c::ReadValue::Processes(_) | c::ReadValue::Output(_) => {
+        c::ReadValue::Timeline(_) | c::ReadValue::Waits(_) | c::ReadValue::Processes(_) | c::ReadValue::Output(_) => {
             return Err(w::paths::READ_VALUE_TAG.problem(skein_codec::Reason::Tag));
         }
         c::ReadValue::Tasks(value) => w::ReadValue::Tasks(wire_task_page(value, limits)?),

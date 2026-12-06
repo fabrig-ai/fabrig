@@ -150,7 +150,8 @@ pub(crate) fn plain(mut read: Read) -> (Read, Option<Cursor>) {
         | Read::Processes { after, .. } => after.take(),
         Read::Tasks { live, ended, .. } => ended.take().or_else(|| live.take()),
         Read::Activity { before, .. } => before.take(),
-        Read::Output { .. }
+        Read::Timeline { .. }
+        | Read::Output { .. }
         | Read::ActivityBeside { .. }
         | Read::Me
         | Read::Turn { .. }
@@ -245,6 +246,7 @@ impl<A: crate::Application> Engine<A> {
                         .unwrap_or(jig_client_domain::contract::RevisionAnswer::Unknown),
                 ))));
             }
+            Read::Timeline { .. } => return Err(ReadNone::Unknown),
             Read::Revisions(query) => {
                 return self.checked_read(
                     self.truth.revision_pages.get(&query.before).cloned().map(|v| ReadValue::Revisions(Box::new(v))),
@@ -416,7 +418,7 @@ impl<A: crate::Application> Engine<A> {
                 match query {
                     Read::Inbox { group, project, kind, goal, .. } => *group == InboxReadGroup::of(row.group()) && project.is_none_or(|p| Some(p) == row.project) && kind.is_none_or(|k| k == row.group()) && goal.is_none_or(|g| self.truth.inbox_selection.get(&party).is_some_and(|selections| selections.iter().any(|selection| selection.cursor == row.cursor && selection.goals.iter().any(|goal| *goal == g)))),
                     Read::TaskText { .. } | Read::Tasks { .. } | Read::Waits { .. } | Read::Processes { .. } | Read::Output { .. } | Read::Me | Read::Task { .. } | Read::Proposal { .. } | Read::Escalation { .. } | Read::Words { .. } | Read::Question { .. }
-                    | Read::Turn { .. } | Read::PersonTask { .. } | Read::Result { .. } | Read::Ended { .. } | Read::History { .. } | Read::Activity { .. } | Read::ActivityBeside { .. } | Read::Spend { .. } | Read::Project { .. } | Read::Notes { .. } | Read::Settings | Read::Setting(_) | Read::Revision(_) | Read::Revisions(_) | Read::Deployment => false,
+                    | Read::Turn { .. } | Read::PersonTask { .. } | Read::Result { .. } | Read::Ended { .. } | Read::History { .. } | Read::Timeline { .. } | Read::Activity { .. } | Read::ActivityBeside { .. } | Read::Spend { .. } | Read::Project { .. } | Read::Notes { .. } | Read::Settings | Read::Setting(_) | Read::Revision(_) | Read::Revisions(_) | Read::Deployment => false,
                 }
             }).collect()),
             Rows::Notes(rows) => Rows::Notes(rows.into_iter().filter_map(|mut row| {
@@ -444,6 +446,7 @@ impl<A: crate::Application> Engine<A> {
             | Read::Task { task }
             | Read::Turn { task, .. }
             | Read::Ended { task, .. }
+            | Read::Timeline { task, .. }
             | Read::History { task, .. }
             | Read::Activity { task, .. }
             | Read::ActivityBeside { task, .. } => Some(ObjectKey::Task(*task)),
@@ -493,7 +496,8 @@ fn empty(read: &Read) -> Rows {
         Read::Inbox { .. } => Rows::Inbox(vec![]),
         Read::Spend { .. } => Rows::Spend(vec![]),
         Read::Notes { .. } => Rows::Notes(vec![]),
-        Read::Me
+        Read::Timeline { .. }
+        | Read::Me
         | Read::Turn { .. }
         | Read::Waits { .. }
         | Read::Processes { .. }

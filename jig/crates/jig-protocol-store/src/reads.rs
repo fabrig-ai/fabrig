@@ -6,6 +6,7 @@ mod joins;
 mod paged;
 mod point;
 mod settings;
+mod timeline;
 use crate::{Below, Event, Phase, Store, loads};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::engine::store as engine_store;
@@ -37,6 +38,7 @@ pub(crate) fn read(store: &mut Store, owner: Token, range: Range, above: &mut Qu
     }
     let mut spent = Spent { rows: range.rows, bytes: range.bytes, joins: store.limits.joins };
     let result = match range.scope {
+        Scope::Timeline { task } => timeline::read(store, &range, task, &mut spent),
         Scope::EndedTasks => archived::read(store, &range, &mut spent),
         Scope::TaskSummaries
         | Scope::Retention { .. }
