@@ -118,10 +118,11 @@ fn draw_row(
     row: &c::WaitRow,
 ) {
     let task = row.chip.task;
-    let title = if row.chip.title.bytes().is_empty() {
+    let title = crate::common::chat::display_title(&row.chip);
+    let title = if title.is_empty() {
         words.say(Word::DelegateNumber, &[Hole::Number(task)])
     } else {
-        crate::common::chat::row_title(row.chip.title.bytes())
+        crate::common::chat::row_title(title)
     };
     let separator = words.say(Word::ToolSeparator, &[]);
     b.open(Role::Paragraph);

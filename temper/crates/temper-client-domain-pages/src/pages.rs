@@ -153,8 +153,7 @@ pub struct Pages {
     roles: roles::Roles,
     team: team::Team,
     tell: tell::Store,
-    was_on: Option<tell::About>,
-    was_on_project: Option<u32>,
+    was_on: Option<tell::Context>,
     tell_words: Box<[u8]>,
     tell_said: u64,
     models: models::Models,
@@ -546,7 +545,6 @@ impl Pages {
             team: team::Team::default(),
             tell: tell::Store::new(),
             was_on: None,
-            was_on_project: None,
             tell_words: Box::default(),
             tell_said: 0,
             models: models::Models::new(),
@@ -585,11 +583,18 @@ impl Pages {
     }
     #[must_use]
     pub const fn was_on(&self) -> Option<&tell::About> {
-        self.was_on.as_ref()
+        match &self.was_on {
+            Some(context) => Some(context.about()),
+            None => None,
+        }
+    }
+    #[must_use]
+    pub fn tell_context(&self, project: u32) -> Option<&tell::Context> {
+        self.was_on.as_ref()?.for_project(project)
     }
     #[must_use]
     pub fn tell_about(&self, project: u32) -> Option<&tell::About> {
-        if self.was_on_project == Some(project) { self.was_on() } else { None }
+        Some(self.tell_context(project)?.about())
     }
     #[must_use]
     pub fn tell_words(&self) -> &[u8] {
@@ -3956,7 +3961,6 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             pages.needs.configure(false, limits, out);
             pages.needs = needs::Session::default();
             pages.was_on = None;
-            pages.was_on_project = None;
             pages.tell_words = Box::default();
             pages.tell = tell::Store::new();
             pages.tell_said = 0;

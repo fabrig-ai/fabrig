@@ -1006,12 +1006,12 @@ pub fn reply_excess(pages: &Pages, client: &Client, card: &Card) -> u64 {
     let beyond = if pages.needs.replying(card.object) { pages.needs.reply_beyond } else { 0 };
     super::composer::over(words.bytes(), beyond, bound)
 }
-fn words_title(page: &ReadValue) -> Option<&contract::DocumentText> {
+fn words_title(page: &ReadValue) -> Option<&[u8]> {
     match page {
-        ReadValue::Question(question) => Some(&question.task.title),
+        ReadValue::Question(question) => Some(super::chat::display_title(&question.task)),
         ReadValue::PersonTask(task) => {
             if crate::question::in_words(task) {
-                Some(&task.task.title)
+                Some(super::chat::display_title(&task.task))
             } else {
                 None
             }
@@ -1141,7 +1141,7 @@ fn answer(
     let Some(page) = &card.page else { return };
     let Some(title) = words_title(page) else { return };
     let project = card.project.expect("answerable project");
-    let title = title.bytes().into();
+    let title = title.into();
     let revision = acts::revision(page);
     let Ok(words) = Text::new(words, bound) else {
         pages.needs.say(Toasted::NotSent, env.now);

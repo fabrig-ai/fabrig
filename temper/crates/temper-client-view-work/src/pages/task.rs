@@ -401,7 +401,9 @@ pub fn header(
         c::ChipExecutor::Agent { .. }
         | c::ChipExecutor::Procedure { .. }
         | c::ChipExecutor::Party { .. }
-        | c::ChipExecutor::Role { .. } => text(b, Role::Heading { level: 1 }, task.chip.title.bytes()),
+        | c::ChipExecutor::Role { .. } => {
+            text(b, Role::Heading { level: 1 }, crate::common::chat::display_title(&task.chip));
+        }
     }
     b.open(Role::Slot);
     b.style(look::META);

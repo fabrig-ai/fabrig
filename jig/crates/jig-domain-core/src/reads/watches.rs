@@ -598,6 +598,7 @@ pub(crate) struct WatchBinding {
     pub(crate) inbox_tasks: List<u64>,
     pub(crate) inbox_needs: List<u64>,
     pub(crate) goal_inputs: super::parts::goal::Inputs,
+    pub(crate) work_origins: super::parts::origin::Inputs,
     pub(crate) parts: super::parts::retry::Wait,
 }
 

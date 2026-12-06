@@ -1104,6 +1104,29 @@ fn the_brief_says_its_spec_who_asked_and_its_dependencies() {
 }
 
 #[test]
+fn a_named_chat_task_keeps_its_original_brief() {
+    const NAME: &[u8] = b"Release. Runner follow-up";
+    const BRIEF: &[u8] = b"Release the runner";
+    let mut task = f::delegate();
+    task.activity = 0;
+    task.chip.name = Some(fixtures::delegation::text(NAME));
+    task.chip.title = f::document_words(BRIEF);
+    task.spec.specification.words = fixtures::goal::text(BRIEF);
+    task.lineage_chips.get_mut(1).unwrap().name = Some(fixtures::delegation::text(b"Parent chat"));
+    let root = f::agent_root(task, None, false);
+    for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+        let tree = view.tree();
+        assert!(
+            fixtures::find(tree, Role::Heading { level: 1 }, "T9 · Release. Runner follow-up".as_bytes()).is_some()
+        );
+        let brief = styled(tree, look::AGENT_BRIEF);
+        assert!(skein_lib::bytes::find(&fixtures::node_text(tree, brief), BRIEF).is_some());
+        let lineage = styled(tree, look::AGENT_LINEAGE);
+        assert!(named(subtree(tree, lineage), Role::Paragraph, b"Parent chat"));
+    }
+}
+
+#[test]
 fn the_brief_omits_only_complete_title_only_words() {
     for (spec, cut, shown) in [
         (b"Release the runner".as_slice(), false, false),

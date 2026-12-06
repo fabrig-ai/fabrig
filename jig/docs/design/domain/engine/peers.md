@@ -86,8 +86,10 @@ jig's task numbers (the draft's 6.7).
   rows' and the party's facts the part shows; of a settings judgement, the revision's values
   it judges against. So does what the engine asks a root to put together or render (section 4).
   A fact a handler needs is added to the value that reaches it, never fetched.
-  The in-process related-task facts in a row's parts ask say whether each
-  task is waiting and whether it is an application delegate. A gathering's
+  The in-process related-task facts in a row's parts ask (`RelatedTask`)
+  carry the task's number, bounded title and optional supplied `name`,
+  kept separately from its title. They also say whether the task is
+  waiting and whether it is an application delegate. A gathering's
   own live delegates can thus be selected and counted by state before the
   separate bound on the delegate lines it draws. A live descendant's
   hold also says whether its escalation awaits a live task in the project
@@ -100,6 +102,13 @@ jig's task numbers (the draft's 6.7).
   A changed holder or decision refreshes the ancestor's parts as a changed
   task does; changes to the goal or closer facts also refresh watched work
   that depends on them for a current hold.
+- **A work root's origin words** (`TaskFacts.work_origin_title`) are for
+  the accepting party alone. In a live work-roots parts answer, the
+  source conversation's supplied name takes precedence over the title
+  kept at its start, if jig can establish the name from a live or retained
+  record in the same project for that party. Otherwise the snapshot title
+  stands. Jig makes this join in the bounded parts read; a connector
+  does not read the source itself.
 - **A task's context is its facts.** The contract's `RunContext`, a task as an activation
   finds it, is the one value any ask carries for a task: beside a run's facts, the task's
   lineage (its root, its depth, its nearest tracked goal with that goal's words and ending), its

@@ -1,6 +1,6 @@
 //! Progress by the work in flight (temper/docs/design/client/pages/home.md, 1.1, Progress).
 use super::{Facts, Status};
-use crate::pages::{Root, attention::Attention, changes, chats, goals, milestones, work};
+use crate::pages::{Root, attention::Attention, changes, chat::display_title, chats, goals, milestones, work};
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{List, Wall};
@@ -224,7 +224,7 @@ impl Sources<'_> {
             }
             Item::Milestone(task) => self.milestone(task)?,
             Item::Change(task) => (self.change(task)?, Units::change(false, false).shares),
-            Item::Chat(task) => (self.chat(task)?.chip.title.bytes(), Units::change(false, false).shares),
+            Item::Chat(task) => (self.chat_title(task)?, Units::change(false, false).shares),
         };
         Some((name, shares, w::GoalClosing::None))
     }
@@ -332,10 +332,7 @@ impl Sources<'_> {
             } else if let Some(chat) = &row.chat
                 && chat.task == task
             {
-                let title = match self.chat(task) {
-                    Some(line) => line.chip.title.bytes(),
-                    None => &chat.title,
-                };
+                let title = self.chat_title(task).unwrap_or(&chat.title);
                 (Item::Change(row.task), title, Units::change(true, false))
             } else {
                 continue;
@@ -368,8 +365,7 @@ impl Sources<'_> {
                     return Some((title, Units::change(false, of_goal)));
                 }
                 Item::Chat(chat) if chat == task => {
-                    let chat = self.chat(task)?;
-                    return Some((chat.chip.title.bytes(), Units::change(false, false)));
+                    return Some((self.chat_title(task)?, Units::change(false, false)));
                 }
                 Item::Milestone(_) | Item::Goal(_) | Item::Change(_) | Item::Chat(_) => {}
             }
@@ -409,14 +405,15 @@ impl Sources<'_> {
         None
     }
 
-    fn chat(&self, task: u64) -> Option<&c::TaskLine> {
+    fn chat_title(&self, task: u64) -> Option<&[u8]> {
         let chats = self.root.pages().chats()?;
         if let Some(live) = chats.live(self.root.client())
             && let Some(chat) = goals::goal(live.as_slice(), &[], task)
         {
-            return Some(chat);
+            return Some(display_title(&chat.chip));
         }
         let page = chats.page.as_ref()?;
-        goals::goal(page.live.as_slice(), chats.closed_rows(), task)
+        let chat = goals::goal(page.live.as_slice(), chats.closed_rows(), task)?;
+        Some(display_title(&chat.chip))
     }
 }

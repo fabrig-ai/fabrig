@@ -184,6 +184,7 @@ fn a_written_record_marks_only_its_task_subject() {
                 inbox_tasks: tasks.clone(),
                 inbox_needs: List::with_capacity(0),
                 goal_inputs: Map::uncapped(),
+                work_origins: Map::uncapped(),
                 parts: crate::reads::parts::retry::Wait::None,
             },
         });

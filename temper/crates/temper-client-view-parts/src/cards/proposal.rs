@@ -292,6 +292,11 @@ pub fn dependency_line(task: &c::Chip, dependency: u64, chip: Option<&c::Chip>, 
 }
 fn held_name(chip: Option<&c::Chip>, number: u64, words: &Words) -> Box<[u8]> {
     if let Some(chip) = chip
+        && let Some(name) = &chip.name
+    {
+        return crate::common::chat::cut_title(name.bytes(), 40, false);
+    }
+    if let Some(chip) = chip
         && !chip.title.bytes().is_empty()
     {
         return match temper_client_domain::pages::goals::id(chip.title.bytes()) {

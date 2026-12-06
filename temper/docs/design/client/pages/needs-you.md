@@ -33,8 +33,12 @@
     70% of the cell, and "in TITLE" at 13 px muted, cut first. TITLE is
     the nearest goal, else milestone, else chat or asking task; lead
     with "PROJECT ›" across projects. An unread row's title is its own
-    task link's title, muted, or "TN" when unnamed. Keep its known kind,
-    origin and age without waiting for its card. The 64 px right track
+    task link's title, muted, or "TN" when no title is known. In these
+    lines and in the cards, including the terminal's inbox, use a
+    chat's supplied name in place of its title when known; keep the
+    card's own words (`shared-behaviour.md`, 1, *A task's title on a
+    line*). Keep the row's known kind, origin and age without waiting
+    for its card. The 64 px right track
     has the right-aligned muted 12 px mono age in Tasks' short form
     ("48 min", "3 h"); append "Overdue" in signal ink when the row's
     overdue bound has passed. As on Tasks, give the list −8 px inline

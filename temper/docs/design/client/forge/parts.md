@@ -108,11 +108,14 @@ versioned record WorkPart { attention: option Attention reds_owed: u32 closing: 
   as for `MilestonePart`, without the nested task lines; other roots
   need no common state. The part is supplemental: the root's task line
   still names it and carries its whole direct count. A missing part
-  doesn't remove the piece. `source_chat` is the chat's opening title
-  kept by an accepted start (`../../domain/copies/offers.md`, 3), only
-  for the party who accepted it; neither current requester ancestry nor
-  the contents of the copy establish this origin. There is no client
-  read for the chat and closing it doesn't remove the hover words.
+  doesn't remove the piece. `source_chat` carries jig's work origin
+  words only for the party who accepted the start: the source chat's
+  supplied name when jig can establish it from a live or retained record,
+  else the opening title saved at acceptance (`../../domain/copies/offers.md`,
+  3; `jig/docs/design/domain/engine/peers.md`, 5.2). Neither current
+  requester ancestry nor the contents of the copy establish this origin.
+  There is no client read for the chat and closing it doesn't remove the
+  hover words.
   This is a new row kind at the existing family version
   (`../../protocol/wires.md`, 9).
 

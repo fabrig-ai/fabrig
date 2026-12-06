@@ -178,11 +178,13 @@
 
       Past six or no longer offered, a 1 px inset `--gf-line-2` and
       `--gf-ink-2` words. The tag is a button when there are direct tasks.
-    - **Name:** the root task's own title, not a pull request's. One link to
-      its Task, ellipsized on overflow, with the whole title on hover.
-      For the owner of the chat whose accepted offer started the piece, add
-      ` · from your chat “FIRST WORDS…”` to the hover, using the chat's
-      opening words. After the name, 8 px apart, the owed mark where
+    - **Name:** the root task's own title (a named chat's supplied name),
+      not a pull request's. One link to its Task, ellipsized on overflow,
+      with the whole label on hover. Only for the party who accepted the
+      chat's offer that started the piece, add ` · from your chat “NAME”`
+      to the hover. Use the chat's supplied name when known and its saved
+      opening title otherwise (`../forge/parts.md`, 3, *WorkPart*).
+      After the name, 8 px apart, the owed mark where
       positive: "1 red", "2 reds", 12 px mono in `--gf-signal`; cut the
       name first, never the mark. Its title is Home's reds line's title
       (`home.md`, 1, *Work*). Owed reds still rank in attention, never

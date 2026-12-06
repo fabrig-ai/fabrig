@@ -12,6 +12,7 @@ mod delegate_lines;
 pub(super) mod facts;
 pub(crate) mod goal;
 mod history;
+pub(crate) mod origin;
 pub(crate) mod retry;
 #[cfg(test)]
 mod tests;
@@ -43,6 +44,12 @@ pub(super) struct Making {
     inbox: Option<InboxMaking>,
     facts: List<TaskFacts>,
     history: history::Pending,
+}
+
+impl Making {
+    pub(crate) const fn reading_origin(&self) -> bool {
+        self.history.origin.is_some()
+    }
 }
 
 #[derive(Hash, Debug)]
@@ -180,6 +187,13 @@ fn start(core: &mut Core, env: &Env<Limits>, name: Token, mut retained: Map<u64,
     }
     let page = pending.tasks.as_ref().expect("part rows");
     let mut rows = List::uncapped();
+    let mut origins = origin::Inputs::with_capacity(page.live.len());
+    let mut unread_origins = Map::with_capacity(page.live.len());
+    let join_origin = if let Scope::Tasks { query } = &pending.range.scope {
+        !making.waiting.is_empty() && query.work_roots
+    } else {
+        false
+    };
     for (at, line) in page.live.iter().enumerate() {
         let task = core.tasks.task(line.chip.number);
         // A loaded page's live group was made in an earlier decision. If that
@@ -195,6 +209,17 @@ fn start(core: &mut Core, env: &Env<Limits>, name: Token, mut retained: Map<u64,
             && origin.party == pending.party
         {
             facts.work_origin_title = Some(origin.title.clone());
+            if join_origin {
+                let source = origin::Source { task: origin.task, project: line.project, party: origin.party };
+                match source.name(core, &mut origins) {
+                    origin::Name::Known(Some(name)) => facts.work_origin_title = Some(name),
+                    origin::Name::Known(None) => {}
+                    origin::Name::Read => {
+                        let _previous =
+                            unread_origins.insert(line.chip.number, source).expect("one origin per live row");
+                    }
+                }
+            }
         }
         if let Some(inbox) = &making.inbox {
             let at = u32::try_from(at).expect("bounded live rows");
@@ -214,16 +239,19 @@ fn start(core: &mut Core, env: &Env<Limits>, name: Token, mut retained: Map<u64,
         }
     }
     if let Destination::Watch(watcher) = pending.destination {
-        core.flights.watch_binding_mut(watcher).expect("making watch").goal_inputs = goal::watch_inputs(&rows);
+        let binding = core.flights.watch_binding_mut(watcher).expect("making watch");
+        binding.goal_inputs = goal::watch_inputs(&rows);
+        binding.work_origins = origins;
     }
     let mut making = core.loads.read_mut(name).expect("part read").parts.take().expect("making parts");
     making.facts = rows;
+    making.history.unread_origins = unread_origins;
     history::advance(core, env, name, making, None)
 }
 
 impl Making {
     pub(super) fn awaiting_store(&self) -> bool {
-        self.history.range.is_some()
+        self.history.range.is_some() || self.reading_origin()
     }
 }
 
@@ -372,6 +400,7 @@ fn watch_page(
     let binding = core.flights.watch_binding_mut(watcher).expect("making watch");
     binding.parts = retry::Wait::None;
     binding.goal_inputs = Map::uncapped();
+    binding.work_origins = Map::uncapped();
     let (party, sign_in) = (binding.party, binding.sign_in);
     if making.waiting.is_empty() || !core.loads.accepts_new_read() {
         if !making.waiting.is_empty() {
