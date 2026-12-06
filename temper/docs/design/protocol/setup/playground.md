@@ -97,11 +97,14 @@ fake's deliveries and polls it as it does any Forgejo.
   landings and question). Check facts against the bound work and the
   project's home, not against intermediate goal-branch merges. With the
   marks present together, save *running* before answering the start. If
-  arrival in the browser's world takes more than about fifteen seconds,
-  that composition answers at adoption instead, as it does: its arrival
-  takes 52.5 simulated seconds at 1× (`../../../development/playground-work-timing.md`); the same prelude runs
-  under the same sign-in while the last work becomes visible. The box
-  still waits for arrival.
+  arrival takes more than about fifteen seconds, that composition answers
+  at adoption instead, as it does: its arrival takes 52.5 simulated
+  seconds at 1× (`../../../development/playground-work-timing.md`); the
+  same prelude runs under the same sign-in while the last work becomes
+  visible. The box answers at adoption too: `temper ctl` gives an act 30
+  seconds (`../../client/ctl/results.md`), less than its arrival, so a
+  box waiting for arrival would leave `ctl playground start` with no
+  outcome.
 - **Start failure and retry.** The row keeps the project and account as
   they are made. Refusal before the answer is *start failed*: the group's
   reason, the account, the project or adoption, or the prelude act by
