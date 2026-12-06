@@ -99,8 +99,9 @@ which a frame's text doesn't show.
     ▸ Listed goals, read 6 tasks  8 s
     ```
 
-    - *While it runs,* the conversation's last run while the chat works
-      (`shared::working`), with a call ended or under way: its name in
+    - *While it runs,* the conversation's last run while the chat is
+      active (`shared::active`: words being written before the run end
+      it and leave a call after them its own), with a call ended or under way: its name in
       the phrases' present forms (`../../pages/chat/conversation.md`, 1, *its calls*), counting every
       call so far, the one under way included, then "…", with no
       description and no time. The calls counted are those of the
@@ -108,7 +109,10 @@ which a frame's text doesn't show.
       (`RunState.call`, a `CurrentCall`: its tool, its input, and
       `began`, when it began to run; named from its start until its
       result is in: `jig/docs/design/domain/engine/views.md`, 6), one more call of the run by the same rules, so
-      a task read already adds none. A turn's calls are counted as it
+      a task read already adds none; while none is being made, the call
+      being written, from the moment the model starts it, as a call with
+      no `began` (`../../pages/chat/conversation.md`, 1, *while it
+      runs*): "▸ Delivering…" while a `deliver` is written. A turn's calls are counted as it
       commits, so a count may jump, and with calls made side by side
       the run state names the latest: counting each call as it starts
       would take jig's run state, the client's wire and the hosts
@@ -121,8 +125,13 @@ which a frame's text doesn't show.
       in the line's dim, so that "└" stands under the name's first
       letter. From 2 s after its `began` on, " · " and its time
       follow, in the run's words for a time ("3 s", "4 min"). A call
-      whose input can't be read names no argument and has no such line;
-      one with no `began` has no time.
+      whose input can't be read names no argument and has no such line.
+      A call being written, with no `began`, has the line whatever its
+      input holds: "writing it" in place of its argument, and its time
+      from 2 s after the TUI first drew it being written, the TUI's own
+      wall kept while the same call is written ("└  writing it · 14 s");
+      once it begins to run, its argument and its time from its
+      `began`, as for any call.
     - *The blink:* while it runs, its "▸" stands for 600 ms,
       `limits::BLINK`, and a space for the next 600 (`tui-run-off`),
       the words unmoved: the mark in each even period of 600 ms of the
@@ -132,7 +141,13 @@ which a frame's text doesn't show.
       the call's time with it.
     - *Once it has ended,* its name in the phrases' past forms, each
       count's digits bold (`tui-name`), then two spaces and its
-      description: its time ("8 s"); a failed run's "failed: ", its
+      description: its time ("8 s"), the run's, as the browser's
+      (`../../pages/chat/conversation.md`, 1, *its description*): from
+      the line before its first turn to its last turn's end, so it holds
+      the model's thinking and the writing of any text that opened that
+      turn as well as the calls' writing and running, and never says one
+      call's own time, which only *The call under way* tells, live
+      ("▸ Made an offer  52 s" for an offer whose call ran 19 s); a failed run's "failed: ", its
       first failed call's first line and, after " · ", its time, in
       `tui-run-failed`, as the browser's terminal says it. A run of one
       call alone has no count: "▸ Read task 19177  2 s".

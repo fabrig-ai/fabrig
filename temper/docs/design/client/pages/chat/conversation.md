@@ -63,14 +63,20 @@
       `Edit` "edited N files" and `remove` "removed N files", each its
       distinct arguments, a call whose input can't be read one; `search`
       and `Grep` are "searched the files N×", once "searched the files";
-      `shell` and `Bash` are "ran N commands", each call one; `see`, Ask
+      `shell` and `Bash` are "ran N commands", each call one; `deliver`,
+      which pushes the agent's work to its branch, is "delivered the
+      draft N×", once "delivered the draft", and with a `way` among its
+      fields, which makes an offer (`../../../domain/copies/offers.md`,
+      2), "made N offers", once "made an offer", each call one, the two
+      grouped apart in the order each first occurs; `see`, Ask
       temper's read (`../../../draft/ask-temper.md`, 5.1), is a phrase for each
       first word of its address, in the order first called, as the table
       below has it. Any other
       tool is its name, counted: "read_file ×2", once "read_file". A run of
       one call alone says what it touched: "Read the page hold", "Searched
       the docs for WORDS", "Checked template 2", "Read src/main.rs",
-      "Searched for WORDS", "Ran cargo test", its counted phrase where the
+      "Searched for WORDS", "Ran cargo test", "Delivered the draft",
+      "Made an offer", its counted phrase where the
       input can't be read ("Read 1 file"); any other tool still its name.
       `see`'s phrases, each first word of its address (the input's first
       text member) a phrase of its own, as if a tool of its own; "N×"
@@ -105,7 +111,10 @@
       failure is told once the run ends; "reading N files", "listing N
       folders", "writing N files", "editing N files", "removing N
       files"; "searching the files N×", once "searching the files";
-      "running N commands"; `see`'s, its counted phrase with "read" as
+      "running N commands"; "delivering the draft N×", once "delivering
+      the draft", and "making N offers", once "making an offer", and a
+      `deliver` still being written "delivering", since whether it
+      carries a `way` is known once its input is whole; `see`'s, its counted phrase with "read" as
       "reading", "listed" as "listing" and "checked" as "checking"
       ("listing changes", "reading 3 tasks", "checking the inbox 2×",
       "reading on"); any other tool's, its name counted as when ended.
@@ -133,7 +142,14 @@
       the call stands from its start, before its turn commits: the chat
       takes it from whichever of the two its run watch delivered last
       (`jig/docs/design/client/domain/client/watches.md`, 3, *The call
-      being written*). It reads as the phrase's present form in faint words: "checking
+      being written*). While no call is being made, the call under way
+      is the call being written, from the same document's `writing`
+      (`RunText.writing`, a `WritingCall`: its tool and what of its input
+      the model has written, jig's `domain/engine/views.md`, 6), from the
+      moment the model starts it, before its input is whole: the chat
+      names it as a call with no `began`, its input what is written from
+      its start, none where its start was cut away, and a call that
+      begins to run takes its place. It reads as the phrase's present form in faint words: "checking
       template 2", "reading index", "reading src/main.rs", "searching for
       WORDS", "running cargo test"; any other tool, and a call whose input
       can't be read, its name. The stylesheet adds the "…", and the
@@ -147,14 +163,15 @@
       way last: a paragraph named "TOOL ARGUMENT: OUTCOME", the tool in
       code, the argument in a few words (`read_docs`: "index", "change,
       from 1438", a search's words; `settings`: "the inventory", "charter
-      1", "history"; any other tool: its input's first text or number
+      1", "history"; `deliver`: its `title` field's first line, none
+      where its fields hold none; any other tool: its input's first text or number
       member, "task 3", a text's first line; a live call's input cut at its
       bound as far as its first member closes; nothing where the input
       can't be read), and, in
       `temper-work-out`, its outcome's first line, a failed call's
       "failed: LINE" in the signal's colour. Never a result's body: the
-      TUI alone shows each result whole, on Ctrl-t (`../../tui/pages/chat.md`, 1, *Every call
-      shown*). A row
+      TUI alone shows each result whole, on Ctrl-t (`../../tui/pages/every-call.md`,
+      1). A row
       is cut at 160 bytes, and a name at 256 at a phrase's end, with "…".
     A browser shows it folded until the person opens it. The terminal
     prints the name, then its description after a colon, and its rows
@@ -525,7 +542,12 @@ terminal draw the same path.
   turn says only when it ended. Storing when it began would change a stored format
   and a protocol, for a figure the line before it gives nearly as well: it holds the
   model's writing of any text that opened the turn, and at a window's head or for a
-  turn's second run is often no time at all. The user reads it on a real chat.
+  turn's second run is often no time at all. Read on a real chat on 2026-12-06, a
+  lone `deliver` read "52 s" where the call ran 19 s, after 16 s of its writing and
+  the text before it; the run's time stays the run's, as the TUI's line now says
+  (`../../tui/pages/chat.md`, 1, *a run of calls*), and a call's own time is the
+  live line's alone. A run saying its calls' own time takes each call's start and
+  end stored in its turn, a stored format and a protocol of smith's and jig's.
   Default: from the line before, as `../README.md` has it.
 - **Which decision closed a chat** (`../../root.md`, 1.6, *Closed ends on one line*):
   `Activity::Decided` carries a revision alone, so the view can't tell the closing's

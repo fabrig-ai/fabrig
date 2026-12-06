@@ -323,7 +323,13 @@ reasoning has no producer. A completion of a sub-agent or a compaction
 gives none. Content is bytes: a piece may end inside a
 character, and the host's owner joins the pieces before it decodes.
 
-Each call's input pieces are contiguous within a retry; opening a later
+A call's first input piece comes at its start, as soon as the
+completion names its id and tool and before any of its input: offset 0
+and no bytes, so that the host knows the call is being written while
+the model writes its input (temper's request of 2026-12-06: a large
+input took 16 s to write, and nothing said so). A completion whose
+provider names a call only with its first input bytes gives the first
+piece with them. Each call's input pieces are contiguous within a retry; opening a later
 call fences earlier calls' argument bytes. Text has its own stream.
 Pieces of one stream of one retry follow in offset order, each starting
 at or after the end of the one before. A start after the end is a gap,

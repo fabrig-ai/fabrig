@@ -261,7 +261,12 @@
   opaque blocks, its thinking and their signatures, are not kept: no
   other backend takes them.
 - **Partial messages** feed the event stream's content as it comes
-  (events.md, 3.5), and nothing else.
+  (events.md, 3.5), and nothing else: its text, where the run asks for
+  text, and, where it asks for input, each tool call's start
+  (`content_block_start` of a `tool_use`: its id and name) and its
+  input (`input_json_delta`), as the API's backend gives them
+  (`channel.md`, 4, *A piece of live content*), the call named as its
+  completion names it.
 - **The outcome, one path:** a run with a result contract gives its
   outcome through the program's `StructuredOutput` alone (1.3), the
   outcome `--json-schema` asked for, its failure form included. The

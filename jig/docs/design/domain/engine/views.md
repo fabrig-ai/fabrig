@@ -453,6 +453,22 @@ section 3):
   rules. Nothing of it is stored, and the client's wire carries it in
   its form as it is (`RunState.call`): `began` now says when the call
   began to run.
+- **A call being written, then made** (temper's request of 2026-12-06,
+  so that a chat shows a call from the moment its agent starts it): the
+  slot names a call first as the call being written, from the host's
+  first `input` piece for it, which a host sends at the call's start
+  with no bytes, before the model writes any of its input
+  (`../hosts/hub.md`, 5), and then as the call being made, once the
+  engine starts running it. The call being written is the model's: its
+  provider id, its tool and its input so far, cut as above, and no
+  `began`, since nothing runs yet and its turn may still end without
+  it; it reaches a follower as the run document's `writing`. The call
+  being made is the engine's: its identity, its input whole and
+  `began`, its start; it reaches a follower as `call`. One stands in
+  the other's place, never both, so a reader has one call under way. A
+  host whose provider names a call only with its input names it from
+  its first input byte; one that streams no input names only the call
+  being made, as before.
 - **The commands a run left running** (temper's request of 2026-12-05,
   so that a chat says when its agent waits on work it started): the
   run's background commands its host tells, each from its `background`
