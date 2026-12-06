@@ -9,14 +9,18 @@ use super::fixtures as f;
 use crate::look;
 use jig_client::contract as c;
 use skein_ui::{Act, Node, Role, State, Style, Tree};
-use temper_client_domain::{self as d, Address, pages};
+use temper_client_domain::{
+    self as d, Address,
+    pages::{self, chats::Question},
+};
 
 const ENTRY: &[u8] = b"Ask temper, or tell it how you work";
-const LEDE: &str = "How a change is produced and lands in Shop.";
+const LINE: &str = "Ask how temper works, or tell it how to set itself up for fabrig.";
+const EXPLAIN: &[u8] = b"How does temper work?";
+const CONFIGURE: &[u8] = b"What can I configure here?";
+const QUESTIONS: [(Question, &[u8]); 2] = [(Question::Explain, EXPLAIN), (Question::Configure, CONFIGURE)];
 const DRAFT: &[u8] = b"My way of working";
 const UNKNOWN: u32 = 99;
-const REVIEW: u32 = 3;
-// Only the shown way has a panel.
 use jig_client::{Down, Up};
 use skein_lib::{List, Queue, Token};
 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -72,7 +76,6 @@ fn leaves(tree: &Tree, node: &Node) -> Vec<Vec<u8>> {
 }
 
 struct Ways {
-    me: Token,
     root: d::Domain,
     watch: Token,
 }
@@ -89,11 +92,11 @@ fn event(root: &mut d::Domain, event: d::Event) -> Queue<d::Request> {
 fn up(root: &mut d::Domain, up: Up) -> Queue<d::Request> {
     event(root, d::Event::Client { event: jig_client::Event::Up { up } })
 }
-fn loading_fixture() -> Ways {
+fn loading_fixture(project_name: &[u8]) -> Ways {
     let (mut root, me, _, _, _, _, _, _) = f::root_at_with_values(
         Address::Team { project: f::PROJECT, role: None },
         &f::domain_limits(),
-        b"Shop",
+        project_name,
         None,
         None,
         None,
@@ -119,12 +122,7 @@ fn loading_fixture() -> Ways {
             }
         })
         .expect("ways watch");
-    Ways { me, root, watch }
-}
-fn fixture() -> Ways {
-    let mut f = loading_fixture();
-    show(&mut f, &panel());
-    f
+    Ways { root, watch }
 }
 fn show(f: &mut Ways, panel: &w::WaysPanel) {
     up(
@@ -140,500 +138,197 @@ fn show(f: &mut Ways, panel: &w::WaysPanel) {
         },
     );
 }
-fn panel() -> w::WaysPanel {
-    w::WaysPanel {
-        rules: w::PathRules { rows: List::with_capacity(0), note: Box::new([]) },
-        project: f::PROJECT,
-        own: path(),
-        may_change: true,
-        files: List::with_capacity(0),
-        offered: List::with_capacity(0),
-        gallery: List::with_capacity(0),
-        writing: None,
-        own_ways: false,
-        written_default: None,
-        classes: None,
-    }
-}
-#[expect(clippy::too_many_lines, reason = "the three paths keep their stops and supplied cards in one fixture")]
-fn path() -> w::BranchPath {
-    use w::{
-        Actor::{Agent, Bar, Code, Person},
-        PathStep as S,
-    };
-    let rows: &[(w::Actor, S, &[u8])] = &[
-        (Person, S::Ask, b"you ask"),
-        (Agent, S::Produce, b"produce"),
-        (Code, S::Check, b"check"),
-        (Agent, S::Review, b"review"),
-        (Agent, S::Repair, b"repair"),
-        (Code, S::Check, b"check"),
-        (Code, S::Conflict, b"conflict"),
-        (Agent, S::Resolve, b"resolve"),
-        (Code, S::Merge, b"merge"),
-        (Bar, S::Branch, b"main"),
-    ];
-    let stops = rows
-        .iter()
-        .map(|(actor, step, words)| {
-            let code = match step {
-                S::Merge => Some((
-                    w::Opens::Queue,
-                    "code · lands the change",
-                    "the queue",
-                    "Does",
-                    "merges exactly the commit its checks saw",
-                )),
-                S::Check => Some((
-                    w::Opens::Rule(w::OpensRule { kind: 1, scope: 0, number: 1 }),
-                    "code · holds a change until CI passes",
-                    "CI",
-                    "Checks",
-                    "the repository's CI, at the change's head",
-                )),
-                S::Prove => {
-                    Some((w::Opens::Turn, "code · runs the test gates at the candidate", "the turn", "Gates", "unit"))
-                }
-                S::Conflict => Some((
-                    w::Opens::Queue,
-                    "code · main has moved in a way that clashes with the change",
-                    "the queue",
-                    "When",
-                    "the change reaches the front of the queue: main is merged into it, never by an agent",
-                )),
-                S::Verify => Some((
-                    w::Opens::Tier(w::OpensTier { name: b"slow".as_slice().into() }),
-                    "code · checks what landed",
-                    "slow",
-                    "Runs",
-                    "the tier slow after each landing",
-                )),
-                S::Ask
-                | S::Draft
-                | S::Plan
-                | S::Produce
-                | S::ProduceMany
-                | S::Review
-                | S::Repair
-                | S::Approve
-                | S::Resolve
-                | S::Prepare
-                | S::Turn
-                | S::CatchUp
-                | S::Branch
-                | S::Design
-                | S::CloseOut => None,
-            };
-            let code = if *actor == Code { code } else { None };
-            w::Stop {
-                needed: false,
-                over: Box::default(),
-                actor: actor.clone(),
-                step: step.clone(),
-                words: (*words).into(),
-                opens: if let Some((opens, ..)) = &code {
-                    opens.clone()
-                } else if *step == S::Review {
-                    w::Opens::Gate(w::OpensGate { number: 1, charter: 4 })
-                } else if *step == S::Produce {
-                    w::Opens::Charter(w::OpensCharter { charter: 3 })
-                } else {
-                    w::Opens::Nothing
-                },
-                card: if let Some((_, who, name, label, value)) = code {
-                    w::Card {
-                        line: None,
-                        who: who.as_bytes().into(),
-                        name: name.as_bytes().into(),
-                        facts: List::from_boxed(Box::new([w::Fact {
-                            label: label.as_bytes().into(),
-                            value: value.as_bytes().into(),
-                        }])),
-                    }
-                } else if *actor == Person {
-                    w::Card {
-                        line: None,
-                        who: "a person · decides whether it lands".as_bytes().into(),
-                        name: b"owner".as_slice().into(),
-                        facts: List::from_boxed(Box::new([w::Fact {
-                            label: b"Role".as_slice().into(),
-                            value: b"owner".as_slice().into(),
-                        }])),
-                    }
-                } else {
-                    w::Card {
-                        line: None,
-                        who: "an agent · holds a change until it approves".as_bytes().into(),
-                        name: if *step == S::Produce {
-                            b"the producer".as_slice().into()
-                        } else {
-                            b"the reviewer".as_slice().into()
-                        },
-                        facts: List::from_boxed(
-                            [
-                                (b"Model".as_slice(), "Claude Opus 5.5 · high".as_bytes()),
-                                (b"Can", b"read the change and its checks; never edit, push or merge"),
-                                (b"Asked to", b"Review the change at the named head."),
-                            ]
-                            .into_iter()
-                            .map(|(label, value)| w::Fact { label: label.into(), value: value.into() })
-                            .collect(),
-                        ),
-                    }
-                },
-            }
-        })
-        .collect();
-    w::BranchPath {
-        gathered: None,
-        repository: None,
-        branch: b"main".as_slice().into(),
-        stops: List::from_boxed(stops),
-    }
-}
-fn press(root: &mut d::Domain, browser: bool, role: Role, label: &[u8]) {
-    let mut view = if browser { f::browser_page_view(root) } else { f::page_view(root) };
-    let id = named(view.tree(), role, label).id;
-    let action = crate::act(&mut view, id, Act::Press).expect("press action");
-    f::root_event(root, d::Event::Act { action });
-}
-
 #[test]
 fn requested_opening_keeps_order_roles_and_tokens() {
-    let f = fixture();
-    for (browser, view) in [(false, f::page_view(&f.root)), (true, f::browser_page_view(&f.root))] {
-        let tree = view.tree();
-        assert_eq!(
-            parts(tree, look::STARTER),
-            [
-                (Role::Paragraph, vec![look::STARTER_LEDE, look::WAYS_LEDE]),
-                (Role::Region, vec![look::STARTER_WAYS, look::WAYS, look::WAY]),
-            ]
-        );
-        assert_eq!(
-            parts(tree, look::WAY),
-            [
-                (Role::Slot, vec![look::WAY_HEAD]),
-                (Role::Group, vec![look::WAYS_PANEL]),
-                (Role::Paragraph, vec![look::WAY_ASK]),
-            ]
-        );
-        assert_eq!(parts(tree, look::WAY_HEAD), [(Role::Paragraph, vec![look::WAY_LINE])]);
-        for (style, expected) in [
-            (look::WAYS_PANEL, vec![(Role::Drawing, vec![look::WAYS_PATH]), (Role::Slot, vec![look::WAYS_FOOT])]),
-            (look::WAYS_FOOT, vec![(Role::Paragraph, vec![look::WAYS_LEGEND]), (Role::Slot, vec![look::WAYS_ACTS])]),
-            (look::WAYS_ACTS, vec![(Role::Button, vec![])]),
-        ] {
-            assert_eq!(parts(tree, style), expected, "{style:?}");
-        }
-        assert_eq!(leaves(tree, &styled(tree, look::WAYS_LEDE)[0]), [LEDE.as_bytes()]);
-        assert_eq!(leaves(tree, &styled(tree, look::WAY_LINE)[0]), [b"Shop runs settings of its own."]);
-        let last = styled(tree, look::WAY_ASK);
-        assert_eq!(children(last)[0].styles.as_slice(), &[look::WAY_ASK_MARK]);
-        assert_eq!(
-            f::node_text(tree, tree.nodes().iter().position(|n| n.id == last[0].id).unwrap()).as_ref(),
-            if browser {
-                "✦Change anything by asking temper below.".as_bytes()
-            } else {
-                "✦ Change anything by asking temper below.".as_bytes()
-            }
-        );
-        for (style, name) in [
-            (look::WAY, b"How work runs".as_slice()),
-            (look::WAYS_PANEL, b"How work runs"),
-            (look::WAYS_PATH, b"The way a change goes"),
-            (look::WAYS_LEGEND, b"An agent, an agent when needed, a person, code; no merge tool above the dotted line"),
-        ] {
-            assert_eq!(styled(tree, style)[0].name.as_deref(), Some(name));
-        }
-        assert!(
-            tree.nodes()
-                .iter()
-                .all(|n| n.role != Role::Heading { level: 2 } && n.role != Role::Tabs && n.role != Role::Tab)
-        );
-        assert!(!tree.nodes().iter().any(|n| n.styles.as_slice().contains(&look::WAYS_SAYS)));
-        for absent in [b"Keep it".as_slice(), b"Use this", b"Stock ways", b"Stock ways:"] {
-            assert!(!tree.nodes().iter().any(|n| n.name.as_deref() == Some(absent)), "absent: {absent:?}");
-        }
+    let f = loading_fixture(b"fabrig");
+    let view = f::browser_page_view(&f.root);
+    let tree = view.tree();
+    assert_eq!(
+        parts(tree, look::STARTER),
+        [(Role::Paragraph, vec![look::ASK_LINE]), (Role::List, vec![look::ASK_CARDS])]
+    );
+    let line = &styled(tree, look::ASK_LINE)[0];
+    assert_eq!(line.name.as_deref(), Some(LINE.as_bytes()));
+    assert_eq!(leaves(tree, line), [LINE.as_bytes()]);
+    let cards = styled(tree, look::ASK_CARDS);
+    assert_eq!(cards[0].name.as_deref(), Some(b"Suggested questions".as_slice()));
+    let items = children(cards);
+    let expected = [
+        (
+            look::ASK_EXPLAIN,
+            EXPLAIN,
+            b"Its path from your ask to main, briefly.".as_slice(),
+            b"Sends: Briefly, how does temper work, from my ask to main?".as_slice(),
+        ),
+        (
+            look::ASK_CONFIGURE,
+            CONFIGURE,
+            b"What temper changes for you, and what lives in .temper/.",
+            b"Sends: What can I configure through you, and what is set in fabrig's .temper/ files instead?",
+        ),
+    ];
+    assert_eq!(items.len(), expected.len());
+    for (item, (style, question, detail, hint)) in items.into_iter().zip(expected) {
+        assert_eq!(item.role, Role::Item);
+        let buttons = children(subtree(tree, item));
+        assert_eq!(buttons.len(), 1);
+        let button = buttons[0];
+        assert_eq!(button.role, Role::Button);
+        assert_eq!(button.styles.as_slice(), &[style]);
+        assert_eq!(button.name.as_deref(), Some(question));
+        assert_eq!(button.hint.as_deref(), Some(hint));
+        assert_eq!(parts(tree, style), [look::ASK_ICON, look::ASK_Q, look::ASK_D].map(|s| (Role::Text, vec![s])));
+        assert_eq!(leaves(tree, button), [b"".as_slice(), question, detail]);
     }
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "the existing interaction rows cover agent and code cards in both shells")]
-fn stop_presses_open_move_and_close_cards() {
-    for browser in [false, true] {
-        let mut f = fixture();
-        let mut view = if browser { f::browser_page_view(&f.root) } else { f::page_view(&f.root) };
-        let drawing = styled(view.tree(), look::WAYS_PATH)[0].id;
-        for data in [vec![], vec![0, 1]] {
-            assert_eq!(crate::act(&mut view, drawing, Act::Drawing { data: data.into() }), None);
-        }
-        let action =
-            crate::act(&mut view, drawing, Act::Drawing { data: Box::new([u8::try_from(REVIEW).unwrap()]) }).unwrap();
-        assert_eq!(action, d::Action::Pages(pages::Act::WayStop { project: f::PROJECT, stop: REVIEW }));
-        f::root_event(&mut f.root, d::Event::Act { action });
-        let mut view = if browser { f::browser_page_view(&f.root) } else { f::page_view(&f.root) };
-        assert_eq!(styled(view.tree(), look::WAYS_ZOOM)[0].name.as_deref(), Some(b"Review".as_slice()));
-        assert_eq!(
-            parts(view.tree(), look::WAYS_ZOOM),
-            [(Role::Slot, vec![look::WAYS_ZOOM_HEAD]), (Role::Group, vec![])]
-        );
-        assert_eq!(
-            parts(view.tree(), look::WAYS_ZOOM_HEAD),
-            [(Role::Heading { level: 3 }, vec![]), (Role::Text, vec![]), (Role::Link, vec![])]
-        );
-        for (role, words) in [
-            (Role::Term, b"Model".as_slice()),
-            (Role::Description, "Claude Opus 5.5 · high".as_bytes()),
-            (Role::Term, b"Can"),
-            (Role::Description, b"read the change and its checks; never edit, push or merge"),
-            (Role::Term, b"Asked to"),
-            (Role::Description, b"Review the change at the named head."),
-        ] {
-            named(view.tree(), role, words);
-        }
-        let open = named(view.tree(), Role::Link, "Open the reviewer ›".as_bytes()).id;
-        assert_eq!(
-            crate::href(&mut view, open, f.root.pages().me(f.root.client())).as_deref(),
-            Some(b"/Shop/settings/roles/4".as_slice())
-        );
-        let review = named(view.tree(), Role::Button, b"review, an agent");
-        assert!(review.states.as_slice().contains(&State::Expanded));
-        let id = review.id;
-        assert_eq!(
-            crate::act(&mut view, id, Act::Press),
-            Some(d::Action::Pages(pages::Act::WayStop { project: f::PROJECT, stop: REVIEW }))
-        );
-        for (label, heading, link) in [
-            (
-                b"produce, an agent".as_slice(),
-                Some(b"Produce".as_slice()),
-                Some(("Open the producer ›", b"/Shop/settings/roles/3".as_slice())),
-            ),
-            (b"produce, an agent", None, None),
-            (
-                b"review, an agent",
-                Some(b"Review".as_slice()),
-                Some(("Open the reviewer ›", b"/Shop/settings/roles/4".as_slice())),
-            ),
-        ] {
-            press(&mut f.root, browser, Role::Button, label);
-            let mut view = if browser { f::browser_page_view(&f.root) } else { f::page_view(&f.root) };
-            if let Some((label, href)) = link {
-                let id = named(view.tree(), Role::Link, label.as_bytes()).id;
-                assert_eq!(crate::href(&mut view, id, f.root.pages().me(f.root.client())).as_deref(), Some(href));
+fn opening_does_not_draw_the_ways_in_any_watch_state() {
+    enum Read {
+        Loading,
+        Shown,
+        Oversized,
+        Ended,
+    }
+    let mut f = loading_fixture(b"fabrig");
+    for state in [Read::Loading, Read::Shown, Read::Oversized, Read::Ended] {
+        match state {
+            Read::Loading => {
+                assert_eq!(f.root.pages().project_ways().unwrap().state(), &pages::project_ways::State::Loading);
             }
-            assert_eq!(
-                view.tree()
-                    .nodes()
-                    .iter()
-                    .find(|n| n.styles.as_slice().contains(&look::WAYS_ZOOM))
-                    .and_then(|n| n.name.as_deref()),
-                heading
-            );
-        }
-        for (label, heading, who, fact, value, link) in [
-            (
-                b"check, code".as_slice(),
-                b"Check".as_slice(),
-                "code · holds a change until CI passes",
-                b"Checks".as_slice(),
-                b"the repository's CI, at the change's head".as_slice(),
-                Some("Open CI ›"),
-            ),
-            (
-                b"merge, code",
-                b"Merge",
-                "code · lands the change",
-                b"Does",
-                b"merges exactly the commit its checks saw",
-                None,
-            ),
-        ] {
-            press(&mut f.root, browser, Role::Button, label);
-            let mut view = if browser { f::browser_page_view(&f.root) } else { f::page_view(&f.root) };
-            assert_eq!(styled(view.tree(), look::WAYS_ZOOM)[0].name.as_deref(), Some(heading));
-            let head = children(styled(view.tree(), look::WAYS_ZOOM_HEAD));
-            assert_eq!(head[0].role, Role::Heading { level: 3 });
-            assert_eq!(head[0].name.as_deref(), Some(heading));
-            assert_eq!(head[1].role, Role::Text);
-            assert_eq!(
-                head[1].text.iter().flat_map(|run| run.text.iter().copied()).collect::<Vec<_>>(),
-                who.as_bytes()
-            );
-            let card = styled(view.tree(), look::WAYS_ZOOM);
-            let facts: Vec<_> = card.iter().filter(|n| n.role == Role::Term || n.role == Role::Description).collect();
-            assert_eq!(facts.len(), 2);
-            assert_eq!((facts[0].role, facts[0].name.as_deref()), (Role::Term, Some(fact)));
-            assert_eq!((facts[1].role, facts[1].name.as_deref()), (Role::Description, Some(value)));
-            let links: Vec<_> = card.iter().filter(|n| n.role == Role::Link).collect();
-            assert_eq!(links.len(), usize::from(link.is_some()));
-            if let Some(link) = link {
-                let id = named(view.tree(), Role::Link, link.as_bytes()).id;
-                assert_eq!(
-                    crate::href(&mut view, id, f.root.pages().me(f.root.client())).as_deref(),
-                    Some(b"/Shop/settings/rules/1/1".as_slice())
+            Read::Shown => {
+                show(
+                    &mut f,
+                    &w::WaysPanel {
+                        rules: w::PathRules { rows: List::with_capacity(0), note: Box::new([]) },
+                        project: f::PROJECT,
+                        own: w::BranchPath {
+                            branch: b"main".as_slice().into(),
+                            repository: None,
+                            stops: List::with_capacity(0),
+                            gathered: None,
+                        },
+                        may_change: false,
+                        files: List::with_capacity(0),
+                        offered: List::with_capacity(0),
+                        gallery: List::with_capacity(0),
+                        writing: None,
+                        own_ways: false,
+                        written_default: None,
+                        classes: None,
+                    },
                 );
+                assert!(f.root.pages().project_ways().unwrap().path().is_some());
             }
-        }
-        press(&mut f.root, browser, Role::Button, b"merge, code");
-        assert_eq!(f.root.pages().project_ways().unwrap().open(), None);
-    }
-}
-
-#[test]
-fn how_button_follows_chat_readiness_not_composer_words() {
-    let mut f = fixture();
-    let ready = root();
-    let me = ready.pages().me(ready.client()).unwrap().clone();
-    f::deliver_me(&mut f.root, f.me, me);
-    for words in [b"".as_slice(), DRAFT, &[b'x'; 1024]] {
-        input(&mut f.root, pages::Act::ChatWords { words: words.into() });
-        for mut view in [f::page_view(&f.root), f::browser_page_view(&f.root)] {
-            let how = named(view.tree(), Role::Button, b"How does temper work?");
-            assert!(!disabled(how));
-            assert!(how.styles.is_empty());
-            assert_eq!(
-                how.hint.as_deref(),
-                Some(
-                    b"Sends: Briefly, how does temper work, from my ask to main? And how do these three differ?"
-                        .as_slice()
-                )
-            );
-            let id = how.id;
-            assert_eq!(crate::act(&mut view, id, Act::Press), Some(d::Action::Pages(pages::Act::AskHow)));
-        }
-    }
-    input(&mut f.root, pages::Act::AskHow);
-    assert!(f.root.pages().chats().unwrap().start.is_some());
-    for mut view in [f::page_view(&f.root), f::browser_page_view(&f.root)] {
-        let how = named(view.tree(), Role::Button, b"How does temper work?");
-        assert!(disabled(how));
-        let id = how.id;
-        assert_eq!(crate::act(&mut view, id, Act::Press), None);
-    }
-    let mut f = fixture();
-    let mut me = f.root.pages().me(f.root.client()).unwrap().clone();
-    let project = me.projects.get_mut(0).unwrap();
-    project.templates = List::from_boxed(project.templates.iter().filter(|t| t.number != 5).cloned().collect());
-    f::deliver_me(&mut f.root, f.me, me);
-    for mut view in [f::page_view(&f.root), f::browser_page_view(&f.root)] {
-        let how = named(view.tree(), Role::Button, b"How does temper work?");
-        assert!(disabled(how));
-        let id = how.id;
-        assert_eq!(crate::act(&mut view, id, Act::Press), None);
-    }
-}
-
-#[test]
-fn loading_and_ended_ways_keep_the_lede_and_composer() {
-    let mut f = loading_fixture();
-    let watch = f.watch;
-    for (ended, expected) in [(false, vec![]), (true, vec![(Role::Paragraph, vec![look::WAYS_SAYS])])] {
-        if ended {
-            up(&mut f.root, Up::WatchEnded { watch, end: c::WatchEnd::SubjectEnded });
+            Read::Oversized => {
+                up(
+                    &mut f.root,
+                    Up::Watched {
+                        watch: f.watch,
+                        event: c::WatchEvent::TooLarge {
+                            refused: jig_client::TooLarge { field: "Owned.record", bound: 4096 },
+                            digest: Some([1; 32]),
+                        },
+                    },
+                );
+                assert!(f.root.pages().project_ways().unwrap().too_large(f.root.client()).is_some());
+            }
+            Read::Ended => {
+                up(&mut f.root, Up::WatchEnded { watch: f.watch, end: c::WatchEnd::SubjectEnded });
+                assert_eq!(f.root.pages().project_ways().unwrap().state(), &pages::project_ways::State::Ended);
+            }
         }
         for view in [f::page_view(&f.root), f::browser_page_view(&f.root)] {
-            assert_eq!(parts(view.tree(), look::WAYS), expected);
-            if ended {
-                assert_eq!(
-                    leaves(view.tree(), &styled(view.tree(), look::WAYS_SAYS)[0]),
-                    [b"The ways can't be read now."]
+            let tree = view.tree();
+            assert_eq!(leaves(tree, &styled(tree, look::ASK_LINE)[0]), [LINE.as_bytes()]);
+            assert!(tree.nodes().iter().all(|n| n.role != Role::Region || n.name.as_deref() != Some(b"How work runs")));
+            for style in tree.nodes().iter().flat_map(|node| node.styles.iter()) {
+                let Some(name) = look::NAMES.style(*style) else { continue };
+                assert!(
+                    ![b"temper-starter-lede".as_slice(), b"temper-starter-ways", b"temper-ways", b"temper-way"]
+                        .contains(&name)
                 );
+                assert!(!name.starts_with(b"temper-way-") && !name.starts_with(b"temper-ways-"));
             }
-            named(view.tree(), Role::TextArea, ENTRY);
-            assert_eq!(leaves(view.tree(), &styled(view.tree(), look::WAYS_LEDE)[0]), [LEDE.as_bytes()]);
+            let text = f::text(tree);
+            let text = String::from_utf8_lossy(&text);
+            assert!(!text.contains("The ways can't be read now.") && !text.contains("too large to read"));
+            named(tree, Role::TextArea, ENTRY);
         }
     }
 }
 
 #[test]
-fn terminal_prints_line_path_card_foot_and_last_line_in_order() {
-    let mut f = fixture();
-    input(&mut f.root, pages::Act::WayStop { project: f::PROJECT, stop: REVIEW });
-    let view = f::page_view(&f.root);
+fn questions_follow_chat_readiness_not_composer_words() {
+    let mut root = root();
+    for words in [b"".as_slice(), DRAFT, &[b'x'; 1024]] {
+        input(&mut root, pages::Act::ChatWords { words: words.into() });
+        for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
+            for (question, label) in QUESTIONS {
+                let button = named(view.tree(), Role::Button, label);
+                assert!(!disabled(button));
+                let id = button.id;
+                assert_eq!(
+                    crate::act(&mut view, id, Act::Press),
+                    Some(d::Action::Pages(pages::Act::AskQuestion(question)))
+                );
+            }
+        }
+    }
+    input(&mut root, pages::Act::AskQuestion(Question::Explain));
+    assert!(root.pages().chats().unwrap().start.is_some());
+    for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
+        for (_, label) in QUESTIONS {
+            let button = named(view.tree(), Role::Button, label);
+            assert!(disabled(button));
+            let id = button.id;
+            assert_eq!(crate::act(&mut view, id, Act::Press), None);
+        }
+    }
+}
+
+#[test]
+fn terminal_prints_line_then_two_pickable_questions_then_the_composer() {
+    let f = loading_fixture(b"fabrig");
+    let mut view = f::page_view(&f.root);
     let out = print(&view);
     let text = String::from_utf8_lossy(out.text.as_slice());
-    assert!(!text.contains("Back"), "{text}");
-    assert!(!text.contains("Stock ways:"), "{text}");
-    assert_eq!(text.matches("The way a change goes:").count(), 1, "{text}");
-    assert!(text.contains("agent, when needed, person, code; no merge tool above"), "{text}");
-    assert!(!text.contains("(selected)"), "the running tick is in words: {text}");
-    assert!(text.contains("✦ Change anything by asking temper below."), "{text}");
     let mut rest = text.as_ref();
-    for word in [
-        "== Ask temper ==",
-        LEDE,
-        "Shop runs settings of its own.",
-        "you ask, a person",
-        "produce, an agent",
-        "check, code",
-        "review, an agent",
-        "repair, an agent",
-        "check, code",
-        "conflict, code",
-        "resolve, an agent",
-        "merge, code",
-        "main, a branch",
-        "Review",
-        "an agent · holds a change until it approves",
-        "Open the reviewer ›",
-        "Model",
-        "Claude Opus 5.5 · high",
-        "Can",
-        "Asked to",
-        "agent",
-        "when needed",
-        "person",
-        "code",
-        "no merge tool above",
-        "How does temper work?",
-        "✦",
-        "Change anything by asking temper below.",
-        core::str::from_utf8(ENTRY).unwrap(),
-        "Send",
-    ] {
+    for word in [LINE.as_bytes(), EXPLAIN, CONFIGURE, ENTRY, b"Send"] {
+        let word = core::str::from_utf8(word).unwrap();
         let at = rest.find(word).unwrap_or_else(|| panic!("missing or out of order {word}: {text}"));
         rest = &rest[at + word.len()..];
     }
-    for removed in [
-        "Ways of working",
-        "more of you",
-        "more of your agents",
-        "Yours",
-        "How should temper run",
-        "Tell it how you work, in your own words",
-        "What it sets",
-        "Ways to begin",
-        "Small changes, alone",
-        "A design draft first",
-        "Models by role",
-        "Not sure yet?",
-        "At scale, as temper builds itself",
-        "See how it works",
-        "Start from it",
-        "How temper builds temper, beside the chat",
-    ] {
-        assert!(!text.contains(removed), "{removed}: {text}");
+    assert!(!text.contains("Its path from your ask to main, briefly."), "{text}");
+    assert!(!text.contains("What temper changes for you"), "{text}");
+    for (question, label) in QUESTIONS {
+        let id = named(view.tree(), Role::Button, label).id;
+        assert!(out.numbers.as_slice().contains(&id));
+        assert_eq!(crate::act(&mut view, id, Act::Press), Some(d::Action::Pages(pages::Act::AskQuestion(question))));
     }
 }
 
 #[test]
-fn lede_says_where_a_change_lands_in_the_named_project() {
-    for name in [b"Hello".as_slice(), b"Another project"] {
-        let (root, _, _, _, _) = f::root_at_full(Address::Ask { project: f::PROJECT }, &f::domain_limits(), name);
-        for view in [f::page_view(&root), f::browser_page_view(&root)] {
-            assert_eq!(
-                leaves(view.tree(), &styled(view.tree(), look::WAYS_LEDE)[0]),
-                [format!("How a change is produced and lands in {}.", core::str::from_utf8(name).unwrap()).as_bytes()]
-            );
-        }
-    }
+fn a_long_project_name_is_whole_in_both_line_and_configure_hint() {
+    let project = "A".repeat(60);
+    let (mut root, watch, _, _, _) =
+        f::root_at_full(Address::Ask { project: f::PROJECT }, &f::domain_limits(), b"fabrig");
+    let mut me = f::asking_me(root.pages().me(root.client()).unwrap().clone());
+    me.projects.get_mut(0).expect("project").name =
+        c::DocumentText::complete(c::Text::new(project.as_bytes().into(), 60).expect("project name fits"));
+    f::deliver_me(&mut root, watch, me);
+    let view = f::browser_page_view(&root);
+    let tree = view.tree();
+    let line = format!("Ask how temper works, or tell it how to set itself up for {project}.");
+    let hint =
+        format!("Sends: What can I configure through you, and what is set in {project}'s .temper/ files instead?");
+    assert_eq!(leaves(tree, &styled(tree, look::ASK_LINE)[0]), [line.as_bytes()]);
+    assert_eq!(named(tree, Role::Button, CONFIGURE).hint.as_deref(), Some(hint.as_bytes()));
 }
 
 #[test]
 fn asking_composer_uses_the_message_bound_for_send_and_enter() {
-    let mut f = fixture();
+    let mut f = loading_fixture(b"Shop");
     let bound = usize::try_from(f.root.pages().me(f.root.client()).unwrap().words_bytes).unwrap();
     let mut limits = f::domain_limits();
     limits.client.domain.long_text = 10_000;
@@ -709,7 +404,11 @@ fn empty_composer_is_focused_with_send_disabled() {
 
 #[test]
 fn refused_start_keeps_words_and_puts_refusal_under_composer() {
-    for start in [pages::Act::StartChat, pages::Act::AskHow] {
+    for start in [
+        pages::Act::StartChat,
+        pages::Act::AskQuestion(Question::Explain),
+        pages::Act::AskQuestion(Question::Configure),
+    ] {
         let mut root = root();
         input(&mut root, pages::Act::ChatWords { words: DRAFT.into() });
         let mut out = Queue::uncapped();
@@ -968,7 +667,7 @@ fn asking_chat_picker_applies_to_its_next_run() {
 }
 
 #[test]
-fn composer_and_path_emit_the_requested_acts() {
+fn composer_and_breadcrumbs_emit_the_requested_acts() {
     let mut root = root();
     input(&mut root, pages::Act::ChatWords { words: DRAFT.into() });
     for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
@@ -1010,6 +709,9 @@ fn absent_asking_template_disables_the_composer() {
         let tree = view.tree();
         assert!(disabled(named(tree, Role::Button, b"Send")));
         assert!(disabled(named(tree, Role::TextArea, ENTRY)));
+        for (_, label) in QUESTIONS {
+            assert!(disabled(named(tree, Role::Button, label)));
+        }
         assert!(String::from_utf8_lossy(&f::text(tree)).contains("Ask temper isn't set up in this project."));
     }
 }

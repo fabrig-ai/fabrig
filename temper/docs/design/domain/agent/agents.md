@@ -370,9 +370,10 @@ where they are the input to work (`../copies/offers.md`, 3).
 (`ask-temper.md`, 3), a Markdown note in its own scope. It draws what a
 picture says faster than words, in the document as in a reply. What
 exists comes from a view; what does not exist yet is sketched in skein's
-one-path flow subset (skein's `docs/design/ui/markdown.md`, 1). A `path`
-view is read again at each new revision
-(`../../client/pages/chat/conversation.md`, 3).
+one-path flow subset (skein's `docs/design/ui/markdown.md`, 1). A
+charter's view is read again at each new revision
+(`../../client/pages/chat/conversation.md`, 3). It draws nothing of the
+project's `.temper/`, whose ways How work runs draws (`ask-temper.md`).
 
 ### A goal's report
 

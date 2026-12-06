@@ -200,6 +200,7 @@ fn page_with(
             pictures: &[],
             components: &[],
             elements: temper_client_view::look::ELEMENTS,
+            button_labels: temper_client_view::look::ASK_BUTTON_LABELS,
             wrapped_disclosure_names: &[],
             draw,
         },

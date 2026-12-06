@@ -22,6 +22,7 @@ fn check(case: Case, expected_ops: &[&[&str]], golden: &str) {
             components: &[],
             pictures: &[],
             elements: &[],
+            button_labels: &[],
             wrapped_disclosure_names: &[],
             draw: skein_ui_example_view::draw::draw,
         },

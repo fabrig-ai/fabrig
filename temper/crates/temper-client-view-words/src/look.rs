@@ -322,11 +322,14 @@ pub const BYLINE: Style = Style { owner: owner(), token: 243 };
 pub const STARTER: Style = Style { owner: owner(), token: 244 };
 /// A new chat’s suggested first messages. (client/pages/README.md).
 pub const STARTERS: Style = Style { owner: owner(), token: 245 };
-/// Ask temper’s opening’s lede (client/pages/README.md).
-pub const STARTER_LEDE: Style = Style { owner: owner(), token: 248 };
-
-/// Ask temper’s opening’s ways (client/pages/README.md).
-pub const STARTER_WAYS: Style = Style { owner: owner(), token: 251 };
+/// Ask temper's opening questions (temper/docs/design/client/pages/ask-temper.md, 1).
+pub const ASK_CARDS: Style = Style { owner: owner(), token: 1045 };
+pub const ASK_EXPLAIN: Style = Style { owner: owner(), token: 1046 };
+pub const ASK_CONFIGURE: Style = Style { owner: owner(), token: 1047 };
+pub const ASK_ICON: Style = Style { owner: owner(), token: 1048 };
+pub const ASK_Q: Style = Style { owner: owner(), token: 1049 };
+pub const ASK_D: Style = Style { owner: owner(), token: 1050 };
+pub const ASK_BUTTON_LABELS: &[Style] = &[ASK_EXPLAIN, ASK_CONFIGURE];
 
 /// The rail switcher's panel.
 pub const PROJECTS_MENU: Style = Style { owner: owner(), token: 190 };
@@ -1059,10 +1062,10 @@ pub const NAMES: Names<'static> = Names {
         b"temper-starters",
         b"temper-session-right",
         b"temper-chat-rename",
-        b"temper-starter-lede",
+        b"temper-reserved-248",
         b"temper-reserved-249",
         b"temper-reserved-250",
-        b"temper-starter-ways",
+        b"temper-reserved-251",
         b"temper-reserved-252",
         b"temper-meta-line",
         b"temper-chats-page",
@@ -1432,31 +1435,31 @@ pub const NAMES: Names<'static> = Names {
         b"temper-view-card",
         b"temper-ways-path",
         b"temper-reserved-620",
-        b"temper-ways-stop",
-        b"temper-ways-hit",
-        b"temper-ways-halo",
-        b"temper-ways-open",
+        b"temper-reserved-621",
+        b"temper-reserved-622",
+        b"temper-reserved-623",
+        b"temper-reserved-624",
         b"temper-ways-landing",
         b"temper-ways-end",
-        b"temper-ways-caret",
-        b"temper-ways-lede",
-        b"temper-ways",
+        b"temper-reserved-627",
+        b"temper-reserved-628",
+        b"temper-reserved-629",
         b"temper-reserved-630",
         b"temper-reserved-631",
         b"temper-reserved-632",
-        b"temper-ways-panel",
-        b"temper-ways-says",
-        b"temper-ways-zoom",
-        b"temper-ways-zoom-head",
-        b"temper-ways-foot",
-        b"temper-ways-legend",
-        b"temper-ways-kind-agent",
-        b"temper-ways-kind-person",
-        b"temper-ways-kind-code",
-        b"temper-ways-kind-line",
-        b"temper-ways-acts",
-        b"temper-ways-use",
-        b"temper-ways-refused",
+        b"temper-reserved-633",
+        b"temper-reserved-634",
+        b"temper-reserved-635",
+        b"temper-reserved-636",
+        b"temper-reserved-637",
+        b"temper-reserved-638",
+        b"temper-reserved-639",
+        b"temper-reserved-640",
+        b"temper-reserved-641",
+        b"temper-reserved-642",
+        b"temper-reserved-643",
+        b"temper-reserved-644",
+        b"temper-reserved-645",
         // Reserved for the rail, Work and Deployment (client/web/look.md)
         b"temper-rail-sep",
         b"temper-tabbar-beginning",
@@ -1594,14 +1597,14 @@ pub const NAMES: Names<'static> = Names {
         b"temper-tell-acts",
         b"temper-tell-link",
         b"temper-tell-context",
-        b"temper-way",
-        b"temper-way-head",
-        b"temper-way-line",
-        b"temper-way-acts",
-        b"temper-way-pick",
-        b"temper-way-menu",
-        b"temper-way-ask",
-        b"temper-way-ask-mark",
+        b"temper-reserved-782",
+        b"temper-reserved-783",
+        b"temper-reserved-784",
+        b"temper-reserved-785",
+        b"temper-reserved-786",
+        b"temper-reserved-787",
+        b"temper-reserved-788",
+        b"temper-reserved-789",
         b"temper-group-context",
         b"temper-group-card",
         b"temper-finding-title",
@@ -1857,12 +1860,12 @@ pub const NAMES: Names<'static> = Names {
         b"temper-need-answered-status",
         b"temper-tasks-transcript-box",
         b"temper-reserved-1044",
-        b"temper-reserved-1045",
-        b"temper-reserved-1046",
-        b"temper-reserved-1047",
-        b"temper-reserved-1048",
-        b"temper-reserved-1049",
-        b"temper-reserved-1050",
+        b"temper-ask-cards",
+        b"temper-ask-explain",
+        b"temper-ask-configure",
+        b"temper-ask-icon",
+        b"temper-ask-q",
+        b"temper-ask-d",
         b"temper-reserved-1051",
         b"temper-reserved-1052",
         b"temper-reserved-1053",
@@ -2394,40 +2397,8 @@ pub const VIEW_CARD: Style = Style { owner: owner(), token: 618 };
 
 /// Path layout and presses (temper/docs/design/client/pages/chat/conversation.md, 3).
 pub const WAYS_PATH: Style = Style { owner: owner(), token: 619 };
-pub const WAYS_STOP: Style = Style { owner: owner(), token: 621 };
-pub const WAYS_HIT: Style = Style { owner: owner(), token: 622 };
-pub const WAYS_HALO: Style = Style { owner: owner(), token: 623 };
-pub const WAYS_OPEN: Style = Style { owner: owner(), token: 624 };
 pub const WAYS_LANDING: Style = Style { owner: owner(), token: 625 };
 pub const WAYS_END: Style = Style { owner: owner(), token: 626 };
-pub const WAYS_CARET: Style = Style { owner: owner(), token: 627 };
-
-/// Ask temper’s ways (temper/docs/design/client/pages/README.md).
-pub const WAYS_LEDE: Style = Style { owner: owner(), token: 628 };
-pub const WAYS: Style = Style { owner: owner(), token: 629 };
-pub const WAYS_PANEL: Style = Style { owner: owner(), token: 633 };
-pub const WAYS_SAYS: Style = Style { owner: owner(), token: 634 };
-pub const WAYS_ZOOM: Style = Style { owner: owner(), token: 635 };
-pub const WAYS_ZOOM_HEAD: Style = Style { owner: owner(), token: 636 };
-pub const WAYS_FOOT: Style = Style { owner: owner(), token: 637 };
-pub const WAYS_LEGEND: Style = Style { owner: owner(), token: 638 };
-pub const WAYS_KIND_AGENT: Style = Style { owner: owner(), token: 639 };
-pub const WAYS_KIND_PERSON: Style = Style { owner: owner(), token: 640 };
-pub const WAYS_KIND_CODE: Style = Style { owner: owner(), token: 641 };
-pub const WAYS_KIND_LINE: Style = Style { owner: owner(), token: 642 };
-pub const WAYS_ACTS: Style = Style { owner: owner(), token: 643 };
-pub const WAYS_USE: Style = Style { owner: owner(), token: 644 };
-pub const WAYS_REFUSED: Style = Style { owner: owner(), token: 645 };
-
-/// Ask temper's head and last line (temper/docs/design/client/pages/ask-temper.md, 1).
-pub const WAY: Style = Style { owner: owner(), token: 782 };
-pub const WAY_HEAD: Style = Style { owner: owner(), token: 783 };
-pub const WAY_LINE: Style = Style { owner: owner(), token: 784 };
-pub const WAY_ACTS: Style = Style { owner: owner(), token: 785 };
-pub const WAY_PICK: Style = Style { owner: owner(), token: 786 };
-pub const WAY_MENU: Style = Style { owner: owner(), token: 787 };
-pub const WAY_ASK: Style = Style { owner: owner(), token: 788 };
-pub const WAY_ASK_MARK: Style = Style { owner: owner(), token: 789 };
 
 /// How work runs (temper/docs/design/client/web/look.md).
 pub const HOW_WIDE: Style = Style { owner: owner(), token: 676 };

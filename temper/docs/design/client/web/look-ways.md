@@ -8,72 +8,19 @@ see `../pages/settings-workflow.md`, 1, for the current page.
 
 ## 1. Ways of working
 
-- **Ask temper's ways** (`../pages/README.md` and `../pages/chat/conversation.md`, 3) are `ask-temper-ways`'s rules, in
-  `temper.css`: the opening's, `.temper-ways` with its tabs, axis, panel, card, legend
-  and act, under `/* ==== ui: settings ==== */`, where `.temper-starter`'s stand; a
-  path's, `.temper-ways-path` and its marks, under `/* ==== ui: chats ==== */`, which a
-  reply's views share. Where skein draws an element otherwise than the request's page (a
-  tab an `<a role="tab">`, a scene's stop a `<g>` with no ARIA, an open stop a token, one
-  SVG laid out by width where the page has two), the selector names what is drawn and
-  keeps the request's declarations.
-  The drawing's rules (the path's and the legend's) and the card's hold
-  under How work runs' frame as under Ask temper's page
-  (`../pages/settings.md`, 2), each selector naming both. Neither page
-  draws tabs, their axis line or an act in the path's foot, and their
-  rules go with them.
-  Ask temper's page takes `ways-current`'s rules (2026-11-16), scoped
-  under the session, `#app > .temper-session`, on tokens of their own,
-  `temper-way-*`: the region `.temper-way`, 18 px under the lede; its
-  head `.temper-way-head`, one row that wraps, the line
-  `.temper-way-line` at its left, 15 px in `--gf-ink-2`, its acts
-  `.temper-way-acts` at its right, each outlined, 34 px high, 13.5 px
-  at 500, "Use this" and "Keep it" filled in ink, at their left on a
-  phone; the drop-down `.temper-way-pick`, its button outlined with its
-  words in ink (`ways-shown`) and a chevron in `--gf-muted`, its menu
-  `.temper-way-menu` the composer's model menu's panel and rows
-  (`.temper-model-menu`; `../pages/chat/composer.md`, 1, *The work's
-  account and model*), 6 px under its button at its right,
-  the way shown ticked at 500 with a "✓" in the good marks'
-  green; and the last line `.temper-way-ask` under a `--gf-line` rule,
-  14 px in `--gf-ink-2`, its mark `.temper-way-ask-mark` in ink. Where
-  skein draws the menu otherwise than the request's page (its button
-  made by skein beside the menu, a row a `menuitem`, the tick the state
-  skein draws for a chosen item), the selector names what is drawn and
-  keeps the request's declarations. The rules for "Keep it" and "Use
-  this" in the foot of Ask temper's page go: the foot holds "How does
-  temper work?" alone, at the same height in every state.
-  Both pages take `ways-shown`'s rules (2026-11-19), under the
-  `/* ways-shown */` comment after `ways-current`'s, each selector
-  naming both `#app > .temper-session` and `#app > .temper-settings`
-  but where one page alone is said. The drop-down's button keeps its
-  look, its words in ink. In its menu the way the project runs says
-  "current" in the item's description, `[role=menuitem] >
-  [id^="skein-ui-description-"]`, at the row's right
-  (`margin-left: auto`), `--gf-faint`, 12.5 px; a ticked row holding it
-  takes its "✓" 10 px after it. The acts leave the line's row: on Ask
-  temper's page, the starter holding the ways is their frame
-  (`.temper-starter:has(> .temper-ways)`, `position: relative`), its
-  lede `.temper-ways-lede` leaves them `padding-right: 260px`, and
-  `.temper-starter > .temper-ways .temper-way-acts` sits at the lede's
-  right, `position: absolute; top: -3px; right: 0; margin: 0`. On How
-  work runs, the path's section holding the head is their frame
-  (`.temper-settings-section:has(> .temper-way-head)`), its head
-  `.temper-settings-section-head` leaves them `padding-right: 260px`,
-  and `.temper-settings-section > .temper-way-head > .temper-way-acts`
-  sits at that row's right, `position: absolute; top: -6px; right: 0;
-  margin: 0`, clear of the row's rule. At 760 px and under, each lede or
-  section head takes `padding-right: 0` and the acts `position:
-  static`, so the head wraps as before. Where skein draws the menu
-  otherwise than the request's page (the "current" a description's
-  `<span>` with an id where the page has a class, `.temper-way-current`;
-  a row's name its own text where the page wraps it in a `<span>`), the
+- **A path's look** (`../pages/chat/conversation.md`, 3) is
+  `ask-temper-ways`'s rules for the path, in `temper.css`:
+  `.temper-ways-path` and its marks, under `/* ==== ui: chats ==== */`,
+  which a reply's views and the chat's document use. Where skein draws an
+  element otherwise than the request's page (a scene's stop a `<g>` with
+  no ARIA, one SVG laid out by width where the page has two), the
   selector names what is drawn and keeps the request's declarations.
-  Ask temper's lede reads "How a change is produced and lands in
-  PROJECT.". "How does temper work?" has no style token of its own,
-  taking `.temper-ways-acts > button`'s outlined look. Its hint names the
-  fixed message it sends (`../pages/ask-temper.md`, 1). This button is
-  Ask's opening's alone, never How work runs' (`ask-opening`,
-  2026-11-12).
+  Ask temper's page draws no ways (`../pages/ask-temper.md`, 1, the look
+  request `ask-opening`): the rules of its former opening, the ways'
+  region, head, card, legend, foot and last line (`.temper-ways` and
+  `.temper-way-*`, the lede `.temper-ways-lede`, `.temper-starter-ways`),
+  go with it, under the session's frame and under Settings', which draws
+  none of them; a rule another page's markup still matches stays.
   A path's marks take no stroke but their own rules', as the request's
   page has none: skein's default stroke for a scene's marks (skein's
   `ui/web/README.md`, 10) gives way under `.temper-ways-path` by one rule of the
@@ -105,13 +52,9 @@ see `../pages/settings-workflow.md`, 1, for the current page.
     (`../pages/settings-workflow.md`, 1);
   - *a section's head,* `.shead`: its title and, at its right,
     `temper-how-way`, "the way: NAME", as `.shead span`;
-  - *the path,* Ask temper's drawing and legend under their own rules
-    (*Ask temper's ways,* above), who acts by the path's marks alone: no
-    lanes, no pills, no colour of its own;
-  - *the ways' head, card and act* take Ask temper's head's and card's
-    rules (above), the same declarations under the frame's scope, on the
-    same `temper-way-*` tokens: the head over the drawing, the card under
-    it, its caret across; Ask temper's last line is not drawn here;
+  - *the ways,* the ways rail of `../pages/settings-workflow.md`, 1, in
+    the settings look (`look-settings.md`, 1), who acts by its marks
+    alone: no lanes, no pills, no colour of its own;
   - *Roles,* `whole-story.css`' `.rows` and `.role` rules taken exactly:
     a role's row `.role > summary`'s grid, 200 px for the name, its line
     small and muted, the model at its right with a "›" turning down while
@@ -153,7 +96,7 @@ see `../pages/settings-workflow.md`, 1, for the current page.
   - *Budgets' head,* the period's words at the section head's right, as
     `temper-how-way` is;
   - *on a phone,* at 760 px and under, the column takes the frame's phone
-    width and the path runs down the page, as on Ask temper's page.
+    width and the ways rail its stop list (`look-settings.md`, 1).
 
 ## 2. Open questions
 

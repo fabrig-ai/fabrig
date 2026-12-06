@@ -1,27 +1,24 @@
 //! A refusal replaces only its watch's part (temper/docs/design/client/view.md, 4).
-use super::{Fixture, NOW, ended_page, f, has, limits, line, list, milestone_line, subtree_text, way_root};
+use super::{Fixture, NOW, ended_page, f, has, limits, line, milestone_line, subtree_text, way_root};
 use crate::{
     bindings::Bindings,
     pages,
     words::{Shell, Times, Words},
 };
 use jig_client::{Down, TooLarge, Up, contract as c};
-use skein_lib::{List, Queue, Token};
+use skein_lib::{Queue, Token};
 use skein_ui::{Builder, Role, Tree};
 use temper_client_domain::{Address, ChatsFilter, Domain, GoalsFilter, Request};
-use temper_client_protocol_wire::{self as wire, v1 as w};
 
 // A document refused at a 4 KiB whole-record receiving bound.
 const BOUND: u64 = 4096;
 const NOTICE: &str = "This couldn't be shown: it's too large to read.";
 const ENDED_CHAT: u64 = 81;
 const LIVE_CHAT: u64 = 82;
-const MAIN: &[u8] = b"main";
 
 #[derive(Clone, Copy)]
 enum Part {
     Changes,
-    Ways,
     Goals,
     Roots,
     Chats,
@@ -35,20 +32,13 @@ struct Case {
     ended_copy: Option<&'static str>,
 }
 
-const CASES: [Case; 5] = [
+const CASES: [Case; 4] = [
     Case {
         part: Part::Changes,
         held_row: "Handoff states",
         other: "Waits",
         details: "Changes: Owned.record passes its bound of 4096.",
         ended_copy: Some("Shown on the forge."),
-    },
-    Case {
-        part: Part::Ways,
-        held_row: "Shop runs settings of its own.",
-        other: "How a change is produced and lands in Shop.",
-        details: "How work runs: Owned.record passes its bound of 4096.",
-        ended_copy: Some("The ways can't be read now."),
     },
     Case {
         part: Part::Goals,
@@ -120,15 +110,6 @@ fn draw(part: Part, root: &Domain, words: &Words) -> Tree {
             client.text,
             &mut times,
         ),
-        Part::Ways => pages::ask_page::main(
-            &mut b,
-            root,
-            words,
-            &mut binds,
-            &mut crate::accounts::Bindings::new(client.accounts, limits.row_uses, client.rows),
-            project,
-            client.text,
-        ),
     }
     b.close();
     b.finish()
@@ -164,61 +145,6 @@ fn notice(tree: &Tree, shell: Shell, details: &str) {
     }
 }
 
-fn open_ways(page: &mut Fixture) -> Token {
-    let held = page.ways;
-    page.out = Queue::uncapped();
-    page.go(Address::Ask { project: f::PROJECT });
-    if held != Token::new(0) {
-        return held; // Work to Ask keeps this project's catalogue.
-    }
-    let wanted = temper_client_domain::pages::project_ways::watch(f::PROJECT, &limits().forge).unwrap();
-    for request in &page.out {
-        if let Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
-        } = request
-            && *subject == wanted
-        {
-            return *watch;
-        }
-    }
-    panic!("stock ways watch")
-}
-
-fn show_way(page: &mut Fixture, watch: Token, _line: &'static str) {
-    let stop = w::Stop {
-        actor: w::Actor::Bar,
-        step: w::PathStep::Branch,
-        words: MAIN.into(),
-        needed: false,
-        over: Box::default(),
-        opens: w::Opens::Nothing,
-        card: w::Card { line: None, who: Box::default(), name: Box::default(), facts: List::uncapped() },
-    };
-    let path = w::BranchPath { branch: MAIN.into(), repository: None, stops: list(&[stop]), gathered: None };
-    let panel = w::WaysPanel {
-        project: f::PROJECT,
-        own: path,
-        rules: w::PathRules { rows: List::uncapped(), note: Box::default() },
-        may_change: false,
-        files: List::uncapped(),
-        offered: List::uncapped(),
-        gallery: List::uncapped(),
-        writing: None,
-        own_ways: false,
-        written_default: None,
-        classes: None,
-    };
-    page.up(Up::FamilyDelivered {
-        watch,
-        record: jig_client::Family {
-            family: wire::FORGE,
-            version: wire::CLIENT_VERSION,
-            bytes: wire::ways_panel(&panel),
-        },
-        digest: [0; 32],
-    });
-}
-
 fn open_chats(page: &mut Fixture, ended: &[c::TaskLine]) -> Token {
     page.out = Queue::uncapped();
     page.go(Address::Chats { filter: ChatsFilter::All });
@@ -250,7 +176,7 @@ fn fixture(case: &Case, shown: bool) -> (Fixture, Token) {
     let mut page = match case.part {
         Part::Changes => Fixture::at(Address::Changes { project: f::PROJECT }),
         Part::Goals => Fixture::at(Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }),
-        Part::Ways | Part::Roots | Part::Chats => Fixture::new(),
+        Part::Roots | Part::Chats => Fixture::new(),
     };
     if let Part::Changes | Part::Goals | Part::Roots = case.part
         && shown
@@ -259,13 +185,6 @@ fn fixture(case: &Case, shown: bool) -> (Fixture, Token) {
     }
     let watch = match case.part {
         Part::Changes => page.changes,
-        Part::Ways => {
-            let watch = open_ways(&mut page);
-            if shown {
-                show_way(&mut page, watch, case.held_row);
-            }
-            watch
-        }
         Part::Goals => page.goals,
         Part::Roots => {
             if shown {

@@ -189,6 +189,7 @@ pub(super) fn start(mount: web_sys::Element, path: &str, primary: Primary) {
             pictures: &[],
             components: &[],
             elements: &[],
+            button_labels: &[],
             wrapped_disclosure_names: &[],
             draw: skein_ui_example_view::draw::draw,
         },

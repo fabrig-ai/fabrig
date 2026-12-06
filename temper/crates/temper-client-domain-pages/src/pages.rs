@@ -275,13 +275,8 @@ pub enum Act {
         chat: u64,
         leave: bool,
     },
-    /// Start Ask temper with its explanation, leaving the composer alone.
-    AskHow,
-    /// Open, move or close a stop's card under the shown path.
-    WayStop {
-        project: u32,
-        stop: u32,
-    },
+    /// Start Ask temper with a suggested question, leaving the composer alone.
+    AskQuestion(chats::Question),
     WaysEdit {
         project: u32,
         act: project_ways::Act,
@@ -1288,14 +1283,7 @@ fn step_inner(
                 chat::attend(chat, leave, env.limits.forge, &mut pages.serial, out);
             }
         }
-        Event::Act { act: Act::AskHow } => ask_how(pages, client, out),
-        Event::Act { act: Act::WayStop { project, stop } } => {
-            if (pages.address == (Address::Ask { project }) || pages.address == (Address::Settings { project }))
-                && let Some(page) = &mut pages.project_ways
-            {
-                page.show_stop(project, stop);
-            }
-        }
+        Event::Act { act: Act::AskQuestion(question) } => ask_question(pages, client, question, out),
         Event::Act { act: Act::WaysEdit { project, act } } => {
             if pages.address == (Address::Settings { project }) {
                 use project_ways::Act as WaysAct;
@@ -3643,7 +3631,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::AskLine { .. }
         | Act::AskWith { .. }
         | Act::ChatWords { .. }
-        | Act::AskHow
+        | Act::AskQuestion(_)
         | Act::StartChat
         | Act::StartCopyChat
         | Act::AcceptOffer { .. }
@@ -3651,7 +3639,6 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::Detach { .. }
         | Act::Download { .. }
         | Act::Attend { .. }
-        | Act::WayStop { .. }
         | Act::WaysEdit { .. }
         | Act::Home(_)
         | Act::SkipToBegin
@@ -3992,7 +3979,7 @@ fn start_chat(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Q
     let me = pages.me(client);
     if let Some(chats) = &mut pages.chats {
         if let Address::Ask { project } | Address::Home { project } = pages.address {
-            chats.ask_chat(me, Some(project), false, &pages.choice, accounts::document(client), &mut pages.serial, out);
+            chats.ask_chat(me, project, None, &pages.choice, accounts::document(client), &mut pages.serial, out);
         } else if pages.address == Address::NewChat
             && let (Some(me), Some(project)) = (me, pages.project)
         {
@@ -4020,11 +4007,11 @@ fn start_copy_chat(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &
     }
 }
 
-fn ask_how(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
+fn ask_question(pages: &mut Pages, client: &Client, question: chats::Question, out: &mut Queue<Request>) {
     let Address::Ask { project } = pages.address else { return };
     let me = pages.me(client);
     if let Some(chats) = &mut pages.chats {
-        chats.ask_chat(me, Some(project), true, &pages.choice, accounts::document(client), &mut pages.serial, out);
+        chats.ask_chat(me, project, Some(question), &pages.choice, accounts::document(client), &mut pages.serial, out);
     }
 }
 

@@ -492,7 +492,7 @@ print. Main's pages follow from the writer's run (`../journey-writer.md`,
 4); a new walk needs no page to land.
 
 **Requests for other states** need not become journeys. The gallery
-(`gallery.md`, 2) draws Ask temper's ways and approvals, closing a chat,
+(`gallery.md`, 2) draws Ask temper's opening and approvals, closing a chat,
 Models and accounts, forge connection and repository selection, the
 chat terminal and the night look. Hand-made request pages remain
 references, read from their request commits with their overlays; none

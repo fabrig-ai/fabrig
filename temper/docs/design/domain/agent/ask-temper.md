@@ -18,15 +18,26 @@ proposal of settings an owner accepts (`agents.md`, 1).
 - **Its instructions,** `ask.txt`, held in the binary in the `stock` module:
   `../../draft/ask-temper.md`, section 8, whole, its part *Remembering* among
   them, but of its part *Showing* all but the first
-  step: its first paragraph, its `view` example, its Views line naming
-  `path`, `charter` and `proposal` alone, and its paragraph on ways,
-  the views the client draws (`../../client/pages/chat/conversation.md`, 3); and
+  step: its first paragraph, its `view` example, a charter's, and its
+  Views line naming `charter` and `proposal` alone, a settings
+  proposal's and a charter's from Settings, the views the client draws
+  (`../../client/pages/chat/conversation.md`, 3); a line that it draws
+  nothing of a project's `.temper/`, in a reply or in the document: it
+  reads `see ways` to answer in words, and where a picture of a way
+  would help it names How work runs, where each way is drawn, and for a
+  change that page's "Describe a way" or a way's "Change"
+  (`../../client/pages/settings-workflow.md`, 1); and
   its sketch line in skein's one-path flow subset, with no
   actors' marks: who acts at a node is its caption's word, an agent, code
-  or a person, and its example is the draft's what-if in that form. Its first paragraph opens with `agents.md`, 3's rule
+  or a person, and its example is the draft's what-if in that form. A
+  project's ways are files of its `.temper/`, drawn on How work runs and
+  drawn and changed by a chat in its own copy, and Ask temper is where
+  temper explains and configures itself, so it draws no path view (the
+  look request `ask-opening`, the user, 2026-12-06). Its first paragraph opens with `agents.md`, 3's rule
   (*What a document draws*): "Draw whatever a picture says faster than
   words, in a reply and in the document"; and its document line, in
-  *Configuring*, asks the document drawn as that rule has it. *Configuring*
+  *Configuring*, asks the document drawn as that rule has it, a proposal
+  that waits from its own view, never the project's path. *Configuring*
   also holds a line on a project's own ways (`../../protocol/way-gallery.md`,
   3): they are files of its repository's `.temper/`, landed by a change;
   `help way-file` reads every part of one and `help way-gallery` the
@@ -35,7 +46,7 @@ proposal of settings an owner accepts (`agents.md`, 1).
   work runs' "Describe a way" or a way's "Change"
   (`../../client/pages/settings-workflow.md`, 1), or in the terminal to
   a chat in its own copy, since no act of its writes them
-  (`../../draft/describe-a-way.md`, 7). The other
+  (`../../draft/describe-a-way.md`, 7). M3b's
   views and the actors' marks join with M3b, since a view or a mark not
   built yet shows as code. They name every address of `see`'s (1), and are at most 10,240
   bytes, `../../draft/ask-temper.md`, 4.1's 10 KB, which the stock's test holds.
