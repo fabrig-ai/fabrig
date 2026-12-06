@@ -4,14 +4,24 @@ use super::{
 };
 
 const ROOT_TITLE: &str = "Improve the widget reports";
-const PART_TITLE: &str = "Clarify the table headings";
+const PART_TITLE: &str = "Fix widget's empty search state";
+const LEAF_TITLE: &str = "Read the search headings";
 const ROOT_WORK: &[u8] = b"/work/1";
 const PART_WORK: &[u8] = b"/work/2";
 const PART_TASK: &[u8] = b"/tasks/2";
+const LEAF_TASKS: &[u8] = b"/Demo/tasks/3";
 
 #[test]
 fn home_opens_work_and_its_part() {
-    let tier = Tier::demo("home-opens-work");
+    let tier = Tier::demo_cued(
+        "home-opens-work",
+        &format!("## Task\n\n{PART_TITLE}\n[Report: at most "),
+        serde_json::json!([
+            {"lines":[{"call":"start","arguments":{"advisor":true,"words":LEAF_TITLE}}],"finish":"tool_calls","tokens":8},
+            {"lines":[{"call":"wait","arguments":{}}],"finish":"tool_calls","tokens":2},
+        ]),
+    );
+    let _model = tier.scripted_model();
     let mut owner = tier.ctl_face(seed_work(&tier));
     let mut steps = signed_in_steps();
     let mut stories = Stories::of_person(1);
@@ -24,7 +34,17 @@ fn home_opens_work_and_its_part() {
     let flight = Target::Role { role: Role::Region, name: b"In flight".as_slice().into() };
     steps.extend(follow(link_in(ROOT_TITLE, flight), ROOT_WORK));
     let parts = Find::exactly_named(Role::Region, b"Parts");
-    steps.extend(follow(link_in(PART_TITLE, parts.target), PART_WORK));
+    steps.extend(follow(link_in(PART_TITLE, parts.target.clone()), PART_WORK));
+
+    let leaf = link_in(LEAF_TITLE, parts.target);
+    steps.extend(follow(leaf.clone(), LEAF_TASKS));
+    steps.extend([
+        see(Find::exactly_named(Role::Heading { level: 1 }, LEAF_TITLE.as_bytes())),
+        see(Find::exactly_named(Role::Region, b"Transcript, as each turn commits")),
+        Step::Back,
+        address(PART_WORK),
+        see(leaf),
+    ]);
 
     let trail = Find::exactly_named(Role::Navigation, b"Where it is");
     let root_in_trail = link_in(ROOT_TITLE, trail.target);
@@ -49,7 +69,7 @@ fn home_opens_work_and_its_part() {
 fn seed_work(tier: &Tier) -> Vec<Step> {
     let mut calls = Vec::from(tier.ctl(&["playground", "start", "--key", "work-playground"]));
     // The fresh Widget playground has no tasks. Leave milestone T1 open so it
-    // stays In flight even if its tracked goal T2 ends before the walk.
+    // stays In flight. Its tracked goal T2 starts the untracked advisor T3.
     calls.extend(tier.ctl(&[
         "work",
         "start",
