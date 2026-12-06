@@ -17,7 +17,7 @@ pub(super) enum Bound {
     Completion,
     /// Canonical JSON bytes in one tool input.
     Input,
-    /// Text bytes in one partial observation.
+    /// Bytes in one partial text or input observation.
     Delta,
     /// Retained replies and reserved MCP reply room.
     Reply,

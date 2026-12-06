@@ -141,7 +141,7 @@ fn tool_block(
 ) -> Result<Option<llm::Said>, Rejection> {
     let name = json::text_in(document, json::field(document, index, b"name")).ok_or(Rejection::Malformed)?;
     let builtin = !name.starts_with(b"mcp__");
-    let name = name.strip_prefix(b"mcp__smith__").unwrap_or(name);
+    let name = tool_name(name);
     let input_index = json::field(document, index, b"input").ok_or(Rejection::Malformed)?;
     let input = bounded_input(document, input_index, maximum)?;
     if !builtin && name == b"finish" {
@@ -164,6 +164,17 @@ fn tool_block(
         },
         replay: None,
     }))
+}
+
+/// Name a program tool as it appears in the translated conversation.
+pub(super) fn tool_name(name: &[u8]) -> &[u8] {
+    name.strip_prefix(b"mcp__smith__").unwrap_or(name)
+}
+
+/// Read the block index shared by framing and live observations.
+pub(super) fn event_index(document: &Document, event: u32) -> Result<u32, Rejection> {
+    let index = number(document, json::field(document, event, b"index")).ok_or(Rejection::Malformed)?;
+    u32::try_from(index).ok().ok_or(Rejection::Malformed)
 }
 
 /// Measure canonical tool input before allocating it under its receiving bound.
@@ -235,19 +246,8 @@ impl Turns {
                 Ok(())
             }
             b"content_block_start" => {
-                let index = number(document, json::field(document, event, b"index")).ok_or(Rejection::Malformed)?;
-                let expected = u32::try_from(index)
-                    .ok()
-                    .ok_or(Rejection::Malformed)?
-                    .checked_add(1)
-                    .ok_or(Rejection::Malformed)?;
-                if expected > self.blocks {
-                    return Err(Rejection::Limit {
-                        which: Bound::Blocks,
-                        value: u64::from(expected),
-                        bound: u64::from(self.blocks),
-                    });
-                }
+                let expected = event_index(document, event)?.checked_add(1).ok_or(Rejection::Malformed)?;
+                check_bound(Bound::Blocks, u64::from(expected), u64::from(self.blocks))?;
                 let message = self.message.as_mut().ok_or(Rejection::Boundary)?;
                 message.expected = message.expected.max(expected);
                 Ok(())

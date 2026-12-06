@@ -59,9 +59,9 @@ pub(crate) fn partials(text: &str, model: &str, id: usize) -> Vec<Value> {
     .collect()
 }
 
-// The owner recorded one assistant record per block before that block's stop.
-// Thinking is withheld; its estimated tokens are already in output_tokens.
-pub(crate) fn message(mut assistant: Value, thinking: Option<u64>, partial: bool) -> Vec<Value> {
+/// Encode the fake's assistant message as its program stream records, optionally with partial events.
+/// Thinking is withheld; its estimated tokens are already in `output_tokens`.
+pub fn message(mut assistant: Value, thinking: Option<u64>, partial: bool) -> Vec<Value> {
     const SIGNATURE_BYTES: usize = 1000;
     let mut blocks = assistant["message"]["content"].as_array().expect("assistant blocks").clone();
     if thinking.is_some() {

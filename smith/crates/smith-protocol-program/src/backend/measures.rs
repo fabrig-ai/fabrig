@@ -1,4 +1,5 @@
-//! Program content observations (protocol/events.md 3.5, 3.10–3.11).
+//! Program content observations (smith/docs/design/protocol/events.md, 3.5, 3.10–3.11;
+//! smith/docs/design/protocol/programs-claude-code.md, 1.5).
 //! Holds one hand-off's new user text or one stream line's measures. No native
 //! transport timings are inferred. The service drains through `pop_measure`.
 
@@ -160,49 +161,66 @@ impl Backend {
     }
 
     pub(super) fn partial_measure(&mut self, at: Time, document: &Document, event: u32) -> Result<(), Rejection> {
-        let owner = match self.current.request() {
-            Some(Complete { owner, deltas: protocol::Deltas { text: true, .. }, .. }) => *owner,
-            Some(Complete { deltas: protocol::Deltas { text: false, .. }, .. }) | None => return Ok(()),
-        };
-        if self.current.owner() != Some(owner) {
+        let Some(Complete { owner, deltas, .. }) = self.current.request() else { return Ok(()) };
+        let owner = *owner;
+        let deltas = *deltas;
+        if (!deltas.text && !deltas.input) || self.current.owner() != Some(owner) {
             return Ok(());
         }
         match json::text_in(document, json::field(document, event, b"type")) {
-            Some(b"content_block_stop") => {
-                let block = u32::try_from(
-                    turns::number(document, json::field(document, event, b"index")).ok_or(Rejection::Malformed)?,
-                )
-                .ok()
-                .ok_or(Rejection::Malformed)?;
-                self.flush_delta(at, block);
-                return Ok(());
-            }
-            Some(b"message_stop") => {
-                self.flush_deltas(at);
-                return Ok(());
-            }
-            Some(b"content_block_delta") => {}
-            Some(_) | None => return Ok(()),
+            Some(b"content_block_start") if deltas.input => self.partial_call(at, owner, document, event)?,
+            Some(b"content_block_stop") if deltas.text => self.flush_delta(at, turns::event_index(document, event)?),
+            Some(b"message_stop") if deltas.text => self.flush_deltas(at),
+            Some(b"content_block_delta") => self.partial_delta(at, owner, deltas, document, event)?,
+            Some(_) | None => {}
         }
-        let delta = json::field(document, event, b"delta");
-        if json::text_in(document, json::field_in(document, delta, b"type")) != Some(b"text_delta") {
+        Ok(())
+    }
+
+    fn partial_call(&mut self, at: Time, owner: Token, document: &Document, event: u32) -> Result<(), Rejection> {
+        let block = json::field(document, event, b"content_block");
+        if json::text_in(document, json::field_in(document, block, b"type")) != Some(b"tool_use") {
             return Ok(());
         }
-        let text = json::text_in(document, json::field_in(document, delta, b"text")).ok_or(Rejection::Malformed)?;
-        let block =
-            u32::try_from(turns::number(document, json::field(document, event, b"index")).ok_or(Rejection::Malformed)?)
-                .ok()
-                .ok_or(Rejection::Malformed)?;
-        let bound = u64::from(self.settings.translation.client.answer);
-        let value = skein_lib::len_u64(text.len());
-        if value > bound {
-            return Err(Rejection::Limit { which: Bound::Delta, value, bound });
+        let index = turns::event_index(document, event)?;
+        let id = json::text_in(document, json::field_in(document, block, b"id")).ok_or(Rejection::Malformed)?;
+        let name = json::text_in(document, json::field_in(document, block, b"name")).ok_or(Rejection::Malformed)?;
+        self.measures.push(Measure::Call { at, owner, index, id: id.into(), name: turns::tool_name(name).into() });
+        Ok(())
+    }
+
+    fn partial_delta(
+        &mut self,
+        at: Time,
+        owner: Token,
+        wanted: protocol::Deltas,
+        document: &Document,
+        event: u32,
+    ) -> Result<(), Rejection> {
+        let delta = json::field(document, event, b"delta");
+        let field: &[u8] = match json::text_in(document, json::field_in(document, delta, b"type")) {
+            Some(b"text_delta") if wanted.text => b"text",
+            Some(b"input_json_delta") if wanted.input => b"partial_json",
+            Some(_) | None => return Ok(()),
+        };
+        let bytes = json::text_in(document, json::field_in(document, delta, field)).ok_or(Rejection::Malformed)?;
+        let index = turns::event_index(document, event)?;
+        turns::check_bound(
+            Bound::Delta,
+            skein_lib::len_u64(bytes.len()),
+            u64::from(self.settings.translation.client.answer),
+        )?;
+        turns::check_bound(
+            Bound::Blocks,
+            u64::from(index).saturating_add(1),
+            u64::from(self.settings.receiving.max_completion_blocks),
+        )?;
+        if field == b"text" {
+            self.text_delta(at, owner, index, bytes).ok_or(Rejection::Malformed)?;
+        } else {
+            self.measures.push(Measure::Arguments { at, owner, index, bytes: bytes.into() });
         }
-        let bound = u64::from(self.settings.receiving.max_completion_blocks);
-        if u64::from(block) >= bound {
-            return Err(Rejection::Limit { which: Bound::Blocks, value: u64::from(block).saturating_add(1), bound });
-        }
-        self.text_delta(at, owner, block, text).ok_or(Rejection::Malformed)
+        Ok(())
     }
 
     pub(super) fn retry_measure(&mut self, at: Time, document: &Document) {

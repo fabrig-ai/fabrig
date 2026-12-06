@@ -5708,6 +5708,7 @@ dependencies = [
  "skein-tls",
  "smith-domain",
  "smith-events",
+ "smith-fake-claude",
  "smith-protocol-llm",
  "smith-protocol-llm-fixtures",
 ]

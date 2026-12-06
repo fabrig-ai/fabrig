@@ -230,8 +230,8 @@ impl Backend {
             Some(b"stream_event") => {
                 self.flush_prompt_measure(env.now);
                 let event = json::field(document, 0, b"event").ok_or(Rejection::Malformed)?;
-                self.partial_measure(env.now, document, event)?;
                 self.turns.event(document, event)?;
+                self.partial_measure(env.now, document, event)?;
             }
             Some(b"assistant") => {
                 self.turns.assistant(document, self.settings.translation.client.input)?;
