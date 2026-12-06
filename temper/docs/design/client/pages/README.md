@@ -83,7 +83,7 @@ few seconds; what they find unchanged moves nothing.
 - `tasks.md`: the project's live agents and jobs, opened from Home.
 - `team.md`: the project's team and roles.
 - `told.md`: telling the person and their devices.
-- `work.md`: Home's Work sections and the separate Goals page.
+- `work.md`: Home's Work sections and the project's Work and Goals pages.
 - `workers.md`: workers' settings and state.
 
 ## 1. A chat

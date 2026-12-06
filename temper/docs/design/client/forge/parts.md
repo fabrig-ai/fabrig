@@ -517,7 +517,7 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
 
 ## 6. Ended groups by their mark
 
-- **Read again only when the mark grows:** the goals', chats' and
+- **Read again only when the mark grows:** Work, the goals', chats' and
   milestones' lists, `HasGoals`'s milestone fact
   (`../pages/milestone.md`, 1) and a milestone's page's goals (its
   section 3), read their ended group's first page on
@@ -528,6 +528,8 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
 - **A read under way** when the mark grows is followed by one more read
   once it answers, where its answer's mark is below the delivery's.
 - **Older pages,** "More goals" and "More closed chats", are as before.
+  Work's "Show more" follows the ended cursor, replacing the loaded
+  prefix on a first-page refresh (`../pages/work.md`, 1).
 
 ## 7. Open questions
 
