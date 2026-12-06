@@ -305,6 +305,7 @@ impl Inputs<'_> {
             self.forge.review_touched(row),
         )?;
         Some(Delegate {
+            wake_mark: false,
             charter,
             recipe: None,
             recipes: None,
@@ -371,6 +372,7 @@ fn hook_delegate(
     authority: tasks::Authority,
 ) -> Delegate {
     Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

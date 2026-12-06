@@ -24,7 +24,7 @@ fn response(world: &mut World, make: impl FnOnce(ReplyTo) -> Event) -> Reply {
     world.replies[&number].clone()
 }
 
-fn message(world: &mut World, source: Party, target: u64, number: u64, kind: MessageKind) -> Reply {
+pub(super) fn message(world: &mut World, source: Party, target: u64, number: u64, kind: MessageKind) -> Reply {
     message_words(world, source, target, number, kind, b"proceed?")
 }
 
@@ -35,6 +35,7 @@ fn message_words(world: &mut World, source: Party, target: u64, number: u64, kin
         operation: tasks::Message {
             task: target,
             word: Word {
+                forced: false,
                 number,
                 from: source,
                 kind,
@@ -418,6 +419,7 @@ fn person_asked_with(limits: &Limits) -> World {
         person: PERSON,
         held_until: None,
         word: Word {
+            forced: false,
             number: QUESTION,
             from: Party::Task(ASKER),
             kind: MessageKind::Question,
@@ -447,6 +449,7 @@ fn person_reply_with(world: &mut World, person: u64, words: &[u8]) -> Reply {
         question: QUESTION,
         notice: number + 1,
         word: Word {
+            forced: false,
             number,
             from: Party::Person(person),
             kind: MessageKind::Answer { question: QUESTION },
@@ -684,6 +687,7 @@ fn asks_cannot_be_amended() {
         let mut spec = world.record(ASKER).spec.clone();
         spec.asks = replacement;
         let amendment = Amendment {
+            wake_mark: None,
             cadence: None,
             name: None,
             tracked: None,
@@ -765,7 +769,7 @@ fn read_and_park(world: &mut World, task: u64, attempt: u64) {
     world.terminal(task, End::Parked);
 }
 
-fn read_run_inbox(world: &mut World, task: u64, attempt: u64) {
+pub(super) fn read_run_inbox(world: &mut World, task: u64, attempt: u64) {
     let context = world.run_context(task);
     if let Some(word) = context.inbox.last() {
         let read = Some(word.number);
@@ -1082,6 +1086,7 @@ fn keep_requester(world: &mut World) {
     const DEPENDENCY: u64 = 4;
     assert_eq!(world.make(PERSON_PARTY, vec![task(DEPENDENCY, &[])]), Reply::Made(vec![DEPENDENCY]));
     let amendment = Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,
@@ -1455,6 +1460,7 @@ fn an_active_goals_subscription_inbox_reservations_outlive_a_read() {
         world.send(Event::Notice {
             task: GOAL,
             word: Word {
+                forced: false,
                 number: 1,
                 from: Party::Task(GOAL),
                 kind: MessageKind::Timer { subscription: 2 },

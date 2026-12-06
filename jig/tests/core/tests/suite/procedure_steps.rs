@@ -140,6 +140,7 @@ fn a_step_naming_a_moved_revision_is_refused_and_told_what_it_is_now() {
     let child = make_delegate(&mut world, procedure);
     let run = world.assignments[0];
     let amendment = tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,
@@ -253,6 +254,7 @@ fn a_procedure_steps_again_after_its_amendment_is_refused_as_moved() {
     let child = live_row(&world, procedure).delegates[0];
     let run = world.assignments[0];
     let amendment = tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         spec: Some(tasks::Spec {

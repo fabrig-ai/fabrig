@@ -48,6 +48,8 @@ pub struct Delegate {
     pub symbolic_grants: Box<[Grant]>,
     pub dependencies: Box<[Dependency]>,
     pub wake: Option<WakePolicy>,
+    /// Whether this delegate's result wakes its requester regardless of policy.
+    pub wake_mark: bool,
     pub tracked: Option<u32>,
     pub label: u32,
     pub flags: Flags,
@@ -545,6 +547,7 @@ impl RepairSeed {
             reply: None,
             creator: Party::Task(task),
             batch: Box::new([New {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),
@@ -648,6 +651,7 @@ impl RepairSeed {
                 dependencies: Box::new([]),
                 holdings,
                 wake: delegate.wake.unwrap_or(WakePolicy::DEFAULT),
+                wake_mark: delegate.wake_mark,
                 recurring: None,
                 tracked: delegate.tracked,
             }]),
@@ -686,6 +690,7 @@ impl RepairSeed {
             return Err(TaskRefusal::Project);
         }
         Ok(New {
+            wake_mark: false,
             recipe: None,
             recipes: None,
             symbols: Box::new([]),
@@ -751,6 +756,7 @@ impl RepairSeed {
             reply: Some(ReplyTo::new(Token::new(self.number))),
             task,
             batch: Box::new([New {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),

@@ -145,6 +145,7 @@ fn maker(core: &Core, executor: Executor) -> tasks::New {
 fn delegate(core: &Core) -> Delegate {
     let row = member(core, CHILD, tasks::Funder::Task(PARENT));
     Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,
@@ -558,6 +559,7 @@ fn a_bound_run_takes_project_words_then_the_overlay_and_selected_parts() {
                 message: 1,
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,

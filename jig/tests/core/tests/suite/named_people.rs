@@ -306,6 +306,7 @@ fn person_delegate_world() -> World {
 
 fn task_amendment(world: &World, person: u64, task: u64) -> tasks::Amendment {
     tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         addressed: Some(tasks::AddressChange {
@@ -466,6 +467,7 @@ fn raw_new(world: &mut World) -> tasks::New {
         core::fresh(&mut domain_test::core_mut(&mut world.domain).counters, core::Family::Task).expect("task number");
     let source = live_row(world, PERSON_TASK);
     tasks::New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),

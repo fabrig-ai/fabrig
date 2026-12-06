@@ -194,6 +194,7 @@ fn a_failing_job_is_retried_within_its_tries_then_held_and_its_procedure_hears_i
 
 fn amendment() -> tasks::Amendment {
     tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,
@@ -224,6 +225,7 @@ fn a_jobs_unread_messages_and_unsupported_amendments_are_refused() {
             messages: Box::new([tasks::ProcedureMessage::ordinary(tasks::Message {
                 task: JOB,
                 word: Word {
+                    forced: false,
                     number: 10,
                     from: Party::Task(PROCEDURE),
                     kind,
@@ -271,6 +273,7 @@ fn a_jobs_unread_messages_and_unsupported_amendments_are_refused() {
         operation: tasks::Message {
             task: JOB,
             word: Word {
+                forced: false,
                 number: 10,
                 from: Party::Person(99),
                 kind: MessageKind::Words,

@@ -65,6 +65,7 @@ pub(crate) fn make_work(world: &mut World, agent: core::Delegate, recipes: tasks
         creator: tasks::Party::Deployment { project: PROJECT },
         reply: Some(ReplyTo::new(Token::new(number))),
         batch: Box::new([tasks::New {
+            wake_mark: false,
             recipe: Some(start.into()),
             recipes: Some(Box::new(recipes)),
             symbols: Box::new([]),

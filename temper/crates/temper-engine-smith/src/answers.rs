@@ -1599,6 +1599,7 @@ fn ordinary_task_problem(text: &mut Text, problem: &tasks::Problem) -> Result<()
         Refusal::HoldOwner { .. } => text.add(b"only the placed hold's owner may release it"),
         Refusal::HoldRevision { .. } => text.add(b"placed hold revision changed"),
         Refusal::NotStanding => text.add(b"the task does not stand"),
+        Refusal::NotRequester { .. } => text.add(&problem.why.words()),
         Refusal::NoTalk => text.add(b"no talk of yours to leave"),
         Refusal::TalkOpen { party } => {
             text.add(b"talk open with party ")?;

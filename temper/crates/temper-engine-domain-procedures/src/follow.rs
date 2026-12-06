@@ -387,6 +387,7 @@ fn person(
     append(&mut words, b"): ");
     append(&mut words, &question.words);
     Some(Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

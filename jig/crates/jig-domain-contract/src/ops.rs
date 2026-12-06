@@ -346,6 +346,8 @@ pub struct Word {
     pub from: Party,
     /// Reason this message entered the inbox.
     pub kind: MessageKind,
+    /// A delegate result that overrides the recipient's wake policy.
+    pub forced: bool,
     /// Whole bounded words, never cut while in the inbox.
     pub words: Box<[u8]>,
     /// Injected time of admission, for oldest-first reads.
@@ -358,6 +360,14 @@ pub struct Word {
     pub each: bool,
     /// The mark of a word that passed up rather than reaching its addressee.
     pub passed: Option<Passed>,
+}
+
+impl Word {
+    /// Whether this result is due regardless of the agent's wake policy.
+    #[must_use]
+    pub fn forced_result(&self) -> bool {
+        self.forced && self.kind.result().is_some()
+    }
 }
 
 /// Root-verified requester/creator identity; requester topology and financial source are
@@ -987,6 +997,7 @@ pub struct New {
     pub holdings: Box<[Holding]>,
     /// Creator-selected policy for wakes and batching.
     pub wake: WakePolicy,
+    pub wake_mark: bool,
     /// Present only for the core recurring procedure; template members cannot recur.
     pub recurring: Option<Box<RecurringTemplate>>,
     /// Goal priority when people track this task; absent for ordinary work.
@@ -1057,6 +1068,8 @@ pub struct Amendment {
     pub release: Option<u64>,
     pub spec: Option<Spec>,
     pub wake: Option<WakePolicy>,
+    /// The requester's mark on this delegate, separate from its own wake policy.
+    pub wake_mark: Option<bool>,
     /// Whole replacement dependency list, at any mutable phase (domain/tasks/lifecycle-endings.md, 1 and domain/tasks/changes.md).
     pub dependencies: Option<Box<[u64]>>,
     pub authority: Option<Authority>,
@@ -1070,6 +1083,36 @@ pub struct Amendment {
 }
 
 impl Amendment {
+    /// An amendment with no settings supplied.
+    #[must_use]
+    pub const fn with_reason(reason: Box<[u8]>) -> Self {
+        Self {
+            tracked: None,
+            addressed: None,
+            instructions: None,
+            release: None,
+            spec: None,
+            wake: None,
+            wake_mark: None,
+            dependencies: None,
+            authority: None,
+            llm: None,
+            reason,
+            cadence: None,
+            name: None,
+        }
+    }
+
+    /// Whether the requester changes only its delegate's mark. Its reason is not a setting.
+    #[must_use]
+    pub const fn wake_mark_only(&self) -> bool {
+        self.wake_mark.is_some()
+            && self.spec_fields_omitted()
+            && self.tracked.is_none()
+            && self.release.is_none()
+            && self.name.is_none()
+    }
+
     /// Whether this omits all fields that can move a specification revision.
     #[must_use]
     pub const fn spec_fields_omitted(&self) -> bool {

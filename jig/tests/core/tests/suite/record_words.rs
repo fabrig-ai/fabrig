@@ -52,6 +52,7 @@ fn directing_words(world: &mut World, run: (u64, u64)) {
             operation: tasks::Message {
                 task: run.0,
                 word: tasks::Word {
+                    forced: false,
                     number: 77,
                     from: tasks::Party::Person(42),
                     kind: tasks::MessageKind::Words,

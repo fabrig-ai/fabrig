@@ -206,7 +206,7 @@ pub use charter_binding::{CharterBinding, bound_executor};
 pub use control::{
     AddressChange, Amend, Amendment, AmendmentHistory, AttemptRow, BUILD_BYTES, Cancel, Change, ClaimSources,
     DependencyPlace, Fail, GUIDE_TEXT_BYTES, GUIDES, Guide, Held, History, HoldRow, OpenAttempt, Release, RunSources,
-    Settings, Tracking, address_admit, instruction_admit,
+    Settings, Tracking, address_admit, check_mark_requester, instruction_admit,
 };
 mod work_moves;
 

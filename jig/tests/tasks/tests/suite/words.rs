@@ -39,6 +39,7 @@ fn say(world: &mut World, from: Party, target: u64, number: u64, kind: MessageKi
         operation: tasks::Message {
             task: target,
             word: Word {
+                forced: false,
                 number,
                 from,
                 kind,
@@ -529,6 +530,7 @@ fn done_cancelled_and_nonkeeping_failed_results_leave_at_the_fence() {
             task: TASK,
             wake: true,
             word: Word {
+                forced: false,
                 number: MESSAGE,
                 from: Party::Task(WATCHED),
                 kind: MessageKind::Result(kind),

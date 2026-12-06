@@ -528,6 +528,7 @@ fn a_starting_run_hears_its_met_dependency_by_name() {
     // domain/tasks/messages.md, section 1), as a live run does.
     let mut assignment = assignment();
     assignment.messages = Box::new([tasks::Word {
+        forced: false,
         number: 2,
         from: tasks::Party::Task(2),
         kind: tasks::MessageKind::Met { dependency: 2, removed: false },
@@ -559,6 +560,7 @@ fn a_starting_inbox_keeps_question_and_answer_references() {
     let mut assignment = assignment();
     assignment.messages = Box::new([
         tasks::Word {
+            forced: false,
             number: 4,
             from: tasks::Party::Task(2),
             kind: tasks::MessageKind::Question,
@@ -570,6 +572,7 @@ fn a_starting_inbox_keeps_question_and_answer_references() {
             passed: None,
         },
         tasks::Word {
+            forced: false,
             number: 9,
             from: tasks::Party::Person(1),
             kind: tasks::MessageKind::Answer { question: 4 },
@@ -1661,6 +1664,7 @@ fn amend_and_release_calls_name_their_revision() {
                 target: CALL_TASK,
                 revision: 0,
                 amendment: tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,
@@ -4263,6 +4267,7 @@ fn escalations_name_the_subject_revision_and_task_read_recovery() {
     const WHY: &[u8] =
         b"Its deadline 2026-11-24T06:00Z passed. Held since 2026-11-24T06:07Z. Move its deadline, then release it.";
     let word = tasks::Word {
+        forced: false,
         number: 1,
         from: tasks::Party::Task(23),
         at: skein_lib::Wall::EPOCH,

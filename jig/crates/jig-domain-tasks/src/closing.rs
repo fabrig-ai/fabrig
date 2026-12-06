@@ -329,6 +329,11 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     let mut ended = task.clone();
     let application_delegate = ended.application_delegate;
     let generated_closer = ended.is_closer();
+    let force_result = ended.wake_mark
+        || match ended.executor() {
+            Executor::Person(_) => true,
+            Executor::Agent { .. } | Executor::Procedure { .. } | Executor::Job { .. } => false,
+        };
     ended.placed = None;
     if let Some(part) = ended.procedure_mut() {
         part.room_wait = None;
@@ -477,6 +482,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
         }
     }
     let mut wake = true;
+    let mut forced = false;
     match requester {
         Party::Task(parent) => {
             out.push(Request::Save { record: Stored::EndedDelegate(crate::Edge { requester: parent, task: number }) });
@@ -495,6 +501,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
             }
             task.record.last_activity = env.wall;
             wake = crate::closer::wake_for_delegate(&task.record, number, &ending);
+            forced = wake && force_result;
             crate::closer::ended(domain, env, parent, number, &ending, out);
             publish(domain, env, parent, out);
         }
@@ -514,7 +521,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     };
     let words = ending_words(&ending);
     crate::subscriptions::notify_state(domain, number, state, words, out);
-    out.push(Request::Ended { task: number, requester, ending, wake });
+    out.push(Request::Ended { task: number, requester, ending, wake, forced });
     crate::delegate_moves::remember(domain, requester);
     fact(domain, Fact::Ended { task: number, status });
 }

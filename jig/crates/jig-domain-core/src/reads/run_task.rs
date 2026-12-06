@@ -1029,6 +1029,7 @@ mod tests {
     fn report_delegate(core: &mut Core, limits: &Limits, number: u64, requester: u64, contract: tasks::Contract) {
         let source = core.tasks.task(DELEGATE_TEMPLATE).expect("delegate template");
         let new = tasks::New {
+            wake_mark: false,
             recipe: None,
             recipes: None,
             symbols: Box::new([]),

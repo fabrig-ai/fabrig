@@ -4,6 +4,7 @@ use super::{task_creation, task_name, task_phase, task_proposal, task_template};
 #[must_use]
 pub fn task_word(number: u64) -> jig_domain_tasks::Word {
     jig_domain_tasks::Word {
+        forced: false,
         number,
         from: jig_domain_tasks::Party::Person(31),
         kind: jig_domain_tasks::MessageKind::Words,
@@ -63,6 +64,7 @@ fn assemble(new: jig_domain_tasks::New, mut part: jig_domain_tasks::ExecutorPart
         agent.ever_turned = true;
     }
     task::TaskRecord {
+        wake_mark: false,
         name: None,
         work: 0,
         recipe: None,

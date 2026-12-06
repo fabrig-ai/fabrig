@@ -62,6 +62,7 @@ fn new(template: &tasks::TaskRecord, number: u64, executor: tasks::Executor) -> 
         authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     }
     tasks::New {
+        wake_mark: false,
         number,
         project: PROJECT,
         label: 0,

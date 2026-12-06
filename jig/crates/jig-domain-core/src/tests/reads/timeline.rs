@@ -119,6 +119,7 @@ fn tree() -> (Core, Limits) {
 
 fn word(number: u64, from: tasks::Party, kind: tasks::MessageKind, words: &[u8], at: u64) -> tasks::Word {
     tasks::Word {
+        forced: false,
         number,
         from,
         kind,

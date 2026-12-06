@@ -164,6 +164,7 @@ fn a_persons_inbox_answer_meets_a_deferral() {
             project: 1,
             asker: REQUESTER,
             word: Word {
+                forced: false,
                 number: ORDINARY,
                 from: PERSON_PARTY,
                 kind: MessageKind::Answer { question: OWN_QUESTION },

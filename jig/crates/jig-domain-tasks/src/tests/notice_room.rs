@@ -64,6 +64,7 @@ fn message(task: u64, number: u64, from: Party, kind: MessageKind, words: &[u8])
     Message {
         task,
         word: Word {
+            forced: false,
             number,
             from,
             kind,

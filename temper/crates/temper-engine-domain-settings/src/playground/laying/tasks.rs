@@ -569,6 +569,7 @@ fn task(site: &Site, number: u64, shape: Shape, member: Member, lay: &Laying) ->
         t::ExecutorPart::Procedure(_) | t::ExecutorPart::Person(_) | t::ExecutorPart::Job(_) => {}
     }
     t::TaskRecord {
+        wake_mark: false,
         name: None,
         work: if shape.recipe.is_some() { number } else { 0 },
         recipe: shape.recipe,

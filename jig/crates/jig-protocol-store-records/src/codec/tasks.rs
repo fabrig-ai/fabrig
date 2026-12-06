@@ -805,7 +805,7 @@ pub fn word_to_record(word: &domain::Word, context: &mut Context<'_>) -> Result<
     Ok(wire::Word {
         number: word.number,
         from: mapped::party_to_record(&word.from),
-        kind: message_kind_to_record(&word.kind, context)?,
+        kind: activity::word_kind_to_record(&word.kind, word.forced, context)?,
         words: word.words.clone(),
         at: word.at.as_nanos(),
         hits: word.hits,
@@ -820,10 +820,12 @@ pub fn word_to_record(word: &domain::Word, context: &mut Context<'_>) -> Result<
 }
 
 pub fn word_to_domain(word: wire::Word, context: &mut Context<'_>) -> Result<domain::Word, wire::Problem> {
+    let (kind, forced) = activity::word_kind_to_domain(word.kind, context)?;
     Ok(domain::Word {
+        forced,
         number: word.number,
         from: mapped::party_to_domain(word.from),
-        kind: message_kind_to_domain(word.kind, context)?,
+        kind,
         words: word.words,
         at: skein_lib::Wall::from_nanos(word.at),
         hits: word.hits,

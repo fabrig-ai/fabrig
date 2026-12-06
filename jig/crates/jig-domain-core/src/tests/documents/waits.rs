@@ -22,6 +22,7 @@ fn document_matching_line(core: &Core, limits: &Limits, row: &tasks::TaskRecord)
 
 fn question(number: u64, at: u64) -> tasks::Word {
     tasks::Word {
+        forced: false,
         number,
         from: tasks::Party::Task(2),
         kind: tasks::MessageKind::Question,
@@ -422,6 +423,7 @@ fn asking_and_answering_an_own_question_change_the_task_document_wait() {
             operation: tasks::Message {
                 task: 2,
                 word: tasks::Word {
+                    forced: false,
                     number: 8,
                     from: tasks::Party::Task(1),
                     kind: tasks::MessageKind::Answer { question: 7 },

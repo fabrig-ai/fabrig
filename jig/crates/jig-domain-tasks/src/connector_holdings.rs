@@ -435,7 +435,18 @@ fn entry_word(holder: u64, holding: &ConnectorHolding, number: u64, kind: Holdin
         }
     };
     let eligible = holding.wakes || kind != MessageKind::Holding;
-    Word { number, from: Party::Task(holder), kind, words, at, hits: 1, eligible, each: false, passed: None }
+    Word {
+        forced: false,
+        number,
+        from: Party::Task(holder),
+        kind,
+        words,
+        at,
+        hits: 1,
+        eligible,
+        each: false,
+        passed: None,
+    }
 }
 
 pub(crate) fn take(

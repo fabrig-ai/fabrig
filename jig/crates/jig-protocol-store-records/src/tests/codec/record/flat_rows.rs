@@ -42,7 +42,7 @@ impl FlatTask {
     }
 
     fn live(&self, limits: &wire::Limits) -> (Box<[u8]>, Box<[u8]>) {
-        let wire::TaskRecord { record, talk, concluded, work, application_delegate, connector_holdings } =
+        let wire::TaskRecord { record, talk, concluded, work, application_delegate, connector_holdings, wake_mark } =
             self.ended.clone();
         let wire::BeforeTalk {
             activation_open,
@@ -108,6 +108,7 @@ impl FlatTask {
             name,
         };
         let hot = wire::LiveHot {
+            wake_mark,
             activation_open,
             session,
             cadence,
@@ -584,4 +585,40 @@ fn refuse(limits: &wire::Limits, executor: domain::Executor, field: &Field) {
     if let Some(path) = field.ended {
         assert_eq!(tasks::decode(&row.ended(limits), limits, &[]), problem(path), "{executor:?} ended");
     }
+}
+
+#[test]
+fn older_live_rows_default_marks_and_forcing_to_false() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+    const RESULT: u64 = 5;
+    const ROOT: &[u8] = b"Row";
+    let limits = tasks_limits();
+    let mut fixture = blank(AGENT, &limits);
+    let mut result =
+        word(RESULT, wire::MessageKind::Result(wire::ResultMessage { kind: wire::ResultKind::Report, forced: false }));
+    result.from = wire::Party::Task(wire::Number { value: 3 });
+    fixture.ended.record.interests.inbox.push(wire::InboxItem::Word(result)).unwrap();
+    let (hot, cold) = fixture.live(&limits);
+    let schema = jig_protocol_store_tasks::SCHEMA;
+    let previous = schema.replace(" wake_mark: bool = false", "").replace(" forced: bool = false", "");
+    let old = schema::parse(previous.as_bytes()).unwrap();
+    let current = schema::parse(schema.as_bytes()).unwrap();
+    let old_root = old.root(ROOT, None).unwrap();
+    let current_root = current.root(ROOT, None).unwrap();
+    let older = Plan::between(Mode::Keep, &current, current_root, &[], &old, old_root, &[]).unwrap();
+    let newer = Plan::between(Mode::Read, &old, old_root, &[], &current, current_root, &[]).unwrap();
+    let mut work = Workspace::new();
+    let size = u32::try_from(hot.len()).unwrap();
+    let mut old_bytes = Buffer::with_capacity(size);
+    let mut new_bytes = Buffer::with_capacity(size);
+    assert!(work.fit(&older) && work.fit(&newer));
+    older.convert(&hot, &mut old_bytes, &mut work).unwrap();
+    newer.convert(old_bytes.as_slice(), &mut new_bytes, &mut work).unwrap();
+    let row = tasks::decode_live(new_bytes.as_slice(), &cold, &limits, &[]).unwrap();
+    let domain::Stored::Live(row) = row else { panic!("live record") };
+    assert_eq!((row.wake_mark, row.inbox[0].forced), (false, false));
 }

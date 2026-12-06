@@ -106,6 +106,7 @@ pub fn refusal_words(why: Option<tasks::Refusal>) -> &'static [u8] {
     match why {
         Some(tasks::Refusal::Concluded { .. }) => b"Concluded",
         Some(tasks::Refusal::NotStanding) => b"NotStanding",
+        Some(tasks::Refusal::NotRequester { .. }) => b"NotRequester",
         Some(tasks::Refusal::TalkOpen { .. }) => b"TalkOpen",
         Some(tasks::Refusal::NoTalk) => b"NoTalk",
         Some(tasks::Refusal::Placed { .. }) => b"Placed",
@@ -297,6 +298,7 @@ pub fn prepare_delegate(
     authority.delegation.tasks = 0;
     authority.delegation.depth = 0;
     Ok(Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

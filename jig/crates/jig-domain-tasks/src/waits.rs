@@ -1157,6 +1157,7 @@ fn circle_cut(why: &Refusal) -> bool {
         | Refusal::HoldOwner { .. }
         | Refusal::HoldRevision { .. }
         | Refusal::NotStanding
+        | Refusal::NotRequester { .. }
         | Refusal::TalkOpen { .. }
         | Refusal::NoTalk
         | Refusal::Llm { .. } => unreachable!("circle judge"),

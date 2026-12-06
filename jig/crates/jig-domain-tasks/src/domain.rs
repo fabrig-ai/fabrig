@@ -2308,6 +2308,7 @@ pub(crate) fn make_admitted(
             notice_credits: Box::new([]),
             subscriptions: Box::new([]),
             wake: new.wake,
+            wake_mark: new.wake_mark && parent.is_some() && origin.party().is_none(),
             last_message: 0,
             inbox: Box::new([]),
             made: 1,

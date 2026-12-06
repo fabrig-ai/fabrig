@@ -37,6 +37,7 @@ pub(super) fn delegate_question(world: &mut jig_core_world::world::World, parent
         ReplyTo::new(Token::new(4001)),
         ops::Op::Create {
             batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 charter: None,

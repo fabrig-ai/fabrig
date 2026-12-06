@@ -13,6 +13,7 @@ pub(crate) struct StepContext {
     pub(crate) numbers: tasks::Numbers,
 }
 
+#[expect(clippy::too_many_lines, reason = "one translation of the connector's step variants")]
 pub(crate) fn translate(
     context: &StepContext,
     step: u64,
@@ -88,6 +89,7 @@ pub(crate) fn translate(
                 authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
                 batch
                     .push(core::Delegate {
+                        wake_mark: false,
                         recipe: None,
                         recipes: None,
                         charter: None,
@@ -175,6 +177,7 @@ fn amendment(task: u64, revision: u64, words: u64, priority: Option<u32>) -> cor
             revision,
             change: tasks::Amending::Tasks {
                 amendment: Box::new(tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     spec: if priority.is_some() { None } else { Some(specification(text.finish())) },
@@ -230,6 +233,7 @@ fn job(context: &StepContext, kind: u32, spec: Box<[u8]>, deadline: skein_lib::D
     core::ProcedureStep {
         ops: Box::new([tasks::Op::Create {
             batch: tasks::Batch::Tasks(Box::new([core::Delegate {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 charter: None,

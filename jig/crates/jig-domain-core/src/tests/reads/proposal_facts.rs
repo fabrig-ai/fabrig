@@ -28,6 +28,7 @@ fn retained_party_actions_keep_their_history_or_single_goal_form() {
         let (core, _) = watch_core();
         let goal = new_row(&core, 37, tasks::Funder::Period { project: 1, period: 1 }, Some(3));
         let change = tasks::Amendment {
+            wake_mark: None,
             cadence: None,
             name: None,
             tracked: None,

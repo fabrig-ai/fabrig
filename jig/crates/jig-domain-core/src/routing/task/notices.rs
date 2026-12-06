@@ -169,6 +169,7 @@ pub(crate) fn cadence(core: &mut Core, env: &Env<Limits>, task: u64, turn: Wall,
     let event = tasks::Event::Notice {
         task,
         word: tasks::Word {
+            forced: false,
             number,
             from,
             kind: tasks::MessageKind::Cadence { turn },

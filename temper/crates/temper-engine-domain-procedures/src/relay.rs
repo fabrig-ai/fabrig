@@ -282,6 +282,7 @@ fn question_task(
     authority.budget.spend = 0;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     jig_domain_contract::procedures::Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,
@@ -411,6 +412,7 @@ fn amend_delegate(
             revision: record.revisions.spec,
             change: Amending::Tasks {
                 amendment: Box::new(tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,

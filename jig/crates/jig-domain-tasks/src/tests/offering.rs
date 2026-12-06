@@ -57,6 +57,7 @@ fn holder(wake: WakePolicy, ended_by: crate::EndedBy) -> Harness {
 
 fn word(number: u64, kind: M, from: Party) -> Word {
     Word {
+        forced: false,
         number,
         from,
         kind,

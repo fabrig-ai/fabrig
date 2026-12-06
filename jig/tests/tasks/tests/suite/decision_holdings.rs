@@ -365,6 +365,7 @@ fn keep_result(world: &mut World) {
         task: HOLDER,
         wake: true,
         word: tasks::Word {
+            forced: false,
             number: RESULT,
             from: tasks::Party::Task(MEMBER),
             kind: tasks::MessageKind::Result(tasks::ResultKind::Report),

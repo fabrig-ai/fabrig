@@ -429,6 +429,7 @@ fn entry_word(decision: DecisionRef, state: &HoldingState, number: u64, kind: Ho
         }
     };
     Word {
+        forced: false,
         number,
         from: Party::Task(decision.owner()),
         kind,

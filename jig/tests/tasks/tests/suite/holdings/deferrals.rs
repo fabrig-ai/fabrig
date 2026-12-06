@@ -178,6 +178,7 @@ fn a_dead_connector_watch_immediately_reminds_even_if_unheard() {
             tasks::Event::Notice {
                 task: HOLDER,
                 word: tasks::Word {
+                    forced: false,
                     number: QUESTION,
                     from: tasks::Party::Task(WATCHED),
                     kind: MessageKind::Notice { subscription, target: WATCHED, state: tasks::NoticeState::Unreadable },
@@ -232,6 +233,7 @@ fn question(world: &mut World, from: u64, to: u64) {
         operation: tasks::Message {
             task: to,
             word: tasks::Word {
+                forced: false,
                 number: QUESTION,
                 from: tasks::Party::Task(from),
                 kind: MessageKind::Question,

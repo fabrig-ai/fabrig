@@ -378,6 +378,7 @@ mod classifiers {
 
     fn message_word(kind: MessageKind) -> Word {
         Word {
+            forced: false,
             number: MESSAGE,
             from: Party::Task(SOURCE),
             kind,

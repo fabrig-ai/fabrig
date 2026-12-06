@@ -279,7 +279,7 @@ record AmendmentMessage
 record NoticeMessage
 record TimerMessage
 record NewsMessage
-record ResultMessage stands for kind
+record ResultMessage by hand
 record MetMessage
 enum MessageKind by hand # connector offers have no durable kind
 record Passed = d::Passed
@@ -472,6 +472,7 @@ record TalkOpen
 record RefusalConcluded { at via s::wall }
 record RefusalQuestionAnswered
 record RefusalUnread
+record RefusalNotRequester
 enum Refusal = d::Refusal
 record DeferralQuestion
 record DeferralTask

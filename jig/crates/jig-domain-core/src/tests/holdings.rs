@@ -307,6 +307,7 @@ fn delegate(core: &Core) -> Delegate {
     let mut member = new_row(core, CHILD, tasks::Funder::Task(OWNER), None);
     member.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

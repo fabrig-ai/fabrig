@@ -209,6 +209,7 @@ pub fn night(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::Harness<p
             key: 1,
             overlap: tasks::RecurringOverlap::Skip,
             batch: Box::new([tasks::New {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),

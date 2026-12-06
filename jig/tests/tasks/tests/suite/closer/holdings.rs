@@ -260,6 +260,7 @@ fn ask_of_holder(world: &mut World) -> u64 {
             operation: tasks::Message {
                 task: TASK,
                 word: tasks::Word {
+                    forced: false,
                     number,
                     from: tasks::Party::Task(REQUESTER),
                     kind: tasks::MessageKind::Question,

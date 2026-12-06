@@ -13,6 +13,7 @@ fn say(world: &mut World, number: u64) {
         operation: jig_domain_tasks::Message {
             task: 1,
             word: Word {
+                forced: false,
                 number,
                 from: PERSON_PARTY,
                 kind: jig_domain_tasks::MessageKind::Words,
@@ -371,6 +372,7 @@ fn extend_goal_deadline(world: &mut World) {
             message: 24,
             stop_run: false,
             amendment: Box::new(jig_domain_tasks::Amendment {
+                wake_mark: None,
                 cadence: None,
                 name: None,
                 tracked: None,
@@ -429,6 +431,7 @@ fn task_words(world: &mut World, source: u64, target: u64, number: u64, kind: Me
         operation: jig_domain_tasks::Message {
             task: target,
             word: Word {
+                forced: false,
                 number,
                 from: Party::Task(source),
                 kind,
@@ -480,6 +483,7 @@ fn a_person_answers_one_numbered_question_in_their_active_task() {
         operation: jig_domain_tasks::Message {
             task: 1,
             word: Word {
+                forced: false,
                 number: 2,
                 from: PERSON_PARTY,
                 kind: MessageKind::Answer { question: 1 },
@@ -502,6 +506,7 @@ fn a_person_answers_one_numbered_question_in_their_active_task() {
         operation: jig_domain_tasks::Message {
             task: 1,
             word: Word {
+                forced: false,
                 number: 3,
                 from: PERSON_PARTY,
                 kind: MessageKind::Answer { question: 1 },
@@ -558,6 +563,7 @@ fn an_inbox_filling_merges_news_refuses_words_and_still_takes_a_result() {
         world.send(Event::Notice {
             task: 1,
             word: Word {
+                forced: false,
                 number,
                 from: Party::Task(2),
                 kind: MessageKind::News { subscription: 10, class: NewsClass::Kept },
@@ -603,6 +609,7 @@ fn a_watch_woken_once_by_a_burst_of_news() {
         world.send(Event::Notice {
             task: 1,
             word: Word {
+                forced: false,
                 number,
                 from: Party::Task(1),
                 kind: MessageKind::News { subscription: 10, class },
@@ -627,6 +634,7 @@ fn a_watch_woken_once_by_a_burst_of_news() {
     world.send(Event::Notice {
         task: 1,
         word: Word {
+            forced: false,
             number: 4,
             from: Party::Task(1),
             kind: MessageKind::News { subscription: 10, class: NewsClass::Dropped },
@@ -676,6 +684,7 @@ fn procedure_news(world: &mut World, number: u64) {
     world.send(Event::Notice {
         task: 1,
         word: Word {
+            forced: false,
             number,
             from: Party::Task(1),
             kind: MessageKind::News { subscription: 10, class: NewsClass::Wakes },
@@ -1115,6 +1124,7 @@ fn repeated_merged_news_leaves_the_message_and_task_unchanged() {
         world.send(Event::Notice {
             task: WATCH,
             word: Word {
+                forced: false,
                 number,
                 from: Party::Task(WATCH),
                 kind: MessageKind::News { subscription: SUBSCRIPTION, class: NewsClass::Wakes },

@@ -3623,6 +3623,7 @@ fn live_delegate_amendment(
         let revision = skein_lib::len_u64(index).checked_add(1).unwrap();
         inbox
             .push(tasks::Word {
+                forced: false,
                 number: revision,
                 from: change.requester,
                 kind: tasks::MessageKind::Amendment { revision },
@@ -3699,6 +3700,7 @@ fn change_with_offered_answer() -> (super::Domain, skein_lib::Env<super::Limits>
     record.waiting_on = Box::new([]);
     record.phase = tasks::Phase::Active(tasks::Active::Idle);
     record.inbox = Box::new([tasks::Word {
+        forced: false,
         number: 26,
         from: record.requester,
         kind: tasks::MessageKind::Answer { question: QUESTION },
@@ -6242,6 +6244,7 @@ fn a_prepare_inbox_answer_precedes_a_live_child_without_a_record() {
     row.job = None;
     let mut context = test_access::core(&domain.engine).tasks.run_context(row.landing.task).expect("landing context");
     context.inbox = Box::new([tasks::Word {
+        forced: false,
         number: 1,
         from: tasks::Party::Task(100),
         kind: tasks::MessageKind::Result(tasks::ResultKind::Job),
@@ -6349,6 +6352,7 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
                 message: 1,
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,

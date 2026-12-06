@@ -203,6 +203,7 @@ fn an_amendment_uses_live_pool_and_remaining_task_facts_and_preserves_narrowing(
     let mut after = core.tasks.task(1).unwrap().authority.clone();
     after.budget.spend = 550;
     let mut change = tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,

@@ -969,6 +969,7 @@ fn make_task_ended_by(core: &mut Core, limits: &Limits, number: u64, ended_by: t
     let mut given = core.creating_authority(1, 1, people::Role::Owner, u32::MAX);
     given.budget.spend = 100;
     let row = tasks::New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
@@ -1325,6 +1326,7 @@ pub(crate) fn new_row(core: &Core, number: u64, funder: tasks::Funder, tracked: 
     };
     authority.budget.spend = budget;
     tasks::New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
@@ -1717,6 +1719,7 @@ fn person_address_proposals_keep_the_named_revision_and_actual_beforefacts() {
     let mut wider = core.tasks.task(2).unwrap().authority.clone();
     wider.budget.spend = 15;
     let edit = tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,
@@ -1818,6 +1821,7 @@ fn documents_proposal_actions_keep_effect_parts_and_amendment_before_and_after()
             task: 2,
             revision: 0,
             amendment: tasks::Amendment {
+                wake_mark: None,
                 cadence: None,
                 name: None,
                 tracked: None,
@@ -1960,6 +1964,7 @@ fn question_document(words: &[u8], bound: u32) -> Question {
             operation: tasks::Message {
                 task: 1,
                 word: tasks::Word {
+                    forced: false,
                     number: 60,
                     from: tasks::Party::Task(2),
                     kind: tasks::MessageKind::Question,
@@ -2016,6 +2021,7 @@ fn documents_question_words_are_bounded_and_answered_questions_end() {
             operation: tasks::Message {
                 task: 1,
                 word: tasks::Word {
+                    forced: false,
                     number: 60,
                     from: tasks::Party::Task(2),
                     kind: tasks::MessageKind::Question,
@@ -2097,6 +2103,7 @@ fn documents_question_words_are_bounded_and_answered_questions_end() {
             operation: tasks::Message {
                 task: 1,
                 word: tasks::Word {
+                    forced: false,
                     number: 61,
                     from: tasks::Party::Person(1),
                     kind: tasks::MessageKind::Answer { question: 60 },
@@ -4115,6 +4122,7 @@ fn stored_reply_reads_exact_child_activity_and_preserves_original_word_facts() {
     let (mut core, limits) = watch_core();
     let owner = core.tasks.task(1).unwrap().clone();
     let word = tasks::Word {
+        forced: false,
         number: 801,
         from: tasks::Party::Task(1),
         kind: tasks::MessageKind::Words,

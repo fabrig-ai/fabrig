@@ -20,7 +20,7 @@ pub const RECALL: &[u8] = br#"{"kind":"name","name":1}"#;
 pub const FIELDS: &[(&[u8], &[&[u8]])] = &[
     (b"settings", &[b"kind", b"setting", b"revision", b"number", b"before"]),
     (b"propose_settings", &[b"against", b"set", b"reason"]),
-    (b"delegate", &[b"batch"]),
+    (b"delegate", &[b"batch", b"wake"]),
     (b"message", &[b"target", b"form", b"words", b"question", b"until"]),
     (b"cancel", &[b"target", b"reason", b"grace"]),
     (b"release", &[b"target", b"revision", b"again"]),
@@ -29,7 +29,7 @@ pub const FIELDS: &[(&[u8], &[&[u8]])] = &[
     (b"withdraw", &[b"proposal"]),
     (b"subscribe", &[b"kind", b"target", b"held", b"at", b"period"]),
     (b"unsubscribe", &[b"subscription"]),
-    (b"amend", &[b"target", b"revision", b"amendment"]),
+    (b"amend", &[b"target", b"revision", b"amendment", b"wake"]),
     (b"propose", &[b"action", b"reason", b"batch", b"target", b"revision", b"amendment", b"authority"]),
     (b"note", &[b"first", b"remove", b"join", b"name", b"recalled", b"scope", b"description", b"body", b"references"]),
     (b"recall", &[b"kind", b"name", b"page", b"scopes", b"query"]),
@@ -39,6 +39,7 @@ pub(crate) const WORD_NUMBER: u64 = 1;
 pub(crate) const SUBSCRIPTION: u64 = 4;
 pub(crate) fn word(kind: jig_domain_tasks::MessageKind) -> jig_domain_tasks::Word {
     jig_domain_tasks::Word {
+        forced: false,
         number: WORD_NUMBER,
         from: jig_domain_tasks::Party::Task(TARGET),
         kind,

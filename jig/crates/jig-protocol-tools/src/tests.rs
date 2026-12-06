@@ -951,3 +951,34 @@ fn each_note_refusal_says_what_to_do_next() {
     assert!(!rendered.error);
     assert_eq!(&*rendered.text, b"Wrote note 12 revision 3, 64 lines");
 }
+
+#[test]
+fn delegate_wake_marks_every_member_but_not_its_policy() {
+    for (field, expected) in [(b"\"wake\":true,".as_slice(), true), (b"\"wake\":false,", false), (b"", false)] {
+        let input = skein_lib::bytes::concat(&[b"{", field, &fixtures::DELEGATE[1..]]);
+        let Decoded::Act(ops::Op::Create { batch: ops::Batch::Tasks(batch) }) =
+            crate::decode(b"delegate", &input, &fixtures::LIMITS)
+        else {
+            panic!("delegate batch")
+        };
+        assert_eq!(
+            (batch[0].wake_mark, batch[0].wake, batch[1].wake_mark, batch[1].wake),
+            (expected, None, expected, None)
+        );
+    }
+}
+
+#[test]
+fn amend_wake_alone_needs_no_amendment_or_revision() {
+    for (input, expected) in [
+        (br#"{"target":3,"wake":true}"#.as_slice(), true),
+        (br#"{"target":3,"wake":false,"amendment":{"reason":"change of plan"}}"#, false),
+    ] {
+        let Decoded::Act(ops::Op::Amend { task, revision, change: ops::Amending::Tasks { amendment, .. } }) =
+            crate::decode(b"amend", input, &fixtures::LIMITS)
+        else {
+            panic!("wake mark amendment")
+        };
+        assert_eq!((task, revision, amendment.wake_mark, amendment.wake), (fixtures::TARGET, 0, Some(expected), None));
+    }
+}

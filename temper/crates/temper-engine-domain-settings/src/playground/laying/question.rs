@@ -134,6 +134,7 @@ pub(super) fn inbox(lay: &mut Laying, row: &mut t::TaskRecord, seed: &Seed, numb
         let at = lay.before(piece.times.activity);
         let number = entry.question.expect("asking piece has its question number");
         let word = t::Word {
+            forced: false,
             number,
             from: t::Party::Task(entry.task),
             kind: t::MessageKind::Question,
