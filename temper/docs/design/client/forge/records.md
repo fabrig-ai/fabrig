@@ -232,7 +232,8 @@
   bool (`../../domain/finding-holdings.md`, 4 and 9). With `mine`, a
   party holding role 0 of the project also gets each finding whose
   delivery is `held` and `raised`, as its card (`../pages/needs-you.md`,
-  1, *Why it reached you*); `areas`, at most 16, the
+  1, *Why it reached you*), and the acceptances asked of it
+  (`../../domain/finding-proofs.md`, 9); `areas`, at most 16, the
   project's areas in their order (`../../domain/areas.md`, section 2),
   each `AreaRow { name, words, owner, holder }`, `owner` an option of
   `AreaOwner` (`../../protocol/configuration/settings-kinds.md`, 1),

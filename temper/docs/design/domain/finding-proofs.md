@@ -269,11 +269,13 @@ claim's cleared landing. Why each rule is so is in the draft's notes,
   filed it and holds a role in the project still, else of the project's
   owners (role 0). The ask keeps the claim's number, whom it asks, its
   instant and whether it is raised.
-- **In Needs you:** the forge's `findings` read with `mine` lists each
-  ask for the party asked, and for the owners where they are asked or
-  it is raised, as a card asking `Does #M fix finding P/N: TITLE?`, M
-  the claim's pull request, with **Accept** and **Reject**, a reject
-  taking a reason.
+- **In Needs you:** the forge's `findings` read with `mine`
+  (`../client/forge/records.md`, 7) lists each ask, whatever `state` it
+  filters, for the party asked, and for a party holding role 0 where
+  the owners are asked or it is raised, as a card asking `Does #M fix
+  finding P/N: TITLE?`, M the claim's pull request, with **Accept** and
+  **Reject**, a reject taking a reason (`../client/pages/needs-you.md`,
+  1). Each finding row carries its proof, claim, ask and evidence (14).
 - **Raised after six hours** unanswered, as an unheard holding is
   (`finding-holdings.md`, 8): the forge keeps its due instant beside
   the holdings' backstop's, and raised, the ask is the owners' too,
