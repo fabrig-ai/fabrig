@@ -13,6 +13,7 @@ pub struct ForgeStand {
     pending: std::collections::BTreeMap<Token, api::Op>,
     limits: skein_forge_client::Limits,
     repositories: std::collections::BTreeMap<u32, Box<[u8]>>,
+    job_hooks: bool,
     pub calls: u32,
     pub writes: u32,
 }
@@ -34,9 +35,16 @@ impl ForgeStand {
         self.forge = forge;
         self
     }
+    /// Forward completed jobs as ordinary forge hints, letting the connector read the verdict.
+    #[must_use]
+    pub fn with_job_hooks(mut self) -> Self {
+        self.job_hooks = true;
+        self
+    }
+
     #[must_use]
     pub fn quiescent(&self) -> bool {
-        self.pending.is_empty() && self.out.is_empty()
+        self.pending.is_empty() && self.out.is_empty() && (!self.job_hooks || !self.domain.is_due(self.env.now))
     }
     #[must_use]
     pub fn new() -> ForgeStand {
@@ -172,6 +180,7 @@ impl ForgeStand {
             pending: std::collections::BTreeMap::new(),
             limits: crate::fixtures::forge_limits().forge.client,
             repositories: names,
+            job_hooks: false,
             calls: 0,
             writes: 0,
         }
@@ -474,16 +483,28 @@ impl ForgeStand {
             fake::fire(&mut self.domain, &self.env, &mut self.out);
         }
         for _ in 0..self.out.len() {
-            if let fake::Request::Reply { to, result } = self.out.pop().expect("stand output") {
-                let call = to.into_token();
-                let op = self.pending.remove(&call).expect("one stand terminal");
-                let result = match result {
-                    Ok(answer) => translate::answer(&op, answer, &self.limits),
-                    Err(error) => Err(translate::error(error, self.env.now)),
-                };
-                replies.push(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Client(
-                    skein_forge_client::Event::Answered { free: 0, rate: None, call, cost: 1, result },
-                ))));
+            match self.out.pop().expect("stand output") {
+                fake::Request::Reply { to, result } => {
+                    let call = to.into_token();
+                    let op = self.pending.remove(&call).expect("one stand terminal");
+                    let result = match result {
+                        Ok(answer) => translate::answer(&op, answer, &self.limits),
+                        Err(error) => Err(translate::error(error, self.env.now)),
+                    };
+                    replies.push(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Client(
+                        skein_forge_client::Event::Answered { free: 0, rate: None, call, cost: 1, result },
+                    ))));
+                }
+                ref hook @ fake::Request::Hook { ref repository, change: raw::Change::Job, ended: Some(_), .. }
+                    if self.job_hooks =>
+                {
+                    let (&number, _) =
+                        self.repositories.iter().find(|(_, name)| *name == repository).expect("hook's repository");
+                    let repo = api::Repository { forge: self.forge, repository: number };
+                    let hint = translate::hint(repo, hook).expect("completed job's hint");
+                    replies.push(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Hint { hint })));
+                }
+                fake::Request::Hook { .. } => {}
             }
         }
         self.domain.reclaim();

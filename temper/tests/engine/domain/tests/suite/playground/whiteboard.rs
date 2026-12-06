@@ -34,11 +34,11 @@ fn world(screenplay: &Screenplay) -> (laid::World, Box<[u8]>) {
         labels: Box::new([]),
         checks: document::checks(repo.ci.as_ref()),
         protection: None,
-        hooked: false,
+        hooked: true,
     };
     // Use the document peer's room for the full repository and retained history.
     let config = document::limits();
-    let mut stand = ForgeStand::with_setup_and_config(Box::new([setup]), config);
+    let mut stand = ForgeStand::with_setup_and_config(Box::new([setup]), config).with_job_hooks();
     let issues = repo.issues.as_ref().expect("Whiteboard issues");
     let (domain, env) = stand.laying();
     fake::seed_issues(domain, &env.limits, &repository, issues.first, document::OWNER, issues.entries.clone());
@@ -48,7 +48,10 @@ fn world(screenplay: &Screenplay) -> (laid::World, Box<[u8]>) {
         landing: repo.landing.clone(),
         ..fixtures::adoption(1)
     };
-    (laid::world_with_adoption(stand, screenplay.arrival(), adoption, Some(RESTORE_PAGE_ROWS)), repository)
+    let mut world = laid::world_with_adoption(stand, screenplay.arrival(), adoption, Some(RESTORE_PAGE_ROWS));
+    // Use the journal's production-shaped window, not walking's tiny transcript cut fixture.
+    world.config.core.settings.resume_bytes = world.limits.journal.transcript_bytes;
+    (world, repository)
 }
 
 pub(super) fn lay_whiteboard() -> (Driver, Numbers, Screenplay) {

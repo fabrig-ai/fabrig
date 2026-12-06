@@ -17,7 +17,7 @@ use skein_forge::api::Commit;
 use skein_lib::{Duration, List, Map, Wall};
 use temper_engine_domain_forge::{
     self as forge,
-    playground_story::{Name, PieceState, Requester, Seed, SeedPiece},
+    playground_story::{ChatKind, Name, PieceState, Requester, Seed, SeedPiece},
 };
 use temper_engine_domain_store::Record;
 
@@ -39,6 +39,7 @@ struct Numbered {
     question: Option<u64>,
     note: Option<u64>,
     offer: Option<u32>,
+    copy_topic: Option<u64>,
     result_position: Option<u64>,
     closer: Option<Box<CloserNumbers>>,
     decision: Option<u32>,
@@ -194,6 +195,10 @@ pub fn number(seed: &Seed, deployment: &Deployment) -> Numbers {
         if chat.offer.is_some() {
             entry.offer = Some(forge::CopyRecord::FIRST_OFFER);
         }
+        match chat.kind {
+            ChatKind::Copy => entry.copy_topic = Some(next(&mut counters, Family::Message)),
+            ChatKind::AskTemper => {}
+        }
         numbers.insert(&chat.name, entry);
     }
     let mut decision = 0_u32;
@@ -278,6 +283,7 @@ fn take(counters: &mut Counters, ran: bool) -> Numbered {
         question: None,
         note: None,
         offer: None,
+        copy_topic: None,
         result_position: None,
         closer: None,
         decision: None,

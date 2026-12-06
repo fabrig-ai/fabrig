@@ -617,6 +617,19 @@ pub(super) fn scripted_agent(
     run: &engine::Assignment,
     script: llm::Script,
 ) -> (smith_agent_world::World, smith_agent_world::Settings, smith_protocol_channel::Endpoints) {
+    let (settings, endpoints, start) = scripted_start(run);
+    let agent = smith_agent_world::World::with_workspace_scripts_start(
+        settings,
+        temper_fake_checkout::Checkout::new(),
+        Box::new([script]),
+        smith_domain::Event::Start(start),
+    );
+    (agent, settings, endpoints)
+}
+
+pub(super) fn scripted_start(
+    run: &engine::Assignment,
+) -> (smith_agent_world::Settings, smith_protocol_channel::Endpoints, smith_domain::Start) {
     use skein_lib::List;
     use smith_protocol_channel::{Endpoint, Endpoints, decode_transcript, transcript_piece};
 
@@ -659,17 +672,10 @@ pub(super) fn scripted_agent(
         })
         .collect();
     start.grants[0].name.account = fixtures::FIRST_LLM_SOURCE;
-    let agent = smith_agent_world::World::with_workspace_scripts_start(
-        settings,
-        temper_fake_checkout::Checkout::new(),
-        Box::new([script]),
-        smith_domain::Event::Start(start),
-    );
-    (agent, settings, endpoints)
+    (settings, endpoints, start)
 }
 
 fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain::Turn) {
-    use jig_protocol_worker_agents::route;
     use smith_agent_world::messages_referee::Seen;
 
     let (mut agent, settings, endpoints) = scripted_agent(run, slow_script());
@@ -685,18 +691,29 @@ fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain
             String::from_utf8_lossy(agent.answer_detail())
         );
     };
-    let turn = turn.as_ref().clone();
+    let up = encode_turn(&settings, &endpoints, *number, *opens_window, *read, *spent, turn);
+    (up, turn.as_ref().clone())
+}
+
+pub(super) fn encode_turn(
+    settings: &smith_agent_world::Settings,
+    endpoints: &smith_protocol_channel::Endpoints,
+    number: u32,
+    opens_window: bool,
+    read: Option<Token>,
+    spent: smith_domain_run::Spend,
+    turn: &smith_domain::Turn,
+) -> jig_domain_host::Turn {
     let capacity = smith_domain::max_turn_bytes(&settings.limits).expect("bounded turn ownership");
     let envelope = smith_host_domain::Turn {
-        opens_window: *opens_window,
-        number: *number,
-        read: *read,
+        opens_window,
+        number,
+        read,
         spent: spent.units,
         body: smith_host_domain::TurnValue::new(turn.clone(), capacity).expect("the worker owns the new turn"),
     };
-    let up = route::encode_turn(envelope, &smith_host_protocol_fixtures::small(), &endpoints)
-        .expect("the worker encodes the new turn");
-    (up, turn)
+    jig_protocol_worker_agents::route::encode_turn(envelope, &smith_host_protocol_fixtures::small(), endpoints)
+        .expect("the worker encodes the new turn")
 }
 
 #[test]
@@ -857,7 +874,13 @@ fn answering_the_laid_question_lands_its_goal_and_runs_its_dependent() {
     );
 }
 
-fn assert_landing(driver: &Driver, repository: api::Repository, branch: &[u8], head: api::Commit, task: u64) {
+pub(super) fn assert_landing(
+    driver: &Driver,
+    repository: api::Repository,
+    branch: &[u8],
+    head: api::Commit,
+    task: u64,
+) {
     let log = driver.root.forge().landing_log(repository).expect("landing log");
     assert!(
         log.landings.iter().any(|entry| {
@@ -877,7 +900,7 @@ fn close_change(driver: &Driver, merge: u64, branch: &[u8]) -> u64 {
     landing
 }
 
-fn assert_dependent_started_after_goal_ended(driver: &Driver, goal: u64, dependent: u64) {
+pub(super) fn assert_dependent_started_after_goal_ended(driver: &Driver, goal: u64, dependent: u64) {
     use engine::{Record, Write};
 
     let ended = driver
@@ -947,7 +970,7 @@ pub(super) fn person_act(driver: &mut Driver, key: u8, op: jig_domain_contract::
     driver.settle();
 }
 
-fn assert_waiting(driver: &Driver, presence: u64) {
+pub(super) fn assert_waiting(driver: &Driver, presence: u64) {
     assert_eq!(driver.task(presence).expect("live dependent").phase, t::Phase::Waiting);
     assert!(
         !driver
@@ -957,7 +980,7 @@ fn assert_waiting(driver: &Driver, presence: u64) {
     );
 }
 
-fn branch_tip(driver: &mut Driver, repository: api::Repository, branch: &[u8]) -> api::Commit {
+pub(super) fn branch_tip(driver: &mut Driver, repository: api::Repository, branch: &[u8]) -> api::Commit {
     let peer = driver.forge.as_mut().expect("fake forge");
     let api::Answer::Commit(tip) = peer.read(repository, api::Read::Branch { branch: branch.into() }) else {
         panic!("{} has a tip", String::from_utf8_lossy(branch));

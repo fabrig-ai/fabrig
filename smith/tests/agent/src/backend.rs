@@ -52,6 +52,8 @@ type Call = (tools::Grants, Box<[llm::Served]>, llm::Asker, Option<u32>);
 pub struct Typed {
     pub(crate) provider: provider::Domain,
     translation: smith_protocol_llm::Limits,
+    finish: Finish,
+    failure_bytes: u32,
     stage: Stage<provider::Config, provider::Event, provider::Request>,
     pub(crate) failure: Option<(llm::Failure, llm::Evidence)>,
     pub(crate) failure_report: llm::Report,
@@ -60,7 +62,22 @@ pub struct Typed {
     faults: Vec<(Time, Token, u32, provider::api::Error)>,
 }
 
+#[derive(Debug)]
+enum Finish {
+    Fixture,
+    Contract(Option<run::outcome::OutcomeSpec>),
+}
+
 impl Typed {
+    /// A caller's scripted provider with the hosted finish form and the shared typed lower boundary.
+    #[must_use]
+    pub fn with_domain(settings: &Settings, provider: provider::Domain) -> Self {
+        let mut backend = Self::scripted(settings, Box::new([]));
+        backend.provider = provider;
+        backend.finish = Finish::Contract(None);
+        backend
+    }
+
     /// The fake provider's fault entrances for a composed backend.
     pub fn provider_mut(&mut self) -> &mut provider::Domain {
         &mut self.provider
@@ -81,7 +98,16 @@ impl Typed {
         translate::completion_with(answer, |name, arguments| {
             // Owned file calls use the caller's receiving bounds; served
             // calls retain the typed host fixture's contract decoder.
-            if matches!(name, b"read" | b"list" | b"search" | b"write" | b"edit" | b"remove") {
+            if name == b"finish"
+                && served.contains(&llm::Served::Finish)
+                && let Finish::Contract(contract) = &self.finish
+            {
+                smith_protocol_llm::decode_finish_call(
+                    arguments,
+                    contract.as_ref().expect("host outcome spec"),
+                    &self.translation,
+                )
+            } else if matches!(name, b"read" | b"list" | b"search" | b"write" | b"edit" | b"remove") {
                 smith_protocol_llm::decode(name, arguments, grants, served, asker, &self.translation)
             } else {
                 translate::decode(name, arguments, grants, served, asker)
@@ -114,6 +140,8 @@ impl Typed {
             .expect("domain tool declarations fit");
         Self {
             translation: smith_protocol_llm_fixtures::small(client, stated),
+            finish: Finish::Fixture,
+            failure_bytes: settings.limits.session.failure_bytes,
             provider: provider::Domain::drawn(
                 &settings.provider,
                 seeds,
@@ -137,6 +165,12 @@ impl Typed {
     }
 }
 impl Backend for Typed {
+    fn contract(&mut self, outcome: run::outcome::OutcomeSpec, _deliver: Option<run::outcome::ChangeSpec>) {
+        if let Finish::Contract(contract) = &mut self.finish {
+            *contract = Some(outcome);
+        }
+    }
+
     fn start(&mut self, request: Request, now: Time, wall: Wall) -> Vec<provider::api::Query> {
         let Request::Lower(smith_domain::Lower::Complete { owner, prompt, grant, .. }) = request else {
             panic!("backend accepts Complete")
@@ -194,7 +228,15 @@ impl Backend for Typed {
                         owner,
                         failure,
                         evidence,
-                        detail: Box::default(),
+                        detail: if matches!(self.finish, Finish::Contract(_)) {
+                            skein_lib::bytes::utf8_prefix(
+                                &error.message,
+                                usize::try_from(self.failure_bytes).expect("failure cap fits"),
+                            )
+                            .into()
+                        } else {
+                            Box::default()
+                        },
                         report: self.failure_report.clone(),
                     })
                 }

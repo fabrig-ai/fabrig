@@ -422,7 +422,7 @@ fn expansion_timing() {
 
 fn chat_brief(request: &str) -> String {
     format!(
-        "Work with your person on the code in your own copy.\n\n## Task\n\n{request}\n[Report: at most 4096 bytes]\n[This task: 88, in project 71]\n[Requested by person 42, Val]\n\n## Exit offers\n\nland, change, goal and milestone\n"
+        "Work with your person on the code in your own copy.\n\n## Task\n\n{request}\n[This task: 88, in project 71]\n[Requested by person 42, Val]\n\n## Exit offers\n\nland, change, goal and milestone\n"
     )
 }
 
@@ -760,6 +760,31 @@ fn whiteboard_stock_openings_select_their_own_way() {
 }
 
 #[test]
+fn whiteboard_chats_use_the_plain_task_cue_on_follow_up() {
+    let doc = document(&load().expect("Whiteboard"));
+    let opening = "Why does a big board load slowly?";
+    let brief = chat_brief(opening);
+    let first = reply(&doc, &brief, vec![user(opening)], false);
+    let said = m::Message { role: m::Role::Assistant, parts: first.parts.clone() };
+    let second = reply(&doc, &brief, vec![user(opening), said, user("Would a snapshot help?")], false);
+    assert!(text(&second).contains("compacted snapshot"));
+
+    let brief = chat_brief("Add Japanese translations");
+    let reply = reply(
+        &doc,
+        &brief,
+        vec![
+            previous_calls(0, 1),
+            receipts_at(0, &["Offer 1, way `land`"]),
+            user("Change 27 landed at e8d7da001b0181d6000000000000001700000000"),
+            user("How did that landing go?"),
+        ],
+        false,
+    );
+    assert_eq!(text(&reply), "Japanese board labels landed on main.");
+}
+
+#[test]
 fn whiteboard_second_triager_wake_updates_now_without_starting_again() {
     let doc = document(&load().expect("story"));
     let system = "You are the project's triager.";
@@ -778,7 +803,7 @@ fn whiteboard_second_triager_wake_updates_now_without_starting_again() {
         ),
     ] {
         if wake {
-            opening.push_str("\n## Now\n\nNote 31, revision 7, written at 123 ns since Unix epoch.\n#12: started the cursor jitter fix.");
+            opening.push_str("\n## Now\n\nNote 31, revision 7, written at 123 ns since Unix epoch.\n#12: started the cursor jitter fix.\n\n## Notes\n\n31 r7: now\n");
         }
         let opener = reply(&doc, system, vec![user(&opening)], false);
         let read = calls(&opener);

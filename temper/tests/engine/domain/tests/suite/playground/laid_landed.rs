@@ -509,7 +509,7 @@ fn archived(driver: &Driver, number: u64) -> &t::TaskRecord {
     row
 }
 
-fn ending(driver: &Driver, number: u64) -> &t::TaskResult {
+pub(super) fn ending(driver: &Driver, number: u64) -> &t::TaskResult {
     let row = archived(driver, number);
     let t::Phase::Ended(t::Ending::Done(result)) = &row.phase else { panic!("a successful end: {:?}", row.phase) };
     result
@@ -712,7 +712,13 @@ fn a_laid_goal_keeps_its_report_and_closer_chain() {
     );
 }
 
-fn assert_copy(driver: &Driver, numbers: &Numbers, head: api::Commit, merge: Option<api::Commit>) {
+fn assert_copy(
+    driver: &Driver,
+    numbers: &Numbers,
+    head: api::Commit,
+    merge: Option<api::Commit>,
+    offer_state: forge::CopyOfferState,
+) {
     let chat = task(numbers, COPY);
     let land = task(numbers, LAND);
     let copy = driver.root.forge().copy(chat).expect("live copy");
@@ -725,7 +731,7 @@ fn assert_copy(driver: &Driver, numbers: &Numbers, head: api::Commit, merge: Opt
     assert_eq!(copy.offer_head, head);
     assert_eq!(copy.due, merge.map(|onto| forge::CopyDue::Replay { from: head, onto }));
     let kept = &copy.offers.iter().find(|entry| entry.offer.number == offer).expect("accepted offer").offer;
-    assert_eq!((kept.state, kept.commit), (forge::CopyOfferState::Landed, head));
+    assert_eq!((kept.state, kept.commit), (offer_state, head));
 }
 
 #[test]
@@ -736,7 +742,7 @@ fn a_laid_copy_landing_keeps_the_accepted_offer_and_replay() {
     assert!(matches!(ending(&driver, land), t::TaskResult::Change { .. }));
     let archive = archived(&driver, land);
     assert_eq!((archive.requester, archive.work, archive.root), (t::Party::Person(PERSON), land, land));
-    assert_copy(&driver, &numbers, row.change.last_head.unwrap(), Some(merge));
+    assert_copy(&driver, &numbers, row.change.last_head.unwrap(), Some(merge), forge::CopyOfferState::Landed);
 }
 
 #[test]
@@ -746,7 +752,8 @@ fn a_laid_copy_landing_checks_and_lands_its_offer_commit() {
     let land = task(&numbers, LAND);
     let row = driver.store.change(land).expect("checking land");
     let State::Checking { head } = row.change.state else { panic!("checking at arrival") };
-    assert_copy(&driver, &numbers, head, None);
+    let started = forge::CopyOfferState::Started { task: land };
+    assert_copy(&driver, &numbers, head, None, started);
     let source = row.opened_source.expect("the land kept its selected offer branch");
     assert_eq!(source.branch, numbers.workspace_branch(&seed, COPY, b'o'));
     assert_eq!(source.at, Some(head));
@@ -763,7 +770,9 @@ fn a_laid_copy_landing_checks_and_lands_its_offer_commit() {
     assert_eq!(landed.change.last_head, Some(head), "main landed the same head that the chat offered");
     assert_eq!(laid::main_tip(&mut driver, row.repository), merge);
     assert!(matches!(ending(&driver, land), t::TaskResult::Change { .. }));
-    assert_copy(&driver, &numbers, head, Some(merge));
+    // A live continuation keeps the started offer's task link. The copy's
+    // separate change record shows its merge and the replay owed to the chat.
+    assert_copy(&driver, &numbers, head, Some(merge), started);
 }
 
 fn finish_checking_landing(driver: &mut Driver, land: u64, due: Time) {

@@ -35,6 +35,8 @@ pub(super) fn copy(
     forged: &Forged,
 ) {
     let site = numbers.site();
+    let number = numbers.get(&chat.name).copy_topic.expect("the copy's topic is numbered");
+    copy_topic(lay, row, site, number);
     let mut land = None;
     if let Some(offer) = &chat.offer
         && offer.accepted
@@ -93,8 +95,10 @@ pub(super) fn copy(
             body: offer.words.clone(),
             repairs: None,
             state: match accepted {
-                Some(_) if land.is_some() => forge::CopyOfferState::Landed,
-                Some(task) => forge::CopyOfferState::Started { task },
+                Some(task) => match land {
+                    Some((_, facts)) if facts.merge.is_some() => forge::CopyOfferState::Landed,
+                    Some(_) | None => forge::CopyOfferState::Started { task },
+                },
                 None => forge::CopyOfferState::Standing,
             },
             way: Some(offer.way.clone()),
@@ -125,6 +129,21 @@ pub(super) fn copy(
         }
     }
     lay.forge(forge::Stored::Copy(Box::new(state)));
+}
+
+fn copy_topic(lay: &mut Laying, row: &mut t::TaskRecord, site: &Site, number: u64) {
+    row.subscriptions = Box::new([t::Subscription {
+        number,
+        kind: t::SubscriptionKind::Topic { connector: site.connector, topic: number },
+    }]);
+    lay.forge(forge::Stored::Subscription(forge::Subscriber {
+        task: row.number,
+        number,
+        topic: forge::Topic::Copy { holder: row.number },
+        own_change: None,
+        goal_tasks: None,
+        paths: Box::new([]),
+    }));
 }
 
 fn accepted<'a>(seed: &'a Seed, chat: &SeedChat) -> &'a SeedPiece {

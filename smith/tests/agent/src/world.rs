@@ -355,6 +355,7 @@ pub struct World<B: Backend = Typed> {
     pushes: Vec<run::Delivery>,
     delivery_names: Vec<(run::CallName, Time)>,
     host_history: crate::host_referee::History,
+    host_batch: Option<crate::host_referee::Batch>,
     model_calls: Vec<ModelLookup>,
     resumed_host: Option<Box<[u8]>>,
     host_pending: BTreeMap<(u64, u32), Option<Key>>,
@@ -600,6 +601,7 @@ impl<B: Backend> World<B> {
             pushes: Vec::new(),
             delivery_names: Vec::new(),
             host_history: crate::host_referee::History::with_reply_cap(settings.limits.run.host_reply_bytes),
+            host_batch: None,
             model_calls: Vec::new(),
             resumed_host: None,
             host_pending: BTreeMap::new(),
@@ -690,6 +692,12 @@ impl<B: Backend> World<B> {
         self.parent_host_calls = true;
     }
 
+    /// Hand batches of independent host calls to the composing world.
+    pub fn enable_parent_host_batches(&mut self) {
+        self.enable_parent_host_calls();
+        self.host_batch = Some(crate::host_referee::Batch::new(self.settings.limits.run.host_reply_bytes));
+    }
+
     /// The frozen domain at the caller's observation point.
     #[must_use]
     pub fn domain(&self) -> &agent::Domain {
@@ -700,8 +708,7 @@ impl<B: Backend> World<B> {
     /// contains the complete emitted call, including relay, input and deadline.
     #[must_use]
     pub fn pending_host_calls(&self) -> Vec<&crate::host_referee::Submission> {
-        self.host_history
-            .submissions()
+        self.host_submissions()
             .iter()
             .filter(|call| self.host_pending.get(&(call.relay.owner.raw(), call.relay.attempt)) == Some(&None))
             .collect()
@@ -719,7 +726,7 @@ impl<B: Backend> World<B> {
     /// The caller's host reply held by the schedule until the next delivery.
     #[must_use]
     pub fn queued_host_reply(&self) -> Option<run::CallName> {
-        let call = self.host_history.submissions().last()?;
+        let call = self.host_submissions().last()?;
         self.host_pending.get(&(call.relay.owner.raw(), call.relay.attempt))?.as_ref()?;
         Some(call.name)
     }
@@ -1207,6 +1214,9 @@ impl<B: Backend> World<B> {
                 assert_eq!(usize::try_from(number).expect("bounded output number"), self.turns.len() + 1);
                 assert_eq!(position, turn.sequence);
                 self.observe(Seen::Turn { number });
+                if let Some(batch) = &mut self.host_batch {
+                    batch.turn(&turn);
+                }
                 if let smith_domain::session::record::Kind::Window(opener) = &turn.kind {
                     self.observe(Seen::Window {
                         caching: skein_fake_llm_domain::api::Caching::Scope(opener.affinity.key),
@@ -1252,7 +1262,7 @@ impl<B: Backend> World<B> {
                     observations.ended(self.now, &answer);
                 }
                 if matches!(&answer, run::Answer::Failed { .. }) {
-                    self.host_history.shutdown(self.now);
+                    self.observe_host_shutdown();
                 }
                 assert_eq!(to, ReplyTo::new(self.reply_to), "the host receives its own answer");
                 self.observe(Seen::Answered {
@@ -1348,7 +1358,11 @@ impl<B: Backend> World<B> {
                         }
                     }
                 }
-                self.host_history.prompt(prompt).expect("exact feedback for observed provider host call");
+                if let Some(batch) = &mut self.host_batch {
+                    batch.prompt(prompt);
+                } else {
+                    self.host_history.prompt(prompt).expect("exact feedback for observed provider host call");
+                }
                 self.observe(Seen::Completing { owner });
                 let starts = u64::from(self.settings.limits.run.budget.turns)
                     .checked_add(u64::from(self.settings.limits.run.conversations))
@@ -1647,18 +1661,21 @@ impl<B: Backend> World<B> {
             }
             Request::HostCall { host_run, relay, name, ask: run::HostAsk::Tool { tool, effect, input }, deadline } => {
                 assert_eq!(host_run, self.host_run, "the host call keeps the caller's logical run scope");
-                self.host_history
-                    .submit(crate::host_referee::Submission {
-                        host_run,
-                        relay,
-                        name,
-                        tool,
-                        effect,
-                        input,
-                        at: self.now,
-                        deadline,
-                    })
-                    .expect("valid recovery history");
+                let submission = crate::host_referee::Submission {
+                    host_run,
+                    relay,
+                    name,
+                    tool,
+                    effect,
+                    input,
+                    at: self.now,
+                    deadline,
+                };
+                if let Some(batch) = &mut self.host_batch {
+                    batch.submit(submission);
+                } else {
+                    self.host_history.submit(submission).expect("valid recovery history");
+                }
                 if self.parent_host_calls {
                     assert!(self.host_pending.insert((relay.owner.raw(), relay.attempt), None).is_none());
                     return;
@@ -1741,7 +1758,11 @@ impl<B: Backend> World<B> {
             Request::WithdrawHost { relay } => {
                 self.host_withdrawals.push((self.now, relay));
                 if !self.model_calls.iter().any(|call| call.relay == relay) {
-                    self.host_history.withdraw(relay).expect("withdraw retains terminal");
+                    if let Some(batch) = &self.host_batch {
+                        batch.withdraw(relay);
+                    } else {
+                        self.host_history.withdraw(relay).expect("withdraw retains terminal");
+                    }
                 }
                 assert!(self.host_pending.contains_key(&(relay.owner.raw(), relay.attempt)));
             }
@@ -1815,6 +1836,8 @@ impl<B: Backend> World<B> {
                     {
                         self.model_prices.insert(llm.model.clone(), ModelPrices::of(llm));
                     }
+                } else if let Some(batch) = &mut self.host_batch {
+                    batch.terminal(self.now, relay, &reply);
                 } else {
                     self.host_history.terminal(self.now, relay, &reply).expect("one host terminal");
                 }
@@ -1833,7 +1856,7 @@ impl<B: Backend> World<B> {
             }
             Delivery::Cancel => {
                 if let Some(run) = self.admitted {
-                    self.host_history.shutdown(self.now);
+                    self.observe_host_shutdown();
                     self.stage.push(Event::Cancel { run });
                 }
             }
@@ -1864,15 +1887,15 @@ impl<B: Backend> World<B> {
                     call: llm::Decoded::Served { ask: run::Ask::Host { .. } },
                     ..
                 } if completion.stop == llm::Stop::ToolUse => {
-                    self.host_history
-                        .called(
-                            message.expect("completion flight retains its prompt origin"),
-                            u32::try_from(position).expect("bounded completion block position"),
-                            id.clone(),
-                            name.clone(),
-                            input.clone(),
-                        )
-                        .expect("observed single executable provider host operation");
+                    let message = message.expect("completion flight retains its prompt origin");
+                    let position = u32::try_from(position).expect("bounded completion block position");
+                    if let Some(batch) = &mut self.host_batch {
+                        batch.called(message, position, id.clone(), name.clone(), input.clone());
+                    } else {
+                        self.host_history
+                            .called(message, position, id.clone(), name.clone(), input.clone())
+                            .expect("observed single executable provider host operation");
+                    }
                 }
                 llm::Said::Text { .. }
                 | llm::Said::Refusal { .. }
@@ -2047,14 +2070,25 @@ impl<B: Backend> World<B> {
         self.stage.push(event);
     }
 
+    fn observe_host_shutdown(&mut self) {
+        self.host_history.shutdown(self.now);
+        if let Some(batch) = &mut self.host_batch {
+            batch.shutdown(self.now);
+        }
+    }
+
     fn settled(&self) {
         let continuation = match self.answer() {
             run::Answer::Accepted { .. } | run::Answer::Parked { .. } => true,
             run::Answer::Failed { .. } | run::Answer::Refused(_) => false,
         };
-        self.host_history
-            .finish(continuation)
-            .expect("normal continuation owes exact host feedback; shutdown settles relays");
+        if let Some(batch) = &self.host_batch {
+            batch.finish(continuation);
+        } else {
+            self.host_history
+                .finish(continuation)
+                .expect("normal continuation owes exact host feedback; shutdown settles relays");
+        }
         assert!(self.host_pending.is_empty());
         self.flights.assert_settled();
         self.backend.assert_settled();
@@ -2174,6 +2208,12 @@ impl<B: Backend> World<B> {
         self.answer.as_ref().expect("the world has settled")
     }
 
+    /// Return the settled terminal to the world driving this agent.
+    #[must_use]
+    pub fn into_answer(self) -> run::Answer {
+        self.answer.expect("the world has settled")
+    }
+
     /// The last completion failure's operator detail, kept with the final answer.
     #[must_use]
     pub fn answer_detail(&self) -> &[u8] {
@@ -2275,7 +2315,9 @@ impl<B: Backend> World<B> {
     /// Immutable opaque relay observations for replay and recovery checks.
     #[must_use]
     pub fn host_submissions(&self) -> &[crate::host_referee::Submission] {
-        self.host_history.submissions()
+        self.host_batch
+            .as_ref()
+            .map_or_else(|| self.host_history.submissions(), crate::host_referee::Batch::submissions)
     }
 
     /// Stable host names and submission times observed from delivery.

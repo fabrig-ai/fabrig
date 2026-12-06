@@ -218,14 +218,13 @@ fn chat_scene(
 ) -> Option<Scene> {
     // The copy's finite brief is in system text; an Ask temper opening is
     // requester-ended, so Smith sends Task as the first user message.
-    let system = model::chat_cue(&chat.words);
+    let system = model::task_cue(&chat.words);
     let chat_task = numbers.task(&chat.name)?;
     let Some(offer) = &chat.offer else {
         if chat.kind != ChatKind::AskTemper {
             return None;
         }
         // Keep the request in Task in the opening, not as a bare user cue.
-        // The script's stock report cue is selection-only in this projection.
         let task = task_line(chat_task, project);
         let person = Decimal::of(person);
         let opening =

@@ -137,13 +137,9 @@ pub(super) fn task_cue(title: &[u8]) -> Text {
     read::joined(&[b"## Task\n\n", title, b"\n"])
 }
 
-pub(super) fn chat_cue(request: &[u8]) -> Text {
-    read::joined(&[b"## Task\n\n", request, b"\n[Report: at most "])
-}
-
 fn expand_chat(source: &Source, chat: &Chat) -> Result<Script, Refusal> {
     const ASKER: Take = Take::conversation(b"asker", b"Question from task ", b" (passed from task ");
-    let cue = chat_cue(&chat.request);
+    let cue = task_cue(&chat.request);
     let mut script = Script::new(&cue, chat.toured);
     let Some(offer) = &chat.offer else {
         script.add(b"", Turn::say(chat.say.as_deref().expect("words-only chat")));
@@ -154,6 +150,10 @@ fn expand_chat(source: &Source, chat: &Chat) -> Result<Script, Refusal> {
         if offer.way.as_ref() == b"milestone" { b"Result from task ".as_slice() } else { b"Your work landed: task " };
     // News for other descendants is not the milestone's ending.
     script.add(landmark, Turn::say(&offer.landed));
+    if offer.way.as_ref() == b"land" {
+        // A person's handed land speaks through the copy's own topic.
+        script.add(b" landed at ", Turn::say(&offer.landed));
+    }
     let offered = read::joined(&[b", way `", &offer.way, b"`"]);
     script.add(&offered, Turn::spoken(b"Offer {{offer}} is ready to accept here.", wait()).taking(&[OFFER]));
     if let Shape::Milestone(goals) = &piece.shape {
@@ -377,9 +377,16 @@ fn triager(source: &Source) -> Script {
         ])),
     )
     .taking(&[ROLE_TASK, ROLE_PROJECT]);
-    // If both reads come back together, the Now hit outranks #12. A wake
-    // refreshes the same Now regardless of what else was in its inbox.
-    script.add(b": now\n", revise);
+    // A recall receipt puts the headline directly below the description.
+    // The brief's NotesIndex only lists `N rR: now`, without the body.
+    // If both reads come back together, the Now hit outranks #12.
+    let recalled = read::joined(&[b": now\n", headline(&standing.now)]);
+    let recalled_again = read::joined(&[b": now\n", headline(&role.again)]);
+    let revision_turn = script.turns.len();
+    script.add(&recalled, revise);
+    if recalled_again != recalled {
+        script.inputs.push((recalled_again, revision_turn)).expect("the revised Now shares its revision turn");
+    }
     script.add(DELEGATED, initial);
     script.add(NOTE_WRITTEN, Turn::tools(Box::new([wait()])));
     script.add(
