@@ -539,6 +539,7 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "history_event"), // A history event can be settled.
     // A forge's client ID defaults to none; people's own links have their own type.
     (Owner::Application, "temper-store", "forge"),
+    (Owner::Application, "temper-store", "playground"), // A playground can be laid before it runs.
     (Owner::Application, "temper-store", "person_link"),
     (Owner::Application, "temper-store", "closer"),
     (Owner::Application, "temper-store", "subscription"),

@@ -1589,7 +1589,11 @@ pub(crate) fn try_run_phase(
                     }),
                     crate::ctl::roots,
                 );
-                world.spawn_restartable(programs::service_roots(), programs::service::<OneProcess>);
+                let service = world.spawn_restartable(programs::service_roots(), programs::service::<OneProcess>);
+                if scenario.is_playground() {
+                    // The service exits with the box's planned restart after laying the playground.
+                    world.restart_on_exit(service, Exit::Code(75));
+                }
                 match phase {
                     #[cfg(test)]
                     Phase::Committed => {}

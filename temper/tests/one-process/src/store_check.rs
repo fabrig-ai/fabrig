@@ -107,11 +107,15 @@ pub(crate) fn scope<R>(
     })
 }
 
-/// Called only for commits returned by the durable referee, including recovery's commits.
+/// Called for commits returned by the durable referee, including recovery's commits.
 pub(crate) fn observed(number: u64) {
     STATE.with(|at| {
         if let Some(state) = at.borrow_mut().as_mut() {
-            state.newest = state.newest.max(number);
+            // Recovery replays a durable prefix. Only new commits enter the draw.
+            if number <= state.newest {
+                return;
+            }
+            state.newest = number;
             if state.checks.due(number) {
                 state.pending.get_or_insert(Pending::Check(number));
             } else if state.checks.keeps() {
@@ -229,7 +233,7 @@ mod tests {
 
     const CHAT_SEED: u64 = 45;
     const CHAT_KEPT: u64 = 17;
-    const CHAT_COMMITS: u64 = 32;
+    const CHAT_COMMITS: u64 = 34;
 
     thread_local! {
         static CORRUPT: Cell<bool> = const { Cell::new(false) };
@@ -292,8 +296,8 @@ mod tests {
 
     #[test]
     fn the_default_sample_reports_the_storys_commits() {
-        // The story starts the playground, opens one copy and receives its reply.
-        // Seed 45 keeps commit 17; the live store goes on through the reply and drain.
+        // The story lays the playground and reopens it before asking for a reply.
+        // Seed 45 keeps commit 17, before the chat starts; the reply and drain take it to 34.
         let (outcome, _, _) = story(world::Story::PlaygroundReply, CHAT_SEED, world::Phase::Story);
         assert_eq!(outcome.chats_answered, 1);
         assert_eq!(outcome.store_checks.commits, CHAT_COMMITS);
@@ -301,7 +305,7 @@ mod tests {
         assert_eq!(outcome.store_checks.rehearsals, 1);
         assert_eq!(
             outcome.store_checks.words,
-            "store check: 1 of 32 commits checked (one per run, seed 45, commit 17)"
+            "store check: 1 of 34 commits checked (one per run, seed 45, commit 17)"
         );
     }
 
