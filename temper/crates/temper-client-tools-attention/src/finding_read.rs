@@ -105,6 +105,50 @@ fn clearing_json(cleared: Option<&w::FindingClearing>, out: &mut Encoder) {
         None => out.null(),
     }
 }
+fn claim_text(claim: &w::FindingClaimRow, out: &mut Text) {
+    out.put(b"\nclaim: #");
+    out.number(u64::from(claim.number));
+    out.put(b" by change ");
+    out.number(claim.change);
+    match claim.pull {
+        Some(pull) => {
+            out.put(b", pull request #");
+            out.number(pull);
+        }
+        None => out.put(b", no pull request"),
+    }
+    if let Some(at) = claim.integrated {
+        out.put(b", integrated at ");
+        jig::render::document::clock::minute(skein_lib::Wall::from_nanos(at), out);
+    }
+    if let Some(test) = &claim.test {
+        out.put(b"\ntest: ");
+        out.put(test);
+    }
+}
+
+fn claim_json(claim: Option<&w::FindingClaimRow>, out: &mut Encoder) {
+    let Some(claim) = claim else {
+        out.null();
+        return;
+    };
+    out.object_start();
+    out.key(b"number");
+    out.unsigned(u64::from(claim.number));
+    out.key(b"change");
+    out.unsigned(claim.change);
+    for (name, value) in [(b"pull".as_slice(), claim.pull), (b"integrated", claim.integrated)] {
+        out.key(name);
+        match value {
+            Some(number) => out.unsigned(number),
+            None => out.null(),
+        }
+    }
+    out.key(b"test");
+    optional(claim.test.as_deref(), out);
+    out.object_end();
+}
+
 /// Write the full text readout of one finding.
 pub fn show_text(project: u32, detail: &w::FindingDetail, out: &mut Text) {
     row_text(project, &detail.row, false, out);
@@ -113,6 +157,9 @@ pub fn show_text(project: u32, detail: &w::FindingDetail, out: &mut Text) {
     if let Some(why) = &detail.row.proof_why {
         out.put(b", because ");
         out.put(why);
+    }
+    if let Some(claim) = &detail.row.claim {
+        claim_text(claim, out);
     }
     out.put(b"\nfiler: ");
     match &detail.filer {
@@ -319,6 +366,8 @@ fn optional(value: Option<&[u8]>, out: &mut Encoder) {
 pub fn show_json(project: u32, detail: &w::FindingDetail, out: &mut Encoder) {
     out.object_start();
     row_fields(project, &detail.row, true, out);
+    out.key(b"claim");
+    claim_json(detail.row.claim.as_ref(), out);
     out.key(b"blame");
     blame_json(detail.blame.as_ref(), out);
     out.key(b"body");

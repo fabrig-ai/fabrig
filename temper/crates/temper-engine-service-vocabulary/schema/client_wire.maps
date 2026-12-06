@@ -133,6 +133,13 @@ record FindingDeferred
 enum FindingHoldingState = f::findings::HoldingState { heard { at via s::wall } }
 record FindingHeld = f::HoldingView to record { since via s::wall }
 enum FindingDelivery = f::Delivery to record { held tuple }
+record FindingClaimRow = f::findings::FindingClaimRow { integrated via s::wall }
+record FindingAskRow = f::findings::FindingAskRow { since via s::wall }
+record ProvedRunRow = f::ProvedRun
+record ProvedTrialsRow = f::ProvedTrials
+record ProvedPersonRow = f::ProvedPerson
+enum FindingEvidence = f::ProofEvidence { run tuple, trials tuple, person tuple }
+record FindingProvedRow = f::FindingProved { at via s::wall }
 record FindingRow = f::FindingRow { at via s::wall }
 enum BlameStrength = f::BlameStrength
 record BlamedGoal = f::BlamedGoal

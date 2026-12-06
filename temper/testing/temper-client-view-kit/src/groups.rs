@@ -47,6 +47,9 @@ pub fn row(number: u32, title: &str, severity: w::Severity, kind: w::FindingKind
         tests: None,
         proof,
         proof_why: None,
+        claim: None,
+        ask: None,
+        proved: None,
     }
 }
 

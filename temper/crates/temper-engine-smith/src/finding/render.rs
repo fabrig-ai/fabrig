@@ -326,6 +326,29 @@ fn current_blame(text: &mut Text, blame: &f::FindingBlame) -> Result<(), Problem
     Ok(())
 }
 
+fn show_claim(text: &mut Text, claim: &f::findings::FindingClaimRow) -> Result<(), Problem> {
+    text.add(b"\nclaim: #")?;
+    text.number(u64::from(claim.number))?;
+    text.add(b" by change ")?;
+    text.number(claim.change)?;
+    match claim.pull {
+        Some(pull) => {
+            text.add(b", pull request #")?;
+            text.number(pull)?;
+        }
+        None => text.add(b", no pull request")?,
+    }
+    if let Some(at) = claim.integrated {
+        text.add(b", integrated at ")?;
+        text.number(at.as_nanos())?;
+    }
+    if let Some(test) = &claim.test {
+        text.add(b"\ntest: ")?;
+        text.literal(test)?;
+    }
+    Ok(())
+}
+
 fn show(text: &mut Text, project: u32, finding: &f::FindingAnswer) -> Result<(), Problem> {
     row(text, project, &finding.row, false)?;
     text.add(b"\nproof: ")?;
@@ -333,6 +356,9 @@ fn show(text: &mut Text, project: u32, finding: &f::FindingAnswer) -> Result<(),
     if let Some(why) = &finding.row.proof_why {
         text.add(b", because ")?;
         text.literal(why)?;
+    }
+    if let Some(claim) = &finding.row.claim {
+        show_claim(text, claim)?;
     }
     text.add(b"\nfiler: ")?;
     holder(

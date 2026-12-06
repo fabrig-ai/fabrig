@@ -74,6 +74,9 @@ pub fn red(number: u32, title: &[u8], state: w::FindingState) -> w::FindingRow {
         tests: None,
         proof: w::FindingProof::Runs,
         proof_why: None,
+        claim: None,
+        ask: None,
+        proved: None,
     }
 }
 

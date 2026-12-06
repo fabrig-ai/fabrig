@@ -114,6 +114,9 @@ fn row(number: u32, at: u64) -> w::FindingRow {
         tests: None,
         proof: w::FindingProof::Person,
         proof_why: None,
+        claim: None,
+        ask: None,
+        proved: None,
     }
 }
 fn document(project: u32, rows: Box<[w::FindingRow]>, cut: bool) -> w::Findings {

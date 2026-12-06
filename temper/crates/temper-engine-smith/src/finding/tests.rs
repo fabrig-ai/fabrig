@@ -353,6 +353,9 @@ fn row(number: u32) -> f::FindingRow {
         tests: None,
         proof: f::FindingProof::Runs,
         proof_why: None,
+        claim: None,
+        ask: None,
+        proved: None,
     }
 }
 #[test]

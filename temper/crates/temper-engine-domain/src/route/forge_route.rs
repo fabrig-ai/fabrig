@@ -2678,13 +2678,18 @@ fn outputs_judging(
                 super::findings::holdings::settle(domain, project, number, task, generation);
             }
             forge::Request::ReturnFinding(row) => {
-                let _answer = super::findings::commit(
-                    domain,
-                    env,
-                    decision,
-                    forge::FindingWrite { row, erase: None },
-                    super::findings::Notice::Hand,
-                );
+                // A later member of the same turn may already have replaced this return's claim.
+                if let Some(current) = domain.forge.finding(row.project, row.number)
+                    && current.claims <= row.claims
+                {
+                    let _answer = super::findings::commit(
+                        domain,
+                        env,
+                        decision,
+                        forge::FindingWrite { row, erase: None },
+                        super::findings::Notice::Hand,
+                    );
+                }
             }
             forge::Request::HoldingBackstop { owners } => {
                 super::findings::backstop::pass(domain, env, decision, &owners);

@@ -826,8 +826,110 @@ pub fn finding_delivery_to_record(value: &temper_engine_domain_forge::Delivery) 
 }
 
 #[must_use]
+pub fn finding_claim_row_to_record(value: &temper_engine_domain_forge::findings::FindingClaimRow) -> temper_client_protocol_wire::v1::FindingClaimRow {
+    let temper_engine_domain_forge::findings::FindingClaimRow { number: field_000000, change: field_000001, pull: field_000002, integrated: field_000003, test: field_000004 } = value;
+    temper_client_protocol_wire::v1::FindingClaimRow {
+        number: *field_000000,
+        change: *field_000001,
+        pull: match field_000002 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        integrated: match field_000003 {
+            Some(item) => {
+                let converted = skein_codec::convert::wall_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        test: match field_000004 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn finding_ask_row_to_record(value: &temper_engine_domain_forge::findings::FindingAskRow) -> temper_client_protocol_wire::v1::FindingAskRow {
+    let temper_engine_domain_forge::findings::FindingAskRow { claim: field_000000, asked: field_000001, since: field_000002, raised: field_000003, why: field_000004 } = value;
+    temper_client_protocol_wire::v1::FindingAskRow {
+        claim: *field_000000,
+        asked: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        since: skein_codec::convert::wall_to_record(field_000002),
+        raised: *field_000003,
+        why: match field_000004 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn proved_run_row_to_record(value: &temper_engine_domain_forge::ProvedRun) -> temper_client_protocol_wire::v1::ProvedRunRow {
+    let temper_engine_domain_forge::ProvedRun { source: field_000000, run: field_000001, test: field_000002 } = value;
+    temper_client_protocol_wire::v1::ProvedRunRow {
+        source: field_000000.clone(),
+        run: *field_000001,
+        test: field_000002.clone()
+    }
+}
+
+#[must_use]
+pub fn proved_trials_row_to_record(value: &temper_engine_domain_forge::ProvedTrials) -> temper_client_protocol_wire::v1::ProvedTrialsRow {
+    let temper_engine_domain_forge::ProvedTrials { count: field_000000, commit: field_000001, cpu_ms: field_000002 } = value;
+    temper_client_protocol_wire::v1::ProvedTrialsRow {
+        count: *field_000000,
+        commit: *field_000001,
+        cpu_ms: *field_000002
+    }
+}
+
+#[must_use]
+pub fn proved_person_row_to_record(value: &temper_engine_domain_forge::ProvedPerson) -> temper_client_protocol_wire::v1::ProvedPersonRow {
+    let temper_engine_domain_forge::ProvedPerson { party: field_000000 } = value;
+    temper_client_protocol_wire::v1::ProvedPersonRow {
+        party: *field_000000
+    }
+}
+
+#[must_use]
+pub fn finding_evidence_to_record(value: &temper_engine_domain_forge::ProofEvidence) -> temper_client_protocol_wire::v1::FindingEvidence {
+    match value {
+        temper_engine_domain_forge::ProofEvidence::Run(held) => temper_client_protocol_wire::v1::FindingEvidence::Run(proved_run_row_to_record(held)),
+        temper_engine_domain_forge::ProofEvidence::Trials(held) => temper_client_protocol_wire::v1::FindingEvidence::Trials(proved_trials_row_to_record(held)),
+        temper_engine_domain_forge::ProofEvidence::Person(held) => temper_client_protocol_wire::v1::FindingEvidence::Person(proved_person_row_to_record(held)),
+    }
+}
+
+#[must_use]
+pub fn finding_proved_row_to_record(value: &temper_engine_domain_forge::FindingProved) -> temper_client_protocol_wire::v1::FindingProvedRow {
+    let temper_engine_domain_forge::FindingProved { claim: field_000000, at: field_000001, evidence: field_000002 } = value;
+    temper_client_protocol_wire::v1::FindingProvedRow {
+        claim: *field_000000,
+        at: skein_codec::convert::wall_to_record(field_000001),
+        evidence: finding_evidence_to_record(field_000002)
+    }
+}
+
+#[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
+#[must_use]
 pub fn finding_row_to_record(value: &temper_engine_domain_forge::FindingRow) -> temper_client_protocol_wire::v1::FindingRow {
-    let temper_engine_domain_forge::FindingRow { number: field_000000, kind: field_000001, severity: field_000002, area: field_000003, state: field_000004, title: field_000005, holder: field_000006, at: field_000007, why: field_000008, hander: field_000009, goal: field_000010, reason: field_000011, cleared: field_000012, no_longer_run: field_000013, delivery: field_000014, tests: field_000015, proof: field_000016, proof_why: field_000017 } = value;
+    let temper_engine_domain_forge::FindingRow { number: field_000000, kind: field_000001, severity: field_000002, area: field_000003, state: field_000004, title: field_000005, holder: field_000006, at: field_000007, why: field_000008, hander: field_000009, goal: field_000010, reason: field_000011, cleared: field_000012, no_longer_run: field_000013, delivery: field_000014, tests: field_000015, proof: field_000016, proof_why: field_000017, claim: field_000018, ask: field_000019, proved: field_000020 } = value;
     temper_client_protocol_wire::v1::FindingRow {
         number: *field_000000,
         kind: finding_kind_to_record(field_000001),
@@ -903,6 +1005,27 @@ pub fn finding_row_to_record(value: &temper_engine_domain_forge::FindingRow) -> 
         proof_why: match field_000017 {
             Some(item) => {
                 let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        claim: match field_000018 {
+            Some(item) => {
+                let converted = finding_claim_row_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        ask: match field_000019 {
+            Some(item) => {
+                let converted = finding_ask_row_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        proved: match field_000020 {
+            Some(item) => {
+                let converted = finding_proved_row_to_record(item);
                 Some(converted)
             }
             None => None,

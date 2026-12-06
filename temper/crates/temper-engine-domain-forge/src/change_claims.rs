@@ -3,7 +3,6 @@ use crate::{ChangeClaim, ChangeRow, ClaimTest, Domain, EFFECT_ACCOUNT_BYTES, Fin
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
 use skein_lib::{Buffer, Decimal, List, Map, Queue, Set, bytes, usize_of};
-use temper_engine_domain_forge_tiers::Format;
 use temper_protocol_member_message::{ClaimLineRead, claim_line, valid_test_id};
 
 const CLAIMS: u32 = 8;
@@ -200,7 +199,7 @@ impl Lines {
         }
         for (finding, tests) in &self.tests {
             let repository = tests.first.repository;
-            if !enumerates(domain, project, repository) {
+            if crate::findings::claims::proof_sources(domain, project, repository).is_empty() {
                 let repo = domain.repository(repository).expect("the test names an adopted repository");
                 return Err(finding_refusal(
                     project,
@@ -218,23 +217,6 @@ fn needs_test(domain: &Domain, project: u32, number: u32) -> bool {
         Some(finding) => finding.proof() == FindingProof::Test,
         None => false,
     }
-}
-
-fn enumerates(domain: &Domain, project: u32, repository: Repository) -> bool {
-    let Some(checks) = domain.repository_gates(project, repository) else { return false };
-    for gate in &checks.gates {
-        if let Some(report) = &gate.report
-            && report.format == Format::Junit
-        {
-            return true;
-        }
-    }
-    for tier in &checks.tiers {
-        if tier.format == Format::Junit {
-            return true;
-        }
-    }
-    false
 }
 
 fn finding_refusal(project: u32, finding: u32, rest: &[&[u8]]) -> Box<[u8]> {

@@ -8,6 +8,7 @@ mod outlook;
 mod owed;
 mod repairs;
 use super::*;
+pub(super) use repairs::save_in as save_setting;
 pub(super) use repairs::save_in as save_finding_settings;
 use temper_engine_domain_world::{
     kinds,

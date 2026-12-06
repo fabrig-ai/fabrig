@@ -670,7 +670,31 @@ pub struct FindingRow {
     pub tests: Option<u32>,
     pub proof: FindingProof,
     pub proof_why: Option<Box<[u8]>>,
+    pub claim: Option<FindingClaimRow>,
+    pub ask: Option<FindingAskRow>,
+    pub proved: Option<FindingProved>,
 }
+
+/// The claim's public account, without its branch or commit ancestry.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FindingClaimRow {
+    pub number: u32,
+    pub change: u64,
+    pub pull: Option<u64>,
+    pub integrated: Option<Wall>,
+    pub test: Option<Box<[u8]>>,
+}
+
+/// A person asked for proof, without the engine's next deadline.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FindingAskRow {
+    pub claim: u32,
+    pub asked: Option<u64>,
+    pub since: Wall,
+    pub raised: bool,
+    pub why: Option<Box<[u8]>>,
+}
+
 /// The receipt and delivery state on a holder's reads.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct HoldingView {
@@ -817,6 +841,33 @@ impl Finding {
                 Some(choice) => choice.why.clone(),
                 None => None,
             },
+            claim: match &self.claim {
+                Some(claim) => Some(FindingClaimRow {
+                    number: claim.number,
+                    change: claim.change,
+                    pull: claim.pull,
+                    integrated: match claim.integrated {
+                        Some(integrated) => Some(integrated.at),
+                        None => None,
+                    },
+                    test: match &claim.test {
+                        Some(test) => Some(test.id.clone()),
+                        None => None,
+                    },
+                }),
+                None => None,
+            },
+            ask: match &self.ask {
+                Some(ask) => Some(FindingAskRow {
+                    claim: ask.claim,
+                    asked: ask.asked,
+                    since: ask.since,
+                    raised: ask.raised,
+                    why: ask.why.clone(),
+                }),
+                None => None,
+            },
+            proved: self.proved.clone(),
         }
     }
 

@@ -391,8 +391,43 @@ fn row() -> v1::FindingRow {
         hander: Some(v1::Filer::Party(v1::HolderParty { number: u64::MAX })),
         proof: v1::FindingProof::Person,
         proof_why: None,
+        claim: None,
+        ask: None,
+        proved: None,
     }
 }
+#[test]
+fn the_wire_keeps_a_claimed_findings_integration_and_test() {
+    const CLAIM: u32 = 1;
+    const CHANGE: u64 = 74;
+    const PULL: u64 = 9;
+    const INTEGRATED: u64 = 1_786_000_000_000_000_000;
+    const TEST: &[u8] = b"suite.findings::claimed";
+    let row = v1::FindingRow {
+        state: v1::FindingState::Claimed,
+        kind: v1::FindingKind::Qa,
+        cleared: None,
+        claim: Some(v1::FindingClaimRow {
+            number: CLAIM,
+            change: CHANGE,
+            pull: Some(PULL),
+            integrated: Some(INTEGRATED),
+            test: Some(TEST.into()),
+        }),
+        ..row()
+    };
+    let answer = v1::FindingAnswer {
+        result: v1::FindingResult::Finding(Box::new(v1::FindingDetail {
+            row,
+            body: Box::default(),
+            filer: v1::Filer::Party(v1::HolderParty { number: 1 }),
+            blame: None,
+            outlook: Box::default(),
+        })),
+    };
+    assert_eq!(crate::decode_finding_answer(&crate::finding_answer(&answer), &v1::CEILINGS), Some(answer));
+}
+
 fn blame() -> v1::FindingBlame {
     let mut landings = List::with_capacity(2);
     for (commit, goal, milestone, person) in [([1; 32], 820, Some(812), Some(4)), ([2; 32], 821, None, None)] {
@@ -640,6 +675,9 @@ record FindingRow { number: u32 kind: FindingKind severity: Severity area: optio
             tests: None,
             proof: v1::FindingProof::Test,
             proof_why: None,
+            claim: None,
+            ask: None,
+            proved: None,
         })
     );
 }

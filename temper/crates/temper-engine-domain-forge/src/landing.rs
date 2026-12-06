@@ -4167,7 +4167,10 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         end_runs(d, env, &prior, &mut row, crate::history::GateVerdict::Timeout, Some((member, gate)), out);
     }
     for (member, old) in row.landing.members.iter().zip(&prior.landing.members) {
-        if member.landed.is_some() && old.landed.is_none() {
+        if let Some(prefix) = member.landed
+            && old.landed.is_none()
+        {
+            record_claim_landing(d, env, &row.landing.branch, member, prefix, out);
             crate::landing_log::observe_goal_branch(d, member.change, &row.landing.branch, env.wall, out);
             emit(out, Request::WakeProcedure { task: member.change });
         }
@@ -6888,6 +6891,33 @@ pub(crate) fn closing(
     }
     save(d, env, row, out);
     emit(out, Request::WakeProcedure { task: landing });
+}
+
+/// Keep claims before handing a recorded prefix to its change.
+pub(crate) fn record_claim_landing(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    destination: &[u8],
+    member: &policy::Member,
+    prefix: api::Commit,
+    out: &mut Queue<Request>,
+) {
+    if let Some(row) = d.changes.get(&member.change).cloned()
+        && crate::domain::landed_commit(&row.change.state).is_none()
+    {
+        crate::findings::claims::landed(d, env, &row, destination, member.head.or(row.change.last_head), prefix, out);
+    }
+}
+
+pub(crate) fn recorded_member(d: &Domain, change: u64, commit: api::Commit) -> bool {
+    let Some(landing) = d.landing_of(change) else { return false };
+    let Some(row) = d.landing.rows.get(&landing) else { return false };
+    for member in &row.landing.members {
+        if member.change == change {
+            return member.landed == Some(commit);
+        }
+    }
+    false
 }
 
 /// Record a member's landed prefix and hand it to the change, as in the turn.

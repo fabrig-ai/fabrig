@@ -164,6 +164,9 @@ fn red(number: u32, cleared: bool) -> w::FindingRow {
         tests: None,
         proof: w::FindingProof::Runs,
         proof_why: None,
+        claim: None,
+        ask: None,
+        proved: None,
     }
 }
 #[test]

@@ -5233,6 +5233,9 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
             tests: None,
             proof: forge::FindingProof::Runs,
             proof_why: None,
+            claim: None,
+            ask: None,
+            proved: None,
         },
         w::FindingRow {
             goal: Some(820),
@@ -5253,6 +5256,9 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
             hander: Some(w::Filer::Task(w::HolderTask { number: 42 })),
             proof: w::FindingProof::Runs,
             proof_why: None,
+            claim: None,
+            ask: None,
+            proved: None,
         },
     )
 }

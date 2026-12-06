@@ -2253,6 +2253,9 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool) -
                             tests: None,
                             proof: w::FindingProof::Test,
                             proof_why: None,
+                            claim: None,
+                            ask: None,
+                            proved: None,
                         })
                         .unwrap();
                     }

@@ -8,6 +8,7 @@ use alloc::boxed::Box;
 use skein_lib::{List, Map, Queue, Wall};
 pub use temper_engine_domain_forge_vocabulary::findings::*;
 pub(crate) mod backstop;
+pub(crate) mod claims;
 mod escalating;
 pub(crate) mod judging;
 mod proof;
@@ -560,7 +561,7 @@ impl Domain {
 
     pub fn commit_finding(&mut self, limits: &Limits, write: FindingWrite, out: &mut Queue<Request>) {
         let FindingWrite { mut row, erase } = write;
-        if row.cleared.is_some() {
+        if row.state == FindingState::Claimed || row.cleared.is_some() {
             retire_holding(&mut row, out);
         }
         if row.state != FindingState::New || row.cleared.is_some() {

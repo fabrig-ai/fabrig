@@ -125,6 +125,9 @@ fn red(number: u32, at: Wall, tests: Option<u32>) -> w::FindingRow {
         delivery: None,
         proof: w::FindingProof::Runs,
         proof_why: None,
+        claim: None,
+        ask: None,
+        proved: None,
     }
 }
 

@@ -1,5 +1,7 @@
 //! A change's claims at registration and at checked admission (temper/docs/design/domain/finding-proofs.md, 3–4).
 use super::*;
+
+mod landings;
 use temper_engine_domain_forge_tiers::Format;
 use temper_engine_domain_world::tier_runs;
 use temper_protocol_worker_wire::v1 as w;
@@ -7,12 +9,20 @@ use temper_protocol_worker_wire::v1 as w;
 const CHANNEL: Token = Token::new(7);
 const PROJECT: u32 = 1;
 const READY_TICKS: u32 = 1000;
-const TEST: &[u8] = b"suite.findings::claimed";
+pub(super) const TEST: &[u8] = b"suite.findings::claimed";
 const REVERTED: [u8; 32] = [41; 32];
 
 type ClaimLine<'a> = (u32, Option<&'a [u8]>);
 
 fn fixture(junit_tier: bool, words: &[u8]) -> (World, u64, engine::Assignment) {
+    fixture_with_findings(
+        fixture_world(junit_tier),
+        words,
+        Box::new([finding(4, forge_top::FindingKind::Qa), finding(5, forge_top::FindingKind::Feedback)]),
+    )
+}
+
+fn fixture_world(junit_tier: bool) -> World {
     let mut limits = StoryLimits { spec_bytes: Some(4096), ..StoryLimits::default() };
     if junit_tier {
         limits.tier = Some(tier_runs::Tier::default());
@@ -27,62 +37,65 @@ fn fixture(junit_tier: bool, words: &[u8]) -> (World, u64, engine::Assignment) {
         });
         limits.project_landing = Some((PROJECT, landing));
     }
-    let mut world = World::configured_limits(true, true, false, 1000, Gate::default(), None, limits);
-    world.store.seed(
-        Box::new([finding(4, forge_top::FindingKind::Qa), finding(5, forge_top::FindingKind::Feedback)]),
-        Box::new([]),
-    );
+    World::configured_limits(true, true, false, 1000, Gate::default(), None, limits)
+}
+
+fn fixture_with_findings(mut world: World, words: &[u8], findings: Box<[Record]>) -> (World, u64, engine::Assignment) {
+    world.store.seed(findings, Box::new([]));
     let mut world = super::change_tool::coordinated(world);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
     let chat = super::change_tool::coordinator(&mut world, 92, 400);
-    let answer = super::change_tool::change(&mut world, &chat, 94, None, words);
-    let engine::CallAnswer::Delegated(made) = answer else { panic!("change delegated: {answer:?}") };
-    let change = made[0].task;
-    tier_runs::until(&mut world, READY_TICKS, "change producer assigned", |world| {
-        world.assigned.iter().any(|run| live_task(world, run.task).requester == tasks::Party::Task(change))
-    });
-    let producer = world
-        .assigned
-        .iter()
-        .find(|run| live_task(&world, run.task).requester == tasks::Party::Task(change))
-        .expect("the producer is the change's child")
-        .clone();
+    let (change, producer) = delegate(&mut world, &chat, 94, words);
     (world, change, producer)
 }
 
-fn finding(number: u32, kind: forge_top::FindingKind) -> Record {
-    Record::Forge {
-        row: Box::new(forge_top::Stored::Finding(forge_top::Finding {
-            project: PROJECT,
-            number,
-            kind,
-            severity: forge_top::Severity::Low,
-            state: forge_top::FindingState::New,
-            title: b"Finding to fix".as_slice().into(),
-            body: Box::default(),
-            filer: forge_top::Filer::Party(1),
-            at: skein_lib::Wall::EPOCH,
-            area: None,
-            why: None,
-            hander: None,
-            goal: None,
-            reason: None,
-            signature: None,
-            seen: None,
-            blame: None,
-            repair: None,
-            cleared: None,
-            escalation: None,
-            holding: None,
-            filed_tests: None,
-            proof: None,
-            claims: 0,
-            claim: None,
-            rate: None,
-            trials: None,
-            ask: None,
-            proved: None,
-        })),
+fn delegate(world: &mut World, chat: &engine::Assignment, call: u64, words: &[u8]) -> (u64, engine::Assignment) {
+    let answer = super::change_tool::change(world, chat, call, None, words);
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("change delegated: {answer:?}") };
+    let change = made[0].task;
+    let producer = super::goal_closer::producer_for(world, change);
+    (change, producer)
+}
+
+pub(super) fn finding(number: u32, kind: forge_top::FindingKind) -> Record {
+    finding_record(finding_row(number, kind))
+}
+
+pub(super) fn finding_record(finding: forge_top::Finding) -> Record {
+    Record::Forge { row: Box::new(forge_top::Stored::Finding(finding)) }
+}
+
+pub(super) fn finding_row(number: u32, kind: forge_top::FindingKind) -> forge_top::Finding {
+    forge_top::Finding {
+        project: PROJECT,
+        number,
+        kind,
+        severity: forge_top::Severity::Low,
+        state: forge_top::FindingState::New,
+        title: b"Finding to fix".as_slice().into(),
+        body: Box::default(),
+        filer: forge_top::Filer::Party(1),
+        at: skein_lib::Wall::EPOCH,
+        area: None,
+        why: None,
+        hander: None,
+        goal: None,
+        reason: None,
+        signature: None,
+        seen: None,
+        blame: None,
+        repair: None,
+        cleared: None,
+        escalation: None,
+        holding: None,
+        filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
     }
 }
 
@@ -258,4 +271,27 @@ fn a_workers_checked_admission_refuses_a_qa_claim_missing_its_test() {
     );
     assert!(world.store.change(change).expect("the change").claims.is_empty());
     assert_eq!(world.fake.branch(b"org/repo", &branch), expected);
+}
+
+pub(super) fn land_revert(
+    world: &mut World,
+    change: u64,
+    producer: &engine::Assignment,
+    into: &[u8],
+    reverted: [u8; 32],
+) {
+    let source = producer.workspace.repositories[0].push.as_deref().expect("the revert branch");
+    let base = super::goal_branch::branch_tip(world, into);
+    let head = world.worker_commit(base, b"undo", b"reverted");
+    assert_eq!(ask(world, producer, head, &[], Some(reverted)), Some(w::Answer::Admitted));
+    world.external(1, raw::Op::Git(raw::Git::PushNew { branch: source.into(), commit: head }));
+    super::goal_landing::status(world, head, raw::Check::Passed);
+    super::goal_landing::report_produced_change(world, producer);
+    tier_runs::until(world, READY_TICKS, "the revert landed", |world| {
+        use temper_engine_domain_forge_change::State;
+        matches!(
+            world.store.change_hot(change).expect("the reverting change").change.state,
+            State::Landed { .. } | State::Cleared { .. }
+        )
+    });
 }
