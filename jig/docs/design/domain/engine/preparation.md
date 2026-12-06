@@ -18,6 +18,12 @@ This document holds what crosses the engine's edge, and why.
   made (section 4); and the claimed run is held for the root to put
   together and hand to the fleet (section 5; `executors.md`, 1, steps 3
   and 4).
+- **Readiness is not write permission.** A workspace preflight that waits
+  returns the task to due before any connector plans. Ordinary run
+  readiness starts another preparation with a fresh verdict. A refusal
+  of modification still reaches the planner; if the run's required
+  workspace cannot be prepared, its hold names the workspace, not a
+  failed effect (section 3).
 - **The root takes no step of it:** it answers no readiness, no workspace
   and no claim. It fires the engine's timers under its own admission, as it
   fires any (`vocabulary.md`, 2.1), routes the asks and answers of the

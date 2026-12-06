@@ -68,7 +68,9 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   the hold is taken, the taking's effect, from one read, and the copy's
   record keeps that commit as the copy's **base**. A make that errors is
   retried as a goal branch's is, and held past its bound. No turn is
-  assigned until both are made.
+  assigned until both are confirmed. Confirming them needs no worker
+  place; waiting for a worker neither fails the make nor makes the copy
+  read-only (section 3).
 - **Its record,** the forge's, keyed by the chat's task: the
   repository; the base; the copy's head and the offer's, as their
   settled writes leave them; `turn_from`, the head its latest turn
