@@ -553,10 +553,10 @@ impl Host {
                 }
                 Request::SignOut => self.client(jig_client::Event::SignOut),
                 Request::Pick { files, bytes } => {
-                    duties.files.push(FileAct::Pick(skein_ui_web::files::Bound { files, bytes }))
+                    duties.files.push(FileAct::Pick(skein_ui_web::files::Bound { files, bytes }));
                 }
                 Request::Save { task, number, name, bytes } => {
-                    duties.files.push(FileAct::Save { task, number, name, bytes })
+                    duties.files.push(FileAct::Save { task, number, name, bytes });
                 }
                 Request::Unlinked { .. } | Request::Dropped { .. } | Request::Fact { .. } => {}
             }
