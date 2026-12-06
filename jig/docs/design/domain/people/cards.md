@@ -59,11 +59,15 @@ generic, any holder's, and `../tasks/deferrals.md`, 6.2's.
   any holder's (`../tasks/messages.md`, 2, *Who may answer*).
 - **A host-tool call naming a question** (`Decoded::Staged`'s
   `answers`) is handed to the application with it, `Answering { question,
-  asker }`, the asker's context, wherever the calling conversation may
-  answer that question now: it is open, and the conversation its first
-  holder or its current one, whether the question waits with the
-  conversation, in its person's inbox (an unlisted conversation's) or
-  offered on past it. Otherwise the call is handed on with none.
+  asker, words }`, the asker's context and the question's words as its
+  asker wrote them, wherever the calling conversation may answer that
+  question now: it is open, and the conversation its first holder or
+  its current one, whether the question waits with the conversation, in
+  its person's inbox (an unlisted conversation's) or offered on past it.
+  Otherwise the call is handed on with neither. The words let the
+  application word a card from the question (temper's
+  `domain/copies/following.md`, 5) without reading the core: jig hands
+  them, as it hands the asker, in the decision that judges the call.
 - **The application's answer as the conversation** (`README.md`, 5) is
   admitted by the same reading: an open question the conversation may
   answer now, listed or not. It settles the question; the asker hears
