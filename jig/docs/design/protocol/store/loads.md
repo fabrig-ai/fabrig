@@ -215,11 +215,19 @@ that ends a task (`../../domain/tasks/README.md`, section 3):
 - *ended by project:* key `(project, label, ended at reversed, task)`, a
   row only for an ended task flagged *listed*. The flag is the task's,
   set from its template when it was made, so the engine reads no
-  template to index.
+  template to index;
+- *ended work by project:* key `(project, ended at reversed, task)`, a
+  row when the ending record names itself as its work (`work == task
+  number`). The task's executor, requester, label, flags and recipe
+  names do not decide membership. A nested work or a work moved to a
+  party is indexed in its project. The row is put when the root task
+  ends, even if a detached member still runs. At equal end times, task
+  numbers ascend.
 
-Each serves a task query's ended part from its prefix, the party or the
-project, then the label (3). A filter beyond the prefix scans the
-index's pages, which may come back cut. A task moved to a party
+Each serves a task query's ended part from its prefix: the party or
+project, then the label for the two label-keyed indexes; only the
+project for ended work. A filter beyond the prefix scans the index's
+pages, which may come back cut (3). A task moved to a party
 (`../../domain/tasks/changes.md`) is indexed by the requester it has
 when it ends.
 
@@ -243,7 +251,9 @@ party (`../../domain/people/README.md`, section 5):
 records its index rows name, as a task forgotten once read is
 (`../../domain/people/README.md`, section 5; `growth.md`, 1.1), its decision erases the rows
 its record names whole: its result's update, its rows in the ended
-indexes, and its ended read position. Its replies' updates stay, since a
+indexes, and its ended read position. For ended work it erases by
+project, original end time and task, whether the row exists or not
+(`retention.md`, 6.4). Its replies' updates stay, since a
 conversation's replies are unbounded, a decision is bounded, and the
 task's record names only its newest; they go when retention erases the
 reply lines they name (`growth.md`, 1.1). Until then a page skips a row whose owner
