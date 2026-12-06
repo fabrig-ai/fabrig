@@ -120,9 +120,10 @@ row in focus, and none types: the box's words never change from there.
 - **Moving:** Up and Down, Ctrl-p and Ctrl-n, a row at a time within
   the open tab, the window following; Up at the first row and Down
   past the last go back to the box (1). Home and End pick the tab's
-  first row and its last. PgUp and PgDn scroll: the pick moves by as
-  many rows as the window shows, at most to the first row or the last,
-  never out of the list.
+  first row and its last. PgUp and PgDn scroll, and so do Alt-v and
+  Ctrl-v, as in Emacs, the same keys under other names (skein's
+  `ui/keys.md`, 2): the pick moves by as many rows as the window shows,
+  at most to the first row or the last, never out of the list.
 - **Tabs:** Tab opens the next tab, Config's next being Chats, and
   Shift-Tab the one before, Chats' being Config; `1`, `2`, `3`, `4`
   and `5` open Chats, Needs you, Team, Status and Config (`config.md`).
@@ -333,9 +334,9 @@ row*).
  Moving                    On a chat                 The box
  ↑ ↓ ^p ^n  move           Enter      open           Esc        to the list
  PgUp PgDn  scroll         r          rename         ^g         to the list
- Home End   first, last    d ⌫ Del    close          ←          list, if empty
- Esc        the box        o          on the web     ?          keys, if empty
-                           n          new chat       /          commands
+ Alt-v ^v   scroll         d ⌫ Del    close          ←          list, if empty
+ Home End   first, last    o          on the web     ?          keys, if empty
+ Esc        the box        n          new chat       /          commands
                            c          closed chats   / a word   its commands
 
  Tabs
@@ -364,10 +365,15 @@ row*).
   stand side by side, each 26 columns wide from the row's second
   column, and Tabs under them after a blank row; narrower, each group
   under the one before, a blank row between, in the order Moving,
-  Tabs, On a chat, The box.
+  Tabs, On a chat, The box. Moving's "Alt-v ^v" names the page keys'
+  Emacs aliases (skein's `ui/keys.md`, 2) on a row of their own, in
+  PgUp's and PgDn's order, as "^p ^n" follows "↑ ↓". This screen alone
+  names them: the quiet line's "PgUp PgDn scroll" (`copy.md`, 10) and
+  `/help`'s "PgUp and PgDn read back" (`README.md`, 2, *`/help`'s note*)
+  keep their words and their width.
 - **Its keys:** `?` or Esc closes it, and the launchpad is drawn again
-  as it stood, the focus where it was; PgUp and PgDn page it where it
-  passes the body; every other key does nothing while it stands, but
+  as it stood, the focus where it was; PgUp and PgDn, Alt-v and Ctrl-v,
+  page it where it passes the body; every other key does nothing while it stands, but
   Ctrl+C, which closes the TUI.
 - **`/help`** names it once: on the launchpad with a project its key
   lines say "? shows the keys" (`README.md`, 2, *`/help`'s note*).
@@ -376,7 +382,8 @@ row*).
 
 - **The host** reads these keys before skein's key reader (`../host.md`,
   1, *A key*), each as the key skein's `alias` says it stands for, so
-  Ctrl-p and Ctrl-n as Up and Down. The view says what each makes, the
+  Ctrl-p and Ctrl-n as Up and Down, and Ctrl-v and Alt-v as PgDn and
+  PgUp. The view says what each makes, the
   events of `../host.md`, 1: `Picked { row }` into the list, along it
   and out of it, `n` and `/` among the ways out; `Tab { tab }`;
   `ClosedChats { shown }`; `Own { command }`, `Rename` for `r` and
