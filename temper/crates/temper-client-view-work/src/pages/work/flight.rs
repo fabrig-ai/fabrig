@@ -8,7 +8,10 @@ use temper_client_domain::{
     forge::TourFocus,
     pages::{
         Act,
-        work::{DirectTask, DirectTaskState, EndedPiece, Outcome, Piece, Progress, WorkState, piece::Ending},
+        work::{
+            DirectTask, DirectTaskState, Doing, EndedPiece, Outcome, Piece, Progress, RowState, WorkState,
+            piece::Ending,
+        },
     },
 };
 
@@ -28,7 +31,10 @@ impl Rows<'_> {
         for piece in pieces {
             let state = piece.state;
             let (word, hint) = work_words(state, budgets);
-            let word = if piece.is_change && state == WorkState::Moving { Word::Running } else { word };
+            let word = match piece.doing {
+                Some(doing) => doing_word(doing),
+                None => word,
+            };
             let owed = reds(self.words, piece.reds_owed);
             let progress = piece.progress;
             let count = match progress {
@@ -71,7 +77,7 @@ impl Rows<'_> {
                     b.close();
                     b.close();
                     if open && let Some(tasks) = self.root.pages().work_direct_tasks(piece.task) {
-                        for row in &tasks.rows(self.root.client()) {
+                        for row in &tasks.rows(self.root) {
                             self.task_detail(b, row);
                         }
                     }
@@ -179,9 +185,14 @@ impl Rows<'_> {
         let label = match row.state {
             DirectTaskState::Landed => end_label(Ending::Landed),
             DirectTaskState::Done => end_label(Ending::Done),
-            DirectTaskState::Running => StateLabel { mark: "▸", colour: look::FLIGHT_MUTED, word: Word::Running },
-            DirectTaskState::Waiting => {
-                StateLabel { mark: "·", colour: look::FLIGHT_MUTED, word: Word::HomeWorkWaiting }
+            DirectTaskState::Live(state) => {
+                let word = match state {
+                    RowState::WaitingOnYou => Word::PieceNeeds,
+                    RowState::Paused => Word::HomeWorkPaused,
+                    RowState::Waiting => Word::HomeWorkWaiting,
+                    RowState::Live(doing) => doing_word(doing),
+                };
+                StateLabel { mark: if state.waits() { "·" } else { "▸" }, colour: look::FLIGHT_MUTED, word }
             }
             DirectTaskState::Closed => end_label(Ending::Closed),
         };
@@ -346,6 +357,16 @@ pub(super) fn count_cell(b: &mut Builder, count: &[u8]) {
         b.run(Run::Plain, count);
     }
     b.close();
+}
+
+const fn doing_word(doing: Doing) -> Word {
+    match doing {
+        Doing::Running => Word::Running,
+        Doing::Building => Word::WorkBuilding,
+        Doing::Repairing => Word::HomeWorkRepairing,
+        Doing::Resolving => Word::WorkResolving,
+        Doing::InReview => Word::WorkInReview,
+    }
 }
 
 const fn state_colour(state: WorkState) -> Option<Style> {

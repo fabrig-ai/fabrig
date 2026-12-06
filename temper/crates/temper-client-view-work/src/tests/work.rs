@@ -880,6 +880,11 @@ fn work_part(reds_owed: u32, attention: Option<w::Attention>, waiting_tasks: u32
     )
 }
 
+fn change_part(step: Option<w::ChangeStep>) -> c::RowPart {
+    let part = w::ChangePart { recipe: None, attention: None, step, goal_branch_landing: None };
+    family_part(part.encode(&w::CEILINGS).unwrap())
+}
+
 fn compact_flight() -> (Fixture, [c::TaskLine; 6], [c::TaskLine; 2]) {
     compact_flight_at(Fixture::new())
 }
@@ -1508,6 +1513,33 @@ fn a_running_change_hides_progress_but_can_open_its_tasks() {
 }
 
 #[test]
+fn change_roots_say_the_same_step_in_browser_and_terminal() {
+    let mut page = Fixture::new();
+    page.populate(false);
+    let mut change = independent_change();
+    for (step, word) in [
+        (None, b"running".as_slice()),
+        (Some(w::ChangeStep::Building), b"building"),
+        (Some(w::ChangeStep::Repairing), b"repairing"),
+        (Some(w::ChangeStep::Resolving), b"resolving"),
+        (Some(w::ChangeStep::Reviewing), b"in review"),
+    ] {
+        change.parts = list(&[work_part(0, None, 0), change_part(step)]);
+        page.live(page.roots, core::slice::from_ref(&change));
+        let browser = page.tree(&f::browser_words()).0;
+        let states = styled(&browser, look::FLIGHT_STATE);
+        let [state] = states.as_ref() else { panic!("one change row") };
+        assert_eq!(subtree_text(&browser, state).as_ref(), word);
+
+        let terminal = page.tree(&f::words()).0;
+        let mut print = skein_ui_text::Print::new(&f::tree_limits()).unwrap();
+        skein_ui_text::render(&terminal, b"temper", None, &mut print);
+        let tail = skein_lib::bytes::concat(&[b"Fix my witness", " · ".as_bytes(), word]);
+        assert!(skein_lib::bytes::find(print.text.as_slice(), &tail).is_some(), "{tail:?}");
+    }
+}
+
+#[test]
 fn home_progress_keeps_the_milestone_quote_words() {
     const FAILED: u64 = 3;
     const WAITING: u64 = 5;
@@ -2006,6 +2038,87 @@ fn work_page() -> Fixture {
 fn work_flight_uses_the_dashboard_accordion_and_its_folds() {
     let (page, roots, kids) = compact_flight_at(work_page());
     check_live_accordion(page, &roots, &kids);
+}
+
+#[test]
+fn opened_lines_show_their_parts_states_and_marks() {
+    use temper_fixtures::client_documents::{entry, inbox, inbox_delivery};
+
+    const KEPT: u64 = 20;
+    const BUILDING: u64 = 21;
+    const RUNNING: u64 = 22;
+    const READER_WAIT: u64 = 23;
+    const DESCENDANT: u64 = 24;
+    let mut page = Fixture::new();
+    page.populate(false);
+    page.live(page.roots, &[independent_change()]);
+    page.out.clear();
+    page.press_tag(INDEPENDENT, State::Collapsed);
+    let (watch, read) = delegate_reads(&page, INDEPENDENT);
+    page.answer(read, ended_page(&[]));
+
+    let mut kept = line(KEPT, b"Kept change");
+    kept.requester = c::Requester::Task(INDEPENDENT);
+    kept.flags.conversation = false;
+    kept.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+    kept.chip.details.details.executor = c::Executor::Procedure { connector: wire::FORGE, code: 2 };
+    kept.chip.details.details.live_delegates = 0;
+    kept.chip.phase = c::Phase::Idle;
+    kept.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
+    kept.waits_on = c::WaitsOn::Dependencies { pending: list(&[BUILDING]), count: 1 };
+    kept.parts = list(&[change_part(Some(w::ChangeStep::Building))]);
+    let mut building = kept.clone();
+    building.chip.task = BUILDING;
+    building.chip.title = text(b"Building change");
+    building.chip.details.details.live_delegates = 1;
+    building.delegates_total = 1;
+    building.ordinary_delegates = c::OrdinaryDelegates { done: 0, running: 1, waiting: 0, total: 1 };
+    building.waits_on = c::WaitsOn::Delegates;
+
+    let mut running = milestone_goal(RUNNING, b"Running goal");
+    running.requester = c::Requester::Task(INDEPENDENT);
+    running.chip.phase = c::Phase::Running;
+    running.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 1 });
+    let mut waiting = line(READER_WAIT, b"Asking the reader");
+    waiting.requester = c::Requester::Task(INDEPENDENT);
+    waiting.chip.details.details.live_delegates = 0;
+    let reader = page.root.pages().me(page.root.client()).unwrap().party.number;
+    waiting.waits_on = c::WaitsOn::Party {
+        whom: c::Whom::Person(reader),
+        entries: 1,
+        task: READER_WAIT,
+        kind: c::WaitedFor::Question,
+    };
+    page.live(watch, &[kept, building, running, waiting]);
+    assert_opened_words(
+        &page,
+        ["·Kept changewaiting", "▸Building changebuilding", "▸Running goalrunning", "·Asking the readerwaiting on you"],
+    );
+
+    // A project need names the running goal as an ancestor of its asker.
+    let need = entry(c::ObjectKey::Question { task: DESCENDANT, message: 1 }, f::PROJECT, 1, NOW, None);
+    let selection = c::InboxSelection { cursor: need.cursor, goals: list(&[DESCENDANT, RUNNING, INDEPENDENT]) };
+    let mut needs = inbox(list(&[need]), 1, c::Count { value: 0, limited: false }, 0, false);
+    needs.selection = Some(list(&[selection]));
+    page.up(inbox_delivery(page.needs, needs));
+    assert_opened_words(
+        &page,
+        [
+            "·Kept changewaiting",
+            "▸Building changebuilding",
+            "·Running goalwaiting on you",
+            "·Asking the readerwaiting on you",
+        ],
+    );
+}
+
+fn assert_opened_words(page: &Fixture, expected: [&str; 4]) {
+    let (tree, _) = page.tree(&f::browser_words());
+    let rows = styled(&tree, look::FLIGHT_DETAIL);
+    assert_eq!(rows.len(), expected.len());
+    for (row, words) in rows.iter().zip(expected) {
+        assert_eq!(subtree_text(&tree, row).as_ref(), words.as_bytes(), "{words}");
+    }
 }
 
 fn indexed_page(mut page: Fixture, rows: &[c::TaskLine], after: Option<c::Cursor>) -> Fixture {

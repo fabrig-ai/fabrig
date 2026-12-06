@@ -3801,6 +3801,71 @@ fn dashboard_work_uses_goal_closer_waits_and_the_exact_hold_category() {
 }
 
 #[test]
+fn home_work_states_take_precedence_over_a_change_step() {
+    use WorkState::{Failed, Landing, NeedsYou, Paused, Repairing, Stuck, Waiting};
+    use w::Record;
+
+    let (mut f, roots, mut change) = work_with_live_goal();
+    temper_fixtures::client_documents::way_root(&mut change, b"change");
+    change.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+    let moving = change.chip.details.phase.clone();
+    let part =
+        w::ChangePart { recipe: None, attention: None, step: Some(w::ChangeStep::Building), goal_branch_landing: None };
+    let building = c::RowPart::Value(jig_client::Family {
+        family: wire::FORGE,
+        version: wire::CLIENT_VERSION,
+        bytes: part.encode(&w::CEILINGS).unwrap(),
+    });
+    for (state, phase, closing, attention) in [
+        (Stuck, c::ChipPhase::Held { reason: c::HoldCategory::EffectFailed, revision: 1 }, w::GoalClosing::None, None),
+        (Failed, moving.clone(), w::GoalClosing::None, Some(w::Attention::Failed(w::AttentionFailed { at: None }))),
+        (
+            Repairing,
+            moving.clone(),
+            w::GoalClosing::None,
+            Some(w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci })),
+        ),
+        (Landing, moving.clone(), w::GoalClosing::Landing, None),
+        (
+            Waiting,
+            c::ChipPhase::Waiting {
+                dependencies: List::from_boxed(Box::new([PROGRESS_DONE])),
+                more: false,
+                holds: false,
+            },
+            w::GoalClosing::None,
+            None,
+        ),
+        (
+            Paused,
+            c::ChipPhase::Held { reason: c::HoldCategory::Placed { hold: TILE_WORK }, revision: 1 },
+            w::GoalClosing::None,
+            None,
+        ),
+        (NeedsYou, moving, w::GoalClosing::None, None),
+    ] {
+        if state == NeedsYou {
+            let need = f::inbox_entry(
+                c::ObjectKey::Question { task: PROGRESS_ACTIVE, message: 1 },
+                c::InboxGroup::Questions,
+                f::PROJECT,
+                0,
+            );
+            deliver_needs(&mut f, List::from_boxed(Box::new([need])), ONE);
+        }
+        change.chip.phase = phase.compact();
+        change.chip.details.phase = phase;
+        set_work_part(&mut change, closing, attention, None, 0);
+        change.parts = List::from_boxed(Box::new([change.parts.get(0).unwrap().clone(), building.clone()]));
+        work_list_at(&mut f, roots, Time::ZERO, core::slice::from_ref(&change));
+        let flight = pages::work::flight(&f.root, f::PROJECT).unwrap();
+        let [piece] = flight.pieces.as_slice() else { panic!("one change root") };
+        assert_eq!((piece.state, piece.doing), (state, None));
+        check_work_tile(&f, ONE, &[(state, ONE)], 0);
+    }
+}
+
+#[test]
 fn a_reader_need_takes_precedence_without_hiding_owed_reds() {
     let (mut f, goals, mut goal) = work_with_live_goal();
     let need = f::inbox_entry(

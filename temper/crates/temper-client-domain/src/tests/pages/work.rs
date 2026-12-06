@@ -1284,6 +1284,42 @@ fn expansion_at(address: Address) -> Fixture {
     f
 }
 
+#[test]
+fn a_moving_change_root_uses_its_change_part_until_the_row_goes_away() {
+    use work::Doing::{Building, InReview, Repairing, Resolving, Running};
+
+    let mut f = expansion_at(Address::WorkOverview { project: f::PROJECT });
+    let roots = f.roots.unwrap();
+    let mut change = piece(OPEN_GOAL, None);
+    change.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+    for (step, expected) in [
+        (None, Running),
+        (Some(w::ChangeStep::Repairing), Repairing),
+        (Some(w::ChangeStep::Resolving), Resolving),
+        (Some(w::ChangeStep::Reviewing), InReview),
+        (Some(w::ChangeStep::Building), Building),
+    ] {
+        let part = w::ChangePart { recipe: None, attention: None, step, goal_branch_landing: None };
+        change.parts = list(&[c::RowPart::Nothing, row_part(part.encode(&w::CEILINGS).unwrap())]);
+        f.live(roots, core::slice::from_ref(&change));
+        assert_eq!(change_root_doing(&f), Some(expected));
+    }
+
+    change.parts = list(&[c::RowPart::Nothing, c::RowPart::Unknown]);
+    f.live(roots, core::slice::from_ref(&change));
+    assert_eq!(change_root_doing(&f), Some(Building));
+    f.live(roots, &[]);
+    f.live(roots, &[change]);
+    assert_eq!(change_root_doing(&f), Some(Running));
+}
+
+fn change_root_doing(f: &Fixture) -> Option<work::Doing> {
+    let flight = work::flight(&f.root, f::PROJECT).unwrap();
+    let [piece] = flight.pieces.as_slice() else { panic!("one change root") };
+    assert_eq!(piece.state, work::WorkState::Moving);
+    piece.doing
+}
+
 fn toggle(fixture: &mut Fixture, project: u32, task: u64) -> List<Down> {
     let out = super::welcome::event(
         &mut fixture.root,
@@ -1347,13 +1383,20 @@ fn task(parent: u64, number: u64, state: work::DirectTaskState, clock_goal: Opti
     row.chip.phase = match state {
         State::Landed | State::Done => c::Phase::Done,
         State::Closed => c::Phase::Failed,
-        State::Running => c::Phase::Running,
-        State::Waiting => c::Phase::Waiting,
+        State::Live(state) => {
+            if state.waits() {
+                c::Phase::Waiting
+            } else {
+                c::Phase::Running
+            }
+        }
     };
     row.chip.details.phase = match state {
         State::Landed | State::Done | State::Closed => c::ChipPhase::Ended,
-        State::Running => c::ChipPhase::Active(c::RunStage::Running { attempt: 1 }),
-        State::Waiting => c::ChipPhase::Waiting { dependencies: List::uncapped(), more: false, holds: false },
+        State::Live(_) if row.chip.phase == c::Phase::Waiting => {
+            c::ChipPhase::Waiting { dependencies: List::uncapped(), more: false, holds: false }
+        }
+        State::Live(_) => c::ChipPhase::Active(c::RunStage::Running { attempt: 1 }),
     };
     row.chip.details.details.ending = match state {
         State::Landed => Some(c::ChipEnding::Done(c::ResultValue::Change {
@@ -1363,7 +1406,7 @@ fn task(parent: u64, number: u64, state: work::DirectTaskState, clock_goal: Opti
         })),
         State::Done => Some(c::ChipEnding::Done(c::ResultValue::Words(words))),
         State::Closed => Some(c::ChipEnding::Failed(words)),
-        State::Running | State::Waiting => None,
+        State::Live(_) => None,
     };
     if row.chip.details.details.ending.is_some() {
         row.ended_at = Some(FINISHED);
@@ -1400,7 +1443,7 @@ fn delegate_page(ended_mark: u64, rows: &[c::TaskLine]) -> c::ReadValue {
 
 fn shown_tasks(fixture: &Fixture, task: u64) -> List<(u64, work::DirectTaskState, Option<Wall>)> {
     let tasks = fixture.root.pages().work_direct_tasks(task).expect("goal open");
-    let rows = tasks.rows(fixture.root.client());
+    let rows = tasks.rows(&fixture.root);
     let mut summary = List::with_capacity(rows.len());
     for row in &rows {
         summary.push((row.task, row.state, row.landed_at)).unwrap();
@@ -1410,7 +1453,9 @@ fn shown_tasks(fixture: &Fixture, task: u64) -> List<(u64, work::DirectTaskState
 
 #[test]
 fn dashboard_delegates_open_independently_and_merge_by_number() {
-    use work::DirectTaskState::{Closed, Done, Landed, Running, Waiting};
+    use work::DirectTaskState::{Closed, Done, Landed, Live};
+    let running = Live(work::RowState::Live(work::Doing::Running));
+    let waiting = Live(work::RowState::Waiting);
     let mut f = dashboard();
     open_goal(&mut f, OPEN_MILESTONE);
     assert!(f.root.pages().work_row_open(OPEN_MILESTONE));
@@ -1447,21 +1492,21 @@ fn dashboard_delegates_open_independently_and_merge_by_number() {
     ];
     f.answer(a_read, delegate_page(0, &ended));
     let live = [
-        task(OPEN_GOAL, WAITING_TASK, Waiting, None),
-        task(RUNNING_TASK, GRANDCHILD, Running, None),
-        task(OPEN_GOAL, RUNNING_TASK, Running, None),
+        task(OPEN_GOAL, WAITING_TASK, waiting, None),
+        task(RUNNING_TASK, GRANDCHILD, running, None),
+        task(OPEN_GOAL, RUNNING_TASK, running, None),
     ];
     f.live(a, &live);
     let expected = [
         (LANDED_TASK, Landed, Some(OBSERVED)),
-        (RUNNING_TASK, Running, None),
+        (RUNNING_TASK, running, None),
         (DONE_TASK, Done, None),
-        (WAITING_TASK, Waiting, None),
+        (WAITING_TASK, waiting, None),
         (CLOSED_TASK, Closed, None),
         (OLD_TASK, Landed, None),
     ];
     assert_eq!(shown_tasks(&f, OPEN_GOAL).as_slice(), &expected);
-    let rows = f.root.pages().work_direct_tasks(OPEN_GOAL).unwrap().rows(f.root.client());
+    let rows = f.root.pages().work_direct_tasks(OPEN_GOAL).unwrap().rows(&f.root);
     for row in &rows {
         let expected = match row.task {
             CLOSED_TASK => Some(b"declared".as_slice()),
@@ -1721,6 +1766,8 @@ fn ask_more(fixture: &mut Fixture, project: u32) -> Queue<Request> {
 
 #[test]
 fn only_work_opens_the_bare_ended_work_roots_query() {
+    use temper_client_domain_forge::parts::asks;
+
     for (address, reads) in [(Address::Home { project: f::PROJECT }, 0), (history_address(), 1)] {
         let fixture = Fixture::at(false, address);
         assert_eq!(history_reads(&fixture.out).len(), reads);
@@ -1743,7 +1790,7 @@ fn only_work_opens_the_bare_ended_work_roots_query() {
                 }
             }
         }
-        assert_eq!(roots, Some((Some(f::PROJECT), list(&[temper_client_domain_forge::parts::asks(wire::WORK_PART)]))));
+        assert_eq!(roots, Some((Some(f::PROJECT), list(&[asks(wire::WORK_PART), asks(wire::CHANGE_PART)]))));
         assert_eq!(needs, Some(fixture.needs));
         assert_eq!(changes, crate::forge::changes::watch(f::PROJECT, &work_limits().forge));
         if reads > 0 {
