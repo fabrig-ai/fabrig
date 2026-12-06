@@ -9,7 +9,8 @@ pub(crate) mod reports;
 pub(crate) use reports::report;
 
 use crate::{
-    AtBound, Bound, Core, Limits, Nearest, Reported, Wait, WaitKind, WaitObject, Waits, documents::PhaseCounts,
+    AtBound, Bound, Core, Limits, Nearest, Reported, Wait, WaitKind, WaitObject, Waits,
+    documents::{OrdinaryDelegates, PhaseCounts},
 };
 use alloc::boxed::Box;
 use jig_domain_fleet as fleet;
@@ -170,64 +171,125 @@ fn empty() -> Waits {
     Waits { first: None, nearest: None, own: List::with_capacity(0), count: 0 }
 }
 
-/// Fold phases and eligible party entries in the same bounded walk. Only the
-/// subject needs its full set of records; below it only the oldest entry can
-/// become a record on this line.
 pub(crate) fn read(core: &Core, limits: &Limits, row: &tasks::TaskRecord) -> Projection {
-    if let tasks::Phase::Ended(_) = row.phase {
-        return Projection { waits: empty(), on: WaitsOn::Nothing, phases: PhaseCounts::ZERO, due_wait: None };
-    }
-    let mut phases = PhaseCounts::ZERO;
-    let mut pending = List::with_capacity(limits.tasks.tree_tasks);
-    pending.push(row.number).expect("validated tree bound");
-    let mut oldest: Option<(people::Entry, &tasks::TaskRecord)> = None;
-    let mut entries = 0_u32;
-    let mut own = own::Own::new();
-    for _ in 0..limits.tasks.tree_tasks {
-        let Some(index) = pending.len().checked_sub(1) else { break };
-        let number = *pending.get(index).expect("pending live task");
-        pending.truncate(index);
-        let candidate = if number == row.number {
-            row
-        } else {
-            let Some(candidate) = core.tasks.task(number) else { continue };
-            candidate
-        };
-        crate::documents::task_tree::count_phase(&mut phases, &candidate.phase);
-        for entry in &own::party_entries(core, limits, candidate) {
-            let entry = *entry;
-            entries = entries.saturating_add(1);
-            let earlier = match oldest {
+    project(core, limits, row, None)
+}
+
+pub(crate) fn read_line(core: &Core, limits: &Limits, row: &tasks::TaskRecord) -> (Projection, OrdinaryDelegates) {
+    let mut counts = row.ordinary_ended_delegates().ordinary_delegates();
+    let projection = project(core, limits, row, Some(&mut counts));
+    (projection, counts)
+}
+
+struct Tree {
+    phases: PhaseCounts,
+    oldest: Option<(people::Entry, u64)>,
+    entries: u32,
+}
+
+impl Tree {
+    fn visit(&mut self, row: &tasks::TaskRecord, entries: &List<people::Entry>) {
+        crate::documents::task_tree::count_phase(&mut self.phases, &row.phase);
+        for &entry in entries {
+            self.entries = self.entries.saturating_add(1);
+            let earlier = match self.oldest {
                 Some((previous, _)) => (entry.at, entry.task) < (previous.at, previous.task),
                 None => true,
             };
             if earlier {
-                oldest = Some((entry, candidate));
+                self.oldest = Some((entry, row.number));
             }
-            if number == row.number {
-                own.party(core, limits, row, &entry);
-            }
-        }
-        for delegate in candidate.delegates.iter().rev() {
-            pending.push(*delegate).expect("live subtree within tree_tasks");
         }
     }
+
+    /// Walk each direct delegate's branch once, sharing the line's tree bound.
+    /// A branch's party entries contribute both to the line and to the delegate's own summary.
+    fn below(
+        &mut self,
+        core: &Core,
+        limits: &Limits,
+        row: &tasks::TaskRecord,
+        mut tally: Option<&mut OrdinaryDelegates>,
+    ) {
+        let mut pending = List::with_capacity(limits.tasks.tree_tasks);
+        let mut remaining = limits.tasks.tree_tasks.saturating_sub(1);
+        for &number in &row.delegates {
+            if remaining == 0 {
+                break;
+            }
+            let mut party = false;
+            pending.push(number).expect("direct delegate within tree_tasks");
+            let budget = remaining;
+            for _ in 0..budget {
+                let Some(index) = pending.len().checked_sub(1) else { break };
+                let candidate = *pending.get(index).expect("pending live task");
+                pending.truncate(index);
+                remaining = remaining.saturating_sub(1);
+                let Some(candidate) = core.tasks.task(candidate) else { continue };
+                let entries = own::party_entries(core, limits, candidate);
+                party |= !entries.is_empty();
+                self.visit(candidate, &entries);
+                for delegate in candidate.delegates.iter().rev() {
+                    pending.push(*delegate).expect("live subtree within tree_tasks");
+                }
+            }
+            if let Some(counts) = tally.as_deref_mut()
+                && let Some(delegate) = core.tasks.task(number)
+                && !delegate.is_closer()
+            {
+                count_ordinary(core, counts, delegate, party);
+            }
+        }
+    }
+}
+
+fn count_ordinary(core: &Core, counts: &mut OrdinaryDelegates, delegate: &tasks::TaskRecord, party: bool) {
+    let waiting = match delegate.phase {
+        tasks::Phase::Waiting | tasks::Phase::Held { .. } => true,
+        tasks::Phase::Active(_) | tasks::Phase::Closing(_) => {
+            // Use the same live count as the delegate's chip (a gathering hides application delegates).
+            core.tasks.live_delegate_count(delegate) == 0
+                && (party || kept(core, delegate, activity(core, delegate).0).is_some())
+        }
+        tasks::Phase::Ended(_) => return,
+    };
+    let count = if waiting { &mut counts.waiting } else { &mut counts.running };
+    *count = count.saturating_add(1);
+    counts.total = counts.total.saturating_add(1);
+}
+
+/// Only the subject needs full records; below it only the oldest party entry can become a record.
+fn project(core: &Core, limits: &Limits, row: &tasks::TaskRecord, tally: Option<&mut OrdinaryDelegates>) -> Projection {
+    if let tasks::Phase::Ended(_) = row.phase {
+        return Projection { waits: empty(), on: WaitsOn::Nothing, phases: PhaseCounts::ZERO, due_wait: None };
+    }
+    let mut tree = Tree { phases: PhaseCounts::ZERO, oldest: None, entries: 0 };
+    let entries = own::party_entries(core, limits, row);
+    tree.visit(row, &entries);
+    let mut own = own::Own::new();
+    for entry in &entries {
+        own.party(core, limits, row, entry);
+    }
+    drop(entries);
+    tree.below(core, limits, row, tally);
+
     let due_wait = due_wait(core, row);
     let (working, parked) = activity(core, row);
     own.finish(core, limits, row, working, parked, due_wait);
-    let party = match oldest {
-        Some((entry, candidate)) => {
-            let holder = if candidate.number == row.number {
-                own.hears(core, limits, row)
+    let party = match tree.oldest {
+        Some((entry, number)) => {
+            let (candidate, holder) = if number == row.number {
+                (row, own.hears(core, limits, row))
             } else {
-                crate::admission::escalation::wait_holder(core, limits, candidate, None)
+                let candidate = core.tasks.task(number).expect("the party wait belongs to a live task");
+                (candidate, crate::admission::escalation::wait_holder(core, limits, candidate, None))
             };
             Some(own::party(core, limits, candidate, &entry, holder))
         }
         None => None,
     };
     let own = own.into_records();
-    let on = summary(core, limits, row, party.as_ref(), entries, working, &own);
+    let on = summary(core, limits, row, party.as_ref(), tree.entries, working, &own);
     let first = match party {
         Some(_) => party,
         None if working => None,
@@ -248,7 +310,7 @@ pub(crate) fn read(core: &Core, limits: &Limits, row: &tasks::TaskRecord) -> Pro
     for wait in own.into_values().take(skein_lib::usize_of(limits.documents.lines)) {
         lines.push(wait).expect("document wait lines");
     }
-    Projection { waits: Waits { first, nearest, own: lines, count }, on, phases, due_wait }
+    Projection { waits: Waits { first, nearest, own: lines, count }, on, phases: tree.phases, due_wait }
 }
 
 fn due_wait(core: &Core, row: &tasks::TaskRecord) -> Option<crate::documents::TaskRunWait> {
@@ -321,26 +383,10 @@ fn summary(
     if working {
         return WaitsOn::Nothing;
     }
-    if let tasks::Phase::Active(_) = row.phase {
-        // Name the lowest question number, not the earliest wall reading.
-        let mut question = match row.requester {
-            tasks::Party::Task(_) => None,
-            tasks::Party::Person(_) | tasks::Party::Deployment { .. } => tasks::own_question(row),
-        };
-        for wait in own.values() {
-            if let WaitObject::Question { number, .. } = wait.object {
-                question = Some(question.unwrap_or(number).min(number));
-            }
-        }
-        if let Some(number) = question {
-            return WaitsOn::Question { number };
-        }
-        let pending = dependencies(core, limits, own);
-        if let WaitsOn::Dependencies { count, .. } = pending
-            && count != 0
-        {
-            return pending;
-        }
+    match kept(core, row, working) {
+        Some(Keep::Question(number)) => return WaitsOn::Question { number },
+        Some(Keep::Dependencies) => return dependencies(core, limits, row),
+        None => {}
     }
     for wait in own.values() {
         match wait.kind {
@@ -364,19 +410,43 @@ fn summary(
     WaitsOn::Nothing
 }
 
-fn dependencies(core: &Core, limits: &Limits, own: &own::Records) -> WaitsOn {
-    let mut order = List::with_capacity(u32::try_from(own.len()).expect("bounded waits"));
-    for wait in own.values() {
-        if wait.kind == WaitKind::Dependency
-            && let WaitObject::Task(number) = wait.object
-        {
-            // WaitsOn orders by the dependency's creation, not by when it was added here.
-            let made = match core.tasks.task(number) {
-                Some(row) => row.created_at,
-                None => Wall::EPOCH,
-            };
-            order.push((made, number)).expect("bounded dependency count");
+enum Keep {
+    Question(u64),
+    Dependencies,
+}
+
+// Both the wait summary and the tally read the same keep facts, without building a delegate's records.
+fn kept(core: &Core, row: &tasks::TaskRecord, working: bool) -> Option<Keep> {
+    if !working && let tasks::Phase::Active(_) = row.phase {
+        // Name the lowest question number, not the earliest wall reading.
+        let mut first = match row.requester {
+            tasks::Party::Task(_) => None,
+            tasks::Party::Person(_) | tasks::Party::Deployment { .. } => tasks::own_question(row),
+        };
+        for credit in &row.questions {
+            if own::task_question_place(core, row, credit).is_some() {
+                first = Some(first.unwrap_or(credit.number).min(credit.number));
+            }
         }
+        if let Some(number) = first {
+            return Some(Keep::Question(number));
+        }
+        if !row.waiting_on.is_empty() {
+            return Some(Keep::Dependencies);
+        }
+    }
+    None
+}
+
+fn dependencies(core: &Core, limits: &Limits, row: &tasks::TaskRecord) -> WaitsOn {
+    let mut order = List::with_capacity(u32::try_from(row.waiting_on.len()).expect("bounded dependencies"));
+    for &number in &row.waiting_on {
+        // WaitsOn orders by the dependency's creation, not by when it was added here.
+        let made = match core.tasks.task(number) {
+            Some(row) => row.created_at,
+            None => Wall::EPOCH,
+        };
+        order.push((made, number)).expect("bounded dependency count");
     }
     let count = order.len();
     let mut order = order.into_boxed();
