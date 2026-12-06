@@ -145,8 +145,8 @@ pub struct RunCount {
 }
 /// The running line's words (temper/docs/design/client/pages/README.md, The running line).
 #[must_use]
-pub fn running(root: &Domain, w: &Words) -> Option<Box<[u8]>> {
-    crate::common::terminal::running_words(root, w)
+pub fn running(root: &Domain, w: &Words, now: Wall) -> Option<Box<[u8]>> {
+    crate::common::terminal::running_words(root, w, &mut Times::new(now))
 }
 /// The picker's closed line (temper/docs/design/client/pages/README.md, the quiet line).
 #[must_use]

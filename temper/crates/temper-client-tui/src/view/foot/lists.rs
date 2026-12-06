@@ -211,9 +211,9 @@ fn copy_close(root: &Domain, words: &Words) -> Option<Options> {
 }
 
 /// A reply may stand behind typed words, but never behind another prompt.
-pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
+pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Option<Options> {
     if tui.history_hidden()
-        || shared::running(root, words.view()).is_some()
+        || shared::running(root, words.view(), wall).is_some()
         || shared::question(root, words.view()).is_some()
     {
         return None;

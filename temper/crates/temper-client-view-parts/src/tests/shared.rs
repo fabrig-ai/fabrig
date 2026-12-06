@@ -21,7 +21,7 @@ fn the_terminal_names_the_worker_that_started_without_tools() {
     });
     let root = f::chat_helpers::asking_task_root(task, true, 1);
     assert_eq!(
-        shared::running(&root, &f::browser_words()).as_deref(),
+        shared::running(&root, &f::browser_words(), f::NOW).as_deref(),
         Some(b"Program started without its tools on worker 2. Check the program login to retry.".as_slice()),
     );
 }
