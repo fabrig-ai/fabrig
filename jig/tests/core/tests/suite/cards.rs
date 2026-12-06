@@ -1032,7 +1032,7 @@ fn moving_a_gathering_alone_does_not_leave_its_delegates_question_at_the_closing
     let credit = &live_row(&world, asker).questions[0];
     assert_eq!(credit.asked, tasks::Party::Task(conversation));
     assert_eq!(credit.passed, Some(tasks::Passed { task: gathering, requester: false }));
-    assert!(inbox_needs(&mut world, 643, reads::Group::Questions).is_empty());
+    assert_eq!(inbox_needs(&mut world, 643, reads::Group::Questions), []);
     let close =
         shaped_close(&mut world, conversation, &[shapes::Delegate { task: gathering, fate: shapes::Fate::Move }]);
     let before = world.commits.len();
@@ -1088,7 +1088,7 @@ fn closing_a_listed_conversation_with_no_person_ends_its_questions() {
             .iter()
             .any(|word| word.kind == tasks::MessageKind::QuestionEnded { question })
     );
-    assert!(story.needs(643).is_empty());
+    assert_eq!(story.needs(643), []);
 }
 
 #[test]
@@ -1117,7 +1117,7 @@ fn a_conversation_held_past_its_tries_keeps_the_question_until_its_bound() {
         tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Permanent), .. }
     ));
     story.assert_answerer(tasks::Party::Task(conversation));
-    assert!(story.needs(643).is_empty());
+    assert_eq!(story.needs(643), []);
     story.world.advance(QUESTION_WAIT);
     assert!(!story.needs(644).is_empty(), "the normal question bound still offers it on");
 }
