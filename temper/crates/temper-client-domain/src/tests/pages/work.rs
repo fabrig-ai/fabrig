@@ -1369,6 +1369,7 @@ fn task(parent: u64, number: u64, state: work::DirectTaskState, clock_goal: Opti
     let change = w::ChangePart {
         recipe: None,
         attention: None,
+        step: None,
         goal_branch_landing: match clock_goal {
             Some(goal) => Some(w::GoalBranchLanding { goal, at: OBSERVED.as_nanos() }),
             None => None,
@@ -1424,8 +1425,12 @@ fn dashboard_delegates_open_independently_and_merge_by_number() {
     let named = |task_number, state, jig: Option<Box<[u8]>>| {
         let mut row = task(OPEN_GOAL, task_number, state, None);
         row.recipe = jig;
-        let change =
-            w::ChangePart { recipe: Some(b"qualify".as_slice().into()), attention: None, goal_branch_landing: None };
+        let change = w::ChangePart {
+            recipe: Some(b"qualify".as_slice().into()),
+            attention: None,
+            goal_branch_landing: None,
+            step: None,
+        };
         row.parts = list(&[row_part(change.encode(&w::CEILINGS).unwrap())]);
         row
     };

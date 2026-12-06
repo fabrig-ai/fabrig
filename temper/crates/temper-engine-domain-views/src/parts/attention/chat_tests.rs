@@ -238,6 +238,45 @@ fn a_change_recipe_joins_only_the_admitted_child_of_its_same_project_requester()
     }
 }
 
+#[test]
+fn a_change_part_sends_only_its_own_step_in_its_project() {
+    let (core, limits) = chat();
+    let forge = changes(PROJECT, held(change::Cause::Repairs, OLDEST), REPAIRING);
+    for (task, project, step) in [
+        (FIRST, PROJECT, Some(w::ChangeStep::Building)),
+        (SECOND, PROJECT, Some(w::ChangeStep::Repairing)),
+        (CHAT, PROJECT, None),
+        (DELEGATE, PROJECT, None),
+        (FIRST, PROJECT + 1, None),
+    ] {
+        let mut row = d::task_line(&core, &limits, PARTY, core.tasks.task(task).unwrap(), None).unwrap();
+        row.project = project;
+        assert_eq!(read(&core, &forge, row).step, step, "project {project}, task {task}");
+    }
+}
+
+#[test]
+fn a_change_save_marks_step_moves_not_saves_with_the_same_step() {
+    const DEPTH: u32 = 2;
+    const HEAD: [u8; 32] = [1; 32];
+    let forge = changes(PROJECT, PRODUCING, PRODUCING);
+    let mut memory = Memory::new();
+    restored(&mut memory, &forge);
+    let (_, mut hot) = forge.change(FIRST).unwrap().clone().split();
+    assert_eq!(change_saved(&mut memory, &forge, DEPTH, &hot), None, "restore seeds the saved step");
+
+    hot.change.state = change::State::Gating { head: HEAD, asked: Box::new([]) };
+    let marks = change_saved(&mut memory, &forge, DEPTH, &hot).expect("building to reviewing marks the change");
+    assert!(marks.as_slice().contains(&FIRST));
+
+    hot.change.state = change::State::CancellingGates { head: HEAD };
+    assert_eq!(change_saved(&mut memory, &forge, DEPTH, &hot), None, "both states are reviewing");
+
+    hot.change.state = change::State::Checking { head: HEAD };
+    let marks = change_saved(&mut memory, &forge, DEPTH, &hot).expect("leaving a step marks the change");
+    assert!(marks.as_slice().contains(&FIRST));
+}
+
 fn chat_line(core: &Core, limits: &Limits) -> TaskLine {
     let row = core.tasks.task(CHAT).expect("live chat");
     d::task_line(core, limits, PARTY, row, None).expect("visible chat")

@@ -1243,6 +1243,7 @@ fn landed_delegate(task: u64, title: &[u8], branch_goal: u64) -> c::TaskLine {
     let part = w::ChangePart {
         recipe: None,
         attention: None,
+        step: None,
         goal_branch_landing: Some(w::GoalBranchLanding { goal: branch_goal, at: RECENT }),
     };
     row.parts = list(&[family_part(part.encode(&w::CEILINGS).unwrap())]);

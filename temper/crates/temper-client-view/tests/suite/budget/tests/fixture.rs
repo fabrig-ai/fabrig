@@ -239,7 +239,7 @@ fn wire_line(line: &c::TaskLine) -> Box<[u8]> {
     record.encode(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture encoding")
 }
 fn chat_parts(document: Option<&[u8]>) -> List<c::RowPart> {
-    let bytes = f::ChangePart { attention: None, goal_branch_landing: None, recipe: None }
+    let bytes = f::ChangePart { attention: None, goal_branch_landing: None, recipe: None, step: None }
         .encode(&f::CEILINGS)
         .expect("change part");
     List::from_boxed(Box::new([

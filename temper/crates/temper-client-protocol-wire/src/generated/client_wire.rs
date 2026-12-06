@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x32, 0xcf, 0xd4, 0x6b, 0x7e, 0xef, 0x7d, 0xf2, 0x16, 0x25, 0xa0, 0xe4, 0x33, 0x53, 0x99, 0x64, 0x33, 0xd3, 0x84,
-    0x6f, 0x1e, 0x4e, 0xe3, 0xe1, 0x8f, 0xf2, 0x4e, 0x2a, 0x2a, 0xa0, 0x17, 0x78,
+    0x72, 0x16, 0xf6, 0x13, 0x9d, 0x02, 0xe3, 0x74, 0xed, 0xae, 0xd7, 0x4b, 0x90, 0x15, 0x41, 0x00, 0xa9, 0xfd, 0xac,
+    0x9e, 0xc4, 0x12, 0xe3, 0x6b, 0xd4, 0x4f, 0xe1, 0x18, 0x33, 0x52, 0x12, 0x42,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4909,9 +4909,11 @@ pub mod paths {
     pub const GOAL_BRANCH_LANDING_GOAL: Path = Path::new("GoalBranchLanding.goal");
     pub const GOAL_BRANCH_LANDING_AT: Path = Path::new("GoalBranchLanding.at");
     pub const GOAL_BRANCH_LANDING_TAIL: Path = Path::new("GoalBranchLanding (tail)");
+    pub const CHANGE_STEP_TAG: Path = Path::new("ChangeStep (tag)");
     pub const CHANGE_PART_ATTENTION: Path = Path::new("ChangePart.attention");
     pub const CHANGE_PART_GOAL_BRANCH_LANDING: Path = Path::new("ChangePart.goal_branch_landing");
     pub const CHANGE_PART_RECIPE: Path = Path::new("ChangePart.recipe");
+    pub const CHANGE_PART_STEP: Path = Path::new("ChangePart.step");
     pub const CHANGE_PART_VERSION: Path = Path::new("ChangePart (version)");
     pub const CHANGE_PART_TAIL: Path = Path::new("ChangePart (tail)");
     pub const NEED_NODE_KIND_TAG: Path = Path::new("NeedNodeKind (tag)");
@@ -39696,12 +39698,78 @@ impl Record for GoalBranchLanding {
     }
 }
 
+// Type: ChangeStep.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ChangeStep {
+    Building,
+    Repairing,
+    Resolving,
+    Reviewing,
+}
+
+// Record: ChangeStep.
+impl ChangeStep {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for ChangeStep {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHANGE_STEP_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangeStep")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangeStep")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Building => field::put(out, &[0], paths::CHANGE_STEP_TAG),
+            Self::Repairing => field::put(out, &[1], paths::CHANGE_STEP_TAG),
+            Self::Resolving => field::put(out, &[2], paths::CHANGE_STEP_TAG),
+            Self::Reviewing => field::put(out, &[3], paths::CHANGE_STEP_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::CHANGE_STEP_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Building),
+            1 => Ok(Self::Repairing),
+            2 => Ok(Self::Resolving),
+            3 => Ok(Self::Reviewing),
+            4..=u8::MAX => Err(Problem { path: paths::CHANGE_STEP_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: ChangePart.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ChangePart {
     pub attention: Option<Attention>,
     pub goal_branch_landing: Option<GoalBranchLanding>,
     pub recipe: Option<Box<[u8]>>,
+    pub step: Option<ChangeStep>,
 }
 
 // Record: ChangePart.
@@ -39713,11 +39781,13 @@ impl ChangePart {
         skein_codec::bounds::Node::Option { item: 2 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_part_recipe_some) },
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5] },
+        skein_codec::bounds::Node::Named("ChangeStep"),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 46;
+    pub const ENCODED_AT_ZERO: u64 = 48;
 }
 
 impl Record for ChangePart {
@@ -39746,6 +39816,7 @@ impl Record for ChangePart {
         field::write(field::Optional { item: field::Nested }, &self.attention, limits, out, paths::CHANGE_PART_ATTENTION)?;
         field::write(field::Optional { item: field::Nested }, &self.goal_branch_landing, limits, out, paths::CHANGE_PART_GOAL_BRANCH_LANDING)?;
         field::write(field::Optional { item: field::Text { limit: limits.change_part_recipe_some.min(CEILINGS.change_part_recipe_some) } }, &self.recipe, limits, out, paths::CHANGE_PART_RECIPE)?;
+        field::write(field::Optional { item: field::Nested }, &self.step, limits, out, paths::CHANGE_PART_STEP)?;
         Ok(())
     }
 
@@ -39755,6 +39826,7 @@ impl Record for ChangePart {
             attention: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PART_ATTENTION)?,
             goal_branch_landing: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PART_GOAL_BRANCH_LANDING)?,
             recipe: field::read(field::Optional { item: field::Text { limit: limits.change_part_recipe_some.min(CEILINGS.change_part_recipe_some) } }, limits, reader, paths::CHANGE_PART_RECIPE)?,
+            step: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PART_STEP)?,
         })
     }
 }
@@ -47566,6 +47638,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ChangeFrom", nodes: ChangeFrom::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangePanel", nodes: ChangePanel::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangePart", nodes: ChangePart::SHAPE },
+    skein_codec::bounds::Declaration { name: "ChangeStep", nodes: ChangeStep::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeSubject", nodes: ChangeSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeWait", nodes: ChangeWait::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangesAttending", nodes: ChangesAttending::SHAPE },
