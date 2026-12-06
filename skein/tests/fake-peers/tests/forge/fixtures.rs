@@ -40,8 +40,16 @@ impl World {
         Self::with_forge(seed, configured_forge(seed, domain, hooked))
     }
     pub fn with_forge(seed: u64, forge: Rc<RefCell<Forge>>) -> Self {
-        let peer = Peer::new(address(), limits(), config(), protocol_limits(), Rc::clone(&forge), seed)
-            .expect("checked forge fixture");
+        Self::with_forgejo(seed, forge, config(), protocol_limits())
+    }
+    pub fn with_forgejo(
+        seed: u64,
+        forge: Rc<RefCell<Forge>>,
+        config: Config,
+        protocol: skein_fake_forge_forgejo::Limits,
+    ) -> Self {
+        let peer =
+            Peer::new(address(), limits(), config, protocol, Rc::clone(&forge), seed).expect("checked forge fixture");
         let mut sim = Sim::new(seed, skein_sim::Config::calm());
         let peer_pid = sim.spawn_process();
         let client_pid = sim.spawn_process();
@@ -388,12 +396,18 @@ impl World {
         self.forge.borrow_mut().hooks = Some(endpoint(host.as_bytes(), SECRET));
         self.receiver = Some(receiver);
     }
+    /// Binds the webhook listener without driving the forge peer's first pass.
+    pub fn bind_setup_receiver(&mut self) -> SocketAddr {
+        let receiver = Receiver::bind(&mut self.sim, false);
+        let address = receiver.address;
+        self.receiver = Some(receiver);
+        address
+    }
     pub fn bind_setup_receivers(&mut self) -> [SocketAddr; 2] {
         self.bind();
-        let first = Receiver::bind(&mut self.sim, false);
+        let first = self.bind_setup_receiver();
         let second = Receiver::bind(&mut self.sim, false);
-        let addresses = [first.address, second.address];
-        self.receiver = Some(first);
+        let addresses = [first, second.address];
         self.second_receiver = Some(second);
         addresses
     }

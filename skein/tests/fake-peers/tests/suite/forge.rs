@@ -9,6 +9,8 @@ mod fixtures;
 mod git;
 #[path = "../forge/github.rs"]
 mod github;
+#[path = "forge_laid.rs"]
+mod laid;
 use fixtures::{ONE_REPLY, SEED, World, address, config, limits, protocol_limits, request};
 
 #[test]
