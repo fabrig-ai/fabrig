@@ -14,7 +14,7 @@ use std::{
 };
 
 const GOAL_WORDS: &str = "Close the output fixture's goal";
-const PROJECT: &str = "Hook output";
+const PROJECT: &str = "Hook-output";
 const OWNER: &str = "work";
 const REPOSITORY: &str = "output";
 const LANDING: &str = "main";
@@ -123,9 +123,9 @@ impl Tier {
         self.ctl(&["task", "show", GOAL, "--until", "ended"])
     }
 
-    /// Start the hook's four-second trace once the page shows its live process.
+    /// Let the hook print the next group, starting at `first`, once the reader is ready.
     #[must_use]
-    pub fn release_output_hook(&self) -> [Step; 2] {
+    pub fn release_output_from(&self, first: u8) -> [Step; 2] {
         [
             Step::Run(Command {
                 program: "/bin/sh".into(),
@@ -133,7 +133,7 @@ impl Tier {
                     "-c".into(),
                     ": > \"$1\"".into(),
                     "release-close-hook".into(),
-                    self.scratch.path().join(RELEASE).into(),
+                    self.scratch.path().join(format!("{RELEASE}-{first}")).into(),
                 ],
                 env: vec![],
                 stdin: Stdin::Closed,

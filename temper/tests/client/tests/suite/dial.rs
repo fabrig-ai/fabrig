@@ -46,10 +46,11 @@ struct Story {
 impl Story {
     fn new() -> Self {
         let mut limits = fixtures::domain_limits();
-        // Home may open while the previous page's handles retire.
-        // The session also holds trials and a running trial task.
-        limits.client.domain.handles = 18;
-        limits.client.domain.watches = 18;
+        // Home may open while the previous page's handles retire. The session holds trials and
+        // a running trial task; Home holds Work's live root list as well as status and decided
+        // (temper/docs/design/client/pages/home.md, 1, Its budget).
+        limits.client.domain.handles = 19;
+        limits.client.domain.watches = 19;
         Self::with_front(Joint::with_away_people(fixtures::SEED, limits), limits)
     }
     fn with_front(front: Joint, limits: temper_client_domain::Limits) -> Self {
@@ -262,8 +263,10 @@ impl Story {
         }
     }
     fn sequence_with_settings(keep_settings: bool, budgets_on: bool) -> Self {
-        // The away story keeps Home's Work lists as well as the session watches.
-        let limits = fixtures::domain_limits();
+        // Keep Home's live root list with its goals, milestones and chats while the
+        // previous page's watches retire (temper/docs/design/client/pages/home.md, 1, Its budget).
+        let mut limits = fixtures::domain_limits();
+        limits.client.domain.watches = 25;
         let mut story = Self {
             front: Joint::with_away_sequence(fixtures::SEED, limits, budgets_on),
             probes: Vec::new(),
@@ -738,7 +741,7 @@ fn a_goal_decides_on_hands_off_then_waits_after_overturn_and_as_set() {
     story.does_not_see(b"While you were away");
     story.does_not_see(b"Decided for you");
     story.needs();
-    story.sees("Decided for you · 1".as_bytes());
+    story.sees(b"One was decided for you.");
     story.does_not_see(b"The small implementation fits the design.");
     story.sees(b"Small");
     assert!(

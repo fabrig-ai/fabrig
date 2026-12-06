@@ -40,13 +40,18 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
             crate::pages::launchpad::projects(&mut root.pages, env, &root.client, open, &mut requests);
             route_pages(root, env, &mut requests, out);
         }
-        Event::Brief { shown } => {
+        Event::StatusTab { shown } => {
             let mut requests = Queue::uncapped();
-            crate::pages::launchpad::brief(&mut root.pages, env, &root.client, shown, &mut requests);
+            crate::pages::launchpad::status_tab(&mut root.pages, env, &root.client, shown, &mut requests);
             route_pages(root, env, &mut requests, out);
-            if shown && root.pages.launchpad_brief().is_some() {
+            if shown && root.pages.launchpad_status_tab().is_some() {
                 crate::pages::home::look(&mut Routed { root, out }, env);
             }
+        }
+        Event::Config => {
+            let mut requests = Queue::uncapped();
+            crate::pages::launchpad::config(&mut root.pages, &env.limits, &mut requests);
+            route_pages(root, env, &mut requests, out);
         }
         Event::ScreenLeft => pages(
             root,
@@ -625,12 +630,9 @@ fn page_needs_model(root: &Domain) -> bool {
             && crate::pages::welcome::forge_kept(root);
     }
     match root.pages.address() {
-        Address::Welcome { .. }
-        | Address::ConnectModel { .. }
-        | Address::NewChat
-        | Address::Chat { .. }
-        | Address::Talk { .. }
-        | Address::Task { .. } => true,
+        Address::Welcome { .. } | Address::ConnectModel { .. } | Address::NewChat => true,
+        // These terminal pages do not draw setup's deployment model line.
+        Address::Chat { .. } | Address::Talk { .. } | Address::Task { .. } => !root.pages.launchpad_enabled(),
         Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }

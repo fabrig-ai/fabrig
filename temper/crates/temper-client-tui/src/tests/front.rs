@@ -128,7 +128,7 @@ fn the_front_views_are_their_goldens() {
         );
         views.push(view).unwrap();
         if *playground {
-            playground_brief(&root, &mut tui);
+            playground_status_tab(&root, &mut tui);
         }
     }
     let mut checks = List::with_capacity(3);
@@ -149,8 +149,8 @@ fn the_front_views_are_their_goldens() {
     log_follows_end();
 }
 
-fn playground_brief(root: &temper_client_domain::Domain, tui: &mut Tui) {
-    tui.step(Told::Tab { tab: crate::Tab::Brief });
+fn playground_status_tab(root: &temper_client_domain::Domain, tui: &mut Tui) {
+    tui.step(Told::Tab { tab: crate::Tab::Status });
     let mut view = f::view();
     f::build(&mut view, tui, root);
     f::find(
@@ -313,7 +313,7 @@ fn the_web_note_wraps_the_latest_link_at_its_own_column() {
         want: include_bytes!("golden/front-web-note-80x24-dark.txt"),
     }]);
     let root = launchpad::home_read(Some(true), &[], false, None);
-    tui.step(Told::Tab { tab: crate::Tab::Brief });
+    tui.step(Told::Tab { tab: crate::Tab::Status });
     tui.step(Told::BoxLine {
         line: BoxLine::Link {
             url: skein_lib::Secret::new(b"http://127.0.0.1:9367/sign-in?secret=fresh".as_slice().into()),

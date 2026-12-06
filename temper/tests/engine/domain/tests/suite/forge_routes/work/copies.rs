@@ -492,13 +492,7 @@ fn project_chat_uses_its_written_recipe_or_the_stock_recipe_with_project_words()
         assert_eq!(run.run.policy.instructions.as_ref(), WORDS);
         let branch = run.workspace.repositories[0].push.clone().expect("copy ref");
         let commit = world.run_push_edit(&run, &branch, b"chat.txt", b"optional landing", 1);
-        refuse_offer(
-            &mut world,
-            &run,
-            commit,
-            None,
-            b"this project's ways offer no landing exit, so nothing delivered can be offered",
-        );
+        refuse_offer(&mut world, &run, commit, None, b"deliver: name a way: none");
         assert!(copy(&world, task).offer.is_none());
         assert!(copy(&world, task).change.is_none());
         world.close();

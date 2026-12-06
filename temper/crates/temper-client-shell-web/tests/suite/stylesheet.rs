@@ -291,13 +291,23 @@ fn tasks_rows_keep_aligned_tracks_and_cut_the_why_before_the_title() {
         property_values(row, "grid-template-columns"),
         ["94px minmax(0, 1fr) 52px 44px", "7px minmax(0, 1fr) 52px 44px"]
     );
-    assert_eq!(property_values(row, "padding"), ["7px 0", "12px 0"]);
+    assert_eq!(property_values(".temper-tasks-page .temper-work-rows", "margin-inline"), ["-8px"]);
+    assert_eq!(property_values(row, "padding-inline"), ["8px"]);
+    assert_eq!(property_values(row, "padding-block"), ["7px", "12px"]);
     assert_eq!(property_values(row, "font"), ["14px/20px var(--gf-sans)"]);
     assert_eq!(property_values(row, "border-bottom"), ["1px solid var(--gf-line)"]);
+    let hover = property_values(".temper-tasks-row:hover", "background");
+    assert_eq!(hover, ["var(--gf-home-row-hover)"]);
+    assert_eq!(hover, property_values("#app > .temper-home .temper-home-rows > li > a:hover", "background"));
+    assert_eq!(property_values(row, "text-decoration"), ["none"]);
     assert_eq!(
         property_values(".temper-tasks-row:hover :is(.temper-tasks-title, .temper-tasks-untitled)", "text-decoration"),
-        ["underline"]
+        [] as [&str; 0]
     );
+    assert_eq!(property_values(":where(.temper-main) :focus-visible", "outline-width"), ["2.33px"]);
+    for selector in [row, ".temper-tasks-row:hover", ".temper-tasks-row:focus-visible"] {
+        assert!(property_values(selector, "outline").is_empty(), "the shared focus ring applies");
+    }
     assert_eq!(property_values(".temper-tasks-age", "text-align"), ["right"]);
     let title = ".temper-tasks-row-words:has(.temper-tasks-why) > :first-child";
     assert_eq!(property_values(title, "max-width"), ["70%", "100%"]);
@@ -310,7 +320,8 @@ fn tasks_rows_keep_aligned_tracks_and_cut_the_why_before_the_title() {
         .find(|body| body.contains(".temper-tasks-knob"))
         .expect("Tasks phone rules");
     assert_eq!(property_values_in(phone, ".temper-tasks-knob", "grid-template-columns"), ["minmax(0, 1fr)"]);
-    assert_eq!(property_values_in(phone, row, "padding"), ["12px 0"]);
+    assert_eq!(property_values_in(phone, row, "padding-block"), ["12px"]);
+    assert_eq!(property_values_in(phone, row, "padding-inline"), [] as [&str; 0]);
     assert_eq!(property_values_in(phone, ".temper-tasks-row .temper-tasks-kind::before", "margin-inline-end"), ["0"]);
     for selector in [".temper-tasks-kind-name", ".temper-tasks-why"] {
         assert_eq!(property_values_in(phone, selector, "display"), ["none"]);
@@ -318,7 +329,7 @@ fn tasks_rows_keep_aligned_tracks_and_cut_the_why_before_the_title() {
 }
 
 #[test]
-fn tasks_detail_uses_work_width_and_document_transcript() {
+fn tasks_detail_uses_work_width_and_phone_facts() {
     let work = "#app > .temper-work-page";
     let detail = "#app > .temper-tasks-detail";
     assert_eq!(property_values(work, "max-width"), ["calc(var(--temper-column) + 96px)"]);
@@ -330,10 +341,51 @@ fn tasks_detail_uses_work_width_and_document_transcript() {
         .flat_map(|body| property_values_in(body, facts, "grid-template-columns"))
         .collect();
     assert_eq!(phone, ["minmax(0, 1fr)"]);
-    let head = ".temper-tasks-transcript-head";
-    assert_eq!(property_values(head, "position"), ["sticky"]);
-    assert_eq!(property_values(head, "background"), ["var(--gf-paper)"]);
+}
+
+#[test]
+fn tasks_transcript_contains_scroll_below_its_head() {
+    let port = ".temper-tasks-transcript-scroll";
+    assert_eq!(property_values(".temper-tasks-transcript-head", "position"), [] as [&str; 0]);
     assert_eq!(property_values(".temper-tasks-transcript", "overflow"), [] as [&str; 0]);
+    assert_eq!(property_values(port, "border"), [] as [&str; 0]);
+    assert_eq!(property_values(port, "overflow"), ["auto"]);
+    assert_eq!(property_values(port, "overscroll-behavior"), ["contain"]);
+    let desktop = "clamp(240px, calc(100dvh - var(--temper-tasks-scroll-top, 0px) - 32px), 560px)";
+    assert_eq!(property_values(port, "max-height"), [desktop, "60dvh"]);
+    let phone: Vec<_> = media_blocks("@media (max-width: 760px)")
+        .into_iter()
+        .flat_map(|body| property_values_in(body, port, "max-height"))
+        .collect();
+    assert_eq!(phone, ["60dvh"]);
+    let fade = ".temper-tasks-transcript-box:has(> .temper-tasks-transcript-scroll[data-scrolled])::before";
+    assert_eq!(property_values(fade, "height"), ["28px"]);
+    assert_eq!(property_values(fade, "pointer-events"), ["none"]);
+    let latest = ".temper-tasks-transcript-box > .temper-tasks-transcript-latest";
+    assert_eq!(property_values(latest, "position"), ["absolute"]);
+    assert_eq!(property_values(latest, "inset-inline-end"), ["20px"]);
+    assert_eq!(property_values(latest, "bottom"), ["8px"]);
+}
+
+#[test]
+fn a_tasks_run_cuts_only_its_name_on_one_line() {
+    let summary = ".temper-tasks-transcript .temper-tasks-run > summary";
+    assert_eq!(property_values(summary, "display"), ["flex"]);
+    assert_eq!(property_values(summary, "flex-wrap"), ["nowrap"]);
+    assert_eq!(property_values(summary, "white-space"), ["nowrap"]);
+    let name = format!(r#"{summary} > [id^="skein-ui-disclosure-name-"]"#);
+    assert_eq!(property_values(&name, "flex"), ["0 1 auto"]);
+    assert_eq!(property_values(&name, "min-width"), ["0"]);
+    assert_eq!(property_values(&name, "overflow"), ["hidden"]);
+    assert_eq!(property_values(&name, "text-overflow"), ["ellipsis"]);
+    for fixed in [
+        format!("{summary}::before"),
+        format!(r#"{summary} > [id^="skein-ui-description-"]"#),
+        format!("{summary}::after"),
+    ] {
+        assert_eq!(property_values(&fixed, "flex"), ["none"], "{fixed}");
+        assert!(property_values(&fixed, "text-overflow").is_empty(), "{fixed}");
+    }
 }
 
 #[test]

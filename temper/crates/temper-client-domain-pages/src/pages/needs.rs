@@ -755,6 +755,13 @@ impl Session {
             None => None,
         }
     }
+    pub(super) fn take_dial_toast(&mut self) -> Option<Toasted> {
+        if let Some(Toasted::DialSaved { .. } | Toasted::DialUnchanged) = self.toast() {
+            let (toast, _) = self.toast.take()?;
+            return Some(toast);
+        }
+        None
+    }
     pub(super) fn next_deadline(&self) -> Option<Time> {
         let mut next = match &self.toast {
             Some((_, deadline)) => Some(*deadline),

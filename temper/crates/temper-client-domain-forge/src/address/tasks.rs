@@ -9,21 +9,13 @@ use skein_lib::{Decimal, List, Overflow, Set, Writer, bytes};
 pub struct TasksView {
     pub kinds: Box<[Box<[u8]>]>,
     pub states: Box<[Phase]>,
-    pub order: TasksOrder,
 }
 
 impl TasksView {
     #[must_use]
     pub fn all() -> Self {
-        Self { kinds: Box::default(), states: Box::default(), order: TasksOrder::State }
+        Self { kinds: Box::default(), states: Box::default() }
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TasksOrder {
-    State,
-    Kind,
-    Recent,
 }
 
 pub const TASKS_STATES: [Phase; 7] =
@@ -56,7 +48,6 @@ pub fn tasks_kind_key(kind: &[u8]) -> (bool, &[u8]) {
 pub(super) fn parse(task: Option<u64>, query: &[u8]) -> ProjectPage {
     let mut kinds = Set::with_capacity(u32::try_from(query.len()).unwrap_or(u32::MAX));
     let mut states = List::with_capacity(7);
-    let mut order = None;
     let mut raw = false;
     let mut rest = query;
     for _ in 0..query.len() {
@@ -79,12 +70,6 @@ pub(super) fn parse(task: Option<u64>, query: &[u8]) -> ProjectPage {
             }
         } else if field == b"raw" {
             raw = task.is_some();
-        } else if order.is_none() {
-            order = match field {
-                b"order=kind" => Some(TasksOrder::Kind),
-                b"order=recent" => Some(TasksOrder::Recent),
-                _ => None,
-            };
         }
     }
     let count = kinds.len();
@@ -99,11 +84,7 @@ pub(super) fn parse(task: Option<u64>, query: &[u8]) -> ProjectPage {
             sorted_states.push(phase).expect("one entry per counted state");
         }
     }
-    let view = TasksView {
-        kinds: sorted_kinds.into_boxed(),
-        states: sorted_states.into_boxed(),
-        order: order.unwrap_or(TasksOrder::State),
-    };
+    let view = TasksView { kinds: sorted_kinds.into_boxed(), states: sorted_states.into_boxed() };
     ProjectPage::Tasks { task, view, raw }
 }
 
@@ -188,16 +169,6 @@ fn write_path(
             path.put(tasks_state_name(phase))?;
             separator = b"&";
         }
-    }
-    let order = match view.order {
-        TasksOrder::State => None,
-        TasksOrder::Kind => Some(b"order=kind".as_slice()),
-        TasksOrder::Recent => Some(b"order=recent".as_slice()),
-    };
-    if let Some(order) = order {
-        path.put(separator)?;
-        path.put(order)?;
-        separator = b"&";
     }
     if raw && task.is_some() {
         path.put(separator)?;

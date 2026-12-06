@@ -61,17 +61,18 @@ Ended
   chip's (`delegation::facts`'s `title`), in the terminal's own text;
   then " · " (`tui-faint`) and its state (3, *Its state*), then " · "
   and its time (3, *Its time*, `tui-hint`); at the row's end, aligned
-  to it and at least two columns after the words, "Ctrl-g shows it"
-  (`tui-hint`). So "◷ Waiting on a goal: Get the after-landing test
+  to it and at least two columns after the words, "Ctrl-g or ↑ shows
+  it" (`tui-hint`), naming Up's alias (2, *Opening*). So "◷ Waiting on a goal: Get the after-landing test
   suite green · Running · 2 min", and for a person's question "◷ Waiting
   on your answer: Which run should the fix start from? · waiting on
   you · 2 min".
 - **Several:** "◷ Waiting on N: ", the first's tag in the row's form,
   ", ", its title, ", and M more" (M is N less one), with no state and no
-  time, and at the row's end "Ctrl-g lists them". The first is the one
+  time, and at the row's end "Ctrl-g or ↑ lists them". The first is the one
   that most needs the person (3, *Their order*).
 - **A narrow window:** the row never wraps. Whole where it fits; else
-  the title is cut at a word with "…" to the room the rest leaves, as a
+  the hint is the short one, "Ctrl-g shows it" or "Ctrl-g lists them",
+  and the row whole where it fits with that; else the title is cut at a word with "…" to the room the rest leaves, as a
   chat's title is cut (`chat.md`, 1, *The title*), while 20 of its
   characters stand; else, in order, the time goes, then the state, each
   with its " · ", the title cut again to the room left while 20 of its
@@ -99,7 +100,10 @@ Ended
   pressed or sent alone, the box then empty as after any command. Both
   open it on a chat or a talk with any delegate, live or ended (3,
   *Ended*); with none, Ctrl-g does nothing and `/waiting` is not
-  offered. Its words, the TUI's own: "What this chat waits on"
+  offered. Up, or Ctrl-p, on an empty box opens it as Ctrl-g does, its
+  first row in focus, while the waiting row stands (1, *When*), for
+  terminals that keep Ctrl-g (`keys.md`, 1, *Up on a chat's empty
+  box*); so Up again, at the first row, closes it. Its words, the TUI's own: "What this chat waits on"
   (`README.md`, 2, *The TUI's own commands*).
 - **Where it stands:** in the waiting row's place (1), the region
   `tui-waits-on`, its last row just above the box's rule, taking its
@@ -114,7 +118,7 @@ Ended
   in focus as it opens: its tag in the column's form (3, *Its tag*), in
   a column as wide as the widest tag the list draws, live and ended,
   painted by its way's place in the project's offer, `tui-way-1` to
-  `tui-way-6` (`../theme.md`, 1, *The ways' colours*), as Brief paints a
+  `tui-way-6` (`../theme.md`, 1, *The ways' colours*), as the Status tab paints a
   piece's (`launchpad.md`, 3, *Your work in flight*), and `tui-hint`
   past six, no longer offered, with no way, or before the offer is read
   (3, *The project's ways*); its title, cut at a word with "…" so that
@@ -181,7 +185,7 @@ Ended
   line's, after "Started " (`chat.md`, 1), the same but "a question";
   and the column's, bare, "goal", "question", "report", "task", which
   "The goal ended" says too. A way's name is its bytes, a non-UTF-8 one
-  with its invalid bytes replaced, as Brief draws one.
+  with its invalid bytes replaced, as the Status tab draws one.
 - **Its state:** "waiting on you" where it is a question the person
   signed in is to answer (its executor that party, its phase a person's,
   `ChipPhase::Person`), which the foot's count of what needs the person

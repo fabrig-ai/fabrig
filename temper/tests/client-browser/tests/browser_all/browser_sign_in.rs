@@ -3,7 +3,7 @@ use skein_browser::boundary::Key;
 use skein_fake_person::{Find, Step as PersonStep};
 use skein_fake_person_browser::{Outcome, Script, Step};
 use skein_ui::Role;
-use temper_client_browser_world::{FIRST_CHAT_ADDRESS, Tier, WITHIN, first_chat};
+use temper_client_browser_world::{FIRST_CHAT_ADDRESS, PROJECT_NAME, Tier, WITHIN, first_chat, page_address};
 
 // Several loads begin before the preceding one reaches Live.
 const RAPID_RELOADS: usize = 5;
@@ -32,7 +32,7 @@ fn signing_in_reloading_reconnecting_and_signing_out_keep_the_cookie_contract() 
         see(tier.states().live),
         temper_client_browser_world::connected(),
         // Ask temper starts a chat without a repository; New change needs an adopted home.
-        Step::Person(PersonStep::Go { address: temper_client_browser_world::page_address(b"/Demo/ask") }),
+        Step::Person(PersonStep::Go { address: page_address(format!("/{PROJECT_NAME}/ask").as_bytes()) }),
         see(Find::exactly_named(Role::Heading { level: 1 }, b"Ask temper")),
         see(composer()),
         Step::Person(PersonStep::Type { find: composer(), words: b"Hello".as_slice().into() }),

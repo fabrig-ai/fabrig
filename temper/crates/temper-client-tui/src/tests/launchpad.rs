@@ -378,7 +378,7 @@ fn read_home(
         out.push(request);
     }
     if open_brief {
-        append(&mut out, event(&mut root, Event::Brief { shown: true }));
+        append(&mut out, event(&mut root, Event::StatusTab { shown: true }));
     }
     if let Some(loading) = &mut loading {
         loading.frame_after(&root, LoadRead::Other);
@@ -782,7 +782,7 @@ fn the_start_draws_tabs_after_its_last_answer() {
         project_inbox: None,
     };
     let root = start_home(&mut loading);
-    assert!(root.pages().launchpad_brief().is_none());
+    assert!(root.pages().launchpad_status_tab().is_none());
     let staged = loading.staged.unwrap();
     assert_eq!(staged.last, LoadRead::Findings);
     assert_eq!(staged.view.tab(), Some(Tab::Chats));
@@ -1304,15 +1304,15 @@ fn chats_show_the_count_without_a_lone_delegate_answer() {
 }
 
 #[test]
-fn brief_keeps_the_shared_words_for_a_pieces_wait() {
+fn status_tab_keeps_the_shared_words_for_a_pieces_wait() {
     let goal = waiting_on(piece(WAITED_TASK, b"goal", b"Goal", BRIEF_AT), TWO_DELEGATES);
     let root = work_home(&[], &[goal]);
-    let view = build(&root, &on(Tab::Brief));
+    let view = build(&root, &on(Tab::Status));
     assert_eq!(span_style(view.tree(), b"waiting on 2 delegates"), look::CHAT_IDLE);
 }
 
 #[test]
-fn brief_tags_follow_offer_places_in_work_order() {
+fn status_tab_tags_follow_offer_places_in_work_order() {
     const TAGS: [(u64, &[u8], skein_ui::Style); 5] = [
         (22, b"milestone", look::WAY_1),
         (21, b"goal", look::WAY_2),
@@ -1323,7 +1323,7 @@ fn brief_tags_follow_offer_places_in_work_order() {
     // The activity order counts backward from a later moment, the reverse of Work's order here.
     const LATER: u64 = 30;
     let root = work_home(&[], &TAGS.map(|(task, tag, _)| piece(task, tag, b"In flight", LATER.saturating_sub(task))));
-    let view = build(&root, &on(Tab::Brief));
+    let view = build(&root, &on(Tab::Status));
     assert_eq!(view.rows().as_slice(), TAGS.map(|(task, _, _)| Row::Goal { task }));
     for (_, tag, paint) in TAGS {
         assert_eq!(span_style(view.tree(), tag), paint, "{tag:?}");
@@ -1331,10 +1331,10 @@ fn brief_tags_follow_offer_places_in_work_order() {
 }
 
 #[test]
-fn brief_replaces_invalid_utf8_in_retained_way_names() {
+fn status_tab_replaces_invalid_utf8_in_retained_way_names() {
     const PIECE: u64 = 22;
     let root = work_home(&[], &[piece(PIECE, b"old-\xff-way", b"In flight", BRIEF_AT)]);
-    let view = build(&root, &on(Tab::Brief));
+    let view = build(&root, &on(Tab::Status));
     assert_eq!(span_style(view.tree(), b"old-?-way"), look::HINT);
 }
 
@@ -1433,7 +1433,7 @@ fn close_is_offered_only_for_a_picked_chat_without_work() {
             ] {
                 tui.step(Told::Tab {
                     tab: match row {
-                        Some(Row::Goal { .. }) => Tab::Brief,
+                        Some(Row::Goal { .. }) => Tab::Status,
                         Some(Row::Need { .. }) => Tab::Needs,
                         Some(Row::Role { .. }) => Tab::Team,
                         Some(Row::Preference { .. }) => Tab::Config,
@@ -1536,7 +1536,7 @@ fn the_quiet_line_names_the_picked_rows_keys() {
         (&open, Tab::Chats, Row::Chat { task: CHAT }, "Enter opens · r rename · d close · ? keys"),
         (&open, Tab::Chats, Row::Chat { task: OLDER_CHAT }, "Enter opens · r rename · ? keys"),
         (&closed, Tab::Chats, Row::Chat { task: ENDED_CHAT }, "Enter opens · ? keys"),
-        (&open, Tab::Brief, Row::Goal { task: LIST_PIECE }, "Enter opens on the web · ? keys"),
+        (&open, Tab::Status, Row::Goal { task: LIST_PIECE }, "Enter opens on the web · ? keys"),
         (&open, Tab::Team, Row::Role { project: PROJECT, task: 40 }, "Enter talks · o on the web · ? keys"),
         (
             &open,
@@ -1599,9 +1599,9 @@ fn the_launchpad_keys_cycle_tabs() {
     for (tab, forward, back) in [
         (Tab::Chats, Tab::Needs, Tab::Config),
         (Tab::Needs, Tab::Team, Tab::Chats),
-        (Tab::Team, Tab::Brief, Tab::Needs),
-        (Tab::Brief, Tab::Config, Tab::Team),
-        (Tab::Config, Tab::Chats, Tab::Brief),
+        (Tab::Team, Tab::Status, Tab::Needs),
+        (Tab::Status, Tab::Config, Tab::Team),
+        (Tab::Config, Tab::Chats, Tab::Status),
     ] {
         let view = build(&root, &on(tab));
         assert_eq!(crate::arrow(&view, Arrow::Tab), Some(Event::Tab { tab: forward }));
@@ -1635,7 +1635,7 @@ fn the_launchpad_opens_each_row_as_its_own_object() {
     ] {
         let tab = match row {
             Row::Chat { .. } => Tab::Chats,
-            Row::Goal { .. } => Tab::Brief,
+            Row::Goal { .. } => Tab::Status,
             Row::Need { .. } => Tab::Needs,
             Row::Role { .. } => Tab::Team,
             Row::Preference { .. } => Tab::Config,
@@ -1847,7 +1847,7 @@ fn the_tab_band_sits_under_the_header_and_above_the_body() {
         assert_eq!(lines.next().unwrap().trim(), "");
         let first = lines.next().unwrap().trim();
         if section {
-            assert!(first.starts_with("Chats   Needs you   Team   Brief   Config"));
+            assert!(first.starts_with("Chats   Needs you   Team   Status   Config"));
             assert!(first.ends_with("Tab switches"));
             assert_eq!(lines.next().unwrap().trim(), "─────");
             assert_eq!(lines.next().unwrap().trim(), "Open");
@@ -1946,7 +1946,7 @@ fn the_brief_shows_only_after_status_and_shows_the_latest_whole() {
         (None, &["Reading Hello's brief…"][..]),
     ] {
         let root = briefs_home(brief, &[]);
-        let view = build(&root, &on(Tab::Brief));
+        let view = build(&root, &on(Tab::Status));
         let lines = body(view.tree());
         assert_eq!(lines.as_slice().len(), expected.len());
         for (line, expected) in lines.iter().zip(expected) {
@@ -1966,7 +1966,7 @@ fn brief_wraps_every_point_beneath_its_own_words() {
     use super::header::row;
     let root = brief_with_points(&FOUR_POINTS);
     let mut frame = Frame::new(BRIEF_WINDOW);
-    let view = laid(&root, &mut on(Tab::Brief), &mut frame);
+    let view = laid(&root, &mut on(Tab::Status), &mut frame);
     assert_eq!(row(&frame, BODY_TOP), skein_lib::bytes::concat(&[b" ", BRIEF_HEADLINE.as_bytes()]));
     for (offset, expected) in [
         "",
@@ -2007,17 +2007,17 @@ fn a_wrapped_brief_point_takes_a_work_row() {
         &FOUR_POINTS,
     );
     let mut frame = Frame::new(SHORT_BRIEF);
-    laid(&root, &mut on(Tab::Brief), &mut frame);
+    laid(&root, &mut on(Tab::Status), &mut frame);
     assert_eq!(row(&frame, LAST_BODY_ROW).as_ref(), "   ↓ 2 more".as_bytes());
 }
 
 #[test]
-fn the_brief_tab_survives_sending_and_leaving() {
+fn the_status_tab_survives_sending_and_leaving() {
     let root = briefs_home(Some(true), &[]);
     for end in [Told::Cleared, Told::Went] {
-        let mut tui = on(Tab::Brief);
+        let mut tui = on(Tab::Status);
         tui.step(end);
-        assert_eq!(build(&root, &tui).tab(), Some(Tab::Brief));
+        assert_eq!(build(&root, &tui).tab(), Some(Tab::Status));
     }
 }
 
@@ -2037,7 +2037,7 @@ fn tabs_show_only_the_root_projects_conversations() {
         &BRIEF_POINTS,
     );
     assert_eq!(build(&root, &on(Tab::Chats)).rows().as_slice(), [Row::Chat { task: CHAT }]);
-    assert_eq!(build(&root, &on(Tab::Brief)).rows().as_slice(), [Row::Goal { task: 8 }]);
+    assert_eq!(build(&root, &on(Tab::Status)).rows().as_slice(), [Row::Goal { task: 8 }]);
 }
 
 const SHOP_QUESTION: u64 = 20;
@@ -2227,7 +2227,7 @@ fn other_projects_alone_do_not_add_a_local_need() {
 #[test]
 fn the_quiet_line_counts_and_walks_only_hello() {
     let (root, _) = needs_home(true, false);
-    let mut tui = on(Tab::Brief);
+    let mut tui = on(Tab::Status);
     let words = f::words();
     let view = build(&root, &tui);
     assert!(

@@ -352,6 +352,7 @@ members = [
     "temper/testing/temper-deployment-fixtures",
     "temper/crates/temper-box-shell",
     "temper/bin/temper-box",
+    "temper/bin/temper-box-widget",
     "temper/bin/temper",
     "temper/crates/temper-client-shell",
     "temper/bin/temper-agent",

@@ -78,6 +78,7 @@ use skein_lib::{Env, List, Queue, ReplyTo, Token};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_forge_issues as forge_issues;
+use temper_engine_domain_translate::job_history::Answer as JobHistoryAnswer;
 pub(crate) use temper_engine_domain_translate::landing_policy as policy_translate;
 pub use temper_engine_domain_translate::landing_policy::{Approval, Freshness, Gate, LandingRule};
 pub(crate) use tools::relay_payload;
@@ -581,7 +582,7 @@ fn engine_output(
     env: &Env<Limits>,
     decision: &mut Decision,
     output: core::Request,
-    job_answer: &mut Option<forge_route::job_history::Answer>,
+    job_answer: &mut Option<JobHistoryAnswer>,
     dropped_call: &mut Option<host_route::Staged>,
 ) -> Option<store::Write> {
     match output {
@@ -981,7 +982,7 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
         let revision = row.revisions.spec;
         domain.forge.refresh_task_hold(*task, hold);
         domain.forge.refresh_spec_revision(*task, revision, &mut out);
-        forge_route::owner_ask::recover(domain, env, decision, *task);
+        forge_route::owner_ask::recover(domain, env, *task, &mut out);
     }
     if let forge::Event::PersonOf { .. } = &event {
         let party = domain.sole_owner;

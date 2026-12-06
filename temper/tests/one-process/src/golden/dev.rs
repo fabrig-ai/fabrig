@@ -122,7 +122,7 @@ pub fn read_dev(directory: &Path) {
         if pass == 0 {
             assert_eq!(
                 jobs,
-                "jig escalation-deciders 3 2 tasks=0\ntemper test-ids-landing 0 1\ntemper test-ids-receipt 0 1 many=0\ntemper test-ids-tier 0 1 many=0 flakes=0 posted=0\ntemper test-ids-verification 0 1 many=0\ntemper deleted-repository-forge-rows 17 2 dropped=0 BranchHead=0 PullState=0 Ci=0 Client=0 Receipt=0 Tier=0 Verification=0 LandingLog=0 Application=0 Names=0\ntemper landed-drafts 0 1 dropped=0\n",
+                "jig escalation-deciders 3 2 tasks=0\ntemper test-ids-landing 0 1\ntemper test-ids-receipt 0 1 many=0\ntemper test-ids-tier 0 1 many=0 flakes=0 posted=0\ntemper test-ids-verification 0 1 many=0\ntemper deleted-repository-forge-rows 17 2 dropped=0 BranchHead=0 PullState=0 Ci=0 Client=0 Receipt=0 Tier=0 Verification=0 LandingLog=0 Application=0 Names=0\ntemper landed-drafts 0 1 dropped=0\ntemper away-dial 0 1 hands-off=0\n",
                 "only the kept story's pending jobs"
             );
             let registered = layouts(&crate::upgrade::maps::Maps::read(&mut disk).store);

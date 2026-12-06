@@ -69,8 +69,14 @@ fn place(range: &RestoreRange, key: &Key) -> Option<(u32, Option<u32>)> {
             (2, interval)
         }
         RestoreRange::Tasks => {
-            let interval = if let Key::Tasks(jig_domain_tasks::Key::PlacedHold(_)) = key { 1 } else { 0 };
-            (2, interval)
+            let interval = if let Key::Tasks(jig_domain_tasks::Key::Work(_)) = key {
+                2
+            } else if let Key::Tasks(jig_domain_tasks::Key::PlacedHold(_)) = key {
+                1
+            } else {
+                0
+            };
+            (3, interval)
         }
         RestoreRange::Census(census) => {
             let count = u32::try_from(census.results.len())

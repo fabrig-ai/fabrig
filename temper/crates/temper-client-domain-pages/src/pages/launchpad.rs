@@ -39,7 +39,7 @@ impl Kept {
         }
         // Unlike the Chats list, these supplementary watches are only for Home's rows.
         home.leave_lone_delegates(out);
-        home.hide_brief();
+        home.hide_status_tab();
         if let Some(chats) = &mut pages.chats {
             chats.leave_composer();
         }
@@ -138,8 +138,8 @@ impl Kept {
         {
             return false;
         }
-        if let Some(brief) = &mut kept.home.brief
-            && brief.told(told, client, env, &mut pages.next, out)
+        if let Some(tab) = &mut kept.home.status_tab
+            && tab.told(told, client, env, &mut pages.next, out)
         {
             return true;
         }
@@ -164,9 +164,9 @@ impl Kept {
         false
     }
 
-    pub(super) fn fire_brief(&mut self, now: Time, link: Link, next: &mut u64, out: &mut Queue<Request>) {
-        if let Some(brief) = &mut self.home.brief {
-            brief.fire(now, link, next, out);
+    pub(super) fn fire_status_tab(&mut self, now: Time, link: Link, next: &mut u64, out: &mut Queue<Request>) {
+        if let Some(tab) = &mut self.home.status_tab {
+            tab.fire(now, link, next, out);
         }
     }
 
@@ -178,15 +178,15 @@ impl Kept {
     }
 
     pub(super) fn next_deadline(&self) -> Option<Time> {
-        let brief = match &self.home.brief {
-            Some(brief) => brief.next_deadline(),
+        let status_tab = match &self.home.status_tab {
+            Some(tab) => tab.next_deadline(),
             None => None,
         };
         let chats = match &self.chats {
             Some(chats) => chats.live_list.next_deadline(),
             None => None,
         };
-        super::activity::earliest(self.team.next_deadline(), super::activity::earliest(brief, chats))
+        super::activity::earliest(self.team.next_deadline(), super::activity::earliest(status_tab, chats))
     }
 }
 
@@ -578,9 +578,9 @@ fn card_handle(need: Option<Need<'_>>) -> Option<Handle> {
     }
 }
 
-/// The reads kept from the launchpad's first showing of Brief.
+/// The reads kept from the launchpad's first showing of its Status tab.
 #[derive(Debug)]
-pub struct Brief {
+pub struct StatusTab {
     pub(super) shown: bool,
     work: Option<Box<WorkReads>>,
 }
@@ -592,12 +592,12 @@ struct WorkReads {
     changes: changes::Changes,
 }
 
-impl Brief {
+impl StatusTab {
     pub(super) const fn new() -> Self {
         Self { shown: true, work: None }
     }
 
-    /// The live line of a piece on Brief's complete root list.
+    /// The live line of a piece on the Status tab's complete root list.
     #[must_use]
     pub fn line(&self, client: &Client, task: u64) -> Option<&c::TaskLine> {
         let roots = &self.work.as_ref()?.roots;
@@ -675,30 +675,30 @@ pub fn work(root: &dyn Root, project: u32) -> Option<List<work::Piece>> {
         return None;
     }
     let person = pages.me(root.client())?.party.number;
-    let reads = pages.launchpad_brief()?.work.as_ref()?;
+    let reads = pages.launchpad_status_tab()?.work.as_ref()?;
     let flight = work::roots::project_flight(root, project, &reads.roots, &reads.ways, &reads.changes, Some(person))?;
     Some(flight.pieces)
 }
 
-/// Open Brief's reads once and change whether the tab is visible.
-pub fn brief(pages: &mut Pages, env: &Env<Limits>, client: &Client, shown: bool, out: &mut Queue<Request>) {
+/// Open the Status tab's reads once and change whether the tab is visible.
+pub fn status_tab(pages: &mut Pages, env: &Env<Limits>, client: &Client, shown: bool, out: &mut Queue<Request>) {
     let me = pages.me(client);
     let Some(home) = &mut pages.home else { return };
     if !home.launchpad {
         return;
     }
     if !shown {
-        home.hide_brief();
+        home.hide_status_tab();
         return;
     }
-    if let Some(brief) = &mut home.brief {
-        brief.shown = true;
+    if let Some(tab) = &mut home.status_tab {
+        tab.shown = true;
         return;
     }
     if let Some(inbox) = &pages.inbox {
         pages.next = pages.next.max(inbox.next);
     }
-    home.brief = Some(Brief::new());
+    home.status_tab = Some(StatusTab::new());
     if let Some(me) = me {
         home.configure(me, &mut pages.next, &env.limits, out);
     }
@@ -706,6 +706,21 @@ pub fn brief(pages: &mut Pages, env: &Env<Limits>, client: &Client, shown: bool,
         inbox.next = pages.next;
     }
     pages.shown = pages.shown.checked_add(1).expect("pages shown count fits");
+}
+
+/// Open Config's dial watch on its first frame, and keep it with Home.
+pub fn config(pages: &mut Pages, limits: &Limits, out: &mut Queue<Request>) {
+    let Some(home) = &mut pages.home else { return };
+    if !home.launchpad || home.dial.is_some() {
+        return;
+    }
+    if let Some(inbox) = &pages.inbox {
+        pages.next = pages.next.max(inbox.next);
+    }
+    home.dial = super::how::DialWatch::open(&mut pages.next, limits.forge, out);
+    if let Some(inbox) = &mut pages.inbox {
+        inbox.next = pages.next;
+    }
 }
 
 /// The launchpad's close uses the page's common confirmation but has no open Chat.

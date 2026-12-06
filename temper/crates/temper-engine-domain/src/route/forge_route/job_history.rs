@@ -1,7 +1,7 @@
 //! Route a job's durable claim and inbox transitions (domain/landing-history.md, 2.2, 3.2).
 use super::{Domain, tasks};
-pub(crate) use job_history::Answer;
 use temper_engine_domain_procedures::job_history;
+use temper_engine_domain_translate::job_history::Answer;
 
 pub(crate) fn claimed(domain: &mut Domain, task: u64, attempt: u64, requester: tasks::Party, kind: u32) {
     job_history::claimed(&domain.forge, &mut domain.work, task, attempt, requester, kind);

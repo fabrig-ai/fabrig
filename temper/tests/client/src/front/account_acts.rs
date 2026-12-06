@@ -1042,7 +1042,7 @@ fn playground_root(seed: u64, running: bool, printed: bool) -> (Joint, Root) {
     (front, root)
 }
 
-pub(super) fn playground_answer(running: bool) -> temper_client_protocol_wire::v1::PlaygroundAnswer {
+pub(crate) fn playground_answer(running: bool) -> temper_client_protocol_wire::v1::PlaygroundAnswer {
     use temper_client_protocol_wire::v1 as w;
     let mut cues = skein_lib::List::with_capacity(1);
     cues.push(b"Change the title".as_slice().into()).expect("one cue");

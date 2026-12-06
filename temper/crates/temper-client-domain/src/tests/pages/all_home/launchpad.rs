@@ -230,7 +230,7 @@ fn launchpad_is_opt_in_and_applies_on_the_next_home_entry() {
     for enabled in [false, true] {
         let mut fixture = Across::new(&[FIRST, SECOND, THIRD], Address::Accounts);
         offer_goal_template(&mut fixture);
-        assert!(fixture.root.pages().launchpad_brief().is_none(), "before Home");
+        assert!(fixture.root.pages().launchpad_status_tab().is_none(), "before Home");
         if enabled {
             fixture.event(Event::Launchpad);
         }
@@ -266,44 +266,48 @@ fn launchpad_is_opt_in_and_applies_on_the_next_home_entry() {
         }
         assert!(fixture.watches(task_subject(&fixture, FIRST, None, true)) > 0, "Home's chats");
         assert_eq!(fixture.watches(task_subject(&fixture, FIRST, None, false)), 0, "no duplicate chats");
-        assert_eq!(fixture.watches(task_subject(&fixture, FIRST, Some(true), false)), 0, "no goals-only Brief watch");
+        assert_eq!(
+            fixture.watches(task_subject(&fixture, FIRST, Some(true), false)),
+            0,
+            "no goals-only Status tab watch"
+        );
         for (_, subject) in &fixture.opened {
             if let Watchable::Jig(c::Subject::Tasks { query: c::TaskQuery { project: None, .. }, .. }) = subject {
                 panic!("no across-project task queries");
             }
         }
-        assert!(fixture.root.pages().launchpad_brief().is_none());
+        assert!(fixture.root.pages().launchpad_status_tab().is_none());
         assert!(pages::launchpad::work(&fixture.root, FIRST).is_none());
         if enabled {
             for subject in work_subjects(&fixture, FIRST) {
-                assert_eq!(fixture.watches(subject), 0, "no work watch before Brief shows");
+                assert_eq!(fixture.watches(subject), 0, "no work watch before the Status tab shows");
             }
         } else {
             fixture.event(Event::Launchpad);
-            fixture.event(Event::Brief { shown: true });
-            assert!(fixture.root.pages().launchpad_brief().is_none(), "event waits for entry");
+            fixture.event(Event::StatusTab { shown: true });
+            assert!(fixture.root.pages().launchpad_status_tab().is_none(), "event waits for entry");
             fixture.go(Address::Accounts);
             fixture.go(Address::Home { project: FIRST });
-            let opened = fixture.event(Event::Brief { shown: true });
-            assert!(fixture.root.pages().launchpad_brief().is_some(), "flag kept for next entry");
+            let opened = fixture.event(Event::StatusTab { shown: true });
+            assert!(fixture.root.pages().launchpad_status_tab().is_some(), "flag kept for next entry");
             assert_eq!(opened_statuses(&opened).as_ref(), [FIRST]);
         }
     }
 }
 
 #[test]
-fn brief_and_chats_stay_live_and_separate_from_the_chat() {
+fn status_tab_and_chats_stay_live_and_separate_from_the_chat() {
     const PIECE: u64 = 20;
     let mut fixture = Across::new(&[FIRST, SECOND, THIRD], Address::Accounts);
     offer_goal_template(&mut fixture);
     fixture.event(Event::Launchpad);
     let entered = fixture.go(Address::Home { project: FIRST });
-    let opened = fixture.event(Event::Brief { shown: true });
+    let opened = fixture.event(Event::StatusTab { shown: true });
     assert_eq!(opened_statuses(&opened).as_ref(), [FIRST]);
-    fixture.event(Event::Brief { shown: false });
-    fixture.event(Event::Brief { shown: true });
+    fixture.event(Event::StatusTab { shown: false });
+    fixture.event(Event::StatusTab { shown: true });
     for subject in work_subjects(&fixture, FIRST) {
-        assert_eq!(fixture.watches(subject), 1, "one watch from the first showing of Brief");
+        assert_eq!(fixture.watches(subject), 1, "one watch from the first showing of the Status tab");
     }
     let chats = task_subject(&fixture, FIRST, None, true);
     let chat_watch = fixture.watch(chats);
@@ -333,7 +337,7 @@ fn brief_and_chats_stay_live_and_separate_from_the_chat() {
     }
     assert!(kept <= fixture.limits.launchpad, "{kept} kept launchpad watches");
     assert!(fixture.root.pages().home().is_none());
-    assert!(fixture.root.pages().launchpad_brief().is_none());
+    assert!(fixture.root.pages().launchpad_status_tab().is_none());
     waiting_chat(&mut fixture);
     let chat_inbox = fixture.root.pages().inbox().expect("the waiting chat reads its own inbox");
     assert_eq!(chat_inbox.filter.goal, Some(f::acts::TASK));
@@ -362,8 +366,8 @@ fn brief_and_chats_stay_live_and_separate_from_the_chat() {
     let pages = fixture.root.pages();
     let client = fixture.root.client();
     assert!(pages.chats().unwrap().live(client).unwrap().is_empty(), "chat delivery while away");
-    assert_eq!(pages.launchpad_brief().unwrap().line(client, PIECE), Some(&milestone));
-    let pieces = pages::launchpad::work(&fixture.root, FIRST).expect("Brief work delivered while away");
+    assert_eq!(pages.launchpad_status_tab().unwrap().line(client, PIECE), Some(&milestone));
+    let pieces = pages::launchpad::work(&fixture.root, FIRST).expect("the Status tab's work delivered while away");
     assert_eq!(pieces.len(), 1);
     for piece in &pieces {
         assert_eq!(piece.task, PIECE);
@@ -375,9 +379,9 @@ fn brief_and_chats_stay_live_and_separate_from_the_chat() {
     );
 }
 
-fn work_brief() -> (Across, [Token; 3]) {
+fn work_status_tab() -> (Across, [Token; 3]) {
     let (mut fixture, _) = picker_home(&[FIRST, SECOND], true);
-    fixture.event(Event::Brief { shown: true });
+    fixture.event(Event::StatusTab { shown: true });
     let watches = work_subjects(&fixture, FIRST).map(|subject| fixture.watch(subject));
     fixture.ack();
     (fixture, watches)
@@ -440,7 +444,7 @@ fn work_changes(fixture: &mut Across, watch: Token, landing: Option<u64>) {
 }
 
 #[test]
-fn brief_places_only_the_persons_work_in_flight() {
+fn status_tab_places_only_the_persons_work_in_flight() {
     use pages::launchpad::work;
     use pages::work::WorkState;
 
@@ -454,7 +458,7 @@ fn brief_places_only_the_persons_work_in_flight() {
     const CONVERSATION: u64 = 107;
     const CHAT: u64 = 90;
     const CHAT_TITLE: &[u8] = b"milestone and goal from diff";
-    let (mut fixture, [roots, ways, changes]) = work_brief();
+    let (mut fixture, [roots, ways, changes]) = work_status_tab();
     let mut milestone = work_row(MILESTONE, b"milestone");
     milestone.requester = c::Requester::Task(CHAT);
     milestone.parts = work_part(Some(CHAT_TITLE.into()), None);
@@ -511,16 +515,16 @@ fn brief_places_only_the_persons_work_in_flight() {
             (LAND, b"land", 0, b"land", WorkState::Landing, None),
         ]
     );
-    assert!(work(&fixture.root, SECOND).is_none(), "Brief is for Home's project only");
-    let brief = fixture.root.pages().launchpad_brief().unwrap();
-    assert_eq!(brief.line(fixture.root.client(), MILESTONE), Some(&milestone));
-    assert!(brief.line(fixture.root.client(), CHAT).is_none(), "not on the roots list");
-    assert!(brief.line(fixture.root.client(), CONVERSATION).is_none(), "a chat is not a piece");
+    assert!(work(&fixture.root, SECOND).is_none(), "the Status tab is for Home's project only");
+    let tab = fixture.root.pages().launchpad_status_tab().unwrap();
+    assert_eq!(tab.line(fixture.root.client(), MILESTONE), Some(&milestone));
+    assert!(tab.line(fixture.root.client(), CHAT).is_none(), "not on the roots list");
+    assert!(tab.line(fixture.root.client(), CONVERSATION).is_none(), "a chat is not a piece");
 }
 
 #[test]
-fn brief_reports_the_first_refused_read() {
-    let (mut fixture, [roots, ways, changes]) = work_brief();
+fn status_tab_reports_the_first_refused_read() {
+    let (mut fixture, [roots, ways, changes]) = work_status_tab();
     inbox(&mut fixture, List::with_capacity(0));
     assert!(pages::launchpad::work(&fixture.root, FIRST).is_none());
     for (watch, refused) in [
@@ -529,8 +533,8 @@ fn brief_reports_the_first_refused_read() {
         (roots, c::TooLarge { field: "Tasks", bound: 4096 }),
     ] {
         fixture.up(Up::Watched { watch, event: c::WatchEvent::TooLarge { refused, digest: Some([1; 32]) } });
-        let brief = fixture.root.pages().launchpad_brief().unwrap();
-        assert_eq!(brief.too_large(fixture.root.client()), Some(refused));
+        let tab = fixture.root.pages().launchpad_status_tab().unwrap();
+        assert_eq!(tab.too_large(fixture.root.client()), Some(refused));
     }
     assert!(pages::launchpad::work(&fixture.root, FIRST).unwrap().is_empty(), "refused reads settle the list");
 }
@@ -564,18 +568,18 @@ fn work_page(read: Token, live: List<c::TaskLine>, live_after: Option<c::Cursor>
 }
 
 #[test]
-fn brief_completes_the_kept_roots_list_while_away() {
+fn status_tab_completes_the_kept_roots_list_while_away() {
     use pages::launchpad::work;
     use skein_lib::Duration;
 
     const FIRST_ROOT: u64 = 101;
     const PAST_WINDOW: u64 = 102;
     const PACE: Duration = Duration::from_secs(2);
-    let (mut fixture, [roots, ways, changes]) = work_brief();
+    let (mut fixture, [roots, ways, changes]) = work_status_tab();
     inbox(&mut fixture, List::with_capacity(0));
     let line = work_row(FIRST_ROOT, b"goal");
     fixture.go(Address::Chat { task: f::acts::TASK });
-    assert!(work(&fixture.root, FIRST).is_none(), "no foreground Brief in the chat");
+    assert!(work(&fixture.root, FIRST).is_none(), "no foreground Status tab in the chat");
     work_ways(&mut fixture, ways);
     work_changes(&mut fixture, changes, None);
     let out = fixture.up(tasks_frame(roots, List::from_boxed(Box::new([line.clone()])), true));
@@ -621,8 +625,8 @@ fn brief_completes_the_kept_roots_list_while_away() {
         tasks.push(piece.task).unwrap();
     }
     assert_eq!(tasks.as_slice(), [PAST_WINDOW, FIRST_ROOT]);
-    let brief = fixture.root.pages().launchpad_brief().unwrap();
-    assert_eq!(brief.line(fixture.root.client(), PAST_WINDOW), Some(&extra));
+    let tab = fixture.root.pages().launchpad_status_tab().unwrap();
+    assert_eq!(tab.line(fixture.root.client(), PAST_WINDOW), Some(&extra));
 }
 
 fn waiting_chat(fixture: &mut Across) {
@@ -665,7 +669,7 @@ fn changing_project_or_returning_to_start_releases_kept_watches() {
         offer_goal_template(&mut fixture);
         fixture.event(Event::Launchpad);
         fixture.go(Address::Home { project: FIRST });
-        fixture.event(Event::Brief { shown: true });
+        fixture.event(Event::StatusTab { shown: true });
         fixture.ack();
         let owned = launchpad_watches(&fixture);
         fixture.go(Address::Chat { task: f::acts::TASK });
@@ -675,13 +679,13 @@ fn changing_project_or_returning_to_start_releases_kept_watches() {
             assert!(closed.contains(&watch), "left {watch:?} at {project:?}");
         }
         assert!(opened_statuses(&out).is_empty());
-        assert!(fixture.root.pages().launchpad_brief().is_none());
-        let shown = fixture.event(Event::Brief { shown: true });
+        assert!(fixture.root.pages().launchpad_status_tab().is_none());
+        let shown = fixture.event(Event::StatusTab { shown: true });
         assert_eq!(opened_statuses(&shown).as_ref(), project.as_slice());
         if let Some(project) = project {
             assert_eq!(fixture.watches(task_subject(&fixture, project, Some(true), false)), 0);
             for subject in work_subjects(&fixture, project) {
-                assert_eq!(fixture.watches(subject), 1, "Brief opens the new project's own work reads");
+                assert_eq!(fixture.watches(subject), 1, "the Status tab opens the new project's own work reads");
             }
         }
     }
@@ -770,22 +774,22 @@ fn ready_home(launchpad: bool) -> (Across, Queue<Request>) {
 }
 
 #[test]
-fn browser_home_watches_status_and_looks_without_brief() {
+fn browser_home_watches_status_and_looks_without_status_tab() {
     let (fixture, ready) = ready_home(false);
     assert_eq!(fixture.watches(forge::status::watch(FIRST, &fixture.limits.forge).unwrap()), 1);
     assert_eq!(looks(&ready).as_ref(), [FIRST], "browser Home does not wait for status to look");
-    assert!(fixture.root.pages().launchpad_brief().is_none());
+    assert!(fixture.root.pages().launchpad_status_tab().is_none());
 }
 
 #[test]
 fn launchpad_looks_only_at_the_root_project() {
     let (mut fixture, entered) = picker_home(&[FIRST, SECOND, THIRD], true);
     assert!(looks(&entered).is_empty());
-    assert!(looks(&fixture.event(Event::Brief { shown: true })).is_empty());
+    assert!(looks(&fixture.event(Event::StatusTab { shown: true })).is_empty());
     assert_eq!(
         looks(&picker_status(&mut fixture, FIRST, None, None)).as_ref(),
         [FIRST],
-        "Brief's entry look does not wait on the closed chats page"
+        "the Status tab's entry look does not wait on the closed chats page"
     );
     fixture.told(last_key(&fixture), family_answer(w::Outcome::Looked));
     assert!(looks(&fixture.event(Event::Projects { open: true })).is_empty(), "no looks on opening the list");
@@ -800,7 +804,7 @@ fn launchpad_looks_only_at_the_root_project() {
 }
 
 #[test]
-fn launchpad_looks_only_while_brief_shows_and_keeps_its_sitting() {
+fn launchpad_looks_only_while_status_tab_shows_and_keeps_its_sitting() {
     use skein_lib::{Duration, Time};
     const LOOK_INTERVAL: Duration = Duration::from_secs(10 * 60); // Home's recurring look.
     const LANDED_ON_ENTRY: u64 = 3;
@@ -809,7 +813,7 @@ fn launchpad_looks_only_while_brief_shows_and_keeps_its_sitting() {
     const LANDINGS_SINCE_ENTRY: u64 = 4; // Delivered main 5 less the entry's seen_main 1.
     let (mut fixture, ready) = ready_home(true);
     assert!(looks(&ready).is_empty(), "no look at start");
-    let opened = fixture.event(Event::Brief { shown: true });
+    let opened = fixture.event(Event::StatusTab { shown: true });
     assert_eq!(opened_statuses(&opened).as_ref(), [FIRST]);
     assert!(looks(&opened).is_empty(), "no look before status");
     let watched = fixture.status_watch(FIRST);
@@ -828,13 +832,13 @@ fn launchpad_looks_only_while_brief_shows_and_keeps_its_sitting() {
     crate::fire(&mut fixture.root, &env, &mut out);
     assert_eq!(looks(&out).as_ref(), [FIRST], "a recurring look at ten minutes");
     fixture.told(last_key(&fixture), family_answer(w::Outcome::Looked));
-    assert!(looks(&fixture.event(Event::Brief { shown: false })).is_empty());
+    assert!(looks(&fixture.event(Event::StatusTab { shown: false })).is_empty());
     env.now = env.now.saturating_add(LOOK_INTERVAL);
     out.clear();
     crate::fire(&mut fixture.root, &env, &mut out);
     assert!(looks(&out).is_empty(), "no renewal on another tab");
     out.clear();
-    crate::step(&mut fixture.root, &env, Event::Brief { shown: true }, &mut out);
+    crate::step(&mut fixture.root, &env, Event::StatusTab { shown: true }, &mut out);
     assert!(opened_statuses(&out).is_empty());
     assert_eq!(looks(&out).as_ref(), [FIRST], "one look when shown again");
     fixture.go(Address::Chat { task: f::acts::TASK });
@@ -852,10 +856,10 @@ fn launchpad_looks_only_while_brief_shows_and_keeps_its_sitting() {
     out.clear();
     let place = Place::Address(Address::Home { project: FIRST });
     crate::step(&mut fixture.root, &env, Event::Went { place }, &mut out);
-    assert!(looks(&out).is_empty(), "return alone does not count as showing Brief");
+    assert!(looks(&out).is_empty(), "return alone does not count as showing the Status tab");
     out.clear();
-    crate::step(&mut fixture.root, &env, Event::Brief { shown: true }, &mut out);
-    assert_eq!(looks(&out).as_ref(), [FIRST], "one look on the report that shows Brief");
+    crate::step(&mut fixture.root, &env, Event::StatusTab { shown: true }, &mut out);
+    assert_eq!(looks(&out).as_ref(), [FIRST], "one look on the report that shows the Status tab");
     let facts = pages::home::facts(&fixture.root, FIRST, Wall::EPOCH);
     assert_eq!(facts.landed_since(), LANDINGS_SINCE_ENTRY);
     assert_eq!(facts.brief().unwrap().main, LANDED_ON_ENTRY);

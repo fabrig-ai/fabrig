@@ -1,6 +1,6 @@
 # keys: status
 
-2026-12-05. Where the tree's code lags or departs from [keys.md](keys.md).
+2026-12-06. Where the tree's code lags or departs from [keys.md](keys.md).
 
 
 - **Design departs:** 1 and 3: `/` in the list and `n` on a chat's row

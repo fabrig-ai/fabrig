@@ -3,31 +3,31 @@ use super::*;
 use jig_client::{Down, UnlinkedRequest, Up, Watchable};
 use skein_ui_web::page::Event as Native;
 
-const PATH: &[u8] = b"/playground-widget/tasks?kind=alpha&state=running&order=recent";
-const NEXT: &[u8] = b"/playground-widget/tasks/20?kind=alpha&state=running&order=recent";
-const SELECTED: &[u8] = b"/playground-widget/tasks/19?kind=alpha&state=running&order=recent";
-const STATE_ONLY: &[u8] = b"/playground-widget/tasks?state=running&order=recent";
-const KIND_ORDER: &[u8] = b"/playground-widget/tasks?state=running&order=kind";
+const PATH: &[u8] = b"/playground-widget/tasks?kind=alpha&state=running";
+const NEXT: &[u8] = b"/playground-widget/tasks/20?kind=alpha&state=running";
+const SELECTED: &[u8] = b"/playground-widget/tasks/19?kind=alpha&state=running";
+const STATE_ONLY: &[u8] = b"/playground-widget/tasks?state=running";
+const UNFILTERED: &[u8] = b"/playground-widget/tasks";
 const ROW: &[u8] = b"Task 19, untitled";
 
 fn deliver(host: &mut Host, watch: Token, value: c::Delivery) {
     host.client(jig_client::Event::Up { up: Up::Watched { watch, event: c::WatchEvent::Delivered(value) } });
 }
 
-fn window(host: &mut Host, watch: Token, row: c::TaskLine) {
+fn window(host: &mut Host, watch: Token, rows: &[c::TaskLine]) {
     deliver(
         host,
         watch,
         c::Delivery::Tasks(Box::new(c::Tasks {
             live_tail: None,
-            rows: List::from_boxed(Box::new([row])),
+            rows: List::from_boxed(rows.into()),
             more: false,
             ended_mark: 0,
         })),
     );
 }
 
-fn counts(host: &mut Host, watch: Token, idle: u32) {
+fn counts(host: &mut Host, watch: Token, idle: u32, stuck: u32) {
     deliver(
         host,
         watch,
@@ -38,7 +38,7 @@ fn counts(host: &mut Host, watch: Token, idle: u32) {
             waiting: 0,
             closing: 0,
             paused: 0,
-            stuck: 0,
+            stuck,
         }),
     );
 }
@@ -115,8 +115,8 @@ fn tasks_native_row_opens_a_page_without_reopening_the_census() {
     let (list, summary) = census_handles(&host);
     host.requests();
     let mut row = agent_line();
-    counts(&mut host, summary, 0);
-    window(&mut host, list, row.clone());
+    counts(&mut host, summary, 1, 0);
+    window(&mut host, list, core::slice::from_ref(&row));
 
     let mut page = page(&host.bounds.tree, Primary::Control);
     let mut ops = Vec::new();
@@ -142,7 +142,7 @@ fn tasks_native_row_opens_a_page_without_reopening_the_census() {
     page.apply(&build(&mut host), &mut ops);
     assert_eq!(host.path(host.root.pages().address()).unwrap().as_ref(), PATH);
     let row_id = node(&host, Role::Link, ROW);
-    for (name, path) in [(b"alpha 1".as_slice(), STATE_ONLY), (b"kind", KIND_ORDER)] {
+    for (name, path) in [(b"alpha 1".as_slice(), STATE_ONLY), (b"idle 1", UNFILTERED)] {
         let control = node(&host, Role::Button, name);
         let duty = click(&mut host, &mut page, control);
         assert_eq!(duty.show, Some((path.into(), false)));
@@ -160,12 +160,40 @@ fn tasks_native_row_opens_a_page_without_reopening_the_census() {
         reported_at: Wall::EPOCH,
         started: None,
     });
-    window(&mut host, list, row);
-    counts(&mut host, summary, 2);
+    window(&mut host, list, &[row]);
+    counts(&mut host, summary, 2, 0);
     page.apply(&build(&mut host), &mut ops);
     assert_eq!(node(&host, Role::Link, ROW), row_id);
     assert!(page.html().contains("writing"));
     node(&host, Role::Heading { level: 1 }, b"1 running, 2 not running.");
+}
+
+#[test]
+fn tasks_reset_links_move_to_their_canonical_filter_entries() {
+    const NO_MATCH: &[u8] = b"/playground-widget/tasks?kind=alpha&state=waiting";
+    const STUCK: &[u8] = b"/playground-widget/tasks?state=stuck";
+    let mut host = tasks_host();
+    host.went(NO_MATCH);
+    let (list, summary) = census_handles(&host);
+    let mut held = agent_line();
+    held.chip.task = 20;
+    let phase = c::ChipPhase::Held { reason: c::HoldCategory::Stalled, revision: 1 };
+    held.chip.phase = phase.compact();
+    held.chip.details.phase = phase;
+    window(&mut host, list, &[agent_line(), held]);
+    counts(&mut host, summary, 0, 1);
+
+    let mut page = page(&host.bounds.tree, Primary::Control);
+    let mut ops = Vec::new();
+    for (from, label, to) in [(NO_MATCH, b"Show all".as_slice(), UNFILTERED), (PATH, b"One is stuck.", STUCK)] {
+        host.report(Report::Place { path: from.into() });
+        page.apply(&build(&mut host), &mut ops);
+        let reset = node(&host, Role::Button, label);
+        let duty = click(&mut host, &mut page, reset);
+        assert_eq!(duty.show, Some((to.into(), false)));
+        assert_eq!(duty.viewport, Some(Viewport::Keep));
+        assert_eq!(host.path(host.root.pages().address()).unwrap().as_ref(), to);
+    }
 }
 
 pub(super) fn detail_watch(host: &Host) -> Token {
@@ -207,8 +235,8 @@ fn tasks_transcript_leaves_page_keys_and_scrolling_native() {
     let mut page = page(&host.bounds.tree, Primary::Control);
     let mut ops = Vec::new();
     page.apply(&build(&mut host), &mut ops);
-    let transcript = styled(&host, temper_client_view::look::TASKS_TRANSCRIPT);
-    assert!(page.html().contains("temper-tasks-transcript"));
+    let transcript = styled(&host, temper_client_view::look::TASKS_TRANSCRIPT_SCROLL);
+    assert!(page.html().contains("aria-label=\"Transcript turns\""));
     let mut keys = Vec::new();
     assert_eq!(
         page.act(Native::Scrolled { node: transcript.id, top: 800, height: 1000, viewport: 200 }, &mut keys),
@@ -232,7 +260,9 @@ fn tasks_transcript_leaves_page_keys_and_scrolling_native() {
             None
         );
     }
-    assert!(keys.is_empty(), "the document handles these keys without inner scroll operations: {keys:?}");
+    let latest = node(&host, Role::Button, "Latest ↓".as_bytes());
+    assert_eq!(page.act(Native::Click { node: latest, modifier: false }, &mut keys), None);
+    assert!(keys.is_empty(), "native keyboard scroll and Latest need neither a log command nor a read: {keys:?}");
     assert!(!ops.iter().any(|op| matches!(op, Op::ScrollEnd { .. } | Op::ScrollScreen { .. } | Op::Measure { .. })));
     assert_eq!(transcript.role, Role::Region);
 }

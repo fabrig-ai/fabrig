@@ -98,7 +98,7 @@ fn a_first_forges_delivery_with_the_playground_draws_it_without_reconnecting() {
     host.report(Report::Due);
     let chats = text(&mut host);
     assert!(chats.lines().last().unwrap().contains("playground"), "the live quiet line: {chats}");
-    assert!(!chats.contains("This is the playground"), "the banner belongs to Brief: {chats}");
+    assert!(!chats.contains("This is the playground"), "the banner belongs to the Status tab: {chats}");
     host.report(Report::Key(Key::BackTab));
     host.report(Report::Key(Key::BackTab));
     let frame = text(&mut host);

@@ -141,8 +141,11 @@ fn a_failed_call_is_said_on_the_line_and_its_row() {
     let mut failed = call(1, b"read_file", b"{}", Some(b"denied\nbody"));
     failed.failed = true;
     let tree = line(&[failed.clone()], &[], None, false, 0);
-    assert_eq!(disclosure(&tree).description.as_deref(), Some(b"1 failed".as_slice()));
-    assert!(disclosure(&tree).styles.as_slice().contains(&look::WORK_FAILED));
+    let run = disclosure(&tree);
+    assert_eq!(run.description.as_deref(), Some(b"1 failed".as_slice()));
+    assert!(run.styles.as_slice().contains(&look::WORK_FAILED));
+    assert!(!run.styles.as_slice().contains(&look::TASKS_RUN));
+    assert_eq!(run.hint, None);
     assert!(fixtures::find(&tree, Role::Paragraph, b"read_file: failed: denied").is_some());
     for node in tree.nodes() {
         if node.role == Role::Paragraph {

@@ -1,9 +1,9 @@
 //! The tabs of Home's launchpad (temper/docs/design/client/tui/pages/launchpad.md, 1–7).
 mod activity;
-mod brief;
 mod config;
 mod keys;
 mod needs;
+mod status;
 mod team;
 pub(super) mod window;
 
@@ -41,7 +41,7 @@ pub(crate) struct Launchpad {
     pub version: Box<[u8]>,
     pub before: List<Line>,
     pub after: List<Line>,
-    summary: brief::Summary,
+    summary: status::Summary,
     tour: Option<super::playground::Note>,
     pub alert: Option<Box<[u8]>>,
     pub start: Start,
@@ -332,7 +332,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         version: copy_of(tui.version()),
         before: List::uncapped(),
         after: List::uncapped(),
-        summary: brief::Summary::new(),
+        summary: status::Summary::new(),
         tour: None,
         alert: if tui.unkept() { Some(words.say(Word::NotKept, &[])) } else { None },
         start: Start::Ordinary,
@@ -422,10 +422,10 @@ fn load(part: &mut Launchpad, root: &Domain, tui: &Tui, words: &Words, number: u
     activity::chats(part, root, tui, me, number, words);
     needs::read(part, root, me, number, count, words);
     team::read(part, root, me, number, words);
-    if part.tab == Some(Tab::Brief) {
-        brief::read(part, root, me, number, count, words);
+    if part.tab == Some(Tab::Status) {
+        status::read(part, root, me, number, count, words);
     } else if part.tab == Some(Tab::Config) {
-        config::read(part, tui);
+        config::read(part, root, tui, number);
     }
 }
 
@@ -439,7 +439,7 @@ fn tabs(b: &mut Builder, part: &Launchpad, open: Tab, words: &Words) {
         (Tab::Chats, Word::ChatsTab, u64::try_from(part.open_chats).expect("chat count fits"), false),
         (Tab::Needs, Word::NeedsYou, u64::from(part.needs_count.count), part.needs_count.cut),
         (Tab::Team, Word::TeamTab, u64::from(part.team_count), false),
-        (Tab::Brief, Word::BriefTab, 0, false),
+        (Tab::Status, Word::StatusTab, 0, false),
         (Tab::Config, Word::ConfigTab, 0, false),
     ] {
         if used > 0 {

@@ -234,15 +234,33 @@ fn a_chat_opens_to_its_opening_or_a_screen_and_a_half() {
         assert!(f.out.is_empty(), "{name}: no additional read");
     }
 }
-fn whole_limits() -> crate::Limits {
+fn tail_limits() -> crate::Limits {
     let mut limits = fixtures::limits();
-    limits.opening = crate::limits::Opening::Whole;
+    limits.opening = crate::limits::Opening::Tail;
     limits
 }
 #[test]
-fn a_chat_opened_whole_reads_past_a_screen_and_a_half_to_its_start() {
+fn a_terminal_chat_reads_one_page_then_waits_for_older() {
     use jig_client::thread::window::End;
-    let (mut chat, client, mut out) = reading_chat(&whole_limits());
+    let limits = tail_limits();
+    let client = jig_client::Client::unlinked(&limits.client, fixtures::SEED).unwrap();
+    let mut out = Queue::with_capacity(OUTPUTS);
+    let mut chat = Chat::new(f::TASK, f::FIRST, &limits, &mut out);
+    assert_eq!(
+        out.pop(),
+        Some(Request::Client(Event::Watch {
+            handle: chat.document,
+            subject: Watchable::Jig(c::Subject::Task { task: f::TASK }),
+        }))
+    );
+    assert_eq!(
+        out.pop(),
+        Some(Request::Client(Event::Read {
+            handle: chat.activity,
+            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: None, thinking: false }),
+        }))
+    );
+    assert!(out.is_empty() && chat.opening_history());
     let cursor = c::Cursor::new(Box::from(*b"opening"), 7).unwrap();
     // Two lines, one message and one text block carry the reply's bytes.
     let mut words = skein_lib::bytes::zeroed(usize::try_from(OPENING_WEIGHT - 4 * u64::from(c::LINE_ROOM)).unwrap());
@@ -254,13 +272,17 @@ fn a_chat_opened_whole_reads_past_a_screen_and_a_half_to_its_start() {
     }
     assert_eq!(weight, OPENING_WEIGHT, "the newest page holds a screen and a half");
     chat.told(Time::ZERO, &client, Told::Page { handle: chat.activity, page: activity_answer(page) }, &mut out);
+    assert!(out.is_empty(), "the tail alone does not ask for older history");
+    assert!(!chat.opening_history());
+    chat_act(&mut chat, &client, Act::Older, &mut out);
+    chat_act(&mut chat, &client, Act::Older, &mut out);
     assert_eq!(
         out.pop(),
         Some(Request::Client(Event::Read {
             handle: chat.activity,
             read: Readable::Jig(c::Read::Activity { task: f::TASK, before: Some(cursor), thinking: false }),
         })),
-        "a whole opening reads on past the weight"
+        "one demand reads the retained older cursor"
     );
     assert!(out.is_empty());
     let mut rows = skein_lib::List::with_capacity(1);
@@ -281,19 +303,25 @@ fn a_chat_opened_whole_reads_past_a_screen_and_a_half_to_its_start() {
     assert!(chat.thread.lines.edges.reaches(End::After), "the opening reaches the history's start");
     assert_eq!(chat.thread.lines.rows.len(), 3);
     assert!(chat.thread.reading.is_none());
-    assert!(out.is_empty(), "the history's end ends the opening");
+    chat_act(&mut chat, &client, Act::Older, &mut out);
+    assert!(out.is_empty(), "the start ends reading");
 }
 #[test]
-fn a_whole_opening_stops_at_the_window_a_lasting_failure_or_a_still_cursor() {
+fn terminal_history_stops_at_the_window_a_lasting_failure_or_a_still_cursor() {
     use jig_client::thread::window::End;
-    for name in ["window", "failure", "cursor"] {
-        let mut limits = whole_limits();
-        if name == "window" {
+    for name in ["rows", "bytes", "failure", "cursor"] {
+        let mut limits = tail_limits();
+        if name == "rows" {
             limits.client.domain.document_bytes = u64::from(3 * c::LINE_ROOM);
+        } else if name == "bytes" {
+            // Four rows fit the count, but the archived turn costs more than its line room.
+            limits.client.domain.document_bytes = u64::from(5 * c::LINE_ROOM);
         }
         let (mut chat, client, mut out) = reading_chat(&limits);
         window_page(&mut chat, &client, &mut out, 0, WINDOW_PAGES);
-        assert!(out.pop().is_some(), "{name}: the opening reads an older page");
+        assert!(out.is_empty(), "{name}: the domain waits for the terminal");
+        chat_act(&mut chat, &client, Act::Older, &mut out);
+        assert!(out.pop().is_some(), "{name}: Older reads one page");
         let rows = chat.thread.lines.rows.clone();
         let edges = chat.thread.lines.edges.clone();
         if name == "failure" {
@@ -307,6 +335,11 @@ fn a_whole_opening_stops_at_the_window_a_lasting_failure_or_a_still_cursor() {
                 &mut out,
             );
             assert_eq!(chat.thread.read_failed, Some(End::After));
+        } else if name == "bytes" {
+            let page = completed_activity(Some(c::Cursor::new(b"prior".as_slice().into(), 5).unwrap()), FAST_REPLY);
+            let row_count = rows.len().checked_add(page.rows.len()).unwrap();
+            assert!(row_count <= chat.thread.limits.lines);
+            chat.told(Time::ZERO, &client, Told::Page { handle: chat.activity, page: activity_answer(page) }, &mut out);
         } else {
             // Each window page names the same older cursor.
             window_page(&mut chat, &client, &mut out, 1, WINDOW_PAGES);
@@ -316,9 +349,26 @@ fn a_whole_opening_stops_at_the_window_a_lasting_failure_or_a_still_cursor() {
             assert_eq!(chat.thread.lines.rows, rows, "{name}: the newest rows are held");
             assert_eq!(chat.thread.lines.edges, edges, "{name}: the older cursor is kept");
         }
-        assert!(out.is_empty(), "{name}: the opening ends");
+        chat_act(&mut chat, &client, Act::Older, &mut out);
+        assert!(out.is_empty(), "{name}: no more older reads");
     }
 }
+#[test]
+fn terminal_history_counts_empty_pages_against_its_read_bound() {
+    let mut limits = tail_limits();
+    limits.client.domain.document_bytes = u64::from(2 * c::LINE_ROOM);
+    let (mut chat, client, mut out) = reading_chat(&limits);
+    assert_eq!(chat.thread.limits.lines, 2);
+    for (number, cursor) in [b"first".as_slice(), b"second"].into_iter().enumerate() {
+        let mut page = empty_activity();
+        page.before = Some(c::Cursor::new(cursor.into(), 6).unwrap());
+        chat.told(Time::ZERO, &client, Told::Page { handle: chat.activity, page: activity_answer(page) }, &mut out);
+        assert!(out.is_empty(), "the shell drives each next read");
+        chat_act(&mut chat, &client, Act::Older, &mut out);
+        assert_eq!(out.pop().is_some(), number == 0, "even empty pages spend the read count");
+    }
+}
+
 const FAST_REPLY: &[u8] = b"Hello from the local fake model.";
 fn completed_activity(before: Option<c::Cursor>, words: &[u8]) -> c::ActivityPage {
     let mut blocks = skein_lib::List::with_capacity(1);

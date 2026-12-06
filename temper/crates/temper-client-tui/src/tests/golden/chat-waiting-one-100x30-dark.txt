@@ -23,7 +23,7 @@
 
 
 
-◷ Waiting on a goal: Check the release notes · Running · 2 min                       Ctrl-g shows it
+◷ Waiting on a goal: Check the release notes · Running · 2 min                  Ctrl-g or ↑ shows it
 ─────────────────────────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -54,7 +54,7 @@ c...............................................................................
 ....................................................................................................
 ....................................................................................................
 ....................................................................................................
-ddddddddddddddddddddd.......................eeedddddddeeeddddd.......................ddddddddddddddd
+ddddddddddddddddddddd.......................eeedddddddeeeddddd..................dddddddddddddddddddd
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffffffffffffdddddddddddddddddddddeee
 cceeeeeeeeeeeeeeeeeeeee.............................................................................
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee

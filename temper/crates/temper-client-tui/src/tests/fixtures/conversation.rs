@@ -370,7 +370,12 @@ pub(in crate::tests) fn root(input: &Input) -> Domain {
 }
 
 pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
-    root_watching(input, limits).0
+    let (mut root, _) = root_watching(input, limits);
+    if limits.opening == d::limits::Opening::Tail && !input.hold_activity && !input.earlier.is_empty() {
+        let out = chat_event(&mut root, Event::Act { action: d::Action::Pages(d::pages::Act::Older) });
+        reply_activity(&mut root, activity_read(out, b"older"), input.earlier.clone(), None);
+    }
+    root
 }
 
 pub(in crate::tests) struct Watches {

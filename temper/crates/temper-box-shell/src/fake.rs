@@ -322,8 +322,8 @@ fn check_command(
 
 /// Creates the peer outputs before readiness. A refused start rolls
 /// back only what this invocation created; a running peer leaves every file.
-pub fn run(arguments: &Arguments) -> Result<u8, String> {
-    let (mut host, mut kernel) = start(arguments)?;
+pub(crate) fn run(arguments: &Arguments, playground: demo::Playground) -> Result<u8, String> {
+    let (mut host, mut kernel) = start(arguments, playground)?;
     let clock = skein_shell::Clock::new();
     let exit = skein_shell::drive(&mut kernel, &clock, &mut host);
     host.finish(arguments, &mut Native, exit, temper_forge_setup_shell::process::id)
@@ -373,6 +373,7 @@ fn forge_document(
     source: &Source,
     seed: u64,
     created: &mut Created,
+    playground: demo::Playground,
 ) -> Result<(forge::Document, [u8; 40]), String> {
     match source {
         Source::Demo { .. } => unreachable!("forge has document and setup forms"),
@@ -387,8 +388,18 @@ fn forge_document(
             Ok((document, token))
         }
         Source::Setup { directories, forge } => {
-            let screenplay = whiteboard::load().map_err(|why| String::from_utf8_lossy(&why.line()).into_owned())?;
-            let entry = inputs.forge_entry(directories, *forge, screenplay.story())?;
+            let screenplay = match playground {
+                demo::Playground::Whiteboard => Some(whiteboard::load().map_err(|why| refusal_line(&why))?),
+                demo::Playground::Widget => None,
+            };
+            let widget;
+            let story = if let Some(screenplay) = &screenplay {
+                screenplay.story()
+            } else {
+                widget = Story::widget();
+                &widget
+            };
+            let entry = inputs.forge_entry(directories, *forge, story)?;
             let fake = match &entry.mode {
                 temper_forge_setup::setup::Mode::Fake(fake) => fake,
                 temper_forge_setup::setup::Mode::Owned(_) => return Err("it is owned, not fake".into()),
@@ -403,23 +414,30 @@ fn forge_document(
                 .ok()
                 .filter(|bytes: &[u8; 40]| bytes.iter().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b)))
                 .ok_or_else(|| format!("{}: expected 40 lowercase hexadecimal digits", path.display()))?;
-            let document = screenplay
-                .forge(fake.listen, path.as_os_str().as_bytes())
-                .map_err(|why| String::from_utf8_lossy(&why.line()).into_owned())?;
+            let document = match screenplay {
+                Some(screenplay) => screenplay.forge(fake.listen, path.as_os_str().as_bytes()),
+                None => forge::Document::fake_paced(fake, path.as_os_str().as_bytes(), demo::WIDGET_FORGE_PACE),
+            }
+            .map_err(|why| refusal_line(&why))?;
             Ok((document, token))
         }
     }
 }
 
+fn refusal_line(why: &temper_fake::Refusal) -> String {
+    String::from_utf8_lossy(&why.line()).into_owned()
+}
+
 #[cfg(test)]
 fn llm_configuration(arguments: &Arguments, created: &mut Created) -> Result<llm::Configuration, String> {
-    llm_configuration_at(&mut Native, arguments, created, crate::scripted::PREFERRED)
+    llm_configuration_at(&mut Native, arguments, created, crate::scripted::PREFERRED, demo::Playground::Whiteboard)
 }
 fn llm_configuration_at(
     inputs: &mut impl Inputs,
     arguments: &Arguments,
     created: &mut Created,
     address: std::net::SocketAddr,
+    playground: demo::Playground,
 ) -> Result<llm::Configuration, String> {
     let seed = arguments.seed;
     Ok(match &arguments.source {
@@ -453,8 +471,8 @@ fn llm_configuration_at(
             };
             running.models = temper_service::stock::models(&running);
             let dirs = jig_directories(directories);
-            let demo = demo::read(&demo::Facts { llm: &running, listeners: &[], directories: &dirs })
-                .map_err(|why| String::from_utf8_lossy(&why.line()).into_owned())?
+            let demo = demo::read_for(&demo::Facts { llm: &running, listeners: &[], directories: &dirs }, playground)
+                .map_err(|why| refusal_line(&why))?
                 .expect("the box's scripted provider");
             let path = super::path(demo.llm().key());
             let file = inputs
@@ -467,11 +485,12 @@ fn llm_configuration_at(
     })
 }
 
-fn start(arguments: &Arguments) -> Result<(Host, skein_shell::Kernel), String> {
+fn start(arguments: &Arguments, playground: demo::Playground) -> Result<(Host, skein_shell::Kernel), String> {
     start_with(
         arguments,
         &mut Native,
         skein_shell::inherited_listeners().map_err(super::listeners_refusal),
+        playground,
         |admitted, listeners| {
             let admitted = admitted.adopt(&listeners)?;
             let signals = skein_shell::open_termination_signals().map_err(|why| format!("signals: errno {why}"))?;
@@ -500,7 +519,7 @@ pub fn start_host<D: Inputs<File: Write>>(
     ready: Box<dyn Write>,
     log: Box<dyn Write>,
 ) -> Result<Host<D::File>, String> {
-    start_with(arguments, inputs, Ok(listeners), |admitted, listeners| {
+    start_with(arguments, inputs, Ok(listeners), demo::Playground::Whiteboard, |admitted, listeners| {
         Ok(Host::new(arguments, admitted.adopt(&listeners)?, signals, ready, log))
     })
 }
@@ -510,13 +529,14 @@ fn start_with<D: Inputs, T>(
     arguments: &Arguments,
     inputs: &mut D,
     listeners: Result<Listeners, String>,
+    playground: demo::Playground,
     finish: impl FnOnce(Admitted<D::File>, Listeners) -> Result<T, String>,
 ) -> Result<T, String> {
     let mut created = Created::default();
     listeners
         .and_then(|listeners| {
             let address = listeners.first().map_or(crate::scripted::PREFERRED, |(_, address)| *address);
-            let admitted = admit(arguments, inputs, &mut created, address)?;
+            let admitted = admit(arguments, inputs, &mut created, address, playground)?;
             finish(admitted, listeners)
         })
         .map_err(|why| {
@@ -543,11 +563,12 @@ fn admit<D: Inputs>(
     inputs: &mut D,
     created: &mut Created,
     address: std::net::SocketAddr,
+    playground: demo::Playground,
 ) -> Result<Admitted<D::File>, String> {
     let mut control_address = None;
     let (peer, shared, observations, writer, buffer) = match arguments.kind {
         Kind::Llm => {
-            let configuration = llm_configuration_at(inputs, arguments, created, address)?;
+            let configuration = llm_configuration_at(inputs, arguments, created, address, playground)?;
             control_address = configuration.control;
             let observations = arguments
                 .observations
@@ -563,7 +584,7 @@ fn admit<D: Inputs>(
             (Peer::Llm(peer), None, observations, writer, buffer)
         }
         Kind::Forge => {
-            let (document, token) = forge_document(inputs, &arguments.source, arguments.seed, created)?;
+            let (document, token) = forge_document(inputs, &arguments.source, arguments.seed, created, playground)?;
             let (mut peer, shared) =
                 forge::peer(&document, &token, arguments.seed).map_err(|why| format!("peer: {why:?}"))?;
             if let Some(path) = &arguments.state {

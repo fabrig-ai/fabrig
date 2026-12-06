@@ -9,10 +9,32 @@ const ONE: &str = "An offer · Enter accepts it";
 const TWO: &str = "Two offers · Enter accepts the one picked";
 
 fn copy_host() -> (Host, u64) {
+    copy_host_with_history(&[])
+}
+
+fn copy_host_with_history(rows: &[w::DecodedActivityLine]) -> (Host, u64) {
     let (mut host, _, _) = signed_host(true);
     let duties = give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: CHAT } } });
     let duties = admit_watches(&mut host, duties);
-    let copy = all_openings(&duties)
+    let copy = copy_watch(&duties, CHAT);
+    let watch = watch(&duties, &w::Subject::Task(w::SubjectTask { task: CHAT }));
+    let activity = read_exchange(&duties, "activity");
+    let mut task = records::task_record();
+    task.project = PROJECT;
+    task.chip = chat_chip(CHAT, b"Try both changes");
+    task.activity = rows.last().map_or(0, |row| row.source.position);
+    task.result = None;
+    task.delegates = Box::default();
+    task.waits_on = w::WaitsOn::News;
+    let duties = delivery(&mut host, watch, &w::DeliveryValue::Task(Box::new(task)));
+    admit(&mut host, duties);
+    follow::read_activity(&mut host, activity, rows);
+    host.report(Report::Resize(Size { columns: 120, rows: 24 }));
+    (host, copy)
+}
+
+pub(super) fn copy_watch(duties: &Duties, task: u64) -> u64 {
+    all_openings(duties)
         .into_iter()
         .find(|open| {
             if open.subject.owner != w::Owner::Family(w::Family { number: wire::FORGE }) {
@@ -20,23 +42,10 @@ fn copy_host() -> (Host, u64) {
             }
             let envelope = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap();
             wire::decode_watching(&envelope.record, &f::CEILINGS)
-                .is_some_and(|watching| watching.watch == f::Watch::Copy(f::CopySubject { task: CHAT }))
+                .is_some_and(|watching| watching.watch == f::Watch::Copy(f::CopySubject { task }))
         })
-        .expect("copy watch");
-    let watch = watch(&duties, &w::Subject::Task(w::SubjectTask { task: CHAT }));
-    let activity = read_exchange(&duties, "activity");
-    let mut task = records::task_record();
-    task.project = PROJECT;
-    task.chip = chat_chip(CHAT, b"Try both changes");
-    task.activity = 0;
-    task.result = None;
-    task.delegates = Box::default();
-    task.waits_on = w::WaitsOn::News;
-    let duties = delivery(&mut host, watch, &w::DeliveryValue::Task(Box::new(task)));
-    admit(&mut host, duties);
-    follow::read_activity(&mut host, activity, &[]);
-    host.report(Report::Resize(Size { columns: 120, rows: 24 }));
-    (host, copy.watch)
+        .expect("copy watch")
+        .watch
 }
 
 fn offer(number: u32, title: &[u8], way: Option<&[u8]>) -> f::StandingOffer {
@@ -52,7 +61,7 @@ fn offer(number: u32, title: &[u8], way: Option<&[u8]>) -> f::StandingOffer {
     }
 }
 
-fn copy(offers: &[f::StandingOffer]) -> f::CopyAnswer {
+pub(super) fn copy(offers: &[f::StandingOffer]) -> f::CopyAnswer {
     f::CopyAnswer {
         branch: b"copy".as_slice().into(),
         head: [1; 32],
@@ -88,7 +97,7 @@ fn copy(offers: &[f::StandingOffer]) -> f::CopyAnswer {
     }
 }
 
-fn copy_delivery(host: &mut Host, watch: u64, copy: &f::CopyAnswer) -> Duties {
+pub(super) fn copy_delivery(host: &mut Host, watch: u64, copy: &f::CopyAnswer) -> Duties {
     let document = w::Owned {
         owner: w::Owner::Family(w::Family { number: wire::FORGE }),
         version: wire::CLIENT_VERSION,
@@ -201,6 +210,10 @@ pub(super) fn split_copy_host() -> (Host, u64, f::CopyAnswer, Duties) {
 }
 
 fn diff_read(duties: &Duties, since: &f::CopySince) -> Option<ReplySlot> {
+    changes_read(duties, since, true)
+}
+
+fn changes_read(duties: &Duties, since: &f::CopySince, diff: bool) -> Option<ReplySlot> {
     super::playground::messages(duties).into_iter().find_map(|(slot, message)| {
         let Message::Read(bytes) = message else { return None };
         let owned = w::Owned::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
@@ -210,7 +223,7 @@ fn diff_read(duties: &Duties, since: &f::CopySince) -> Option<ReplySlot> {
         let family = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&owned.record)).unwrap();
         let read = wire::decode_reading(&family.record, &f::CEILINGS).unwrap();
         let f::Read::CopyChanges(read) = read.read else { return None };
-        (read.task == CHAT && read.since == *since && read.diff && read.path.is_none()).then_some(slot)
+        (read.task == CHAT && read.since == *since && read.diff == diff && read.path.is_none()).then_some(slot)
     })
 }
 
@@ -222,10 +235,20 @@ fn diff_reads(duties: &Duties) -> [ReplySlot; 2] {
 }
 
 fn diff_answer(copy: &f::CopyAnswer, path: &str, added: u32) -> w::ReadAnswer {
-    let diff = format!(
-        "--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{added} @@\n{}",
-        "+a diff line\n".repeat(usize::try_from(added).unwrap())
-    );
+    changes_answer(copy, path, added, true)
+}
+
+fn changes_answer(copy: &f::CopyAnswer, path: &str, added: u32, diff: bool) -> w::ReadAnswer {
+    let diff = if diff {
+        format!(
+            "--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{added} @@\n{}",
+            "+a diff line\n".repeat(usize::try_from(added).unwrap())
+        )
+        .into_bytes()
+        .into_boxed_slice()
+    } else {
+        Box::default()
+    };
     let changes = f::CopyChanges {
         from: copy.base,
         to: copy.head,
@@ -235,7 +258,7 @@ fn diff_answer(copy: &f::CopyAnswer, path: &str, added: u32) -> w::ReadAnswer {
             lines: f::CopyLines::Counted(f::CopyLineCounts { added, removed: 0 }),
         }])),
         cut: None,
-        diff: diff.into_bytes().into_boxed_slice(),
+        diff,
         diff_cut: None,
     };
     let record = f::CopyChangesAnswer { result: f::CopyChangesShown::Changes(changes) }.encode(&f::CEILINGS).unwrap();
@@ -253,6 +276,79 @@ const NEXT_BASE_PATH: &str = "src/next.c";
 const TURN_PATH: &str = "tests/retry.c";
 const SHORT_DIFF: u32 = 1; // One added line fits comfortably at half.
 const RETRY_FIRST: Duration = Duration::from_secs(1); // copy.md, 10, Which answer stands.
+const COPY_HINT: &str = "1 file changed · Ctrl-o";
+const TURN_SUMMARY: &str = "± Changed 1 file: retry.c +1 · Ctrl-o shows it";
+
+fn copy_history() -> [w::DecodedActivityLine; 2] {
+    const PROMPT_ROWS: usize = 28; // A prompt taller than the copy host's 24-row frame.
+    const PROMPT: u64 = 1;
+    const END: u64 = 2;
+    const ATTEMPT: u64 = 1;
+    [
+        w::DecodedActivityLine {
+            source: w::ActivityLine {
+                task: CHAT,
+                position: PROMPT,
+                at: 0,
+                line: w::Activity::Words(w::ActivityWords {
+                    message: PROMPT,
+                    by: w::Requester::Person(w::RequesterPerson { value: 73 }),
+                    kind: w::MessageKind::Words,
+                    words: "A line in the earlier prompt.\n".repeat(PROMPT_ROWS).into_bytes().into_boxed_slice(),
+                }),
+            },
+            decoded: None,
+        },
+        w::DecodedActivityLine {
+            source: w::ActivityLine {
+                task: CHAT,
+                position: END,
+                at: Duration::from_secs(10).as_nanos(),
+                line: w::Activity::RunEnded(w::ActivityRunEnded {
+                    attempt: ATTEMPT,
+                    end: w::RunEnd::Finished,
+                    spent: 0,
+                    bound: None,
+                    cut: List::with_capacity(0),
+                }),
+            },
+            decoded: None,
+        },
+    ]
+}
+
+fn folded_with_summary() -> Host {
+    let (mut host, watch) = copy_host_with_history(&copy_history());
+    let mut copy = copy(&[]);
+    copy.offer = None;
+    let duties = copy_delivery(&mut host, watch, &copy);
+    let duties = admit_watches(&mut host, duties);
+    let base = changes_read(&duties, &f::CopySince::Base, false).expect("folded base counts");
+    let turn = changes_read(&duties, &f::CopySince::Turn, false).expect("folded turn counts");
+    reply_changes(
+        &mut host,
+        &[
+            (base, changes_answer(&copy, BASE_PATH, SHORT_DIFF, false)),
+            (turn, changes_answer(&copy, TURN_PATH, SHORT_DIFF, false)),
+        ],
+    );
+    host
+}
+
+#[test]
+fn paging_back_restores_the_folded_copy_hint() {
+    let mut host = folded_with_summary();
+    for (key, summary, hint) in
+        [(None, true, false), (Some(Key::PageUp), false, true), (Some(Key::PageDown), true, false)]
+    {
+        if let Some(key) = key {
+            host.report(Report::Key(key));
+        }
+        let drawn = text(&mut host);
+        assert_eq!(drawn.contains(TURN_SUMMARY), summary, "{drawn}");
+        assert_eq!(drawn.contains(COPY_HINT), hint, "{drawn}");
+    }
+}
 
 fn reply_changes(host: &mut Host, answers: &[(ReplySlot, w::ReadAnswer)]) {
     for (slot, answer) in answers {

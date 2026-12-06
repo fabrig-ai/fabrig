@@ -15,7 +15,7 @@ fn key_bytes(key: &Key) -> Box<[u8]> {
 
 // Generated samples and explicit late-interval keys.
 const SAMPLES: u32 = 500;
-const BOUNDARY_KEYS: u32 = 19;
+const BOUNDARY_KEYS: u32 = 20;
 // A census and the combined core/tasks request, beside LIVE's single ranges.
 const EXTRA_REQUESTS: u32 = 2;
 fn samples() -> core::ops::Range<u32> {
@@ -61,6 +61,7 @@ fn cursor_keys() -> Box<[Key]> {
         Key::People(jig_domain_people::Key::Acted(jig_domain_people::ActKey { connector: 1, key: [0; 16] })),
         Key::People(jig_domain_people::Key::Deletion(1)),
         Key::Tasks(jig_domain_tasks::Key::PlacedHold(TASK)),
+        Key::Tasks(jig_domain_tasks::Key::Work(TASK)),
         Key::People(jig_domain_people::Key::Deletion(0)),
         Key::People(jig_domain_people::Key::Deletion(u32::MAX)),
     ] {

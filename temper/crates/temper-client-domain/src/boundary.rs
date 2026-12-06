@@ -45,10 +45,12 @@ pub enum Event {
     Projects {
         open: bool,
     },
-    /// Whether the launchpad's Brief tab stands (client/tui/pages/launchpad.md, 3).
-    Brief {
+    /// Whether the launchpad's Status tab stands (client/tui/pages/launchpad.md, 3).
+    StatusTab {
         shown: bool,
     },
+    /// The launchpad's Config tab is shown (client/tui/pages/config.md, 3).
+    Config,
     /// Offer the terminal once, keeping its watch for the client's lifetime.
     Lends {
         terminal: u64,

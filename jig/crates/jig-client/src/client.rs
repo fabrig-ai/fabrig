@@ -379,6 +379,11 @@ impl Client {
         domain::reclaim(&mut self.domain);
     }
     #[must_use]
+    pub fn reading(&self, handle: Handle) -> bool {
+        self.domain.reading(handle)
+    }
+
+    #[must_use]
     pub fn document(&self, handle: Handle) -> Option<Document<'_>> {
         self.domain.document(handle)
     }

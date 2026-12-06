@@ -3,12 +3,11 @@
 ## 1. The page
 
 - **The first chat** (`../../draft/ask-temper.md`, section 9;
-  `../../draft/configuring.md`, 5.1): Home's first step offers "Tell temper
-  how you work", and its "Start" opens Ask temper, as the rail's "Ask
-  temper" and the tab bar's "Ask" do (`../view-navigation.md`, 1): the person's newest Ask temper
-  chat open in the project, as `Chats` reads them, or else `Ask { project
-  }` (1). A step says what the person does, and what it opens is
-  named "Ask temper". The chat starts with the person's own words, typed,
+  `../../draft/configuring.md`, 5.1): the rail's "Ask temper" and the tab
+  bar's "Ask", named "Ask temper", open it (`../view-navigation.md`, 1):
+  the person's newest Ask temper chat open in the project, as `Chats`
+  reads them, or else `Ask { project }` (1). Home's steps offer no route
+  of their own to it (`home-to-begin.md`, 1). The chat starts with the person's own words, typed,
   or the opening's "How does temper work?" pressed, its fixed words sent
   as theirs (the look request `ask-opening`, 2026-11-12); temper never
   starts it with words of its own. Neither Settings nor the Chats page makes the offer.

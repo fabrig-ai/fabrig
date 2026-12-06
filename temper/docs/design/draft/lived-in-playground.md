@@ -457,7 +457,7 @@ from start to landing (`../domain/ways/README.md`):
 
 ### 9.2 The terminal
 
-- **The launchpad's Brief tab** (`../client/tui/box.md`, 6): in place of
+- **The launchpad's Status tab** (`../client/tui/box.md`, 6): in place of
   today's banner, "This is the playground: whiteboard, on a scripted
   model and an in-memory forge. Try a tour: /tour pair, /tour
   milestone." The other tabs as on any project; the quiet line keeps
@@ -536,7 +536,7 @@ from start to landing (`../domain/ways/README.md`):
   arrival, Start over.
 - `../client/pages/welcome.md`, 2: the tag and the dialog in place of
   the banner; NewChat's suggested requests are the tours' requests.
-- `../client/tui/box.md`, 6: the Brief tab's words, `/tour`.
+- `../client/tui/box.md`, 6: the Status tab's words, `/tour`.
 - skein's `testing/fakes/llm.md` (captures, a script's pace) and
   `testing/fakes/forge.md` (a job's pace, jobs in turn, seeded issues).
 - `to-begin.md`, 4, and `../client/pages/home-to-begin.md` hold as

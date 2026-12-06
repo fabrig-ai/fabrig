@@ -45,6 +45,11 @@ pub enum Step {
         find: skein_fake_person::Find,
         name: Box<[u8]>,
     },
+    /// Keep a found node's viewport box as `x y width height` in whole CSS pixels.
+    KeepRect {
+        find: skein_fake_person::Find,
+        name: Box<[u8]>,
+    },
     StopServer,
     StartServer,
     Title(Box<[u8]>),
@@ -484,7 +489,8 @@ impl Play for Script {
                 face.keep(selector, attribute, name);
                 self.keeping = true;
             }
-            Step::KeepBox { find, name } => self.keep_box = Some(keep_box::KeepBox::new(find, name)),
+            Step::KeepBox { find, name } => self.keep_box = Some(keep_box::KeepBox::new(find, name, false)),
+            Step::KeepRect { find, name } => self.keep_box = Some(keep_box::KeepBox::new(find, name, true)),
             Step::Address(path) => {
                 face.read_address(&path);
                 self.at += 1;

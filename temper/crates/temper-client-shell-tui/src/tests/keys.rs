@@ -105,10 +105,10 @@ fn numbered_tabs_take_the_first_row_only_when_switching() {
         (Key::Tab, Tab::Config, Some(thinking)),
         (Key::Tab, Tab::Chats, Some(FIRST)),
         (Key::BackTab, Tab::Config, Some(thinking)),
-        (Key::BackTab, Tab::Brief, Some(goal)),
+        (Key::BackTab, Tab::Status, Some(goal)),
         (Key::Char('1'), Tab::Chats, Some(FIRST)),
         (Key::Char('5'), Tab::Config, Some(thinking)),
-        (Key::Char('4'), Tab::Brief, Some(goal)),
+        (Key::Char('4'), Tab::Status, Some(goal)),
         (Key::Char('2'), Tab::Needs, None),
     ] {
         press(&mut host, key);
@@ -374,32 +374,35 @@ fn r_and_c_on_a_need_name_no_act() {
     }
 }
 
-#[test]
-fn ctrl_g_in_a_chat_keeps_and_restores_its_caret() {
-    use crate::testing::quit::DELEGATE;
-    use temper_client_tui::{WaitingPick, look};
+fn waiting_host_with_draft() -> Host {
     let mut host = super::quit::waiting_host();
     typed(&mut host, DRAFT);
-    press(&mut host, Key::End);
-    press(&mut host, Key::Left);
+    empty(&press(&mut host, Key::End));
+    host
+}
+
+#[test]
+fn ctrl_g_in_a_chat_keeps_and_restores_its_caret() {
+    use temper_client_tui::look;
+    let mut host = waiting_host_with_draft();
+    empty(&press(&mut host, Key::Left));
     let caret = host.focus.caret;
+    let pick = first_waiting_pick(&host);
     for close in [Key::Control(b'g'), Key::Escape, Key::Control(b'p'), Key::Control(b'n')] {
-        let conversation = host.root.pages().chat().unwrap().document;
-        let pick = Some(WaitingPick { conversation, task: DELEGATE, index: 0 });
-        assert_eq!(host.event_of(&Key::Control(b'g')), Some(Event::Waiting { pick }));
+        assert_eq!(host.event_of(&Key::Control(b'g')), Some(Event::Waiting { pick: Some(pick) }));
         empty(&press(&mut host, Key::Control(b'g')));
         assert!(host.frame().cursor().is_none());
-        assert_eq!(host.state().waiting_pick(), pick);
+        assert_eq!(host.state().waiting_pick(), Some(pick));
         let open = b"http://127.0.0.1:8367/tasks/10".as_slice();
         for key in [Key::Enter, Key::Char('o')] {
             assert_eq!(host.event_of(&key), Some(Event::Open { address: open.into() }));
             assert_eq!(press(&mut host, key).open.as_deref(), Some(open));
-            assert_eq!(host.state().waiting_pick(), pick);
+            assert_eq!(host.state().waiting_pick(), Some(pick));
         }
         for key in [Key::Right, Key::Tab, Key::Char('/'), Key::Char('x'), Key::Control(b't'), Key::Backspace] {
             assert_eq!(host.event_of(&key), None);
             empty(&press(&mut host, key));
-            assert_eq!(host.state().waiting_pick(), pick);
+            assert_eq!(host.state().waiting_pick(), Some(pick));
         }
         empty(&press(&mut host, close));
         assert!(host.frame().cursor().is_some());
@@ -407,6 +410,40 @@ fn ctrl_g_in_a_chat_keeps_and_restores_its_caret() {
         assert_eq!(host.words(), DRAFT);
         assert_eq!(host.state().waiting_pick(), None);
         assert!(host.tree().nodes().iter().any(|node| node.region == Some(look::WAITS_ON)));
+    }
+}
+
+fn first_waiting_pick(host: &Host) -> temper_client_tui::WaitingPick {
+    let conversation = host.root.pages().chat().unwrap().document;
+    temper_client_tui::WaitingPick { conversation, task: crate::testing::quit::DELEGATE, index: 0 }
+}
+
+#[test]
+fn up_and_ctrl_p_open_and_close_the_waiting_list() {
+    let mut host = super::quit::waiting_host();
+    let caret = host.focus.caret;
+    let first = first_waiting_pick(&host);
+    for key in [Key::Up, Key::Control(b'p')] {
+        empty(&press(&mut host, key.clone()));
+        assert_eq!(host.state().waiting_pick(), Some(first), "{key:?}");
+        assert!(host.frame().cursor().is_none());
+        empty(&press(&mut host, key));
+        assert_eq!(host.state().waiting_pick(), None);
+        assert!(host.frame().cursor().is_some());
+        assert_eq!(host.focus.caret, caret);
+        assert_eq!(host.words(), b"");
+    }
+}
+
+#[test]
+fn up_at_a_drafts_end_leaves_the_box_untouched() {
+    let mut host = waiting_host_with_draft();
+    let end = u32::try_from(DRAFT.len()).unwrap();
+    for key in [Key::Up, Key::Control(b'p')] {
+        empty(&press(&mut host, key));
+        assert_eq!(host.state().waiting_pick(), None);
+        assert_eq!(host.focus.caret, end);
+        assert_eq!(host.words(), DRAFT);
     }
 }
 

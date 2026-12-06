@@ -107,8 +107,7 @@ impl<'a> Compact<'a> {
         if let Some(end) = self.end.take() {
             // Earlier can extend this run at its start without replacing the anchor.
             self.run.key(end);
-            // Use the failure count on both shells; the outcome belongs on its row.
-            self.run.flush(b, None, false, w, false);
+            self.run.flush_tasks(b, w);
         }
     }
 

@@ -19,6 +19,7 @@ use temper_client_view_words::words::Word as Shared;
 
 mod diff;
 mod row;
+pub(in crate::view) mod summary;
 
 use row::{CountLabel, Counts, Span, blank, heading, paragraph, plain, span};
 
@@ -58,12 +59,7 @@ pub(in crate::view) fn quiet(root: &Domain, chat: &Chat, mode: Mode, words: &Wor
             if changes.files.is_empty() {
                 return None;
             }
-            let one = changes.files.len() == 1 && changes.cut.is_none();
-            Some(Quiet {
-                line: file_count(changes, words),
-                key: if one { Word::CopyShowsIt } else { Word::CopyShowsThem },
-                scroll: false,
-            })
+            Some(Quiet { line: file_count(changes, words), key: Word::CopyPaneKey, scroll: false })
         }
         Mode::Split => None,
         Mode::Draft => {

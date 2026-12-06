@@ -73,8 +73,20 @@ pub struct Facts<'a> {
     pub listeners: &'a [SocketAddr],
     pub directories: &'a config::Directories,
 }
-/// The box's scripted provider, when its checked catalogue holds it.
+/// A typed choice made by the host composition, not by deployment settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Playground {
+    Whiteboard,
+    Widget,
+}
+
+/// The stock box's scripted provider, when its checked catalogue holds it.
 pub fn read(facts: &Facts<'_>) -> Result<Option<Demo>, Refusal> {
+    read_for(facts, Playground::Whiteboard)
+}
+
+/// Resolve the scripted provider with the composition's playground documents.
+pub fn read_for(facts: &Facts<'_>, playground: Playground) -> Result<Option<Demo>, Refusal> {
     let p = Path::root().member(b"demo");
     let mut found = None;
     for provider in &facts.llm.providers {
@@ -102,9 +114,15 @@ pub fn read(facts: &Facts<'_>) -> Result<Option<Demo>, Refusal> {
         Ok(path) => path,
         Err(what) => return Err(read::kind(&p, what)),
     };
-    let screenplay = whiteboard::load()?;
-    let llm = llm::Document::embedded(listen, key, models, decode_scripts(screenplay.scripts())?);
-    Ok(Some(Demo { llm, provider: 3, story: screenplay.story().clone() }))
+    let (story, scripts) = match playground {
+        Playground::Whiteboard => {
+            let screenplay = whiteboard::load()?;
+            (screenplay.story().clone(), decode_scripts(screenplay.scripts())?)
+        }
+        Playground::Widget => (Story::widget(), decode_scripts(WIDGET_SCRIPTS)?),
+    };
+    let llm = llm::Document::embedded(listen, key, models, scripts);
+    Ok(Some(Demo { llm, provider: 3, story }))
 }
 
 /// The Widget fixture's scripts; the stock box uses the Whiteboard screenplay.

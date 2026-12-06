@@ -7,7 +7,7 @@ use skein_lib::{Decimal, Writer, bytes::concat};
 mod inbox;
 mod tasks;
 pub use inbox::{InboxDetail, NeedKey, TaskNeed};
-pub use tasks::{TASKS_STATES, TasksOrder, TasksView, tasks_kind_cmp, tasks_kind_key, tasks_state_name};
+pub use tasks::{TASKS_STATES, TasksView, tasks_kind_cmp, tasks_kind_key, tasks_state_name};
 /// Jig's raw authorization query ceiling, shared with its wire codec.
 pub const QUERY_BYTES: u32 = jig_client_protocol_wire::CEILINGS.authorize_query;
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,114 +1,296 @@
-//! Native document scrolling on an addressed agent (temper/docs/design/client/pages/tasks.md, 3–4).
+//! Native keyboard scrolling and layout of an addressed agent's transcript (temper/docs/design/client/pages/tasks.md, 3–4).
 use super::*;
+use skein_browser::boundary::Point;
 
 const STORY: &str = "tasks";
-const LIST: &[u8] = b"/Demo/tasks?order=recent";
-const DETAIL: &[u8] = b"/Demo/tasks/1?order=recent";
+const LIST: &[u8] = b"/Demo/tasks";
+const DETAIL: &[u8] = b"/Demo/tasks/1";
 const TASK: u32 = 1;
 const OLDER: u32 = 2;
-const WIDTH: u32 = 1280;
-const HEIGHT: u32 = 600;
-// One appended reply spans roughly four pages, in addition to the Page Up.
-const TO_TAIL: usize = 6;
+const INITIAL: u32 = reading::TASKS_INITIAL;
+const DESKTOP: Step = Step::Viewport { width: 1366, height: 745 };
+const PHONE_WIDTH: u32 = 390;
+const PHONE_HEIGHT: u32 = 600;
+const TRANSCRIPT: &[u8] = b"Transcript, as each turn commits";
 
 #[test]
-fn tasks_document_follows_only_from_its_live_tail() {
+fn tasks_transcript_scrolls_in_its_own_box() {
     let tier = Tier::tasks_transcript("tasks-transcript");
     let _model = tier.scripted_model();
-    let inputs: Vec<_> = (OLDER..=reading::TASKS_INITIAL).map(reading::tasks_input).collect();
+    let inputs: Vec<_> = (OLDER..=INITIAL).map(reading::tasks_input).collect();
     let inputs: Vec<_> = inputs.iter().map(String::as_str).collect();
-    let mut ctl = tier.ctl_face(tier.ctl_chat(reading::TASKS_TITLE, &inputs));
+    let mut ctl = tier.ctl_face(vec![]);
     let mut stories = Stories::of_person(1);
     let mut steps = temper_client_browser_world::page_opens();
     steps.extend(temper_client_browser_world::scripted_playground_ready());
-    stories.begin(STORY, &steps);
+    steps.extend(tier.ctl_next_chat(TASK, reading::TASKS_TITLE, &inputs));
+    stories.begin("Tasks native keys and history", &steps);
     steps.extend(open_and_return());
+    stories.begin("Tasks earlier turns and new commits", &steps);
     steps.extend(earlier_and_follow(&tier));
+    stories.begin("Tasks phone scrollport", &steps);
+    steps.extend(phone());
     let mut reader = Script::new(steps.into_boxed_slice());
-    let mut harness = temper_client_browser_world::harness(tier.held_setup()).without_smooth_scrolling();
+    let mut harness = temper_client_browser_world::harness(tier.held_widget_setup()).without_smooth_scrolling();
     stories.assert_done(harness.run(&mut [&mut ctl, &mut reader]));
 
-    tail_in_view(&harness, "opened");
-    assert!(box_of(&harness, STORY, "paged-up").0 > box_of(&harness, STORY, "opened").0);
-    assert!(box_of(&harness, STORY, "paged-down").0 < box_of(&harness, STORY, "paged-up").0);
-    held(&harness, STORY, "head-at-tail", "head-after-page-up");
-    held(&harness, STORY, "list-before", "list-back");
-    held(&harness, STORY, "detail-before", "detail-forward");
-    held(&harness, STORY, "before-earlier", "after-earlier");
-    held(&harness, STORY, "away-before", "away-after");
-    tail_in_view(&harness, "followed");
+    check_history_and_keys(&harness);
+    check_earlier_and_follow(&harness);
+    check_phone(&harness);
 }
 
 fn open_and_return() -> Vec<Step> {
-    let row = || Find::exactly_named(Role::Link, reading::TASKS_TITLE.as_bytes());
-    let head = || Find::exactly_named(Role::Heading { level: 2 }, b"Transcript, as each turn commits");
-    let tail = || reply_paragraph(reading::TASKS_INITIAL);
-    vec![
-        Step::Viewport { width: WIDTH, height: HEIGHT },
-        go(LIST),
-        see(row()),
-        mark(row(), "list-before"),
-        Step::Person(PersonStep::Press { find: row() }),
-        address(DETAIL),
-        see(reply(reading::TASKS_INITIAL)),
-        gone(Find::named(Role::Log, b"")),
-        mark(tail(), "opened"),
-        mark(head(), "head-at-tail"),
-        Step::Key(Key::PageUp),
-        mark(tail(), "paged-up"),
-        mark(head(), "head-after-page-up"),
-        Step::Key(Key::PageDown),
-        mark(tail(), "paged-down"),
-        Step::Key(Key::PageUp),
-        mark(tail(), "detail-before"),
-        Step::Back,
-        address(LIST),
-        see(row()),
-        mark(row(), "list-back"),
-        Step::Forward,
-        address(DETAIL),
-        see(reply(reading::TASKS_INITIAL)),
-        mark(tail(), "detail-forward"),
-    ]
-}
-
-fn earlier_and_follow(tier: &Tier) -> Vec<Step> {
-    let earlier = || Find::exactly_named(Role::Button, b"Earlier turns");
-    let tail = || reply_paragraph(reading::TASKS_INITIAL);
-    let mut steps = vec![
-        see(earlier()),
-        Step::Key(Key::PageDown),
-        Step::Key(Key::PageDown),
-        mark(tail(), "before-earlier"),
-        Step::Person(PersonStep::Press { find: earlier() }),
-        // The small activity page omitted this turn on opening.
-        see(reply(OLDER)),
-        mark(tail(), "after-earlier"),
-        Step::Key(Key::PageUp),
-        mark(tail(), "away-before"),
-    ];
-    steps.extend(tier.ctl_messages(TASK, reading::TASKS_AWAY, &[&reading::tasks_input(reading::TASKS_AWAY)]));
-    steps.extend([see(reply(reading::TASKS_AWAY)), mark(tail(), "away-after")]);
-    steps.extend((0..TO_TAIL).map(|_| Step::Key(Key::PageDown)));
-    steps.extend(tier.ctl_messages(TASK, reading::TASKS_TAIL, &[&reading::tasks_input(reading::TASKS_TAIL)]));
-    steps.extend([see(reply(reading::TASKS_TAIL)), mark(reply_paragraph(reading::TASKS_TAIL), "followed")]);
+    let mut steps = vec![DESKTOP];
+    steps.extend(go_in_playground(LIST));
+    steps.extend([see(row()), mark(row(), "list/before")]);
+    steps.extend(open(INITIAL));
+    steps.push(gone(Find::named(Role::Log, b"")));
+    steps.extend(layout("opened"));
+    steps.extend(picture("opened", INITIAL));
+    steps.extend(focus_port());
+    steps.extend(picture("focused", INITIAL));
+    steps.extend(scroll(Key::PageUp, "up", INITIAL));
+    steps.extend(scroll(Key::PageDown, "down", INITIAL));
+    steps.extend(scroll(Key::PageUp, "before-end", INITIAL));
+    steps.extend(scroll(Key::End, "end", INITIAL));
+    steps.extend(scroll(Key::PageUp, "saved", INITIAL));
+    steps.extend([Step::Back, address(LIST), see(row()), mark(row(), "list/back")]);
+    steps.extend([Step::Forward, address(DETAIL), see(reply(INITIAL))]);
+    steps.extend(picture("forward", INITIAL));
+    // Following the list link again creates a fresh entry, not a traversal.
+    steps.extend([Step::Back, address(LIST), see(row())]);
+    steps.extend(open(INITIAL));
+    steps.extend(picture("fresh", INITIAL));
     steps
 }
 
+fn earlier_and_follow(tier: &Tier) -> Vec<Step> {
+    let mut steps = vec![gone(reply(OLDER)), see(earlier())];
+    steps.extend(focus_port());
+    steps.extend(scroll(Key::PageUp, "before-earlier", INITIAL));
+    steps.extend([
+        Step::Person(PersonStep::Press { find: earlier() }),
+        see(reply(OLDER)),
+        mark(reply(OLDER), "prepended"),
+    ]);
+    steps.extend(picture("after-earlier", INITIAL));
+    steps.push(gone(latest()));
+    steps.extend(tier.ctl_messages(TASK, reading::TASKS_AWAY, &[&reading::tasks_input(reading::TASKS_AWAY)]));
+    steps.extend([see(reply(reading::TASKS_AWAY)), see(latest())]);
+    steps.extend(picture("away-after", INITIAL));
+    steps.extend([Step::Person(PersonStep::Press { find: latest() }), gone(latest())]);
+    steps.extend(picture("latest", reading::TASKS_AWAY));
+    steps.extend(tier.ctl_messages(TASK, reading::TASKS_TAIL, &[&reading::tasks_input(reading::TASKS_TAIL)]));
+    steps.extend([see(reply(reading::TASKS_TAIL)), gone(latest())]);
+    steps.extend(picture("followed", reading::TASKS_TAIL));
+    steps
+}
+
+fn phone() -> Vec<Step> {
+    let turn = reading::TASKS_TAIL;
+    let mut steps =
+        vec![Step::Viewport { width: PHONE_WIDTH, height: PHONE_HEIGHT }, Step::Back, address(LIST), see(row())];
+    steps.extend(open(turn));
+    // A native press may bring the port into view. Measure page stability from then on.
+    steps.extend(focus_port());
+    steps.push(mark(Find::exactly_named(Role::Region, TRANSCRIPT), "phone/column"));
+    steps.extend(layout("phone"));
+    steps.extend(picture("phone", turn));
+    steps.extend(scroll(Key::PageUp, "phone-up", turn));
+    steps.extend(scroll(Key::PageDown, "phone-down", turn));
+    steps
+}
+
+fn row() -> Find {
+    Find::exactly_named(Role::Link, reading::TASKS_TITLE.as_bytes())
+}
+fn earlier() -> Find {
+    Find::exactly_named(Role::Button, b"Earlier turns")
+}
+fn latest() -> Find {
+    Find::exactly_named(Role::Button, "Latest ↓".as_bytes())
+}
+fn port() -> Find {
+    Find::exactly_named(Role::Region, b"Transcript turns")
+}
 fn reply(turn: u32) -> Find {
-    Find::text(reading::tasks_reply(turn).as_bytes())
+    // The full paragraph may be clipped. Its bottom is where the committed words end.
+    Find::paragraph_text(reading::tasks_reply_paragraph(turn).as_bytes()).within(Box::new([port().target]))
 }
-
-// Measure the reply's paragraph, whose bottom is the committed tail.
-fn reply_paragraph(turn: u32) -> Find {
-    Find::paragraph_text(reading::tasks_reply_paragraph(turn).as_bytes())
+fn open(turn: u32) -> [Step; 3] {
+    [Step::Person(PersonStep::Press { find: row() }), address(DETAIL), see(reply(turn))]
 }
-
+fn focus_port() -> [Step; 2] {
+    // Click in the clock gutter, not on a disclosure or the Latest button.
+    [Step::PressAt { find: port(), at: Point { x: 4, y: 32 } }, Step::Focused(port())]
+}
+fn scroll(key: Key, name: &str, turn: u32) -> [Step; 5] {
+    let [port_box, head, words] = picture(name, turn);
+    [Step::Focused(port()), Step::Key(key), port_box, head, words]
+}
+fn layout(name: &str) -> [Step; 4] {
+    let facts = Find::named(Role::Group, b"").within(Box::new([Find::exactly_named(Role::Main, b"").target]));
+    [
+        mark(
+            Find::exactly_named(Role::Heading { level: 1 }, reading::TASKS_TITLE.as_bytes()),
+            &format!("{name}/title"),
+        ),
+        mark(facts, &format!("{name}/facts")),
+        mark(Find::exactly_named(Role::Button, b"Raw"), &format!("{name}/raw")),
+        mark(earlier(), &format!("{name}/earlier")),
+    ]
+}
+fn picture(name: &str, turn: u32) -> [Step; 3] {
+    [
+        mark(port(), &format!("{name}/port")),
+        mark(Find::exactly_named(Role::Heading { level: 2 }, TRANSCRIPT), &format!("{name}/head")),
+        mark(reply(turn), &format!("{name}/reply")),
+    ]
+}
 fn mark(find: Find, name: &str) -> Step {
-    keep_box(find, &format!("{STORY}/{name}"))
+    Step::KeepRect { find, name: format!("{STORY}/{name}").into_bytes().into() }
 }
 
-fn tail_in_view(harness: &Harness, name: &str) {
-    let (top, height) = box_of(harness, STORY, name);
-    assert!((1..=i64::from(HEIGHT)).contains(&(top + height)), "{name}: committed tail is in view");
+fn check_history_and_keys(harness: &Harness) {
+    let opened = Position::read(harness, "opened");
+    opened.assert_tail();
+    opened.assert_head_above(harness);
+    assert!(bounds(harness, "opened/title").y >= 0, "opening the transcript leaves its title on screen");
+    let focused = Position::read(harness, "focused");
+    check_paging(&focused, &Position::read(harness, "up"), &Position::read(harness, "down"));
+    let before_end = Position::read(harness, "before-end");
+    let end = Position::read(harness, "end");
+    focused.same_page(&before_end);
+    focused.same_page(&end);
+    assert!(before_end.reply_bottom() > before_end.port.height, "End starts above the tail");
+    end.assert_tail();
+
+    assert_eq!(bounds(harness, "list/before"), bounds(harness, "list/back"), "Back restores the Tasks list");
+    let saved = Position::read(harness, "saved");
+    let forward = Position::read(harness, "forward");
+    let fresh = Position::read(harness, "fresh");
+    assert!(saved.reply_bottom() > saved.port.height, "the saved detail is above its tail");
+    saved.same_reply_offset(&forward);
+    fresh.assert_tail();
+    assert!(fresh.reply_bottom() < forward.reply_bottom(), "fresh entry starts at the end, not the saved offset");
+}
+
+fn check_earlier_and_follow(harness: &Harness) {
+    let before = Position::read(harness, "before-earlier");
+    let away = Position::read(harness, "after-earlier");
+    assert!(
+        before.reply.y < before.port.bottom() && before.reply_bottom() > before.port.height,
+        "reading back in the turn"
+    );
+    assert!(bounds(harness, "prepended").bottom() <= away.reply.y, "Earlier adds a turn above the surviving turn");
+    before.same_page(&away);
+    before.same_reply_offset(&away);
+
+    let appended = Position::read(harness, "away-after");
+    away.same_reply_offset(&appended);
+    let latest = Position::read(harness, "latest");
+    let followed = Position::read(harness, "followed");
+    for next in [&appended, &latest, &followed] {
+        away.same_page(next);
+    }
+    latest.assert_tail();
+    followed.assert_tail();
+}
+
+fn check_phone(harness: &Harness) {
+    let phone = Position::read(harness, "phone");
+    let column = bounds(harness, "phone/column");
+    assert_eq!(phone.port.height, i64::from(PHONE_HEIGHT * 3 / 5), "phone port takes 60% of the screen");
+    assert!(0 <= column.x && column.right() <= i64::from(PHONE_WIDTH), "Tasks column fits on the phone: {column:?}");
+    assert!(column.x <= phone.port.x && phone.port.right() <= column.right(), "phone port fits in the Tasks column");
+    phone.assert_head_above(harness);
+    phone.assert_tail();
+    check_paging(&phone, &Position::read(harness, "phone-up"), &Position::read(harness, "phone-down"));
+}
+
+fn check_paging(start: &Position<'_>, up: &Position<'_>, down: &Position<'_>) {
+    start.same_page(up);
+    start.same_page(down);
+    assert!(up.reply_bottom() > start.reply_bottom() && up.reply_bottom() > up.port.height, "Page Up leaves the tail");
+    assert!(down.reply_bottom() < up.reply_bottom(), "Page Down moves toward the tail");
+}
+
+struct Position<'a> {
+    name: &'a str,
+    port: Bounds,
+    head: Bounds,
+    reply: Bounds,
+}
+impl<'a> Position<'a> {
+    fn read(harness: &Harness, name: &'a str) -> Self {
+        Self {
+            name,
+            port: bounds(harness, &format!("{name}/port")),
+            head: bounds(harness, &format!("{name}/head")),
+            reply: bounds(harness, &format!("{name}/reply")),
+        }
+    }
+    fn reply_bottom(&self) -> i64 {
+        self.reply.bottom() - self.port.y
+    }
+    fn assert_tail(&self) {
+        // The row's padding and the optional “now” line follow its last words.
+        const TAIL_ROOM: i64 = 64;
+        let bottom = self.reply_bottom();
+        assert!(
+            bottom > 0 && (0..=TAIL_ROOM).contains(&(self.port.height - bottom)),
+            "{}: committed tail {bottom} is not at the bottom of {:?}",
+            self.name,
+            self.port
+        );
+    }
+    fn assert_head_above(&self, harness: &Harness) {
+        assert!(self.head.bottom() <= self.port.y, "{}: transcript heading is above the port", self.name);
+        for part in ["title", "facts", "raw", "earlier"] {
+            let item = bounds(harness, &format!("{}/{part}", self.name));
+            assert!(item.height > 0 && item.bottom() <= self.port.y, "{}: {part} is above the port", self.name);
+        }
+    }
+    fn same_page(&self, after: &Self) {
+        assert_eq!(self.port, after.port, "{} -> {}: port stays put", self.name, after.name);
+        assert_eq!(self.head, after.head, "{} -> {}: heading stays put", self.name, after.name);
+    }
+    fn same_reply_offset(&self, after: &Self) {
+        assert!(
+            (self.reply_bottom() - after.reply_bottom()).abs() <= 1,
+            "{} -> {}: reply offset moved from {} to {}",
+            self.name,
+            after.name,
+            self.reply_bottom(),
+            after.reply_bottom()
+        );
+        assert_eq!(self.reply.height, after.reply.height, "reply height stays");
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Bounds {
+    x: i64,
+    y: i64,
+    width: i64,
+    height: i64,
+}
+impl Bounds {
+    fn right(&self) -> i64 {
+        self.x + self.width
+    }
+    fn bottom(&self) -> i64 {
+        self.y + self.height
+    }
+}
+fn bounds(harness: &Harness, name: &str) -> Bounds {
+    let key = format!("{STORY}/{name}");
+    let kept = harness
+        .kept()
+        .iter()
+        .find(|kept| kept.name.as_ref() == key.as_bytes())
+        .unwrap_or_else(|| panic!("{key}: kept rectangle"));
+    let mut coords = std::str::from_utf8(&kept.value).expect("rectangle text").split_ascii_whitespace();
+    let mut next = || coords.next().expect("rectangle coordinate").parse().expect("whole CSS pixels");
+    Bounds { x: next(), y: next(), width: next(), height: next() }
 }

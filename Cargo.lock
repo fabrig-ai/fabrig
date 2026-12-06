@@ -6230,6 +6230,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "temper-box-widget"
+version = "0.0.0"
+dependencies = [
+ "skein-fail-stop",
+ "skein-shell",
+ "temper-box-shell",
+ "temper-version",
+]
+
+[[package]]
 name = "temper-charter-set"
 version = "0.0.0"
 dependencies = [
@@ -8497,6 +8507,7 @@ dependencies = [
  "jig-test-store-files",
  "serde",
  "serde_json",
+ "skein-channel",
  "skein-codec",
  "skein-deflate",
  "skein-fake-forge-domain",

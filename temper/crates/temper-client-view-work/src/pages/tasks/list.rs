@@ -6,13 +6,12 @@ use crate::{
     words::{Shell, Word},
 };
 use alloc::boxed::Box;
-use core::cmp::Reverse;
 use jig_client::contract as c;
 use skein_lib::{List, Map, bytes::copy_of};
 use skein_ui::{Builder, Role, State, phrases::Hole};
 use temper_client_domain::{
     Address,
-    address::{TASKS_STATES, TasksOrder, TasksView, tasks_kind_cmp, tasks_kind_key, tasks_state_name},
+    address::{TASKS_STATES, TasksView, tasks_kind_cmp, tasks_kind_key, tasks_state_name},
     pages::{
         Act,
         tasks::{self, Phase, RowsState},
@@ -22,12 +21,6 @@ use temper_client_domain::{
 // The codec's kind order: byte names, with the job bucket last.
 type Kind<'a> = (bool, &'a [u8]);
 type KindCounts<'a> = Map<Kind<'a>, u64>;
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum RowOrder<'a> {
-    State(usize, Kind<'a>, u64),
-    Kind(Kind<'a>, usize, u64),
-    Recent(Reverse<u64>, Reverse<u64>),
-}
 type PhaseCounts = [u64; TASKS_STATES.len()];
 
 impl Census<'_> {
@@ -56,7 +49,7 @@ impl Census<'_> {
                     *count = count.saturating_add(1);
                 }
                 if self.includes(kind, phase) {
-                    let order = row_order(self.addressed.order, kind_order, state_order, row);
+                    let order = (state_order, kind_order, row.chip.task);
                     let _: Option<(&[u8], &c::TaskLine, Phase)> =
                         rows.insert(order, (kind, row, phase)).expect("census rows fit");
                 }
@@ -74,16 +67,14 @@ impl Census<'_> {
         b.close();
         match self.tasks.rows_state() {
             RowsState::Pending => self.status(b, Word::TasksLoading, true),
-            RowsState::CatchingUp => self.status(b, Word::TasksCatchingUp, true),
             RowsState::Unavailable => self.status(b, Word::TasksUnavailable, false),
             RowsState::Current if rows.is_empty() => {
                 self.status(b, Word::TasksNoMatches, false);
-                let view = TasksView { order: self.addressed.order, ..TasksView::all() };
-                self.control(b, bindings, &self.words.say(Word::TasksShowAll, &[]), view);
+                self.control(b, bindings, &self.words.say(Word::TasksShowAll, &[]), TasksView::all());
                 b.style(look::WORK_CHIP);
                 b.close();
             }
-            RowsState::Current => {}
+            RowsState::CatchingUp | RowsState::Current => {}
         }
         b.close();
     }
@@ -141,8 +132,7 @@ impl Census<'_> {
                         &[Hole::Name(super::super::changes::count_named(u64::from(summary.stuck), w))],
                     )
                 };
-                let view =
-                    TasksView { states: Box::new([Phase::Stuck]), order: self.addressed.order, ..TasksView::all() };
+                let view = TasksView { states: Box::new([Phase::Stuck]), ..TasksView::all() };
                 self.control(b, bindings, &said, view);
                 b.style(look::TASKS_SIGNAL);
                 b.close();
@@ -195,18 +185,6 @@ impl Census<'_> {
             let view =
                 TasksView { states: self.toggle_state(phases.as_ref(), phase, picked), ..self.addressed.clone() };
             self.chip(b, bindings, &label, picked, view);
-            b.close();
-        }
-        finish_knob(b);
-
-        self.knob(b, Word::TasksOrder);
-        for (order, label) in [
-            (TasksOrder::State, Word::TasksOrderState),
-            (TasksOrder::Kind, Word::TasksOrderKind),
-            (TasksOrder::Recent, Word::TasksOrderRecent),
-        ] {
-            let view = TasksView { order, ..self.addressed.clone() };
-            self.chip(b, bindings, &self.words.say(label, &[]), self.addressed.order == order, view);
             b.close();
         }
         finish_knob(b);
@@ -363,16 +341,4 @@ fn phase_index(phase: Phase) -> usize {
         }
     }
     unreachable!("every census phase has a position")
-}
-
-fn row_order<'a>(order: TasksOrder, kind: Kind<'a>, phase: usize, row: &c::TaskLine) -> RowOrder<'a> {
-    let task = row.chip.task;
-    match order {
-        TasksOrder::State => RowOrder::State(phase, kind, task),
-        TasksOrder::Kind => RowOrder::Kind(kind, phase, task),
-        TasksOrder::Recent => {
-            let since = row.chip.details.details.phase_since.as_nanos();
-            RowOrder::Recent(Reverse(since), Reverse(task))
-        }
-    }
 }

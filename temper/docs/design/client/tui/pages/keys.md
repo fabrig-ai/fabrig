@@ -20,7 +20,7 @@ The list holding the focus, after Esc, Ctrl-g or Down from a box
 holding words:
 
 ```
- Chats 12   Needs you 3   Team 4   Brief                           Tab switches
+ Chats 12   Needs you 3   Team 4   Status                          Tab switches
  ────────
  ❯ Away mode                              waiting on you            today 08:12
    csv-export questions                   ✶ Working                 today 07:42
@@ -65,6 +65,13 @@ holding words:
     Emacs or of a shell's line takes it, nor did temper. On a chat and a
     talk it means the same, into the chat's list of what it waits on,
     and out of it again (`waiting.md`, 2).
+  - *Up on a chat's empty box* (or Ctrl-p), while its waiting row
+    stands (`waiting.md`, 1, *When*), is Ctrl-g's alias there, into the
+    list of what it waits on, its first row in focus (the user's request
+    of 2026-12-05): a terminal that keeps Ctrl-g, as Emacs vterm does
+    unless it is sent as C-c C-g, still reaches the list. With words in
+    the box, with no waiting row, or with a list standing, Up does what
+    it did before.
   - *Left on an empty box* does the same, as Claude Code and Codex
     open their agent lists; with words in the box Left is the caret's,
     at their start too.
@@ -96,6 +103,14 @@ holding words:
   type. The list takes from it only Esc while no list stands, Ctrl-g,
   and Left and `?` on an empty box (6), besides Up, Down, Ctrl-p and
   Ctrl-n into the list, as before.
+- **Ctrl-b on a chat's empty box,** or a talk's, goes back as Left does
+  there (`README.md`, 1, *← at its start*): to the launchpad, the box's
+  words kept, `Back` on a chat and `Leave` on a talk, with the same
+  lists standing or not (the user's word of 2026-12-05). With words in
+  the box Ctrl-b is the caret's, a character back, at their start too,
+  so holding it while editing never leaves the chat. In a place not yet
+  started, on the launchpad's box and in its list Ctrl-b stays as it is
+  (2, *Any other key*).
 
 ## 2. The list's keys
 
@@ -110,7 +125,7 @@ row in focus, and none types: the box's words never change from there.
   never out of the list.
 - **Tabs:** Tab opens the next tab, Config's next being Chats, and
   Shift-Tab the one before, Chats' being Config; `1`, `2`, `3`, `4`
-  and `5` open Chats, Needs you, Team, Brief and Config (`config.md`).
+  and `5` open Chats, Needs you, Team, Status and Config (`config.md`).
   The focus goes to the opened
   tab's first row, or to the box where it has none; the open tab's own
   number leaves the pick where it is. In the box, while no list stands
@@ -161,7 +176,7 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
   talks with it, `Act::Go` to its `Talk { project, task }`, as
   `/talk`'s choice does (`README.md`, 2, *`/talk`*); `o` opens it on
   the web. The person's own row, "You", is none of the list.
-- **A piece's row** (Brief, `launchpad.md`, 3, *Your work in flight*):
+- **A piece's row** (Status, `launchpad.md`, 3, *Your work in flight*):
   a milestone's, a goal's, a change's or a land's, whatever its way:
   Enter, Right and `o` open its page on the web.
 - **A preference's row** (Config, `config.md`): Enter, Right and Space
@@ -194,7 +209,7 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
 - **Closing from its row,** the confirmation first, as `/close` asks:
 
   ```
-   Chats 12   Needs you 3   Team 4   Brief                           Tab switches
+   Chats 12   Needs you 3   Team 4   Status                          Tab switches
    ────────
      Away mode                              waiting on you            today 08:12
      csv-export questions                   ✶ Working                 today 07:42
@@ -238,7 +253,7 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
 The row's title the field, its caret at the end:
 
 ```
- Chats 12   Needs you 3   Team 4   Brief                           Tab switches
+ Chats 12   Needs you 3   Team 4   Status                          Tab switches
  ────────
    Away mode                              waiting on you            today 08:12
    csv-export questions                   ✶ Working                 today 07:42

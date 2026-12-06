@@ -333,7 +333,7 @@ fn the_trees_fit_their_limits() {
         fits(view.tree(), &bounds);
         assert_eq!(f::count(view.tree(), Role::TextField), 0);
     }
-    // Brief at its point count and byte bounds and a full tab of rows fit before the host measures the body.
+    // The Status tab with its brief at its point count and byte bounds and a full tab of rows fits before the host measures the body.
     let forge = temper_client_domain::forge::wire_limits(&domain.forge).unwrap();
     let point = "b".repeat(usize::try_from(forge.status_brief_points_item).unwrap());
     let mut points = List::with_capacity(forge.status_brief_points);
@@ -341,12 +341,12 @@ fn the_trees_fit_their_limits() {
         points.push(point.as_bytes()).unwrap();
     }
     let root = super::launchpad::brief_with_points(points.as_slice());
-    for tab in [crate::Tab::Brief, crate::Tab::Needs] {
+    for tab in [crate::Tab::Status, crate::Tab::Needs] {
         use crate::view::{self, launchpad};
         tui.step(Told::Tab { tab });
         let mut part = launchpad::read(&root, &tui, &words, f::NOW);
         part.project = Some(name.into());
-        if tab == crate::Tab::Brief {
+        if tab == crate::Tab::Status {
             for task in 0..domain.client.domain.rows {
                 part.entries
                     .push(launchpad::Entry::Activity(launchpad::Activity {
@@ -437,7 +437,9 @@ fn chat_views() -> crate::view::chat::Chat {
         pane: None,
         to_end: 1,
         intro: None,
+        earlier: None,
         entries: f::conversation::transcript(Box::new([Entry::Viewed(pieces)])),
+        recent_changes: false,
         accepted: Box::default(),
         notes: foot::Notes {
             lines: Box::default(),

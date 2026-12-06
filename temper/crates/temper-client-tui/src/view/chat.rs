@@ -13,7 +13,10 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{List, Wall, Writer};
 use skein_ui::{Builder, Key, Role, Run as TextRun, Style, phrases::Hole};
-use temper_client_domain::{Domain, pages::chat::document::Mode};
+use temper_client_domain::{
+    Domain,
+    pages::chat::{Earlier, document::Mode},
+};
 use temper_client_view_parts::{
     cards::{CardWords as _, P},
     shared::{self, RunCall, RunLine, TerminalWord},
@@ -28,7 +31,10 @@ pub(crate) struct Chat {
     pub head: Option<super::talk::Head>,
     pub to_end: u64,
     pub intro: Option<Box<[u8]>>,
+    pub earlier: Option<Box<[u8]>>,
     pub entries: Box<[TranscriptEntry]>,
+    /// Whether a summary stands with no person's words after it.
+    pub recent_changes: bool,
     pub accepted: Box<[Box<[u8]>]>,
     pub notes: foot::Notes,
     pub pane: Option<pane::Pane>,
@@ -46,6 +52,7 @@ impl Chat {
                 | Entry::Viewed(_)
                 | Entry::Thinking { .. }
                 | Entry::Worked { .. }
+                | Entry::Changes(_)
                 | Entry::RunEnd(_)
                 | Entry::Status(_)
                 | Entry::Call(_)
@@ -99,6 +106,7 @@ impl Chat {
                 | Entry::Viewed(_)
                 | Entry::Thinking { .. }
                 | Entry::Worked { .. }
+                | Entry::Changes(_)
                 | Entry::RunEnd(_)
                 | Entry::Status(_)
                 | Entry::DelegateStarted { .. }
@@ -131,6 +139,7 @@ pub(crate) enum Entry {
     Run(RunLine),
     Call(RunCall),
     Worked { since: Wall, at: Wall },
+    Changes(u64),
     RunEnd(run_end::Line),
     Status(Box<[u8]>),
     DelegateStarted { tag: Box<[u8]>, title: Box<[u8]> },
@@ -148,20 +157,30 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
         head: super::talk::read(root, words),
         to_end: 0,
         intro: None,
+        earlier: None,
         entries: Box::default(),
+        recent_changes: false,
         accepted: Box::default(),
         notes: foot::read_notes(root, tui, words),
         pane: None,
         wall,
     };
     if let Some(chat) = root.pages().chat() {
-        part.to_end = chat.to_end();
-        part.intro = read::copy_intro(root, chat, words);
         part.pane = pane::read(chat, tui.columns());
-        if chat.opening_history() {
+        if chat.opening_history() || tui.history_hidden() {
             return part;
         }
-        part.entries = read::entries(root, chat, tui, words, part.conversation_columns(tui.columns()));
+        part.to_end = chat.to_end();
+        part.intro = read::copy_intro(root, chat, words);
+        let columns = part.conversation_columns(tui.columns());
+        part.earlier = match chat.earlier() {
+            Earlier::More => Some(earlier_hint(words, Word::LoadingEarlierTurns, columns)),
+            Earlier::Failed => Some(earlier_hint(words, Word::EarlierTurnsFailed, columns)),
+            Earlier::Start | Earlier::Bounded => None,
+        };
+        let (entries, recent_changes) = read::entries(root, chat, tui, words, columns);
+        part.entries = entries;
+        part.recent_changes = recent_changes;
         let mut lines = List::uncapped();
         for accept in chat.accepts() {
             if let Some(line) = copy::accepted(accept, words) {
@@ -172,6 +191,18 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
     }
     part
 }
+#[expect(clippy::disallowed_methods, reason = "the hint is clipped at validated UTF-8 word boundaries")]
+fn earlier_hint(words: &Words, word: Word, columns: u32) -> Box<[u8]> {
+    let label = super::one_line(&words.say(word, &[]));
+    if foot::width(&label) <= columns {
+        return label;
+    }
+    let line = core::str::from_utf8(&label).expect("view words are UTF-8");
+    let ellipsis = thinking::ELLIPSIS.as_bytes();
+    let prefix = thinking::word_prefix(line, columns.saturating_sub(foot::width(ellipsis)));
+    join(&[prefix.as_bytes(), ellipsis])
+}
+
 fn join(parts: &[&[u8]]) -> Box<[u8]> {
     let mut length = 0_usize;
     for part in parts {
@@ -341,11 +372,18 @@ fn delegate_line(b: &mut Builder, lead: &[u8], title: &[u8], state: Option<&[u8]
     b.close();
 }
 /// Draw an entry and say whether its last block has the growing end mark.
-fn entry(b: &mut Builder, item: &TranscriptEntry, words: &Words, wall: Wall, columns: u32) -> bool {
+fn entry(
+    b: &mut Builder,
+    item: &TranscriptEntry,
+    chat: Option<&temper_client_domain::pages::chat::Chat>,
+    words: &Words,
+    wall: Wall,
+    columns: u32,
+) -> bool {
     let mut growing_end = false;
     // A quiet row takes no item's mark, but holds its place like an item.
     b.open(match &item.entry {
-        Entry::Worked { .. } | Entry::RunEnd(_) | Entry::Status(_) => Role::Slot,
+        Entry::Worked { .. } | Entry::Changes(_) | Entry::RunEnd(_) | Entry::Status(_) => Role::Slot,
         Entry::Said(_)
         | Entry::Delegate { .. }
         | Entry::Agent { .. }
@@ -407,6 +445,13 @@ fn entry(b: &mut Builder, item: &TranscriptEntry, words: &Words, wall: Wall, col
             let line = join(&[&worked, &words.say(Word::Separator, &[]), &clock]);
             text(b, Role::Paragraph, &line, Some(look::HINT));
         }
+        Entry::Changes(attempt) => {
+            if let Some(chat) = chat
+                && let Some(changes) = pane::changes::summary::read(chat, *attempt)
+            {
+                pane::changes::summary::draw(b, changes, columns, words);
+            }
+        }
         Entry::RunEnd(line) => {
             let (line, style) = line.words(words);
             text(b, Role::Paragraph, &line, Some(style));
@@ -451,6 +496,9 @@ pub(super) fn draw(
     let split = part.split();
     b.open(Role::Log);
     b.end_request(part.to_end);
+    if let Some(hint) = &part.earlier {
+        text(b, Role::Paragraph, hint, Some(look::HINT));
+    }
     if let Some(intro) = &part.intro {
         b.style(look::SPACED);
         text(b, Role::Paragraph, intro, Some(look::HINT));
@@ -461,8 +509,9 @@ pub(super) fn draw(
         super::talk::draw(b, head, body_columns, words);
     }
     let mut growing_end = false;
+    let chat = root.pages().chat();
     for item in &part.entries {
-        growing_end = entry(b, item, words, part.wall, body_columns);
+        growing_end = entry(b, item, chat, words, part.wall, body_columns);
     }
     b.close();
     for line in &part.accepted {

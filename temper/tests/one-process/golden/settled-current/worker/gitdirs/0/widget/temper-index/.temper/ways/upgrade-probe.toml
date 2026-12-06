@@ -1,0 +1,5 @@
+headline = "Upgrade probe"
+start = "probe"
+[tasks.probe]
+executor = { agent = "upgrade-probe" }
+contract = "report"

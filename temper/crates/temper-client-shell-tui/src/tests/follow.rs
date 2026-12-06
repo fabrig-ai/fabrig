@@ -93,10 +93,41 @@ fn run_ended() -> w::DecodedActivityLine {
 }
 
 pub(super) fn read_activity(host: &mut Host, read: ReplySlot, rows: &[w::DecodedActivityLine]) {
+    history_page(host, read, rows, None);
+}
+
+fn history_page(host: &mut Host, read: ReplySlot, rows: &[w::DecodedActivityLine], before: Option<&[u8]>) -> Duties {
     let mut page = records::activity_rows(rows);
     page.after = None;
+    page.before = before.map(|value| w::Cursor { value: value.into() });
     page.cut = false;
-    read_reply(host, read, &w::ReadValue::Activity(page));
+    read_reply(host, read, &w::ReadValue::Activity(page))
+}
+
+fn history_reads(duties: &Duties) -> Vec<(ReplySlot, Option<w::Cursor>)> {
+    playground::messages(duties)
+        .into_iter()
+        .filter_map(|(slot, message)| {
+            let Message::Read(bytes) = message else { return None };
+            let owned = w::Owned::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
+            if owned.owner == w::Owner::Jig
+                && let w::Read::Activity(read) = w::Read::decode(&w::CEILINGS, &mut Reader::new(&owned.record)).unwrap()
+            {
+                assert_eq!(read.task, CHAT);
+                return Some((slot, read.before));
+            }
+            None
+        })
+        .collect()
+}
+
+fn one_history(duties: &Duties, cursor: &[u8]) -> ReplySlot {
+    let reads = history_reads(duties);
+    let [(slot, Some(before))] = reads.as_slice() else {
+        panic!("expected one older read for {}, got {}", str::from_utf8(cursor).unwrap(), reads.len())
+    };
+    assert_eq!(&*before.value, cursor);
+    *slot
 }
 
 fn finished(host: &mut Host, read: ReplySlot, messages: Vec<s::Message>) {
@@ -211,20 +242,7 @@ pub(super) fn two_turn_chat(request: &str, prompt: &str) -> Host {
         read,
         &[
             reply_line(1, 1, &paragraphs(FIRST_PARAGRAPHS, "That is all for the first answer.")),
-            w::DecodedActivityLine {
-                source: w::ActivityLine {
-                    task: CHAT,
-                    position: 2,
-                    at: RUN_END,
-                    line: w::Activity::Words(w::ActivityWords {
-                        message: 2,
-                        by: w::Requester::Person(w::RequesterPerson { value: 73 }),
-                        kind: w::MessageKind::Words,
-                        words: prompt.as_bytes().into(),
-                    }),
-                },
-                decoded: None,
-            },
+            person_line(2, prompt),
             reply_line(3, 2, &paragraphs(SECOND_PARAGRAPHS, LONG_LAST)),
         ],
     );
@@ -260,6 +278,193 @@ fn paging_back_holds_position_until_paging_to_the_end() {
     let last =
         frame.lines().take_while(|line| !line.starts_with('─')).map(str::trim).filter(|line| !line.is_empty()).last();
     assert_eq!(last, Some(format!("✦ {LATEST}").as_str()), "{frame}");
+}
+
+const ECHO_CLOSED: Size = Size { columns: 100, rows: 39 };
+const ECHO_OPEN: Size = Size { columns: 100, rows: 38 };
+const LOADING_EARLIER: &str = "Loading earlier turns…";
+const FAILED_EARLIER: &str = "Couldn't load earlier turns.";
+
+fn history_chat(newest: u64) -> (Host, ReplySlot) {
+    let (mut host, duties) = ask_from_launchpad(LONG_QUESTION);
+    let (_, read, _) = first_page(&mut host, duties, CHAT, LONG_QUESTION, newest);
+    assert!(history_reads(&host.report(Report::Resize(ECHO_CLOSED))).is_empty());
+    (host, read)
+}
+
+fn substantial_page(newest: u32) -> [w::DecodedActivityLine; 2] {
+    // A prompt and a reply of 27 two-row paragraphs, about one and a half screens at 100×39.
+    use std::fmt::Write as _;
+    let mut reply = String::new();
+    for paragraph in 1..=27 {
+        writeln!(reply, "Turn {newest}, paragraph {paragraph}.\n").unwrap();
+    }
+    let prompt = format!("Tell me about turn {newest}.");
+    [reply_line(u64::from(newest), newest, &reply), person_line(u64::from(newest - 1), &prompt)]
+}
+
+fn person_line(position: u64, prompt: &str) -> w::DecodedActivityLine {
+    w::DecodedActivityLine {
+        source: w::ActivityLine {
+            task: CHAT,
+            position,
+            at: RUN_END,
+            line: w::Activity::Words(w::ActivityWords {
+                message: position,
+                by: w::Requester::Person(w::RequesterPerson { value: 73 }),
+                kind: w::MessageKind::Words,
+                words: prompt.as_bytes().into(),
+            }),
+        },
+        decoded: None,
+    }
+}
+
+#[test]
+fn a_chat_opens_at_its_laid_out_end_and_refills_its_lead_on_page_up() {
+    const NEWEST: u32 = 24;
+    const TAIL: &str = "The newest reply";
+    let (mut host, read) = history_chat(u64::from(NEWEST));
+    let waiting = text(&mut host);
+    assert!(waiting.contains("Reply"));
+
+    let short = [reply_line(u64::from(NEWEST), NEWEST, TAIL)];
+    let duties = history_page(&mut host, read, &short, Some(b"first earlier"));
+    assert_eq!(text(&mut host), waiting, "a short first page never draws at the top");
+    let mut read = one_history(&duties, b"first earlier");
+    let mut end = None;
+    for (newest, cursor) in [(23, b"second earlier".as_slice()), (21, b"third earlier"), (19, b"fourth earlier")] {
+        let duties = history_page(&mut host, read, &substantial_page(newest), Some(cursor));
+        let drawn = text(&mut host);
+        assert!(drawn.contains(TAIL) && !drawn.contains(LONG_QUESTION), "{drawn}");
+        assert!(host.focus.follow);
+        if let Some(end) = &end {
+            assert_eq!(&drawn, end, "prepending a page while following keeps the end");
+        } else {
+            end = Some(drawn);
+        }
+        let lead = u32::from(host.focus.rows) * 3;
+        if newest == 19 {
+            assert!(host.focus.scroll >= lead);
+            assert!(history_reads(&duties).is_empty(), "the three-screen lead is full");
+        } else {
+            assert!(host.focus.scroll < lead);
+            read = one_history(&duties, cursor);
+        }
+    }
+    for size in [ECHO_OPEN, ECHO_CLOSED] {
+        assert!(history_reads(&host.report(Report::Resize(size))).is_empty());
+        assert!(text(&mut host).contains(TAIL), "resize keeps the end");
+        assert!(host.focus.follow);
+    }
+    assert_eq!(text(&mut host), end.unwrap(), "the original size draws the same end");
+    let duties = host.report(Report::Key(Key::PageUp));
+    let read = one_history(&duties, b"fourth earlier");
+    let paged = text(&mut host);
+    assert!(!host.focus.follow && !paged.contains(TAIL), "{paged}");
+    assert!(host.focus.scroll < u32::from(host.focus.rows) * 3);
+
+    let duties = history_page(&mut host, read, &substantial_page(17), None);
+    assert_eq!(text(&mut host), paged, "an earlier page leaves the entry on its row");
+    assert!(history_reads(&duties).is_empty(), "the start ends reading");
+    for size in [ECHO_OPEN, ECHO_CLOSED] {
+        assert!(history_reads(&host.report(Report::Resize(size))).is_empty());
+        assert_eq!(text(&mut host).lines().next(), paged.lines().next(), "resize keeps the top entry");
+        assert!(!host.focus.follow);
+    }
+    assert_eq!(text(&mut host), paged);
+}
+
+#[test]
+fn the_head_labels_a_pending_earlier_page_then_its_failure() {
+    let (mut host, read) = history_chat(4);
+    let duties = history_page(&mut host, read, &substantial_page(4), Some(b"still waiting"));
+    let read = one_history(&duties, b"still waiting");
+    assert!(!text(&mut host).contains(LOADING_EARLIER), "the hint is above the first screen");
+    assert!(history_reads(&host.report(Report::Key(Key::PageUp))).is_empty(), "one read is already out");
+    let paged = text(&mut host);
+    assert_eq!(paged.lines().next(), Some(LOADING_EARLIER), "{paged}");
+    let duties = refuse_read(&mut host, read);
+    assert!(history_reads(&duties).is_empty());
+    let failed = text(&mut host);
+    assert_eq!(failed.lines().next(), Some(FAILED_EARLIER), "{failed}");
+    assert!(!failed.contains(LONG_QUESTION), "the request is not above a partial history");
+    assert!(history_reads(&host.report(Report::Key(Key::PageUp))).is_empty(), "a lasting failure stops reads");
+}
+
+#[test]
+fn a_short_chat_waits_for_its_request_then_draws_it_first() {
+    const REPLY: &str = "A short answer to the request";
+    let (mut host, read) = history_chat(2);
+    let waiting = text(&mut host);
+    let duties = history_page(&mut host, read, &[reply_line(2, 1, REPLY)], Some(b"start"));
+    assert_eq!(text(&mut host), waiting);
+    let read = one_history(&duties, b"start");
+    let duties = history_page(&mut host, read, &[], None);
+    assert!(history_reads(&duties).is_empty());
+    let shown = text(&mut host);
+    assert!(shown.find(LONG_QUESTION).unwrap() < shown.find(REPLY).unwrap(), "{shown}");
+    assert!(!shown.contains(LOADING_EARLIER), "{shown}");
+}
+
+fn refuse_read(host: &mut Host, read: ReplySlot) -> Duties {
+    let answer = w::ReadAnswer::None(w::ReadAnswerNone { value: w::ReadNone::Refused });
+    let mut out = Writer::new(usize::try_from(answer.measure(&w::CEILINGS).unwrap()).unwrap());
+    answer.write(&w::CEILINGS, &mut out).unwrap();
+    reply_slot(host, read, out.finish())
+}
+
+fn forge_reads(duties: &Duties) -> Vec<(ReplySlot, temper_client_protocol_wire::v1::Read)> {
+    use temper_client_protocol_wire as wire;
+    playground::messages(duties)
+        .into_iter()
+        .filter_map(|(slot, message)| {
+            let Message::Read(bytes) = message else { return None };
+            let owned = w::Owned::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
+            if owned.owner != w::Owner::Family(w::Family { number: wire::FORGE }) {
+                return None;
+            }
+            let family = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&owned.record)).unwrap();
+            Some((slot, wire::decode_reading(&family.record, &wire::v1::CEILINGS).unwrap().read))
+        })
+        .collect()
+}
+
+#[test]
+fn a_full_tail_draws_before_copy_and_view_reads_answer_but_the_lead_waits() {
+    use temper_client_protocol_wire::v1::{CopySince, Read};
+    const NEWEST: u64 = 10;
+    // Open directly without delivering the launchpad or Needs you documents.
+    let (mut host, _, _) = signed_host(true);
+    let duties = give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: CHAT } } });
+    let duties = admit_watches(&mut host, duties);
+    let reads = history_reads(&duties);
+    let [(tail, None)] = reads.as_slice() else { panic!("one read of the end comes first") };
+    let watch = watch(&duties, &w::Subject::Task(w::SubjectTask { task: CHAT }));
+    let copy_watch = copy::copy_watch(&duties, CHAT);
+    let mut copy = copy::copy(&[]);
+    copy.offer = None;
+    let duties = copy::copy_delivery(&mut host, copy_watch, &copy);
+    let reads = forge_reads(&duties);
+    let [(base, Read::CopyChanges(base_read)), (turn, Read::CopyChanges(turn_read))] = reads.as_slice() else {
+        panic!("folded base and turn changes reads")
+    };
+    assert_eq!(base_read.since, CopySince::Base);
+    assert_eq!(turn_read.since, CopySince::Turn);
+    deliver_task(&mut host, watch, CHAT, LONG_QUESTION, NEWEST);
+    host.report(Report::Resize(ECHO_CLOSED));
+    let tail_words = format!("```view\npath hello\n```\n\n{}", paragraphs(24, LONG_LAST));
+    let duties = history_page(&mut host, *tail, &[reply_line(NEWEST, 1, &tail_words)], Some(b"earlier"));
+    let reads = forge_reads(&duties);
+    let [(view, Read::View(_))] = reads.as_slice() else { panic!("the reply's view reads before the lead") };
+    let shown = text(&mut host);
+    assert!(shown.contains(LONG_LAST) && host.focus.follow, "{shown}");
+    assert!(history_reads(&duties).is_empty(), "the lead yields to views and copy changes");
+    assert!(history_reads(&refuse_read(&mut host, *base)).is_empty(), "the view and turn still hold the lead");
+    assert!(history_reads(&refuse_read(&mut host, *view)).is_empty(), "the turn still holds the lead");
+    let duties = refuse_read(&mut host, *turn);
+    one_history(&duties, b"earlier");
+    assert_eq!(text(&mut host), shown, "reads above the viewport do not move the end");
 }
 
 fn send_words(host: &mut Host, words: &str) -> Duties {

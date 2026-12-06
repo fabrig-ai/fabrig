@@ -32,7 +32,7 @@ pub fn tasks_reply(turn: u32) -> String {
 /// The whole paragraph; its bottom is the reply's end.
 #[must_use]
 pub fn tasks_reply_paragraph(turn: u32) -> String {
-    // These lines span over two 600 px viewports while several turns fit the reader's window.
+    // A reply spans several scrollport pages on desktop and phone, while several turns fit the reader's window.
     const LINES: usize = 80;
     format!("{}\n{}", tasks_reply(turn), "Keep this committed line.\n".repeat(LINES))
 }

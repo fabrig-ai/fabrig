@@ -1821,7 +1821,7 @@ fn assert_no_goals_watch(duties: &Duties, project: u32) {
         !project_task_watches(duties, project).any(|(query, _)| {
             query.tracked == Some(true) && query.requester.is_some() && query.order == w::QueryOrder::Activity
         }),
-        "no goals-only Brief watch"
+        "no goals-only Status tab watch"
     );
 }
 
@@ -1875,33 +1875,33 @@ fn milestone_host() -> Host {
     let duties = admit(&mut host, opened);
     deliver_brief(&mut host, &duties);
     deliver_work_documents(&mut host, &duties, PROJECT);
-    deliver_milestone(&mut host, work_watch(&duties, PROJECT).expect("Brief work roots"), PROJECT);
+    deliver_milestone(&mut host, work_watch(&duties, PROJECT).expect("the Status tab's work roots"), PROJECT);
     host
 }
 
 #[test]
-fn launchpad_brief_opens_on_its_first_frame_and_keeps_its_reads() {
+fn launchpad_status_tab_opens_on_its_first_frame_and_keeps_its_reads() {
     const PROJECT: u32 = 3;
     const HOME: Address = Address::Home { project: PROJECT };
     let (mut host, _, _, initial) = back::answered_home();
     let status = root::forge::status::watch(PROJECT, &host.env.limits.forge).unwrap();
     assert!(root::pages::launchpad::answered(&host.root, PROJECT));
     assert_eq!(host.view.tab(), Some(Tab::Chats));
-    assert_eq!(host.brief_events.as_slice(), [false; 0]);
+    assert_eq!(host.status_tab_events.as_slice(), [false; 0]);
     assert_eq!(back::maybe_family_watch(&initial, &status), None);
     assert_eq!(work_watch(&initial, PROJECT), None);
     assert_no_goals_watch(&initial, PROJECT);
-    assert!(host.root.pages().launchpad_brief().is_none());
+    assert!(host.root.pages().launchpad_status_tab().is_none());
 
     host.report(Report::Key(Key::BackTab));
     let opened = host.report(Report::Key(Key::BackTab));
-    assert_eq!(host.brief_events, [true]);
-    assert_eq!(host.view.tab(), Some(Tab::Brief));
-    assert!(host.root.pages().launchpad_brief().is_some());
+    assert_eq!(host.status_tab_events, [true]);
+    assert_eq!(host.view.tab(), Some(Tab::Status));
+    assert!(host.root.pages().launchpad_status_tab().is_some());
     let reading = text(&mut host);
     assert!(reading.contains("Reading Project's brief…"), "{reading}");
     let opened = admit(&mut host, opened);
-    let roots = work_watch(&opened, PROJECT).expect("Brief work roots");
+    let roots = work_watch(&opened, PROJECT).expect("the Status tab's work roots");
     assert_no_goals_watch(&opened, PROJECT);
     deliver_brief(&mut host, &opened);
     let answered = text(&mut host);
@@ -1917,18 +1917,18 @@ fn launchpad_brief_opens_on_its_first_frame_and_keeps_its_reads() {
     let page = text(&mut host);
     let work = page.split_once(WORK_HEADING).expect("Your work in flight is shown").1;
     assert!(work.lines().any(|line| line.trim_start().starts_with("milestone  Guide a new person")), "{page}");
-    assert_eq!(host.brief_events, [true], "deliveries did not change visibility");
+    assert_eq!(host.status_tab_events, [true], "deliveries did not change visibility");
 
     let hidden = host.report(Report::Key(Key::Tab));
     assert_eq!(host.view.tab(), Some(Tab::Config));
-    assert_eq!(host.brief_events, [true, false]);
+    assert_eq!(host.status_tab_events, [true, false]);
     let shown = host.report(Report::Key(Key::BackTab));
-    assert_eq!(host.brief_events, [true, false, true]);
+    assert_eq!(host.status_tab_events, [true, false, true]);
     let chat = show_page(&mut host, Address::Chat { task: NEWEST });
-    assert_eq!(host.brief_events, [true, false, true, false]);
-    assert!(host.root.pages().launchpad_brief().is_none());
+    assert_eq!(host.status_tab_events, [true, false, true, false]);
+    assert!(host.root.pages().launchpad_status_tab().is_none());
     let returned = show_page(&mut host, HOME);
-    assert_eq!(host.brief_events, [true, false, true, false, true]);
+    assert_eq!(host.status_tab_events, [true, false, true, false, true]);
     for duties in [&hidden, &shown, &chat, &returned] {
         assert_eq!(back::maybe_family_watch(duties, &status), None);
         assert_eq!(work_watch(duties, PROJECT), None);
@@ -1942,10 +1942,10 @@ fn launchpad_brief_opens_on_its_first_frame_and_keeps_its_reads() {
 }
 
 #[test]
-fn launchpad_brief_hides_for_a_talk_a_place_and_another_project() {
+fn launchpad_status_tab_hides_for_a_talk_a_place_and_another_project() {
     for destination in ["talk", "place", "project"] {
         let mut host = milestone_host();
-        assert_eq!(host.brief_events, [true]);
+        assert_eq!(host.status_tab_events, [true]);
         let departed = match destination {
             "talk" => show_page(&mut host, Address::Talk { project: 3, task: NEWEST }),
             "place" => {
@@ -1962,13 +1962,13 @@ fn launchpad_brief_hides_for_a_talk_a_place_and_another_project() {
             }
             _ => unreachable!("fixture destination"),
         };
-        assert_ne!(host.view.tab(), Some(Tab::Brief), "{destination}");
-        assert_eq!(host.brief_events, [true, false], "{destination}");
+        assert_ne!(host.view.tab(), Some(Tab::Status), "{destination}");
+        assert_eq!(host.status_tab_events, [true, false], "{destination}");
         admit(&mut host, departed);
-        assert_eq!(host.brief_events, [true, false], "{destination} stayed hidden");
+        assert_eq!(host.status_tab_events, [true, false], "{destination} stayed hidden");
         if destination == "project" {
             let status = root::forge::status::watch(5, &host.env.limits.forge).unwrap();
-            assert!(host.root.pages().launchpad_brief().is_none());
+            assert!(host.root.pages().launchpad_status_tab().is_none());
             host.report(Report::Key(Key::BackTab));
             let opened = host.report(Report::Key(Key::BackTab));
             let opened = admit(&mut host, opened);
@@ -2384,6 +2384,7 @@ fn config_changes_and_saves_only_the_picked_preference() {
         let name = match preference {
             Preference::Thinking => "Thinking",
             Preference::Theme => "Theme",
+            Preference::Dial => unreachable!("this table changes the local preferences"),
         };
         let frame = text(&mut host);
         assert!(
@@ -2394,6 +2395,114 @@ fn config_changes_and_saves_only_the_picked_preference() {
         );
         empty(&host.report(Report::Heard(jig_client::Event::Stored)));
     }
+}
+
+const DIAL_PROJECT: u32 = 1;
+
+fn dial_host() -> (Host, u64) {
+    let mut me = launchpad_me_with(&[DIAL_PROJECT]);
+    let first = skein_codec::piece::split(&mut Reader::new(&me.projects)).unwrap().unwrap();
+    let mut project = w::MeProject::decode(&w::CEILINGS, &mut Reader::new(&first)).unwrap();
+    project.name = records::wire_text(b"fabrig");
+    me.projects = pieces(&[project_bytes(&project)]);
+    let (mut host, _, _) = signed_host_with(me, None, false, Wall::EPOCH, None);
+    finish_launchpad_wait(&mut host);
+    host.frame();
+    let opened = host.report(Report::Key(Key::BackTab));
+    let opened = admit(&mut host, opened);
+    let subject = root::forge::dial::watch(&host.env.limits.forge).unwrap();
+    let watch = back::family_watch(&opened, &subject);
+    dial_document(&mut host, watch, None);
+    host.report(Report::Key(Key::Down));
+    host.report(Report::Key(Key::End));
+    (host, watch)
+}
+
+fn dial_document(host: &mut Host, watch: u64, position: Option<root::pages::how::ReachDial>) {
+    use temper_client_protocol_wire::{
+        self as wire,
+        v1::{DialRow, Dials},
+    };
+    let mut rows = List::with_capacity(1);
+    if let Some(position) = position {
+        rows.push(DialRow { project: DIAL_PROJECT, position }).unwrap();
+    }
+    back::family(host, watch, wire::dials(&Dials { rows }));
+}
+
+fn change_dial(host: &mut Host, key: Key, position: root::pages::how::ReachDial) -> skein_lib::Token {
+    use temper_client_protocol_wire::v1 as f;
+    let duties = host.report(Report::Key(key));
+    assert!(host.root_writes.iter().all(|from_root| *from_root), "no local preference record");
+    let duties = stored(host, duties);
+    let writes = copy_start::forge_writes(&duties);
+    let [(exchange, scope, request)] = writes.as_slice() else { panic!("one dial write: {writes:?}") };
+    assert_eq!(*scope, w::Scope::Project(w::ScopeProject { value: DIAL_PROJECT }));
+    assert_eq!(*request, f::Request::SetDial(f::SetDial { project: DIAL_PROJECT, position }));
+    *exchange
+}
+
+fn dial_words(host: &mut Host, value: &str) {
+    let frame = text(host);
+    let row =
+        frame.lines().find(|line| line.trim_start_matches([' ', '❯']).starts_with("Your dial ")).expect("dial row");
+    let columns = row.split_once("Your dial").unwrap().1.trim_start();
+    assert!(columns.starts_with(value), "{row}");
+}
+
+#[test]
+fn config_cycles_the_dial_with_enter_space_and_right() {
+    use temper_client_protocol_wire::v1::{Outcome, ReachDial};
+    let (mut host, watch) = dial_host();
+    for (key, position, value, notice) in [
+        (Key::Enter, ReachDial::HandsOff, "hands-off", "Your dial on fabrig is hands-off."),
+        (Key::Char(' '), ReachDial::HandsOn, "hands-on", "Your dial on fabrig is hands-on."),
+        (Key::Right, ReachDial::AsSet, "as set", "Your dial on fabrig is as set."),
+    ] {
+        let exchange = change_dial(&mut host, key.clone(), position.clone());
+        dial_words(&mut host, value);
+        empty(&host.report(Report::Key(key)));
+        dial_document(&mut host, watch, Some(position));
+        let answered = copy_start::answer(&mut host, exchange, Outcome::Dial);
+        stored(&mut host, answered);
+        let frame = text(&mut host);
+        let quiet = frame.lines().find(|line| line.contains("● Live")).expect("quiet line");
+        assert!(quiet.contains(notice), "{quiet}");
+    }
+}
+
+fn dial_unchanged(host: &mut Host) {
+    let frame = text(host);
+    let quiet = frame.lines().last().expect("quiet line");
+    assert!(quiet.contains("Your dial didn't change. Try again."), "{frame}");
+    dial_words(host, "as set");
+}
+
+#[test]
+fn a_refused_dial_write_restores_the_document_value() {
+    use temper_client_protocol_wire::v1 as f;
+    let (mut host, _) = dial_host();
+    let exchange = change_dial(&mut host, Key::Enter, f::ReachDial::HandsOff);
+    copy_start::answer(
+        &mut host,
+        exchange,
+        f::Outcome::ForgeRefused(f::ForgeRefused { reason: f::ForgeReason::TooLarge }),
+    );
+    dial_unchanged(&mut host);
+}
+
+#[test]
+fn a_lost_dial_write_restores_the_document_value() {
+    use temper_client_protocol_wire::v1::ReachDial;
+    // launchpad_me's retention is 1000 seconds. A request still unanswered after that is unknown.
+    const PAST_RETENTION: Duration = Duration::from_secs(1001);
+    let (mut host, _) = dial_host();
+    let _exchange = change_dial(&mut host, Key::Enter, ReachDial::HandsOff);
+    let now = host.env.now.saturating_add(PAST_RETENTION);
+    let wall = Wall::from_nanos(host.env.wall.as_nanos().saturating_add(PAST_RETENTION.as_nanos()));
+    host.clocks(now, wall);
+    host.report(Report::Due);
+    dial_unchanged(&mut host);
 }
 
 fn person_chat(host: &mut Host) {
@@ -4162,7 +4271,7 @@ fn watched_home(tasks: &w::Tasks) -> (Host, u64) {
 }
 
 fn observed_home(tasks: &w::Tasks, answer_projects: bool) -> (Host, u64, Duties) {
-    // A project may still offer goal templates; Brief must not open a goals-only watch.
+    // A project may still offer goal templates; the Status tab must not open a goals-only watch.
     let me = launchpad_me_with_goal_template(&[3, 5], answer_projects);
     let (mut host, duties) = signed_host_pending(me, None, false, Wall::EPOCH, None);
     let mut duties = admit_with(&mut host, duties, answer_projects);

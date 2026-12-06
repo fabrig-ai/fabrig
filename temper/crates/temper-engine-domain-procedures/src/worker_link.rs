@@ -1,5 +1,4 @@
 //! Worker answers and assignments at the engine's typed boundary (temper/docs/design/domain/root-translation.md, 2).
-use super::job_history;
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_core::engine::host as port;
@@ -13,7 +12,7 @@ use temper_engine_domain_boundary::{
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_limits::Limits;
 use temper_engine_domain_store::{CallAnswer, CallKey, CallRecord};
-use temper_engine_domain_translate::{calls::named_call, review, saved_resources};
+use temper_engine_domain_translate::{calls::named_call, job_history, review, saved_resources};
 
 /// A worker's answer part, inert until the fleet hands the answer on.
 #[derive(Hash, Debug)]

@@ -28,7 +28,7 @@ to the next command, never a closure waiting on a reply:
 | attribute | the current document's root (`DOM.getDocument`, its root alone); the first element under it the selector finds (`DOM.querySelector`), `NoElement` if none; its attributes (`DOM.getAttributes`), the named one's value, or `NoAttribute`; refused `Protocol` for a selector Chromium cannot parse, and `Limit` for a value past `Limits::text`, which is never cut, since a test uses it whole |
 | elements | the current document's tree (`DOM.getDocument`, its whole depth), and with a selector the elements it selects among them (`DOM.querySelectorAll`); refused `Protocol` for a selector Chromium cannot parse |
 | style | the node's computed style (`CSS.getComputedStyleForNode`, `CSS` enabled at the page's first) |
-| rect | the node's box model (`DOM.getBoxModel`), its border quad's bounds; none where Chromium computes none |
+| rect | the node's box model (`DOM.getBoxModel`), its border quad's bounds in whole CSS pixels: its left and top rounded down, its width and height the quad's exact extents rounded down, so that a box keeps its size wherever it sits, a fractional scroll moving its place and never its size; none where Chromium computes none |
 | files | not an operation: on a page opened with `files`, `Fetch.enable` for every URL before it navigates; each `Fetch.requestPaused` continued for a `file://` URL, else failed (`BlockedByClient`) |
 | snapshot | the page brought to the front; the accessibility tree under the document, as indented lines of role, name, value and states, cut at `Limits::snapshot` |
 | screenshot | the page brought to the front; the viewport as PNG, under `Limits::screenshot` |

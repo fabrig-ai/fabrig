@@ -79,7 +79,7 @@
   the palette stays as it is, and the overdue count keeps a token of its
   own for the day it changes (the user, 2026-12-05).
 - **The ways' colours,** the user's request of 2026-12-05: a piece's
-  tag on the launchpad's Brief (`pages/launchpad.md`, 3, *Your work in
+  tag on the launchpad's Status tab (`pages/launchpad.md`, 3, *Your work in
   flight*) takes the colour of its way's place in the project's offer,
   the words' colours of Work's tag table (`../pages/work.md`, 1, *A line
   in flight*), its Night words in the dark theme and its Day words in
@@ -181,9 +181,9 @@
   | `tui-faint` | faint | | " · " in a title and the header, and before a delegate's state on its end line, its waiting row and its list; a printed branch's bar `┃`; the "└" before a run's call under way; a command of the list whose name the box's words don't begin, name and words (`pages/README.md`, 2, *The list*) |
   | `tui-address` | dim | aligned to the end | the place in the rule above the box |
   | `tui-byline` | dim | aligned to the end | "Written by the status agent at HH:MM" |
-  | `tui-headline` | bold | | Brief's headline on the launchpad (`pages/launchpad.md`, 3) |
-  | `tui-points` | none | the mark `•`, dim, one column in, its words a space after it and wrapping under them | the group of Brief's points, each an item |
-  | `tui-way-1` to `tui-way-6` | the way's colour of its place (section 1, *The ways' colours*) | | a piece's tag on Brief; a delegate's tag on a chat's list of what it waits on (`pages/waiting.md`, 2) |
+  | `tui-headline` | bold | | the Status tab's headline on the launchpad (`pages/launchpad.md`, 3) |
+  | `tui-points` | none | the mark `•`, dim, one column in, its words a space after it and wrapping under them | the group of the Status tab's points, each an item |
+  | `tui-way-1` to `tui-way-6` | the way's colour of its place (section 1, *The ways' colours*) | | a piece's tag on the Status tab; a delegate's tag on a chat's list of what it waits on (`pages/waiting.md`, 2) |
   | `tui-head` | bold | | the launchpad's "Open", "Closed" and "Your work in flight"; the keys screen's "Keys" and its groups' heads (`pages/keys.md`, 6); a printed proposal's "Before" and "After" |
   | `tui-signal` | accent | | the quiet line's count of what needs the person, a need's "overdue" on the launchpad, "Proposal"; a printed person's ring `○`; a draft's section's "new"; the working row's mark, "✦" or a frame of it (`pages/chat.md`, 1, *Its mark moves*) |
 | `tui-why` | accent | | a walked need's reason line (`pages/launchpad.md`, 6) |
@@ -202,7 +202,7 @@
   | `tui-option` | bold | its description dim | a list choice: its name, and its words as its description |
   | `tui-command` | bold | active name plain; its description dim | a command: its name, and its words as its description |
   | `tui-note` | dim | | a note |
-  | `tui-spaced` | none | a blank row between two children | the parts of the launchpad's open tab: Chats' open and closed, Needs you's rows and the other projects' line, Brief's headline, its points with their byline, and its work (`pages/launchpad.md`, 1); the conversation's entries; an agent's text's blocks, on its `tui-bullets` group (`pages/chat.md`, 1, *Its blocks stand apart*) |
+  | `tui-spaced` | none | a blank row between two children | the parts of the launchpad's open tab: Chats' open and closed, Needs you's rows and the other projects' line, the Status tab's headline, its points with their byline, and its work (`pages/launchpad.md`, 1); the conversation's entries; an agent's text's blocks, on its `tui-bullets` group (`pages/chat.md`, 1, *Its blocks stand apart*) |
   | `tui-bullets` | none | the mark `•`, faint | the group around an agent's text's Markdown blocks, and around the document pane's sections (`pages/design-session.md`, 1) |
   | `tui-rows` | none | the mark " ", a space | the rows of the launchpad's open tab |
   | `tui-picked` | accent, over the band | a band; the mark `❯`, accent | the row picked in the launchpad's list (`pages/launchpad.md`, 7, *The list*): its title and time; its state and a need's mark keep their own paints |

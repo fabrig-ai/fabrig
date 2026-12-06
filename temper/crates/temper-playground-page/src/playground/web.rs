@@ -18,7 +18,7 @@ use skein_ui_web::{
     store::Store,
 };
 use std::{cell::RefCell, rc::Rc};
-use temper_client_shell_web::{PlaygroundEntry, Report, Shell, ShellPlatform, host, limits};
+use temper_client_shell_web::{PlaygroundEntry, Report, Shell, ShellPlatform, browser_history, host, limits};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 
 // Four MiB bounds the page's kept log; past this the kit writes a replayable cut.
@@ -100,7 +100,7 @@ pub fn start() {
     }
     let inbox = Inbox::new();
     controls(&inbox);
-    let history = Rc::new(history::web::History::new(Rc::clone(&inbox), Report::Place, Report::Returned));
+    let history = Rc::new(browser_history(Rc::clone(&inbox)));
     let mut life = Life {
         worker: None,
         shell: None,

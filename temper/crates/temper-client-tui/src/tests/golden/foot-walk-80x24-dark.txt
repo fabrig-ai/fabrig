@@ -2,7 +2,7 @@
   ▄█▀▀   temper
  ▄█▄█▄█  127.0.0.1:8367
 
- Chats 1   Needs you 1   Team   Brief   Config                     Tab switches
+ Chats 1   Needs you 1   Team   Status   Config                    Tab switches
            ───────────
    ? csv-export: comma or semicolon?                           asked 20 min ago
 
@@ -27,7 +27,7 @@ dial is hands-off.
 ..abbb...cccccc.................................................................
 .aadddd..eeeeeeeeeeeeee.........................................................
 ................................................................................
-.eeeeeee...fffffffffgg...eeee...eeeee...eeeeee.....................eeeeeeeeeeee.
+.eeeeeee...fffffffffgg...eeee...eeeeee...eeeeee....................eeeeeeeeeeee.
 ...........fffffffffff..........................................................
 ...g...........................................................eeeeeeeeeeeeeeee.
 ................................................................................

@@ -69,13 +69,42 @@ fn left_at_the_box_start_names_back_for_each_kind_of_chat() {
     ] {
         let mut view = f::view();
         f::build(&mut view, &tui, &c::root(&input));
-        assert_eq!(crate::back(&view, view.box_node().unwrap(), 0), Some(expected));
+        let node = view.box_node().unwrap();
+        assert_eq!(crate::back(&view, node, 0), Some(expected.clone()));
+        assert_eq!(view.ctrl_b_back(node), Some(expected));
     }
 
     tui.step(Told::Place { command: Some(Own::Ask) });
     let mut view = f::view();
     f::build(&mut view, &tui, &f::live(Some(f::me(&[b"Hello"]))).0);
-    assert_eq!(crate::back(&view, view.box_node().unwrap(), 0), Some(Event::Back));
+    let node = view.box_node().unwrap();
+    assert_eq!(crate::back(&view, node, 0), Some(Event::Back));
+    assert_eq!(view.ctrl_b_back(node), None);
+}
+
+#[test]
+fn ctrl_b_gives_no_back_event_with_draft_words() {
+    use super::fixtures::conversation as c;
+    use temper_client_domain as d;
+    let mut root = c::root(&c::Input::empty());
+    c::chat_event(
+        &mut root,
+        d::Event::Act { action: d::Action::Pages(d::pages::Act::MessageWords { words: b"fix the".as_slice().into() }) },
+    );
+    let mut view = f::view();
+    f::build(&mut view, &Tui::new(f::ADDRESS), &root);
+    assert_eq!(view.ctrl_b_back(view.box_node().unwrap()), None);
+}
+
+#[test]
+fn an_opened_picker_keeps_the_empty_boxs_back_keys() {
+    use super::fixtures::conversation as c;
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(crate::Told::ThemeList { open: true });
+    let mut view = f::view();
+    f::build(&mut view, &tui, &c::root(&c::Input::empty()));
+    let node = view.box_node().unwrap();
+    assert_eq!((crate::back(&view, node, 0), view.ctrl_b_back(node)), (None, None));
 }
 
 #[test]

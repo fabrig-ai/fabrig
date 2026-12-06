@@ -243,6 +243,7 @@ fn arrival() -> Part {
         gone(dialog(ARRIVAL)),
         see(Find::text(BRIEF)),
         press(button(b"Dashboard")),
+        // The region's accessible name does not depend on the heading's CSS capitalization.
         see(Find::named(Role::Region, b"Landed, last 24 h")),
         see(Find::named(Role::Link, b"Offline mode")),
         press(button(b"Brief")),

@@ -16,7 +16,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   | `AllHome` | `/home` (`../pages/README.md`, *Home on All projects*) |
   | `Changes { project }` | `/<project>/changes` |
   | `Waits { project, filter }` | `/<project>/waits`, and its filter's query (`../pages/waits.md`, 1) |
-  | `Tasks` | `/<project>/tasks` and `/<project>/tasks/<task>`, with the list's picks and order in the query and bare `raw` for the detail's Raw transcript (`../pages/tasks.md`, 1) |
+  | `Tasks` | `/<project>/tasks` and `/<project>/tasks/<task>`, with the list's picks in the query and bare `raw` for the detail's Raw transcript (`../pages/tasks.md`, 1) |
   | `Settings { project }` | `/<project>/settings` |
   | `Repositories { project }` | `/<project>/settings/repositories` |
   | `Models { project }` | `/<project>/settings/models` |
@@ -247,13 +247,14 @@ The browser's addresses and navigation are split from [the browser overview](REA
   (`../pages/accounts.md`, 1, and `../pages/accounts-words.md`, 1). That a client opens at the inbox
   (`../root.md`, 1.4) is the terminal's: in a browser the address is the
   browser's, and the client keeps no record of its own.
-- **Tasks:** changing picks or order keeps the list's viewport. A task's
+- **Tasks:** changing picks keeps the list's viewport. A task's
   own page is a new history entry, not an in-place selection. Back and
-  Forward restore each entry's scroll. A new task page with a transcript
-  follows its end on opening (`../pages/tasks.md`, 3). Changing its
-  transcript mode replaces the entry and keeps its viewport and reads;
-  a canonical replacement during a history traversal still restores
-  the destination entry's scroll.
+  Forward restore each entry's page scroll, and the transcript box's own
+  scroll for a detail entry. A new task page with a transcript opens the
+  box at its end (`../pages/tasks.md`, 3). Changing its transcript mode
+  replaces the entry and keeps its viewport and reads; a canonical
+  replacement during a history traversal still restores the destination
+  entry's scroll.
 - **Needs you:** opening from a list pushes the detail entry. Back and
   Forward restore each entry's scroll. Steps between needs and the move
   after holding an answer replace the current entry, as does a detail
