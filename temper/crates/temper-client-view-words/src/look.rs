@@ -2029,6 +2029,8 @@ pub const NAMES: Names<'static> = Names {
         b"temper-piece-dot-you",
         b"temper-piece-dot-red",
         b"temper-piece-dot-aside",
+        b"temper-flight-empty",
+        b"temper-flight-sweep",
     ],
     regions: &[b"temper-link"],
 };
@@ -2781,6 +2783,8 @@ pub const FLIGHT_DONE: Style = Style { owner: owner(), token: 1139 };
 pub const FLIGHT_LIVE: Style = Style { owner: owner(), token: 1140 };
 pub const FLIGHT_WAITING: Style = Style { owner: owner(), token: 1141 };
 pub const FLIGHT_REST: Style = Style { owner: owner(), token: 1142 };
+pub const FLIGHT_EMPTY: Style = Style { owner: owner(), token: 1212 };
+pub const FLIGHT_SWEEP: Style = Style { owner: owner(), token: 1213 };
 pub const FLIGHT_COUNT: Style = Style { owner: owner(), token: 1143 };
 pub const FLIGHT_STATE: Style = Style { owner: owner(), token: 1144 };
 pub const FLIGHT_SIGNAL: Style = Style { owner: owner(), token: 1145 };
@@ -2890,8 +2894,8 @@ mod tests {
     #[test]
     fn flight_styles_resolve_to_their_own_class_names() {
         use super::{
-            FLIGHT_RECIPE, FLIGHT_WAY_1, FLIGHT_WAY_2, FLIGHT_WAY_3, FLIGHT_WAY_4, FLIGHT_WAY_5, FLIGHT_WAY_6,
-            FLIGHT_WAY_OTHER, NAMES,
+            FLIGHT_EMPTY, FLIGHT_RECIPE, FLIGHT_SWEEP, FLIGHT_WAY_1, FLIGHT_WAY_2, FLIGHT_WAY_3, FLIGHT_WAY_4,
+            FLIGHT_WAY_5, FLIGHT_WAY_6, FLIGHT_WAY_OTHER, NAMES,
         };
         for (style, name) in [
             (FLIGHT_WAY_1, "temper-flight-way-1"),
@@ -2902,6 +2906,8 @@ mod tests {
             (FLIGHT_WAY_6, "temper-flight-way-6"),
             (FLIGHT_WAY_OTHER, "temper-flight-way-other"),
             (FLIGHT_RECIPE, "temper-flight-recipe"),
+            (FLIGHT_EMPTY, "temper-flight-empty"),
+            (FLIGHT_SWEEP, "temper-flight-sweep"),
         ] {
             assert_eq!(NAMES.style(style), Some(name.as_bytes()), "{name}");
         }

@@ -1220,8 +1220,10 @@ fn piece(task: u64, parent: Option<u64>) -> c::TaskLine {
         row.requester = c::Requester::Task(parent);
         row.work = parent;
     }
-    row.delegates_total = 7; // Three live, two done, two failed.
-    row.delegates_done = 2;
+    // Three ordinary delegates live, two done, two failed; a closer also ran.
+    row.ordinary_delegates = c::OrdinaryDelegates { total: 7, done: 2, running: 3, waiting: 0 };
+    row.delegates_total = 8;
+    row.delegates_done = 3;
     row.chip.details.details.live_delegates = 3;
     row
 }
@@ -1260,7 +1262,8 @@ fn expansion_at(address: Address) -> Fixture {
     f.up(Up::WatchEnded { watch: f.needs, end: c::WatchEnd::NotAllowed });
     f.offer_ways(f::PROJECT);
     let mut milestone = piece(OPEN_MILESTONE, None);
-    milestone.delegates_total = 9;
+    milestone.ordinary_delegates = c::OrdinaryDelegates { total: 9, done: 2, running: 2, waiting: 3 };
+    milestone.delegates_total = 10;
     milestone.chip.details.details.live_delegates = 5;
     milestone.parts = list(&[row_part(
         w::WorkPart {
@@ -1269,7 +1272,7 @@ fn expansion_at(address: Address) -> Fixture {
             reds_owed: 0,
             closing: w::GoalClosing::None,
             live_tasks: None,
-            waiting_tasks: 3,
+            waiting_tasks: 1, // The ordinary tally, not the retained part, decides the split.
         }
         .encode(&w::CEILINGS)
         .unwrap(),
@@ -1611,9 +1614,7 @@ fn folded_work_uses_whole_direct_progress_without_reads() {
     assert_eq!(progress(&f, OPEN_GOAL), Some(work::Progress { total: 7, done: 2, live: 3, waiting: 0 }));
     assert_eq!(progress(&f, OPEN_MILESTONE), Some(work::Progress { total: 9, done: 2, live: 2, waiting: 3 }));
     let mut no_children = piece(OPEN_GOAL, None);
-    no_children.delegates_total = 0;
-    no_children.delegates_done = 0;
-    no_children.chip.details.details.live_delegates = 0;
+    no_children.ordinary_delegates = c::OrdinaryDelegates::ZERO;
     f.live(f.roots.unwrap(), &[no_children]);
     assert_eq!(progress(&f, OPEN_GOAL), None);
     assert_eq!(wire_requests(&f.out).as_slice(), &[]);

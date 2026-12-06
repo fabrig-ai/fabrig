@@ -2,7 +2,7 @@
 use super::{
     Progress,
     history::{self, History},
-    is_piece,
+    is_change, is_piece,
     state::WorkState,
 };
 use crate::pages::{Limits, Request, Root, attention, changes, handle, live_tasks::LiveList, project_ways, unwatch};
@@ -156,6 +156,9 @@ pub struct Piece {
     pub source_chat: Option<Box<[u8]>>,
     pub state: WorkState,
     pub reds_owed: u32,
+    pub is_change: bool,
+    /// Whether the way tag can open its direct tasks, even without a bar.
+    pub has_direct_tasks: bool,
     pub progress: Option<Progress>,
 }
 
@@ -283,6 +286,7 @@ fn pieces(
             Some(part) => part.reds_owed,
             None => 0,
         };
+        let is_change = is_change(&row.chip);
         let piece = Piece {
             task,
             way: recipes.name.clone(),
@@ -291,7 +295,9 @@ fn pieces(
             source_chat: source_chat.cloned(),
             state,
             reds_owed,
-            progress: progress(row, part),
+            is_change,
+            has_direct_tasks: row.delegates_total > 0,
+            progress: if is_change { None } else { progress(row.ordinary_delegates) },
         };
         ranked.insert((rank, Reverse(task)), piece).expect("one rank per piece");
     }
@@ -324,17 +330,13 @@ fn queue(panel: Option<&w::ChangesPanel>, task: u64) -> (bool, Option<&w::Attent
     (queued, None)
 }
 
-fn progress(row: &c::TaskLine, part: Option<&w::WorkPart>) -> Option<Progress> {
-    let total = row.delegates_total;
+fn progress(tally: c::OrdinaryDelegates) -> Option<Progress> {
+    let c::OrdinaryDelegates { total, done, running, waiting } = tally;
     if total == 0 {
         return None;
     }
-    let done = row.delegates_done.min(total);
-    let direct_live = row.chip.details.details.live_delegates.min(total.saturating_sub(done));
-    // A cached part may describe more waiters than the new whole summary has live delegates.
-    let waiting = match part {
-        Some(part) => part.waiting_tasks.min(direct_live),
-        None => 0,
-    };
-    Some(Progress { total, done, live: direct_live.saturating_sub(waiting), waiting })
+    let done = done.min(total);
+    let live = running.min(total.saturating_sub(done));
+    let waiting = waiting.min(total.saturating_sub(done).saturating_sub(live));
+    Some(Progress { total, done, live, waiting })
 }

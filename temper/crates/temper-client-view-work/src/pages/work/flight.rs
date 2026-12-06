@@ -28,6 +28,7 @@ impl Rows<'_> {
         for piece in pieces {
             let state = piece.state;
             let (word, hint) = work_words(state, budgets);
+            let word = if piece.is_change && state == WorkState::Moving { Word::Running } else { word };
             let owed = reds(self.words, piece.reds_owed);
             let progress = piece.progress;
             let count = match progress {
@@ -54,10 +55,12 @@ impl Rows<'_> {
                         reds_cell(b, &owed, Some(&self.words.say(Word::HomeWorkRedOnMainTitle, &[])));
                     }
                     b.close();
-                    if let (Some(count), Some(progress)) = (count, progress) {
-                        bar(b, self.words, progress, &count);
-                        count_cell(b, &count);
+                    if let (Some(count), Some(progress)) = (&count, progress) {
+                        bar(b, self.words, progress, count);
+                    } else if !piece.is_change {
+                        track(b, self.words, state == WorkState::Moving);
                     }
+                    count_cell(b, count.as_deref().unwrap_or(b""));
                     b.open(Role::Text);
                     b.style(look::FLIGHT_STATE);
                     if let Some(style) = state_colour(state) {
@@ -130,7 +133,7 @@ impl Rows<'_> {
     }
 
     fn tag(&mut self, b: &mut Builder, piece: &Piece, open: bool) {
-        if piece.progress.is_some() || open {
+        if piece.has_direct_tasks || open {
             b.open(Role::Button);
             b.name(&piece.way);
             b.bind(self.bindings.insert(Act::ToggleWorkRow { project: self.project, task: piece.task }));
@@ -338,8 +341,10 @@ pub(super) fn count_words(words: &Words, done: u32, total: u32) -> Box<[u8]> {
 pub(super) fn count_cell(b: &mut Builder, count: &[u8]) {
     b.open(Role::Text);
     b.style(look::FLIGHT_COUNT);
-    b.hint(count);
-    b.run(Run::Plain, count);
+    if !count.is_empty() {
+        b.hint(count);
+        b.run(Run::Plain, count);
+    }
     b.close();
 }
 
@@ -350,6 +355,19 @@ const fn state_colour(state: WorkState) -> Option<Style> {
         WorkState::Waiting | WorkState::Paused => Some(look::FLIGHT_MUTED),
         WorkState::Moving | WorkState::Repairing => None,
     }
+}
+
+pub(super) fn track(b: &mut Builder, words: &Words, light: bool) {
+    let label = words.say(Word::WorkNoPartsYet, &[]);
+    b.open(Role::Progress);
+    b.style(look::FLIGHT_BAR);
+    b.style(look::FLIGHT_EMPTY);
+    if light {
+        b.style(look::FLIGHT_SWEEP);
+    }
+    b.name(&label);
+    b.run(Run::ValueText, &label);
+    b.close();
 }
 
 pub(super) fn bar(b: &mut Builder, words: &Words, progress: Progress, count: &[u8]) {

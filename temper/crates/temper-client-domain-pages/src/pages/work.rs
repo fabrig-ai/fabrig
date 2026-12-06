@@ -26,6 +26,15 @@ pub(crate) const fn is_piece(task: u64, work: u64, has_recipes: bool, conversati
     task == work && has_recipes && !conversation
 }
 
+/// Whether the chip runs the forge's change procedure.
+#[must_use]
+pub const fn is_change(chip: &c::Chip) -> bool {
+    if let c::ChipExecutor::Procedure { connector: temper_client_protocol_wire::FORGE, kind: 2 } = chip.executor {
+        return true;
+    }
+    false
+}
+
 /// The lists and drawn milestones read for Work.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Facts {

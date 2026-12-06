@@ -3690,6 +3690,8 @@ fn dashboard_work_counts_the_same_way_roots_as_work() {
     lone.chip.details.phase = c::ChipPhase::Waiting { dependencies: List::uncapped(), more: false, holds: true };
     let mut change = progress_goal(PROGRESS_QUEUED, b"Fix links");
     way_root(&mut change, b"change");
+    change.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+    change.ordinary_delegates = c::OrdinaryDelegates { done: 0, running: ONE, waiting: 0, total: ONE };
     let mut panel = progress_changes(1);
     panel.attending.clear();
     deliver_progress_changes(&mut f, &opening, &panel);

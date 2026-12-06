@@ -940,6 +940,7 @@ pub enum Word {
     WorkGoalTag,
     WorkChangeTag,
     WorkChatTag,
+    WorkNoPartsYet,
     WorkRedOne,
     WorkRedMany,
     WorkFromChat,
@@ -3023,7 +3024,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3631;
+const PHRASES: u32 = 3632;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3063,10 +3064,10 @@ const PHRASES: u32 = 3631;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6819;
+const SEGMENTS: u32 = 6820;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 82787;
-const ALL: [Word; 2829] = [
+const ENGLISH_BYTES: u32 = 82799;
+const ALL: [Word; 2830] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3946,6 +3947,7 @@ const ALL: [Word; 2829] = [
     Word::WorkGoalTag,
     Word::WorkChangeTag,
     Word::WorkChatTag,
+    Word::WorkNoPartsYet,
     Word::WorkRedOne,
     Word::WorkRedMany,
     Word::WorkFromChat,
@@ -6698,6 +6700,7 @@ impl Word {
             Self::WorkGoalTag => 4669,
             Self::WorkChangeTag => 4670,
             Self::WorkChatTag => 4671,
+            Self::WorkNoPartsYet => 10419,
             Self::WorkRedOne => 10400,
             Self::WorkRedMany => 10401,
             Self::WorkFromChat => 10402,
@@ -9962,6 +9965,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkGoalTag => (&[b"goal"], &[]),
         Word::WorkChangeTag => (&[b"change"], &[]),
         Word::WorkChatTag => (&[b"chat"], &[]),
+        Word::WorkNoPartsYet => (&[b"no parts yet"], &[]),
         Word::WorkRedOne => (&[b"1 red"], &[]),
         Word::WorkRedMany => (&[b"", b" reds"], &[Number]),
         Word::WorkFromChat => (&[b" \xc2\xb7 from your chat \xe2\x80\x9c", b"\xe2\x80\x9d"], &[Name]),
