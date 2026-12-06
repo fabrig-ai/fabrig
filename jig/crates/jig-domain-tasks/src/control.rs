@@ -613,14 +613,12 @@ fn check_amend_fields(
         return Err(Refusal::State);
     }
     let attempt = if stop_run { crate::run::run_attempt(&old.phase) } else { None };
-    let llm_changed = old.flags.ended_by == crate::EndedBy::Requester
-        && crate::run::run_attempt(&old.phase).is_some()
-        && effort_names.is_some();
+    let llm_changed = old.flags.conversation && crate::run::run_attempt(&old.phase).is_some() && effort_names.is_some();
     let name_only = amendment.name.is_some()
         && amendment.spec_fields_omitted()
         && amendment.tracked.is_none()
         && amendment.release.is_none();
-    let llm_only = old.flags.ended_by == crate::EndedBy::Requester
+    let llm_only = old.flags.conversation
         && amendment.llm.is_some()
         && amendment.tracked.is_none()
         && amendment.addressed.is_none()

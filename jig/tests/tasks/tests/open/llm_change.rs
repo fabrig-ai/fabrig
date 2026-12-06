@@ -3,6 +3,7 @@ use super::*;
 use jig_domain_tasks::{Change, LlmChoice, ModelEffort, Why};
 
 const OPEN: Flags = Flags { conversation: true, ended_by: EndedBy::Requester, ..Flags::PLAIN };
+const RESULT_CHAT: Flags = Flags { conversation: true, ..Flags::PLAIN };
 
 fn choice(model: u8, effort: Option<u8>) -> LlmChoice {
     LlmChoice { later: None, account: None, main: ModelEffort { model, effort, speed: None }, subagents: Box::new([]) }
@@ -55,7 +56,16 @@ fn amend(w: &mut World, llm: LlmChoice, instructions: Option<Box<[u8]>>) {
 
 #[test]
 fn a_new_choice_on_an_idle_chat_adds_no_word_and_wakes_nothing() {
-    let mut w = listening(OPEN);
+    idle_choice_is_silent(OPEN);
+}
+
+#[test]
+fn a_new_choice_on_an_idle_result_chat_adds_no_word_and_wakes_nothing() {
+    idle_choice_is_silent(RESULT_CHAT);
+}
+
+fn idle_choice_is_silent(flags: Flags) {
+    let mut w = listening(flags);
     assert_eq!(w.terminal(1, End::Parked), Reply::Acknowledged(Accepted::New));
     let inbox = w.record(1).inbox.clone();
     let messages = w
@@ -88,7 +98,16 @@ fn a_new_choice_on_an_idle_chat_adds_no_word_and_wakes_nothing() {
 
 #[test]
 fn a_new_choice_on_a_listening_chat_reaches_no_run() {
-    let mut w = listening(OPEN);
+    listening_choice_is_silent(OPEN);
+}
+
+#[test]
+fn a_new_choice_on_a_listening_result_chat_reaches_no_run() {
+    listening_choice_is_silent(RESULT_CHAT);
+}
+
+fn listening_choice_is_silent(flags: Flags) {
+    let mut w = listening(flags);
     let next = choice(1, None);
     amend(&mut w, next.clone(), None);
     assert!(w.relays.is_empty(), "the amendment says nothing to the live run");
@@ -101,7 +120,16 @@ fn a_new_choice_on_a_listening_chat_reaches_no_run() {
 
 #[test]
 fn the_words_after_a_new_choice_stop_the_run_and_wait_for_the_next() {
-    let mut w = listening(OPEN);
+    next_words_stop_the_run(OPEN);
+}
+
+#[test]
+fn the_words_after_a_result_chats_new_choice_stop_the_run_and_wait_for_the_next() {
+    next_words_stop_the_run(RESULT_CHAT);
+}
+
+fn next_words_stop_the_run(flags: Flags) {
+    let mut w = listening(flags);
     amend(&mut w, choice(1, None), None);
     assert_eq!(say(&mut w, 2), Reply::Done);
     assert!(w.stops.contains(&(1, 1)), "the next words stop the old choice");
@@ -267,7 +295,16 @@ fn a_run_behind_its_choice_is_offered_no_waiting_word() {
 
 #[test]
 fn compounded_llm_only_amendments_also_say_nothing() {
-    let mut w = listening(OPEN);
+    compounded_choices_are_silent(OPEN);
+}
+
+#[test]
+fn compounded_llm_only_amendments_on_result_chats_also_say_nothing() {
+    compounded_choices_are_silent(RESULT_CHAT);
+}
+
+fn compounded_choices_are_silent(flags: Flags) {
+    let mut w = listening(flags);
     assert_eq!(w.terminal(1, End::Parked), Reply::Acknowledged(Accepted::New));
     let operations = [choice(1, None), choice(0, Some(1))]
         .into_iter()
