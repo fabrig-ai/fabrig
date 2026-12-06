@@ -478,8 +478,9 @@ application's topic as any other, its route saying so.
   task-made batch, amendment and watch, it tells the tasks child whether
   the creator's tree's root has a person requester holding a role in the
   creator's project, and the tasks child admits by that, at the edge's
-  admission; a tree a deployment requested reads nothing by it. A
-  dependency so made passes the circle check as any other (`holds.md`,
+  admission; a tree a deployment requested reads nothing by it.
+  The same reading admits `read_task` (../engine/executors-tools.md, 1).
+  A dependency so made passes the circle check as any other (`holds.md`,
   7). Reading gives no reference: such a task is not messaged, amended or
   introduced by it. A batch's dependency by reading names a live task
   (`README.md`, section 4); an amendment's may name an ended one, on its
