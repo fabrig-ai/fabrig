@@ -173,7 +173,7 @@ fn a_ci_gate_inherits_the_home_files_try() {
     let mut d = restored(&LIMITS, Some(HOME_FILE), Some(GATE_A.as_bytes()));
     start(&mut d, &env());
     assert_eq!(gates(&d), [ALPHA]);
-    assert_eq!(d.landing_gate_timeout(PROJECT, REPO, 0), FILE_TIMEOUT);
+    assert_eq!(d.in_force_gate_tries(PROJECT, REPO, 0).1, FILE_TIMEOUT);
     assert_eq!(
         d.after_landing(PROJECT).expect("landing settings in force").verdict.retries,
         u32::from(FILE_TIER_RETRIES)

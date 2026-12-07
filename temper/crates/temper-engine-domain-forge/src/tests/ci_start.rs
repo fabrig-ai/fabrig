@@ -49,12 +49,16 @@ pub(crate) fn stored_gates(tiers: Box<[Tier]>) -> Stored {
 }
 
 pub(crate) fn revision(file: Option<&[u8]>) -> Stored {
+    revision_at(file, CHECKS)
+}
+
+pub(super) fn revision_at(file: Option<&[u8]>, checks: ChecksRevision) -> Stored {
     Stored::RepositoryRevision(RepositoryRevision {
         repository: REPO,
         project: PROJECT,
-        number: STAMP,
-        commit: Some(TIP),
-        observed: STAMP,
+        number: checks.number,
+        commit: Some(checks.commit),
+        observed: checks.number,
         files: match file {
             Some(bytes) => Box::new([DotTemperFile { path: CI_TOML.into(), bytes: bytes.into() }]),
             None => Box::new([]),
@@ -64,7 +68,17 @@ pub(crate) fn revision(file: Option<&[u8]>) -> Stored {
 }
 
 pub(super) fn restore_ci(d: &mut Domain, file: &[u8], landing: ProjectLanding, tiers: Box<[Tier]>) {
-    for record in [setting(4, Value::Landing(landing)), stored_gates(tiers), revision(Some(file))] {
+    restore_ci_at(d, file, landing, tiers, CHECKS);
+}
+
+pub(super) fn restore_ci_at(
+    d: &mut Domain,
+    file: &[u8],
+    landing: ProjectLanding,
+    tiers: Box<[Tier]>,
+    checks: ChecksRevision,
+) {
+    for record in [setting(4, Value::Landing(landing)), stored_gates(tiers), revision_at(Some(file), checks)] {
         outputs(d, Event::Restore { record });
     }
 }

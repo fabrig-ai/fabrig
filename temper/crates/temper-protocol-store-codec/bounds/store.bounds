@@ -279,6 +279,7 @@ ForgeReason: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ForgeRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ForgeState: ceilings encoded=3 decoded=0; at_most(3) encoded=3 decoded=0
 ForgeWriter: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
+FormedGate: ceilings encoded=1145439275 decoded=1158810111; at_most(3) encoded=83 decoded=75
 FormingRefusal: ceilings encoded=277 decoded=256; at_most(3) encoded=24 decoded=3
 Freshness: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Gate: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
@@ -395,6 +396,7 @@ LandingFaults: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 LandingFlakeRerun: ceilings encoded=1185 decoded=1184; at_most(3) encoded=236 decoded=183
 LandingFollow: ceilings encoded=13900850 decoded=14162997; at_most(3) encoded=441 decoded=288
 LandingFollows: ceilings encoded=2097156 decoded=2097152; at_most(3) encoded=7 decoded=3
+LandingFormed: ceilings encoded=1114861 decoded=1114816; at_most(3) encoded=48 decoded=3
 LandingGateFailed: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 LandingGateRefused: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 LandingHanded: ceilings encoded=32963 decoded=32960; at_most(3) encoded=168 decoded=105
@@ -417,7 +419,7 @@ LandingRepairAt: ceilings encoded=32948 decoded=32960; at_most(3) encoded=153 de
 LandingResolve: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 LandingRound: ceilings encoded=67437459 decoded=68237824; at_most(3) encoded=209 decoded=324
 LandingRoundEnd: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-LandingRow: ceilings encoded=161616426 decoded=173071872; at_most(3) encoded=3441 decoded=4260
+LandingRow: ceilings encoded=162731288 decoded=174186688; at_most(3) encoded=3490 decoded=4263
 LandingRule: ceilings encoded=70622 decoded=70918; at_most(3) encoded=78 decoded=69
 LandingRun: ceilings encoded=99 decoded=0; at_most(3) encoded=99 decoded=0
 LandingSearch: ceilings encoded=67424589 decoded=68225024; at_most(3) encoded=130 decoded=315
@@ -426,7 +428,7 @@ LandingSearched: ceilings encoded=581 decoded=512; at_most(3) encoded=93 decoded
 LandingSelectedGate: ceilings encoded=1052677 decoded=1064960; at_most(3) encoded=26 decoded=57
 LandingSelection: ceilings encoded=1052676 decoded=1064960; at_most(3) encoded=25 decoded=57
 LandingSettlement: ceilings encoded=32810 decoded=32896; at_most(3) encoded=31 decoded=57
-LandingState: ceilings encoded=69984428 decoded=70812800; at_most(3) encoded=1680 decoded=1989
+LandingState: ceilings encoded=71099290 decoded=71927616; at_most(3) encoded=1729 decoded=1992
 LandingStuck: ceilings encoded=19 decoded=0; at_most(3) encoded=19 decoded=0
 LandingStuckHold: ceilings encoded=19 decoded=0; at_most(3) encoded=19 decoded=0
 LandingStuckMember: ceilings encoded=18 decoded=0; at_most(3) encoded=18 decoded=0

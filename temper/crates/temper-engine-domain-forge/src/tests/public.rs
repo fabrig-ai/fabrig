@@ -371,6 +371,7 @@ fn setup_with_limits(limits: &Limits) -> Domain {
         )
         .expect("project");
     let row = LandingRow {
+        formed: None,
         read_hold: None,
         gate_hold: None,
         last_event: None,
@@ -889,6 +890,7 @@ fn maximal() -> (Domain, Limits, Box<[PublicTask]>) {
     for offset in 0..65_u64 {
         let task = LANDING.checked_add(10_000).expect("landing task").checked_add(offset).expect("fixture task");
         let row = LandingRow {
+            formed: None,
             read_hold: None,
             gate_hold: None,
             last_event: None,

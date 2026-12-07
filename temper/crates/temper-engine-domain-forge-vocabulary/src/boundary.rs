@@ -2201,9 +2201,23 @@ pub enum LandingReadNoteKind {
     Read { elapsed: skein_lib::Duration },
     Held { elapsed: skein_lib::Duration, words: Box<[u8]> },
 }
+/// Test gates and their resolved tries as this landing formed (domain/landing-turn.md, 2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct LandingFormed {
+    pub checks: Option<ChecksRevision>,
+    pub gates: Box<[FormedGate]>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FormedGate {
+    pub gate: landing::Gate,
+    pub retries: u8,
+    pub timeout_ms: u64,
+}
+
 /// Family 23, committed together with its task's decision (domain/landing.md, 12).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingRow {
+    pub formed: Option<LandingFormed>,
     pub read_hold: Option<Box<[u8]>>,
     /// The check's reason for a gate hold, independent of the followed run.
     pub gate_hold: Option<Box<[u8]>>,

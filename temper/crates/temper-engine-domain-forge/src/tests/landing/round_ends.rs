@@ -97,11 +97,27 @@ enum Open {
     Withhold,
     Sent(Token),
 }
+fn test_gate() -> policy::Gate {
+    policy::Gate {
+        name: b"gate".as_slice().into(),
+        workflow: b"gate.yml".as_slice().into(),
+        ignored: Box::new([]),
+        blocking: true,
+        base: false,
+        report: None,
+    }
+}
+
 impl World {
     fn new(round: u16, goal: bool, by_test: bool) -> Self {
         Self::with_members(round, goal, by_test, if goal { 1 } else { 4 })
     }
     fn with_members(round: u16, goal: bool, by_test: bool, count: u64) -> Self {
+        let gates: Box<[policy::Gate]> = if goal { Box::new([]) } else { Box::new([test_gate()]) };
+        Self::with_gates(round, goal, by_test, count, gates)
+    }
+
+    fn with_gates(round: u16, goal: bool, by_test: bool, count: u64, gates: Box<[policy::Gate]>) -> Self {
         let mut e = env();
         e.limits.landing_members = 4;
         let mut d = domain_with_limits(&e.limits);
@@ -153,15 +169,12 @@ impl World {
             member.base = None;
             member.candidate = None;
             member.combined = None;
-            member.gates = if goal {
-                Box::new([])
-            } else {
-                Box::new([policy::GateProof {
-                    proof: policy::Proof::Unkeyed,
-                    posted: policy::Posted::Nothing,
-                    faults: 0,
-                }])
-            };
+            member.gates =
+                vec![
+                    policy::GateProof { proof: policy::Proof::Unkeyed, posted: policy::Posted::Nothing, faults: 0 };
+                    gates.len()
+                ]
+                .into_boxed_slice();
             members.push(member).unwrap();
         }
         let mut row = landing_row(TASK, policy::Phase::Preparing);
@@ -171,18 +184,6 @@ impl World {
         if goal {
             row.landing.branch = b"temper/g".as_slice().into();
         }
-        let gates: Box<[policy::Gate]> = if goal {
-            Box::new([])
-        } else {
-            Box::new([policy::Gate {
-                name: b"gate".as_slice().into(),
-                workflow: b"gate.yml".as_slice().into(),
-                ignored: Box::new([]),
-                blocking: true,
-                base: false,
-                report: None,
-            }])
-        };
         assert!(w.d.project_landing(
             5,
             temper_engine_domain_forge_change::Way::Turn,
@@ -1091,29 +1092,11 @@ fn seed_receipt(w: &mut World, gate: &policy::Gate, prefix: api::Commit, passed:
 #[test]
 fn an_earlier_conflict_and_a_by_test_cut_open_and_land_two_kept_members() {
     use policy::{Decision as D, Leave, Posting};
-    let mut w = World::new(1, false, true);
+    let fail = test_gate();
+    let pass = policy::Gate { name: b"candidate".as_slice().into(), ..fail.clone() };
+    let mut w = World::with_gates(1, false, true, 4, Box::new([pass.clone(), fail.clone()]));
     // Three prepared members' pull request includes three complete commit lines.
     w.env.limits.client.op_bytes = 1024;
-    let fail = w.d.landing.gates(5, REPO)[0].clone();
-    let mut pass = fail.clone();
-    pass.name = b"candidate".as_slice().into();
-    let after = w.d.after_landing(5).unwrap();
-    assert!(w.d.project_landing(
-        5,
-        temper_engine_domain_forge_change::Way::Turn,
-        Box::new([RepositoryGates {
-            repository: REPO,
-            gates: Box::new([pass.clone(), fail.clone()]),
-            tiers: Box::new([])
-        }]),
-        policy::Project::DEFAULT,
-        after
-    ));
-    for member in &mut w.d.landing.rows.get_mut(&TASK).unwrap().landing.members {
-        member.gates = Box::new(
-            [policy::GateProof { proof: policy::Proof::Unkeyed, posted: policy::Posted::Nothing, faults: 0 }; 2],
-        );
-    }
     w.decide(D::Prepare { member: 0, head: fixtures::HEAD, main: fixtures::BASE });
     w.prefixes = [Some([10; 32]), Some(GREEN), None, Some(RED)];
     w.d.landing.rows.get_mut(&TASK).unwrap().landing.round.failure = br#"{"combined":[{"member":1,"by":"merge"},{"member":2,"by":"merge"},{"member":4,"by":"merge"}],"conflicts":[{"member":3,"with":"member","files":["file"]}]}"#.as_slice().into();
@@ -1359,19 +1342,8 @@ fn way_prefix(freshness: temper_engine_domain_forge_change::Freshness) {
     use policy::Decision as D;
     use temper_engine_domain_forge_change as change;
 
-    let mut w = World::with_members(1, false, false, 2);
+    let mut w = World::with_gates(1, false, false, 2, Box::new([]));
     w.stack_guard = Some(StackGuard { path: b"docs/a.md".as_slice().into(), evidence: None });
-    let no_gates = Box::new([RepositoryGates { repository: REPO, gates: Box::new([]), tiers: Box::new([]) }]);
-    assert!(w.d.project_landing(
-        5,
-        change::Way::Turn,
-        no_gates,
-        policy::Project::DEFAULT,
-        w.d.after_landing(5).unwrap()
-    ));
-    for member in &mut w.d.landing.rows.get_mut(&TASK).unwrap().landing.members {
-        member.gates = Box::new([]);
-    }
     let mut rule = way::policy();
     rule.gates = Box::new([WayGate {
         name: b"docs-review".as_slice().into(),

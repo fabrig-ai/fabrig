@@ -296,6 +296,7 @@ fn the_connectors_own_reads_are_outside_the_roots_range() {
         &mut d,
         Event::Landing {
             row: LandingRow {
+                formed: None,
                 read_hold: None,
                 gate_hold: None,
                 last_event: None,

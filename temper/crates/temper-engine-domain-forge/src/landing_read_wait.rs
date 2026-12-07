@@ -218,6 +218,7 @@ fn note(task: u64, round: u16, reading: Box<[u8]>, kind: Note, out: &mut Queue<R
 // is a wait; the timestamps and hold text only describe it to a person.
 pub(super) fn changed(old: &LandingRow, row: &LandingRow) -> bool {
     let LandingRow {
+        formed: _,
         landing,
         previous_asks: _,
         entries,
@@ -511,7 +512,7 @@ pub(crate) fn gate_flight<'a>(
 pub(super) fn gate_key(d: &Domain, row: &LandingRow, member: u16, gate: u16) -> Option<crate::ReceiptKey> {
     let position = (row.landing.task, member, gate);
     let placed = row.landing.members.get(usize::from(member))?;
-    let name = &d.train_gates(row, repository(placed)).get(usize::from(gate))?.name;
+    let name = &d.train_gate(row, repository(placed), usize::from(gate))?.name;
     let proof =
         super::proof_key(placed.gates.get(usize::from(gate))?.proof).or(match d.landing.keys.get(&position) {
             Some((_, _, key)) => Some(*key),
@@ -534,11 +535,8 @@ pub(crate) fn clocked_gate<'a>(
 }
 
 pub(crate) fn gate_deadline(d: &Domain, row: &LandingRow, gate: u16, flight: &crate::runs::Follow) -> Option<Wall> {
-    flight.gate_deadline(
-        d,
-        d.landing_gate_timeout(row.landing.project, flight.repository, gate),
-        d.landing.limits.change_policy.runner_wait,
-    )
+    let (_, _, timeout) = d.train_gate_at(row, flight.repository, usize::from(gate))?;
+    flight.gate_deadline(d, timeout, d.landing.limits.change_policy.runner_wait)
 }
 
 /// A run wait keeps its poll, but must confirm a timeout even if the poll is later.
@@ -605,7 +603,7 @@ pub(super) fn wait_words(d: &Domain, row: &LandingRow, on: policy::Awaited) -> O
         Awaited::Post { member, gate } | Awaited::Run { member, gate } | Awaited::Receipt { member, gate } => {
             let m = row.landing.members.get(usize::from(member))?;
             append_words(&mut words, b"gate ");
-            if let Some(gate) = d.train_gates(row, repository(m)).get(usize::from(gate)) {
+            if let Some(gate) = d.train_gate(row, repository(m), usize::from(gate)) {
                 append_words(&mut words, &gate.name);
             } else {
                 append_words(&mut words, Decimal::of(u64::from(gate)).as_bytes());

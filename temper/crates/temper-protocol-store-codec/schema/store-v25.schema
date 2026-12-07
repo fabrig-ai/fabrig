@@ -408,7 +408,19 @@ record LandingSearch { green: u16 red: u16 tests: LandingSearchTests = whole }
 record LandingSearched { red: fixed 32 green: option fixed 32 changes: list 64 u64 }
 record LandingRound { cleanup: option bytes 512 = none merges: u32 = 0 branch: bytes 4096 pull: option u64 upstream: option fixed 32 combined: option LandingCombine recorded: bool told: bool ending: option LandingRoundEnd failure: bytes 8192 judging: bool changed: option u16 search: option LandingSearch }
 record LandingLastPrepare { member: u16 head: fixed 32 main: fixed 32 suffix: list 64 u16 asks: u16 again: option u64 }
-record LandingState { searched: option LandingSearched = none last_prepare: option LandingLastPrepare = none last_left: option u16 task: u64 project: u32 phase: LandingPhase members: list 64 LandingMember preparation: u16 stale_proofs: u32 branch: bytes 4096 round: option LandingRound own_hold: option LandingOwnHold }
+enum SettingsReportFormat { junit, lines }
+record SettingsGateReport {
+    artifact: bytes 32
+    format: SettingsReportFormat
+    fuzzy: option bytes 64
+    droppable matched: option bytes 64
+    droppable rest: option bytes 64
+}
+record SettingsGate { name: bytes 32 workflow: bytes 255 ignored: list 1114240 bytes 1024 blocking: bool base: bool report: option SettingsGateReport }
+record ChecksRevision { number: u64 commit: fixed 32 }
+record FormedGate { gate: SettingsGate retries: u8 timeout_ms: u64 }
+record LandingFormed { checks: option ChecksRevision gates: bytes 1114816 pieces FormedGate }
+record LandingState { formed: option LandingFormed = none searched: option LandingSearched = none last_prepare: option LandingLastPrepare = none last_left: option u16 task: u64 project: u32 phase: LandingPhase members: list 64 LandingMember preparation: u16 stale_proofs: u32 branch: bytes 4096 round: option LandingRound own_hold: option LandingOwnHold }
 record LandingAskSlot { ask: option LandingAsk }
 enum LandingOperation { dispatch, rerun, pending, verdict, merge, open, close, delete, record }
 record LandingRun { id: u64 attempt: u32 ended: bool clock: option ExecutionClock = none }
@@ -422,7 +434,6 @@ record ReceiptName { name: bytes 32 }
 enum ReceiptCheck { gate: ReceiptName, tier: ReceiptName }
 record ReceiptKey { project: u32 repository: Repository check_name: ReceiptCheck key: fixed 32 }
 record LandingFlakeRerun { key: ReceiptKey run: u64 findings: list 64 u32 pending: list 16 JobAttempt redispatch: bool ended: bool = false }
-record ChecksRevision { number: u64 commit: fixed 32 }
 record LandingFollow { entry: LandingEntry dispatch: option DispatchWrite start: option u64 since: option u64 wall: option u64 try_number: u16 failed: bool reruns: list 65536 JobAttempt checks: option ChecksRevision = none }
 record LandingFollows { items: bytes 2097152 pieces LandingFollow }
 record LandingRow { read_hold: option bytes 256 = none last_event: option u64 = none turn_since: option u64 = none waiting: option LandingAwaited = none room: option u64 = none job: option HistoryJobRecord landing: LandingState asks: list 64 LandingAskSlot entries: list 65536 LandingEntry flake_reruns: list 65536 LandingFlakeRerun = [] follows: option LandingFollows = none gate_hold: option bytes 512 = none step_since: option u64 = none }
@@ -509,15 +520,6 @@ enum SettingsFlakes { never, rerun: SettingsFlakeRerun }
 enum SettingsCombine { merge, squash }
 record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 }
 record ProjectLanding { by: SettingsLandingWay batch: u16 combine_main: SettingsCombine combine_other: SettingsCombine landing_attempts: u8 gate_retries: u8 gate_timeout_ms: u64 tier_retries: u8 verification_bound_ms: u64 wait: SettingsLandingWait = cleared repairs: option RepairSettings = none flakes: option SettingsFlakes = none hook_timeout_max_seconds: u32 = 3600 temper_dir_sign_off: bool = true copy_idle_ask_seconds: u32 = 259200 live_copies_per_person: u16 = 16 }
-enum SettingsReportFormat { junit, lines }
-record SettingsGateReport {
-    artifact: bytes 32
-    format: SettingsReportFormat
-    fuzzy: option bytes 64
-    droppable matched: option bytes 64
-    droppable rest: option bytes 64
-}
-record SettingsGate { name: bytes 32 workflow: bytes 255 ignored: list 1114240 bytes 1024 blocking: bool base: bool report: option SettingsGateReport }
 record SettingsBranch { name: bytes 1048576 }
 enum SettingsFollows { landing, goals, branch: SettingsBranch }
 record SettingsTier { name: bytes 32 workflow: bytes 255 ignored: list 1114240 bytes 1024 artifact: bytes 32 format: SettingsReportFormat follows: SettingsFollows span_ms: u64 description: bytes 120 }

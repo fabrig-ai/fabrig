@@ -27,6 +27,7 @@ mod saved_follow;
 pub(crate) use saved_follow::rebuild;
 pub(crate) mod claim_proofs;
 mod file_checks;
+mod formed;
 pub(crate) mod members;
 pub(crate) mod project_file;
 mod temper_dir;
@@ -335,18 +336,6 @@ impl State {
             Some(checks) => &checks.gates,
             None => &[],
         }
-    }
-    fn gate_report(&self, key: &ReceiptKey) -> Option<&policy::GateReport> {
-        let name = match &key.check {
-            Check::Gate(name) => name,
-            Check::Tier(_) => return None,
-        };
-        for gate in self.gates(key.project, key.repository) {
-            if gate.name == *name {
-                return gate.report.as_ref();
-            }
-        }
-        None
     }
 
     #[expect(clippy::manual_find, reason = "the step subset searches without iterator closures")]
@@ -770,7 +759,7 @@ impl Domain {
         let file = crate::ci_checks::settings_ci(checks, self.landing_settings(project));
         Some(temper_protocol_temper_dir::write_ci(&file))
     }
-    /// The revision whose CI file supplied this start's gates and tiers.
+    /// The revision whose CI file supplies the gates and tiers in force.
     #[must_use]
     pub fn checks_revision(&self, repository: api::Repository) -> Option<crate::ChecksRevision> {
         match self.landing.file_checks.get(&repository)? {
@@ -797,8 +786,8 @@ impl Domain {
     pub(crate) fn tier_retries(&self, project: u32, repository: api::Repository, tier: u16) -> Option<u8> {
         *self.landing.file_checks(project, repository)?.tries.tiers.get(usize::from(tier))?
     }
-    fn gate_tries(&self, project: u32, repository: api::Repository, gate: u16) -> Option<&crate::GateTries> {
-        self.landing.file_checks(project, repository)?.tries.gates.get(usize::from(gate))
+    fn gate_tries(&self, project: u32, repository: api::Repository, gate: usize) -> Option<&crate::GateTries> {
+        self.landing.file_checks(project, repository)?.tries.gates.get(gate)
     }
     /// The project's retained verification settings (domain/after-landing.md, 11).
     #[must_use]
@@ -1071,23 +1060,6 @@ impl Domain {
     #[must_use]
     pub fn landing_advance(&self, task: u64) -> Option<(Wall, u64)> {
         read_wait::last_advance(self, task)
-    }
-
-    pub(crate) fn landing_gate_timeout(
-        &self,
-        project: u32,
-        repository: api::Repository,
-        gate: u16,
-    ) -> skein_lib::Duration {
-        if let Some(tries) = self.gate_tries(project, repository, gate)
-            && let Some(ms) = tries.timeout_ms
-        {
-            return skein_lib::Duration::from_millis(ms);
-        }
-        match self.landing.projects.get(&project) {
-            Some((_, _, _, settings, _)) => settings.gate_timeout,
-            None => policy::Project::DEFAULT.gate_timeout,
-        }
     }
 
     /// The stall of the current forge wait, exposed to the world referee.
@@ -1441,7 +1413,8 @@ pub(crate) fn save_row(d: &mut Domain, wall: Wall, mut row: LandingRow, out: &mu
         }
     }
 }
-pub(crate) fn register(d: &mut Domain, env: &Env<Limits>, row: LandingRow, out: &mut Queue<Request>) {
+pub(crate) fn register(d: &mut Domain, env: &Env<Limits>, mut row: LandingRow, out: &mut Queue<Request>) {
+    row.formed = Some(formed::at_formation(d, &row));
     let task = row.landing.task;
     let mut changes = List::with_capacity(env.limits.landing_members);
     for member in &row.landing.members {
@@ -1469,7 +1442,7 @@ pub(crate) fn register(d: &mut Domain, env: &Env<Limits>, row: LandingRow, out: 
         assert_eq!(saved.pull.unwrap_or(0), member.pull, "change {change} joins landing {task} with its pull");
         assert_eq!(
             member.gates.len(),
-            d.train_gates(&row, repository(member)).len(),
+            d.train_gate_count(&row, repository(member)),
             "change {change} joins landing {task} with its configured gates",
         );
     }
@@ -1495,21 +1468,12 @@ pub(crate) fn register(d: &mut Domain, env: &Env<Limits>, row: LandingRow, out: 
         );
     }
 }
-impl Domain {
-    fn train_gates(&self, row: &LandingRow, repo: api::Repository) -> &[policy::Gate] {
-        if let Some(repository) = self.repository(repo)
-            && repository.landing != row.landing.branch
-        {
-            return &[];
-        }
-        self.landing.gates(row.landing.project, repo)
-    }
-}
-
-fn fresh(gates: &[policy::Gate]) -> policy::MemberFacts {
-    let mut facts = List::with_capacity(u32::try_from(gates.len()).expect("bounded gates"));
-    let mut failed = List::with_capacity(u32::try_from(gates.len()).expect("bounded gates"));
-    for gate in gates {
+fn fresh(d: &Domain, row: &LandingRow, repo: api::Repository) -> policy::MemberFacts {
+    let count = d.train_gate_count(row, repo);
+    let mut facts = List::with_capacity(u32::try_from(count).expect("bounded gates"));
+    let mut failed = List::with_capacity(u32::try_from(count).expect("bounded gates"));
+    for index in 0..count {
+        let gate = d.train_gate(row, repo, index).expect("configured gate");
         failed.push(None).expect("one per gate");
         facts
             .push(policy::GateFacts {
@@ -1780,7 +1744,7 @@ pub(crate) fn step(
     for member in &row.landing.members {
         let change = d.changes.get(&member.change).expect("member change");
         evidence.push(unread_evidence(member.change, change)).expect("bounded evidence");
-        facts.push(fresh(d.train_gates(&row, repository(member)))).expect("admitted members");
+        facts.push(fresh(d, &row, repository(member))).expect("admitted members");
         paths.push(Paths { walked: None, pull_base: None }).expect("admitted members");
     }
     let Some(first) = row.landing.members.first() else {
@@ -2728,7 +2692,13 @@ fn advance(
                 );
                 return;
             }
-            let configured = d.train_gates(row, repo).get(usize::from(gate)).expect("configured gate").clone();
+            let configured = if main {
+                d.in_force_train_gates(row, repo).get(usize::from(gate))
+            } else {
+                d.train_gate(row, repo, usize::from(gate))
+            }
+            .expect("configured gate")
+            .clone();
             let mut keyed = policy::key(
                 policy::Repository { forge: repo.forge, repository: repo.repository },
                 &configured.name,
@@ -3459,7 +3429,7 @@ fn reads_key(d: &Domain, row: &LandingRow, key: &ReceiptKey) -> bool {
         }
         for (index, proof) in member.gates.iter().enumerate() {
             if proof_key(proof.proof) == Some(key.key)
-                && let Some(gate) = d.train_gates(row, key.repository).get(index)
+                && let Some(gate) = d.train_gate(row, key.repository, index)
                 && key.check == Check::Gate(gate.name.clone())
             {
                 return true;
@@ -3692,7 +3662,7 @@ fn collect(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, out:
     }
     for (index, member) in row.landing.members.iter().enumerate() {
         let repo = repository(member);
-        for (number, gate) in d.train_gates(row, repo).iter().enumerate() {
+        for (number, gate) in d.in_force_train_gates(row, repo).iter().enumerate() {
             let main = p.facts.get(index).expect("member fact").main;
             if match d.landing.main_keys.get(&(repo, gate.name.clone())) {
                 Some((tip, _)) => *tip != main,
@@ -3989,15 +3959,14 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         } else {
             result(d, p.task, position, 0, 9)
         };
-        for (number, gate) in d.train_gates(&row, repository(member)).iter().enumerate() {
-            let number = u16::try_from(number).expect("gate position");
+        for index in 0..d.train_gate_count(&row, repository(member)) {
+            let (gate, retries, gate_timeout) =
+                d.train_gate_at(&row, repository(member), index).expect("configured gate");
+            let number = u16::try_from(index).expect("gate position");
             let failed = fact.failed.get_mut(usize::from(number)).expect("gate failures");
             *failed = None;
             let fact = fact.gates.get_mut(usize::from(number)).expect("gate fact");
-            fact.retries = match d.gate_tries(row.landing.project, repository(member), number) {
-                Some(tries) => tries.retries,
-                None => None,
-            };
+            fact.retries = retries;
             let candidate = member.candidate.unwrap_or([0; 32]);
             fact.key = match d.landing.keys.get(&(p.task, position, number)) {
                 Some((tip, base, key)) if *tip == candidate && *base == if gate.base { member.base } else { None } => {
@@ -4053,7 +4022,6 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                     if let Some(run) = &flight.run {
                         fact.run = run.number;
                     }
-                    let gate_timeout = d.landing_gate_timeout(row.landing.project, repository(member), number);
                     if row.room.is_none()
                         && flight.outcome.is_none()
                         && flight.run.is_some()
@@ -4138,10 +4106,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         preparation,
         train_holder: other_train_holder(d, &row),
     };
-    let project = match d.landing.projects.get(&row.landing.project) {
-        Some((_, _, _, settings, _)) => *settings,
-        None => policy::Project::DEFAULT,
-    };
+    let project = d.train_policy(&row);
     let mut stepped = policy::step(
         &row.landing,
         &facts,
@@ -4191,7 +4156,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         let m = stepped.landing.members.get(usize::from(member)).expect("gate member");
         let repository = repository(m);
         let proof = proof_key(m.gates.get(usize::from(gate)).expect("gate proof").proof).expect("expired gate key");
-        let name = &d.train_gates(&row, repository).get(usize::from(gate)).expect("gate").name;
+        let name = &d.train_gate(&row, repository, usize::from(gate)).expect("gate").name;
         let key = gate_key(&row, member, gate, name, proof);
         let flight = d.landing.flights.get(&key).expect("expired gate flight");
         if !timeout::confirmed(&p, &key, flight.entry) {
@@ -4566,7 +4531,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         | policy::Decision::Retry { member, gate, key, try_ } => {
             let m = row.landing.members.get(usize::from(member)).expect("member");
             let repo = repository(m);
-            let configured = d.train_gates(&row, repo).get(usize::from(gate)).expect("configured gate").clone();
+            let configured = d.train_gate(&row, repo, usize::from(gate)).expect("configured gate").clone();
             let candidate = m.candidate.expect("candidate before dispatch");
             let key = gate_key(&row, member, gate, &configured.name, key);
             let purpose = purpose_identity(&row, member, gate, 1, try_);
@@ -4631,7 +4596,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         policy::Decision::Post { member, gate, posting } => {
             let m = row.landing.members.get(usize::from(member)).expect("member");
             let repo = repository(m);
-            let configured = d.train_gates(&row, repo).get(usize::from(gate)).expect("configured gate").clone();
+            let configured = d.train_gate(&row, repo, usize::from(gate)).expect("configured gate").clone();
             let key = gate_key(
                 &row,
                 member,
@@ -5021,7 +4986,8 @@ fn tests_room(d: &Domain, row: &LandingRow, op_bytes: u32) -> u32 {
         if member.branch.len() > branch.len() {
             branch.clone_from(&member.branch);
         }
-        for gate in d.train_gates(row, repository(member)) {
+        for index in 0..d.train_gate_count(row, repository(member)) {
+            let gate = d.train_gate(row, repository(member), index).expect("configured gate");
             if gate.workflow.len() > workflow.len() {
                 workflow.clone_from(&gate.workflow);
             }
@@ -5083,7 +5049,8 @@ fn record_probe(d: &Domain, row: &mut LandingRow, key: &ReceiptKey, flight: &run
         return;
     }
     let mut gate_number = None;
-    for (index, gate) in d.train_gates(row, key.repository).iter().enumerate() {
+    for index in 0..d.train_gate_count(row, key.repository) {
+        let gate = d.train_gate(row, key.repository, index).expect("configured gate");
         if key.check == Check::Gate(gate.name.clone()) {
             gate_number = Some(u16::try_from(index).expect("gate number"));
         }
@@ -6234,7 +6201,8 @@ pub(crate) fn judge(
             let gate_position =
                 if row.landing.round.branch.is_empty() { u16::try_from(position).ok()? } else { round_effect_top(row) };
             let gate_member = row.landing.members.get(usize::from(gate_position))?;
-            for (number, configured) in d.train_gates(row, repo).iter().enumerate() {
+            for number in 0..d.train_gate_count(row, repo) {
+                let configured = d.train_gate(row, repo, number).expect("configured gate");
                 if !configured.blocking {
                     continue;
                 }
@@ -6437,7 +6405,7 @@ impl Domain {
                 let m = row.landing.members.get(usize::from(member))?;
                 let repo = self.repository(repository(m))?;
                 let proof = proof_key(m.gates.get(usize::from(gate))?.proof);
-                let gate = self.train_gates(row, repository(m)).get(usize::from(gate))?;
+                let gate = self.train_gate(row, repository(m), usize::from(gate))?;
                 let mut words = List::with_capacity(16384);
                 for part in [b"gate ".as_slice(), &gate.name, b" of ", &repo.owner, b"/", &repo.name] {
                     append_words(&mut words, part);
@@ -6463,7 +6431,7 @@ impl Domain {
                             if let Some(flight) = self.landing.flights.get(&key)
                                 && let Some(clock) = flight.clock
                             {
-                                let timeout = self.landing_gate_timeout(row.landing.project, repository(m), number);
+                                let (_, _, timeout) = self.train_gate_at(row, repository(m), usize::from(number))?;
                                 waiting = clock.ran(clock.at) <= timeout
                                     && (clock.waited(clock.at) >= self.landing.limits.change_policy.runner_wait
                                         || clock.seen == change::Execution::Waiting);
@@ -6508,7 +6476,7 @@ impl Domain {
             }
             policy::Leave::Blamed { gate, run, red, green } => concat(&[
                 b"gate ",
-                &self.train_gates(row, repository(m)).get(usize::from(gate))?.name,
+                &self.train_gate(row, repository(m), usize::from(gate))?.name,
                 b" failed in ",
                 skein_lib::Decimal::of(run).as_bytes(),
                 b" at ",
@@ -6527,7 +6495,7 @@ impl Domain {
             }
             policy::Leave::Failed { gate, run } => concat(&[
                 b"gate ",
-                &self.train_gates(row, repository(m)).get(usize::from(gate))?.name,
+                &self.train_gate(row, repository(m), usize::from(gate))?.name,
                 b" failed in ",
                 skein_lib::Decimal::of(run).as_bytes(),
             ]),
@@ -6619,7 +6587,7 @@ impl Domain {
             if member.change != row.task || repository(member) != regate.receipt.repository {
                 continue;
             }
-            let name = &self.train_gates(landing, repository(member)).get(usize::from(gate))?.name;
+            let name = &self.train_gate(landing, repository(member), usize::from(gate))?.name;
             if regate.receipt.check != Check::Gate(name.clone()) {
                 return None;
             }
@@ -6674,7 +6642,7 @@ impl Domain {
         gate: u16,
         candidate: Option<api::Commit>,
     ) -> Option<(&ReceiptKey, &[u8], &Receipt)> {
-        let mut kept_run = None;
+        let mut kept = None;
         for (_, row) in &self.landing.rows {
             for member in &row.landing.members {
                 if member.change != change {
@@ -6683,13 +6651,13 @@ impl Domain {
                 match member.left {
                     Some(policy::Leave::Blamed { gate: failed, run, red, .. }) => {
                         if failed == gate && (candidate.is_none() || candidate == Some(red)) {
-                            kept_run = Some(run);
+                            kept = Some((row, run));
                         }
                     }
                     Some(policy::Leave::Failed { gate: failed, run }) => {
                         let prefix = row.landing.members.get(usize::from(round_effect_top(row)));
                         if failed == gate && (candidate.is_none() || matches_candidate(prefix, candidate)) {
-                            kept_run = Some(run);
+                            kept = Some((row, run));
                         }
                     }
                     None
@@ -6709,13 +6677,17 @@ impl Domain {
         }
         let change = self.change(change)?;
         let project = self.repository(change.repository)?.project;
-        let name = &self.landing.gates(project, change.repository).get(usize::from(gate))?.name;
+        let name = &match kept {
+            Some((row, _)) => self.train_gate(row, change.repository, usize::from(gate))?,
+            None => self.landing.gates(project, change.repository).get(usize::from(gate))?,
+        }
+        .name;
         for (key, receipt) in &self.landing.receipts {
             if key.project == project
                 && key.repository == change.repository
                 && key.check == Check::Gate(name.clone())
-                && match kept_run {
-                    Some(run) => run == receipt.run.number,
+                && match kept {
+                    Some((_, run)) => run == receipt.run.number,
                     None => candidate == Some(receipt.candidate),
                 }
                 && !receipt.passed
@@ -7055,7 +7027,9 @@ pub(crate) fn hand_landed(
     prefix: api::Commit,
     out: &mut Queue<Request>,
 ) {
-    let change = row.landing.members.get(usize::from(member)).expect("member").change;
+    let placed = row.landing.members.get(usize::from(member)).expect("member");
+    let change = placed.change;
+    let checks = d.train_checks(row, repository(placed));
     let signed = match d.changes.get(&change).cloned() {
         Some(row) => {
             crate::goal_plan::landed(d, &row);
@@ -7063,7 +7037,7 @@ pub(crate) fn hand_landed(
         }
         None => Box::new([]),
     };
-    crate::landing_log::landed(d, wall, prefix, change, signed, out);
+    crate::landing_log::landed_with_checks(d, wall, prefix, change, signed, checks, out);
     crate::verification::landed(d, prefix, change, out);
     members::hand(d, row, member, change::Ask::Landed { prefix }, out);
 }
@@ -7158,7 +7132,7 @@ fn mark_key(d: &Domain, key: &ReceiptKey, out: &mut Queue<Request>) {
             }
             for (index, proof) in member.gates.iter().enumerate() {
                 if proof_key(proof.proof) == Some(key.key)
-                    && let Some(gate) = d.landing.gates(key.project, key.repository).get(index)
+                    && let Some(gate) = d.train_gate(row, key.repository, index)
                     && key.check == Check::Gate(gate.name.clone())
                 {
                     reads = true;
@@ -7356,7 +7330,7 @@ fn retry_gate(flight: &mut runs::Follow, try_: u16) {
 fn gate_hold(d: &Domain, row: &LandingRow, member: u16, gate: u16) -> Option<Box<[u8]>> {
     let m = row.landing.members.get(usize::from(member))?;
     let proof = m.gates.get(usize::from(gate))?;
-    let configured = d.train_gates(row, repository(m)).get(usize::from(gate))?;
+    let configured = d.train_gate(row, repository(m), usize::from(gate))?;
     let key = gate_key(row, member, gate, &configured.name, proof_key(proof.proof)?);
     let flight = d.landing.faults.get(&(row.landing.task, member, gate)).or(d.landing.flights.get(&key))?;
     let problem = match flight.gate_problem {
@@ -7503,7 +7477,7 @@ fn judge_run(
     run: api::Run,
     out: &mut Queue<Request>,
 ) {
-    let evidence = if let Some(report) = d.landing.gate_report(&key).cloned() {
+    let evidence = if let Some(report) = d.flight_gate_report(&key).cloned() {
         if let Some(read) = crate::tiers::parts::artifact_read(run.id, report.artifact.clone(), report.format, env) {
             p.stage = Stage::FailedReport { key: key.clone(), run, report };
             ask(d, env, owner, p, key.repository, read, out);
@@ -7726,7 +7700,7 @@ fn failed_candidate(d: &Domain, row: &LandingRow, member: u16, gate: u16) -> api
     }
     let m = row.landing.members.get(usize::from(member)).expect("member");
     if let Some(key) = proof_key(m.gates.get(usize::from(gate)).expect("gate").proof) {
-        let configured = d.train_gates(row, repository(m)).get(usize::from(gate)).expect("configured gate");
+        let configured = d.train_gate(row, repository(m), usize::from(gate)).expect("configured gate");
         let key = gate_key(row, member, gate, &configured.name, key);
         if let Some(receipt) = d.receipt(&key) {
             return receipt.candidate;

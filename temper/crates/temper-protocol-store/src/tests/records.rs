@@ -2212,6 +2212,7 @@ fn turn_writes_round_trip_with_their_parameters() {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the fixture names each landing field carried by the store")]
 fn landing_rows_preserve_phases_proofs_asks_and_effects() {
     use skein_lib::Wall;
     use temper_engine_domain_forge_change as c;
@@ -2241,6 +2242,7 @@ fn landing_rows_preserve_phases_proofs_asks_and_effects() {
                 Some(c::Ask::Repair { gate: 0, candidate: [1; 32], settled: None, below: None }),
             ] {
                 let row = forge::Stored::Landing(forge::LandingRow {
+                    formed: None,
                     read_hold: None,
                     gate_hold: None,
                     last_event: None,
@@ -2318,6 +2320,7 @@ fn landing_rows_preserve_phases_proofs_asks_and_effects() {
 fn landing_with_clock(clock: Option<temper_engine_domain_forge_change::Clock>) -> forge::Stored {
     use temper_engine_domain_forge_landing as l;
     forge::Stored::Landing(forge::LandingRow {
+        formed: None,
         read_hold: None,
         gate_hold: None,
         last_event: None,
@@ -2609,6 +2612,75 @@ fn a_landing_follow_round_trips_with_or_without_checks() {
     }
 }
 
+const MAX_FORMED_GATES: usize = 64; // Family 23's gate count (protocol/store.md, 2).
+const FORMED_TIMEOUT_MS: u64 = 123_456;
+const FORMED_RETRIES: u8 = 3;
+
+pub(super) fn formed_landing() -> forge::Stored {
+    use temper_engine_domain_forge_landing as l;
+    let forge::Stored::Landing(mut row) = landing_with_settlement(None) else { panic!("landing fixture") };
+    let gate = forge::FormedGate {
+        gate: l::Gate {
+            name: b"alpha".as_slice().into(),
+            workflow: b"alpha.yml".as_slice().into(),
+            ignored: Box::new([b"docs/".as_slice().into()]),
+            blocking: true,
+            base: true,
+            report: None,
+        },
+        retries: FORMED_RETRIES,
+        timeout_ms: FORMED_TIMEOUT_MS,
+    };
+    let mut gates = skein_lib::List::with_capacity(u32::try_from(MAX_FORMED_GATES).expect("schema count"));
+    for _ in 1..MAX_FORMED_GATES {
+        gates.push(gate.clone()).expect("all but the last formed gate");
+    }
+    let mut last = gate;
+    last.gate.name = b"omega".as_slice().into();
+    last.gate.blocking = false;
+    gates.push(last).expect("one last formed gate");
+    row.formed = Some(forge::LandingFormed { checks: Some(fixtures::CHECKS), gates: gates.into_boxed() });
+    let proof = l::GateProof { proof: l::Proof::Unkeyed, posted: l::Posted::Nothing, faults: 0 };
+    row.landing.members[0].gates = Box::new([proof; MAX_FORMED_GATES]);
+    forge::Stored::Landing(row)
+}
+
+pub(super) fn formed_bounds() -> crate::Bounds {
+    let limits = forge::Limits { gates: u32::try_from(MAX_FORMED_GATES).expect("schema count"), ..fixtures::LIMITS };
+    crate::bounds(&limits, limits.client.op_bytes).expect("bounds for a maximum-sized landing")
+}
+
+#[test]
+fn a_landing_round_trips_its_formed_gate_definitions() {
+    let stored = formed_landing();
+    let bounds = formed_bounds();
+    assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
+}
+
+#[test]
+fn a_landing_refuses_more_than_64_formed_gates() {
+    use skein_lib::{List, Reader, Writer};
+    const PIECE_PREFIX: usize = 4; // Each piece's u32 length in bytes.
+    let bounds = formed_bounds();
+    let bytes = records::encode(&formed_landing());
+    let v25::Row { value: v25::Value::Landing(mut row) } =
+        v25::Row::decode(&v25::CEILINGS, &mut Reader::new(&bytes)).expect("wire row")
+    else {
+        panic!("landing row");
+    };
+    // Leave no member proof counts to check; only the number of pieces can refuse this row.
+    row.landing.members = List::with_capacity(0);
+    let formed = row.landing.formed.as_mut().expect("formed snapshot");
+    let piece = skein_codec::piece::split(&mut Reader::new(&formed.gates)).unwrap().expect("first gate");
+    let mut writer = Writer::new(formed.gates.len() + PIECE_PREFIX + piece.len());
+    writer.put(&formed.gates).expect("room for the original pieces");
+    skein_codec::piece::write(&mut writer, &piece).expect("room for one extra piece");
+    formed.gates = writer.finish();
+    let wire = v25::Row { value: v25::Value::Landing(row) };
+    let bytes = wire.encode(&v25::CEILINGS).expect("still inside the byte bound");
+    assert_eq!(records::decode(&bytes, &bounds), Err(crate::Undecodable::Malformed));
+}
+
 #[test]
 fn a_landing_run_written_without_a_clock_decodes_with_none() {
     let mut family = None;
@@ -2702,6 +2774,7 @@ fn landing_faults_and_own_holds_are_mutually_exclusive() {
                 held: if faults { Some(v25::LandingFaults { member: 0, gate: 0 }) } else { None },
             };
             let landing = v25::LandingState {
+                formed: None,
                 task: 61,
                 project: 5,
                 phase,
