@@ -218,7 +218,8 @@ pub fn start(
         if follows.is_some() { forge_change::Route::Up } else { route.unwrap_or(forge_change::Route::None) };
     match context.requester {
         tasks::Party::Task(_) => {}
-        tasks::Party::Person(_) | tasks::Party::Deployment { .. } => route = forge_change::Route::None,
+        tasks::Party::Person(_) => route = forge_change::Route::Up,
+        tasks::Party::Deployment { .. } => route = forge_change::Route::None,
     }
     let Some(provider) = provider else { return None };
     if base_repair {

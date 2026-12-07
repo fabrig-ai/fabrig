@@ -386,6 +386,8 @@ record TourReached = tour::TourReached
 
 record PlaygroundAnswer by hand
 record DeploymentAnswer = h::Deployment
+record RestartRow = d::RestartRow
+record RestartAnswer = d::RestartAnswer { rows slice }
 record Pull by hand
 enum Watch by hand
 

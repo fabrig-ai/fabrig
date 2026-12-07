@@ -20,6 +20,7 @@ pub const GROUPS: &[Group] = &[
     Group { name: b"pending", line: b"List the requests DIR keeps, without reaching the engine" },
     Group { name: b"help", line: b"Read the page ctl and the groups, a group's tools, or one tool's record" },
     Group { name: b"me", line: b"Read your party: its projects, what it may start, and what waits on it" },
+    Group { name: crate::status::ROW.name, line: crate::status::ROW.line },
     Group { name: b"inbox", line: b"Read what waits on your party, then its updates" },
     Group { name: rows::WAITS.name, line: rows::WAITS.line },
     Group { name: b"task", line: b"Tasks: read one and its parts, exchange chat files, and act on it" },
@@ -216,6 +217,7 @@ pub const TOOLS: &[&Tool] = &[
     &rows::FINDING_PROOF,
     &rows::FINDING_ACCEPT,
     &rows::FINDING_REJECT,
+    &crate::status::ROW,
 ];
 
 /// The handed-file download row.

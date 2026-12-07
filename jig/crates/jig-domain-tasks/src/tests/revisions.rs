@@ -1258,6 +1258,7 @@ fn a_task_records_the_newest_revision_whatever_its_parents() {
     let mut step_task = task(4, &[]);
     step_task.funder = Funder::Task(2);
     let decision = crate::ProcedureDecision {
+        card: None,
         batch: Box::new([step_task]),
         ..crate::ProcedureDecision::new(crate::StepEnd::Wait)
     };

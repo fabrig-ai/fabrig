@@ -86,6 +86,7 @@ pub const EVERY_TOOL: &[&[&str]] = &[
     &["revision", "restore", "4", "--key", "restore-4"],
     &["task", "file", "41", "1", "--out", "output.bin"],
     &["link", "--out", "record"],
+    &["status"],
     &["deployment", "checkpoint"],
     &["deployment", "budgets"],
     &["deployment", "budgets", "off", "--key", "switch-budgets"],

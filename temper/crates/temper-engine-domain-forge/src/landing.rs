@@ -62,6 +62,7 @@ pub(crate) struct State {
     pub(crate) receipts: Map<ReceiptKey, Receipt>,
     pub(crate) projects: Map<u32, ProjectLanding>,
     file_checks: Map<api::Repository, file_checks::Checks>,
+    refused_file_checks: Map<api::Repository, crate::ChecksRevision>,
     pub(crate) settings: Map<u32, crate::settings::ProjectLanding>,
     repairs: Map<u32, Result<crate::settings::Repairs, &'static [u8]>>,
     pub(crate) held: bool,
@@ -304,6 +305,7 @@ impl State {
             receipts: Map::with_capacity(receipt_slots(l).expect("receipt bounds")),
             projects: Map::with_capacity(l.judge_projects),
             file_checks: Map::with_capacity(l.repositories),
+            refused_file_checks: Map::with_capacity(l.repositories),
             settings: Map::with_capacity(l.judge_projects),
             repairs: Map::with_capacity(l.judge_projects),
             held: false,
@@ -698,6 +700,11 @@ impl Domain {
     #[must_use]
     pub fn checks_revision(&self, repository: api::Repository) -> Option<crate::ChecksRevision> {
         Some(self.landing.file_checks.get(&repository)?.revision)
+    }
+    /// The stored CI revision this start could not take.
+    #[must_use]
+    pub fn refused_checks_revision(&self, repository: api::Repository) -> Option<crate::ChecksRevision> {
+        self.landing.refused_file_checks.get(&repository).copied()
     }
     pub(crate) fn tier_retries(&self, project: u32, repository: api::Repository, tier: u16) -> Option<u8> {
         *self.landing.file_checks(project, repository)?.tries.tiers.get(usize::from(tier))?
@@ -7718,6 +7725,7 @@ pub(crate) fn release_repository(
         let _row = d.landing.flights.remove(&key).expect("collected landing.flights");
     }
     d.landing.file_checks.remove(&repository);
+    d.landing.refused_file_checks.remove(&repository);
     let mut projects = List::with_capacity(d.landing.projects.len());
     for (project, (_, repositories, _, _, _)) in &d.landing.projects {
         let mut kept = List::with_capacity(u32::try_from(repositories.len()).expect("bounded gate repositories"));

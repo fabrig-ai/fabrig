@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xcf, 0x31, 0x0f, 0xc7, 0x31, 0x4c, 0x8c, 0x0d, 0x05, 0x28, 0xb9, 0x16, 0x44, 0xda, 0xfe, 0xd3, 0x31, 0xaf, 0xf1,
-    0x24, 0xb4, 0x16, 0x37, 0xc8, 0xb6, 0x46, 0xc0, 0x50, 0x8f, 0xf4, 0xd2, 0x67,
+    0x21, 0xe4, 0x60, 0x30, 0x72, 0xf8, 0xa6, 0x1f, 0x1a, 0x39, 0xe1, 0x52, 0x96, 0x95, 0x13, 0xed, 0xe1, 0xc0, 0x88,
+    0xc9, 0x71, 0xf7, 0xbb, 0x0b, 0xbc, 0x3b, 0x54, 0xb0, 0x4b, 0xbb, 0x58, 0x9c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -363,6 +363,8 @@ pub struct Limits {
     pub playground_answer_tours: u32,
     pub deployment_answer_program_login_some: u32,
     pub program_environment_answer_environment: u32,
+    pub restart_row_name: u32,
+    pub restart_answer_rows: u32,
     pub pull_address: u32,
     pub receipted_address: u32,
     pub gate_proof_name: u32,
@@ -881,6 +883,8 @@ pub const CEILINGS: Limits = Limits {
     playground_answer_tours: 2,
     deployment_answer_program_login_some: 8_192,
     program_environment_answer_environment: 49_216,
+    restart_row_name: 256,
+    restart_answer_rows: 32,
     pull_address: 2_048,
     receipted_address: 2_048,
     gate_proof_name: 32,
@@ -1399,6 +1403,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "playground_answer_tours",
     "deployment_answer_program_login_some",
     "program_environment_answer_environment",
+    "restart_row_name",
+    "restart_answer_rows",
     "pull_address",
     "receipted_address",
     "gate_proof_name",
@@ -1921,6 +1927,8 @@ impl Limits {
             self.playground_answer_tours,
             self.deployment_answer_program_login_some,
             self.program_environment_answer_environment,
+            self.restart_row_name,
+            self.restart_answer_rows,
             self.pull_address,
             self.receipted_address,
             self.gate_proof_name,
@@ -2444,6 +2452,8 @@ impl Limits {
             playground_answer_tours: self.playground_answer_tours.min(most),
             deployment_answer_program_login_some: self.deployment_answer_program_login_some.min(most),
             program_environment_answer_environment: self.program_environment_answer_environment.min(most),
+            restart_row_name: self.restart_row_name.min(most),
+            restart_answer_rows: self.restart_answer_rows.min(most),
             pull_address: self.pull_address.min(most),
             receipted_address: self.receipted_address.min(most),
             gate_proof_name: self.gate_proof_name.min(most),
@@ -2975,6 +2985,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::PLAYGROUND_ANSWER_TOURS,
     paths::DEPLOYMENT_ANSWER_PROGRAM_LOGIN,
     paths::PROGRAM_ENVIRONMENT_ANSWER_ENVIRONMENT,
+    paths::RESTART_ROW_NAME,
+    paths::RESTART_ANSWER_ROWS,
     paths::PULL_ADDRESS,
     paths::RECEIPTED_ADDRESS,
     paths::GATE_PROOF_NAME,
@@ -4667,6 +4679,13 @@ pub mod paths {
     pub const PROGRAM_ENVIRONMENT_ANSWER_ENVIRONMENT: Path = Path::new("ProgramEnvironmentAnswer.environment");
     pub const PROGRAM_ENVIRONMENT_ANSWER_VERSION: Path = Path::new("ProgramEnvironmentAnswer (version)");
     pub const PROGRAM_ENVIRONMENT_ANSWER_TAIL: Path = Path::new("ProgramEnvironmentAnswer (tail)");
+    pub const RESTART_ROW_NAME: Path = Path::new("RestartRow.name");
+    pub const RESTART_ROW_REVISION: Path = Path::new("RestartRow.revision");
+    pub const RESTART_ROW_TAIL: Path = Path::new("RestartRow (tail)");
+    pub const RESTART_ANSWER_ROWS: Path = Path::new("RestartAnswer.rows");
+    pub const RESTART_ANSWER_MORE: Path = Path::new("RestartAnswer.more");
+    pub const RESTART_ANSWER_VERSION: Path = Path::new("RestartAnswer (version)");
+    pub const RESTART_ANSWER_TAIL: Path = Path::new("RestartAnswer (tail)");
     pub const CHANGE_SUBJECT_TASK: Path = Path::new("ChangeSubject.task");
     pub const CHANGE_SUBJECT_TAIL: Path = Path::new("ChangeSubject (tail)");
     pub const PULL_NUMBER: Path = Path::new("Pull.number");
@@ -30282,6 +30301,7 @@ pub enum Read {
     Chats(ChatsRead),
     CopyChanges(CopyChangesRead),
     HandedFile(HandedFileRead),
+    Restart,
 }
 
 // Record: Read.
@@ -30308,7 +30328,8 @@ impl Read {
         skein_codec::bounds::Node::Named("ChatsRead"),
         skein_codec::bounds::Node::Named("CopyChangesRead"),
         skein_codec::bounds::Node::Named("HandedFileRead"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -30359,6 +30380,7 @@ impl Record for Read {
             Self::Chats(value) => { field::put(out, &[18], paths::READ_TAG)?; value.write(limits, out) },
             Self::CopyChanges(value) => { field::put(out, &[19], paths::READ_TAG)?; value.write(limits, out) },
             Self::HandedFile(value) => { field::put(out, &[20], paths::READ_TAG)?; value.write(limits, out) },
+            Self::Restart => field::put(out, &[21], paths::READ_TAG),
         }
     }
 
@@ -30386,7 +30408,8 @@ impl Record for Read {
             18 => Ok(Self::Chats(ChatsRead::read(limits, reader)?)),
             19 => Ok(Self::CopyChanges(CopyChangesRead::read(limits, reader)?)),
             20 => Ok(Self::HandedFile(HandedFileRead::read(limits, reader)?)),
-            21..=u8::MAX => Err(Problem { path: paths::READ_TAG, reason: skein_codec::Reason::Tag }),
+            21 => Ok(Self::Restart),
+            22..=u8::MAX => Err(Problem { path: paths::READ_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -34306,6 +34329,117 @@ impl Record for ProgramEnvironmentAnswer {
         field::version(reader, VERSION, paths::PROGRAM_ENVIRONMENT_ANSWER_VERSION)?;
         Ok(Self {
             environment: field::read(field::Bytes { limit: limits.program_environment_answer_environment.min(CEILINGS.program_environment_answer_environment) }, limits, reader, paths::PROGRAM_ENVIRONMENT_ANSWER_ENVIRONMENT)?,
+        })
+    }
+}
+
+// Type: RestartRow.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RestartRow {
+    pub name: Box<[u8]>,
+    pub revision: FileRevision,
+}
+
+// Record: RestartRow.
+impl RestartRow {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, restart_row_name) },
+        skein_codec::bounds::Node::Named("FileRevision"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for RestartRow {
+    type Limits = Limits;
+    const TAIL: Path = paths::RESTART_ROW_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RestartRow")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RestartRow")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.restart_row_name.min(CEILINGS.restart_row_name) }, &self.name, limits, out, paths::RESTART_ROW_NAME)?;
+        field::write(field::Nested, &self.revision, limits, out, paths::RESTART_ROW_REVISION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Text { limit: limits.restart_row_name.min(CEILINGS.restart_row_name) }, limits, reader, paths::RESTART_ROW_NAME)?,
+            revision: field::read(field::Nested, limits, reader, paths::RESTART_ROW_REVISION)?,
+        })
+    }
+}
+
+// Type: RestartAnswer.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RestartAnswer {
+    pub rows: List<RestartRow>,
+    pub more: u32,
+}
+
+// Record: RestartAnswer.
+impl RestartAnswer {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("RestartRow"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, restart_answer_rows), item: 0, size: size_of::<RestartRow>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 10;
+}
+
+impl Record for RestartAnswer {
+    type Limits = Limits;
+    const TAIL: Path = paths::RESTART_ANSWER_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RestartAnswer")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RestartAnswer")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::put(out, &VERSION.to_be_bytes(), paths::RESTART_ANSWER_VERSION)?;
+        field::write(field::Sequence { limit: limits.restart_answer_rows.min(CEILINGS.restart_answer_rows), minimum: 16, item: field::Nested }, &self.rows, limits, out, paths::RESTART_ANSWER_ROWS)?;
+        field::write(field::U32, &self.more, limits, out, paths::RESTART_ANSWER_MORE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        field::version(reader, VERSION, paths::RESTART_ANSWER_VERSION)?;
+        Ok(Self {
+            rows: field::read(field::Sequence { limit: limits.restart_answer_rows.min(CEILINGS.restart_answer_rows), minimum: 16, item: field::Nested }, limits, reader, paths::RESTART_ANSWER_ROWS)?,
+            more: field::read(field::U32, limits, reader, paths::RESTART_ANSWER_MORE)?,
         })
     }
 }
@@ -49133,6 +49267,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "RepositoryMaking", nodes: RepositoryMaking::SHAPE },
     skein_codec::bounds::Declaration { name: "Request", nodes: Request::SHAPE },
     skein_codec::bounds::Declaration { name: "Requesting", nodes: Requesting::SHAPE },
+    skein_codec::bounds::Declaration { name: "RestartAnswer", nodes: RestartAnswer::SHAPE },
+    skein_codec::bounds::Declaration { name: "RestartRow", nodes: RestartRow::SHAPE },
     skein_codec::bounds::Declaration { name: "ReviewRead", nodes: ReviewRead::SHAPE },
     skein_codec::bounds::Declaration { name: "RevisionSettingRead", nodes: RevisionSettingRead::SHAPE },
     skein_codec::bounds::Declaration { name: "Role", nodes: Role::SHAPE },
@@ -49630,6 +49766,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.playground_answer_tours,
     CEILINGS.deployment_answer_program_login_some,
     CEILINGS.program_environment_answer_environment,
+    CEILINGS.restart_row_name,
+    CEILINGS.restart_answer_rows,
     CEILINGS.pull_address,
     CEILINGS.receipted_address,
     CEILINGS.gate_proof_name,

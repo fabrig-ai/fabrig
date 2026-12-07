@@ -325,7 +325,7 @@ pub(crate) fn check_models(models: &[Model], p: &Path, indexed: bool) -> Result<
     Ok(())
 }
 const IMMEDIATE: api::Pace = api::Pace { min: Duration::ZERO, max: Duration::ZERO };
-/// The bound on a cue group, and on both groups together in the embedded file.
+/// The bound on a cue group.
 pub const SCRIPT_COUNT: u32 = 40;
 
 fn pace(o: &mut jig_protocol_config::read::Object, d: &Json, p: &Path) -> Result<Option<api::Pace>, Refusal> {
@@ -358,7 +358,7 @@ impl EmbeddedScripts {
     }
 }
 
-pub(crate) fn embedded_scripts(bytes: &[u8], p: &Path) -> Result<EmbeddedScripts, Refusal> {
+pub(crate) fn embedded_scripts(bytes: &[u8], p: &Path, max_scripts: u32) -> Result<EmbeddedScripts, Refusal> {
     let d = read::document(bytes)?;
     let mut o = read::object(&d, 0, p)?;
     let members = ScriptMembers::read(&mut o, &d, p, ScriptForm::Embedded)?;
@@ -367,7 +367,7 @@ pub(crate) fn embedded_scripts(bytes: &[u8], p: &Path) -> Result<EmbeddedScripts
     let (scripts, rules) = members.decode(&d, p, None)?;
     let cp = p.member(b"cued");
     let total = scripts.asked.len().checked_add(scripts.cued.len()).expect("two bounded script lists");
-    if total > skein_lib::usize_of(SCRIPT_COUNT) {
+    if total > skein_lib::usize_of(max_scripts) {
         return Err(read::why(&cp, b"past its bound"));
     }
     for (index, script) in scripts.cued.iter().enumerate() {
