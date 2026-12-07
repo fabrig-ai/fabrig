@@ -25,6 +25,7 @@ fn up(root: &mut crate::Domain, up: Up) -> Queue<crate::Request> {
 #[test]
 fn devices_are_own_scope_watched_only_while_the_page_is_open() {
     let mut root = crate::unlinked(&f::limits(), f::SEED);
+    root.release_for_tests(crate::Unreleased { told: true, ..crate::Unreleased::NONE });
     let me = f::start(&mut root, List::uncapped());
     f::confirm(&mut root, me, f::PARTY, &mut Queue::uncapped());
     let open = crate::Event::Went { place: crate::Place::Address(crate::Address::Told) };

@@ -227,6 +227,7 @@ fn remembered_draws_only_answered_rows_and_their_acts() {
         },
     ] {
         let (mut root, _, _) = f::root_at(Address::Home { project: f::PROJECT }, &f::domain_limits());
+        root.release_for_tests(d::Unreleased { remembered: true, ..d::Unreleased::NONE });
         let out = drive(&mut root, d::Event::Went { place: d::Place::Address(Address::Remembered) });
         let token = read(&out);
         if case.answered {

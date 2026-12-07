@@ -30,7 +30,11 @@ struct Scene {
 }
 impl Scene {
     fn new(address: Address) -> Self {
+        Self::with_unreleased(address, d::Unreleased::NONE)
+    }
+    fn with_unreleased(address: Address, unreleased: d::Unreleased) -> Self {
         let mut scene = Self { root: d::unlinked(&f::limits(), f::SEED), down: Vec::new() };
+        scene.root.release_for_tests(unreleased);
         scene.event(Event::Start { address, kept: List::uncapped(), with: Some(jig_client::With::Transport) });
         scene.up(Up::Served { served: true });
         scene.budgets(c::Budgets::On);
@@ -820,7 +824,7 @@ fn accounts_refusals_keep_own_and_deployment_sections_independent() {
 
 #[test]
 fn the_devices_refusal_replaces_rows_but_not_this_browser() {
-    let mut s = Scene::new(Address::Told);
+    let mut s = Scene::with_unreleased(Address::Told, d::Unreleased { told: true, ..d::Unreleased::NONE });
     let watch = s.watch(&d::forge::devices::watch(f::limits().forge).unwrap());
     let read = s.family_read(&w::Read::Deployment);
     s.up(Up::ReadDone {

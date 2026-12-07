@@ -255,21 +255,29 @@ pub fn start_at(
     kept: List<skein_lib::RequestRecord<jig_client::Held>>,
     address: Address,
 ) -> Token {
+    start_at_into(root, kept, address, &mut Queue::uncapped())
+}
+
+pub fn start_at_into(
+    root: &mut crate::Domain,
+    kept: List<skein_lib::RequestRecord<jig_client::Held>>,
+    address: Address,
+    out: &mut Queue<Request>,
+) -> Token {
     let limits = limits();
-    let mut out = Queue::uncapped();
-    crate::step(root, &env(&limits), Event::Start { address, kept: List::with_capacity(0), with: None }, &mut out);
-    crate::step(root, &env(&limits), Event::Client { event: jig_client::Event::StartUnlinked { kept } }, &mut out);
+    crate::step(root, &env(&limits), Event::Start { address, kept: List::with_capacity(0), with: None }, out);
+    crate::step(root, &env(&limits), Event::Client { event: jig_client::Event::StartUnlinked { kept } }, out);
     crate::step(
         root,
         &env(&limits),
         Event::Client { event: jig_client::Event::SignIn { with: jig_client::With::Transport } },
-        &mut out,
+        out,
     );
     crate::step(
         root,
         &env(&limits),
         Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Served { served: true } } },
-        &mut out,
+        out,
     );
     Token::new(0)
 }

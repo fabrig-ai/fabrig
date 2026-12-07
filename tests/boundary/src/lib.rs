@@ -11,6 +11,7 @@ pub mod check_counts;
 pub mod cli;
 pub mod cli_names;
 pub mod client_layouts;
+pub mod client_releases;
 pub mod codec_arrays;
 pub mod codec_impls;
 pub mod codecs;

@@ -1,8 +1,23 @@
 //! Temper's pages and forge share one durable jig client.
 use crate::{Event, Limits, Request, forge, route};
 use skein_lib::{Env, Map, Queue, Rng, Time};
+/// Pages held back from every build (temper/docs/design/client/root.md, 1.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unreleased {
+    pub remembered: bool,
+    pub told: bool,
+}
+impl Unreleased {
+    pub const NONE: Self = Self { remembered: false, told: false };
+
+    pub(crate) fn hides(self, address: &crate::Address) -> bool {
+        (!self.remembered && *address == crate::Address::Remembered) || (!self.told && *address == crate::Address::Told)
+    }
+}
+
 #[derive(Debug)]
 pub struct Domain {
+    unreleased: Unreleased,
     zone_minutes: i32,
     pub(crate) copy: crate::copy::Copy,
     pub(crate) pages: crate::pages::Pages,
@@ -43,6 +58,7 @@ fn build(limits: &Limits, seed: u64, unlinked: bool) -> Domain {
     }
     .expect("checked client limits");
     Domain {
+        unreleased: Unreleased::NONE,
         zone_minutes: 0,
         copy: crate::copy::Copy::new(),
         pages: crate::pages::Pages::seeded(rng.next_u64()),
@@ -67,6 +83,16 @@ fn build(limits: &Limits, seed: u64, unlinked: bool) -> Domain {
     }
 }
 impl Domain {
+    #[must_use]
+    pub const fn unreleased(&self) -> Unreleased {
+        self.unreleased
+    }
+
+    /// Select unreleased pages before starting a test or a gallery sample.
+    pub fn release_for_tests(&mut self, unreleased: Unreleased) {
+        self.unreleased = unreleased;
+    }
+
     /// The offered terminal's current login (client/tui/box.md, Lending its terminal).
     #[must_use]
     pub fn terminal_login(&self) -> Option<&jig_client::contract::TerminalLogin> {

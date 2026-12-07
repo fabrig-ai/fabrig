@@ -38,7 +38,7 @@ use crate::samples::{Confirmation, Then, World};
 use World::{FirstRun, Reference, Solo};
 use jig_client::contract as c;
 use skein_lib::{Duration, List, Queue, Token, Wall};
-use temper_client_domain::{Address, Domain, Event, Request, pages::goals::State as GoalState};
+use temper_client_domain::{Address, Domain, Event, Request, Unreleased, pages::goals::State as GoalState};
 const FORGE: u16 = temper_client_protocol_wire::FORGE;
 const PROJECT: u32 = 1;
 const SEED: u64 = 11;
@@ -538,7 +538,16 @@ pub(super) fn goals_world(w: World, address: Address, name: &str) -> Domain {
 /// The browser reports its own facts; the watch supplies two real device rows (client/pages/told.md).
 pub(super) fn told_world(name: &str) -> Domain {
     use temper_client_domain::pages::told::{Act, Browser, Duty, Permission, Refusal, Report};
-    let mut root = world_in_layout(Reference, Address::Told, Then::Shown, false, Some(name), None, false).0;
+    let mut root = world_from(
+        Reference,
+        (Address::Told, Unreleased { told: true, ..Unreleased::NONE }),
+        Then::Shown,
+        false,
+        Some(name),
+        None,
+        false,
+    )
+    .0;
     let mut out = Queue::uncapped();
     step(
         &mut root,
@@ -608,7 +617,16 @@ fn told_devices(root: &mut Domain, watch: Token, out: &mut Queue<Request>) {
 /// Remembered states use the person's party documents and public acts (client/pages/remembered.md).
 pub(super) fn remembered_world(name: &str) -> Domain {
     use temper_client_domain::pages::{Act, remembered::Act as R};
-    let mut root = world_in_layout(Reference, Address::Remembered, Then::Shown, false, Some(name), None, false).0;
+    let mut root = world_from(
+        Reference,
+        (Address::Remembered, Unreleased { remembered: true, ..Unreleased::NONE }),
+        Then::Shown,
+        false,
+        Some(name),
+        None,
+        false,
+    )
+    .0;
     if matches!(name, "remembered-changing" | "remembered-refused") {
         let mut out = Queue::uncapped();
         for act in [
@@ -712,10 +730,21 @@ fn remembered_notes(name: &str, scope: &c::NoteScope) -> c::NotePage {
 pub(super) fn copies_world(address: Address, then: Then) -> Domain {
     world_in_layout(FirstRun { step: 7 }, address, then, false, None, None, true).0
 }
-#[expect(clippy::too_many_lines, reason = "one ordered dispatch answers the gallery page’s document reads")]
 fn world_in_layout(
     w: World,
     address: Address,
+    then: Then,
+    asking_chat: bool,
+    goals: Option<&str>,
+    settings: Option<&str>,
+    copies: bool,
+) -> (Domain, Option<Token>) {
+    world_from(w, (address, Unreleased::NONE), then, asking_chat, goals, settings, copies)
+}
+#[expect(clippy::too_many_lines, reason = "one ordered dispatch answers the gallery page’s document reads")]
+fn world_from(
+    w: World,
+    (address, unreleased): (Address, Unreleased),
     then: Then,
     asking_chat: bool,
     goals: Option<&str>,
@@ -736,7 +765,7 @@ fn world_in_layout(
         Address::ConnectModel { .. } | Address::Welcome { step: temper_client_domain::Step::Model { .. } }
     );
     let limits = limits();
-    let (mut root, mut out) = started(address);
+    let (mut root, mut out) = started_with(address, unreleased);
     if matches!(goals, Some("chat-terminal-question" | "chat-terminal-card")) {
         step(
             &mut root,
@@ -1302,8 +1331,14 @@ fn world_in_layout(
     (root, accounts_watch)
 }
 fn started(address: Address) -> (Domain, Queue<Request>) {
+    started_with(address, Unreleased::NONE)
+}
+fn started_with(address: Address, unreleased: Unreleased) -> (Domain, Queue<Request>) {
     let limits = limits();
     let mut root = temper_client_domain::unlinked(&limits, SEED);
+    if unreleased != Unreleased::NONE {
+        root.release_for_tests(unreleased);
+    }
     let mut out = Queue::uncapped();
     step(&mut root, Event::Start { address, kept: List::with_capacity(0), with: None }, &mut out);
     for event in [
