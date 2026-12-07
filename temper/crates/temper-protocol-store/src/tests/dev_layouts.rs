@@ -12,6 +12,7 @@ use skein_lib::{Buffer, Wall};
 use temper_engine_domain_forge_vocabulary as d;
 
 pub(super) const DEV: &str = include_str!("fixtures/dev-store-v25.schema");
+pub(super) const DEV_050B8FE3D20E: &str = include_str!("fixtures/dev-050b8fe3d20e-store-v25.schema");
 
 /// Encode with the binary's codec, then drop only what dev's text does not hold.
 pub(super) struct Dev {

@@ -9,7 +9,9 @@ use std::collections::BTreeMap;
 use temper_engine_service_vocabulary::store::OWNER_SETS;
 
 const BRIDGE: &str = "3d1c717d379e7987fb088a3756d937079bd8e074";
-const RUNNING: &str = "13efa774615022299aea9ed57b2577df517494ad";
+const EARLIER: &str = "13efa774615022299aea9ed57b2577df517494ad";
+const RUNNING: &str = "050b8fe3d20e4a1c35676634170931b8d461eda9";
+const BUILDS: &[&str] = &[BRIDGE, EARLIER, RUNNING];
 
 type Sources = BTreeMap<(String, u16), String>;
 
@@ -65,7 +67,7 @@ fn load(build: &str, deployed: &Deployed, sources: &Sources) -> BTreeMap<String,
 
 fn inventory(build: &str, family: &str, texts: &BTreeMap<String, Schema>, sources: &Sources) -> Result<(), String> {
     // These builds spoke the worker wire but did not register a JobSpec layout.
-    let new_to_registry = matches!((build, family), (BRIDGE | RUNNING, "temper-worker-wire"));
+    let new_to_registry = matches!((build, family), (BRIDGE | EARLIER, "temper-worker-wire"));
     if !new_to_registry && !texts.contains_key(family) && sources.keys().any(|(found, _)| found == family) {
         return Err(format!("{build} {family}: inventory: keep the family's deployed text in this build's directory"));
     }
@@ -92,7 +94,7 @@ fn roots_at<'a>(
 
 fn registered(build: &str, sets: &OwnerSets, family: &KeptFamily, texts: &BTreeMap<String, Schema>) -> Vec<String> {
     let Some(kept) = texts.get(family.name) else { return vec![] };
-    let held = held(texts, family.name);
+    let held = registry_held(kept, texts);
     let mut failures = Vec::new();
     for (ty, _, variant) in roots_at(kept, family.types) {
         let layout = JobLayout {
@@ -215,34 +217,38 @@ fn guard(build: &str, sets: &OwnerSets, texts: &BTreeMap<String, Schema>, source
     failures
 }
 
-fn deployed_texts(build: &str, directory: &str) -> (Sources, BTreeMap<String, Schema>) {
-    let deployed = DEPLOYED.iter().find(|fixture| fixture.directory == directory).expect("deployed build");
+fn deployed_texts(build: &str) -> (Sources, BTreeMap<String, Schema>) {
+    let deployed = DEPLOYED.iter().find(|fixture| build.starts_with(fixture.directory)).expect("deployed build");
     let sources = sources(build, deployed.inventory);
     let texts = load(build, deployed, &sources);
     (sources, texts)
 }
 
-fn deployed(build: &str, directory: &str) {
-    let (sources, texts) = deployed_texts(build, directory);
+fn deployed(build: &str) {
+    let (sources, texts) = deployed_texts(build);
     let failures = guard(build, &OWNER_SETS, &texts, &sources);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[test]
 fn floor_bridge_layouts_open() {
-    deployed(BRIDGE, "3d1c717d379e");
+    deployed(BRIDGE);
+}
+#[test]
+fn earlier_build_layouts_open() {
+    deployed(EARLIER);
 }
 #[test]
 fn running_build_layouts_open() {
-    deployed(RUNNING, "13efa77461");
+    deployed(RUNNING);
 }
 
 #[test]
 fn deployed_layouts_allow_only_the_named_openings_version_move() {
     let current = parsed(jig_protocol_store::STORE_FAMILIES[1].current);
-    deployed(BRIDGE, "3d1c717d379e");
-    let (sources, deployed) = deployed_texts(RUNNING, "13efa77461");
-    assert_eq!(guard(RUNNING, &OWNER_SETS, &deployed, &sources), Vec::<String>::new());
+    deployed(BRIDGE);
+    let (sources, deployed) = deployed_texts(EARLIER);
+    assert_eq!(guard(EARLIER, &OWNER_SETS, &deployed, &sources), Vec::<String>::new());
     let old = &deployed["jig-store-openings"];
     assert_eq!((old.version(), current.version()), (1, 3));
     assert_eq!(outside("mutation", old, &[], &current, &[]), Vec::<String>::new());
@@ -269,17 +275,18 @@ fn held_family(schema: &Schema, mut ty: TypeIx) -> Option<&str> {
     }
 }
 
-// The judge resolves the binary's held texts over the transitive reach of
-// each whole owner text, in discovery order (registry/texts.rs, Binary::held).
-fn binary_held<'a>(schema: &'a Schema, current: &'a BTreeMap<&str, Schema>) -> Vec<&'a Schema> {
+// Like the registry, supply only the texts reached from the whole owner
+// text, in discovery order (registry/texts.rs, Binary::held). The judge
+// otherwise reparses unrelated fixture texts for every value type.
+fn registry_held<'a>(schema: &'a Schema, texts: &'a BTreeMap<String, Schema>) -> Vec<&'a Schema> {
     let mut pending = vec![schema];
-    for index in 0..=current.len() {
+    for index in 0..=texts.len() {
         let Some(&schema) = pending.get(index) else { break };
         for decl in 0..schema.declarations() {
             let Shape::Record { first, count, .. } = schema.declaration(DeclIx::new(decl)).shape else { continue };
             for offset in 0..count {
                 let field = schema.field(FieldIx::new(first.index() + offset));
-                if let Some(held) = held_family(schema, field.ty).and_then(|name| current.get(name))
+                if let Some(held) = held_family(schema, field.ty).and_then(|name| texts.get(name))
                     && !pending.iter().any(|seen| std::ptr::eq(*seen, held))
                 {
                     pending.push(held);
@@ -294,15 +301,16 @@ fn binary_held<'a>(schema: &'a Schema, current: &'a BTreeMap<&str, Schema>) -> V
 #[test]
 fn registered_deployed_plans_equal_non_refusing_read_plans() {
     let families = OWNER_SETS.sets.iter().flat_map(|set| set.families);
-    let current: BTreeMap<_, _> = families.clone().map(|family| (family.name, parsed(family.current))).collect();
-    for (build, directory) in [(BRIDGE, "3d1c717d379e"), (RUNNING, "13efa77461")] {
-        let (_, texts) = deployed_texts(build, directory);
+    let current: BTreeMap<_, _> =
+        families.clone().map(|family| (family.name.to_owned(), parsed(family.current))).collect();
+    for &build in BUILDS {
+        let (_, texts) = deployed_texts(build);
         let mut compared = 0;
         for family in families.clone().filter(|family| !family.types.is_empty()) {
             let Some(old) = texts.get(family.name) else { continue };
-            let old_held = held(&texts, family.name);
+            let old_held = registry_held(old, &texts);
             let new = current.get(family.name).expect("binary family");
-            let new_held = binary_held(new, &current);
+            let new_held = registry_held(new, &current);
             for (ty, old_root, _) in roots_at(old, family.types) {
                 let context = format!(
                     "{build} {} value type {} root {} variant {:?}",
@@ -346,7 +354,7 @@ fn dev_mutation(current: &str) -> Vec<String> {
         family.name.to_owned(),
         parsed(include_str!("../../deployed/13efa77461/temper-store-v25.schema")),
     )]);
-    guard(RUNNING, &sets, &texts, &BTreeMap::new())
+    guard(EARLIER, &sets, &texts, &BTreeMap::new())
 }
 fn dev_default_refusal(field: &str, without: &str, number: u16, variant: &str) {
     let current = temper_protocol_store::OWNER_SET.families[0].current;
@@ -355,7 +363,7 @@ fn dev_default_refusal(field: &str, without: &str, number: u16, variant: &str) {
     assert_eq!(failures.len(), 1, "{failures:?}");
     let failure = failures.first().expect("missing default refusal");
     for required in [
-        RUNNING,
+        EARLIER,
         "temper-store",
         &format!("value type {number}"),
         &format!("variant Some({variant:?})"),

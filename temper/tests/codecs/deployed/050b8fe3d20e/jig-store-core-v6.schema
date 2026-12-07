@@ -1,0 +1,165 @@
+family jig-store-core 6
+record MovedPlacedHold { revision: u64 }
+record HoldOwnerParty { person: u64 }
+record HoldOwnerTask { task: u64 }
+enum HoldOwner { party: HoldOwnerParty, task: HoldOwnerTask }
+record CallPartHoldOwner { task: u64 hold: u64 revision: u64 owner: HoldOwner }
+
+
+record ProposerTask { value: u64 }
+record ProposerParty { value: u64 }
+enum Proposer { task: ProposerTask, party: ProposerParty }
+enum ProposalChoice { accepted, rejected, passed, withdrawn, stale }
+record EscalationDecisionReject { reason: bytes 262144 }
+enum EscalationDecision { release, reject: EscalationDecisionReject, pass }
+enum ProposalKind { batch, effect, amend, widen, release, settings }
+record EscalationOutcomePassed { revision: u64 }
+enum EscalationOutcome { released, rejected, passed: EscalationOutcomePassed, stale, no_further, limit }
+enum ProposalOutcome { accepted, rejected, passed, withdrawn, stale }
+enum Source { task, role, project, deployment }
+record Lacks { tools: bool grants: bool executors: bool tasks: bool depth: bool spend: bool deadline: bool notes: bool models: bool }
+record Judge { connector: u16 requirement: u16 parameters: u32 }
+enum Answer { allow, wait, propose, refuse }
+record Charter { charter: u32 }
+record Code { code: u32 }
+record Role { role: u32 }
+record AuthorityJob { kind: u32 }
+enum AuthorityExecutor { charter: Charter, procedure: Code, role: Role, job: AuthorityJob }
+record FindingAuthority { source: Source lacks: Lacks executor: option AuthorityExecutor = none }
+record FindingExecutor { source: Source executor: option AuthorityExecutor = none }
+record FindingTasks { source: Source }
+record FindingSpend { source: Source }
+record FindingGrant { source: Source }
+record FindingPrice { source: Source }
+record FindingScope { source: Source }
+record FindingRequired { judge: Judge }
+record FindingFailed { judge: Judge }
+record FindingUnguarded { judge: Judge }
+enum Finding { oversized, unknown_project, unknown_role, authority: FindingAuthority, executor: FindingExecutor, tasks: FindingTasks, spend: FindingSpend, arithmetic, run_budget, run_cap, deadline, account, writer, tool, grant: FindingGrant, price: FindingPrice, resource_access, resource_unavailable, reference, scope: FindingScope, required: FindingRequired, failed: FindingFailed, unguarded: FindingUnguarded, unpermitted, undecidable, period_spend }
+enum HostKind { worker, engine }
+record OutboxOutcomeHeld { entry: u64 }
+enum OutboxOutcome { made, failed, withdrawn, not_made, uncertain, held: OutboxOutcomeHeld }
+enum DeliveryOutcome { delivered, nothing, stale, refused, invalid, failed }
+record SettledAnswerHost { error: bool body: bytes 1048576 }
+record SettledAnswerDelivery { outcome: DeliveryOutcome evidence: bytes 1048576 }
+enum SettledAnswer { host: SettledAnswerHost, delivery: SettledAnswerDelivery }
+record SettledCall { serial: u64 tool: bytes 1048576 answer: SettledAnswer }
+record CallKey { task: u64 attempt: u64 completion: u32 position: u32 }
+record CallPartEffect { connector: u16 entry: u64 deadline: u64 outcome: option OutboxOutcome }
+record CallPartConnector { connector: u16 }
+record CallPartEffectDenied { answer: Answer findings: list 1024 Finding }
+record CallPartToolDenied { answer: Answer findings: list 1024 Finding }
+record CallPartEscalationDecided { task: u64 revision: u64 outcome: EscalationOutcome }
+record Number { value: u64 }
+record PolicyHolder { project: u32 kind: ProposalKind }
+enum ProposalHolder { task: Number, person: Number, policy: PolicyHolder }
+record CallPartProposed { proposal: u64 holder: ProposalHolder }
+record CallPartProposalDecided { proposal: u64 outcome: ProposalOutcome }
+record CallPartControlDenied { answer: Answer }
+record PartyTask { value: u64 }
+record PartyPerson { value: u64 }
+record PartyDeployment { project: u32 }
+enum Party { task: PartyTask, person: PartyPerson, deployment: PartyDeployment }
+record MessagePass { addressed: u64 reader: Party question: bool }
+record CallPartSent { message: u64 droppable deferred: bool = false droppable passed: option MessagePass = none droppable subject: option bytes 64 = none }
+record CallPartSubscribed { subscription: u64 }
+record CallPartDelegationDenied { answer: Answer findings: list 1024 Finding }
+record CallPartNoteDeleted { name: u64 }
+record CallPartNoteWritten { name: u64 revision: u32 lines: u32 added: u32 removed: u32 first: u32 recorded: list 128 Number = [] unknown: list 128 Number = [] }
+record CallPartWordsRecorded { recorded: list 128 Number unknown: list 128 Number }
+record TaskBytes { value: bytes 8192 holds jig-store-tasks TaskProblem }
+record CallPartEscalationRefused { value: TaskBytes }
+record CallPartProposalRefused { value: TaskBytes }
+record CallPartControlRefused { value: TaskBytes }
+record CallPartMessageRefused { value: TaskBytes }
+record CallPartSubscriptionRefused { value: TaskBytes }
+record CallPartDelegationRefused { value: TaskBytes }
+record Made { task: u64 revision: u64 given: option u64 }
+record CallPartDelegated { value: list 1024 Made }
+record NoteBytes { value: bytes 2097152 holds jig-store-notes Row }
+record CallPartNoteRecalled { entries: list 16 NoteBytes more: bool }
+record NoteRefusalMoved { revision: u32 }
+record NoteRefusalPastEnd { lines: u32 }
+record NoteRefusalPastBound { bytes: u32 bound: u32 }
+enum NoteRefusal { busy, oversized, full, exists, missing, moved: NoteRefusalMoved, revision_exhausted, past_end: NoteRefusalPastEnd, past_bound: NoteRefusalPastBound, headline }
+record CallPartNoteRefused { value: NoteRefusal }
+record CallPartRevised { task: u64 revision: u64 }
+
+enum FailureClass { transient, permanent, run, agent, lost, invalid, infrastructure }
+record HoldReasonFailures { class: FailureClass }
+record HoldReasonDependency { task: u64 }
+record HoldReasonPlaced { hold: u64 }
+record HoldReasonUncertain { entry: u64 }
+record HoldReasonPoolLost { pool: u64 }
+enum Bound { reasoning, metadata, items, answer, tools, history_items, history, window, output }
+record Exceeded { bound: Bound value: u64 }
+enum HoldReason { failures: HoldReasonFailures, stalled, dependency: HoldReasonDependency, stopped, placed: HoldReasonPlaced, drift, effects, effect_failed, uncertain: HoldReasonUncertain, budget, deadline, holds_waited, resource_unavailable, resource_access, pool_lost: HoldReasonPoolLost, procedure, circle, exceeded: Exceeded, waited }
+record MovedHold { revision: u64 reason: HoldReason }
+record MovedSpec { revision: u64 }
+record MovedPerson { revision: u64 }
+record MovedNote { revision: u32 }
+enum Moved { hold: MovedHold, spec: MovedSpec, person: MovedPerson, note: MovedNote, placed_hold: MovedPlacedHold }
+
+record CallPartMoved { task: u64 now: Moved }
+record CallPartAgain { task: u64 required: bool }
+record CallPartPassedUp { task: u64 }
+record CallPartEffectRefused { value: TaskBytes }
+record SettingsRefusal { value: bytes 262166 }
+enum AskedAbove { question: Number, task: Number }
+record CardRefusalLinked { to: AskedAbove }
+enum CardRefusal { no_person, closing, held, not_open, not_held, linked: CardRefusalLinked, room }
+record CallPartCarded { asker: u64 question: u64 task: u64 }
+record CallPartCardRefused { question: u64 why: CardRefusal }
+enum CallPart { again: CallPartAgain, passed_up: CallPartPassedUp, revised: CallPartRevised, moved: CallPartMoved, effect: CallPartEffect, connector: CallPartConnector, effect_denied: CallPartEffectDenied, tool_denied: CallPartToolDenied, escalation_decided: CallPartEscalationDecided, escalation_refused: CallPartEscalationRefused, proposed: CallPartProposed, proposal_decided: CallPartProposalDecided, proposal_refused: CallPartProposalRefused, controlled, control_refused: CallPartControlRefused, control_denied: CallPartControlDenied, sent: CallPartSent, introduced, message_refused: CallPartMessageRefused, subscribed: CallPartSubscribed, unsubscribed, subscription_refused: CallPartSubscriptionRefused, delegated: CallPartDelegated, delegation_denied: CallPartDelegationDenied, delegation_refused: CallPartDelegationRefused, note_written: CallPartNoteWritten, note_recalled: CallPartNoteRecalled, note_refused: CallPartNoteRefused, unavailable, effect_refused: CallPartEffectRefused, settings_refused: SettingsRefusal, hold_owner: CallPartHoldOwner, note_deleted: CallPartNoteDeleted, words_recorded: CallPartWordsRecorded, carded: CallPartCarded, card_refused: CallPartCardRefused }
+record CallRecord { key: CallKey part: CallPart settled: option SettledCall }
+record PartKey { task: u64 attempt: u64 number: u32 }
+enum PartKind { answer, result, window }
+record PartRecord { key: PartKey turn: u32 thread: u32 call: u32 kind: PartKind body: bytes 33554432 holds smith-transcript Turn }
+enum WaitKind { party, question, dependency, resource, account, host, delegate, news, step, room, turn, sign_off }
+record WaitFloor { kind: WaitKind at: u64 }
+record WaitFloors { entries: list 12 WaitFloor }
+enum Budgets { on off }
+record Deployment { id: fixed 16 tasks: u64 people: u64 sign_ins: u64 messages: u64 runs: u64 calls: u64 connector_rows: u64 applications: u64 commits: u64 projects: u64 restart_wait_ms: option u64 = none wait_floors: option WaitFloors = none budgets: Budgets = on }
+record PhaseBytes { value: bytes 134217728 holds jig-store-tasks PhaseRecord }
+record ChangeBytes { value: bytes 268435456 holds jig-store-tasks ChangeRecord }
+record EndBytes { value: bytes 1073741824 holds jig-store-tasks EndRecord }
+record MilestoneLifecycle { task: u64 position: u64 }
+record MilestoneRevision { task: u64 revision: u64 }
+enum MilestoneId { lifecycle: MilestoneLifecycle, revision: MilestoneRevision }
+record ProjectionMilestone { identity: MilestoneId phase: option PhaseBytes change: option ChangeBytes words: bytes 524288 }
+record Connector { value: u16 }
+record ProjectionMilestoneRow { goal: u64 milestone: ProjectionMilestone }
+record ProjectionGoalHot { number: u64 project: u32 priority: u32 phase: PhaseBytes pending: list 1024 Connector changed: bool fed_at: option u64 }
+record ProjectionTaskHot { goal: u64 number: u64 requester: Party phase: PhaseBytes }
+record ProjectionWords { goal: u64 task: u64 words: bytes 262144 }
+enum ProjectionRecord { milestone: ProjectionMilestoneRow, goal_hot: ProjectionGoalHot, task_hot: ProjectionTaskHot, goal_words: ProjectionWords, task_words: ProjectionWords }
+record TerminalRecord { task: u64 attempt: u64 cumulative: u64 end: EndBytes }
+record TurnProof { turn: u32 cumulative: u64 read: option u64 }
+record Window { attempt: u64 turn: u32 closed: bool }
+record Credential { value: u32 }
+record AccountBinding { provider: u32 account: u32 source: u32 }
+record OutputProof { number: u32 process: u32 length: u64 ended: bool }
+record RunProof { task: u64 attempt: u64 conversation: u64 endpoint: option u32 = none accounts: list 64 AccountBinding placement: option u64 account_failure: option u32 account_terminal: bool credentials: list 1024 Credential window: option Window crossed: bool host: HostKind offered: option u64 outstanding: list 128 Number turn: option TurnProof terminal: option TerminalRecord worker: option u32 = none kept_part: u32 = 0 holding_offers: list 128 Number = [] output: option OutputProof = none }
+versioned record TurnRecord { opens_window: bool task: u64 attempt: u64 turn: u32 spent: u64 read: option u64 at: u64 transcript: bytes 33554432 holds smith-transcript Turn }
+# The process started: the application's label for it, and when, in wall milliseconds.
+record OutputBegin { label: text 256 started: u64 }
+enum OutputPipe { stdout, stderr }
+record OutputRun { pipe: OutputPipe length: u32 }
+# What the worker read since its last chunk, both pipes in the order read: `bytes` whole, and its runs in order, each a pipe and its length.
+record OutputChunk { bytes: bytes 1048576 runs: list 65536 OutputRun }
+# Output the worker left out, by its count of bytes.
+record OutputGap { bytes: u64 }
+record OutputExited { code: u8 }
+record OutputSignalled { signal: u8 }
+enum OutputEnding { exited: OutputExited, signalled: OutputSignalled, deadline, cancelled }
+# How the process ended and when, and its totals: the bytes it printed and the bytes left out.
+record OutputEnd { ending: OutputEnding ended: u64 read: u64 dropped: u64 }
+enum OutputPart { begin: OutputBegin, chunk: OutputChunk, gap: OutputGap, end: OutputEnd }
+# A record of a task's output log (protocol/store/output.md, 2).
+versioned record OutputRecord { attempt: u64 process: u32 at: u64 part: OutputPart }
+record Created { first: u64 last: u64 }
+record ProposalDecisionRecord { project: u32 proposer: Proposer proposal: u64 kind: ProposalKind by: u64 at: u64 choice: ProposalChoice created: option Created }
+record EscalationDecisionRecord { project: u32 requester: u64 task: u64 revision: u64 by: u64 at: u64 decision: EscalationDecision }
+record ProjectionValue { value: ProjectionRecord }
+enum Value { call: CallRecord, deployment: Deployment, projection: ProjectionValue, run_proof: RunProof, turn: TurnRecord, terminal: TerminalRecord, proposal_decision: ProposalDecisionRecord, escalation_decision: EscalationDecisionRecord, part: PartRecord }
+versioned record Row { value: Value }

@@ -1,0 +1,80 @@
+family jig-store-component 3
+
+record Levels {
+    skein: option u32
+    smith: option u32
+    jig: option u32
+    application: option u32
+}
+record Wire { name: text 32 version: u32 }
+versioned record Wires { wires: list 16 Wire }
+versioned record Format {
+    component: u16
+    core: u16
+    tasks: u16
+    people: u16
+    notes: u16
+    accounts: u16
+    settings: u16
+    application: u32
+    deployment: fixed 16
+    levels: Levels
+}
+record Count { family: text 64, before: u64, after: u64 }
+versioned record Manifest {
+    generation: u64
+    from: option u64
+    before: Levels
+    after: Levels
+    counts: list 64 Count
+    store: u64
+    secrets: option u64
+    written: u64
+}
+record CheckpointFile {
+    part: u8
+    number: u64
+    length: u64
+    way: u8
+}
+versioned record Checkpoint {
+    store: u64
+    secrets: u64
+    made: u64
+    build: text 128
+    deployment: fixed 16
+    levels: Levels
+    files: list 65536 CheckpointFile
+}
+versioned record RestoreIntent {
+    generation: u64
+    active: fixed 32
+    source: text 37
+    safety: text 37
+    made: u64
+}
+versioned record Transcript { length: u64 window: u64 }
+versioned record Attempt { first: u64 }
+versioned record HistoryLog { record: option u64 }
+versioned record TurnLog { window: option u64 }
+versioned record LogAttempt { first: u64 }
+
+# 00 0d: the store floor (protocol/store/records.md, 3).
+versioned record Floor { number: u32 build: text 64 }
+
+record OutputExited { code: u8 }
+record OutputSignalled { signal: u8 }
+enum OutputEnding { exited: OutputExited, signalled: OutputSignalled, deadline, cancelled }
+record OutputEnd { ending: OutputEnding ended: u64 read: u64 dropped: u64 }
+
+# A process's place in its task's output log (protocol/store/output.md, 1).
+versioned record OutputPlace {
+    first: u64
+    end: u64
+    length: u64
+    gaps: u64
+    label: text 256
+    started: u64
+    ended: option OutputEnd
+}
+
