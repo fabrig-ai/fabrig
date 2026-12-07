@@ -9,7 +9,7 @@ pub(super) fn suppressed(block: &Block) -> bool {
     match &call.call {
         Decoded::Owned { call } => tools::effect(call) == Effect::Write,
         Decoded::Delegated { effect, .. } => *effect == Effect::Write,
-        Decoded::Builtin { .. } | Decoded::Invalid { .. } | Decoded::Historical => false,
+        Decoded::Builtin { .. } | Decoded::Invalid { .. } | Decoded::Refused { .. } | Decoded::Historical => false,
     }
 }
 
@@ -17,7 +17,11 @@ pub(super) fn answer_skipped(conversation: &Conversation, block: &Block, index: 
     if let Some(call) = block.tool_call() {
         match &call.call {
             Decoded::Builtin { .. } => return false,
-            Decoded::Owned { .. } | Decoded::Delegated { .. } | Decoded::Invalid { .. } | Decoded::Historical => {}
+            Decoded::Owned { .. }
+            | Decoded::Delegated { .. }
+            | Decoded::Invalid { .. }
+            | Decoded::Refused { .. }
+            | Decoded::Historical => {}
         }
     }
     let why = if chosen(&conversation.choice, block) {
@@ -94,7 +98,7 @@ pub(super) fn scheduled(block: &Block, failed: &mut bool) -> bool {
             false
         }
         Decoded::Owned { .. } | Decoded::Delegated { .. } => !*failed || !suppressed(block),
-        Decoded::Builtin { .. } | Decoded::Historical => false,
+        Decoded::Builtin { .. } | Decoded::Refused { .. } | Decoded::Historical => false,
     }
 }
 
@@ -107,7 +111,11 @@ fn file_change(block: &Block) -> bool {
                 false
             }
         },
-        Decoded::Delegated { .. } | Decoded::Builtin { .. } | Decoded::Invalid { .. } | Decoded::Historical => false,
+        Decoded::Delegated { .. }
+        | Decoded::Builtin { .. }
+        | Decoded::Invalid { .. }
+        | Decoded::Refused { .. }
+        | Decoded::Historical => false,
     }
 }
 
@@ -166,7 +174,11 @@ pub(super) fn poll(block: &Block) -> bool {
             | Call::Search { .. }
             | Call::Shell { .. } => false,
         },
-        Decoded::Delegated { .. } | Decoded::Builtin { .. } | Decoded::Invalid { .. } | Decoded::Historical => false,
+        Decoded::Delegated { .. }
+        | Decoded::Builtin { .. }
+        | Decoded::Invalid { .. }
+        | Decoded::Refused { .. }
+        | Decoded::Historical => false,
     }
 }
 
@@ -184,7 +196,7 @@ fn other_call(conversation: &Conversation) -> bool {
                 | Call::Search { .. }
                 | Call::Shell { .. } => return true,
             },
-            Decoded::Builtin { .. } | Decoded::Invalid { .. } | Decoded::Historical => {
+            Decoded::Builtin { .. } | Decoded::Invalid { .. } | Decoded::Refused { .. } | Decoded::Historical => {
                 if call.name.as_ref() != b"job" {
                     return true;
                 }

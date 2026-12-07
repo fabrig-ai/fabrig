@@ -1797,7 +1797,11 @@ fn answered(
                 clear_pending(conversation);
                 return finish(End::Invalid);
             }
-            Decoded::Builtin { .. } | Decoded::Owned { .. } | Decoded::Delegated { .. } | Decoded::Invalid { .. } => {}
+            Decoded::Builtin { .. }
+            | Decoded::Owned { .. }
+            | Decoded::Delegated { .. }
+            | Decoded::Invalid { .. }
+            | Decoded::Refused { .. } => {}
         }
     }
     if conversation.final_turn.answering() && tally(&completion.content).0 > 0 {
@@ -2023,6 +2027,14 @@ fn advance(
             Decoded::Invalid { problem, .. } => {
                 batching::invalid_slot(&mut tools, block, provider_id, problem);
                 tell::slot(conversation, &tools, tools.reached.saturating_sub(1), out);
+            }
+            Decoded::Refused { text, .. } => {
+                let result = Block::ToolResult {
+                    id: provider_id.clone(),
+                    result: Returned::Text { text: text.clone(), error: true, replay: None },
+                };
+                tell::result(conversation, &result, out);
+                batching::put_next(&mut tools, Slot::Done { result });
             }
             Decoded::Historical => {}
         }
@@ -2523,20 +2535,22 @@ fn chosen(choice: &ToolChoice, block: &Block) -> bool {
     let Some(call) = block.tool_call() else { return true };
     match &call.call {
         Decoded::Builtin { .. } => true,
-        call @ (Decoded::Owned { .. } | Decoded::Delegated { .. } | Decoded::Invalid { .. } | Decoded::Historical) => {
-            match choice {
-                ToolChoice::Auto => true,
-                ToolChoice::None => false,
-                ToolChoice::Only(tickets) => match call {
-                    Decoded::Delegated { descriptor, .. } => tickets.contains(descriptor),
-                    Decoded::Invalid { descriptor, .. } => match descriptor {
-                        Some(descriptor) => tickets.contains(descriptor),
-                        None => false,
-                    },
-                    Decoded::Builtin { .. } | Decoded::Owned { .. } | Decoded::Historical => false,
+        call @ (Decoded::Owned { .. }
+        | Decoded::Delegated { .. }
+        | Decoded::Invalid { .. }
+        | Decoded::Refused { .. }
+        | Decoded::Historical) => match choice {
+            ToolChoice::Auto => true,
+            ToolChoice::None => false,
+            ToolChoice::Only(tickets) => match call {
+                Decoded::Delegated { descriptor, .. } => tickets.contains(descriptor),
+                Decoded::Invalid { descriptor, .. } | Decoded::Refused { descriptor, .. } => match descriptor {
+                    Some(descriptor) => tickets.contains(descriptor),
+                    None => false,
                 },
-            }
-        }
+                Decoded::Builtin { .. } | Decoded::Owned { .. } | Decoded::Historical => false,
+            },
+        },
     }
 }
 
@@ -2695,7 +2709,11 @@ fn tally(content: &[Block]) -> (u32, u32) {
         calls = calls.saturating_add(1);
         match &call.call {
             Decoded::Invalid { .. } => invalid = invalid.saturating_add(1),
-            Decoded::Builtin { .. } | Decoded::Owned { .. } | Decoded::Delegated { .. } | Decoded::Historical => {}
+            Decoded::Builtin { .. }
+            | Decoded::Owned { .. }
+            | Decoded::Delegated { .. }
+            | Decoded::Refused { .. }
+            | Decoded::Historical => {}
         }
     }
     (calls, invalid)

@@ -468,7 +468,8 @@ pub(super) fn validate_recorded(message: &Message) -> Result<(), crate::record::
                     Decoded::Builtin { .. }
                     | Decoded::Owned { .. }
                     | Decoded::Delegated { .. }
-                    | Decoded::Invalid { .. } => {
+                    | Decoded::Invalid { .. }
+                    | Decoded::Refused { .. } => {
                         return Err(Refusal::Unresolved);
                     }
                 }

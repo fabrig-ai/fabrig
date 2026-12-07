@@ -141,6 +141,8 @@ pub enum Decoded {
         descriptor: Option<Token>,
         problem: Problem,
     },
+    /// A call refused before dispatch, answered with the adapter’s error text.
+    Refused { descriptor: Option<Token>, text: Box<[u8]> },
     /// A prior call, kept by provider name and input in its enclosing block.
     /// It is replayed to the provider and never executed again.
     Historical,
