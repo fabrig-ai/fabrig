@@ -2217,8 +2217,8 @@ fn a_finding_blame_mark_reaches_the_core_as_a_milestone_parts_mark() {
 
 #[test]
 fn a_closer_figure_change_marks_the_goal_and_only_its_direct_milestone() {
-    use super::{Decision, Work, forge, forge_change};
-    use jig_domain_contract::{ops::AncestorContext, parts};
+    use super::{Decision, forge, forge_change};
+    use jig_domain_contract::ops::AncestorContext;
     use temper_engine_domain_forge_closer as c;
 
     const MILESTONE: u64 = 20;
@@ -2307,20 +2307,29 @@ fn a_closer_figure_change_marks_the_goal_and_only_its_direct_milestone() {
             row.done = done;
             forge::step(&mut domain.forge, &forge_env, forge::Event::Closer { row: row.clone() }, &mut out);
             super::outputs(&mut domain, &env, &mut decision, &mut out);
-            let mut marked = skein_lib::List::with_capacity(2);
-            while let Some(work) = domain.work.pop() {
-                let Work::Connector(Connector(connector), Up::Parts(parts::Up::Marked { tasks })) = work else {
-                    panic!("a closer figure change only routes parts marks")
-                };
-                assert_eq!(connector, domain.config.forge_connector);
-                for &task in &tasks {
-                    marked.push(task).expect("goal and its direct milestone at most");
-                }
-            }
+            let marked = take_closer_parts_marks(&mut domain);
             let expected = if moved { expected_marks } else { &[] };
             assert_eq!(marked.as_slice(), expected, "goal {goal}: {making:?}, {running:?}, done {done}");
         }
     }
+}
+
+fn take_closer_parts_marks(domain: &mut super::Domain) -> skein_lib::List<u64> {
+    use super::Work;
+    use jig_domain_contract::parts;
+
+    const GOAL_AND_DIRECT_MILESTONE: u32 = 2;
+    let mut marked = skein_lib::List::with_capacity(GOAL_AND_DIRECT_MILESTONE);
+    while let Some(work) = domain.work.pop() {
+        let Work::Connector(Connector(connector), Up::Parts(parts::Up::Marked { tasks })) = work else {
+            panic!("a closer figure change only routes parts marks")
+        };
+        assert_eq!(connector, domain.config.forge_connector);
+        for &task in &tasks {
+            marked.push(task).expect("goal and its direct milestone at most");
+        }
+    }
+    marked
 }
 
 #[test]
