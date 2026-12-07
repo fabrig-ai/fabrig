@@ -96,6 +96,16 @@ pub(super) fn project_two(
     project_two_with_goal(words, findings, existing, &[])
 }
 
+pub(super) fn settled_project_two(
+    words: &[u8],
+    findings: Vec<forge::Finding>,
+    existing: Option<forge::Decided>,
+) -> (World, engine::Assignment) {
+    let (mut world, triager) = project_two(words, findings, existing);
+    super::settle_slow(&mut world, 1);
+    (world, triager)
+}
+
 pub(in crate::forge_routes) fn project_two_with_goal(
     words: &[u8],
     findings: Vec<forge::Finding>,
@@ -613,7 +623,8 @@ fn two_live_repair_goals_refuse_a_third_until_one_ends() {
     super::super::decided::set_dial(&mut world, forge_top::DialPosition::HandsOff);
 
     let goal = assignment(&mut world, first);
-    finish_repair_goal(&mut world, &goal);
+    restore_held_claim(&mut world, &goal, 1);
+    finish_repair_goal(&mut world, &goal, 1);
     assert_eq!(row(&world, 1).repair.as_ref().expect("first repair").until, None);
     assert!(row(&world, 2).repair.as_ref().expect("second repair").until.is_some());
     let third = repair(&mut world, &triager, 183, 3);
@@ -653,9 +664,10 @@ fn report_repair_goal(world: &mut World, goal: &engine::Assignment, report: &[u8
     world.send(event);
 }
 
-fn start_repair_close(world: &mut World, goal: &engine::Assignment, report: &[u8]) -> u64 {
+fn start_repair_close(world: &mut World, goal: &engine::Assignment, report: &[u8], number: u32, deadline: Wall) -> u64 {
     report_repair_goal(world, goal, report);
     until(world, LANDING_TICKS, "closer or first holding reminder", |world| {
+        assert_live_deadline(world, goal.task, number, deadline);
         let row = task(world, goal.task);
         row.closer.is_some() || row.connector_holdings().iter().any(|kept| kept.state.reminder.is_some())
     });
@@ -664,16 +676,113 @@ fn start_repair_close(world: &mut World, goal: &engine::Assignment, report: &[u8
         report_repair_goal(world, &run, report);
     }
     closer.unwrap_or_else(|| {
-        until(world, LANDING_TICKS, "repair goal made its closer", |world| task(world, goal.task).closer.is_some());
+        until(world, LANDING_TICKS, "repair goal made its closer", |world| {
+            assert_live_deadline(world, goal.task, number, deadline);
+            task(world, goal.task).closer.is_some()
+        });
         task(world, goal.task).closer.expect("repair goal closer")
     })
 }
 
-fn finish_repair_goal(world: &mut World, goal: &engine::Assignment) {
-    let closer = start_repair_close(world, goal, b"Done");
-    until(world, LANDING_TICKS, "repair goal ended by its closer", |world| {
-        goal_landing::ended(world, goal.task).is_some()
+fn restore_held_claim(world: &mut World, goal: &engine::Assignment, number: u32) {
+    // These cuts start with a prior claim in the held branch's history, not a new landing.
+    let branch = goal.workspace.repositories[0].push.clone().expect("repair branch");
+    let head = translate::commit(goal_branch::branch_tip(world, &branch));
+    let mut finding = row(world, number).clone();
+    assert_eq!((finding.state, finding.goal), (forge::FindingState::Routed, Some(goal.task)));
+    let deadline = repair_deadline(world, number);
+    finding.claims += 1;
+    finding.claim = Some(forge::FindingClaim {
+        number: finding.claims,
+        change: 74, // The earlier claiming change is no longer retained.
+        pull: None,
+        repository: forge_world::REPO,
+        branch,
+        commits: Box::new([head]),
+        test: None,
+        integrated: None,
+        sources: Box::new([]),
+        missed: Box::new([]),
     });
+    world.drain_cut();
+    world
+        .store
+        .seed(Box::new([Record::Forge { row: Box::new(forge::Stored::Finding(finding.clone())) }]), Box::new([]));
+    world.restart_same();
+    settle(world);
+    assert_eq!(row(world, number), &finding);
+    assert_eq!(repair_deadline(world, number), deadline);
+}
+
+fn repair_deadline(world: &World, number: u32) -> Wall {
+    row(world, number).repair.as_ref().and_then(|repair| repair.until).expect("repair still has its deadline")
+}
+
+fn assert_live_deadline(world: &World, goal: u64, number: u32, deadline: Wall) {
+    let repair = row(world, number).repair.as_ref().expect("repair record");
+    if repair.until == Some(deadline) {
+        return;
+    }
+    assert_eq!(repair.until, None, "no other repair deadline replaces it");
+    // The connector judges at Ask::Release, after the run, delegates and effects settle,
+    // but before Jig publishes the ended row (red-repairs.md, 5.1).
+    let phase = &task(world, goal).phase;
+    assert!(
+        matches!(
+            phase,
+            tasks::Phase::Closing(tasks::Closing {
+                stage: tasks::Stage::Releases | tasks::Stage::Settled,
+                ending: tasks::Ending::Done(_),
+                ..
+            }) | tasks::Phase::Ended(tasks::Ending::Done(_))
+        ),
+        "deadline cleared before repair task {goal} released: {phase:?}; {repair:?}"
+    );
+}
+
+fn assert_accepted(world: &mut World, goal: u64, closer: u64, number: u32, deadline: Wall) {
+    use temper_engine_domain_forge_closer::AcceptanceStands;
+    until(world, LANDING_TICKS, "the held claim satisfies the closer", |world| {
+        // A no-landing closer can report in the same step that passes acceptance.
+        assert_live_deadline(world, goal, number, deadline);
+        goal_closer::closer_row(world, closer)
+            .is_some_and(|row| row.closer.acceptance.stands == AcceptanceStands::Passed)
+    });
+    let acceptance = &goal_closer::closer_row(world, closer).expect("the accepted closer").closer.acceptance;
+    assert_eq!(acceptance.set.as_ref(), [number]);
+    assert!(acceptance.left.is_empty());
+}
+
+fn acknowledge_repair_stop(world: &mut World, goal: u64, stopped: &mut Option<u64>) {
+    if let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) =
+        world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(goal))))
+        && let tasks::Phase::Closing(tasks::Closing { stage: tasks::Stage::Run { attempt }, .. }) = row.phase
+        && *stopped != Some(attempt)
+    {
+        let event = world.protocol.answer(Token::new(7), goal, attempt, 0, tasks::End::Parked, engine::Parts::none());
+        world.send(event);
+        *stopped = Some(attempt);
+    }
+}
+
+fn wait_repair_end(world: &mut World, goal: u64, number: u32, deadline: Wall) {
+    let mut stopped = None;
+    for _ in 0..LANDING_TICKS {
+        if goal_landing::ended(world, goal).is_some() {
+            return;
+        }
+        assert_live_deadline(world, goal, number, deadline);
+        acknowledge_repair_stop(world, goal, &mut stopped);
+        tier_runs::tick(world);
+    }
+    assert!(goal_landing::ended(world, goal).is_some(), "repair goal ended: {:?}", task(world, goal).phase);
+}
+
+fn finish_repair_goal(world: &mut World, goal: &engine::Assignment, number: u32) {
+    let deadline = repair_deadline(world, number);
+    let closer = start_repair_close(world, goal, b"Done", number, deadline);
+    assert_accepted(world, goal.task, closer, number, deadline);
+    wait_repair_end(world, goal.task, number, deadline);
     let phase = &goal_landing::ended(world, goal.task).expect("repair goal ended").phase;
     assert!(matches!(phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
     assert_eq!(phase, &goal_landing::ended(world, closer).expect("closer ended").phase);
@@ -691,15 +800,16 @@ fn an_unchanged_repair_closes_without_a_close_job_or_landing() {
         start_triager(world, 1, true, false, b"Triage the project's findings\n\nWays: goal, change\n");
     let number = made(&repair(&mut world, &triager, REPAIR_CALL, REPAIR_FINDING));
     let goal = assignment(&mut world, number);
+    restore_held_claim(&mut world, &goal, REPAIR_FINDING);
+    let deadline = repair_deadline(&world, REPAIR_FINDING);
     let branch = goal.workspace.repositories[0].push.clone().expect("repair goal branch");
     let starting = goal_branch::branch_tip(&mut world, &branch);
     let main = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"unrelated", b"edit", 1)
         .expect("main advances past the repair's starting commit");
 
-    let closer = start_repair_close(&mut world, &goal, REPAIR_REPORT);
-    until(&mut world, LANDING_TICKS, "repair ends or asks for a close change", |world| {
-        close_attempted(world, closer) || goal_landing::ended(world, goal.task).is_some()
-    });
+    let closer = start_repair_close(&mut world, &goal, REPAIR_REPORT, REPAIR_FINDING, deadline);
+    assert_accepted(&mut world, goal.task, closer, REPAIR_FINDING, deadline);
+    wait_repair_end(&mut world, goal.task, REPAIR_FINDING, deadline);
     assert!(!close_attempted(&world, closer), "an unchanged repair must not request the close hook");
     settle(&mut world);
 
@@ -751,8 +861,8 @@ fn a_landed_repair_still_red_returns_for_one_retry_then_asks_before_repairing_ag
     let first = made(&repair(&mut world, &triager, 180, number));
     let goal = assignment(&mut world, first);
     let branch = goal.workspace.repositories[0].push.clone().expect("repair goal branch");
-    let head = world.run_push_edit(&goal, &branch, b"repair", b"partial fix", 1);
-    goal_landing::status(&mut world, head, raw::Check::Passed);
+    let deadline = repair_deadline(&world, number);
+    land_partial_claim(&mut world, &goal, &branch, number);
     goal_closes::park_goal(&mut world, &goal);
     if let Some(run) = super::reminded_run(&mut world, &goal) {
         goal_closes::park_goal(&mut world, &run);
@@ -769,15 +879,35 @@ fn a_landed_repair_still_red_returns_for_one_retry_then_asks_before_repairing_ag
             Record::Core(_) => None,
         })
         .unwrap_or_else(|| panic!("repair goal should make its closer: {:?}", task(&world, first).phase));
+    assert_accepted(&mut world, first, closer, number, deadline);
+    assert!(goal_landing::ended(&world, first).is_none());
+    assert_eq!(repair_deadline(&world, number), deadline);
     let landing = goal_closer::wait_landing(&mut world, closer);
-    until(&mut world, LANDING_TICKS, "repair goal ended at its landing", |world| {
-        goal_landing::ended(world, first).is_some()
-            && row(world, number).repair.as_ref().expect("landed repair").until.is_none()
+    let mut reviewed = None;
+    let mut stopped = None;
+    for _ in 0..LANDING_TICKS {
+        assert_live_deadline(&world, first, number, deadline);
+        if goal_landing::ended(&world, first).is_some() {
+            break;
+        }
+        approve_repair_gate(&mut world, landing, &mut reviewed);
+        acknowledge_repair_stop(&mut world, first, &mut stopped);
+        tier_runs::tick(&mut world);
+    }
+    let ended = goal_landing::ended(&world, first).unwrap_or_else(|| {
+        panic!(
+            "repair goal ends at its landing: {:?}; {:?}",
+            task(&world, first).phase,
+            tier_runs::change_state(&world, landing)
+        )
     });
+    assert!(matches!(ended.phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
     assert_eq!(tier(&world).record.last_run, Some(2), "goal ends before the covering run is judged");
     let merge = tier_runs::merge(&world, landing);
     let waiting = row(&world, number);
-    assert_eq!((waiting.state, waiting.goal), (forge::FindingState::Routed, Some(first)));
+    assert_eq!((waiting.state, waiting.goal), (forge::FindingState::Claimed, Some(first)));
+    let integrated = waiting.claim.as_ref().and_then(|claim| claim.integrated).expect("the goal carried its claim");
+    assert_eq!(integrated.commit, merge);
     let pending = waiting.repair.as_ref().expect("waiting repair");
     assert_eq!(
         (pending.attempts, pending.until, pending.judging),
@@ -797,15 +927,69 @@ fn a_landed_repair_still_red_returns_for_one_retry_then_asks_before_repairing_ag
     );
     let goal = assignment(&mut world, second);
     let main = goal_branch::branch_tip(&mut world, b"main");
-    finish_repair_goal(&mut world, &goal);
+    let writes = world.writes.len();
+    restore_held_claim(&mut world, &goal, number);
+    finish_repair_goal(&mut world, &goal, number);
     assert_eq!(goal_branch::branch_tip(&mut world, b"main"), main, "the retry did not land");
+    assert!(!world.writes[writes..].iter().any(|write| matches!(write, skein_forge::api::Write::OpenPull { .. })));
     assert_eq!(tier(&world).record.last_run, Some(3), "no new run for the unlanded repair");
     assert_back(&world, triager.task, number, second, 2, 3);
 
+    // Hearing the returned holding is its own decision, before the refused call.
+    world.scripted_read_inbox(&triager);
+    let before = row(&world, number).clone();
+    let delegates = task(&world, triager.task).delegates.clone();
+    let rows = super::super::decided::rows(&world);
     let answer = repair(&mut world, &triager, 182, number);
     assert_eq!(
         temper_engine_smith::answer(&answer).text(),
         format!("ask before repairing finding 1/{number} again").as_bytes()
     );
+    assert_eq!(row(&world, number), &before);
+    assert_eq!(task(&world, triager.task).delegates, delegates);
+    assert_eq!(super::super::decided::rows(&world), rows);
     world.close();
+}
+
+fn land_partial_claim(world: &mut World, goal: &engine::Assignment, branch: &[u8], number: u32) {
+    let main = goal_branch::branch_tip(world, b"main");
+    let words = format!("Partial repair\n\nFixes-finding: {number}");
+    let (change, producer) =
+        goal_landing::start_goal_child(world, goal, branch, 185, words.as_bytes(), b"repair", words.as_bytes());
+    goal_landing::report_produced_change(world, &producer);
+    let mut reviewed = None;
+    for _ in 0..LANDING_TICKS {
+        if goal_landing::ended(world, change).is_some() {
+            break;
+        }
+        approve_repair_gate(world, change, &mut reviewed);
+        tier_runs::tick(world);
+    }
+    let claimed = row(world, number).claim.as_ref().expect("a claim landed on the repair branch");
+    assert_eq!((claimed.change, claimed.branch.as_ref(), claimed.integrated), (change, branch, None));
+    assert_eq!(claimed.commits.last(), Some(&tier_runs::merge(world, change)));
+    assert_eq!(goal_branch::branch_tip(world, b"main"), main, "the claim has not reached main");
+    let head = goal_branch::branch_tip(world, branch);
+    goal_landing::status(world, head, raw::Check::Passed);
+}
+
+fn approve_repair_gate(world: &mut World, change: u64, reviewed: &mut Option<u64>) {
+    use temper_engine_domain_forge_change::Delegate;
+    let Some(&(gate_task, Delegate::Gate { head, .. })) =
+        world.store.change_hot(change).and_then(|row| row.delegate.as_ref())
+    else {
+        return;
+    };
+    if *reviewed == Some(gate_task) {
+        return;
+    }
+    if let Some(run) = world.assigned.iter().find(|run| run.task == gate_task).cloned() {
+        reviews::assert_review_head(world, &run, head);
+        reviews::finish_review(
+            world,
+            &run,
+            tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
+        );
+        *reviewed = Some(gate_task);
+    }
 }

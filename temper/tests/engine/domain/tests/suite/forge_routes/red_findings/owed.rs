@@ -285,6 +285,10 @@ fn a_complete_milestones_reds_follow_drops_and_clearing_in_reads_and_cached_part
 #[test]
 fn milestone_parts_keep_live_and_ended_goal_lines_from_the_party_read() {
     let (mut world, _) = world_with_wait(temper_engine_domain_forge_change::Wait::Landed);
+    // Let the unrelated adoption receipt expire on the live root, before the party-read story.
+    let adopted =
+        Key::Core(jig_domain_core::Key::People(people::Key::Answer(people::RequestKey { person: 1, key: [91; 16] })));
+    until(&mut world, LANDING_TICKS, "adoption receipt expired", |world| !world.store.rows.contains_key(&adopted));
     tiers::sign_in(&mut world);
     let milestone = milestones::milestone(&mut world, b"Milestone with two goals");
     let first = milestones::goal_with_budget(&mut world, 181, milestone, false, b"Ended goal", 300);

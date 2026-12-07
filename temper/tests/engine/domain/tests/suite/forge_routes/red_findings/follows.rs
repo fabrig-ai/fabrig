@@ -14,16 +14,29 @@ fn until(world: &mut World, description: &str, met: impl Fn(&World) -> bool) {
         }
         world.tick();
     }
-    assert!(met(world), "{description}; tier {:?}; calls {:?}", fuzz(world), world.call_errors);
+    assert!(
+        met(world),
+        "{description}; home {:?}; checks {:?}; tier {:?}; calls {:?}",
+        world.root.project_temper_revision(PROJECT),
+        world.root.inspection_repository_gates(PROJECT, TARGET),
+        target_tier(world),
+        world.call_errors,
+    );
 }
 fn fuzz(world: &World) -> &forge_top::TierRow {
-    let Some(Record::Forge { row }) =
-        world.store.rows.get(&Key::Forge(forge_top::Key::Tier { repository: TARGET, tier: b"fuzz".as_slice().into() }))
+    target_tier(world).expect("target tier")
+}
+
+fn target_tier(world: &World) -> Option<&forge_top::TierRow> {
+    let Record::Forge { row } = world
+        .store
+        .rows
+        .get(&Key::Forge(forge_top::Key::Tier { repository: TARGET, tier: b"fuzz".as_slice().into() }))?
     else {
-        panic!("target tier")
+        panic!("target tier record")
     };
     let forge_top::Stored::Tier(row) = row.as_ref() else { panic!("tier row") };
-    row
+    Some(row)
 }
 fn follow(world: &World) -> &forge_top::FollowRow {
     let Some(Record::Forge { row }) =
@@ -72,7 +85,38 @@ fn area(name: &[u8], owner: s::AreaOwner) -> s::Area {
 fn world(person: bool, has_area: bool) -> (World, engine::Assignment, u64) {
     world_with_bound(person, has_area, 7_200_000)
 }
-fn configured(verification_bound_ms: u64, wait: temper_engine_domain_forge_change::Wait) -> World {
+fn target_files(verification_bound_ms: u64, wait: temper_engine_domain_forge_change::Wait) -> Vec<raw::File> {
+    let mut files = temper_engine_domain_world::oracle::config::ProjectFiles::default();
+    files.set_landing(temper_landing_fixtures::ProjectLanding {
+        gate_retries: 2,
+        gate_timeout: Duration::from_secs(3600),
+        batch: 1,
+        combine_main: engine::Combine::Merge,
+        combine_other: engine::Combine::Squash,
+        by: temper_landing_fixtures::Way::Queue,
+        repositories: Box::new([temper_landing_fixtures::RepositoryChecks {
+            repository: TARGET,
+            gates: Box::new([]),
+            tiers: Box::new([temper_landing_fixtures::TierCheck {
+                name: b"fuzz".as_slice().into(),
+                workflow: b"fuzz.yml".as_slice().into(),
+                artifact: b"results".as_slice().into(),
+                format: temper_engine_domain_forge_tiers::Format::Lines,
+                follows: forge_top::Follows::Landing,
+                ignored: Box::new([]),
+                span_ms: 0,
+                description: Box::new([]),
+            }]),
+        }]),
+        tier_retries: 2,
+        verification_bound_ms,
+        wait,
+        landing_attempts: engine::LANDING_ATTEMPTS,
+    });
+    files.home_tree(TARGET)
+}
+
+fn configured() -> World {
     let mut world = World::configured_limits(
         true,
         true,
@@ -83,35 +127,6 @@ fn configured(verification_bound_ms: u64, wait: temper_engine_domain_forge_chang
         StoryLimits {
             second_project: true,
             forge_pages: Some(b"https://forge.example"),
-            project_landing: Some((
-                PROJECT,
-                temper_landing_fixtures::ProjectLanding {
-                    gate_retries: 2,
-                    gate_timeout: skein_lib::Duration::from_millis(3_600_000),
-                    batch: 1,
-                    combine_main: engine::Combine::Merge,
-                    combine_other: engine::Combine::Squash,
-                    by: temper_landing_fixtures::Way::Queue,
-                    repositories: Box::new([temper_landing_fixtures::RepositoryChecks {
-                        repository: TARGET,
-                        gates: Box::new([]),
-                        tiers: Box::new([temper_landing_fixtures::TierCheck {
-                            name: b"fuzz".as_slice().into(),
-                            workflow: b"fuzz.yml".as_slice().into(),
-                            artifact: b"results".as_slice().into(),
-                            format: temper_engine_domain_forge_tiers::Format::Lines,
-                            follows: forge_top::Follows::Landing,
-                            ignored: Box::new([]),
-                            span_ms: 0,
-                            description: Box::new([]),
-                        }]),
-                    }]),
-                    tier_retries: 2,
-                    verification_bound_ms,
-                    wait,
-                    landing_attempts: engine::LANDING_ATTEMPTS,
-                },
-            )),
             kinds: true,
             follow_ways: true,
             // A role's follow inherits its owner's grant to dispatch the follow check.
@@ -139,13 +154,40 @@ fn world_with_bound(person: bool, has_area: bool, verification_bound_ms: u64) ->
     world_with_wait(person, has_area, verification_bound_ms, temper_engine_domain_forge_change::Wait::Cleared)
 }
 
+fn adopt_with_target_files(world: &mut World, files: &[raw::File]) {
+    context_projects::adopt_pair_with_red_tier(world);
+    for file in files {
+        fake::advance(&mut world.fake, &world.fake_env, b"org/vsr-rs", b"main", &file.path, &file.content, 1)
+            .expect("publish the target's landing and CI files");
+    }
+    let head = translate::commit(world.fake.branch(b"org/vsr-rs", b"main").expect("target head"));
+    // Cold open reads both files from the target's landed tip before the first source change.
+    world.drain_cut();
+    world.restart_same();
+    world.send(engine::Event::Credential { number: 1, generation: 1, valid: Duration::from_secs(3600) });
+    let landing = files
+        .iter()
+        .find(|file| file.path.as_ref() == temper_protocol_temper_dir::LANDING_TOML)
+        .expect("the target's fixture landing file");
+    until(world, "the target reads its CI and landing policy", |world| {
+        world
+            .root
+            .project_temper_revision(PROJECT)
+            .is_some_and(|row| row.commit == Some(head) && row.landing_file() == Some(landing.content.as_ref()))
+            && world
+                .root
+                .inspection_repository_gates(PROJECT, TARGET)
+                .is_some_and(|checks| checks.tiers.len() == 1 && checks.tiers[0].name.as_ref() == b"fuzz")
+    });
+}
+
 fn world_with_wait(
     person: bool,
     has_area: bool,
     verification_bound_ms: u64,
     wait: temper_engine_domain_forge_change::Wait,
 ) -> (World, engine::Assignment, u64) {
-    let mut world = configured(verification_bound_ms, wait);
+    let mut world = configured();
     world.sign_in();
     world.send(engine::Event::Party(engine::PartyInput::Period {
         project: PROJECT,
@@ -154,7 +196,7 @@ fn world_with_wait(
         next: None,
     }));
     world.until(Until::Ready);
-    context_projects::adopt_pair_with_red_tier(&mut world);
+    adopt_with_target_files(&mut world, &target_files(verification_bound_ms, wait));
     let mut hello = protocol::hello_slots(Token::new(7), 4, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: worker, .. }, .. }) =
         &mut hello
@@ -243,7 +285,7 @@ fn world_with_wait(
         122,
     );
     until(&mut world, "target baseline and source observation", |world| {
-        fuzz(world).record.sequence == 1 && follow(world).heard.is_some()
+        target_tier(world).is_some_and(|row| row.record.sequence == 1) && follow(world).heard.is_some()
     });
     (world, role, triager.task)
 }
