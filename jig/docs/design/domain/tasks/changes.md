@@ -38,7 +38,11 @@
   its requester alone (*A name*, below); its `wake` mark, by its
   requester task alone (*The `wake` mark*, below). A standing task's
   new spec words, instructions or charter end its open session
-  (`standing.md`, 5.2). An amendment is
+  (`standing.md`, 5.2). A run in flight keeps the charter it was
+  claimed under: its run proof holds that charter's number
+  (`RunProof.charter`, an added field whose default, none, reads the
+  task's own), so a charter bound anew reaches the next run alone,
+  before a restart and after it. An amendment is
   refused once a task is closing, but for one held from a closing that
   ends it done, which may drop its dependencies ended failed or
   cancelled (section 2). Its label and its flags are never
