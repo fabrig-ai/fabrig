@@ -5,7 +5,9 @@ use skein_lib::{Decimal, List, Wall, bytes};
 use temper_engine_domain_forge::{self as forge, settings};
 
 mod rows;
+mod stock;
 pub use rows::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, StockNeed, YourReview};
+pub use stock::stock_needs;
 
 #[must_use]
 pub fn cut(rows: Box<[ApprovalRow]>, bound: u32) -> Approvals {

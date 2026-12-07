@@ -319,7 +319,7 @@ mod tests {
         );
     }
 
-    fn held_revision(world: &mut World, file: Option<&[u8]>, read: bool) {
+    fn keep_home_revision(world: &mut World, file: Option<&[u8]>, read: bool) {
         let files = match file {
             Some(bytes) => Box::from([
                 forge::DotTemperFile { path: b".temper/ways.toml".as_slice().into(), bytes: bytes.into() },
@@ -346,8 +346,7 @@ mod tests {
                 words: b"read refused".as_slice().into(),
             }),
         };
-        world.event(forge::Event::Restore { record: forge::Stored::DotTemperRevision(row) });
-        world.finish_restore();
+        world.store_before_restart(forge::Stored::DotTemperRevision(row));
     }
 
     fn train(world: &mut World, into: &[u8], share: Option<Combine>) -> PrepareRequest {
@@ -383,8 +382,8 @@ mod tests {
             let mut world = World::turn();
             world.adopt();
             keep_combine(&mut world, START_REVISION, Combine::Squash, Combine::Squash);
+            keep_home_revision(&mut world, Some(file), true);
             world.restart();
-            held_revision(&mut world, Some(file), true);
             assert_eq!(train(&mut world, into, None).combine, expected);
         }
     }
@@ -400,12 +399,12 @@ mod tests {
             let mut world = World::turn();
             world.adopt();
             keep_combine(&mut world, START_REVISION, Combine::Squash, Combine::Merge);
-            world.restart();
-            keep_combine(&mut world, LIVE_REVISION, Combine::Merge, Combine::Squash);
             let mut repository = world.domain().home(PROJECT).expect("fixture home").clone();
             repository.home = home;
-            world.event(forge::Event::Restore { record: forge::Stored::Repository(repository) });
-            held_revision(&mut world, file, read);
+            world.store_before_restart(forge::Stored::Repository(repository));
+            keep_home_revision(&mut world, file, read);
+            world.restart();
+            keep_combine(&mut world, LIVE_REVISION, Combine::Merge, Combine::Squash);
             assert_eq!(train(&mut world, into, None).combine, expected);
         }
     }
@@ -418,7 +417,8 @@ mod tests {
         for (share, count, tails) in [(Combine::Merge, TRAIN_ONLY, false), (Combine::Squash, TRAIN_AND_MEMBER, true)] {
             let mut world = World::turn();
             world.adopt();
-            held_revision(&mut world, Some(HELD), true);
+            keep_home_revision(&mut world, Some(HELD), true);
+            world.restart();
             let request = train(&mut world, MAIN, Some(share));
             let bytes = spec(&request, SPEC_BYTES).expect("bounded prepare");
             let decoded =

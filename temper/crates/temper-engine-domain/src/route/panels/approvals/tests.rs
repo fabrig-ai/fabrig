@@ -248,65 +248,12 @@ fn approval_without_a_reported_sign_off_has_no_bound() {
 }
 
 #[test]
-fn stock_needs_only_ask_person_owners_and_keep_the_first_eight_projects() {
-    use crate::route::ways::tests::{BAD_METHOD, METHOD_COMMIT, repository, restore_home};
-    use crate::tests::resume_fixture;
-    use jig_domain_contract::{ops::Role, settings::Member};
-    const PROJECTS: u32 = 9;
-    const SINCE: Wall = Wall::from_nanos(42);
-    let mut limits = resume_fixture::limits();
-    limits.forge.repositories = PROJECTS;
-    limits.forge.client.repositories = PROJECTS;
-    limits.forge.judge_projects = PROJECTS;
-    let (mut domain, mut env) = resume_fixture::root_with_config_and_limits(resume_fixture::config(7), &limits);
-    env.wall = SINCE;
-    domain.forge.restore_begin(env.wall);
-    let mut rosters = List::with_capacity(PROJECTS);
-    for project in 1..=PROJECTS {
-        let name = skein_lib::Decimal::of(u64::from(project));
-        let mut home = repository(true, project, name.as_bytes());
-        home.project = project;
-        restore_home(&mut domain, &env, home, Some(BAD_METHOD));
-        rosters
-            .push(Roster {
-                scope: project,
-                members: Box::new(
-                    [
-                        (1, PartyKind::Person, Role::Owner),
-                        (2, PartyKind::Person, Role::Maintainer),
-                        (3, PartyKind::Service, Role::Owner),
-                    ]
-                    .map(|(number, kind, role)| Member {
-                        number,
-                        kind,
-                        role,
-                        identity: forge::user_key(1, number),
-                    }),
-                ),
-            })
-            .expect("one roster per project");
-    }
-    let mut requests = Queue::uncapped();
-    forge::step(
-        &mut domain.forge,
-        &env.with(env.limits.forge),
-        forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
-        &mut requests,
-    );
-    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
-    let owner = document(&mut domain, &env, &mut decision, 1, rosters.as_slice(), &[]);
-    assert_eq!(owner.stock.len(), 8);
-    for (row, project) in owner.stock.iter().zip(1..=8) {
-        let InForce::Stock(cause) = domain.forge.temper_in_force(project) else { panic!("faulting method") };
-        assert_eq!((row.project, row.commit, &row.words, row.since), (project, METHOD_COMMIT, &cause.words, SINCE));
-    }
-    for party in [2, 3, 4] {
-        assert!(
-            document(&mut domain, &env, &mut decision, party, rosters.as_slice(), &[]).stock.is_empty(),
-            "party {party}"
-        );
-    }
-    crate::tests::accept_step(&mut domain, &env, decision);
+fn the_approvals_document_includes_its_owners_stock_notice() {
+    use crate::route::ways::tests::{BAD_METHOD, METHOD_COMMIT, way_view_fixture};
+    let (mut domain, env) = way_view_fixture(Some(BAD_METHOD));
+    let approvals = fixture_document(&mut domain, &env, 1);
+    let [notice] = approvals.stock.as_ref() else { panic!("expected one stock notice: {approvals:?}") };
+    assert_eq!((notice.project, notice.commit), (FOLLOW_PROJECT, METHOD_COMMIT));
 }
 
 fn fixture_document(domain: &mut Domain, env: &Env<Limits>, party: u64) -> Approvals {

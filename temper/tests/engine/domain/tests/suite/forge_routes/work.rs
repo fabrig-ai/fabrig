@@ -1493,7 +1493,7 @@ fn work_with_a_home_takes_stock_after_a_judged_fault_but_not_an_old_home() {
         Box::new([Record::Forge { row: Box::new(forge_top::Stored::DotTemperRevision(old_home)) }]),
         Box::new([]),
     );
-    world.refuse_tree_reads(true);
+    world.refuse_temper_reads(true);
     world.crash_restart(93);
     world.sign_in();
     assert_eq!(start(&mut world, 152, call), ApplicationAnswer::Work(WorkOutcome::Unread));

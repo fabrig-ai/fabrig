@@ -574,6 +574,44 @@ pub fn typed_items(
     asked.into_boxed()
 }
 
+/// A current setting and the files in force that belong beside it.
+#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
+#[must_use]
+pub fn current_value(
+    forge: &forge::Domain,
+    kind: u32,
+    setting_scope: u32,
+    number: u32,
+    revision: Option<u32>,
+) -> ForgeReadAnswer {
+    ForgeReadAnswer::Setting {
+        value: match forge.setting(kind, setting_scope, number) {
+            Some(value) => Some(Box::new(value.clone())),
+            None => None,
+        },
+        revision,
+        stock: if (kind == 4 || kind == 5 || kind == 14) && setting_scope != 0 {
+            match temper_engine_domain_translate::project_ways::stock_refusal(forge, setting_scope) {
+                Some(stock) => Some(Box::new(stock)),
+                None => None,
+            }
+        } else {
+            None
+        },
+        areas_from: if kind == 14 && number == 1 { held_areas(forge, setting_scope) } else { None },
+        combine_from: if kind == 4 && number == 1 {
+            temper_engine_domain_translate::project_ways::held_combine(forge, setting_scope)
+        } else {
+            None
+        },
+        files: if (kind == 4 || kind == 5) && number == 1 {
+            temper_engine_domain_translate::project_ways::repository_files(forge, setting_scope)
+        } else {
+            Box::new([])
+        },
+    }
+}
+
 #[must_use]
 pub fn revision_value(
     connector: &forge::Domain,

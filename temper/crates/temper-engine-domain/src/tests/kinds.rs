@@ -2556,40 +2556,35 @@ const KIND_LANDING: u32 = 4;
 #[test]
 fn only_current_landing_settings_show_the_held_combine() {
     use jig_domain_people::{ApplicationScope, Role};
-    let (mut domain, env) = ready_reader(
-        gates_root(None, None),
-        Some(Role::Owner),
-        jig_domain_people::DEPLOYMENT,
-        jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
-    );
-    let latest = crate::ForgeRead::Setting { kind: KIND_LANDING, scope: PROJECT, number: 1 };
-    let newest = jig_domain_core::test_access::core(&domain.engine).settings.current().newest_head().clone();
-    let record = jig_domain_core::settings::Revision {
-        head: newest.clone(),
-        items: Box::default(),
-        applications: Box::default(),
-    };
     let held = temper_engine_domain_ways::HeldCombine {
         home: b"org/repo".as_slice().into(),
         revision: COMBINE_REVISION,
         main: forge::LandingCombine::Merge,
         other: forge::LandingCombine::Merge,
     };
-    for (file, query, expected) in [
-        (WAYS_WITH_COMBINE, latest.clone(), Some(&held)),
-        (WAYS_WITH_COMBINE, crate::ForgeRead::Setting { kind: GATES_KIND, scope: PROJECT, number: 1 }, None),
-        (
-            WAYS_WITH_COMBINE,
-            crate::ForgeRead::RevisionSetting {
-                kind: KIND_LANDING,
-                scope: PROJECT,
-                number: 1,
-                revision: newest.number,
-            },
-            None,
-        ),
-        (b"offer = ['fast']\n", latest, None),
+    for (file, kind, historical, expected) in [
+        (WAYS_WITH_COMBINE, KIND_LANDING, false, Some(&held)),
+        (WAYS_WITH_COMBINE, GATES_KIND, false, None),
+        (WAYS_WITH_COMBINE, KIND_LANDING, true, None),
+        (b"offer = ['fast']\n", KIND_LANDING, false, None),
     ] {
+        let (mut domain, env) = ready_reader(
+            gates_root(None, None),
+            Some(Role::Owner),
+            jig_domain_people::DEPLOYMENT,
+            jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
+        );
+        let newest = jig_domain_core::test_access::core(&domain.engine).settings.current().newest_head();
+        let record = jig_domain_core::settings::Revision {
+            head: newest.clone(),
+            items: Box::default(),
+            applications: Box::default(),
+        };
+        let query = if historical {
+            crate::ForgeRead::RevisionSetting { kind, scope: PROJECT, number: 1, revision: record.head.number }
+        } else {
+            crate::ForgeRead::Setting { kind, scope: PROJECT, number: 1 }
+        };
         setting_home_revision(&mut domain, &env, COMBINE_REVISION, b".temper/ways.toml", file);
         let answer = read_forge_with_revision(
             &mut domain,

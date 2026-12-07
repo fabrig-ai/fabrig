@@ -370,7 +370,7 @@ pub(crate) fn restore_home(
     }
 }
 
-fn way_view_fixture(files: Option<&[(&[u8], &[u8])]>) -> (Domain, Env<Limits>) {
+pub(crate) fn way_view_fixture(files: Option<&[(&[u8], &[u8])]>) -> (Domain, Env<Limits>) {
     let (mut domain, env) = file_root();
     domain.forge.restore_begin(env.wall);
     restore_home(&mut domain, &env, repository(true, 1, b"home"), files);

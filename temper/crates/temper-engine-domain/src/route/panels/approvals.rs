@@ -1,9 +1,9 @@
 //! The watcher's rule approvals, follows and stock notices (temper/docs/design/client/forge/records-stock.md, 1).
-use crate::{Approvals, Domain, FollowNeed, Limits, StockNeed};
+use crate::{Approvals, Domain, FollowNeed, Limits};
 use alloc::boxed::Box;
 use jig_domain_contract::settings::{PartyKind, Roster};
 use skein_lib::{Env, List, Wall};
-use temper_engine_domain_forge::{InForce, settings};
+use temper_engine_domain_forge::settings;
 use temper_engine_domain_views::approvals;
 
 pub(super) fn document(
@@ -15,7 +15,7 @@ pub(super) fn document(
     signers: &[jig_domain_contract::parts::Signer],
 ) -> Approvals {
     let room = skein_lib::usize_of(env.limits.journal.result_bytes.max(env.limits.journal.transcript_bytes));
-    let (stock, room) = stock_needs(domain, party, rosters, room);
+    let (stock, room) = approvals::stock_needs(&domain.forge, party, rosters, room);
     let (follows, room) = follow_needs(domain, env, party, room);
     let mut rows = List::uncapped();
     let mut projects = skein_lib::Map::with_capacity(domain.limits.people.projects);
@@ -80,33 +80,6 @@ fn follow_needs(domain: &Domain, env: &Env<Limits>, party: u64, mut room: usize)
         let Some(left) = room.checked_sub(need.owned_bytes()) else { break };
         room = left;
         rows.push(need).expect("bounded follow owner asks");
-        if rows.room() == 0 {
-            break;
-        }
-    }
-    (rows.into_boxed(), room)
-}
-
-fn stock_needs(domain: &Domain, party: u64, rosters: &[Roster], mut room: usize) -> (Box<[StockNeed]>, usize) {
-    let mut rows = List::with_capacity(8);
-    // The core supplies the watcher's project rosters in project order.
-    for roster in rosters {
-        let InForce::Stock(stock) = domain.forge.temper_in_force(roster.scope) else { continue };
-        for member in &roster.members {
-            if member.number != party || member.kind != PartyKind::Person || member.role.number() != 0 {
-                continue;
-            }
-            let need = StockNeed {
-                project: roster.scope,
-                commit: stock.commit,
-                words: stock.words.clone(),
-                since: stock.since,
-            };
-            let Some(left) = room.checked_sub(need.owned_bytes()) else { return (rows.into_boxed(), room) };
-            room = left;
-            rows.push(need).expect("bounded stock notices");
-            break;
-        }
         if rows.room() == 0 {
             break;
         }

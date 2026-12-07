@@ -3,36 +3,16 @@
 
 #[cfg(test)]
 use jig_domain_core::settings::charter_room as engine;
-use temper_engine_domain_forge::settings::{SizedValue, Value};
+use temper_engine_domain_room::LimitChange;
 pub use temper_engine_domain_room::{
     BRIEF_ROOM, COPY_CHAT_CHARTER, Cost, HostPart, Measure, Refusal, Short, Unfit, WAKES, Wake, carried_charter,
 };
-use temper_engine_domain_room::{LimitChange, journal_run_bytes};
 
 pub use temper_engine_domain_room::check_configured;
-pub(crate) use temper_engine_domain_room::{
-    ModelLimits, RUN_BYTES_SETTING, engine_refusal, engine_terms, engine_words,
-};
+pub(crate) use temper_engine_domain_room::{ModelLimits, engine_refusal, engine_terms, engine_words};
 
 pub(crate) fn limit_change(domain: &crate::Domain, kinds: &[crate::KindValue]) -> LimitChange {
-    use jig_domain_core::settings::Setting;
-    let stock = domain.stock_model_limits;
-    let mut set_run_bytes = stock.run_bytes;
-    for kind in kinds {
-        if (Setting::Application { kind: kind.kind, scope: kind.scope, number: kind.number }) == RUN_BYTES_SETTING
-            && let Value::Limits(overrides) = &kind.value.value
-        {
-            set_run_bytes = journal_run_bytes(overrides, stock.run_bytes);
-            break;
-        }
-    }
-    let current_run_bytes =
-        if let Some(SizedValue { value: Value::Limits(overrides), .. }) = domain.forge.setting(22, 0, 1) {
-            journal_run_bytes(overrides, stock.run_bytes)
-        } else {
-            stock.run_bytes
-        };
-    LimitChange { stock, current_run_bytes, set_run_bytes }
+    temper_engine_domain_settings::charter_room::limit_change(&domain.forge, domain.stock_model_limits, kinds)
 }
 
 #[cfg(test)]
