@@ -9,14 +9,15 @@ demo:
   [6] Deployment
   [7] Home
   [8] Needs you
-  [9] How work runs
-  [10] New change
-  [11] Deployment
+  [9] Work
+  [10] How work runs
+  [11] New change
+  [12] Deployment
   * Pat
 Where:
-  [12] Chats
   [13] Chats
-[14] Close
+  [14] Chats
+[15] Close
 0 spent · of 1
 Conversation:
   Today · Thursday 1 January
@@ -35,7 +36,7 @@ Conversation:
       - Pull request opened
       - CI passed
       - Landed
-    [15] Task 2 ↗
+    [16] Task 2 ↗
   Waited:
     `wait`
   the default model
@@ -45,8 +46,8 @@ Close this chat?
   What closing does:
     - The run under way stops now.
     - T2 Export widget's table as CSV is cancelled.
-      [16] Take it instead
+      [17] Take it instead
     - 2 proposals are withdrawn.
     - Changes not yet begun are withdrawn. Those under way settle.
-  [17] Keep it
-  [18] Close chat
+  [18] Keep it
+  [19] Close chat

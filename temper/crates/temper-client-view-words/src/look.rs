@@ -2040,6 +2040,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-playground-terminal",
         b"temper-playground-quiet",
         b"temper-playground-card-started",
+        b"temper-piece-run",
     ],
     regions: &[b"temper-link"],
 };
@@ -2862,6 +2863,7 @@ pub const PIECE_NEED_WHEN: Style = Style { owner: owner(), token: 1196 };
 pub const PIECE_TELL: Style = Style { owner: owner(), token: 1197 };
 pub const PIECE_FOOT: Style = Style { owner: owner(), token: 1198 };
 pub const PIECE_FACT: Style = Style { owner: owner(), token: 1199 };
+pub const PIECE_RUN: Style = Style { owner: owner(), token: 1231 };
 pub const PIECE_EVENTS: Style = Style { owner: owner(), token: 1201 };
 pub const PIECE_DAY: Style = Style { owner: owner(), token: 1202 };
 pub const PIECE_EVENT: Style = Style { owner: owner(), token: 1203 };

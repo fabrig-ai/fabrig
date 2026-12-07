@@ -6,6 +6,10 @@ use skein_lib::Wall;
 
 /// What the rail's parts are decided from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the need count, Ask, To begin and across-projects are independent facts"
+)]
 pub struct Facts {
     pub projects: u32,
     pub needs: u32,
@@ -14,6 +18,7 @@ pub struct Facts {
     pub standing_roles: Option<u32>,
     pub asking: bool,
     pub beginning: bool,
+    pub across: bool,
 }
 
 /// What the rail and the tab bar show.
@@ -22,6 +27,7 @@ pub struct Facts {
 pub struct Parts {
     pub all_projects: bool,
     pub needs_you: bool,
+    pub work: bool,
     pub count: u32,
     pub cut: bool,
     pub team: bool,
@@ -49,6 +55,7 @@ pub fn parts(facts: &Facts) -> Parts {
     Parts {
         all_projects: facts.projects >= 2,
         needs_you: !facts.beginning,
+        work: !facts.across && !facts.beginning,
         count: facts.needs,
         cut: facts.needs_cut,
         team: !facts.beginning && (members || standing_roles),
@@ -96,7 +103,8 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         ),
         None => (0, false),
     };
-    let needs = if across(root) {
+    let across = across(root);
+    let needs = if across {
         root.pages().needs().count_across(root.client(), root.forge().approvals())
     } else {
         count(root, project)
@@ -109,6 +117,7 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         standing_roles: super::team::standing_roles(root, project),
         asking,
         beginning: super::home::beginning(root, project, wall),
+        across,
     }
 }
 

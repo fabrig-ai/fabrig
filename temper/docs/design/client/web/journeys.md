@@ -529,6 +529,8 @@ is a source for main's pages (section 7).
   references, not walk sources or render pairs; the writer compares
   the journeys' prints its rules select.
 
+- `work-tasks-links`' four hand-made pages at its request commit show the project rail's Work entry, a leaf agent's Transcript and a leaf job's Log on Work, and the links back to Work in a run's facts (`../view-navigation.md`, 1; `../pages/piece.md`, 2; `../pages/tasks.md`, 3). They are references, not walk sources or render pairs.
+
 Print comparisons establish no rendered equality. The outstanding
 render comparisons belong to section 10 and `look-requests.md`, 4.
 

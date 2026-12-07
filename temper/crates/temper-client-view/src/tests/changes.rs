@@ -720,7 +720,7 @@ fn loading_ended_and_empty_keep_only_the_changes_head() {
 }
 
 #[test]
-fn changes_has_no_current_rail_link_or_phone_tab() {
+fn changes_has_work_current_in_the_rail_but_no_phone_tab() {
     let (mut root, watch) = opened();
     show(&mut root, watch, &panel(&[], 0, false, b"main"));
     let view = view(&root, true);
@@ -729,9 +729,10 @@ fn changes_has_no_current_rail_link_or_phone_tab() {
             let end = index.checked_add(usize::try_from(node.size).unwrap()).unwrap();
             for row in &view.tree().nodes()[index..end] {
                 if row.role == Role::Link {
-                    assert_ne!(row.name.as_deref(), Some(b"Work".as_slice()));
                     assert_ne!(row.name.as_deref(), Some(b"Changes".as_slice()));
-                    assert!(!row.states.as_slice().contains(&skein_ui::State::Current));
+                    let work = row.name.as_deref() == Some(b"Work".as_slice());
+                    assert!(!work || node.styles.as_slice().contains(&look::RAIL_NAV));
+                    assert_eq!(row.states.as_slice().contains(&skein_ui::State::Current), work);
                 }
             }
         }

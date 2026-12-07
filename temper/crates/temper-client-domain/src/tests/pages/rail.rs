@@ -28,10 +28,12 @@ const BASE: Facts = Facts {
     standing_roles: None,
     asking: false,
     beginning: false,
+    across: false,
 };
 const ORDINARY: Parts = Parts {
     all_projects: false,
     needs_you: true,
+    work: true,
     count: 0,
     cut: false,
     team: false,
@@ -45,6 +47,7 @@ const ORDINARY_TABS: Tabs = Tabs { needs: true, count: 0, cut: false, ask: false
 fn parts_follow_each_rails_rule_and_to_begin_cut() {
     for (name, facts, expected, expected_tabs) in [
         ("no facts", BASE, ORDINARY, ORDINARY_TABS),
+        ("across projects", Facts { across: true, ..BASE }, Parts { work: false, ..ORDINARY }, ORDINARY_TABS),
         ("one project", Facts { projects: 1, ..BASE }, ORDINARY, ORDINARY_TABS),
         ("two projects", Facts { projects: PROJECTS, ..BASE }, Parts { all_projects: true, ..ORDINARY }, ORDINARY_TABS),
         (
@@ -84,7 +87,7 @@ fn parts_follow_each_rails_rule_and_to_begin_cut() {
         (
             "to begin",
             Facts { beginning: true, ..BASE },
-            Parts { needs_you: false, how: true, new: New::Chat, ..ORDINARY },
+            Parts { needs_you: false, work: false, how: true, new: New::Chat, ..ORDINARY },
             Tabs { needs: false, deployment: true, ..ORDINARY_TABS },
         ),
         (
@@ -97,10 +100,12 @@ fn parts_follow_each_rails_rule_and_to_begin_cut() {
                 standing_roles: Some(1),
                 asking: true,
                 beginning: true,
+                across: false,
             },
             Parts {
                 all_projects: true,
                 needs_you: false,
+                work: false,
                 count: NEEDS,
                 cut: true,
                 team: false,
@@ -230,8 +235,13 @@ fn facts_gather_the_open_projects_domain_values() {
             Facts { projects: PROJECTS, needs: NEEDS, needs_cut: true, members: Some(1), asking: true, ..BASE },
         ),
         ("other project", &project_root, OTHER, Facts { projects: PROJECTS, needs_cut: true, ..BASE }),
-        ("across", &across_root, OTHER, Facts { projects: PROJECTS, needs: NEEDS, needs_cut: true, ..BASE }),
-        ("unread", &unread, f::PROJECT, BASE),
+        (
+            "across",
+            &across_root,
+            OTHER,
+            Facts { projects: PROJECTS, needs: NEEDS, needs_cut: true, across: true, ..BASE },
+        ),
+        ("unread", &unread, f::PROJECT, Facts { across: true, ..BASE }),
     ] {
         assert_eq!(rail::facts(root, project, f::NOW), expected, "{name}");
     }

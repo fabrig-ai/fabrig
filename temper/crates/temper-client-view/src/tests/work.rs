@@ -924,4 +924,9 @@ fn browser_home_links_enter_work_and_work_keeps_details_in_the_frame() {
     assert_eq!(crate::href(&mut view, details, Some(&me)).as_deref(), Some(b"/tasks/1".as_slice()));
     let overview = f::find(view.tree(), Role::Link, "Shop · Work".as_bytes()).expect("project trail");
     assert_eq!(crate::href(&mut view, overview, Some(&me)).as_deref(), Some(b"/Shop/work".as_slice()));
+    for mut drawn in [view, f::page_view(&page.root)] {
+        let work = f::find(drawn.tree(), Role::Link, b"Work").expect("Work in the rail");
+        assert!(drawn.tree().find(work).unwrap().states.as_slice().contains(&skein_ui::State::Current));
+        assert_eq!(crate::href(&mut drawn, work, Some(&me)).as_deref(), Some(b"/Shop/work".as_slice()));
+    }
 }

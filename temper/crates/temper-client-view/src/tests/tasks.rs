@@ -787,9 +787,12 @@ fn tasks_detail_head_names_the_task_and_only_the_kicker_links_back() {
     for view in [f::page_view(&w.root), f::browser_page_view(&w.root)] {
         detail_head(view.tree(), b"Task 19", false);
     }
-    w.deliver(watch, c::Delivery::Task(Box::new(document(false))));
+    let mut selected = document(false);
+    selected.requester = c::Requester::Person(w.root.pages().me(w.root.client()).unwrap().party.number);
+    w.deliver(watch, c::Delivery::Task(Box::new(selected)));
     let print = terminal_text(&f::page_view(&w.root));
     assert!(skein_lib::bytes::find(&print, KNOWN).is_some());
+    assert!(skein_lib::bytes::find(&print, "Asked by · you".as_bytes()).is_some());
     assert!(skein_lib::bytes::find(&print, b"Open task").is_none());
     for mut view in [f::page_view(&w.root), f::browser_page_view(&w.root)] {
         let tree = view.tree();
@@ -815,6 +818,7 @@ fn tasks_detail_head_names_the_task_and_only_the_kicker_links_back() {
         let (kicker, back) = kickers.get(0).expect("list kicker");
         assert!(kicker.ends_with(" · Tasks".as_bytes()));
         assert!(f::find(tree, Role::Link, b"Open task").is_none());
+        assert!(f::find(tree, Role::Link, b"you").is_none());
         assert_eq!(crate::href(&mut view, *back, w.root.pages().me(w.root.client())).as_deref(), Some(LIST));
     }
 }
@@ -836,7 +840,7 @@ fn detail_head(tree: &Tree, words: &[u8], dot: bool) {
 }
 
 #[test]
-fn tasks_detail_does_not_repeat_its_heading_in_facts() {
+fn tasks_detail_links_work_even_when_the_titles_repeat() {
     const HEADING: &[u8] = b"Check release";
     const PIECE: u64 = 12;
     let mut w = World::new();
@@ -846,13 +850,8 @@ fn tasks_detail_does_not_repeat_its_heading_in_facts() {
     let mut task = document(false);
     task.requester = c::Requester::Task(PIECE);
     w.deliver(detail_watch(&opened), c::Delivery::Task(Box::new(task)));
-    let browser = f::browser_page_view(&w.root);
-    let tree = browser.tree();
-    assert!(f::find(tree, Role::Text, b"In").is_none());
-    assert_eq!(skein_lib::bytes::count(&f::text(tree), HEADING, 2), 1);
-    let terminal = terminal_text(&f::page_view(&w.root));
-    assert!(skein_lib::bytes::find(&terminal, "Asked by · Task 12".as_bytes()).is_some());
-    assert_eq!(skein_lib::bytes::count(&terminal, HEADING, 2), 1);
+    assert_work_fact(&w.root, b"In", HEADING, b"/work/12");
+    assert_work_fact(&w.root, b"Asked by", HEADING, b"/work/12");
 }
 
 #[test]
@@ -877,6 +876,7 @@ fn tasks_direct_ended_detail_resolves_its_requester_chain() {
             assert_eq!(immediate.replace(*read), None);
         }
     }
+    assert_work_fact(&w.root, b"Asked by", b"Task 15", b"/work/15");
     let immediate = immediate.expect("keyed requester read independent of the census delivery");
     let mut requester = document(false);
     requester.chip = change(REQUESTER, REQUESTER_TITLE).chip;
@@ -890,17 +890,69 @@ fn tasks_direct_ended_detail_resolves_its_requester_chain() {
     piece.work = PIECE;
     piece.recipes = Some(way_recipes());
     w.answer(parent, c::ReadResult::Value(c::ReadValue::Task(Box::new(piece))));
-    let browser = f::browser_page_view(&w.root);
-    let tree = browser.tree();
-    assert!(f::find(tree, Role::Text, b"In").is_some());
-    assert!(contains(tree, PIECE_TITLE));
-    assert!(contains(tree, "Task 15 · Plan the release".as_bytes()));
-    let terminal = terminal_text(&f::page_view(&w.root));
-    for fact in ["In · Ship the release", "Asked by · Task 15 · Plan the release"] {
-        assert!(skein_lib::bytes::find(&terminal, fact.as_bytes()).is_some(), "terminal says {fact}");
-    }
+    assert_work_fact(&w.root, b"In", PIECE_TITLE, b"/work/12");
+    assert_work_fact(&w.root, b"Asked by", REQUESTER_TITLE, b"/work/15");
     w.go(tasks_address(None));
     assert!(w.root.pages().tasks().unwrap().related_task(REQUESTER).is_none());
+}
+
+#[test]
+fn tasks_job_keeps_the_link_to_the_piece_that_names_its_heading() {
+    const GOAL: u64 = 12;
+    const TITLE: &[u8] = b"Ship the release";
+    let (mut w, me) = World::with_me();
+    let mut person = w.root.pages().me(w.root.client()).unwrap().clone();
+    let template = f::goals::template(jig_client::shapes::GOAL, b"goal", true);
+    let label = template.label;
+    person.projects.get_mut(0).unwrap().templates = List::from_boxed(Box::new([template]));
+    f::deliver_me(&mut w.root, me, person);
+    let opened = w.go(tasks_address(Some(19)));
+    let (list, _) = handles(&opened);
+    let mut goal = way(GOAL, TITLE);
+    goal.label = label;
+    w.window(list, &[goal]);
+    let mut job = document(true);
+    job.requester = c::Requester::Task(GOAL);
+    job.work = GOAL;
+    w.deliver(detail_watch(&opened), c::Delivery::Task(Box::new(job)));
+    assert!(f::find(f::browser_page_view(&w.root).tree(), Role::Heading { level: 1 }, TITLE).is_some());
+    assert_work_fact(&w.root, b"In", TITLE, b"/work/12");
+    assert_work_fact(&w.root, b"Asked by", TITLE, b"/work/12");
+}
+
+fn assert_work_fact(root: &d::Domain, label: &[u8], name: &[u8], address: &[u8]) {
+    for (mut view, terminal) in [(f::browser_page_view(root), false), (f::page_view(root), true)] {
+        let tree = view.tree();
+        let label_node = f::find(tree, Role::Text, label).expect("fact label");
+        let label_at = node_at(tree, label_node);
+        let at = label_at.checked_sub(1).unwrap();
+        let fact = &tree.nodes()[at];
+        assert!(fact.styles.as_slice().contains(&crate::look::TASKS_FACT));
+        let end = at.checked_add(usize::try_from(fact.size).unwrap()).unwrap();
+        let mut id = None;
+        for node in &tree.nodes()[label_at..end] {
+            if node.role == Role::Link {
+                assert_eq!(node.name.as_deref(), Some(name));
+                assert_eq!(id.replace(node.id), None);
+            }
+        }
+        let id = id.expect("fact is a link");
+        if terminal {
+            let mut print = skein_ui_text::Print::new(&view.limits().tree).expect("terminal bounds");
+            skein_ui_text::render(tree, b"temper", None, &mut print);
+            let mut printed = false;
+            for (index, numbered) in print.numbers.iter().enumerate() {
+                if *numbered == id {
+                    let decimal = skein_lib::Decimal::of(skein_lib::len_u64(index).checked_add(1).unwrap());
+                    let words = skein_lib::bytes::concat(&[label, " · [".as_bytes(), decimal.as_bytes(), b"] ", name]);
+                    printed = skein_lib::bytes::find(print.text.as_slice(), &words).is_some();
+                    break;
+                }
+            }
+            assert!(printed, "terminal gives the fact a numbered link");
+        }
+        assert_eq!(crate::href(&mut view, id, root.pages().me(root.client())).as_deref(), Some(address));
+    }
 }
 
 #[test]

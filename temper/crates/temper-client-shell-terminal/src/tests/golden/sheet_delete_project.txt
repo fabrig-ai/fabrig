@@ -10,14 +10,15 @@ demo:
   [7] Deployment
   [8] Home
   [9] Needs you
-  [10] How work runs (current)
-  [11] New change
-  [12] Set up temper
-  [13] Deployment
+  [10] Work
+  [11] How work runs (current)
+  [12] New change
+  [13] Set up temper
+  [14] Deployment
   * Pat
 How work runs:
-  [14] How work runs (current)
-  [15] Repositories
+  [15] How work runs (current)
+  [16] Repositories
 ## In demo
 The ways can't be read now.
 ## What reaches you
@@ -41,10 +42,10 @@ Always waits for you
 - anything an agent can’t place
 Whatever your dial.
 Written in .temper/ways.toml; a change there changes it.
-[16] Limits
-[17] Delete project
+[17] Limits
+[18] Delete project
 Delete demo?
   ## Delete demo?
   demo leaves every list, and its chats, goals and notes are deleted. Its repositories stay on their forges. This can’t be undone.
-  [18] Keep it
-  [19] Delete project
+  [19] Keep it
+  [20] Delete project

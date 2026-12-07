@@ -1825,6 +1825,7 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
                     b"Needs you".as_slice()
                 };
                 expected.push((Role::Link, Some(needs)));
+                expected.push((Role::Link, Some(b"Work".as_slice())));
             }
             expected.extend([
                 (Role::Link, Some(b"Ask temper".as_slice())),
