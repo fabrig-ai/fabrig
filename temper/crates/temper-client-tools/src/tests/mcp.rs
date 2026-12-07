@@ -1,6 +1,5 @@
-use crate::jig::{argv::Usage, call::Source, json};
+use crate::jig::{argv::Usage, call::Source, json, table::Reach};
 use crate::mcp::{self, Admission, Answer, Asking, Class, Help, Refused, Route};
-use crate::root::call_style::{Reach, reach};
 use crate::table::TOOLS;
 use crate::{limits, table};
 use alloc::collections::BTreeSet;
@@ -54,13 +53,13 @@ fn advertises_three_closed_schemas_with_names_partitioned_by_reach() {
     let mut expected_reads = BTreeSet::new();
     let mut expected_acts = BTreeSet::new();
     for row in TOOLS {
-        if row.name == b"help" || row.name == b"mcp" {
+        if row.name == b"help" {
             continue;
         }
-        match reach(row) {
+        match row.reach {
             Reach::Read => expected_reads.insert(row.name.into()),
             Reach::Act => expected_acts.insert(row.name.into()),
-            Reach::Shell => false,
+            Reach::Shell { .. } => false,
         };
     }
     assert_eq!(reads, expected_reads);
@@ -93,15 +92,17 @@ fn advertises_three_closed_schemas_with_names_partitioned_by_reach() {
 }
 
 const ME: &[u8] = br#"{"tool":"me","arguments":{}}"#;
+const STOP: &[u8] = br#"{"tool":"task stop","arguments":{"task":12,"reason":"hi","key":"stop-12"}}"#;
 const MESSAGE: &[u8] = br#"{"tool":"task message","arguments":{"task":12,"text":"hi","key":"message-12"}}"#;
+const MESSAGE_SHELL: &[u8] = b"task message is the shell's alone: temper ctl DIR task message ...";
 const KEY_RULE: &[u8] = b"an act over MCP names arguments.key: a name for this request, the same on every retry of it";
 
 #[test]
 fn routes_read_and_act_as_one_ctl_call_without_the_json_flag() {
     assert_eq!(mcp::route(b"read", ME), Route::Call { call: ME.into(), json: false, asked: Asking::Read });
-    let input = br#"{"json":true,"arguments":{"task":12,"text":"h\u0069","key":"message-12"},"tool":"task message"}"#;
-    assert_eq!(mcp::route(b"act", input), Route::Call { call: MESSAGE.into(), json: true, asked: Asking::Act });
-    assert_eq!(mcp::route(b"act", MESSAGE), Route::Call { call: MESSAGE.into(), json: false, asked: Asking::Act });
+    let input = br#"{"json":true,"arguments":{"task":12,"reason":"h\u0069","key":"stop-12"},"tool":"task stop"}"#;
+    assert_eq!(mcp::route(b"act", input), Route::Call { call: STOP.into(), json: true, asked: Asking::Act });
+    assert_eq!(mcp::route(b"act", STOP), Route::Call { call: STOP.into(), json: false, asked: Asking::Act });
     for bad in [
         b"[]".as_slice(),
         br#"{"arguments":{}}"#,
@@ -122,11 +123,13 @@ fn routes_read_and_act_as_one_ctl_call_without_the_json_flag() {
 
 #[test]
 fn wrong_tool_and_missing_key_have_their_own_refusals() {
-    let unsigned = br#"{"tool":"task message","arguments":{"task":12,"text":"hi"}}"#;
+    let unsigned = br#"{"tool":"task stop","arguments":{"task":12,"reason":"hi"}}"#;
     for (asked, args, line) in [
         (b"act".as_slice(), unsigned.as_slice(), KEY_RULE),
-        (b"act", br#"{"tool":"task message","arguments":{"key":12}}"#, KEY_RULE),
-        (b"read", unsigned, b"task message is an act: call act, with a key"),
+        (b"act", br#"{"tool":"task stop","arguments":{"key":12}}"#, KEY_RULE),
+        (b"read", unsigned, b"task stop is an act: call act, with a key"),
+        (b"act", MESSAGE, MESSAGE_SHELL),
+        (b"read", MESSAGE, MESSAGE_SHELL),
         (b"act", ME, b"me is a read: call read"),
         (b"act", br#"{"tool":"sign-in","arguments":{}}"#, b"sign-in is the shell's alone: temper ctl DIR sign-in ..."),
         (b"read", br#"{"tool":"sign-in","arguments":{}}"#, b"sign-in is the shell's alone: temper ctl DIR sign-in ..."),
@@ -152,12 +155,14 @@ fn decoded_rows_are_checked_again_and_waits_count_separately() {
         mcp::check_reach(Asking::Act, &read),
         Err(Answer::refused(b"me is a read: call read".as_slice().into()))
     );
-    let act = json::call(TOOLS, MESSAGE, Source::Stdin, &limits::tools()).expect("task message");
+    let act = json::call(TOOLS, STOP, Source::Stdin, &limits::tools()).expect("task stop");
     assert_eq!(mcp::check_reach(Asking::Act, &act), Ok(Class::Act));
     assert_eq!(
         mcp::check_reach(Asking::Read, &act),
-        Err(Answer::refused(b"task message is an act: call act, with a key".as_slice().into()))
+        Err(Answer::refused(b"task stop is an act: call act, with a key".as_slice().into()))
     );
+    let shell = json::call(TOOLS, MESSAGE, Source::Stdin, &limits::tools()).expect("task message is valid ctl JSON");
+    assert_eq!(mcp::check_reach(Asking::Act, &shell), Err(Answer::refused(MESSAGE_SHELL.into())));
     let waiting = br#"{"tool":"task show","arguments":{"task":12,"until":"changed"}}"#;
     let wait = json::call(TOOLS, waiting, Source::Stdin, &limits::tools()).expect("task show wait");
     assert_eq!(mcp::check_reach(Asking::Read, &wait), Ok(Class::Wait));
@@ -209,8 +214,7 @@ fn help_keeps_the_ctl_records_but_replaces_usages_with_call_templates() {
     assert_eq!(overview.text, super::fixtures::help(None));
     let message = mcp::help_answer(&Help::Tool(b"task message".as_slice().into()));
     assert!(!message.is_error);
-    let template =
-        br#"act {"tool":"task message","arguments":{"task":"TASK","text":"WORDS","file":["PATH"],"key":"KEY"}}"#;
+    let template = b"the shell's alone: temper ctl DIR task message TASK WORDS --file PATH --key KEY\n";
     assert!(message.text.starts_with(template));
     let shell = super::fixtures::help(Some(crate::jig::rows::MESSAGE_AT));
     assert_eq!(after_first_line(&message.text), after_first_line(&shell));

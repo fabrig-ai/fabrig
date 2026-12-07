@@ -12,12 +12,10 @@ pub(in crate::tests) use parse_back::assert_printed_calls;
 use crate::jig::{
     call::{Value, Values},
     render::{Parts as _, ShellCall},
-    rows,
+    table::{Keyed, Reach},
 };
-use crate::root::{
-    CallStyle, MCP_PARTS, SHELL_PARTS,
-    call_style::{Reach, reach},
-};
+use crate::root::{CallStyle, MCP_PARTS, SHELL_PARTS};
+use crate::table::TOOLS;
 use crate::tests::fixtures as f;
 use jig_client::contract as c;
 
@@ -57,10 +55,10 @@ fn a_limited_task_activity_offers_an_unlimited_mcp_read() {
 }
 
 #[test]
-fn a_refusal_offers_an_mcp_act_with_a_fresh_key() {
+fn a_refusal_offers_task_message_in_the_shell() {
     for (json, expected) in [
-        (false, br#"propose instead: act {"tool":"task message","arguments":{"task":41,"text":"Use port 8080","key":"KEY"}}"#.as_slice()),
-        (true, br#""propose_instead":"act {\"tool\":\"task message\",\"arguments\":{\"task\":41,\"text\":\"Use port 8080\",\"key\":\"KEY\"}}""#.as_slice()),
+        (false, b"propose instead: the shell's alone: temper ctl DIR task message 41 'Use port 8080' --key port-answer".as_slice()),
+        (true, br#""propose_instead":"the shell's alone: temper ctl DIR task message 41 'Use port 8080' --key port-answer""#.as_slice()),
     ] {
         let mut root = f::choice_root_with_style(f::chat_me(f::CHAT_BUDGET), CallStyle::Mcp);
         let message = f::call(f::MESSAGE_CALL);
@@ -73,22 +71,34 @@ fn a_refusal_offers_an_mcp_act_with_a_fresh_key() {
         });
         let answer = root.answer(call).expect("refusal answered");
         assert_eq!(answer.status, 2);
-        assert!(skein_lib::bytes::find(&answer.stderr, expected).is_some(), "{answer:?}");
+        assert!(
+            skein_lib::bytes::find(&answer.stderr, expected).is_some(),
+            "{}",
+            str::from_utf8(&answer.stderr).expect("UTF-8 refusal")
+        );
         assert_printed_calls(&answer.stderr, ONE_CALL);
     }
 }
 
 #[test]
-fn stand_in_reach_distinguishes_reads_keyed_acts_and_shell_rows() {
-    for (row, want) in [
-        (&rows::TASKS, Reach::Read),
-        (&rows::AMEND, Reach::Act),      // `instructions` and `spec` carry words over JSON.
-        (&rows::DECIDE, Reach::Act),     // The shell key is optional.
-        (&rows::MESSAGE, Reach::Act),    // The shell key is required.
-        (&rows::SIGN_OUT, Reach::Shell), // Keyless and no file argument.
-        (&rows::ADD_KEY, Reach::Shell),  // A file argument the JSON form doesn't take as words.
-    ] {
-        assert_eq!(reach(row), want, "{:?}", row.name);
+fn every_help_form_example_prints_with_its_declared_reach() {
+    // The shared help cases fill in every row and form without combining incompatible optional arguments.
+    for words in f::EVERY_TOOL {
+        let call = f::call(words);
+        let row = TOOLS.get(usize::from(call.tool)).expect("help example's row");
+        let prefix: &[u8] = match row.reach {
+            Reach::Read if row.name == b"help" => b"help ",
+            Reach::Read => b"read ",
+            Reach::Act => b"act ",
+            Reach::Shell { .. } => b"the shell's alone: temper ctl DIR ",
+        };
+        let shell = match row.keyed {
+            Keyed::Never => ShellCall::Text,
+            Keyed::Optional | Keyed::Required => ShellCall::KeyPlaceholder,
+        };
+        let printed = MCP_PARTS.print_call(&call, b"temper ctl DIR ", shell);
+        assert!(printed.starts_with(prefix), "{words:?}: {}", str::from_utf8(&printed).expect("UTF-8 call"));
+        assert_printed_calls(&printed, ONE_CALL);
     }
 }
 
@@ -101,7 +111,7 @@ fn a_shell_row_names_the_shell_and_keeps_its_quoting() {
 }
 
 #[test]
-fn act_placeholders_stay_words_including_for_number_arguments() {
+fn call_placeholders_stay_words_including_for_number_arguments() {
     for (argv, slots, expected) in [
         (
             &["proposal", "decide", "t1/1", "reject", "why"][..],
@@ -109,9 +119,14 @@ fn act_placeholders_stay_words_including_for_number_arguments() {
             br#"act {"tool":"proposal decide","arguments":{"proposal":"t<N>/K","outcome":"reject","reason":"TEXT","key":"KEY"}}"#.as_slice(),
         ),
         (
+            &["task", "stop", "41", "because"][..],
+            &[(0, b"TASK".as_slice())][..],
+            br#"act {"tool":"task stop","arguments":{"task":"TASK","reason":"because","key":"KEY"}}"#.as_slice(),
+        ),
+        (
             f::MODEL_AMEND,
             &[(1, b"REV".as_slice()), (12, b"TEXT")][..],
-            br#"act {"tool":"task amend","arguments":{"task":41,"rev":"REV","model":"chosen-model","effort":"high","reason":"TEXT","key":"KEY"}}"#.as_slice(),
+            b"the shell's alone: temper ctl DIR task amend 41 TEXT --rev REV --model chosen-model --effort high --key model-amend".as_slice(),
         ),
     ] {
         let mut call = f::call(argv);

@@ -5,9 +5,8 @@ use crate::jig::{
     argv::Usage,
     call::{Call, waiting},
     json,
-    table::Tool,
+    table::{Reach, Tool},
 };
-use crate::root::call_style::{Reach, reach};
 use crate::{limits, table};
 use alloc::boxed::Box;
 use skein_json::{
@@ -224,8 +223,7 @@ fn encode_call(doc: &Document, name: &[u8], args: u32, out: &mut Encoder) {
 
 pub(super) fn serves(row: &Tool, asked: Asking) -> bool {
     row.name != b"help"
-        && row.name != b"mcp"
-        && reach(row)
+        && row.reach
             == match asked {
                 Asking::Read => Reach::Read,
                 Asking::Act => Reach::Act,
@@ -250,12 +248,10 @@ fn wrong_tool(row: &Tool) -> Answer {
     if row.name == b"help" {
         return Answer::refused(b"help is its own tool: call help".as_slice().into());
     }
-    Answer::refused(if row.name == b"mcp" || reach(row) == Reach::Shell {
-        concat(&[row.name, b" is the shell's alone: temper ctl DIR ", row.name, b" ..."])
-    } else if reach(row) == Reach::Read {
-        concat(&[row.name, b" is a read: call read"])
-    } else {
-        concat(&[row.name, b" is an act: call act, with a key"])
+    Answer::refused(match row.reach {
+        Reach::Shell { .. } => concat(&[row.name, b" is the shell's alone: temper ctl DIR ", row.name, b" ..."]),
+        Reach::Read => concat(&[row.name, b" is a read: call read"]),
+        Reach::Act => concat(&[row.name, b" is an act: call act, with a key"]),
     })
 }
 

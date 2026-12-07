@@ -8,7 +8,7 @@ pub const INSTRUCTIONS: &[u8] = br#"Use help to find tools and pages. Help takes
 help {"tool":"task message"}
 Read and act take a ctl tool name and an arguments object, with optional "json":true for a typed record.
 read {"tool":"me","arguments":{}}
-act {"tool":"task message","arguments":{"task":12,"text":"Hello","key":"message-12"}}
+act {"tool":"task stop","arguments":{"task":12,"reason":"Not ready","key":"stop-12"}}
 In a help template, replace placeholders and keep only the arguments for the form you want. Reuse an act's key only for the same request, including a retry after cancellation or timeout. Use the shell for shell-only tools."#;
 
 const SCHEMA: &[u8] = b"https://json-schema.org/draft/2020-12/schema";

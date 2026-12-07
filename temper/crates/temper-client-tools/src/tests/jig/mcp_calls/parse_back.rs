@@ -3,10 +3,9 @@ use crate::jig::{
     argv,
     call::{Call, Parsed, Source},
     json,
-    table::{Argument, Kind, Place},
+    table::{Argument, Kind, Place, Reach},
 };
 use crate::limits::tools;
-use crate::root::call_style::{Reach, reach};
 use crate::table::TOOLS;
 use serde_json::{Deserializer, Value};
 
@@ -40,7 +39,10 @@ fn in_text(mut line: &str) -> usize {
         line = &line[at + prefix.len()..];
         if prefix == SHELL {
             let call = parse_shell(line);
-            assert_eq!(reach(TOOLS[usize::from(call.tool)]), Reach::Shell, "{line}");
+            match TOOLS[usize::from(call.tool)].reach {
+                Reach::Shell { .. } => {}
+                Reach::Read | Reach::Act => panic!("not a shell row: {line}"),
+            }
             break;
         }
         let mut stream = Deserializer::from_str(line).into_iter::<Value>();
@@ -52,9 +54,9 @@ fn in_text(mut line: &str) -> usize {
             let call = decode_call(&object);
             let row = TOOLS[usize::from(call.tool)];
             match prefix {
-                "read " => assert_eq!(reach(row), Reach::Read, "{object}"),
+                "read " => assert_eq!(row.reach, Reach::Read, "{object}"),
                 "act " => {
-                    assert_eq!(reach(row), Reach::Act, "{object}");
+                    assert_eq!(row.reach, Reach::Act, "{object}");
                     assert_eq!(object["arguments"]["key"], "KEY", "{object}");
                 }
                 _ => unreachable!("call prefix"),

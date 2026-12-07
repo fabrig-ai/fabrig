@@ -4,7 +4,7 @@ use crate::jig::{
     call::{Call, Project, Value, Values, argument, value},
     json,
     render::{Parts, ShellCall, Text, lists},
-    table::{Keyed, Kind, Tool},
+    table::{Keyed, Kind, Reach, Tool},
 };
 use crate::table::TOOLS;
 use alloc::boxed::Box;
@@ -116,34 +116,6 @@ pub enum CallStyle {
     Mcp,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Reach {
-    Read,
-    Act,
-    Shell,
-}
-
-// Stand-in until reach is declared by each row.
-pub(crate) fn reach(row: &Tool) -> Reach {
-    match row.name {
-        b"sign-in" | b"sign-out" | b"link" | b"charter copy" | b"way copy" | b"account export" | b"account connect"
-        | b"forge connect" | b"forge install" | b"forge link-client" | b"forge link" | b"party make"
-        | b"party reissue" => return Reach::Shell,
-        _ => {}
-    }
-    for form in row.forms {
-        for argument in *form {
-            if argument.kind == Kind::File && !json::file_takes_words(argument) {
-                return Reach::Shell;
-            }
-        }
-    }
-    match row.keyed {
-        Keyed::Never => Reach::Read,
-        Keyed::Optional | Keyed::Required => Reach::Act,
-    }
-}
-
 pub(super) fn print(style: CallStyle, call: &Call, shell_prefix: &[u8], shell: ShellCall<'_>) -> Box<[u8]> {
     match style {
         CallStyle::Shell => shell_call(call, shell_prefix, shell),
@@ -208,10 +180,20 @@ fn mcp(call: &Call, shell: ShellCall<'_>) -> Box<[u8]> {
     if row.name == b"help" {
         return prefixed(b"help ", &help(call));
     }
-    match reach(row) {
+    match row.reach {
         Reach::Read => prefixed(b"read ", &json::write_call(TOOLS, call).expect("printable read")),
         Reach::Act => prefixed(b"act ", &json::write_call_with_key(TOOLS, call, b"KEY").expect("printable act")),
-        Reach::Shell => argv::shell_call(TOOLS, call, b"the shell's alone: temper ctl DIR ", shell),
+        Reach::Shell { .. } => {
+            // Even a shell-only next step in MCP is built from the typed call.
+            let form = match shell {
+                ShellCall::Verbatim(_) => match row.keyed {
+                    Keyed::Never => ShellCall::Text,
+                    Keyed::Optional | Keyed::Required => ShellCall::KeyPlaceholder,
+                },
+                ShellCall::Text | ShellCall::JsonRetry | ShellCall::KeyPlaceholder => shell,
+            };
+            argv::shell_call(TOOLS, call, b"the shell's alone: temper ctl DIR ", form)
+        }
     }
 }
 
