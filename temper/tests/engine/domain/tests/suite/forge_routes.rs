@@ -291,6 +291,7 @@ mod finding_deferrals;
 mod goal_questions;
 #[path = "forge_routes/question_deferrals.rs"]
 mod question_deferrals;
+mod stock_questions;
 
 mod goal_delivery;
 #[path = "forge_routes/goal_landing.rs"]

@@ -264,7 +264,7 @@ fn a_non_home_ci_file_at_the_bound_is_not_method() {
     let body = ci_comment(0);
     let (reading, paths) = tree(&[At::File(CI, &body)]).read(FILE_BYTES);
     let verdict = reading.judge(Home::Elsewhere { name: b"org/home".as_slice().into() }, &deployment(), Some(&reading));
-    assert_eq!(verdict, Verdict { method: false, ci: true, faults: Box::new([]), more: 0 });
+    assert_eq!(verdict, Verdict { method: false, ci: true, faults: Box::new([]), more: 0, warnings: Box::new([]) });
     assert_eq!(paths, [ROOT, CI, ".forgejo/workflows", ".github/workflows"]);
     assert_eq!(reading.ci(), Some(body.as_slice()));
     assert!(reading.method_files().is_empty());
@@ -278,7 +278,11 @@ fn a_good_ci_file_is_admitted_without_forge_accounts() {
     {
         let (reading, _) = tree(&[At::File(CI, GATE), At::File(path, b"")]).read_with_workflows(FILE_BYTES, workflows);
         let verdict = reading.judge(Home::None, &deployment(), Some(&reading));
-        assert_eq!(verdict, Verdict { method: false, ci: true, faults: Box::new([]), more: 0 }, "{workflows:?}");
+        assert_eq!(
+            verdict,
+            Verdict { method: false, ci: true, faults: Box::new([]), more: 0, warnings: Box::new([]) },
+            "{workflows:?}"
+        );
     }
 }
 
@@ -290,7 +294,7 @@ fn ci_of_the_wrong_entry_kind_is_present_but_not_read() {
         let why = format!("{words}; temper reads a regular file here");
         let faults =
             Box::new([Fault { path: CI.as_bytes().into(), line: 0, why: why.into_bytes().into_boxed_slice() }]);
-        assert_eq!(verdict, Verdict { method: false, ci: true, faults, more: 0 });
+        assert_eq!(verdict, Verdict { method: false, ci: true, faults, more: 0, warnings: Box::new([]) });
         assert_eq!(paths, [ROOT]);
         assert_eq!(reading.ci(), None);
     }
@@ -311,7 +315,7 @@ fn ci_form_faults_join_file_faults_in_path_order() {
         line,
         why: BAD_FORMAT.as_bytes().into(),
     }));
-    assert_eq!(verdict, Verdict { method: true, ci: true, faults, more: 0 });
+    assert_eq!(verdict, Verdict { method: true, ci: true, faults, more: 0, warnings: Box::new([]) });
 }
 
 #[test]
@@ -319,7 +323,7 @@ fn a_ci_file_past_the_byte_bound_is_cut() {
     let (reading, _) = tree(&[At::File(CI, &ci_comment(1))]).read(FILE_BYTES);
     let verdict = reading.judge(Home::Here, &deployment(), Some(&reading));
     let faults = Box::new([Fault { path: CI.as_bytes().into(), line: 0, why: CUT.as_bytes().into() }]);
-    assert_eq!(verdict, Verdict { method: false, ci: true, faults, more: 0 });
+    assert_eq!(verdict, Verdict { method: false, ci: true, faults, more: 0, warnings: Box::new([]) });
     assert_eq!(reading.ci(), None);
 }
 
@@ -390,7 +394,7 @@ fn charter_faults_follow_format_lines_settings_room_count_and_home() {
     .read(FILE_BYTES);
     assert_eq!(
         at.judge(Home::Here, &deployment, Some(&at)),
-        Verdict { method: true, ci: false, faults: Box::new([]), more: 0 }
+        Verdict { method: true, ci: false, faults: Box::new([]), more: 0, warnings: Box::new([]) }
     );
     let (reading, _) = tree(&[
         At::Listing(CHARTERS),
@@ -496,7 +500,7 @@ fn accepts_pre_merge_hook_times_in_format_one() {
     let (reading, _) = tree(&[At::Listing(HOOKS), At::File(CONFIG, CONFIG_WITH_PRE_MERGE)]).read(FILE_BYTES);
     assert_eq!(
         reading.judge(Home::Here, &deployment(), Some(&reading)),
-        Verdict { method: false, ci: false, faults: Box::new([]), more: 0 }
+        Verdict { method: false, ci: false, faults: Box::new([]), more: 0, warnings: Box::new([]) }
     );
 }
 
@@ -1112,7 +1116,7 @@ mod fuzzy {
             let (reading, _) = good.read(FILE_BYTES);
             assert_eq!(
                 reading.judge(Home::Here, &deployment(), Some(&reading)),
-                Verdict { method: true, ci: false, faults: Box::new([]), more: 0 }
+                Verdict { method: true, ci: false, faults: Box::new([]), more: 0, warnings: Box::new([]) }
             );
 
             let (kind, why) = pick(
@@ -1167,7 +1171,11 @@ mod fuzzy {
             let deployment = deployment();
             let (before, _) = ways::project(format!("{base}{good}\n").as_bytes()).read(FILE_BYTES);
             let verdict = before.judge(Home::Here, &deployment, Some(&before));
-            assert_eq!(verdict, Verdict { method: true, ci: false, faults: Box::new([]), more: 0 }, "seed {seed}");
+            assert_eq!(
+                verdict,
+                Verdict { method: true, ci: false, faults: Box::new([]), more: 0, warnings: Box::new([]) },
+                "seed {seed}"
+            );
             assert_eq!(verdict, before.judge(Home::Here, &deployment, Some(&before)), "seed {seed}");
             let (after, _) = ways::project(format!("{base}{changed}\n").as_bytes()).read(FILE_BYTES);
             let verdict = after.judge(Home::Here, &deployment, Some(&after));
@@ -1312,7 +1320,7 @@ mod fuzzy {
                 let judged = reading.judge(Home::Here, &deployment, Some(&reading));
                 assert_eq!(
                     judged,
-                    Verdict { method: true, ci: false, faults: Box::new([]), more: 0 },
+                    Verdict { method: true, ci: false, faults: Box::new([]), more: 0, warnings: Box::new([]) },
                     "seed {seed}: original"
                 );
                 assert_eq!(judged, reading.judge(Home::Here, &deployment, Some(&reading)), "seed {seed}: replay");

@@ -39,7 +39,6 @@ producer = "build"
 executor = "change"
 into = "base"
 producer = "build"
-questions = "up"
 [tasks.build]
 executor = { agent = "implementer" }
 contract = "change"

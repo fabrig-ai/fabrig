@@ -12,9 +12,9 @@ const TWO_CHANGES: usize = 2;
 const DEPENDENCIES: u32 = 2; // B keeps A, whose work it started from, while adding C.
 const GOAL_AND_A: usize = 2;
 const STEPS: u32 = 1000; // The goal-change world's bound for landing and hold release.
-const QUESTION: &[u8] = b"Which behavior?\nKeep the design or widen it? I recommend the design.";
+pub(super) const QUESTION: &[u8] = b"Which behavior?\nKeep the design or widen it? I recommend the design.";
 const SECOND: &[u8] = b"May I widen the scope?\nKeep it small or add a file? I recommend keeping it small.";
-const ANSWER: &[u8] = b"Keep the design.";
+pub(super) const ANSWER: &[u8] = b"Keep the design.";
 const RETAINED_WORDS: &str = "Keep the examples short.";
 const WAKE_WORDS: &[u8] = b"Use the house style for headings.";
 // One minute, as in the host deferral story in question_deferrals.rs.
@@ -198,7 +198,7 @@ pub(super) fn next_producer(world: &mut World, change: u64) -> engine::Assignmen
     panic!("change {change} has an assigned producer");
 }
 
-fn park(world: &mut World, producer: &engine::Assignment) {
+pub(super) fn park(world: &mut World, producer: &engine::Assignment) {
     let turns = live_task(world, producer.task).turn();
     park_after_turn(world, producer, None, turns);
 }
@@ -392,7 +392,7 @@ fn escalate_b(story: &mut Story) -> (engine::Assignment, u64, u64) {
     (producer, question, up)
 }
 
-fn passed_up(world: &mut World, goal: u64, change: u64, words: &[u8]) -> u64 {
+pub(super) fn passed_up(world: &mut World, goal: u64, change: u64, words: &[u8]) -> u64 {
     for _ in 0..STEPS {
         world.tick();
         if row(world, change).questions.open.first().is_some_and(|open| open.stands == Stands::Asked)

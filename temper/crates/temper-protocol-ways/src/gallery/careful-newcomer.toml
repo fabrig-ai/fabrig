@@ -7,7 +7,6 @@ executor = "change"
 into = "base"
 producer = "build"
 gates = ["review"]
-questions = "up"
 landing = { ci = true, up_to_date = true }
 
 [tasks.build]

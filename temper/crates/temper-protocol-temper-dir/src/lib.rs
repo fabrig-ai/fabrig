@@ -45,13 +45,14 @@ pub enum Home {
     None,
 }
 
-/// A tree's method and CI presence, and its first sixteen faults with the count past them.
+/// A tree's method and CI presence, and its first sixteen warnings and faults, with the fault count past them.
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub struct Verdict {
     pub method: bool,
     pub ci: bool,
     pub faults: Box<[Fault]>,
     pub more: u32,
+    pub warnings: Box<[Fault]>,
 }
 
 /// What the comparison shows of `.temper/`.

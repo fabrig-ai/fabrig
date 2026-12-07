@@ -20,7 +20,6 @@ pub struct CharterNames<'a> {
 pub struct ChangeResolving<'a> {
     pub ways: Option<&'a WaysToml>,
     pub stock: bool,
-    pub questions: Questions,
     pub values: &'a WorkValues,
     pub charters: CharterNames<'a>,
 }
@@ -38,7 +37,6 @@ pub(super) fn resolve(
             ways: input.ways,
             stock_way: input.stock,
             values: input.values,
-            questions: input.questions,
             bindings: Some(&input.charters),
         },
         row,
@@ -53,7 +51,6 @@ pub(crate) struct Inputs<'a> {
     pub ways: Option<&'a WaysToml>,
     pub stock_way: bool,
     pub values: &'a WorkValues,
-    pub questions: Questions,
     pub bindings: Option<&'a CharterNames<'a>>,
 }
 
@@ -74,11 +71,6 @@ pub(crate) fn resolve_with(
         Into::Parent => (&defaults.landing_held, &stock.landing_held, &defaults.gates_held, &stock.gates_held),
     };
     let landing = landing(input.values, into, &row.landing, project_landing, stock_landing);
-    let project_questions = match input.ways {
-        Some(ways) => ways.defaults.questions,
-        None => None,
-    };
-    let questions = row.questions.or(project_questions).unwrap_or(input.questions);
     let (producer, producer_recipe, producer_llm) = match &row.producer {
         Some(Producer::Recipe(name)) => {
             let producer = named(&way.tasks, name)?;
@@ -145,7 +137,7 @@ pub(crate) fn resolve_with(
         producer_recipe,
         producer_llm,
         handed,
-        questions,
+        questions: Questions::Up,
         landing,
         gates: gates.into_boxed(),
         rules: rules.into_boxed(),

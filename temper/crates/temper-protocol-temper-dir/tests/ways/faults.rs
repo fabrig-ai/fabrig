@@ -81,7 +81,10 @@ fn an_unchanged_person_start_judges_without_a_fault() {
         let files = reading.method_files();
         let files: Vec<_> = files.iter().map(|file| (file.path.as_ref(), file.bytes.as_ref())).collect();
         for verdict in [reading.judge(Home::Here, &deployment, Some(&same)), judge_files(&files, &deployment, &[])] {
-            assert_eq!(verdict, Verdict { method: true, ci: false, faults: Box::new([]), more: 0 });
+            assert_eq!(
+                verdict,
+                Verdict { method: true, ci: false, faults: Box::new([]), more: 0, warnings: Box::new([]) }
+            );
         }
     }
 }

@@ -1,7 +1,6 @@
 offer = ["land", "change", "goal", "milestone"]
 
 [defaults]
-questions = "up"
 landing = { base = { ci = true, up_to_date = true, approvals = [] }, held = { ci = false, up_to_date = false, approvals = [] } }
 gates = { base = ["review"], held = [] }
 
