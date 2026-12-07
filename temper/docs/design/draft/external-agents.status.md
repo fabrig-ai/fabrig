@@ -1,9 +1,8 @@
 # external-agents: status
 
-2026-12-06. Where the design lags or departs from [external-agents.md](external-agents.md).
+2026-12-07. Where the design lags or departs from [external-agents.md](external-agents.md).
 
 - **Design lags:**
-  - 3: `temper/docs/design/client/ctl/command-line.md`, 1.1 has no `skill`; `temper/docs/design/protocol/documentation.md`, 6 does not test the skill.
   - 4: skein's design has no MCP layer; smith's `smith/crates/smith-protocol-program/src/mcp/json.rs` holds one of its own, legacy alone, with no lifecycle and no cancel.
   - 5: `smith/docs/design/protocol/programs-claude-code.md`, 1.3 names no MCP version and no cancel.
   - 6.2: `temper/docs/design/client/ctl/tools.md`, 1 gives a row no reach; ctl's class of a call takes an unkeyed tool for a read.

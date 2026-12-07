@@ -38,7 +38,7 @@ help. People read the site, which is outside temper's design.
 | Reader | Who | Reaches the text by | Needs first |
 |---|---|---|---|
 | The operator's agent | sets up and keeps a deployment for a person: `init`, `box` or `serve`, a forge, accounts, an upgrade (`binaries.md`) | a shell, often before anything is configured: help works before `init` (section 4) | the index, a walk, the binary's reference |
-| The driver | works through a deployment for a person: adopts, asks, follows, answers, decides, configures | `temper ctl`, a process per call | the page `ctl`, then each result's acts; a group's reference; a concept when the model surprises it |
+| The driver | works through a deployment for a person: adopts, asks, follows, answers, decides, configures | `temper ctl`, a process per call; a coding agent the person runs outside temper, through the skill that carries the page `ctl` (4.1) | the page `ctl`, then each result's acts; a group's reference; a concept when the model surprises it |
 | temper's own runs, except Ask temper | a chat, a coder | its charter's instructions, its host tools' descriptions, and `read_docs`; no shell into temper | the settings' concepts and reference, the recipes, the limits |
 | Ask temper | configures how work runs for a person | its charter's instructions, its host tools' descriptions, and `see help`; no shell into temper | the settings inventory, then each setting the change touches, whole, by the addresses the inventory names; it explains from what it reads and from temper's pages (`../domain/agent/agents.md`, 1), its instructions naming no list of pages |
 
@@ -254,6 +254,62 @@ Every binary's `help`, `BINARY` its name (`../cli/README.md`, 5):
   help` prints the page `ctl`, then the tools
   (`../client/ctl/testing.md`, 5).
 
+### 4.1 The skill
+
+`temper ctl skill` (`../client/ctl/command-line.md`, 1.1) writes the
+page `ctl` as a skill, the one file of a skill directory named
+`temper`: a coding agent the person runs outside temper, Claude Code
+or Codex, reads it when its work is temper's, then drives `temper
+ctl` from a shell as the driver does (1). It is a reader of the pages,
+generated from them, never written apart.
+
+- **Its form is Agent Skills'**
+  (https://agentskills.io/specification), which both programs read:
+  the skill's file, YAML front matter between two `---` lines, then
+  Markdown. Read on 2026-12-07, as the draft's sources gave it
+  (`../draft/external-agents.md`, section 10).
+- **Its front matter** holds `name` and `description` alone, the two
+  fields every reader takes. No field grants a tool or an approval,
+  which stay the person's.
+  - `name: temper`: the skill directory's name, as the format requires
+    (1 to 64 lower-case letters, digits and single hyphens).
+  - `description`: what the skill is for and when it applies, the words
+    a program matches a task against: working in a temper deployment for
+    the person through `temper ctl`, reading what it holds, asking,
+    answering, deciding and waiting there. One line of at most 512
+    bytes of printable ASCII, written as a plain YAML scalar, with no
+    `: `, no ` #`, and no indicator or quote first, so that every reader
+    takes it as written. That is within the format's 1,024 characters and
+    the cut both programs make when they list every skill's description
+    in each session: Claude Code's at 1,536 characters, Codex's whole
+    list within 2% of the context window.
+- **Its body** is a head ctl generates, then the page `ctl` whole, as
+  `temper-docs` holds it (3), byte for byte. The head is short, in the
+  pages' voice and placeholders (2.1, 2.3), and says:
+  - which release wrote it, `VERSION (COMMIT)` as `temper --version`
+    prints them, and that the same command writes it again after an
+    upgrade;
+  - that `DIR` is the person's: they name it and sign it in, and the
+    agent never chooses, makes or signs in one;
+  - that credentials are files the agent never prints, copies or gives
+    as an argument: `DIR`'s `token`, a sign-in link, a service's
+    credential file;
+  - that the engine's address must be on loopback where ctl runs
+    (`../client/ctl/command-line.md`, 1.1);
+  - where the rest is: `temper ctl help`, `temper ctl help GROUP
+    [VERB]`, `temper help NAME` and `temper help --search WORDS`.
+
+  Its `temper ctl` examples are fenced lines, as a page's are, so that
+  the pages' parse test reaches them (6).
+- **Bounded:** a program reads the whole file into its context when the
+  skill applies, so the file, front matter and head included, is at
+  most 12,288 bytes of UTF-8 and under 500 lines, within the format's
+  advice of 500 lines and 5,000 tokens. The page `ctl` grows within
+  what that leaves; the skill never cuts it.
+- **The same release writes the same skill:** it reads only the
+  compiled page and the release, no directory, configuration or
+  deployment.
+
 ## 5. `read_docs`, for agents
 
 - **Declared in every charter but an asking charter (asking, with settings
@@ -291,7 +347,9 @@ Every binary's `help`, `BINARY` its name (`../cli/README.md`, 5):
 | Where | What |
 |---|---|
 | `temper-docs`' step tests | the table equals its `help/`'s files, in name, kind and bytes; each page's head within 2.1's bounds; each page within its kind's bound, its headings its kind's (2.2), a walk's steps each with `Expect:`; `index` names every concept, walk and recipe once; every `temper help NAME` in a page names a page; placeholders (2.1) and the voice's words (2.3) in written pages; `page` over a page's lines (a cut at a line end, a long line cut at a character, `from` past the end, `next`); `search` over a small fixture table (all words, case, order, the limit and more) |
-| `temper-box-shell`'s step tests | every fenced line of every page that starts `temper ctl ` parses with ctl's argument parser to a tool, cut at its first shell operator (`|`, `>`, `<`, `;`, `&&`) and each placeholder replaced by a value of its kind (`PROPOSAL` by `t1/1`, a number's by `1`), and every one that starts `temper-box ` and names another command parses with the binary's; each reference page equals what its table renders (`settings-fields` first, from ctl's `FIELDS`, `../client/ctl/tools-acts.md` 1), printing the page as it should be; every setting field a written page names in a code span as a path from its kind (`charter.model.name`) resolves to a row of `FIELDS`; a page that says a ctl group or tool does not exist (`no ctl group `NAME``, `NAME (no tool)`) fails when the table has it, so a tool's landing finds the pages that deny it; `temper help`, `help NAME`, an unknown name and `--search` print and exit as `documentation.md`, section 4 says |
+| `temper-box-shell`'s step tests | every fenced line of every page that starts `temper ctl ` parses with ctl's argument parser to a tool, cut at its first shell operator (`|`, `>`, `<`, `;`, `&&`) and each placeholder replaced by a value of its kind (`PROPOSAL` by `t1/1`, a number's by `1`), and every one that starts `temper-box ` and names another command parses with the binary's; each reference page equals what its table renders (`settings-fields` first, from ctl's `FIELDS`, `../client/ctl/tools-acts.md` 1), printing the page as it should be; every setting field a written page names in a code span as a path from its kind (`charter.model.name`) resolves to a row of `FIELDS`; a page that says a ctl group or tool does not exist (`no ctl group `NAME``, `NAME (no tool)`) fails when the table has it, so a tool's landing finds the pages that deny it; `temper help`, `help NAME`, an unknown name and `--search` print and exit as `documentation.md`, section 4 says; the skill's whole text (4.1) goes through the same check of fenced lines, its head's `temper ctl` lines among those checked |
+| `temper-client-tools`' step tests | the skill (4.1): its front matter is `name: temper` and a `description` of one plain line within 512 bytes, and nothing else; the whole file within 12,288 bytes and under 500 lines; its body the head, naming the release it is given, then the page `ctl` byte for byte; `--for`'s folders as `../client/ctl/command-line.md`, 1.1's table gives them, for each program and each way its variables are set, unset or empty, and its refusals |
+| `temper-client-shell-cli`'s step tests | `temper ctl skill` on the host's fake disk, its environment's `HOME` a scratch folder: the skill's file's bytes on stdout with neither flag; `--out DIR` and `--for` each program making the missing folders, writing the skill's file and printing its path; a second write replacing the first by a rename; each refusal of `../client/ctl/command-line.md`, 1.1 with nothing written; no DIRECTORY opened and nothing sent |
 | `temper-engine-smith`'s step tests | `read_docs`' schema; a page's first and next cut; a search; an unknown page; both members, or neither, answered as an error naming what is wrong |
 | the engine's domain world | a run's `read_docs` call answered with no commit, no record, and the run going on (one story) |
 
@@ -301,9 +359,9 @@ to a suite's time beyond milliseconds.
 ## 7. Open questions
 
 - **Translations.** Default: English only.
-- **The site.** None renders the help pages: `temper help` and
-  `read_docs` are their only readers, through `temper-docs` (the
-  user, 2026-11-30).
+- **The site.** None renders the help pages: `temper help`,
+  `read_docs` and the skill (4.1) are their only readers, through
+  `temper-docs` (the user, 2026-11-30).
 - **A page of a release's changes,** read by Ask temper when
   a release's revision changed a default (`../draft/configuring.md`,
   3.2). Default: a page `releases`, newest first, joining the map with
