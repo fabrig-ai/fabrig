@@ -20,7 +20,7 @@ For project P (its name), the list opens at `/P/tasks` and task N at `/P/tasks/N
 
 In Work's look (`work.md`, 1), in order:
 
-1. The kicker "PROJECT · Tasks". The headline "N running, M not running.", with digits and the same counts as Home's tile (`home.md`, 1.1). On a positive stuck count, add "One is stuck.", "Two are stuck.", and so on, in signal ink. It picks only `stuck` and clears Kind.
+1. The kicker "PROJECT · Tasks". The headline "N running, M not running.", with digits and the same counts as Home's tile (`home.md`, 1.1). On a positive stuck count, add "One is stuck.", "Two are stuck.", and so on, in signal ink. In the browser it reads as the headline's next sentence: on the same baseline, at the same size but lighter, underlined only on hover. The knobs and list stay put when the sentence appears or disappears, unless there isn't room beside the headline and it wraps below. It picks only `stuck` and clears Kind.
 2. Two knobs with muted 12 px labels and Work's chips. **Kind:** "All N" and one chip per kind, with dot and whole-project count. The kind is the summary's agent name (project scope, else charter name, else `agent`) or `job`. Sort names by bytes, `job` last. Use the tile's marks where supplied and a neutral dot for an unknown mark. **State:** "All N" and one chip per nonempty phase in state order, with whole-project count.
 3. One list, no phase headings or bylines. State order is `stuck`, `running`, `queued`, `idle`, `waiting`, `closing`, `paused`; then kind and ascending task number break ties. Observations and titles do not affect ordering.
 
