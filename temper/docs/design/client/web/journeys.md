@@ -516,6 +516,12 @@ is a source for main's pages (section 7).
   walk sources or render pairs. The writer compares journey prints to
   which its rules apply; the account covers the states named in words
   (`look-requests.md`, 4 and 5).
+- `even-rows`' nine hand-made pages at its request commit show the ruled
+  lists of Home, Changes, a Work page, Work, Waits, How work runs, Team
+  and a milestone's page, each starting at its head's line (`look.md`,
+  1, *A ruled row sits halfway between its lines*). They are
+  references, not walk sources or render pairs; the writer compares
+  the journeys' prints its rules select.
 
 Print comparisons establish no rendered equality. The outstanding
 render comparisons belong to section 10 and `look-requests.md`, 4.
