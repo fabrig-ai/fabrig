@@ -1179,7 +1179,7 @@ fn pushed_work_refuses_source_and_way_mismatches_before_admission() {
     let mut stock = world();
     let mut no_diff = installed();
     let mut unread = unadopted();
-    put_files(&mut unread, &[(WAY_FILE, b"format = 99\n")]);
+    unread.refuse_temper_reads(true);
     unread.adopt();
     let mut no_repository = unadopted();
     no_repository.sign_in();
@@ -1213,6 +1213,7 @@ fn pushed_work_refuses_source_and_way_mismatches_before_admission() {
     }
     unread.work_answers = Some(Vec::new());
     let before = unread.root.deployment().tasks;
+    assert_eq!(ways(&mut unread).state, WorkWaysState::Unread);
     assert_eq!(start_source(&mut unread, 151, source_request(None, PERSON_BRANCH, None)), WorkOutcome::Unread);
     assert_eq!(unread.root.deployment().tasks, before);
     stock.close();

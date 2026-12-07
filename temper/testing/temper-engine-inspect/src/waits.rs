@@ -201,6 +201,10 @@ fn change_wakes(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) ->
             }
         }
         _ => {
+            if let State::WaitingCopy { holder, .. } = row.change.state {
+                // The person accepts the copy's next repair offer or closes the chat (domain/copies/offers.md, 5).
+                wakes.push(Wake::Party(format!("person of copy holder {holder}")));
+            }
             if let Some((delegate, _)) = row.delegate {
                 // At the forge alone, the delegate's standing is its lifecycle projection.
                 if view.root.is_some() || row.delegate_status == temper_engine_domain_forge_change::Status::Unknown {
@@ -432,7 +436,7 @@ fn bound(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) -> Option
     if let Some(at) = view.forge.inspection_change_read_bound(row.task) {
         return Some(Time::from_nanos(at.as_nanos()));
     }
-    if matches!(row.change.state, State::WaitingProducer { .. }) {
+    if matches!(row.change.state, State::WaitingProducer { .. } | State::WaitingCopy { .. }) {
         return None;
     }
     if matches!(row.change.state, State::Producing { .. })
