@@ -133,10 +133,10 @@
     - *its follows:* the kicker "Follows", then each follow the role
       owns, as *Follows* below draws it on a card.
     - *its rules:* for a role from a file, the kicker "Its rules ·
-      .temper/charters/NAME.md", NAME the `charter` its file names, the
-      path an external link (`../line.md`, 5) to that file at the
-      revision's commit on the home's forge, where the forge gives the
-      home an address (`../forge/served.md`, 2), and plain where it gives
+      .temper/charters/NAME.md", NAME the `charter` its file names, as
+      its `RoleFrom` gives it, the path an external link (`../line.md`,
+      5) to its `address`, that file at the revision's commit on the
+      home's forge (`../forge/records.md`, 7), and plain where it has
       none; for a role not from a file, the kicker "Its rules · change by
       proposal", "change by proposal" a link to its charter's page, `Role
       { project, charter }` (`settings.md`, 1, *A role's or a rule's

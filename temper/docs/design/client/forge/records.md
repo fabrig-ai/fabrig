@@ -242,9 +242,17 @@
   where they are kind 14's; `triager`, its owner, option, and its
   holder; `roles_from`, option, none where absent, a `HeldRoles {
   revision, roles }`, `revision` the `FileRevision` of the home's revision
-  in force and `roles`, at most 64, each `RoleFrom { name, task }`, a role
-  from a file of its `.temper/roles/` by its name, at most 32 bytes, and
-  its task (`../../domain/forge/role-files.md`, 2), none where the record
+  in force and `roles`, at most 64, each `RoleFrom { name, task, charter,
+  address }`, a role from a file of its `.temper/roles/` by its name, at
+  most 32 bytes, its task (`../../domain/forge/role-files.md`, 2), the
+  `charter` its file names, at most 32 bytes, read from that file as the
+  revision keeps it (`../../protocol/role-file.md`), and `address`,
+  option, at most 2048 bytes, the charter's file,
+  `.temper/charters/CHARTER.md`, at the revision's commit on the home's
+  forge, built by the engine as a change's pull request's address is
+  (`served.md`, 2): `WEB/OWNER/NAME/blob/COMMIT/PATH` on GitHub,
+  `GIT/OWNER/NAME/src/commit/COMMIT/PATH` on Forgejo, none where that
+  builds none or one past its bound; none where the record
   holds no role; and `cut`, whether rows were left out. Marked at each committed decision that writes one of
   the project's findings, saves its kind 12, 13, 14 or 15, or saves a
   home's revision that moves its areas or writes its `roles`, and a goal's or a
