@@ -67,6 +67,7 @@ pub fn delegate_step(world: &World, task: u64, child: core::Delegate) -> core::E
             step: *step,
             code: u32::from(*code),
             decision: core::ProcedureStep {
+                card: None,
                 ops: Box::new([jig::ops::Op::Create { batch: jig::ops::Batch::Tasks(Box::new([child])) }]),
                 ..core::ProcedureStep::new(core::StepEnd::Wait)
             },

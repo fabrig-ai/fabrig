@@ -61,6 +61,7 @@ impl Outcome {
                         | git::Done::Results { .. }
                         | git::Done::Paths { .. }
                         | git::Done::Message { .. }
+                        | git::Done::CommitMessages { .. }
                         | git::Done::Brings { .. }
                         | git::Done::Replayed { .. }
                         | git::Done::FinishHook { .. }

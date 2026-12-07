@@ -8,7 +8,7 @@ use jig::{
     call::number,
     render::{self, Text},
     runner::{Called, Out},
-    table::{Keyed, Kind, Occurs::Required, Tool, flag, positional},
+    table::{Keyed, Kind, Occurs::Required, Reach, Tool, flag, positional},
 };
 use jig_client::{
     Answered, Ask, Client, Event, Handle, Key, Latest, Outcome, Readable, Readout, State, Told, Why, contract as c,
@@ -26,6 +26,7 @@ pub const LIST: Tool = Tool {
     result: b"decisions",
     forms: &[&[PROJECT]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"Reads only your rows. Use a decided row's number with decided overturn.\n",
 };
@@ -40,6 +41,7 @@ pub const OVERTURN: Tool = Tool {
         positional(b"number", b"NUMBER", Kind::NumberRange { min: 1, max: 4_294_967_295 }, Required, b"The decided row's number"),
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Shell { lock: true },
     area: 1,
     notes: b"A chat's answer is overturned to the chat while it lives, otherwise to the work that asked. If the message is refused, the row stays overturned.\n",
 };

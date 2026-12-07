@@ -10,9 +10,7 @@ pub use temper_engine_domain_room::{
 use temper_engine_domain_room::{LimitChange, journal_run_bytes};
 
 pub use temper_engine_domain_room::check_configured;
-pub(crate) use temper_engine_domain_room::{
-    ModelLimits, RUN_BYTES_SETTING, engine_refusal, engine_terms, engine_words,
-};
+pub(crate) use temper_engine_domain_room::{ModelLimits, RUN_BYTES_SETTING, engine_refusal, engine_words};
 
 pub(crate) fn limit_change(domain: &crate::Domain, kinds: &[crate::KindValue]) -> LimitChange {
     use jig_domain_core::settings::Setting;

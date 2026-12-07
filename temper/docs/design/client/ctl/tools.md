@@ -6,10 +6,55 @@
   does; its arguments, each a name, a type (a number, an amount, a word from a set,
   a text, a file, a duration) with its bound where it has one, whether
   it is required, and a line; its result, a typed record, and a line
-  saying what it prints; whether it is keyed (`requests.md`, section 1); its area
+  saying what it prints; whether it is keyed (`requests.md`, section 1); its
+  reach (below); its area
   (`areas.md`); and its notes, at most 1,024 bytes, what this tool alone does
   beyond its line: a file's life, a refusal's words and what mends it,
   a step that follows.
+- **Its reach,** how far a call of it goes, is one of three, and every
+  row names it, so that a row without one does not compile; a row made
+  from another's names its own too:
+  - *read:* sends reads and watches alone and writes no file, a wait
+    among them; `help` and `pending`, which send nothing, are reads;
+  - *act:* sends one keyed act and nothing else of its own; it is keyed,
+    optionally or always;
+  - *shell:* the shell's alone, never served to a program over MCP and
+    never offered in its results. A shell row says too whether ctl takes
+    DIRECTORY's lock for it (`command-line.md`, 1.3).
+
+  A row is one reach whole: one form or argument that is the shell's
+  makes the row the shell's. A keyed row is an act, or the shell's with
+  the lock.
+- **The shell's rows** are:
+  - `sign-in`, `sign-out` and `link`;
+  - every row with a file's argument in any form: an argument of the
+    type a file, a path or `-` (`command-line.md`, 1.1), or a path or
+    directory given as a name, `task message`'s `--file`, `task file`'s
+    `--out`, `charter copy`'s and `way copy`'s `--into`;
+  - every row that writes a local file: `charter copy`, `way copy`,
+    `task file` and `account export`;
+  - every authorization flow, whose input or output carries an address
+    to open in a browser or a code it shows: `account connect`, `forge
+    connect`, `forge install`, `forge link-client`, `forge link`, and any
+    row like them;
+  - every row that answers a credential: `party make` and `party
+    reissue`;
+  - every row that sends a request changing things with no key, which
+    is neither a read nor a keyed act: `chat attend`, `worker pause`,
+    `worker drain`, `worker resume`, and `forge link-client` and `forge
+    link` besides.
+
+  The model a program runs would otherwise hold a file the person did
+  not hand it, an address or a code that signs someone in, or a
+  credential, in its context and in whatever its program logs.
+- **Checked:** a step test that every row has a reach, that each row
+  named above is the shell's and each row with an argument of the type
+  a file too, that a keyed row is an act or the shell's with the lock
+  and an act is keyed, and that ctl's class of each row's call takes the
+  lock where its reach says (`command-line.md`, 1.3); and the CLI's
+  scripted machine world (`testing.md`, 4) running every read row's
+  example by `--call` against its fake engine, which receives no act and
+  no ask, with no file written and no lock taken.
 - **Everything else is derived from it:** the parser and `temper ctl
   help [GROUP [VERB]]`, the JSON of arguments and results, and the tool
   names the pages may use (`testing.md`, 5). A test checks that each derivation

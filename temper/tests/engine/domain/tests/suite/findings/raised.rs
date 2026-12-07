@@ -32,7 +32,7 @@ fn a_raised_holding_reaches_the_owners_watch_without_changing_the_tasks_mine_lis
         matches!(mine.rows[0].delivery, Some(forge::Delivery::Held(forge::HoldingView { task, raised: true, .. })) if task == run.task)
     );
 
-    let member = sign_in_member(&mut driver);
+    let (member, _) = sign_in_member(&mut driver);
     let member_watch = Token::new(901);
     watch_as(&mut driver, member, member_watch, Some(forge::FindingState::New), true);
     let mine = watched(&driver, member_watch);
@@ -53,7 +53,7 @@ fn a_raised_holding_reaches_the_owners_watch_without_changing_the_tasks_mine_lis
     }
 }
 
-fn watched(driver: &Driver, watch: Token) -> &forge::Findings {
+pub(super) fn watched(driver: &Driver, watch: Token) -> &forge::Findings {
     driver
         .delivered
         .iter()
@@ -71,7 +71,7 @@ fn watched(driver: &Driver, watch: Token) -> &forge::Findings {
         .expect("findings watch delivered")
 }
 
-fn sign_in_member(driver: &mut Driver) -> u64 {
+pub(super) fn sign_in_member(driver: &mut Driver) -> (u64, u64) {
     let reply = Token::new(991);
     driver.send(engine::Event::Party(engine::PartyInput::SignedIn {
         until: None,
@@ -124,5 +124,5 @@ fn sign_in_member(driver: &mut Driver) -> u64 {
         _ => None,
     });
     assert_eq!(outcome, Some(&people::Reply::Outcome(people::Outcome::RolesSet { project: 1 })));
-    member
+    (member, person)
 }

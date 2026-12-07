@@ -1,6 +1,6 @@
 [package]
 name = "temper-client-tools-attention"
-description = "Chat attendance, standing offers, and decisions for the client tools"
+description = "Chat attendance, standing offers, decisions and deployment status for the client tools"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

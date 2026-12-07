@@ -117,7 +117,7 @@ pub fn read_for(facts: &Facts<'_>, playground: Playground) -> Result<Option<Demo
     let (story, scripts) = match playground {
         Playground::Whiteboard => {
             let screenplay = whiteboard::load()?;
-            (screenplay.story().clone(), decode_scripts(screenplay.scripts())?)
+            (screenplay.story().clone(), screenplay.decode_scripts(&p)?)
         }
         Playground::Widget => (Story::widget(), decode_scripts(WIDGET_SCRIPTS)?),
     };
@@ -138,7 +138,7 @@ pub fn widget_scripts() -> Result<api::Scripts, Refusal> {
 }
 
 pub(crate) fn decode_scripts(bytes: &[u8]) -> Result<llm::EmbeddedScripts, Refusal> {
-    llm::embedded_scripts(bytes, &Path::root().member(b"demo"))
+    llm::embedded_scripts(bytes, &Path::root().member(b"demo"), llm::SCRIPT_COUNT)
 }
 fn unique_listen(listen: SocketAddr, facts: &Facts<'_>, p: &Path) -> Result<(), Refusal> {
     if facts.listeners.contains(&listen) {

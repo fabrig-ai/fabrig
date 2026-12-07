@@ -273,7 +273,6 @@ fn try_run_with_agent(
             scripts: None,
             rules: None,
             cue: false,
-            placement_hold: true,
             holds: Vec::new(),
             release: None,
             released: None,
@@ -327,7 +326,6 @@ pub(crate) struct Llm {
     scripts: Option<Scripts>,
     rules: Option<Rules>,
     cue: bool,
-    placement_hold: bool,
     holds: Vec<Box<[u8]>>,
     pub(crate) release: Option<&'static [u8]>,
     pub(crate) released: Option<&'static [u8]>,
@@ -335,6 +333,9 @@ pub(crate) struct Llm {
 impl Llm {
     fn deferred(&self) -> bool {
         self.scripts.is_some()
+    }
+    fn placement_ready(&self, workers_placed: bool) -> bool {
+        workers_placed && self.peer.is_held(crate::cluster::PLACED)
     }
     fn release_hold(&mut self, caller: &Caller) {
         if let Some(name) = caller.releasing_hold() {
@@ -410,7 +411,6 @@ fn try_run_forge(
             scripts: Some(scripts),
             rules: None,
             cue: false,
-            placement_hold: true,
             holds: Vec::new(),
             release: None,
             released: None,
@@ -523,53 +523,34 @@ struct Children {
     seen: usize,
     finished: bool,
     terminals: Vec<usize>,
-    calls: Vec<[CallRecords; 2]>,
-    differing_calls: [usize; 2],
-    lock_change: bool,
-    last_setup: bool,
+    restore_locks: bool,
     locks: std::rc::Rc<std::cell::RefCell<crate::calls::recorded::LockChanges>>,
 }
-/// All retained attempts for one (call, setup), compared only when invalidated.
-#[derive(Default)]
-struct CallRecords {
-    positions: Vec<usize>,
-    differs: bool,
-}
 impl Children {
-    fn observe(&mut self, children: &[Proc]) -> bool {
-        let removed = children.len() < self.seen;
-        if removed {
+    fn observe(&mut self, children: &[Proc]) {
+        if children.len() < self.seen {
             self.seen = 0;
             self.terminals.clear();
-            self.calls.clear();
-            self.differing_calls = [0; 2];
-            self.lock_change = false;
+            self.restore_locks = true;
             self.locks.borrow_mut().clear();
         }
         for (offset, proc) in children[self.seen..].iter().enumerate() {
-            if let Kind::Ctl(recorded) = &proc.kind {
-                let index = self.seen + offset;
-                if self.calls.len() <= recorded.call {
-                    self.calls.resize_with(recorded.call + 1, Default::default);
-                }
-                let records = &mut self.calls[recorded.call][usize::from(recorded.setup)];
-                records.positions.push(index);
-                self.locks.borrow_mut().invalidate(recorded.call, recorded.setup);
-                if !self.finished {
-                    recorded.observe_with(&self.locks);
-                }
+            if let Kind::Ctl(recorded) = &proc.kind
+                && !self.finished
+            {
+                recorded.observe_with(&self.locks);
             } else if matches!(&proc.kind, Kind::Terminal(_)) {
                 self.terminals.push(self.seen + offset);
             }
         }
         self.seen = children.len();
-        removed
     }
     fn apply(&mut self, children: &[Proc], caller: &mut Caller) {
         // Observe removals before this pass can append children with reused positions.
-        if self.observe(children) {
+        self.observe(children);
+        if std::mem::take(&mut self.restore_locks) {
             // Removal can reveal an older attempt at a reused call number. Restore
-            // the retained hosts' admission order, just as the whole scan did.
+            // the retained hosts' records in admission order.
             for proc in children {
                 if let Kind::Ctl(recorded) = &proc.kind {
                     recorded.apply(caller);
@@ -578,42 +559,10 @@ impl Children {
         }
         self.locks.borrow_mut().apply(caller);
     }
-    fn lock_changed(&mut self, children: &[Proc], caller: &Caller) -> Result<bool, String> {
-        let mut locks = self.locks.borrow_mut();
-        let setup = caller.setup();
-        // Without an invalidation, neither the records nor the caller's lock
-        // tuples changed; only leaving setup can change the answer.
-        if locks.invalidated.is_empty() && self.last_setup == setup {
-            return Ok(self.lock_change);
-        }
-        while let Some((call, setup)) = locks.invalidated.pop() {
-            let phase = usize::from(setup);
-            let records = &mut self.calls[call][phase];
-            let mut differs = false;
-            if records.positions.len() > 1 {
-                for index in &records.positions {
-                    let Kind::Ctl(recorded) = &children[*index].kind else { return Err("ctl position".into()) };
-                    if recorded.differs(caller) {
-                        differs = true;
-                        break;
-                    }
-                }
-            }
-            if differs != records.differs {
-                if differs {
-                    self.differing_calls[phase] += 1;
-                } else {
-                    self.differing_calls[phase] -= 1;
-                }
-                records.differs = differs;
-            }
-        }
-        // Ended disagreements persist after the queue drains. Setup records
-        // cease to count when the caller reuses their positions for the story.
-        self.last_setup = setup;
-        self.lock_change =
-            locks.changed(caller) || self.differing_calls[0] != 0 || setup && self.differing_calls[1] != 0;
-        Ok(self.lock_change)
+    fn locks_pending(&self) -> bool {
+        // Retained attempts can disagree. Only unapplied updates (or a removal
+        // that changes which hosts are retained) give act anything to do.
+        self.restore_locks || !self.locks.borrow().is_empty()
     }
     fn finish(&mut self, children: &[Proc]) {
         // The referee owns the queue's heap. Hosts must release their subscriptions
@@ -769,7 +718,7 @@ impl Judge {
         }
         self.worker_actions(caller_end, caller, workers)?;
         peer.release_hold(caller);
-        if placed(workers) && peer.placement_hold && !self.lifecycle.finished {
+        if !self.lifecycle.finished && peer.placement_ready(placed(workers)) {
             peer.cue = true;
         }
         if !self.armed {
@@ -889,7 +838,7 @@ impl Referee<Proc> for Judge {
                     && service.workers_address.is_some()
                     && worker.cluster.as_ref().is_some_and(|shape| !shape.ready()));
         }
-        let _ = self.children.observe(children);
+        self.children.observe(children);
         let pending = self.llm_history.observe(peer.observations())?;
         let queries = self.llm_history.queries;
         caller.llm_queries.set(queries);
@@ -900,7 +849,6 @@ impl Referee<Proc> for Judge {
                     && queries > caller.held_queries.get()
                     && pending > 0,
         );
-        let lock_changed = self.children.lock_changed(children, caller)?;
         let forge_changed = if let Some(state) = &self.forge {
             let borrowed = state.borrow();
             let state = borrowed.as_ref().ok_or("spawned forge")?;
@@ -911,7 +859,7 @@ impl Referee<Proc> for Judge {
         } else {
             false
         };
-        let placing = placed(workers) && pending > 0 && peer.placement_hold;
+        let placing = !self.lifecycle.finished && peer.placement_ready(placed(workers));
         let named_worker = |name| {
             worker_position(workers, name).and_then(|position| {
                 // The workers were checked above.
@@ -937,7 +885,7 @@ impl Referee<Proc> for Judge {
             || (self.github.is_some() && children.first().is_some_and(|proc|
                 matches!(&proc.kind, Kind::Forge(forge) if forge.address().is_some() && service.forge_address.is_none())))
             || forge_changed
-            || lock_changed
+            || self.children.locks_pending()
             || (peer.address().is_some() && service.address.is_none())
             || (service.links() != 0
                 && !caller.released
@@ -1113,14 +1061,12 @@ pub fn cluster_roots<R: Referee<Proc>>(
     world.spawn(|| {
         let recipe = recipe();
         let holds = script_holds(&recipe);
-        let placement_hold = holds.iter().any(|name| name.as_ref() == crate::cluster::PLACED);
         Proc::new(Kind::Llm(Box::new(Llm {
             pending_streak: crate::patience::PendingStreak::default(),
             peer: llm::peer(recipe).expect("cluster LLM"),
             scripts: forge.map(|(_, scripts, _)| scripts),
             rules: forge.map(|(_, _, rules)| rules),
             cue: false,
-            placement_hold: forge.is_some() || placement_hold,
             holds,
             release: None,
             released: None,
@@ -1188,6 +1134,60 @@ mod tests {
     use skein_fake_peers::llm::Observation::{self, Accepted, Answered, Closed, Credential, Head, Query};
     use skein_lib::Token;
 
+    #[test]
+    fn an_unrelated_held_reply_does_not_wake_placement() {
+        use skein_fake_llm_domain as fake;
+        use skein_lib::{Env, Queue, ReplyTo, Time, Wall};
+
+        let mut recipe = crate::llm::scripted(Box::new([api::Script {
+            cue: b"review".as_slice().into(),
+            turns: Box::new([api::Turn {
+                lines: Box::new([api::Line::Pieces {
+                    pieces: Box::new([api::Piece {
+                        text: b"review waits".as_slice().into(),
+                        hold: Some(crate::case::X3_REVIEW_HOLD.into()),
+                    }]),
+                }]),
+                finish: api::Finish::Stop,
+                tokens: 2,
+            }]),
+            pace: None,
+        }]));
+        let query = api::Query {
+            credential: None,
+            caching: api::Caching::Unscoped,
+            model: b"fake".as_slice().into(),
+            system: b"review".as_slice().into(),
+            tools: Box::new([]),
+            choice: api::ToolChoice::None,
+            messages: Box::new([api::Message {
+                role: api::Role::User,
+                parts: Box::new([api::Part::Text { text: b"Review x3.".as_slice().into() }]),
+            }]),
+            max_tokens: 4096,
+        };
+        let mut env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: recipe.domain_limits };
+        let mut out = Queue::uncapped();
+        let call = Token::new(1);
+        fake::step(&mut recipe.domain, &env, fake::Event::Call { reply_to: ReplyTo::new(call), call, query }, &mut out);
+        while let Some(next) = recipe.domain.next_deadline() {
+            env.now = next;
+            fake::fire(&mut recipe.domain, &env, &mut out);
+        }
+        let peer = super::Llm {
+            pending_streak: crate::patience::PendingStreak::default(),
+            holds: super::script_holds(&recipe),
+            peer: crate::llm::peer(recipe).expect("scripted review peer"),
+            scripts: None,
+            rules: None,
+            cue: false,
+            release: None,
+            released: None,
+        };
+        assert!(peer.is_held(crate::case::X3_REVIEW_HOLD), "the review is not ready to answer");
+        assert!(!peer.placement_ready(true), "an unrelated hold cannot make placement runnable");
+    }
+
     fn caller() -> crate::calls::Caller {
         let mut caller = crate::calls::Caller::new(vec![], std::path::PathBuf::new(), skein_io::kernel::Fd::new(0));
         caller.calls.push(crate::calls::Called {
@@ -1247,20 +1247,16 @@ mod tests {
         let mut procs = vec![ctl(false), ctl(false)];
         let mut children = super::Children::default();
         children.apply(&procs, &mut caller);
-        assert!(!children.lock_changed(&procs, &caller).expect("ctl records"));
+        assert!(!children.locks_pending());
 
         lock_event(&mut procs, 0, Some(1), None);
-        assert!(
-            children.lock_changed(&procs, &caller).expect("ctl records"),
-            "the older attempt completed after its retry"
-        );
+        assert!(children.locks_pending(), "the older attempt completed after its retry");
         children.apply(&procs, &mut caller);
         assert_eq!(caller.calls[0].locked, Some(skein_lib::Time::from_nanos(1)));
         assert!(
-            children.lock_changed(&procs, &caller).expect("ctl records"),
-            "the newer empty attempt still disagrees"
+            !children.locks_pending(),
+            "once the update is applied, differing retained attempts cannot wake the judge"
         );
-        assert!(children.lock_changed(&procs, &caller).expect("ctl records"), "the disagreement needs no new event");
     }
 
     #[test]
@@ -1272,78 +1268,61 @@ mod tests {
         );
         setup.calls = caller().calls;
         let mut procs = vec![ctl(true), ctl(true)];
-        lock_event(&mut procs, 0, Some(1), None);
         let mut children = super::Children::default();
         children.apply(&procs, &mut setup);
-        assert!(children.lock_changed(&procs, &setup).expect("setup records"), "setup's older attempt disagrees");
 
-        // The story's slot now has a fresh host, while the setup hosts remain.
+        // A setup completion is queued just as the caller changes phase.
+        lock_event(&mut procs, 0, Some(1), None);
         let mut caller = caller();
-        assert!(
-            !children.lock_changed(&procs, &caller).expect("ctl records"),
-            "finished setup's cached disagreement is ignored"
-        );
-        procs.push(ctl(false));
         children.apply(&procs, &mut caller);
-        assert!(
-            !children.lock_changed(&procs, &caller).expect("ctl records"),
-            "a setup attempt is not a retry of the story's call"
-        );
-        assert_eq!(caller.calls[0].locked, None);
+        assert_eq!(caller.calls[0].locked, None, "a setup completion cannot touch the story's call");
+        procs.push(ctl(false));
+        lock_event(&mut procs, 2, Some(2), None);
+        children.apply(&procs, &mut caller);
+        assert_eq!(caller.calls[0].locked, Some(skein_lib::Time::from_nanos(2)));
     }
 
     #[test]
-    fn removing_a_killed_attempt_rebuilds_the_lock_comparison() {
+    fn removing_a_killed_attempt_restores_the_retained_lock() {
         let mut caller = caller();
         let mut procs = vec![ctl(false), ctl(false)];
         lock_event(&mut procs, 1, Some(1), None);
         let mut children = super::Children::default();
         children.apply(&procs, &mut caller);
-        assert!(children.lock_changed(&procs, &caller).expect("ctl records"));
-
         procs.pop().expect("killed retry");
+        children.observe(&procs);
         children.apply(&procs, &mut caller);
         assert_eq!(caller.calls[0].locked, None, "the retained attempt replaces the killed one");
-        assert!(
-            !children.lock_changed(&procs, &caller).expect("ctl records"),
-            "the removed attempt cannot keep the judge awake"
-        );
+        assert!(!children.locks_pending(), "the removed attempt cannot keep the judge awake");
     }
 
     #[test]
-    fn removing_all_killed_attempts_clears_the_cached_answer() {
+    fn removing_all_killed_attempts_discards_unapplied_lock_updates() {
         let mut caller = caller();
         let mut procs = vec![ctl(false), ctl(false)];
-        lock_event(&mut procs, 1, Some(1), None);
         let mut children = super::Children::default();
         children.apply(&procs, &mut caller);
-        assert!(children.lock_changed(&procs, &caller).expect("ctl records"));
+        lock_event(&mut procs, 1, Some(1), None);
 
         procs.clear();
         children.apply(&procs, &mut caller);
-        assert!(
-            !children.lock_changed(&procs, &caller).expect("ctl records"),
-            "no attempt remains to disagree with the caller"
-        );
+        assert_eq!(caller.calls[0].locked, None, "the killed host's unapplied lock is discarded");
+        assert!(!children.locks_pending());
     }
 
     #[test]
-    fn an_older_attempts_release_can_resolve_a_cached_disagreement() {
+    fn an_older_attempts_release_is_applied_after_its_retry() {
         let mut caller = caller();
         let mut procs = vec![ctl(false), ctl(false)];
         lock_event(&mut procs, 0, Some(1), None);
-        lock_event(&mut procs, 1, Some(1), Some(2));
+        lock_event(&mut procs, 1, Some(2), Some(3));
         let mut children = super::Children::default();
         children.apply(&procs, &mut caller);
-        assert!(
-            children.lock_changed(&procs, &caller).expect("ctl records"),
-            "the older attempt has not released its lock"
-        );
 
-        lock_event(&mut procs, 0, Some(1), Some(2));
-        assert!(!children.lock_changed(&procs, &caller).expect("ctl records"), "both attempts now match the caller");
+        lock_event(&mut procs, 0, Some(1), Some(4));
         children.apply(&procs, &mut caller);
-        assert!(!children.lock_changed(&procs, &caller).expect("ctl records"));
+        assert_eq!(caller.calls[0].released, Some(skein_lib::Time::from_nanos(4)));
+        assert!(!children.locks_pending());
     }
 
     #[test]

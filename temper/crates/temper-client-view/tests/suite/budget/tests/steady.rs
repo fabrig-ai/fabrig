@@ -143,7 +143,11 @@ fn changed_list_rows_draw_with_at_most_one_exchange() {
             watches(page)
                 .find(|open| {
                     if let Some(w::Subject::Tasks(tasks)) = subject(open) {
-                        if dashboard { tasks.query.work_roots } else { tasks.query.label == Some(fixture::GOALS) }
+                        if dashboard || *address == home::address() {
+                            tasks.query.work_roots
+                        } else {
+                            tasks.query.label == Some(fixture::GOALS)
+                        }
                     } else {
                         false
                     }

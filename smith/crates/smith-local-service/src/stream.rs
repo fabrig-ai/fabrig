@@ -432,6 +432,7 @@ impl Spawned {
             | skein_io::Event::Output { .. }
             | skein_io::Event::Spawned { .. }
             | skein_io::Event::Exited { .. }
+            | skein_io::Event::ChildUsage { .. }
             | skein_io::Event::Usage { .. }
             | skein_io::Event::Failed { .. }
             | skein_io::Event::Closed { .. }

@@ -72,10 +72,11 @@ fn a_replay_waits_for_sign_in_and_the_welcome_offer_then_chooses_once() {
             host.playground_entry == PlaygroundEntry::Welcome,
             "the one-shot choice is spent, not a policy to retry"
         );
+        assert_eq!(duties.show, None, "choosing the playground keeps the welcome address");
+        build(&mut host);
         if replay {
-            assert_eq!(duties.show, Some((Box::from(b"/chats/new".as_slice()), false)));
+            node(&host, Role::Button, "Starting the playground…".as_bytes());
         } else {
-            build(&mut host);
             let choose = node(&host, Role::Button, b"Try the playground");
             assert!(!host.playground_start_over(choose));
         }

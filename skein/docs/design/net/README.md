@@ -10,3 +10,4 @@ Read the transport pieces before the protocols stacked on streams:
 - [`link.md`](link.md), `skein-link`: one socket and its optional TLS, the handshake, body upload and bounded close.
 - [`http/README.md`](http/README.md), `skein-http`: HTTP/1.1 client and server machines, and server-sent event readers and writers.
 - [`channel.md`](channel.md), `skein-channel`: framed application channels over streams, with a version-agreeing opening, bounds and flow control.
+- [`mcp.md`](mcp.md), `skein-mcp`: the Model Context Protocol's messages for a server, both eras, with no transport and no policy, and the stdio binding's line splitter.

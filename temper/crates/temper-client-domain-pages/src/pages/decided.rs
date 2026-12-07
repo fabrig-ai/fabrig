@@ -445,6 +445,16 @@ fn watch_projects(root: &dyn Root, decisions: bool) -> List<u32> {
                 }
             }
         }
+        Address::Tasks { project, task: Some(_), .. } if decisions => {
+            if let Some(detail) = pages.task_detail()
+                && detail.state() == super::task_detail::State::Live
+                && let Some(task) = detail.task()
+                && crate::question::task_in_words(task)
+                && super::needs::task_waits_on_reader(root, task)
+            {
+                wanted.push(project).expect("one question project");
+            }
+        }
         Address::NewChat
         | Address::Team { .. }
         | Address::Chats { .. }

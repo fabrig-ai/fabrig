@@ -8,6 +8,9 @@ const GOLDENS: &[(Option<u8>, &str)] = &[
     (Some(jig::rows::FINDING_LIST_AT), "help_finding_list"),
     (Some(jig::rows::FINDING_SHOW_AT), "help_finding_show"),
     (Some(jig::rows::FINDING_FILE_AT), "help_finding_file"),
+    (Some(jig::rows::FINDING_PROOF_AT), "help_finding_proof"),
+    (Some(jig::rows::FINDING_ACCEPT_AT), "help_finding_accept"),
+    (Some(jig::rows::FINDING_REJECT_AT), "help_finding_reject"),
     (Some(jig::rows::FINDING_HAND_AT), "help_finding_hand"),
     (Some(jig::rows::FINDING_ROUTE_AT), "help_finding_route"),
     (Some(jig::rows::FINDING_BACKLOG_AT), "help_finding_backlog"),
@@ -331,8 +334,7 @@ fn a_tools_usage_reads_as_the_design_writes_it() {
 #[test]
 fn each_derivation_names_every_tool() {
     let mut forms = List::with_capacity(fixtures::tool_forms());
-    let restore: &[&[&str]] = &[&["revision", "restore", "4", "--key", "restore-4"]];
-    for words in fixtures::EVERY_TOOL.iter().chain(restore).chain([&super::jig::project_waits::FILTERED]) {
+    for words in fixtures::EVERY_TOOL {
         let mut call = fixtures::call(words);
         if [jig::rows::CHANGE_SETTINGS_AT, jig::rows::PROPOSE_SETTINGS_AT, jig::rows::UPGRADE_SETTINGS_AT]
             .contains(&call.tool)
@@ -458,6 +460,7 @@ pub(super) const RECORD: jig::table::Tool = jig::table::Tool {
         ],
     ],
     keyed: jig::table::Keyed::Optional,
+    reach: jig::table::Reach::Act,
     area: 1,
     notes: b"First note.\nSecond note.\n",
 };
@@ -471,7 +474,7 @@ fn a_tools_record_reads_as_written() {
 }
 #[test]
 fn an_empty_prints_and_notes_are_left_out() {
-    let record = jig::table::Tool { prints: b"", notes: b"", ..RECORD };
+    let record = jig::table::Tool { prints: b"", notes: b"", reach: jig::table::Reach::Act, ..RECORD };
     let expected = expected_record(b"Read a task\n--json: the record task.\nKey: --key KEY, optional.\n");
     let mut out = skein_lib::Writer::new(expected.len());
     jig::help::tool(&record, &crate::limits::tools(), &mut out).expect("fixture record fits");
@@ -533,6 +536,13 @@ fn help_waits_names_the_read_and_matches_its_reference() {
             [--party PARTY] [--due DURATION] [--after CURSOR]\n")
     );
     reference_matches(b"waits", b"ctl-waits");
+}
+#[test]
+fn help_status_prints_the_tool_and_matches_its_reference() {
+    let call = fixtures::call(&["help", "status"]);
+    let selection = crate::help::selection(&call).expect("status help selection");
+    fixtures::check_golden("help_status", &fixtures::selected_help(selection));
+    reference_matches(b"status", b"ctl-status");
 }
 #[test]
 fn the_sign_in_reference_is_what_the_table_renders() {

@@ -24,7 +24,14 @@ pub(super) struct Reading {
 
 impl Reading {
     pub fn new(script: Script, switches: VecDeque<(u32, Signal)>, tier: &Tier, program: PathBuf) -> Self {
-        Self { script, switches, program, box_args: tier.box_arguments(), serve_args: tier.box_serve(), serve: None }
+        Self {
+            script,
+            switches,
+            program,
+            box_args: tier.box_arguments(),
+            serve_args: tier.restarted_box_serve(),
+            serve: None,
+        }
     }
 
     fn signal(&mut self, signal: Signal) -> Result<(), String> {

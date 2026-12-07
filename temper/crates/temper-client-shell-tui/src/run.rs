@@ -492,6 +492,7 @@ impl Run {
             | io::Event::Accepted { .. }
             | io::Event::Connecting { .. }
             | io::Event::Connected { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Window { .. } => unreachable!("the run's io owns signals, the box's lines and an opener"),
         }

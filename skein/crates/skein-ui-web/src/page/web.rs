@@ -512,7 +512,9 @@ impl Mounted {
                 self.affected_trees(op, &mut trees);
                 self.apply_one(op, prevent_focus_scroll);
             }
-            scroll::Turn::FinishWrites => self.finish_writes(std::mem::take(&mut trees)),
+            scroll::Turn::FinishWrites { requested_focus } => {
+                self.finish_writes(std::mem::take(&mut trees), requested_focus);
+            }
             scroll::Turn::Follow(node) => {
                 self.views.borrow_mut().remove(&node);
                 scroll::to_end(&self.group(node).element);
@@ -604,7 +606,7 @@ impl Mounted {
         }
     }
 
-    fn finish_writes(&self, trees: Vec<NodeId>) {
+    fn finish_writes(&self, trees: Vec<NodeId>, requested_focus: Option<NodeId>) {
         for node in trees {
             let tree = self.nodes.borrow().get(&node).map(|group| group.element.clone());
             if let Some(tree) = tree
@@ -619,9 +621,16 @@ impl Mounted {
             .values()
             .filter_map(|group| group.element.dyn_ref::<web_sys::HtmlDialogElement>().cloned())
             .collect();
+        let requested = requested_focus.map(|node| self.group(node).element);
         for dialog in dialogs {
             if !dialog.open() && dialog.is_connected() {
                 dialog.show_modal().expect("mounted dialog can be modal");
+                // The replay gives an explicit target its focus after this turn's writes.
+                if !requested.as_ref().is_some_and(|target| dialog.contains(Some(target))) {
+                    let options = web_sys::FocusOptions::new();
+                    options.set_prevent_scroll(true);
+                    dialog.focus_with_options(&options).expect("shown dialog can take opening focus");
+                }
             }
         }
     }

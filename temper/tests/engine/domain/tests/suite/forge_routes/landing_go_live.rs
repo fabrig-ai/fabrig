@@ -28,7 +28,7 @@ fn project_policy(world: &World) -> &people::PolicyValue {
     value
 }
 
-pub(super) fn landing(by: temper_landing_fixtures::Way) -> temper_landing_fixtures::ProjectLanding {
+pub(in crate::forge_routes) fn landing(by: temper_landing_fixtures::Way) -> temper_landing_fixtures::ProjectLanding {
     temper_landing_fixtures::ProjectLanding {
         by,
         batch: 1,

@@ -272,6 +272,7 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::CommitMessages { .. }
             | Done::Replayed { .. }
             | Done::FinishHook { .. }
             | Done::Brings { .. }
@@ -447,6 +448,7 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
         | Done::IsAncestor { .. }
+        | Done::CommitMessages { .. }
         | Done::Unchanged
         | Done::Exists
         | Done::Rejected => unreachable!("candidate terminal"),
@@ -641,6 +643,7 @@ pub(super) fn pushed(
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::CommitMessages { .. }
             | Done::Replayed { .. }
             | Done::FinishHook { .. }
             | Done::Brings { .. }
@@ -697,6 +700,7 @@ pub(super) fn pushed(
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::CommitMessages { .. }
             | Done::Replayed { .. }
             | Done::FinishHook { .. }
             | Done::Brings { .. }

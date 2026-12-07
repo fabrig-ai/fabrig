@@ -293,7 +293,7 @@ fn full_decisions_and_maximum_held_results_fit_the_declared_root_journal_bound()
     assert_eq!(journal.backlog(), 0, "durable deliveries drain the backlog below the watermark");
 }
 
-// Measured peak: 261,085 bytes; 25% headroom, rounded up to two significant digits.
+// Scenario ceiling: 25% headroom over the 261,085-byte reference peak, rounded up.
 const WALKING_HEAP_CEILING: u64 = 330_000;
 
 #[test]
@@ -307,9 +307,8 @@ fn real_root_state_and_complete_walking_handoffs_fit_the_declared_counted_bound(
         let mut world = World::new(settings);
         world.run();
         let measured = meter.end();
-        // The meter also sees the independent fake's durable map and script
-        // observations. Their tiny footprint only makes this stricter: root
-        // scratch queues and every real restored child are exercised together.
+        // Count the fake's durable map and full replay trace alongside the
+        // root scratch queues and every real restored child.
         meter.check(measured, bound, &limits);
     }
 }

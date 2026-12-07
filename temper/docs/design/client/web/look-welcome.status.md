@@ -1,6 +1,16 @@
 # look-welcome: status
 
-2026-11-26. Where the tree's code lags or departs from [look-welcome.md](look-welcome.md).
+2026-12-07. Where the tree's code lags or departs from [look-welcome.md](look-welcome.md).
+
+
+- **Not yet:** 1: the look request `playground-arrival`'s rendered
+  comparison follows landing on main, owned by temper/ui
+  (`look-requests.md`, 4): its three pages, the welcome while the
+  playground starts and the arrival guide by day and at night
+  (`../pages/welcome.md`, 2), are hand-made and not compared; its rules
+  are rendered on the journey pages whose elements they select. The
+  stylesheet and view tests check the rules and tree; compilation and
+  print checks establish no rendered equality.
 
 - **Not yet:** 1: the `welcome-fits` request's rendered comparison
   follows landing on main, by the check after landing

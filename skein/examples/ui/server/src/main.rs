@@ -223,6 +223,7 @@ impl Web {
             | io::Event::Connected { .. }
             | io::Event::Spawned { .. }
             | io::Event::Exited { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Resized
             | io::Event::Window { .. } => unreachable!("server owns only sockets and termination signals"),

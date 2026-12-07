@@ -103,6 +103,7 @@ pub(super) fn copy(s: &mut Started, files: &[(&[u8], &[u8])], short: bool) -> Li
             | Op::List { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::Usage
             | Op::Window { .. }

@@ -37,6 +37,29 @@ fn open_group(page: &mut Page) -> (u16, u32) {
     (row.forge, row.project.expect("adopted project"))
 }
 
+fn assert_arrival_markup(page: &Page) {
+    let html = page.html();
+    for (element, class, label) in [
+        ("div ", "temper-playground-head", ""),
+        ("span ", "temper-playground-mark", ""),
+        ("p ", "temper-playground-label", ""),
+        ("ul ", "temper-playground-tours", "aria-label=\"Tours\""),
+        ("button ", "temper-playground-card-pair", "aria-label=\"Start Pair on a change\""),
+        ("button ", "temper-playground-card-milestone", "aria-label=\"Start Run a milestone\""),
+        ("span ", "temper-playground-card-icon", ""),
+        ("span ", "temper-playground-card-title", ""),
+        ("span ", "temper-playground-card-length", ""),
+        ("p ", "temper-playground-terminal", ""),
+    ] {
+        let class = format!("class=\"{class}\"");
+        assert!(
+            html.split('<').any(|tag| tag.starts_with(element) && tag.contains(&class) && tag.contains(label)),
+            "missing {element} with {class} {label}",
+        );
+    }
+    assert!(html.contains("run <code>temper</code>."));
+}
+
 #[test]
 fn start_over_reaps_the_numbered_forge_and_serves_the_fresh_seed() {
     let mut page = Page::start(facts::whiteboard(), WHITEBOARD.name.as_bytes()).expect("hosted Whiteboard");
@@ -47,6 +70,7 @@ fn start_over_reaps_the_numbered_forge_and_serves_the_fresh_seed() {
 
     press(&mut page, Role::Button, "Try the playground");
     let (first, first_project) = open_group(&mut page);
+    assert_arrival_markup(&page);
     assert!(file_exists(&page, first, HANDOVER), "the first start supplied its handover");
     let laid_main = git.forge.borrow().domain.branch(REPOSITORY, MAIN).expect("laid main");
     assert_ne!(laid_main, seed, "main opens on the laid history");

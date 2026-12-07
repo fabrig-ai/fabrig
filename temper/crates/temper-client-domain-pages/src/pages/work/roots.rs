@@ -164,7 +164,7 @@ impl Roots {
 }
 
 /// The same live piece, whether it is a line on Work or counted on Home.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Piece {
     pub task: u64,
     pub way: Box<[u8]>,

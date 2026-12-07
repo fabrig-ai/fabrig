@@ -179,6 +179,7 @@ pub(super) fn component_down(service: &mut Stages) {
             | io::Request::Output { .. }
             | io::Request::Spawn { .. }
             | io::Request::SpawnAlone { .. }
+            | io::Request::SpawnMeasured { .. }
             | io::Request::Signal { .. }
             | io::Request::Window { .. }
             | io::Request::Usage { .. }

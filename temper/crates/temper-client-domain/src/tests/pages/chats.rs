@@ -418,6 +418,25 @@ fn new_chat_starts_one_copy_and_opens_it() {
 }
 
 #[test]
+fn an_unread_catalogue_refuses_the_copy_without_losing_its_draft() {
+    use crate::{Address, pages::Act};
+    const DRAFT: &[u8] = b"Fix the README";
+    let mut page = Page::new(fixtures::chats::me(), Address::NewChat);
+    page.words(DRAFT);
+    page.act(Act::StartChat);
+    let (key, _) = sent_copy(&mut page);
+    answer_copy(&mut page, key, w::Outcome::Unread);
+    let chat = page.pages.chats().expect("composer keeps its draft");
+    let Some(crate::pages::chats::CopyRefusal::Work(why)) = &chat.copy_refusal else {
+        panic!("the received Unread answer is a work refusal, not a lost exchange");
+    };
+    assert_eq!(why.as_ref(), b"This project's .temper/ has not been read yet.");
+    assert_eq!(chat.words.as_ref(), DRAFT);
+    assert_eq!(chat.start, None);
+    assert!(page.out.is_empty(), "the refusal keeps the same page and sends nothing");
+}
+
+#[test]
 fn chat_watches_for_a_copy_without_the_launchpad() {
     let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat);
     page.event(crate::pages::Event::Went { address: crate::Address::Chat { task: 19 } });

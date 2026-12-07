@@ -44,7 +44,8 @@ fn a_large_project_inbox_heals_without_reopening_the_link() {
     let person = world.client_with(fixtures::PARTY, Address::Home { project: PROJECT }, limits, browser);
     walk(&mut world, person, vec![see(Find::exactly_named(Role::Status, LIVE))]);
     let stream = world.front().client_stream(person).expect("Live has an open stream");
-    walk(&mut world, person, vec![Step::Press { find: Find::exactly_named(Role::Button, b"Skip") }]);
+    // The ways panel is also too large. Home shows its ordinary mode switch, not To begin.
+    walk(&mut world, person, vec![see(Find::exactly_named(Role::Button, b"Dashboard"))]);
     world.event(person, Event::Act { action: Action::Pages(Act::OpenDashboard { project: PROJECT }) }.into());
     walk(
         &mut world,

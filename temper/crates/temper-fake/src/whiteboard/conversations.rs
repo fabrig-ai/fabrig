@@ -1,7 +1,7 @@
 //! Play the admitted screenplay against the laid arrival (temper/docs/design/protocol/setup/playground-laying.md, 2).
 use super::{Screenplay, model};
 use crate::{
-    Refusal, forge, llm, read,
+    Refusal, forge, read,
     transcript::{self, Input, Model, Picker, Player},
 };
 use alloc::boxed::Box;
@@ -44,7 +44,7 @@ impl Screenplay {
         model: &Model,
     ) -> Result<Seed, Refusal> {
         let path = Path::root().member(b"conversations");
-        let scripts = llm::embedded_scripts(self.scripts(), &path)?;
+        let scripts = self.decode_scripts(&path)?;
         let mut picker = Picker::new(scripts);
         let site = match numbers.conversation_site() {
             Some(site) => site,

@@ -451,6 +451,10 @@ pub(crate) fn resources(who: i32) -> Result<Resources, Error> {
     if unsafe { libc::getrusage(who, ptr::from_mut(&mut value)) } != 0 {
         return Err(Error::Other(last_errno()));
     }
+    decode_resources(value)
+}
+
+fn decode_resources(value: libc::rusage) -> Result<Resources, Error> {
     Ok(Resources {
         user: cpu(value.ru_utime)?,
         system: cpu(value.ru_stime)?,
@@ -599,6 +603,26 @@ pub(crate) fn poll_child(handle: Fd, reap: bool) -> Result<Option<Exit>, Error> 
         );
     }
     result
+}
+
+/// Reap a child whose exit has already been observed, including its accounting.
+pub(crate) fn reap_with_usage(handle: Fd) -> Result<Resources, Error> {
+    let mut children = CHILDREN.lock().expect("child table is not poisoned");
+    let child = children.get_mut(&handle).ok_or(Error::Other(libc::EBADF))?;
+    if child.reaped {
+        return Err(Error::Other(WAIT_REAPED));
+    }
+    let mut status = 0;
+    // SAFETY: rusage is a C output record; wait4 fills it on a successful reap.
+    let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
+    // SAFETY: under the lock the pid names this unreaped child; wait4 writes
+    // only to these live output records, and WNOHANG makes the call nonblocking.
+    let waited = unsafe { libc::wait4(child.pid, &mut status, libc::WNOHANG, &mut usage) };
+    if waited <= 0 {
+        return Err(Error::Other(if waited == 0 { libc::EAGAIN } else { last_errno() }));
+    }
+    child.reaped = true;
+    decode_resources(usage)
 }
 
 pub(crate) fn signal_child(handle: Fd, signal: Signal, to: Target) -> Result<Done, Error> {

@@ -1,11 +1,13 @@
 Access: ceilings encoded=5145 decoded=5200; at_most(3) encoded=156 decoded=57
-Admit: ceilings encoded=120537 decoded=125920; at_most(3) encoded=387 decoded=633
+Admit: ceilings encoded=154402 decoded=160736; at_most(3) encoded=528 decoded=810
+AdmitClaims: ceilings encoded=33864 decoded=34816; at_most(3) encoded=140 decoded=177
 AdmitPublication: ceilings encoded=1100 decoded=1024; at_most(3) encoded=79 decoded=3
-Answer: ceilings encoded=141317 decoded=147456; at_most(3) encoded=47 decoded=114
-Ask: ceilings encoded=305383 decoded=311872; at_most(3) encoded=388 decoded=633
+Answer: ceilings encoded=174345 decoded=181248; at_most(3) encoded=72 decoded=171
+Ask: ceilings encoded=305383 decoded=311872; at_most(3) encoded=529 decoded=810
 Branch: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 CheckOfferWay: ceilings encoded=1073 decoded=1056; at_most(3) encoded=23 decoded=6
 CheckResults: ceilings encoded=305382 decoded=311872; at_most(3) encoded=128 decoded=234
+ClaimLine: ceilings encoded=521 decoded=512; at_most(3) encoded=12 decoded=3
 Commit: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 Conflicted: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 DeliveryGoals: ceilings encoded=77733 decoded=82048; at_most(3) encoded=197 decoded=534
@@ -57,7 +59,7 @@ PushReason: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Pushed: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
 Received: ceilings encoded=132 decoded=128; at_most(3) encoded=28 decoded=24
 Red: ceilings encoded=552 decoded=544; at_most(3) encoded=14 decoded=6
-Reds: ceilings encoded=141316 decoded=147456; at_most(3) encoded=46 decoded=114
+Reds: ceilings encoded=174344 decoded=181248; at_most(3) encoded=71 decoded=171
 Replay: ceilings encoded=1092 decoded=1024; at_most(3) encoded=71 decoded=3
 Replayed: ceilings encoded=4198412 decoded=4210688; at_most(3) encoded=33 decoded=57
 Repository: ceilings encoded=15435 decoded=15440; at_most(3) encoded=317 decoded=168
@@ -67,6 +69,11 @@ Start: ceilings encoded=3081 decoded=3072; at_most(3) encoded=108 decoded=99
 Tag: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Target: ceilings encoded=1061 decoded=1024; at_most(3) encoded=40 decoded=3
 Token: ceilings encoded=4100 decoded=4096; at_most(3) encoded=7 decoded=3
+TrialEnd: ceilings encoded=2057 decoded=2048; at_most(3) encoded=12 decoded=3
+TrialFailed: ceilings encoded=2056 decoded=2048; at_most(3) encoded=11 decoded=3
+TrialRequest: ceilings encoded=33112 decoded=33856; at_most(3) encoded=48 decoded=60
+TrialResult: ceilings encoded=2069 decoded=2048; at_most(3) encoded=24 decoded=3
+TrialUnrun: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 Unadmitted: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 Unhand: ceilings encoded=517 decoded=512; at_most(3) encoded=8 decoded=3
 Unhanded: ceilings encoded=649 decoded=640; at_most(3) encoded=15 decoded=6
