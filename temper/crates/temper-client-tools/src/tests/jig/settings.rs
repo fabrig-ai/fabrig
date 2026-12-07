@@ -2332,6 +2332,8 @@ fn forge_value(kind: u32) -> Box<[u8]> {
         br#"{"items":[{"setting":{"kind":"project-areas","project":7},"set":{"areas":[{"name":"tests","words":"C tests","owner":{"task":42}}]}}]}"#.as_slice()
     } else if kind == 21 {
         br#"{"items":[{"setting":{"kind":"agents"},"set":{"profile":{"policy.max_turns":900},"endpoints":{"openai":{"window":1048576,"output":8192,"reasoning_item":65536,"head_ms":60000,"idle_ms":300000,"oversized":"fail"}},"fallback":{"window":1048576,"output":8192,"reasoning_item":65536,"head_ms":60000,"idle_ms":300000,"oversized":"drop"}}}]}"#.as_slice()
+    } else if kind == 23 {
+        br#"{"items":[{"setting":{"kind":"project-status-agent","project":7},"set":{"on":true}}]}"#.as_slice()
     } else if kind == 15 {
         br#"{"items":[{"setting":{"kind":"project-triager","project":7},"set":{"owner":{"charter":14}}}]}"#.as_slice()
     } else if kind == 3 {
@@ -2354,6 +2356,27 @@ fn forge_file_value(json: &[u8]) -> Box<[u8]> {
     };
     bytes.clone()
 }
+#[test]
+fn apply_sends_the_project_status_agent_setting_and_edits() {
+    const PROJECT: u32 = 7;
+    use temper_client_protocol_wire::v1 as w;
+    use temper_client_protocol_wire::v1::Record;
+
+    let setting = c::Setting::Application { kind: 23, scope: PROJECT, number: 1 };
+    let value = c::SettingValue::Application(w::StatusAgent { on: true }.encode(&w::CEILINGS).unwrap());
+    let selector = br#"{"kind":"project-status-agent","project":7}"#;
+    for (member, edit) in [
+        (br#""set":{"on":true}"#.as_slice(), c::SettingEdit::Set(c::SettingSet { value })),
+        (br#""edit":"removed""#, c::SettingEdit::Removed),
+        (br#""edit":"reset""#, c::SettingEdit::Reset),
+    ] {
+        let file = [br#"{"items":[{"setting":"#.as_slice(), selector, b",", member, b"}]}"].concat();
+        let (root, call) = changed(&file, false);
+        let c::Ask::ChangeSettings(change) = fixtures::act_ask(&root, call) else { panic!("settings change") };
+        assert_eq!(change.items.as_slice(), &[c::SettingItem { setting, edit }]);
+    }
+}
+
 fn forge_setting_page(value: Option<Box<[u8]>>) -> jig_client::Readout {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     jig_client::Readout::Family {
@@ -2754,6 +2777,7 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
         (vec!["settings", "show", "charter-words", "1"], 9, 0, "charter-words 1", true),
         (vec!["settings", "show", "project-areas", "7"], 14, 7, "project-areas 7", false),
         (vec!["settings", "show", "project-triager", "7"], 15, 7, "project-triager 7", false),
+        (vec!["settings", "show", "project-status-agent", "7"], 23, 7, "project-status-agent 7", false),
         (vec!["settings", "show", "agents"], 21, 0, "agents", false),
         (vec!["settings", "show", "agents"], 21, 0, "agents", true),
         (vec!["settings", "show", "template-goal", "1"], 11, 0, "template-goal 1", false),
@@ -2817,6 +2841,7 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
                     12 => "\"workflow\":\"tests.yml\"",
                     14 => "\"owner\":{\"task\":42}",
                     15 => "\"owner\":{\"charter\":14}",
+                    23 => "\"value\":{\"on\":true}",
                     21 => "\"profile\":{\"policy.max_turns\":900}",
                     _ => "\"ci\":false",
                 };
@@ -2885,6 +2910,7 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
                 14 => "\"owner\":{\"task\":42}",
                 15 => "\"owner\":{\"charter\":14}",
                 21 => "\"policy.max_turns\":900",
+                23 => "{\"on\":true}",
                 _ => "\"ci\":false",
             };
             assert!(text.contains(expected), "{text}");
@@ -2901,6 +2927,7 @@ fn forge_setting_commands_print_removed_and_unset_values_and_preserve_refusals()
                 (9, 0, 1, vec!["settings", "show", "charter-words", "1"]),
                 (4, 1, 1, vec!["settings", "show", "project-landing", "1"]),
                 (5, 1, 1, vec!["settings", "show", "project-gates", "1"]),
+                (23, 7, 1, vec!["settings", "show", "project-status-agent", "7"]),
             ] {
                 let mut root = fixtures::signed_in(fixtures::PARTY);
                 let call = root.submit_prepared(fixtures::call(&argv), json, None);
@@ -2919,7 +2946,7 @@ fn forge_setting_commands_print_removed_and_unset_values_and_preserve_refusals()
                         "{text}"
                     );
                 }
-                if kind == 3 || kind == 4 || kind == 5 || kind == 9 || kind == 11 {
+                if [3, 4, 5, 9, 11, 23].contains(&kind) {
                     assert!(
                         text.contains(if json {
                             "\"value\":null"
@@ -2963,6 +2990,7 @@ fn forge_settings_inventory_names_the_kinds_with_defaults_changes_and_removals()
         (9, 0, 2, c::ApplicationFollows::Default),
         (10, 7, 1, c::ApplicationFollows::Changed { revision: 5 }),
         (11, 0, 4, c::ApplicationFollows::Default),
+        (23, 7, 1, c::ApplicationFollows::Default),
     ];
     let mut lines = List::with_capacity(u32::try_from(settings.len()).unwrap());
     for (kind, scope, number, follows) in settings {
@@ -2991,6 +3019,7 @@ fn forge_settings_inventory_names_the_kinds_with_defaults_changes_and_removals()
         "charter-words 2: default",
         "project-words 7: changed in revision 5",
         "template-goal 4: default",
+        "project-status-agent 7: default",
     ] {
         assert!(text.contains(line), "{text}");
     }

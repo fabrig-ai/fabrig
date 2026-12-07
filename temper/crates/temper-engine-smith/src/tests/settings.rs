@@ -627,6 +627,10 @@ fn settings_proposals_carry_typed_landing_values() {
             br#"{"against":1,"reason":"triager","items":[{"setting":{"kind":"project-triager","project":7},"set":{"owner":{"charter":14}}}]}"#,
             15, 7, settings::Value::ProjectTriager(settings::ProjectTriager { owner: settings::AreaOwner::Charter(14) }),
         ),
+        (
+            br#"{"against":1,"reason":"status briefs","items":[{"setting":{"kind":"project-status-agent","project":7},"set":{"on":true}}]}"#,
+            23, 7, settings::Value::StatusAgent(settings::StatusAgent { on: true }),
+        ),
     ] {
         let bytes = crate::kinds::encode(&value);
         let size = u32::try_from(bytes.len()).expect("fixture encoding");
@@ -871,7 +875,9 @@ fn settings_proposals_carry_typed_project_questions() {
 }
 #[test]
 fn project_settings_reads_require_project_and_refuse_number() {
-    for (kind, number) in [("project-questions", 6), ("project-areas", 14), ("project-triager", 15)] {
+    for (kind, number) in
+        [("project-questions", 6), ("project-areas", 14), ("project-triager", 15), ("project-status-agent", 23)]
+    {
         let bytes = format!(r#"{{"setting":{{"kind":"{kind}","project":7}},"revision":2}}"#);
         let call = decided(b"settings", bytes.as_bytes()).expect("project read");
         assert_eq!(

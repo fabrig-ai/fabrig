@@ -42,7 +42,7 @@ pub(crate) fn render(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
                 w::QuestionsRoute::Up => b"up",
             });
         }
-        8 | 14 | 15 => {
+        8 | 14 | 15 | 23 => {
             return settings_form::render::application_value(kind, bytes, out);
         }
         _ => return false,

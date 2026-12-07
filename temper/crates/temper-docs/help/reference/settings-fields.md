@@ -22,7 +22,7 @@ Settings files and `settings show`: JSON types, bounds, effects.
 
 ## setting
 Kind and number; project for project settings.
-- kind:`model|worker|provider|charter|template|policy|project-policy|rules|landing-rule|forge-charter|template-goal|follow|dependency|project-questions|charter-words|project-landing|project-gates|project-areas|project-triager|agents|welcome|limits|temper-limits`;setting's kind. `project-policy`: `set` only, once per file, with other settings.
+- kind:`model|worker|provider|charter|template|policy|project-policy|rules|landing-rule|forge-charter|template-goal|follow|dependency|project-questions|charter-words|project-landing|project-gates|project-areas|project-triager|project-status-agent|agents|welcome|limits|temper-limits`;setting's kind. `project-policy`: `set` only, once per file, with other settings.
 - number:u32;>=1; omit for rules/welcome/limit kinds and unnumbered project settings.
 - project:u32;! project settings/follow/dependency. Absent: charter-words/welcome/agents/limit kinds. Landing rule: >=1; absent: deployment-wide.
 
@@ -636,6 +636,10 @@ Deployment welcome; default shown in box, hidden elsewhere.
 ## project-triager
 A project's triager.
 - owner:area-owner;!
+
+## project-status-agent
+A project's status agent; off by default.
+- on:bool;! Enables the status agent for this project.
 
 ## area
 A named scope of project work and its owner.

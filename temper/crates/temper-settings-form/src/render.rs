@@ -54,7 +54,7 @@ pub fn setting_text(setting: c::Setting, out: &mut Text) {
             out.number(u64::from(number));
             return;
         }
-        c::Setting::Application { kind: kind @ (4 | 5 | 6 | 7 | 8 | 10 | 14 | 15), scope, .. } => {
+        c::Setting::Application { kind: kind @ (4 | 5 | 6 | 7 | 8 | 10 | 14 | 15 | 23), scope, .. } => {
             out.put(match kind {
                 4 => b"project-landing ",
                 5 => b"project-gates ",
@@ -64,6 +64,7 @@ pub fn setting_text(setting: c::Setting, out: &mut Text) {
                 10 => b"project-words ",
                 14 => b"project-areas ",
                 15 => b"project-triager ",
+                23 => b"project-status-agent ",
                 _ => unreachable!("project setting without a number"),
             });
             out.number(u64::from(scope));
@@ -131,6 +132,7 @@ pub fn encode_setting(setting: c::Setting, out: &mut Encoder) {
                 10 => out.string(b"project-words"),
                 14 => out.string(b"project-areas"),
                 15 => out.string(b"project-triager"),
+                23 => out.string(b"project-status-agent"),
                 20 => out.string(b"welcome"),
                 21 => out.string(b"agents"),
                 22 => out.string(b"temper-limits"),
@@ -147,6 +149,7 @@ pub fn encode_setting(setting: c::Setting, out: &mut Encoder) {
                 || kind == 13
                 || kind == 14
                 || kind == 15
+                || kind == 23
             {
                 out.key(b"project");
                 out.unsigned(u64::from(scope));
@@ -165,6 +168,7 @@ pub fn encode_setting(setting: c::Setting, out: &mut Encoder) {
                 && kind != 20
                 && kind != 21
                 && kind != 22
+                && kind != 23
             {
                 out.key(b"number");
                 out.unsigned(u64::from(number));

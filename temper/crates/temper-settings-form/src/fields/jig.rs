@@ -16,7 +16,7 @@ const CHARTER_PART_REASONS: ([Word; REASON_NAMES.len()], Bound) = {
     (words, Bound::Most(count))
 };
 
-pub static FORMS: [Form; 97] = [
+pub static FORMS: [Form; 98] = [
     Form { shape: Shape::File, name: b"file", choice: Choice::Every, line: b"`settings apply`/`settings propose` file." },
     Form { shape: Shape::Item, name: b"item", choice: Choice::Every, line: b"`setting` plus exactly one `set`/`edit`/`overlay`/`remove`/`reset`." },
     Form { shape: Shape::Setting, name: b"setting", choice: Choice::Every, line: b"Kind and number; project for project settings." },
@@ -138,6 +138,7 @@ pub static FORMS: [Form; 97] = [
     Form { shape: Shape::ProjectAreas, name: b"project-areas", choice: Choice::Every, line: b"A project's areas, at most 16." },
     Form { shape: Shape::Welcome, name: b"welcome", choice: Choice::Every, line: b"Deployment welcome; default shown in box, hidden elsewhere." },
     Form { shape: Shape::ProjectTriager, name: b"project-triager", choice: Choice::Every, line: b"A project's triager." },
+    Form { shape: Shape::StatusAgent, name: b"project-status-agent", choice: Choice::Every, line: b"A project's status agent; off by default." },
     Form { shape: Shape::Area, name: b"area", choice: Choice::Every, line: b"A named scope of project work and its owner." },
     Form { shape: Shape::AreaOwner, name: b"area-owner", choice: Choice::One { words: &[] }, line: b"Owner: task, party, role or charter." },
     Form { shape: Shape::Agents, name: b"agents", choice: Choice::Every, line: b"Agent profile and endpoint limits, taken at each worker's next start." },
@@ -148,7 +149,7 @@ pub static FORMS: [Form; 97] = [
     Form { shape: Shape::TemperLimits, name: b"temper-limits", choice: Choice::List { item: Shape::LimitOverride, bound: Bound::Most(256) }, line: b"Application kind 22; as limits." },
     Form { shape: Shape::LimitOverride, name: b"limit-override", choice: Choice::Every, line: b"Reasoned override." },
 ];
-pub static FIELDS: [Field; 370] = [
+pub static FIELDS: [Field; 371] = [
     Field {
         shape: Shape::File,
         name: b"items",
@@ -208,6 +209,7 @@ pub static FIELDS: [Field; 370] = [
             Word { word: b"project-gates", line: b"" },
             Word { word: b"project-areas", line: b"" },
             Word { word: b"project-triager", line: b"" },
+            Word { word: b"project-status-agent", line: b"" },
             Word { word: b"agents", line: b"" },
             Word { word: b"welcome", line: b"" },
             Word { word: b"limits", line: b"" },
@@ -1510,6 +1512,7 @@ pub static FIELDS: [Field; 370] = [
     Field { shape: Shape::ProjectAreas, name: b"areas", value: Value::Shape(Shape::Area), list: Some(Bound::Most(16)), null: false, line: b"Required; order is kept; names are unique." },
     Field { shape: Shape::Welcome, name: b"shown", value: Value::Boolean, list: None, null: false, line: b"Required. Shows the welcome and offers the playground." },
     Field { shape: Shape::ProjectTriager, name: b"owner", value: Value::Shape(Shape::AreaOwner), list: None, null: false, line: b"Required." },
+    Field { shape: Shape::StatusAgent, name: b"on", value: Value::Boolean, list: None, null: false, line: b"Required. Enables the status agent for this project." },
     Field { shape: Shape::Area, name: b"name", value: Value::Text(Bound::Most(32)), list: None, null: false, line: b"Required: 1-32 ASCII lowercase letters/digits/-, first a letter." },
     Field { shape: Shape::Area, name: b"words", value: Value::Text(Bound::Most(480)), list: None, null: false, line: b"Required: 1-480 UTF-8 bytes, no controls." },
     Field { shape: Shape::Area, name: b"owner", value: Value::Shape(Shape::AreaOwner), list: None, null: false, line: b"Required." },

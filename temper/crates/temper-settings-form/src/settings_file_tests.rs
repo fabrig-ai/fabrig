@@ -553,6 +553,31 @@ fn welcome_is_an_unnumbered_deployment_setting_with_a_boolean_value_and_reset() 
     }
 }
 
+#[test]
+fn project_status_agent_round_trips_both_switch_values() {
+    use temper_client_protocol_wire::v1 as w;
+    const PROJECT: u32 = 3;
+    let setting = br#"{"kind":"project-status-agent","project":3}"#;
+    for (json, on) in [(br#"{"on":true}"#.as_slice(), true), (br#"{"on":false}"#, false)] {
+        let items = file::decode(&kind_file(setting, json), &Limits::standard()).unwrap();
+        let item = items.get(0).expect("one item");
+        assert_eq!(item.setting, c::Setting::Application { kind: 23, scope: PROJECT, number: 1 });
+        let c::SettingEdit::Set(set) = &item.edit else { panic!("set status agent") };
+        let c::SettingValue::Application(bytes) = &set.value else { panic!("status agent bytes") };
+        assert_eq!(w::StatusAgent::decode(&w::CEILINGS, &mut skein_lib::Reader::new(bytes)).unwrap().on, on);
+        let document = c::ReadValue::Setting(Box::new(c::SettingDocument {
+            overlay: None,
+            setting: item.setting,
+            revision: 1,
+            value: Some(set.value.clone()),
+            application: None,
+            proposed: None,
+            project: None,
+        }));
+        assert_eq!(shown(&document), joined(&[br#"{"setting":"#, setting, br#","revision":1,"value":"#, json, b"}"]));
+    }
+}
+
 fn landing_sets(member: &[u8]) -> Box<[u8]> {
     joined(&[LANDING.strip_suffix(b"}").expect("rule object"), member, b"}"])
 }
@@ -627,6 +652,10 @@ fn temper_kind_member_refusals_name_the_file_path() {
         (DEPLOYMENT_RULE, br#"{"connector":1}"#, b"settings file item 1: landing-rule.connector: unknown member"),
         (DEPLOYMENT_RULE, br#"{"kind":4}"#, b"settings file item 1: landing-rule.kind: unknown member"),
         (FORGE_CHARTER, b"null", b"settings file item 1: forge-charter: expected unsigned integer"),
+        (br#"{"kind":"project-status-agent","project":3}"#, br#"{"on":"true"}"#, b"settings file item 1: on: expected boolean"),
+        (br#"{"kind":"project-status-agent","project":3}"#, b"{}", b"settings file item 1: on: missing member"),
+        (br#"{"kind":"project-status-agent"}"#, br#"{"on":true}"#, b"settings file item 1: project-status-agent.project: missing member"),
+        (br#"{"kind":"project-status-agent","project":3,"number":1}"#, br#"{"on":true}"#, b"settings file item 1: project-status-agent.number: project setting has no number"),
         (TEMPLATE_GOAL, br#"{"design":true}"#, b"settings file item 1: template-goal.close_out: missing member"),
         (TEMPLATE_GOAL, br#"{"close_out":false}"#, b"settings file item 1: template-goal.design: missing member"),
         (

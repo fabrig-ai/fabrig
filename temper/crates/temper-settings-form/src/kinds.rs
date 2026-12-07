@@ -80,8 +80,15 @@ fn setting_value(d: &Decoder<'_>, fields: &Fields, kind: &[u8]) -> Result<c::Set
         }
         return Ok(c::Setting::Application { kind: 21, scope: 0, number: 1 });
     }
-    if [b"project-questions".as_slice(), b"project-landing", b"project-gates", b"project-areas", b"project-triager"]
-        .contains(&kind)
+    if [
+        b"project-questions".as_slice(),
+        b"project-landing",
+        b"project-gates",
+        b"project-areas",
+        b"project-triager",
+        b"project-status-agent",
+    ]
+    .contains(&kind)
     {
         if optional(fields, b"number").is_some() {
             return Err(error(b"number", b"project setting has no number"));
@@ -97,6 +104,7 @@ fn setting_value(d: &Decoder<'_>, fields: &Fields, kind: &[u8]) -> Result<c::Set
                 b"project-gates" => 5,
                 b"project-areas" => 14,
                 b"project-triager" => 15,
+                b"project-status-agent" => 23,
                 _ => unreachable!("project kind selected"),
             },
             scope: project,
@@ -177,6 +185,11 @@ pub(super) fn value(d: &Decoder<'_>, at: u32, kind: u32) -> Result<Box<[u8]>, Er
         );
         record.write(&d.kinds, &mut out).expect("measured record");
         return Ok(out.finish());
+    }
+    if kind == 23 {
+        let fields = d.object(at, &[b"on"])?;
+        let record = w::StatusAgent { on: boolean(d, &fields, b"on")? };
+        return record.encode(&d.kinds).or(Err(error(b"", b"wire value bound")));
     }
     if kind == 21 {
         return agents::value(d, at);
@@ -534,6 +547,16 @@ pub(super) fn render(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
             out.object_start();
             out.key(b"shown");
             out.boolean(value.shown);
+            out.object_end();
+        }
+        23 => {
+            let Ok(value) = w::StatusAgent::decode(&w::CEILINGS, &mut reader) else { return false };
+            if !reader.is_empty() {
+                return false;
+            }
+            out.object_start();
+            out.key(b"on");
+            out.boolean(value.on);
             out.object_end();
         }
         21 => return agents::render(bytes, out),

@@ -42,6 +42,7 @@ fn tokens_round_trip_and_malformed_tokens_stay_unknown() {
         ("settings charter-words 4", 12, "settings+charter-words+4@12"),
         ("settings project-areas", 12, "settings+project-areas@12"),
         ("settings project-triager", 12, "settings+project-triager@12"),
+        ("settings project-status-agent", 12, "settings+project-status-agent@12"),
     ] {
         assert_eq!(crate::see::token(line.as_bytes(), from, None).unwrap().as_ref(), token.as_bytes());
         let input = format!(r#"{{"address":"more {token}"}}"#);
@@ -284,6 +285,28 @@ fn settings(answer: jig_domain_core::SettingsAnswer) -> SeeAnswer {
         application: None,
         project_landing_rule: None,
     }))
+}
+
+#[test]
+fn see_reads_the_status_agent_and_names_following_addresses() {
+    use jig_domain_core::{SettingsAnswer, reads::SettingDocument, settings::Value};
+    use temper_engine_domain_forge::settings::{self as forge, StatusAgent};
+    const PROJECT: u32 = 7;
+    const ALLOWANCE: u32 = 20_000; // Fits the setting and its following addresses in one part.
+    let answer = settings(SettingsAnswer::Setting(SettingDocument {
+        project: None,
+        overlay: None,
+        setting: Setting::Application { kind: 23, scope: PROJECT, number: 1 },
+        revision: 1,
+        value: Some(Value::Application(crate::kinds::encode(&forge::Value::StatusAgent(StatusAgent { on: true })))),
+        application: None,
+        proposed: None,
+    }));
+    let (text, error) = rendered("settings project-status-agent", 0, answer, ALLOWANCE);
+    assert!(!error, "{text}");
+    assert!(text.starts_with("project-status-agent 7, revision 1\n"), "{text}");
+    assert!(text.contains(r#"{"on":true}"#), "{text}");
+    assert!(text.ends_with("see: settings · revisions · help settings-fields\n"), "{text}");
 }
 
 #[test]

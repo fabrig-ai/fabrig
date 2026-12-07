@@ -185,6 +185,11 @@ fn a_value_past_its_bounds_or_cut_short_is_out_of_shape() {
 }
 
 #[test]
+fn a_status_agent_value_must_encode_a_boolean() {
+    assert_eq!(decode(23, &[2], &BOUNDS), None);
+}
+
+#[test]
 fn size_is_the_encodings_length() {
     for (_, value) in values() {
         let bytes = encode(&value);
