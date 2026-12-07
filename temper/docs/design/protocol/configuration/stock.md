@@ -427,7 +427,7 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   `core.policy_bytes` is below policy 1's encoding, or whose
   `authority.grants` is below the rules' grants, is refused at the
   start, naming the limit and the stock setting. Policy 1's complete
-  snapshot is 6,583 bytes, below `standard`'s 16,384-byte
+  snapshot is 6,647 bytes, below `standard`'s 16,384-byte
   `core.policy_bytes`. The rules and policy ceilings name 27 executors,
   which sets both the `authority.executors` and `tasks.executor_kinds`
   floors. `standard`, as used by init, holds 64 executor kinds at each
