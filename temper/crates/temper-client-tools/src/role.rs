@@ -47,5 +47,5 @@ pub(crate) fn files(reading: &Reading) -> Result<Option<RoleFiles>, &'static [u8
             return Err(b"multiple role files for one task");
         }
     }
-    Ok(Some(RoleFiles { commit: held.revision.commit, names }))
+    Ok(Some(RoleFiles { directory: b".temper/roles/", commit: held.revision.commit, names }))
 }

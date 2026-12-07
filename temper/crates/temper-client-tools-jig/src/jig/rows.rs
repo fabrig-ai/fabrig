@@ -1489,19 +1489,6 @@ pub const ROLE_START_AT: u8 = 72;
 pub const ROLE_LIST_AT: u8 = 73;
 pub const ROLE_SHOW_AT: u8 = 74;
 pub const ROLE_TALK_AT: u8 = 75;
-pub const ROLE_START_RETIRED: &[u8] = b"role start: a project's roles are its .temper/roles/: add a file there";
-/// Point the retired command at the project's repository files.
-pub const ROLE_START: Tool = Tool {
-    name: b"role start",
-    line: b"Retired; refuses any arguments with exit 2 before contacting the project",
-    prints: ROLE_START_RETIRED,
-    result: b"",
-    forms: &[&[]],
-    keyed: Keyed::Never,
-    reach: Reach::Act,
-    area: 2,
-    notes: b"Land the role file to start it. Use its `hears` key for forge topics\nand its `cadence` key for the first turn and period (TIME/PERIOD).\n",
-};
 pub const ROLE_LIST: Tool = Tool {
     name: b"role list",
     line: b"List a project's live standing roles and their status lines",
@@ -1519,7 +1506,7 @@ pub const ROLE_LIST: Tool = Tool {
 pub const ROLE_SHOW: Tool = Tool {
     name: b"role show",
     line: b"Read a standing role's task document and its status or weekly report whole",
-    prints: b"The task document, then `from .temper/roles/NAME.toml at COMMIT` (whole commit) or `not from a file`, its open talk, then its whole status or report with note number, revision and time, or `no status yet` / `no report yet`",
+    prints: b"The task document, its open talk, then its whole status or report with note number, revision and time, or `no status yet` / `no report yet`",
     result: b"role",
     forms: &[&[
         positional(b"task", b"TASK", Kind::Number, Required, b"The role's task number"),

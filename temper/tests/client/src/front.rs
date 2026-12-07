@@ -182,9 +182,9 @@ fn split_chat_allowance(config: &mut engine::Config, chats: u32) {
 }
 
 // Owned payload of the fixture's largest restored row, the named stock charter 11.
-const ASKING_CHARTER_RESTORE_BYTES: u32 = 10_976;
+const ASKING_CHARTER_RESTORE_BYTES: u32 = 11_063;
 // `run_policy_bound` for stock charter 11 and the fixture's run carriers.
-const ASKING_ASSIGNMENT_BYTES: u32 = 12_192;
+const ASKING_ASSIGNMENT_BYTES: u32 = 12_279;
 
 fn asking_limits(projects: u32, chats: u32) -> engine::Limits {
     let mut engine_limits = engine_limits();

@@ -13,12 +13,14 @@ use jig_domain_core::{
     people, tasks,
 };
 use skein_forge::api::Commit;
-use skein_lib::{Decimal, Env, List, Map, ReplyTo, Set, Token, Wall, bytes, len_u64, sha256};
+use skein_lib::{Decimal, Env, List, Map, ReplyTo, Set, Token, Wall, bytes};
+use temper_engine_domain_translate::roles::{
+    self, Change, Desired, MAX_ROLES, entry, live_phase, refusal_words, template,
+};
+pub use temper_engine_domain_translate::roles::{followers, has_files, path};
 pub use temper_engine_domain_views::approvals::RoleAct;
-use temper_protocol_temper_dir::{ROLES, RoleFile, read_role_file};
+use temper_protocol_temper_dir::RoleFile;
 
-const MAX_ROLES: u32 = 64;
-const TEMPLATE: u32 = 7;
 const ROLE_LABEL: u32 = 3;
 
 type RoleKey = (u32, Box<[u8]>);
@@ -121,21 +123,11 @@ pub(in crate::route) fn party_refusal(
     None
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
-enum Change {
-    Start { file: [u8; 32], replacing: Option<u64> },
-    Amend { task: u64, file: [u8; 32] },
-    TakeOver { task: u64, file: [u8; 32] },
-    Close { task: u64 },
-}
-
-impl Change {
-    const fn act(self) -> RoleAct {
-        match self {
-            Self::Start { .. } => RoleAct::Start,
-            Self::Amend { .. } | Self::TakeOver { .. } => RoleAct::Change,
-            Self::Close { .. } => RoleAct::End,
-        }
+const fn act(change: Change) -> RoleAct {
+    match change {
+        Change::Start { .. } => RoleAct::Start,
+        Change::Amend { .. } | Change::TakeOver { .. } => RoleAct::Change,
+        Change::Close { .. } => RoleAct::End,
     }
 }
 
@@ -151,43 +143,6 @@ struct Pending {
     revision: Revision,
     name: Box<[u8]>,
     change: Change,
-}
-
-#[derive(Debug)]
-struct Desired {
-    file: RoleFile,
-    digest: [u8; 32],
-}
-
-pub(crate) fn path(name: &[u8]) -> Box<[u8]> {
-    bytes::concat(&[ROLES, b"/", name, b".toml"])
-}
-
-fn stem(path: &[u8]) -> Option<&[u8]> {
-    path.strip_prefix(ROLES)?.strip_prefix(b"/")?.strip_suffix(b".toml")
-}
-
-pub(super) fn has_files(row: &forge::DotTemperRevision) -> bool {
-    for file in &row.files {
-        if stem(&file.path).is_some() {
-            return true;
-        }
-    }
-    false
-}
-
-pub(super) fn followers(row: &forge::DotTemperRevision) -> Box<[Box<[u8]>]> {
-    let mut names = Set::with_capacity(MAX_ROLES);
-    let mut followers = List::with_capacity(MAX_ROLES);
-    for file in &row.files {
-        if let Some(name) = stem(&file.path)
-            && let Ok(parsed) = read_role_file(name, &file.bytes)
-            && names.insert(parsed.charter.clone()).expect("at most one charter per role file")
-        {
-            followers.push(parsed.charter).expect("at most one follower per role file");
-        }
-    }
-    followers.into_boxed()
 }
 
 pub(crate) fn queue(domain: &mut Domain, project: u32, retry: bool) {
@@ -216,14 +171,7 @@ pub(crate) fn compare(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
         return;
     }
     let revision = Revision { project, number: row.number, commit };
-    let mut desired = Map::with_capacity(MAX_ROLES);
-    for file in &row.files {
-        if let Some(name) = stem(&file.path) {
-            let Ok(parsed) = read_role_file(name, &file.bytes) else { return };
-            let digest = sha256::digest(&file.bytes);
-            desired.insert(parsed.name.clone(), Desired { file: parsed, digest }).expect("bounded role files");
-        }
-    }
+    let Some(desired) = roles::desired(row) else { return };
     let entries = row.roles.clone();
     forget_departed(domain, revision, &desired, &entries);
     let Facts::StandingTasks(live) = crate::route::application::facts(domain, env, Read::StandingTasks { project })
@@ -358,7 +306,7 @@ impl Comparison {
                     }
                     ask(domain, self.revision, name.clone(), change, op);
                 }
-                Err(words) => refuse(domain, self.revision, name.clone(), change.act(), words, env.wall),
+                Err(words) => refuse(domain, self.revision, name.clone(), act(change), words, env.wall),
             }
         }
     }
@@ -376,16 +324,6 @@ impl Comparison {
         }
         None
     }
-}
-
-#[expect(clippy::manual_find, reason = "step code scans the bounded revision without a closure")]
-fn entry<'a>(entries: &'a [forge::DotTemperRole], name: &[u8]) -> Option<&'a forge::DotTemperRole> {
-    for role in entries {
-        if role.name.as_ref() == name {
-            return Some(role);
-        }
-    }
-    None
 }
 
 fn pending_tasks(state: &State, project: u32) -> Set<u64> {
@@ -427,7 +365,7 @@ fn task_context(domain: &mut Domain, env: &Env<Limits>, task: u64) -> Option<Box
 }
 
 fn ask(domain: &mut Domain, revision: Revision, name: Box<[u8]>, change: Change, op: Op) {
-    let key = act_key(revision, &name, change);
+    let key = roles::act_key(revision.project, revision.number, &name, change);
     let token = domain.playground_calls.next_reply("internal act reply sequence");
     domain.role_files.pending.insert(token, Pending { revision, name, change }).expect("one act per role");
     domain.work.push(Work::Engine(jig_domain_core::Event::Application(application::In::Act {
@@ -445,37 +383,6 @@ fn ask(domain: &mut Domain, revision: Revision, name: Box<[u8]>, change: Change,
     })));
 }
 
-fn act_key(revision: Revision, name: &[u8], change: Change) -> [u8; 16] {
-    let mut hash = sha256::Sha256::new();
-    hash.update(b"temper role");
-    let kind = match change {
-        Change::Start { .. } => b"start".as_slice(),
-        Change::Amend { .. } => b"amend",
-        Change::TakeOver { .. } => b"take-over",
-        Change::Close { .. } => b"close",
-    };
-    hash.update(kind);
-    hash.update(&revision.project.to_be_bytes());
-    hash.update(&len_u64(name.len()).to_be_bytes());
-    hash.update(name);
-    hash.update(&revision.number.to_be_bytes());
-    match change {
-        Change::Start { file, replacing } => {
-            hash.update(&file);
-            if let Some(task) = replacing {
-                hash.update(&task.to_be_bytes());
-            }
-        }
-        Change::Amend { file, .. } => hash.update(&file),
-        Change::TakeOver { task, .. } | Change::Close { task } => hash.update(&task.to_be_bytes()),
-    }
-    let mut key = [0; 16];
-    for (slot, byte) in key.iter_mut().zip(hash.finish()) {
-        *slot = byte;
-    }
-    key
-}
-
 pub(crate) fn answered(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -488,17 +395,7 @@ pub(crate) fn answered(
     if domain.forge.temper_revision(project).is_none() {
         return;
     }
-    let applied = match (change, &outcome) {
-        (Change::Start { file, .. }, people::Outcome::Created { first, last, .. }) if first == last => {
-            Some(Some(forge::DotTemperRole { name: name.clone(), task: *first, file }))
-        }
-        (
-            Change::Amend { task, file } | Change::TakeOver { task, file },
-            people::Outcome::Amended { task: amended, .. },
-        ) if task == *amended => Some(Some(forge::DotTemperRole { name: name.clone(), task, file })),
-        (Change::Close { .. }, people::Outcome::Compound { .. }) => Some(None),
-        _ => None,
-    };
+    let applied = roles::applied(change, &outcome, &name);
     if let Some(applied) = applied {
         let row = domain.forge.temper_revision(project).expect("revision checked");
         let mut entries = List::with_capacity(MAX_ROLES);
@@ -513,7 +410,7 @@ pub(crate) fn answered(
         save_roles(domain, env, decision, project, entries.into_boxed());
         clear_refusal(domain, (project, name));
     } else {
-        refuse(domain, revision, name, change.act(), refusal_words(&outcome), env.wall);
+        refuse(domain, revision, name, act(change), refusal_words(&outcome), env.wall);
     }
     queue(domain, project, false);
 }
@@ -557,65 +454,6 @@ fn clear_refusal(domain: &mut Domain, key: RoleKey) {
     }
 }
 
-fn refusal_words(outcome: &people::Outcome) -> Box<[u8]> {
-    if let Some(refusal) = outcome.party_refusal() {
-        let words = match refusal {
-            people::Refusal::Authority { lacking: people::Lack::Budget { needs, left }, .. } => {
-                use temper_engine_domain_translate::offered_goals::amount;
-                return bytes::concat(&[
-                    b"budget needs ",
-                    &amount(u128::from(*needs)),
-                    b"; ",
-                    &amount(u128::from(*left)),
-                    b" left",
-                ]);
-            }
-            people::Refusal::Recipe { words } | people::Refusal::Judged { why: words, .. } => return words.clone(),
-            people::Refusal::NotOffered => b"not offered".as_slice(),
-            people::Refusal::Role { .. } => b"the person's role does not permit it",
-            people::Refusal::Authority { .. } => b"beyond the person's authority",
-            people::Refusal::Limit { .. } => b"at a limit",
-            people::Refusal::NotWellFormed { .. } => b"not well formed",
-            people::Refusal::Unknown => b"unknown task or project",
-            people::Refusal::Ended { .. } => b"the task has ended",
-            people::Refusal::KeyConflict => b"the key names another act",
-            people::Refusal::NotRequester { .. } => b"not the requester",
-            people::Refusal::QuestionAnswered { .. } => b"the question was answered",
-            people::Refusal::Unlinked { .. } => b"the worker is not linked",
-            people::Refusal::Concluded { .. } => b"the task has concluded",
-            people::Refusal::NoTerminal => b"no terminal answer",
-            people::Refusal::LoginUnderWay => b"sign-in is already under way",
-            people::Refusal::NotLending => b"the account is not lending",
-            people::Refusal::Forgotten { .. } => b"the revision was forgotten",
-            people::Refusal::SignInRedirect { .. } => b"the sign-in redirect was refused",
-            people::Refusal::Stale { .. } => b"the settings changed",
-            people::Refusal::Full { .. } => b"no room for another revision",
-            people::Refusal::NameTaken | people::Refusal::ProgramNameReserved => b"the name is taken",
-            people::Refusal::AccountMove { .. } => b"the account cannot move",
-            people::Refusal::Circle { .. } => b"the tasks would wait for one another",
-            people::Refusal::Dependency { .. } => b"a dependency cannot be used",
-            people::Refusal::Kept { .. } => b"the task is kept by its prerequisites",
-            people::Refusal::Account { .. } => b"no usable account",
-            people::Refusal::Moved { .. } => b"the subject changed",
-            people::Refusal::Taken { .. } => b"another person has the task",
-            people::Refusal::NotWaiting => b"the task is not waiting",
-            people::Refusal::NoFurther => b"the task cannot be passed further",
-            people::Refusal::Provider => b"the provider refused it",
-            people::Refusal::NoEscalationHolder => b"nobody can receive its escalation",
-            people::Refusal::Llm { .. } => b"the model choice was refused",
-            people::Refusal::LiveTasks { .. } => b"the project still has live tasks",
-            people::Refusal::NotAPerson { .. } => b"not a person",
-        };
-        return words.into();
-    }
-    let people::Outcome::Again(again) = outcome else { return b"jig did not make the act".as_slice().into() };
-    match again {
-        people::Again::NotReady => b"jig is not ready".as_slice(),
-        people::Again::Busy | people::Again::Full { .. } | people::Again::TableFull(_) => b"jig has no room",
-    }
-    .into()
-}
-
 fn operation(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -629,54 +467,17 @@ fn operation(
     match change {
         Change::Start { .. } => {
             let Some(owner) = owner(domain, env, project) else { return Err(no_owner()) };
-            let Some(member) = member(domain, env, project, owner, template, file) else {
+            let Some(member) = role_member(domain, env, project, owner, template, file) else {
                 return Err(template_missing());
             };
             Ok(Op::MakeStanding { owner, name: Some(file.name.clone()), member: Box::new(member), charter })
         }
         Change::Amend { task, .. } | Change::TakeOver { task, .. } => {
             let Some(context) = task_context(domain, env, task) else { return Err(task_ended()) };
-            let mut authority = jig_domain_core_vocabulary::translate::authority_to_people(
-                &jig_domain_core_vocabulary::translate::tasks_authority(&context.authority),
-            )
-            .expect("a live authority fits the party's carrier");
-            authority.spend = file.budget;
-            authority.models = None;
-            Ok(Op::AmendStanding {
-                task,
-                charter,
-                amendment: Box::new(party::Amendment {
-                    tracked: None,
-                    addressed: None,
-                    instructions: None,
-                    spec: Some(party::Spec {
-                        words: file.spec.clone(),
-                        parameters: Box::new([]),
-                        inputs: Box::new([]),
-                        asks: context.spec.asks,
-                    }),
-                    wake: None,
-                    dependencies: None,
-                    authority: Some(authority),
-                    llm: None,
-                    reason: path(&file.name),
-                    cadence: file.cadence.or(template.cadence),
-                    name: None,
-                }),
-            })
+            Ok(Op::AmendStanding { task, charter, amendment: roles::amendment(&context, template, file) })
         }
         Change::Close { .. } => unreachable!("an absent file is closed without a template"),
     }
-}
-
-#[expect(clippy::manual_find, reason = "step code looks up the template without a closure")]
-fn template(templates: &[Template]) -> Option<&Template> {
-    for template in templates {
-        if template.number == TEMPLATE {
-            return Some(template);
-        }
-    }
-    None
 }
 
 fn template_missing() -> Box<[u8]> {
@@ -700,7 +501,7 @@ fn owner(domain: &mut Domain, env: &Env<Limits>, project: u32) -> Option<u64> {
     owner
 }
 
-fn member(
+fn role_member(
     domain: &mut Domain,
     env: &Env<Limits>,
     project: u32,
@@ -708,17 +509,11 @@ fn member(
     template: &Template,
     file: &RoleFile,
 ) -> Option<party::Member> {
-    use jig_domain_contract::recipes::TemplateDeadline;
     let Facts::CreatingAuthority(authority) =
         crate::route::application::facts(domain, env, Read::CreatingAuthority { project, party: owner })
     else {
         unreachable!("creating authority answers its own read")
     };
-    let mut authority = jig_domain_core_vocabulary::translate::authority_to_people(&*authority?)?;
-    authority.delegation.depth = authority.delegation.depth.saturating_sub(template.shallower.checked_sub(1)?);
-    authority.spend = file.budget;
-    authority.deadline = None;
-    authority.models = None;
     let charter = match template.executor {
         party::TemplateExecutor::Charter(number) => number,
         party::TemplateExecutor::Chosen => {
@@ -727,75 +522,5 @@ fn member(
             domain.work_settings.charter_named(&found.settings)?
         }
     };
-    Some(party::Member {
-        charter: None,
-        recipe: None,
-        recipes: None,
-        executor: party::TaskExecutor::Agent { charter },
-        words: file.spec.clone(),
-        parameters: Box::new([]),
-        inputs: Box::new([]),
-        contract: contract(&template.contract)?,
-        authority,
-        budget: people::Budget::Named,
-        deadline: match template.deadline {
-            TemplateDeadline::None | TemplateDeadline::Given => party::Deadline::Named,
-            TemplateDeadline::Span(span) => party::Deadline::Span(span),
-        },
-        wake: None,
-        dependencies: Box::new([]),
-        named: Box::new([]),
-        symbols: template.resources.clone(),
-        tracked: template.tracked,
-        label: template.label,
-        flags: party::Flags {
-            ended_by: party::EndedBy::Standing,
-            conversation: template.flags.conversation,
-            listed: template.flags.listed,
-            retention: match template.flags.retention {
-                tasks::Retention::Kept => party::Retention::Kept,
-                tasks::Retention::ForgottenOnceRead => party::Retention::ForgottenOnceRead,
-            },
-        },
-        llm: match &template.llm {
-            Some(choice) => Some(temper_engine_domain_ways::work::models::party(choice.clone())),
-            None => None,
-        },
-        cadence: file.cadence.or(template.cadence),
-    })
-}
-
-fn contract(contract: &tasks::Contract) -> Option<party::Contract> {
-    match contract {
-        tasks::Contract::Report { words } => Some(party::Contract::Report { words: *words }),
-        tasks::Contract::Change { connector, kind, words, .. } => {
-            Some(party::Contract::Change { connector: *connector, kind: *kind, words: *words })
-        }
-        tasks::Contract::Verdict { choices } => {
-            let mut given = List::uncapped();
-            for choice in choices {
-                let mut fields = List::uncapped();
-                for field in &choice.fields {
-                    fields.push(party::FieldRule { name: field.name.clone(), max: field.max }).ok()?;
-                }
-                given
-                    .push(party::Verdict {
-                        code: choice.code,
-                        words: choice.words,
-                        followups: choice.followups,
-                        fields: fields.into_boxed(),
-                    })
-                    .ok()?;
-            }
-            Some(party::Contract::Verdict { choices: given.into_boxed() })
-        }
-        tasks::Contract::Job { .. } | tasks::Contract::Approval { .. } => None,
-    }
-}
-
-fn live_phase(phase: &tasks::Phase) -> bool {
-    match phase {
-        tasks::Phase::Ended(_) => false,
-        tasks::Phase::Active(_) | tasks::Phase::Waiting | tasks::Phase::Closing(_) | tasks::Phase::Held { .. } => true,
-    }
+    roles::member(&*authority?, charter, template, file)
 }

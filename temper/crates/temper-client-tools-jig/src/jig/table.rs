@@ -67,6 +67,7 @@ pub enum Reach {
     Read,
     Act,
     Shell { lock: bool },
+    Retired,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

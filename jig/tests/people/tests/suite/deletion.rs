@@ -443,7 +443,7 @@ fn forgetting_a_project_erases_its_retained_answers_and_acts() {
         (
             4,
             (ApplicationScope::Project(PROJECT), Op::Close { task: 1, grace: None, reason: Box::new([]) }),
-            Outcome::refused(Refusal::Unknown),
+            Outcome::Compound { project: PROJECT, operations: 1, first_message: 0 },
         ),
         (
             5,

@@ -70,6 +70,9 @@ fn delegate_choices(ctl: &mut Ctl, goal: u64, completion: u32, codes: &[u32]) ->
     delegate_contract(ctl, goal, completion, contract)
 }
 fn delegate_contract(ctl: &mut Ctl, goal: u64, completion: u32, contract: tasks::Contract) -> u64 {
+    // The requester reads its previous delegate's result before parking again.
+    let last = ctl.front.assignments.iter().rfind(|run| run.task == goal).expect("goal assignment");
+    let read = last.messages.last().map(|message| message.number);
     let driver = &mut ctl.front.engine;
     let attempt = driver.task(goal).expect("running goal").attempt;
     let mut child = temper_engine_domain_world::fixtures::report_delegate(b"Choose a colour: blue", Box::new([]));
@@ -89,6 +92,18 @@ fn delegate_contract(ctl: &mut Ctl, goal: u64, completion: u32, contract: tasks:
         panic!("person delegation: {:?}", driver.answered(u64::from(completion)));
     };
     let child = children[0].task;
+    if let Some(read) = read {
+        driver.send(temper_engine_domain_world::protocol::turn(
+            WORKER,
+            goal,
+            attempt,
+            1,
+            0,
+            Some(read),
+            b"Asked for the colour.",
+        ));
+        driver.settle();
+    }
     driver.answer(WORKER, goal, attempt, 0, tasks::End::Parked, engine::Parts::none());
     driver.settle();
     child
@@ -194,7 +209,7 @@ fn completed(ctl: &mut Ctl, task: u64) {
             tasks::MessageKind::Result(tasks::ResultKind::Verdict { code: BLUE, .. })
         ) && entry.words.as_ref() == b"blue"
             && entry.from == tasks::Party::Task(task)),
-        "goal wake carries result: {:?}",
+        "goal wake carries result from task {task}: {:?}",
         goal.messages
     );
 }

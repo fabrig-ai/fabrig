@@ -33,6 +33,7 @@ fn each_rows_reach_sets_its_calls_lock() {
         seen[at] = true;
         let lock = match TOOLS[at].reach {
             Reach::Read => false,
+            Reach::Retired => panic!("retired tool has a callable example"),
             Reach::Act => true,
             Reach::Shell { lock } => lock,
         };

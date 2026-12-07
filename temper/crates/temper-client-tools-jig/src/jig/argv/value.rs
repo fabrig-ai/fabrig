@@ -122,7 +122,7 @@ pub(super) fn valid(
 pub fn decode(table: &[&Tool], kind: Kind, bounds: Bound, word: &[u8]) -> Option<Value> {
     Some(match kind {
         Kind::Number | Kind::Count => Value::Number(number(word)?),
-        Kind::Amount => Value::Number(temper_protocol_ways::read_amount(word)?),
+        Kind::Amount => Value::Number(jig_domain_contract::ops::text::read_amount(word)?),
         Kind::NumberRange { .. } | Kind::Places => {
             let Bound::Numbers { least, most } = bounds else { return None };
             Value::Number(bounded_number(word, least, most)?)

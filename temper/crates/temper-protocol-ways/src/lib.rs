@@ -5,7 +5,6 @@ extern crate alloc;
 
 mod fault;
 pub mod goals;
-mod role_values;
 mod way_checks;
 mod way_copy;
 mod way_defaults;
@@ -26,7 +25,7 @@ mod way_types;
 mod ways;
 
 pub use fault::Fault;
-pub use role_values::{CadenceFault, read_amount, read_cadence, read_deadline};
+pub use jig_domain_contract::ops::text::{CadenceFault, read_amount, read_cadence, read_deadline};
 pub use way_copy::{NoWayCopy, WayCopy, way_copy};
 pub use way_exits::{exit_kind, exits, lands_first};
 pub use way_gallery::{GalleryEntry, GalleryFile, GalleryKind, gallery, gallery_reference};

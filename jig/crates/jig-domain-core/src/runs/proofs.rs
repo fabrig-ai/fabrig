@@ -50,7 +50,7 @@ impl Core {
 
     /// Record the old binding if this amendment rebinds a task whose claim
     /// was restored from a layout that did not store that binding yet.
-    pub(crate) fn legacy_run_charter(&self, task: u64) -> Option<(u64, u32)> {
+    pub(crate) fn inferred_run_charter(&self, task: u64) -> Option<(u64, u32)> {
         let row = self.tasks.task(task)?;
         let proof = self.runs.proof(task)?;
         if row.settings.run.is_some()
@@ -65,7 +65,7 @@ impl Core {
         }
     }
 
-    pub(crate) fn freeze_rebound_legacy_charter(&mut self, task: u64, old: u32, out: &mut Queue<Output>) {
+    pub(crate) fn freeze_rebound_claim_charter(&mut self, task: u64, old: u32, out: &mut Queue<Output>) {
         if let Some(row) = self.tasks.task(task)
             && let tasks::Executor::Agent { charter } = row.executor()
             && charter != old

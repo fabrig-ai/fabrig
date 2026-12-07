@@ -57,8 +57,9 @@ fn a_stored_run_proof_without_an_endpoint_reads_with_none() {
 
 #[test]
 fn a_stored_run_proof_without_a_worker_reads_with_none() {
-    // Absent worker, zero kept-part number, empty holding-offers list, and absent output proof.
-    const ADDED_TAIL: usize = 1 + 4 + 4 + 1;
+    // Untagged claim fields added after this layout: absent worker and charter,
+    // zero kept-part number, empty holding-offers list, and absent output proof.
+    const ADDED_TAIL: usize = 1 + 1 + 4 + 4 + 1;
     let text = super::values::CORE;
     let (before, worker) = text.split_once(" worker:").expect("worker declaration");
     let (_, after) = worker.split_once(" }").expect("end of proof");
@@ -81,7 +82,7 @@ fn a_stored_run_proof_without_a_worker_reads_with_none() {
     let row = wire::Row::decode(&limits.core, &mut Reader::new(&bytes)).expect("wire row");
     let wire::Value::RunProof(record) = row.value else { panic!("run proof") };
     let bytes = record.encode(&limits.core).expect("wire record");
-    // The earlier layout ends before all four defaulted members.
+    // The earlier layout ends before all five defaulted members.
     assert_eq!(&bytes[bytes.len() - ADDED_TAIL..], &[0; ADDED_TAIL]);
     let old_bytes = &bytes[..bytes.len() - ADDED_TAIL];
     let mut out = Buffer::with_capacity(256);

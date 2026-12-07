@@ -655,7 +655,8 @@ impl Driver {
 
     fn oracle_read(&mut self, sign_in: u64, read: &Read) -> Answer {
         self.serial += 1;
-        let token = Token::new(self.serial);
+        // A borrowed live root can still complete the client's own reads.
+        let token = Token::new((1_u64 << 63).checked_add(self.serial).expect("oracle reply token"));
         let reply_to = ReplyTo::new(token);
         self.send(engine::Event::Party(engine::PartyInput::Read { reply_to, sign_in, read: Box::new(read.clone()) }));
         for _ in 0..200 {

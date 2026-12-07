@@ -116,6 +116,7 @@ fn mcp(call: &Call, shell: ShellCall<'_>) -> Box<[u8]> {
     match row.reach {
         Reach::Read => prefixed(b"read ", &json::write_call(TOOLS, call).expect("printable read")),
         Reach::Act => prefixed(b"act ", &json::write_call_with_key(TOOLS, call, b"KEY").expect("printable act")),
+        Reach::Retired => row.prints.into(),
         Reach::Shell { .. } => {
             // Even a shell-only next step in MCP is built from the typed call.
             let form = match shell {

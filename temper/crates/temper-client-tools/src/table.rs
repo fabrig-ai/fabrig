@@ -13,6 +13,24 @@ pub struct Group {
     pub name: &'static [u8],
     pub line: &'static [u8],
 }
+const ROLE_START_RETIRED: &[u8] = b"role start: a project's roles are its .temper/roles/: add a file there";
+/// Point the retired command at the project's repository files.
+const ROLE_START: Tool = Tool {
+    name: b"role start",
+    line: b"Retired; refuses any arguments with exit 2 before contacting the project",
+    prints: ROLE_START_RETIRED,
+    result: b"",
+    forms: &[&[]],
+    keyed: Keyed::Never,
+    reach: Reach::Retired,
+    area: 2,
+    notes: b"Land the role file to start it. Use its `hears` key for forge topics\nand its `cadence` key for the first turn and period (TIME/PERIOD).\n",
+};
+const ROLE_SHOW: Tool = Tool {
+    prints: b"The task document, then `from .temper/roles/NAME.toml at COMMIT` (whole commit) or `not from a file`, its open talk, then its whole status or report with note number, revision and time, or `no status yet` / `no report yet`",
+    ..rows::ROLE_SHOW
+};
+
 /// In `temper ctl help`'s order.
 pub const GROUPS: &[Group] = &[
     Group { name: rows::SIGN_IN.name, line: rows::SIGN_IN.line },
@@ -145,9 +163,9 @@ pub const TOOLS: &[&Tool] = &[
     &rows::TASK_NOTES,
     &rows::PROJECT_MAKE,
     &rows::PROJECT_DELETE,
-    &rows::ROLE_START,
+    &ROLE_START,
     &rows::ROLE_LIST,
-    &rows::ROLE_SHOW,
+    &ROLE_SHOW,
     &rows::ROLE_TALK,
     &crate::follow::LIST,
     &crate::follow::SHOW,
@@ -388,7 +406,7 @@ pub(crate) fn refusal_with_parts(
                 out.put(USAGE)
             }
         }
-        Usage::RoleStartRetired => out.put(rows::ROLE_START_RETIRED),
+        Usage::Retired { tool } => out.put(TOOLS.get(usize::from(tool)).expect("retired tool").prints),
         Usage::Tool => out.put(USAGE),
     }
 }

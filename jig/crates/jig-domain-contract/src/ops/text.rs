@@ -1,5 +1,5 @@
-//! The amount and cadence read by ctl and by a role file (temper/docs/design/protocol/role-file.md, 2 and 5).
-use jig_domain_contract::ops::Cadence;
+//! A cadence and its UTC anchor (jig/docs/design/domain/tasks/cadence.md, 2).
+use super::Cadence;
 use skein_lib::{Duration, Wall, bytes};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -9,7 +9,7 @@ pub enum CadenceFault {
     Period,
 }
 
-/// Read the UTC anchor and fixed period. `allow_minutes` keeps ctl's `m` suffix.
+/// Read the UTC anchor and fixed period. `allow_minutes` also accepts the `m` suffix.
 /// # Errors
 /// Refuses a missing separator, an invalid UTC minute or a period outside one hour to 366 days.
 pub fn read_cadence(text: &[u8], allow_minutes: bool) -> Result<Cadence, CadenceFault> {

@@ -85,8 +85,8 @@ fn forge_peer(
     let forge = screenplay.forge(address, admin_token).expect("checked Whiteboard forge at the host's address");
     let wire = documents::configuration::whiteboard_forge_wire(deployment.limits.checkout.workspaces);
     let mut bounds = forge::limits().limits;
-    // The checked seed holds 56 files; the union of both tours and the
-    // seed already has 64 paths, before generated goal and review files.
+    // The 58 seed paths and the tours' changes share the tree with
+    // generated goal and review files.
     bounds.files = 96;
     // Checked against the Git wire's worst-case base64 tree. Whiteboard's
     // 12 KiB tool payloads and the screenplay's files fit under this cap.

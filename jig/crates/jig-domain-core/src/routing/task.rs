@@ -479,14 +479,14 @@ fn apply_task_event(
     mut out: Queue<tasks::Request>,
 ) -> Queue<Output> {
     let freeze = if let tasks::Event::AmendStanding { operation, binding: Some(_), .. } = &event {
-        core.legacy_run_charter(operation.task)
+        core.inferred_run_charter(operation.task)
     } else {
         None
     };
     super::step::step_tasks_with_charters(core, env, event, bindings, &mut out);
     let mut frozen = Queue::uncapped();
     if let Some((task, charter)) = freeze {
-        core.freeze_rebound_legacy_charter(task, charter, &mut frozen);
+        core.freeze_rebound_claim_charter(task, charter, &mut frozen);
     }
     crate::effects::resources::resume(core, work);
     let mut tagged = tag_task_outputs(core, env, out);

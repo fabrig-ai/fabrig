@@ -361,6 +361,9 @@ fn stock_release(
             let previous = expected.value.clone();
             if setting == cadence_template {
                 let wire::Value::Template(template) = &mut expected.value else { panic!("standing-role template") };
+                // The file names its charter; template 7 retains the settings executor
+                // (roles-as-code.status.md, departure from section 4).
+                template.executor = wire::TemplateExecutor::Charter(wire::TemplateCharter { number: 13 });
                 template.cadence = Some(wire::Cadence {
                     anchor: 1_796_623_200_000_000_000, // Monday 2026-12-07 at 06:00 UTC.
                     period: skein_lib::Duration::from_secs(604_800),
@@ -693,9 +696,14 @@ fn released_tools(charter: u32, tools: u64) -> u64 {
             assert!(tools == 0 || tools == families.ask.0, "source status tools");
             families.ask.0
         }
-        COORDINATOR | 13..=16 => {
+        COORDINATOR => {
             assert_ne!(tools & families.subscribe.0, 0, "the kept charter had the subscribe family");
             tools & !families.subscribe.0
+        }
+        // Roles propose a landing of their files, not a settings edit (roles-as-code.md, 5).
+        13..=16 => {
+            assert_ne!(tools & families.subscribe.0, 0, "the kept charter had the subscribe family");
+            tools & !(families.subscribe.0 | families.settings)
         }
         _ => tools,
     }
@@ -801,10 +809,19 @@ fn release_designer(old: &[u8], stock: &[u8]) {
 }
 
 fn release_triager(old: &[u8], stock: &[u8]) {
+    // Starting work on its files replaces a role's proposal of settings (roles-as-code.md, 5).
+    const OLD: &str = "Propose changes to your own rules, wakes or budget with `propose_settings`.";
     assert_word_edits(
         old,
         stock,
         &[
+            (
+                OLD,
+                concat!(
+                    "Use `start` to propose a change of your role's file in `.temper/roles/` for its wakes, topics, grant or budget, or of your charter's file in `.temper/charters/` for its rules.",
+                    " Your person reviews and lands these changes through the project's rules."
+                ),
+            ),
             (
                 concat!(
                     "`finding` tool's `defer`: `why` in a line, and `until` an answer you asked for, a task's end or a time at most six hours ahead. ",
@@ -887,7 +904,11 @@ fn assert_word_edits(old: &[u8], stock: &[u8], edits: &[(&str, &str)]) {
         assert_eq!(expected.matches(before).count(), 1, "each named words edit has one source: {before}");
         expected = expected.replacen(before, after, 1);
     }
-    assert!(expected.as_bytes() == stock, "only the named edits change the instructions");
+    assert_eq!(
+        expected,
+        core::str::from_utf8(stock).expect("stock charter words"),
+        "only the named edits change the instructions"
+    );
 }
 
 fn source_models(

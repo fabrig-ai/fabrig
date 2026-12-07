@@ -6760,12 +6760,12 @@ version = "0.1.0"
 dependencies = [
  "jig-client",
  "jig-client-protocol-wire",
+ "jig-domain-contract",
  "skein-json",
  "skein-lib",
  "skein-ui",
  "temper-charter-set",
  "temper-client-domain-forge",
- "temper-protocol-ways",
  "temper-settings-form",
 ]
 
@@ -7569,6 +7569,7 @@ dependencies = [
 name = "temper-engine-domain-translate"
 version = "0.1.0"
 dependencies = [
+ "jig-domain-authority",
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-core-vocabulary",

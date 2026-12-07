@@ -22,7 +22,7 @@ pub(crate) use temper_engine_step_kit::project_charters::owned_repository;
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 
 mod admission;
-mod attention_fixture;
+temper_engine_step_kit::attention_fixture!(crate);
 mod budget;
 mod change_facts;
 pub(crate) use temper_engine_step_kit::change_row;
@@ -49,7 +49,8 @@ mod release;
 mod removal;
 mod restore_fit;
 mod resume;
-pub(super) mod resume_fixture;
+temper_engine_step_kit::resume_fixture!(crate);
+temper_engine_step_kit::role_file_fixture!(crate);
 pub(crate) mod role_files;
 mod setup;
 mod start_stop;

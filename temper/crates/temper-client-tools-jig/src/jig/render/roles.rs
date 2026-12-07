@@ -271,15 +271,17 @@ pub(crate) fn show(document: Printed, reading: &Reading, me: Option<&c::Me>, lim
 }
 #[derive(Clone, Copy)]
 struct FromFile<'a> {
+    directory: &'static [u8],
     name: &'a [u8],
     commit: &'a [u8],
 }
 fn provenance(files: Option<&RoleFiles>, task: u64) -> Option<FromFile<'_>> {
-    Some(FromFile { name: name(files, task)?, commit: &files?.commit })
+    Some(FromFile { name: name(files, task)?, directory: files?.directory, commit: &files?.commit })
 }
 fn from_text(from: Option<FromFile<'_>>, out: &mut Text) {
     if let Some(from) = from {
-        out.put(b"from .temper/roles/");
+        out.put(b"from ");
+        out.put(from.directory);
         out.put(from.name);
         out.put(b".toml at ");
         out.put(from.commit);

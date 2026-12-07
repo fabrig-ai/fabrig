@@ -109,7 +109,7 @@ fn only_direct_activity_json_selects_thinking() {
 
 /// The missing stop reason is refused as a usage error before the call opens DIRECTORY.
 pub(crate) const fn usage_status(why: Usage) -> u8 {
-    if matches!(why, Usage::RoleStartRetired | Usage::Missing { tool: rows::STOP_AT, argument: 1, .. }) { 2 } else { 1 }
+    if matches!(why, Usage::Retired { .. } | Usage::Missing { tool: rows::STOP_AT, argument: 1, .. }) { 2 } else { 1 }
 }
 /// The parent of the FILE this invocation reads, opened separately from DIRECTORY.
 #[must_use]
@@ -177,6 +177,7 @@ pub fn class(call: &Call) -> Class {
     }
     match tool.reach {
         Reach::Act | Reach::Shell { lock: true } => Class::Act,
+        Reach::Retired => unreachable!("retired tools refuse before classifying a call"),
         Reach::Read | Reach::Shell { lock: false } => {
             if temper_client_tools::jig::call::waiting(tool, call) {
                 Class::Wait

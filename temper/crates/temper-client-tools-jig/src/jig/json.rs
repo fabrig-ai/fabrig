@@ -38,8 +38,10 @@ pub fn call(table: &[&Tool], bytes: &[u8], from: Source, limits: &Limits) -> Res
         }
     }
     let name = name.ok_or(Usage::Json)?;
-    if name == super::rows::ROLE_START.name {
-        return Err(Usage::RoleStartRetired);
+    for (index, row) in table.iter().enumerate() {
+        if row.name == name && row.reach == super::table::Reach::Retired {
+            return Err(Usage::Retired { tool: u8::try_from(index).or(Err(Usage::Tool))? });
+        }
     }
     let arguments = members(&doc, arguments.ok_or(Usage::Json)?)?;
     let mut error = Usage::Tool;

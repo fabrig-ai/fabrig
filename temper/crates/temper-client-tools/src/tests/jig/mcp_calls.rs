@@ -102,6 +102,7 @@ fn every_help_form_example_prints_with_its_declared_reach() {
             Reach::Read => b"read ",
             Reach::Act => b"act ",
             Reach::Shell { .. } => b"the shell's alone: temper ctl DIR ",
+            Reach::Retired => panic!("retired tool has a callable example"),
         };
         let shell = match row.keyed {
             Keyed::Never => ShellCall::Text,

@@ -287,6 +287,7 @@ pub enum ShellCall<'a> {
 /// The project's revision in force and the names of its roles that stand from files.
 #[derive(Debug)]
 pub struct RoleFiles {
+    pub directory: &'static [u8],
     pub commit: Box<[u8]>,
     pub names: skein_lib::Map<u64, Box<[u8]>>,
 }

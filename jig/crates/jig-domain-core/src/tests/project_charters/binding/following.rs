@@ -111,8 +111,9 @@ fn only_named_standing_agents_outside_works_follow_and_release_their_old_sets() 
     // The file can advertise a different (even unavailable) settings charter;
     // the standing follower has already been admitted under charter 2.
     let first = input(1, b"unoffered", b"First words.");
-    let eight: [&[u8]; 8] = [NAME, b"one", b"two", b"three", b"four", b"five", b"six", b"seven"];
-    assert!(saved(&offer(&mut core, &env, first.clone(), &eight), &first));
+    let followers: [&[u8]; 3] = [NAME, b"one", b"two"];
+    assert_eq!(u32::try_from(followers.len()).unwrap(), env.limits.tasks.charters);
+    assert!(saved(&offer(&mut core, &env, first.clone(), &followers), &first));
     follows(&core, &env, 1, Some(NAME), settings, b"First words.\n\nOriginal overlay.");
 
     let second = input(2, NAME, b"Second words.");
@@ -216,14 +217,15 @@ fn refused_sets_do_not_move_followers_or_write_anything() {
     let mut excessive_parts = next.clone();
     excessive_parts.charters[0].parts =
         Box::new([part(Reasons::FIRST, b"First part."), part(Reasons::WORDS, b"Second part.")]);
-    let excessive: [&[u8]; 9] = [NAME, b"one", b"two", b"three", b"four", b"five", b"six", b"seven", b"eight"];
+    let excessive: [&[u8]; 4] = [NAME, b"one", b"two", b"three"];
+    let bound = env.limits.tasks.charters;
     let bad_name = b"bad name".as_slice();
     let unknown = ProjectCharters { project: 99, ..next.clone() };
     for (set, followers, fault) in [
         (first.clone(), &[NAME][..], Fault::Stale),
         (unknown, &[NAME][..], Fault::Unknown),
         (excessive_parts, &[NAME][..], Fault::Parts { charter: NAME.into(), bound: 1 }),
-        (next.clone(), &excessive[..], Fault::FollowerCount { follower: b"eight".as_slice().into(), bound: 8 }),
+        (next.clone(), &excessive[..], Fault::FollowerCount { follower: b"three".as_slice().into(), bound }),
         (next.clone(), &[NAME, NAME][..], Fault::DuplicateFollower { follower: NAME.into() }),
         (
             next,

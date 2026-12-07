@@ -7,7 +7,7 @@ use super::{
     render::{ShellCall, Text},
     rows::{AMEND_CADENCE, AMEND_CHOICE, AMEND_TITLE, CHAT_CHOICE, ChoiceFlags},
     subject,
-    table::{Argument, Keyed, Kind, Occurs, Place, Tool, bound},
+    table::{Argument, Keyed, Kind, Occurs, Place, Reach, Tool, bound},
 };
 use alloc::boxed::Box;
 use jig_client::contract::QueryOrder;
@@ -37,7 +37,7 @@ pub enum Usage {
     WaitPart { tool: u8, argument: u8 },
     Json,
     AmendmentRevision,
-    RoleStartRetired,
+    Retired { tool: u8 },
 }
 impl Usage {
     /// Argument indexes belong to the form that refused them.
@@ -68,7 +68,7 @@ impl Usage {
             | Self::WaitPart { .. }
             | Self::Json
             | Self::AmendmentRevision
-            | Self::RoleStartRetired => {}
+            | Self::Retired { .. } => {}
         }
         self
     }
@@ -93,9 +93,6 @@ pub fn parse(table: &[&Tool], words: &[&[u8]], limits: &Limits) -> Result<Parsed
     } else {
         (*first, rest, false)
     };
-    if name == b"role" && words.first() == Some(&b"start".as_slice()) {
-        return Err(Usage::RoleStartRetired);
-    }
     u16::try_from(word_count).or(Err(Usage::Tool))?;
     if name == b"--call" {
         let (file, tail) = words.split_first().ok_or(Usage::Json)?;
@@ -190,7 +187,11 @@ fn named_tool<'a, 'b>(
     let (verb, tail) = words.split_first().ok_or(Usage::NeedsVerb { at })?;
     let index = named_index(table, group, verb)
         .ok_or(Usage::NoTool { group: at, verb: at.checked_add(1).ok_or(Usage::Tool)? })?;
-    Ok((*table.get(usize::from(index)).ok_or(Usage::Tool)?, tail))
+    let row = *table.get(usize::from(index)).ok_or(Usage::Tool)?;
+    if row.reach == Reach::Retired {
+        return Err(Usage::Retired { tool: index });
+    }
+    Ok((row, tail))
 }
 fn tool_index(table: &[&Tool], word: &[u8]) -> Option<u8> {
     for (index, tool) in table.iter().enumerate() {
@@ -386,8 +387,8 @@ pub fn check(table: &[&Tool], call: &Call, limits: &Limits) -> Result<(), Usage>
 }
 fn check_form(table: &[&Tool], call: &Call, limits: &Limits) -> Result<(), Usage> {
     let tool = table.get(usize::from(call.tool)).ok_or(Usage::Tool)?;
-    if tool.name == super::rows::ROLE_START.name {
-        return Err(Usage::RoleStartRetired);
+    if tool.reach == Reach::Retired {
+        return Err(Usage::Retired { tool: call.tool });
     }
     let args = *tool.forms.get(usize::from(call.form)).ok_or(Usage::Tool)?;
     match tool.keyed {
@@ -937,12 +938,11 @@ fn check_amend(call: &Call, limits: &Limits) -> Result<(), Usage> {
 /// A standing task's anchor and fixed period (jig's domain/tasks/cadence.md, 2).
 #[must_use]
 pub fn cadence(text: &[u8]) -> Option<jig_client::contract::Cadence> {
-    // Keep ctl's minute suffix; repository role files use hours and days only.
-    let cadence = temper_protocol_ways::read_cadence(text, true).ok()?;
+    let cadence = jig_domain_contract::ops::text::read_cadence(text, true).ok()?;
     Some(jig_client::contract::Cadence { anchor: cadence.anchor, period: cadence.period })
 }
 
-pub use temper_protocol_ways::read_deadline as deadline;
+pub use jig_domain_contract::ops::text::read_deadline as deadline;
 
 fn help_valid(table: &[&Tool], call: &Call) -> bool {
     let group = match super::call::value(call, 0) {

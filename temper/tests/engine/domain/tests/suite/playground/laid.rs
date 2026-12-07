@@ -176,7 +176,7 @@ fn ordinary_world(seed: &Seed) -> World {
 }
 
 pub(super) fn world_with_forge(forge: ForgeStand, seed: &Seed) -> World {
-    world_with_adoption(forge, seed, fixtures::adoption(1), None)
+    world_with_adoption(forge, seed, fixtures::adoption(1), None, false)
 }
 
 pub(super) fn world_with_adoption(
@@ -184,8 +184,22 @@ pub(super) fn world_with_adoption(
     seed: &Seed,
     adoption: forge::Adoption,
     restore_page_rows: Option<u32>,
+    merge_job: bool,
 ) -> World {
-    let source = starting::unadopted();
+    let source = if merge_job {
+        // Whiteboard's other checking pulls may need to catch up once this
+        // story lands. Offer the stock merge job rather than holding them.
+        use temper_engine_domain_world::forge_routes::{StoryLimits, World, box_limits};
+        let limits = box_limits();
+        World::configured_stock_limits_with(
+            &starting::stock_defaults(),
+            &stock::box_model(),
+            &limits,
+            StoryLimits { merge_kind: true, merge_authority: true, ..StoryLimits::default() },
+        )
+    } else {
+        starting::unadopted()
+    };
     let mut config = source.restart_configuration();
     let mut limits = source.env.limits;
     drop(source);
