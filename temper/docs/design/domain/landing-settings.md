@@ -307,7 +307,11 @@ file, while kinds 2 and 4 stay.
     revision of the home, each member at the time 1.1 gives it: a train
     or a change keeps what it formed or registered with. `copy_idle_ask_seconds`,
     which a copy reads from kind 4 at each use (`copies/README.md`, 5),
-    is read from the revision in force at each use.
+    is read from the revision in force at each use. `sign_off` is no
+    such member: it is a guard, read from the home's last good revision
+    at each step and stepping live changes as the rules do
+    (`forge/guards.md`, 3 and 4). Where that revision holds no file,
+    the stored kind 4 setting supplies the sign-off.
   - *What the file doesn't hold* is read where it is today: `combine`
     from `ways.toml`'s `[defaults]` where it holds one, else kind 4
     (`landing-share.md`, 4), and the hooks' ceiling and
@@ -326,8 +330,8 @@ file, while kinds 2 and 4 stay.
   holding.
 - **In force:** the forge keeps in memory, per project, the revision
   whose `[landing]` is in force, taken at a start and at each revision,
-  its number and commit, none where kind 4's; the rules follow the
-  revision taken.
+  its number and commit, none where kind 4's; the rules and the sign-off follow
+  the revision taken.
 - **Kinds 2 and 4 refused, naming the file:** while the home's last
   good revision holds `landing.toml`, an item of the project's kind 2
   that adds a rule or sets one otherwise than it stands, and a kind 4

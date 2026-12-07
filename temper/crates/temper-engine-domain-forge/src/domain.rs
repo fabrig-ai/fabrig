@@ -7712,6 +7712,14 @@ fn decide_step(
 ) {
     pending.progress = List::uncapped();
     let Some(mut row) = titled_change(d, env, &pending, out) else { return };
+    if !temper_dir::current(d, &row, &pending) {
+        restart_step(d, env, pending, out);
+        return;
+    }
+    if let Some(head) = temper_dir::uncovered_ask(d, &row, &pending) {
+        temper_dir::withdraw_uncovered(d, row.task, head, out);
+        row.owner_ask = None;
+    }
     if !pending.heard.cancelled && park_change_for_outage(d, env, &row, out) {
         return;
     }

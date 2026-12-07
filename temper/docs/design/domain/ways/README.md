@@ -504,7 +504,8 @@ as well, every time.
 - **A change to a way reaches new work only:** a landing on the home
   repository moves the project's repository revision, and running work
   keeps its record. The floor's change reaches running work at its next
-  step, as today.
+  step, a landing that moves the project's rules or sign-off as a stored
+  rule's change does (`../forge/guards.md`, 3 and 4).
 - **Moving to the newest:** the work's requester may move it
   (`../../client/ctl/ways.md`): temper resolves the work's way at the
   project's newest revision, with the work's own values as it started,

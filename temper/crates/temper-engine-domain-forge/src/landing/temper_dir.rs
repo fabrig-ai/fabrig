@@ -4,7 +4,7 @@ use super::{
     step, wait_for_record,
 };
 use crate::domain::temper_dir::{
-    FaultAt, Probed, Tip, ci_touch, covered, fault_words, guards, in_force, inherited_words, keep_temper_probe, probed,
+    FaultAt, Probed, Tip, ci_touch, covered, fault_words, guards, inherited_words, keep_temper_probe, probed,
     tree_fault, tree_uncovered,
 };
 use crate::{CiEvidence, Domain, LandingRow, Limits, Request, TemperDirCheck, TemperDirEvidence, tree_reads};
@@ -40,6 +40,7 @@ impl Target {
 #[derive(Hash, Debug)]
 pub(super) struct Check {
     target: Target,
+    force: bool,
     touches: Box<[Touch]>,
     sign_offs: Box<[bool]>,
     guarded: Box<[bool]>,
@@ -98,9 +99,10 @@ pub(super) struct CandidateFault {
     words: Box<[u8]>,
 }
 
-pub(super) fn checked(p: &Pending, target: Target) -> Option<&Judgement> {
+pub(super) fn checked(p: &Pending, target: Target, force: bool) -> Option<&Judgement> {
     let check = p.temper_dir.as_deref()?;
     if check.target == target
+        && check.force == force
         && let Progress::Checked(judgement) = &check.progress
     {
         Some(judgement)
@@ -152,6 +154,7 @@ pub(super) fn start(
     }
     let check = Box::new(Check {
         target,
+        force: d.temper_dir_sign_off_in_force(row.landing.project),
         touches: touches.into_boxed(),
         sign_offs: sign_offs.into_boxed(),
         guarded: guarded.into_boxed(),
@@ -189,7 +192,6 @@ fn members(
             continue;
         }
         *check.guarded.get_mut(index).expect("member coverage") = true;
-        let force = in_force(d, repository);
         let facts = p.facts.get(index).expect("member facts");
         let after = facts.head;
         let position = u16::try_from(index).expect("member position");
@@ -212,7 +214,7 @@ fn members(
             keep_temper_probe(d, member.change, probe);
             probe
         };
-        if !probe.needs_walk(force) {
+        if !probe.needs_walk(check.force) {
             continue;
         }
         check.member_probe = Some(probe);
@@ -275,8 +277,7 @@ fn candidate(
         let head = check.tip(after).expect("candidate was probed");
         let base = check.tip(before).expect("base was probed");
         let probe = Probed::new(after, before, head, base);
-        let repository = d.repository(repo).expect("target repository");
-        needed |= probe.check_possible() || (in_force(d, repository) && probe.has_temper());
+        needed |= probe.needs_walk(check.force);
     }
     if needed {
         check.progress = Progress::CandidateWalk;
@@ -306,13 +307,10 @@ pub(super) fn walked(
     let touch = walked.touch;
     match check.progress {
         Progress::MemberWalk(index) => {
-            let member = row.landing.members.get(usize::from(index)).expect("member");
             let probe = check.member_probe.take().expect("member walk follows the pinned probe");
-            let repository = d.repository(repository(member)).expect("member repository");
             let ci = ci_touch(touch, walked.temper_whole, probe.head, probe.base);
             *check.touches.get_mut(usize::from(index)).expect("member touch") = ci;
-            *check.sign_offs.get_mut(usize::from(index)).expect("member sign-off") =
-                in_force(d, repository) && probe.sign_off(touch);
+            *check.sign_offs.get_mut(usize::from(index)).expect("member sign-off") = probe.sign_off(touch);
             check.progress = Progress::Member(index.checked_add(1).expect("bounded members"));
             members(d, env, owner, p, row, check, out);
         }
@@ -670,6 +668,26 @@ fn pass(check: &Check, covered: bool, ci_present: bool) -> Judgement {
         members.push(TemperDirEvidence { check, sign_off }).expect("one judgement per member");
     }
     Judgement::Pass { members: members.into_boxed() }
+}
+
+pub(super) fn withdraw_uncovered(
+    d: &mut Domain,
+    row: &LandingRow,
+    p: &Pending,
+    target: Target,
+    evidence: &[TemperDirEvidence],
+    out: &mut Queue<Request>,
+) {
+    let check = p.temper_dir.as_deref().expect("checked candidate");
+    for (index, member) in row.landing.members.iter().enumerate() {
+        if target.participates(row, index, member)
+            && *check.guarded.get(index).expect("member coverage")
+            && !crate::domain::temper_dir::covers_ci(*evidence.get(index).expect("member evidence"))
+        {
+            let head = p.facts.get(index).expect("member facts").head;
+            crate::domain::temper_dir::withdraw_uncovered(d, member.change, head, out);
+        }
+    }
 }
 
 pub(super) fn take_fault(p: &mut Pending) -> CandidateFault {

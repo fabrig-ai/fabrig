@@ -1,4 +1,4 @@
-//! A taken home revision changes the approval floor without a restart (temper/docs/design/domain/landing-settings.md, 1.5).
+//! Guards from the home's revision, without a restart (temper/docs/design/domain/forge/guards.md, 7).
 use super::approval_identity::{post_approval_read, settle};
 use super::light_rules::{approve_way_review, change_row};
 use super::ways::{landed, produce, produce_head, until};
@@ -20,11 +20,15 @@ const HOME_FILE: &[u8] = b"format = 1\n[[rules]]\n\
     approvals = [{ role = 0, people = 1, freshness = 'clean' }]\n";
 
 fn with_stock_rule() -> World {
+    with_base(&[])
+}
+
+fn with_base(files: &[(&[u8], &[u8])]) -> World {
     let mut world = temper_dir::before_adoption_as(
         &forge_top::user_key(1, OWNER),
         forge_top::Mode::Connected,
         Some(false),
-        &[],
+        files,
         Way::Queue,
         Some(SIGN_IN_WINDOW),
     );
@@ -32,12 +36,14 @@ fn with_stock_rule() -> World {
     let mut world = temper_dir::restore_adoption(world);
     let bytes = u32::try_from(HOME_FILE.len()).expect("bounded landing file fixture");
     world.fake_env.limits.limits.content_bytes = world.fake_env.limits.limits.content_bytes.max(bytes);
-    let rule = forge_top::settings::Value::Rule(forge_top::settings::stock_project_rule());
-    let item = kinds::item(2, PROJECT, 1, &rule);
-    let revision = kinds::revision(&world.store.rows);
-    world.send(kinds::change(world.signed_in.expect("owner's session"), revision, 94, Box::new([item])));
-    settle(&mut world);
-    assert_eq!(kinds::revision(&world.store.rows), revision + 1, "kind 2 was kept");
+    if files.is_empty() {
+        let rule = forge_top::settings::Value::Rule(forge_top::settings::stock_project_rule());
+        let item = kinds::item(2, PROJECT, 1, &rule);
+        let revision = kinds::revision(&world.store.rows);
+        world.send(kinds::change(world.signed_in.expect("owner's session"), revision, 94, Box::new([item])));
+        settle(&mut world);
+        assert_eq!(kinds::revision(&world.store.rows), revision + 1, "kind 2 was kept");
+    }
     let mut hello = landing::hello_prepare(2);
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: worker, .. }, .. }) =
         &mut hello
@@ -129,5 +135,63 @@ fn a_landed_rule_holds_live_and_new_changes_until_approved() {
     wait_for_file(&mut world, None);
 
     landed(&mut world, released);
+    world.close();
+}
+
+fn home_sign_off(on: bool) -> Box<[u8]> {
+    let at = skein_lib::bytes::find(HOME_FILE, b"approvals =").expect("the rule's last line");
+    let landing = if on { b"[landing]\nsign_off = true\n".as_slice() } else { b"[landing]\nsign_off = false\n" };
+    skein_lib::bytes::concat(&[&HOME_FILE[..at], landing])
+}
+
+fn sign_off_base(body: &[u8]) -> World {
+    let mut world = with_base(&[(LANDING_TOML, body), temper_dir::METHOD[1], temper_dir::METHOD[2]]);
+    wait_for_file(&mut world, Some(body));
+    world
+}
+
+fn ask_in_force(world: &mut World, change: u64) {
+    let ask = until(world, "the owner's ask", |w| {
+        let row = change_row(w, change);
+        assert!(!matches!(row.change.state, State::Landed { .. }), "landed without the base's required sign-off");
+        row.owner_ask
+    });
+    owner_ask::sign_off_wait(world, change, ask.task);
+}
+
+#[test]
+fn turning_sign_off_off_requires_an_owner_but_the_next_ways_edit_does_not() {
+    let on = home_sign_off(true);
+    let off = home_sign_off(false);
+    let mut world = sign_off_base(&on);
+    let disable = edit(&mut world, 100, b"Turn sign-off off", LANDING_TOML, &off);
+    ask_in_force(&mut world, disable);
+    world.approve_temper_dir(disable);
+    landed(&mut world, disable);
+    wait_for_file(&mut world, Some(&off));
+
+    let (path, contents) = temper_dir::METHOD[0];
+    let ways = edit(&mut world, 101, b"Offer a way", path, contents);
+    landed(&mut world, ways);
+    let row = change_row(&world, ways);
+    assert!(row.owner_ask.is_none());
+    assert!(row.signed.is_empty());
+    world.close();
+}
+
+#[test]
+fn turning_sign_off_on_holds_a_change_already_waiting_for_its_producer() {
+    let on = home_sign_off(true);
+    let off = home_sign_off(false);
+    let mut world = sign_off_base(&off);
+    let (live, producer) = start(&mut world, 100, b"Offer a way");
+    let enable = edit(&mut world, 101, b"Turn sign-off on", LANDING_TOML, &on);
+    landed(&mut world, enable);
+    assert!(change_row(&world, enable).signed.is_empty());
+    wait_for_file(&mut world, Some(&on));
+
+    produce(&mut world, live, &producer, &temper_dir::METHOD[..1], raw::Check::Passed);
+    approve_way_review(&mut world, live);
+    ask_in_force(&mut world, live);
     world.close();
 }

@@ -4039,10 +4039,17 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
     let mut candidate_fault = None;
     if let policy::Decision::Merge { member, candidate } = stepped.decision {
         let target = temper_dir::Target::new(&row, &p, member, candidate);
-        if let Some(check) = temper_dir::checked(&p, target) {
-            if let temper_dir::Judgement::Fault(fault) = check {
-                stepped = policy::candidate_fault(row.landing.clone(), &facts, &fault.departing, fault.why);
-                candidate_fault = Some(temper_dir::take_fault(&mut p));
+        let sign_off = d.temper_dir_sign_off_in_force(row.landing.project);
+        if let Some(check) = temper_dir::checked(&p, target, sign_off) {
+            match check {
+                temper_dir::Judgement::Fault(fault) => {
+                    stepped = policy::candidate_fault(row.landing.clone(), &facts, &fault.departing, fault.why);
+                    candidate_fault = Some(temper_dir::take_fault(&mut p));
+                }
+                temper_dir::Judgement::Pass { members } if !sign_off => {
+                    temper_dir::withdraw_uncovered(d, &row, &p, target, members, out);
+                }
+                temper_dir::Judgement::Pass { .. } => {}
             }
         } else {
             temper_dir::start(d, env, owner, p, &row, target, out);

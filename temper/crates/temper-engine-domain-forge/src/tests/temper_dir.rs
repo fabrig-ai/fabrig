@@ -15,6 +15,11 @@ const WAYS: &[u8] = b".temper/ways.toml";
 const HOOK: &[u8] = b".temper/hooks/deliver";
 pub(super) const FORGE_MODES: [Mode; 2] = [Mode::Fake, Mode::Connected];
 const OWNER_ROLE: u32 = jig_domain_people::Role::Owner.number();
+const HOME_RULE: &[u8] = b"format = 1\n[[rules]]\n\
+    pattern = { segments = ['branch'], last = 'open', value = '' }\n\
+    enforce = true\nci = false\nup_to_date = false\n";
+pub(super) const SIGN_OFF_ON: &[u8] = b"[landing]\nsign_off = true\n";
+pub(super) const SIGN_OFF_OFF: &[u8] = b"[landing]\nsign_off = false\n";
 
 #[test]
 fn a_landed_way_with_a_long_line_is_taken_into_the_home_revision() {
@@ -38,6 +43,12 @@ fn a_landed_way_with_a_long_line_is_taken_into_the_home_revision() {
 
 fn fixture(state: policy::State, way: Way, base: &[u8]) -> Domain {
     let mut d = fixtures::adopted_domain();
+    outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(change_at(state, way, base))) });
+    standing::keep(&mut d, 5, 1, standing::rule());
+    d
+}
+
+fn change_at(state: policy::State, way: Way, base: &[u8]) -> ChangeRow {
     let mut row = fixtures::opening_row();
     row.base = Box::from(base);
     row.pull = Some(1);
@@ -46,9 +57,7 @@ fn fixture(state: policy::State, way: Way, base: &[u8]) -> Domain {
     row.change.state = state;
     row.change.ready_since = Some(env().wall);
     row.change.way = way;
-    outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
-    standing::keep(&mut d, 5, 1, standing::rule());
-    d
+    row
 }
 
 pub(super) fn on_forge(d: &mut Domain, mode: Mode) {
@@ -210,6 +219,67 @@ fn directory(d: &mut Domain, head: Commit, path: &[u8], name: &[u8], kind: Entry
             truncated: false,
         }),
     )
+}
+
+fn base_fixture(state: policy::State, way: Way) -> Domain {
+    let mut d = domain();
+    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(change_at(state, way, MAIN))) });
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    outputs(&mut d, Event::CatchUp);
+    fixtures::connect(&mut d);
+    d
+}
+
+fn revision_read(d: &mut Domain, commit: Commit, name: &[u8], answer: Answer) -> Box<[Request]> {
+    // Let the same connector drain any wakes due before a home read.
+    for _ in 0_u32..8 {
+        for request in &ready(d) {
+            if let Request::Call { call, op, repository } = request {
+                assert_eq!(*repository, REPO);
+                if let Op::Read(Read::Branch { branch }) = op {
+                    assert_eq!((branch.as_ref(), name), (MAIN, b".temper".as_slice()));
+                    fixtures::answer(d, *call, Ok(Answer::Commit(commit)));
+                } else {
+                    assert!(
+                        matches!(op, Op::Read(Read::File { head, path, .. }) if *head == commit && path.as_ref() == name),
+                        "{op:?}"
+                    );
+                    return fixtures::answer(d, *call, Ok(answer));
+                }
+            }
+        }
+    }
+    panic!("a revision read for {name:?}");
+}
+
+pub(super) fn take_landing_file(d: &mut Domain, commit: Commit, landing: &[u8]) -> Box<[Request]> {
+    use temper_protocol_temper_dir::LANDING_TOML;
+
+    if !d.temper_revisions.has_pending_read() {
+        crate::temper_revision::landed(d, &env(), REPO, MAIN, Some(commit));
+    }
+    let root = b".temper";
+    revision_read(
+        d,
+        commit,
+        root,
+        Answer::Directory {
+            head: commit,
+            path: root.as_slice().into(),
+            entries: Box::new([Entry { name: b"landing.toml".as_slice().into(), kind: EntryKind::File }]),
+            truncated: false,
+        },
+    );
+    let body = skein_lib::bytes::concat(&[HOME_RULE, landing]);
+    let requests = revision_read(
+        d,
+        commit,
+        LANDING_TOML,
+        Answer::File { head: commit, path: LANDING_TOML.into(), bytes: body, truncated: false },
+    );
+    assert!(matches!(d.temper_revision(temper_revision::PROJECT), Some(row) if row.commit == Some(commit)));
+    requests
 }
 
 fn good_root(d: &mut Domain) {
@@ -1181,6 +1251,74 @@ fn hooks_and_method_land_unasked_with_sign_off_off() {
             }
         }
     }
+}
+
+#[test]
+fn a_taken_landing_file_supplies_the_sign_off_for_ways_but_not_ci() {
+    const WAYS_WHAT: &[u8] = b"temper's method in .temper/: .temper/ways.toml";
+    const CI_WHAT: &[u8] = b".temper/ci.toml, which decides the project's gates and tiers";
+    for (landing, enabled) in [(SIGN_OFF_OFF, false), (SIGN_OFF_ON, true), (b"".as_slice(), true)] {
+        let mut d = base_fixture(first(), Way::Queue);
+        // Make the startup snapshot disagree with the file, including its default.
+        if enabled {
+            turn_off_sign_off(&mut d);
+        }
+        take_landing_file(&mut d, MOVED, landing);
+        let way = change_temper_dir(&mut d, WAYS);
+        if enabled {
+            assert_owner_wait(&owner_short(&mut d, &way), WAYS_WHAT);
+        } else {
+            merged(&way, BASE, TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence::default() });
+            assert!(d.change(CHANGE).unwrap().owner_ask.is_none());
+            assert!(owner_review(&way).is_none());
+            for request in &way {
+                assert!(!matches!(request, Request::OwnerApproval { .. }));
+            }
+        }
+        let mut d = base_fixture(first(), Way::Queue);
+        take_landing_file(&mut d, MOVED, landing);
+        let owner = ci_owner_check(&mut d);
+        let mut out = Queue::uncapped();
+        reviewed(&mut d, owner, (&[], None), &mut out);
+        assert_owner_wait(&collected(out), CI_WHAT);
+    }
+}
+
+#[test]
+fn a_kept_uncovered_probe_is_rejudged_when_the_revision_turns_sign_off_on() {
+    let mut d = base_fixture(gating(), Way::Turn);
+    take_landing_file(&mut d, MOVED, SIGN_OFF_OFF);
+    assert_eq!(decision(&change_temper_dir(&mut d, HOOK)).0, Decision::Ready);
+
+    take_landing_file(&mut d, [15; 32], SIGN_OFF_ON);
+    assert!(!domain::temper_dir::member_checked(&d, d.change(CHANGE).unwrap()), "recheck before joining a turn");
+    // Same pair: the cached tips are still good, but no longer show an uncovered change.
+    gather(&mut d, BASE, Status::Passed);
+    let walked = walk_change(&mut d, BASE, HOOK, true);
+    let requests = owner_short(&mut d, &walked);
+    assert_owner_wait(&requests, b".temper/: .temper/hooks/deliver");
+}
+
+#[test]
+fn a_revision_that_turns_sign_off_off_withdraws_the_unneeded_ask() {
+    let mut d = base_fixture(first(), Way::Queue);
+    take_landing_file(&mut d, MOVED, SIGN_OFF_ON);
+    let owner = change_temper_dir(&mut d, WAYS);
+    assert_owner_wait(&owner_short(&mut d, &owner), b"temper's method in .temper/: .temper/ways.toml");
+    outputs(
+        &mut d,
+        Event::OwnerAskLinked {
+            change: CHANGE,
+            ask: OwnerAsk { task: OWNERS_ASK, revision: 1, head: HEAD, since: env().wall },
+        },
+    );
+    assert!(d.change(CHANGE).unwrap().owner_ask.is_some());
+
+    take_landing_file(&mut d, [15; 32], SIGN_OFF_OFF);
+    let requests = gather(&mut d, BASE, Status::Passed);
+    withdrawn(&d, &requests, b"the sign-off in force no longer covers its change");
+    good_root(&mut d);
+    merged(&good_tree(&mut d), BASE, TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence::default() });
 }
 
 fn assert_owner_wait(requests: &[Request], expected: &[u8]) {
