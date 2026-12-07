@@ -515,14 +515,32 @@ here:
 What the deployment's operators do when each goal reaches it; nothing
 else is needed:
 
-- **`roles`:** each live standing role still holds the weekly timer it
-  set itself, and would wake twice, by it and by its cadence. Cancel
-  those timers or restart the roles.
-- **`waits`:** live tasks keep their charter revision, and the timers and
-  topic subscriptions they made themselves, until they end; a run told
-  by its old words to `subscribe` is refused the undeclared tool.
-  Restart a live goal or role to give it the new words, or let it
-  finish.
+- **`roles`:** a role made before it keeps no cadence, a stored task's
+  being none (`jig/docs/design/domain/tasks/cadence.md`, 4). It wakes once
+  a week by the repeating timer it set itself, not also by cadence.
+  To take template 7's cadence without keeping the timer, cancel the
+  role and start it again with `role start`, using the same options and
+  no `--cadence`. When the old role ends, its findings go to the holder
+  the ownership rule now gives, with a new holding for each `new`
+  finding that goes to a task (`temper/docs/design/domain/areas.md`, 4;
+  `temper/docs/design/domain/finding-holdings.md`, 3 and 5).
+  `temper ctl task amend ROLE --cadence` gives a live role a cadence too,
+  but leaves its timer to wake it besides. After `waits`, the timer stays
+  until the role ends: no operator act removes it, and only a run already
+  offered `unsubscribe` by an earlier build can remove its own timer,
+  until that run ends (`temper/docs/design/domain/agent/declarations.md`,
+  4; `jig/docs/design/domain/engine/executors-tools.md`, 1).
+- **`waits`:** the redeploy leaves live tasks on their held charter
+  revisions and keeps the timers and topic subscriptions they made. A
+  run started after the redeploy and told by its old words to `subscribe`
+  is refused the undeclared tool. `temper ctl revision advance R` gives
+  the newest words, with no restart, to every live agent task held on R
+  that may move, each at its next run
+  (`jig/docs/design/domain/engine/settings.md`, 4); one that can't move
+  finishes on R. Moving a task removes none of its timers or
+  subscriptions. A timer can still wake the task without a part on
+  `timer`; if no part matches, the run reads the charter's shared
+  instructions alone (`jig/docs/design/domain/tasks/messages.md`, 6).
 - **`acceptance`:** a goal live when it lands has its routed findings
   checked at its close; its brief's "Findings you fix" tells it how.
   `.temper/charters/goal.md` changes in this goal and in `waits`, each

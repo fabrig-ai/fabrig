@@ -1,6 +1,6 @@
 # waits-and-proofs: status
 
-2026-12-06. Where the design lags or departs from [waits-and-proofs.md](waits-and-proofs.md).
+2026-12-07. Where the design lags or departs from [waits-and-proofs.md](waits-and-proofs.md).
 
 - **Design lags:**
   - 7: `temper/docs/design/domain/finding-proofs.md`, 4 doesn't refuse a test the change's head doesn't list, its 16 leaving it open.
@@ -10,7 +10,6 @@
   - 6: `delegate`'s `wake` is one mark for its whole batch, at the call's top level, since a batch item's `wake` already names that delegate's own wake policy; a requester marks one task of a batch by `amend` (`temper/docs/design/domain/agent/declarations.md`, 4; goal 36993's designer, 2026-12-06).
   - 5: an Ask temper proposal changes template 7's cadence alone, for roles started after (`temper/docs/design/domain/agent/standing.md`, 2); a live role's cadence its person changes by an amendment, `temper ctl task amend --cadence` (`temper/docs/design/client/ctl/areas-goals.md`, 1), and an Ask temper proposal of a live role's cadence is not built: jig lets no task propose amending a task outside its tree (`jig/docs/design/domain/tasks/proposals.md`, 1), and a jig rule letting it is not for now (the requester, through task 36990, 2026-12-06).
   - 5 and 10: template 7 names no topics: a template serves every project and a forge topic names one project's repository, so `role start` names them, as `Hears:` lines of the role's words (`temper/docs/design/domain/forge/topics.md`, 1.4), the drafter's intent, topics named at a role's making and kept by the core, standing (goal 36992's designer, 2026-12-06).
-  - 13, `roles`: a role made before keeps no cadence, a stored task's being none (`jig/docs/design/domain/tasks/cadence.md`, 4), so it wakes by its own weekly timer alone, never twice; restarting it gives it template 7's cadence, and `task amend --cadence` gives it one (goal 36992's designer, 2026-12-06).
   - 7, a flake's trials: `temper/docs/design/domain/finding-proofs.md`, 11 runs them by the repository's own `trial` hook in a worker job, bounded by the hook's time and the project's hook ceiling, the hook's exit saying when its budget can't take a trial, and temper keeping the CPU it measures; since a temper tier is a forge workflow with no wall limit or CPU budget of its own (`temper/docs/design/domain/after-landing-runs.md`, 4) and a delivery check's flake has no tier, the project's own tooling counts a trial's CPU in its layer's budget (the goal's designer, 2026-12-06).
   - 8, a release of the acceptance hold: any party's release lands without the check, the goal's own as well as a person's, each finding left going back `new` to its owner, why `goal G landed without it` (`temper/docs/design/domain/finding-acceptance.md`, 5). jig's release names no releaser to a procedure (`jig/docs/design/domain/tasks/lifecycle-holds.md`, 1), so the closer can't tell its goal's release from its person's; a goal's release sends back what returning each finding would, so nothing is lost, and the goal's charter leaves the release to its person (the goal's designer, 2026-12-07).
 - **Open:** none.
