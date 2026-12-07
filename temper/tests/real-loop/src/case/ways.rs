@@ -93,13 +93,14 @@ pub(super) fn pause(setup: &mut api::Setup) {
 }
 
 pub(super) fn direction(setup: &mut api::Setup) {
-    owner_case(
-        setup,
-        "direction",
-        "Change direction",
-        "executor = { agent = 'owner' }\ndelegates = { owner = { at_most = 2 } }",
-        "executor = { agent = 'owner' }\ndelegates = { change = { at_most = 2 } }",
-    );
+    let mut recipes = vec![
+        ("director", "executor = { agent = 'owner' }\ndelegates = { owner = {}, overlap = {} }"),
+        ("owner", "executor = { agent = 'owner' }\ndelegates = { change = { at_most = 2 } }"),
+        // B's tracked plan supplies the landing subscription for its planned change.
+        ("overlap", "executor = { agent = 'owner' }\ntracked = true\ndelegates = { change = { at_most = 2 } }"),
+    ];
+    recipes.extend_from_slice(BUILD);
+    put(setup, &[("direction", "Change direction", &recipes)]);
 }
 
 pub(super) fn waiting(setup: &mut api::Setup) {

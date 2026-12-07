@@ -91,7 +91,7 @@ impl Ran {
     /// The task number printed by this call's completed act.
     #[must_use]
     pub fn number(&self, call: usize) -> u64 {
-        calls::task_number(&self.calls()[call].stdout)
+        calls::task_number(&self.calls()[call])
     }
     fn service(&self) -> &service::ServiceHost {
         let world::Kind::Service(service) = &self.outcome.procs[1].kind else { panic!("service root") };

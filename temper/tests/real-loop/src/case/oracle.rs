@@ -1375,26 +1375,30 @@ fn direction_news(observed: &Observed, misses: &mut Vec<Miss>) {
     let landing = landing_commit(task_document(observed, Read::StoryLanded));
     let news: Vec<_> = rows
         .iter()
-        .filter(|row| {
-            text(row, "/line/heard/kind/news/class") == "wakes"
-                && text(row, "/line/heard/words").starts_with("forge landing ")
+        .filter_map(|row| {
+            let words = text(row, "/line/heard/words");
+            (text(row, "/line/heard/kind/news/class") == "wakes" && words.starts_with("forge landing "))
+                .then_some(words)
         })
         .collect();
+    let held_head = number(pending, "/activity");
+    let restarted = rows.iter().any(|row| {
+        row.pointer("/line/run_began").is_some()
+            && number(row, "/position").zip(release).is_some_and(|(at, release)| at > release)
+    });
+    let delivered = news.first().map_or(0, |words| plan_deliveries(observed, Agent::OverlapOwner, words));
     step_check(
         misses,
         "5.4",
         news.len() == 1
-            && news.first().is_some_and(|row| {
-                text(row, "/line/heard/words").ends_with(&format!(" -> {landing}"))
-                    && plan_deliveries(observed, Agent::OverlapOwner, text(row, "/line/heard/words")) == 1
-            })
-            && release.zip(number(pending, "/activity")).is_some_and(|(release, head)| release > head)
-            && rows.iter().any(|row| {
-                row.pointer("/line/run_began").is_some()
-                    && number(row, "/position").zip(release).is_some_and(|(at, release)| at > release)
-            }),
+            && news[0].ends_with(&format!(" -> {landing}"))
+            && delivered == 1
+            && release.zip(held_head).is_some_and(|(release, head)| release > head)
+            && restarted,
         DIRECTION_NEWS,
-        "a1's overlapping landing must wake B once after release",
+        format_args!(
+            "a1's overlapping landing {landing} must wake B once after release: news {news:?}, delivered {delivered}, held head {held_head:?}, release {release:?}, restarted {restarted}"
+        ),
     );
 }
 

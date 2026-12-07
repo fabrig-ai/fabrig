@@ -386,7 +386,7 @@ pub fn step_5_4(_forge: SocketAddr) -> Box<[Script]> {
                 then_wait(
                     call(
                         b"start",
-                        &json!({"batch":[{"recipe":"owner","words":STORY_OWNER_SPEC},{"recipe":"owner","words":OVERLAP_OWNER_SPEC}]}),
+                        &json!({"batch":[{"recipe":"owner","words":STORY_OWNER_SPEC},{"recipe":"overlap","words":OVERLAP_OWNER_SPEC}]}),
                     ),
                     "A and B own kit's work.",
                 ),
