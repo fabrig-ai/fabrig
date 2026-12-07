@@ -324,6 +324,7 @@ fn first_run_words(
                                 files: List::with_capacity(0),
                                 revision: None,
                                 value: None,
+                                stock: None,
                             })),
                         },
                     })
@@ -437,6 +438,7 @@ fn settings_ways(with_files: bool) -> Box<[u8]> {
         written_default: None,
         classes: Some(classes_record(&classes).expect("project classes fit")),
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::new([]) },
+        stock: None,
     })
 }
 
@@ -453,6 +455,7 @@ fn settings_files() -> skein_lib::List<temper_client_protocol_wire::v1::Reposito
             stored: w::FileState::Held(taken.clone()),
             taken: Some(taken.clone()),
             refused: None,
+            not_taken: None,
         },
         w::RepositoryFile {
             forge: 1,
@@ -461,6 +464,7 @@ fn settings_files() -> skein_lib::List<temper_client_protocol_wire::v1::Reposito
             stored: w::FileState::Held(waiting),
             taken: None,
             refused: None,
+            not_taken: None,
         },
         w::RepositoryFile {
             forge: 1,
@@ -469,6 +473,7 @@ fn settings_files() -> skein_lib::List<temper_client_protocol_wire::v1::Reposito
             stored: w::FileState::Absent(removed),
             taken: Some(taken.clone()),
             refused: None,
+            not_taken: None,
         },
         w::RepositoryFile {
             forge: 1,
@@ -480,6 +485,7 @@ fn settings_files() -> skein_lib::List<temper_client_protocol_wire::v1::Reposito
                 commit: Some(b"feedbeeffeedbeeffeedbeeffeedbeeffeedbeef".as_slice().into()),
                 words: b"unknown tier".as_slice().into(),
             }),
+            not_taken: None,
         },
     ]))
 }

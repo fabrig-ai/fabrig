@@ -528,7 +528,12 @@ fn read_home(
             Down::Open { watch, subject, .. }
                 if loading.is_some() && Some(&subject) == d::forge::approvals::watch(&f::limits().forge).as_ref() =>
             {
-                let approvals = w::Approvals { rows: List::with_capacity(0), more: 0, follows: List::with_capacity(0) };
+                let approvals = w::Approvals {
+                    rows: List::with_capacity(0),
+                    more: 0,
+                    follows: List::with_capacity(0),
+                    stock: List::with_capacity(0),
+                };
                 Up::FamilyDelivered { watch, record: family(wire::approvals(&approvals)), digest: [0; 32] }
             }
             // Other fixtures deliver approval rows separately when a case needs them.

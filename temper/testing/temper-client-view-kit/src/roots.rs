@@ -573,6 +573,7 @@ fn root_at_with_documents(
                         files: skein_lib::List::with_capacity(0),
                         revision: None,
                         value: None,
+                        stock: None,
                     };
                     temper_client_domain::step(
                         &mut root,
@@ -1814,6 +1815,7 @@ fn deliver_classes(
         own_ways: false,
         written_default: None,
         classes: Some(temper_protocol_reaches::classes_record(classes).unwrap()),
+        stock: None,
     };
     for up in [
         jig_client::Up::Watched { watch, event: c::WatchEvent::Opened },

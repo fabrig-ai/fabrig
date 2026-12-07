@@ -2364,6 +2364,7 @@ fn forge_setting_page(value: Option<Box<[u8]>>) -> jig_client::Readout {
             files: List::with_capacity(0),
             revision: None,
             value,
+            stock: None,
         })),
     }
 }
@@ -2379,6 +2380,7 @@ fn file_rows() -> List<temper_client_protocol_wire::v1::RepositoryFile> {
             stored: w::FileState::Held(taken.clone()),
             taken: Some(taken.clone()),
             refused: None,
+            not_taken: None,
         },
         w::RepositoryFile {
             forge: 1,
@@ -2387,6 +2389,7 @@ fn file_rows() -> List<temper_client_protocol_wire::v1::RepositoryFile> {
             stored: w::FileState::Held(later.clone()),
             taken: None,
             refused: None,
+            not_taken: None,
         },
         w::RepositoryFile {
             forge: 1,
@@ -2398,6 +2401,7 @@ fn file_rows() -> List<temper_client_protocol_wire::v1::RepositoryFile> {
                 commit: Some(b"deadbeefabcd3333333333333333333333333333".as_slice().into()),
                 words: b"tier needs a workflow".as_slice().into(),
             }),
+            not_taken: None,
         },
     ])
 }
@@ -2418,6 +2422,7 @@ fn project_settings_show_repository_files_without_changing_the_apply_value() {
                 value: Some(bytes.clone()),
                 revision: Some(5),
                 files: file_rows(),
+                stock: None,
             })),
         };
         for (json, historical) in [(false, false), (true, false), (false, true), (true, true)] {
@@ -2479,6 +2484,7 @@ fn project_areas_show_the_home_file_without_changing_the_apply_value() {
                 names: list([b"store".as_slice().into(), b"ci".as_slice().into()]),
             }),
             combine_from: None,
+            stock: None,
         })),
     };
     for (json, historical) in [(false, false), (true, false), (false, true), (true, true)] {
@@ -2555,6 +2561,7 @@ fn project_landing_shows_the_home_combine_beside_the_stored_value() {
             files: list([]),
             areas_from: None,
             combine_from: Some(held),
+            stock: None,
         })),
     };
     for json in [false, true] {

@@ -187,6 +187,7 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
             own_ways: true,
             written_default: case.written_default.then_some(w::WrittenDefault { key: None }),
             classes: None,
+            stock: None,
         };
         up(
             &mut root,
@@ -497,6 +498,7 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
                 written_default: None,
                 classes: None,
                 rules: w::PathRules { rows: List::from_boxed(rows.clone().into_boxed_slice()), note: note.into() },
+                stock: None,
             };
             up(
                 &mut root,
@@ -769,6 +771,7 @@ fn deliver_landing_panel(root: &mut d::Domain, watch: Token, files: List<w::Repo
         own_ways: false,
         written_default: None,
         classes: None,
+        stock: None,
     };
     up(
         root,
@@ -853,6 +856,7 @@ fn file_rows_explain_which_revision_runs_and_what_waits() {
             stored: stored.clone(),
             taken: taken.clone(),
             refused: refused.clone(),
+            not_taken: None,
         })
         .collect();
     deliver_landing_panel(&mut root, watch, List::from_boxed(rows));

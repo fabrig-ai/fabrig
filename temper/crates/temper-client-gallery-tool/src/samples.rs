@@ -2783,6 +2783,7 @@ fn home_domain(name: &str) -> Domain {
                             || matches!(name, "home-ready" | "home-begin-ask-left" | "home-begin-settings-left"),
                         written_default: None,
                         classes: None,
+                        stock: None,
                     }),
                     w::Watch::Devices
                     | w::Watch::Dial

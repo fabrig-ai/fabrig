@@ -4117,6 +4117,7 @@ fn background_single_with(request: &Request, projects: bool) -> Option<Report> {
             files: List::with_capacity(0),
             revision: None,
             value: None,
+            stock: None,
         });
         w::ReadAnswer::Value(w::Owned { owner: owned.owner.clone(), version: wire::CLIENT_VERSION, record })
     } else {

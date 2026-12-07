@@ -96,6 +96,7 @@ impl World {
             own_ways: true,
             written_default,
             classes: None,
+            stock: None,
         };
         let mut world = Self { root, watch, panel, limits: *limits };
         world.publish_panel();

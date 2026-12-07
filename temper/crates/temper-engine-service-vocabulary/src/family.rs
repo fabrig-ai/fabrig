@@ -1868,7 +1868,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
                 }),
                 None => None,
             };
-            let record = w::SettingAnswer { value, revision, files: rows, areas_from, combine_from };
+            let record = w::SettingAnswer { value, revision, files: rows, areas_from, combine_from, stock: None };
             record.encode(limits).ok()
         }
         root::ForgeReadAnswer::ProposalItems { items: values, owned_approval } => {
@@ -2104,7 +2104,7 @@ pub fn approvals(document: root::Approvals, forges: &crate::forges::Forges, limi
             })
             .ok()?;
     }
-    let document = w::Approvals { rows, more: document.more, follows };
+    let document = w::Approvals { rows, more: document.more, follows, stock: List::with_capacity(0) };
     document.encode(limits).ok()
 }
 

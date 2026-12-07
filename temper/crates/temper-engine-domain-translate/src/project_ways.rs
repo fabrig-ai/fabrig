@@ -416,6 +416,7 @@ pub fn document(
         own_ways: own_ways(forge, project),
         written_default,
         classes: Some(forge.project_classes(project)),
+        stock: None,
     }
 }
 
@@ -510,6 +511,7 @@ pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::Repos
                 stored,
                 taken,
                 refused,
+                not_taken: None,
             })
             .expect("bounded file rows");
     }

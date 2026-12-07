@@ -1038,6 +1038,7 @@ fn world_in_layout(
                                 files: List::with_capacity(0),
                                 revision: None,
                                 value: bytes,
+                                stock: None,
                             };
                             step(
                                 &mut root,

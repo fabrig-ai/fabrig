@@ -3603,6 +3603,7 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
         own_ways: false,
         written_default: None,
         classes: None,
+        stock: None,
     }
 }
 
@@ -4228,6 +4229,7 @@ fn the_worst_small_ways_document_fits_its_decision() {
         own_ways: true,
         written_default: Some(ways::WrittenDefault { key: Some(repeated(b'k', w::CEILINGS.written_default_key_some)) }),
         classes: Some(temper_protocol_reaches::largest()),
+        stock: None,
     };
     let bytes = family::ways_panel(document.clone(), &w::CEILINGS).unwrap();
     let panel = wire::decode_ways_panel(&bytes, &w::CEILINGS).unwrap();
@@ -4362,6 +4364,7 @@ fn worst_ways_files() -> Box<[ways::RepositoryFile]> {
                     observed: 2,
                     words: repeated(b'w', w::CEILINGS.file_refusal_words),
                 }),
+                not_taken: None,
             })
             .unwrap();
     }
