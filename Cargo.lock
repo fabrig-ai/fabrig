@@ -8236,6 +8236,7 @@ dependencies = [
  "jig-protocol-config-fixtures",
  "jig-test-profile",
  "skein-forge",
+ "skein-forge-client",
  "skein-lib",
  "temper-client-protocol-wire",
  "temper-engine-domain-boundary",

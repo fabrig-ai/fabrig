@@ -2457,7 +2457,7 @@ fn only_current_project_landing_and_gates_reads_carry_the_ways_files() {
         jig_domain_people::DEPLOYMENT,
         jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
     );
-    crate::route::ways::tests::file_rows_fixture(&mut domain, &env);
+    temper_engine_step_kit::temper_dir::file_rows_fixture(&mut domain.forge, &env.with(env.limits.forge), PROJECT);
     let expected = temper_engine_domain_translate::project_ways::repository_files(&domain.forge, PROJECT);
     assert_eq!(expected.len(), 4);
     for kind in [4, 5, 6] {

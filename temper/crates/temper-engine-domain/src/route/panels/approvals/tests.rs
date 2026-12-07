@@ -249,7 +249,8 @@ fn approval_without_a_reported_sign_off_has_no_bound() {
 
 #[test]
 fn the_approvals_document_includes_its_owners_stock_notice() {
-    use crate::route::ways::tests::{BAD_METHOD, METHOD_COMMIT, way_view_fixture};
+    use crate::route::ways::tests::{BAD_METHOD, way_view_fixture};
+    use temper_engine_step_kit::temper_dir::METHOD_COMMIT;
     let (mut domain, env) = way_view_fixture(Some(BAD_METHOD));
     let approvals = fixture_document(&mut domain, &env, 1);
     let [notice] = approvals.stock.as_ref() else { panic!("expected one stock notice: {approvals:?}") };
