@@ -141,15 +141,15 @@ pub struct Playground {
 }
 
 impl Playground {
-    /// A story's suggestions use its tour order. Only a tourless fixture uses cues.
+    /// Only a story without tours suggests requests in the browser.
     #[must_use]
     pub fn suggestion(&self, index: usize) -> Option<&[u8]> {
-        if self.tours.is_empty() { Some(self.cues.get(index)?) } else { Some(&self.tours.get(index)?.request) }
+        if self.tours.is_empty() { Some(self.cues.get(index)?) } else { None }
     }
 
     #[must_use]
     pub fn suggestion_count(&self) -> usize {
-        if self.tours.is_empty() { self.cues.len() } else { self.tours.len() }
+        if self.tours.is_empty() { self.cues.len() } else { 0 }
     }
 }
 

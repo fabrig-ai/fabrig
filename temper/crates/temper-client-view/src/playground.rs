@@ -216,7 +216,7 @@ fn steps(b: &mut Builder, tour: &PlaygroundTour, reached: usize, w: &Words) {
 fn open_start(b: &mut Builder, tour: &PlaygroundTour, w: &Words, bindings: &mut Bindings) {
     b.open(Role::Button);
     b.name(&w.say(Word::PlaygroundStart, &[Hole::Name(tour.title.clone())]));
-    b.bind(bindings.insert(Meaning::Playground(PlaygroundAct::StartTour { name: tour.name.clone() })));
+    b.bind(bindings.insert(Meaning::Playground(PlaygroundAct::SelectTour { name: tour.name.clone() })));
 }
 
 fn button(b: &mut Builder, name: &[u8], binding: skein_ui::Binding) {

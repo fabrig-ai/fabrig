@@ -348,9 +348,10 @@ impl App for Temper {
                 | domain::Event::Act { action: Action::Forge(_) },
             ) => true,
             Some(domain::Event::Act { action: Action::Playground(act) }) => match act {
-                domain::PlaygroundAct::StartTour { .. } => true,
+                domain::PlaygroundAct::StartTour { .. } | domain::PlaygroundAct::TakeTourStep { .. } => true,
                 domain::PlaygroundAct::OpenGuide
                 | domain::PlaygroundAct::CloseGuide
+                | domain::PlaygroundAct::SelectTour { .. }
                 | domain::PlaygroundAct::StartOver => false,
             },
             Some(domain::Event::Act { action: Action::Pages(act) }) => matches!(

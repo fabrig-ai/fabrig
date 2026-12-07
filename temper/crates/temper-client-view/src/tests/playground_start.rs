@@ -240,9 +240,8 @@ fn start_root() -> temper_client_domain::Domain {
 }
 
 #[test]
-fn tour_suggestions_render_and_bind_in_playground_read_order() {
+fn new_chat_omits_suggestions_for_a_story_with_tours() {
     use skein_lib::List;
-    use temper_client_domain::{Action, pages::Act};
     use temper_client_protocol_wire::{self as wire, v1 as w};
 
     const FIRST: &[u8] = b"Write a release note";
@@ -278,20 +277,11 @@ fn tour_suggestions_render_and_bind_in_playground_read_order() {
         cues: List::from_boxed(Box::new([f::PLAYGROUND_CUE.into()])),
     };
     f::playground_record(&mut root, read, Some(wire::playground_answer(&record)));
-    let mut view = f::page_view(&root);
-    let mut buttons = List::with_capacity(w::CEILINGS.playground_answer_tours);
-    let nodes = view.tree().nodes();
-    let list = nodes.iter().position(|node| node.name.as_deref() == Some(b"Suggested requests")).unwrap();
-    let end = list + usize::try_from(nodes[list].size).unwrap();
-    for node in &nodes[list..end] {
-        if node.role == Role::Button {
-            buttons.push(node.name.as_deref().unwrap()).unwrap();
-        }
-    }
-    assert_eq!(buttons.as_slice(), [FIRST, SECOND]);
-    for (cue, words) in [(0, FIRST), (1, SECOND)] {
-        let button = f::find(view.tree(), Role::Button, words).unwrap();
-        assert_eq!(crate::act(&mut view, button, skein_ui::Act::Press), Some(Action::Pages(Act::Suggest { cue })));
+    let view = f::page_view(&root);
+    assert!(f::find(view.tree(), Role::Heading { level: 1 }, b"New chat").is_some());
+    assert!(f::find(view.tree(), Role::List, b"Suggested requests").is_none());
+    for words in [FIRST, SECOND, f::PLAYGROUND_CUE] {
+        assert!(f::find(view.tree(), Role::Button, words).is_none());
     }
 }
 

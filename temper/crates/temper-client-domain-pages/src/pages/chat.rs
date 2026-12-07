@@ -3,7 +3,7 @@
 //! Resumes kept windows (temper/docs/design/client/tui/pages/kept-chats.md, 3).
 mod copy;
 pub(super) use copy::attend;
-pub use copy::{ACCEPTS, Accept, Accepted, Copy};
+pub use copy::{ACCEPTS, Accept, Accepted, Copy, accept_answer};
 pub mod document;
 pub mod doing;
 mod ended;

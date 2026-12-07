@@ -1,8 +1,10 @@
 //! Playground controls (temper/docs/design/client/forge/family.md, 7 and 7.1;
 //! temper/docs/design/client/tui/box.md, 6).
 use crate::{Address, Domain, Limits, PlaygroundAct, Request, Step, forge, owner::Owner, pages, route};
+mod panel;
 use alloc::boxed::Box;
-use jig_client::{Handle, Key, Link, Told};
+use jig_client::{Key, Link, Told};
+pub use panel::PlaygroundStepFailure;
 use skein_lib::{Env, Queue};
 use temper_client_protocol_wire::v1 as w;
 
@@ -10,7 +12,6 @@ use temper_client_protocol_wire::v1 as w;
 pub(crate) struct State {
     setup: Setup,
     guide: Option<Guide>,
-    draft: Option<Draft>,
     private_page: bool,
     pub(crate) shown: u64,
 }
@@ -31,17 +32,15 @@ struct Scope {
 struct Guide {
     scope: Scope,
     open: bool,
-    reached: Option<u32>,
     arm: Arm,
+    panel: panel::Panel,
 }
 
 #[derive(Debug)]
 enum Arm {
     Idle,
     Sent { key: Key, words: Box<[u8]> },
-    Opening { words: Box<[u8]> },
     LaunchpadAnswer(LaunchpadTourReply),
-    Failed,
 }
 
 /// The acknowledgement of an arm from the native launchpad, not a chat start.
@@ -51,15 +50,9 @@ pub enum LaunchpadTourReply {
     Refused,
 }
 
-#[derive(Debug)]
-struct Draft {
-    scope: Scope,
-    composer: Handle,
-}
-
 impl State {
     pub(crate) const fn new() -> Self {
-        Self { setup: Setup::Idle, guide: None, draft: None, private_page: false, shown: 0 }
+        Self { setup: Setup::Idle, guide: None, private_page: false, shown: 0 }
     }
 
     fn changed(&mut self) {
@@ -92,7 +85,7 @@ impl Domain {
         let Some(guide) = &self.playground.guide else { return false };
         match guide.arm {
             Arm::Sent { .. } => true,
-            Arm::Idle | Arm::Opening { .. } | Arm::LaunchpadAnswer(_) | Arm::Failed => false,
+            Arm::Idle | Arm::LaunchpadAnswer(_) => false,
         }
     }
 
@@ -123,12 +116,11 @@ impl Domain {
         featured(self.forge.playground()?)
     }
 
-    /// The guide's last arm did not succeed.
+    /// The displayed step was refused as stale or used; the guide has words for this case.
     #[must_use]
+    #[expect(clippy::match_like_matches_macro, reason = "the step subset does not use matches!")]
     pub fn playground_tour_failed(&self) -> bool {
-        let Some(guide) = &self.playground.guide else { return false };
-        let Arm::Failed = guide.arm else { return false };
-        scope(self) == Some(guide.scope)
+        if let Some(PlaygroundStepFailure::Tour) = self.playground_step_failure() { true } else { false }
     }
 }
 
@@ -144,10 +136,6 @@ fn featured(playground: &forge::Playground) -> Option<&forge::PlaygroundTour> {
         }
     }
     latest
-}
-
-fn featured_revision(playground: &forge::Playground) -> Option<u32> {
-    Some(featured(playground)?.reached.as_ref()?.revision)
 }
 
 fn person(root: &Domain) -> Option<&jig_client::contract::Me> {
@@ -260,6 +248,8 @@ pub(crate) fn act(root: &mut Domain, env: &Env<Limits>, act: PlaygroundAct, out:
         PlaygroundAct::OpenGuide => visible(root, true),
         PlaygroundAct::CloseGuide => visible(root, false),
         PlaygroundAct::StartTour { name } => arm(root, env, scope, name, out),
+        PlaygroundAct::SelectTour { name } => panel::select(root, name),
+        PlaygroundAct::TakeTourStep { name, revision } => panel::take(root, env, scope, name, revision, out),
         PlaygroundAct::StartOver => crate::playground_restart::begin(root, env, scope.party, scope.project, out),
     }
 }
@@ -274,14 +264,14 @@ fn visible(root: &mut Domain, open: bool) {
 }
 
 fn arm(root: &mut Domain, env: &Env<Limits>, scope: Scope, name: Box<[u8]>, out: &mut Queue<Request>) {
-    if root.pages.launchpad_enabled()
-        && (root.pages.address() != &(Address::Home { project: scope.project })
-            || root.client.link().state != Link::Live)
+    if !root.pages.launchpad_enabled()
+        || root.pages.address() != &(Address::Home { project: scope.project })
+        || root.client.link().state != Link::Live
     {
         return;
     }
     let Some(guide) = &mut root.playground.guide else { return };
-    if let Arm::Sent { .. } | Arm::Opening { .. } | Arm::LaunchpadAnswer(_) = guide.arm {
+    if let Arm::Sent { .. } | Arm::LaunchpadAnswer(_) = guide.arm {
         return;
     }
     let Some(playground) = root.forge.playground() else { return };
@@ -303,6 +293,9 @@ fn arm(root: &mut Domain, env: &Env<Limits>, scope: Scope, name: Box<[u8]>, out:
 }
 
 pub(crate) fn told(root: &mut Domain, env: &Env<Limits>, told: &Told, out: &mut Queue<Request>) -> bool {
+    if panel::told(root, env, told, out) {
+        return true;
+    }
     let Told::Answered { key, outcome } = told else { return false };
     let current = scope(root);
     let Some(guide) = &mut root.playground.guide else { return false };
@@ -315,19 +308,8 @@ pub(crate) fn told(root: &mut Domain, env: &Env<Limits>, told: &Told, out: &mut 
     };
     if current == Some(guide.scope) {
         let started = forge::family::outcome(outcome, env.limits.forge) == Some(w::Outcome::TourStarted);
-        if root.pages.launchpad_enabled() {
-            let reply = if started { LaunchpadTourReply::Draft { words } } else { LaunchpadTourReply::Refused };
-            guide.arm = Arm::LaunchpadAnswer(reply);
-        } else if started {
-            guide.arm = Arm::Opening { words };
-            guide.open = false;
-            if root.pages.address() != &Address::NewChat {
-                out.push(Request::Show { address: Address::NewChat, replace: false });
-            }
-        } else {
-            guide.arm = Arm::Failed;
-            guide.open = true;
-        }
+        let reply = if started { LaunchpadTourReply::Draft { words } } else { LaunchpadTourReply::Refused };
+        guide.arm = Arm::LaunchpadAnswer(reply);
         root.playground.changed();
     }
     true
@@ -337,16 +319,9 @@ fn discard(root: &mut Domain) {
     if root.playground.guide.take().is_some() {
         root.playground.changed();
     }
-    discard_draft(root);
 }
 
-fn discard_draft(root: &mut Domain) {
-    if let Some(draft) = root.playground.draft.take() {
-        root.pages.clear_new_chat_draft(draft.composer);
-    }
-}
-
-/// A project switch can supersede an arm before the shell acknowledges navigation.
+/// Supersede an intention before the shell acknowledges competing navigation.
 pub(crate) fn navigating(root: &mut Domain, address: &Address) {
     if let Some(project) = address.project()
         && let Some(guide) = &mut root.playground.guide
@@ -354,19 +329,22 @@ pub(crate) fn navigating(root: &mut Domain, address: &Address) {
     {
         guide.arm = Arm::Idle;
     }
+    panel::navigating(root, Some(address));
 }
 
-/// Supersede the requested composer if a different page arrived instead.
+pub(crate) fn leaving_page(root: &mut Domain) {
+    panel::navigating(root, None);
+}
+
+pub(crate) fn will_navigate(root: &mut Domain, address: &Address) {
+    panel::will_navigate(root, address);
+}
+
 pub(crate) fn navigated(root: &mut Domain) {
-    if root.pages.address() != &Address::NewChat
-        && let Some(guide) = &mut root.playground.guide
-        && let Arm::Opening { .. } = guide.arm
-    {
-        guide.arm = Arm::Idle;
-    }
+    panel::navigated(root);
 }
 
-pub(crate) fn progress(root: &mut Domain, limits: &Limits, out: &mut Queue<Request>) {
+pub(crate) fn progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     if root.signed_out || root.client.link().state == Link::SignedOut {
         root.playground.setup = Setup::Idle;
         discard(root);
@@ -395,59 +373,28 @@ pub(crate) fn progress(root: &mut Domain, limits: &Limits, out: &mut Queue<Reque
         }
         Setup::Idle => {}
     }
-    guide_progress(root, limits);
+    guide_progress(root);
+    panel::progress(root, env, out);
 }
 
-fn guide_progress(root: &mut Domain, limits: &Limits) {
+fn guide_progress(root: &mut Domain) {
     let current = scope(root);
-    if let Some(draft) = &root.playground.draft {
-        if Some(draft.scope) != current {
-            discard_draft(root);
-        } else if let Address::NewChat | Address::Chats { .. } = root.pages.address() {
-            // These two ordinary pages share the composer.
-        } else {
-            discard_draft(root);
+    if let Some(guide) = &root.playground.guide {
+        let departed = running_project(root) != Some(guide.scope.project)
+            || (person(root).is_some() && member_scope(root, guide.scope.project) != Some(guide.scope));
+        if departed {
+            discard(root);
         }
     }
     let Some(scope) = current else {
         if let Some(guide) = &mut root.playground.guide {
             guide.arm = Arm::Idle;
         }
+        panel::left_scope(root);
         return;
     };
-    let reached = match root.forge.playground() {
-        Some(playground) => featured_revision(playground),
-        None => None,
-    };
-    let Some(guide) = &mut root.playground.guide else {
-        show_arrival(root, scope, reached);
-        return;
-    };
-    if guide.scope != scope {
-        show_arrival(root, scope, reached);
-        return;
-    }
-    let opened = reached > guide.reached;
-    if opened {
-        guide.reached = reached;
-        guide.open = true;
-    }
-    if root.pages.address() == &Address::NewChat
-        && let Arm::Opening { .. } = guide.arm
-    {
-        let Arm::Opening { words } = core::mem::replace(&mut guide.arm, Arm::Idle) else {
-            unreachable!("the arm requested this composer")
-        };
-        if let Some(composer) = root.pages.prefill_new_chat(scope.project, words, limits) {
-            root.playground.draft = Some(Draft { scope, composer });
-        }
-    }
-    if opened {
+    if root.playground.guide.is_none() {
+        root.playground.guide = Some(Guide { scope, open: true, arm: Arm::Idle, panel: panel::Panel::new() });
         root.playground.changed();
     }
-}
-
-fn show_arrival(root: &mut Domain, scope: Scope, reached: Option<u32>) {
-    root.playground.guide = Some(Guide { scope, open: true, reached, arm: Arm::Idle });
-    root.playground.changed();
 }

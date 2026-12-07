@@ -850,28 +850,86 @@ impl Pages {
         Some(address)
     }
 
-    /// Write to the ordinary composer after navigation, without starting a chat.
+    /// Start a copy with the tour's words and the project's default chat model, not the page's draft.
     #[must_use]
-    pub fn prefill_new_chat(&mut self, project: u32, words: Box<[u8]>, limits: &Limits) -> Option<Handle> {
-        if self.address != Address::NewChat || self.project != Some(project) {
+    pub fn start_tour_chat(
+        &mut self,
+        env: &Env<Limits>,
+        client: &Client,
+        words: &[u8],
+        out: &mut Queue<Request>,
+    ) -> Option<jig_client::Key> {
+        let me = self.me(client)?;
+        let project = self.project?;
+        if let Some(chats) = &self.chats
+            && (chats.start.is_some() || chats.opening.is_some())
+        {
+            return None;
+        }
+        chats::copy_start::send(
+            &env.limits,
+            me,
+            project,
+            words,
+            &choice::Draft::default(),
+            accounts::document(client),
+            &mut self.serial,
+            out,
+        )
+    }
+
+    /// Check only the named copy and offer, using the ordinary chat watches once they are live.
+    #[must_use]
+    pub fn accept_tour_offer(
+        &mut self,
+        env: &Env<Limits>,
+        client: &Client,
+        project: u32,
+        task: u64,
+        offer: u32,
+        out: &mut Queue<Request>,
+    ) -> TourOffer {
+        if self.address != (Address::Chat { task }) || self.project != Some(project) {
+            return TourOffer::Stale;
+        }
+        let Some(chat) = &mut self.chat else { return TourOffer::Stale };
+        if chat.task != task {
+            return TourOffer::Stale;
+        }
+        match chat.tour_offer_ready(client, project, offer) {
+            None => TourOffer::Reading,
+            Some(false) => TourOffer::Stale,
+            Some(true) => match chat.accept_offer(offer, client, env.limits.forge, &mut self.serial, out) {
+                Some(key) => TourOffer::Sent(key),
+                None => TourOffer::Stale,
+            },
+        }
+    }
+
+    /// Keep a person's unsent `NewChat` words across a tour's own navigation.
+    #[must_use]
+    #[expect(clippy::mem_replace_with_default, reason = "the step subset moves bytes with mem::replace")]
+    pub fn take_new_chat_words(&mut self) -> Option<(Box<[u8]>, u64)> {
+        if self.address != Address::NewChat {
             return None;
         }
         let chats = self.chats.as_mut()?;
-        if chats.start.is_some() {
+        if chats.start.is_some() || chats.opening.is_some() || (chats.words.is_empty() && chats.beyond == 0) {
             return None;
         }
-        chats.write(words, limits);
-        self.shown = self.shown.checked_add(1).expect("pages shown fits");
-        Some(chats.live)
+        let words = core::mem::replace(&mut chats.words, Box::default());
+        let beyond = core::mem::replace(&mut chats.beyond, 0);
+        Some((words, beyond))
     }
 
-    /// Discard a tour's draft only if its composer is still held.
-    pub fn clear_new_chat_draft(&mut self, composer: Handle) {
-        if let Some(chats) = &mut self.chats
-            && chats.live == composer
+    pub fn restore_new_chat_words(&mut self, words: Box<[u8]>, beyond: u64) {
+        if self.address == Address::NewChat
+            && let Some(chats) = &mut self.chats
+            && chats.words.is_empty()
+            && chats.beyond == 0
         {
-            chats.words = Box::default();
-            chats.beyond = 0;
+            chats.words = words;
+            chats.beyond = beyond;
             self.shown = self.shown.checked_add(1).expect("pages shown fits");
         }
     }
@@ -917,6 +975,13 @@ impl Pages {
         }
     }
 }
+#[derive(Debug)]
+pub enum TourOffer {
+    Reading,
+    Stale,
+    Sent(jig_client::Key),
+}
+
 #[must_use]
 pub fn me_handle() -> Handle {
     Handle { asker: Owner::Pages.asker(), number: 0 }
@@ -1246,7 +1311,7 @@ fn step_inner(
                 && let Some(chat) = &mut pages.chat
                 && chat.task == task
             {
-                chat.accept_offer(offer, client, env.limits.forge, &mut pages.serial, out);
+                let _sent = chat.accept_offer(offer, client, env.limits.forge, &mut pages.serial, out);
             }
         }
         Event::Act { act: act @ (Act::Attach | Act::Detach { .. } | Act::Download { .. }) } => {

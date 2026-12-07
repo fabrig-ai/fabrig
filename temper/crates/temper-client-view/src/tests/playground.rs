@@ -365,8 +365,8 @@ fn arriving_home_auto_opens_the_arrival_layout_and_its_acts() {
     for (label, action) in [
         (TAG, Action::Playground(PlaygroundAct::OpenGuide)),
         (CLOSE, Action::Playground(PlaygroundAct::CloseGuide)),
-        (START_PAIR, Action::Playground(PlaygroundAct::StartTour { name: f::playground::PAIR.into() })),
-        (START_MILESTONE, Action::Playground(PlaygroundAct::StartTour { name: f::playground::MILESTONE.into() })),
+        (START_PAIR, Action::Playground(PlaygroundAct::SelectTour { name: f::playground::PAIR.into() })),
+        (START_MILESTONE, Action::Playground(PlaygroundAct::SelectTour { name: f::playground::MILESTONE.into() })),
         (b"Start over", Action::Playground(PlaygroundAct::StartOver)),
         (b"Set up temper", Action::Forge(temper_client_domain::forge::Act::EndPlayground)),
     ] {
@@ -410,7 +410,7 @@ fn the_arrival_keeps_a_started_card_and_uses_pair_tint_for_another_name() {
     assert_eq!(crate::act(&mut view, started, skein_ui::Act::Press), None);
     assert_eq!(
         button(&mut view, b"Start Review the change"),
-        Action::Playground(PlaygroundAct::StartTour { name: b"review".as_slice().into() }),
+        Action::Playground(PlaygroundAct::SelectTour { name: b"review".as_slice().into() }),
     );
 }
 
@@ -503,7 +503,7 @@ fn completion_offers_look_around_and_only_an_unused_other_tour() {
         if !other_started {
             assert_eq!(
                 button(&mut view, START_MILESTONE),
-                Action::Playground(PlaygroundAct::StartTour { name: f::playground::MILESTONE.into() })
+                Action::Playground(PlaygroundAct::SelectTour { name: f::playground::MILESTONE.into() })
             );
         }
         assert_eq!(button(&mut view, b"Start over"), Action::Playground(PlaygroundAct::StartOver));
@@ -516,7 +516,7 @@ fn a_refused_tour_leaves_the_guide_with_a_quiet_reason() {
     let (mut root, _) = toured();
     let mut view = f::browser_page_view(&root);
     let mut attempt = None;
-    let action = button(&mut view, START_PAIR);
+    let action = Action::Playground(PlaygroundAct::TakeTourStep { name: f::playground::PAIR.into(), revision: None });
     for event in [Event::Act { action }, Event::Client { event: jig_client::Event::Stored }] {
         for request in &step(&mut root, event) {
             if let Request::Unlinked {

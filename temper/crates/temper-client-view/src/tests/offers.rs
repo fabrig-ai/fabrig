@@ -268,7 +268,7 @@ fn a_pending_accept_disables_every_button_then_the_answer_draws_below() {
 }
 
 #[test]
-fn the_pair_offer_rings_only_after_got_it_and_only_for_its_chat_and_offer() {
+fn the_pair_offer_rings_only_for_its_chat_when_the_guide_is_closed() {
     let (mut root, watch, forges) = chat_with_forges();
     deliver(&mut root, watch, Some(&copy()));
     let reached = w::TourReached {
@@ -288,6 +288,14 @@ fn the_pair_offer_rings_only_after_got_it_and_only_for_its_chat_and_offer() {
 
     let answer = f::playground::answer(Some(reached.clone()), false);
     f::playground::refresh(&mut root, &f::domain_limits(), forges, 2, &answer);
+    f::build(&mut view, &root);
+    assert!(f::find(view.tree(), Role::Dialog, f::playground::PAIR_TITLE).is_none());
+    assert_rings(&view, &[2]);
+
+    let tag = f::find(view.tree(), Role::Button, "Playground · Pair on a change, 2 of 3".as_bytes()).unwrap();
+    let action = crate::act(&mut view, tag, Press::Press).unwrap();
+    assert_eq!(action, d::Action::Playground(d::PlaygroundAct::OpenGuide));
+    step(&mut root, d::Event::Act { action });
     f::build(&mut view, &root);
     assert!(f::find(view.tree(), Role::Dialog, f::playground::PAIR_TITLE).is_some());
     assert!(f::find(view.tree(), Role::Paragraph, f::playground::OFFER_WORDS).is_some());
