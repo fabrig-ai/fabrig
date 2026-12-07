@@ -118,6 +118,9 @@ all. Then temper's:
      started by its assignment, heard, owed, deferred or settled, and
      signalled again by the 30-minute backstop until heard, or raised to
      the project's owners.
+   - `finding-acceptance.md`: a finding routed to a goal as part of its
+     acceptance: no holding, listed in its brief, claimed or returned
+     before the goal's closer lands its branch, at the head it lands.
 9. **areas.md:** a project's areas in words and their owners, the
    triager, and how a finding reaches its owner.
    - `escalations.md`: a holder's question to a person over its

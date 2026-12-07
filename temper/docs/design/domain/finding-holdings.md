@@ -17,14 +17,15 @@ slot, and nothing knew it was unheard (the draft, 2).
 - **A finding's holding** (2): subject `finding P/N`, its holder the
   task the finding is with, a generation the finding advances each time
   its holding starts, and a line of its kind, severity, area and title.
-- **Started by its assignment** (3): filed, handed on, routed, sent back
-  from a goal, reopened, moved to a new owner, or out of an escalation:
-  in that decision, whatever its news does.
+- **Started by its assignment** (3): filed, handed on, sent back from a
+  goal or returned by it, reopened, moved to a new owner, or out of an
+  escalation: in that decision, whatever its news does. A routed finding
+  starts none (`finding-acceptance.md`, 2).
 - **Its state** (4): unheard (delivered or blocked), owed, deferred
   until what, or settled; `delivery unknown` for a finding a build
   before this one filed.
-- **Settled** (5) by the act that handles it, a routed goal's end, or
-  its moving to another holder.
+- **Settled** (5) by the act that handles it, or its moving to another
+  holder.
 - **Deferred** (6) by its holder's `finding defer`, at most six hours
   ahead.
 - **The news only wakes** (7): areas.md, 5's news stays, a hint; the
@@ -42,11 +43,12 @@ slot, and nothing knew it was unheard (the draft, 2).
   `hold`, `settle` and `defer` (`jig/docs/design/domain/tasks/holdings.md`,
   8); the root makes them, as it makes the findings' news.
 - **Its holder** is a task: the finding's holder by `areas.md`, section
-  4's rule while it is `new`, or the goal it is `routed` to, while that
-  goal is live. A party or a role holds no holding: a person's findings
-  are their Needs you's (`areas.md`, 5; the draft, 11). A finding in
-  `backlog` or `dropped`, or cleared (`red-findings.md`, 6), has no live
-  holding.
+  4's rule while it is `new`. A party or a role holds no holding: a
+  person's findings are their Needs you's (`areas.md`, 5; the draft,
+  11). A finding `routed` to a goal, part of the goal's acceptance
+  rather than its holding (`finding-acceptance.md`, 2), one in
+  `backlog`, `dropped` or `claimed`, or one cleared (`red-findings.md`,
+  6), has no live holding.
 - **Its subject** is `finding P/N`, the project's and the finding's
   numbers, as `finding 2/174`: so jig's words for it read whole, `You
   hold finding 2/174: …` and `You heard finding 2/174 and left it:
@@ -70,17 +72,20 @@ decision gives the finding a task holder:
 - **filed** (`areas.md`, 5): its holder by the rule, `new`;
 - **handed on** (`hand`): its new holder, even where the same task holds
   it again, since the why is new;
-- **routed** to a goal, by `route` (`findings.md`, 6), by `repair`
-  (`red-repairs.md`, 4), or as a red is filed under `wait: cleared`
-  (`red-findings.md`, 2): the goal;
-- **sent back** from a goal's end (`red-repairs.md`, 5.3), or **read
-  back** `new` from its issue (`findings.md`, 3): its holder by the rule;
+- **sent back** from a goal's end (`red-repairs.md`, 5.3;
+  `finding-acceptance.md`, 7), **returned** by the goal it was routed to
+  (`finding-acceptance.md`, 4), or **read back** `new` from its issue
+  (`findings.md`, 3): its holder by the rule;
 - **moved** to a new owner (`areas.md`, 5, *An owner changed*), by a
   save, a landed areas file, or its holder task's end: the new holder,
   where it is a task;
 - **out of an escalation** (`escalations.md`, 5): at the end of the
   escalation's person task, each of its findings still its maker's
   `new`: their holder.
+
+A finding routed to a goal, by `route` (`findings.md`, 6), by `repair`
+(`red-repairs.md`, 4), or as a red is filed under `wait: cleared`
+(`red-findings.md`, 2), starts none (`finding-acceptance.md`, 2).
 
 Where the finding had a live holding at another holder or of an earlier
 generation, that one is settled (5) in the same decision, so a finding
@@ -114,19 +119,11 @@ In the decision of the act, the root sends the `settle` of the kept
 generation and the record says settled:
 
 - **an act on the finding** by its holder or a project owner
-  (`areas.md`, 7): `route` and `repair`, the goal's holding starting
+  (`areas.md`, 7): `route` and `repair`, starting none at the goal
   (3); `backlog`; `drop`; `hand`, the new holder's starting; `escalate`,
   the escalation holding the findings while it is open
   (`escalations.md`, 4), their holding starting again at its end (3).
   `blame` moves blame alone and settles nothing;
-- **a routed goal's end:** jig ends the goal's holding with the goal and
-  tells the owner `ended` (`jig/docs/design/domain/tasks/holdings.md`,
-  2), and the record says settled; the holding never holds off the
-  goal's closer, nor does its deferral (6), whatever it waits for
-  (`jig/docs/design/domain/tasks/lifecycle-endings.md`, 3), so the goal
-  closes and lands with it; the goal's tier then judges a red
-  (`red-repairs.md`, 5), and one sent back starts again at its holder
-  (3);
 - **its holder's end** while it is `new`: settled on `ended`, and its new
   holder's started where the rule now gives a task (3);
 - **moved** to another holder (3), or **left** its holder: cleared by a
@@ -268,17 +265,17 @@ domain world (`temper/tests/engine/domain/`):
   reach the triager's next run and are heard; with one forced outside
   the offer, past its page and its brief's budget, only that one is
   signalled again within a pace, and the heard one never is.
-- **Focused:** holdings started by filing, routing, a hand-off, a return
-  and a moved owner, with their generations, a refused subscription
-  leaving one delivered and a refused `hold` leaving one blocked;
-  settled by each act of 5 and a routed goal's end; the backstop's due
-  instants, its page of 32, a blocked one retried, a restart making the
-  overdue due at once, a repeat changing nothing, and the six hours'
+- **Focused:** holdings started by filing, a hand-off, a return and a
+  moved owner, with their generations, and none by a route or a
+  repair, a refused subscription leaving one delivered and a refused
+  `hold` leaving one blocked; settled by each act of 5; the backstop's
+  due instants, its page of 32, a blocked one retried, a restart making
+  the overdue due at once, a repeat changing nothing, and the six hours'
   raise and its card; `finding defer` admitted, refused past six hours,
-  met and dead; a red told to its live goal filed as a finding the goal
-  holds, and back to the triager when the goal ends with it still
-  failing; `delivery unknown` signalled once; `show` and `list`
-  printing each state.
+  met and dead; a red told to its live goal filed as a finding routed
+  to the goal, holding none, and back to the triager when the goal
+  ends with it still failing; `delivery unknown` signalled once; `show`
+  and `list` printing each state.
 - **Fuzzy:** random filings, hand-offs, routes, triage, defers, restores
   and holders' inboxes filled: at each quiet point every holding is
   heard, deferred, settled, or unheard and signalled or retried within
@@ -287,6 +284,6 @@ domain world (`temper/tests/engine/domain/`):
 
 ## 12. Open questions
 
-- **A goal handing on what is routed to it** (the draft, 10): a goal may
-  defer its routed findings; `hand` stays its holder's and a project
-  owner's (`areas.md`, 7).
+None. A goal hands back what is routed to it by `finding return`
+(`finding-acceptance.md`, 4); `hand` stays its holder's and a project
+owner's (`areas.md`, 7).

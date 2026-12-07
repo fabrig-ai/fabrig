@@ -175,7 +175,10 @@ Documents:
   files in conflict for a resolution; CI's failures, each with its
   failed step and the end of that step's output; reviews' remarks. And
   a fourth for any run, a document its charter names, at its branch's
-  head (`../../protocol/configuration/settings.md`, 6).
+  head (`../../protocol/configuration/settings.md`, 6); and for a run of
+  a task findings are routed to, "Findings you fix", each with its
+  kind, title and proof and how to meet its goal's acceptance
+  (`../finding-acceptance.md`, 3).
 - **Workspace items:** for each repository a run works in (../root-translation.md,
   2.1), a checkout: where it starts (a landing branch or the
   repository's default, a branch, saved work, or a merge in progress),
