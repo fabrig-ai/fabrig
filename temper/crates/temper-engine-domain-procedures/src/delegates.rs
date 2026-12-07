@@ -896,7 +896,7 @@ pub fn change_delegate(
     let words = delegate_words(
         row,
         &kind,
-        (change.revisions.spec, &change.spec.words),
+        (change.revisions.spec, &change.spec.words, change.requester),
         questions.unwrap_or(&row.questions),
         failure.as_ref(),
         (parameters.as_slice(), env.limits.tasks.spec_bytes),
