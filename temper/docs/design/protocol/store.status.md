@@ -2,7 +2,6 @@
 
 2026-12-07. Where temper's code lags or departs from [store.md](store.md).
 
-- **Not yet:** 2: family 23's `LandingState` has no `formed` [in flight: change 38000].
 
 
 - **Not yet:** 2: tag 15's rows are never erased early to make room for

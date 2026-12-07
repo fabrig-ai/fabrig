@@ -5,7 +5,6 @@
 
 
 
-- **Not yet:** 1: Deployment's head draws the "Restart temper to take" lines under its lede for the deployment's owner (`../../domain/landing-settings.md`, 1.1, *No restart is said for a landing*) [in flight: change 38602].
 - **Not yet:** 1: *Deleting a project*: How work runs has no "Delete project", so no sheet, no `RemoveProject` from `temper-client-domain` and no going to `AllHome` after [in flight: change 633].
 
 

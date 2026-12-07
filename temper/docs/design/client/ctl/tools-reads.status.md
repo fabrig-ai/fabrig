@@ -6,8 +6,6 @@
 
 
 
-- **Not yet:** 1: `temper ctl status` and its help page `ctl-status` remain, printing the restart lines; with the restart read gone it has nothing to read (`../../domain/landing-settings.md`, 1.1, *No restart is said for a landing*) [in flight: change 38602].
-- **Not yet:** 1: `settings show project-landing` and `project-gates` print a file waiting for the next start, or removed with its settings taking over then, and not one this start's limits refused [in flight: change 38602].
 
 - **Not yet:** 1: `settings show charter NUMBER --project PROJECT` heads the
   charter's text with its number and name, but does not say whether the text
