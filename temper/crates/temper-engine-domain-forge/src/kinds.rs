@@ -487,37 +487,6 @@ impl Domain {
         }
     }
 
-    /// Kind 6 of a project, or no route with none stored
-    /// (temper/docs/design/protocol/configuration/settings-kinds.md, 1 and temper/docs/design/protocol/configuration/stock.md).
-    #[must_use]
-    pub fn project_questions(&self, project: u32) -> temper_engine_domain_forge_change::Route {
-        use temper_engine_domain_forge_change::Route;
-        match self.setting(6, project, 1) {
-            Some(settings::SizedValue { value: Value::Questions(route), .. }) => *route,
-            Some(settings::SizedValue {
-                value:
-                    Value::Goal(_)
-                    | Value::Dependency(_)
-                    | Value::Follow(_)
-                    | Value::Rule(_)
-                    | Value::Charter(_)
-                    | Value::Ways
-                    | Value::CharterWords(_)
-                    | Value::Classes(_)
-                    | Value::ProjectAreas(_)
-                    | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
-                    | Value::Limits(_)
-                    | Value::Welcome(_)
-                    | Value::ProjectTriager(_)
-                    | Value::ProjectWords,
-                ..
-            })
-            | None => Route::None,
-        }
-    }
-
     /// The classes from the home in force (temper/docs/design/domain/forge/attention.md, 6).
     #[must_use]
     pub fn project_classes(&self, project: u32) -> temper_protocol_reaches::Classes {
@@ -760,7 +729,7 @@ impl Domain {
     }
 
     fn setting_default(&self, kind: u32, scope: u32, number: u32) -> Option<&settings::SizedValue> {
-        if kind == 7 || kind == 8 || kind == 10 {
+        if kind == 6 || kind == 7 || kind == 8 || kind == 10 {
             return None;
         }
         match self.scope_default(kind, scope, number) {

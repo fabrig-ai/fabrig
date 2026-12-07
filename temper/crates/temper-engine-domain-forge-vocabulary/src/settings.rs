@@ -1,10 +1,8 @@
 //! Values and edits of the forge's kinds of settings
 //! (temper/docs/design/protocol/configuration/settings-kinds.md, 1, and temper/docs/design/protocol/configuration/settings.md, 3;
 //! temper/docs/design/domain/forge/change/gates.md, 3).
-use crate::generated::client_wire::questions_route_to_record;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::{Override, OverrideFault, check_overrides};
-use temper_client_protocol_wire::v1::Record;
 mod limits;
 pub use limits::{limits_from, limits_record};
 
@@ -292,22 +290,11 @@ pub struct SizedValue {
     pub size: u32,
 }
 
-/// The value of a project's kind 6 with none stored
-/// (temper/docs/design/protocol/configuration/stock.md).
+/// The stock gives no values to individual projects
+/// (temper/docs/design/protocol/configuration/stock-settings.md, 1).
 #[must_use]
-pub fn project_stock(kind: u32) -> Option<SizedValue> {
-    use temper_client_protocol_wire::v1;
-    match kind {
-        6 => {
-            let route = temper_engine_domain_forge_change::Route::None;
-            let record = v1::ProjectQuestions { route: questions_route_to_record(&route) };
-            Some(SizedValue {
-                value: Value::Questions(route),
-                size: record.measure(&v1::CEILINGS).expect("stock value within ceilings"),
-            })
-        }
-        _ => None,
-    }
+pub const fn project_stock(_kind: u32) -> Option<SizedValue> {
+    None
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -448,6 +435,7 @@ pub enum Refusal {
     Value,
     Replaced,
     Retired,
+    QuestionsAlwaysUp,
     RetiredWays,
     RetiredProjectWords,
     RetiredClasses,
@@ -548,6 +536,7 @@ impl Refusal {
             Self::FollowBranch => b"a branch past forge.name_bytes",
             Self::FollowFixed => b"its source and target are fixed; remove it and add another",
             Self::Words => b"words that are empty, past their bound, not UTF-8 or holding a control character",
+            Self::QuestionsAlwaysUp => b"questions always go up",
             Self::RetiredWays => b"kind 7, a project's ways, is retired: a project's ways are its .temper/ways files",
             Self::RetiredProjectWords => b"kind 10, a project's words, is retired",
             Self::Landing { .. }
@@ -768,29 +757,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 ) => Err(Refusal::Value),
             };
         }
-        Kind::ProjectQuestions => {
-            return match &item.value {
-                Some(Value::Questions(_)) | None => Ok(()),
-                Some(
-                    Value::Dependency(_)
-                    | Value::Follow(_)
-                    | Value::Rule(_)
-                    | Value::Charter(_)
-                    | Value::Goal(_)
-                    | Value::Ways
-                    | Value::Limits(_)
-                    | Value::CharterWords(_)
-                    | Value::Classes(_)
-                    | Value::ProjectAreas(_)
-                    | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
-                    | Value::Welcome(_)
-                    | Value::ProjectTriager(_)
-                    | Value::ProjectWords,
-                ) => Err(Refusal::Value),
-            };
-        }
+        Kind::ProjectQuestions => return if item.value.is_some() { Err(Refusal::QuestionsAlwaysUp) } else { Ok(()) },
         Kind::ProjectClasses => return if item.value.is_some() { Err(Refusal::RetiredClasses) } else { Ok(()) },
         Kind::ProjectWays => return if item.value.is_some() { Err(Refusal::RetiredWays) } else { Ok(()) },
         Kind::ProjectWords => return if item.value.is_some() { Err(Refusal::RetiredProjectWords) } else { Ok(()) },

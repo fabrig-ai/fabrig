@@ -345,8 +345,8 @@
       is hands-off."
     - *A question with no row,* its project's document delivered and not
       `cut`: "Reached you because it was asked of you directly.": no call
-      judged it, so it came by its route (kind 6,
-      `../../protocol/configuration/settings-kinds.md`, 1) or without the tool. With no
+      judged it, so it came by its change's route
+      (`../../domain/forge/change/questions.md`, 1) or without the tool. With no
       row and the document cut, refused, ended or not yet delivered, no
       line. A row whose reach says decided, which an option past the call's
       leaves, reads as none.

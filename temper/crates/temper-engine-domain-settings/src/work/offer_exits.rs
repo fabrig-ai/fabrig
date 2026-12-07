@@ -1,7 +1,7 @@
 //! Capture and check an offered exit against admitted project settings (temper/docs/design/domain/copies/offers.md, 2 and 3.1).
 use super::{
     WorkSettings,
-    resolution::{Selection, StartRecipe, charter_bindings, questions, resolution_current},
+    resolution::{Selection, StartRecipe, charter_bindings, resolution_current},
 };
 use alloc::boxed::Box;
 use jig_domain_contract::settings::Budgets;
@@ -120,7 +120,6 @@ impl OfferResolution<'_> {
         let input = temper_engine_domain_ways::ChangeResolving {
             ways: origin.ways.as_deref(),
             stock: origin.ways.is_none(),
-            questions: questions(self.forge, self.project),
             values: &WorkValues::EMPTY,
             charters: bindings.names(),
         };

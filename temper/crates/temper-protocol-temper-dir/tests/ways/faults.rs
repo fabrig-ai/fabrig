@@ -84,7 +84,10 @@ fn an_unchanged_person_start_judges_without_a_fault() {
             reading.judge(Home::Here, &deployment, &LANDING_BOUNDS, Some(&same)),
             judge_files(&files, &deployment, &LANDING_BOUNDS, &[]),
         ] {
-            assert_eq!(verdict, Verdict { method: true, ci: false, faults: Box::new([]), more: 0 });
+            assert_eq!(
+                verdict,
+                Verdict { method: true, ci: false, faults: Box::new([]), more: 0, warnings: Box::new([]) }
+            );
         }
     }
 }
@@ -567,7 +570,7 @@ fn retired_pair_members_and_misplaced_handed_changes_pin_faults_and_lines() {
 fn way_landing_and_reaches_faults_pin_bounds_and_types() {
     for (text, why) in [
         ("into = 'branch'", "`into`: `parent` or `base`".to_owned()),
-        ("questions = 'down'", "`questions`: `up` or `none`".to_owned()),
+        ("questions = 'down'", "`questions`: questions always go up".to_owned()),
         ("landing = { ci = 1 }", "`ci`: a boolean".to_owned()),
         (
             "landing = { approvals = [{ role = 'lead', people = 1 }] }",
@@ -652,7 +655,7 @@ fn project_defaults_faults_pin_the_member_or_reference() {
             "`held` names `missing`, which is no gate recipe in `[tasks]`",
         ),
         ("[defaults]\nreaches = []\n".to_owned(), 3, "`reaches`: a classes table"),
-        ("[defaults]\nquestions = 'down'\n".to_owned(), 3, "`questions`: `up` or `none`"),
+        ("[defaults]\nquestions = 'down'\n".to_owned(), 3, "`questions`: questions always go up"),
         ("[defaults]\ncombine = []\n".to_owned(), 3, "`combine`: a table of `main` and `other`"),
         ("[defaults]\ncombine = { main = 'rebase' }\n".to_owned(), 3, "`combine.main`: `merge` or `squash`"),
         ("[defaults.combine]\nother = true\n".to_owned(), 3, "`combine.other`: `merge` or `squash`"),
@@ -757,7 +760,7 @@ fn file_order_precedes_way_agreement_depth_and_charter_checks() {
             .collect::<Vec<_>>(),
         [
             ".temper/charters/bad.md:2: format 2; this temper-engine reads format 1: upgrade it, or write the file at format 1",
-            ".temper/ways.toml:4: `questions`: `up` or `none`",
+            ".temper/ways.toml:4: `questions`: questions always go up",
             ".temper/ways/fast.toml:9: unknown key `other`",
             ".temper/ways/fast.toml:6: `tracked`: an agent holding a branch is tracked",
             ".temper/ways/fast.toml:2: the task tree is deeper than 4 (a cycle is also too deep)",

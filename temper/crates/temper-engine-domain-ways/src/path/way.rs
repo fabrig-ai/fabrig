@@ -179,14 +179,8 @@ pub fn candidate_start(
         None
     };
     let (stock, stock_tasks) = stock_defaults();
-    let inputs = landing::Inputs {
-        way,
-        ways: Some(ways),
-        stock_way: false,
-        values: &WorkValues::EMPTY,
-        questions: dir::Questions::None,
-        bindings: None,
-    };
+    let inputs =
+        landing::Inputs { way, ways: Some(ways), stock_way: false, values: &WorkValues::EMPTY, bindings: None };
     let mut route = List::uncapped();
     for recipe in &way.tasks {
         let (gathering, agent, change) = match &recipe.executor {

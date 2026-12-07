@@ -2,7 +2,7 @@
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};
 use skein_lib::{Decimal, Env, List, Map, Queue, Set, Time, Token, Wall, bytes, len_u64};
-use temper_protocol_temper_dir::{Reading, Touch, Verdict};
+use temper_protocol_temper_dir::{Fault, Reading, Touch, Verdict};
 
 use crate::{
     Domain, DotTemperFile, DotTemperRefusal, DotTemperRevision, InForce, Key, Limits, Request, Role, TemperStock,
@@ -93,6 +93,7 @@ pub(crate) struct State {
     in_force: Map<u32, Taken>,
     provisional: Map<Repository, Token>,
     stamped: Map<u32, u64>,
+    read_good: Set<u32>,
     reads: Map<Token, Pending>,
     retries: Map<u32, Retry>,
     watches: Map<u32, Watch>,
@@ -105,6 +106,7 @@ impl State {
             in_force: Map::with_capacity(limits.judge_projects),
             provisional: Map::with_capacity(limits.repositories),
             stamped: Map::with_capacity(limits.judge_projects),
+            read_good: Set::with_capacity(limits.judge_projects),
             reads: Map::with_capacity(limits.judge_projects),
             retries: Map::with_capacity(limits.judge_projects),
             watches: Map::with_capacity(limits.judge_projects),
@@ -435,12 +437,13 @@ pub(crate) fn answered(
             let judged =
                 crate::domain::temper_dir::judge_tree(d, pending.home, &tree.reading, &env.limits, Some(&tree.reading));
             let tip = tree.commit;
-            let observation = match judgement(&tree.reading, &judged) {
+            let method = judged.method;
+            let observation = match judgement(&tree.reading, judged) {
                 Ok(good) => Observation::Good(tip, good),
                 Err(words) => Observation::Fault(tip, words),
             };
             take(d, env, &pending, observation, out);
-            if judged.method {
+            if method {
                 watch(d, env, &pending, tip);
             }
         }
@@ -454,11 +457,12 @@ struct Good {
     method: bool,
     delivery_hook: bool,
     files: Box<[DotTemperFile]>,
+    warnings: Box<[Fault]>,
 }
 
-fn judgement(reading: &Reading, verdict: &Verdict) -> Result<Good, Box<[u8]>> {
+fn judgement(reading: &Reading, verdict: Verdict) -> Result<Good, Box<[u8]>> {
     if verdict.method
-        && let Some(words) = fault_words(verdict)
+        && let Some(words) = fault_words(&verdict)
     {
         return Err(words);
     }
@@ -467,7 +471,12 @@ fn judgement(reading: &Reading, verdict: &Verdict) -> Result<Good, Box<[u8]>> {
     for file in method_files {
         files.push(DotTemperFile { path: file.path, bytes: file.bytes }).expect("one row per method file");
     }
-    Ok(Good { method: verdict.method, delivery_hook: reading.delivery_hook(), files: files.into_boxed() })
+    Ok(Good {
+        method: verdict.method,
+        delivery_hook: reading.delivery_hook(),
+        files: files.into_boxed(),
+        warnings: verdict.warnings,
+    })
 }
 
 pub(crate) fn fault_words(verdict: &Verdict) -> Option<Box<[u8]>> {
@@ -475,12 +484,16 @@ pub(crate) fn fault_words(verdict: &Verdict) -> Option<Box<[u8]>> {
     let after = len_u64(verdict.faults.len()).saturating_add(u64::from(verdict.more)).saturating_sub(1);
     let count = Decimal::of(after);
     let suffix = if after == 0 { Box::default() } else { bytes::concat(&[b" (and ", count.as_bytes(), b" more)"]) };
+    Some(diagnostic_words(first, &suffix))
+}
+
+fn diagnostic_words(first: &Fault, suffix: &[u8]) -> Box<[u8]> {
     let line = Decimal::of(u64::from(first.line));
     let number = if first.line == 0 { Box::default() } else { bytes::concat(&[b":", line.as_bytes()]) };
     let path_room = WORDS.saturating_sub(suffix.len()).saturating_sub(number.len()).saturating_sub(2);
     let path = prefix(&first.path, path_room);
     let why = prefix(&first.why, path_room.saturating_sub(path.len()));
-    Some(bytes::concat(&[path, &number, b": ", why, &suffix]))
+    bytes::concat(&[path, &number, b": ", why, suffix])
 }
 
 pub(crate) fn refusal(commit: Option<Commit>, observed: u64, words: Box<[u8]>) -> DotTemperRefusal {
@@ -561,6 +574,11 @@ fn take(d: &mut Domain, env: &Env<Limits>, pending: &Pending, observation: Obser
                 row.files = good.files;
             }
             row.refused = None;
+            let first_good = d.temper_revisions.read_good.insert(project).expect("one mark per observed project");
+            if (first_good || row.number != previous) && !good.warnings.is_empty() {
+                let repository = d.repository(pending.home).expect("accepted observation of the home");
+                log_warnings(repository, &commit, &good.warnings, out);
+            }
         }
         Observation::Fault(commit, words) => row.refused = Some(refusal(Some(commit), row.observed, words)),
         Observation::Failed(refused) => row.refused = Some(refused),
@@ -616,6 +634,16 @@ fn take_landing_rules(
         d.held_rules.file_projects.remove(&project);
     }
     d.keep_file_rules(env, project, rules, out);
+}
+
+fn log_warnings(repository: &crate::Repository, commit: &Commit, warnings: &[Fault], out: &mut Queue<Request>) {
+    let hex = crate::commit_text(commit);
+    let commit = hex.get(..12).expect("commit has twelve digits");
+    for warning in warnings {
+        let words = diagnostic_words(warning, b"");
+        let line = bytes::concat(&[&repository.owner, b"/", &repository.name, b" at ", commit, b": ", &words]);
+        out.push(Request::StartupWarning { line });
+    }
 }
 
 fn areas_moved(before: &crate::AreasInForce, after: &crate::AreasInForce) -> bool {
@@ -761,6 +789,7 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
     crate::landing::project_file::erase(d, project);
     d.temper_revisions.watches.remove(&project);
     d.temper_revisions.stamped.remove(&project);
+    d.temper_revisions.read_good.remove(&project);
     d.temper_revisions.retries.remove(&project);
     let mut reading = None;
     for (owner, pending) in &d.temper_revisions.reads {

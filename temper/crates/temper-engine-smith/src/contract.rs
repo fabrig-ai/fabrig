@@ -38,8 +38,11 @@ pub(crate) const KEPT: &[&str] = &[
     include_str!("../contract/host-tools-v27.txt"),
     include_str!("../contract/host-tools-v28.txt"),
     include_str!("../contract/host-tools-v29.txt"),
+    include_str!("../contract/host-tools-v30.txt"),
 ];
 const ADAPTERS: &[Adapter] = &[
+    // v30 stops declaring questions; the same decoder still reads the old member.
+    Adapter { version: 29, tool: b"start", map: identity },
     // Older runs can use the new field after the notes refusal names it.
     Adapter { version: 6, tool: b"note", map: identity },
     Adapter { version: 7, tool: b"note", map: identity },

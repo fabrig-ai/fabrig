@@ -134,6 +134,12 @@ file. What is read of the files, and the judgement made of them, is
   revision; before the first good one there is none. Where no revision
   reads under this build, the project runs the stock
   (`temper-dir-stock.md`, 2).
+- **Its warnings, logged once** (`../../protocol/temper-dir.md`, 8): a
+  good read whose judgement warns writes each warning in the engine's
+  log, ``OWNER/NAME at C12: PATH:LINE: WHY``, C12 the commit's first
+  12 hexadecimal digits, where it moves `number` and at the project's
+  first good read after each start; a read whose revision stands
+  writes none, and nothing stores them.
 - **Observations, in order:** each read is stamped, as it starts, with
   the project's next observation, one past any it stamped before, the
   record's `observed` seeding it as the forge restores. An answer is

@@ -171,12 +171,7 @@ fn a_ways_watch_delivers_the_readers_permission_after_commit() {
         change(
             &mut driver,
             20,
-            Box::new([kinds::item(
-                6,
-                PROJECT,
-                1,
-                &settings::Value::Questions(temper_engine_domain_forge_change::Route::Up),
-            )]),
+            Box::new([kinds::item(4, PROJECT, 1, &settings::Value::Landing(settings::ProjectLanding::default()))]),
         );
         watch(&mut driver, session);
         for _ in 0..HELD_PASSES {
@@ -383,12 +378,7 @@ fn view_driver() -> (Driver, engine::Assignment) {
     change(
         &mut driver,
         31,
-        Box::new([kinds::item(
-            6,
-            PROJECT,
-            1,
-            &settings::Value::Questions(temper_engine_domain_forge_change::Route::Up),
-        )]),
+        Box::new([kinds::item(4, PROJECT, 1, &settings::Value::Landing(settings::ProjectLanding::default()))]),
     );
     driver.settle();
     (driver, run)

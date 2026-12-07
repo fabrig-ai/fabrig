@@ -168,14 +168,6 @@ pub fn change_task_rooms(
     Ok(rooms)
 }
 
-fn change_questions(forge: &forge::Domain, project: u32, change: &boundary::ChangeCall) -> forge_change::Route {
-    match change.questions {
-        Some(boundary::ChangeQuestions::None) => forge_change::Route::None,
-        Some(boundary::ChangeQuestions::Up) => forge_change::Route::Up,
-        None => forge.project_questions(project),
-    }
-}
-
 #[must_use]
 pub fn change_task_limit(env: &Env<Limits>) -> u32 {
     env.limits.forge.change_policy.tasks
@@ -211,7 +203,6 @@ pub fn change_plan_authority(
                 || change.landing.is_some()
                 || change.branch.is_some()
                 || !change.after.is_empty()
-                || change.questions.is_some()
                 || change.repairs.is_some()
                 || change.merge.is_some()
                 || change.producer.is_some()
@@ -228,7 +219,7 @@ pub fn change_plan_authority(
         let words: &[u8] = if merge {
             b"change's merge is a plan's: this task's authority lacks the control family (amend, cancel, release)."
         } else {
-            b"change's landing, branch, name, after, questions, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release)."
+            b"change's landing, branch, name, after, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release)."
         };
         return Err(ChangeRefused::Words(Box::from(words)));
     }
@@ -620,7 +611,6 @@ pub fn build_change(
     if producer_charter != review_charter {
         kinds.push(tasks::AuthorityExecutor::Charter(review_charter)).expect("review kind");
     }
-    let questions = change_questions(forge, repository.project, change);
     let gates = forge
         .held_gates(&env.limits.forge, repository, &base, forge::Touched::UNKNOWN)
         .ok_or(ChangeBuildRefused::Task(tasks::Refusal::Spec))?;
@@ -723,9 +713,7 @@ pub fn build_change(
         if parameters.push(tasks::Parameter::Bytes { name: forge::WAY_CHANGE, value: text.into() }).is_err() {
             return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
         }
-    } else if questions == forge_change::Route::Up
-        && parameters.push(tasks::Parameter::Number { name: 14, value: 2 }).is_err()
-    {
+    } else if parameters.push(tasks::Parameter::Number { name: 14, value: 2 }).is_err() {
         return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
     }
     if let Err(why) = add_change_options(&mut parameters, change) {

@@ -132,6 +132,8 @@ pub enum Problem {
     /// A member beside `changes` belongs in each change (domain/agent/tools-change.md, 1).
     Beside(&'static [u8]),
     BesideStart(&'static [u8]),
+    /// A named question route other than the obsolete spelling of the fixed route.
+    QuestionRoute,
     /// A tool act refuses a member by its supplied name (forge/reds.md, 3).
     ActMember {
         tool: &'static [u8],

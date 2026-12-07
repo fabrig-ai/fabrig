@@ -585,7 +585,6 @@ fn a_coding_agent_reads_its_changes_after_dependency_but_cannot_message_it() {
             changes: Box::new([engine::ChangeCall {
                 landing: Some(engine::ChangeLanding::Goal),
                 after: Box::new([engine::ChangeAfter::Task(dependency)]),
-                questions: Some(engine::ChangeQuestions::Up),
                 ..engine::ChangeCall::words(b"Implement the dependent".as_slice().into(), None)
             }]),
         },
@@ -1262,7 +1261,6 @@ fn an_unchecked_save_before_a_question_does_not_start_the_dependent() {
         engine::Tool::Change {
             changes: Box::new([engine::ChangeCall {
                 landing: Some(engine::ChangeLanding::Goal),
-                questions: Some(engine::ChangeQuestions::Up),
                 ..engine::ChangeCall::words(b"Finish the prerequisite".as_slice().into(), None)
             }]),
         },

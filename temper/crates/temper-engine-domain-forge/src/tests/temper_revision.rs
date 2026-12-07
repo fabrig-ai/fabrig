@@ -30,6 +30,7 @@ pub(crate) struct World {
     pub(crate) saved: Vec<DotTemperRevision>,
     pub(crate) saved_repositories: Vec<RepositoryRevision>,
     unreadable_areas: Vec<(u32, Commit)>,
+    warnings: Vec<Box<[u8]>>,
     pub(super) erased: Vec<Key>,
     pub(super) plans: Vec<KeptDocuments>,
     pub(super) corrections: Vec<(u64, Commit, Commit, Box<DocumentsChange>)>,
@@ -70,6 +71,7 @@ impl World {
             saved: Vec::new(),
             saved_repositories: Vec::new(),
             unreadable_areas: Vec::new(),
+            warnings: Vec::new(),
             erased: Vec::new(),
             plans: Vec::new(),
             corrections: Vec::new(),
@@ -109,6 +111,8 @@ impl World {
                 self.saved.push(row);
             } else if let Request::UnreadableAreas { project, commit } = request {
                 self.unreadable_areas.push((project, commit));
+            } else if let Request::StartupWarning { line } = request {
+                self.warnings.push(line);
             } else if let Request::Save { record: Stored::RepositoryRevision(row), .. } = request {
                 self.saved_repositories.push(row);
             } else if let Request::Save { record: Stored::KeptDocuments(row), .. } = request {
@@ -635,6 +639,66 @@ fn revision_keeps_last_good_and_retries_only_unread_trees() {
     assert_eq!(
         (hooks_only.revision().number, hooks_only.revision().method, hooks_only.revision().refused.as_ref()),
         (1, false, None)
+    );
+}
+
+#[test]
+fn home_reads_log_warnings_only_when_first_good_or_moved() {
+    const OFFERS: &[u8] = b".temper/ways.toml";
+    const LAND: &[u8] = b".temper/ways/land.toml";
+    const OLD: &[u8] = b"offer = ['build']\n[defaults]\nquestions = 'up'\n";
+    const MOVED: &[u8] = b"offer = ['build']\n[defaults]\nquestions = 'up' # new bytes\n";
+    const BAD: &[u8] = b"offer = ['build']\n[defaults]\nquestions = 'none'\n";
+    let land = core::str::from_utf8(temper_protocol_temper_dir::STOCK_LAND.text)
+        .expect("stock landing way is TOML")
+        .replace("[tasks.land]\n", "[tasks.land]\nquestions = 'up'\n");
+    let mut w = World::new(5, vec![file(WAYS, GOOD), file(OFFERS, OLD), file(LAND, land.as_bytes())]);
+    w.restore_home();
+    let first = w.tip();
+    w.trigger(Some(first));
+    w.settle();
+
+    let equal = w.advance(b"README", b"not in the method");
+    w.trigger(Some(equal));
+    w.settle();
+
+    let moved = w.advance(OFFERS, MOVED);
+    w.trigger(Some(moved));
+    w.settle();
+    let kept = w.revision().clone();
+
+    // A warning beside a fault does not get logged or replace the good revision.
+    let bad = w.advance(OFFERS, BAD);
+    w.trigger(Some(bad));
+    w.settle();
+    let refused = w.revision().clone();
+
+    // A restart's first good read may stand on the revision stored before the restart.
+    w.restart(Some(refused.clone()));
+    w.settle();
+    w.reset(REPO, BRANCH, moved);
+    w.trigger(Some(moved));
+    w.settle();
+    assert_eq!((kept.number, refused.number, w.revision().number, w.revision().refused.as_ref()), (2, 2, 2, None));
+    let fault = refused.refused.expect("faulted revision is refused");
+    assert_eq!(fault.commit, Some(bad));
+    assert_eq!(fault.words.as_ref(), b".temper/ways.toml:3: `questions`: questions always go up");
+    assert_eq!(
+        w.warnings,
+        [first, moved, moved]
+            .into_iter()
+            .flat_map(|commit| {
+                [(".temper/ways.toml", 3_u32), (".temper/ways/land.toml", 9_u32)].map(|(path, line)| {
+                    let hex = commit_text(&commit);
+                    let commit = core::str::from_utf8(&hex[..12]).unwrap();
+                    format!(
+                        "org/repo at {commit}: {path}:{line}: `questions`: questions always go up; read and ignored"
+                    )
+                    .into_bytes()
+                    .into_boxed_slice()
+                })
+            })
+            .collect::<Vec<_>>()
     );
 }
 

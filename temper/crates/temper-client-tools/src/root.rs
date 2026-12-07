@@ -882,7 +882,7 @@ impl jig::render::Parts for Parts {
         may_tighten: &[jig::call::Value],
         hears: &[jig::call::Value],
         words_limit: u32,
-    ) -> Result<jig_client::contract::Text, runner::acts::Failed> {
+    ) -> Result<(jig_client::contract::Text, Box<[u8]>), runner::acts::Failed> {
         crate::role_grant::words(text, ways, may_set, may_tighten, hears, words_limit)
     }
     fn release_again_refusal(&self, task: &jig_client::contract::Task) -> Option<&'static [u8]> {

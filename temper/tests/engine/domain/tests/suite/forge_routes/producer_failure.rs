@@ -320,7 +320,7 @@ fn a_producer_failure_uses_the_hold_account_bound_even_with_a_smaller_message_bo
 #[test]
 fn a_refused_failure_notice_still_holds_and_escalates_the_change() {
     let (mut world, requester) = super::questions::plan_world(None);
-    let change = super::questions::make_change(&mut world, &requester, 93, engine::ChangeQuestions::Up);
+    let change = super::questions::make_change(&mut world, &requester, 93);
     let producer = super::questions::next_producer(&mut world, change);
     world.drain_cut();
     super::questions::fill_requester_inbox(&mut world, &requester);

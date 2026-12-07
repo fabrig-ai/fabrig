@@ -3,7 +3,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{ops, settings::Roster};
 use jig_domain_core::{reads::Read, settings::Setting};
 use jig_domain_core_vocabulary::tasks::Tools;
-use skein_lib::{Map, Token};
+use skein_lib::{List, Map, Token};
 use temper_engine_domain_boundary::{AskHow, Call, RememberAction, SeePage, wire};
 use temper_engine_domain_see::person::Gathered;
 use temper_engine_domain_store::{
@@ -254,6 +254,36 @@ pub struct ChangeChoice {
     pub project: u32,
     pub producers: Box<[u32]>,
     pub ignored: Box<[Box<[u8]>]>,
+}
+
+impl ChangeChoice {
+    #[must_use]
+    pub fn new(named: Option<Box<[u8]>>, project: u32, producers: Box<[u32]>, questions_ignored: bool) -> Self {
+        let ignored: Box<[Box<[u8]>]> = if questions_ignored {
+            Box::new([b"Ignored questions: questions always go up.".as_slice().into()])
+        } else {
+            Box::new([])
+        };
+        Self { named, project, producers, ignored }
+    }
+
+    /// Keep the call's compatibility notice ahead of the plan's ignored choices.
+    pub fn append_ignored(&mut self, ignored: Box<[Box<[u8]>]>) {
+        if ignored.is_empty() {
+            return;
+        }
+        if self.ignored.is_empty() {
+            self.ignored = ignored;
+        } else {
+            let mut notices = List::from_boxed(core::mem::replace(&mut self.ignored, Box::new([])));
+            let count = u32::try_from(ignored.len()).expect("bounded change choice notices");
+            notices.raise(notices.len().saturating_add(count));
+            for line in ignored {
+                notices.push(line).expect("room for every ignored choice");
+            }
+            self.ignored = notices.into_boxed();
+        }
+    }
 }
 
 #[derive(Hash, Debug)]
