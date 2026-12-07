@@ -1,15 +1,110 @@
 //! Next steps in the host's call syntax (temper/docs/design/client/ctl/mcp.md, 6).
 use crate::jig::{
     argv,
-    call::{Call, Value, value},
+    call::{Call, Project, Value, Values, argument, value},
     json,
-    render::ShellCall,
+    render::{Parts, ShellCall, Text, lists},
     table::{Keyed, Kind, Tool},
 };
 use crate::table::TOOLS;
 use alloc::boxed::Box;
 use skein_json::writer::{Encoder, Limits};
-use skein_lib::bytes::concat;
+use skein_lib::{List, bytes::concat};
+
+pub(crate) const SHELL_PREFIX: &[u8] = b"temper ctl ";
+pub(crate) const DIRECTORY_PREFIX: &[u8] = b"temper ctl DIR ";
+
+/// Bind a displayed follow-up's named arguments to its row's first form.
+pub(crate) struct Suggestion {
+    call: Call,
+}
+
+pub(crate) fn tool_number(name: &[u8]) -> u8 {
+    for (index, row) in TOOLS.iter().enumerate() {
+        if row.name == name {
+            return u8::try_from(index).expect("tool index fits");
+        }
+    }
+    unreachable!("every suggested tool has a row")
+}
+
+impl Suggestion {
+    pub(crate) fn new(name: &[u8]) -> Self {
+        let tool = tool_number(name);
+        let form = TOOLS.get(usize::from(tool)).expect("tool index").forms.first().expect("tool form");
+        let mut values = List::with_capacity(u32::try_from(form.len()).expect("argument count fits"));
+        for _ in *form {
+            values.push(None).expect("one slot per argument");
+        }
+        Self { call: Call { tool, form: 0, values: values.into_boxed(), key: None } }
+    }
+
+    pub(crate) fn set(&mut self, name: &[u8], values: Values) {
+        let row = TOOLS.get(usize::from(self.call.tool)).expect("tool index");
+        let form = row.forms.first().expect("tool form");
+        for (spec, slot) in form.iter().zip(&mut self.call.values) {
+            if spec.name == name {
+                *slot = Some(values);
+                return;
+            }
+        }
+        unreachable!("every suggested argument belongs to the form")
+    }
+
+    pub(crate) fn arg(&mut self, name: &[u8], value: Value) {
+        self.set(name, Values::One(value));
+    }
+
+    pub(crate) fn number(&mut self, name: &[u8], number: u64) {
+        self.arg(name, Value::Number(number));
+    }
+
+    pub(crate) fn project(&mut self, project: u32) {
+        self.arg(b"project", Value::Project(Project::Number(project)));
+    }
+
+    pub(crate) fn text(&mut self, name: &[u8], word: &[u8]) {
+        self.arg(name, Value::Text(word.into()));
+    }
+
+    pub(crate) fn word(&mut self, name: &[u8], word: &[u8]) {
+        let row = TOOLS.get(usize::from(self.call.tool)).expect("tool index");
+        let form = row.forms.first().expect("tool form");
+        for spec in *form {
+            if spec.name == name
+                && let Kind::Word { set } = spec.kind
+            {
+                for (index, option) in set.iter().enumerate() {
+                    if *option == word {
+                        self.arg(name, Value::Word(u8::try_from(index).expect("word index fits")));
+                        return;
+                    }
+                }
+            }
+        }
+        unreachable!("every suggested choice belongs to the form's word set")
+    }
+
+    pub(crate) fn placeholder(&mut self, name: &[u8], word: &'static [u8]) {
+        self.arg(name, Value::Placeholder(word));
+    }
+
+    pub(crate) fn print(&self, parts: &dyn Parts, prefix: &[u8], shell: ShellCall) -> Box<[u8]> {
+        parts.print_call(&self.call, prefix, shell)
+    }
+}
+
+pub(crate) fn help_for(parts: &dyn Parts, name: &[u8]) -> Box<[u8]> {
+    let (group, verb) = crate::jig::table::name_words(name);
+    let mut next = Suggestion::new(b"help");
+    if !group.is_empty() {
+        next.text(b"group", group);
+    }
+    if let Some(verb) = verb {
+        next.text(b"verb", verb);
+    }
+    next.print(parts, SHELL_PREFIX, ShellCall::Text)
+}
 
 #[derive(Clone, Copy, Debug)]
 pub enum CallStyle {
@@ -47,9 +142,61 @@ pub(crate) fn reach(row: &Tool) -> Reach {
 
 pub(super) fn print(style: CallStyle, call: &Call, shell_prefix: &[u8], shell: ShellCall) -> Box<[u8]> {
     match style {
-        CallStyle::Shell => argv::shell_call(TOOLS, call, shell_prefix, shell),
+        CallStyle::Shell => shell_call(call, shell_prefix, shell),
         CallStyle::Mcp => mcp(call, shell),
     }
+}
+
+fn shell_call(call: &Call, prefix: &[u8], form: ShellCall) -> Box<[u8]> {
+    let row = TOOLS.get(usize::from(call.tool)).expect("printed tool is in the table");
+    if form == ShellCall::KeyPlaceholder
+        && (row.name == crate::making::MAKE.name || row.name == crate::making::COPY.name)
+    {
+        // The shell's repository remedies put project and forge before the operand.
+        let mut measure = Text::measure();
+        repository_retry(row, call, prefix, &mut measure);
+        let mut out = Text::writing_exact(measure);
+        repository_retry(row, call, prefix, &mut out);
+        out.finish()
+    } else {
+        argv::shell_call(TOOLS, call, prefix, form)
+    }
+}
+
+fn repository_retry(row: &Tool, call: &Call, prefix: &[u8], out: &mut Text) {
+    out.put(prefix);
+    out.put(row.name);
+    out.put(b" --project ");
+    if let Some(Value::Project(Project::Number(project))) = argument(row, call, b"project") {
+        out.number(u64::from(*project));
+    } else if let Some(Value::Placeholder(project)) = argument(row, call, b"project") {
+        out.put(project);
+    }
+    out.put(b" --forge ");
+    if let Some(Value::Number(forge)) = argument(row, call, b"forge") {
+        out.number(*forge);
+    } else if let Some(Value::Placeholder(forge)) = argument(row, call, b"forge") {
+        out.put(forge);
+    }
+    out.put(b" ");
+    if row.name == crate::making::COPY.name {
+        let Some(Value::Text(address)) = argument(row, call, b"address") else { unreachable!("copy retry address") };
+        let Some(Value::Text(destination)) = argument(row, call, b"as") else { unreachable!("copy retry destination") };
+        lists::argument(address, out);
+        out.put(b" --as ");
+        out.put(destination);
+    } else if let Some(Value::Text(repository)) = argument(row, call, b"repository") {
+        out.put(repository);
+    } else if let Some(Value::Placeholder(repository)) = argument(row, call, b"repository") {
+        out.put(repository);
+    }
+    if argument(row, call, b"no-home").is_some() {
+        out.put(b" --no-home");
+    }
+    if argument(row, call, b"until").is_some() {
+        out.put(b" --until adopted");
+    }
+    out.put(b" --key KEY");
 }
 
 fn mcp(call: &Call, shell: ShellCall) -> Box<[u8]> {

@@ -7,7 +7,7 @@
     reason = "test-only scanner and template substitution over rendered fixtures"
 )]
 mod parse_back;
-pub(super) use parse_back::assert_printed_calls;
+pub(in crate::tests) use parse_back::assert_printed_calls;
 
 use crate::jig::{
     call::{Value, Values},

@@ -36,7 +36,6 @@ pub const READ: Tool = Tool {
     area: 6,
     notes: b"An installation not yet accepted prints the `forge accept FORGE\nINSTALLATION` that accepts it.\n",
 };
-const SETUP_REMEDY: &[u8] = b"One owned forge is offered; read forge list, then project make NAME --key KEY; repository make --project PROJECT --forge FORGE ORG/NAME --until adopted --key KEY";
 pub const SET_UP: Tool = Tool {
     name: b"forge setup",
     line: b"Set up the owned Forgejo on this machine, with a first repository",
@@ -309,10 +308,10 @@ use crate::{
         self,
         call::{Value, number, value},
         digest::Digest,
-        render::{self, Text},
+        render::{self, ShellCall, Text},
         runner::{Called, Out},
     },
-    root::Limits,
+    root::{Limits, Parts, call_style::Suggestion},
 };
 use alloc::{boxed::Box, collections::BTreeMap};
 use jig_client::{Client, Event, Handle, Key, Latest, Outcome, State, Told, Why};
@@ -451,28 +450,35 @@ fn live(client: &Client) -> bool {
     let Some(doc) = client.document(Handle { asker: crate::root::RUNNER.asker(), number: 0 }) else { return false };
     doc.state == State::Live
 }
-pub(crate) fn call(state: &mut Forges, client: &Client, env: &Env<Limits>, called: Called, out: &mut Queue<Out>) {
+pub(crate) fn call(
+    state: &mut Forges,
+    client: &Client,
+    env: &Env<Limits>,
+    called: Called,
+    out: &mut Queue<Out>,
+    parts: &Parts,
+) {
     let count = state.calls();
     if count >= usize::try_from(env.limits.tools.rows).expect("rows fit") {
         let printed = render::failure(b"call limit", called.json, 1);
         finish(called, printed, out);
     } else if live(client) {
-        send(state, client, env, called, out);
+        send(state, client, env, called, out, parts);
     } else {
         state.waiting.insert(called.call_number, called);
     }
 }
-pub(crate) fn ready(state: &mut Forges, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>) {
+pub(crate) fn ready(state: &mut Forges, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>, parts: &Parts) {
     if !live(client) {
         return;
     }
     state.playground_reads.ready(out);
     for _ in 0..state.waiting.len() {
         let Some((_, called)) = state.waiting.pop_first() else { break };
-        send(state, client, env, called, out);
+        send(state, client, env, called, out, parts);
     }
 }
-fn send(state: &mut Forges, client: &Client, env: &Env<Limits>, called: Called, out: &mut Queue<Out>) {
+fn send(state: &mut Forges, client: &Client, env: &Env<Limits>, called: Called, out: &mut Queue<Out>, parts: &Parts) {
     let tool = crate::table::TOOLS.get(usize::from(called.call.tool)).expect("parsed tool").name;
     if link_account::owns(tool) {
         link_account::send(state, env, called, tool, out);
@@ -524,6 +530,7 @@ fn send(state: &mut Forges, client: &Client, env: &Env<Limits>, called: Called, 
                 called.json,
                 false,
                 &env.limits,
+                parts,
             );
             finish(called, printed, out);
             return;
@@ -572,17 +579,24 @@ fn number_arg(call: &jig::call::Call) -> u64 {
 fn finish(called: Called, printed: jig::Printed, out: &mut Queue<Out>) {
     out.push(Out::Printed { number: called.number, printed });
 }
-pub(crate) fn told(state: &mut Forges, client: &Client, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) {
+pub(crate) fn told(
+    state: &mut Forges,
+    client: &Client,
+    env: &Env<Limits>,
+    told: &Told,
+    out: &mut Queue<Out>,
+    parts: &Parts,
+) {
     if link_account::told(state, env, told, out) {
         return;
     }
     if lifecycle::told(state, env, told, out) {
         return;
     }
-    if repositories::told(state, env, told, out) {
+    if repositories::told(state, env, told, out, parts) {
         return;
     }
-    if connection::told(state, env, told, out) {
+    if connection::told(state, env, told, out, parts) {
         return;
     }
     match told {
@@ -611,7 +625,7 @@ pub(crate) fn told(state: &mut Forges, client: &Client, env: &Env<Limits>, told:
                 return;
             }
             if let Some(adopting) = state.adopting.remove(key) {
-                adopted(state, env, adopting, outcome, out);
+                adopted(state, env, adopting, outcome, out, parts);
                 return;
             }
             let Some(pending) = state.pending.remove(key) else { return };
@@ -620,7 +634,7 @@ pub(crate) fn told(state: &mut Forges, client: &Client, env: &Env<Limits>, told:
                 None => state.json,
             };
             let printed = match &pending.intent {
-                Some(intent) => setup_print(intent.forge, outcome, json, pending.called.is_none(), &env.limits),
+                Some(intent) => setup_print(intent.forge, outcome, json, pending.called.is_none(), &env.limits, parts),
                 None => {
                     let answer = demo::answer(outcome, &env.limits);
                     // Jig already reconnects and retries the kept key. If the engine no
@@ -649,7 +663,9 @@ pub(crate) fn told(state: &mut Forges, client: &Client, env: &Env<Limits>, told:
                 None => out.push(Out::Kept { line: if printed.status == 0 { printed.stdout } else { printed.stderr } }),
             }
         }
-        Told::Changed { handle } if state.watches.contains_key(handle) => changed(state, client, env, *handle, out),
+        Told::Changed { handle } if state.watches.contains_key(handle) => {
+            changed(state, client, env, *handle, out, parts);
+        }
         Told::Ended { handle, why } if state.watches.contains_key(handle) => {
             let watch = state.watches.remove(handle).expect("active watch");
             let (why, status): (&[u8], u8) = match why {
@@ -739,7 +755,14 @@ fn restore(state: &mut Forges, env: &Env<Limits>, key: Key, request: &jig_client
 }
 // MeProject does not expose a home, and forge-setup reads only me and forges.
 // A taken home can therefore be discovered only by the adoption's refusal.
-fn adopted(state: &mut Forges, env: &Env<Limits>, mut adopting: Adopting, outcome: &Outcome, out: &mut Queue<Out>) {
+fn adopted(
+    state: &mut Forges,
+    env: &Env<Limits>,
+    mut adopting: Adopting,
+    outcome: &Outcome,
+    out: &mut Queue<Out>,
+    parts: &Parts,
+) {
     if adopting.adoption.home && adoption_refused(outcome, &env.limits) {
         adopting.adoption.home = false;
         let request = temper_client_domain_forge::forge::ask(&adopting.adoption, &env.limits.domain.forge)
@@ -756,6 +779,7 @@ fn adopted(state: &mut Forges, env: &Env<Limits>, mut adopting: Adopting, outcom
             false,
             crate::forge::Unread::Unsaid,
             &env.limits,
+            parts,
         );
         if printed.status == 0 {
             let project = u64::from(adopting.adoption.project);
@@ -795,7 +819,14 @@ fn document(client: &Client, handle: Handle, limits: &Limits) -> Option<domain::
     let Latest::Family(record) = client.document(handle)?.latest? else { return None };
     domain::decoded(record, limits.domain.forge)
 }
-fn changed(state: &mut Forges, client: &Client, env: &Env<Limits>, handle: Handle, out: &mut Queue<Out>) {
+fn changed(
+    state: &mut Forges,
+    client: &Client,
+    env: &Env<Limits>,
+    handle: Handle,
+    out: &mut Queue<Out>,
+    parts: &Parts,
+) {
     let Some(doc) = client.document(handle) else { return };
     if doc.state != State::Live {
         return;
@@ -838,6 +869,7 @@ fn changed(state: &mut Forges, client: &Client, env: &Env<Limits>, handle: Handl
                 None => None,
             },
             &env.limits,
+            parts,
         );
         complete(state, handle, printed, out);
     } else if watch.first.is_none() {
@@ -849,7 +881,7 @@ fn complete(state: &mut Forges, handle: Handle, printed: jig::Printed, out: &mut
     out.push(Out::Client { event: Event::Unwatch { handle } });
     finish(watch.called, printed, out);
 }
-pub(crate) fn fire(state: &mut Forges, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>) {
+pub(crate) fn fire(state: &mut Forges, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>, parts: &Parts) {
     lifecycle::fire(state, env, out);
     state.playground_reads.fire(env.now, live(client), out);
     let mut next = None;
@@ -870,7 +902,7 @@ pub(crate) fn fire(state: &mut Forges, client: &Client, env: &Env<Limits>, out: 
                 Some((rows, _, full, _)) => (Some(rows.as_ref()), full.as_ref()),
                 None => (None, [].as_slice()),
             };
-            let printed = print_document(rows, full, env.wall, watch.called.json, Some(false), &env.limits);
+            let printed = print_document(rows, full, env.wall, watch.called.json, Some(false), &env.limits, parts);
             complete(state, handle, printed, out);
         }
     }
@@ -1127,6 +1159,7 @@ fn text_rows(
     digest: Option<Digest>,
     met: Option<bool>,
     out: &mut Text,
+    parts: &Parts,
 ) {
     for table in full {
         out.put(&domain::full_line(table, now, false));
@@ -1173,10 +1206,11 @@ fn text_rows(
                 }
                 out.put(&words::installation_words(installation));
                 if installation.stray {
-                    out.put(b" \xc2\xb7 forge accept ");
-                    out.number(u64::from(row.number));
-                    out.put(b" ");
-                    out.number(installation.id);
+                    let mut next = Suggestion::new(ACCEPT.name);
+                    next.number(b"forge", u64::from(row.number));
+                    next.number(b"installation", installation.id);
+                    out.put(b" \xc2\xb7 ");
+                    out.put(&next.print(parts, b"", ShellCall::Text));
                 }
             }
             for making in &row.makings {
@@ -1207,7 +1241,7 @@ fn digest(rows: &[Row], full: &[domain::FullTable], limits: &Limits) -> Option<D
 }
 #[cfg(test)]
 pub(crate) fn print_rows(rows: Option<&[Row]>, json: bool, met: Option<bool>, limits: &Limits) -> jig::Printed {
-    print_document(rows, &[], skein_lib::Wall::EPOCH, json, met, limits)
+    print_document(rows, &[], skein_lib::Wall::EPOCH, json, met, limits, &crate::root::SHELL_PARTS)
 }
 fn print_document(
     rows: Option<&[Row]>,
@@ -1216,6 +1250,7 @@ fn print_document(
     json: bool,
     met: Option<bool>,
     limits: &Limits,
+    parts: &Parts,
 ) -> jig::Printed {
     let digest = match rows {
         Some(rows) => match digest(rows, full, limits) {
@@ -1234,9 +1269,9 @@ fn print_document(
         out.finish()
     } else {
         let mut measure = Text::measure();
-        text_rows(rows, full, now, digest, met, &mut measure);
+        text_rows(rows, full, now, digest, met, &mut measure, parts);
         let mut out = Text::writing_exact(measure);
-        text_rows(rows, full, now, digest, met, &mut out);
+        text_rows(rows, full, now, digest, met, &mut out, parts);
         out.finish()
     };
     if bytes.len() > usize::try_from(limits.tools.text).expect("text fits") {
@@ -1249,7 +1284,29 @@ fn print_document(
         stderr: Box::default(),
     }
 }
-fn setup_text(forge: u16, answer: &SetUpAnswer, kept: bool, limits: &Limits, out: &mut Text) {
+fn setup_remedy(parts: &Parts) -> Box<[u8]> {
+    let list = Suggestion::new(READ.name).print(parts, b"", ShellCall::Text);
+    let mut project = Suggestion::new(b"project make");
+    project.placeholder(b"name", b"NAME");
+    let project = project.print(parts, b"", ShellCall::KeyPlaceholder);
+    let mut repository = Suggestion::new(crate::making::MAKE.name);
+    repository.placeholder(b"project", b"PROJECT");
+    repository.placeholder(b"forge", b"FORGE");
+    repository.placeholder(b"repository", b"ORG/NAME");
+    repository.word(b"until", b"adopted");
+    let repository = repository.print(parts, b"", ShellCall::KeyPlaceholder);
+    skein_lib::bytes::concat(&[
+        b"One owned forge is offered; ",
+        if parts.is_mcp() { b"" } else { b"read " },
+        &list,
+        b", then ",
+        &project,
+        b"; ",
+        &repository,
+    ])
+}
+
+fn setup_text(forge: u16, answer: &SetUpAnswer, kept: bool, limits: &Limits, out: &mut Text, parts: &Parts) {
     if kept {
         out.put(b"kept: forge-setup ");
     }
@@ -1260,7 +1317,7 @@ fn setup_text(forge: u16, answer: &SetUpAnswer, kept: bool, limits: &Limits, out
             out.put(&words::set_up_refusal(*why));
             out.put(b"\n");
             if *why == SetUpRefusal::NotOffered {
-                out.put(SETUP_REMEDY);
+                out.put(&setup_remedy(parts));
                 out.put(b"\n");
             }
             if *why == SetUpRefusal::NotUnderTheBox && forge != 0 {
@@ -1284,7 +1341,7 @@ fn full_json(full: domain::ForgeFull, out: &mut Encoder) {
     out.key(b"figure");
     out.unsigned(u64::from(full.figure));
 }
-fn setup_json(forge: u16, answer: &SetUpAnswer, kept: bool, out: &mut Encoder) {
+fn setup_json(forge: u16, answer: &SetUpAnswer, kept: bool, out: &mut Encoder, parts: &Parts) {
     if kept {
         out.object_start();
         out.key(b"operation");
@@ -1315,7 +1372,7 @@ fn setup_json(forge: u16, answer: &SetUpAnswer, kept: bool, out: &mut Encoder) {
             out.object_end();
             if *why == SetUpRefusal::NotOffered {
                 out.key(b"next");
-                out.string(SETUP_REMEDY);
+                out.string(&setup_remedy(parts));
             }
             if *why == SetUpRefusal::NotUnderTheBox && forge != 0 {
                 out.key(b"next");
@@ -1340,7 +1397,14 @@ fn setup_json(forge: u16, answer: &SetUpAnswer, kept: bool, out: &mut Encoder) {
         out.object_end();
     }
 }
-pub(crate) fn setup_print(forge: u16, outcome: &Outcome, json: bool, kept: bool, limits: &Limits) -> jig::Printed {
+pub(crate) fn setup_print(
+    forge: u16,
+    outcome: &Outcome,
+    json: bool,
+    kept: bool,
+    limits: &Limits,
+    parts: &Parts,
+) -> jig::Printed {
     let answer = match outcome {
         Outcome::Full { held, room_at } => {
             return render::answers_full(crate::root::DIAGNOSTIC_PREFIX, *held, *room_at);
@@ -1379,9 +1443,16 @@ pub(crate) fn setup_print(forge: u16, outcome: &Outcome, json: bool, kept: bool,
         }
     };
     let Some(answer) = answer else { return render::failure(b"set up answer decoding failed", json, 1) };
-    setup_answer_print(forge, answer, json, kept, limits)
+    setup_answer_print(forge, answer, json, kept, limits, parts)
 }
-fn setup_answer_print(forge: u16, answer: SetUpAnswer, json: bool, kept: bool, limits: &Limits) -> jig::Printed {
+fn setup_answer_print(
+    forge: u16,
+    answer: SetUpAnswer,
+    json: bool,
+    kept: bool,
+    limits: &Limits,
+    parts: &Parts,
+) -> jig::Printed {
     let status = match answer {
         SetUpAnswer::Outcome(SetUpOutcome::SettingUp) => 0,
         SetUpAnswer::Outcome(SetUpOutcome::Unknown | SetUpOutcome::Refused(_)) | SetUpAnswer::EntranceRefused(_) => 2,
@@ -1389,17 +1460,17 @@ fn setup_answer_print(forge: u16, answer: SetUpAnswer, json: bool, kept: bool, l
     let bytes = if json {
         let bounds = skein_json::writer::Limits { depth: 8, length: limits.tools.text };
         let mut measure = Encoder::measure(&bounds);
-        setup_json(forge, &answer, kept, &mut measure);
+        setup_json(forge, &answer, kept, &mut measure, parts);
         let Ok(size) = measure.measured() else { return render::failure(b"result limit", true, 1) };
         let mut out = Encoder::write(size, &bounds);
-        setup_json(forge, &answer, kept, &mut out);
+        setup_json(forge, &answer, kept, &mut out, parts);
         let bytes = out.finish();
         if kept { render::outcome::newline(&bytes) } else { bytes }
     } else {
         let mut measure = Text::measure();
-        setup_text(forge, &answer, kept, limits, &mut measure);
+        setup_text(forge, &answer, kept, limits, &mut measure, parts);
         let mut out = Text::writing_exact(measure);
-        setup_text(forge, &answer, kept, limits, &mut out);
+        setup_text(forge, &answer, kept, limits, &mut out, parts);
         out.finish()
     };
     if status == 0 {

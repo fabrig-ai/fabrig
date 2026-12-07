@@ -412,13 +412,16 @@ fn setup_names_are_stable_and_unconfirmed_calls_wait_for_me() {
 #[test]
 fn a_set_up_rejects_an_adoption_answer_and_preserves_entrance_refusals() {
     let outcome = client::Outcome::Answered(f::family_answer(f::adopted_with_unknown_protection()));
-    assert_eq!(forges::setup_print(3, &outcome, false, false, &f::limits_root()).status, 1);
+    assert_eq!(forges::setup_print(3, &outcome, false, false, &f::limits_root(), &crate::root::SHELL_PARTS).status, 1);
     let outcome = client::Outcome::Answered(client::Answered::Jig(c::Answer::Refused {
         refusal: c::Refusal::Role { held: None },
         at: None,
     }));
     for json in [false, true] {
-        assert_eq!(forges::setup_print(3, &outcome, json, false, &f::limits_root()).status, 2);
+        assert_eq!(
+            forges::setup_print(3, &outcome, json, false, &f::limits_root(), &crate::root::SHELL_PARTS).status,
+            2
+        );
     }
 }
 
@@ -1624,5 +1627,22 @@ fn forge_list_prints_full_tables_before_rows_and_keeps_their_json_fields() {
         } else {
             assert!(printed.stdout.starts_with(b"the forge's outbox full for 2 min: 2 of 2, held by entry 7 (task 1), entry 9 (task 2)\nthe forge's read admission full for 2 min: 2 of 2, held by pull 12 of work/hello, branch main of work/hello\nforge 3"));
         }
+    }
+}
+
+#[test]
+fn mcp_setup_remedy_is_the_same_in_plain_and_json_answers() {
+    const REMEDY: &str = r#"One owned forge is offered; read {"tool":"forge list","arguments":{}}, then act {"tool":"project make","arguments":{"name":"NAME","key":"KEY"}}; act {"tool":"repository make","arguments":{"project":"PROJECT","forge":"FORGE","repository":"ORG/NAME","until":"adopted","key":"KEY"}}"#;
+    for argv in [&["forge", "setup", "3"][..], &["forge", "setup", "3", "--json"]] {
+        let (mut root, call) = f::read_call_with_style(argv, crate::root::CallStyle::Mcp);
+        root.adoption_answer(call, w::Outcome::SetUpRefused(w::SetUpRefused { why: w::SetUpRefusal::NotOffered }));
+        let answer = root.answer(call).expect("refusal answered");
+        if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&answer.stderr) {
+            assert_eq!(value.get("next").expect("next step"), REMEDY);
+        } else {
+            let text = answer.stderr.strip_suffix(b"\n").expect("line ends");
+            assert!(text.ends_with(REMEDY.as_bytes()), "{answer:?}");
+        }
+        super::jig::assert_printed_calls(&answer.stderr, 3);
     }
 }

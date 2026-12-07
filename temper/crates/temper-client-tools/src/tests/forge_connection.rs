@@ -413,6 +413,7 @@ fn an_admin_connect_is_not_recovered_as_a_durable_request() {
             request: root.adoption_bytes(call).clone(),
         },
         &mut out,
+        &crate::root::SHELL_PARTS,
     );
     assert_eq!(restored.calls(), 0);
     assert!(out.is_empty());
@@ -1108,4 +1109,13 @@ fn tokens_connect_and_replace_print_engine_refusals_with_exit_two() {
             }
         }
     }
+}
+
+#[test]
+fn mcp_forge_connect_link_reads_until_settled() {
+    let (mut root, call) = f::read_call_with_style(MANIFEST, crate::root::CallStyle::Mcp);
+    root.adoption_answer(call, link());
+    let answer = root.answer(call).expect("link answered");
+    assert!(f::has(&answer, br#"read {"tool":"forge list","arguments":{"until":"settled"}}"#));
+    super::jig::assert_printed_calls(&answer.stdout, 1);
 }

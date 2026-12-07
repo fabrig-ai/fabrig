@@ -1,5 +1,7 @@
 //! The picker's one fresh page (client/ctl/areas.md).
 use super::{Forges, REPOSITORIES, domain, finish};
+use crate::jig::render::{Parts, ShellCall};
+use crate::root::call_style::{DIRECTORY_PREFIX, Suggestion};
 use crate::{
     jig::{
         self,
@@ -57,7 +59,13 @@ pub(super) fn send(state: &mut Forges, env: &Env<Limits>, called: Called, out: &
     state.pages.insert(key, Pending { forge, installation, page, called: Some(called) });
     out.push(Out::Client { event: Event::Send { key, name: None, request } });
 }
-pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) -> bool {
+pub(super) fn told(
+    state: &mut Forges,
+    env: &Env<Limits>,
+    told: &Told,
+    out: &mut Queue<Out>,
+    parts: &dyn Parts,
+) -> bool {
     match told {
         Told::Kept { key, request: Ask::Family { scope: c::Scope::Deployment, record } }
             if record.family == wire::FORGE && record.version == wire::CLIENT_VERSION =>
@@ -80,7 +88,7 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 Some(called) => called.json,
                 None => state.json,
             };
-            let printed = print(&pending, outcome, json, &env.limits);
+            let printed = print(&pending, outcome, json, &env.limits, parts);
             match pending.called {
                 Some(called) => finish(called, printed, out),
                 None => out.push(Out::Kept { line: if printed.status == 0 { printed.stdout } else { printed.stderr } }),
@@ -97,7 +105,7 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
         | Told::Page { .. } => false,
     }
 }
-fn text(pending: &Pending, page: &Page, out: &mut Text) {
+fn text(pending: &Pending, page: &Page, out: &mut Text, parts: &dyn Parts) {
     for row in &page.rows {
         out.put(&row.owner.login);
         out.put(b"/");
@@ -113,14 +121,7 @@ fn text(pending: &Pending, page: &Page, out: &mut Text) {
     }
     if page.more {
         if let Some(next) = pending.page.checked_add(1) {
-            out.put(b"temper ctl DIR forge repositories ");
-            out.number(u64::from(pending.forge));
-            if let Some(installation) = pending.installation {
-                out.put(b" --installation ");
-                out.number(installation);
-            }
-            out.put(b" --page ");
-            out.number(u64::from(next));
+            out.put(&repositories_call(pending.forge, pending.installation, Some(next), parts));
             out.put(b"\n");
         } else {
             out.put(b"More follow; the page number limit was reached.\n");
@@ -129,6 +130,23 @@ fn text(pending: &Pending, page: &Page, out: &mut Text) {
         out.put(b"No more repositories follow.\n");
     }
 }
+pub(super) fn repositories_call(
+    forge: u16,
+    installation: Option<u64>,
+    page: Option<u32>,
+    parts: &dyn Parts,
+) -> Box<[u8]> {
+    let mut next = Suggestion::new(REPOSITORIES.name);
+    next.number(b"forge", u64::from(forge));
+    if let Some(installation) = installation {
+        next.number(b"installation", installation);
+    }
+    if let Some(page) = page {
+        next.number(b"page", u64::from(page));
+    }
+    next.print(parts, DIRECTORY_PREFIX, ShellCall::Text)
+}
+
 fn json(page: &Page, out: &mut Encoder) {
     out.object_start();
     out.key(b"rows");
@@ -156,7 +174,7 @@ fn json(page: &Page, out: &mut Encoder) {
     out.object_end();
 }
 #[expect(clippy::too_many_lines, reason = "the wire outcome match rejects every unrelated operation")]
-fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits) -> jig::Printed {
+fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits, parts: &dyn Parts) -> jig::Printed {
     let value = match outcome {
         Outcome::Full { held, room_at } => {
             return render::answers_full(crate::root::DIAGNOSTIC_PREFIX, *held, *room_at);
@@ -285,12 +303,12 @@ fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits
         out.finish()
     } else {
         let mut measure = Text::measure();
-        text(pending, &page, &mut measure);
+        text(pending, &page, &mut measure, parts);
         if measure.structural() > usize::try_from(limits.tools.text).expect("text bound") {
             return render::failure(b"result limit", false, 1);
         }
         let mut out = Text::writing_exact(measure);
-        text(pending, &page, &mut out);
+        text(pending, &page, &mut out, parts);
         out.finish()
     };
     jig::Printed { file: jig::FileEnd::Keep, status: 0, stdout: bytes, stderr: Box::default() }

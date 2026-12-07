@@ -1,5 +1,7 @@
 //! Forge connections (temper/docs/design/client/ctl/areas.md).
 use super::{ACCEPT, CONNECT, Forges, INSTALL, REPLACE, domain, finish};
+use crate::jig::render::{Parts, ShellCall};
+use crate::root::call_style::{DIRECTORY_PREFIX, Suggestion};
 use crate::{
     jig::{
         self,
@@ -325,7 +327,13 @@ fn replace(state: &mut Forges, env: &Env<Limits>, mut called: Called, out: &mut 
     );
     out.push(Out::Client { event: Event::Carry { key, name, request, value: Some(value) } });
 }
-pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) -> bool {
+pub(super) fn told(
+    state: &mut Forges,
+    env: &Env<Limits>,
+    told: &Told,
+    out: &mut Queue<Out>,
+    parts: &dyn Parts,
+) -> bool {
     match told {
         Told::Kept { key, request: Ask::Family { scope: c::Scope::Deployment, record } }
             if record.family == wire::FORGE && record.version == wire::CLIENT_VERSION =>
@@ -399,7 +407,7 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 Some(called) => called.json,
                 None => state.json,
             };
-            let printed = print(&pending, outcome, json, &env.limits);
+            let printed = print(&pending, outcome, json, &env.limits, parts);
             if printed.status == 0
                 && let Some(intent) = pending.first.take()
             {
@@ -513,7 +521,7 @@ fn answer(value: &Answered, limits: &Limits) -> Option<Answer> {
         | w::Outcome::EndRefused(_) => None,
     }
 }
-fn text(pending: &Pending, answer: &Answer, kept: bool, limits: &Limits, out: &mut Text) {
+fn text(pending: &Pending, answer: &Answer, kept: bool, limits: &Limits, out: &mut Text, parts: &dyn Parts) {
     let forge = pending.forge;
     let install = pending.install;
     let manifest = pending.manifest;
@@ -534,10 +542,8 @@ fn text(pending: &Pending, answer: &Answer, kept: bool, limits: &Limits, out: &m
             out.number(*installation);
             out.put(b" on forge ");
             out.number(u64::from(forge));
-            out.put(b"\ntemper ctl DIR forge repositories ");
-            out.number(u64::from(forge));
-            out.put(b" --installation ");
-            out.number(*installation);
+            out.put(b"\n");
+            out.put(&super::repositories::repositories_call(forge, Some(*installation), None, parts));
             out.put(b"\n");
         }
         Answer::ForgeRefused(why) => accept_refusal(pending, why, out),
@@ -555,15 +561,18 @@ fn text(pending: &Pending, answer: &Answer, kept: bool, limits: &Limits, out: &m
                 );
             }
             if !install && !manifest && pending.first.is_none() && forge != 0 {
-                out.put(b"temper ctl DIR forge list --until connected:");
-                out.number(u64::from(forge));
+                let forge = skein_lib::Decimal::of(u64::from(forge));
+                let until = skein_lib::bytes::concat(&[b"connected:", forge.as_bytes()]);
+                out.put(&list_call(&until, parts));
                 out.put(b"\n");
             }
         }
         Answer::Link(address) => {
             out.put(b"Open this address in a browser on the engine's machine:\n");
             out.put(address);
-            out.put(b"\ntemper ctl DIR forge list --until settled\n");
+            out.put(b"\n");
+            out.put(&list_call(b"settled", parts));
+            out.put(b"\n");
         }
         Answer::Refused(why) => {
             out.put(&domain::connect_refusal(why).1);
@@ -576,6 +585,12 @@ fn text(pending: &Pending, answer: &Answer, kept: bool, limits: &Limits, out: &m
         Answer::Unknown => out.put(b"unknown\n"),
     }
 }
+fn list_call(until: &[u8], parts: &dyn Parts) -> Box<[u8]> {
+    let mut next = Suggestion::new(super::READ.name);
+    next.text(b"until", until);
+    next.print(parts, DIRECTORY_PREFIX, ShellCall::Text)
+}
+
 fn json(answer: &Answer, kept: bool, pending: &Pending, out: &mut Encoder) {
     if kept {
         out.object_start();
@@ -646,7 +661,7 @@ fn json(answer: &Answer, kept: bool, pending: &Pending, out: &mut Encoder) {
         out.object_end();
     }
 }
-fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits) -> jig::Printed {
+fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits, parts: &dyn Parts) -> jig::Printed {
     let install = pending.install;
     let kept = pending.called.is_none();
     let answer = match outcome {
@@ -724,9 +739,9 @@ fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits
         if kept { render::outcome::newline(&bytes) } else { bytes }
     } else {
         let mut measure = Text::measure();
-        text(pending, &answer, kept, limits, &mut measure);
+        text(pending, &answer, kept, limits, &mut measure, parts);
         let mut out = Text::writing_exact(measure);
-        text(pending, &answer, kept, limits, &mut out);
+        text(pending, &answer, kept, limits, &mut out, parts);
         out.finish()
     };
     if bytes.len() > usize::try_from(limits.tools.text).expect("text fits") {

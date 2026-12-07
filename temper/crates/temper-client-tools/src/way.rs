@@ -93,14 +93,16 @@ fn fail(called: Called, why: &[u8], out: &mut Queue<Out>) {
     let answer = render::failure(why, called.json, 1);
     finish(called, answer, out);
 }
-fn usage(called: Called, why: jig::argv::Usage, out: &mut Queue<Out>) {
+fn usage(called: Called, why: jig::argv::Usage, out: &mut Queue<Out>, parts: &crate::root::Parts) {
+    let name = [args::row(&called.call).name];
+    let words = if parts.is_mcp() { name.as_slice() } else { &[] };
     let mut measure = skein_lib::Writer::measure(1024);
-    if crate::table::refusal(why, &[], &mut measure).is_err() {
+    if crate::table::refusal_with_parts(why, words, &mut measure, parts).is_err() {
         fail(called, b"invalid way call", out);
         return;
     }
     let mut text = skein_lib::Writer::new(measure.written());
-    crate::table::refusal(why, &[], &mut text).expect("measured usage");
+    crate::table::refusal_with_parts(why, words, &mut text, parts).expect("measured usage");
     fail(called, &text.finish(), out);
 }
 pub(crate) fn call(
@@ -110,13 +112,14 @@ pub(crate) fn call(
     env: &Env<Limits>,
     called: Called,
     out: &mut Queue<Out>,
+    parts: &crate::root::Parts,
 ) {
     if called.value.is_some() {
         fail(called, b"invalid way call", out);
         return;
     }
     if let Err(why) = jig::argv::check(crate::table::TOOLS, &called.call, &env.limits.tools) {
-        usage(called, why, out);
+        usage(called, why, out, parts);
         return;
     }
     if called.call.values.contains(&Some(Values::One(Value::Stdin))) {
@@ -124,7 +127,7 @@ pub(crate) fn call(
         return;
     }
     if let Err(why) = args::check(&called.call) {
-        usage(called, why, out);
+        usage(called, why, out, parts);
         return;
     }
     if args::row(&called.call).name == args::UPDATE.name {
@@ -133,9 +136,16 @@ pub(crate) fn call(
         return;
     }
     state.waiting.insert(called.call_number, called).expect("bounded calls");
-    ready(state, runner, client, env, out);
+    ready(state, runner, client, env, out, parts);
 }
-pub(crate) fn ready(state: &mut Ways, runner: &mut Runner, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>) {
+pub(crate) fn ready(
+    state: &mut Ways,
+    runner: &mut Runner,
+    client: &Client,
+    env: &Env<Limits>,
+    out: &mut Queue<Out>,
+    parts: &crate::root::Parts,
+) {
     let Some(me) = crate::forge::me(client) else { return };
     for _ in 0..state.waiting.len() {
         let Some((&key, _)) = state.waiting.first() else { break };
@@ -153,7 +163,7 @@ pub(crate) fn ready(state: &mut Ways, runner: &mut Runner, client: &Client, env:
             Subject::TemplateRefusal { project_name: membership.name.bytes().into() }
         } else if let Some(kind) = args::starting(args::row(&called.call)) {
             if !args::selects_ways(&called.call) {
-                start(state, called, kind, project, &env.limits, out);
+                start(state, called, kind, project, &env.limits, out, parts);
                 continue;
             }
             Subject::Catalog { kind, unread: None }
@@ -246,6 +256,7 @@ pub(crate) fn page(
     received: Handle,
     page: &Readout,
     out: &mut Queue<Out>,
+    parts: &crate::root::Parts,
 ) {
     let key = u32::try_from(received.number >> 32u32).expect("high half");
     if received != handle(key) {
@@ -254,7 +265,7 @@ pub(crate) fn page(
     let Some(mut reading) = state.reading.remove(&key) else { return };
     let ways = catalog(page, &env.limits);
     if let Subject::TemplateRefusal { project_name } = &reading.subject {
-        let reason = template::refusal(&reading.called.call, project_name, reading.project, ways.as_ref());
+        let reason = template::refusal(&reading.called.call, project_name, reading.project, ways.as_ref(), parts);
         fail(reading.called, &reason, out);
         return;
     }
@@ -268,7 +279,7 @@ pub(crate) fn page(
                 Handle { asker: crate::root::RUNNER.asker(), number: 0 },
                 reading.called.json,
                 &env.limits.tools,
-                &crate::root::SHELL_PARTS,
+                parts,
             )
         };
         finish(reading.called, answer, out);
@@ -304,15 +315,23 @@ pub(crate) fn page(
             }
         }
         w::WaysState::Own(_) | w::WaysState::Stock => {
-            start(state, reading.called, kind, reading.project, &env.limits, out);
+            start(state, reading.called, kind, reading.project, &env.limits, out, parts);
         }
     }
 }
 
-fn start(state: &mut Ways, called: Called, kind: Start, project: u32, limits: &Limits, out: &mut Queue<Out>) {
+fn start(
+    state: &mut Ways,
+    called: Called,
+    kind: Start,
+    project: u32,
+    limits: &Limits,
+    out: &mut Queue<Out>,
+    parts: &crate::root::Parts,
+) {
     match args::request(&called.call, kind, project) {
         Ok(request) => send(state, called, request, c::Scope::Project(project), limits, out),
-        Err(why) => usage(called, why, out),
+        Err(why) => usage(called, why, out, parts),
     }
 }
 fn send(state: &mut Ways, called: Called, request: w::Request, scope: c::Scope, limits: &Limits, out: &mut Queue<Out>) {
@@ -343,7 +362,14 @@ fn action(request: &w::Request) -> Option<Action> {
     }
     None
 }
-pub(crate) fn told(state: &mut Ways, client: &Client, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) {
+pub(crate) fn told(
+    state: &mut Ways,
+    client: &Client,
+    env: &Env<Limits>,
+    told: &Told,
+    out: &mut Queue<Out>,
+    parts: &crate::root::Parts,
+) {
     if let Told::Kept { key, request: Ask::Family { record, .. } } = told
         && record.family == wire::FORGE
         && record.version == wire::CLIENT_VERSION
@@ -362,14 +388,21 @@ pub(crate) fn told(state: &mut Ways, client: &Client, env: &Env<Limits>, told: &
             Some(called) => called.json,
             None => state.json,
         };
-        let answer = answer(&pending, client, outcome, json, &env.limits);
+        let answer = answer(&pending, client, outcome, json, &env.limits, parts);
         match pending.called {
             Some(called) => finish(called, answer, out),
             None => out.push(Out::Kept { line: if answer.status == 0 { answer.stdout } else { answer.stderr } }),
         }
     }
 }
-fn answer(pending: &Pending, client: &Client, outcome: &Outcome, json: bool, limits: &Limits) -> jig::Printed {
+fn answer(
+    pending: &Pending,
+    client: &Client,
+    outcome: &Outcome,
+    json: bool,
+    limits: &Limits,
+    parts: &crate::root::Parts,
+) -> jig::Printed {
     if let Outcome::Answered(answered @ Answered::Family(record)) = outcome
         && record.family == wire::FORGE
         && record.version == wire::CLIENT_VERSION
@@ -386,7 +419,7 @@ fn answer(pending: &Pending, client: &Client, outcome: &Outcome, json: bool, lim
                     && let Some(called) = &pending.called
                     && let Some(text) = args::text(&called.call, b"text")
                 {
-                    title::warn(text, json, &mut result.stderr);
+                    title::warn(text, json, &mut result.stderr, parts);
                 }
                 return result;
             }

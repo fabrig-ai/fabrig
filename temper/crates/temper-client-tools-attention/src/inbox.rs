@@ -3,9 +3,14 @@ use crate::{
     attention,
     jig::{render::Text, runner::inbox::Inbox},
 };
+use alloc::boxed::Box;
 use jig_client::Family;
 use skein_json::writer::Encoder;
 use temper_client_protocol_wire::v1 as w;
+use temper_client_tools_jig::jig::{
+    call::{Call, Value, Values},
+    render::{Parts, ShellCall},
+};
 
 #[must_use]
 pub fn delivery(record: &Family, inbox: &mut Inbox) -> bool {
@@ -19,7 +24,7 @@ pub fn delivery(record: &Family, inbox: &mut Inbox) -> bool {
     true
 }
 
-pub fn offers_text(inbox: &Inbox, out: &mut Text) {
+pub fn offers_text(inbox: &Inbox, parts: &dyn Parts, accept: u8, list: u8, out: &mut Text) {
     let Some(offers) = offers(inbox) else { return };
     let mut any = false;
     for row in &offers.rows {
@@ -31,14 +36,26 @@ pub fn offers_text(inbox: &Inbox, out: &mut Text) {
             any = true;
         }
         attention::offer_row_text(row, out);
-        out.put(b"  accept: temper ctl task accept ");
-        out.number(row.chat);
-        out.put(b" ");
-        out.number(u64::from(row.number));
-        out.put(b" --budget AMOUNT\n");
+        let call = Call {
+            tool: accept,
+            form: 0,
+            key: None,
+            values: Box::new([
+                Some(Values::One(Value::Number(row.chat))),
+                Some(Values::One(Value::Number(u64::from(row.number)))),
+                Some(Values::One(Value::Placeholder(b"AMOUNT"))),
+                None,
+            ]),
+        };
+        out.put(b"  accept: ");
+        out.put(&parts.print_call(&call, b"temper ctl ", ShellCall::Text));
+        out.put(b"\n");
     }
     if offers.cut {
-        out.put(b"more offers: temper ctl offer list\n");
+        let call = Call { tool: list, form: 0, key: None, values: Box::new([None]) };
+        out.put(b"more offers: ");
+        out.put(&parts.print_call(&call, b"temper ctl ", ShellCall::Text));
+        out.put(b"\n");
     }
 }
 

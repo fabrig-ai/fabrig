@@ -350,3 +350,18 @@ fn has(printed: &jig::Printed, expected: &[u8]) -> bool {
     skein_lib::bytes::find(&printed.stdout, expected).is_some()
         || skein_lib::bytes::find(&printed.stderr, expected).is_some()
 }
+
+#[test]
+fn mcp_repository_retry_keeps_destination_and_uses_a_new_key() {
+    for (argv, retry) in [
+        (MAKE, br#"act {"tool":"repository make","arguments":{"project":1,"forge":3,"repository":"team/widget","no_home":true,"key":"KEY"}}"#.as_slice()),
+        (COPY, br#"act {"tool":"repository copy","arguments":{"project":1,"forge":3,"address":"https://source.invalid/team/widget","as":"team/widget","no_home":true,"key":"KEY"}}"#.as_slice()),
+    ] {
+        let (mut root, call) = f::read_call_with_style(argv, crate::root::CallStyle::Mcp);
+        root.adoption_answer(call, w::Outcome::MakeRefused(w::MakeRefused { why: w::MakeRefusal::HomeHeld }));
+        let answer = root.answer(call).expect("make or copy refusal answered");
+        assert_eq!(answer.status, 2);
+        assert!(has(&answer, retry), "{answer:?}");
+        super::jig::assert_printed_calls(&answer.stderr, 1);
+    }
+}

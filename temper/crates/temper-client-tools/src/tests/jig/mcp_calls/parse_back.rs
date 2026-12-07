@@ -12,7 +12,7 @@ use serde_json::{Deserializer, Value};
 
 const SHELL: &str = "the shell's alone: temper ctl DIR ";
 
-pub(in crate::tests::jig) fn assert_printed_calls(rendered: &[u8], expected: usize) {
+pub(in crate::tests) fn assert_printed_calls(rendered: &[u8], expected: usize) {
     let rendered = str::from_utf8(rendered).expect("UTF-8 rendering");
     let count: usize = rendered
         .lines()
@@ -110,7 +110,9 @@ fn substitute(value: &mut Value, spec: Option<&Argument>) {
 }
 
 fn placeholder(word: &str) -> bool {
-    (word.starts_with('t') || word.starts_with('p')) && word.ends_with("/K")
+    word == "UNUSED-PREFIX/"
+        || word == "ORG/NAME"
+        || (word.starts_with('t') || word.starts_with('p')) && word.ends_with("/K")
         || word.as_bytes().first().is_some_and(u8::is_ascii_uppercase)
             && word.bytes().all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
 }
@@ -149,6 +151,10 @@ fn sample_word(word: &str) -> &str {
         "t1/1"
     } else if word == "HEX" {
         "0000000000000000000000000000000000000000000000000000000000000000"
+    } else if word == "UNUSED-PREFIX/" {
+        "temper-new/"
+    } else if word == "ORG/NAME" {
+        "owner/repo"
     } else if placeholder(word) {
         "1"
     } else {

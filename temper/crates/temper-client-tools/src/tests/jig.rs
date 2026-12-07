@@ -67,3 +67,4 @@ fn malformed_setting(
 mod need;
 
 mod mcp_calls;
+pub(super) use mcp_calls::assert_printed_calls;

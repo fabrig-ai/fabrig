@@ -3,6 +3,7 @@ pub(crate) mod call_style;
 use crate::jig::{self, runner};
 use alloc::{boxed::Box, collections::BTreeMap};
 pub use call_style::CallStyle;
+use call_style::{DIRECTORY_PREFIX, tool_number};
 use jig_client::{Client, Told};
 use skein_lib::{Env, List, Queue, Time};
 use temper_client_domain_forge::owner::Owner;
@@ -26,6 +27,7 @@ pub struct Root {
     client: Client,
     unlinked: bool,
     runner: runner::Runner,
+    style: CallStyle,
     adopter: crate::forge::Adopter,
     maker: crate::making::Maker,
     forges: crate::forges::Forges,
@@ -126,14 +128,12 @@ impl Root {
     }
     fn with_client(client: Client, seed: u64, unlinked: bool, rows: u32, style: CallStyle) -> Self {
         let mut runner = runner::Runner::new(RUNNER.asker(), crate::key::TOOLS, seed);
-        runner.parts(match style {
-            CallStyle::Shell => &SHELL_PARTS,
-            CallStyle::Mcp => &MCP_PARTS,
-        });
+        runner.parts(style.parts());
         let mut root = Self {
             client,
             unlinked,
             runner,
+            style,
             adopter: crate::forge::Adopter::new(),
             maker: crate::making::Maker::new(),
             forges: crate::forges::Forges::new(),
@@ -351,13 +351,21 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                 } else if crate::landing::owns(&called.call) {
                     crate::landing::call(&mut root.landings, &root.client, env, called, &mut child);
                 } else if crate::way::owns(&called.call) {
-                    crate::way::call(&mut root.ways, &mut root.runner, &root.client, env, called, &mut child);
+                    crate::way::call(
+                        &mut root.ways,
+                        &mut root.runner,
+                        &root.client,
+                        env,
+                        called,
+                        &mut child,
+                        root.style.parts(),
+                    );
                 } else if crate::change::accept::owns(&called.call) {
                     crate::change::accept::call(&mut root.accepts, &root.client, env, called, &mut child);
                 } else if crate::change::owns(&called.call) {
                     crate::change::call(&mut root.changes, &root.client, env, called, &mut child);
                 } else if crate::forges::owns(&called.call) {
-                    crate::forges::call(&mut root.forges, &root.client, env, called, &mut child);
+                    crate::forges::call(&mut root.forges, &root.client, env, called, &mut child, root.style.parts());
                 } else if name == crate::adopt::ROW.name {
                     crate::forge::call(&mut root.adopter, &root.client, &env.limits, called, &mut child);
                 } else {
@@ -485,7 +493,7 @@ fn drain(
                 }
                 runner::Out::DraftAmendment { called, task } => {
                     let prepared = match runner::acts::me(&root.runner, &root.client) {
-                        Some(me) => amend::prepare(&called.call, &task, me, &env.limits.tools),
+                        Some(me) => amend::prepare(&called.call, &task, me, &env.limits.tools, root.style.parts()),
                         None => Err(runner::acts::Failed::Fixed(b"signed out")),
                     };
                     runner::acts::prepared(&mut root.runner, &root.client, &tools_env(env), *called, prepared, child);
@@ -618,9 +626,9 @@ fn route_owner(
                 | Told::Ended { .. }
                 | Told::Page { .. } => {}
             }
-            crate::way::told(&mut root.ways, &root.client, env, &told, child);
+            crate::way::told(&mut root.ways, &root.client, env, &told, child, root.style.parts());
             if let Told::Page { handle, page } = &told {
-                crate::way::page(&mut root.ways, &root.client, env, *handle, page, child);
+                crate::way::page(&mut root.ways, &root.client, env, *handle, page, child, root.style.parts());
             }
             crate::push::told(&mut root.devices, &root.client, env, &told, child);
             crate::attention::told(
@@ -651,18 +659,18 @@ fn route_owner(
                 child,
             );
             crate::finding::told(&mut root.findings, &root.client, env, &told, child);
-            crate::making::told(&mut root.maker, &root.client, env, &told, child);
+            crate::making::told(&mut root.maker, &root.client, env, &told, child, root.style.parts());
             crate::tier::told(&mut root.tiers, env, &told, child);
             crate::follow::told(&mut root.follows, &root.client, env, &told, child);
-            crate::landing::told(&mut root.landings, &root.client, env, &told, child);
-            crate::documents::told(&mut root.documents, &root.client, env, &told, child);
+            crate::landing::told(&mut root.landings, &root.client, env, &told, child, root.style.parts());
+            crate::documents::told(&mut root.documents, &root.client, env, &told, child, root.style.parts());
             if let Some(words) = crate::chat_files::told(&mut root.files, &root.client, env, &told, child) {
                 runner::call(&mut root.runner, &root.client, &tools_env(env), words, child);
             }
-            crate::change::told(&mut root.changes, &root.client, env, &told, child);
-            crate::forges::told(&mut root.forges, &root.client, env, &told, child);
+            crate::change::told(&mut root.changes, &root.client, env, &told, child, root.style.parts());
+            crate::forges::told(&mut root.forges, &root.client, env, &told, child, root.style.parts());
             crate::change::accept::told(&mut root.accepts, &root.client, env, &told, child);
-            crate::forge::told(&mut root.adopter, &env.limits, told, child);
+            crate::forge::told(&mut root.adopter, &env.limits, told, child, root.style.parts());
         }
         Some(Owner::Pages) | None => {
             out.push(Request::Fact { fact: temper_client_domain_forge::owner::Fact::UnknownAsker });
@@ -674,7 +682,7 @@ fn route_owner(
 }
 
 fn me_ready(root: &mut Root, env: &Env<Limits>, child: &mut Queue<runner::Out>) {
-    crate::way::ready(&mut root.ways, &mut root.runner, &root.client, env, child);
+    crate::way::ready(&mut root.ways, &mut root.runner, &root.client, env, child, root.style.parts());
     crate::push::ready(&mut root.devices, &root.client, env, child);
     let me = crate::forge::me(&root.client);
     let table = crate::table::TOOLS;
@@ -689,7 +697,7 @@ fn me_ready(root: &mut Root, env: &Env<Limits>, child: &mut Queue<runner::Out>) 
     crate::landing::ready(&mut root.landings, &root.client, env, child);
     crate::change::ready(&mut root.changes, &root.client, env, child);
     crate::forge::ready(&mut root.adopter, &root.client, &env.limits, child);
-    crate::forges::ready(&mut root.forges, &root.client, env, child);
+    crate::forges::ready(&mut root.forges, &root.client, env, child, root.style.parts());
 }
 pub fn fire(root: &mut Root, env: &Env<Limits>, out: &mut Queue<Request>) {
     let mut client = Queue::uncapped();
@@ -711,10 +719,10 @@ pub fn fire(root: &mut Root, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::way::fire(&mut root.ways, &root.client, env, &mut child);
     jig::wait::fire(&mut root.runner, &root.client, &tools_env(env), &mut child);
     crate::making::fire(&mut root.maker, &root.client, env, &mut child);
-    crate::change::fire(&mut root.changes, env, &mut child);
+    crate::change::fire(&mut root.changes, env, &mut child, root.style.parts());
     crate::landing::fire(&mut root.landings, env, &mut child);
     root.files.fire(env.now, &mut child);
-    crate::forges::fire(&mut root.forges, &root.client, env, &mut child);
+    crate::forges::fire(&mut root.forges, &root.client, env, &mut child, root.style.parts());
     drain(root, env, &mut client, &mut child, out);
     root.client.reclaim();
     root.changed();
@@ -760,6 +768,23 @@ pub struct Parts {
 }
 pub static SHELL_PARTS: Parts = Parts { style: CallStyle::Shell };
 pub static MCP_PARTS: Parts = Parts { style: CallStyle::Mcp };
+impl CallStyle {
+    fn parts(self) -> &'static Parts {
+        match self {
+            Self::Shell => &SHELL_PARTS,
+            Self::Mcp => &MCP_PARTS,
+        }
+    }
+}
+impl Parts {
+    pub(crate) fn is_mcp(&self) -> bool {
+        match self.style {
+            CallStyle::Shell => false,
+            CallStyle::Mcp => true,
+        }
+    }
+}
+
 impl jig::render::Parts for Parts {
     fn inbox_watch(&self) -> Option<jig_client::Watchable> {
         Some(crate::attention::offers_watch())
@@ -775,7 +800,13 @@ impl jig::render::Parts for Parts {
         Some((card.asker, card.question))
     }
     fn inbox_offers_text(&self, inbox: &runner::inbox::Inbox, out: &mut jig::render::Text) {
-        crate::inbox::offers_text(inbox, out);
+        crate::inbox::offers_text(
+            inbox,
+            self,
+            tool_number(crate::change::accept::ROW.name),
+            tool_number(crate::attention::OFFERS.name),
+            out,
+        );
     }
     fn inbox_offers_json(&self, inbox: &runner::inbox::Inbox, out: &mut skein_json::writer::Encoder) {
         crate::inbox::offers_json(inbox, out);
@@ -872,7 +903,7 @@ impl jig::render::Parts for Parts {
         DIAGNOSTIC_PREFIX
     }
     fn command_prefix(&self) -> &'static [u8] {
-        b"temper ctl DIR "
+        DIRECTORY_PREFIX
     }
     fn print_call(&self, call: &jig::call::Call, shell_prefix: &[u8], shell: jig::render::ShellCall) -> Box<[u8]> {
         call_style::print(self.style, call, shell_prefix, shell)
@@ -926,8 +957,8 @@ impl jig::render::Parts for Parts {
         if let jig_client::contract::TaskContractDocument::Change { connector, kind: 1, .. } = task.result_contract
             && connector == temper_client_protocol_wire::FORGE
         {
-            out.put(b"next: temper ctl DIR change show ");
-            out.number(task.chip.task);
+            out.put(b"next: ");
+            out.put(&crate::change::show_call(task.chip.task, None, self));
             out.put(b"\n");
         }
     }

@@ -194,7 +194,14 @@ pub(crate) fn decode(page: &Readout, limits: &Limits) -> Option<w::HistoryReply>
     let bounds = temper_client_domain_forge::forge::wire_limits(&limits.domain.forge).expect("checked wire limits");
     Some(wire::decode_history_answer(record, &bounds)?.result)
 }
-pub(crate) fn told(state: &mut History, client: &Client, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) {
+pub(crate) fn told(
+    state: &mut History,
+    client: &Client,
+    env: &Env<Limits>,
+    told: &Told,
+    out: &mut Queue<Out>,
+    parts: &dyn print::Parts,
+) {
     let Told::Page { handle, page } = told else { return };
     let id = u32::try_from(handle.number >> 32_u32).expect("call number");
     let Some(pending) = state.calls.get_mut(&id) else { return };
@@ -213,14 +220,23 @@ pub(crate) fn told(state: &mut History, client: &Client, env: &Env<Limits>, told
         return;
     }
     let printed = match answer {
-        Some(w::HistoryReply::Page(page)) => {
-            render::page(pending.query.as_ref().expect("query"), &page, pending.called.json, &env.limits.tools)
-        }
-        Some(w::HistoryReply::Gone(gone)) => {
-            render::gone(pending.query.as_ref().expect("query"), &gone, pending.called.json)
-        }
+        Some(w::HistoryReply::Page(page)) => render::page(
+            pending.query.as_ref().expect("query"),
+            &page,
+            pending.called.json,
+            &env.limits.tools,
+            pending.called.call.tool,
+            parts,
+        ),
+        Some(w::HistoryReply::Gone(gone)) => render::gone(
+            pending.query.as_ref().expect("query"),
+            &gone,
+            pending.called.json,
+            pending.called.call.tool,
+            parts,
+        ),
         Some(w::HistoryReply::Busy) => unreachable!("busy read retried"),
-        None => print::read(page, client, *handle, pending.called.json, &env.limits.tools, &crate::root::SHELL_PARTS),
+        None => print::read(page, client, *handle, pending.called.json, &env.limits.tools, parts),
     };
     complete(state, id, printed, out);
 }
@@ -269,8 +285,8 @@ impl ChangeHistory {
     pub fn events(&self) -> &List<w::HistoryEvent> {
         &self.events
     }
-    pub(crate) fn gone(&self, gone: &w::HistoryGone, json: bool) -> jig::Printed {
-        render::gone(&self.query, gone, json)
+    pub(crate) fn gone(&self, gone: &w::HistoryGone, json: bool, parts: &dyn print::Parts) -> jig::Printed {
+        render::gone(&self.query, gone, json, crate::root::call_style::tool_number(HISTORY.name), parts)
     }
     pub fn accept(&mut self, page: w::HistoryPage) -> Option<Readable> {
         if self.pages >= 16 {

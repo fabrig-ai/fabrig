@@ -72,6 +72,7 @@ fn every_printed_call_parses() {
                 b"",
                 &f::limits_root(),
                 &crate::change::Holds::new(),
+                &crate::root::SHELL_PARTS,
             ),
             1,
             0,

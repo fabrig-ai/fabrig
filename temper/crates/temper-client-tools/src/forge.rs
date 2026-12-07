@@ -3,10 +3,13 @@ use crate::{
     jig::{
         self,
         call::{Call, Value, Values, number, value},
-        render::{self, Text},
+        render::{self, ShellCall, Text},
         runner::{Called, Out},
     },
-    root::Limits,
+    root::{
+        Limits, Parts,
+        call_style::{DIRECTORY_PREFIX, Suggestion},
+    },
 };
 use alloc::{boxed::Box, collections::BTreeMap};
 use jig_client::{Client, Key, Latest, Outcome, State, Told, contract as c};
@@ -189,7 +192,7 @@ fn marks_text(marks: forge::Marks, out: &mut Text) {
         }
     }
 }
-pub(crate) fn told(adopter: &mut Adopter, limits: &Limits, told: Told, out: &mut Queue<Out>) {
+pub(crate) fn told(adopter: &mut Adopter, limits: &Limits, told: Told, out: &mut Queue<Out>, parts: &Parts) {
     match told {
         Told::Kept { key, request } => {
             if let Some(adoption) = restored(&request, limits.domain.forge) {
@@ -202,7 +205,8 @@ pub(crate) fn told(adopter: &mut Adopter, limits: &Limits, told: Told, out: &mut
                 Some(called) => called.json,
                 None => adopter.json,
             };
-            let printed = print(&pending.adoption, &outcome, json, pending.called.is_none(), Unread::Said, limits);
+            let printed =
+                print(&pending.adoption, &outcome, json, pending.called.is_none(), Unread::Said, limits, parts);
             match pending.called {
                 Some(called) => out.push(Out::Printed { number: called.number, printed }),
                 None => out.push(Out::Kept { line: if printed.status == 0 { printed.stdout } else { printed.stderr } }),
@@ -241,6 +245,7 @@ pub(crate) fn print(
     kept: bool,
     unread: Unread,
     limits: &Limits,
+    parts: &Parts,
 ) -> jig::Printed {
     let answer = match outcome {
         Outcome::Full { held, room_at } => {
@@ -294,9 +299,9 @@ pub(crate) fn print(
         if kept { render::outcome::newline(&bytes) } else { bytes }
     } else {
         let mut measure = Text::measure();
-        answer_text(adoption, &answer, kept, unread, limits.tools.text, &mut measure);
+        answer_text(adoption, &answer, kept, unread, limits.tools.text, &mut measure, parts);
         let mut write = Text::writing_exact(measure);
-        answer_text(adoption, &answer, kept, unread, limits.tools.text, &mut write);
+        answer_text(adoption, &answer, kept, unread, limits.tools.text, &mut write, parts);
         write.finish()
     };
     if status == 0 {
@@ -341,7 +346,15 @@ fn word_bytes(word: Word) -> Box<[u8]> {
     phrase(word, &[], &mut out);
     out.finish()
 }
-fn answer_text(a: &forge::Adoption, answer: &forge::Answer, kept: bool, unread: Unread, text: u32, out: &mut Text) {
+fn answer_text(
+    a: &forge::Adoption,
+    answer: &forge::Answer,
+    kept: bool,
+    unread: Unread,
+    text: u32,
+    out: &mut Text,
+    parts: &Parts,
+) {
     if kept {
         out.put(b"kept: adopt ");
     }
@@ -402,11 +415,11 @@ fn answer_text(a: &forge::Adoption, answer: &forge::Answer, kept: bool, unread: 
             forge::Reason::AnotherProject => phrase(Word::AnotherProject, &[name], out),
             forge::Reason::HomeHeld => {
                 phrase(Word::HomeHeld, &[], out);
-                adoption_retry(a, true, false, out);
+                adoption_retry(a, true, false, out, parts);
             }
             forge::Reason::PrefixOccupied => {
                 phrase(Word::PrefixOccupied, &[Hole::Name(a.prefix.clone())], out);
-                adoption_retry(a, !a.home, true, out);
+                adoption_retry(a, !a.home, true, out, parts);
             }
             forge::Reason::InFlight => phrase(Word::InFlight, &[name], out),
             forge::Reason::TooLarge => phrase(Word::TooLarge, &[], out),
@@ -416,39 +429,40 @@ fn answer_text(a: &forge::Adoption, answer: &forge::Answer, kept: bool, unread: 
     }
     out.put(b"\n");
 }
-fn adoption_retry(a: &forge::Adoption, no_home: bool, new_prefix: bool, out: &mut Text) {
-    out.put(b"\n  temper ctl DIR repository adopt --project ");
-    out.put(skein_lib::Decimal::of(u64::from(a.project)).as_bytes());
-    out.put(b" --forge ");
-    out.put(skein_lib::Decimal::of(u64::from(a.forge)).as_bytes());
-    for (flag, value) in [
-        (b" --owner ".as_slice(), a.owner.as_ref()),
-        (b" --name ", a.name.as_ref()),
-        (b" --landing ", a.landing.as_ref()),
-    ] {
-        out.put(flag);
-        render::lists::argument(value, out);
+fn adoption_retry(a: &forge::Adoption, no_home: bool, new_prefix: bool, out: &mut Text, parts: &Parts) {
+    let mut next = Suggestion::new(crate::adopt::ROW.name);
+    next.project(a.project);
+    next.number(b"forge", u64::from(a.forge));
+    next.text(b"owner", &a.owner);
+    next.text(b"name", &a.name);
+    next.text(b"landing", &a.landing);
+    match a.role {
+        forge::Role::Owned => next.word(b"role", b"owned"),
+        forge::Role::Adopted if parts.is_mcp() => next.placeholder(b"role", b"ROLE"),
+        forge::Role::Adopted => next.text(b"role", b"adopted"),
+        forge::Role::Fork => next.word(b"role", b"fork"),
+        forge::Role::Context => next.word(b"role", b"context"),
     }
-    out.put(b" --role ");
-    out.put(match a.role {
-        forge::Role::Owned => b"owned",
-        forge::Role::Adopted => b"adopted",
-        forge::Role::Fork => b"fork",
-        forge::Role::Context => b"context",
-    });
-    out.put(b" --prefix ");
-    render::lists::argument(if new_prefix { b"UNUSED-PREFIX/" } else { &a.prefix }, out);
+    if new_prefix {
+        next.placeholder(b"prefix", b"UNUSED-PREFIX/");
+    } else {
+        next.text(b"prefix", &a.prefix);
+    }
     if no_home {
-        out.put(b" --no-home");
+        next.arg(b"no-home", Value::Switch);
     }
     if !a.ci {
-        out.put(b" --no-ci");
+        next.arg(b"no-ci", Value::Switch);
     }
-    for check in &a.checks {
-        out.put(b" --check ");
-        out.put(skein_lib::Decimal::of(u64::from(*check)).as_bytes());
+    if !a.checks.is_empty() {
+        let mut checks = List::with_capacity(u32::try_from(a.checks.len()).expect("bounded checks"));
+        for check in &a.checks {
+            checks.push(Value::Number(u64::from(*check))).expect("one per check");
+        }
+        next.set(b"check", Values::Many(checks.into_boxed()));
     }
-    out.put(b" --key KEY");
+    out.put(b"\n  ");
+    out.put(&next.print(parts, DIRECTORY_PREFIX, ShellCall::KeyPlaceholder));
 }
 
 fn kinds(kinds: forge::Kinds, out: &mut Text) {

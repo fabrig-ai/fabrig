@@ -3,7 +3,7 @@ use crate::{
     jig::{
         self,
         call::{Call, Value, argument},
-        render::{self, Text},
+        render::{self, Parts, ShellCall, Text},
         runner::{Called, Out},
         table::{
             Keyed, Kind,
@@ -11,7 +11,10 @@ use crate::{
             Tool, flag, positional, switch,
         },
     },
-    root::Limits,
+    root::{
+        Limits,
+        call_style::{DIRECTORY_PREFIX, Suggestion},
+    },
 };
 use alloc::boxed::Box;
 use jig_client::{Answered, Ask, Client, Event, Family, Handle, Key, Latest, Outcome, State, Told, contract as c};
@@ -274,7 +277,14 @@ fn restored(request: &Ask, limits: &Limits) -> Option<w::MakeRepository> {
     let w::Request::MakeRepository(make) = request.request else { return None };
     Some(make)
 }
-pub(crate) fn told(state: &mut Maker, client: &Client, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) {
+pub(crate) fn told(
+    state: &mut Maker,
+    client: &Client,
+    env: &Env<Limits>,
+    told: &Told,
+    out: &mut Queue<Out>,
+    parts: &dyn Parts,
+) {
     match told {
         Told::Kept { key, request } => {
             if let Some(make) = restored(request, &env.limits) {
@@ -290,7 +300,7 @@ pub(crate) fn told(state: &mut Maker, client: &Client, env: &Env<Limits>, told: 
                 Some(called) => called.json,
                 None => state.json,
             };
-            let printed = answer(&pending, outcome, json, &env.limits);
+            let printed = answer(&pending, outcome, json, &env.limits, parts);
             match pending.called {
                 Some(called) if printed.status == 0 && arg(&called.call, b"until").is_some() => {
                     out.push(Out::Progress {
@@ -407,7 +417,7 @@ fn finish(called: Called, printed: jig::Printed, out: &mut Queue<Out>) {
 }
 
 #[expect(clippy::too_many_lines, reason = "the reply enumerates every forge outcome at this boundary")]
-fn answer(pending: &Pending, outcome: &Outcome, json: bool, limits: &Limits) -> jig::Printed {
+fn answer(pending: &Pending, outcome: &Outcome, json: bool, limits: &Limits, parts: &dyn Parts) -> jig::Printed {
     let kept = pending.called.is_none();
     let row = match &pending.make.from {
         w::MakeFrom::Empty => &MAKE,
@@ -538,9 +548,14 @@ fn answer(pending: &Pending, outcome: &Outcome, json: bool, limits: &Limits) -> 
         if kept { render::outcome::newline(&bytes) } else { bytes }
     } else {
         let mut measure = Text::measure();
-        answer_text(pending, kept, row.result, words, why.is_some(), &mut measure);
+        let retry = if why.is_some() && words.starts_with(b"The project has a home") {
+            Some(retry_call(&pending.make, parts))
+        } else {
+            None
+        };
+        answer_text(kept, row.result, words, why.is_some(), retry.as_deref(), &mut measure);
         let mut out = Text::writing_exact(measure);
-        answer_text(pending, kept, row.result, words, why.is_some(), &mut out);
+        answer_text(kept, row.result, words, why.is_some(), retry.as_deref(), &mut out);
         out.finish()
     };
     printed(output, status, limits, json)
@@ -558,7 +573,7 @@ fn refusal(why: &w::MakeRefusal) -> (&'static [u8], &'static [u8]) {
         w::MakeRefusal::NotFailed => (b"not_failed", b"It is not failed."),
     }
 }
-fn answer_text(pending: &Pending, kept: bool, operation: &[u8], words: &[u8], refused: bool, out: &mut Text) {
+fn answer_text(kept: bool, operation: &[u8], words: &[u8], refused: bool, retry: Option<&[u8]>, out: &mut Text) {
     if kept {
         out.put(b"kept: ");
         out.put(operation);
@@ -569,31 +584,33 @@ fn answer_text(pending: &Pending, kept: bool, operation: &[u8], words: &[u8], re
     }
     out.put(words);
     out.put(b"\n");
-    if refused && words.starts_with(b"The project has a home") {
-        out.put(b"  temper ctl DIR repository ");
-        match &pending.make.from {
-            w::MakeFrom::Empty => out.put(b"make"),
-            w::MakeFrom::Copy(_) => out.put(b"copy"),
-        }
-        out.put(b" --project ");
-        if let Some(into) = &pending.make.into {
-            out.number(u64::from(into.project));
-        }
-        out.put(b" --forge ");
-        out.number(u64::from(pending.make.forge));
-        out.put(b" ");
-        match &pending.make.from {
-            w::MakeFrom::Empty => {}
-            w::MakeFrom::Copy(copy) => {
-                render::lists::argument(&copy.address, out);
-                out.put(b" --as ");
-            }
-        }
-        out.put(&pending.make.org);
-        out.put(b"/");
-        out.put(&pending.make.name);
-        out.put(b" --no-home --key KEY\n");
+    if let Some(retry) = retry {
+        out.put(b"  ");
+        out.put(retry);
+        out.put(b"\n");
     }
+}
+fn retry_call(make: &w::MakeRepository, parts: &dyn Parts) -> Box<[u8]> {
+    let destination = bytes::concat(&[&make.org, b"/", &make.name]);
+    let mut next = match &make.from {
+        w::MakeFrom::Empty => {
+            let mut next = Suggestion::new(MAKE.name);
+            next.text(b"repository", &destination);
+            next
+        }
+        w::MakeFrom::Copy(copy) => {
+            let mut next = Suggestion::new(COPY.name);
+            next.text(b"address", &copy.address);
+            next.text(b"as", &destination);
+            next
+        }
+    };
+    if let Some(into) = &make.into {
+        next.project(into.project);
+    }
+    next.number(b"forge", u64::from(make.forge));
+    next.arg(b"no-home", Value::Switch);
+    next.print(parts, DIRECTORY_PREFIX, ShellCall::KeyPlaceholder)
 }
 fn answer_json(why: Option<&[u8]>, kept: bool, operation: &[u8], out: &mut Encoder) {
     if kept {

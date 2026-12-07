@@ -216,8 +216,15 @@ fn gone(watch: &Watching, limits: &Limits) -> jig::Printed {
         ),
     }
 }
-pub(crate) fn told(state: &mut Landings, client: &Client, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) {
-    history::told(&mut state.history, client, env, told, out);
+pub(crate) fn told(
+    state: &mut Landings,
+    client: &Client,
+    env: &Env<Limits>,
+    told: &Told,
+    out: &mut Queue<Out>,
+    parts: &dyn render::Parts,
+) {
+    history::told(&mut state.history, client, env, told, out, parts);
     let handle = match told {
         Told::Changed { handle } | Told::Ended { handle, .. } | Told::Page { handle, .. } => *handle,
         Told::Link { .. }
@@ -232,7 +239,7 @@ pub(crate) fn told(state: &mut Landings, client: &Client, env: &Env<Limits>, tol
     let printed = match told {
         Told::Page { page, .. } if watch.read == Some(handle) => {
             watch.read = None;
-            let Some(printed) = read_project(watch, client, env, page, out) else { return };
+            let Some(printed) = read_project(watch, client, env, page, out, parts) else { return };
             printed
         }
         Told::Changed { .. } if watch.panel == Some(handle) => {
@@ -268,6 +275,7 @@ fn read_project(
     env: &Env<Limits>,
     page: &Readout,
     out: &mut Queue<Out>,
+    parts: &dyn render::Parts,
 ) -> Option<jig::Printed> {
     let task = match page {
         Readout::Jig(c::ReadResult::Value(value)) => render::read_task(value),
@@ -292,7 +300,7 @@ fn read_project(
             Handle { asker: crate::root::RUNNER.asker(), number: 0 },
             watch.called.json,
             &env.limits.tools,
-            &crate::root::SHELL_PARTS,
+            parts,
         ),
     })
 }

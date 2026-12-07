@@ -109,8 +109,15 @@ fn review_recipe_quotes_the_waiting_changes_output() {
     approval.freshness = w::RuleFreshness::Exact;
     *parts.approvals.get_mut(0).expect("waiting approval") = approval;
     let panel = parts;
-    let output =
-        crate::change::print(Some(&panel), false, None, b"", &fixtures::limits_root(), &crate::change::Holds::new());
+    let output = crate::change::print(
+        Some(&panel),
+        false,
+        None,
+        b"",
+        &fixtures::limits_root(),
+        &crate::change::Holds::new(),
+        &crate::root::SHELL_PARTS,
+    );
     assert_eq!(output.status, 0);
     let output = core::str::from_utf8(&output.stdout).expect("text output");
     let mut quoted = List::with_capacity(2);

@@ -73,3 +73,18 @@ fn repositories_json_keeps_the_page_shape() {
     assert_eq!(printed.status, 0);
     assert_eq!(printed.stdout.as_ref(), br#"{"rows":[{"id":42,"owner":{"id":10,"login":"acme"},"name":"app","private":true},{"id":43,"owner":{"id":10,"login":"acme"},"name":"public","private":false}],"more":true}"#);
 }
+
+#[test]
+fn mcp_forge_repositories_continues_at_the_next_page() {
+    let (mut root, call) = f::read_call_with_style(
+        &["forge", "repositories", "3", "--installation", "11", "--page", "2"],
+        crate::root::CallStyle::Mcp,
+    );
+    root.adoption_answer(call, page(true));
+    let answer = root.answer(call).expect("page answered");
+    assert!(f::has(
+        &answer,
+        br#"read {"tool":"forge repositories","arguments":{"forge":3,"installation":11,"page":3}}"#
+    ));
+    super::jig::assert_printed_calls(&answer.stdout, 1);
+}
