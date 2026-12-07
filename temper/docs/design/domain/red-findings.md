@@ -275,12 +275,12 @@ What waits is section 12.
   holds, gets one comment from the run (`after-landing.md`, section 9),
   however many cleared findings blame its landing: `Repaired by #M:
   TIER run N passed the failures blamed on this landing.`, M the pull
-  request of the newest landing in the run's range with a member whose
-  pull request's body names any of those findings by a line
-  `Fixes-finding: n`, n its number in its project, its first such member
-  in the log's order; else `Repaired: TIER run N passed the failures
-  blamed on this landing.` Each member of the log keeps the findings its body
-  names, at most 8, as it is logged. `Fixes #n`, in the home, names the
+  request of the newest landing in the run's range with a member that
+  claims any of those findings (`finding-proofs.md`, 3), its first such
+  member in the log's order; else `Repaired: TIER run N passed the
+  failures blamed on this landing.` Each member of the log keeps the
+  findings it claims, at most 8, from its row's claims as it is logged
+  (`finding-proofs.md`, 4). `Fixes #n`, in the home, names the
   finding whose issue is n, so none until findings have issues. That
   name clears nothing by itself, since a fix that lands can leave the
   failure failing, and no landing's clearing closes a blamed red

@@ -3,6 +3,7 @@ static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Co
 
 mod away_dial;
 mod drift;
+mod finding_proof;
 pub(crate) mod fixtures;
 mod keys;
 mod landing_conversion;

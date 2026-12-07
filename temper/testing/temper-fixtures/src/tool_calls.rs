@@ -80,7 +80,10 @@ pub const FINDING_BLAME_LANDING_CALL: &[&str] = &[
 pub const FINDING_BLAME_NONE_CALL: &[&str] =
     &["finding", "blame", "1/3", "--none", "no landing", "--key", "blame-none"];
 pub const ACCEPT_OFFER: &[&str] = &["task", "accept", "5", "2", "--as-allowed", "--key", "accept-offer"];
+pub const FILTERED_WAITS: &[&str] = &["waits", "--project", "2", "--kind", "party", "--party", "73", "--due", "2h"];
 pub const EVERY_TOOL: &[&[&str]] = &[
+    FILTERED_WAITS,
+    &["revision", "restore", "4", "--key", "restore-4"],
     &["task", "file", "41", "1", "--out", "output.bin"],
     &["link", "--out", "record"],
     &["deployment", "checkpoint"],
@@ -108,6 +111,9 @@ pub const EVERY_TOOL: &[&[&str]] = &[
     FINDING_BLAME_LANDING_CALL,
     FINDING_BLAME_NONE_CALL,
     FINDING_ESCALATE_CALL,
+    &["finding", "proof", "3/12", "person", "visual check", "--key", "proof"],
+    &["finding", "accept", "3/12", "--key", "accept-finding"],
+    &["finding", "reject", "shop/12", "reset still fails", "--key", "reject-finding"],
     &[
         "need",
         "ask",
@@ -262,7 +268,7 @@ pub const EVERY_TOOL: &[&[&str]] = &[
     &["settings", "show", "welcome"],
     &["settings", "show", "limits"],
     &["settings", "show", "temper-limits"],
-    &["settings", "show", "dependency", "1", "--project", "shop"],
+    &["settings", "show", "dependency", "1", "--project", "3"],
     &["settings", "show", "agents"],
     &["settings", "show", "charter-words", "12", "--revision", "5"],
     &["revision", "show", "5"],

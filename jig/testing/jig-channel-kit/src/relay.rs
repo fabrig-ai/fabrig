@@ -321,6 +321,7 @@ impl Peer {
             | Event::Spawned { .. }
             | Event::Exited { .. }
             | Event::Usage { .. }
+            | Event::ChildUsage { .. }
             | Event::Window { .. }
             | Event::Resized
             | Event::Shutdown { .. } => panic!("channel peer event {event:?}"),

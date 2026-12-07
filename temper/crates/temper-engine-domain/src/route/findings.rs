@@ -19,6 +19,7 @@ mod class;
 pub(super) mod escalating;
 pub(crate) mod holdings;
 mod outlook;
+pub(super) mod person;
 mod repairing;
 pub(super) use repairing::{RepairDraft, seeded as repair_seeded};
 
@@ -189,10 +190,14 @@ pub fn triage_finding(
                 Err(why) => forge::TriageFindingAnswer::Refused(why),
             };
         }
-        forge::Triage::Route(_) | forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Blame(_) => {}
+        forge::Triage::Route(_)
+        | forge::Triage::Backlog
+        | forge::Triage::Drop(_)
+        | forge::Triage::Blame(_)
+        | forge::Triage::Proof(_) => {}
     }
-    let blame = match &call.act {
-        forge::Triage::Blame(_) => true,
+    let without_news = match &call.act {
+        forge::Triage::Blame(_) | forge::Triage::Proof(_) => true,
         forge::Triage::Route(_)
         | forge::Triage::Backlog
         | forge::Triage::Drop(_)
@@ -200,7 +205,7 @@ pub fn triage_finding(
         | forge::Triage::Escalate(_) => false,
     };
     let result = prepare_triage(domain, by, call, roster, named);
-    let result = if blame {
+    let result = if without_news {
         match result {
             Ok(write) => Ok(commit_without_news(domain, env, decision, write)),
             Err(why) => Err(why),
@@ -254,7 +259,10 @@ pub(super) fn commit(
             holdings::new_recipient(domain, row, roster.as_ref())
         }
         forge::FindingState::Routed if row.cleared.is_none() => row.goal,
-        forge::FindingState::Routed | forge::FindingState::Backlog | forge::FindingState::Dropped => None,
+        forge::FindingState::Routed
+        | forge::FindingState::Backlog
+        | forge::FindingState::Dropped
+        | forge::FindingState::Claimed => None,
     };
     if let Some(current) = domain.forge.finding(row.project, row.number) {
         row.holding.clone_from(&current.holding);

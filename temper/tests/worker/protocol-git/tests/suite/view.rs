@@ -154,6 +154,7 @@ fn nonwriting_operations_and_failed_writers_start_no_view() {
                 | git::Op::Look { .. }
                 | git::Op::IsAncestor { .. }
                 | git::Op::Message { .. }
+                | git::Op::CommitMessages { .. }
         ) {
         } else {
             panic!("unclassified fixture");

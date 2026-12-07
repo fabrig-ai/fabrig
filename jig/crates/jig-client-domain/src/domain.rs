@@ -183,6 +183,35 @@ impl Domain {
         }
         held.previous.clone()
     }
+    /// A new subject would hit the watch limit while a closing still occupies a slot.
+    #[must_use]
+    pub fn watch_waits_for_close(&self, subject: &Watchable, limits: &Limits) -> bool {
+        if self.watches.len() < limits.watches.saturating_sub(1) {
+            return false;
+        }
+        let (shared, reserved, closing) = self.watch_use(subject);
+        shared.is_none()
+            && closing
+            && self.watches.len() >= limits.watches.checked_sub(reserved).expect("room for own watch")
+    }
+
+    fn watch_use(&self, subject: &Watchable) -> (Option<u64>, u32, bool) {
+        let mut shared = None;
+        let mut closing = false;
+        let mut reserved = u32::from(*subject != Watchable::Jig(crate::contract::Subject::Me));
+        for (id, watch) in &self.watches {
+            if watch.closing {
+                closing = true;
+            } else if watch.subject == *subject {
+                shared = Some(*id);
+            }
+            if watch.own {
+                reserved = 0;
+            }
+        }
+        (shared, reserved, closing)
+    }
+
     pub(crate) fn watch(&mut self, env: &Env<Limits>, handle: Handle, subject: Watchable, out: &mut Queue<Request>) {
         if let Watchable::Family { record, .. } = &subject {
             self.family(record);
@@ -192,16 +221,7 @@ impl Domain {
             tell(out, Told::Ended { handle, why: Why::Limit });
             return;
         }
-        let mut shared = None;
-        let mut reserved = u32::from(subject != Watchable::Jig(crate::contract::Subject::Me));
-        for (id, w) in &self.watches {
-            if w.subject == Watchable::Jig(crate::contract::Subject::Me) {
-                reserved = 0;
-            }
-            if !w.closing && w.subject == subject {
-                shared = Some(*id);
-            }
-        }
+        let (shared, reserved, _) = self.watch_use(&subject);
         if let Some(held) = self.handles.get(&handle)
             && held.watch == shared
             && shared.is_some()

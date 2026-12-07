@@ -4,7 +4,7 @@ use crate::jig::{
     argv::{self, Usage},
     call::{Call, Parsed},
     rows,
-    table::{Keyed, Kind, Occurs, Tool, flag, positional},
+    table::{Keyed, Kind, Occurs, Reach, Tool, flag, positional},
 };
 /// A tool's first word: a noun of temper's, or one of the client's own names.
 #[derive(Debug)]
@@ -213,6 +213,9 @@ pub const TOOLS: &[&Tool] = &[
     &crate::dial::SET,
     &rows::TASK_OUTPUT,
     &crate::chat_files::FILE,
+    &rows::FINDING_PROOF,
+    &rows::FINDING_ACCEPT,
+    &rows::FINDING_REJECT,
 ];
 
 /// The handed-file download row.
@@ -238,6 +241,7 @@ const WAY_COPY: Tool = Tool {
         flag(b"into", b"DIR", Kind::Literal, Occurs::Optional, b"The destination directory; the working directory when absent"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
     area: 1,
     notes: b"Adds the way's name to offer in .temper/ways.toml. The first ways.toml switches the project to its own ways once it lands.
 Never writes over a way or a charter already there. Takes its destination from command-line arguments, not --call.

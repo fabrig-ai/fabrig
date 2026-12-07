@@ -140,6 +140,7 @@ pub enum Holds {
     Triager,
     Owner,
     Raised { task: u64, blocked: bool },
+    Accept { raised: bool },
 }
 /// A question's route and the judgement at its chat (temper/docs/design/client/pages/needs-you.md, 1, Its path).
 #[derive(Debug)]

@@ -595,7 +595,7 @@ pub(super) fn push_goal_child(
     status(world, head, raw::Check::Passed);
 }
 
-pub(super) fn finish_goal_change(world: &mut World, change: u64, producer: &engine::Assignment) {
+pub(super) fn report_produced_change(world: &mut World, producer: &engine::Assignment) {
     let tasks::Contract::Change { connector, .. } = live_task(world, producer.task).contract else {
         panic!("producer's change contract")
     };
@@ -610,6 +610,10 @@ pub(super) fn finish_goal_change(world: &mut World, change: u64, producer: &engi
             words: b"pushed".as_slice().into(),
         },
     );
+}
+
+pub(super) fn finish_goal_change(world: &mut World, change: u64, producer: &engine::Assignment) {
+    report_produced_change(world, producer);
     for _ in 0..STEPS {
         world.tick();
         if ended(world, change).is_some() {

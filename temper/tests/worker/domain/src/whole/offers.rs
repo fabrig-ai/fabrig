@@ -43,6 +43,7 @@ impl Copy {
             rewind: false,
             documents: None,
             documents_parent: None,
+            claims: None,
         } = ask
         else {
             panic!("a checked copy admits only code pushes: {ask:?}");

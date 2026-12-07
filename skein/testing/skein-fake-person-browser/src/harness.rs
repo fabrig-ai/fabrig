@@ -604,6 +604,7 @@ impl Runtime {
                 | io::Event::Connecting { .. }
                 | io::Event::Connected { .. }
                 | io::Event::Output { .. }
+                | io::Event::ChildUsage { .. }
                 | io::Event::Usage { .. }
                 | io::Event::Resized
                 | io::Event::Window { .. }
@@ -752,6 +753,7 @@ impl Runtime {
             | io::Event::Connecting { .. }
             | io::Event::Connected { .. }
             | io::Event::Output { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Resized
             | io::Event::Window { .. }
@@ -1364,6 +1366,7 @@ fn event_owner(event: &io::Event) -> Option<Token> {
         | io::Event::Output { owner, .. }
         | io::Event::Spawned { owner, .. }
         | io::Event::Exited { owner, .. }
+        | io::Event::ChildUsage { owner, .. }
         | io::Event::Usage { owner, .. }
         | io::Event::Failed { owner, .. }
         | io::Event::Closed { owner } => Some(*owner),

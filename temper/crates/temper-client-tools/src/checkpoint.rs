@@ -1,7 +1,7 @@
 //! The deployment owner's act and its terminal (temper/docs/design/protocol/checkpoints.md, 3).
 use crate::jig::{
     self, render,
-    table::{Keyed, Kind, Occurs, Tool, flag},
+    table::{Keyed, Kind, Occurs, Reach, Tool, flag},
 };
 use alloc::boxed::Box;
 use skein_lib::Duration;
@@ -14,6 +14,7 @@ pub(crate) const ROW: Tool = Tool {
     result: b"checkpoint",
     forms: &[&[flag(b"timeout", b"DURATION", Kind::Duration, Occurs::Optional, b"Wait this long; 10 minutes when absent")]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 6,
     notes: b"Only a deployment owner takes one. A refusal exits 2. Past the wait,\nit exits 3; the checkpoint goes on in the engine.\n",
 };

@@ -366,6 +366,7 @@ pub struct StoryLimits {
     pub head_job: bool,
     pub write_job: bool,
     pub publish_job: bool,
+    pub trial_job: bool,
     /// Expose the stock ways through the world's small scripted charters and templates.
     pub scripted_ways: bool,
     /// A scripted goal's method is present at the fake home's first revision.
@@ -524,6 +525,8 @@ fn configure_change_job(config: &mut engine::Config, limits: &mut engine::Limits
     let growth = result - limits.tasks.result_bytes;
     limits.tasks.result_bytes = result;
     limits.tasks.inbox_bytes += growth * limits.tasks.inbox_messages;
+    limits.forge.client.op_bytes = limits.forge.client.op_bytes.max(result);
+    limits.journal.result_bytes = limits.journal.result_bytes.max(result);
     let mut jobs = config.core.jobs.to_vec();
     jobs.push(bound);
     config.core.jobs = jobs.into_boxed_slice();
@@ -531,6 +534,9 @@ fn configure_change_job(config: &mut engine::Config, limits: &mut engine::Limits
     let mut extended = kinds.to_vec();
     if !extended.contains(&authority::Executor::Job(bound.kind.0)) {
         extended.push(authority::Executor::Job(bound.kind.0));
+    }
+    if bound.kind.0 == forge_top::TRIAL_KIND {
+        extended.push(authority::Executor::Procedure(forge_top::FLAKE_TRIALS_CODE));
     }
     let count = u32::try_from(extended.len()).expect("fixture executors");
     limits.tasks.executor_kinds = limits.tasks.executor_kinds.max(count);
@@ -541,6 +547,10 @@ fn configure_change_job(config: &mut engine::Config, limits: &mut engine::Limits
         project.policy.policy.roles[0].authority.delegation.kinds.clone_from(kinds);
     }
     limits.documents = paths::document_limits(limits.documents, limits);
+}
+
+fn configures_trial_jobs(config: &engine::Config) -> bool {
+    config.core.jobs.iter().any(|bound| bound.kind.0 == forge_top::TRIAL_KIND)
 }
 
 fn fit_close_carriers(limits: &mut engine::Limits) {
@@ -1847,7 +1857,7 @@ impl World {
         if timing.goal_question_room.is_some() {
             store_limits = question_codec(limits);
         }
-        if timing.head_job || timing.write_job || timing.publish_job {
+        if timing.head_job || timing.write_job || timing.publish_job || timing.trial_job {
             store_limits = *limits;
         }
         store_limits
@@ -2053,6 +2063,9 @@ impl World {
         } else {
             CHANGE_WRITES
         };
+        if timing.trial_job {
+            configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::trial_bound());
+        }
         if timing.head_job {
             configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::head_bound());
         }
@@ -2066,7 +2079,7 @@ impl World {
                 temper_engine_service_vocabulary::limits::publish_ways_bound(),
             );
         }
-        if timing.head_job || timing.write_job || timing.publish_job {
+        if timing.head_job || timing.write_job || timing.publish_job || timing.trial_job {
             fit_close_carriers(&mut limits);
             // The job fixture opens from the same configuration as its cold root.
             bootstrap = if timing.write_job || timing.publish_job {
@@ -2591,6 +2604,7 @@ impl World {
             attempt,
             worker_wire::Admit {
                 documents_parent: None,
+                claims: None,
                 documents: None,
                 offer: None,
                 rewind: false,
@@ -2611,7 +2625,11 @@ impl World {
     }
 
     pub fn ask_worker(&mut self, attempt: (Token, u64, u64), ask: &worker_wire::Ask) -> Option<worker_wire::Answer> {
-        let (number, event) = self.protocol.ask_worker(attempt, ask);
+        self.ask_worker_bytes(attempt, temper_protocol_worker_wire::ask(ask))
+    }
+
+    pub fn ask_worker_bytes(&mut self, attempt: (Token, u64, u64), bytes: Box<[u8]>) -> Option<worker_wire::Answer> {
+        let (number, event) = self.protocol.ask_worker_bytes(attempt, bytes);
         self.send(event);
         for _ in 0..STEPS {
             if let Some(answer) = self.push_answers.remove(&number) {
@@ -3099,7 +3117,13 @@ impl World {
             } else {
                 let mut bounds = protocol::bounds();
                 bounds.message_bytes = self.env.limits.tasks.message_bytes.max(self.env.limits.tasks.result_bytes);
-                protocol::hello_with(Token::new(7), 0, if with_change { 2 } else { 1 }, bounds, hosting)
+                let mut jobs = vec![protocol::prepare_bound(), protocol::merge_bound()];
+                let mut slots = if with_change { 2 } else { 1 };
+                if configures_trial_jobs(&self.restart_config) {
+                    jobs.push(temper_engine_service_vocabulary::limits::trial_bound());
+                    slots = self.env.limits.fleet.slots;
+                }
+                protocol::hello_with_jobs(Token::new(7), 0, slots, bounds, hosting, jobs.into_boxed_slice())
             };
             self.events.push_back(hello);
             self.replay_worker_answers();

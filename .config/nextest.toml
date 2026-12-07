@@ -123,6 +123,14 @@ default-filter = """
       | test(=forge_routes::turn_and_tier_worlds_keep_their_project_charters)
       | test(=stock_retired::stock_refuses_a_stale_design_session_without_making_a_task)
       | test(=forge_routes::goal_changes::a_rest_goal_reads_its_unnamed_model_offers)
+      | test(/^forge_routes::finding_claim_landings::/)
+      | test(/^forge_routes::tiers::proofs::/)
+      | test(=findings::proof::a_check_flake_files_at_one_failed_of_one)
+      | test(=forge_routes::red_findings::a_claimed_red_that_still_fails_goes_back_to_its_owner)
+      | test(=forge_routes::red_findings::a_goals_end_takes_precedence_over_the_same_runs_claim_judgement)
+      | test(/^forge_routes::change_claims::landings::/)
+      | test(/^findings::person::/)
+      | test(=forge_routes::milestone_branch::a_claim_follows_its_goal_and_milestone_into_main)
       | test(=ways::a_chat_reads_the_same_ways_as_ask_temper)
       | test(=ways::a_goals_delegate_reads_ways_for_the_goals_requester)
       | test(=ways::the_copy_form_refuses_a_goal_without_a_copy)
@@ -144,6 +152,7 @@ default-filter = """
     | binary_id(=temper-one-process-world::suite)
     | (binary_id(=temper-client-world::suite) & not (
       test(=asking_chat::a_wide_charter_proposal_keeps_project_work_and_needs_live)
+      | test(=finding_acceptance::accepting_the_card_proves_the_finding_and_removes_its_ask)
       | test(=work::work_reads_the_real_index_in_newest_ended_order)
     ))
     | (binary_id(=temper-playground-world::suite) & (

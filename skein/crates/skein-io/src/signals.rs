@@ -152,6 +152,7 @@ fn read_landed(
             | Done::Stat(_)
             | Done::Spawned { .. }
             | Done::Exit(_)
+            | Done::ChildUsage(_)
             | Done::Window(_)
             | Done::Usage(_),
         ) => unreachable!("a signal read answers with a service signal"),

@@ -58,6 +58,20 @@ pub fn chip(b: &mut Builder, words: &Words, severity: w::Severity, label: &[u8])
     b.close();
 }
 
+pub(super) fn question(card: &Card, words: &Words) -> Box<[u8]> {
+    if card.acceptance().is_none() {
+        return card.row.title.clone();
+    }
+    let project = Hole::Number(u64::from(card.id.project));
+    let number = Hole::Number(u64::from(card.id.number));
+    let title = Hole::Name(card.row.title.clone());
+    if let Some(pull) = card.acceptance_pull() {
+        words.say(Word::FindingAcceptQuestion, &[Hole::Number(pull), project, number, title])
+    } else {
+        words.say(Word::FindingAcceptLandedQuestion, &[project, number, title])
+    }
+}
+
 pub(crate) fn body(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings) {
     facts(b, card, words);
     context(b, card, words);
@@ -73,6 +87,11 @@ pub(super) fn acts(
 ) {
     b.open(Role::Slot);
     b.style(look::ASK_CHOICES);
+    if let Some(ask) = card.acceptance() {
+        acceptance_acts(b, root, card, words, bindings, ask.claim);
+        b.close();
+        return;
+    }
     button(b, bindings, words, Word::FindingHand, Act::Show { id: card.id, mode: Mode::Hand }, card.pending.is_some());
     if card.mode == Mode::Hand {
         hand(b, root, card, words, bindings);
@@ -107,6 +126,26 @@ pub(super) fn acts(
     }
     b.close();
 }
+fn acceptance_acts(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings, claim: u32) {
+    let id = card.id;
+    let mode = Mode::Reject { claim };
+    button(b, bindings, words, Word::Accept, Act::Answer { id, claim, accept: true }, !card.can_answer());
+    button(b, bindings, words, Word::FindingReject, Act::Show { id, mode }, !card.can_answer());
+    if card.mode == mode {
+        field(
+            b,
+            root,
+            card,
+            words,
+            bindings,
+            Word::Reason,
+            Act::RejectReason { id, claim, words: card.reason.clone() },
+            &card.reason,
+        );
+        button(b, bindings, words, Word::Reject, Act::Answer { id, claim, accept: false }, !card.can_reject());
+    }
+}
+
 pub(super) fn backlog(b: &mut Builder, card: &Card, words: &Words, bindings: &mut Bindings) {
     button(b, bindings, words, Word::FindingBacklog, Act::Backlog { id: card.id }, card.pending.is_some());
 }
@@ -125,7 +164,13 @@ fn facts(b: &mut Builder, card: &Card, words: &Words) {
     );
 }
 fn context(b: &mut Builder, card: &Card, words: &Words) {
-    handed(b, card, words);
+    if let Some(ask) = card.acceptance() {
+        if let Some(why) = &ask.why {
+            ask::text(b, Role::Paragraph, why, look::ASK_CONTEXT);
+        }
+    } else {
+        handed(b, card, words);
+    }
     if let Some(refusal) = &card.refusal {
         ask::text(b, Role::Paragraph, &refused(card, refusal, words), look::ASK_CONTEXT);
     }
@@ -173,7 +218,7 @@ fn field(
     b.name(&words.say(label, &[]));
     b.value(value, temper_client_domain::pages::shown(root.pages()));
     b.bind(bindings.insert(PageAct::Finding(act)));
-    if card.pending.is_some() {
+    if card.pending.is_some() || (card.acceptance().is_some() && card.unconfirmed) {
         b.state(State::Disabled);
     }
     b.close();
@@ -291,7 +336,7 @@ pub(super) fn severity_word(severity: &w::Severity) -> Word {
 }
 /// A finding's short line shares the row's words, including severity in the terminal.
 pub(crate) fn short(card: &Card, words: &Words, times: &mut Times, kind: bool) -> Box<[u8]> {
-    short_row(&card.row, words, times, kind)
+    if card.acceptance().is_some() { question(card, words) } else { short_row(&card.row, words, times, kind) }
 }
 fn short_row(row: &w::FindingRow, words: &Words, times: &mut Times, kind: bool) -> Box<[u8]> {
     let separator = words.say(Word::ToolSeparator, &[]);
@@ -461,10 +506,7 @@ pub(crate) fn group_short(b: &mut Builder, group: &Group<'_>, words: &Words, tim
     b.text(Run::Plain, &group_when(group, words, times));
 }
 fn reason(b: &mut Builder, root: &Domain, card: &Card, words: &Words) {
-    if let Some(why) =
-        temper_client_domain::pages::findings::why(root, temper_client_domain::pages::findings::Need::Finding(card))
-        && let Some(line) = crate::shared::why_words(root, words, &why, false)
-    {
+    if let Some(line) = crate::shared::why_finding(root, words, card, false) {
         ask::text(b, Role::Paragraph, &line, look::WHY);
     }
 }
@@ -495,16 +537,20 @@ pub(crate) fn preview(
     };
     b.text(Run::Plain, &area);
     b.close();
-    b.open(Role::List);
-    b.style(look::FINDING_ROWS);
     let detail =
         super::home_cards::detail_address(root, across, temper_client_domain::pages::findings::Need::Finding(card));
-    let open = match &detail {
-        Some(address) => Some(PageAct::Go { address: address.clone() }),
-        None => None,
-    };
-    finding_row(b, &card.row, open, words, bindings, times, false);
-    b.close();
+    if card.acceptance().is_some() {
+        ask::text(b, Role::Paragraph, &question(card, words), look::ASK_QUESTION);
+    } else {
+        b.open(Role::List);
+        b.style(look::FINDING_ROWS);
+        let open = match &detail {
+            Some(address) => Some(PageAct::Go { address: address.clone() }),
+            None => None,
+        };
+        finding_row(b, &card.row, open, words, bindings, times, false);
+        b.close();
+    }
     context(b, card, words);
     if own_reason {
         reason(b, root, card, words);
