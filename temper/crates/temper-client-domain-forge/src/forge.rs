@@ -226,6 +226,11 @@ impl Side {
     pub fn playground_request(&self) -> Option<skein_lib::Token> {
         Some(self.playground.start.as_ref()?.request)
     }
+    /// A start answer rereads the playground before the root can decide whether it arrived.
+    #[must_use]
+    pub const fn playground_read_pending(&self) -> bool {
+        self.playground.pending.is_some()
+    }
     #[must_use]
     pub const fn panel(&self) -> Option<&panel::Panel> {
         self.panel.as_ref()

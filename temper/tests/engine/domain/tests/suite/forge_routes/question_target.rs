@@ -11,7 +11,7 @@ const QUESTION: &[u8] = b"Should I keep the documented behavior? I recommend kee
 #[test]
 fn a_producer_asking_its_own_task_is_told_where_its_change_is() {
     let (mut world, goal, _, _) = goal_world();
-    let change = make_change(&mut world, &goal, OWN_TASK_CALL - 1, engine::ChangeQuestions::Up);
+    let change = make_change(&mut world, &goal, OWN_TASK_CALL - 1);
     let producer = next_producer(&mut world, change);
     world.until(Until::Ready);
     let brief = producer

@@ -145,10 +145,14 @@ pub(crate) fn plan(in_force: &Figures, heard: &Figures, root: &root::Limits, git
             changes.moved(name, next, read, &jig, &own);
         }
     }
-    // The shared parser also recognizes temper's other names, without giving
-    // them a worker-side value. Keep unknown names quiet as at startup.
+    // The shared parser recognizes temper's other names without worker-side
+    // values. Keep unknown names and the engine's live caps quiet.
     for (name, value) in &after {
-        if limits::known(name) && !limits::shared_name(name) && before.get(name) != Some(value) {
+        if limits::known(name)
+            && !limits::shared_name(name)
+            && !limits::engine_only_live(name)
+            && before.get(name) != Some(value)
+        {
             changes.wait(name, *value);
         }
     }

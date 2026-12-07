@@ -125,6 +125,7 @@ fn delegate_agent(world: &mut World, words: &[u8], spend: u64, tasks_left: u32, 
         ReplyTo::new(Token::new(9200 + spend)),
         ops::Op::Create {
             batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 charter: None,

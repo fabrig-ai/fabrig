@@ -22,6 +22,7 @@ pub(crate) struct Index {
     readers: Map<(u64, u64, u64), ()>, // (visited, order left alone, reader)
     dirty: Set<(u64, u64)>,
     persons: Set<u64>,
+    marked: Set<u64>,
     order: u64,
     queued: bool,
 }
@@ -33,6 +34,7 @@ impl Index {
             readers: Map::uncapped(),
             dirty: Set::with_capacity(limits.tasks),
             persons: Set::with_capacity(limits.tasks),
+            marked: Set::with_capacity(limits.tasks),
             order: 0,
             queued: false,
         }
@@ -90,6 +92,15 @@ pub(crate) fn index_executor(domain: &mut Domain, number: u64, executor: Executo
     }
 }
 
+/// The walk selects a marked delegate without loading an unvisited task.
+pub(crate) fn index_mark(domain: &mut Domain, number: u64, marked: bool) {
+    if marked {
+        domain.stuck.marked.insert(number).expect("one mark per live task");
+    } else {
+        domain.stuck.marked.remove(&number);
+    }
+}
+
 /// Publication compares only what a walk can read. Its own root is also indexed.
 pub(crate) fn refresh(domain: &mut Domain, number: u64) {
     let id = *domain.names.get(&number).expect("published name");
@@ -100,10 +111,25 @@ pub(crate) fn refresh(domain: &mut Domain, number: u64) {
         Some(old) => old.executor() != executor,
         None => true,
     };
-    // With no retained walk, only the executor index can need updating.
+    let mark_changed = match task.published.as_deref() {
+        Some(old) => old.wake_mark != row.wake_mark,
+        None => row.wake_mark,
+    };
+    if mark_changed {
+        match row.requester {
+            // A newly marked delegate may not have been visited by the previous walk.
+            Party::Task(requester) => domain.stuck.changed(requester, true),
+            Party::Person(_) | Party::Deployment { .. } => {}
+        }
+    }
+    let wake_mark = row.wake_mark;
+    // With no retained walk, only the delegate indexes can need updating.
     if domain.stuck.left.is_empty() {
         if executor_changed {
             index_executor(domain, number, executor);
+        }
+        if mark_changed {
+            index_mark(domain, number, wake_mark);
         }
         return;
     }
@@ -136,11 +162,15 @@ pub(crate) fn refresh(domain: &mut Domain, number: u64) {
     if executor_changed {
         index_executor(domain, number, executor);
     }
+    if mark_changed {
+        index_mark(domain, number, wake_mark);
+    }
 }
 
 pub(crate) fn ended(domain: &mut Domain, task: u64) {
     domain.stuck.remove(task);
     domain.stuck.persons.remove(&task);
+    domain.stuck.marked.remove(&task);
     domain.stuck.changed(task, false);
 }
 
@@ -352,25 +382,20 @@ fn live_wake(domain: &Domain, row: &TaskRecord, walk: &mut Walk) -> bool {
             return true;
         }
     }
-    match row.wake.results {
-        ResultsWake::Never => {}
-        ResultsWake::Each => {
-            let mut ordered = Set::with_capacity(u32::try_from(row.delegates.len()).expect("bounded delegates"));
-            for &child in &row.delegates {
-                ordered.insert(child).expect("one edge per delegate");
-            }
-            for &child in &ordered {
-                if !walk.add(child) {
-                    return true;
-                }
-            }
+    let mut ordered = Set::with_capacity(u32::try_from(row.delegates.len()).expect("bounded delegates"));
+    for &child in &row.delegates {
+        let selected = match row.wake.results {
+            ResultsWake::Never => false,
+            ResultsWake::Each => true,
+            ResultsWake::LastOrFailure => row.delegates.len() == 1,
+        };
+        if selected || domain.stuck.marked.contains(&child) {
+            ordered.insert(child).expect("one edge per delegate");
         }
-        ResultsWake::LastOrFailure => {
-            if let [child] = row.delegates.as_ref()
-                && !walk.add(*child)
-            {
-                return true;
-            }
+    }
+    for &child in &ordered {
+        if !walk.add(child) {
+            return true;
         }
     }
     false

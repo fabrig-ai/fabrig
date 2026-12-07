@@ -3,7 +3,7 @@ use super::*;
 use engine::StartCall;
 
 fn start_call(call: ChangeCall) -> StartCall {
-    StartCall { call, advisor: None, agree: None }
+    StartCall { wake_mark: false, call, advisor: None, agree: None }
 }
 
 fn start_one(call: StartCall) -> Tool {
@@ -28,6 +28,82 @@ fn start_can_delegate_with_nothing_to_share_when_budgets_are_off() {
     let row = live_task(&world, task);
     assert_eq!(row.requester, tasks::Party::Task(run.task));
     assert_eq!(row.numbers.budget, 0);
+    world.close();
+}
+
+#[test]
+fn a_marked_start_result_wakes_the_parked_goal_before_its_last_change() {
+    use crate::forge_routes::{goal_closer, landing, park_after_turn};
+    let (mut world, goal, branch) = goal_closer::goal_world(false, true);
+    let input = smith_domain_run::HostInput::attested(
+        br#"{"batch":[
+        {"words":"Unmarked change"},{"words":"Marked change","wake":true},{"words":"Still running"}
+    ]}"#
+        .as_slice()
+        .into(),
+    )
+    .unwrap();
+    let name = smith_domain_run::CallName { activation: goal.attempt, completion: 1, position: 0 };
+    let temper_engine_smith::Decoded::Call(call) = temper_engine_smith::call(name, b"start", &input).unwrap() else {
+        panic!("start needs admission")
+    };
+    let engine::CallAnswer::Delegated(made) = world.scripted_call(&goal, 91, call.tool) else {
+        panic!("goal starts all three changes")
+    };
+    let [unmarked, marked, sibling] = made.as_ref() else { panic!("three changes") };
+    let (unmarked, marked, sibling) = (unmarked.task, marked.task, sibling.task);
+    assert!(!live_task(&world, unmarked).wake_mark);
+    assert!(live_task(&world, marked).wake_mark);
+    assert!(!live_task(&world, sibling).wake_mark);
+    let first = goal_closer::producer_for(&mut world, unmarked);
+    let second = goal_closer::producer_for(&mut world, marked);
+    let turns = live_task(&world, goal.task).turn();
+    park_after_turn(&mut world, &goal, None, turns);
+    world.until(Until::Ready);
+    assert!(matches!(live_task(&world, goal.task).phase, tasks::Phase::Active(tasks::Active::Idle)));
+    let after_parking = world.assigned.len();
+    goal_closer::produce(&mut world, unmarked, &branch, &first, b"unmarked", b"Unmarked result");
+    world.until(Until::Ready);
+    assert!(matches!(landing::task_row(&world, unmarked).unwrap().phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
+    assert!(world.assigned[after_parking..].iter().all(|run| run.task != goal.task));
+    assert!(matches!(live_task(&world, goal.task).phase, tasks::Phase::Active(tasks::Active::Idle)));
+    goal_closer::produce(&mut world, marked, &branch, &second, b"marked", b"Marked result");
+    world.until(Until::Ready);
+    assert!(matches!(landing::task_row(&world, marked).unwrap().phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
+    assert!(!matches!(live_task(&world, sibling).phase, tasks::Phase::Ended(_)));
+    let woken =
+        world.assigned[after_parking..].iter().find(|run| run.task == goal.task).expect("marked result wakes goal");
+    assert!(
+        woken.messages.iter().any(|message| matches!(message.kind, tasks::MessageKind::Result(_))
+            && message.from == tasks::Party::Task(marked))
+    );
+    world.close();
+}
+
+#[test]
+fn a_v26_message_deferral_reaches_jigs_instant_refusal() {
+    use temper_engine_domain_world::host_tool::forge_host_tool_for_contract;
+    let (mut world, goal) = nested_with(EDGES, None);
+    let child = delegated(&mut world, &goal, 91, start_one(start_recipe(Some(b"survey"))));
+    let asker = assigned(&mut world, child);
+    let engine::CallAnswer::Sent { message, .. } = world.scripted_call(
+        &asker,
+        92,
+        Tool::Message {
+            target: goal.task,
+            form: engine::MessageForm::Question,
+            words: b"What next?".as_slice().into(),
+        },
+    ) else {
+        panic!("the goal holds its delegate's question")
+    };
+    world.scripted_read_inbox(&goal);
+    let input = format!(
+        r#"{{"target":{child},"form":"defer","question":{message},"words":"Waiting.","until":{{"at":18446744073709551615}}}}"#
+    );
+    let (words, error) = forge_host_tool_for_contract(&mut world, &goal, 20, b"message", input.as_bytes(), 26);
+    assert!(error);
+    assert_eq!(words.as_ref(), b"Refused: until at: a deferral waits for an answer or a task's end, never a time");
     world.close();
 }
 
@@ -151,13 +227,34 @@ executor = { agent = "careful" }
 "#;
 
 #[test]
+fn a_starts_batch_warns_once_after_the_tasks() {
+    let (mut world, run) = nested();
+    let batch = [b"other".as_slice(), b"other"].map(|recipe| {
+        let mut start = start_recipe(Some(recipe));
+        start.call.questions_ignored = true;
+        start
+    });
+    let result = world.scripted_call(&run, 91, Tool::Start { batch: Box::new(batch) });
+    let engine::CallAnswer::Delegated(tasks) = result else { panic!("start batch: {result:?}") };
+    assert_eq!(tasks.len(), 2);
+    assert_eq!(
+        world.call_notices.last().expect("start notice").as_ref(),
+        b"Ignored questions: questions always go up."
+    );
+    for task in tasks {
+        assert_eq!(questions::row(&world, task.task).questions.route, temper_engine_domain_forge_change::Route::Up);
+    }
+    world.oracle_settle();
+}
+
+#[test]
 fn start_resolves_all_held_edges_before_admitting_its_mixed_batch() {
     let (mut world, run) = nested_with(EDGES, None);
     assert!(run.in_work);
     let fix = start_recipe(Some(b"fix"));
     let survey = start_recipe(Some(b"survey"));
     let mut wrong = survey.clone();
-    wrong.call.questions = Some(ChangeQuestions::Up);
+    wrong.call.producer = Some(1);
     let ambiguity = b"in way `nest`, name one of the recipes this task can start: fix, survey";
     for (number, tool, why) in [
         (91, start_one(start_recipe(None)), ambiguity.as_slice()),
@@ -165,7 +262,7 @@ fn start_resolves_all_held_edges_before_admitting_its_mixed_batch() {
         (
             93,
             Tool::Start { batch: Box::new([fix.clone(), wrong]) },
-            b"questions: recipe `survey` is an agent; only a change takes questions",
+            b"producer: recipe `survey` is an agent; only a change takes producer",
         ),
         (
             94,

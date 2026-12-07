@@ -18,6 +18,7 @@ fn oversized() -> Vec<u8> {
 
 fn change(instructions: &[u8]) -> Amendment {
     Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,

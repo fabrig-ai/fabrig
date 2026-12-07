@@ -153,6 +153,7 @@ fn work(context: &tasks::DelegationContext, budget: u64) -> Delegate {
     let mut authority = asked.authority;
     authority.budget.spend = budget;
     Delegate {
+        wake_mark: false,
         charter: None,
         recipe: Some(Box::from(*b"start")),
         recipes: Some(Box::new(recipes)),

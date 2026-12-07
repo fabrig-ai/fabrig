@@ -227,6 +227,7 @@ impl Relay {
             | io::Event::Resized
             | io::Event::Window { .. }
             | io::Event::Shutdown { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. } => unreachable!("only relay stream events route here"),
         }
         self.progress(below);

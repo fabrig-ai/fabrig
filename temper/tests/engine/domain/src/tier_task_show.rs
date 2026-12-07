@@ -81,7 +81,9 @@ pub fn start_change(world: &mut World, words: &[u8]) -> (u64, engine::CallAnswer
     let answer = world.scripted_call(
         &role,
         93,
-        engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) },
+        engine::Tool::Start {
+            batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]),
+        },
     );
     assert!(matches!(answer, engine::CallAnswer::Delegated(_)), "change start: {answer:?} {:?}", world.call_errors);
     (role.task, answer)
@@ -429,6 +431,18 @@ fn forge_details(world: &mut World, scope: c::Scope, record: &client::Family) ->
     let answer = match reading.read {
         w::Read::Copy(details) => temper_engine_domain::ForgeReadAnswer::Copy(world.party_copy(project, details.task)),
         w::Read::TaskDetails(details) => world.party_task_details(project, details.task),
+        w::Read::Finding(details) => {
+            let before = world.finding_reads.len();
+            world.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::ForgeRead {
+                reply: ReplyTo::new(skein_lib::Token::new(0x4e34)),
+                sign_in: world.signed_in.expect("reader session"),
+                scope: jig_domain_core::people::ApplicationScope::Project(project),
+                query: temper_engine_domain::ForgeRead::Finding { project: details.project, number: details.number },
+            }));
+            world.oracle_settle();
+            assert_eq!(world.finding_reads.len(), before + 1, "one finding read");
+            temper_engine_domain::ForgeReadAnswer::Finding(world.finding_reads.pop().expect("finding read"))
+        }
         read => panic!("unexpected forge details read: {read:?}"),
     };
     client::Readout::Family {

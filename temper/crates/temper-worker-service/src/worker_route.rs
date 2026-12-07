@@ -191,7 +191,15 @@ pub fn job_spec(
     if writes && skein_lib::len_u64(bytes.len()) > u64::from(payload::WRITE_SPEC_BYTES) {
         return Err(wire::Undecodable);
     }
-    let spec = payload::v1::JobSpec::decode(limits, &mut Reader::new(bytes)).or(Err(wire::Undecodable))?;
+    let trial = kind == tooling::TRIAL_KIND;
+    if trial && skein_lib::len_u64(bytes.len()) > u64::from(payload::TRIAL_SPEC_BYTES) {
+        return Err(wire::Undecodable);
+    }
+    let mut reader = Reader::new(bytes);
+    let spec = payload::v1::JobSpec::decode(limits, &mut reader).or(Err(wire::Undecodable))?;
+    if trial && !reader.is_empty() {
+        return Err(wire::Undecodable);
+    }
     let mut spec = translate::job_spec_to_domain(spec);
     if kind == tooling::FINISH_KIND {
         let mut reader = Reader::new(&spec.request);
@@ -200,6 +208,14 @@ pub fn job_spec(
             return Err(wire::Undecodable);
         }
         spec.finish = Some(wire::FinishRequest { hook: ask.hook, push: ask.push });
+    } else if trial {
+        let mut reader = Reader::new(&spec.request);
+        let request = payload::v1::TrialRequest::decode(limits, &mut reader).or(Err(wire::Undecodable))?;
+        if !reader.is_empty() {
+            return Err(wire::Undecodable);
+        }
+        spec.trial = Some(Box::new(translate::trial_request_to_domain(request)));
+        spec.request = Box::new([]);
     } else if writes {
         let request = payload::decode_write_request(&spec.request).ok_or(wire::Undecodable)?;
         let mut files = List::with_capacity(request.files.len());
@@ -215,6 +231,19 @@ pub fn job_spec(
         spec.request = Box::new([]);
     }
     Ok(spec)
+}
+
+/// Encode a kind-9 result within its declaration.
+#[must_use]
+pub fn trial_result(
+    result: &temper_worker_domain::wire::TrialResult,
+    limits: &temper_protocol_worker_wire::v1::Limits,
+) -> Option<Box<[u8]>> {
+    let bytes = translate::trial_result_to_record(result).encode(limits).ok()?;
+    if skein_lib::len_u64(bytes.len()) > u64::from(temper_protocol_worker_wire::TRIAL_RESULT_BYTES) {
+        return None;
+    }
+    Some(bytes)
 }
 
 /// Encode a finish answer within its declaration, keeping whole changed paths.

@@ -507,6 +507,7 @@ mod tests {
             note_resources: Box::new([]),
         };
         procedures::Delegate {
+            wake_mark: false,
             charter: None,
             recipe: None,
             recipes: None,
@@ -544,6 +545,7 @@ mod tests {
             author: notes::Author::Task { task: 1, attempt: 1 },
         };
         let amendment = t::Amendment {
+            wake_mark: None,
             cadence: None,
             name: None,
             tracked: None,
@@ -635,6 +637,7 @@ mod procedure_tests {
     fn the_procedure_row_offers_only_the_five_step_forms() {
         let by = Actor::Procedure { task: 1, step: 2 };
         let change = Amendment {
+            wake_mark: None,
             cadence: None,
             name: None,
             tracked: None,

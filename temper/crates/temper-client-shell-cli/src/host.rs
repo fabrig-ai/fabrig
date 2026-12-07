@@ -1,7 +1,7 @@
 //! One call owns its files, pipes and signal subscription (client/ctl/command-line.md, 1).
 use crate::{
     arguments::{self, Class},
-    directory::Directory,
+    directory::{Directory, copy::Target},
     limits,
     output::Output,
     recovery::Recovery,
@@ -118,13 +118,39 @@ impl OneShot {
         startup: Startup,
         files: Vec<(u8, Fd)>,
     ) -> Result<Self, jig_client::Unusable> {
+        let mut host = Self::build(Some(call), startup, files)?;
+        host.prepare_start();
+        Ok(host)
+    }
+
+    pub(crate) fn skill(
+        startup: Startup,
+        target: Option<Target>,
+        text: Box<[u8]>,
+    ) -> Result<Self, jig_client::Unusable> {
+        let mut host = Self::build(None, startup, Vec::new())?;
+        if let Some(target) = target {
+            host.directory.write_skill(target, text);
+        } else {
+            host.output.push(false, text);
+            host.finish(0, false);
+        }
+        Ok(host)
+    }
+
+    fn build(
+        invocation: Option<Invocation>,
+        startup: Startup,
+        files: Vec<(u8, Fd)>,
+    ) -> Result<Self, jig_client::Unusable> {
         let limits = limits::native();
-        let class = match &call.parsed {
-            Parsed::Call { call, .. } => arguments::class(call),
-            Parsed::File { .. } => Class::Help,
+        let (directory, parsed) = invocation.map_or((None, None), |call| (call.directory, Some(call.parsed)));
+        let class = match &parsed {
+            Some(Parsed::Call { call, .. }) => arguments::class(call),
+            Some(Parsed::File { .. }) | None => Class::Help,
         };
         let mut root = root::Root::new(&limits.root, startup.seed)?;
-        if arguments::activity_thinking(&call.parsed) {
+        if parsed.as_ref().is_some_and(arguments::activity_thinking) {
             root.show_activity_thinking();
         }
         let mut io = io::Io::new(&limits.io);
@@ -132,8 +158,8 @@ impl OneShot {
         let stdin = Some(io.adopt_read_pipe(startup.stdin).expect("stdin slot"));
         let signals = Some(io.adopt_signals(startup.signals).expect("signal slot"));
         assert!(limits::valid(&limits), "native transport limits are checked");
-        let (exporting, move_file) = match &call.parsed {
-            Parsed::Call { call, .. }
+        let (exporting, move_file) = match &parsed {
+            Some(Parsed::Call { call, .. })
                 if call.tool == temper_client_tools::jig::rows::EXPORT_AT
                     || call.tool == temper_client_tools::jig::rows::IMPORT_AT =>
             {
@@ -146,28 +172,29 @@ impl OneShot {
                 };
                 (call.tool == temper_client_tools::jig::rows::EXPORT_AT, Some(file.clone()))
             }
-            Parsed::Call { .. } | Parsed::File { .. } => (false, None),
+            Some(Parsed::Call { .. } | Parsed::File { .. }) | None => (false, None),
         };
-        let download = match &call.parsed {
-            Parsed::Call { call, .. } => temper_client_tools::chat_files::destination(call).is_some(),
-            Parsed::File { .. } => false,
+        let download = match &parsed {
+            Some(Parsed::Call { call, .. }) => temper_client_tools::chat_files::destination(call).is_some(),
+            Some(Parsed::File { .. }) | None => false,
         };
-        let service_file = service::ServiceFile::for_call(&call.parsed);
-        let link_file = link::LinkFile::for_call(&call.parsed);
-        let mut host = Self {
+        let service_file = parsed.as_ref().and_then(service::ServiceFile::for_call);
+        let link_file = parsed.as_ref().and_then(link::LinkFile::for_call);
+        let preparing = parsed.is_some();
+        Ok(Self {
             exporting,
             move_file,
             file_end: None,
             recording: None,
             directory: Directory::new(
                 startup,
-                call.directory.unwrap_or_default(),
+                directory.unwrap_or_default(),
                 class,
                 files,
                 u32::try_from(limits.root.tools.ask_bytes).expect("call bound"),
                 download,
             ),
-            call: Some(call.parsed),
+            call: parsed,
             class,
             waiting: if class == Class::Wait { Waiting::Condition } else { Waiting::Answer },
             root,
@@ -203,16 +230,14 @@ impl OneShot {
             settings_notices: Vec::new(),
             stdin_ended: None,
             value: None,
-            preparing: true,
+            preparing,
             complete: Queue::with_capacity(ROOM),
             submit: Queue::with_capacity(ROOM),
             raw: Queue::with_capacity(ROOM),
             told: Queue::uncapped(),
             status: None,
             closed: false,
-        };
-        host.prepare_start();
-        Ok(host)
+        })
     }
     #[cfg(test)]
     pub(crate) fn test_document_bytes(&mut self, bytes: u32) {
@@ -796,6 +821,7 @@ impl OneShot {
                 | io::Event::Accepted { .. }
                 | io::Event::Spawned { .. }
                 | io::Event::Exited { .. }
+                | io::Event::ChildUsage { .. }
                 | io::Event::Usage { .. }
                 | io::Event::Resized
                 | io::Event::Window { .. }
@@ -837,6 +863,7 @@ impl OneShot {
                 | io::Event::Connected { .. }
                 | io::Event::Spawned { .. }
                 | io::Event::Exited { .. }
+                | io::Event::ChildUsage { .. }
                 | io::Event::Usage { .. }
                 | io::Event::Window { .. } => panic!("host owns only pipes and signals"),
             }

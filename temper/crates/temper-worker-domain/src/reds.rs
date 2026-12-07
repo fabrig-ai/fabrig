@@ -264,12 +264,12 @@ pub(crate) fn decoded(
         }
     } else if let Some(check) = current(domain, owner, cookie, env.now) {
         check.deadline = None;
-        let Some(wire::Answer::Reds { reds }) = answer else { return };
+        let Some(wire::Answer::Reds { reds, watch }) = answer else { return };
         let mut kept = List::with_capacity(u32::try_from(reds.len()).expect("decoded red count"));
         for red in reds {
             kept.push(git::Red { key: red.key, head: red.head }).expect("decoded red count");
         }
-        workspace::reds(domain, env, owner, git::Reds::Write { reds: kept.into_boxed() });
+        workspace::reds(domain, env, owner, git::Reds::Write { reds: kept.into_boxed(), watch });
     } else {
         let Some(bound) = domain.agents.get_mut(&owner) else { return };
         let Some(reports) = &mut bound.checks.reports else { return };

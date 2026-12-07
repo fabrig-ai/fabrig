@@ -47,6 +47,7 @@ fn write(world: &mut World, number: u64, words: &[u8]) {
         operation: jig_domain_tasks::Message {
             task: 1,
             word: Word {
+                forced: false,
                 number,
                 from: PERSON_PARTY,
                 kind: MessageKind::Words,

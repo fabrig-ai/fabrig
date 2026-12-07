@@ -294,6 +294,7 @@ pub(crate) fn stalled(
     let message = message.expect("first stall was numbered");
     let requester = task.record.requester;
     let word = crate::Word {
+        forced: false,
         number: message,
         from: crate::Party::Task(number),
         kind: crate::MessageKind::PersonStalled { task: number },

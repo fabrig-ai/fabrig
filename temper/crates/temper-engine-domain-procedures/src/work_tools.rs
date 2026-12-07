@@ -116,9 +116,6 @@ pub fn check_grant(
         if change.llm_present || change.llm != ChangeLlm::default() {
             check_value(grant, GrantValue::Llm, b"llm")?;
         }
-        if change.questions.is_some() {
-            check_value(grant, GrantValue::Questions, b"questions")?;
-        }
     }
     if recipe {
         return Err(ask_person(&[b"recipe: a standing role is in no work; omit recipe and use way"]));

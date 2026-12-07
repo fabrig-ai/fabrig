@@ -277,6 +277,7 @@ impl Sim {
                     | Op::Recv { .. }
                     | Op::Send { .. }
                     | Op::Wait { .. }
+                    | Op::ReapWithUsage { .. }
                     | Op::ReadSignal { .. }
                     | Op::PipeRead { .. }
                     | Op::PipeWrite { .. } => self.withdraw(pid, token, &op),
@@ -681,6 +682,7 @@ impl Sim {
             | Op::List { .. } => self.bug("an operation on files is the machine's"),
             Op::Spawn { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::ReadSignal { .. }
             | Op::PipeRead { .. }
@@ -1209,6 +1211,7 @@ impl Sim {
             | Op::List { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::Usage
             | Op::Window { .. }

@@ -2,10 +2,11 @@ use super::fixtures;
 use crate::jig::{
     argv::{self, Unwritten, Usage},
     call::{Parsed, Project, Source, Value, Values},
-    table::{Keyed, Kind, Occurs, Tool, positional},
+    table::{Keyed, Kind, Occurs, Reach, Tool, positional},
 };
 use jig_client::contract::QueryOrder;
 use skein_lib::List;
+
 const READS: &[&[&str]] = &[
     &["me"],
     &["inbox", "--project", "shop", "--kind", "replies", "--root", "41"],
@@ -121,6 +122,7 @@ const STDIN_PAIR: Tool = Tool {
         positional(b"second", b"TEXT", Kind::Text, Occurs::Required, b""),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
     area: 1,
     notes: b"",
 };
@@ -418,6 +420,7 @@ const BOUNDED: Tool = Tool {
         crate::jig::table::flag(b"spec", b"FILE", Kind::File, Occurs::Optional, b""),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
     area: 1,
     notes: b"",
 };

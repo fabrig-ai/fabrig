@@ -61,6 +61,7 @@ pub enum Mode {
     Hand,
     Route,
     Drop,
+    Reject { claim: u32 },
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
@@ -74,6 +75,8 @@ pub enum Act {
     Route { id: Id },
     Backlog { id: Id },
     Drop { id: Id },
+    RejectReason { id: Id, claim: u32, words: Box<[u8]> },
+    Answer { id: Id, claim: u32, accept: bool },
 }
 #[derive(Debug)]
 pub struct Card {
@@ -92,6 +95,29 @@ pub struct Card {
     pub unconfirmed: bool,
 }
 impl Card {
+    /// The forge's `mine` watch lists an ask only for its intended readers.
+    #[must_use]
+    pub const fn acceptance(&self) -> Option<&w::FindingAskRow> {
+        self.row.ask.as_ref()
+    }
+    #[must_use]
+    pub fn acceptance_pull(&self) -> Option<u64> {
+        let ask = self.acceptance()?;
+        let claim = self.row.claim.as_ref()?;
+        if ask.claim == claim.number { claim.pull } else { None }
+    }
+    #[must_use]
+    pub fn since(&self) -> Wall {
+        Wall::from_nanos(if let Some(ask) = self.acceptance() { ask.since } else { self.row.at })
+    }
+    #[must_use]
+    pub const fn can_answer(&self) -> bool {
+        self.pending.is_none() && !self.unconfirmed
+    }
+    #[must_use]
+    pub fn can_reject(&self) -> bool {
+        self.can_answer() && self.reason_beyond == 0 && !self.reason.trim_ascii().is_empty() && self.reason.len() <= 200
+    }
     #[must_use]
     pub fn can_hand(&self) -> bool {
         self.pending.is_none() && !self.area.is_empty() && self.why_beyond == 0 && line(&self.why, 200)
@@ -383,7 +409,7 @@ impl Store {
                     {
                         let mut cards = List::with_capacity(ROWS);
                         for row in &document.rows {
-                            if row.state != w::FindingState::New && raised(row).is_none() {
+                            if row.ask.is_none() && row.state != w::FindingState::New && raised(row).is_none() {
                                 continue;
                             }
                             let mut held = None;
@@ -396,11 +422,20 @@ impl Store {
                             let card = match held {
                                 Some(index) => {
                                     let mut card = project.cards.swap_remove(index).expect("held finding");
-                                    card.row = row.clone();
-                                    card.unconfirmed = false;
-                                    card
+                                    if ask_claim(&card.row) == ask_claim(row) {
+                                        card.row = row.clone();
+                                        card.unconfirmed = false;
+                                        Some(card)
+                                    } else {
+                                        None
+                                    }
                                 }
-                                None => Card {
+                                None => None,
+                            };
+                            let card = if let Some(card) = card {
+                                card
+                            } else {
+                                Card {
                                     id: Id { project: project.project, number: row.number },
                                     row: row.clone(),
                                     mode: Mode::Closed,
@@ -413,7 +448,7 @@ impl Store {
                                     pending: None,
                                     refusal: None,
                                     unconfirmed: false,
-                                },
+                                }
                             };
                             cards.push(card).expect("document rows bounded");
                         }
@@ -503,6 +538,10 @@ fn question(need: Need<'_>) -> Option<crate::question::Parsed> {
     }
 }
 
+fn ask_claim(row: &w::FindingRow) -> Option<u32> {
+    if let Some(ask) = &row.ask { Some(ask.claim) } else { None }
+}
+
 fn raised(row: &w::FindingRow) -> Option<needs::Holds> {
     let Some(w::FindingDelivery::Held(w::FindingHeld { task, state, raised: true, .. })) = &row.delivery else {
         return None;
@@ -526,7 +565,9 @@ pub fn why(root: &dyn Root, need: Need<'_>) -> Option<needs::Why> {
         Need::Finding(card) => card,
     };
     let document = root.pages().needs().findings().document(card.id.project)?;
-    let holds = if let Some(raised) = raised(&card.row) {
+    let holds = if let Some(ask) = card.acceptance() {
+        needs::Holds::Accept { raised: ask.raised }
+    } else if let Some(raised) = raised(&card.row) {
         raised
     } else if let Some(name) = &card.row.area {
         needs::Holds::Area { name: name.clone() }
@@ -659,7 +700,7 @@ impl Need<'_> {
     }
     fn at(self, inbox: &Inbox) -> Wall {
         match self {
-            Self::Finding(card) => Wall::from_nanos(card.row.at),
+            Self::Finding(card) => card.since(),
             Self::Row(row) => row.at.unwrap_or(Wall::EPOCH),
             Self::Existing(need) => need.at(inbox),
         }
@@ -964,7 +1005,9 @@ pub(super) fn act(
         | Act::Hand { id }
         | Act::Route { id }
         | Act::Backlog { id }
-        | Act::Drop { id } => *id,
+        | Act::Drop { id }
+        | Act::RejectReason { id, .. }
+        | Act::Answer { id, .. } => *id,
     };
     if pages.needs.finding_answered(id) {
         return;
@@ -1002,8 +1045,15 @@ pub(super) fn act(
     if card.pending.is_some() {
         return;
     }
+    if let Some(ask) = card.acceptance() {
+        answer(card, ask.claim, act, &mut pages.serial, env, out);
+        return;
+    }
     let triage = match act {
-        Act::Open { .. } => return,
+        Act::Open { .. }
+        | Act::RejectReason { .. }
+        | Act::Answer { .. }
+        | Act::Show { mode: Mode::Reject { .. }, .. } => return,
         Act::Show { mode, .. } => {
             card.mode = mode;
             return;
@@ -1109,6 +1159,42 @@ pub(super) fn act(
         return;
     };
     send(card, w::Request::TriageFinding(triage), &mut pages.serial, env, out);
+}
+fn answer(card: &mut Card, current: u32, act: Act, serial: &mut u64, env: &Env<Limits>, out: &mut Queue<Request>) {
+    if !card.can_answer() {
+        return;
+    }
+    match act {
+        Act::Show { mode: Mode::Reject { claim }, .. } if claim == current => {
+            card.mode = Mode::Reject { claim };
+        }
+        Act::RejectReason { claim, words, .. } if claim == current && card.mode == (Mode::Reject { claim }) => {
+            (card.reason, card.reason_beyond) = super::composer::held(words, 200);
+            card.refusal = None;
+        }
+        Act::Answer { claim, accept, .. } if claim == current && (accept || card.can_reject()) => {
+            let request = w::AnswerFinding {
+                project: card.id.project,
+                number: card.id.number,
+                claim: Some(claim),
+                accept,
+                why: if accept { None } else { Some(card.reason.clone()) },
+            };
+            send(card, w::Request::AnswerFinding(request), serial, env, out);
+        }
+        Act::Open { .. }
+        | Act::Show { .. }
+        | Act::Area { .. }
+        | Act::Why { .. }
+        | Act::Goal { .. }
+        | Act::Reason { .. }
+        | Act::Hand { .. }
+        | Act::Route { .. }
+        | Act::Backlog { .. }
+        | Act::Drop { .. }
+        | Act::RejectReason { .. }
+        | Act::Answer { .. } => {}
+    }
 }
 fn line(words: &[u8], max: usize) -> bool {
     !words.trim_ascii().is_empty() && words.len() <= max && !words.contains(&b'\n') && !words.contains(&b'\r')

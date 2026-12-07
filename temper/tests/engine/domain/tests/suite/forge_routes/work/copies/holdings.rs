@@ -44,8 +44,14 @@ fn a_repair_is_reminded_at_the_owed_pace() {
 
 #[test]
 fn a_repair_wakes_owed_when_its_deferral_is_met() {
-    let (mut world, run, change) = offered();
-    subject(change).defer_met(&mut world, &run);
+    let mut world = unadopted();
+    world.env.limits.forge.change_policy.stall = Duration::from_secs(2 * 60 * 60);
+    let (mut world, holder, change, _, watched) = held_chat_with_handover(world, true);
+    world.fake_env.limits.latency_min = Duration::ZERO;
+    world.fake_env.limits.latency_max = Duration::ZERO;
+    let run = release(&mut world, change);
+    assert_eq!(holder, run.task);
+    subject(change).defer_met(&mut world, &run, watched);
     world.close();
 }
 

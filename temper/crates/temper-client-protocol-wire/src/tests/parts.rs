@@ -68,7 +68,9 @@ fn goal_part_keeps_a_report_at_its_headline_bound() {
 #[test]
 fn goal_part_round_trips_its_branch_and_closing_facts() {
     for own_branch in [false, true] {
-        for closing in [v1::GoalClosing::None, v1::GoalClosing::Closing, v1::GoalClosing::Landing] {
+        for closing in
+            [v1::GoalClosing::None, v1::GoalClosing::Closing, v1::GoalClosing::Landing, v1::GoalClosing::Resolving]
+        {
             let part = v1::GoalPart {
                 report: None,
                 milestone: None,
@@ -111,7 +113,7 @@ fn goal_part_defaults_each_earlier_layout() {
     let before_branch = without_last_byte(before_attention, 1);
     assert_eq!(crate::decode_goal_part(before_branch, limits), Some(v1::GoalPart { own_branch: false, ..part }));
     assert!(crate::decode_goal_part(&before_branch[..before_branch.len() - 1], limits).is_none());
-    for (prefix, tail) in [(before_branch, 2), (before_closing, 3), (before_reds, 0), (bytes.as_ref(), 0)] {
+    for (prefix, tail) in [(before_branch, 2), (before_closing, 4), (before_reds, 0), (bytes.as_ref(), 0)] {
         let mut writer = Writer::new(prefix.len() + 1);
         writer.put(prefix).expect("part prefix");
         writer.put(&[tail]).expect("part tail");
@@ -129,11 +131,17 @@ fn previous_goal_parts_default_the_count_but_keep_red_attention() {
 
     const OWED: u32 = 2; // The fixture owes two distinct findings.
     let current = schema::parse(crate::CLIENT_SCHEMA.as_bytes()).expect("current GoalPart layout");
-    let prior_text = crate::CLIENT_SCHEMA.replacen(
-        "closing: GoalClosing = none reds_owed: u32 = 0 live_tasks: option u32 = none }",
-        "closing: GoalClosing = none }",
-        1,
-    );
+    let prior_text = crate::CLIENT_SCHEMA
+        .replacen(
+            "enum GoalClosing { none, closing, landing, resolving }",
+            "enum GoalClosing { none, closing, landing }",
+            1,
+        )
+        .replacen(
+            "closing: GoalClosing = none reds_owed: u32 = 0 live_tasks: option u32 = none }",
+            "closing: GoalClosing = none }",
+            1,
+        );
     let prior = schema::parse(prior_text.as_bytes()).expect("GoalPart without the count");
     let current_root = current.root(b"GoalPart", None).unwrap();
     let prior_root = prior.root(b"GoalPart", None).unwrap();
@@ -163,6 +171,10 @@ fn previous_goal_parts_default_the_count_but_keep_red_attention() {
         let decoded = crate::decode_goal_part(old.as_slice(), limits).expect("opaque part default");
         assert_eq!(decoded, expected);
         assert_eq!(decoded.reds_owed(), legacy_owed);
+        let resolving = v1::GoalPart { closing: v1::GoalClosing::Resolving, ..expected };
+        let encoded = resolving.encode(limits).unwrap();
+        assert!(work.fit(&down));
+        assert!(down.convert(&encoded, &mut old, &mut work).is_err(), "the prior enum cannot say resolving");
     }
 }
 

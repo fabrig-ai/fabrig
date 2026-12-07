@@ -104,17 +104,18 @@ pub(super) fn connector_ask(
                 forge_route::status_route::step_made(domain, task, first, &no_account);
                 if let Some(child) = first {
                     super::publication::made(domain, env, decision, task, child);
+                    super::flake_trials::made(domain, env, decision, task, child);
                 }
             }
             step_made(domain, env, decision, (task, step), first, &tasks, &questions);
         }
         Ask::Procedures(procedures::Ask::StepRefused { task, step, why, context }) => {
+            let pending = match &context {
+                Some(context) => context.procedure_pending,
+                None => false,
+            };
             if connector == domain.config.forge_connector {
                 // A refusal can leave the step offered for an in-decision fallback.
-                let pending = match &context {
-                    Some(context) => context.procedure_pending,
-                    None => false,
-                };
                 if !pending {
                     domain.forge.answer_procedure_step(task, step);
                 }
@@ -127,6 +128,20 @@ pub(super) fn connector_ask(
             if connector == domain.config.forge_connector && offer == Some((connector, forge::PUBLISH_WAYS_CODE, step))
             {
                 super::publication::refused(domain, env, decision, task);
+            }
+            if connector == domain.config.forge_connector && offer == Some((connector, forge::FLAKE_TRIALS_CODE, step))
+            {
+                super::flake_trials::unrunnable(domain, env, decision, task, b"its trial job admission was refused");
+                if pending {
+                    domain.work.push(super::procedure_step(
+                        connector,
+                        task,
+                        step,
+                        forge::FLAKE_TRIALS_CODE,
+                        core::ProcedureStep::new(core::StepEnd::Wait),
+                    ));
+                    return;
+                }
             }
             step_refused(domain, env, connector, (task, step), offer, why);
             if connector == domain.config.forge_connector {
@@ -184,27 +199,15 @@ pub(super) fn connector_ask(
                 forge_route::follow_route::member_changed(domain, requester);
             }
         }
-        Ask::Procedures(
-            procedures::Ask::Closing { context }
-            | procedures::Ask::Ended { context }
-            | procedures::Ask::Restored { context },
-        ) => {
+        Ask::Procedures(procedures::Ask::Closing { context } | procedures::Ask::Ended { context }) => {
             if connector == domain.config.forge_connector {
-                let (task, requester) = (context.task, context.requester);
-                let closing = match &context.phase {
-                    tasks::Phase::Ended(_) => {
-                        super::ways::written_changed(domain, &context);
-                        None
-                    }
-                    tasks::Phase::Closing(_) => Some(requester),
-                    tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => None,
-                };
-                forge_route::follow_route::spec_changed(domain, &context);
-                domain.forge.keep_procedure_context(context);
-                forge_route::procedure_changed(domain, env, decision, task);
-                if let Some(requester) = closing {
-                    forge_route::follow_route::member_closing(domain, requester);
-                }
+                procedure_phase(domain, env, decision, context);
+            }
+        }
+        Ask::Procedures(procedures::Ask::Restored { context }) => {
+            if connector == domain.config.forge_connector {
+                super::flake_trials::restored(domain, &context);
+                procedure_phase(domain, env, decision, context);
             }
         }
         Ask::Procedures(procedures::Ask::WaitsChanged { task, waits }) => {
@@ -419,6 +422,7 @@ pub(super) fn connector_ask(
         Ask::Resources(resources::Ask::RepairRefused { repair, number, why }) => {
             if connector == domain.config.forge_connector {
                 domain.landing.refused(number, why);
+                super::flake_trials::refused(domain, number);
             }
             if connector == domain.config.forge_connector
                 && let Some(task) = repair
@@ -697,6 +701,24 @@ pub(super) fn connector_ask(
     }
 }
 
+fn procedure_phase(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, context: Box<tasks::RunContext>) {
+    let (task, requester) = (context.task, context.requester);
+    let closing = match &context.phase {
+        tasks::Phase::Ended(_) => {
+            super::ways::written_changed(domain, &context);
+            None
+        }
+        tasks::Phase::Closing(_) => Some(requester),
+        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => None,
+    };
+    forge_route::follow_route::spec_changed(domain, &context);
+    domain.forge.keep_procedure_context(context);
+    forge_route::procedure_changed(domain, env, decision, task);
+    if let Some(requester) = closing {
+        forge_route::follow_route::member_closing(domain, requester);
+    }
+}
+
 fn step_refused(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -830,6 +852,8 @@ fn start(
         forge_route::follow_route::step(domain, env, decision, context);
     } else if connector == domain.config.forge_connector && code == forge_route::AFTER_LANDING_CODE {
         forge_route::start_tier_step(domain, env, context);
+    } else if connector == domain.config.forge_connector && code == forge::FLAKE_TRIALS_CODE {
+        super::flake_trials::start(domain, env, decision, context, step);
     } else if connector == domain.config.forge_connector && code == forge::PUBLISH_WAYS_CODE {
         super::publication::start(domain, env, decision, context, step);
     } else {
@@ -931,10 +955,8 @@ fn step_made(
             None => false,
         };
         if let Some(delegate) = pending.delegate
-            && child.is_some()
+            && let Some(child) = child
         {
-            // The relay's person precedes the change delegate in the admitted batch.
-            let child = *made.get(usize::from(person_question)).expect("the batch made its change delegate");
             super::forge_event(
                 domain,
                 env,
@@ -955,8 +977,8 @@ fn step_made(
         }
         if let Some(mut relayed) = pending.relayed {
             if person_question {
-                let head = relayed.questions.open.first_mut().expect("the person task relays the open head");
-                head.person = Some(child.expect("the admitted batch made its person task"));
+                let head = relayed.questions.open.first_mut().expect("the card relays the open head");
+                head.person = Some(*made.last().expect("the admitted card follows the batch"));
             }
             let event = match pending.refusal {
                 Some(words) => forge::Event::RelayRefused { task, questions: relayed.questions, words },

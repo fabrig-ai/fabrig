@@ -87,6 +87,7 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
         ReplyTo::new(Token::new(5002)),
         ops::Op::Create {
             batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 charter: None,

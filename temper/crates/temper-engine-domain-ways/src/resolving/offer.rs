@@ -283,7 +283,6 @@ mod tests {
         let input = ChangeResolving {
             ways: None,
             stock: true,
-            questions: Questions::None,
             values: &WorkValues::EMPTY,
             charters: CharterNames { project: &[], composed: &[], deployment: &[] },
         };
@@ -345,7 +344,7 @@ mod tests {
                 producer_recipe: None,
                 producer_llm: None,
                 handed: true,
-                questions: Questions::None,
+                questions: Questions::Up,
                 landing: ResolvedLanding { ci, up_to_date, approvals: approvals.into() },
                 gates: gates.into(),
                 rules: Box::new([]),

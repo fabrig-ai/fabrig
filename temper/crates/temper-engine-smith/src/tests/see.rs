@@ -535,6 +535,17 @@ fn errors_and_pages_use_the_address_form() {
     }
 }
 
+const LANDING_ADDRESS: &str = "settings landing";
+const LANDING_NEXT: &str =
+    "see: settings gates OWNER/NAME · settings landing-rule N · settings landing-rule N project · help landing\n";
+const GATES_NEXT: &str = "see: settings landing · file OWNER/NAME PATH\n";
+
+fn file_commit() -> skein_forge::api::Commit {
+    let mut commit = [0; 32];
+    commit[..7].copy_from_slice(&[0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd]);
+    commit
+}
+
 #[test]
 fn landing_and_gates_read_the_configured_values() {
     use temper_engine_domain::{SeeChecks, SeeGates, SeeLanding, SeeRepository};
@@ -549,7 +560,6 @@ fn landing_and_gates_read_the_configured_values() {
             tiers: Box::new([]),
         },
     };
-    let not_setting = "not a setting yet: whoever runs temper here sets it in temper's configuration (its landing member); no proposal changes it.";
     for (by, after, repositories, text) in [
         (Way::Turn, None, Box::<[SeeRepository]>::default(),
          "landing: by turn\nrepositories:\n  none\n".to_string()),
@@ -558,9 +568,8 @@ fn landing_and_gates_read_the_configured_values() {
          Box::new([SeeRepository { name: none.name.clone(), checks: none.checks.clone() }]),
          "landing: by queue\nafter landing: 1 tier retry, a verification's bound of 1h30m, suspects tell all\nrepositories:\n  org/empty: no gates or tiers\n".to_string()),
     ] {
-        assert_eq!(rendered("settings landing", 0, SeeAnswer::Landing(Box::new(SeeLanding {
-            by, after, repositories,
-        })), 20_000), (format!("{text}{not_setting}\nsee: settings gates OWNER/NAME · settings landing-rule N · settings landing-rule N project · help landing\n"), false));
+        let answer = SeeAnswer::Landing(Box::new(SeeLanding { by, after, repositories, file_commit: None }));
+        assert_eq!(rendered(LANDING_ADDRESS, 0, answer, SEE_PART), (format!("{text}{LANDING_NEXT}"), false));
     }
     let checks = RepositoryGates {
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
@@ -585,21 +594,40 @@ fn landing_and_gates_read_the_configured_values() {
             })
             .into(),
     };
-    let mut commit = [0; 32];
-    commit[..7].copy_from_slice(&[0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd]);
     for (repository, source, text) in [
         (none, SeeChecks::None, "gates of org/empty:\n  none\ntiers of org/empty:\n  none\n"),
         (
             SeeRepository { name: b"org/repo".as_slice().into(), checks },
-            SeeChecks::File(commit),
+            SeeChecks::File(file_commit()),
             "gates of org/repo:\n  tests: workflow tests.yml, not blocking, base, ignoring docs, notes\ntiers of org/repo:\n  smoke: workflow smoke.yml, artifact result, follows the landing branch, checks the slow suites, ignoring docs\n  smoke: workflow smoke.yml, artifact result, follows stable, checks the slow suites, ignoring docs\n  smoke: workflow smoke.yml, artifact result, follows goals' branches, checks the slow suites, ignoring docs\nfrom .temper/ci.toml at 0123456789ab\n",
         ),
     ] {
         assert_eq!(
-            rendered("settings gates org/repo", 0, SeeAnswer::Gates(Box::new(SeeGates { repository, source })), 20_000),
-            (format!("{text}{not_setting}\nsee: settings landing · file OWNER/NAME PATH\n"), false)
+            rendered(GATES_ADDRESS, 0, SeeAnswer::Gates(Box::new(SeeGates { repository, source })), SEE_PART),
+            (format!("{text}{GATES_NEXT}"), false)
         );
     }
+}
+
+#[test]
+fn landing_names_the_file_in_force_after_the_listing() {
+    use temper_engine_domain::SeeLanding;
+    use temper_engine_domain_forge_change::Way;
+    let answer = SeeAnswer::Landing(Box::new(SeeLanding {
+        by: Way::Turn,
+        after: None,
+        repositories: Box::default(),
+        file_commit: Some(file_commit()),
+    }));
+    assert_eq!(
+        rendered(LANDING_ADDRESS, 0, answer, SEE_PART),
+        (
+            format!(
+                "landing: by turn\nrepositories:\n  none\nfrom .temper/landing.toml at 0123456789ab\n{LANDING_NEXT}"
+            ),
+            false
+        )
+    );
 }
 
 #[test]
@@ -665,10 +693,12 @@ fn gates_render_the_kind_five_export_after_the_listing() {
     const FILE: &str = "[[gates]]\nname = \"unit\"\nworkflow = \"unit.yml\"\nblocking = true\nreport = { artifact = \"report\", format = \"junit\" }\ngate_retries = 3\n\n\
                         [[gates]]\nname = \"base\"\nworkflow = \"base.yml\"\nblocking = false\nbase = true\ngate_retries = 3\n\n\
                         [[tiers]]\nname = \"nightly\"\nworkflow = \"nightly.yml\"\nartifact = \"tests\"\nformat = \"lines\"\nbranch = \"goal\"\n";
-    let (text, error) = rendered(GATES_ADDRESS, 0, gates_export(FILE), SEE_PART);
-    assert!(!error);
-    assert!(
-        text.starts_with(&format!("gates of org/repo:\n  none\ntiers of org/repo:\n  none\n{CI_HEADING}{FILE}```\n"))
+    assert_eq!(
+        rendered(GATES_ADDRESS, 0, gates_export(FILE), SEE_PART),
+        (
+            format!("gates of org/repo:\n  none\ntiers of org/repo:\n  none\n{CI_HEADING}{FILE}```\n\n{GATES_NEXT}"),
+            false
+        )
     );
 }
 

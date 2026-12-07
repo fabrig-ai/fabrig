@@ -323,7 +323,6 @@ pub const ASK_CONFIGURE: Style = Style { owner: owner(), token: 1047 };
 pub const ASK_ICON: Style = Style { owner: owner(), token: 1048 };
 pub const ASK_Q: Style = Style { owner: owner(), token: 1049 };
 pub const ASK_D: Style = Style { owner: owner(), token: 1050 };
-pub const ASK_BUTTON_LABELS: &[Style] = &[ASK_EXPLAIN, ASK_CONFIGURE];
 
 /// The rail switcher's panel.
 pub const PROJECTS_MENU: Style = Style { owner: owner(), token: 190 };
@@ -603,6 +602,8 @@ pub const WELCOME_STEP: Style = Style { owner: owner(), token: 103 };
 pub const WELCOME_CHOICES: Style = Style { owner: owner(), token: 104 };
 /// One first-run choice.
 pub const WELCOME_CARD: Style = Style { owner: owner(), token: 105 };
+pub const WELCOME_STARTING: Style = Style { owner: owner(), token: 1189 };
+pub const WELCOME_HELD: Style = Style { owner: owner(), token: 1200 };
 /// The step’s introduction.
 pub const WELCOME_LEAD: Style = Style { owner: owner(), token: 106 };
 /// A choice’s cost and time.
@@ -1858,19 +1859,19 @@ pub const NAMES: Names<'static> = Names {
         b"temper-ask-icon",
         b"temper-ask-q",
         b"temper-ask-d",
-        b"temper-reserved-1051",
-        b"temper-reserved-1052",
-        b"temper-reserved-1053",
-        b"temper-reserved-1054",
-        b"temper-reserved-1055",
-        b"temper-reserved-1056",
-        b"temper-reserved-1057",
-        b"temper-reserved-1058",
-        b"temper-reserved-1059",
-        b"temper-reserved-1060",
-        b"temper-reserved-1061",
-        b"temper-reserved-1062",
-        b"temper-reserved-1063",
+        b"temper-tasks-question",
+        b"temper-tasks-kind-open",
+        b"temper-tasks-waiting",
+        b"temper-tasks-answer",
+        b"temper-tasks-answer-head",
+        b"temper-tasks-answer-label",
+        b"temper-tasks-answer-when",
+        b"temper-tasks-answer-words",
+        b"temper-tasks-asked",
+        b"temper-tasks-offered",
+        b"temper-tasks-offered-tag",
+        b"temper-tasks-offered-rec",
+        b"temper-tasks-offered-chosen",
         b"temper-reserved-1064",
         b"temper-reserved-1065",
         b"temper-reserved-1066",
@@ -1997,7 +1998,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-piece-now",
         b"temper-piece-progress",
         b"temper-piece-facts",
-        b"temper-reserved-1189",
+        b"temper-welcome-starting",
         b"temper-piece-need",
         b"temper-piece-need-kicker",
         b"temper-piece-need-dot",
@@ -2008,7 +2009,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-piece-tell",
         b"temper-piece-foot",
         b"temper-piece-fact",
-        b"temper-reserved-1200",
+        b"temper-welcome-held",
         b"temper-piece-events",
         b"temper-piece-day",
         b"temper-piece-event",
@@ -2027,6 +2028,18 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-point-moving",
         b"temper-home-point-trouble",
         b"temper-home-point-needs",
+        b"temper-playground-head",
+        b"temper-playground-mark",
+        b"temper-playground-label",
+        b"temper-playground-tours",
+        b"temper-playground-card-pair",
+        b"temper-playground-card-milestone",
+        b"temper-playground-card-icon",
+        b"temper-playground-card-title",
+        b"temper-playground-card-length",
+        b"temper-playground-terminal",
+        b"temper-playground-quiet",
+        b"temper-playground-card-started",
     ],
     regions: &[b"temper-link"],
 };
@@ -2707,6 +2720,21 @@ pub const PLAYGROUND_CLOSE: Style = Style { owner: owner(), token: 1176 };
 pub const PLAYGROUND_LIST: Style = Style { owner: owner(), token: 1177 };
 pub const PLAYGROUND_FOOT: Style = Style { owner: owner(), token: 1178 };
 pub const PLAYGROUND_RING: Style = Style { owner: owner(), token: 1179 };
+pub const PLAYGROUND_HEAD: Style = Style { owner: owner(), token: 1219 };
+pub const PLAYGROUND_MARK: Style = Style { owner: owner(), token: 1220 };
+pub const PLAYGROUND_LABEL: Style = Style { owner: owner(), token: 1221 };
+pub const PLAYGROUND_TOURS: Style = Style { owner: owner(), token: 1222 };
+pub const PLAYGROUND_CARD_PAIR: Style = Style { owner: owner(), token: 1223 };
+pub const PLAYGROUND_CARD_MILESTONE: Style = Style { owner: owner(), token: 1224 };
+pub const PLAYGROUND_CARD_ICON: Style = Style { owner: owner(), token: 1225 };
+pub const PLAYGROUND_CARD_TITLE: Style = Style { owner: owner(), token: 1226 };
+pub const PLAYGROUND_CARD_LENGTH: Style = Style { owner: owner(), token: 1227 };
+pub const PLAYGROUND_TERMINAL: Style = Style { owner: owner(), token: 1228 };
+pub const PLAYGROUND_QUIET: Style = Style { owner: owner(), token: 1229 };
+pub const PLAYGROUND_CARD_STARTED: Style = Style { owner: owner(), token: 1230 };
+
+/// Card buttons show their own text children and keep a separate accessible name.
+pub const BUTTON_LABELS: &[Style] = &[ASK_EXPLAIN, ASK_CONFIGURE, PLAYGROUND_CARD_PAIR, PLAYGROUND_CARD_MILESTONE];
 
 // Choosing ways (temper/docs/design/client/web/look-settings.md, 1).
 pub const CATALOGUE_LAYOUT: Style = Style { owner: owner(), token: 1020 };
@@ -2858,6 +2886,20 @@ pub const NEED_AGE: Style = Style { owner: owner(), token: 1018 };
 pub const NEED_FACT_WIDE: Style = Style { owner: owner(), token: 1019 };
 pub const NEED_BODY: Style = Style { owner: owner(), token: 1041 };
 pub const NEED_ANSWERED_STATUS: Style = Style { owner: owner(), token: 1042 };
+
+pub const TASKS_QUESTION: Style = Style { owner: owner(), token: 1051 };
+pub const TASKS_KIND_OPEN: Style = Style { owner: owner(), token: 1052 };
+pub const TASKS_WAITING: Style = Style { owner: owner(), token: 1053 };
+pub const TASKS_ANSWER: Style = Style { owner: owner(), token: 1054 };
+pub const TASKS_ANSWER_HEAD: Style = Style { owner: owner(), token: 1055 };
+pub const TASKS_ANSWER_LABEL: Style = Style { owner: owner(), token: 1056 };
+pub const TASKS_ANSWER_WHEN: Style = Style { owner: owner(), token: 1057 };
+pub const TASKS_ANSWER_WORDS: Style = Style { owner: owner(), token: 1058 };
+pub const TASKS_ASKED: Style = Style { owner: owner(), token: 1059 };
+pub const TASKS_OFFERED: Style = Style { owner: owner(), token: 1060 };
+pub const TASKS_OFFERED_TAG: Style = Style { owner: owner(), token: 1061 };
+pub const TASKS_OFFERED_REC: Style = Style { owner: owner(), token: 1062 };
+pub const TASKS_OFFERED_CHOSEN: Style = Style { owner: owner(), token: 1063 };
 
 #[cfg(test)]
 mod tests {

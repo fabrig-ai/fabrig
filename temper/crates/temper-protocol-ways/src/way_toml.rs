@@ -19,11 +19,12 @@ pub fn open_toml(path: &[u8], body: &[u8]) -> Result<Document, Box<[Fault]>> {
     }
 }
 
-/// A bounded TOML file and its faults in parse order.
+/// A bounded TOML file and its diagnostics in judgement order.
 #[derive(Debug)]
 pub struct File {
     pub(crate) doc: Document,
     pub(crate) faults: Faults,
+    warnings: Faults,
 }
 
 impl File {
@@ -78,7 +79,7 @@ impl File {
                 }
             }
         }
-        Ok(Self { doc, faults })
+        Ok(Self { doc, faults, warnings: Faults::new() })
     }
 
     #[must_use]
@@ -91,9 +92,12 @@ impl File {
         &mut self.faults
     }
 
-    /// Append this file's faults to the whole repository's report.
+    /// Append this file's diagnostics to the whole repository's report.
     pub fn report(self, path: &[u8], report: &mut Report) {
         self.faults.report(path, report);
+        for warning in self.warnings.first.into_boxed() {
+            report.warn(path, warning.line, warning.why);
+        }
     }
 
     pub(crate) fn entry(&self, table: Table, index: u32) -> Entry {
@@ -138,7 +142,11 @@ impl File {
     }
 
     pub(crate) fn keys(&mut self, table: Table, place: Place) {
-        self.check_keys(table, Some(place), &[]);
+        self.keys_except(table, place, &[]);
+    }
+
+    pub(crate) fn keys_except(&mut self, table: Table, place: Place, extra: &[&[u8]]) {
+        self.check_keys(table, Some(place), extra);
     }
 
     pub(crate) fn later_keys(&mut self, table: Table) {
@@ -303,6 +311,14 @@ impl File {
         }
         self.bad(value, key, why);
         None
+    }
+
+    pub(crate) fn retired_questions(&mut self, value: Value, at: u32) {
+        if self.string(value) == Some(b"up") {
+            self.warnings.add(at, member(b"questions", b"questions always go up; read and ignored"));
+        } else {
+            self.faults.add(at, member(b"questions", b"questions always go up"));
+        }
     }
 
     pub(crate) fn bad(&mut self, value: Value, key: &[u8], why: &[u8]) {

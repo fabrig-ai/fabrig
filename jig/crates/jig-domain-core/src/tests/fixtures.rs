@@ -273,6 +273,7 @@ pub(crate) fn ended_report(number: u64, requester: tasks::Party) -> tasks::TaskR
 
 pub(crate) fn unchanged(reason: &[u8]) -> tasks::Amendment {
     tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,

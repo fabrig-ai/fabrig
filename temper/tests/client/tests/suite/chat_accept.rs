@@ -14,8 +14,7 @@ const ACCEPTED: &[u8] = "✓ Accepted · new work follows it".as_bytes();
 const REASON: &[u8] = b"Keep the current ways of working.";
 
 fn proposed() -> (ClientWorld, ClientId, u64, ClientId) {
-    let value = temper_engine_domain_forge::settings::Value::Questions(temper_engine_domain_forge_change::Route::Up);
-    let item = temper_engine_domain_world::kinds::item(6, PROJECT, 1, &value);
+    let item = super::asking_chat::project_landing_rule();
     let (mut world, agent, task, _) = super::asking_chat::propose(false, Some(Box::new([item])));
     let person = world.client(fixtures::PARTY, Address::Chat { task });
     steps(&mut world, person, vec![see(Find::exactly_named(Role::Button, b"Accept"))]);
@@ -66,9 +65,13 @@ fn an_asking_chat_accepts_its_own_proposal() {
     assert!(world.root(person).person().pages().confirmation().is_none());
     assert_eq!(rail(&world, person), 0);
     newest(&mut world, agent, 2);
-    let read = fixtures::give(&mut world, agent, &[b"settings", b"show", b"project-questions", b"1", b"--json"]);
+    let read = fixtures::give(
+        &mut world,
+        agent,
+        &[b"settings", b"show", b"landing-rule", b"1", b"--project", b"1", b"--json"],
+    );
     let setting = fixtures::answered(&mut world, agent, read);
-    assert!(std::str::from_utf8(&setting.stdout).unwrap().contains("\"value\":\"up\""), "{setting:?}");
+    assert!(std::str::from_utf8(&setting.stdout).unwrap().contains("\"ci\":true"), "{setting:?}");
     steps(
         &mut world,
         person,

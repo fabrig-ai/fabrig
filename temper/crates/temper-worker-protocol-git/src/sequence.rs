@@ -18,21 +18,58 @@ pub enum Next {
     Run(Command),
     ChatFiles,
     ReadDocuments,
-    WriteDocuments { files: Box<[checkout::documents::File]> },
-    Reds { directory: Box<[u8]>, content: Option<Box<[u8]>>, marker: bool, rerun: Option<u32> },
-    Results { directory: Box<[u8]> },
-    Snapshot { parent: git::Commit, merging: Option<git::Commit>, check: Option<invocation::MergeParents> },
+    WriteDocuments {
+        files: Box<[checkout::documents::File]>,
+    },
+    Reds {
+        directory: Box<[u8]>,
+        content: Option<Box<[u8]>>,
+        watch: Option<Box<[u8]>>,
+        marker: bool,
+        rerun: Option<u32>,
+    },
+    Results {
+        directory: Box<[u8]>,
+    },
+    Snapshot {
+        parent: git::Commit,
+        merging: Option<git::Commit>,
+        check: Option<invocation::MergeParents>,
+    },
     Keep,
     Make,
-    Look { directory: Box<[u8]> },
+    Look {
+        directory: Box<[u8]>,
+    },
     Store,
-    InstallStore { directory: Box<[u8]>, done: Box<git::Done> },
-    Alternates { format: invocation::Format },
-    View { done: Box<git::Done>, retry: bool },
-    InitView { done: Box<git::Done>, format: Option<invocation::Format> },
-    RemakeView { done: Box<git::Done>, format: Option<invocation::Format> },
-    Scan { files: Box<[Box<[u8]>]>, cut: bool },
-    WriteMergeHead { merging: git::Commit, format: invocation::Format, conflict: bool },
+    InstallStore {
+        directory: Box<[u8]>,
+        done: Box<git::Done>,
+    },
+    Alternates {
+        format: invocation::Format,
+    },
+    View {
+        done: Box<git::Done>,
+        retry: bool,
+    },
+    InitView {
+        done: Box<git::Done>,
+        format: Option<invocation::Format>,
+    },
+    RemakeView {
+        done: Box<git::Done>,
+        format: Option<invocation::Format>,
+    },
+    Scan {
+        files: Box<[Box<[u8]>]>,
+        cut: bool,
+    },
+    WriteMergeHead {
+        merging: git::Commit,
+        format: invocation::Format,
+        conflict: bool,
+    },
     End(git::Done),
 }
 /// The first step depends only on the operation.
@@ -70,6 +107,9 @@ pub fn first(op: &git::Op) -> Next {
         git::Op::Brings { head, upstream, .. } => Command::MergeBases { head: *head, upstream: *upstream },
         git::Op::IsAncestor { ancestor, commit, .. } => Command::IsAncestor { expected: *ancestor, commit: *commit },
         git::Op::Message { commit, .. } => Command::ReadMessage { commit: *commit },
+        git::Op::CommitMessages { pin, commit, .. } => {
+            Command::History(crate::history::Step::Base { pin: *pin, commit: *commit })
+        }
         git::Op::DiffPaths { before, after, .. } => Command::DiffPaths { before: *before, after: *after },
         git::Op::Tracked { commit, .. } => Command::Tracked { commit: *commit, staged: None },
         git::Op::PushLeased { remote, commit, branch, expected, .. } => {
@@ -134,6 +174,7 @@ pub fn after(
     }
     match ran {
         Command::Documents(step) => return crate::documents::after(op, step, code, stdout, tail, cut),
+        Command::History(step) => return crate::history::after(step, code, stdout, tail, cut),
         Command::Project(step) => return crate::projection::after(op, step, code, stdout, tail, cut),
         Command::Overlay(step) => return crate::overlay::after(op, step, code, stdout, tail, cut),
         Command::Contents(step) => return contents::after(step, code, stdout, tail, cut),
@@ -192,6 +233,7 @@ pub fn after(
             | git::Op::DiffPaths { .. }
             | git::Op::Tracked { .. }
             | git::Op::Message { .. }
+            | git::Op::CommitMessages { .. }
             | git::Op::Brings { .. }
             | git::Op::IsAncestor { .. }
             | git::Op::Contents { .. }
@@ -334,6 +376,7 @@ pub fn after(
             | git::Op::DiffPaths { .. }
             | git::Op::Tracked { .. }
             | git::Op::Message { .. }
+            | git::Op::CommitMessages { .. }
             | git::Op::Brings { .. }
             | git::Op::IsAncestor { .. }
             | git::Op::Contents { .. }
@@ -397,6 +440,7 @@ pub fn after(
             },
             git::Op::Brings { .. }
             | git::Op::Message { .. }
+            | git::Op::CommitMessages { .. }
             | git::Op::DiffPaths { .. }
             | git::Op::Tracked { .. }
             | git::Op::Look { .. }
@@ -586,6 +630,7 @@ fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
         | git::Op::Message { .. }
+        | git::Op::CommitMessages { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::ProjectHead { .. }
@@ -620,6 +665,7 @@ fn commit_tree(op: &git::Op, stdout: &[u8]) -> Option<Command> {
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
         | git::Op::Message { .. }
+        | git::Op::CommitMessages { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::Contents { .. }
@@ -690,6 +736,7 @@ fn remote(command: &Command) -> bool {
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
+        | Command::History(_)
         | Command::BringsList { .. }
         | Command::IsAncestor { .. } => false,
     }
@@ -749,6 +796,7 @@ pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
         | git::Op::ProjectHead { .. }
         | git::Op::WriteFiles { .. }
         | git::Op::Message { .. }
+        | git::Op::CommitMessages { .. }
         | git::Op::Brings { .. }
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
@@ -768,6 +816,7 @@ pub(crate) fn views(op: &git::Op, done: &git::Done) -> bool {
         | git::Done::Looked { .. }
         | git::Done::IsAncestor { .. }
         | git::Done::Message { .. }
+        | git::Done::CommitMessages { .. }
         | git::Done::Brings { .. }
         | git::Done::Replayed { .. }
         | git::Done::FinishHook { .. }
@@ -851,6 +900,7 @@ pub(crate) fn after_view(
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
+        | Command::History(_)
         | Command::BringsList { .. }
         | Command::IsAncestor { .. }
         | Command::Push { .. } => {}

@@ -421,7 +421,7 @@ fn begin_closing(world: &mut World, goal: u64, branch: &[u8]) -> (u64, u64) {
     let landing = wait_landing(world, closer);
     (closer, landing)
 }
-fn finish_closing(world: &mut World, goal: u64, branch: &[u8]) -> (u64, u64) {
+pub(super) fn finish_closing(world: &mut World, goal: u64, branch: &[u8]) -> (u64, u64) {
     let steps = begin_closing(world, goal, branch);
     pass_landing(world, goal, branch);
     steps

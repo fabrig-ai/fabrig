@@ -90,8 +90,8 @@ pub(crate) use landing_route::{
 };
 pub(crate) use temper_engine_domain_procedures::landing::Unavailable as LandingUnavailable;
 pub(super) mod reds;
-pub(crate) use reds::landed_for_run;
 pub use reds::{RunRed, reds_for_run};
+pub(crate) use reds::{checking as checking_run, landed_for_run};
 pub(crate) mod project_charters;
 pub(crate) mod push_admission;
 pub(super) mod reads;
@@ -708,7 +708,7 @@ pub(crate) fn holdings_scope<'a>(domain: &'a Domain, env: &'a Env<Limits>) -> Ho
     }
 }
 
-pub(crate) use temper_engine_domain_procedures::workspace::{RunWorkspace, WorkspacePlan};
+pub(crate) use temper_engine_domain_procedures::workspace::WorkspacePlan;
 
 /// Translate committed tracked-task facts into one bounded issue projection.
 pub(crate) fn project_goal(
@@ -1618,7 +1618,6 @@ pub(super) fn append_change_replies(
         env,
         task,
         decision,
-        false,
     )
 }
 
@@ -1819,7 +1818,6 @@ fn delegate_change_step(
         env,
         task,
         ProcedureStep::new(StepEnd::Wait),
-        true,
     );
     if let StepEnd::Hold(_) | StepEnd::HoldFrom { .. } = &decision.end {
         domain.work.push(super::procedure_step(connector, task, step, code, decision));
@@ -1868,23 +1866,9 @@ fn delegate_change_step(
             )
             .expect("one forge procedure delegate");
     }
-    append_change_delegate(&mut decision, delegate);
+    append_ops(&mut decision, Box::new([create(delegate)]));
     decision.started_from = producer_started_from(domain, env, task, kind);
     domain.work.push(super::procedure_step(connector, task, step, code, decision));
-}
-
-// Jig admits one create batch per step. The relay's person task, if any, is first.
-fn append_change_delegate(decision: &mut ProcedureStep, delegate: jig_domain_core::Delegate) {
-    for op in &mut decision.ops {
-        if let Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(batch) } = op {
-            let mut members = List::from_boxed(core::mem::replace(batch, Box::new([])));
-            members.raise(members.len().saturating_add(1));
-            members.push(delegate).expect("the relay reserved room for the change delegate");
-            *batch = members.into_boxed();
-            return;
-        }
-    }
-    append_ops(decision, Box::new([create(delegate)]));
 }
 
 fn producer_started_from(domain: &Domain, env: &Env<Limits>, task: u64, kind: &forge_change::Delegate) -> Box<[u64]> {
@@ -2481,6 +2465,7 @@ fn outputs_judging(
                 super::ways::mark(domain, project);
             }
             forge::Request::Save { mut record, release, read_afresh } => {
+                super::flake_trials::kept(domain, &record);
                 if let forge::Stored::Playground(row) = &record
                     && row.state != forge::PlaygroundState::Running
                 {
@@ -2687,14 +2672,22 @@ fn outputs_judging(
             forge::Request::SettleFindingHolding { project, number, task, generation } => {
                 super::findings::holdings::settle(domain, project, number, task, generation);
             }
+            forge::Request::AskFinding { project, number, claim } => {
+                super::findings::person::ask_at_integration(domain, env, decision, project, number, claim);
+            }
             forge::Request::ReturnFinding(row) => {
-                let _answer = super::findings::commit(
-                    domain,
-                    env,
-                    decision,
-                    forge::FindingWrite { row, erase: None },
-                    super::findings::Notice::Hand,
-                );
+                // A later member of the same turn may already have replaced this return's claim.
+                if let Some(current) = domain.forge.finding(row.project, row.number)
+                    && current.claims <= row.claims
+                {
+                    let _answer = super::findings::commit(
+                        domain,
+                        env,
+                        decision,
+                        forge::FindingWrite { row, erase: None },
+                        super::findings::Notice::Hand,
+                    );
+                }
             }
             forge::Request::HoldingBackstop { owners } => {
                 super::findings::backstop::pass(domain, env, decision, &owners);
@@ -3671,7 +3664,13 @@ pub fn prepared_change(
 /// Route the specialised preparation workspaces before ordinary run planning.
 pub(super) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts::Preparation) -> Option<WorkspacePlan> {
     if let tasks::Executor::Agent { charter: super::trials::TRIAL_CHARTER | STATUS_CHARTER } = context.executor {
-        return Some(WorkspacePlan::required(status_route::workspace(domain, context.project, context.task)));
+        return Some(WorkspacePlan::required(temper_engine_domain_procedures::status::workspace(
+            &env.limits.forge,
+            context.task,
+        )));
+    }
+    if context.executor == (tasks::Executor::Job { kind: forge::TRIAL_KIND }) {
+        return super::flake_trials::workspace(domain, env, context);
     }
     if context.executor == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
         && let tasks::Party::Task(parent) = context.requester

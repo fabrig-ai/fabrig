@@ -212,6 +212,7 @@ pub fn member(world: &crate::world::World, executor: tasks::Executor, words: &[u
         tasks::Executor::Agent { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } => 128,
     };
     core::Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

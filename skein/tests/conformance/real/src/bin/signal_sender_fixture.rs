@@ -217,6 +217,7 @@ fn main() {
                 | Event::Connected { .. }
                 | Event::Output { .. }
                 | Event::Usage { .. }
+                | Event::ChildUsage { .. }
                 | Event::Resized
                 | Event::Window { .. }
                 | Event::Failed { .. }) => panic!("unexpected signal service event {other:?}"),

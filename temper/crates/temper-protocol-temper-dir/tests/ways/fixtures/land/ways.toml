@@ -7,7 +7,6 @@ milestone = "milestone"
 [defaults]
 landing = { base = { ci = true, up_to_date = true, approvals = [{ role = "owner", people = 1 }] }, held = { ci = false } }
 gates = { base = ["review"], held = [] }
-questions = "up"
 
 [defaults.reaches]
 wording = "decide"

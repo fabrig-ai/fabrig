@@ -1,14 +1,14 @@
 //! Values and edits of the forge's kinds of settings
 //! (temper/docs/design/protocol/configuration/settings-kinds.md, 1, and temper/docs/design/protocol/configuration/settings.md, 3;
 //! temper/docs/design/domain/forge/change/gates.md, 3).
-use crate::generated::client_wire::questions_route_to_record;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::{Override, OverrideFault, check_overrides};
-use temper_client_protocol_wire::v1::Record;
 mod limits;
 pub use limits::{limits_from, limits_record};
 
-use crate::{GateLast, GatePattern, JudgeFreshness, Limits, Repository, Requires, Touched, gates::covers};
+use crate::{GatePattern, JudgeFreshness, Limits, Repository, Requires, Touched, gates::covers};
+
+pub mod rule_checks;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -98,6 +98,23 @@ pub struct LandingRule {
     pub gates: Box<[RuleGate]>,
     pub approvals: Box<[RuleApproval]>,
     pub sets: Box<[u8]>,
+}
+
+/// The stock's project rule 1 (temper/docs/design/protocol/configuration/stock-settings.md, 1).
+#[must_use]
+pub fn stock_project_rule() -> LandingRule {
+    LandingRule {
+        sets: Box::default(),
+        pattern: GatePattern {
+            segments: Box::new([b"branch".as_slice().into()]),
+            last: crate::GateLast::Open(Box::default()),
+        },
+        enforce: true,
+        ci: true,
+        up_to_date: true,
+        gates: Box::new([RuleGate { number: 1, blocking: true, freshness: JudgeFreshness::Clean }]),
+        approvals: Box::default(),
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -273,22 +290,11 @@ pub struct SizedValue {
     pub size: u32,
 }
 
-/// The value of a project's kind 6 with none stored
-/// (temper/docs/design/protocol/configuration/stock.md).
+/// The stock gives no values to individual projects
+/// (temper/docs/design/protocol/configuration/stock-settings.md, 1).
 #[must_use]
-pub fn project_stock(kind: u32) -> Option<SizedValue> {
-    use temper_client_protocol_wire::v1;
-    match kind {
-        6 => {
-            let route = temper_engine_domain_forge_change::Route::None;
-            let record = v1::ProjectQuestions { route: questions_route_to_record(&route) };
-            Some(SizedValue {
-                value: Value::Questions(route),
-                size: record.measure(&v1::CEILINGS).expect("stock value within ceilings"),
-            })
-        }
-        _ => None,
-    }
+pub const fn project_stock(_kind: u32) -> Option<SizedValue> {
+    None
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -379,6 +385,30 @@ pub struct Bounds {
     pub name_bytes: u32,
 }
 
+impl Bounds {
+    /// Deployment figures shared by setting values and the project's landing file.
+    #[must_use]
+    pub fn from_forge(limits: &Limits) -> Self {
+        Self {
+            landing_members: limits.landing_members,
+            rerun_processes: limits.rerun_processes,
+            repositories: limits.repositories,
+            landing_gates: limits.gates,
+            tiers: limits.tiers.tiers,
+            ignored_paths: limits.ignored_paths,
+            landing_rules: limits.landing_rules,
+            gates: limits.change_policy.gates,
+            roles: limits.roles,
+            segments: limits.authority_segments,
+            segment_bytes: limits.authority_segment_bytes.min(limits.name_bytes),
+            follows: limits.follows,
+            dependencies: limits.dependencies,
+            follow_paths: limits.follow_paths,
+            name_bytes: limits.name_bytes,
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Item {
     pub kind: u32,
@@ -405,6 +435,7 @@ pub enum Refusal {
     Value,
     Replaced,
     Retired,
+    QuestionsAlwaysUp,
     RetiredWays,
     RetiredProjectWords,
     RetiredClasses,
@@ -505,6 +536,7 @@ impl Refusal {
             Self::FollowBranch => b"a branch past forge.name_bytes",
             Self::FollowFixed => b"its source and target are fixed; remove it and add another",
             Self::Words => b"words that are empty, past their bound, not UTF-8 or holding a control character",
+            Self::QuestionsAlwaysUp => b"questions always go up",
             Self::RetiredWays => b"kind 7, a project's ways, is retired: a project's ways are its .temper/ways files",
             Self::RetiredProjectWords => b"kind 10, a project's words, is retired",
             Self::Landing { .. }
@@ -739,29 +771,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 ) => Err(Refusal::Value),
             };
         }
-        Kind::ProjectQuestions => {
-            return match &item.value {
-                Some(Value::Questions(_)) | None => Ok(()),
-                Some(
-                    Value::Dependency(_)
-                    | Value::Follow(_)
-                    | Value::Rule(_)
-                    | Value::Charter(_)
-                    | Value::Goal(_)
-                    | Value::Ways
-                    | Value::Limits(_)
-                    | Value::CharterWords(_)
-                    | Value::Classes(_)
-                    | Value::ProjectAreas(_)
-                    | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
-                    | Value::Welcome(_)
-                    | Value::ProjectTriager(_)
-                    | Value::ProjectWords,
-                ) => Err(Refusal::Value),
-            };
-        }
+        Kind::ProjectQuestions => return if item.value.is_some() { Err(Refusal::QuestionsAlwaysUp) } else { Ok(()) },
         Kind::ProjectClasses | Kind::ProjectWays | Kind::ProjectWords => unreachable!("retired kinds judged above"),
         Kind::CharterWords => {
             return match &item.value {
@@ -960,46 +970,14 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
             };
         }
     };
-    let Some(first) = rule.pattern.segments.first() else {
-        return Err(Refusal::Pattern);
-    };
-    let first_ok = first.as_ref() == b"forge" || (kind == Kind::ProjectRules && first.as_ref() == b"branch");
-    if !first_ok || !within(rule.pattern.segments.len(), bounds.segments) {
+    if rule_checks::pattern(&rule.pattern, bounds, kind == Kind::ProjectRules).is_some() {
         return Err(Refusal::Pattern);
     }
-    for segment in &rule.pattern.segments {
-        if !within(segment.len(), bounds.segment_bytes) {
-            return Err(Refusal::Pattern);
-        }
-    }
-    let last = match &rule.pattern.last {
-        GateLast::Exact(last) | GateLast::Open(last) => last,
-    };
-    if !within(last.len(), bounds.segment_bytes) {
-        return Err(Refusal::Pattern);
-    }
-    if !within(rule.gates.len(), bounds.gates) {
+    if rule_checks::gates(&rule.gates, bounds).is_some() {
         return Err(Refusal::Gates);
     }
-    for (at, gate) in rule.gates.iter().enumerate() {
-        for prior in rule.gates.iter().take(at) {
-            if gate.number == prior.number {
-                return Err(Refusal::Gates);
-            }
-        }
-    }
-    if !within(rule.approvals.len(), bounds.roles) {
+    if rule_checks::approvals(&rule.approvals, bounds).is_some() {
         return Err(Refusal::Approvals);
-    }
-    for (at, approval) in rule.approvals.iter().enumerate() {
-        if approval.people == 0 || approval.role >= bounds.roles {
-            return Err(Refusal::Approvals);
-        }
-        for prior in rule.approvals.iter().take(at) {
-            if approval.role == prior.role {
-                return Err(Refusal::Approvals);
-            }
-        }
     }
     if !rule.sets.is_empty() {
         return Err(Refusal::RuleSets);
@@ -1020,6 +998,8 @@ pub struct HeldRules {
     pub deployment: Box<[Held]>,
     pub every_project: Box<[Held]>,
     pub projects: skein_lib::Map<u32, Box<[Held]>>,
+    /// A home's rules replace the whole project scope, including the stock's rule 1.
+    pub file_projects: skein_lib::Map<u32, Box<[Held]>>,
 }
 
 /// The procedure's waits over the supplied scopes' rules, enforcing or not
@@ -1122,8 +1102,9 @@ pub mod agents;
 pub(crate) mod landing;
 mod repairs;
 pub use landing::{
-    CARRIER, COPY_IDLE_ASK_SECONDS_DEFAULT, Flakes, LIVE_COPIES_PER_PERSON_DEFAULT, ProjectGates, ProjectLanding,
-    RepositoryGateBounds, SIGN_OFF_DEFAULT, gates_bytes, gates_from, gates_heap, gates_record, judge_gate_timeout,
-    landing_from, landing_record,
+    CARRIER, COPY_IDLE_ASK_SECONDS_DEFAULT, COPY_IDLE_SECONDS, Flakes, GATE_TIMEOUT_MS, LIVE_COPIES_PER_PERSON_DEFAULT,
+    LandingWait, LandingWay, ProjectGates, ProjectLanding, RepositoryGateBounds, SIGN_OFF_DEFAULT, gates_bytes,
+    gates_from, gates_heap, gates_record, judge_batch, judge_gate_timeout, judge_reruns, landing_from, landing_record,
+    repair_wait_fault,
 };
-pub use repairs::{RepairSettings, Repairs};
+pub use repairs::{REPAIR_ATTEMPTS, REPAIR_DEADLINE_MS, REPAIR_GOALS, RepairSettings, Repairs};

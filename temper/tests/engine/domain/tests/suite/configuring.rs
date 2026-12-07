@@ -1634,17 +1634,10 @@ fn settings_and_named_documents_use_the_host_answer_allowance() {
             .any(|row| row == &json!({"connector":1,"permission":3,"role":1})),
         "{policy}"
     );
-    let (text, _) = settings_whole(
-        &mut world.driver,
-        &run,
-        102,
-        json!({"setting":{"kind":"project-questions","project":PROJECT},"revision":1}),
-    );
-    assert_eq!(
-        text,
-        format!("project-questions {PROJECT}, revision 1\n\"none\"\nthe stock\n"),
-        "the named newest revision also takes the stock"
-    );
+    let kind = json!({"setting":{"kind":"project-questions","project":PROJECT},"revision":1});
+    let (body, error) = host_tool(&mut world.driver, &run, 102, b"settings", kind.to_string().as_bytes());
+    assert!(error);
+    assert!(std::str::from_utf8(&body).unwrap().starts_with("not read: no such setting at that revision."), "{body:?}");
     let input = json!({"setting":{"kind":"policy","number":1}});
     let (whole, pages) = settings_whole(&mut world.driver, &run, 2, input.clone());
     assert!(whole.len() > 7000, "stock policy exercises a long JSON value");

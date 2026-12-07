@@ -194,6 +194,13 @@ pub(super) fn change_cold() -> (d::Stored, d::Stored) {
 pub(super) fn finding() -> (d::Stored, d::Stored) {
     let finding = d::Finding {
         filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         escalation: None,
         holding: None,
         project: 1,

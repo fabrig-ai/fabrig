@@ -290,6 +290,10 @@ pub trait Parts: core::fmt::Debug {
     }
     fn inbox_offers_text(&self, _inbox: &crate::jig::runner::inbox::Inbox, _out: &mut Text) {}
     fn inbox_offers_json(&self, _inbox: &crate::jig::runner::inbox::Inbox, _out: &mut Encoder) {}
+    /// A host tool can open its call with a read instead of a jig tool's dispatch.
+    fn opening_read(&self, _call: &crate::jig::call::Call) -> Option<jig_client::Readable> {
+        None
+    }
     /// Supplemental application reads use the same retained read set and call identity.
     fn extra_read(&self, _reading: &crate::jig::runner::reads::Reading) -> Option<(u32, jig_client::Readable)> {
         None
@@ -352,7 +356,7 @@ pub trait Parts: core::fmt::Debug {
         may_tighten: &[crate::jig::call::Value],
         hears: &[crate::jig::call::Value],
         words_limit: u32,
-    ) -> Result<contract::Text, crate::jig::runner::acts::Failed>;
+    ) -> Result<(contract::Text, Box<[u8]>), crate::jig::runner::acts::Failed>;
     /// An application procedure may refuse a repeat choice before the act is submitted.
     fn release_again_refusal(&self, _task: &contract::Task) -> Option<&'static [u8]> {
         None

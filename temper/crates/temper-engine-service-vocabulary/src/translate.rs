@@ -10,6 +10,18 @@ use temper_protocol_worker_wire::{
     v1::{self, Record},
 };
 
+/// Encode the commandless spec of a kind-9 job. Its pinned checkout travels in Items.
+#[must_use]
+pub fn trial_spec(request: &engine::wire::TrialRequest, limits: &v1::Limits) -> Option<Box<[u8]>> {
+    wire::trial_spec(&worker_wire::trial_request_to_record(request).ok()?, limits)
+}
+
+/// Decode a worker's kind-9 result, rejecting bytes after the record.
+#[must_use]
+pub fn trial_result(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::TrialResult> {
+    Some(worker_wire::trial_result_to_domain(wire::trial_result(bytes, limits)?))
+}
+
 /// Application limits from the engine's forge and checkout bounds.
 #[must_use]
 pub fn limits(own: &crate::limits::Limits) -> Option<v1::Limits> {
@@ -38,7 +50,12 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
     }
     Some(match ask {
         v1::Ask::Reds => engine::wire::Ask::Reds,
-        v1::Ask::Results(results) => engine::wire::Ask::Results(worker_wire::check_results_to_domain(results).ok()?),
+        v1::Ask::Results(results) => {
+            if !report_keys_fit(&results, limits) {
+                return None;
+            }
+            engine::wire::Ask::Results(worker_wire::check_results_to_domain(results).ok()?)
+        }
         v1::Ask::Landed(v1::Head { head }) => engine::wire::Ask::Landed { head },
         v1::Ask::Documents(v1::DocumentsEnd { landing, phase }) => engine::wire::Ask::Documents(
             worker_wire::documents_landing_to_domain(landing),
@@ -57,7 +74,17 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
         v1::Ask::Hand(v1::HandPiece { name, size, sha256, offset, bytes }) => {
             engine::wire::Ask::Hand { name, size, sha256, offset, bytes }
         }
-        v1::Ask::Admit(v1::Admit { tag, branch, expected, commit, offer, rewind, documents, documents_parent }) => {
+        v1::Ask::Admit(v1::Admit {
+            tag,
+            branch,
+            expected,
+            commit,
+            offer,
+            rewind,
+            documents,
+            documents_parent,
+            claims,
+        }) => {
             let (offer, goals) = match offer {
                 Some(facts) => (
                     Some(forge::OfferFacts {
@@ -83,6 +110,10 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
                 commit,
                 copy: forge::CopyPush { offer, rewind, exit: None },
                 documents_parent,
+                claims: match claims {
+                    Some(claims) => Some(Box::new(worker_wire::admit_claims_to_domain(claims))),
+                    None => None,
+                },
                 documents: match documents {
                     Some(change) => Some(worker_wire::documents_change_to_domain(change)),
                     None => None,
@@ -90,6 +121,23 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
             }
         }
     })
+}
+
+// Both lists share the reds and watch allowances. A key too long for a red
+// uses a watch slot; the codec already bounds both widths and list lengths.
+fn report_keys_fit(results: &v1::CheckResults, limits: &v1::Limits) -> bool {
+    if results.passed.len().saturating_add(results.failed.len()) > limits.reds_reds.saturating_add(limits.reds_watch) {
+        return false;
+    }
+    let mut long = 0_u32;
+    for list in [&results.passed, &results.failed] {
+        for key in list {
+            if key.len() > skein_lib::usize_of(limits.red_key) {
+                long = long.saturating_add(1);
+            }
+        }
+    }
+    long <= limits.reds_watch
 }
 
 pub(crate) fn head_to_domain(head: Box<[u8]>) -> Result<Box<[u8]>, Reason> {
@@ -121,14 +169,18 @@ pub fn answer(answer: engine::wire::Answer, limits: &v1::Limits) -> Result<Box<[
         engine::wire::Answer::Piece { bytes } => v1::Answer::Piece(v1::Piece { bytes }),
         engine::wire::Answer::Handed { number } => v1::Answer::Handed(v1::Handed { number }),
         engine::wire::Answer::NotWaiting => v1::Answer::NotWaiting,
-        engine::wire::Answer::Reds { reds } => {
+        engine::wire::Answer::Reds { reds, watch } => {
             let mut rows = List::with_capacity(limits.reds_reds);
             // A row is checked before it takes room; no later row is checked once the list refuses one.
             for red in &reds {
                 let row = worker_wire::red_to_record(red)?;
                 rows.push(row).or(Err(problem(v1::paths::REDS_REDS)))?;
             }
-            v1::Answer::Reds(v1::Reds { reds: rows })
+            let mut keys = List::with_capacity(limits.reds_watch);
+            for key in watch {
+                keys.push(key).or(Err(problem(v1::paths::REDS_WATCH)))?;
+            }
+            v1::Answer::Reds(v1::Reds { reds: rows, watch: keys })
         }
     };
     value.encode(limits)
@@ -555,6 +607,7 @@ mod tests {
         let hook = Some(Box::<[u8]>::from([b'd'; 40]));
         let bytes = temper_protocol_worker_wire::ask(&v1::Ask::Admit(v1::Admit {
             documents_parent: None,
+            claims: None,
             documents: None,
             tag: 4,
             branch: b"offer".as_slice().into(),
@@ -607,6 +660,32 @@ mod tests {
     }
 
     #[test]
+    fn check_reports_admit_64_wide_watch_keys_beside_the_configured_reds() {
+        let limits = v1::Limits { reds_reds: 2, red_key: 12, ..v1::CEILINGS };
+        for (short, long, admitted) in [(2, 64, true), (3, 64, false), (1, 65, false)] {
+            let mut passed = List::with_capacity(short);
+            let mut failed = List::with_capacity(long);
+            for i in 0..short {
+                passed.push(Box::from([u8::try_from(i).unwrap(); 12])).unwrap();
+            }
+            for i in 0..long {
+                failed.push(Box::from([u8::try_from(i).unwrap(); 512])).unwrap();
+            }
+            let bytes = wire::ask(&v1::Ask::Results(v1::CheckResults {
+                tag: 1,
+                check_number: 1,
+                tree: Box::new([1; 20]),
+                base: None,
+                verdict: v1::Verdict::Refused,
+                passed,
+                failed,
+                flakes: List::with_capacity(0),
+            }));
+            assert_eq!(ask(&bytes, &limits).is_some(), admitted, "short {short}, long {long}");
+        }
+    }
+
+    #[test]
     fn reds_check_the_first_row_that_exceeds_capacity_but_no_later_rows() {
         const FIRST_ROW_ONLY: u32 = 1;
         const SHA1_BYTES: usize = 20;
@@ -621,7 +700,7 @@ mod tests {
                 engine::RunRed { key: Box::from([2]), head },
                 engine::RunRed { key: Box::from([3]), head: Box::from([0; SHORT_HEAD]) },
             ]);
-            assert_eq!(answer(engine::wire::Answer::Reds { reds }, &limits), Err(problem(path)));
+            assert_eq!(answer(engine::wire::Answer::Reds { reds, watch: Box::new([]) }, &limits), Err(problem(path)));
         }
     }
 
@@ -693,13 +772,15 @@ mod tests {
     }
 
     #[test]
-    fn workspace_items_encode_the_projects_hook_ceiling() {
+    fn workspace_items_encode_the_deployments_hook_ceiling() {
         use crate::tests::fixtures;
         let limits = fixtures::wire_limits();
         let forges = fixtures::forge_table(&fixtures::forges());
         let tokens = crate::forge::tokens::Tokens::empty();
+        let mut forge_limits = crate::limits::stock().forge;
+        forge_limits.hook_timeout_max_ms = 1_800_500;
         let workspace = engine::ForgeWorkspace {
-            hook_timeout_max_seconds: 1_800,
+            hook_timeout_max_seconds: forge_limits.hook_ceiling_seconds(),
             repositories: Box::new([fixtures::repository(1, b"acme", b"shop")]),
             ..engine::ForgeWorkspace::default()
         };
@@ -708,7 +789,7 @@ mod tests {
             .expect("workspace items");
         let bytes = items.encode(&limits).expect("encode items");
         let decoded = v1::Items::decode(&limits, &mut Reader::new(&bytes)).expect("wire items");
-        assert_eq!(decoded.hook_timeout_max_seconds, 1_800);
+        assert_eq!(decoded.hook_timeout_max_seconds, 1_801);
     }
 
     #[test]

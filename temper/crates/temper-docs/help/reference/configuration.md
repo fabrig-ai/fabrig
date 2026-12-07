@@ -6,6 +6,8 @@ The configuration file's keys, their shapes, bounds and defaults.
 
 Every key is read at a start; changing any key needs a restart.
 
+Set the live deployment limits `forge.hook_timeout_max_ms` and `forge.live_copies_per_person` in `temper-limits`, not in this file or `project-landing`. See `help limits`.
+
 S: `temper-box`; E: `temper-engine`; W: `temper-worker`. Help lists public keys alone.
 
 ## Keys
@@ -168,7 +170,7 @@ Format 1 is the newest temper-worker reads; a file without format is format 1.
 
 The command is the repository's `.temper/hooks/merge`. It settles the conflicts its project's rules know, with no model, before an agent is asked. temper takes it from the merge in progress. A hook left in conflict or invalid fails the job. Without the hook, temper delivers a clean merge or sends a conflict straight to resolution.
 
-- **What it is given:** its arguments, `merge` and the path of `request.json`, which holds `{"version":1,"head":"HEAD","base":"BASE"}`: the head merged into, and the commit merged in. Its environment is `PATH` (`/usr/local/bin:/usr/bin:/bin`), `LANG` (`C.UTF-8`), and `HOME` and `TEMPER_JOB`, both the job's directory, which is its working directory too. No credential reaches it. Its default time is 600 seconds, configurable in `.temper/hooks/config.toml` up to the project's `hook_timeout_max_seconds` and the job's deadline.
+- **What it is given:** its arguments, `merge` and the path of `request.json`, which holds `{"version":1,"head":"HEAD","base":"BASE"}`: the head merged into, and the commit merged in. Its environment is `PATH` (`/usr/local/bin:/usr/bin:/bin`), `LANG` (`C.UTF-8`), and `HOME` and `TEMPER_JOB`, both the job's directory, which is its working directory too. No credential reaches it. Its default time is 600 seconds, configurable in `.temper/hooks/config.toml` up to the deployment's `forge.hook_timeout_max_ms` (rounded up to seconds) and the job's deadline.
 - **Where it works:** the repository is the directory of its own name under `TEMPER_JOB`, at the head with the base merged in and not committed; the conflicting files are marked and unmerged in the index (`git diff --name-only --diff-filter=U`).
 - **What it must do:** edit the conflicting files it knows and `git add` each it settles, without committing, aborting the merge or writing another branch; then write `result.json` in `TEMPER_JOB` as compact JSON, at most 512 bytes including its newline. Fit `left`'s records first, in index order, then `settled`'s paths in that order: each whole or omitted, with every one after it in its list omitted too. Write members `settled`, `left`, then `more`, omitting empty `left` and, unless anything was omitted, `more`. Where anything was omitted, end with `"more":{"left":N,"settled":M,"read":"git status --short; git log --name-status --diff-filter=DR HEAD...MERGE_HEAD"}`, N and M the counts omitted. The same head and base must give the same tree and result.
 - **Exit 0:** `{"settled":[PATH]}`, no file left unmerged: temper commits the tree as the merge, with both parents, and pushes it. A file left unmerged or still marked fails the job.

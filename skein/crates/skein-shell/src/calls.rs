@@ -51,7 +51,7 @@ pub(crate) fn error(kind: &Op, errno: i32, cancelled: bool) -> Error {
             libc::EINVAL => Error::InvalidArgument,
             other => Error::Other(other),
         },
-        Op::Wait { .. } => match errno {
+        Op::Wait { .. } | Op::ReapWithUsage { .. } => match errno {
             libc::ECANCELED | libc::EINTR if cancelled => Error::Cancelled,
             libc::ENOBUFS | libc::ENOMEM => Error::NoBufferSpace,
             libc::EINVAL => Error::InvalidArgument,
@@ -135,6 +135,7 @@ fn operation_error(kind: &Op, errno: i32) -> Error {
         | Op::List { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }
@@ -254,6 +255,7 @@ pub(crate) fn file_error(kind: &Op, errno: i32) -> Error {
         | Op::PipeWrite { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }
@@ -307,7 +309,7 @@ fn path_descriptors(operation: &Op) -> [Option<Fd>; 2] {
         Op::Rename { from_dir, to_dir, .. } | Op::HardLink { from_dir, to_dir, .. } => [Some(*from_dir), Some(*to_dir)],
         Op::Remove { dir, .. } | Op::MakeDirectory { dir, .. } => [Some(*dir), None],
         Op::Spawn { spawn } => [Some(spawn.root), None],
-        Op::Wait { pidfd, .. } | Op::Signal { pidfd, .. } => [Some(*pidfd), None],
+        Op::Wait { pidfd, .. } | Op::ReapWithUsage { pidfd } | Op::Signal { pidfd, .. } => [Some(*pidfd), None],
     }
 }
 

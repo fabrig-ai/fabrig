@@ -112,6 +112,11 @@ fn row(number: u32, at: u64) -> w::FindingRow {
         no_longer_run: None,
         delivery: None,
         tests: None,
+        proof: w::FindingProof::Person,
+        proof_why: None,
+        claim: None,
+        ask: None,
+        proved: None,
     }
 }
 fn document(project: u32, rows: Box<[w::FindingRow]>, cut: bool) -> w::Findings {
@@ -201,6 +206,87 @@ fn finding_why_uses_the_area_or_the_standing_person_triager_after_the_document()
     deliver(&mut root, watches[0].1, parts);
     let cards = root.pages().needs().findings().cards();
     assert_eq!(why(&root, Need::Finding(cards[0])), Some(Why::Finding { project: 1, holds: Holds::Owner }));
+}
+
+const CLAIM: u32 = 3;
+const PULL: u64 = 48;
+const ASKED_AT: u64 = 30;
+
+fn integrated(claim: u32, asked: u64, raised: bool) -> w::FindingRow {
+    let mut row = row(ID.number, 20);
+    row.state = w::FindingState::Claimed;
+    row.claim = Some(w::FindingClaimRow {
+        number: claim,
+        change: 404,
+        pull: Some(PULL),
+        integrated: Some(ASKED_AT),
+        test: None,
+    });
+    row.ask = Some(w::FindingAskRow { claim, asked: Some(asked), since: ASKED_AT, raised, why: None });
+    row
+}
+
+#[test]
+fn acceptance_asks_join_needs_until_the_ask_leaves() {
+    let (mut root, _, watches) = setup(1);
+    let watch = watches[0].1;
+    for (asked, raised) in [(f::PARTY, false), (99, true)] {
+        let row = integrated(CLAIM, asked, raised);
+        deliver(&mut root, watch, document(ID.project, Box::new([row]), false));
+        let open = root.pages().needs().all(root.pages().inbox().unwrap(), root.forge().approvals());
+        let [Need::Finding(card)] = open.as_ref() else { panic!("one acceptance need") };
+        assert_eq!(card.acceptance_pull(), Some(PULL));
+        assert_eq!(card.since(), Wall::from_nanos(ASKED_AT));
+        assert_eq!(
+            pages::findings::why(&root, open[0]),
+            Some(n::Why::Finding { project: ID.project, holds: n::Holds::Accept { raised } }),
+        );
+    }
+    let mut row = integrated(CLAIM, f::PARTY, false);
+    row.ask = None;
+    deliver(&mut root, watch, document(ID.project, Box::new([row]), false));
+    assert!(ids(&root).is_empty());
+}
+
+#[test]
+fn answering_an_acceptance_ask_sends_the_shown_claim_and_requires_a_rejection_reason() {
+    const WHY: &[u8] = b"The reset still fails";
+    for accept in [true, false] {
+        let (mut root, _, watches) = setup(1);
+        deliver(&mut root, watches[0].1, document(ID.project, Box::new([integrated(CLAIM, f::PARTY, false)]), false));
+        let answer = Act::Answer { id: ID, claim: CLAIM, accept };
+        if !accept {
+            assert!(act(&mut root, Act::Show { id: ID, mode: Mode::Reject { claim: CLAIM } }).is_empty());
+            assert!(act(&mut root, answer.clone()).is_empty(), "a reject with no reason must not send");
+            assert!(act(&mut root, Act::RejectReason { id: ID, claim: CLAIM, words: WHY.into() }).is_empty());
+        }
+        assert_eq!(
+            sent(act(&mut root, answer)),
+            w::Request::AnswerFinding(w::AnswerFinding {
+                project: ID.project,
+                number: ID.number,
+                claim: Some(CLAIM),
+                accept,
+                why: if accept { None } else { Some(WHY.into()) },
+            }),
+        );
+    }
+}
+
+#[test]
+fn a_refreshed_claim_does_not_inherit_the_previous_claims_acts_or_draft() {
+    const NEXT: u32 = CLAIM + 1;
+    let (mut root, _, watches) = setup(1);
+    let watch = watches[0].1;
+    deliver(&mut root, watch, document(ID.project, Box::new([integrated(CLAIM, f::PARTY, false)]), false));
+    act(&mut root, Act::Show { id: ID, mode: Mode::Reject { claim: CLAIM } });
+    act(&mut root, Act::RejectReason { id: ID, claim: CLAIM, words: b"Still clipped".as_slice().into() });
+    deliver(&mut root, watch, document(ID.project, Box::new([integrated(NEXT, f::PARTY, false)]), false));
+    assert!(act(&mut root, Act::Answer { id: ID, claim: CLAIM, accept: true }).is_empty());
+    assert!(act(&mut root, Act::Answer { id: ID, claim: NEXT, accept: false }).is_empty());
+    let cards = root.pages().needs().findings().cards();
+    assert_eq!(cards[0].mode, Mode::Closed);
+    assert!(cards[0].reason.is_empty());
 }
 
 fn raised_holding(task: u64, state: w::FindingHoldingState) -> w::FindingDelivery {

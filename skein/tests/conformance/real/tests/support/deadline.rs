@@ -88,6 +88,7 @@ pub fn end_io(
                 | Event::Output { .. }
                 | Event::Exited { .. }
                 | Event::Usage { .. }
+                | Event::ChildUsage { .. }
                 | Event::Resized
                 | Event::Window { .. }
                 | Event::Shutdown { .. }

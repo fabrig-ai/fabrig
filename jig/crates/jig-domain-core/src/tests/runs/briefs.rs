@@ -822,6 +822,7 @@ fn pending_words(engine: &mut Engine, env: &Env<Limits>, number: u64, words: &[u
             operation: tasks::Message {
                 task: TASK,
                 word: tasks::Word {
+                    forced: false,
                     number,
                     from: tasks::Party::Task(OWNER_TASK),
                     kind: tasks::MessageKind::Words,

@@ -87,7 +87,7 @@ fn who(text: &mut Text, by: f::Recorder) -> Result<(), Problem> {
     text.add(kind)?;
     text.number(number)
 }
-fn date(text: &mut Text, nanos: u64) -> Result<(), Problem> {
+pub(crate) fn date(text: &mut Text, nanos: u64) -> Result<(), Problem> {
     let wall = Wall::from_nanos(nanos);
     let civil = wall.civil();
     let minutes = wall.as_secs().div_euclid(60);

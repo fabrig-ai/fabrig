@@ -393,6 +393,17 @@ pub fn publish_ways_bound() -> jig_domain_link::JobBound {
     jig_domain_link::JobBound { kind: temper_worker_domain::tooling::PUBLISH_WAYS_KIND, ..write_bound() }
 }
 
+/// The worker's trial declaration (temper/docs/design/domain/worker/jobs.md, 2).
+#[must_use]
+pub fn trial_bound() -> jig_domain_link::JobBound {
+    jig_domain_link::JobBound {
+        kind: temper_worker_domain::tooling::TRIAL_KIND,
+        spec: temper_protocol_worker_wire::TRIAL_SPEC_BYTES,
+        result: temper_protocol_worker_wire::TRIAL_RESULT_BYTES,
+        deadline: limits::hook_job_deadline_limit(),
+    }
+}
+
 /// The worker's declared kinds, ascending (protocol/services.md, 5).
 #[must_use]
 pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
@@ -420,5 +431,6 @@ pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
             verb: b"publish ways".as_slice().into(),
             delivers: true,
         },
+        temper_worker_domain::tooling::Kind { bound: trial_bound(), verb: b"trial".as_slice().into(), delivers: false },
     ])
 }

@@ -2,16 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [ask-temper.md](ask-temper.md).
 
-- **Not yet:** *Its instructions*: `ask.txt`'s *Configuring* names no
-  homes and teaches no `chat` block; it sends a person who wants a way
-  to How work runs or, in the terminal, to a chat, and its first part
-  names project questions among the settings [in flight: change 38005].
-- **Not yet:** 1: `settings project-questions` is an address, in the
-  table, the `settings` answer's `see:` line, `ask.txt`'s line of
-  addresses and the `see` page [in flight: change 38005].
-- **Not yet:** 2, *A retired kind at the call*: an item of a retired kind
-  is proposed, and refused at acceptance alone [in flight: change
-  38005].
 
 
 

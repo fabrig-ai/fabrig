@@ -64,6 +64,7 @@ fn a_gathering_is_active_but_never_due_for_a_step() {
             operation: t::Message {
                 task: 1,
                 word: t::Word {
+                    forced: false,
                     number: 100,
                     from: PERSON_PARTY,
                     kind: t::MessageKind::Words,
@@ -237,6 +238,7 @@ fn an_amendment_cannot_add_a_dependency_to_a_gathering() {
                 message: 100,
                 stop_run: false,
                 amendment: Box::new(t::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,
@@ -583,6 +585,7 @@ fn a_run_and_a_procedure_step_cannot_start_their_own_work() {
                 read: None,
                 reads_project: false,
                 decision: t::ProcedureDecision {
+                    card: None,
                     batch: Box::new([nested]),
                     ..t::ProcedureDecision::new(t::StepEnd::Wait)
                 },

@@ -397,7 +397,9 @@ dependencies among them.
   it will write, whether it is tracked and its priority, its label and
   its flags, an agent task's LLM choice (section 3), and a standing
   task's cadence, which only a party's batch makes (`cadence.md`,
-  section 2). Both pass the
+  section 2). A task's batch also gives each task its requester's
+  `wake` mark, `false` where it names none (`messages.md`, 3); a party,
+  which no result wakes, gives none. Both pass the
   same checks; only the source of the creator's authority differs: a
   task's authority and what it has left, or a party's role and pool
   (../authority-checks.md, 1.1 and 1.4).

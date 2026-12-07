@@ -42,7 +42,7 @@ impl View<'_> {
             b.style(dot(line.kind.dot()));
             b.close();
             b.open(Role::Paragraph);
-            sentence::draw(b, self.words, self.bindings, &line.kind);
+            sentence::draw(b, self.words, self.bindings, self.me, &line.kind);
             if let Some(commit) = line.commit {
                 b.text(Run::Plain, b" ");
                 b.text(Run::Code, &commit);

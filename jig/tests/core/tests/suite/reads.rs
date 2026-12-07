@@ -638,6 +638,7 @@ pub(super) fn question_world_with_obligation(
         skein_lib::ReplyTo::new(skein_lib::Token::new(49_001)),
         ops::Op::Create {
             batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 charter: None,

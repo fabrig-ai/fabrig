@@ -108,12 +108,14 @@ pub use devices::{
 };
 pub use dismissed::{DISMISSED_SUBJECT, DismissAnswer, PersonFact};
 pub use findings::{
-    AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because, BlameAct, BlameMove, BlameStrength,
-    BlamedGoal, BlamedLanding, BlamedMember, CheckFlake, Delivery, EscalateAct, Escalation, FileFinding,
-    FileFindingAnswer, Filer, Finding, FindingAnswer, FindingBlame, FindingCleared, FindingClearing, FindingDone,
-    FindingHolding, FindingKind, FindingRefusal, FindingRepair, FindingReply, FindingRow, FindingSignature,
-    FindingState, FindingWrite, Findings, FindingsFilter, HandFinding, HandFindingAnswer, Holder, HoldingState,
-    HoldingView, RepairAct, RepairJudging, Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling,
+    AnswerFinding, AnswerFindingAnswer, AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because,
+    BlameAct, BlameMove, BlameStrength, BlamedGoal, BlamedLanding, BlamedMember, CheckFlake, ClaimIntegration,
+    ClaimTest, Delivery, EscalateAct, Escalation, FileFinding, FileFindingAnswer, Filer, Finding, FindingAnswer,
+    FindingAsk, FindingBlame, FindingClaim, FindingCleared, FindingClearing, FindingDone, FindingHolding, FindingKind,
+    FindingProof, FindingProved, FindingRefusal, FindingRepair, FindingReply, FindingRow, FindingSignature,
+    FindingState, FindingWrite, Findings, FindingsFilter, FlakeRate, FlakeTrials, HandFinding, HandFindingAnswer,
+    Holder, HoldingState, HoldingView, MissedSource, ProofAct, ProofChoice, ProofEvidence, ProvedPerson, ProvedRun,
+    ProvedTrials, RepairAct, RepairJudging, Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling,
     findings_subject, owner,
 };
 pub use follows::{
@@ -189,6 +191,10 @@ pub const WRITE_KIND: u32 = 7;
 pub const PUBLISH_WAYS_KIND: u32 = 8;
 /// The forge-owned procedure that allocates and settles a standalone Save.
 pub const PUBLISH_WAYS_CODE: u32 = 8;
+/// One proving procedure for a flake's current claim (domain/finding-proofs.md, 11).
+pub const FLAKE_TRIALS_CODE: u32 = 9;
+/// The read-only trial worker job (domain/worker/jobs.md, 2).
+pub const TRIAL_KIND: u32 = 9;
 /// Connector configuration (temper/docs/design/protocol/configuration/engine.md, Config).
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -779,7 +785,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             for field in [&row.area, &row.why, &row.reason].into_iter().flatten() {
                 bytes = bytes.checked_add(skein_lib::len_u64(field.len()))?;
             }
-            Some(bytes)
+            bytes.checked_add(row.proof_bytes()?)
         }
         Stored::Decided(row) => {
             let mut bytes = skein_lib::len_u64(row.question.len()).checked_add(skein_lib::len_u64(row.why.len()))?;
@@ -1125,6 +1131,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 None => 0,
             })?
             .checked_add(bytes(&row.body))?
+            .checked_add(change_claim_bytes(&row.claims)?)?
+            .checked_add(u64::try_from(size_of_val(row.reverts.as_ref())).ok()?)?
             .checked_add(bytes(&row.report))?
             .checked_add(skein_lib::len_u64(views::changes::work_title_bytes(row.work.as_ref())))?
             .checked_add(match &row.follows {
@@ -1261,6 +1269,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 None => 0,
             })?
             .checked_add(bytes(&row.body))?
+            .checked_add(change_claim_bytes(&row.claims)?)?
+            .checked_add(u64::try_from(size_of_val(row.reverts.as_ref())).ok()?)?
             .checked_add(bytes(&row.report))?
             .checked_add(skein_lib::len_u64(views::changes::work_title_bytes(row.work.as_ref())))?
             .checked_add(llm_bytes(row.producing_llm.as_ref())?)?
@@ -1315,6 +1325,16 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             comment.checked_add(pending)
         }
     }
+}
+
+fn change_claim_bytes(claims: &[ChangeClaim]) -> Option<u64> {
+    let mut held = u64::try_from(size_of_val(claims)).ok()?;
+    for claim in claims {
+        if let Some(test) = &claim.test {
+            held = held.checked_add(skein_lib::len_u64(test.id.len()))?;
+        }
+    }
+    Some(held)
 }
 
 /// Connector-owned description of one goal projection write.

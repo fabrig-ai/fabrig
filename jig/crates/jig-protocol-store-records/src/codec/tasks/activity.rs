@@ -73,6 +73,14 @@ pub fn message_kind_to_record(
     source: &domain::MessageKind,
     context: &mut Context<'_>,
 ) -> Result<wire::MessageKind, wire::Problem> {
+    word_kind_to_record(source, false, context)
+}
+
+pub(super) fn word_kind_to_record(
+    source: &domain::MessageKind,
+    forced: bool,
+    context: &mut Context<'_>,
+) -> Result<wire::MessageKind, wire::Problem> {
     use domain::MessageKind as D;
     use wire::MessageKind as W;
     Ok(match *source {
@@ -96,7 +104,7 @@ pub fn message_kind_to_record(
             W::News(wire::NewsMessage { subscription, class: mapped::news_class_to_record(&class) })
         }
         D::Result(ref result) => {
-            W::Result(wire::ResultMessage { kind: super::result_kind_to_record(result, context)? })
+            W::Result(wire::ResultMessage { kind: super::result_kind_to_record(result, context)?, forced })
         }
         D::Met { dependency, removed } => W::Met(wire::MetMessage { dependency, removed }),
         D::FinishRequested { revision } => W::FinishRequested(wire::AmendmentMessage { revision }),
@@ -122,9 +130,17 @@ pub fn message_kind_to_domain(
     source: wire::MessageKind,
     context: &mut Context<'_>,
 ) -> Result<domain::MessageKind, wire::Problem> {
+    let (kind, _) = word_kind_to_domain(source, context)?;
+    Ok(kind)
+}
+
+pub(super) fn word_kind_to_domain(
+    source: wire::MessageKind,
+    context: &mut Context<'_>,
+) -> Result<(domain::MessageKind, bool), wire::Problem> {
     use domain::MessageKind as D;
     use wire::MessageKind as W;
-    Ok(match source {
+    let kind = match source {
         W::Escalation(wire::EscalationMessage { task, revision }) => D::Escalation { task, revision },
         W::Proposal(wire::ProposalMessage { proposer, proposal, kind }) => {
             D::Proposal { proposer, proposal, kind: mapped::proposal_kind_to_domain(kind) }
@@ -144,7 +160,9 @@ pub fn message_kind_to_domain(
         W::News(wire::NewsMessage { subscription, class }) => {
             D::News { subscription, class: mapped::news_class_to_domain(class) }
         }
-        W::Result(wire::ResultMessage { kind }) => D::Result(super::result_kind_to_domain(kind, context)?),
+        W::Result(wire::ResultMessage { kind, forced }) => {
+            return Ok((D::Result(super::result_kind_to_domain(kind, context)?), forced));
+        }
         W::Met(wire::MetMessage { dependency, removed }) => D::Met { dependency, removed },
         W::FinishRequested(wire::AmendmentMessage { revision }) => D::FinishRequested { revision },
         W::SettingsDecision(wire::SettingsDecisionMessage { proposal, outcome }) => {
@@ -158,5 +176,6 @@ pub fn message_kind_to_domain(
         W::PassedAnswer(wire::AnswerMessage { question }) => D::PassedAnswer { question },
         W::DeferralMet(wire::AnswerMessage { question }) => D::DeferralMet { question },
         W::QuestionReminder(wire::AnswerMessage { question }) => D::QuestionReminder { question },
-    })
+    };
+    Ok((kind, false))
 }

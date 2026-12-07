@@ -271,6 +271,13 @@ branches never run, are ordered by goal number, lowest first (2026-11-04).
   read's bound`, or `and more, its report cut at the read's bound`
   where K is 0. A report read as many by a gate (`landing-search-by-test.md`,
   2) keeps no names.
+- **Its enumeration,** what it lists as run: a JUnit report's cases with
+  no `skipped` element, passed, failed or errored, by id; a lines report
+  lists none. It is read, for a passing run as for a failing one, where
+  a claimed finding waits on the tier or a flake's rate counts on it
+  (`finding-proofs.md`, 8 and 10), within the forge client's
+  `answer_bytes`, a read cut there listing the cases it holds whole
+  before the cut. It is judged for those findings alone and never kept.
 - **A failed run that names no test,** or whose artifact is absent or
   unreadable, is a fault: the run is retried, never blamed.
 - **A landing gate's report** is read otherwise, its errored cases left

@@ -58,14 +58,6 @@ pub fn milestone_totals_to_record(value: &crate::MilestoneTotals) -> temper_clie
 }
 
 #[must_use]
-pub fn questions_route_to_record(value: &temper_engine_domain_forge_change::Route) -> temper_client_protocol_wire::v1::QuestionsRoute {
-    match value {
-        temper_engine_domain_forge_change::Route::None => temper_client_protocol_wire::v1::QuestionsRoute::None,
-        temper_engine_domain_forge_change::Route::Up => temper_client_protocol_wire::v1::QuestionsRoute::Up,
-    }
-}
-
-#[must_use]
 pub fn settings_landing_way_to_record(value: &temper_engine_domain_forge_change::Way) -> temper_client_protocol_wire::v1::SettingsLandingWay {
     match value {
         temper_engine_domain_forge_change::Way::Queue => temper_client_protocol_wire::v1::SettingsLandingWay::Queue,

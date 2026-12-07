@@ -113,6 +113,20 @@ pub(super) fn apply(limits: &mut Limits, name: &[u8], value: u64) -> Result<(), 
         b"forge.tasks" => limits.forge.tasks = u32::try_from(value).or(Err(Refused::Range))?,
         b"forge.landing_members" => limits.forge.landing_members = u32::try_from(value).or(Err(Refused::Range))?,
         b"forge.holds" => limits.forge.holds = u32::try_from(value).or(Err(Refused::Range))?,
+        b"forge.hook_timeout_max_ms" => {
+            let ms = u32::try_from(value).or(Err(Refused::Range))?;
+            if !temper_engine_domain_forge::Limits::HOOK_TIMEOUT_MAX_MS_RANGE.contains(&ms) {
+                return Err(Refused::Range);
+            }
+            limits.forge.hook_timeout_max_ms = ms;
+        }
+        b"forge.live_copies_per_person" => {
+            let count = u16::try_from(value).or(Err(Refused::Range))?;
+            if !temper_engine_domain_forge::Limits::LIVE_COPIES_PER_PERSON_RANGE.contains(&count) {
+                return Err(Refused::Range);
+            }
+            limits.forge.live_copies_per_person = count;
+        }
         b"forge.subscriptions" => limits.forge.subscriptions = u32::try_from(value).or(Err(Refused::Range))?,
         b"forge.entries" => limits.forge.entries = u32::try_from(value).or(Err(Refused::Range))?,
         b"forge.named_calls" => limits.forge.named_calls = u32::try_from(value).or(Err(Refused::Range))?,
@@ -405,7 +419,7 @@ pub struct Name {
 }
 
 /// Every name the service override parser takes, including delegated setup host names.
-pub static NAMES: [Name; 212] = [
+pub static NAMES: [Name; 214] = [
     Name {
         name: "live_goals",
         unit: Unit::Count,
@@ -727,6 +741,20 @@ pub static NAMES: [Name; 212] = [
         applies: Applies::AtOnce,
         line: "Bounds held task resources in the forge connector.",
         value: |limits| u64::from(limits.forge.holds),
+    },
+    Name {
+        name: "forge.hook_timeout_max_ms",
+        unit: Unit::Milliseconds,
+        applies: Applies::Live,
+        line: "Bounds hook time and hook job deadlines across projects, from 1000 to 86400000 milliseconds.",
+        value: |limits| u64::from(limits.forge.hook_timeout_max_ms),
+    },
+    Name {
+        name: "forge.live_copies_per_person",
+        unit: Unit::Count,
+        applies: Applies::Live,
+        line: "Bounds live copies one person may hold in a project, from 1 to 1024.",
+        value: |limits| u64::from(limits.forge.live_copies_per_person),
     },
     Name {
         name: "forge.subscriptions",

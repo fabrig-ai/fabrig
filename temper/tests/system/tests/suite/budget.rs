@@ -3,10 +3,9 @@ use jig_domain_core_vocabulary::documents::task_tree::{TaskLlm, TaskLlmGroup, Ta
 use jig_domain_tasks as tasks;
 use serde_json::json;
 use skein_fake_llm_domain::api::{Part, Query, Script, Turn};
-use skein_lib::Wall;
 use smith_agent_world::World as Agent;
 use temper_engine_domain as engine;
-use temper_engine_domain_world::{budget as b, direct::Driver, fixtures};
+use temper_engine_domain_world::{budget as b, direct::Driver};
 use temper_system_world::{composed::call, world};
 
 fn fixture() -> (Driver, engine::Assignment) {
@@ -18,7 +17,6 @@ fn tool(name: &[u8], args: &serde_json::Value) -> Turn {
 }
 
 fn waiting(mut turns: Vec<Turn>) -> Script {
-    turns.push(call(b"subscribe", br#"{"kind":"timer","at":18446744073709551615}"#));
     turns.push(call(b"wait", b"{}"));
     Script { pace: None, cue: Box::default(), turns: turns.into() }
 }
@@ -36,18 +34,6 @@ fn run(root: &mut Driver, assignment: &engine::Assignment, script: Script) -> Ag
         agent.answer()
     );
     agent
-}
-
-fn park(root: &mut Driver, assignment: &engine::Assignment, call: u64) {
-    fixtures::tool_call(
-        root,
-        assignment,
-        call,
-        engine::Tool::Subscribe {
-            kind: tasks::SubscriptionKind::Timer { at: Wall::from_nanos(u64::MAX), period: None },
-        },
-    );
-    b::end(root, assignment, tasks::End::Parked);
 }
 
 fn occurrences(query: &Query, words: &[u8]) -> usize {
@@ -75,10 +61,10 @@ fn each_query(agent: &Agent, words: &[u8], count: usize) {
 fn budget_questions_and_answers_reach_each_owners_queries_once() {
     let (mut root, director) = fixture();
     let [a, a1] = b::owners(&mut root, &director);
-    park(&mut root, &director, 110);
-    park(&mut root, &a, 111);
+    b::end(&mut root, &director, tasks::End::Parked);
+    b::end(&mut root, &a, tasks::End::Parked);
     let question = b::message(&mut root, &a1, a.task, 112, engine::MessageForm::Question, b::QUESTION);
-    park(&mut root, &a1, 113);
+    b::end(&mut root, &a1, tasks::End::Parked);
     let a = b::latest(&root, a.task);
     let agent = run(
         &mut root,
@@ -109,7 +95,7 @@ fn budget_questions_and_answers_reach_each_owners_queries_once() {
     );
     let director = b::latest(&root, director.task);
     b::message(&mut root, &director, a.task, 114, engine::MessageForm::Answer { question: up }, b::ANSWER);
-    park(&mut root, &director, 115);
+    b::end(&mut root, &director, tasks::End::Parked);
     let a = b::latest(&root, a.task);
     let agent = run(
         &mut root,
@@ -142,14 +128,14 @@ fn the_next_investigation_runs_with_its_amended_effort() {
     let mut member = b::delegate(b"Investigate the budget.", 10, 0);
     member.llm = Some(b::choice(0, 0));
     let first = b::make(&mut root, &owner, 101, member);
-    park(&mut root, &owner, 110);
+    b::end(&mut root, &owner, tasks::End::Parked);
     let agent = run(
         &mut root,
         &first,
         waiting(vec![tool(
             b"message",
             &json!({
-                "target":owner.task,"form":"words","words":String::from_utf8_lossy(b::FINDING)
+                "target":owner.task,"form":"question","words":String::from_utf8_lossy(b::FINDING)
             }),
         )]),
     );
@@ -157,17 +143,22 @@ fn the_next_investigation_runs_with_its_amended_effort() {
     assert_eq!(agent.turns()[0].effort.as_deref(), Some(b"medium".as_slice()));
     assert!(agent.prompts().iter().all(|query| query.model.as_ref() == b"fake-1"));
     let owner = b::latest(&root, owner.task);
+    let question = root.task(first.task).expect("investigation").questions[0].number;
     let agent = run(
         &mut root,
         &owner,
-        waiting(vec![tool(
-            b"amend",
-            &json!({
-                "target":first.task,"revision":0,"amendment":{
-                    "llm":{"main":{"model":0,"effort":1}},"reason":String::from_utf8_lossy(b::REASON)
-                }
-            }),
-        )]),
+        waiting(vec![
+            tool(
+                b"amend",
+                &json!({
+                    "target":first.task,"revision":0,"amendment":{
+                        "llm":{"main":{"model":0,"effort":1}},"reason":String::from_utf8_lossy(b::REASON)
+                    }
+                }),
+            ),
+            // Its unanswered question keeps the investigation parked even after the amendment.
+            tool(b"message", &json!({"target":first.task,"form":"answer","question":question,"words":"Try again."})),
+        ]),
     );
     each_query(&agent, b::FINDING, 1);
     let next = b::latest(&root, first.task);
@@ -187,7 +178,7 @@ fn the_next_investigation_runs_with_its_amended_effort() {
 fn one_advisor_reads_the_report_and_returns_its_cause_once() {
     let (mut root, owner) = fixture();
     let investigator = b::make(&mut root, &owner, 101, b::delegate(b"Investigate.", 10, 0));
-    park(&mut root, &owner, 102);
+    b::end(&mut root, &owner, tasks::End::Parked);
     b::report(&mut root, &investigator, b::REPORT);
     let owner = b::latest(&root, owner.task);
     let mut member = b::delegate(b::REPORT, 10, 0);

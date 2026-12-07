@@ -52,11 +52,11 @@ fn a_page_names_its_neighbours() {
 #[test]
 fn a_dialog_is_printed_open() {
     let printed = pages(&[mark(
-        "<div data-node=\"1\"><dialog data-node=\"2\" aria-label=\"Choice\">Choose</dialog></div>",
+        "<div data-node=\"1\"><dialog data-node=\"2\" aria-label=\"Choice\" tabindex=\"-1\">Choose</dialog></div>",
         "",
         None,
     )]);
-    assert!(printed[0].document.contains("<dialog open aria-label=\"Choice\"\n>Choose</dialog\n>"));
+    assert!(printed[0].document.contains("<dialog open aria-label=\"Choice\" tabindex=\"-1\"\n>Choose</dialog\n>"));
 }
 
 #[test]

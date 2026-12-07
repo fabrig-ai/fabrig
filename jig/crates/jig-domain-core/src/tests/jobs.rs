@@ -19,6 +19,7 @@ fn bound() -> JobBound {
 
 fn member() -> Delegate {
     Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

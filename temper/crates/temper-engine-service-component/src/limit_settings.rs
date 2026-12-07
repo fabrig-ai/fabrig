@@ -59,19 +59,28 @@ impl crate::Engine {
             let temper = live_list(LimitKind::Temper, &state.temper_taken, &state.temper);
             let Ok(next) = resolve_limits(&state.inputs, &jig, &temper) else { return };
             let moved = Moved::between(&state.in_force, &next);
-            if moved.other || next.root != state.in_force.root {
+            if moved.other || next.root != state.in_force.root.with_live_from(&next.root) {
                 return;
             }
             (next, moved, jig, temper)
         };
         if next.root != state.in_force.root {
-            self.store.routes.raise_limits(&next.root.forge);
+            if moved.other {
+                self.store.routes.raise_limits(&next.root.forge);
+            }
             self.env.limits = next.root;
             temper_engine_domain::try_step(&mut self.domain, &self.env, temper_engine_domain::Event::LimitsRaised)
-                .expect("a durable raise is always admitted");
+                .expect("a durable limits take is always admitted");
         }
-        if moved.live || moved.other {
-            self.workers.limits_taken(self.env.now, &state.in_force, &next, moved.live, revision, &mut self.events);
+        if moved.worker_live || moved.other {
+            self.workers.limits_taken(
+                self.env.now,
+                &state.in_force,
+                &next,
+                moved.worker_live,
+                revision,
+                &mut self.events,
+            );
         }
         state.jig_taken = jig_taken;
         state.temper_taken = temper_taken;
@@ -81,27 +90,28 @@ impl crate::Engine {
 
 struct Moved {
     whole: bool,
-    live: bool,
+    worker_live: bool,
     other: bool,
 }
 impl Moved {
     fn between(before: &Resolved, next: &Resolved) -> Self {
-        let mut moved = Self { whole: true, live: false, other: false };
+        let mut moved = Self { whole: true, worker_live: false, other: false };
         for row in &jig_protocol_config::names::NAMES {
-            moved.figure(row.applies, (row.value)(&before.jig), (row.value)(&next.jig));
+            moved.figure(row.applies, (row.value)(&before.jig), (row.value)(&next.jig), true);
         }
         for row in &crate::limits::NAMES {
-            moved.figure(row.applies, (row.value)(&before.temper), (row.value)(&next.temper));
+            let worker = !temper_service_core::limits::engine_only_live(row.name.as_bytes());
+            moved.figure(row.applies, (row.value)(&before.temper), (row.value)(&next.temper), worker);
         }
         moved
     }
 
-    fn figure(&mut self, applies: Applies, before: u64, next: u64) {
+    fn figure(&mut self, applies: Applies, before: u64, next: u64, worker: bool) {
         if before == next {
             return;
         }
         match applies {
-            Applies::Live => self.live = true,
+            Applies::Live => self.worker_live |= worker,
             Applies::AtOnce => {
                 self.other = true;
                 self.whole &= next > before;
