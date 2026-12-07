@@ -208,6 +208,9 @@ fn phone_latest_takes_its_own_row_below_each_log() {
 
 #[test]
 fn settings_controls_keep_the_connect_flows_rules() {
+    // The settings select and the shared field-focus rule.
+    const DOUBLED_ID_RULE_COUNT: usize = 2;
+
     let css = include_str!("../../temper.css");
     for (selector, declarations) in [
         (
@@ -236,7 +239,12 @@ fn settings_controls_keep_the_connect_flows_rules() {
             assert!(rule.contains(declaration), "{selector}: {declaration}: {rule}");
         }
     }
-    assert_eq!(css.matches("#app#app").count(), 1, "only the select rule needs two ids");
+    assert!(css.contains("#app#app :where(:not(.temper-terminal *)):is("), "missing shared field-focus rule");
+    assert_eq!(
+        css.matches("#app#app").count(),
+        DOUBLED_ID_RULE_COUNT,
+        "only the settings select and shared field-focus rules need two ids"
+    );
     assert!(!css.contains(".temper-connect-row span:not("), "row descriptions exclude action labels");
 }
 
