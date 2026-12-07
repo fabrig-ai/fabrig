@@ -2,7 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [landing-settings.md](landing-settings.md).
 
-- **Not yet:** 1.1, *Moved to the deployment's limits*: the engine reads both members from kind 4, and the forge and a settings file take a value moving either. [in flight: change 37992]
 
 
 

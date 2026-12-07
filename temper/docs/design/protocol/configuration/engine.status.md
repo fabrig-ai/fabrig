@@ -2,7 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [engine.md](engine.md).
 
-- **Not yet:** 2, *The hooks' ceiling*: read from kind 4, and `temper ctl` takes it as kind 4's member. [in flight: change 37992]
 
 
 

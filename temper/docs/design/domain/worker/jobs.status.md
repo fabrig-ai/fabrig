@@ -2,7 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [jobs.md](jobs.md).
 
-- **Not yet:** 2: a merge, close or prepare job's deadline follows the project's kind 4 ceiling, not the deployment's `forge.hook_timeout_max_ms`. [in flight: change 37992]
 
 
 
