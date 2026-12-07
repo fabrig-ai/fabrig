@@ -4,7 +4,12 @@ mod timeline;
 use super::{
     Fixture, NOW, RECENT, ended_page, f, family_part, has, limits, line, list, styled, subtree_text, text, title_link,
 };
-use crate::{bindings::Bindings, look, pages::work::piece, words::Times};
+use crate::{
+    bindings::Bindings,
+    look,
+    pages::work::piece,
+    words::{Times, Words},
+};
 use jig_client::{Down, Readable, UnlinkedRequest, Up, Watchable, contract as c};
 use skein_lib::{List, Token, Wall};
 use skein_ui::{Builder, Fraction, Node, Role, Run, State, Style, Tree};
@@ -279,10 +284,14 @@ fn tree(page: &Fixture) -> (Tree, Bindings) {
 }
 
 fn tree_at(page: &Fixture, times: &mut Times) -> (Tree, Bindings) {
+    tree_for(page, &f::browser_words(), times)
+}
+
+fn tree_for(page: &Fixture, words: &Words, times: &mut Times) -> (Tree, Bindings) {
     let mut b = Builder::new(&f::tree_limits());
     let mut bindings = Bindings::new(f::tree_limits().bindings);
     b.open(Role::Page);
-    piece::main(&mut b, &page.root, &f::browser_words(), &mut bindings, 40, times);
+    piece::main(&mut b, &page.root, words, &mut bindings, 40, times);
     b.close();
     let tree = b.finish();
     assert_eq!(skein_ui::outline::check(&tree), None);
@@ -857,6 +866,87 @@ fn a_waiting_pieces_empty_head_track_does_not_sweep() {
     head(&tree, true);
     empty_track(head_bar(&tree), false);
     assert!(has(&tree, "waiting·since 07:54"));
+}
+
+#[test]
+fn leaf_work_links_to_the_run_after_its_facts() {
+    const RUN: u64 = 21;
+    const AGENT: c::ChipExecutor = c::ChipExecutor::Agent { charter: 3, scope: None };
+    const JOB: c::ChipExecutor = c::ChipExecutor::Job { kind: 3 };
+    let waiting = c::ChipPhase::Waiting { dependencies: list(&[MILESTONE]), more: false, holds: false };
+    let paused = f::goal::paused_document();
+    let cases = [
+        (AGENT, paused.chip.details.phase, paused.chip.phase, b"Transcript".as_slice()),
+        (AGENT, c::ChipPhase::Held { reason: c::HoldCategory::Stalled, revision: 1 }, c::Phase::Held, b"Transcript"),
+        (AGENT, c::ChipPhase::Active(c::RunStage::Running { attempt: 1 }), c::Phase::Running, b"Transcript"),
+        (AGENT, waiting, c::Phase::Waiting, b"Transcript"),
+        (JOB, c::ChipPhase::Ended, c::Phase::Done, b"Log"),
+        (JOB, c::ChipPhase::Ended, c::Phase::Failed, b"Log"),
+        (JOB, c::ChipPhase::Ended, c::Phase::Cancelled, b"Log"),
+    ];
+    for (index, (executor, phase, compact, name)) in cases.into_iter().enumerate() {
+        let mut task = document(RUN, b"A run", b"worker");
+        if index == 0 {
+            let mut hold = paused.chip.details.details.hold.clone().unwrap();
+            hold.placed.as_mut().unwrap().scope = c::HoldScope::Subtree { task: RUN };
+            task.chip.details.details.hold = Some(hold);
+        }
+        task.priority = None;
+        task.chip.executor = executor;
+        f::task::phase(&mut task, phase);
+        task.chip.phase = compact;
+        let mut page = open(&task);
+        assert!(styled(&tree(&page).0, look::PIECE_RUN).is_empty(), "the parts have not answered");
+        table(&mut page, RUN, &[], &[]);
+        let (drawn, bindings) = tree(&page);
+        let facts = one(&drawn, look::PIECE_FACTS, Role::Paragraph);
+        // A core hold with neither a placed stop nor a need keeps the existing running word.
+        let outcome = [b"paused".as_slice(), b"running", b"running", b"waiting", b"done", b"failed", b"closed"][index];
+        assert!(skein_lib::bytes::find(&subtree_text(&drawn, facts), outcome).is_some(), "{compact:?}");
+        let fields = children(&drawn, facts);
+        let [.., separator, link] = fields.as_ref() else { panic!("a separated last fact") };
+        assert_eq!(subtree_text(&drawn, separator).as_ref(), "·".as_bytes());
+        assert_eq!(classes(link).as_ref(), [b"temper-piece-fact".as_slice(), b"temper-piece-run"]);
+        assert_eq!(link.name.as_deref(), Some(name));
+        assert_eq!(subtree_text(&drawn, link).as_ref(), name);
+        href(&page, &drawn, &bindings, link, b"/Shop/tasks/21");
+        empty_track(head_bar(&drawn), outcome == b"running");
+        assert_eq!(subtree_text(&drawn, one(&drawn, look::PIECE_FOOT, Role::Paragraph)).as_ref(), b"Details");
+        let (terminal, bindings) = tree_for(&page, &f::words(), &mut Times::new(NOW));
+        let link = one(&terminal, look::PIECE_RUN, Role::Link);
+        let mut print = skein_ui_text::Print::new(&f::tree_limits()).unwrap();
+        skein_ui_text::render(&terminal, b"temper", None, &mut print);
+        assert!(print.numbers.as_slice().contains(&link.id));
+        assert!(skein_lib::bytes::find(print.text.as_slice(), name).is_some());
+        href(&page, &terminal, &bindings, link, b"/Shop/tasks/21");
+    }
+}
+
+#[test]
+fn work_facts_have_no_run_for_an_ineligible_task_or_unnamed_project() {
+    const RUN: u64 = 21;
+    const AGENT: c::ChipExecutor = c::ChipExecutor::Agent { charter: 3, scope: None };
+    for (executor, tracking, named) in [
+        (AGENT, Some(1), true),
+        (AGENT, None, false),
+        (FORGE_CHANGE, None, true),
+        (c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 1 }, None, true),
+        (c::ChipExecutor::Party { party: f::chat::PARTY }, None, true),
+    ] {
+        let mut task = document(RUN, b"Not a run link", b"worker");
+        task.priority = tracking;
+        task.chip.executor = executor;
+        if !named {
+            task.project = u32::MAX;
+        }
+        let mut page = open(&task);
+        table(&mut page, RUN, &[], &[]);
+        let (drawn, _) = tree(&page);
+        let facts = one(&drawn, look::PIECE_FACTS, Role::Paragraph);
+        let children = children(&drawn, facts);
+        assert!(styled(&drawn, look::PIECE_RUN).is_empty());
+        assert_ne!(subtree_text(&drawn, children.last().unwrap()).as_ref(), "·".as_bytes());
+    }
 }
 
 #[test]

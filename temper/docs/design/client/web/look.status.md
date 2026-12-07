@@ -3,6 +3,7 @@
 2026-12-07. Where the tree's code lags or departs from [look.md](look.md).
 
 
+- **Not yet:** 15: the journeys' writer checks `one-focus-ring` after it reaches main (`look-requests.md`, 4). Its four hand-made focus pages are for interactive reading, not printed comparisons; the stylesheet checks do not establish rendered equality.
 - **Not yet:** 1, *A ruled row sits halfway between its lines*: the look
   request `even-rows`' rendered comparison follows landing on main, owned
   by temper/ui (`look-requests.md`, 4): the journeys' pages whose lists

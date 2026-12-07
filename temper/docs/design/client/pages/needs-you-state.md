@@ -52,36 +52,30 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     of `card_capacity` (half, the updates' window holding the rest), and,
     on *Needs you*, for the open one (`needs-you.md`, 1, **Needs you**), which takes the
     place of the last of them. A row whose card is not read has no
-    severity and concerns no findings (`home.md`, 1, **Findings, drawn**,
-    *Counted*).
-  - *Later,* the cards marked later. *The open cards* are the needs'
-    rows, each with its card where it is read, less those answered, with the approvals
-    (`needs-you.md`, 1, *An approval*) and the findings the person holds (`needs-you.md`, 1, *A finding
-    that is the person's*), in one order, `findings::Session::all`'s, which
-    Home, Home on All projects and this page share
-    (`../../draft/home-for-a-person.md`, 3): those marked later last; before
-    them, a card about findings by its highest severity, high first, then
-    medium, then low, any other card with high's; within each, as before,
-    the oldest first, the findings joining the inbox's cards and the
-    approvals by when they were filed. A card's severity is
-    `findings::Need::severity` (`home.md`, 1, **Findings, drawn**,
-    *Counted*): a group's card (`needs-you.md`, 1, *A group of findings*) is about
-    findings, ranked by its highest and placed by when it was asked. So a medium finding filed an hour ago comes after a
-    question asked a minute ago, and before a low finding filed a day
-    ago. The head's "oldest first" stays: within a severity, it holds.
+    severity from findings; that context comes from the read question
+    (`needs-you-terminal.md`, 1, **A group of findings**).
+  - *Later,* the cards marked later. *The open cards* are the needs' rows,
+    each with its card where it is read, less those answered, with approvals
+    and the other forge notices (`needs-you.md`, 1). Home, Home on All
+    projects and this page share one order: those marked later last;
+    before them, a question about findings ranks by its group's highest
+    severity, high first, then medium, then low, any other card with
+    high's. Within a severity, the oldest need comes first, by when the
+    question was asked, not when a finding was filed. The head's "oldest
+    first" stays: within a severity, it holds.
     Their count, which Home's headline and head, Home on All projects'
     headline, this page's intro and head and the terminal's "Needs you N"
-    say, is every open card: each open need once, its card read or not,
-    as `me` counts its needs, with the approvals and the findings the
-    person holds; "N+" only where the needs' rows, `approvals` or the
-    findings' read is cut, never because fewer cards are read than rows,
-    nor because a read ended without its value. Every place that says it
-    (Home's headline and head, this page's intro and head, the rail's count
-    on the page, below) takes it from the one `findings::Session::counted`,
+    say, is each open need once, its card read or not, including approvals
+    and the other forge notices. Standalone findings do not join the list;
+    a question about them adds one need, even if its context names many.
+    "N+" only where the needs' rows or `approvals` is cut, never because
+    fewer cards are read than rows or a findings read is cut. Every place
+    that says it (Home's headline and head, this page's intro and head, the
+    rail's count on the page, below) takes it from `needs::Session::counted`,
     so two of them never say two counts of the same needs.
-  - *Answered,* a bounded list: each card's object or finding, project,
-    title, label and when. The label is the choice's words, `Replied: “…”`
-    (its words cut at 57 characters plus "…" past 60), or "Backlog".
+  - *Answered,* a bounded list: each card's object, project, title, label
+    and when. The label is the choice's words or `Replied: “…”`
+    (its words cut at 57 characters plus "…" past 60).
     A line shows on
     *Needs you* for 10 minutes and on Home for 2, and an answered card
     leaves the open ones at once.
@@ -93,8 +87,8 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     read as before. When a complete delivery shows the key no longer open,
     replace the detail entry with its filtered list. Do not select another
     need on that task. Leaving a detail closes its open reply as before.
-    With a detail open, a held answer (a choice, a reply, a finding's
-    Backlog) replaces that entry with the next need in list order before
+    With a detail open, a held answer (a choice or a reply) replaces that
+    entry with the next need in list order before
     the held answer, or with the filtered list after the last. Undo opens
     nothing. An immediate act (Accept, Release and the others below) leaves
     the address until a delivery shows the card has left. The terminal's
@@ -109,16 +103,8 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     puts the card back with the refusal's words on it, as does an answer
     the engine did not keep, and says so where the person is looking
     (*A refused answer*, below). A tab closed inside the 5 seconds sends
-    nothing and the question stays open. A finding's "Backlog" is held
-    the same way, in the same list and deadline (`home-findings.md`, 1,
-    *A finding's own card*): its card leaves the open ones at once, with
-    the toast "Answered: Backlog" and its "Undo", and its answered line
-    is the finding's title, as text, then "Backlog". Undo restores the
-    card and sends nothing. At 5 seconds its `TriageFinding` goes, and a
-    refusal, or an outcome the card can't confirm, puts the card back as
-    a finding's send does. Accept, Reject, Release, Leave it, Take and
-    Hand back send at once, as do a finding's Hand on, Route to a goal
-    and Drop with reason, with no Undo and no answered line.
+    nothing and the question stays open. Accept, Reject, Release, Leave it,
+    Take and Hand back send at once, with no Undo and no answered line.
   - *A press stays under the finger.* When the inbox's document changes,
     a card still in it keeps the page it shows until its new read answers,
     and keeps it if that read fails. At a filtered address the cards stay
@@ -164,8 +150,7 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
       holds; a lost answer "It is not known whether this answer
       arrived."; one never sent "This answer was not sent.". No outcome
       a card is put back with draws nothing.
-  - *The toast,* one at a time, 4.5 seconds (5 for Backlog, until the
-    send), with one optional act; drawn
+  - *The toast,* one at a time, 4.5 seconds, with one optional act; drawn
     with the status role at the end of the frame, in a region named "Notices"
     (skein's `ui/README.md`, 12: a page's child is a landmark) that has
     no look of its own, in the mock's `.toast`:
@@ -183,8 +168,9 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     counts. The open project's rows of `approvals` add to it, "N+" where
     that document is cut too. On a page whose inbox is filtered by the open
     project alone and known (Home, a project's *Needs you*), the rail says
-    that page's count, `findings::Session::counted`'s, the number and "+"
-    the page's head says, so the rail and the page never disagree.
+    that page's count, `needs::Session::counted`'s, the number and "+"
+    the page's head says, so the rail and the page never disagree. Neither
+    the rail nor its phone tab counts standalone findings on any page.
     On a page across projects (`../view-navigation.md`, 1, *All projects*) it counts
     what *Needs you* across them shows: each of the needs' rows once,
     whatever projects it shows in, less those answered, and every row of

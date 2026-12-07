@@ -176,13 +176,9 @@ impl Limits {
         let document = skein_ui::markdown::max_nodes(receiving.long_text)?
             .checked_add(receiving.long_text.checked_div(3)?.checked_mul(2)?)?
             .checked_add(24)?;
-        // Four findings subjects, 128 rows each: closed rows, one open card's
-        // areas and live-goal menu, facts, fields and actions (client/pages/needs-you.md, 1).
-        let findings = temper_client_domain::pages::findings::CARDS
-            .checked_mul(12)?
-            .checked_add(16_u32.checked_mul(2)?)?
-            .checked_add(receiving.rows.checked_mul(2)?)?
-            .checked_add(64)?;
+        // A question can show up to 16 finding rows, as context. Home previews
+        // up to three questions; Needs you shows one detail.
+        let findings = temper_client_domain::question::FINDINGS.checked_mul(10)?.checked_add(16)?.checked_mul(3)?;
         // Inbox's full cards and Chat's anchored delegate cards are on different
         // pages. Keep the extra standalone card on either page.
         let structural = card

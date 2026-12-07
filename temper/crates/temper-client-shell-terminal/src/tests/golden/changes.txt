@@ -9,19 +9,20 @@ First:
   [6] Deployment
   [7] Home
   [8] Needs you
-  [9] How work runs
-  [10] New change
-  [11] Deployment
+  [9] Work (current)
+  [10] How work runs
+  [11] New change
+  [12] Deployment
   * Pat
 First · Changes
 Other lists:
-  [12] Goals
-  [13] Waits
+  [13] Goals
+  [14] Waits
 main last moved just now
 On the way · 1:
   ## On the way · 1
   in landing order
-  [14] Store: policy record
+  [15] Store: policy record
   now
   checking
 Landed, last 24 h · 1:

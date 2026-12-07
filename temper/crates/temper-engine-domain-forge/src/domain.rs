@@ -5308,8 +5308,38 @@ fn failed_delegate_words(
         Some(base) if !no_change => skein_lib::bytes::concat(&[b", judged against ", &crate::commit_text(&base)]),
         Some(_) | None => Box::new([]),
     };
+    if let change::Delegate::Gate { number: gate, .. } = kind
+        && !no_change
+    {
+        for failure in &row.change.gate_failures {
+            if failure.number == *gate {
+                let attempts = skein_lib::Decimal::of(u64::from(failure.count));
+                let attempt_words: &[u8] = if failure.count == 1 { b" attempt" } else { b" attempts" };
+                let parts = [
+                    b"No verdict was recorded after ".as_slice(),
+                    attempts.as_bytes(),
+                    attempt_words,
+                    b". The last ",
+                    name,
+                    b" task ",
+                    number.as_bytes(),
+                    &judged,
+                    b" reported ",
+                    reason,
+                ];
+                return Some(bounded_delegate_account(
+                    &parts,
+                    &[b". Release to request a fresh review of this commit."],
+                ));
+            }
+        }
+    }
     let parts = [b"its ".as_slice(), name, b", task ", number.as_bytes(), &judged, b", ", ending, b": ", reason];
     let tail = [b"; resolve this failure, then release this change to ".as_slice(), recovery, b"; or cancel it"];
+    Some(bounded_delegate_account(&parts, &tail))
+}
+
+fn bounded_delegate_account(parts: &[&[u8]], tail: &[&[u8]]) -> Box<[u8]> {
     let mut tail_bytes = 0_usize;
     for part in tail {
         tail_bytes = tail_bytes.checked_add(part.len()).expect("bounded recovery words");
@@ -5329,7 +5359,7 @@ fn failed_delegate_words(
     for part in tail {
         account.put(part).expect("measured recovery words");
     }
-    Some(account.finish())
+    account.finish()
 }
 
 /// A delegate's cancellation account (temper/docs/design/domain/forge/change/repairs.md).

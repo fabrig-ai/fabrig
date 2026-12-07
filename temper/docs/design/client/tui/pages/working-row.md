@@ -31,7 +31,7 @@ not. The launchpad and a place not yet started (`README.md`, section
   while earlier ones are read (`chat.md`, 1, *At the body's bottom*).
   Where the row says nothing its blank row stands alone, so
   that the conversation's last line never meets the box.
-  Illustrative, a short conversation:
+  Illustrative, a short conversation with usage from a recorded turn:
 
   ```
   ❯ What landed overnight?
@@ -43,7 +43,7 @@ not. The launchpad and a place not yet started (`README.md`, section
 
 
 
-  ───────────────────────────────────────────────── What landed… · 26% of context ──
+  ─────────────────────────────────── What landed… · 76,809 tokens (window unknown) ──
   ❯ Reply
   ```
 

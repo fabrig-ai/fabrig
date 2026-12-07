@@ -33,7 +33,7 @@ pub fn rule() -> engine::LandingRule {
 impl World {
     /// Make a CI-checked change with a required review under the stock charters.
     #[must_use]
-    pub fn review_change(seed: u64, first: Script, second: Script) -> Self {
+    pub fn review_change(seed: u64, reviews: Vec<Script>) -> Self {
         let producer = Script {
             pace: None,
             cue: b"Run only what your change needs".as_slice().into(),
@@ -45,7 +45,8 @@ impl World {
         let mut world = Self::configured_with(seed, producer.clone(), true, config);
         world.work_start.entry =
             Some(super::work_start::work(b"change", b"Add export.csv containing fruit,count and a newline", 500));
-        world.scripts = VecDeque::from([producer, first, second]);
+        world.scripts = VecDeque::from(reviews);
+        world.scripts.push_front(producer);
         world
     }
 
@@ -53,7 +54,7 @@ impl World {
     /// the production assignment and receiving-worker fitting entrances.
     #[must_use]
     pub fn large_review_change(seed: u64, bytes: usize, review: Script) -> Self {
-        let mut small = Self::review_change(seed, review.clone(), review);
+        let mut small = Self::review_change(seed, vec![review.clone(), review]);
         let producer = small.scripts.front().expect("producer script").clone();
         let mut world = Self::configured_limits(seed, producer, true, config, |limits| {
             limits.brief.read_bytes = 131_072;

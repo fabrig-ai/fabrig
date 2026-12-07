@@ -153,14 +153,7 @@ fn needs_read_every_page_but_only_the_window_of_cards() {
         } else {
             crate::pages::all_home::facts(&root, Wall::EPOCH).needs
         };
-        assert_eq!(
-            needs,
-            crate::pages::home::Needs::Count {
-                count: TOTAL,
-                cut: false,
-                findings: crate::pages::findings::Counted::default()
-            }
-        );
+        assert_eq!(needs, crate::pages::home::Needs::Count { count: TOTAL, cut: false });
 
         let document =
             crate::tests::documents::inbox(entries(30, 38), 12, contract::Count { value: 0, limited: false }, 0, true);
@@ -178,14 +171,7 @@ fn needs_read_every_page_but_only_the_window_of_cards() {
         let out = answer(&mut root, read, value(entries(30, 38), Some(cursor(38))));
         assert_eq!(root.pages().inbox().unwrap().rows, entries(0, TOTAL), "complete rows stand during refresh");
         let counted = root.pages().needs().counted(root.pages().inbox().unwrap(), root.forge().approvals());
-        assert_eq!(
-            counted,
-            crate::pages::home::Needs::Count {
-                count: TOTAL,
-                cut: false,
-                findings: crate::pages::findings::Counted::default()
-            }
-        );
+        assert_eq!(counted, crate::pages::home::Needs::Count { count: TOTAL, cut: false });
         let read = needs_read(&out, Some(cursor(38)));
         answer(&mut root, read, value(entries(38, 42), None));
         assert_eq!(root.pages().inbox().unwrap().rows, entries(30, 42));
@@ -241,8 +227,7 @@ fn every_open_row_joins_the_read_cards_in_asked_order() {
                 assert!(!need.ready(&root));
                 row.card_key()
             }
-            Need::Existing(needs::Need::Approval(_) | needs::Need::Follow { .. } | needs::Need::Stock(_))
-            | Need::Finding(_) => {
+            Need::Existing(needs::Need::Approval(_) | needs::Need::Follow { .. } | needs::Need::Stock(_)) => {
                 panic!("inbox needs only")
             }
         };
@@ -250,11 +235,7 @@ fn every_open_row_joins_the_read_cards_in_asked_order() {
     }
     assert_eq!(
         root.pages().needs().counted(inbox, root.forge().approvals()),
-        crate::pages::home::Needs::Count {
-            count: TOTAL,
-            cut: false,
-            findings: crate::pages::findings::Counted::default()
-        }
+        crate::pages::home::Needs::Count { count: TOTAL, cut: false }
     );
 }
 
@@ -382,7 +363,7 @@ fn count(root: &crate::Domain) -> crate::pages::home::Needs {
     root.pages().needs().counted(root.pages().inbox().unwrap(), root.forge().approvals())
 }
 fn four(cut: bool) -> crate::pages::home::Needs {
-    crate::pages::home::Needs::Count { count: 4, cut, findings: crate::pages::findings::Counted::default() }
+    crate::pages::home::Needs::Count { count: 4, cut }
 }
 fn told_at(root: &mut crate::Domain, seconds: u64, told: jig_client::Told) -> Queue<Request> {
     let mut env = fixtures::env(&limits());

@@ -849,6 +849,11 @@ fn settle_home_traffic(
             {
                 read_done(root, read, home_need_page(c::ObjectKey::Question { task, message }))
             }
+            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Escalation { task }) }
+                if needs.is_some_and(|needs| needs.delivered) =>
+            {
+                read_done(root, read, home_need_page(c::ObjectKey::Escalation(task)))
+            }
             jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) }
                 if query.tracked == Some(true) && status.and_then(|fixture| fixture.goal_rows.as_ref()).is_some() =>
             {

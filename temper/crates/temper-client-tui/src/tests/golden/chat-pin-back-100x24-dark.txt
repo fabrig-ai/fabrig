@@ -18,7 +18,7 @@
   The report still opens on the same tab.
 
   Look for Export above the results.
-──────────────────────────────────────────────────────────────────────────────────── What landed… ──
+──────────────────────────────────────────────────── What landed… · 8,220 tokens (window unknown) ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model                                     pane: folded · Ctrl-o opens
@@ -43,16 +43,16 @@ abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 ....................................................................................................
 ....................................................................................................
 ....................................................................................................
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccddddddddddddccc
-eeccccccccccccccccccccc.............................................................................
+cccccccccccccccccccccccccccccccccccccccccccccccccccccddddddddddddccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeccc
+ffccccccccccccccccccccc.............................................................................
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-.ffffffcccgggggcccggggggggggggggggg.....................................ggggggggggggggggggggggggggg.
+.ggggggccceeeeeccceeeeeeeeeeeeeeeee.....................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
 --
 a: fore #B1B9F9 back #2D2C2A bold
 b: back #2D2C2A
 c: fore #6A655C
 d: bold
-e: fore #B1B9F9
-f: fore #8FC28F
-g: fore #9A9388
+e: fore #9A9388
+f: fore #B1B9F9
+g: fore #8FC28F
 cursor 21 2

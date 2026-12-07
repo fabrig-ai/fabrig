@@ -1328,7 +1328,7 @@ fn stock_charters_put_revised_requests_and_answers_first() {
     assert!(words.starts_with(concat!(
         "Review the change at the named head: read its pull request, the files it changes and its checks, and judge them against what the change was asked to do. ",
         "What it was asked is its current spec and rulings, which end your brief's task: where its title, its original request, its pull request's body or any remarks say otherwise, they are supporting evidence, and the spec and rulings come first. ",
-        "Then give your verdict"
+        "Submit your verdict by calling `finish`"
     )));
     let implementer = crate::stock::charter_set().implementer.expect("implementer text");
     assert!(implementer.lines().any(|line| line == "- **Your change's current spec and rulings end your spec:** its number and spec revision, each amendment's reason and each answer given on it. They outrank its original request, the pull request's title and body, and CI's and reviews' remarks, which are supporting evidence."));
@@ -1348,10 +1348,10 @@ fn the_reviewers_words_say_to_fail_when_it_cannot_review() {
     let words = core::str::from_utf8(&reviewer.policy.instructions).expect("review instructions");
     for phrase in [
         "read its pull request, the files it changes and its checks",
-        "approve it, or request changes, saying what to change and why",
+        "with form `verdict` and label `1` to approve or `2` to request changes",
         "You only read: never edit, push or run anything.",
         "If you cannot read the change, or cannot judge it for any other reason",
-        "finish failed and say why: never request changes for that.",
+        "call `finish` with form `failure` and give the reason.",
     ] {
         assert!(words.contains(phrase), "missing review instruction: {phrase}");
     }

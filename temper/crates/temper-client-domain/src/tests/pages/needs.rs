@@ -570,7 +570,7 @@ fn answered_windows_exclude_the_edge_and_filter_project_in_order() {
     choose(&mut pages, SECOND_CHOICE, SECOND);
     let mut objects = List::with_capacity(CAPACITY);
     for line in &lines(&pages) {
-        let needs::Subject::Object(object) = line.subject else { panic!("expected inbox answer") };
+        let needs::Subject::Object(object) = line.subject;
         objects.push(object).unwrap();
     }
     assert_eq!(objects.as_slice(), [FIRST, SECOND]);
@@ -1379,7 +1379,7 @@ fn root_fire(root: &mut crate::Domain, millis: u64) -> Queue<Request> {
     out
 }
 const FIRST_AT: u64 = 1;
-const SECOND_AT: u64 = super::findings::FINDING_AT + 1;
+const SECOND_AT: u64 = FIRST_AT + 1;
 const QUESTIONS: [(ObjectKey, u64); 2] = [(FIRST, FIRST_AT), (SECOND, SECOND_AT)];
 fn deliver_questions(root: &mut crate::Domain, watch: skein_lib::Token, questions: &[(ObjectKey, u64)]) {
     let mut rows = List::with_capacity(u32::try_from(questions.len()).unwrap());
@@ -1401,38 +1401,11 @@ fn deliver_questions(root: &mut crate::Domain, watch: skein_lib::Token, question
         refresh_page(root, handle.expect("question read"), c::ReadValue::Question(question));
     }
 }
-fn mixed_needs() -> (crate::Domain, skein_lib::Token) {
-    let (mut root, watch) = super::findings::backlog_root();
-    deliver_questions(&mut root, watch, &QUESTIONS);
-    (root, watch)
-}
-fn open_finding() -> pages::Act {
-    pages::Act::Finding(pages::findings::Act::Open { id: super::findings::ID })
-}
 fn root_page_act(root: &mut crate::Domain, act: pages::Act) -> Queue<crate::Request> {
     root_event(root, crate::Event::Act { action: crate::Action::Pages(act) })
 }
 fn root_went(root: &mut crate::Domain, address: Address) -> Queue<crate::Request> {
     root_event(root, crate::Event::Went { place: crate::Place::Address(address) })
-}
-#[test]
-fn open_names_a_finding_and_close_releases_it() {
-    let (mut root, _) = mixed_needs();
-    root_page_act(&mut root, open_finding());
-    let opened = open_act(root.pages(), root.forge().approvals());
-    root_page_act(&mut root, pages::Act::Needs(Act::Close));
-    let closed = open_act(root.pages(), root.forge().approvals());
-    assert_eq!([opened, closed], [Some(open_finding()), None]);
-}
-#[test]
-fn held_backlog_advances_to_the_need_after_the_finding() {
-    let (mut root, _) = mixed_needs();
-    root_page_act(&mut root, open_finding());
-    root_page_act(&mut root, pages::Act::Finding(pages::findings::Act::Backlog { id: super::findings::ID }));
-    let successor = open_act(root.pages(), root.forge().approvals());
-    let subject = needs::Subject::Finding(super::findings::ID);
-    root_page_act(&mut root, pages::Act::Needs(Act::Undo { subject }));
-    assert_eq!([successor, open_act(root.pages(), root.forge().approvals())], [const { Some(open_object(SECOND)) }; 2]);
 }
 #[test]
 fn a_document_update_removing_the_open_need_closes_it() {
@@ -1444,16 +1417,15 @@ fn a_document_update_removing_the_open_need_closes_it() {
     assert_eq!((open_act(root.pages(), approvals), pager(root.pages(), approvals)), (None, Some(open_object(FIRST))));
 }
 #[test]
-fn returning_to_needs_reopens_neither_questions_nor_findings() {
-    for (opening, away) in [(open_object(SECOND), chats()), (open_finding(), Address::AllHome)] {
-        let (mut root, watch) = mixed_needs();
-        root_page_act(&mut root, opening);
-        let away = root_went(&mut root, away);
-        let back = root_went(&mut root, inbox_address());
-        let watch = opens(&back).get(0).or(opens(&away).get(0)).copied().unwrap_or(watch);
-        deliver_questions(&mut root, watch, &QUESTIONS);
-        assert_eq!(open_act(root.pages(), root.forge().approvals()), None);
-    }
+fn returning_to_needs_does_not_reopen_the_question() {
+    let (mut root, watch) = fixtures::inbox_home(crate::address::Filter::ALL);
+    deliver_questions(&mut root, watch, &QUESTIONS);
+    root_page_act(&mut root, open_object(SECOND));
+    let away = root_went(&mut root, chats());
+    let back = root_went(&mut root, inbox_address());
+    let watch = opens(&back).get(0).or(opens(&away).get(0)).copied().unwrap_or(watch);
+    deliver_questions(&mut root, watch, &QUESTIONS);
+    assert_eq!(open_act(root.pages(), root.forge().approvals()), None);
 }
 fn refresh_rows() -> List<c::InboxEntry> {
     let mut rows = List::with_capacity(1);

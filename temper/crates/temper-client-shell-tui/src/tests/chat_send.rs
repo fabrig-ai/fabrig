@@ -14,7 +14,7 @@ const CHAT_SHOWN: &[u8] = b"GPT-6.2 Astra";
 const TEMPLATE_SHOWN: &[u8] = b"Claude Opus 5.5";
 const FINISHED: u64 = 1; // One completed turn at the end of the chat.
 const MODEL_WINDOW: u32 = 8_000;
-const USED: u64 = 400; // 5% of the fixture model's window.
+const USED: u64 = 400;
 const REPEAT_ENTER: Duration = Duration::from_secs(21);
 const ROOM: Size = Size { columns: 120, rows: 24 };
 
@@ -206,7 +206,7 @@ fn a_copy_waits_for_its_task_then_sends_once() {
     let (mut host, watched) = renamed_copy();
     draft(&mut host, WORDS);
     let before = text(&mut host);
-    let rule = format!("T{CHAT} · 5% of context");
+    let rule = format!("T{CHAT} · 400 tokens (window unknown)");
     assert!(before.contains(&rule) && !before.contains("Claude Opus 5.5"), "{before}");
     blocked(&mut host, "Sending once this chat is read.");
     host.clocks(
@@ -231,7 +231,10 @@ fn a_renamed_copy_with_a_standing_goal_sends() {
     let quiet = before.lines().last().unwrap();
     assert!(quiet.contains("GPT-6.2 Astra · high") && !quiet.contains("Claude Opus"), "{before}");
     assert!(quiet.contains("1 needs you"), "{before}");
-    assert!(before.lines().any(|line| line.contains(" reds · 5% of context ") && line.contains('─')), "{before}");
+    assert!(
+        before.lines().any(|line| line.contains(" reds · 400 tokens (window unknown) ") && line.contains('─')),
+        "{before}"
+    );
     let duties = key(&mut host, Key::Enter);
     one_message(&mut host, duties, CHAT, WORDS);
 }

@@ -524,7 +524,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Links {
                 style: temper_client_view::look::RAIL_NAV,
-                names: &["Home", "Needs you 3", "Team", "How work runs"],
+                names: &["Home", "Needs you 3", "Work", "Team", "How work runs"],
             },
             Part::Named { role: Role::Paragraph, name: "Two of you." },
             Part::Named { role: Role::Text, name: "You" },
@@ -2380,31 +2380,6 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Button, name: "Open" },
             Part::Absent { role: Role::Button, name: "Later" },
         ],
-    },
-    Holds {
-        name: "needs-finding",
-        heading: "The phone card is clipped",
-        parts: &[Part::Named { role: Role::Button, name: "Hand on" }],
-    },
-    Holds {
-        name: "needs-finding-hand",
-        heading: "The phone card is clipped",
-        parts: &[Part::Named { role: Role::TextField, name: "Why hand it on" }],
-    },
-    Holds {
-        name: "needs-finding-route",
-        heading: "The phone card is clipped",
-        parts: &[Part::Named { role: Role::Disclosure, name: "Goal" }],
-    },
-    Holds {
-        name: "needs-finding-drop",
-        heading: "The phone card is clipped",
-        parts: &[Part::Named { role: Role::TextField, name: "Reason to drop" }],
-    },
-    Holds {
-        name: "needs-finding-refused",
-        heading: "The phone card is clipped",
-        parts: &[Part::Named { role: Role::Paragraph, name: "not a live goal of the project" }],
     },
     Holds {
         name: "needs-proposal",

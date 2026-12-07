@@ -26,7 +26,7 @@
                                                        │
                                                        │
                                                        │
-─────────────────────────────────────────────────────────────────────────────────────────────── Raft to vsr ──
+─────────────────────────────────────────────────────────────── Raft to vsr · 8,220 tokens (window unknown) ──
 ❯ 1
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · cowsql · Opus 5.5 · xhigh          pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds
@@ -59,7 +59,7 @@ f......................................................c........................
 .......................................................c......................................................
 .......................................................c......................................................
 .......................................................c......................................................
-ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccdddddddddddccc
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccdddddddddddcccgggggggggggggggggggggggggggggccc
 ff............................................................................................................
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 .iiiiiicccggggggcccgggggggggggggggg..........gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.

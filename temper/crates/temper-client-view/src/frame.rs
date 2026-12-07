@@ -549,6 +549,7 @@ fn targets(root: &Domain, project: u32) -> (Address, Option<u32>) {
 enum Shown {
     Home,
     Inbox,
+    Work,
     How,
     Team,
     None,
@@ -563,14 +564,13 @@ fn shown(root: &Domain) -> Shown {
         | Address::Repositories { .. }
         | Address::Adopt { .. } => Shown::How,
         Address::Team { .. } => Shown::Team,
-        Address::Goals { .. }
-        | Address::Waits { .. }
-        | Address::WorkOverview { .. }
-        | Address::Changes { .. }
+        Address::Goals { .. } | Address::WorkOverview { .. } | Address::Changes { .. } | Address::Work { .. } => {
+            Shown::Work
+        }
+        Address::Waits { .. }
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Task { .. }
-        | Address::Work { .. }
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Tasks { .. }
@@ -611,6 +611,16 @@ fn entries(
     if parts.needs_you {
         let name = needs_name(w, parts.count, parts.cut, [Word::NeedsYou, Word::NeedsYouCount, Word::NeedsYouCountCut]);
         needs_link(b, bindings, needs, &name, parts.count, parts.cut, current == Shown::Inbox);
+    }
+    if parts.work {
+        action(
+            b,
+            Role::Link,
+            &w.say(Word::RailWork, &[]),
+            PageAct::Go { address: Address::WorkOverview { project } },
+            current == Shown::Work,
+            bindings,
+        );
     }
     if parts.team {
         action(

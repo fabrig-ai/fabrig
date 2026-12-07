@@ -213,7 +213,6 @@ fn needs_uses_work_heads_and_three_tracks_that_reduce_on_phones() {
     assert_eq!(property_values(hover, "background"), ["var(--gf-home-row-hover)"]);
     assert_eq!(property_values(row, "text-decoration"), ["none"]);
     assert_eq!(property_values(hover, "text-decoration"), [] as [&str; 0]);
-    assert_eq!(property_values(":where(.temper-main) :focus-visible", "outline-width"), ["2.33px"]);
     for selector in [row, hover, "#app .temper-need-row:focus-visible"] {
         assert!(property_values(selector, "outline").is_empty(), "the shared focus ring applies");
     }
@@ -371,6 +370,64 @@ fn wait_rows_touch_without_moving_filters_or_more_waits() {
     assert_eq!(property_values(".temper-wait-row", "padding"), ["12px 0"]);
 }
 
+#[test]
+fn control_focus_uses_the_same_ring_on_controls_and_their_proxies() {
+    let (_, focus) = CSS.split_once("/* Browser focus (").expect("shared browser focus rules");
+    for selector in [
+        "#app :where(:focus-visible:not(.temper-terminal, .temper-terminal *, [tabindex=\"-1\"]:not([role=menuitem], [role=treeitem])))",
+        "#app .temper-connect-sources input:focus-visible + label",
+        "#app > .temper-chats-page .temper-chats-top > :first-child > :first-child:focus-visible::after",
+    ] {
+        assert_eq!(property_values_in(focus, selector, "outline"), ["2px solid var(--gf-composer-focus-line)"]);
+        assert_eq!(property_values_in(focus, selector, "outline-offset"), ["2px"]);
+    }
+    let chat_link = "#app > .temper-chats-page .temper-chats-top > :first-child > :first-child:focus-visible";
+    assert_eq!(property_values(chat_link, "outline"), ["none"], "only the Chats proxy rings");
+    let menu_item = "#app > .temper-rail [role=menuitem]:is(:hover, :focus)";
+    assert_eq!(property_values(menu_item, "background"), ["var(--gf-hover)"]);
+    assert_eq!(property_values(menu_item, "outline"), ["0"]);
+    assert_eq!(property_values("#app > .temper-terminal :focus-visible", "outline"), ["1px solid var(--accent)"]);
+    assert_eq!(property_values(":root", "--gf-composer-focus-line"), ["#a8a8a2"]);
+}
+
+#[test]
+fn field_focus_uses_the_composer_box_without_an_outline_or_inner_halo() {
+    let no_outline =
+        "#app :is(input:not([type=radio], [type=checkbox]), textarea, select):focus:where(:not(.temper-terminal *))";
+    assert_eq!(property_values(no_outline, "outline"), ["none"]);
+
+    let box_rule = "#app#app :where(:not(.temper-terminal *)):is(";
+    let (_, block) = CSS.split_once(box_rule).expect("shared field-box rule");
+    let (selectors, declarations) = block.split_once('{').expect("field-box selectors");
+    let (declarations, _) = declarations.split_once('}').expect("field-box declarations");
+    let (field, container) = selectors.split_once("  ),\n").expect("individual fields and their containers");
+    assert!(field.contains(":is(input:not([type=radio], [type=checkbox]), textarea, select):focus:not("));
+    for wrapper in [
+        ".temper-ask-line",
+        ".temper-entry",
+        ".temper-session-composer",
+        ".temper-goal-composer",
+        ".temper-filters div:has(> input)",
+    ] {
+        assert!(field.contains(wrapper) && container.contains(wrapper), "only the box takes the halo: {wrapper}");
+    }
+    assert!(container.contains("):focus-within"), "both a click and Tab focus the containing box");
+    assert!(declarations.contains("border-color: var(--gf-composer-focus-line);"));
+    assert!(declarations.contains("box-shadow: var(--gf-composer-focus-shadow);"));
+    assert_eq!(property_values(":root", "--gf-composer-focus-shadow"), ["0 0 0 3px var(--gf-shadow-edge)"]);
+    assert_eq!(
+        property_values("html:root[data-night]:has(#app)", "--gf-composer-focus-shadow"),
+        ["0 0 0 3px var(--gf-hover)"]
+    );
+    assert_eq!(
+        property_values(
+            "#app > .temper-terminal .temper-session-foot > .temper-session-composer:focus-within",
+            "border-color"
+        ),
+        ["var(--dim)"]
+    );
+}
+
 // Read each declaration for the selector, including overrides in media queries.
 fn property_values(selector: &str, property: &str) -> Vec<&'static str> {
     property_values_in(CSS, selector, property)
@@ -437,7 +494,6 @@ fn night_tokens_use_the_graphite_palette() {
         ("--temper-amber-pale", "#3a3122"),
         ("--temper-red", "#f08a84"),
         ("--temper-red-pale", "#3b2624"),
-        ("--temper-entry-focus-line", "#6c6a65"),
         ("--temper-on-accent", "#1e1e1c"),
         ("--temper-flow-primary-ink", "#1e1e1c"),
     ] {
@@ -546,7 +602,6 @@ fn tasks_rows_keep_aligned_tracks_and_cut_the_why_before_the_title() {
         property_values(".temper-tasks-row:hover :is(.temper-tasks-title, .temper-tasks-untitled)", "text-decoration"),
         [] as [&str; 0]
     );
-    assert_eq!(property_values(":where(.temper-main) :focus-visible", "outline-width"), ["2.33px"]);
     for selector in [row, ".temper-tasks-row:hover", ".temper-tasks-row:focus-visible"] {
         assert!(property_values(selector, "outline").is_empty(), "the shared focus ring applies");
     }
@@ -1575,13 +1630,26 @@ fn work_history_aligns_both_grids_and_keeps_age_on_phones() {
 }
 
 #[test]
+fn work_and_tasks_facts_keep_their_ink_and_use_a_token_underline() {
+    let run = ".temper-piece-facts > a.temper-piece-run";
+    let task = ".temper-tasks-fact a";
+    for selector in [run, task] {
+        assert_eq!(property_values(selector, "color"), ["inherit"]);
+        assert_eq!(property_values(selector, "text-decoration"), ["underline"]);
+        assert_eq!(property_values(selector, "text-decoration-color"), ["var(--gf-line-2)"]);
+        assert_eq!(property_values(selector, "text-underline-offset"), ["3px"]);
+        assert_eq!(property_values(&format!("{selector}:hover"), "text-decoration-color"), ["var(--gf-ink)"]);
+    }
+    assert_eq!(property_values(&format!("{run}:hover"), "color"), ["var(--gf-ink)"]);
+    assert_eq!(property_values(".temper-tasks-question .temper-tasks-fact a", "color"), [] as [&str; 0]);
+}
+
+#[test]
 fn tasks_question_applies_the_look_overlay_and_shared_disclosure() {
     for rule in [
         ".temper-tasks-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }",
         ".temper-tasks-detail-head > .temper-tasks-kind-open { --temper-home-kind: var(--gf-signal); }",
         ".temper-tasks-waiting { color: var(--gf-signal); }",
-        ".temper-tasks-question .temper-tasks-fact a { color: inherit; text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }",
-        ".temper-tasks-question .temper-tasks-fact a:hover { text-decoration-color: var(--gf-ink); }",
         ".temper-tasks-answer { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 14px; border-radius: 10px; background: var(--gf-good-pale); }",
         ".temper-tasks-answer-head { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }",
         ".temper-tasks-answer-head::before { content: \"✓\"; color: var(--gf-good); font-weight: 600; }",

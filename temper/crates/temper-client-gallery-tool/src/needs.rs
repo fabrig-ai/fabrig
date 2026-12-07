@@ -5,19 +5,19 @@ use crate::{
     worlds,
 };
 use jig_client::contract as c;
-use skein_lib::{Duration, Env, List, Queue, Time, Wall};
+use skein_lib::{Duration, List, Queue, Wall};
+#[cfg(test)]
+use skein_lib::{Env, Time};
 use temper_client_domain::{
     Action, Address, Domain, Event, Request,
     address::{Filter, InboxDetail, NeedKey, TaskNeed},
-    pages::{Act, findings, needs},
+    pages::{Act, needs},
 };
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_fixtures::client_documents as documents;
 pub(super) const PROJECT: Filter = Filter { project: Some(1), ..Filter::ALL };
 const APPROVAL: u64 = 81;
-const FINDING: findings::Id = findings::Id { project: 1, number: 7 };
 pub(super) const APPROVAL_PAGE: Address = detail(Filter::ALL, NeedKey::Approval(APPROVAL));
-pub(super) const FINDING_PAGE: Address = detail(PROJECT, NeedKey::Finding(FINDING));
 pub(super) const PROPOSAL_PAGE: Address = detail(PROJECT, NeedKey::Task { task: 1, at: Some(TaskNeed::Proposal(1)) });
 pub(super) const HELD_PAGE: Address = detail(PROJECT, NeedKey::Task { task: 1, at: Some(TaskNeed::Held) });
 const REPLY: &[u8] = b"Keep the fix in the store, with a regression test.";
@@ -66,7 +66,7 @@ fn entry(key: c::ObjectKey, project: u32, position: u64) -> c::InboxEntry {
     documents::entry(key, project, position, at, None)
 }
 fn entries(name: &str) -> List<c::InboxEntry> {
-    if name == "needs-only-you-done" || name.starts_with("needs-finding") {
+    if name == "needs-only-you-done" {
         return List::with_capacity(0);
     }
     if name == "needs-only-you" {
@@ -209,7 +209,6 @@ impl Deliveries<'_> {
                 jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. } => {
                     let watching = wire::decode_watching(&record.bytes, &w::CEILINGS).expect("Needs you watch");
                     let bytes = match watching.watch {
-                        w::Watch::Findings(_) if name.starts_with("needs-finding") => wire::findings(&finding()),
                         w::Watch::Approvals if list_fixture(name) || is_approval(name) => {
                             wire::approvals(&approval(name, self.party))
                         }
@@ -367,20 +366,6 @@ impl Deliveries<'_> {
                     }
                     driver::answer(root, read, c::ReadValue::Escalation(Box::new(held)), out);
                 }
-                jig_client::Down::Open {
-                    watch,
-                    subject: jig_client::Watchable::Jig(c::Subject::Tasks { window, .. }),
-                    ..
-                } if name.starts_with("needs-finding") => driver::deliver(
-                    root,
-                    watch,
-                    c::Delivery::Tasks(Box::new(worlds::goal_window(World::Solo, window, None))),
-                    out,
-                ),
-                jig_client::Down::Send { attempt, .. } if name == "needs-finding-refused" => {
-                    let refused = w::FindingRefused { reason: w::FindingRefusal::NoGoal };
-                    worlds::sample_forge_answer(root, attempt, w::Outcome::FindingRefused(refused), out);
-                }
                 _ => {}
             }
         }
@@ -468,16 +453,6 @@ fn actions(root: &mut Domain, sample: &Sample, fixture: &Deliveries<'_>, out: &m
         }
         // Later remains a session act but is not a browser control.
         "needs-later" => act(root, needs::Act::Later { object: object(2) }, out),
-        name if name.starts_with("needs-finding") => {
-            finding_actions(root, name, out);
-            let shown = fixture.pump(root, out);
-            if name == "needs-finding-refused" {
-                // The held Backlog returned to the list; its refusal makes the link available again.
-                assert_eq!(shown, Some((Address::Inbox { filter: PROJECT }, true)));
-                control(root, sample, skein_ui::Role::Link, b"The phone card is clipped", skein_ui::Act::Press, out);
-                assert_eq!(fixture.pump(root, out), Some((sample.address.clone(), false)));
-            }
-        }
         _ => {}
     }
     fixture.pump(root, out);
@@ -561,92 +536,6 @@ fn approval(name: &str, me: u64) -> temper_client_protocol_wire::v1::Approvals {
         more: 0,
         follows: List::with_capacity(0),
         stock: List::with_capacity(0),
-    }
-}
-
-fn finding() -> temper_client_protocol_wire::v1::Findings {
-    use temper_client_protocol_wire::v1 as w;
-    let holder = w::Holder::Party(w::HolderParty { number: 1 });
-    let row = w::FindingRow {
-        number: FINDING.number,
-        kind: w::FindingKind::Feedback,
-        severity: w::Severity::High,
-        area: None,
-        state: w::FindingState::New,
-        title: b"The phone card is clipped".as_slice().into(),
-        holder: holder.clone(),
-        at: worlds::now(World::Solo).as_nanos().saturating_sub(Duration::from_secs(3600).as_nanos()),
-        why: Some(b"Your area owns the view".as_slice().into()),
-        hander: Some(w::Filer::Task(w::HolderTask { number: 55 })),
-        goal: None,
-        reason: None,
-        cleared: None,
-        no_longer_run: None,
-        delivery: None,
-        tests: None,
-        proof: w::FindingProof::Person,
-        proof_why: None,
-        claim: None,
-        ask: None,
-        proved: None,
-    };
-    let area = w::AreaRow {
-        name: b"view".as_slice().into(),
-        words: b"What the person sees".as_slice().into(),
-        owner: Some(w::AreaOwner::Party(w::AreaParty { number: 1 })),
-        holder: Some(holder.clone()),
-    };
-    w::Findings {
-        reds_owed: 0,
-        project: FINDING.project,
-        rows: List::from_boxed(Box::new([row])),
-        areas: List::from_boxed(Box::new([area])),
-        triager: None,
-        holder,
-        cut: false,
-        areas_from: None,
-    }
-}
-fn finding_actions(root: &mut Domain, name: &str, out: &mut Queue<Request>) {
-    use findings::{Act as F, Mode};
-    let mode = match name {
-        "needs-finding-hand" => Mode::Hand,
-        "needs-finding-route" => Mode::Route,
-        "needs-finding-drop" => Mode::Drop,
-        _ => Mode::Closed,
-    };
-    driver::step(root, Event::Act { action: Action::Pages(Act::Finding(F::Show { id: FINDING, mode })) }, out);
-    if mode == Mode::Hand {
-        for act in [
-            F::Area { id: FINDING, words: b"view".as_slice().into() },
-            F::Why { id: FINDING, words: b"This belongs to the view".as_slice().into() },
-        ] {
-            driver::step(root, Event::Act { action: Action::Pages(Act::Finding(act)) }, out);
-        }
-    }
-    if mode == Mode::Drop {
-        driver::step(
-            root,
-            Event::Act {
-                action: Action::Pages(Act::Finding(F::Reason {
-                    id: FINDING,
-                    words: b"Duplicate report".as_slice().into(),
-                })),
-            },
-            out,
-        );
-    }
-    if name == "needs-finding-refused" {
-        driver::step(root, Event::Act { action: Action::Pages(Act::Finding(F::Backlog { id: FINDING })) }, out);
-        temper_client_domain::fire(
-            root,
-            &Env {
-                now: Time::ZERO.saturating_add(needs::HOLD),
-                wall: worlds::now(World::Solo),
-                limits: driver::limits(),
-            },
-            out,
-        );
     }
 }
 

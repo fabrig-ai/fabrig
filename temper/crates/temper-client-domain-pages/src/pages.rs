@@ -246,7 +246,6 @@ pub enum Act {
     },
     Choice(choice::Act),
     Needs(needs::Act),
-    Finding(findings::Act),
     TellWords {
         words: Box<[u8]>,
     },
@@ -1233,7 +1232,6 @@ fn step_inner(
             pages.switcher.act(me, pages.project, act, &mut pages.serial, out);
         }
         Event::Act { act: Act::ChatName(act) } => chat_name::act(pages, act, out),
-        Event::Act { act: Act::Finding(act) } => findings::act(pages, env, approvals, act, out),
         Event::Act { act: Act::TellWords { words } } => pages.tell_words = words,
         Event::Act { act: Act::Tell { project, words, about } } => {
             tell::act(pages, env, client, project, &words, about, out);
@@ -3748,7 +3746,6 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::HandArea(_)
         | Act::LimitSettings(_)
         | Act::Needs(_)
-        | Act::Finding(_)
         | Act::Tell { .. }
         | Act::TellWords { .. }
         | Act::Choice(_)

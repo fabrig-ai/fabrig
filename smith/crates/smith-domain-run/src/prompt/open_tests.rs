@@ -31,6 +31,8 @@ fn open_last_reply_and_wind_down_use_the_approved_words() {
 
 #[test]
 fn open_nudges_say_why_without_naming_terminal_tools() {
+    let mut charter = charter();
+    charter.mode = Mode::Open;
     for (stop, reason) in [
         (Stop::EndTurn, "You ended your turn with no text, so you have not replied."),
         (Stop::MaxTokens, "Your answer was cut off: it ran out of tokens."),
@@ -38,7 +40,7 @@ fn open_nudges_say_why_without_naming_terminal_tools() {
         (Stop::NoCalls, "You said you would call a tool, and named none."),
     ] {
         let expected = [reason, " Carry on, and reply with text or call `wait`. This is reminder 1 of 2: if you stop again without replying after the last one, the run ends unfinished."].concat();
-        assert_eq!(nudge(Mode::Open, stop, 1, 2).as_ref(), expected.as_bytes());
+        assert_eq!(nudge(&charter, stop, 1, 2).as_ref(), expected.as_bytes());
     }
 }
 

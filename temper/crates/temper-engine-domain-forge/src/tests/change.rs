@@ -4096,28 +4096,38 @@ fn failed_delegates_retain_their_task_ending_and_recovery_without_a_live_slot() 
             prefix: fixtures::HEAD,
         },
     };
-    for (state, kind, name) in [
+    let fresh_review = ". Release to request a fresh review of this commit.";
+    for (state, kind, prefix, recovery) in [
         (
             c::State::Repairing { requested: true, why: c::Repair::Gate(1) },
             c::Delegate::Repair(c::Repair::Gate(1)),
-            "repair",
+            "its repair, task 52, failed for good: ",
+            "; resolve this failure, then release this change to ask for a fresh repair; or cancel it",
         ),
         (
             c::State::Resolving { requested: true, base: fixtures::BASE },
             c::Delegate::Resolve { base: fixtures::BASE },
-            "resolution",
+            "its resolution, task 52, failed for good: ",
+            "; resolve this failure, then release this change to read the branch and base afresh; or cancel it",
         ),
         (
             c::State::Resolving { requested: true, base: fixtures::BASE },
             c::Delegate::Merge { base: fixtures::BASE, from: Some(fixtures::HEAD) },
-            "merge job",
+            "its merge job, task 52, failed for good: ",
+            "; resolve this failure, then release this change to read the branch and base afresh; or cancel it",
         ),
         (
             c::State::Gating { head: fixtures::HEAD, asked: Box::new([1]) },
             c::Delegate::Gate { number: 1, head: fixtures::HEAD },
-            "review",
+            "No verdict was recorded after 1 attempt. The last review task 52 reported ",
+            fresh_review,
         ),
-        (judging, c::Delegate::Gate { number: 1, head: fixtures::HEAD }, "judgement"),
+        (
+            judging,
+            c::Delegate::Gate { number: 1, head: fixtures::HEAD },
+            "No verdict was recorded after 1 attempt. The last judgement task 52 reported ",
+            fresh_review,
+        ),
     ] {
         for reason in [b"the delegate cannot finish".as_slice(), b"".as_slice(), &[b'x'; 8192]] {
             let mut d = delegate_waiting(state.clone(), kind.clone());
@@ -4140,8 +4150,8 @@ fn failed_delegates_retain_their_task_ending_and_recovery_without_a_live_slot() 
             let row = d.change(fixtures::CHANGE).expect("change");
             let words = row.producer_failure.as_deref().expect("retained failed delegate");
             assert!(words.len() <= usize::try_from(jig_domain_tasks::HOLD_ACCOUNT_BYTES).unwrap());
-            assert!(words.starts_with(format!("its {name}, task 52, failed for good:").as_bytes()));
-            assert!(skein_lib::bytes::find(words, b"release this change").is_some());
+            assert!(words.starts_with(prefix.as_bytes()), "{words:?} should start with {prefix:?}");
+            assert!(words.ends_with(recovery.as_bytes()), "{words:?} should end with {recovery:?}");
             let expected =
                 if reason.is_empty() { b"gave no account".as_slice() } else { &reason[..reason.len().min(24)] };
             assert!(skein_lib::bytes::find(words, expected).is_some());

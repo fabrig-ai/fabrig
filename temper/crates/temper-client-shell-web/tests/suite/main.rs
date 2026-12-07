@@ -122,6 +122,12 @@ fn programmatic_page_targets_do_not_draw_control_focus_rings() {
         css.split_once("#app :is(main, h1)[tabindex=\"-1\"]:focus {").expect("page focus targets have their own rule");
     let (rule, _) = rule.split_once('}').expect("focus declarations");
     assert!(rule.contains("outline: none;"), "page focus target: {rule}");
+    let (_, focus) = css.split_once("/* Browser focus (").expect("shared browser focus rules");
+    let (ring_targets, _) = focus.split_once('{').expect("ring's selector list");
+    assert!(
+        ring_targets.contains(r#"[tabindex="-1"]:not([role=menuitem], [role=treeitem])"#),
+        "opening dialogs and other programmatic targets are excluded, but arrow-key stops aren't"
+    );
 }
 
 #[test]
@@ -202,6 +208,9 @@ fn phone_latest_takes_its_own_row_below_each_log() {
 
 #[test]
 fn settings_controls_keep_the_connect_flows_rules() {
+    // The settings select and the shared field-focus rule.
+    const DOUBLED_ID_RULE_COUNT: usize = 2;
+
     let css = include_str!("../../temper.css");
     for (selector, declarations) in [
         (
@@ -230,7 +239,12 @@ fn settings_controls_keep_the_connect_flows_rules() {
             assert!(rule.contains(declaration), "{selector}: {declaration}: {rule}");
         }
     }
-    assert_eq!(css.matches("#app#app").count(), 1, "only the select rule needs two ids");
+    assert!(css.contains("#app#app :where(:not(.temper-terminal *)):is("), "missing shared field-focus rule");
+    assert_eq!(
+        css.matches("#app#app").count(),
+        DOUBLED_ID_RULE_COUNT,
+        "only the settings select and shared field-focus rules need two ids"
+    );
     assert!(!css.contains(".temper-connect-row span:not("), "row descriptions exclude action labels");
 }
 

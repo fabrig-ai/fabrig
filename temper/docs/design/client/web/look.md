@@ -69,7 +69,7 @@
   but no length of temper's names is written out at the scale too:
   main's own text size, which its parts inherit with their `em`
   spacing; a native control's own size; skein's sheet's lengths inside
-  main (its focus ring, its visually hidden boxes); and a viewport
+  main (its visually hidden boxes); and a viewport
   length, which a zoom grows like any other. Dialogs are drawn inside
   main, and scale with it. Confirmation sheets stand under `#app` at their
   own scale (`../root.md`, 1.6).
@@ -312,15 +312,28 @@
   team ==== */`, before Settings', on tokens of its own, `temper-team*`.
 ## 15. Focus and scrolling
 
+- **Keyboard focus uses one ring** (the look request `one-focus-ring`):
+  outside the terminal, a control with visible keyboard focus draws a
+  2 px solid ring, 2 px off its edge, in the composer's focus-line colour
+  by day and at night. It does not scale inside main or depend on hover
+  or text colour. A radio or checkbox rings its label where the label
+  stands for the control; Chats' clipped top link rings inside its clip.
+  The rail menu's items keep their focus fill instead.
+- **A field shows focus on its box, not with an outline.** On click or Tab
+  a text field, textarea or select uses the composer's focus border and
+  3 px halo. A bare field inside a box shows these on the containing box,
+  never around the input inside it. The welcome entry may keep its own
+  focus box; the terminal keeps its own composer.
 - **A page target draws no ring:** anything given `tabindex=-1` only to take
   focus (`main`, a heading, a document's section) draws no outline, by
   `skein-ui.css` (skein's `ui/web/README.md`, 10), and `temper.css` says so again of
-  `main` and a level-1 heading; a control keeps its ring.
+  `main` and a level-1 heading. This does not suppress focus on a control
+  reached with the arrow keys.
 - **A dialog takes its own opening focus** (skein's `ui/web/patches.md`,
   section 1): every dialog, the confirmation, the forges' sheets, the
   welcome's sheet and the playground's guide among them, opens with the
   focus on itself, a page target drawing no ring, after a key or a
-  reload as after a press; Tab then rings the control it reaches, and
+  reload as after a press; Tab then shows focus on the control it reaches, and
   Escape and the backdrop close it as before. A focus request naming a
   node inside it keeps the focus there (the look request
   `playground-arrival`).

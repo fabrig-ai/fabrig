@@ -1923,7 +1923,11 @@ fn goals_opens_in_its_projects_frame() {
                     assert!(node.styles.as_slice().contains(&crate::look::WORK_HEADLINE));
                 }
             }
-            assert!(fixtures::find(view.tree(), Role::Link, b"Work").is_none(), "there is no Work rail entry");
+            let work = fixtures::find(view.tree(), Role::Link, b"Work").expect("Work in the rail");
+            assert_eq!(
+                crate::href(&mut view, work, root.pages().me(root.client())).as_deref(),
+                Some(b"/Second/work".as_slice())
+            );
             assert_eq!(skein_ui::outline::check(view.tree()), None);
             for node in view.tree().nodes() {
                 if node.role == Role::Main {

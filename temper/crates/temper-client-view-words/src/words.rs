@@ -2894,6 +2894,8 @@ pub enum Word {
     PieceAside,
     PieceClosedByYou,
     PieceAt,
+    PieceTranscript,
+    PieceLog,
     PieceTimeline,
     PieceEarlier,
     PieceToday,
@@ -3081,7 +3083,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
 // The stock notice and the repository not-taken note add seven phrases (client/pages/settings-workflow.md, 1).
-const PHRASES: u32 = 3681;
+const PHRASES: u32 = 3683;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3121,10 +3123,10 @@ const PHRASES: u32 = 3681;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6885;
+const SEGMENTS: u32 = 6887;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84014;
-const ALL: [Word; 2882] = [
+const ENGLISH_BYTES: u32 = 84027;
+const ALL: [Word; 2884] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5912,6 +5914,8 @@ const ALL: [Word; 2882] = [
     Word::PieceAside,
     Word::PieceClosedByYou,
     Word::PieceAt,
+    Word::PieceTranscript,
+    Word::PieceLog,
     Word::PieceTimeline,
     Word::PieceEarlier,
     Word::PieceToday,
@@ -8843,6 +8847,8 @@ impl Word {
             Self::PieceAside => 11515,
             Self::PieceClosedByYou => 11516,
             Self::PieceAt => 11517,
+            Self::PieceTranscript => 11615,
+            Self::PieceLog => 11616,
             Self::PieceTimeline => 11520,
             Self::PieceEarlier => 11521,
             Self::PieceToday => 11522,
@@ -10412,6 +10418,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PieceAside => (&[b"set aside"], &[]),
         Word::PieceClosedByYou => (&[b"closed by you"], &[]),
         Word::PieceAt => (&[b" at ", b""], &[Name]),
+        Word::PieceTranscript => (&[b"Transcript"], &[]),
+        Word::PieceLog => (&[b"Log"], &[]),
         Word::PieceTimeline => (&[b"Timeline"], &[]),
         Word::PieceEarlier => (&[b"Show earlier"], &[]),
         Word::PieceToday => (&[b"Today"], &[]),

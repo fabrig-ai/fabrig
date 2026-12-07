@@ -142,7 +142,6 @@ fn list(
     if let Some(refused) = root.forge().approvals_too_large(root.client()) {
         crate::common::too_large::part(b, w, &heading, refused);
     }
-    super::findings::refused_list(b, root, w, filter);
     if parts.only {
         super::only_you::main(b, root, w, bindings);
     }
@@ -405,7 +404,6 @@ fn detail_page(
                     super::stock_need::context(b, root, row, w);
                     super::stock_need::open(b, row, w, bindings);
                 }
-                MergedNeed::Finding(card) => super::findings::body(b, root, card, w, bindings),
                 MergedNeed::Row(_) => {}
             }
             b.close();
@@ -423,7 +421,6 @@ fn detail_page(
     if let Some(refused) = root.forge().approvals_too_large(root.client()) {
         crate::common::too_large::part(b, w, &kicker, refused);
     }
-    super::findings::refused_list(b, root, w, filter);
     b.close();
     b.close();
     crate::confirm::main(b, root, w, bindings, rows);
@@ -501,7 +498,7 @@ fn card_body(
         b.open(Role::Paragraph);
         super::findings::group_from(b, root, group, w, times, false);
         b.close();
-        super::findings::group_rows(b, group, w, bindings, times);
+        super::findings::group_rows(b, group, w, times);
     } else {
         let need = temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card));
         super::findings::group_refused(b, root, w, need);

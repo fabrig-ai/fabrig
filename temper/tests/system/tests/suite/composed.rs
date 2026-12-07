@@ -529,7 +529,7 @@ fn assert_plan_reads(world: &World) {
 
 #[test]
 fn an_unfinished_review_is_retried_at_the_same_head() {
-    let mut world = World::review_change(923, unfinished_review(), approve_review());
+    let mut world = World::review_change(923, vec![unfinished_review(), approve_review()]);
     world.until_review_or_terminal(0);
     let first = world.assignment().task;
     let head = review_started(&mut world);
@@ -550,8 +550,8 @@ fn an_unfinished_review_is_retried_at_the_same_head() {
 }
 
 #[test]
-fn a_review_model_failure_is_retried_and_two_failures_hold_the_change() {
-    let mut world = World::review_change(924, failed_review_model(), failed_review_model());
+fn a_review_model_failure_is_retried_and_three_failures_hold_the_change() {
+    let mut world = World::review_change(924, vec![failed_review_model(); 3]);
     world.until_review_or_terminal(0);
     let first = world.assignment().task;
     let head = review_started(&mut world);
@@ -569,8 +569,14 @@ fn a_review_model_failure_is_retried_and_two_failures_hold_the_change() {
     ));
     assert!(agent.host_submissions().is_empty(), "no transcript of tool calls in the model-failure sighting");
     world.until_review_or_terminal(second);
-    world.run();
+    let third = world.assignment().task;
+    assert!(third > second, "a second model failure still needs a fresh review task");
+    assert_eq!(review_started(&mut world), head);
+    assert_no_person_escalation(&world);
     assert_review_failed(&world, second);
+    world.until_review_or_terminal(third);
+    world.run();
+    assert_review_failed(&world, third);
     assert_failed_review_hold(&world);
 }
 
@@ -585,7 +591,7 @@ fn assert_failed_review_hold(world: &World) {
             if row.requester == tasks::Party::Task(world.reviewed_change().task) && matches!(row.contract, tasks::Contract::Verdict { .. }))
         })
         .count();
-    assert_eq!(reviews, 2, "no third review");
+    assert_eq!(reviews, 3, "no fourth review");
     assert!(matches!(
         world.reviewed_change().change.state,
         temper_engine_domain_forge_change::State::Held {
@@ -715,6 +721,10 @@ fn assert_unfinished_reads(agent: &smith_agent_world::World<temper_system_world:
             ..
         }
     ));
+    let reminder = b"Submit the verdict by calling `finish` with form `verdict`. Choose a label from `1`, `2`";
+    assert!(agent.prompts().iter().any(|prompt| prompt.messages.iter().any(|message| message.parts.iter().any(|part| {
+        matches!(part, skein_fake_llm_domain::api::Part::Text { text } if text.windows(reminder.len()).any(|bytes| bytes == reminder))
+    }))));
     let refused = agent
         .turns()
         .iter()

@@ -445,8 +445,10 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
     for (address, current) in [
         (Address::Home { project: f::PROJECT }, "Home"),
         (Address::Inbox { filter: d::address::Filter::ALL }, "Needs you"),
-        (Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, ""),
-        (Address::Changes { project: f::PROJECT }, ""),
+        (Address::WorkOverview { project: f::PROJECT }, "Work"),
+        (Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, "Work"),
+        (Address::Changes { project: f::PROJECT }, "Work"),
+        (Address::Tasks { project: f::PROJECT, task: Some(19), view: d::address::TasksView::all(), raw: false }, ""),
         (Address::Chats { filter: ChatsFilter::All }, ""),
         (Address::NewChat, ""),
         (Address::Chat { task: 9 }, ""),
@@ -515,12 +517,16 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
             );
             let nav = children(styled(view.tree(), look::RAIL_NAV));
             let mut names = vec![Some(b"Home".as_slice()), Some(b"Needs you")];
+            let work = home != b"/home";
+            if work {
+                names.push(Some(b"Work"));
+            }
             if team {
                 names.push(Some(b"Team"));
             }
             names.extend([Some(b"Ask temper".as_slice()), None, Some(b"How work runs")]);
             assert_eq!(nav.iter().map(|n| n.name.as_deref()).collect::<Vec<_>>(), names);
-            let sep = nav[3 + usize::from(team)];
+            let sep = nav[3 + usize::from(work) + usize::from(team)];
             assert_eq!(sep.role, Role::Slot);
             assert_eq!(sep.styles.as_slice(), [look::RAIL_SEP]);
             let expected =
@@ -533,6 +539,9 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
             );
             let rows: Vec<_> = nav.into_iter().filter(|n| n.role == Role::Link).map(|n| n.id).collect();
             let mut hrefs = vec![home, needs];
+            if work {
+                hrefs.push(b"/Shop/work");
+            }
             if team {
                 hrefs.push(b"/Shop/team");
             }
@@ -936,10 +945,11 @@ fn the_terminal_numbers_the_rail_and_keeps_the_first_line() {
                 "[9] Deployment",
                 "[10] Home",
                 "[11] Needs you",
-                "[12] Team (current)",
-                "[13] How work runs",
-                "[14] New change",
-                "[15] Deployment",
+                "[12] Work",
+                "[13] Team (current)",
+                "[14] How work runs",
+                "[15] New change",
+                "[16] Deployment",
             ][..],
         ),
     ] {
@@ -991,15 +1001,15 @@ fn navigation_keeps_the_project_pages_and_current_entry() {
                     names,
                     if style == look::RAIL_NAV {
                         if people == Some(2) {
-                            vec![b"Home".as_slice(), b"Needs you", b"Team", b"How work runs"]
+                            vec![b"Home".as_slice(), b"Needs you", b"Work", b"Team", b"How work runs"]
                         } else {
-                            vec![b"Home".as_slice(), b"Needs you", b"How work runs"]
+                            vec![b"Home".as_slice(), b"Needs you", b"Work", b"How work runs"]
                         }
                     } else {
                         vec![b"Home".as_slice(), b"Needs"]
                     }
                 );
-                let expected: [&[u8]; 0] = [];
+                let expected = if style == look::RAIL_NAV { vec![b"Work".as_slice()] } else { vec![] };
                 assert_eq!(current_names(view.tree(), style), expected);
             }
         }

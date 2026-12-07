@@ -1,6 +1,5 @@
 //! Needs you detail identities (temper/docs/design/client/web/addresses.md, 1).
 use super::{Address, Filter, Place, ProjectPage, decimal, parse_filter, print_filter, project_decimal, segment};
-use crate::forge::findings;
 use alloc::boxed::Box;
 use skein_lib::{Decimal, bytes};
 
@@ -15,7 +14,6 @@ pub enum InboxDetail {
 pub enum NeedKey {
     Task { task: u64, at: Option<TaskNeed> },
     Approval(u64),
-    Finding(findings::Id),
     PartyProposal { party: u64, number: u64 },
     Follow { project: u32, follow: u32, after: [u8; 32] },
     Stock(u32),
@@ -59,9 +57,6 @@ pub(super) fn print(name: Option<&[u8]>, mut filter: Filter, detail: Option<Inbo
         }
         InboxDetail::Need(NeedKey::Approval(change)) => {
             (bytes::concat(&[base, b"/approval/", Decimal::of(change).as_bytes()]), b"".as_slice(), None)
-        }
-        InboxDetail::Need(NeedKey::Finding(id)) => {
-            (pair(base, b"/finding/", u64::from(id.project), u64::from(id.number)), b"".as_slice(), None)
         }
         InboxDetail::Need(NeedKey::PartyProposal { party, number }) => {
             (pair(base, b"/proposal/", party, number), b"".as_slice(), None)
@@ -108,6 +103,9 @@ fn print_at(at: TaskNeed) -> Box<[u8]> {
 
 pub(super) fn parse(head: &[u8], tail: &[u8], query: &[u8]) -> Place {
     let filter = parse_filter(query);
+    if head == b"finding" && former_finding(tail) {
+        return Place::Address(Address::Inbox { filter });
+    }
     if let Some(detail) = parse_detail(head, tail, query)
         && let Some(detail) = detail.within(filter.project)
     {
@@ -123,9 +121,15 @@ pub(super) fn parse_named(path: &[u8], query: &[u8]) -> Option<ProjectPage> {
         None
     } else {
         let (head, tail) = segment(path);
-        Some(parse_detail(head, tail, query)?)
+        if head == b"finding" && former_finding(tail) { None } else { Some(parse_detail(head, tail, query)?) }
     };
     Some(ProjectPage::Inbox { kind, goal, detail })
+}
+
+// A saved link to a finding opens the same inbox list, without a detail.
+fn former_finding(tail: &[u8]) -> bool {
+    let (project, number) = segment(tail);
+    project_decimal(project).is_some() && project_decimal(number).is_some()
 }
 
 fn parse_detail(head: &[u8], tail: &[u8], query: &[u8]) -> Option<InboxDetail> {
@@ -133,9 +137,6 @@ fn parse_detail(head: &[u8], tail: &[u8], query: &[u8]) -> Option<InboxDetail> {
     let key = match head {
         b"approval" => NeedKey::Approval(decimal(tail)?),
         b"stock" => NeedKey::Stock(project_decimal(tail)?),
-        b"finding" => {
-            NeedKey::Finding(findings::Id { project: project_decimal(first)?, number: project_decimal(rest)? })
-        }
         b"proposal" => NeedKey::PartyProposal { party: decimal(first)?, number: decimal(rest)? },
         b"follow" => {
             let (follow, after) = segment(rest);

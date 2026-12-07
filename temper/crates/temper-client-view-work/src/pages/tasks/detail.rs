@@ -14,7 +14,7 @@ use jig_client::{
 use skein_lib::{Decimal, Duration, Wall};
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
-    Domain,
+    Address, Domain,
     pages::{
         Act,
         task_detail::State as Read,
@@ -80,7 +80,7 @@ pub(super) fn draw(
             None => times.now,
         };
         let facts = Detail { view, task, state, wall };
-        facts.facts(b, &title.words);
+        facts.facts(b, bindings);
         if let c::ChipExecutor::Agent { .. } = task.chip.executor {
             facts.transcript(b, bindings, thread, raw);
         }
@@ -126,7 +126,7 @@ struct Detail<'a> {
 }
 
 impl Detail<'_> {
-    fn facts(&self, b: &mut Builder, title: &[u8]) {
+    fn facts(&self, b: &mut Builder, bindings: &mut Bindings) {
         let w = self.view.words;
         let task = self.task;
         let phase = tasks::phase(&task.chip);
@@ -151,12 +151,15 @@ impl Detail<'_> {
             }
             c::ChipExecutor::Procedure { .. } | c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } => {}
         }
-        if let Some(piece) = self.view.piece_title(task.chip.task)
-            && piece.as_ref() != title
+        if let Some(piece) = self.view.tasks.in_piece(task.chip.task)
+            && let Some(title) = facts::named_piece(piece)
         {
-            fact(b, w, Word::TasksInLabel, &piece, false);
+            fact_link(b, bindings, w, Word::TasksInLabel, &title, piece.task);
         }
-        if let Some(by) = facts::requester(self.view, task, task.requester, Some(title)) {
+        if let c::Requester::Task(requester) = task.requester {
+            let title = facts::requester_title(self.view, task, requester);
+            fact_link(b, bindings, w, Word::TasksAskedBy, &title, requester);
+        } else if let Some(by) = facts::requester(self.view, task, task.requester) {
             fact(b, w, Word::TasksAskedBy, &by, false);
         }
         if super::super::budgets(self.view.me) == c::Budgets::On {
@@ -319,18 +322,33 @@ impl Detail<'_> {
 }
 
 fn fact(b: &mut Builder, w: &Words, label: Word, value: &[u8], signal: bool) {
-    b.open(Role::Paragraph);
-    b.style(look::TASKS_FACT);
-    text(b, Role::Text, look::TASKS_FACT_LABEL, &w.say(label, &[]));
-    if w.shell == Shell::Terminal {
-        w.text(b, Word::ToolSeparator, &[]);
-    }
+    fact_start(b, w, label, false);
     if signal {
         text(b, Role::Text, look::TASKS_SIGNAL, value);
     } else {
         b.text(Run::Plain, value);
     }
     b.close();
+}
+
+fn fact_link(b: &mut Builder, bindings: &mut Bindings, w: &Words, label: Word, value: &[u8], task: u64) {
+    fact_start(b, w, label, true);
+    b.open(Role::Text);
+    super::super::ask::link(b, bindings, value, Address::Work { task });
+    b.close();
+    b.close();
+}
+
+fn fact_start(b: &mut Builder, w: &Words, label: Word, linked: bool) {
+    b.open(Role::Paragraph);
+    b.style(look::TASKS_FACT);
+    if linked && w.shell == Shell::Terminal {
+        b.state(State::InlineActs);
+    }
+    text(b, Role::Text, look::TASKS_FACT_LABEL, &w.say(label, &[]));
+    if w.shell == Shell::Terminal {
+        w.text(b, Word::ToolSeparator, &[]);
+    }
 }
 
 fn since_words(w: &Words, what: Box<[u8]>, since: Wall) -> Box<[u8]> {

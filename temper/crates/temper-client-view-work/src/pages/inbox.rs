@@ -140,8 +140,7 @@ pub fn main(
                     }
                     findings::Need::Existing(
                         needs::Need::Approval(_) | needs::Need::Follow { .. } | needs::Need::Stock(_),
-                    )
-                    | findings::Need::Finding(_) => {}
+                    ) => {}
                 }
             }
         }
@@ -159,7 +158,6 @@ pub fn main(
             crate::common::too_large::part(b, words, &words.say(heading, &[]), refused);
         }
     }
-    super::findings::refused_list(b, root, words, inbox.filter);
     recent_answers(b, root, words, bindings, times, inbox.filter.project);
     super::needs::decided(b, root, words, bindings, times);
     crate::confirm::main(b, root, words, bindings, rows);
@@ -269,7 +267,6 @@ fn filters(b: &mut Builder, root: &Domain, filter: Filter, words: &Words, bindin
                     Kind::Question => Word::Question,
                     Kind::Held => Word::TasksStuck,
                     Kind::PersonTask => Word::PersonTask,
-                    Kind::Finding => Word::Finding,
                 },
                 &[],
             ))],
@@ -283,7 +280,6 @@ fn filters(b: &mut Builder, root: &Domain, filter: Filter, words: &Words, bindin
         (Some(Kind::Question), Word::Question),
         (Some(Kind::Held), Word::TasksStuck),
         (Some(Kind::PersonTask), Word::PersonTask),
-        (Some(Kind::Finding), Word::Finding),
     ] {
         filter_control(b, bindings, &words.say(word, &[]), Filter { kind, ..filter }, filter.kind == kind);
     }

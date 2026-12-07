@@ -18,7 +18,9 @@ navigation named by the open project, in this order:
   on a page across projects to *Needs you* across them, `Inbox` with no
   project, with the count of what needs the person there
   (`pages/needs-you.md`, 1, *What the client keeps*), omitted when zero
-  (*All projects,* below); "Team", while the rail's
+  (*All projects,* below); "Work", to the open project's Work page
+  (`pages/work.md`, 1, *The Work page*), left out on a page across projects;
+  "Team", while the rail's
   parts show it (*The rail's parts,* below), to Team's page
   (`../draft/surfaces.md`, section 6); "Ask temper", to the person's newest
   Ask temper chat open in the project or else `Ask { project }` (`pages/ask-temper.md`, 1, *The
@@ -28,6 +30,7 @@ navigation named by the open project, in this order:
   and "How work runs", to `Settings { project }` (`pages/settings.md`, 1).
   Kind 7's retired switches hide no entry of the rail or list
   (`pages/work.md`, 1, *Work*). "Home" is current on Home in either mode;
+  "Work" on the project's Work page, a piece's Work page, Goals and Changes;
   "Ask temper" on `Ask` and an Ask temper chat; "How work runs" on `Settings`,
   `Repositories` and `Adopt`;
 - the new box, `div.temper-rail-new`, one dashed box, "+ New change", a link
@@ -107,12 +110,13 @@ and what is current is the view's. Its rules:
 | Part | Shows when | Its fact |
 |---|---|---|
 | "All projects", the switcher's first row | the person is in two projects or more | `me`'s projects |
-| "Needs you"'s count | it is more than zero | `rail::count(root, project)`, the project's needs as both views show them (`pages/needs-you-state.md`, 1, *The rail's count*); on a page across projects, the count across them |
+| "Needs you"'s count | it is more than zero | `rail::count(root, project)`, the project's needs as both views show them (`pages/needs-you-state.md`, 1, *The rail's count*); on a page across projects, the count across them. Neither the rail nor its phone tab counts standalone findings; a question about findings counts once. |
 | "Team" | the project has a second member or a standing role | the project's people, from its document, and its live standing roles, from the roles' watch (`pages/team.md`, 1, *Its reads*) |
 | "Ask temper", in the rail and the tab bar | `me` lists template 5 for the project | `me`'s templates |
 | To begin's cut, above | `home::beginning` holds | `home::beginning(root, project, wall)` |
 | "Home", the hairline, "How work runs", "Deployment" | always | |
 | "Needs you" | always, To begin's cut aside | |
+| "Work" | on a project page, To begin's cut aside | whether the page is across projects (`rail::across`) |
 
 "Forges", "Accounts" and "Adopt a repository" are no entries of the
 rail's navigation: they are Deployment's tabs and the Repositories tab's (`pages/README.md`).
@@ -218,7 +222,7 @@ and the phone's "Home" go to `AllHome`, current on it, and temper's name in
 the terminal; "Needs
 you" and the phone's "Needs" go to `Inbox` with no project, current on it,
 their count across the person's projects (`pages/needs-you.md`, 1, *What the
-client keeps*). The rail's other entries keep the open project, the one last
+client keeps*). There is no Work entry across projects. The remaining entries keep the open project, the one last
 open, so that "Team" and "How work runs" open on it, and the switcher
 names it again there; "Team" shows by that project's parts. Whether the page
 is across projects is one function,
