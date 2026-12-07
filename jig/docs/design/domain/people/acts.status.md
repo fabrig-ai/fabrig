@@ -2,7 +2,7 @@
 
 2026-12-07. Where the tree's code lags or departs from [acts.md](acts.md).
 
-- **Not yet:** 3: the deployment's `MakeStanding` and `AmendStanding`, granted as `make_standing` and `amend_standing`, stored as people's `Act` variants, and `Close` of a live standing task of a person, moving each live task it requested to that person.
+- **Not yet:** 3: the deployment's `MakeStanding` and `AmendStanding`, granted as `make_standing` and `amend_standing`, stored as people's `Act` variants, and `Close` of a live standing task of a person, moving each live task it requested to that person. [in flight: change 38984]
 
 
 - **Not yet:** 1: a connector's refusal for its own full table of

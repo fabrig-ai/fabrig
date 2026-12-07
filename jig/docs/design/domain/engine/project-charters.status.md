@@ -2,7 +2,7 @@
 
 2026-12-07. Where jig's code lags or departs from [project-charters.md](project-charters.md).
 
-- **Not yet:** 2, 4 and 6: followers bounded by `tasks.charters`; a project's charter named by its name in the deployment's `MakeStanding` and `AmendStanding`.
+- **Not yet:** 2, 4 and 6: followers bounded by `tasks.charters`; a project's charter named by its name in the deployment's `MakeStanding` and `AmendStanding`. [in flight: change 38984]
 
 
 - **Design departs:** 4 and 6: a binding refused (a `settings` naming
