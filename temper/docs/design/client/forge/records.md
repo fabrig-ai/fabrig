@@ -444,7 +444,7 @@
   - `landed`, u64, the changes landed into every landing branch of the
     project; `last_landed`, the time of the latest, option;
   - `brief`, option, `StatusBrief`, the watcher's own brief: `points`,
-    one to four, each at most 200 bytes; `purposes`, at most four
+    one to four, each at most 200 bytes, and their `tones`; `purposes`, at most four
     `StatusPurpose { name, pieces }`, a name of at most 80 bytes and at
     most 16 task numbers; `at`; `landed` and `main`, the counts it
     covers (`../../domain/forge/attention.md`, 3, *Heard*);

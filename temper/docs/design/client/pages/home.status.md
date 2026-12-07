@@ -21,4 +21,5 @@
 
 - **Not yet:** 1, *The cards* and *On a phone*: an approval's size [in flight: change 535].
 - **Not yet:** 1, *The cards*: a held card's question is its title, which its from line names, not why it's held, and a person task's card draws its title as its question [in flight: change 7579].
+- **Not yet:** 1.1, *The switch*, *The brief* and *Progress*: the look request `brief-graphite`'s rendered comparison follows landing on main, owned by temper/ui (`../web/look-requests.md`, 4): its pages are hand-made and not compared, but the journeys' Home pages its rules select are rendered under its overlay against the landed stylesheets at 1440, 1000 and 420 px. The stylesheet and view tests check the rules and tree; compilation and print checks establish no rendered equality.
 

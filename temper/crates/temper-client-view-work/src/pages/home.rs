@@ -4,8 +4,6 @@ pub(crate) use crate::common::home::{kicker, need_words, needs_count, needs_sent
 use crate::common::home::{landed_sentence, top_line};
 mod landing;
 mod progress;
-#[cfg(test)]
-pub(crate) use progress::milestone_headline;
 pub(super) mod tiles;
 
 use crate::{
@@ -32,6 +30,7 @@ use temper_client_domain::{
         work::{self, recent},
     },
 };
+use temper_client_protocol_wire::v1::PointTone;
 
 /// A project's first page (temper/docs/design/client/pages/README.md).
 #[expect(
@@ -209,9 +208,9 @@ fn brief(b: &mut Builder, w: &Words, bindings: &mut Bindings, facts: &Facts, tim
         text(b, Role::Heading { level: 1 }, &headline, None);
     }
     let brief = if show_brief { facts.brief() } else { None };
-    let points = match brief {
-        Some(brief) => brief.points.as_slice(),
-        None => &[],
+    let (points, tones): (&[_], &[_]) = match brief {
+        Some(brief) => (brief.points.as_slice(), brief.tones.as_slice()),
+        None => (&[], &[]),
     };
     let unpaid = brief.is_none() && facts.refreshing_from.is_none() && facts.unpaid();
     let writing = brief.is_none() && !unpaid && facts.writing();
@@ -220,7 +219,7 @@ fn brief(b: &mut Builder, w: &Words, bindings: &mut Bindings, facts: &Facts, tim
     for index in 0..4 {
         if let Some(point) = points.get(index) {
             b.open(Role::Item);
-            b.text(Run::Plain, point);
+            brief_point(b, w, point, tones.get(index).unwrap_or(&PointTone::None));
         } else if index == 0 && unpaid {
             b.open(Role::Item);
             b.open(Role::Paragraph);
@@ -251,6 +250,25 @@ fn brief(b: &mut Builder, w: &Words, bindings: &mut Bindings, facts: &Facts, tim
         text(b, Role::Paragraph, &w.say(Word::HomeBriefDeferred, &[]), Some(look::HOME_BYLINE));
     }
     b.close();
+}
+
+fn brief_point(b: &mut Builder, w: &Words, point: &[u8], tone: &PointTone) {
+    let (style, phrase) = match tone {
+        PointTone::Landed => (look::HOME_POINT_LANDED, Word::HomePointLanded),
+        PointTone::Moving => (look::HOME_POINT_MOVING, Word::HomePointMoving),
+        PointTone::Trouble => (look::HOME_POINT_TROUBLE, Word::HomePointTrouble),
+        PointTone::NeedsYou => (look::HOME_POINT_NEEDS, Word::HomePointNeedsYou),
+        PointTone::None => {
+            b.text(Run::Plain, point);
+            return;
+        }
+    };
+    if w.shell == Shell::Browser {
+        b.style(style);
+        b.text(Run::Plain, point);
+    } else {
+        w.text(b, phrase, &[Hole::Name(skein_lib::bytes::copy_of(point))]);
+    }
 }
 
 /// The writing form can carry a run's time after its words (temper/docs/design/client/pages/home-writing.md, 1).

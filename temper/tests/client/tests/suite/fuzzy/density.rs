@@ -434,6 +434,7 @@ impl World {
             at: self.rng.below(5) * SECOND,
             landed,
             main: landed,
+            tones: List::with_capacity(0),
         });
         let document = w::ProjectStatus {
             project,

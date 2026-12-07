@@ -29,7 +29,7 @@ how long the status agent has been writing.
   technology: the byline says what is happening.
 - **The pale points,** with no brief shown (`home.md`, 1.1, *The
   brief*): the points' room, `temper-home-points`, holds four list
-  items, each with its faint marker and a point's 24 px line, and in
+  items, each with no marker and a point's 24 px line, and in
   each a pale bar 10 px tall, 86%, 72%, 80% and 58% of the line wide, in
   that order. The terminal draws none, as it draws no empty point.
 - **The writing byline,** with no brief shown, in the byline's place,
@@ -60,13 +60,12 @@ how long the status agent has been writing.
   - *its head's right side* says "Being grouped", 12 px and faint, as
     "Grouped by the status agent at 18:02" is, and no "Work" link;
   - *its rows' room* holds three pale rows, `temper-home-pale-row`,
-    ruled and laid out as a row is (`home.md`, 1.1, *Progress*: its
-    name's, bar's and figure's columns, its height, and at a phone's
-    width its bar under the name, full width), holding no disclosure:
-    in the name's place, 16 px in, a pale bar 10 px tall, 38%, 52% and
-    30% of the name's column wide, row by row; in the bar's place, a
-    pale bar 180 x 6 px; in the figure's place, at its right, a pale bar
-    64 x 10 px;
+    ruled and laid out as a purpose's line is (`home.md`, 1.1,
+    *Progress*: its columns and height, and a phone's), holding no
+    disclosure: in the name's column, a pale bar 10 px tall, 38%, 52%
+    and 30% of that column wide, row by row; in the bar's, a pale bar
+    the bar's size; in the count's, at its right, a pale bar 36 x 10 px,
+    and nothing there on a phone, which draws no count;
   - *the fourth row's room* stays empty, unruled, as Progress's empty
     rooms are: no "N more in flight · Work".
 

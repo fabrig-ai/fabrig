@@ -44,6 +44,10 @@ section 5.
   (`pages/README.md`); "How work runs" and a proposal of settings' review (`pages/settings.md`, 2).
   The mockups design them: their look, parts, words and acts. What no page
   shows is open (section 5).
+- **A project's Home after To begin** (`pages/home.md`, 1.1) opens a
+  Brief or Dashboard. Brief uses the Work tile's colours for its points'
+  tones and In flight's rows for Progress. In the terminal, the tone is
+  a word before the point; a point with none keeps just its own words.
 - **Its cards are its own.** A proposal, a question, a held task, a
   person task, a result, an entry of activity, an outcome and each
   confirmation are temper's nodes, drawn from the object's document as

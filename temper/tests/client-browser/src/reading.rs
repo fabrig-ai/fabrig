@@ -53,6 +53,13 @@ pub fn long_words(number: u32) -> Box<[u8]> {
     format!("Reading paragraph {number:02}.").into_bytes().into_boxed_slice()
 }
 
+/// The first prose after a reply's code line identifies it even when its incoming
+/// message lies on the preceding page of events.
+#[must_use]
+pub fn reply_opening(number: u32) -> String {
+    format!("End of the large code line in reply {number}.")
+}
+
 /// "Position paragraph 01."
 #[must_use]
 pub fn position_words(number: u32) -> Box<[u8]> {
@@ -75,7 +82,7 @@ fn position_replies() -> Vec<(String, String)> {
     (1..=POSITION_MESSAGES)
         .map(|number| {
             let paragraphs = if number >= POSITION_MESSAGES - 1 { POSITION_PARAGRAPHS } else { FIRST_PARAGRAPHS };
-            let reply = reading_reply(POSITION_CODE_WORDS, paragraphs);
+            let reply = reading_reply(number, POSITION_CODE_WORDS, paragraphs);
             (
                 String::from_utf8(position_words(number).into_vec()).expect("position words"),
                 format!("{reply}\n\nEnd of reply {number}."),
@@ -92,7 +99,7 @@ fn long_replies() -> Vec<(String, String)> {
     (1..=LONG_MESSAGES)
         .map(|number| {
             let paragraphs = if number < LONG_MESSAGES { WINDOW_PARAGRAPHS } else { LAST_PARAGRAPHS };
-            let reply = reading_reply(LONG_CODE_WORDS, paragraphs);
+            let reply = reading_reply(number, LONG_CODE_WORDS, paragraphs);
             (
                 String::from_utf8(long_words(number).into_vec()).expect("long words"),
                 format!("{reply}\n\nEnd of reply {number}."),
@@ -101,10 +108,10 @@ fn long_replies() -> Vec<(String, String)> {
         .collect()
 }
 
-fn reading_reply(code_words: usize, paragraphs: u32) -> String {
+fn reading_reply(number: u32, code_words: usize, paragraphs: u32) -> String {
     use std::fmt::Write as _;
     // A horizontally scrollable code line carries the window's bytes in one node.
-    let mut reply = format!("```text\n{}\n```\n\nEnd of the large reply.", "data ".repeat(code_words));
+    let mut reply = format!("```text\n{}\n```\n\n{}", "data ".repeat(code_words), reply_opening(number));
     for line in 1..=paragraphs {
         write!(reply, "\n\nNumbered line {line:02}. Keep this paragraph available while reading.").expect("reply text");
     }

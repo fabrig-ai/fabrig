@@ -406,6 +406,7 @@ fn forgotten_remains(key: &[u8], forgotten: &BTreeSet<u64>, records: &BTreeMap<r
                 tasks::Key::Summary(task)
                 | tasks::Key::Retention { stage: tasks::RetentionStage::Forgotten, number: task, .. }
                 | tasks::Key::History { task, .. }
+                | tasks::Key::Timeline { task, .. }
                 | tasks::Key::Activity { task, .. }
                 | tasks::Key::Attempt { task, .. }
                 | tasks::Key::Hold { task, .. }

@@ -19,14 +19,13 @@
 /* The client's night, html:root[data-night] in temper.css. */
 html[data-night] {
   color-scheme: dark;
-  --paper: #01061b; --surface: #070d2b; --ink: #fafafa; --ink2: #d2def6;
-  --muted: #a9b6d8; --faint: #8493b8; --line: rgba(140, 170, 230, .17); --line2: rgba(140, 170, 230, .3);
-  --hover: rgba(140, 170, 230, .1); --signal: #fb7f2e; --signal-ink: #ffb27a;
-  --signal-pale: rgba(251, 127, 46, .12); --signal-line: rgba(251, 127, 46, .38); --good: #0be2ff;
-  --primary: #fd7a2a; --primary-ink: #0a0f22; --good-line: rgba(11, 226, 255, .35); --good-pale: rgba(11, 226, 255, .1);
+  --paper: #1e1e1c; --surface: #282826; --ink: #edece7; --ink2: #d6d4cd;
+  --muted: #aaa8a0; --faint: #8f8d86; --line: #373734; --line2: #4b4a46;
+  --hover: #2e2e2b; --signal: #f08c4e; --signal-ink: #f6b58b;
+  --signal-pale: #3a2a20; --signal-line: #7a4a2c; --good: #62c48a;
+  --primary: #f08c4e; --primary-ink: #1e1e1c; --good-line: #2f6a47; --good-pale: #22342a;
   --begin-shadow: 0 0 0 1px var(--line);
 }
-html[data-night] body { background: radial-gradient(ellipse 38vw 460px at 100% 120px, rgba(40, 28, 150, .2) 0, rgba(40, 28, 150, .08) 45%, transparent 80%), var(--paper); background-attachment: fixed; }
 html[data-night] :is(.app, .phone) { background: transparent; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
