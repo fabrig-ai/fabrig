@@ -23,7 +23,7 @@ use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 
 // Four MiB bounds the page's kept log; past this the kit writes a replayable cut.
 const LOG_BYTES: u32 = 4 * 1024 * 1024;
-const MOUNT: &str = match option_env!("TEMPER_PLAYGROUND_BASE_PATH") {
+const MOUNT: &str = match option_env!("TEMPER_INTERNAL_PLAYGROUND_BASE_PATH") {
     Some(mount) => mount,
     None => "",
 };

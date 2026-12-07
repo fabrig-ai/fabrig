@@ -55,7 +55,7 @@ if [ "$playground" = false ]; then
 else
     page=crates/temper-playground-page
     headers=crates/temper-engine-service-component/src/clients/playground-headers
-    TEMPER_PLAYGROUND_BASE_PATH="$mount" cargo build --target wasm32-unknown-unknown --profile web -p temper-playground-page
+    TEMPER_INTERNAL_PLAYGROUND_BASE_PATH="$mount" cargo build --target wasm32-unknown-unknown --profile web -p temper-playground-page
     cargo build --target wasm32-unknown-unknown --profile playground -p temper-playground
     cargo build -p skein-ui-bundle
     set -- --gzip off --page "$page/playground/index.html"
