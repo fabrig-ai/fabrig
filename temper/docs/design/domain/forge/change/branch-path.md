@@ -62,8 +62,9 @@ Ask temper's `see ways` and views (`../../agent/ask-temper.md`, 1;
      checks, "check", the producer's charter's, which runs it.
   4. *One "repair",* the producer's, on the first segment where a
      check or a gate precedes it, once on the whole path; then CI
-     again where step 2 drew it, with the same words. What a repair goes back through, its
-     reviews and approvals, the line doesn't repeat; its card says so.
+     again where step 2 drew it, with the same words. The path does not
+     repeat the other stops a repair goes back through; the repair's card
+     says what failure sends it back through checks or review.
   5. *Each role's sign-off,* one stop a role, for every approval of it
      the covering rules that enforce ask, at its first approval's place
      in the rules' order, opening that approval's rule: a person's review
@@ -84,7 +85,7 @@ Ask temper's `see ways` and views (`../../agent/ask-temper.md`, 1;
      date: as a change takes its branch at the front of its queue
      (`../queues.md`; `../updates.md`, section 1), the queue merges the branch's tip into it,
      never by an agent; a clean merge is the queue's update, no stop of
-     its own, said in the conflict's and the merge's cards; a clash
+     its own; a clash
      takes the change out of the queue to its resolution (`repairs.md`). Then
      "merge", code, opening the queue. *By turn* (`../../landing-turn.md`, section
      1): "prepare", code, opening the turn; "resolve", the producer's;
@@ -153,14 +154,10 @@ stands then (`../../../draft/ways-recipes.md`, 5):
 - **What a way's stop opens:** an agent's stop, the way's recipe by its
   name, a producer's its change recipe, whose text names its charter; a
   stop the work's rule alone asks, the recipe whose text asks it;
-  a stop the covering rules ask too, theirs, as 2 says. An agent's card
-  is its stop's, its `name` the recipe's charter's name, its facts
-  "Charter", `NAME, the project's`, `NAME, the deployment's`, `NAME,
-  the gallery's` for an entry's own charter (4, *A card's line*) or
-  `composed for this way`; "Model", the recipe's model's name, where it
-  names one; and for a gate, "Judges by", its lens, where it has one. An
-  advisory gate's `who` is "an agent · advises; holds nothing", as a
-  rule's advisory gate's.
+  a stop the covering rules ask too, theirs, as 2 says. A recipe's
+  agent stop names its charter; its line describes the step, not the
+  charter, and its only fact is Model where known (4). A way's review
+  gate uses the same blocking or advisory words as a rule's gate (3).
 - **A way offered,** before any work of it: its start taken from the
   way's file, the catalogue's `ways.toml`, the project's own or the
   stock's where its home holds none (`../../ways/README.md`, 2), the
@@ -231,9 +228,9 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   covering rule asking that gate is one; a role's sign-off where every
   approval of it is one. Its small words say so: "if NAME", NAME the one
   set those rules name between them, where the words fit their 16 bytes;
-  otherwise, two sets or more or a longer name, "by path". Its card names
-  the paths (*An approval's card*, below). A repair, a conflict and a
-  resolution keep their own small words, or none.
+  otherwise, two sets or more or a longer name, "by path". The detailed
+  scope belongs to the rule or recipe the stop opens. A repair, a
+  conflict and a resolution keep their own small words, or none.
 - **Drawn apart** (`../../../draft/archive/stock-ways.md`, section 4): a stop made
   only when needed is marked so, which a client draws outlined: each
   "repair", "conflict", "resolve" and "catch up". The small words over a
@@ -243,39 +240,46 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   review" where both do; a merge's on a goal's segment, "into goal"; and
   a stop of rules by path alone, "if NAME" or "by path" (*A rule by
   path*). No other stop has any.
+- **A review's card:** a blocking gate says "an agent · holds the change
+  until it approves" and "It reads the change before it can land." An
+  advisory gate says "an agent · advises on the change" and "It reads
+  the change and gives advice without holding it." The agent's Model
+  is its only fact, where known.
 - **The conflict's, the resolution's, the catch-up's and the merge's
-  cards:**
-  - "conflict": `who` "code · BRANCH has moved in a way that clashes
-    with the change", "with the goal's branch" on the landing branch's
-    segment after a goal's, BRANCH the segment's branch; `name` "the
-    queue"; its facts "When", "the change reaches the front of the
-    queue: BRANCH is merged into it, never by an agent" ("the goal's
-    branch reaches" after a goal's), "Merged cleanly", "it is checked
-    again and lands" where the segment draws CI, else "it
-    lands", and "A clash", "it leaves the queue and goes to resolve";
-  - "resolve": `who` "an agent · settles a conflict with its branch,
-    then goes back through the checks"; the producer's card;
-  - "catch up": `who` "code · takes BRANCH into the goal's branch",
-    BRANCH the landing branch; `name` "the merge job"; its facts
-    "Does", "merges BRANCH's tip into a branch made at the goal's tip,
-    landing as a change into it", "When", "the coordinator's call, as
-    BRANCH's landings touch the goal's open work", and "A conflict",
-    "goes to resolve";
-  - "merge": `who` "code · lands the change", "code · lands each change
-    into the goal's branch" on a goal's segment, and "code · lands the
-    goal on BRANCH" on the landing branch's segment after a goal's;
-    `name` "the queue"; its fact "Does", "merges exactly the commit its
-    checks saw".
-- **The coordinator's cards,** the template's charter's agent's card
-  (*A stop's card*, below), `name` "the coordinator":
-  - "plan": `who` "an agent · cuts the draft into changes";
-  - "design": `who` "an agent · designs the goal, then cuts it into
-    changes"; after the agent's facts, "Its order", "the design is
-    delivered first, as a change into the goal's branch; the changes
-    start from it and merge after it";
-  - "close-out": `who` "an agent · after the landing, brings what the
-    goal leaves up to date"; after the agent's facts, "Lands", "as one
-    change into BRANCH, by BRANCH's rules", BRANCH the landing branch.
+  cards:** use the named branch on the segment, `main` for the usual
+  landing branch and the goal's or milestone's branch on held segments.
+  - "conflict", `name` "the queue": "code · finds a clash with BRANCH"
+    and "When BRANCH has moved, it is merged into the change; a clash
+    goes to resolve."
+  - "resolve", the producer's card: "an agent · fixes a conflict" and
+    "If the change clashes with BRANCH, an agent fixes it, then the
+    checks run again." Model where known.
+  - "catch up", `name` "the merge job": "code · brings BASE into the
+    goal's branch" and "It keeps the goal's branch up to date as BASE
+    moves; a conflict goes to resolve." BASE is the branch it takes
+    from; for a milestone the target is the milestone's branch.
+  - "merge", `name` "the queue": "code · lands the change" and "Only
+    the commit that passed its checks lands." The final goal or
+    milestone merge names the work and where it lands. When landing
+    each change into a goal it says "code · lands each change into the
+    goal's branch" and "Each checked change joins the goal's branch."
+    When a held branch receives other work, the card names that goal's
+    or milestone's branch as the destination of the checked work.
+- **The turn's cards,** `name` "the turn": "prepare" says "code ·
+  rebases the change onto BRANCH" and "So it is tested on the latest
+  BRANCH." "prove" says "code · runs the test gates" and "The gates
+  test the change before it lands.", with Gates naming them. "turn"
+  says "code · lands the change" and "Only the commit that passed its
+  checks lands."
+- **The coordinator's cards:** Model is their only fact, where known.
+  "design" and "close-out" name "the coordinator". "plan" names the
+  way's charter or, for a template, says "plan".
+  - "plan": "an agent · cuts the draft into changes" and "It designs
+    the goal and splits it into changes."
+  - "design": "an agent · designs the goal, then cuts it into changes"
+    and "It lands the design first, then the changes build on it."
+  - "close-out": "an agent · brings the goal's records up to date" and
+    "After landing, it updates what the goal leaves behind."
 - **A stop whose setting is absent isn't drawn:** no CI stop without
   CI, no tier's stops without a tier, no role approval no rule asks.
 - **No agent's stop below the line:** a conflict, a merge, a catch-up,
@@ -434,8 +438,8 @@ stands then (`../../../draft/ways-recipes.md`, 5):
 - **A close-out's own charter** (`branch-path.md`, *The coordinator's cards*): the
   "close-out" stop opens the goal template's charter, the coordinator,
   which makes the close-out, though the reference's is a designer's
-  change (`../../../protocol/configuration/reference.md`) and its card's model and
-  "Asked to" are then the coordinator's. Naming the charter that writes
+  change (`../../../protocol/configuration/reference.md`) and its card's
+  Model is the coordinator's. Naming the charter that writes
   it would be a member of the template's work, kind 11, read where it is
   set. Default: the coordinator's card, until a draft asks for a
   close-out's role of its own (`branch-path.md`, *The project's roles*).
