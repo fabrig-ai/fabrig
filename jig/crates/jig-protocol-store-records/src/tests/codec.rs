@@ -1830,6 +1830,7 @@ fn an_owing_reminder_survives_storage_with_small_caller_word_limits() {
         position: 1,
         at: skein_lib::Wall::EPOCH,
         line: Line::Heard(Word {
+            forced: false,
             number: 1,
             from: Party::Task(1),
             kind: MessageKind::QuestionOwed,
@@ -1892,6 +1893,7 @@ fn a_nothing_awaited_notice_survives_storage_with_small_caller_limits() {
         position: 1,
         at: skein_lib::Wall::EPOCH,
         line: Line::Heard(Word {
+            forced: false,
             number: 1,
             from: Party::Task(1),
             kind: MessageKind::NothingAwaited,

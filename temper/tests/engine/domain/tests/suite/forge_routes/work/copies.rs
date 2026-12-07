@@ -1970,10 +1970,35 @@ fn held_chat() -> (World, u64, u64, u64) {
 }
 
 fn held_chat_in(world: World) -> (World, u64, u64, u64) {
+    let (world, holder, change, commit, _) = held_chat_with_handover(world, false);
+    (world, holder, change, commit)
+}
+
+fn held_chat_with_handover(world: World, handover: bool) -> (World, u64, u64, u64, Option<u64>) {
     let mut world = adopted(world.with_finish_job());
     host_chat_and_finish(&mut world);
     let (holder, _, _) = started(begin_chat(&mut world, 181, chat_request()), b"chat");
     let mut run = first_turn(&mut world, holder);
+    let watched = if handover {
+        multiple::deliver_exit(&mut world, &run, b"change", b"Related work");
+        let request = forge_top::AcceptOffer {
+            project: PROJECT,
+            task: holder,
+            offer: 1,
+            budget: forge_top::OpenBudget::Amount(3_000),
+        };
+        let answer = application(&mut world, 180, 180, Application::AcceptOffer(request));
+        let ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task, .. }) = answer else {
+            panic!("a related handover: {answer:?}");
+        };
+        assert_eq!(live_task(&world, task).requester, tasks::Party::Task(holder));
+        world.until(Until::Ready);
+        run = say(&mut world, holder, 190);
+        Some(task)
+    } else {
+        None
+    };
+    let offset = u32::from(handover);
     let copy_branch = run.workspace.repositories[0].push.clone().expect("copy ref");
     let mut commit = 0;
     for (number, words) in [(1, b"edit 1"), (2, b"edit 2"), (3, b"edit 3")] {
@@ -1982,7 +2007,7 @@ fn held_chat_in(world: World) -> (World, u64, u64, u64) {
             deliver_saved(&mut world, &run, commit),
             wire::Landing::Landed(wire::Commit { commit: translate::commit(commit) })
         );
-        assert_eq!(copy(&world, holder).offer.as_ref().expect("standing repair offer").number, number);
+        assert_eq!(copy(&world, holder).offer.as_ref().expect("standing repair offer").number, number + offset);
         if number != 3 {
             run = say(&mut world, holder, 181 + u8::try_from(number).expect("three offers"));
         }
@@ -1991,7 +2016,7 @@ fn held_chat_in(world: World) -> (World, u64, u64, u64) {
     let request = forge_top::AcceptOffer {
         project: PROJECT,
         task: holder,
-        offer: 3,
+        offer: 3 + offset,
         budget: forge_top::OpenBudget::Amount(100_000),
     };
     let answer = application(&mut world, 186, 186, Application::AcceptOffer(request));
@@ -1999,7 +2024,7 @@ fn held_chat_in(world: World) -> (World, u64, u64, u64) {
         panic!("initial landing: {answer:?}")
     };
     wait_repair_hold(&mut world, holder, change, commit);
-    (world, holder, change, commit)
+    (world, holder, change, commit, watched)
 }
 
 fn wait_repair_hold(world: &mut World, holder: u64, change: u64, commit: u64) {
@@ -2344,16 +2369,13 @@ fn a_repair_yes_is_held_until_the_chat_closes() {
     assert!(at >= kept.holding.since);
     assert_eq!(kept.holding.due, None);
 
-    let until = skein_lib::Wall::from_nanos(world.env.wall.as_nanos() + 60 * 1_000_000_000);
-    let input = format!(
-        r#"{{"form":"defer","holding":"{subject}","words":"waiting for checks","until":{{"at":{}}}}}"#,
-        until.as_nanos()
-    );
+    let input =
+        format!(r#"{{"form":"defer","holding":"{subject}","words":"waiting for checks","until":{{"task":{holder}}}}}"#);
     super::super::question_deferrals::host_write(&mut world, &run, b"message", input, 1);
     assert_eq!(
         copy(&world, holder).repair_holding.as_ref().unwrap().holding.state,
         forge_top::HoldingState::Deferred {
-            until: tasks::DeferUntil::At { at: until },
+            until: tasks::DeferUntil::Task { task: holder },
             words: b"waiting for checks".as_slice().into()
         }
     );

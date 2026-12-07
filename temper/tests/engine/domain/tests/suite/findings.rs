@@ -52,6 +52,25 @@ pub(crate) fn driver() -> (Driver, engine::Assignment) {
 pub(crate) fn driver_with_limits(limits: &engine::Limits) -> (Driver, engine::Assignment) {
     configured_driver(limits, configuration(), 0, 1)
 }
+pub(crate) fn driver_for_holding_watches(limits: &engine::Limits) -> (Driver, engine::Assignment) {
+    let mut limits = *limits;
+    limits.tasks.executor_kinds = 2;
+    limits.authority.executors = 2;
+    limits.documents.executors = 2;
+    let mut config = configuration();
+    let kinds: Box<[_]> =
+        Box::new([jig_domain_authority::Executor::Charter(1), jig_domain_authority::Executor::Role(0)]);
+    config.core.defaults.rules.ceiling.delegation.depth = 2;
+    config.core.defaults.rules.ceiling.delegation.kinds.clone_from(&kinds);
+    let policy = &mut config.core.seed_projects[0].policy.policy;
+    policy.ceiling.delegation.depth = 2;
+    policy.ceiling.delegation.kinds.clone_from(&kinds);
+    for role in &mut policy.roles {
+        role.authority.delegation.depth = 2;
+        role.authority.delegation.kinds.clone_from(&kinds);
+    }
+    configured_driver(&limits, config, 0, 1)
+}
 const FINDING_WAY: &[u8] = br"
 headline = 'Handle a finding'
 start = 'goal'

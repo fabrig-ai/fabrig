@@ -49,6 +49,7 @@ fn a_real_engine_question_offers_exactly_its_admitted_answer_act() {
                 jig_domain_people::ApplicationScope::Project(1),
                 ops::Op::Create {
                     batch: ops::Batch::Tasks(Box::new([jig_domain_core::Delegate {
+                        wake_mark: false,
                         recipe: None,
                         recipes: None,
                         charter: None,

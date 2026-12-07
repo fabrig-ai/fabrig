@@ -31,6 +31,7 @@ pub struct CompoundTask<'a> {
     pub instructions: Option<&'a [u8]>,
     pub spec: &'a crate::Spec,
     pub wake: crate::WakePolicy,
+    pub wake_mark: bool,
     pub dependencies: &'a [u64],
     pub waiting_on: &'a [u64],
     pub added: &'a [crate::Added],
@@ -81,6 +82,7 @@ impl CompoundTask<'_> {
             },
             spec: self.spec.clone(),
             wake: self.wake,
+            wake_mark: self.wake_mark,
             dependencies: self.dependencies.into(),
             authority: self.authority.clone(),
             llm: self.llm.cloned(),
@@ -334,6 +336,7 @@ impl Staged {
                 }
                 Plan::Proposal(_)
                 | Plan::Amend(_)
+                | Plan::ForceResult(_)
                 | Plan::Release(_)
                 | Plan::Message(_)
                 | Plan::Stop(_)
@@ -405,7 +408,12 @@ impl Staged {
                     ),
                 )
             }
-            Plan::Proposal(_) | Plan::Cancel(_) | Plan::Move { .. } | Plan::Message(_) | Plan::Stop(_) => None,
+            Plan::Proposal(_)
+            | Plan::Cancel(_)
+            | Plan::Move { .. }
+            | Plan::Message(_)
+            | Plan::Stop(_)
+            | Plan::ForceResult(_) => None,
         }
     }
 
@@ -559,6 +567,11 @@ fn project_cancel<'a>(row: &mut CompoundTask<'a>, plan: &'a crate::control::Canc
 
 fn project_amend<'a>(row: &mut CompoundTask<'a>, plan: &'a crate::control::AmendPlan) {
     let amendment = &plan.amendment;
+    if amendment.wake_mark_only() {
+        row.wake_mark = amendment.wake_mark.expect("mark-only amendment");
+        row.revision = row.revision.checked_add(1).expect("admission checked");
+        return;
+    }
     if plan.cadence.is_some() {
         row.cadence = plan.cadence;
     }
@@ -593,6 +606,9 @@ fn project_amend<'a>(row: &mut CompoundTask<'a>, plan: &'a crate::control::Amend
     }
     if let Some(value) = amendment.wake {
         row.wake = value;
+    }
+    if let Some(value) = amendment.wake_mark {
+        row.wake_mark = value;
     }
     if let Some(value) = &amendment.dependencies {
         row.dependencies = value;
@@ -678,6 +694,7 @@ fn borrowed(base: &TaskRecord, question: Option<u64>) -> CompoundTask<'_> {
         instructions: base.instructions(),
         spec: &base.spec,
         wake: base.wake,
+        wake_mark: base.wake_mark,
         dependencies: &base.dependencies,
         waiting_on: &base.waiting_on,
         added: &base.added,

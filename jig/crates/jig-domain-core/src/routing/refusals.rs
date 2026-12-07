@@ -58,6 +58,10 @@ fn task_refusal(core: &Core, problem: tasks::Problem) -> Result<people::Refusal,
     let refusal = match why {
         tasks::Refusal::QuestionAnswered { question, by } => answered(question, by),
         tasks::Refusal::Concluded { at } => people::Refusal::Concluded { at },
+        tasks::Refusal::NotRequester { requester } => match requester {
+            tasks::Party::Person(person) => people::Refusal::NotRequester { person },
+            tasks::Party::Task(_) | tasks::Party::Deployment { .. } => people::Refusal::NotOffered,
+        },
         tasks::Refusal::Unread { .. } | tasks::Refusal::NotStanding => people::Refusal::NotOffered,
         tasks::Refusal::TalkOpen { party } => people::Refusal::Taken { by: party },
         tasks::Refusal::NoTalk => people::Refusal::NotWaiting,

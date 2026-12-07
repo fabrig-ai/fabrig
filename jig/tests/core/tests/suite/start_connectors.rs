@@ -608,6 +608,7 @@ fn restored_access_controls_workspace_writers_during_start() {
             let row = test_access::core(&h.engine).tasks.task(h.task).expect("idle holder");
             let attempt = row.attempt.checked_add(1).expect("next fixture attempt");
             let word = tasks::Word {
+                forced: false,
                 number: row.last_message.checked_add(1).expect("next fixture word"),
                 from: row.requester,
                 kind: tasks::MessageKind::Words,
@@ -703,6 +704,7 @@ fn loading_slot_reports_keep_the_durable_pool_capacity() {
         let mut authority = holder.authority.clone();
         authority.budget.spend = 1;
         let row = tasks::New {
+            wake_mark: false,
             recipe: None,
             recipes: None,
             symbols: Box::new([]),

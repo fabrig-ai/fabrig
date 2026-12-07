@@ -419,6 +419,7 @@ fn delegate(
     authority.note_resources = Box::new([]);
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     Some(Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

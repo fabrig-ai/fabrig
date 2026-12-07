@@ -414,6 +414,7 @@ mod tests {
             number: 7,
             from: tasks::Party::Person(8),
             kind: tasks::MessageKind::ProposalDecision { proposal: 9, accepted: true },
+            forced: false,
             words: b"Hello".as_slice().into(),
             at: Wall::from_nanos(1),
             hits: 1,

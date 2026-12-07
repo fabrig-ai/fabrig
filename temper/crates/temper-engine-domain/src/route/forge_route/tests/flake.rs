@@ -169,6 +169,7 @@ fn an_inbox_repair_verdict_reaches_the_forge_as_a_flake_with_its_words() {
     row.delegate = Some((52, change::Delegate::Repair(change::Repair::Landing { gate: 0 })));
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
     context.inbox = Box::new([tasks::Word {
+        forced: false,
         number: 1,
         at: env.wall,
         hits: 1,
@@ -294,6 +295,7 @@ fn an_inbox_repair_verdict_reaches_the_forge_as_no_test_with_its_words() {
     row.delegate = Some((52, change::Delegate::Repair(change::Repair::Landing { gate: 0 })));
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
     context.inbox = Box::new([tasks::Word {
+        forced: false,
         number: 1,
         at: env.wall,
         hits: 1,

@@ -6,7 +6,6 @@ use jig_domain_core_vocabulary::people::operations::{
     party::{EscalationDecision, ProposalDecision, Proposer},
 };
 use jig_domain_core_vocabulary::tasks;
-use skein_lib::Wall;
 
 #[must_use]
 pub fn decode(tool: &[u8], input: &[u8], limits: &Limits) -> Decoded {
@@ -31,7 +30,7 @@ fn read(tool: &[u8], input: &[u8], limits: &Limits) -> Result<Decoded, Problem> 
     let op = match tool {
         b"settings" => return Ok(Decoded::Read(Box::new(settings_query(value)?))),
         b"propose_settings" => return settings(value, limits),
-        b"delegate" => Op::Create { batch: Batch::Tasks(delegates(value.required(b"batch")?, limits)?) },
+        b"delegate" => Op::Create { batch: Batch::Tasks(marked_batch(value, limits)?) },
         b"message" => message(value)?,
         b"mark_read" => {
             let messages = notes::numbers(value.required(b"messages")?, b"messages")?;
@@ -60,7 +59,6 @@ fn read(tool: &[u8], input: &[u8], limits: &Limits) -> Result<Decoded, Problem> 
             Op::Introduce { left: value.required(b"left")?.number()?, right: value.required(b"right")?.number()? }
         }
         b"withdraw" => Op::Withdraw { proposal: value.required(b"proposal")?.number()? },
-        b"unsubscribe" => Op::Unsubscribe { subscription: value.required(b"subscription")?.number()? },
         b"amend" => amend(value)?,
         b"decide" => match value.required(b"kind")?.text()?.as_ref() {
             b"proposal" => {
@@ -92,27 +90,6 @@ fn read(tool: &[u8], input: &[u8], limits: &Limits) -> Result<Decoded, Problem> 
             }
             _ => return Err(Problem { field: b"kind", why: Why::Range }),
         },
-        b"subscribe" => {
-            let kind = match value.required(b"kind")?.text()?.as_ref() {
-                b"task" => tasks::SubscriptionKind::Task {
-                    target: value.required(b"target")?.number()?,
-                    held: match value.field(b"held")? {
-                        Some(value) => value.boolean()?,
-                        None => false,
-                    },
-                    result: true,
-                },
-                b"timer" => tasks::SubscriptionKind::Timer {
-                    at: Wall::from_nanos(value.required(b"at")?.number()?),
-                    period: match value.field(b"period")? {
-                        Some(value) => Some(skein_lib::Duration::from_nanos(value.number()?)),
-                        None => None,
-                    },
-                },
-                _ => return Err(Problem { field: b"kind", why: Why::Range }),
-            };
-            Op::Subscribe { kind }
-        }
         b"propose" => propose(value, limits)?,
         b"note" => notes::new(value)?,
         b"recall" => {
@@ -127,7 +104,21 @@ fn read(tool: &[u8], input: &[u8], limits: &Limits) -> Result<Decoded, Problem> 
 pub fn batch(input: &[u8], limits: &Limits) -> Result<Box<[core::Delegate]>, Problem> {
     let value = json::parse(input, limits)?;
     let value = json::Node::root(&value, limits);
-    delegates(value.required(b"batch")?, limits)
+    marked_batch(value, limits)
+}
+
+fn marked_batch(value: json::Node<'_>, limits: &Limits) -> Result<Box<[core::Delegate]>, Problem> {
+    let mark = match value.field(b"wake")? {
+        Some(mark) => mark.boolean()?,
+        None => false,
+    };
+    let mut batch = delegates(value.required(b"batch")?, limits)?;
+    if mark {
+        for member in &mut batch {
+            member.wake_mark = true;
+        }
+    }
+    Ok(batch)
 }
 
 fn delegates(value: json::Node<'_>, limits: &Limits) -> Result<Box<[core::Delegate]>, Problem> {
@@ -193,7 +184,6 @@ fn defer_until(value: json::Node<'_>) -> Result<tasks::DeferUntil, Problem> {
     match value.only_field()? {
         b"answer" => Ok(tasks::DeferUntil::Answer { question: value.required(b"answer")?.number()? }),
         b"task" => Ok(tasks::DeferUntil::Task { task: value.required(b"task")?.number()? }),
-        b"at" => Ok(tasks::DeferUntil::At { at: Wall::from_nanos(value.required(b"at")?.number()?) }),
         _ => Err(Problem { field: b"until", why: Why::Malformed }),
     }
 }
@@ -223,15 +213,25 @@ fn propose(value: json::Node<'_>, limits: &Limits) -> Result<Op, Problem> {
 }
 
 fn amend(value: json::Node<'_>) -> Result<Op, Problem> {
-    let amendment = nested::amendment(value.required(b"amendment")?)?;
-    let keep_parameters = nested::keeps_parameters(value.required(b"amendment")?)?;
+    let mark = match value.field(b"wake")? {
+        Some(mark) => Some(mark.boolean()?),
+        None => None,
+    };
+    let (mut amendment, keep_parameters) = match value.field(b"amendment")? {
+        Some(fields) => (nested::amendment(fields)?, nested::keeps_parameters(fields)?),
+        None if mark.is_some() => (tasks::Amendment::with_reason(Box::new([])), false),
+        None => return Err(Problem { field: b"amendment", why: Why::Missing }),
+    };
+    amendment.wake_mark = mark;
     let priority = match amendment.tracked {
         Some(tasks::Tracking::Tracked { .. }) => true,
         Some(tasks::Tracking::Untracked) | None => false,
     };
     let revision = match value.field(b"revision")? {
         Some(value) => value.number()?,
+        None if amendment.wake_mark_only() => 0,
         None if priority
+            && mark.is_none()
             && amendment.spec.is_none()
             && amendment.wake.is_none()
             && amendment.dependencies.is_none()

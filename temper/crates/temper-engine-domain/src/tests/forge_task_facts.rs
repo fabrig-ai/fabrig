@@ -225,6 +225,7 @@ fn forge_keeps_each_context_until_the_procedure_ends() {
     let started = story.activate();
     assert_eq!(story.check_contexts(started), ONE_NOTICE);
     let word = tasks::Word {
+        forced: false,
         each: false,
         number: MESSAGE,
         from: PERSON,

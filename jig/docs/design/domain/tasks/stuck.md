@@ -46,8 +46,10 @@ has parked, and no run is due or live (`lifecycle.md`, 2). Its
 - **each live delegate whose result its wake policy lets wake it now**
   (`messages.md`, 3): under `each`, every live delegate; under
   `last_or_failure`, the last live one alone, since another's result
-  rides along; under `never`, none. A delegate's possible failure is no
-  wake: the task plans for no failure;
+  rides along; under `never`, none; and, under any policy, each live
+  delegate the task marked `wake`, whose result is forced (`messages.md`,
+  3), followed as one the policy selects. A delegate's possible failure
+  is no wake: the task plans for no failure;
 - **each open question of its own** (`messages.md`, 2): one waiting at a
   task, its current holder, is that task's to answer, and its answer
   wakes the asker; one waiting at a person or a role is an entry at a

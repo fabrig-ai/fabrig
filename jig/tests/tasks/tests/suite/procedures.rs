@@ -102,6 +102,7 @@ fn amendment() -> tasks::Amend {
         message: AMENDMENT,
         stop_run: false,
         amendment: Box::new(tasks::Amendment {
+            wake_mark: None,
             cadence: None,
             name: None,
             tracked: None,
@@ -128,6 +129,7 @@ fn message(words: &[u8]) -> tasks::Message {
     tasks::Message {
         task: CHILD,
         word: tasks::Word {
+            forced: false,
             number: MESSAGE,
             from: Party::Task(PROCEDURE),
             kind: tasks::MessageKind::Words,

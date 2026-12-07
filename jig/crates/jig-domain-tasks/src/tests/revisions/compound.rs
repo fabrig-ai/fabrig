@@ -206,6 +206,7 @@ fn words_then_a_stop_release_in_one_request_wake_the_task() {
     let mut test = chat::cohort();
     test.send(place(FIRST, REQUESTER, REQUESTER));
     let word = crate::Word {
+        forced: false,
         number: FIRST_MESSAGE,
         from: Party::Person(REQUESTER),
         kind: MessageKind::Words,
@@ -271,6 +272,7 @@ fn words_alone_keep_the_hold_and_its_revision() {
             operation: crate::Message {
                 task: FIRST,
                 word: crate::Word {
+                    forced: false,
                     number: FIRST_MESSAGE,
                     from: Party::Person(REQUESTER),
                     kind: MessageKind::Words,

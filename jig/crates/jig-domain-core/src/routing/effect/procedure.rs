@@ -119,6 +119,7 @@ fn procedure_word(
     words: Box<[u8]>,
 ) -> tasks::Word {
     tasks::Word {
+        forced: false,
         number,
         from: tasks::Party::Task(task),
         kind,
@@ -462,8 +463,12 @@ fn amendments(core: &mut Core, env: &Env<Limits>, task: u64, ops: &[Op]) -> Resu
         let Some(message) = crate::fresh(&mut core.counters, crate::Family::Message) else {
             return Err(problem(task, tasks::Refusal::Busy));
         };
-        let current = core.tasks.task(*target).expect("amend admission found target");
-        let funder = crate::routing::amendment_funder(core, &current.authority, &amendment, tasks::Funder::Task(task));
+        let funder = match core.tasks.task(*target) {
+            Some(current) => {
+                crate::routing::amendment_funder(core, &current.authority, &amendment, tasks::Funder::Task(task))
+            }
+            None => None,
+        };
         if amendments.push(tasks::Amend { funder, task: *target, message, stop_run, amendment }).is_err() {
             return Err(problem(task, tasks::Refusal::Batch));
         }

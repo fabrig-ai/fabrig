@@ -74,6 +74,7 @@ pub(crate) fn check_finish(
     }
     let revision = old.revision.checked_add(1).ok_or(Refusal::State)?;
     let word = Word {
+        forced: false,
         number: message,
         from: by,
         kind: MessageKind::FinishRequested { revision },

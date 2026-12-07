@@ -42,6 +42,7 @@ fn amend(world: &World, task: u64, keep_parameters: bool) -> Op {
 fn proposed_batch(world: &World, task: u64) -> tasks::ProposalAction {
     let draft = child(world, b"a proposed delegate");
     tasks::ProposalAction::Batch(Box::new([tasks::New {
+        wake_mark: false,
         charter: draft.charter,
         recipe: draft.recipe,
         recipes: draft.recipes,

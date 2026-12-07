@@ -8,7 +8,8 @@ use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_core::engine::{Peer, host::Assemble};
 use jig_domain_core::test_access;
-use skein_lib::{Duration, Queue, Token, Wall};
+use jig_domain_tasks as tasks;
+use skein_lib::{Duration, Queue, Token};
 
 #[test]
 fn an_answer_from_the_decoder_leaves_under_the_original_address() {
@@ -142,13 +143,16 @@ fn a_refused_connector_read_is_answered_without_a_handout() {
     assert_eq!(test_access::core(&domain.engine).fleet.calls(), 0, "a refusal frees the pending call");
 }
 
-fn subscription_writes(mut writes: Queue<crate::Write>) {
+fn delegate_writes(mut writes: Queue<crate::Write>) {
     let mut call = false;
     let mut task = false;
     while let Some(write) = writes.pop() {
         match write {
             crate::Write::Save(crate::Record::Core(core::Record::Core(core::CoreRecord::Call(row)))) => {
-                assert_eq!(row.part, core::CallPart::Subscribed { subscription: 1 });
+                let core::CallPart::Delegated(delegates) = row.part else {
+                    panic!("expected a delegated task, got {:?}", row.part)
+                };
+                assert_eq!(delegates.len(), 1);
                 assert!(row.settled.is_none(), "the root commits the part before protocol rendering");
                 call = true;
             }
@@ -165,13 +169,14 @@ fn subscription_writes(mut writes: Queue<crate::Write>) {
     assert!(call && task, "the same transaction owns the mutation and reply part");
 }
 
-fn subscription_answer(outputs: Box<[Output]>, key: core::CallKey) {
+fn delegate_answer(outputs: Box<[Output]>, key: core::CallKey) {
     let mut answered = false;
     for output in outputs {
         match output {
             Output::Jig(Peer::Hosting(Assemble::Answer { key: called, part, .. })) => {
                 assert_eq!(called, key);
-                assert_eq!(part, core::CallPart::Subscribed { subscription: 1 });
+                let core::CallPart::Delegated(delegates) = part else { panic!("a delegated task") };
+                assert_eq!(delegates.len(), 1);
                 answered = true;
             }
             Output::Commit { .. }
@@ -190,6 +195,37 @@ fn subscription_answer(outputs: Box<[Output]>, key: core::CallKey) {
 #[test]
 fn a_tool_mutation_and_its_reply_part_share_one_commit() {
     let (mut domain, env, run) = started_chat();
+    let mut authority =
+        test_access::core(&domain.engine).tasks.task(run.run.raw()).expect("chat task").authority.clone();
+    authority.budget.spend = 1;
+    authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    authority.tools = tasks::Tools(0);
+    let child = core::Delegate {
+        wake_mark: false,
+        recipe: None,
+        recipes: None,
+        charter: None,
+        charter_scope: tasks::CharterScope::Project,
+        deadline: tasks::Deadline::Named,
+        label: 0,
+        flags: tasks::Flags::PLAIN,
+        tracked: None,
+        budget: jig_domain_people::Budget::Named,
+        executor: tasks::Executor::Agent { charter: 1 },
+        spec: tasks::Spec {
+            job: None,
+            asks: false,
+            words: Box::from(b"review the incident".as_slice()),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+        },
+        contract: tasks::Contract::Report { words: 128 },
+        authority,
+        llm: None,
+        symbolic_grants: Box::new([]),
+        dependencies: Box::new([]),
+        wake: None,
+    };
     let key = core::CallKey { task: run.run.raw(), attempt: run.attempt.raw(), completion: 1, position: 0 };
     step(
         &mut domain,
@@ -200,7 +236,7 @@ fn a_tool_mutation_and_its_reply_part_share_one_commit() {
                 run: run.run,
                 attempt: run.attempt,
                 name: call_name(key.attempt, 1, 0),
-                tool: b"subscribe".as_slice().into(),
+                tool: b"delegate".as_slice().into(),
                 input: Box::new([]),
                 writes: true,
                 deadline: Duration::from_secs(10),
@@ -208,12 +244,7 @@ fn a_tool_mutation_and_its_reply_part_share_one_commit() {
                     completion: 1,
                     position: 0,
                     carrying: None,
-                    op: Box::new(ops::Op::Subscribe {
-                        kind: jig_domain_tasks::SubscriptionKind::Timer {
-                            at: Wall::from_nanos(10_000_000_000),
-                            period: None,
-                        },
-                    }),
+                    op: Box::new(ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) }),
                 },
             })),
         )),
@@ -222,13 +253,13 @@ fn a_tool_mutation_and_its_reply_part_share_one_commit() {
     for output in take(&mut domain, &env) {
         if let Output::Commit { number, writes } = output {
             assert!(commit.replace(number).is_none(), "one decision makes one commit");
-            subscription_writes(writes);
+            delegate_writes(writes);
         } else {
             panic!("the reply part waits for its commit");
         }
     }
     step(&mut domain, &env, Event::Store(Store::Committed { number: commit.unwrap(), fill: 0 }));
-    subscription_answer(take(&mut domain, &env), key);
+    delegate_answer(take(&mut domain, &env), key);
 }
 
 fn staged(run: &Run, attempt: Token, completion: u32) -> Event {

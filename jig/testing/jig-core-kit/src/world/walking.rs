@@ -177,6 +177,7 @@ impl Walking {
                         };
                         self.delegated = true;
                         let delegate = core::Delegate {
+                            wake_mark: false,
                             recipe: None,
                             recipes: None,
                             charter: None,

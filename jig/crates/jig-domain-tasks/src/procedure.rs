@@ -142,6 +142,7 @@ fn apply_parts(
             crate::compound::Plan::Message(_)
             | crate::compound::Plan::Cancel(_)
             | crate::compound::Plan::Amend(_)
+            | crate::compound::Plan::ForceResult(_)
             | crate::compound::Plan::Proposal(_)
             | crate::compound::Plan::Move { .. }
             | crate::compound::Plan::Release(_)
@@ -316,18 +317,11 @@ fn check_parts(
 ) -> Result<(), crate::Problem> {
     let project = record(domain, number).expect("step task checked").project;
     for part in &decision.amendments {
-        let plan = match crate::control::check_amend(
-            domain,
-            staged,
-            env,
-            Party::Task(number),
-            part.clone(),
-            &[],
-            reads_project,
-        ) {
-            Ok(plan) => crate::compound::Plan::Amend(Box::new(plan)),
-            Err(problem) => return Err(*problem),
-        };
+        let plan =
+            match crate::compound::check_amend(domain, staged, env, Party::Task(number), part.clone(), reads_project) {
+                Ok(plan) => plan,
+                Err(problem) => return Err(*problem),
+            };
         retain(domain, staged, env, plan)?;
     }
     for part in &decision.messages {
