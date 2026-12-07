@@ -848,6 +848,125 @@ fn playground_tours_go_to_one_column_at_760_pixels() {
 }
 
 #[test]
+fn playground_desktop_reserves_a_track_and_scrolls_only_the_timeline() {
+    let grid = "#app:has(> .temper-playground-panel)";
+    assert_eq!(property_values(grid, "grid-template-columns"), ["232px minmax(0, 1fr) 288px"]);
+    assert!(
+        media_blocks("@media (width > 760px)").into_iter().any(|block| {
+            property_values_in(block, grid, "grid-template-columns") == ["232px minmax(0, 1fr) 288px"]
+        })
+    );
+    assert_eq!(
+        property_values("#app:has(> .temper-playground-panel):has(> .temper-mode-split)", "grid-template-columns"),
+        ["56px minmax(0, 1fr) 288px"]
+    );
+    assert_eq!(
+        property_values("#app:has(> .temper-rail)", "grid-template-columns"),
+        ["232px minmax(0, 1fr)", "minmax(0, 1fr)"]
+    );
+
+    let card = "#app > .temper-playground-panel";
+    assert_eq!(property_values(card, "width").first().copied(), Some("264px"));
+    assert_eq!(property_values(card, "inset"), ["12px 12px 12px auto"]);
+    assert_eq!(property_values(card, "overflow"), ["hidden"]);
+    let body = ".temper-playground-panel-body";
+    assert_eq!(property_values(body, "min-height"), ["0"]);
+    assert_eq!(property_values(body, "overflow-y"), ["auto"]);
+    for fixed in [".temper-playground-panel-head", ".temper-playground-panel-foot"] {
+        assert_eq!(property_values(fixed, "flex"), ["none"]);
+    }
+}
+
+#[test]
+fn playground_phone_bar_and_sheet_keep_the_page_acts_clear() {
+    let bar = "#app > .temper-playground-bar";
+    let phone = media_blocks("@media (max-width: 760px)")
+        .into_iter()
+        .find(|block| property_values_in(block, bar, "display") == ["grid"])
+        .expect("the bar appears at phone widths");
+    assert_eq!(property_values_in(phone, bar, "inset"), ["auto 8px var(--tour-phone-inset) 8px"]);
+    assert_eq!(property_values(bar, "display"), ["none", "grid"]);
+    assert_eq!(property_values_in(phone, "#app > .temper-playground-panel", "display"), ["none"]);
+    assert_eq!(
+        property_values_in(
+            phone,
+            "#app:has(> .temper-playground-bar):has(> :is(.temper-agent-page, .temper-session))",
+            "padding-bottom"
+        ),
+        ["calc(var(--tour-phone-inset) + var(--tour-phone-bar))"]
+    );
+    assert_eq!(
+        property_values_in(
+            phone,
+            ".temper-playground-bar > :is(.temper-playground-step, .temper-playground-panel-what)",
+            "grid-area"
+        ),
+        ["2 / 2 / auto / 4"]
+    );
+    assert_eq!(property_values("#app > dialog.temper-playground-sheet[open]", "display"), ["flex"]);
+    assert_eq!(property_values("#app > dialog.temper-playground-sheet:not([open])", "display"), ["none"]);
+    assert_eq!(
+        property_values("#app > dialog.temper-playground-sheet", "max-height"),
+        ["calc(100dvh - 8px - max(8px, env(safe-area-inset-bottom)))"]
+    );
+}
+
+#[test]
+fn playground_busy_and_exit_foot_remain_visible_on_a_phone() {
+    let status = "#app > .temper-playground-panel:is(.temper-playground-restarting, :has(> .temper-playground-panel-foot > :is(p, [role=status], [role=alert])))";
+    assert!(
+        media_blocks("@media (max-width: 760px)")
+            .into_iter()
+            .any(|block| { property_values_in(block, status, "display") == ["flex"] })
+    );
+    assert_eq!(property_values(status, "inset"), ["auto 8px var(--tour-phone-inset) 8px"]);
+    let frame = "#app:has(> :is(.temper-playground-panel, .temper-playground-sheet).temper-playground-restarting) > :is(main, .temper-rail, .temper-tabbar)";
+    assert_eq!(property_values(frame, "opacity"), [".5"]);
+    assert_eq!(property_values(frame, "pointer-events"), ["none"]);
+    assert_eq!(property_values(".temper-playground-panel-acts button:disabled", "opacity"), [".5"]);
+    assert_eq!(
+        property_values(".temper-playground-panel-acts button.temper-playground-busy::before", "animation"),
+        ["temper-welcome-spin .8s linear infinite"]
+    );
+}
+
+#[test]
+fn playground_timeline_keeps_its_tints_without_requiring_motion() {
+    let person = ".temper-playground-yours > .temper-playground-node";
+    let live = ".temper-playground-live > .temper-playground-node::before";
+    assert_eq!(property_values(person, "animation"), ["temper-playground-call 2.4s ease-out infinite", "none"]);
+    assert!(media_blocks("@media (prefers-reduced-motion: reduce)").into_iter().any(|block| {
+        property_values_in(block, person, "animation") == ["none"]
+            && property_values_in(block, live, "animation") == ["none"]
+    }));
+    let surfaces = ":is(.temper-playground-panel, .temper-playground-sheet, .temper-playground-bar)";
+    assert_eq!(property_values(surfaces, "--tour-ink"), ["#26538b"]);
+    assert_eq!(property_values(&format!(":root[data-night] {surfaces}"), "--tour-ink"), ["#b8d7ff"]);
+    assert_eq!(
+        property_values(":root[data-night] .temper-playground-bar.temper-playground-tour-milestone", "--tour-ink"),
+        ["#a1e2e5"]
+    );
+}
+
+#[test]
+fn playground_arrival_keeps_the_native_dialog_look() {
+    let guide = "#app > dialog.temper-playground-guide";
+    assert_eq!(property_values(guide, "border"), ["0"]);
+    assert_eq!(property_values(guide, "border-radius"), ["16px"]);
+    assert_eq!(property_values(guide, "padding"), ["28px 28px 20px"]);
+    assert_eq!(property_values(":root[data-night] #app > dialog.temper-playground-guide", "box-shadow").len(), 1);
+    assert!(property_values(guide, "z-index").is_empty(), "the modal's top layer supplies its stacking");
+    for retired in [
+        ".temper-playground-tag",
+        ".temper-playground-list",
+        ".temper-playground-ring",
+        ":not(.temper-playground-tour)",
+    ] {
+        assert!(!CSS.contains(retired), "the stylesheet no longer uses {retired}");
+    }
+}
+
+#[test]
 fn welcome_shows_a_spinner_and_holds_setup_while_the_playground_starts() {
     let busy = "#app > .temper-welcome .temper-welcome-card > button.temper-welcome-starting";
     assert_eq!(property_values(busy, "cursor"), ["progress"]);
