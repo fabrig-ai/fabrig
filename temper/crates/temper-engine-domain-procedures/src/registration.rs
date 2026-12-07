@@ -218,7 +218,8 @@ pub fn start(
         if follows.is_some() { forge_change::Route::Up } else { route.unwrap_or(forge_change::Route::None) };
     match context.requester {
         tasks::Party::Task(_) => {}
-        tasks::Party::Person(_) | tasks::Party::Deployment { .. } => route = forge_change::Route::None,
+        tasks::Party::Person(_) => route = forge_change::Route::Up,
+        tasks::Party::Deployment { .. } => route = forge_change::Route::None,
     }
     let Some(provider) = provider else { return None };
     if base_repair {
@@ -317,6 +318,11 @@ pub fn start(
             }
             draft = goal_draft(&row.spec.words);
         }
+        let body = match body {
+            Some(body) => body,
+            None => context.spec.words.clone(),
+        };
+        let claims = forge.body_claims(context.project, provider, &body);
         let registration = forge::Event::Change {
             row: forge::ChangeRow {
                 work: forge::WorkLanding::from_context(context),
@@ -351,10 +357,9 @@ pub fn start(
                 } else {
                     initial_change_title(&context.spec.parameters)
                 },
-                body: match body {
-                    Some(body) => body,
-                    None => context.spec.words.clone(),
-                },
+                body,
+                claims,
+                reverts: Box::default(),
                 priority,
                 ci: None,
                 asks: Box::new([]),

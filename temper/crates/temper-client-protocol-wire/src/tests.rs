@@ -2086,6 +2086,27 @@ fn program_environment_read_and_answer_round_trip() {
 }
 
 #[test]
+fn restart_read_and_answer_round_trip() {
+    let limits = v1::CEILINGS;
+    let read = v1::Reading { read: v1::Read::Restart };
+    let bytes = crate::reading(&read);
+    assert_eq!(bytes.as_ref(), &[0, 47, 21], "append a tag without changing the version");
+    assert_eq!(crate::decode_reading(&bytes, &limits), Some(read));
+    assert_eq!(crate::decode_reading(&fixtures::trailing(&bytes), &limits), None);
+
+    let row = v1::RestartRow {
+        name: b"owner/app".as_slice().into(),
+        revision: v1::FileRevision { number: 2, commit: [b'b'; 64].as_slice().into() },
+    };
+    for rows in [List::with_capacity(0), List::from_boxed(Box::new([row]))] {
+        let answer = v1::RestartAnswer { rows, more: 0 };
+        let bytes = crate::restart_answer(&answer);
+        assert_eq!(crate::decode_restart_answer(&bytes, &limits), Some(answer));
+        assert_eq!(crate::decode_restart_answer(&fixtures::trailing(&bytes), &limits), None);
+    }
+}
+
+#[test]
 fn guided_playground_answers_bound_tours_steps_and_focus() {
     let limits = v1::CEILINGS;
     let step = v1::TourStep {

@@ -1348,7 +1348,7 @@ cause.
   temper/check-results`, through `temper/check-results.tmp` renamed:
   - `temper-check 1`, then `check <tree> <base> passed|refused`, `<base>`
     `-` without one;
-  - for each entry of `temper/reds` that the run selected: `passed <key>` or `failed <key>`, in key order. A `- test`
+  - for each entry of `temper/reds`, and of `temper/watch` beside it where the worker wrote one, of the same form under the header `temper-watch 1` (`temper/docs/design/domain/forge/reds.md`, 5.2), that the run selected: `passed <key>` or `failed <key>`, in key order. A watched key's failure is never inherited: it is the change's, or a flake where it passed when run again. A `- test`
     entry is selected where its test is in the focused or the fuzzy run's `results.json`:
     `passed` where its `outcome` is `passed`, `failed` where its
     failure is section 5's, inherited or not, and neither where it

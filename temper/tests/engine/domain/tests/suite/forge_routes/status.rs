@@ -1062,6 +1062,13 @@ fn status_findings_follow_signers_precede_roles_and_trim_from_the_end() {
             saves.push(Record::Forge {
                 row: Box::new(forge_top::Stored::Finding(forge_top::Finding {
                     filed_tests: None,
+                    proof: None,
+                    claims: 0,
+                    claim: None,
+                    rate: None,
+                    trials: None,
+                    ask: None,
+                    proved: None,
                     escalation: None,
                     holding: None,
                     project: PROJECT,
@@ -1220,6 +1227,13 @@ fn owed_red(number: u32, milestone: u64) -> Record {
     Record::Forge {
         row: Box::new(forge_top::Stored::Finding(forge_top::Finding {
             filed_tests: None,
+            proof: None,
+            claims: 0,
+            claim: None,
+            rate: None,
+            trials: None,
+            ask: None,
+            proved: None,
             escalation: None,
             holding: None,
             project: PROJECT,

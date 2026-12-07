@@ -376,7 +376,7 @@ pub(crate) fn filed_by_tier(finding: &Finding, signature: &FindingSignature) -> 
         FindingKind::Qa | FindingKind::Review | FindingKind::Feedback => false,
     }
 }
-fn flake_run(title: &[u8], signature: &FindingSignature) -> Option<u64> {
+pub(in crate::tiers) fn flake_run(title: &[u8], signature: &FindingSignature) -> Option<u64> {
     let tests = signature.ids.len();
     let rest = title.strip_prefix(Decimal::of(skein_lib::len_u64(tests)).as_bytes())?;
     let rest = rest.strip_prefix(flaked_in(tests))?;

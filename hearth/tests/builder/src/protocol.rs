@@ -276,6 +276,7 @@ fn owner(told: &Told) -> skein_lib::Token {
             | skein_io::Event::Connecting { .. }
             | skein_io::Event::Connected { .. }
             | skein_io::Event::Output { .. }
+            | skein_io::Event::ChildUsage { .. }
             | skein_io::Event::Usage { .. }
             | skein_io::Event::Window { .. }
             | skein_io::Event::Resized

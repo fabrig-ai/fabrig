@@ -61,4 +61,5 @@ fn digit(byte: u8) -> u8 {
     if byte.is_ascii_digit() { byte.saturating_sub(b'0') } else { byte.saturating_sub(b'a').saturating_add(10) }
 }
 mod render;
+pub(crate) use render::date;
 pub(crate) use render::render;

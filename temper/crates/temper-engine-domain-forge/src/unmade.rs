@@ -312,6 +312,7 @@ fn end_unmade(
                 && let Some(prefix) = member.landed
             {
                 let position = u16::try_from(index).expect("bounded member position");
+                landing::record_claim_landing(d, env, &row.landing.branch, member, prefix, out);
                 crate::landing_log::observe_goal_branch(d, member.change, &row.landing.branch, env.wall, out);
                 landing::hand_landed(d, env.wall, &row, position, prefix, out);
                 out.push(Request::LandingNews { task, member: position, step: crate::LandingNews::Landed });

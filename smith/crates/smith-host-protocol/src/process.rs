@@ -394,6 +394,7 @@ impl Process {
             | IoEvent::Connected { .. }
             | IoEvent::Spawned { .. }
             | IoEvent::Exited { .. }
+            | IoEvent::ChildUsage { .. }
             | IoEvent::Usage { .. }
             | IoEvent::Resized
             | IoEvent::Window { .. }

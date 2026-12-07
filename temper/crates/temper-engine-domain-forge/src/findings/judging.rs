@@ -17,7 +17,7 @@ impl Domain {
     ) {
         let mut rows = List::uncapped();
         for (_, finding) in self.findings(project) {
-            let routed = finding.uncleared_red() && finding.state == FindingState::Routed && finding.goal == Some(goal);
+            let routed = routed_to(finding, goal, ending);
             let capped = match &finding.repair {
                 Some(repair) => repair.goal == goal && repair.until.is_some(),
                 None => false,
@@ -27,7 +27,7 @@ impl Domain {
             }
         }
         for mut finding in rows.into_boxed() {
-            let routed = finding.uncleared_red() && finding.state == FindingState::Routed && finding.goal == Some(goal);
+            let routed = routed_to(&finding, goal, ending);
             if routed {
                 let (attempts, reset) = match &finding.repair {
                     Some(repair) => (repair.attempts, repair.goal != goal),
@@ -74,6 +74,13 @@ impl Domain {
             }
         }
     }
+}
+
+fn routed_to(finding: &Finding, goal: u64, ending: ReleaseEnding) -> bool {
+    finding.uncleared_red()
+        && finding.goal == Some(goal)
+        && (finding.state == FindingState::Routed
+            || (finding.state == FindingState::Claimed && ending != ReleaseEnding::Cancelled))
 }
 
 fn wait_for(d: &Domain, finding: &Finding, row: Option<&TierRow>) -> Option<RepairJudging> {
@@ -181,7 +188,12 @@ fn assess(d: &mut Domain, env: &Env<Limits>, mut finding: Finding, row: Option<&
             Decimal::of(skein_lib::len_u64(repair.failing.len())).as_bytes(),
             b" of its tests",
         ]);
-        back(finding, why, out);
+        if finding.state == FindingState::Claimed {
+            // Make the goal-end judgement visible to the claim judgement in this same decision.
+            super::claims::send_back(d, &env.limits, finding, why, out);
+        } else {
+            back(finding, why, out);
+        }
     }
 }
 fn back(mut finding: Finding, why: Box<[u8]>, out: &mut Queue<Request>) {

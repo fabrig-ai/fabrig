@@ -392,6 +392,7 @@ impl World {
             (crate::world::CHANNEL, run.task, run.attempt),
             worker_wire::Admit {
                 documents_parent: None,
+                claims: None,
                 documents: None,
                 offer: None,
                 rewind: false,

@@ -123,6 +123,15 @@ is refused, not read, naming the setting
   it makes now or one it already has, a sibling change of the same
   goal among them, which orders the change's merge after it and holds
   the answer until it lands (below); its answer then says so.
+- **A change no task requested** (the user, 2026-12-07). A person's
+  change, made so or moved to them (`../../copies/README.md`, 5), relays
+  as under `up`, whatever its making named. It passes each question by
+  its card (jig's `domain/people/cards.md`, 3, *A procedure's card*), its
+  words `Change N asks (question Q): WORDS`; the card's report answers Q,
+  and its end otherwise `The change's person gave no answer.` The
+  deployment's change, a base repair among them, keeps `none`: its
+  agents decide, as their context says (below), and their reports reach
+  the owners as its result does.
 - **Held for a dependency it did not start from.** An answer the
   change takes is held on its record (where it stands: its answer
   held) while some pending dependency of the change is not among those
@@ -394,6 +403,9 @@ What follows holds under either question route.
     these. To preserve the requested change is to preserve it as its
     current spec and rulings state it.`, C the change's number and R
     its task's spec revision;
+  - for the deployment's change, `Nobody is asked about this change:
+    decide what your spec leaves open, and say in your report what you
+    decided and why.`;
   - where its record keeps answers or amendments, `Rulings, newest
     first:`, then each: an answer as `Task A asked, at spec revision V:
     LINE` and `Answer: ANSWER`, an amendment as `Amended to spec
@@ -408,8 +420,9 @@ What follows holds under either question route.
     the change's, `Its current spec is your spec's words above.`
 
   It is required: cut with a marker, never dropped silently. Its fixed
-  lines (the opening, the rulings' label where there are rulings, the
-  spec's line, and room for a cut's markers) are carried whole; where
+  lines (the opening, the deployment's line, the rulings' label where
+  there are rulings, the spec's line, and room for a cut's markers) are
+  carried whole; where
   the room the delegate's own required words leave cannot hold them, no
   delegate is made, and the change holds as for any delegate it cannot
   describe (`change delegate cannot be described within its

@@ -108,6 +108,7 @@ pub(super) fn pushed(
         | Done::Looked { .. }
         | Done::IsAncestor { .. }
         | Done::Message { .. }
+        | Done::CommitMessages { .. }
         | Done::Replayed { .. }
         | Done::FinishHook { .. }
         | Done::Brings { .. }
@@ -132,6 +133,7 @@ pub(super) fn pushed(
                 | Done::Looked { .. }
                 | Done::IsAncestor { .. }
                 | Done::Message { .. }
+                | Done::CommitMessages { .. }
                 | Done::Replayed { .. }
                 | Done::FinishHook { .. }
                 | Done::Brings { .. }
@@ -164,6 +166,7 @@ pub(super) fn pushed(
                 | Done::Looked { .. }
                 | Done::IsAncestor { .. }
                 | Done::Message { .. }
+                | Done::CommitMessages { .. }
                 | Done::Replayed { .. }
                 | Done::FinishHook { .. }
                 | Done::Brings { .. }
@@ -192,7 +195,10 @@ pub(super) fn pushed(
         }
         Step::Fetch { needs_cover } => {
             match done {
-                Done::Fetched { commit } => super::tips_mut(holding, repository).landing = Some(commit),
+                Done::Fetched { commit } => {
+                    holding.pins.insert(repository, commit).expect("one pin per repository");
+                    super::tips_mut(holding, repository).landing = Some(commit);
+                }
                 Done::DocumentFiles { .. }
                 | Done::ChatFiles(_)
                 | Done::InvalidDocuments(_)
@@ -201,6 +207,7 @@ pub(super) fn pushed(
                 | Done::Looked { .. }
                 | Done::IsAncestor { .. }
                 | Done::Message { .. }
+                | Done::CommitMessages { .. }
                 | Done::Replayed { .. }
                 | Done::FinishHook { .. }
                 | Done::Brings { .. }
@@ -230,6 +237,7 @@ pub(super) fn pushed(
             | Done::Paths { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::CommitMessages { .. }
             | Done::Replayed { .. }
             | Done::FinishHook { .. }
             | Done::Brings { .. }
@@ -259,6 +267,7 @@ pub(super) fn pushed(
                 | Done::Looked { .. }
                 | Done::IsAncestor { .. }
                 | Done::Message { .. }
+                | Done::CommitMessages { .. }
                 | Done::Replayed { .. }
                 | Done::FinishHook { .. }
                 | Done::Brings { .. }
@@ -290,6 +299,7 @@ pub(super) fn pushed(
                 | Done::Looked { .. }
                 | Done::IsAncestor { .. }
                 | Done::Message { .. }
+                | Done::CommitMessages { .. }
                 | Done::Replayed { .. }
                 | Done::FinishHook { .. }
                 | Done::Brings { .. }

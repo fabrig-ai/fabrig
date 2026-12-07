@@ -154,6 +154,7 @@ impl Command {
     }
 
     /// Consume one child or output-pipe event, retaining closure evidence.
+    #[expect(clippy::too_many_lines, reason = "the single match states which process events this command owns")]
     pub fn from_io(&mut self, event: io::Event, below: &mut Queue<io::Request>) {
         match event {
             io::Event::Spawned { child, pipes, .. } => {
@@ -253,6 +254,7 @@ impl Command {
             | io::Event::Resized
             | io::Event::Window { .. }
             | io::Event::Shutdown { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. } => unreachable!("only child and output events route to a command"),
         }
         self.settle();
@@ -430,6 +432,7 @@ mod tests {
                     | io::Request::Output { .. }
                     | io::Request::Spawn { .. }
                     | io::Request::SpawnAlone { .. }
+                    | io::Request::SpawnMeasured { .. }
                     | io::Request::Signal { .. }
                     | io::Request::Usage { .. }
                     | io::Request::Window { .. }

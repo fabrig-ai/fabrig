@@ -77,27 +77,16 @@ fn turns_decode_and_replay_through_the_shared_model_until_each_arrival_stop() {
     let input = Inputs::new(&fixture);
     for chat in &seed.chats {
         let system = input.chat(chat);
-        let opening = opening(&chat.conversation);
-        match chat.kind {
-            // smith-domain-run's prompt::opening sends the Task section in Open mode.
-            ChatKind::AskTemper => {
-                assert!(opening.starts_with(&[b"## Task\n\n".as_slice(), &chat.words, b"\n"].concat()));
-                assert!(
-                    text(&opening).contains(&format!("[This task: {}, in project 1]", fixture.task(text(&chat.name))))
-                );
-            }
-            // The work way's copy conversation is finite; the Task is in its system text.
-            ChatKind::Copy => assert_eq!(&*opening, BEGIN),
-        }
+        // Each laid chat uses a copy: its finite run puts Task in the system text.
+        assert_eq!(chat.kind, ChatKind::Copy);
+        assert_eq!(&*opening(&chat.conversation), BEGIN);
         replay.check(&fixture.model, &system, &chat.conversation, &chat.name);
     }
-    for (chat, ending) in
-        [("slow-board-chat", "A compacted snapshot"), ("dependencies-chat", "The TypeScript update landed on main.")]
-    {
-        let last = last_assistant(chat_turns(&seed, chat));
-        let [wire::Block::Text(speech)] = last.blocks.as_slice() else { panic!("{chat} ends with a text reply") };
-        assert!(text(&speech.text).contains(ending), "{chat}: {speech:?}");
-    }
+    let last = last_assistant(chat_turns(&seed, "dependencies-chat"));
+    let [wire::Block::Text(speech)] = last.blocks.as_slice() else {
+        panic!("dependencies-chat ends with a text reply")
+    };
+    assert_eq!(&*speech.text, b"The TypeScript update landed on main.");
     let last = last_assistant(chat_turns(&seed, "japanese-chat"));
     let [wire::Block::Text(speech), wire::Block::Call(wait)] = last.blocks.as_slice() else {
         panic!("japanese-chat announces the offer and waits")

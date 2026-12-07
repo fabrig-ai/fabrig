@@ -19,6 +19,7 @@ pub(super) fn restore(d: &mut Domain, projects: &mut Map<u32, ()>, out: &mut Que
             continue;
         }
         let (Some(file), Some(commit)) = (revision.ci(), revision.commit) else { continue };
+        let checks_revision = ChecksRevision { number: revision.number, commit };
         let read = match read_ci(file) {
             Ok(file) => crate::ci_checks(&file, *repository, &d.landing.limits),
             Err(faults) => Err(faults),
@@ -40,6 +41,10 @@ pub(super) fn restore(d: &mut Domain, projects: &mut Map<u32, ()>, out: &mut Que
                         &fault,
                     ]),
                 });
+                d.landing
+                    .refused_file_checks
+                    .insert(*repository, checks_revision)
+                    .expect("one refusal per restored repository");
                 continue;
             }
         };
@@ -48,10 +53,7 @@ pub(super) fn restore(d: &mut Domain, projects: &mut Map<u32, ()>, out: &mut Que
         d.tier_ops.dirty |= !gates.tiers.is_empty();
         d.landing
             .file_checks
-            .insert(
-                *repository,
-                Checks { project, revision: ChecksRevision { number: revision.number, commit }, gates, tries },
-            )
+            .insert(*repository, Checks { project, revision: checks_revision, gates, tries })
             .expect("one file per restored repository");
     }
 }

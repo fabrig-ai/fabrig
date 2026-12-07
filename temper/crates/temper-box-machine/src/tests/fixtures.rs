@@ -720,6 +720,7 @@ impl Harness {
             | Op::Send { fd, .. }
             | Op::Connect { fd, .. } => Some(fd),
             Op::Wait { reap, .. } => return self.endings.exit && !reap,
+            Op::ReapWithUsage { .. } => return false,
             Op::Socket { .. }
             | Op::Bind { .. }
             | Op::Listen { .. }

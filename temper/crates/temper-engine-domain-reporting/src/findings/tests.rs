@@ -34,6 +34,13 @@ fn a_task_holding_reaches_only_project_owners_when_raised() {
     };
     let mut row = Finding {
         filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         project: roster.scope,
         number: 1,
         kind: FindingKind::Qa,

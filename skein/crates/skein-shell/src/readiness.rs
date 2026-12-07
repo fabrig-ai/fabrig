@@ -246,7 +246,7 @@ impl Readiness {
         }
         let kind = &self.slot(index).record.as_ref().expect("just inserted").kind;
         let attempt_now = side.is_none()
-            || matches!(kind, Op::Recv { .. } | Op::Send { .. } | Op::Wait { .. })
+            || matches!(kind, Op::Recv { .. } | Op::Send { .. } | Op::Wait { .. } | Op::ReapWithUsage { .. })
             || side.is_some_and(|(fd, _)| self.nonblocking.contains(&fd));
         if attempt_now && attempt(self, index, false, true) {
             return;
@@ -466,6 +466,7 @@ fn retry_interrupted(kind: &Op) -> bool {
         | Op::List { .. }
         | Op::Lock { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Spawn { .. }
         | Op::Signal { .. }
         | Op::Usage
@@ -503,6 +504,7 @@ fn side(kind: &Op) -> Option<(Fd, Side)> {
         | Op::Signal { .. }
         | Op::Window { .. }
         | Op::Usage
+        | Op::ReapWithUsage { .. }
         | Op::Cancel { .. } => None,
     }
 }
@@ -525,6 +527,7 @@ fn perform(kind: &mut Op, resumed: bool, nonblocking: bool, listing: &mut system
         Op::Signal { pidfd, signal, to, .. } => system::process::signal_child(*pidfd, *signal, *to),
         Op::Usage => system::process::usage().map(Done::Usage),
         Op::Window { fd } => system::terminal::size(*fd).map(Done::Window),
+        Op::ReapWithUsage { pidfd } => system::process::reap_with_usage(*pidfd).map(Done::ChildUsage),
         Op::Wait { pidfd, reap } => {
             let result = system::process::poll_child(*pidfd, *reap);
             if let Err(Error::Other(errno)) = &result {
@@ -629,6 +632,7 @@ fn perform_call(kind: &mut Op, resumed: bool, nonblocking: bool, listing: &mut s
         Op::Open { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }

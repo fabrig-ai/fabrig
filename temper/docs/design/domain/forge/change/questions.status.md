@@ -3,6 +3,8 @@
 2026-12-07. Where the tree's code lags or departs from [questions.md](questions.md).
 
 
+
+
 - **Not yet:** 1, *Its requester's words and amendments*: with
   `WORDS_WAITING` (16) requester words already waiting and no message
   room in the step, the change drops both the excess words and their

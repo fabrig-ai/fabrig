@@ -1,4 +1,7 @@
 //! A change relays its agents' questions (temper/docs/design/domain/forge/change/questions.md, 1).
+#[path = "questions/person.rs"]
+pub(super) mod person;
+
 use super::*;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change::{Blocked, Route, Stands, State};
