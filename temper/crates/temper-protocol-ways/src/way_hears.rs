@@ -34,6 +34,12 @@ impl HeardTopic {
         &self.repository
     }
 
+    /// Compare the topic without comparing the spelling of its operand.
+    #[must_use]
+    pub fn same_topic(&self, other: &Self) -> bool {
+        self.repository == other.repository && self.topic == other.topic && self.paths == other.paths
+    }
+
     #[must_use]
     pub fn into_topic(self) -> (HeardKind, Box<[Box<[u8]>]>) {
         (self.topic, self.paths)

@@ -1,6 +1,7 @@
 use temper_engine_domain_forge_vocabulary::settings::Bounds;
 
 pub const LANDING_BOUNDS: Bounds = Bounds {
+    role_budget: 10_000,
     landing_members: 4,
     rerun_processes: 2,
     repositories: 6,

@@ -935,57 +935,12 @@ fn check_cadence(call: &Call, argument: u8) -> Result<(), Usage> {
 /// A standing task's anchor and fixed period (jig's domain/tasks/cadence.md, 2).
 #[must_use]
 pub fn cadence(text: &[u8]) -> Option<jig_client::contract::Cadence> {
-    let slash = skein_lib::bytes::find(text, b"/")?;
-    let time = text.get(..slash)?;
-    let span = text.get(slash.checked_add(1)?..)?;
-    let anchor = deadline(time)?;
-    let period = value::duration(span, true)?;
-    let cadence = jig_client::contract::Cadence { anchor, period };
-    cadence.valid().then_some(cadence)
+    // Keep ctl's minute suffix; repository role files use hours and days only.
+    let cadence = temper_protocol_ways::read_cadence(text, true).ok()?;
+    Some(jig_client::contract::Cadence { anchor: cadence.anchor, period: cadence.period })
 }
 
-/// UTC Gregorian date to the minute, representable by Wall's nanoseconds.
-#[must_use]
-#[expect(
-    clippy::arithmetic_side_effects,
-    reason = "four-digit years after 1970 and validated calendar fields bound every calendar intermediate"
-)]
-pub fn deadline(text: &[u8]) -> Option<skein_lib::Wall> {
-    if text.len() != 17
-        || text.get(4) != Some(&b'-')
-        || text.get(7) != Some(&b'-')
-        || text.get(10) != Some(&b'T')
-        || text.get(13) != Some(&b':')
-        || text.get(16) != Some(&b'Z')
-    {
-        return None;
-    }
-    let year = value::number(text.get(..4)?)?;
-    let month = value::number(text.get(5..7)?)?;
-    let day = value::number(text.get(8..10)?)?;
-    let hour = value::number(text.get(11..13)?)?;
-    let minute = value::number(text.get(14..16)?)?;
-    if year < 1970 || !(1..=12).contains(&month) || hour > 23 || minute > 59 {
-        return None;
-    }
-    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    let lengths = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    if day == 0 || day > *lengths.get(usize::try_from(month.checked_sub(1)?).ok()?)? {
-        return None;
-    }
-    let before = year.checked_sub(1)?;
-    let mut days = (year - 1970).checked_mul(365)? + (before / 4 - 1969 / 4) - (before / 100 - 1969 / 100)
-        + (before / 400 - 1969 / 400);
-    for length in lengths.iter().take(usize::try_from(month.checked_sub(1)?).ok()?) {
-        days = days.checked_add(*length)?;
-    }
-    let seconds = days
-        .checked_add(day.checked_sub(1)?)?
-        .checked_mul(86400)?
-        .checked_add(hour.checked_mul(3600)?)?
-        .checked_add(minute.checked_mul(60)?)?;
-    Some(skein_lib::Wall::from_nanos(seconds.checked_mul(1_000_000_000)?))
-}
+pub use temper_protocol_ways::read_deadline as deadline;
 
 fn help_valid(table: &[&Tool], call: &Call) -> bool {
     let group = match super::call::value(call, 0) {
