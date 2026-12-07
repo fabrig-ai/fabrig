@@ -376,6 +376,9 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
                 field(K::Landing, RestoreSet::LandingFlakeFindings, count(rerun.findings.len()), 64)?;
                 field(K::Landing, RestoreSet::LandingFlakeJobs, count(rerun.pending.len()), 16)?;
             }
+            if let Some(formed) = &row.formed {
+                field(K::Landing, RestoreSet::LandingGates, count(formed.gates.len()), u64::from(l.gates))?;
+            }
             for member in &row.landing.members {
                 field(K::Landing, RestoreSet::LandingGates, count(member.gates.len()), u64::from(l.gates))?;
             }

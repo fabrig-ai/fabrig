@@ -545,11 +545,11 @@ fn help_waits_names_the_read_and_matches_its_reference() {
     reference_matches(b"waits", b"ctl-waits");
 }
 #[test]
-fn help_status_prints_the_tool_and_matches_its_reference() {
-    let call = fixtures::call(&["help", "status"]);
-    let selection = crate::help::selection(&call).expect("status help selection");
-    fixtures::check_golden("help_status", &fixtures::selected_help(selection));
-    reference_matches(b"status", b"ctl-status");
+fn ctl_status_is_unknown_and_has_no_help() {
+    use jig::argv::Usage;
+    assert_eq!(table::parse(&[b"status"]).expect_err("retired command"), Usage::NoGroup { at: 0 });
+    assert_eq!(table::parse(&[b"help", b"status"]).expect_err("retired help group"), Usage::NoGroup { at: 1 });
+    assert!(temper_docs::find(b"ctl-status").is_none());
 }
 #[test]
 fn the_sign_in_reference_is_what_the_table_renders() {

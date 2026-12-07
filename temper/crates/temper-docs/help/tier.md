@@ -81,8 +81,12 @@ A tier is a slow check of a branch after changes land on it: each run covers eve
 ## Acting on it
 
 - **The settings:** a project's landing is `project-landing` (kind 4),
-  its repository gates and tiers `project-gates` (kind 5). Both take
-  effect **at the next start**. Put a settings file in `landing.json`:
+  its repository gates and tiers `project-gates` (kind 5). Landing settings
+  take effect at once, except that a change keeps the `by` and `wait` it was
+  registered with, and a train takes its shape when it forms. Each repository
+  takes new gates at its next train and new tiers at once: a tier run in
+  flight keeps its name, and its next run takes the new definition.
+  Put a settings file in `landing.json`:
 
   ```json
   {

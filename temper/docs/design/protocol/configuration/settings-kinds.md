@@ -12,8 +12,8 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
 | 1, the deployment's landing rules | the deployment | a rule's, from 1; at most `forge.landing_rules` | a landing rule (below) | the deployment's owners |
 | 2, a project's landing rules | each project | a rule's, from 1; at most `forge.landing_rules` per project | a landing rule | that project's owners |
 | 3, the forge's charters | the deployment | 1, the change's; 2, its reviews' | a charter's number, a u32 | the deployment's owners |
-| 4, a project's landing | each project | 1 | how the project lands, by queue or by turn, and the turn's settings (`../../domain/landing-settings.md`, 1.1), taken at the next start | that project's owners |
-| 5, a project's gates | each project | 1 | each of the project's repositories' test gates and tiers (`../../domain/landing-settings.md`, 1.1), taken at the next start | that project's owners |
+| 4, a project's landing | each project | 1 | how the project lands, by queue or by turn, and the turn's settings (`../../domain/landing-settings.md`, 1.1), taken at once, a train's shape at its next train | that project's owners |
+| 5, a project's gates | each project | 1 | each of the project's repositories' test gates and tiers (`../../domain/landing-settings.md`, 1.1), gates taken at each repository's next train, tiers at once | that project's owners |
 | 6, a project's questions | each project | 1 | no new value (below): once the question route a change of the project took when its maker named none, a `ProjectQuestions` | that project's owners |
 | 7, a project's ways | each project | 1 | retired (below): once what the project showed and the way a goal started by, a `ProjectWays` | that project's owners |
 | 8, a project's classes | each project | 1 | retired (below): once what agents decided for a person and what reached them, a `ProjectClasses` | that project's owners |

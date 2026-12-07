@@ -261,7 +261,7 @@ fn store(gates: s::SizedValue, cases: &[Case]) -> StartStore {
 }
 
 #[test]
-fn a_restart_names_a_removed_tier_without_changing_the_finding_or_holder() {
+fn removing_a_tier_names_it_at_once_without_changing_the_finding_or_holder() {
     let repository = temper_limits_fixtures::start_forge::repository().provider;
     let other = Repository { repository: 2, ..repository };
     let cases = cases(repository, other);
@@ -290,7 +290,7 @@ fn a_restart_names_a_removed_tier_without_changing_the_finding_or_holder() {
         }),
         "gate edit did not settle: {requests:?}"
     );
-    assert_rows(&live, &cases, false);
+    assert_rows(&live, &cases, true);
 
     let (restarted, _) = open(configuration(), store(replacement, &cases));
     assert_rows(&restarted, &cases, true);

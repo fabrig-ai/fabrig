@@ -188,6 +188,7 @@ fn drop_requires_a_full_table_and_no_landing_member_even_after_landing_ends() {
         env.limits.changes = 1;
         for phase in [landing::Phase::Waiting, landing::Phase::Landed, landing::Phase::Cancelled] {
             let row = crate::LandingRow {
+                formed: None,
                 read_hold: None,
                 gate_hold: None,
                 last_event: None,
@@ -372,6 +373,7 @@ fn erased_change_stays_while_a_landing_names_it() {
     env.limits.changes = 128;
     let row = d.change(fixtures::CHANGE).unwrap().clone();
     let landing = crate::LandingRow {
+        formed: None,
         read_hold: None,
         gate_hold: None,
         last_event: None,

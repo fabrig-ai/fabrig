@@ -6,6 +6,7 @@
 
 
 
+
 - **Not yet:** 1: `settings show charter NUMBER --project PROJECT` heads the
   charter's text with its number and name, but does not say whether the text
   is the stock's or was set whole, when no project charter binds it, its number

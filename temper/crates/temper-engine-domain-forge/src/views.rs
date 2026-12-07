@@ -80,7 +80,7 @@ impl Domain {
         let row = &kept.landing;
         let mut members = List::with_capacity(self.landing.limits.landing_members);
         for (member_index, member) in row.members.iter().enumerate() {
-            members.push(self.landing_member_view(task, row, member_index, member)?).expect("admitted members");
+            members.push(self.landing_member_view(kept, member_index, member)?).expect("admitted members");
         }
         Some(LandingView {
             read_hold: if let policy::Phase::Held { why: policy::Hold::Cleanup | policy::Hold::Stuck(_), .. } =
@@ -106,16 +106,17 @@ impl Domain {
     }
     fn landing_member_view(
         &self,
-        task: u64,
-        row: &policy::Landing,
+        kept: &crate::LandingRow,
         member_index: usize,
         member: &policy::Member,
     ) -> Option<LandingMember> {
+        let row = &kept.landing;
+        let task = row.task;
         let change = self.changes.get(&member.change)?;
         let repo = self.repositories.get(&change.repository)?;
         let mut gates = List::with_capacity(self.landing.limits.gates);
         for (index, saved) in member.gates.iter().enumerate() {
-            let gate = self.landing.gates(row.project, change.repository).get(index)?;
+            let gate = self.train_gate(kept, change.repository, index)?;
             let key = proof_key(saved.proof);
             let mut proof = match saved.proof {
                 policy::Proof::Unkeyed => GateProof::Unkeyed,
@@ -250,7 +251,7 @@ impl Domain {
                     forge: member.repository.forge,
                     repository: member.repository.repository,
                 };
-                let named = self.landing.gates(row.landing.project, repository).get(usize::from(gate))?;
+                let named = self.train_gate(row, repository, usize::from(gate))?;
                 wait.gate = Some(named.name.clone());
                 if kind == LandingWaitFor::Run
                     && let Some(key) = proof_key(member.gates.get(usize::from(gate))?.proof)

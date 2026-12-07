@@ -610,11 +610,11 @@ pub(super) fn after_walk(
     let head_method = probed.head.method
         || (touch == Touch::Temper
             && base_method
-            && crate::readiness::selected_way(d, row) == change::Way::Queue
+            && row.change.way == change::Way::Queue
             && pending.contains_base != change::Status::Passed);
     if !covered(touch, head_method, base_method) {
         without_temper(d, env, owner, pending, probed, out);
-    } else if !may_judge(d, row, &mut pending) {
+    } else if !may_judge(row, &mut pending) {
         finish_step(d, env, pending, out);
     } else if let Some(pass) = d.temper_dir_passes.get(&pending.task)
         && pass.judged.pair == pair
@@ -638,8 +638,8 @@ pub(super) fn after_walk(
     }
 }
 
-fn may_judge(d: &Domain, row: &ChangeRow, pending: &mut PendingStep) -> bool {
-    if crate::readiness::selected_way(d, row) == change::Way::Turn || pending.contains_base == change::Status::Passed {
+fn may_judge(row: &ChangeRow, pending: &mut PendingStep) -> bool {
+    if row.change.way == change::Way::Turn || pending.contains_base == change::Status::Passed {
         true
     } else {
         if pending.contains_base == change::Status::Failed {

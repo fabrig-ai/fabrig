@@ -6,57 +6,6 @@ use temper_engine_domain_forge_landing::Phase;
 
 use crate::{ChangeRow, Domain, Limits, Request, history as h};
 
-/// A project's way is taken before first readiness (domain/landing.md, 1).
-pub(crate) fn way(d: &Domain, row: &mut ChangeRow) {
-    let way = selected_way(d, row);
-    if row.change.way != way {
-        row.change.way = way;
-        if way == c::Way::Turn
-            && let c::State::Checking { head } = row.change.state
-        {
-            row.change.state = c::State::Gating { head, asked: Box::new([]) };
-        }
-    }
-}
-
-pub(crate) fn selected_way(d: &Domain, row: &ChangeRow) -> c::Way {
-    if row.change.ready_since.is_some() || row.change.owns_turn || d.landing_of(row.task).is_some() {
-        return row.change.way;
-    }
-    match row.change.state {
-        c::State::Taking { .. }
-        | c::State::Producing { .. }
-        | c::State::Opening { .. }
-        | c::State::Recreating { .. }
-        | c::State::Reopening { .. }
-        | c::State::Checking { .. }
-        | c::State::Gating { .. }
-        | c::State::CancellingGates { .. }
-        | c::State::WaitingProducer { .. }
-        | c::State::Resolving { .. }
-        | c::State::WaitingCopy { .. }
-        | c::State::Repairing { .. } => {}
-        c::State::Ready { .. }
-        | c::State::Preparing { .. }
-        | c::State::Judging { .. }
-        | c::State::Queued { .. }
-        | c::State::First { .. }
-        | c::State::Updating { .. }
-        | c::State::Landing { .. }
-        | c::State::Landed { .. }
-        | c::State::NoChange { .. }
-        | c::State::Ended
-        | c::State::Held { .. }
-        | c::State::Red { .. }
-        | c::State::Cleared { .. }
-        | c::State::Uncleared { .. } => return row.change.way,
-    }
-    match d.repository(row.repository) {
-        Some(repository) => d.landing.way(repository.project),
-        None => row.change.way,
-    }
-}
-
 fn landing(d: &Domain, row: &ChangeRow) -> Option<h::InLanding> {
     let task = d.landing_of(row.task)?;
     let landing = &d.landing.rows.get(&task)?.landing;

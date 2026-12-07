@@ -389,12 +389,12 @@ mod tests {
     }
 
     #[test]
-    fn without_a_file_pair_the_prepare_uses_the_start_snapshot() {
+    fn without_a_file_pair_a_new_train_uses_the_committed_combine() {
         for (home, read, file, into, expected) in [
-            (false, true, Some(HELD), MAIN, Combine::Squash),
-            (true, false, None, SIDE, Combine::Merge),
-            (true, true, None, MAIN, Combine::Squash),
-            (true, true, Some(OMITTED), SIDE, Combine::Merge),
+            (false, true, Some(HELD), MAIN, Combine::Merge),
+            (true, false, None, SIDE, Combine::Squash),
+            (true, true, None, MAIN, Combine::Merge),
+            (true, true, Some(OMITTED), SIDE, Combine::Squash),
         ] {
             let mut world = World::turn();
             world.adopt();

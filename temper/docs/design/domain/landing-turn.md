@@ -164,6 +164,18 @@ This document holds the landing turn and its trains, split from [`landing.md`](l
   yields its place (`landing-forming.md`, 2.3), a change's priority
   moves, a cohort's candidate leaves it, a refused train's retry comes,
   and at a restart, for each train they touch.
+- **Its own gates:** a landing into a repository's main records, as it
+  forms, the repository's test gates in force, each with the tries and
+  timeout it takes, and the revision they came from
+  (`landing-settings.md`, 1.4), and keeps them to its end: its proofs,
+  probes, keys, dispatches, statuses, holds and views read its own,
+  never the list in force, which a landed `.temper/ci.toml` or a stored
+  kind 5 value replaces at once (`landing-settings.md`, 1.1). The next
+  landing forms with the list in force then. Kept on the landing's row
+  (`../protocol/store.md`, 2), so a restart keeps them; a row stored
+  without them takes the list in force as it restores. A landing into
+  any other branch has no test gate (`landing-proof.md`, 2.1) and
+  records none.
 - **A cohort** is the changes one decision releases into a train
   (`../draft/landing-liveness.md`, 4.2), so that changes made ready
   together form one landing, never the first alone:

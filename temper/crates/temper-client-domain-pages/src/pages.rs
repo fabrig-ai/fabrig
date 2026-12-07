@@ -22,7 +22,6 @@ pub mod chat_name;
 mod ended;
 pub mod members;
 pub mod remembered;
-mod restart;
 pub mod roles;
 pub mod told;
 /// Whether this is an Ask temper chat (client/pages/chat/document.md, 1).
@@ -104,7 +103,6 @@ pub struct Pages {
     notes: List<terminal::Note>,
     needs: needs::Session,
     limit_settings: Box<limit_settings::State>,
-    restart: restart::Restart,
     hand_area: Option<team::hand::Open>,
     decided: decided::Store,
     overturns: decided::Overturns,
@@ -504,7 +502,6 @@ impl Pages {
             notes: List::with_capacity(8),
             needs: needs::Session::default(),
             limit_settings: Box::new(limit_settings::State::new()),
-            restart: restart::Restart::new(),
             hand_area: None,
             overturns: decided::Overturns::new(),
             dial_writes: how::DialWrites::new(),
@@ -1033,7 +1030,6 @@ fn step_inner(
         pages.accounts.added_from_connect = false;
     }
     let mut link = client.link().state;
-    let mut live_again = false;
     let mut redraw = true;
     let returning = match &event {
         Event::Returned { .. } => true,
@@ -1166,7 +1162,6 @@ fn step_inner(
             }
         }
         Event::Left => {
-            pages.restart.leave();
             lone_delegates::leave(pages, out);
             let row = kept::leaving(pages, client, env.limits.kept);
             pages.reaches_focus_for = None;
@@ -1740,7 +1735,6 @@ fn step_inner(
         }
         Event::Link { link: changed } => {
             link = changed;
-            live_again = link == Link::Live;
             if let Some(task) = &mut pages.task {
                 // Successful sign-in can tell SignedOut then Starting in one step.
                 // The installed credential, rather than that intermediate tell,
@@ -1835,7 +1829,6 @@ fn step_inner(
     if let Some(chats) = &pages.chats {
         pages.next = pages.next.max(chats.goals.number.checked_add(1).expect("chat handles fit"));
     }
-    restart::configure(pages, client, link, live_again, &env.limits, out);
     limit_settings::configure(pages, client, env.now, &env.limits, out);
     if !pages.team_open || client.link().state == Link::SignedOut || client.link().state == Link::OutOfDate {
         pages.team.leave(out);
@@ -2160,9 +2153,6 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if work::expand::told(pages, client, &told, out) {
         return true;
     }
-    if pages.restart.told(&told, &env.limits) {
-        return true;
-    }
     if limit_settings::told(pages, &told, env.now, &env.limits) {
         return true;
     }
@@ -2384,7 +2374,6 @@ fn leave_tasks(pages: &mut Pages, out: &mut Queue<Request>) {
 }
 
 fn started(pages: &mut Pages, out: &mut Queue<Request>) {
-    pages.restart.leave();
     work::expand::leave(pages, out);
     leave_work_roots(pages, out);
     launchpad::Kept::discard(pages, out);
@@ -2871,7 +2860,6 @@ fn went(
     let was_launchpad = pages.on_launchpad();
     let launchpad = if !returned && address == pages.address { was_launchpad } else { pages.launchpad };
     let changing = returned || pages.address != address;
-    pages.restart.went(&address, changing);
     lone_delegates::went(pages, &address, returned, out);
     if changing
         && let Some(held) = &pages.chat_prefill

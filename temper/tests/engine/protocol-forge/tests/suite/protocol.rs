@@ -12,6 +12,7 @@ use temper_engine_protocol_forge_world::{fixtures, protocol::Protocol};
 #[expect(clippy::too_many_lines, reason = "the fixture lists the full change row")]
 fn change_row() -> top::ChangeRow {
     top::ChangeRow {
+        landing_wait: None,
         work: None,
         settling: false,
         behind_wait: None,

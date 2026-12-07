@@ -249,10 +249,10 @@ changed by a landing (`../../draft/project-as-code.md`, 2 and 8).
     words: "Its gates and tiers come from .temper/ci.toml at C12." where
     `taken` names a file, C12 its commit's first twelve hex digits, else
     "Its gates and tiers come from its settings."; then, small and muted,
-    "C12 waits for the next start." where `stored` holds a file other
-    than `taken`'s, "Its file was removed at C12; its settings take over
-    at the next start." where `stored` is `absent` and `taken` names a
-    file, and "A read at C12 was refused: WORDS. The last good one
+    "C12 isn't taken: it doesn't read under this start's limits." where
+    `stored` holds a file other than `taken`'s
+    (`../../domain/landing-settings.md`, 1.4), and "A read at C12 was
+    refused: WORDS. The last good one
     holds." where it has `refused`, its commit's, or "A read was
     refused" where that has none; and "C12 isn't taken at this start:
     WORDS." where it has `not_taken`, in place of its waiting line, C12

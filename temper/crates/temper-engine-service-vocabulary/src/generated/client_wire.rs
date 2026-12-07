@@ -3664,32 +3664,6 @@ pub fn deployment_answer_to_record(value: &crate::family::Deployment) -> temper_
 }
 
 #[must_use]
-pub fn restart_row_to_record(value: &temper_engine_domain::RestartRow) -> temper_client_protocol_wire::v1::RestartRow {
-    let temper_engine_domain::RestartRow { name: field_000000, revision: field_000001 } = value;
-    temper_client_protocol_wire::v1::RestartRow {
-        name: field_000000.clone(),
-        revision: crate::family::file_revision_to_record(field_000001)
-    }
-}
-
-pub fn restart_answer_to_record(value: &temper_engine_domain::RestartAnswer) -> Result<temper_client_protocol_wire::v1::RestartAnswer, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::RestartAnswer { rows: field_000000, more: field_000001 } = value;
-    Ok(temper_client_protocol_wire::v1::RestartAnswer {
-        rows: {
-            let source = field_000000;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::RESTART_ANSWER_ROWS.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
-                let converted = restart_row_to_record(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            translated
-        },
-        more: *field_000001
-    })
-}
-
-#[must_use]
 pub fn receipted_to_record(value: &temper_engine_domain_forge::ReceiptRun) -> temper_client_protocol_wire::v1::Receipted {
     let temper_engine_domain_forge::ReceiptRun { id: field_000000, number: field_000001, url: field_000002 } = value;
     temper_client_protocol_wire::v1::Receipted {

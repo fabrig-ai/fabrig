@@ -206,7 +206,7 @@ pub(crate) fn proved(d: &mut Domain, wall: Wall, old: &LandingRow, row: &Landing
         if let policy::Proof::Passed { key } = gate.proof {
             let repository =
                 api::Repository { forge: member.repository.forge, repository: member.repository.repository };
-            let configured = d.landing.gates(row.landing.project, repository).get(number).expect("configured gate");
+            let configured = d.train_gate(row, repository, number).expect("configured gate");
             let receipt_key = crate::ReceiptKey {
                 project: row.landing.project,
                 repository,

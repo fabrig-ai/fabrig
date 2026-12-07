@@ -1,4 +1,4 @@
-//! The home's rules and landing are taken at different times (temper/docs/design/domain/landing-settings.md, 1.5).
+//! The home's rules and landing are taken together (temper/docs/design/domain/landing-settings.md, 1.5).
 use super::*;
 use crate::settings::{Asked, Flakes, Held, LandingRule, LandingWait, LandingWay, stock_project_rule};
 use temper_engine_domain_forge_landing::Combine;
@@ -147,25 +147,104 @@ fn start_refuses_turn_when_the_prepare_job_is_unavailable() {
 }
 
 #[test]
-fn a_read_moves_rules_before_its_landing_takes_effect() {
-    let mut w = World::new(19, Vec::new());
-    let mut stored = vec![kind_two(), setting(4, Value::Landing(kind_four()))];
-    w.restart_rows(&stored);
+fn a_home_revision_moves_the_rules_and_sizes_the_next_train() {
+    const ONE: &[u8] = b"[landing]\nby = 'turn'\nbatch = 1\n";
+    const TWO: &[u8] = b"[landing]\nby = 'turn'\nbatch = 2\n";
+    let mut w = World::with_branch(19, vec![file(LANDING_TOML, ONE)], MAIN, env());
+    w.restart_repository_rows(vec![
+        Stored::Repository(adopted_row(REPO, true)),
+        kind_two(),
+        setting(4, Value::Landing(kind_four())),
+    ]);
     w.settle();
-    let tip = w.advance(LANDING_TOML, HOME_FILE);
-    w.trigger(Some(tip));
-    w.settle();
-    let saved = w.saved.last().expect("landing file saved").clone();
-    let expected = (saved.number, tip);
-    assert_eq!(w.d.landing_rules(PROJECT).as_ref(), [held_rule(false)]);
-    assert_eq!(w.d.file_landing_rules(PROJECT), Some(([held_rule(false)].as_slice(), tip)));
-    assert_eq!(w.d.landing_settings(PROJECT), Some(&kind_four()));
-    assert_eq!(w.d.landing_file_in_force(PROJECT), None);
+    let units = [20, 21].map(|task| {
+        let mut row = fixtures::opening_row();
+        row.task = task;
+        row.base = MAIN.into();
+        row.change.way = LandingWay::Turn;
+        w.event(Event::Restore { record: Stored::Change(Box::new(row)) });
+        WaitingUnit { task, changes: Box::new([task]), refused: false }
+    });
+    assert_eq!(w.d.select_waiting(REPO, MAIN, &units).take.as_ref(), [0]);
 
-    stored.push(Stored::DotTemperRevision(saved));
-    w.restart_rows(&stored);
-    assert_eq!(w.d.landing_settings(PROJECT).expect("landing in force").batch, FILE_BATCH);
-    assert_eq!(w.d.landing_file_in_force(PROJECT), Some(expected));
+    let tip = w.push(MAIN, LANDING_TOML, TWO);
+    w.trigger_on(MAIN, Some(tip));
+    w.settle();
+    let saved = w.saved.last().expect("landing file saved");
+    assert_eq!(w.d.landing_file_in_force(PROJECT), Some((saved.number, tip)));
+    form_two(&mut w.d, &units);
+
+    let tip = w.push(MAIN, LANDING_TOML, HOME_FILE);
+    w.trigger_on(MAIN, Some(tip));
+    w.settle();
+    assert_eq!(w.d.file_landing_rules(PROJECT), Some(([held_rule(false)].as_slice(), tip)));
+    assert_eq!(w.d.landing_settings(PROJECT).expect("landing in force").wait, LandingWait::Landed);
+}
+
+fn form_two(d: &mut Domain, units: &[WaitingUnit]) {
+    let selection = d.select_waiting(REPO, MAIN, units);
+    assert_eq!(selection.take.as_ref(), [0, 1]);
+    let mut train = landing_routes::member_landing_row(61, Box::new([]));
+    train.landing.members = selection
+        .take
+        .iter()
+        .map(|&index| {
+            d.forming_member(units[usize::try_from(index).expect("member index")].task, LIMITS.gates)
+                .expect("registered member")
+        })
+        .collect();
+    outputs(d, Event::Landing { row: train });
+    assert_eq!(d.landing(61).expect("next train formed").landing.members.len(), 2);
+}
+
+#[test]
+fn kind_four_supplies_the_next_use_of_landing_policy() {
+    use crate::settings::RepairSettings;
+    let mut d = restored(&LIMITS, None, None);
+    start(&mut d, &env());
+    assert!(d.project_checks_can_flake(PROJECT));
+    assert!(d.temper_dir_sign_off_in_force(PROJECT));
+    assert_eq!(d.project_repairs(PROJECT).unwrap_err().as_ref(), b"repairs are off in project 5");
+    let before = fixtures::opening_row();
+    let first = before.task;
+    outputs(&mut d, Event::Change { row: before });
+    assert!(!d.change_waits_landed(first));
+    let repairs = RepairSettings { goals: 2, attempts: 2, deadline_ms: 86_400_000 };
+    let update = ProjectLanding {
+        flakes: Some(Flakes::Never),
+        by: LandingWay::Turn,
+        batch: 2,
+        landing_attempts: 1,
+        temper_dir_sign_off: false,
+        wait: LandingWait::Landed,
+        repairs: Some(repairs),
+        ..ProjectLanding::default()
+    };
+    let Stored::Setting(row) = setting(4, Value::Landing(update)) else { unreachable!("kind 4 fixture") };
+    d.keep_settings(
+        &env(),
+        2,
+        None,
+        &[Asked { kind: 4, scope: PROJECT, number: 1, edit: row.edit }],
+        &mut Queue::uncapped(),
+    );
+    assert!(!d.project_checks_can_flake(PROJECT));
+    assert_eq!(d.landing_settings(PROJECT).expect("landing attempts in force").landing_attempts, 1);
+    assert!(!d.temper_dir_sign_off_in_force(PROJECT));
+    assert_eq!(d.project_repairs(PROJECT).expect("repairs in force").goals, repairs.goals);
+    let mut after = fixtures::opening_row();
+    after.task += 1;
+    after.change.task = after.task;
+    let second = after.task;
+    outputs(&mut d, Event::Change { row: after });
+    assert!(!d.change_waits_landed(first), "the first change keeps waiting for clearance");
+    assert!(d.change_waits_landed(second), "a new change waits only for landing");
+    let mut third = fixtures::opening_row();
+    third.task = second + 1;
+    third.change.task = third.task;
+    outputs(&mut d, Event::Change { row: third });
+    let units = [second, second + 1].map(|task| WaitingUnit { task, changes: Box::new([task]), refused: false });
+    form_two(&mut d, &units);
 }
 
 #[test]
@@ -173,7 +252,7 @@ fn a_ci_gate_inherits_the_home_files_try() {
     let mut d = restored(&LIMITS, Some(HOME_FILE), Some(GATE_A.as_bytes()));
     start(&mut d, &env());
     assert_eq!(gates(&d), [ALPHA]);
-    assert_eq!(d.landing_gate_timeout(PROJECT, REPO, 0), FILE_TIMEOUT);
+    assert_eq!(d.in_force_gate_tries(PROJECT, REPO, 0).1, FILE_TIMEOUT);
     assert_eq!(
         d.after_landing(PROJECT).expect("landing settings in force").verdict.retries,
         u32::from(FILE_TIER_RETRIES)

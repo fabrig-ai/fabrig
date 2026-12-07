@@ -23,7 +23,7 @@ pub fn repository(project: u32, home: bool, number: u32, name: &[u8]) -> forge::
     repository
 }
 
-/// The four repositories have a taken file, a newly saved file, a file not
+/// The four repositories have a taken file, a second taken file, a file not
 /// taken at this start, and a taken file followed by a refusal, respectively.
 pub fn file_rows_fixture(
     domain: &mut forge::Domain,
@@ -32,7 +32,7 @@ pub fn file_rows_fixture(
 ) -> [forge::RepositoryRevision; 4] {
     let mut out = Queue::uncapped();
     domain.restore_begin(forge_env.wall);
-    let rows = [(1, b"taken".as_slice()), (2, b"waiting"), (3, b"absent"), (4, b"refused")].map(|(number, name)| {
+    let rows = [(1, b"taken".as_slice()), (2, b"second"), (3, b"absent"), (4, b"refused")].map(|(number, name)| {
         let repo = repository(project, false, number, name);
         let key = repo.provider;
         forge::step(domain, forge_env, forge::Event::Restore { record: forge::Stored::Repository(repo) }, &mut out);
@@ -57,8 +57,10 @@ pub fn file_rows_fixture(
             out,
         );
     };
-    let [taken, waiting, not_taken, mut refused] = rows;
-    for row in [&taken, &not_taken, &refused] {
+    let [taken, second, not_taken, mut refused] = rows;
+    refused.refused =
+        Some(forge::DotTemperRefusal { commit: Some([5; 32]), observed: 5, words: b"bad ci file".as_slice().into() });
+    for row in [&taken, &second, &not_taken, &refused] {
         keep(domain, row, &mut out);
     }
     forge::step(
@@ -67,12 +69,7 @@ pub fn file_rows_fixture(
         forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
         &mut out,
     );
-    // Seed the last-saved rows without running the forge's reader in this route test.
-    keep(domain, &waiting, &mut out);
-    refused.refused =
-        Some(forge::DotTemperRefusal { commit: Some([5; 32]), observed: 5, words: b"bad ci file".as_slice().into() });
-    keep(domain, &refused, &mut out);
-    [taken, waiting, not_taken, refused]
+    [taken, second, not_taken, refused]
 }
 
 /// Restore the home, with a retained project revision if it has method files.

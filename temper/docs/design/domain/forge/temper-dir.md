@@ -407,11 +407,11 @@ so that what a page accepts is what lands:
 - **A project setting:** kind 4's `temper_dir_sign_off`, or, where the
   home's last good revision holds `.temper/landing.toml`, its `[landing]
   sign_off` (`../../protocol/landing-file.md`, 4), a boolean, on by
-  default, taken at the next start as kind 4's members are
-  (`../landing-settings.md`, 1.1 and 1.5). Owners turn it off there: by
-  any entrance a kind 4 member takes, or by a landing of the file,
-  which, while the sign-off is on, waits for an owner's sign-off itself,
-  whether a guard holds at all being the owners'
+  default. Kind 4's is taken at once, and the file's as the home's
+  landing is taken (`../landing-settings.md`, 1.1 and 1.5). Owners turn
+  it off there: by any entrance a kind 4 member takes, or by a landing
+  of the file, which, while the sign-off is on, waits for an owner's
+  sign-off itself, whether a guard holds at all being the owners'
   (`../../draft/archive/temper-dir-settings.md`, section 2).
 - **In force wherever it is on:** on, it holds on each of the project's
   writable forges, the playground's included and one where no owner has

@@ -350,6 +350,7 @@ fn a_lone_change_part_stops_the_root_as_an_unreadable_row_before_linking() {
         &mut d,
         &env,
         forge::Stored::ChangeCold(Box::new(forge::ChangeCold {
+            landing_wait: None,
             work: None,
             opened_source: None,
             handed_documents: None,

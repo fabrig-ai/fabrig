@@ -2,6 +2,7 @@
 
 2026-12-07. Where the tree's code lags or departs from [records-deployment.md](records-deployment.md).
 
+
 The document and `../tui/box.md` have no known implementation gap in the TUI in
 front of a box, by the look request `tui-box-front` (its account
 `0030c4f597`): the forges document's `linked`, set at jig's

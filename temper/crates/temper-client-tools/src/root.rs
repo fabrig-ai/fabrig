@@ -835,9 +835,6 @@ impl jig::render::Parts for Parts {
     fn task_details_json(&self, details: jig::render::TaskDetails<'_>, out: &mut skein_json::writer::Encoder) {
         crate::copy::json(details, out);
     }
-    fn opening_read(&self, call: &jig::call::Call) -> Option<jig_client::Readable> {
-        if call.tool == crate::status::AT { Some(crate::status::read()) } else { None }
-    }
     fn extra_read(&self, reading: &runner::reads::Reading) -> Option<(u32, jig_client::Readable)> {
         match crate::settings::inventory_next(reading) {
             Some(read) => Some(read),
@@ -863,8 +860,6 @@ impl jig::render::Parts for Parts {
             Some(crate::goal::print(reading, me, client, handle, limits, self))
         } else if reading.called.call.tool == crate::charter::CHARTER_COPY_AT {
             Some(crate::charter::print(reading, client, handle, limits))
-        } else if reading.called.call.tool == crate::status::AT {
-            Some(crate::status::print(reading, client, handle, limits, self))
         } else {
             None
         }

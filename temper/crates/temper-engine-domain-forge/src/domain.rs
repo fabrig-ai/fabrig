@@ -600,12 +600,11 @@ impl Domain {
     }
 
     pub(crate) fn change_verification_settings(&self, row: &ChangeRow) -> (Duration, change::Wait) {
-        if let Some(repository) = self.repositories.get(&row.repository)
-            && let Some(after) = self.after_landing(repository.project)
-        {
-            return (after.bound, after.wait);
-        }
-        (Duration::from_secs(7200), change::Wait::Cleared)
+        let project = match self.repositories.get(&row.repository) {
+            Some(repository) => repository.project,
+            None => return (Duration::from_secs(7200), row.landing_wait.unwrap_or(change::Wait::Cleared)),
+        };
+        (self.verification_bound(project), row.landing_wait.unwrap_or(self.project_landing_wait(project)))
     }
 
     /// Create's service tell; a forge without a setup intent ignores it.
@@ -4720,7 +4719,9 @@ fn register_change(d: &mut Domain, env: &Env<Limits>, mut row: ChangeRow, out: &
         );
         return;
     }
-    row.change.way = d.landing.way(d.repositories.get(&row.repository).expect("adopted").project);
+    let project = d.repositories.get(&row.repository).expect("adopted").project;
+    row.change.way = d.landing.way(project);
+    row.landing_wait = Some(d.project_landing_wait(project));
     d.changes.insert(task, row.clone()).expect("change capacity checked");
     if let Some(head) = row.change.last_head {
         let mut event = crate::change_history::step(d, &row, crate::history::What::Pushed);
@@ -7727,7 +7728,6 @@ fn decide_step(
     if row.room.is_some() {
         row.change.since = env.wall;
     }
-    crate::readiness::way(d, &mut row);
     // Producing without a head uses no base facts except for closes, early starts and catch-ups.
     let base_tip = pending.base_tip.unwrap_or([0; 32]);
     row.pull = match &pending.pull {

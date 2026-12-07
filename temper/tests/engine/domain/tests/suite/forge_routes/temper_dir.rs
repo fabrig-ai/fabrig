@@ -696,11 +696,7 @@ fn a_repository_adopted_by_an_owner_without_a_forge_account_takes_the_files_gate
         })
         .expect("adoption's read saved its own revision");
     assert_eq!(row.ci(), Some(CI), "the read was saved before the restart: {row:?}");
-    assert!(world.root.inspection_repository_gates(1, repository).is_none());
-    world.drain_cut();
-    world.restart_same();
-    world.until(Until::Ready);
-    let checks = world.root.inspection_repository_gates(1, repository).expect("the start took CI checks");
+    let checks = world.root.inspection_repository_gates(1, repository).expect("adoption took CI checks");
     assert_eq!(checks.gates.iter().map(|gate| gate.name.as_ref()).collect::<Vec<_>>(), [b"alpha".as_slice()]);
     world.close();
 }

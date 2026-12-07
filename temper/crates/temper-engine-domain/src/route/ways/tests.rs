@@ -137,19 +137,19 @@ pub(crate) fn file_root() -> (Domain, Env<Limits>) {
 #[test]
 fn the_ways_document_shows_stored_and_taken_repository_files() {
     let (mut domain, env) = file_root();
-    let [taken, waiting, not_taken, refused] =
+    let [taken, another, not_taken, refused] =
         file_rows_fixture(&mut domain.forge, &env.with(env.limits.forge), PROJECT);
     let panel = read_ways(&mut domain, &env, PROJECT, READER).expect("ways panel");
     let [first, second, third, fourth] = panel.files.as_ref() else { panic!("expected four files: {:?}", panel.files) };
     let first_revision = forge::ChecksRevision { number: taken.number, commit: taken.commit.unwrap() };
-    let second_revision = forge::ChecksRevision { number: waiting.number, commit: waiting.commit.unwrap() };
+    let second_revision = forge::ChecksRevision { number: another.number, commit: another.commit.unwrap() };
     assert_eq!((first.forge, first.repository), (taken.repository.forge, taken.repository.repository));
     assert!(first.name.ends_with(b"/taken"));
     assert_eq!(first.stored, ways::FileState::Held(first_revision));
     assert_eq!(first.taken, Some(first_revision));
-    assert_eq!(second.repository, waiting.repository.repository);
+    assert_eq!(second.repository, another.repository.repository);
     assert_eq!(second.stored, ways::FileState::Held(second_revision));
-    assert_eq!(second.taken, None);
+    assert_eq!(second.taken, Some(second_revision));
     assert_eq!(third.repository, not_taken.repository.repository);
     let rejected = forge::ChecksRevision { number: not_taken.number, commit: not_taken.commit.unwrap() };
     assert_eq!(third.stored, ways::FileState::Held(rejected));

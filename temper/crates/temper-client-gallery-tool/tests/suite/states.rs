@@ -125,8 +125,6 @@ enum Part {
     Goals { rows: &'static [&'static str] },
     Plan { live: u32, title: &'static str },
 }
-const RESTART_LINE: &str =
-    "Restart temper to take cowsql/vsr's .temper/ at bbbbbbbbbbbb: its landing and gates wait for the next start.";
 const REMEMBERED_THREE: &[&str] = &[
     "Keep answers concise and start with the result.",
     "Ask temper chat 14 · Today · Thursday 22 October",
@@ -828,7 +826,6 @@ static HOLDS: [Holds; samples::N] = [
         name: "limits",
         heading: "What this deployment holds.",
         parts: &[
-            Part::AbsentExact { role: Role::Paragraph, name: RESTART_LINE },
             Part::Named { role: Role::Heading { level: 2 }, name: "Capacities" },
             Part::Named { role: Role::Heading { level: 2 }, name: "By project" },
             Part::Named { role: Role::Text, name: "12 of 100" },
@@ -848,17 +845,6 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Paragraph, name: "Limits are seen by the deployment’s owners." },
             Part::Absent { role: Role::Heading { level: 2 }, name: "Capacities" },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
-        ],
-    },
-    Holds {
-        name: "limits-restart",
-        heading: "What this deployment holds.",
-        parts: &[
-            Part::Ordered {
-                role: Role::Paragraph,
-                name: "Every limit, its stock and setting, and the figure in force. An owner can change settings; each row says when a change applies.",
-            },
-            Part::Ordered { role: Role::Paragraph, name: RESTART_LINE },
         ],
     },
     Holds { name: "night-work", heading: "Four pieces of work landed since your last sitting.", parts: WORK_DASHBOARD },
@@ -1114,7 +1100,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Text { text: "Its gates and tiers come from .temper/ci.toml at b61485dad64b." },
             Part::Named { role: Role::Paragraph, name: "cowsql/vsr-rs" },
             Part::Text { text: "Its gates and tiers come from its settings." },
-            Part::Text { text: "9c04d7e1a2b3 waits for the next start." },
+            Part::Text { text: "9c04d7e1a2b3 isn't taken: it doesn't read under this start's limits." },
         ],
     },
     Holds {

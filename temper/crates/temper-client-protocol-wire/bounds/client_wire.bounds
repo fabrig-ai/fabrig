@@ -547,8 +547,6 @@ RepositoryGates: ceilings encoded=2228494 decoded=2228480; at_most(3) encoded=20
 RepositoryMaking: ceilings encoded=3616 decoded=3584; at_most(3) encoded=44 decoded=12
 Request: ceilings encoded=1048480 decoded=1050718; at_most(3) encoded=180 decoded=174
 Requesting: ceilings encoded=1048482 decoded=1050718; at_most(3) encoded=182 decoded=174
-RestartAnswer: ceilings encoded=10762 decoded=11520; at_most(3) encoded=76 decoded=138
-RestartRow: ceilings encoded=336 decoded=320; at_most(3) encoded=22 decoded=6
 ReviewRead: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 RevisionSettingRead: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 Role: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

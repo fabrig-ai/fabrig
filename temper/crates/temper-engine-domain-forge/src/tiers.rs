@@ -10,6 +10,7 @@ use skein_lib::{Env, List, Map, Queue, Set, Time, Token, Wall};
 use temper_engine_domain_forge_landing as landing;
 use temper_engine_domain_forge_tiers as p;
 pub use temper_engine_domain_forge_vocabulary::tiers::*;
+pub(crate) mod configuration;
 pub(crate) mod filing;
 mod goals;
 pub(crate) mod hold;
@@ -32,6 +33,7 @@ pub(crate) struct State {
     pub(crate) restored: Set<(Repository, Box<[u8]>)>,
     pub(crate) due: Map<u64, Wall>,
     pub(crate) tip_keys: Map<(Repository, Box<[u8]>), p::Judged>,
+    run_settings: Map<(Repository, Box<[u8]>), configuration::RunSettings>,
     walks: Map<(Repository, Box<[u8]>), Walk>,
     pub(crate) reads: Map<Token, Read>,
     pub(crate) follows: Map<(Repository, Box<[u8]>), crate::runs::Follow>,
@@ -47,6 +49,7 @@ impl State {
             restored: Set::with_capacity(count),
             due: Map::with_capacity(count),
             tip_keys: Map::with_capacity(count),
+            run_settings: Map::with_capacity(count),
             walks: Map::with_capacity(count),
             reads: Map::with_capacity(count.checked_mul(2).expect("tier reads")),
             follows: Map::with_capacity(count),
@@ -90,6 +93,9 @@ pub(crate) fn setting<'a>(d: &'a Domain, repository: Repository, name: &[u8]) ->
 }
 fn configured(d: &Domain, row: &TierRow) -> Option<Tier> {
     let (_, tier) = setting(d, row.repository, &row.tier)?;
+    if let Some(kept) = configuration::for_run(d, row) {
+        return Some(kept.tier.clone());
+    }
     Some(tier.clone())
 }
 pub(crate) fn followed(d: &Domain, repository: Repository, tier: &Tier) -> Option<Box<[u8]>> {
@@ -291,6 +297,12 @@ fn save(row: &TierRow, out: &mut Queue<Request>) {
     out.push(Request::Save { read_afresh: None, release: None, record: Stored::Tier(row.clone()) });
 }
 fn settings(d: &Domain, row: &TierRow) -> p::Settings {
+    if let Some(kept) = configuration::for_run(d, row) {
+        return kept.policy;
+    }
+    current_settings(d, row)
+}
+fn current_settings(d: &Domain, row: &TierRow) -> p::Settings {
     let project = d.repositories.get(&row.repository).expect("adopted tier").project;
     let mut settings = d.after_landing(project).expect("configured tier settings").verdict;
     if let Some((tier, _)) = setting(d, row.repository, &row.tier)
@@ -715,17 +727,17 @@ fn purpose(d: &Domain, row: &TierRow, operation: u8, part: u16) -> EffectPurpose
     EffectPurpose::Tier { repository: row.repository, tier, run, operation, part }
 }
 
-fn described_purpose(d: &Domain, row: &TierRow, operation: u8, part: u16) -> Option<EffectPurpose> {
+fn described_purpose(row: &TierRow, operation: u8, part: u16) -> Option<EffectPurpose> {
     let kept = row.purpose.as_ref()?;
     let EffectPurpose::Tier { tier, .. } = kept else { return None };
-    // An issued effect retains its index even when the settings no longer name the tier.
-    let tier = match setting(d, row.repository, &row.tier) {
-        Some((index, _)) => index,
-        None => *tier,
-    };
+    // An issued effect retains its index through reordering or removal.
     let run = row.record.run.as_ref()?.number;
-    let expected = EffectPurpose::Tier { repository: row.repository, tier, run, operation, part };
+    let expected = EffectPurpose::Tier { repository: row.repository, tier: *tier, run, operation, part };
     if *kept == expected { Some(expected) } else { None }
+}
+fn following_purpose(d: &Domain, row: &TierRow, run: &p::Run) -> EffectPurpose {
+    let (operation, part) = (dispatch_operation(&run.part), part_number(&run.part));
+    described_purpose(row, operation, part).unwrap_or(purpose(d, row, operation, part))
 }
 fn following(d: &Domain, row: &TierRow) -> crate::runs::Follow {
     let run = row.record.run.as_ref().expect("live run");
@@ -733,7 +745,7 @@ fn following(d: &Domain, row: &TierRow) -> crate::runs::Follow {
     let mut follow = crate::runs::follow(
         row.task.expect("tier task"),
         0,
-        purpose(d, row, dispatch_operation(&run.part), part_number(&run.part)).identity().expect("tier purpose"),
+        following_purpose(d, row, run).identity().expect("tier purpose"),
         row.repository,
         configured(d, row).expect("configured tier").workflow,
         part_branch(row),
@@ -1145,6 +1157,7 @@ fn finish(d: &mut Domain, env: &Env<Limits>, row: &mut TierRow, message_bytes: u
     }
 }
 fn done(d: &mut Domain, row: &mut TierRow, words: Box<[u8]>, out: &mut Queue<Request>) {
+    d.tier_ops.run_settings.remove(&(row.repository, row.tier.clone()));
     row.record.run = None;
     let task = row.task.take().expect("tier task");
     d.offered_tier(task);
@@ -2203,7 +2216,7 @@ impl Domain {
             17 => 2,
             _ => return None,
         };
-        described_purpose(self, row, operation, part_number(&run.part))?;
+        described_purpose(row, operation, part_number(&run.part))?;
         crate::effect_shape(kind)?;
         let state = match &kept.effect.write {
             Write::CreateBranch { commit, .. } => *commit,
@@ -2472,6 +2485,10 @@ mod verdict_tests;
 fn drop_run(d: &mut Domain, row: &mut TierRow, limits: &Limits) {
     red::forget(d, row);
     let key = (row.repository, row.tier.clone());
+    let rekey = match (d.tier_ops.run_settings.remove(&key), setting(d, row.repository, &row.tier)) {
+        (Some(kept), Some((_, current))) => definition(&kept.tier) != definition(current),
+        (Some(_) | None, None) | (None, Some(_)) => false,
+    };
     d.tier_ops.follows.remove(&key);
     d.tier_ops.walks.remove(&key);
     d.tier_ops.proofs.remove(&key);
@@ -2500,7 +2517,8 @@ fn drop_run(d: &mut Domain, row: &mut TierRow, limits: &Limits) {
         let bound = limits.changes.checked_mul(2).expect("twice changes").checked_add(1).expect("range bound");
         if !judged {
             for landing in run.landings {
-                push_pending(d, row, TierLanding { commit: landing.commit, key: Some(landing.key) }, bound);
+                let key = if rekey { None } else { Some(landing.key) };
+                push_pending(d, row, TierLanding { commit: landing.commit, key }, bound);
             }
         }
         for landing in pending {

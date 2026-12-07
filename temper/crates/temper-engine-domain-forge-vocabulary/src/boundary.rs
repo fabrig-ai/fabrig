@@ -1426,6 +1426,8 @@ pub struct ChangeClaim {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the cohort mark is independent of the delegate and base flags")]
 pub struct ChangeRow {
+    /// Taken at registration; old rows without it use their restored project's wait.
+    pub landing_wait: Option<change::Wait>,
     pub work: Option<crate::WorkLanding>,
     /// A release into the train awaits its first change decision.
     pub settling: bool,
@@ -1585,6 +1587,7 @@ pub struct CiRecheck {
 /// A change's cold store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCold {
+    pub landing_wait: Option<change::Wait>,
     pub work: Option<crate::WorkLanding>,
     pub opened_source: Option<ChangeSource>,
     pub handed_documents: Option<HandedDocuments>,
@@ -1719,6 +1722,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly into its cold or hot store part")]
     pub fn split(self) -> (ChangeCold, ChangeHot) {
         let Self {
+            landing_wait,
             work,
             settling,
             behind_wait,
@@ -1805,6 +1809,7 @@ impl ChangeRow {
         } = self;
         (
             ChangeCold {
+                landing_wait,
                 work,
                 opened_source,
                 handed_documents,
@@ -1899,6 +1904,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly from its cold or hot store part")]
     pub fn join(cold: ChangeCold, hot: ChangeHot) -> Self {
         let ChangeCold {
+            landing_wait,
             work,
             opened_source,
             handed_documents,
@@ -1988,6 +1994,7 @@ impl ChangeRow {
         } = hot;
         assert_eq!(cold_task, task, "change parts name one task");
         Self {
+            landing_wait,
             work,
             settling,
             behind_wait,
@@ -2201,9 +2208,23 @@ pub enum LandingReadNoteKind {
     Read { elapsed: skein_lib::Duration },
     Held { elapsed: skein_lib::Duration, words: Box<[u8]> },
 }
+/// Test gates and their resolved tries as this landing formed (domain/landing-turn.md, 2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct LandingFormed {
+    pub checks: Option<ChecksRevision>,
+    pub gates: Box<[FormedGate]>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FormedGate {
+    pub gate: landing::Gate,
+    pub retries: u8,
+    pub timeout_ms: u64,
+}
+
 /// Family 23, committed together with its task's decision (domain/landing.md, 12).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingRow {
+    pub formed: Option<LandingFormed>,
     pub read_hold: Option<Box<[u8]>>,
     /// The check's reason for a gate hold, independent of the followed run.
     pub gate_hold: Option<Box<[u8]>>,

@@ -1,7 +1,7 @@
-//! Per-gate tries and provenance under a restored CI file.
+//! Formed gates, tries and provenance under a restored CI file.
 use super::super::{
     ci_checks::GATE_A,
-    ci_start::{CHECKS, restore_ci},
+    ci_start::{CHECKS, restore_ci_at},
 };
 use super::*;
 use crate::settings::ProjectLanding;
@@ -21,14 +21,22 @@ const FEWER_TRIES: &[u8] =
 const MINUTE: Duration = Duration::from_secs(60);
 
 pub(super) fn started(file: &[u8], retries: u8) -> Domain {
+    start_with(file, retries, CHECKS, None)
+}
+
+fn start_with(file: &[u8], retries: u8, checks: ChecksRevision, saved: Option<LandingRow>) -> Domain {
     let mut d = landing_fixture();
     fixtures::connect(&mut d);
-    restore_ci(
+    restore_ci_at(
         &mut d,
         file,
         ProjectLanding { by: change::Way::Turn, gate_retries: retries, ..ProjectLanding::default() },
         Box::new([]),
+        checks,
     );
+    if let Some(row) = saved {
+        outputs(&mut d, Event::Restore { record: Stored::Landing(row) });
+    }
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut d, Event::CatchUp);
     d.changes.get_mut(&fixtures::CHANGE).expect("change").change.state =
@@ -137,4 +145,165 @@ fn a_gate_receipt_key_ignores_provenance_and_tries() {
         let (key, _) = d.landing.flights.iter().next().expect("new dispatch");
         assert_eq!(key.key, RECEIPT);
     }
+}
+
+const NEXT_CHECKS: ChecksRevision = ChecksRevision { number: 8, commit: [0xbc; 32] };
+const NEXT_TRAIN: u64 = 62;
+const GAMMA: &str = "[[gates]]\nname = 'gamma'\nworkflow = 'gamma.yml'\nblocking = true\n";
+const ONE_RETRY: &str = "gate_retries = 1\n";
+const THREE_RETRIES: &str = "gate_retries = 3\n";
+const FIRST_WRITE: u64 = 91;
+const NEXT_WRITE: u64 = 92;
+const GAMMA_WRITE: u64 = 93;
+
+fn form_train(d: &mut Domain, task: u64) {
+    let member = d.forming_member(fixtures::CHANGE, LIMITS.gates).expect("ready member");
+    let mut row = member_landing_row(task, member.gates);
+    if task == NEXT_TRAIN {
+        let branch = b"temper/1/l62".as_slice();
+        row.landing.round.branch = branch.into();
+        row.landing.round.pull = Some(4);
+        row.landing.members[0].branch = branch.into();
+    }
+    outputs(d, Event::Landing { row });
+}
+
+fn alpha_train() -> LandingRow {
+    let mut d = started(GATE_A.as_bytes(), RETRIES);
+    form_train(&mut d, TRAIN);
+    d.landing(TRAIN).expect("formed landing").clone()
+}
+
+fn after_revision(row: LandingRow, file: &[u8]) -> Domain {
+    start_with(file, RETRIES, NEXT_CHECKS, Some(row))
+}
+
+struct ExpectedDispatch {
+    gate: u16,
+    workflow: &'static [u8],
+    hex: &'static [u8],
+    checks: ChecksRevision,
+}
+
+// SHA-256 of each definition and the fixture's src at HEAD (landing-proof.md, 1.1).
+const ALPHA: ExpectedDispatch = ExpectedDispatch {
+    gate: 0,
+    workflow: b"alpha.yml",
+    hex: b"97cf821caa6dcbc1052b4828c247ad038dd0288c9135fdba50f5268abed64cda",
+    checks: CHECKS,
+};
+const BETA_DISPATCH: ExpectedDispatch = ExpectedDispatch {
+    gate: 0,
+    workflow: b"beta.yml",
+    hex: b"26ac62dc786c2972d659f5da7bae290272096b1329833d20f2aae023172446b0",
+    checks: NEXT_CHECKS,
+};
+const GAMMA_DISPATCH: ExpectedDispatch = ExpectedDispatch {
+    gate: 1,
+    workflow: b"gamma.yml",
+    hex: b"303abac9c51a807c41b55a6b94bf13025ebdbd55f25d29d30b20b1ba85e8f11a",
+    checks: NEXT_CHECKS,
+};
+
+fn dispatch_at(d: &mut Domain, task: u64, entry: u64, expected: ExpectedDispatch) {
+    let gate = expected.gate;
+    assert_eq!(
+        gate_decision_at(d, task, entry),
+        Some(policy::Decision::Key { member: 0, gate, candidate: fixtures::HEAD })
+    );
+    assert!(
+        matches!(gate_decision_at(d, task, entry), Some(policy::Decision::Dispatch { gate: found, .. }) if found == gate)
+    );
+    let row = d.landing(task).expect("dispatched landing");
+    let follow = row.follows().last().expect("dispatch follow");
+    assert_eq!(follow.entry.entry, entry);
+    let dispatch = follow.dispatch.as_ref().expect("dispatched workflow");
+    assert_eq!(dispatch.workflow.as_ref(), expected.workflow);
+    let [_, key] = dispatch.inputs.as_ref() else { panic!("a commit and key for a non-base gate") };
+    assert_eq!((key.name.as_ref(), key.value.as_ref()), (b"temper_key".as_slice(), expected.hex));
+    assert_eq!(follow.checks, Some(expected.checks));
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "join two gate table fragments in a fixture")]
+fn a_restarted_train_dispatches_its_gates_before_its_successor() {
+    use jig_domain_people::ApplicationScope;
+    const NEW_PROOFS: usize = 2; // The beta and gamma entries at NEXT_CHECKS.
+    let file = [BETA, GAMMA].concat();
+    let mut d = after_revision(alpha_train(), file.as_bytes());
+    dispatch_at(&mut d, TRAIN, FIRST_WRITE, ALPHA);
+    let scope = ApplicationScope::Project(5);
+    let Some(Document::Landing(view)) = d.document(TRAIN, scope, 1, env().wall, &LIMITS) else {
+        panic!("the live landing has a view");
+    };
+    let [gate] = view.members[0].gates.as_ref() else { panic!("the old train has one gate") };
+    assert_eq!(gate.name.as_ref(), b"alpha");
+    commit_gate_effect(&mut d, FIRST_WRITE);
+    outputs(&mut d, Event::SettleEffects { task: TRAIN, root: TRAIN, ending: ReleaseEnding::Cancelled });
+
+    form_train(&mut d, NEXT_TRAIN);
+    assert_eq!(d.landing(NEXT_TRAIN).unwrap().landing.members[0].gates.len(), NEW_PROOFS);
+    dispatch_at(&mut d, NEXT_TRAIN, NEXT_WRITE, BETA_DISPATCH);
+    commit_gate_effect(&mut d, NEXT_WRITE);
+    assert_eq!(
+        gate_decision_at(&mut d, NEXT_TRAIN, FIRST_WRITE),
+        Some(policy::Decision::Post { member: 0, gate: 0, posting: policy::Posting::Pending })
+    );
+    commit_gate_effect(&mut d, FIRST_WRITE);
+    dispatch_at(&mut d, NEXT_TRAIN, GAMMA_WRITE, GAMMA_DISPATCH);
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "join a gate and its retry override in a fixture")]
+fn a_restarted_gate_holds_at_its_formed_retry_limit() {
+    let first = [GATE_A, ONE_RETRY].concat();
+    let mut d = started(first.as_bytes(), RETRIES);
+    // The second runner fault arrives after the restart, with the one retry already spent.
+    member_landing_with_gates(
+        &mut d,
+        Box::new([policy::GateProof {
+            proof: policy::Proof::Dispatched { key: KEY, try_: 2 },
+            posted: policy::Posted::Pending,
+            faults: 1,
+        }]),
+    );
+    let file = [GATE_A, THREE_RETRIES].concat();
+    let mut d = after_revision(d.landing(TRAIN).unwrap().clone(), file.as_bytes());
+    let mut flight = runs::follow();
+    flight.outcome = Some(policy::Verdict::Fault(policy::Fault::Lost));
+    d.landing
+        .flights
+        .insert(
+            ReceiptKey { project: 5, repository: REPO, check: Check::Gate(b"alpha".as_slice().into()), key: KEY },
+            flight,
+        )
+        .expect("second runner fault");
+    assert_eq!(gate_decision(&mut d), Some(policy::Decision::Hold(policy::Hold::Faults { member: 0, gate: 0 })));
+}
+
+#[test]
+fn a_row_without_formed_gates_uses_the_current_list() {
+    let mut row = alpha_train();
+    row.formed = None;
+    let mut d = after_revision(row, BETA.as_bytes());
+    dispatch_at(&mut d, TRAIN, FIRST_WRITE, BETA_DISPATCH);
+}
+
+#[test]
+fn a_restarted_failed_gate_reads_its_formed_report() {
+    let (d, key, run) = reporting_gate(temper_engine_domain_forge_tiers::Format::Lines);
+    let mut cold = after_revision(d.landing(TRAIN).expect("formed landing").clone(), GATE);
+    cold.landing.main_keys = d.landing.main_keys;
+    begin_reporting_gate(&mut cold, FIRST_WRITE);
+    unreported::gather_requests(&mut cold, &run, Ok(unreported::report(&run)));
+    assert!(matches!(cold.receipt(&key).expect("failed receipt").report, ReceiptReport::Tests(_)));
+}
+
+#[test]
+fn a_restarted_landing_logs_its_formed_checks_revision() {
+    let mut d = after_revision(alpha_train(), BETA.as_bytes());
+    let row = d.landing(TRAIN).expect("restarted landing").clone();
+    landing::hand_landed(&mut d, env().wall, &row, 0, fixtures::HEAD, &mut Queue::uncapped());
+    let [entry] = d.landing_log(REPO).expect("main log").landings.as_ref() else { panic!("one landing logged") };
+    assert_eq!(entry.checks, Some(CHECKS));
 }

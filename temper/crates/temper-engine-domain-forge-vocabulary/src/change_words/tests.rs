@@ -1305,6 +1305,7 @@ fn preservation_words_yield_to_the_current_request_and_answers() {
 fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
     use super::{forge, forge_change as change};
     forge::ChangeRow {
+        landing_wait: None,
         work: None,
         settling: false,
         behind_wait: None,

@@ -18,7 +18,7 @@ mod documents;
 mod finding;
 mod follow;
 mod goal;
-use temper_client_tools_attention::{attention, decided, dial, inbox, status};
+use temper_client_tools_attention::{attention, decided, dial, inbox};
 pub use temper_client_tools_forge::{adopt, key};
 use temper_client_tools_forge::{checkpoint, forge, forges, making};
 pub use temper_client_tools_jig::jig;

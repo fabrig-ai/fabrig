@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xf1, 0x66, 0x5a, 0xe5, 0xb8, 0x9f, 0x9c, 0xa7, 0xef, 0x98, 0xf9, 0xaa, 0x5c, 0xd5, 0x5c, 0xea, 0x56, 0xbd, 0x6e,
-    0xca, 0xf1, 0x06, 0x4a, 0x77, 0x82, 0x4a, 0x6b, 0xb2, 0x06, 0x36, 0x32, 0xff,
+    0x0f, 0xb1, 0xdf, 0x50, 0xf7, 0x7e, 0xe9, 0x19, 0x3d, 0xa4, 0x9d, 0x50, 0x70, 0xa5, 0x89, 0xb6, 0x91, 0x3a, 0x0a,
+    0x32, 0xaa, 0xf8, 0xc7, 0xd8, 0x97, 0x4f, 0x93, 0xb6, 0x25, 0xe3, 0x48, 0xa2,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -243,6 +243,15 @@ pub struct Limits {
     pub landing_round_branch: u32,
     pub landing_round_failure: u32,
     pub landing_last_prepare_suffix: u32,
+    pub settings_gate_report_artifact: u32,
+    pub settings_gate_report_fuzzy_some: u32,
+    pub settings_gate_report_matched_some: u32,
+    pub settings_gate_report_rest_some: u32,
+    pub settings_gate_name: u32,
+    pub settings_gate_workflow: u32,
+    pub settings_gate_ignored: u32,
+    pub settings_gate_ignored_item: u32,
+    pub landing_formed_gates: u32,
     pub landing_state_members: u32,
     pub landing_state_branch: u32,
     pub history_job_record_members: u32,
@@ -302,14 +311,6 @@ pub struct Limits {
     pub landing_rule_gates: u32,
     pub landing_rule_approvals: u32,
     pub landing_rule_sets: u32,
-    pub settings_gate_report_artifact: u32,
-    pub settings_gate_report_fuzzy_some: u32,
-    pub settings_gate_report_matched_some: u32,
-    pub settings_gate_report_rest_some: u32,
-    pub settings_gate_name: u32,
-    pub settings_gate_workflow: u32,
-    pub settings_gate_ignored: u32,
-    pub settings_gate_ignored_item: u32,
     pub settings_branch_name: u32,
     pub settings_tier_name: u32,
     pub settings_tier_workflow: u32,
@@ -770,6 +771,15 @@ pub const CEILINGS: Limits = Limits {
     landing_round_branch: 4_096,
     landing_round_failure: 8_192,
     landing_last_prepare_suffix: 64,
+    settings_gate_report_artifact: 32,
+    settings_gate_report_fuzzy_some: 64,
+    settings_gate_report_matched_some: 64,
+    settings_gate_report_rest_some: 64,
+    settings_gate_name: 32,
+    settings_gate_workflow: 255,
+    settings_gate_ignored: 1_114_240,
+    settings_gate_ignored_item: 1_024,
+    landing_formed_gates: 1_114_816,
     landing_state_members: 64,
     landing_state_branch: 4_096,
     history_job_record_members: 64,
@@ -829,14 +839,6 @@ pub const CEILINGS: Limits = Limits {
     landing_rule_gates: 64,
     landing_rule_approvals: 64,
     landing_rule_sets: 6,
-    settings_gate_report_artifact: 32,
-    settings_gate_report_fuzzy_some: 64,
-    settings_gate_report_matched_some: 64,
-    settings_gate_report_rest_some: 64,
-    settings_gate_name: 32,
-    settings_gate_workflow: 255,
-    settings_gate_ignored: 1_114_240,
-    settings_gate_ignored_item: 1_024,
     settings_branch_name: 1_048_576,
     settings_tier_name: 32,
     settings_tier_workflow: 255,
@@ -1297,6 +1299,15 @@ pub const LIMIT_NAMES: &[&str] = &[
     "landing_round_branch",
     "landing_round_failure",
     "landing_last_prepare_suffix",
+    "settings_gate_report_artifact",
+    "settings_gate_report_fuzzy_some",
+    "settings_gate_report_matched_some",
+    "settings_gate_report_rest_some",
+    "settings_gate_name",
+    "settings_gate_workflow",
+    "settings_gate_ignored",
+    "settings_gate_ignored_item",
+    "landing_formed_gates",
     "landing_state_members",
     "landing_state_branch",
     "history_job_record_members",
@@ -1356,14 +1367,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "landing_rule_gates",
     "landing_rule_approvals",
     "landing_rule_sets",
-    "settings_gate_report_artifact",
-    "settings_gate_report_fuzzy_some",
-    "settings_gate_report_matched_some",
-    "settings_gate_report_rest_some",
-    "settings_gate_name",
-    "settings_gate_workflow",
-    "settings_gate_ignored",
-    "settings_gate_ignored_item",
     "settings_branch_name",
     "settings_tier_name",
     "settings_tier_workflow",
@@ -1828,6 +1831,15 @@ impl Limits {
             self.landing_round_branch,
             self.landing_round_failure,
             self.landing_last_prepare_suffix,
+            self.settings_gate_report_artifact,
+            self.settings_gate_report_fuzzy_some,
+            self.settings_gate_report_matched_some,
+            self.settings_gate_report_rest_some,
+            self.settings_gate_name,
+            self.settings_gate_workflow,
+            self.settings_gate_ignored,
+            self.settings_gate_ignored_item,
+            self.landing_formed_gates,
             self.landing_state_members,
             self.landing_state_branch,
             self.history_job_record_members,
@@ -1887,14 +1899,6 @@ impl Limits {
             self.landing_rule_gates,
             self.landing_rule_approvals,
             self.landing_rule_sets,
-            self.settings_gate_report_artifact,
-            self.settings_gate_report_fuzzy_some,
-            self.settings_gate_report_matched_some,
-            self.settings_gate_report_rest_some,
-            self.settings_gate_name,
-            self.settings_gate_workflow,
-            self.settings_gate_ignored,
-            self.settings_gate_ignored_item,
             self.settings_branch_name,
             self.settings_tier_name,
             self.settings_tier_workflow,
@@ -2360,6 +2364,15 @@ impl Limits {
             landing_round_branch: self.landing_round_branch.min(most),
             landing_round_failure: self.landing_round_failure.min(most),
             landing_last_prepare_suffix: self.landing_last_prepare_suffix.min(most),
+            settings_gate_report_artifact: self.settings_gate_report_artifact.min(most),
+            settings_gate_report_fuzzy_some: self.settings_gate_report_fuzzy_some.min(most),
+            settings_gate_report_matched_some: self.settings_gate_report_matched_some.min(most),
+            settings_gate_report_rest_some: self.settings_gate_report_rest_some.min(most),
+            settings_gate_name: self.settings_gate_name.min(most),
+            settings_gate_workflow: self.settings_gate_workflow.min(most),
+            settings_gate_ignored: self.settings_gate_ignored.min(most),
+            settings_gate_ignored_item: self.settings_gate_ignored_item.min(most),
+            landing_formed_gates: self.landing_formed_gates.min(most),
             landing_state_members: self.landing_state_members.min(most),
             landing_state_branch: self.landing_state_branch.min(most),
             history_job_record_members: self.history_job_record_members.min(most),
@@ -2419,14 +2432,6 @@ impl Limits {
             landing_rule_gates: self.landing_rule_gates.min(most),
             landing_rule_approvals: self.landing_rule_approvals.min(most),
             landing_rule_sets: self.landing_rule_sets.min(most),
-            settings_gate_report_artifact: self.settings_gate_report_artifact.min(most),
-            settings_gate_report_fuzzy_some: self.settings_gate_report_fuzzy_some.min(most),
-            settings_gate_report_matched_some: self.settings_gate_report_matched_some.min(most),
-            settings_gate_report_rest_some: self.settings_gate_report_rest_some.min(most),
-            settings_gate_name: self.settings_gate_name.min(most),
-            settings_gate_workflow: self.settings_gate_workflow.min(most),
-            settings_gate_ignored: self.settings_gate_ignored.min(most),
-            settings_gate_ignored_item: self.settings_gate_ignored_item.min(most),
             settings_branch_name: self.settings_branch_name.min(most),
             settings_tier_name: self.settings_tier_name.min(most),
             settings_tier_workflow: self.settings_tier_workflow.min(most),
@@ -2900,6 +2905,15 @@ const LIMIT_PATHS: &[Path] = &[
     paths::LANDING_ROUND_BRANCH,
     paths::LANDING_ROUND_FAILURE,
     paths::LANDING_LAST_PREPARE_SUFFIX,
+    paths::SETTINGS_GATE_REPORT_ARTIFACT,
+    paths::SETTINGS_GATE_REPORT_FUZZY,
+    paths::SETTINGS_GATE_REPORT_MATCHED,
+    paths::SETTINGS_GATE_REPORT_REST,
+    paths::SETTINGS_GATE_NAME,
+    paths::SETTINGS_GATE_WORKFLOW,
+    paths::SETTINGS_GATE_IGNORED,
+    paths::SETTINGS_GATE_IGNORED,
+    paths::LANDING_FORMED_GATES,
     paths::LANDING_STATE_MEMBERS,
     paths::LANDING_STATE_BRANCH,
     paths::HISTORY_JOB_RECORD_MEMBERS,
@@ -2959,14 +2973,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::LANDING_RULE_GATES,
     paths::LANDING_RULE_APPROVALS,
     paths::LANDING_RULE_SETS,
-    paths::SETTINGS_GATE_REPORT_ARTIFACT,
-    paths::SETTINGS_GATE_REPORT_FUZZY,
-    paths::SETTINGS_GATE_REPORT_MATCHED,
-    paths::SETTINGS_GATE_REPORT_REST,
-    paths::SETTINGS_GATE_NAME,
-    paths::SETTINGS_GATE_WORKFLOW,
-    paths::SETTINGS_GATE_IGNORED,
-    paths::SETTINGS_GATE_IGNORED,
     paths::SETTINGS_BRANCH_NAME,
     paths::SETTINGS_TIER_NAME,
     paths::SETTINGS_TIER_WORKFLOW,
@@ -4504,6 +4510,31 @@ pub mod paths {
     pub const LANDING_LAST_PREPARE_ASKS: Path = Path::new("LandingLastPrepare.asks");
     pub const LANDING_LAST_PREPARE_AGAIN: Path = Path::new("LandingLastPrepare.again");
     pub const LANDING_LAST_PREPARE_TAIL: Path = Path::new("LandingLastPrepare (tail)");
+    pub const SETTINGS_REPORT_FORMAT_TAG: Path = Path::new("SettingsReportFormat (tag)");
+    pub const SETTINGS_GATE_REPORT_ARTIFACT: Path = Path::new("SettingsGateReport.artifact");
+    pub const SETTINGS_GATE_REPORT_FORMAT: Path = Path::new("SettingsGateReport.format");
+    pub const SETTINGS_GATE_REPORT_FUZZY: Path = Path::new("SettingsGateReport.fuzzy");
+    pub const SETTINGS_GATE_REPORT_MATCHED: Path = Path::new("SettingsGateReport.matched");
+    pub const SETTINGS_GATE_REPORT_REST: Path = Path::new("SettingsGateReport.rest");
+    pub const SETTINGS_GATE_REPORT_TAIL: Path = Path::new("SettingsGateReport (tail)");
+    pub const SETTINGS_GATE_NAME: Path = Path::new("SettingsGate.name");
+    pub const SETTINGS_GATE_WORKFLOW: Path = Path::new("SettingsGate.workflow");
+    pub const SETTINGS_GATE_IGNORED: Path = Path::new("SettingsGate.ignored");
+    pub const SETTINGS_GATE_BLOCKING: Path = Path::new("SettingsGate.blocking");
+    pub const SETTINGS_GATE_BASE: Path = Path::new("SettingsGate.base");
+    pub const SETTINGS_GATE_REPORT: Path = Path::new("SettingsGate.report");
+    pub const SETTINGS_GATE_TAIL: Path = Path::new("SettingsGate (tail)");
+    pub const CHECKS_REVISION_NUMBER: Path = Path::new("ChecksRevision.number");
+    pub const CHECKS_REVISION_COMMIT: Path = Path::new("ChecksRevision.commit");
+    pub const CHECKS_REVISION_TAIL: Path = Path::new("ChecksRevision (tail)");
+    pub const FORMED_GATE_GATE: Path = Path::new("FormedGate.gate");
+    pub const FORMED_GATE_RETRIES: Path = Path::new("FormedGate.retries");
+    pub const FORMED_GATE_TIMEOUT_MS: Path = Path::new("FormedGate.timeout_ms");
+    pub const FORMED_GATE_TAIL: Path = Path::new("FormedGate (tail)");
+    pub const LANDING_FORMED_CHECKS: Path = Path::new("LandingFormed.checks");
+    pub const LANDING_FORMED_GATES: Path = Path::new("LandingFormed.gates");
+    pub const LANDING_FORMED_TAIL: Path = Path::new("LandingFormed (tail)");
+    pub const LANDING_STATE_FORMED: Path = Path::new("LandingState.formed");
     pub const LANDING_STATE_SEARCHED: Path = Path::new("LandingState.searched");
     pub const LANDING_STATE_LAST_PREPARE: Path = Path::new("LandingState.last_prepare");
     pub const LANDING_STATE_LAST_LEFT: Path = Path::new("LandingState.last_left");
@@ -4562,9 +4593,6 @@ pub mod paths {
     pub const LANDING_FLAKE_RERUN_REDISPATCH: Path = Path::new("LandingFlakeRerun.redispatch");
     pub const LANDING_FLAKE_RERUN_ENDED: Path = Path::new("LandingFlakeRerun.ended");
     pub const LANDING_FLAKE_RERUN_TAIL: Path = Path::new("LandingFlakeRerun (tail)");
-    pub const CHECKS_REVISION_NUMBER: Path = Path::new("ChecksRevision.number");
-    pub const CHECKS_REVISION_COMMIT: Path = Path::new("ChecksRevision.commit");
-    pub const CHECKS_REVISION_TAIL: Path = Path::new("ChecksRevision (tail)");
     pub const LANDING_FOLLOW_ENTRY: Path = Path::new("LandingFollow.entry");
     pub const LANDING_FOLLOW_DISPATCH: Path = Path::new("LandingFollow.dispatch");
     pub const LANDING_FOLLOW_START: Path = Path::new("LandingFollow.start");
@@ -4855,20 +4883,6 @@ pub mod paths {
     pub const PROJECT_LANDING_COPY_IDLE_ASK_SECONDS: Path = Path::new("ProjectLanding.copy_idle_ask_seconds");
     pub const PROJECT_LANDING_LIVE_COPIES_PER_PERSON: Path = Path::new("ProjectLanding.live_copies_per_person");
     pub const PROJECT_LANDING_TAIL: Path = Path::new("ProjectLanding (tail)");
-    pub const SETTINGS_REPORT_FORMAT_TAG: Path = Path::new("SettingsReportFormat (tag)");
-    pub const SETTINGS_GATE_REPORT_ARTIFACT: Path = Path::new("SettingsGateReport.artifact");
-    pub const SETTINGS_GATE_REPORT_FORMAT: Path = Path::new("SettingsGateReport.format");
-    pub const SETTINGS_GATE_REPORT_FUZZY: Path = Path::new("SettingsGateReport.fuzzy");
-    pub const SETTINGS_GATE_REPORT_MATCHED: Path = Path::new("SettingsGateReport.matched");
-    pub const SETTINGS_GATE_REPORT_REST: Path = Path::new("SettingsGateReport.rest");
-    pub const SETTINGS_GATE_REPORT_TAIL: Path = Path::new("SettingsGateReport (tail)");
-    pub const SETTINGS_GATE_NAME: Path = Path::new("SettingsGate.name");
-    pub const SETTINGS_GATE_WORKFLOW: Path = Path::new("SettingsGate.workflow");
-    pub const SETTINGS_GATE_IGNORED: Path = Path::new("SettingsGate.ignored");
-    pub const SETTINGS_GATE_BLOCKING: Path = Path::new("SettingsGate.blocking");
-    pub const SETTINGS_GATE_BASE: Path = Path::new("SettingsGate.base");
-    pub const SETTINGS_GATE_REPORT: Path = Path::new("SettingsGate.report");
-    pub const SETTINGS_GATE_TAIL: Path = Path::new("SettingsGate (tail)");
     pub const SETTINGS_BRANCH_NAME: Path = Path::new("SettingsBranch.name");
     pub const SETTINGS_BRANCH_TAIL: Path = Path::new("SettingsBranch (tail)");
     pub const SETTINGS_FOLLOWS_TAG: Path = Path::new("SettingsFollows (tag)");
@@ -5463,6 +5477,7 @@ pub mod paths {
     pub const CHANGE_CLAIM_FINDING: Path = Path::new("ChangeClaim.finding");
     pub const CHANGE_CLAIM_TEST: Path = Path::new("ChangeClaim.test");
     pub const CHANGE_CLAIM_TAIL: Path = Path::new("ChangeClaim (tail)");
+    pub const CHANGE_COLD_LANDING_WAIT: Path = Path::new("ChangeCold.landing_wait");
     pub const CHANGE_COLD_PREPARED_SOURCE: Path = Path::new("ChangeCold.prepared_source");
     pub const CHANGE_COLD_WAY_POLICY: Path = Path::new("ChangeCold.way_policy");
     pub const CHANGE_COLD_PERSON: Path = Path::new("ChangeCold.person");
@@ -29195,9 +29210,375 @@ impl Record for LandingLastPrepare {
     }
 }
 
+// Type: SettingsReportFormat.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum SettingsReportFormat {
+    Junit,
+    Lines,
+}
+
+// Record: SettingsReportFormat.
+impl SettingsReportFormat {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for SettingsReportFormat {
+    type Limits = Limits;
+    const TAIL: Path = paths::SETTINGS_REPORT_FORMAT_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsReportFormat")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsReportFormat")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Junit => field::put(out, &[0], paths::SETTINGS_REPORT_FORMAT_TAG),
+            Self::Lines => field::put(out, &[1], paths::SETTINGS_REPORT_FORMAT_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::SETTINGS_REPORT_FORMAT_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Junit),
+            1 => Ok(Self::Lines),
+            2..=u8::MAX => Err(Problem { path: paths::SETTINGS_REPORT_FORMAT_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: SettingsGateReport.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SettingsGateReport {
+    pub artifact: Box<[u8]>,
+    pub format: SettingsReportFormat,
+    pub fuzzy: Option<Box<[u8]>>,
+    pub matched: Option<Box<[u8]>>,
+    pub rest: Option<Box<[u8]>>,
+}
+
+// Record: SettingsGateReport.
+impl SettingsGateReport {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_report_artifact) },
+        skein_codec::bounds::Node::Named("SettingsReportFormat"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_report_fuzzy_some) },
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_report_matched_some) },
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_report_rest_some) },
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 20;
+}
+
+impl Record for SettingsGateReport {
+    type Limits = Limits;
+    const TAIL: Path = paths::SETTINGS_GATE_REPORT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsGateReport")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsGateReport")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.settings_gate_report_artifact.min(CEILINGS.settings_gate_report_artifact) }, &self.artifact, limits, out, paths::SETTINGS_GATE_REPORT_ARTIFACT)?;
+        field::write(field::Nested, &self.format, limits, out, paths::SETTINGS_GATE_REPORT_FORMAT)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_fuzzy_some.min(CEILINGS.settings_gate_report_fuzzy_some) } }, &self.fuzzy, limits, out, paths::SETTINGS_GATE_REPORT_FUZZY)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_matched_some.min(CEILINGS.settings_gate_report_matched_some) } }, &self.matched, limits, out, paths::SETTINGS_GATE_REPORT_MATCHED)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_rest_some.min(CEILINGS.settings_gate_report_rest_some) } }, &self.rest, limits, out, paths::SETTINGS_GATE_REPORT_REST)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            artifact: field::read(field::Bytes { limit: limits.settings_gate_report_artifact.min(CEILINGS.settings_gate_report_artifact) }, limits, reader, paths::SETTINGS_GATE_REPORT_ARTIFACT)?,
+            format: field::read(field::Nested, limits, reader, paths::SETTINGS_GATE_REPORT_FORMAT)?,
+            fuzzy: field::read(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_fuzzy_some.min(CEILINGS.settings_gate_report_fuzzy_some) } }, limits, reader, paths::SETTINGS_GATE_REPORT_FUZZY)?,
+            matched: field::read(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_matched_some.min(CEILINGS.settings_gate_report_matched_some) } }, limits, reader, paths::SETTINGS_GATE_REPORT_MATCHED)?,
+            rest: field::read(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_rest_some.min(CEILINGS.settings_gate_report_rest_some) } }, limits, reader, paths::SETTINGS_GATE_REPORT_REST)?,
+        })
+    }
+}
+
+// Type: SettingsGate.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SettingsGate {
+    pub name: Box<[u8]>,
+    pub workflow: Box<[u8]>,
+    pub ignored: List<Box<[u8]>>,
+    pub blocking: bool,
+    pub base: bool,
+    pub report: Option<SettingsGateReport>,
+}
+
+// Record: SettingsGate.
+impl SettingsGate {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_name) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_workflow) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_ignored_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, settings_gate_ignored), item: 2, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Named("SettingsGateReport"),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 5, 7] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 35;
+}
+
+impl Record for SettingsGate {
+    type Limits = Limits;
+    const TAIL: Path = paths::SETTINGS_GATE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsGate")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsGate")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.settings_gate_name.min(CEILINGS.settings_gate_name) }, &self.name, limits, out, paths::SETTINGS_GATE_NAME)?;
+        field::write(field::Bytes { limit: limits.settings_gate_workflow.min(CEILINGS.settings_gate_workflow) }, &self.workflow, limits, out, paths::SETTINGS_GATE_WORKFLOW)?;
+        field::write(field::Sequence { limit: limits.settings_gate_ignored.min(CEILINGS.settings_gate_ignored), minimum: 4, item: field::Bytes { limit: limits.settings_gate_ignored_item.min(CEILINGS.settings_gate_ignored_item) } }, &self.ignored, limits, out, paths::SETTINGS_GATE_IGNORED)?;
+        field::write(field::Boolean, &self.blocking, limits, out, paths::SETTINGS_GATE_BLOCKING)?;
+        field::write(field::Boolean, &self.base, limits, out, paths::SETTINGS_GATE_BASE)?;
+        field::write(field::Optional { item: field::Nested }, &self.report, limits, out, paths::SETTINGS_GATE_REPORT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Bytes { limit: limits.settings_gate_name.min(CEILINGS.settings_gate_name) }, limits, reader, paths::SETTINGS_GATE_NAME)?,
+            workflow: field::read(field::Bytes { limit: limits.settings_gate_workflow.min(CEILINGS.settings_gate_workflow) }, limits, reader, paths::SETTINGS_GATE_WORKFLOW)?,
+            ignored: field::read(field::Sequence { limit: limits.settings_gate_ignored.min(CEILINGS.settings_gate_ignored), minimum: 4, item: field::Bytes { limit: limits.settings_gate_ignored_item.min(CEILINGS.settings_gate_ignored_item) } }, limits, reader, paths::SETTINGS_GATE_IGNORED)?,
+            blocking: field::read(field::Boolean, limits, reader, paths::SETTINGS_GATE_BLOCKING)?,
+            base: field::read(field::Boolean, limits, reader, paths::SETTINGS_GATE_BASE)?,
+            report: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTINGS_GATE_REPORT)?,
+        })
+    }
+}
+
+// Type: ChecksRevision.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ChecksRevision {
+    pub number: u64,
+    pub commit: [u8; 32],
+}
+
+// Record: ChecksRevision.
+impl ChecksRevision {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 40;
+}
+
+impl Record for ChecksRevision {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHECKS_REVISION_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChecksRevision")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChecksRevision")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.number, limits, out, paths::CHECKS_REVISION_NUMBER)?;
+        field::write(field::Fixed::<32>, &self.commit, limits, out, paths::CHECKS_REVISION_COMMIT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            number: field::read(field::U64, limits, reader, paths::CHECKS_REVISION_NUMBER)?,
+            commit: field::read(field::Fixed::<32>, limits, reader, paths::CHECKS_REVISION_COMMIT)?,
+        })
+    }
+}
+
+// Type: FormedGate.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FormedGate {
+    pub gate: SettingsGate,
+    pub retries: u8,
+    pub timeout_ms: u64,
+}
+
+// Record: FormedGate.
+impl FormedGate {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("SettingsGate"),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 44;
+}
+
+impl Record for FormedGate {
+    type Limits = Limits;
+    const TAIL: Path = paths::FORMED_GATE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FormedGate")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FormedGate")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.gate, limits, out, paths::FORMED_GATE_GATE)?;
+        field::write(field::U8, &self.retries, limits, out, paths::FORMED_GATE_RETRIES)?;
+        field::write(field::U64, &self.timeout_ms, limits, out, paths::FORMED_GATE_TIMEOUT_MS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            gate: field::read(field::Nested, limits, reader, paths::FORMED_GATE_GATE)?,
+            retries: field::read(field::U8, limits, reader, paths::FORMED_GATE_RETRIES)?,
+            timeout_ms: field::read(field::U64, limits, reader, paths::FORMED_GATE_TIMEOUT_MS)?,
+        })
+    }
+}
+
+// Type: LandingFormed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LandingFormed {
+    pub checks: Option<ChecksRevision>,
+    pub gates: Box<[u8]>,
+}
+
+// Record: LandingFormed.
+impl LandingFormed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ChecksRevision"),
+        skein_codec::bounds::Node::Option { item: 0 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landing_formed_gates) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 45;
+}
+
+impl Record for LandingFormed {
+    type Limits = Limits;
+    const TAIL: Path = paths::LANDING_FORMED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingFormed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingFormed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Nested }, &self.checks, limits, out, paths::LANDING_FORMED_CHECKS)?;
+        field::write(field::Bytes { limit: limits.landing_formed_gates.min(CEILINGS.landing_formed_gates) }, &self.gates, limits, out, paths::LANDING_FORMED_GATES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            checks: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_FORMED_CHECKS)?,
+            gates: field::read(field::Bytes { limit: limits.landing_formed_gates.min(CEILINGS.landing_formed_gates) }, limits, reader, paths::LANDING_FORMED_GATES)?,
+        })
+    }
+}
+
 // Type: LandingState.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LandingState {
+    pub formed: Option<LandingFormed>,
     pub searched: Option<LandingSearched>,
     pub last_prepare: Option<LandingLastPrepare>,
     pub last_left: Option<u16>,
@@ -29215,29 +29596,31 @@ pub struct LandingState {
 // Record: LandingState.
 impl LandingState {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("LandingSearched"),
+        skein_codec::bounds::Node::Named("LandingFormed"),
         skein_codec::bounds::Node::Option { item: 0 },
-        skein_codec::bounds::Node::Named("LandingLastPrepare"),
+        skein_codec::bounds::Node::Named("LandingSearched"),
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Named("LandingLastPrepare"),
         skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("LandingPhase"),
         skein_codec::bounds::Node::Named("LandingMember"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_state_members), item: 9, size: size_of::<LandingMember>() },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_state_members), item: 11, size: size_of::<LandingMember>() },
         skein_codec::bounds::Node::Scalar(2),
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landing_state_branch) },
         skein_codec::bounds::Node::Named("LandingRound"),
-        skein_codec::bounds::Node::Option { item: 14 },
-        skein_codec::bounds::Node::Named("LandingOwnHold"),
         skein_codec::bounds::Node::Option { item: 16 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 6, 7, 8, 10, 11, 12, 13, 15, 17] },
+        skein_codec::bounds::Node::Named("LandingOwnHold"),
+        skein_codec::bounds::Node::Option { item: 18 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 9, 10, 12, 13, 14, 15, 17, 19] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 300;
+    pub const ENCODED_AT_ZERO: u64 = 346;
 }
 
 impl Record for LandingState {
@@ -29262,6 +29645,7 @@ impl Record for LandingState {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Nested }, &self.formed, limits, out, paths::LANDING_STATE_FORMED)?;
         field::write(field::Optional { item: field::Nested }, &self.searched, limits, out, paths::LANDING_STATE_SEARCHED)?;
         field::write(field::Optional { item: field::Nested }, &self.last_prepare, limits, out, paths::LANDING_STATE_LAST_PREPARE)?;
         field::write(field::Optional { item: field::U16 }, &self.last_left, limits, out, paths::LANDING_STATE_LAST_LEFT)?;
@@ -29279,6 +29663,7 @@ impl Record for LandingState {
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
+            formed: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_STATE_FORMED)?,
             searched: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_STATE_SEARCHED)?,
             last_prepare: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_STATE_LAST_PREPARE)?,
             last_left: field::read(field::Optional { item: field::U16 }, limits, reader, paths::LANDING_STATE_LAST_LEFT)?,
@@ -30150,60 +30535,6 @@ impl Record for LandingFlakeRerun {
     }
 }
 
-// Type: ChecksRevision.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ChecksRevision {
-    pub number: u64,
-    pub commit: [u8; 32],
-}
-
-// Record: ChecksRevision.
-impl ChecksRevision {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Scalar(32),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 40;
-}
-
-impl Record for ChecksRevision {
-    type Limits = Limits;
-    const TAIL: Path = paths::CHECKS_REVISION_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChecksRevision")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChecksRevision")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U64, &self.number, limits, out, paths::CHECKS_REVISION_NUMBER)?;
-        field::write(field::Fixed::<32>, &self.commit, limits, out, paths::CHECKS_REVISION_COMMIT)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            number: field::read(field::U64, limits, reader, paths::CHECKS_REVISION_NUMBER)?,
-            commit: field::read(field::Fixed::<32>, limits, reader, paths::CHECKS_REVISION_COMMIT)?,
-        })
-    }
-}
-
 // Type: LandingFollow.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LandingFollow {
@@ -30392,7 +30723,7 @@ impl LandingRow {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 426;
+    pub const ENCODED_AT_ZERO: u64 = 472;
 }
 
 impl Record for LandingRow {
@@ -35009,204 +35340,6 @@ impl Record for ProjectLanding {
             temper_dir_sign_off: field::read(field::Boolean, limits, reader, paths::PROJECT_LANDING_TEMPER_DIR_SIGN_OFF)?,
             copy_idle_ask_seconds: field::read(field::U32, limits, reader, paths::PROJECT_LANDING_COPY_IDLE_ASK_SECONDS)?,
             live_copies_per_person: field::read(field::U16, limits, reader, paths::PROJECT_LANDING_LIVE_COPIES_PER_PERSON)?,
-        })
-    }
-}
-
-// Type: SettingsReportFormat.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum SettingsReportFormat {
-    Junit,
-    Lines,
-}
-
-// Record: SettingsReportFormat.
-impl SettingsReportFormat {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
-}
-
-impl Record for SettingsReportFormat {
-    type Limits = Limits;
-    const TAIL: Path = paths::SETTINGS_REPORT_FORMAT_TAG;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsReportFormat")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsReportFormat")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        match self {
-            Self::Junit => field::put(out, &[0], paths::SETTINGS_REPORT_FORMAT_TAG),
-            Self::Lines => field::put(out, &[1], paths::SETTINGS_REPORT_FORMAT_TAG),
-        }
-    }
-
-    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let tag = reader.u8().ok_or(Problem { path: paths::SETTINGS_REPORT_FORMAT_TAG, reason: skein_codec::Reason::Short })?;
-        match tag {
-            0 => Ok(Self::Junit),
-            1 => Ok(Self::Lines),
-            2..=u8::MAX => Err(Problem { path: paths::SETTINGS_REPORT_FORMAT_TAG, reason: skein_codec::Reason::Tag }),
-        }
-    }
-}
-
-// Type: SettingsGateReport.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct SettingsGateReport {
-    pub artifact: Box<[u8]>,
-    pub format: SettingsReportFormat,
-    pub fuzzy: Option<Box<[u8]>>,
-    pub matched: Option<Box<[u8]>>,
-    pub rest: Option<Box<[u8]>>,
-}
-
-// Record: SettingsGateReport.
-impl SettingsGateReport {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_report_artifact) },
-        skein_codec::bounds::Node::Named("SettingsReportFormat"),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_report_fuzzy_some) },
-        skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_report_matched_some) },
-        skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_report_rest_some) },
-        skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 20;
-}
-
-impl Record for SettingsGateReport {
-    type Limits = Limits;
-    const TAIL: Path = paths::SETTINGS_GATE_REPORT_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsGateReport")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsGateReport")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Bytes { limit: limits.settings_gate_report_artifact.min(CEILINGS.settings_gate_report_artifact) }, &self.artifact, limits, out, paths::SETTINGS_GATE_REPORT_ARTIFACT)?;
-        field::write(field::Nested, &self.format, limits, out, paths::SETTINGS_GATE_REPORT_FORMAT)?;
-        field::write(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_fuzzy_some.min(CEILINGS.settings_gate_report_fuzzy_some) } }, &self.fuzzy, limits, out, paths::SETTINGS_GATE_REPORT_FUZZY)?;
-        field::write(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_matched_some.min(CEILINGS.settings_gate_report_matched_some) } }, &self.matched, limits, out, paths::SETTINGS_GATE_REPORT_MATCHED)?;
-        field::write(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_rest_some.min(CEILINGS.settings_gate_report_rest_some) } }, &self.rest, limits, out, paths::SETTINGS_GATE_REPORT_REST)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            artifact: field::read(field::Bytes { limit: limits.settings_gate_report_artifact.min(CEILINGS.settings_gate_report_artifact) }, limits, reader, paths::SETTINGS_GATE_REPORT_ARTIFACT)?,
-            format: field::read(field::Nested, limits, reader, paths::SETTINGS_GATE_REPORT_FORMAT)?,
-            fuzzy: field::read(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_fuzzy_some.min(CEILINGS.settings_gate_report_fuzzy_some) } }, limits, reader, paths::SETTINGS_GATE_REPORT_FUZZY)?,
-            matched: field::read(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_matched_some.min(CEILINGS.settings_gate_report_matched_some) } }, limits, reader, paths::SETTINGS_GATE_REPORT_MATCHED)?,
-            rest: field::read(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_rest_some.min(CEILINGS.settings_gate_report_rest_some) } }, limits, reader, paths::SETTINGS_GATE_REPORT_REST)?,
-        })
-    }
-}
-
-// Type: SettingsGate.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct SettingsGate {
-    pub name: Box<[u8]>,
-    pub workflow: Box<[u8]>,
-    pub ignored: List<Box<[u8]>>,
-    pub blocking: bool,
-    pub base: bool,
-    pub report: Option<SettingsGateReport>,
-}
-
-// Record: SettingsGate.
-impl SettingsGate {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_name) },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_workflow) },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_ignored_item) },
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, settings_gate_ignored), item: 2, size: size_of::<Box<[u8]>>() },
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Named("SettingsGateReport"),
-        skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 5, 7] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 35;
-}
-
-impl Record for SettingsGate {
-    type Limits = Limits;
-    const TAIL: Path = paths::SETTINGS_GATE_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsGate")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsGate")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Bytes { limit: limits.settings_gate_name.min(CEILINGS.settings_gate_name) }, &self.name, limits, out, paths::SETTINGS_GATE_NAME)?;
-        field::write(field::Bytes { limit: limits.settings_gate_workflow.min(CEILINGS.settings_gate_workflow) }, &self.workflow, limits, out, paths::SETTINGS_GATE_WORKFLOW)?;
-        field::write(field::Sequence { limit: limits.settings_gate_ignored.min(CEILINGS.settings_gate_ignored), minimum: 4, item: field::Bytes { limit: limits.settings_gate_ignored_item.min(CEILINGS.settings_gate_ignored_item) } }, &self.ignored, limits, out, paths::SETTINGS_GATE_IGNORED)?;
-        field::write(field::Boolean, &self.blocking, limits, out, paths::SETTINGS_GATE_BLOCKING)?;
-        field::write(field::Boolean, &self.base, limits, out, paths::SETTINGS_GATE_BASE)?;
-        field::write(field::Optional { item: field::Nested }, &self.report, limits, out, paths::SETTINGS_GATE_REPORT)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            name: field::read(field::Bytes { limit: limits.settings_gate_name.min(CEILINGS.settings_gate_name) }, limits, reader, paths::SETTINGS_GATE_NAME)?,
-            workflow: field::read(field::Bytes { limit: limits.settings_gate_workflow.min(CEILINGS.settings_gate_workflow) }, limits, reader, paths::SETTINGS_GATE_WORKFLOW)?,
-            ignored: field::read(field::Sequence { limit: limits.settings_gate_ignored.min(CEILINGS.settings_gate_ignored), minimum: 4, item: field::Bytes { limit: limits.settings_gate_ignored_item.min(CEILINGS.settings_gate_ignored_item) } }, limits, reader, paths::SETTINGS_GATE_IGNORED)?,
-            blocking: field::read(field::Boolean, limits, reader, paths::SETTINGS_GATE_BLOCKING)?,
-            base: field::read(field::Boolean, limits, reader, paths::SETTINGS_GATE_BASE)?,
-            report: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTINGS_GATE_REPORT)?,
         })
     }
 }
@@ -45445,6 +45578,7 @@ impl Record for ChangeClaim {
 // Type: ChangeCold.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ChangeCold {
+    pub landing_wait: Option<SettingsLandingWait>,
     pub prepared_source: Option<Box<[u8]>>,
     pub way_policy: Option<ChangeWay>,
     pub person: Option<u64>,
@@ -45478,22 +45612,24 @@ pub struct ChangeCold {
 // Record: ChangeCold.
 impl ChangeCold {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_prepared_source_some) },
+        skein_codec::bounds::Node::Named("SettingsLandingWait"),
         skein_codec::bounds::Node::Option { item: 0 },
-        skein_codec::bounds::Node::Named("ChangeWay"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_prepared_source_some) },
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("ChangeWay"),
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_goal_title_some) },
+        skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_draft_some) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_goal_title_some) },
         skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_draft_some) },
         skein_codec::bounds::Node::Option { item: 10 },
-        skein_codec::bounds::Node::Named("ChangeSource"),
-        skein_codec::bounds::Node::Option { item: 12 },
         skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 12 },
+        skein_codec::bounds::Node::Named("ChangeSource"),
         skein_codec::bounds::Node::Option { item: 14 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 16 },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("Repository"),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_branch) },
@@ -45504,31 +45640,31 @@ impl ChangeCold {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("LlmChoice"),
-        skein_codec::bounds::Node::Option { item: 25 },
-        skein_codec::bounds::Node::Named("LlmChoice"),
         skein_codec::bounds::Node::Option { item: 27 },
+        skein_codec::bounds::Node::Named("LlmChoice"),
+        skein_codec::bounds::Node::Option { item: 29 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_report) },
         skein_codec::bounds::Node::Scalar(32),
-        skein_codec::bounds::Node::Option { item: 30 },
-        skein_codec::bounds::Node::Named("ChangeFollows"),
         skein_codec::bounds::Node::Option { item: 32 },
-        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Named("ChangeFollows"),
         skein_codec::bounds::Node::Option { item: 34 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_close_some) },
-        skein_codec::bounds::Node::Option { item: 36 },
-        skein_codec::bounds::Node::Named("HandedDocuments"),
-        skein_codec::bounds::Node::Option { item: 38 },
-        skein_codec::bounds::Node::Named("WorkLanding"),
-        skein_codec::bounds::Node::Option { item: 40 },
-        skein_codec::bounds::Node::Named("ChangeClaim"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_cold_claims), item: 42, size: size_of::<ChangeClaim>() },
         skein_codec::bounds::Node::Scalar(32),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_cold_reverts), item: 44, size: size_of::<[u8; 32]>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 28, 29, 31, 33, 35, 37, 39, 41, 43, 45] },
+        skein_codec::bounds::Node::Option { item: 36 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_close_some) },
+        skein_codec::bounds::Node::Option { item: 38 },
+        skein_codec::bounds::Node::Named("HandedDocuments"),
+        skein_codec::bounds::Node::Option { item: 40 },
+        skein_codec::bounds::Node::Named("WorkLanding"),
+        skein_codec::bounds::Node::Option { item: 42 },
+        skein_codec::bounds::Node::Named("ChangeClaim"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_cold_claims), item: 44, size: size_of::<ChangeClaim>() },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_cold_reverts), item: 46, size: size_of::<[u8; 32]>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 13, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 28, 30, 31, 33, 35, 37, 39, 41, 43, 45, 47] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 399;
+    pub const ENCODED_AT_ZERO: u64 = 401;
 }
 
 impl Record for ChangeCold {
@@ -45553,6 +45689,7 @@ impl Record for ChangeCold {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Nested }, &self.landing_wait, limits, out, paths::CHANGE_COLD_LANDING_WAIT)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.change_cold_prepared_source_some.min(CEILINGS.change_cold_prepared_source_some) } }, &self.prepared_source, limits, out, paths::CHANGE_COLD_PREPARED_SOURCE)?;
         field::write(field::Optional { item: field::Nested }, &self.way_policy, limits, out, paths::CHANGE_COLD_WAY_POLICY)?;
         field::write(field::Optional { item: field::U64 }, &self.person, limits, out, paths::CHANGE_COLD_PERSON)?;
@@ -45586,6 +45723,7 @@ impl Record for ChangeCold {
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
+            landing_wait: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_COLD_LANDING_WAIT)?,
             prepared_source: field::read(field::Optional { item: field::Bytes { limit: limits.change_cold_prepared_source_some.min(CEILINGS.change_cold_prepared_source_some) } }, limits, reader, paths::CHANGE_COLD_PREPARED_SOURCE)?,
             way_policy: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_COLD_WAY_POLICY)?,
             person: field::read(field::Optional { item: field::U64 }, limits, reader, paths::CHANGE_COLD_PERSON)?,
@@ -54722,6 +54860,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ForgeRefused", nodes: ForgeRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "ForgeState", nodes: ForgeState::SHAPE },
     skein_codec::bounds::Declaration { name: "ForgeWriter", nodes: ForgeWriter::SHAPE },
+    skein_codec::bounds::Declaration { name: "FormedGate", nodes: FormedGate::SHAPE },
     skein_codec::bounds::Declaration { name: "FormingRefusal", nodes: FormingRefusal::SHAPE },
     skein_codec::bounds::Declaration { name: "Freshness", nodes: Freshness::SHAPE },
     skein_codec::bounds::Declaration { name: "Gate", nodes: Gate::SHAPE },
@@ -54838,6 +54977,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "LandingFlakeRerun", nodes: LandingFlakeRerun::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingFollow", nodes: LandingFollow::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingFollows", nodes: LandingFollows::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandingFormed", nodes: LandingFormed::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingGateFailed", nodes: LandingGateFailed::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingGateRefused", nodes: LandingGateRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingHanded", nodes: LandingHanded::SHAPE },
@@ -55434,6 +55574,15 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.landing_round_branch,
     CEILINGS.landing_round_failure,
     CEILINGS.landing_last_prepare_suffix,
+    CEILINGS.settings_gate_report_artifact,
+    CEILINGS.settings_gate_report_fuzzy_some,
+    CEILINGS.settings_gate_report_matched_some,
+    CEILINGS.settings_gate_report_rest_some,
+    CEILINGS.settings_gate_name,
+    CEILINGS.settings_gate_workflow,
+    CEILINGS.settings_gate_ignored,
+    CEILINGS.settings_gate_ignored_item,
+    CEILINGS.landing_formed_gates,
     CEILINGS.landing_state_members,
     CEILINGS.landing_state_branch,
     CEILINGS.history_job_record_members,
@@ -55493,14 +55642,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.landing_rule_gates,
     CEILINGS.landing_rule_approvals,
     CEILINGS.landing_rule_sets,
-    CEILINGS.settings_gate_report_artifact,
-    CEILINGS.settings_gate_report_fuzzy_some,
-    CEILINGS.settings_gate_report_matched_some,
-    CEILINGS.settings_gate_report_rest_some,
-    CEILINGS.settings_gate_name,
-    CEILINGS.settings_gate_workflow,
-    CEILINGS.settings_gate_ignored,
-    CEILINGS.settings_gate_ignored_item,
     CEILINGS.settings_branch_name,
     CEILINGS.settings_tier_name,
     CEILINGS.settings_tier_workflow,

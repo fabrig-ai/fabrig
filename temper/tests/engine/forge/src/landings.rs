@@ -85,6 +85,7 @@ pub fn turn_in(mut world: World) -> World {
 #[must_use]
 pub fn landing_row(change: &top::ChangeRow) -> top::LandingRow {
     top::LandingRow {
+        formed: None,
         read_hold: None,
         gate_hold: None,
         last_event: None,

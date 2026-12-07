@@ -377,16 +377,12 @@ fn file_notes(b: &mut Builder, w: &Words, file: &wire::RepositoryFile) {
             Some(commit) => w.say(Word::HowFileNotTaken, &[commit_hole(commit), Hole::Name(not_taken.words.clone())]),
             None => w.say(Word::HowFileNotTakenUnknown, &[Hole::Name(not_taken.words.clone())]),
         })
+    } else if let wire::FileState::Held(stored) = &file.stored
+        && Some(stored) != file.taken.as_ref()
+    {
+        Some(w.say(Word::HowFileUnderLimits, &[commit_hole(&stored.commit)]))
     } else {
-        match &file.stored {
-            wire::FileState::Held(stored) if Some(stored) != file.taken.as_ref() => {
-                Some(w.say(Word::HowFileWaiting, &[commit_hole(&stored.commit)]))
-            }
-            wire::FileState::Absent(stored) if file.taken.is_some() => {
-                Some(w.say(Word::HowFileRemoved, &[commit_hole(&stored.commit)]))
-            }
-            wire::FileState::Held(_) | wire::FileState::Absent(_) | wire::FileState::Unread => None,
-        }
+        None
     };
     if let Some(pending) = pending {
         text(b, Role::Paragraph, &pending, look::HOW_REACH_NOTE);

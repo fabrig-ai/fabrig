@@ -331,8 +331,8 @@ pub fn restored_deployment_reads() {
     let setup = place.start(deployment.clone(), Opening::Make);
     assert_eq!(setup[0]["met"], true, "first repository adopted: {}", setup[0]);
     assert_eq!(setup[1], json!({"revision": 2}));
-    // Kinds 4 and 5 are taken at the next start. Read after that start, stop
-    // settled, then read again without signing in or doing any setup again.
+    // The setup stored kinds 4 and 5. Read on one start, stop settled, then
+    // read again without signing in or doing any setup again.
     let before = reads(place.start(deployment.clone(), Opening::Baseline));
     let after = reads(place.start(deployment, Opening::Reopen));
     for ((call, before), after) in READS.iter().zip(before).zip(after) {

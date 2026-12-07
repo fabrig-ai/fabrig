@@ -191,8 +191,6 @@ impl Limits {
             .checked_add(
                 temper_client_protocol_wire::v1::CEILINGS.limits_answer_rows.checked_mul(26)?.checked_add(14)?,
             )?
-            // Deployment's restart lines: a paragraph and three text runs per row, plus the overflow line.
-            .checked_add(wire.restart_answer_rows.checked_mul(4)?.checked_add(2)?)?
             // One held task's limit facts, raise and refusal.
             .checked_add(12)?
             // Tell temper: head, field, About, Goes to, refusal, bound and acts (client/pages/needs-you.md, 1).

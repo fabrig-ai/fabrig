@@ -65,7 +65,7 @@ pub(super) fn keep(d: &Domain, row: &mut LandingRow, item: LandingEntry, write: 
                 inputs: flight.inputs.clone(),
             },
             attempt,
-            d.checks_revision(key.repository),
+            d.train_checks(row, key.repository),
         )
     };
     kept.push(follow).expect("bounded follows and marks");
@@ -91,7 +91,7 @@ fn identify(
     let key = input_commit(&dispatch.inputs, b"temper_key")?;
     let candidate = input_commit(&dispatch.inputs, b"temper_commit")?;
     let member = row.landing.members.get(usize::from(item.member))?;
-    let gate = d.train_gates(row, repository(member)).get(usize::from(item.gate))?;
+    let gate = d.train_gate(row, repository(member), usize::from(item.gate))?;
     Some((gate_key(row, item.member, item.gate, &gate.name, key), candidate))
 }
 

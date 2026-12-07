@@ -271,6 +271,7 @@ fn the_connectors_own_reads_are_outside_the_roots_range() {
     outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
     let mut row = fixtures::opening_row();
     row.pull = Some(1);
+    row.change.way = temper_engine_domain_forge_change::Way::Turn;
     row.pending = None;
     row.effect = temper_engine_domain_forge_change::EffectResult::None;
     outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
@@ -296,6 +297,7 @@ fn the_connectors_own_reads_are_outside_the_roots_range() {
         &mut d,
         Event::Landing {
             row: LandingRow {
+                formed: None,
                 read_hold: None,
                 gate_hold: None,
                 last_event: None,

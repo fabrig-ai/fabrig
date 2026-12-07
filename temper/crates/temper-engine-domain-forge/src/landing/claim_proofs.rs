@@ -176,7 +176,7 @@ impl Candidate {
 }
 
 pub(super) fn passed(d: &Domain, key: &ReceiptKey, run: &api::Run) -> Option<Proof> {
-    let report = d.landing.gate_report(key)?;
+    let report = d.flight_gate_report(key)?;
     if report.format != Format::Junit {
         return None;
     }

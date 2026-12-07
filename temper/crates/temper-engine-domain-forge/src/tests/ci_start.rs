@@ -49,12 +49,16 @@ pub(crate) fn stored_gates(tiers: Box<[Tier]>) -> Stored {
 }
 
 pub(crate) fn revision(file: Option<&[u8]>) -> Stored {
+    revision_at(file, CHECKS)
+}
+
+pub(super) fn revision_at(file: Option<&[u8]>, checks: ChecksRevision) -> Stored {
     Stored::RepositoryRevision(RepositoryRevision {
         repository: REPO,
         project: PROJECT,
-        number: STAMP,
-        commit: Some(TIP),
-        observed: STAMP,
+        number: checks.number,
+        commit: Some(checks.commit),
+        observed: checks.number,
         files: match file {
             Some(bytes) => Box::new([DotTemperFile { path: CI_TOML.into(), bytes: bytes.into() }]),
             None => Box::new([]),
@@ -64,7 +68,17 @@ pub(crate) fn revision(file: Option<&[u8]>) -> Stored {
 }
 
 pub(super) fn restore_ci(d: &mut Domain, file: &[u8], landing: ProjectLanding, tiers: Box<[Tier]>) {
-    for record in [setting(4, Value::Landing(landing)), stored_gates(tiers), revision(Some(file))] {
+    restore_ci_at(d, file, landing, tiers, CHECKS);
+}
+
+pub(super) fn restore_ci_at(
+    d: &mut Domain,
+    file: &[u8],
+    landing: ProjectLanding,
+    tiers: Box<[Tier]>,
+    checks: ChecksRevision,
+) {
+    for record in [setting(4, Value::Landing(landing)), stored_gates(tiers), revision_at(Some(file), checks)] {
         outputs(d, Event::Restore { record });
     }
 }
@@ -156,7 +170,7 @@ fn warnings(out: &[Request]) -> Vec<&[u8]> {
 }
 
 #[test]
-fn a_saved_read_waits_for_the_next_start() {
+fn a_saved_read_takes_the_repository_checks_at_once() {
     let mut w = World::with_branch(
         19,
         vec![file(CI_TOML, GATE_A.as_bytes()), file(b".forgejo/workflows/alpha.yml", b"on: workflow_dispatch\n")],
@@ -168,12 +182,7 @@ fn a_saved_read_waits_for_the_next_start() {
     w.settle();
     let saved = w.saved_repositories.last().expect("read saved").clone();
     assert_eq!(saved.ci(), Some(GATE_A.as_bytes()));
-    assert_eq!(gates(&w.d), [STOCK]);
-    assert_eq!(w.d.checks_revision(REPO), None);
     let expected = ChecksRevision { number: saved.number, commit: saved.commit.expect("a last good commit") };
-    let mut rows = records();
-    rows.push(Stored::RepositoryRevision(saved));
-    w.restart_rows(&rows);
     assert_eq!(gates(&w.d), [ALPHA]);
     assert_eq!(w.d.checks_revision(REPO), Some(expected));
 }
