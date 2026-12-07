@@ -2,7 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
 
-- **Not yet:** 1: `settings show project-landing --as-file` [in flight: change 38013].
 
 
 

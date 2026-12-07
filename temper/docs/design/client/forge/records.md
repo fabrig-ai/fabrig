@@ -666,8 +666,7 @@
     4, where that revision's `ways.toml` holds `[defaults] combine`
     (`../../domain/landing-share.md`, 4): `main` and `other` each
     `merge` or `squash`, as the file gives them, a member left out at
-    its default; and `as_file`, option, none when absent, on a read of
-    kind 4 (`../../domain/landing-settings.md`, 1.5).
+    its default.
   - `writing`, option, none when absent, a `WaysWriting { task, title }`:
     the project's live change written from a batch of ways, the newest
     where several live, `task` its number (u64) and `title` at most 256

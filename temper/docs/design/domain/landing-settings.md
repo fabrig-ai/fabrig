@@ -281,17 +281,16 @@ file, while kinds 2 and 4 stay.
   A value kept as it stands, a removal or a reset is good. It is judged
   where kind 5's is while a repository's file holds (1.4), at an apply
   and at a proposal's acceptance.
-- **Written out:** `temper ctl settings show project-landing --as-file`
-  (`../client/ctl/tools-reads.md`, 1) and Ask temper's `see settings
-  landing` (`agent/ask-temper.md`, 1) give the project's kinds 2 and 4
-  as stored written out as a file (`../protocol/landing-file.md`, 6):
-  its rules as kind 2 holds them, the stock's rule 1 under its own, by
-  number, and kind 4's value, or its defaults where none is stored. The
-  forge writes it, whether or not the file holds, so that a project's
-  first file is landed from it (`../draft/project-as-code.md`, 4.3,
-  step 2); a read of kind 4 carries it to a client as `SettingAnswer`'s
-  `as_file`, at most 65,536 bytes of text, none where it can't be
-  written (`../client/forge/records.md`, 13).
+- **Shown in force:** Ask temper's `see settings landing`
+  (`agent/ask-temper.md`, 1) shows the landing the forge lands the
+  project by, and, where this start's `[landing]` came from the file,
+  `from .temper/landing.toml at COMMIT12`, the revision in force's
+  commit.
+- **No write-out:** nothing writes kinds 2 and 4 out as a file. A
+  project's first `landing.toml` is written by its people from the
+  values they hold and landed as any change of the home; for
+  dev.fabrig.ai its owner and operators carry it at the redeploy (the
+  owner, 2026-12-07).
 - **Moving is a landing,** as 1.4 has it: nothing rewrites a file or
   clears a setting by itself.
 

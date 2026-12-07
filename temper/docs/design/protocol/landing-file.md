@@ -26,9 +26,7 @@ refuses either kind while it holds, is `../domain/landing-settings.md`,
   (`../domain/landing-settings.md`, 1.5).
 - **The checks** (5): its form and format, then kind 2's and kind 4's
   checks with the deployment's figures; each fault `FILE:LINE: why`.
-- **Written out** (6): kinds 2 and 4 as stored write out as a file that
-  reads back to them, for `temper ctl settings show project-landing
-  --as-file` and Ask temper's `see settings landing`.
+- **One reader** (6) for every caller; nothing writes the file out.
 - **Format 1** (7); no stored value or setting moves (8).
 
 ## 2. The file
@@ -107,9 +105,10 @@ left out at its default:
     [defaults]``;
   - `hook_timeout_max_seconds` and `live_copies_per_person`, the
     deployment's (`../draft/project-as-code.md`, 4.1):
-    ``.temper/landing.toml:13: `hook_timeout_max_seconds` is the
-    deployment's limit forge.hook_timeout_max_ms``, and the same naming
-    `forge.live_copies_per_person`;
+    ``.temper/landing.toml:13: `hook_timeout_max_seconds`: moved to the
+    deployment's limit forge.hook_timeout_max_ms (temper-limits)``, and
+    for `live_copies_per_person`, ``moved to the deployment's limit
+    forge.live_copies_per_person (temper-limits)``;
   - `temper_dir_sign_off`: ``.temper/landing.toml:14:
     `temper_dir_sign_off` is `sign_off` here``.
 - **A member kind 4's record lacks** (`prepare`, `key`, `pins`,
@@ -146,35 +145,17 @@ start judges as it judges a stored kind 4 (1.5 there). Nor is whether an approva
 forge a rule covers (`../domain/forge/change/gates.md`, 3), which no
 tree shows (11).
 
-## 6. One reader, and written out
+## 6. One reader
 
 - **One reader** in `temper-protocol-temper-dir` reads the text to the
   file's rules, in order, each with its line, and its landing, a kind 4
   value whose `combine` and two caps are their defaults, the file never
   holding them, for every caller: the judgement, the forge's start and
   its taking of a revision (`../domain/landing-settings.md`, 1.5), and
-  the write-out's tests.
-- **Written out:** kind 2's rules and a kind 4 value write out as a file
-  with no `format`: a `[[rules]]` table per rule in its number's order,
-  each key of section 3 in the table's order, `pattern` an inline table
-  and `gates` and `approvals` arrays of inline tables, each left out
-  where empty; then `[landing]`, with `by` and `sign_off` always and
-  every other member of section 4 off its default, in the table's order,
-  `flakes` and `repairs` inline. A member the file doesn't hold, off its
-  default, follows as a comment saying where it lives:
-  `# combine: main MAIN, other OTHER; it is .temper/ways.toml's, in its
-  [defaults]`, `# hook_timeout_max_seconds: N; it is the deployment's
-  limit forge.hook_timeout_max_ms`, and the same for
-  `live_copies_per_person`. A rule's `sets`, which no rule the forge
-  admits holds, is left out.
-- **It reads back:** what is written reads to the same rules in the same
-  order and the same members, `combine` and the two caps at their
-  defaults. The stock written out is 4.1's text of
-  `../draft/project-as-code.md` without its comments and `format`.
-- **What can't be written is refused,** naming why: a pattern's segment
-  or value that isn't UTF-8, ``rule 3's pattern isn't UTF-8 text, which
-  .temper/landing.toml can't hold``; a text past the file's 65,536
-  bytes, ``past what .temper/landing.toml holds, 65,536 bytes``.
+  Ask temper's `see settings landing` through the forge.
+- **Nothing writes it out:** a project's first file is written by its
+  people, from what they hold, and landed as any change of the home
+  (`../domain/landing-settings.md`, 1.5, *No write-out*).
 
 ## 7. Formats
 
@@ -207,11 +188,9 @@ part is `../domain/landing-settings.md`, 1.5's.
 - **Every member at its bound** reads, and one past each of its own
   bounds is a fault; each figure's check of 5, 2 with given figures, at
   the figure and one past it.
-- **The fixture** of 7 reads to its pinned values, and the stock written
-  out is its text without comments and `format`.
-- **Written out and read back:** fixed cases, the comments for
-  `combine` and the caps among them, and fuzzy: any rules and kind 4
-  value within the bounds write out to a text that reads back to them.
+- **The fixture** of 7 reads to its pinned values.
+- **Any value reads:** fuzzy, any rules and `[landing]` within the
+  bounds, given as a text built from them, read to them.
 
 ## 10. Later
 

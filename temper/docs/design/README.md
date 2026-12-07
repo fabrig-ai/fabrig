@@ -281,7 +281,7 @@ forge, temper adds:
   - `protocol/temper-dir.md`: what temper reads of a repository's `.temper/` and the judgement it makes of it.
   - `protocol/way-file.md`: a way's file, `ways.toml`'s defaults, the stock ways' files and the texts a work's record keeps.
   - `protocol/ci-file.md`: a repository's `.temper/ci.toml`, its gates and tiers and their tries, and its checks.
-  - `protocol/landing-file.md`: a project's `.temper/landing.toml`, its landing rules and how it lands, its checks and its write-out.
+  - `protocol/landing-file.md`: a project's `.temper/landing.toml`, its landing rules and how it lands, and its checks.
   - `protocol/way-gallery.md`: the gallery of ways temper ships, its reference pages for Ask temper, and its tests.
   - `protocol/configuration/settings-kinds.md`: the settings kinds and their values.
   - `protocol/configuration/settings-output.md`: output-derived bounds for larger models.
