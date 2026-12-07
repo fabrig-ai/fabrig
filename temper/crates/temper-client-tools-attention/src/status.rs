@@ -6,12 +6,12 @@ use crate::jig::{
     table::{Keyed, Tool},
 };
 use alloc::boxed::Box;
-use jig_client::{Client, Family, Handle, Readable, Readout, contract as c};
+use jig_client::{Client, Handle, Readable, Readout, contract as c};
 use skein_json::writer::{Encoder, Limits as JsonLimits};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
-pub(crate) const AT: u8 = 142;
-pub(crate) const ROW: Tool = Tool {
+pub const AT: u8 = 142;
+pub const ROW: Tool = Tool {
     name: b"status",
     line: b"Read what the deployment's owner must act on",
     prints: b"A line per repository whose .temper/ waits for a restart, or no restart needed",
@@ -22,19 +22,16 @@ pub(crate) const ROW: Tool = Tool {
     notes: b"Only the deployment's owner may read it; the engine's refusal exits 2.\nJSON gives restart rows with repository, revision and full commit, then more, the count beyond the first 32.\n",
 };
 
-pub(crate) fn read() -> Readable {
+#[must_use]
+pub fn read() -> Readable {
     Readable::Family {
         scope: c::Scope::Deployment,
         window: c::Window { rows: 0, after: None },
-        record: Family {
-            family: wire::FORGE,
-            version: wire::CLIENT_VERSION,
-            bytes: wire::reading(&w::Reading { read: w::Read::Restart }),
-        },
+        record: crate::family(wire::reading(&w::Reading { read: w::Read::Restart })),
     }
 }
 
-pub(crate) fn print(
+pub fn print(
     reading: &Reading,
     client: &Client,
     handle: Handle,
@@ -83,7 +80,8 @@ fn text(answer: &w::RestartAnswer, out: &mut Text) {
         out.put(b"restart temper to take ");
         out.put(&row.name);
         out.put(b"'s .temper/ at ");
-        out.put(crate::settings::short_commit(&row.revision.commit));
+        let commit = &row.revision.commit;
+        out.put(commit.get(..commit.len().min(12)).expect("bounded commit prefix"));
         out.put(b": its landing and gates wait for the next start\n");
     }
     if answer.more > 0 {

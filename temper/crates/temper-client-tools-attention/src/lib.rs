@@ -1,5 +1,5 @@
 //! The ctl tools for chat attendance, standing offers, Decided for you,
-//! project dials, finding readouts and task amendments.
+//! project dials, finding readouts, task amendments and deployment status.
 //! See temper/docs/design/client/ctl/tools-reads.md and tools-acts.md, 1.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -13,6 +13,7 @@ pub mod dial;
 pub mod finding_delivery;
 pub mod finding_read;
 pub mod inbox;
+pub mod status;
 
 use alloc::boxed::Box;
 use jig::{

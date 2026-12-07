@@ -23,7 +23,7 @@ mod follow;
 mod forge;
 mod forges;
 mod goal;
-use temper_client_tools_attention::{attention, decided, dial, inbox};
+use temper_client_tools_attention::{attention, decided, dial, inbox, status};
 pub use temper_client_tools_jig::jig;
 pub mod key;
 pub mod landing;
@@ -34,7 +34,6 @@ pub mod recovery;
 mod role_grant;
 pub mod root;
 mod settings;
-mod status;
 pub mod table;
 #[cfg(test)]
 mod tests;
