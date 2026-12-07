@@ -74,6 +74,7 @@ fn decide(
 
 fn message(number: u64, from: tasks::Party, kind: tasks::MessageKind, at: Wall) -> tasks::Word {
     tasks::Word {
+        forced: false,
         each: false,
         number,
         from,

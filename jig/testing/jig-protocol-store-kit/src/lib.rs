@@ -237,6 +237,7 @@ pub fn task_llm() -> jig_domain_tasks::LlmChoice {
 pub fn task_creation(number: u64) -> jig_domain_tasks::New {
     use jig_domain_tasks::{Executor, Funder, Holding, New, Numbers};
     New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
@@ -287,6 +288,7 @@ pub fn task_phase() -> jig_domain_tasks::Phase {
 #[must_use]
 pub fn task_settings() -> jig_domain_tasks::Settings {
     jig_domain_tasks::Settings {
+        wake_mark: false,
         name: None,
         tracked: Some(7),
         addressed: Some(jig_domain_tasks::PersonAddress::Role(19)),
@@ -303,6 +305,7 @@ pub fn task_settings() -> jig_domain_tasks::Settings {
 #[must_use]
 pub fn task_amendment() -> jig_domain_tasks::Amendment {
     jig_domain_tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: Some(jig_domain_tasks::Tracking::Tracked { priority: 7 }),

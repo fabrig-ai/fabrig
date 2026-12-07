@@ -164,14 +164,8 @@ pub(crate) fn call(world: &mut World, run: &engine::Assignment, number: u64, too
     panic!("call {number} answered: answers={:?}; errors={:?}", world.answers, world.call_errors);
 }
 
-pub(super) fn make_change(
-    world: &mut World,
-    requester: &engine::Assignment,
-    number: u64,
-    questions: engine::ChangeQuestions,
-) -> u64 {
-    let mut change = engine::ChangeCall::words(b"Make the agreed fix".as_slice().into(), None);
-    change.questions = Some(questions);
+pub(super) fn make_change(world: &mut World, requester: &engine::Assignment, number: u64) -> u64 {
+    let change = engine::ChangeCall::words(b"Make the agreed fix".as_slice().into(), None);
     call(world, requester, number, engine::Tool::Change { changes: Box::new([change]) });
     let Some(engine::CallAnswer::Delegated(made)) = world.answers.last() else {
         panic!("change made: {:?} {:?}", world.answers, world.call_errors)
@@ -179,7 +173,7 @@ pub(super) fn make_change(
     made[0].task
 }
 
-fn make_raw_change(world: &mut World, owner: &engine::Assignment, number: u64, questions: bool) -> u64 {
+pub(super) fn make_raw_change(world: &mut World, owner: &engine::Assignment, number: u64, questions: bool) -> u64 {
     let bound = world.env.limits.tasks.result_bytes;
     let mut member =
         temper_engine_domain_world::forge_routes::scripted_change(world, owner, b"Make the agreed fix", 40, bound);
@@ -232,7 +226,7 @@ pub(super) fn replies(world: &World, target: u64, from: u64) -> Vec<&tasks::Word
 
 pub(super) fn up_world(bound: Option<u32>) -> (World, engine::Assignment, u64, engine::Assignment) {
     let (mut world, requester) = plan_world(bound);
-    let change = make_change(&mut world, &requester, CALL, engine::ChangeQuestions::Up);
+    let change = make_change(&mut world, &requester, CALL);
     let producer = next_producer(&mut world, change);
     world.until(Until::Ready);
     (world, requester, change, producer)
@@ -481,7 +475,7 @@ fn a_resolution_with_a_non_text_file_encodes_before_and_after_a_question() {
     // Keep the named line whole, beyond the ordinary relay fixture's tiny room.
     let (mut world, requester) =
         plan_world_with_pull_room(None, Gate::default(), &StoryLimits::default(), false, Some(1024));
-    let change = make_change(&mut world, &requester, CALL, engine::ChangeQuestions::Up);
+    let change = make_change(&mut world, &requester, CALL);
     let producer = next_producer(&mut world, change);
     world.until(Until::Ready);
     temper_engine_domain_world::kinds::produce(&mut world, change, &producer);
@@ -780,16 +774,29 @@ fn a_restart_keeps_an_open_question_where_it_stood() {
 }
 
 #[test]
-fn a_coordinators_change_keeps_both_question_routes() {
-    for (number, route, saved) in
-        [(CALL, engine::ChangeQuestions::None, Route::None), (CALL + 1, engine::ChangeQuestions::Up, Route::Up)]
-    {
-        let (mut world, requester) = plan_world(None);
-        let charter = temper_engine_smith::charter(&requester);
-        assert!(!charter.grants.host_tools.iter().any(|tool| tool.name.as_ref() == b"change"));
-        let change = make_change(&mut world, &requester, number, route);
-        next_producer(&mut world, change);
-        assert_eq!(row(&world, change).questions.route, saved);
+fn a_coordinators_change_relays_without_a_route_in_the_call() {
+    let (mut world, requester) = plan_world(None);
+    let change = make_change(&mut world, &requester, CALL);
+    let producer = next_producer(&mut world, change);
+    ask(&mut world, &producer, change);
+    assert_eq!(replies(&world, requester.task, change).len(), 1);
+}
+
+const IGNORED_QUESTIONS: &[u8] = b"Ignored questions: questions always go up.";
+
+#[test]
+fn a_changes_batch_warns_once_after_the_tasks() {
+    let timing = StoryLimits { tasks_batch: Some(2), ..StoryLimits::default() };
+    let (mut world, requester) = plan_world_with_limits(None, &timing, false);
+    let changes = [b"First fix".as_slice(), b"Second fix"]
+        .map(|words| engine::ChangeCall { questions_ignored: true, ..engine::ChangeCall::words(words.into(), None) });
+    let result = world.scripted_call(&requester, CALL, engine::Tool::Change { changes: Box::new(changes) });
+    let engine::CallAnswer::Delegated(tasks) = result else { panic!("change batch: {result:?}") };
+    assert_eq!(tasks.len(), 2);
+    assert_eq!(world.call_notices.last().expect("batch notice").as_ref(), IGNORED_QUESTIONS);
+    for task in tasks {
+        next_producer(&mut world, task.task);
+        assert_eq!(row(&world, task.task).questions.route, Route::Up);
     }
 }
 
@@ -1137,9 +1144,9 @@ pub(crate) fn existing_sibling_question() -> AddedDependency {
     // The held answer and its delivered notice share ordinary step room.
     let limits = StoryLimits { tasks_batch: Some(2), ..StoryLimits::default() };
     let (mut world, requester) = plan_world_with_limits(None, &limits, false);
-    let dependency = make_change(&mut world, &requester, CALL, engine::ChangeQuestions::None);
+    let dependency = make_change(&mut world, &requester, CALL);
     let upstream = next_producer(&mut world, dependency);
-    let change = make_change(&mut world, &requester, CALL + 1, engine::ChangeQuestions::Up);
+    let change = make_change(&mut world, &requester, CALL + 1);
     let producer = next_producer(&mut world, change);
     let question = ask(&mut world, &producer, change);
     park_after_turn(&mut world, &producer, None, 0);
@@ -1266,7 +1273,7 @@ fn a_restart_keeps_an_answer_held_until_its_added_dependency_lands() {
 #[test]
 fn a_pending_change_into_another_repository_does_not_hold_an_answer() {
     let (mut world, requester) = plan_world_with(None, true);
-    let dependency = make_change(&mut world, &requester, CALL, engine::ChangeQuestions::None);
+    let dependency = make_change(&mut world, &requester, CALL);
     next_producer(&mut world, dependency);
     world.adopted.clear();
     world.send(engine::Event::Party(engine::PartyInput::Application {
@@ -1297,7 +1304,6 @@ fn a_pending_change_into_another_repository_does_not_hold_an_answer() {
         world.adopted
     );
     let mut spec = engine::ChangeCall::words(b"Change lib".as_slice().into(), Some(b"org/lib".as_slice().into()));
-    spec.questions = Some(engine::ChangeQuestions::Up);
     spec.after = Box::new([engine::ChangeAfter::Task(dependency)]);
     call(&mut world, &requester, CALL + 1, engine::Tool::Change { changes: Box::new([spec]) });
     let Some(engine::CallAnswer::Delegated(made)) = world.answers.last() else { panic!("dependent made") };
@@ -1366,12 +1372,11 @@ struct EarlyQuestion {
 
 fn early_question() -> EarlyQuestion {
     let (mut world, requester) = plan_world(None);
-    let dependency = make_change(&mut world, &requester, CALL, engine::ChangeQuestions::None);
+    let dependency = make_change(&mut world, &requester, CALL);
     let upstream = next_producer(&mut world, dependency);
     let base = world.main_tip();
     let (head, upstream) = super::early_start::checked_push(&mut world, &upstream, base, b"prerequisite");
     let mut spec = engine::ChangeCall::words(b"Use the prerequisite".as_slice().into(), None);
-    spec.questions = Some(engine::ChangeQuestions::Up);
     spec.after = Box::new([engine::ChangeAfter::Task(dependency)]);
     call(&mut world, &requester, CALL + 1, engine::Tool::Change { changes: Box::new([spec]) });
     let Some(engine::CallAnswer::Delegated(made)) = world.answers.last() else { panic!("dependent made") };
@@ -1488,6 +1493,7 @@ fn a_change_sends_batch_one_feedback_once_after_a_restart() {
     {
         header.messages += 1;
         inbox.push(tasks::Word {
+            forced: false,
             number: header.messages,
             from: tasks::Party::Task(from),
             kind,
@@ -1577,6 +1583,7 @@ pub(super) fn fill_requester_inbox(world: &mut World, requester: &engine::Assign
     for _ in 0..ordinary {
         header.messages += 1;
         inbox.push(tasks::Word {
+            forced: false,
             number: header.messages,
             from: target.requester,
             kind: tasks::MessageKind::Words,

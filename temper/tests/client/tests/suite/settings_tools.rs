@@ -757,48 +757,20 @@ fn restored_forge_outputs(world: &mut ClientWorld, agent: ClientId) -> [String; 
 const PROJECT_QUESTIONS_FILE: &str = r#"{"items":[{"setting":{"kind":"project-questions","project":1},"set":"up"}]}"#;
 
 #[test]
-fn settings_show_prints_a_projects_questions() {
+fn settings_apply_refuses_new_project_questions() {
     let mut world = revision_world();
     let agent = fixtures::agent(&mut world);
-    let kind = b"project-questions";
-    let value = "\"none\"";
-    let shown = call(&mut world, agent, &[b"settings", b"show", kind, b"1"]);
-    assert!(shown.contains(value) && shown.contains("the stock"), "{shown}");
-    let proposal = submit_file(&mut world, agent, PROJECT_QUESTIONS_FILE, "to project 1's owners");
-    let review = call(&mut world, agent, &[b"proposal", b"show", proposal.as_bytes()]);
-    assert!(review.contains("project-questions 1"), "{review}");
-    assert!(!review.contains("application kind"), "{review}");
-    ctl_accept(&mut world, agent, &proposal, b"accept-project-questions");
-    let inventory = call(&mut world, agent, &[b"settings", b"show"]);
-    assert!(inventory.contains("project-questions 1"), "{inventory}");
-    let project = configuration().core.seed_projects[0].name.as_bytes().to_vec();
-    let value = "\"up\"";
-    for selector in [b"1".as_slice(), project.as_ref()] {
-        let shown = call(&mut world, agent, &[b"settings", b"show", kind, selector]);
-        assert!(shown.contains(value) && !shown.contains("the stock"), "{shown}");
-    }
-    let json = call(&mut world, agent, &[b"settings", b"show", kind, b"1", b"--json"]);
-    assert!(json.contains(&format!("\"value\":{value}")) && json.contains("\"project\":1"), "{json}");
-    assert!(!json.contains("\"number\":1"), "{json}");
-    let historical = call(&mut world, agent, &[b"settings", b"show", kind, b"1", b"--revision", b"2"]);
-    assert!(historical.contains(value), "{historical}");
-    let revision = call(&mut world, agent, &[b"revision", b"show", b"2"]);
-    assert!(revision.contains("project-questions 1"), "{revision}");
-    assert!(!revision.contains("application kind"), "{revision}");
-    let changed = PROJECT_QUESTIONS_FILE.replace("up", "none");
+    let before = call(&mut world, agent, &[b"settings", b"show"]);
     let number = fixtures::give_with_file(
         &mut world,
         agent,
-        &[b"settings", b"apply", b"project.json", b"--against", b"2", b"--key", b"apply-project"],
-        changed.as_bytes(),
+        &[b"settings", b"apply", b"project.json", b"--against", b"1", b"--key", b"apply-questions"],
+        PROJECT_QUESTIONS_FILE.as_bytes(),
     );
-    let applied = fixtures::answered(&mut world, agent, number);
-    assert_eq!(applied.status, 0, "{applied:?}");
-    let shown = call(&mut world, agent, &[b"settings", b"show", b"project-questions", b"1"]);
-    assert!(shown.contains("\"none\""), "{shown}");
-    let historical =
-        call(&mut world, agent, &[b"settings", b"show", b"project-questions", b"1", b"--revision", b"2", b"--json"]);
-    assert!(historical.contains("\"value\":\"up\""), "{historical}");
+    let refused = fixtures::answered(&mut world, agent, number);
+    assert_eq!(refused.status, 2, "{refused:?}");
+    assert!(std::str::from_utf8(&refused.stderr).unwrap().contains("questions always go up"), "{refused:?}");
+    assert_eq!(call(&mut world, agent, &[b"settings", b"show"]), before);
 }
 
 #[test]

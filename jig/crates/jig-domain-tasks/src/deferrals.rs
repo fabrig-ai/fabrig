@@ -100,9 +100,9 @@ fn check(domain: &Domain, limits: &Limits, act: &Act) -> Result<Option<Subscript
     if asker.project != act.project || open.ticket(act.asker).current_task() != Some(act.task) {
         return Err(refusal(act.task, DeferralRefusal::NotHeld { question: act.question }));
     }
-    let Some(bound) = act.bound else {
+    if act.bound.is_none() {
         return Err(refusal(act.task, DeferralRefusal::NoBound { question: act.question }));
-    };
+    }
     if !valid_words(&act.words) {
         return Err(refusal(act.task, DeferralRefusal::Words));
     }
@@ -112,8 +112,7 @@ fn check(domain: &Domain, limits: &Limits, act: &Act) -> Result<Option<Subscript
         holder,
         UntilCheck {
             until: act.until,
-            at: act.at,
-            bound: Some(UntilBound::Question { question: act.question, at: bound }),
+            asker: Some(act.asker),
             subscription: act.subscription,
             reads_project: act.reads_project,
             replacing: condition_number(domain, act.asker, open),
@@ -127,25 +126,9 @@ fn check(domain: &Domain, limits: &Limits, act: &Act) -> Result<Option<Subscript
     Ok(subscription)
 }
 
-pub(crate) enum UntilBound {
-    Question { question: u64, at: Wall },
-    Stall { at: Wall },
-}
-
-impl UntilBound {
-    fn refuse_at(self, at: Wall) -> Option<DeferralRefusal> {
-        match self {
-            Self::Question { question, at: bound } if at >= bound => Some(DeferralRefusal::AtBound { question, bound }),
-            Self::Stall { at: stall } if at >= stall => Some(DeferralRefusal::AtStall { stall }),
-            Self::Question { .. } | Self::Stall { .. } => None,
-        }
-    }
-}
-
 pub(crate) struct UntilCheck {
     pub until: DeferUntil,
-    pub at: Wall,
-    pub bound: Option<UntilBound>,
+    pub asker: Option<u64>,
     pub subscription: Option<u64>,
     pub reads_project: bool,
     pub replacing: Option<u64>,
@@ -165,22 +148,17 @@ pub(crate) fn check_until(
             }
             return Ok(None);
         }
-        DeferUntil::Task { task } => SubscriptionKind::Task { target: task, held: false, result: true },
-        DeferUntil::At { at } => {
-            if at <= check.at {
-                return Err(refusal(number, DeferralRefusal::AtPast));
+        DeferUntil::Task { task } => {
+            let dependency = match check.asker {
+                Some(asker) => record(domain, asker).expect("admitted asker live").dependencies.contains(&task),
+                None => false,
+            };
+            if task != number && !holder.delegates.contains(&task) && !dependency {
+                return Err(refusal(number, DeferralRefusal::TaskNotWork { task }));
             }
-            if let Some(bound) = check.bound
-                && let Some(why) = bound.refuse_at(at)
-            {
-                return Err(refusal(number, why));
-            }
-            let horizon = horizon(check.at);
-            if at > horizon {
-                return Err(refusal(number, DeferralRefusal::AtHorizon { horizon: horizon.as_nanos() }));
-            }
-            SubscriptionKind::Timer { at, period: None }
+            SubscriptionKind::Task { target: task, held: false, result: true }
         }
+        DeferUntil::At { .. } => return Err(refusal(number, DeferralRefusal::AtNotAllowed)),
     };
     let subscription = Subscription { number: check.subscription.unwrap_or(0), kind };
     if let Err(mut problem) = crate::subscriptions::check(

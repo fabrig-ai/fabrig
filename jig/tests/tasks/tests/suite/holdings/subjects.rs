@@ -6,14 +6,13 @@ use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 use jig_protocol_tools::{Decoded, Rendered, decode, render};
 use jig_test_domain as root;
-use skein_lib::{Duration, Queue, ReplyTo, Token, Wall};
+use skein_lib::{Duration, Queue, ReplyTo, Token};
 
 const OWNER: u16 = 1;
 const LATER_OWNER: u16 = 2;
 const SUBJECT: &[u8] = b"finding 2/174";
 const WORDS: &[u8] = b"grouping with 2/162";
 const GENERATION: u64 = 4;
-const HOUR: Duration = Duration::from_secs(60 * 60);
 const PACE: Duration = Duration::from_secs(30 * 60);
 const TICK: Duration = Duration::from_nanos(1);
 const TOOL_LIMITS: jig_protocol_tools::Limits =
@@ -42,9 +41,17 @@ fn holding(world: &World, task: u64, owner: u16) -> &tasks::ConnectorHolding {
 }
 
 fn message(world: &mut World, completion: u32, input: &[u8]) -> (Rendered, Vec<(u16, u64, topics::HoldingNews)>) {
+    let Decoded::Act(op) = decode(b"message", input, &TOOL_LIMITS) else { panic!("a message operation") };
+    message_op(world, completion, op)
+}
+
+fn message_op(
+    world: &mut World,
+    completion: u32,
+    op: jig_domain_contract::ops::Op,
+) -> (Rendered, Vec<(u16, u64, topics::HoldingNews)>) {
     let key = world.call_key(completion);
     let env = world.env();
-    let Decoded::Act(op) = decode(b"message", input, &TOOL_LIMITS) else { panic!("a message operation") };
     let token = Token::new(700 + u64::from(completion));
     let event = world.run_act(key, ReplyTo::new(token), op, None);
     let mut out = Queue::uncapped();
@@ -76,28 +83,44 @@ fn message(world: &mut World, completion: u32, input: &[u8]) -> (Rendered, Vec<(
     (render(part), news)
 }
 
-fn at(world: &World, by: Duration) -> u64 {
-    world.env().wall.as_nanos() + by.as_nanos()
+fn delegate(world: &mut World) -> u64 {
+    world.hold_procedures = true;
+    world.delegate();
+    world.procedure.expect("a delegated review")
 }
 
-fn timer(at: u64) -> String {
-    format!(r#"{{"form":"defer","holding":"finding 2/174","words":"grouping with 2/162","until":{{"at":{at}}}}}"#)
+fn watch(task: u64) -> String {
+    format!(r#"{{"form":"defer","holding":"finding 2/174","words":"grouping with 2/162","until":{{"task":{task}}}}}"#)
+}
+
+fn finish_review(world: &mut World, task: u64) {
+    let (step, connector, code, _) = *world.procedure_inputs.last().expect("review claimed");
+    world.send(root::Event::connector_up(
+        connector,
+        Up::Procedures(jig_domain_contract::procedures::Up::Step {
+            task,
+            step,
+            code: u32::from(code),
+            decision: core::ProcedureStep::new(core::StepEnd::Result(tasks::TaskResult::Report {
+                words: b"reviewed".as_slice().into(),
+            })),
+        }),
+    ));
 }
 
 #[test]
 fn a_run_defers_the_oldest_named_holding_whether_heard_or_unheard() {
-    let met_words = b"Your deferral of finding 2/174 is met: the time you named has come. You deferred it because grouping with 2/162. Settle it, or defer it again.";
     for heard in [false, true] {
         let mut world = World::new(Setup { seed: 7251, ..Setup::default() });
-        let key = world.call_key(1);
+        let task = delegate(&mut world);
+        let key = world.call_key(2);
         let entry = assign(&mut world, key.task, OWNER, GENERATION, heard);
         // The smaller generation number of the later owner is not its start order.
         world.advance(TICK);
         assign(&mut world, key.task, LATER_OWNER, GENERATION - 1, true);
         world.window_turn(1, 1, heard.then_some(entry), b"Consider the holding");
         assert_eq!(holding(&world, key.task, OWNER).state.heard.is_some(), heard);
-        let time = at(&world, HOUR);
-        let (answer, news) = message(&mut world, key.completion, timer(time).as_bytes());
+        let (answer, news) = message(&mut world, key.completion, watch(task).as_bytes());
         assert_eq!((answer.error, answer.text.as_ref()), (false, b"finding 2/174 deferred".as_slice()));
         assert_eq!(
             news,
@@ -106,7 +129,7 @@ fn a_run_defers_the_oldest_named_holding_whether_heard_or_unheard() {
                 GENERATION,
                 topics::HoldingNews::Deferred {
                     attempt: u32::try_from(key.attempt).expect("fixture attempt"),
-                    until: tasks::DeferUntil::At { at: Wall::from_nanos(time) },
+                    until: tasks::DeferUntil::Task { task },
                     words: WORDS.into(),
                 }
             )]
@@ -121,14 +144,13 @@ fn a_run_defers_the_oldest_named_holding_whether_heard_or_unheard() {
         world.advance(PACE);
         assert_eq!(row(&world, key.task).phase, tasks::Phase::Active(tasks::Active::Idle));
         assert!(holding(&world, key.task, OWNER).state.reminder.is_none());
-        world.advance(PACE);
-        assert!(
-            world
-                .assignment()
-                .messages
-                .iter()
-                .any(|entry| { entry.kind == tasks::MessageKind::HoldingMet && entry.words.as_ref() == met_words })
+        finish_review(&mut world, task);
+        let met_words = format!(
+            "Your deferral of finding 2/174 is met: task {task} has ended. You deferred it because grouping with 2/162. Settle it, or defer it again."
         );
+        assert!(world.assignment().messages.iter().any(|entry| {
+            entry.kind == tasks::MessageKind::HoldingMet && entry.words.as_ref() == met_words.as_bytes()
+        }));
     }
 }
 
@@ -137,26 +159,32 @@ fn a_refused_subject_deferral_does_not_replace_a_condition_or_notify_an_owner() 
     let mut setup = Setup { seed: 7252, ..Setup::default() };
     setup.limits.engine.call_records = 8; // One retained answer for every case and the admitted deferral.
     let mut world = World::new(setup);
-    let key = world.call_key(1);
+    let task = delegate(&mut world);
+    let key = world.call_key(2);
     assign(&mut world, key.task, OWNER, GENERATION, true);
     world.window_turn(1, 1, None, b"Consider the holding");
-    let time = at(&world, HOUR);
-    assert!(!message(&mut world, key.completion, timer(time).as_bytes()).0.error);
+    assert!(!message(&mut world, key.completion, watch(task).as_bytes()).0.error);
     let before = row(&world, key.task).clone();
     let cases: &[(&[u8], &[u8])] = &[
-        (br#"{"form":"defer","holding":"finding 2/999","words":"grouping with 2/162","until":{"at":0}}"#,
-         b"Refused: finding 2/999 is no holding of this task's"),
-        (br#"{"form":"defer","holding":"finding 2/174","words":"bad\nline","until":{"at":0}}"#,
-         b"Refused: a deferral's words are 1 to 200 bytes on one line"),
-        (br#"{"form":"defer","holding":"finding 2/174","words":"waiting","until":{"answer":99}}"#,
-         b"Refused: until answer 99: 99 is no open question of this task's"),
-        (br#"{"form":"defer","holding":"finding 2/174","words":"waiting","until":{"task":99}}"#,
-         b"Refused: until task 99: the target must be a task this one references or a live task of its project its tree's requester reads"),
-        (br#"{"form":"defer","holding":"finding 2/174","words":"waiting","until":{"at":0}}"#,
-         b"Refused: until at: the time is not after now"),
+        (
+            br#"{"form":"defer","holding":"finding 2/999","words":"grouping with 2/162","until":{"task":99}}"#,
+            b"Refused: finding 2/999 is no holding of this task's",
+        ),
+        (
+            br#"{"form":"defer","holding":"finding 2/174","words":"bad\nline","until":{"task":99}}"#,
+            b"Refused: a deferral's words are 1 to 200 bytes on one line",
+        ),
+        (
+            br#"{"form":"defer","holding":"finding 2/174","words":"waiting","until":{"answer":99}}"#,
+            b"Refused: until answer 99: 99 is no open question of this task's",
+        ),
+        (
+            br#"{"form":"defer","holding":"finding 2/174","words":"waiting","until":{"task":99}}"#,
+            b"Refused: until task 99: 99 is not part of this task's work",
+        ),
     ];
     for (index, &(input, expected)) in cases.iter().enumerate() {
-        let completion = 2 + u32::try_from(index).expect("fixture completion");
+        let completion = 3 + u32::try_from(index).expect("fixture completion");
         let (answer, news) = message(&mut world, completion, input);
         assert!(answer.error);
         assert_eq!(answer.text.as_ref(), expected);
@@ -165,6 +193,23 @@ fn a_refused_subject_deferral_does_not_replace_a_condition_or_notify_an_owner() 
         assert_eq!(after.connector_holdings(), before.connector_holdings());
         assert_eq!(after.subscriptions, before.subscriptions);
     }
+    let (answer, news) = message_op(
+        &mut world,
+        7,
+        jig_domain_contract::ops::Op::DeferHolding {
+            subject: SUBJECT.into(),
+            until: tasks::DeferUntil::At { at: skein_lib::Wall::from_nanos(u64::MAX) },
+            words: WORDS.into(),
+        },
+    );
+    assert!(answer.error);
+    assert_eq!(
+        answer.text.as_ref(),
+        b"Refused: until at: a deferral waits for an answer or a task's end, never a time"
+    );
+    assert_eq!(news, []);
+    assert_eq!(row(&world, key.task).connector_holdings(), before.connector_holdings());
+    assert_eq!(row(&world, key.task).subscriptions, before.subscriptions);
 }
 
 #[test]

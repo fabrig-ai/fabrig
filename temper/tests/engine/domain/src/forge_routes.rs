@@ -2743,11 +2743,11 @@ impl World {
         self
     }
 
-    /// Set the project's hook ceiling before restoring its settings.
+    /// Set the deployment's hook ceiling, in milliseconds, before startup.
     #[must_use]
-    pub fn with_hook_ceiling(mut self, seconds: u32) -> Self {
+    pub fn with_hook_ceiling(mut self, millis: u32) -> Self {
         assert_eq!(self.env.now, Time::ZERO, "hook ceiling precedes startup");
-        crate::oracle::config::landing(&mut self.restart_config, 1).hook_timeout_max_seconds = seconds;
+        self.env.limits.forge.hook_timeout_max_ms = millis;
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("valid hook ceiling configuration");
         self
@@ -4076,6 +4076,7 @@ impl World {
         }
         let mut inbox = target.inbox.into_vec();
         inbox.push(tasks::Word {
+            forced: false,
             number: question,
             from: tasks::Party::Task(delegate),
             kind: kind.clone(),
@@ -4990,6 +4991,7 @@ const CHANGE_RECIPE: &str = "[tasks.change]
 executor = 'change'
 into = 'base'
 producer = 'build'
+questions = 'up'
 gates = []
 landing = { ci = false, up_to_date = false }
 [tasks.build]

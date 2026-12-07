@@ -309,7 +309,6 @@ fn site(
         name: b"chat".as_slice().into(),
         source: b"stock playground".as_slice().into(),
         revision: 0,
-        questions: method::Questions::Up,
         values: &ways::WorkValues::EMPTY,
         charters: &[],
         composed: &[],

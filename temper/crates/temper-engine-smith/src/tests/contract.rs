@@ -37,6 +37,7 @@ fn docs(_tool: &[u8], input: &run::HostInput) -> Result<Mapped, Problem> {
     Ok(Mapped {
         tool: b"read_docs".as_slice().into(),
         input: run::HostInput::attested(br#"{"search":"WireGuard"}"#.as_slice().into()).unwrap(),
+        kept_until: false,
     })
 }
 
@@ -47,7 +48,11 @@ fn release(_tool: &[u8], input: &run::HostInput) -> Result<Mapped, Problem> {
     text.number(value.required(b"task")?.number(b"task")?)?;
     text.add(br#", "revision":1}"#)?;
     let (bytes, _) = text.finish(false)?.into_parts();
-    Ok(Mapped { tool: b"release".as_slice().into(), input: run::HostInput::attested(bytes).unwrap() })
+    Ok(Mapped {
+        tool: b"release".as_slice().into(),
+        input: run::HostInput::attested(bytes).unwrap(),
+        kept_until: false,
+    })
 }
 
 fn decode(contract: &Contract, version: u16, tool: &[u8], input: &[u8]) -> Result<Decoded, Problem> {
@@ -356,6 +361,16 @@ fn read_models_starts_at_contract_twenty_one() {
         assert_eq!(call.tool, engine::Tool::ReadModels { from });
     }
     assert_eq!(decode(&CONTRACT, 21, TOOL, br#"{"from":4294967296}"#).unwrap_err(), Problem::Range(b"from"));
+}
+
+#[test]
+fn start_still_reads_obsolete_up_under_every_kept_contract() {
+    let input = br#"{"words":"Fix", "questions":"up"}"#;
+    let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"start", input).unwrap() else { panic!("start") };
+    for version in wire::START_VERSION..wire::VERSION {
+        let Decoded::Call(kept) = decode(&CONTRACT, version, b"start", input).unwrap() else { panic!("kept start") };
+        assert_eq!(kept, current, "start under version {version}");
+    }
 }
 
 #[test]

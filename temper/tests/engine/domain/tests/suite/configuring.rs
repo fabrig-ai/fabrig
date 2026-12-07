@@ -712,12 +712,14 @@ fn an_owners_asking_chat_proposes_and_hears_it_accepted() {
 }
 
 #[test]
-fn project_questions_and_classes_read_at_their_stock() {
+fn project_questions_have_no_stock_and_charter_words_still_read() {
     let mut world = World::new(member_config());
     let member = world.member();
     let run = world.chat(ASK_TEMPLATE, member, 20);
+    let (body, error) = host_tool(&mut world.driver, &run, 2, b"see", br#"{"address":"settings project-questions"}"#);
+    assert!(error);
+    assert!(std::str::from_utf8(&body).unwrap().contains("not read: no such setting."), "{body:?}");
     for (completion, address, answer) in [
-        (2, "project-questions", format!("project-questions {PROJECT}, revision 1\n\"none\"\nthe stock\n")),
         (3, "charter-words 4", "charter-words 4, revision 1\n\"reviews each change at its head, and holds it until it approves\"\ndefault, 67 bytes\n".to_owned()),
         (4, "charter-words 7", "charter-words 7, revision 1\ncharter-words 7: none kept; Roles says the charter by its instructions' first sentence.\n".to_owned()),
     ] {
@@ -1219,7 +1221,6 @@ fn the_asking_chat_reads_each_kind() {
         ("settings rules", "rules, revision 2\n", "\"ceiling\":"),
         ("settings landing-rule 1 project", "landing-rule 1 --project 1, revision 2\n", "\"enforce\":true"),
         ("settings forge-charter 1", "forge-charter 1, revision 2\n", "default, "),
-        ("settings project-questions", "project-questions 1, revision 2\n", "the stock"),
         ("settings template-goal 4", "template-goal 4: none kept;", "its coordinator plans and makes no close-out."),
         ("revision 2", "revision 2, against revision 1,", "The newest chat instructions."),
         ("revisions", "revision 2, against revision 1,", "revision 1, against revision 0,"),
@@ -1309,7 +1310,6 @@ fn an_asking_chat_reads_each_address() {
             "its coordinator plans and makes no close-out.",
             false,
         ),
-        ("settings project-questions", "project-questions 1, revision 2", "the stock", false),
         ("revisions", "revision 2, against revision 1,", "revision 1, against revision 0,", false),
         ("revision 2", "revision 2, against revision 1,", "The newest chat instructions.", false),
         ("help", "index: temper", "What temper is", false),
@@ -1631,17 +1631,10 @@ fn settings_and_named_documents_use_the_host_answer_allowance() {
             .any(|row| row == &json!({"connector":1,"permission":3,"role":1})),
         "{policy}"
     );
-    let (text, _) = settings_whole(
-        &mut world.driver,
-        &run,
-        102,
-        json!({"setting":{"kind":"project-questions","project":PROJECT},"revision":1}),
-    );
-    assert_eq!(
-        text,
-        format!("project-questions {PROJECT}, revision 1\n\"none\"\nthe stock\n"),
-        "the named newest revision also takes the stock"
-    );
+    let kind = json!({"setting":{"kind":"project-questions","project":PROJECT},"revision":1});
+    let (body, error) = host_tool(&mut world.driver, &run, 102, b"settings", kind.to_string().as_bytes());
+    assert!(error);
+    assert!(std::str::from_utf8(&body).unwrap().starts_with("not read: no such setting at that revision."), "{body:?}");
     let input = json!({"setting":{"kind":"policy","number":1}});
     let (whole, pages) = settings_whole(&mut world.driver, &run, 2, input.clone());
     assert!(whole.len() > 7000, "stock policy exercises a long JSON value");

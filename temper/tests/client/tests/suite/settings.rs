@@ -81,7 +81,9 @@ pub(super) fn start_change(world: &mut ClientWorld, agent: ClientId) -> temper_e
     let answer = world.front().host_tool(
         role,
         1,
-        engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) },
+        engine::Tool::Start {
+            batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]),
+        },
     );
     let HostAnswer::Tool(engine::CallAnswer::Delegated(changes)) = answer else { panic!("start: {answer:?}") };
     let [change] = changes.as_ref() else { panic!("one change") };

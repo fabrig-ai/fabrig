@@ -911,6 +911,7 @@ mod tests {
     fn a_host_start_carries_the_question_and_answer_references() {
         let words = [
             tasks::Word {
+                forced: false,
                 number: 4,
                 from: tasks::Party::Task(2),
                 kind: tasks::MessageKind::Question,
@@ -922,6 +923,7 @@ mod tests {
                 passed: None,
             },
             tasks::Word {
+                forced: false,
                 number: 9,
                 from: tasks::Party::Person(1),
                 kind: tasks::MessageKind::Answer { question: 4 },
@@ -948,6 +950,7 @@ mod tests {
         // A run resumed by its last dependency's end hears the Met notice that woke it (jig's
         // domain/tasks/messages.md, section 1), as a live run does.
         let met = tasks::Word {
+            forced: false,
             number: 2,
             from: tasks::Party::Task(2),
             kind: tasks::MessageKind::Met { dependency: 2, removed: false },

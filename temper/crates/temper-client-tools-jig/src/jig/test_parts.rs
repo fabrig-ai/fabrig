@@ -46,7 +46,7 @@ impl render::Parts for Parts {
         _may_tighten: &[Value],
         _hears: &[Value],
         _words_limit: u32,
-    ) -> Result<c::Text, runner::acts::Failed> {
+    ) -> Result<(c::Text, Box<[u8]>), runner::acts::Failed> {
         unreachable!("charter preview does not start roles")
     }
     fn prepare_setting(&self, _call: &mut Call, _me: Option<&c::Me>) -> bool {

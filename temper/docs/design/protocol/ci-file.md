@@ -69,8 +69,8 @@ Kind 5's gate (`../domain/landing-settings.md`, 1.1;
 | `ignored` | an array of texts, each a path whose changes the gate's key leaves out | none |
 | `base` | true or false: the gate reads the base | false |
 | `report` | a table: `artifact`, text; `format`, `"junit"` or `"lines"`; and, each optional, `fuzzy`, `matched` and `rest`, texts | none |
-| `gate_retries` | a whole number from 0 to 255: how many times a runner's fault is dispatched again per key | kind 4's |
-| `gate_timeout_ms` | a whole number from 60,000 to 86,400,000: how long its run may be in flight before it holds its landing | kind 4's |
+| `gate_retries` | a whole number from 0 to 255: how many times a runner's fault is dispatched again per key | the project's (`../domain/landing-settings.md`, 1.4) |
+| `gate_timeout_ms` | a whole number from 60,000 to 86,400,000: how long its run may be in flight before it holds its landing | the project's |
 
 ## 4. A tier
 
@@ -87,7 +87,7 @@ Kind 5's tier (`../domain/after-landing-runs.md`, section 1;
 | `branch` | text: a branch of the repository by its name on the forge, or `"goal"`, the goals' own branches | the repository's landing branch |
 | `span_ms` | a whole number of milliseconds, the least time between two of its runs' starts on one branch; 0 is none | none |
 | `description` | text: what the tier checks, 1 to 120 bytes of UTF-8 with no control character | none |
-| `tier_retries` | a whole number from 0 to 255 | kind 4's |
+| `tier_retries` | a whole number from 0 to 255 | the project's |
 
 ## 5. What the judgement adds
 

@@ -167,6 +167,7 @@ fn propose_amendment(world: &mut World) {
                 task: 1,
                 revision: 0,
                 amendment: Box::new(jig_domain_tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,

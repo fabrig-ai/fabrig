@@ -120,7 +120,8 @@ fn land_triager_method(
     project_review: Option<&[u8]>,
 ) -> forge_top::DotTemperRevision {
     let call = engine::ChangeCall::words(b"Update the repository's ways".as_slice().into(), Some(REPO.into()));
-    let tool = Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) };
+    let tool =
+        Tool::Start { batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]) };
     let change = delegated(world, run, number, tool);
     assert_role_work(world, run.task, change, HAND);
     land_method_change(world, change, path, files, project_review)

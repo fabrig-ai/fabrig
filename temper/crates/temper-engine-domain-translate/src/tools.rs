@@ -359,6 +359,7 @@ impl Default for RoleWork {
 /// One member of a `start` call, retaining fields named even when empty.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct StartCall {
+    pub wake_mark: bool,
     pub call: ChangeCall,
     pub advisor: Option<bool>,
     pub agree: Option<bool>,
@@ -378,7 +379,8 @@ pub struct ChangeCall {
     pub after: Box<[ChangeAfter]>,
     /// A named empty list still takes the plan and an executor that accepts it.
     pub after_present: bool,
-    pub questions: Option<ChangeQuestions>,
+    /// An obsolete question route was named; it gives an answer notice only.
+    pub questions_ignored: bool,
     pub repairs: Option<skein_forge::api::Commit>,
     pub producer: Option<u32>,
     pub llm: ChangeLlm,
@@ -417,7 +419,7 @@ impl ChangeCall {
             producer: None,
             llm: ChangeLlm::default(),
             llm_present: false,
-            questions: None,
+            questions_ignored: false,
             repairs: None,
         }
     }
@@ -428,13 +430,6 @@ impl ChangeCall {
 pub enum ChangeLanding {
     Goal,
     Branch(Box<[u8]>),
-}
-
-/// How a change takes its agents' questions (domain/agent/tools-change.md, 1).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum ChangeQuestions {
-    None,
-    Up,
 }
 
 /// A change's branch choice (domain/agent/tools-change.md, 1).

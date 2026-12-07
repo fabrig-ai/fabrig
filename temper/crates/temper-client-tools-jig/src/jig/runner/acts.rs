@@ -35,6 +35,7 @@ pub(super) struct Sent {
     pub(super) holder: Option<c::AskAccountHolder>,
     pub(super) dispatched: bool,
     alternate: Option<c::Ask>,
+    warnings: Box<[u8]>,
 }
 /// A durable visibility answer waits within its call for me to carry its page
 /// (client/ctl/tools-acts.md, 1).
@@ -101,8 +102,9 @@ pub(super) fn start(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut
         || called.call.tool == rows::NEED_ASK_AT
     {
         let Some(me) = me(runner, client) else { return };
-        let ask = creation(runner, &called.call, me, &env.limits);
-        prepared(runner, client, env, called, ask, out);
+        let mut warnings = Box::default();
+        let ask = creation(runner, &called.call, me, &env.limits, &mut warnings);
+        prepared_with_warnings(runner, client, called, ask, warnings, out);
         return;
     }
     let read = if called.call.tool == rows::PROJECT_ROLE_AT {
@@ -287,9 +289,9 @@ fn creation_names(call: &mut Call, me: &c::Me, parts: &dyn render::Parts) -> Res
     }
     Ok(())
 }
-fn creation(runner: &Runner, call: &Call, me: &c::Me, limits: &Limits) -> Prepared {
+fn creation(runner: &Runner, call: &Call, me: &c::Me, limits: &Limits, warnings: &mut Box<[u8]>) -> Prepared {
     match call.tool {
-        rows::ROLE_START_AT => role::start(call, me, limits, runner.parts.expect("host vocabulary")),
+        rows::ROLE_START_AT => role::start(call, me, limits, runner.parts.expect("host vocabulary"), warnings),
         rows::NEED_ASK_AT => need::ask(call, me, limits),
         _ => chat(call, me, limits),
     }
@@ -830,15 +832,33 @@ pub fn prepared(
     request: Prepared,
     out: &mut Queue<Out>,
 ) {
+    prepared_with_warnings(runner, client, called, request, Box::default(), out);
+}
+
+fn prepared_with_warnings(
+    runner: &mut Runner,
+    client: &Client,
+    called: Called,
+    request: Prepared,
+    warnings: Box<[u8]>,
+    out: &mut Queue<Out>,
+) {
     let (request, to) = match request {
         Ok(request) => request,
         Err(why) => {
-            let printed = print_failure(why, called.json, runner.parts.expect("host vocabulary"));
+            let mut printed = print_failure(why, called.json, runner.parts.expect("host vocabulary"));
+            add_warnings(&warnings, &mut printed);
             finish(called, printed, out);
             return;
         }
     };
-    send(runner, client, called, request, to, out);
+    send(runner, client, called, request, to, warnings, out);
+}
+
+fn add_warnings(warnings: &[u8], printed: &mut crate::jig::Printed) {
+    if !warnings.is_empty() {
+        printed.stderr = skein_lib::bytes::concat(&[warnings, &printed.stderr]);
+    }
 }
 /// Render an act preparation refusal using the application's vocabulary.
 #[must_use]
@@ -902,6 +922,7 @@ fn send(
     mut called: Called,
     request: Request,
     to: Option<c::Recipient>,
+    warnings: Box<[u8]>,
     out: &mut Queue<Out>,
 ) {
     let (request, alternate, retry) = amendment_request(request);
@@ -1005,7 +1026,7 @@ fn send(
         // Printed operation words stay unchanged until the calls-rendering task.
         operation.word = render::outcome::account_word(called.call.tool);
     }
-    runner.sent.insert(key, Sent { called, operation, holder, dispatched: false, alternate });
+    runner.sent.insert(key, Sent { called, operation, holder, dispatched: false, alternate, warnings });
     out.push(Out::Client { event });
 }
 fn removal_name(call: &Call, me: &c::Me) -> Option<c::DocumentText> {
@@ -1032,7 +1053,15 @@ pub(super) fn answered(
         if amendment_conflict(outcome)
             && let Some(alternate) = sent.alternate.take()
         {
-            send(runner, client, sent.called, Request::Amend { ask: alternate, alternate: None }, None, out);
+            send(
+                runner,
+                client,
+                sent.called,
+                Request::Amend { ask: alternate, alternate: None },
+                None,
+                sent.warnings,
+                out,
+            );
             return;
         }
         if let jig_client::Outcome::Answered(jig_client::Answered::Jig(c::Answer::Done(c::Outcome::Document(
@@ -1105,6 +1134,7 @@ pub(super) fn answered(
         {
             printed.file = super::FileEnd::Remove;
         }
+        add_warnings(&sent.warnings, &mut printed);
         finish(sent.called, printed, out);
     } else if let Some(operation) = runner.kept.remove(&key) {
         let line = render::outcome::kept_with_parts(

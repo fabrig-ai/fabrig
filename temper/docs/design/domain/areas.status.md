@@ -1,6 +1,6 @@
 # areas: status
 
-2026-12-03. Where temper's code lags or departs from [areas.md](areas.md).
+2026-12-06. Where temper's code lags or departs from [areas.md](areas.md).
 
 
 

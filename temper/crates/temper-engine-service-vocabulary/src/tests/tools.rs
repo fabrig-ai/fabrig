@@ -333,6 +333,7 @@ fn stateless_calls_decode_to_run_operations() {
         (b"propose", br#"{"action":"amend","task":5,"revision":8,"reason":"Ready","amendment":{"reason":"Edit"}}"#,
             Op::Propose {
                 proposed: Proposed::Task(ProposalAction::Amend { task: 5, revision: 8, amendment: tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None, addressed: None, instructions: None, release: None, spec: None, wake: None,
@@ -430,6 +431,24 @@ fn jig_reads_decode_with_their_room_and_render_offset() {
             panic!("read for {:?}: {:?}", tool, event.decoded)
         };
         assert_eq!((&read, from), (expected, *offset));
+    }
+}
+
+#[test]
+fn question_route_refusals_name_the_fixed_route() {
+    for (tool, input) in [
+        (b"change".as_slice(), br#"{"words":"Fix","questions":"none"}"#.as_slice()),
+        (b"start", br#"{"batch":[{"words":"Fix","questions":"foreman"}]}"#),
+    ] {
+        let event = decode(7, current_call(tool, input));
+        let root::CallInput::Answered(answer) = event.decoded else { panic!("refused before expansion") };
+        assert_eq!(
+            answer,
+            core::SettledAnswer::Host {
+                error: true,
+                body: b"questions always go up; host call member refused: questions".as_slice().into(),
+            },
+        );
     }
 }
 

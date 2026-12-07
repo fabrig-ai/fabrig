@@ -12,8 +12,8 @@ use jig_domain_core_vocabulary::tasks::{LlmChoice, Parameter, PersonAddress, Rec
 use skein_lib::{Duration, List, Wall, usize_of};
 use temper_protocol_reaches::Classes;
 use temper_protocol_temper_dir::{
-    Approval, Executor, Holding, Landing, Name, Questions, Recipe, Way, WaysToml, stock_defaults, write_change,
-    write_classes, write_landing, write_llm,
+    Approval, Executor, Holding, Landing, Name, Recipe, Way, WaysToml, stock_defaults, write_change, write_classes,
+    write_landing, write_llm,
 };
 
 pub const WORK_CLASSES: u32 = 1;
@@ -29,7 +29,6 @@ pub struct Resolving<'a> {
     pub name: Name,
     pub source: Box<[u8]>,
     pub revision: u64,
-    pub questions: Questions,
     pub values: &'a WorkValues,
     pub charters: &'a [Name],
     pub composed: &'a [(Name, Name)],
@@ -47,13 +46,7 @@ impl Resolving<'_> {
     }
 
     fn change(&self) -> ChangeResolving<'_> {
-        ChangeResolving {
-            ways: self.ways,
-            stock: self.stock,
-            questions: self.questions,
-            values: self.values,
-            charters: self.charter_names(),
-        }
+        ChangeResolving { ways: self.ways, stock: self.stock, values: self.values, charters: self.charter_names() }
     }
 }
 

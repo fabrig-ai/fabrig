@@ -17,6 +17,11 @@ use temper_engine_domain_forge_landing::{Combine, Gate};
 pub const SIGN_OFF_DEFAULT: bool = true;
 pub const COPY_IDLE_ASK_SECONDS_DEFAULT: u32 = 259_200;
 pub const LIVE_COPIES_PER_PERSON_DEFAULT: u16 = 16;
+const HOOK_TIMEOUT_MAX_SECONDS_DEFAULT: u32 = 3_600;
+pub const COPY_IDLE_SECONDS: core::ops::RangeInclusive<u32> = 3_600..=31_536_000;
+pub const GATE_TIMEOUT_MS: core::ops::RangeInclusive<u64> = 60_000..=86_400_000;
+
+pub use temper_engine_domain_forge_change::{Wait as LandingWait, Way as LandingWay};
 
 pub const CARRIER: u32 = jig_client_protocol_wire::CEILINGS.application_value_bytes;
 
@@ -57,7 +62,7 @@ impl Default for ProjectLanding {
             combine_main: Combine::Merge,
             combine_other: Combine::Squash,
             landing_attempts: 3,
-            hook_timeout_max_seconds: 3_600,
+            hook_timeout_max_seconds: HOOK_TIMEOUT_MAX_SECONDS_DEFAULT,
             temper_dir_sign_off: SIGN_OFF_DEFAULT,
             flakes: None,
             gate_retries: 2,
@@ -241,51 +246,80 @@ fn refuse(field: &'static [u8], rule: &'static [u8]) -> Refusal {
     Refusal::Landing { field, rule }
 }
 pub fn judge_landing(v: &ProjectLanding, b: &Bounds) -> Result<(), Refusal> {
-    if v.batch == 0 {
-        return Err(refuse(b"batch", b"must be at least 1"));
+    judge_batch(v.batch, b.landing_members)?;
+    if v.hook_timeout_max_seconds != HOOK_TIMEOUT_MAX_SECONDS_DEFAULT {
+        return Err(refuse(
+            b"hook_timeout_max_seconds",
+            b"moved to the deployment's limit forge.hook_timeout_max_ms (temper-limits)",
+        ));
     }
-    if u32::from(v.batch) > b.landing_members {
-        return Err(refuse(b"batch", b"passes forge.landing_members"));
-    }
-    if !(1..=86_400).contains(&v.hook_timeout_max_seconds) {
-        return Err(refuse(b"hook_timeout_max_seconds", b"must be 1 to 86400"));
-    }
-    if let Some(Flakes::Rerun(processes)) = v.flakes
-        && processes > b.rerun_processes
-    {
-        return Err(refuse(b"flakes", b"rerun passes checkout.rerun_processes"));
+    if let Some(Flakes::Rerun(processes)) = v.flakes {
+        judge_reruns(processes, b.rerun_processes)?;
     }
     judge_gate_timeout(v.gate_timeout_ms)?;
     if v.landing_attempts == 0 {
         return Err(refuse(b"landing_attempts", b"must be 1 to 255"));
     }
-    if !(3_600..=31_536_000).contains(&v.copy_idle_ask_seconds) {
+    if !COPY_IDLE_SECONDS.contains(&v.copy_idle_ask_seconds) {
         return Err(refuse(b"copy_idle_ask_seconds", b"must be 3600 to 31536000"));
     }
-    if !(1..=1_024).contains(&v.live_copies_per_person) {
-        return Err(refuse(b"live_copies_per_person", b"must be 1 to 1024"));
+    if v.live_copies_per_person != LIVE_COPIES_PER_PERSON_DEFAULT {
+        return Err(refuse(
+            b"live_copies_per_person",
+            b"moved to the deployment's limit forge.live_copies_per_person (temper-limits)",
+        ));
     }
     if let Some(repairs) = &v.repairs {
-        if v.wait != temper_engine_domain_forge_change::Wait::Landed {
-            return Err(refuse(b"repairs", b"needs wait landed"));
+        if let Some(why) = repair_wait_fault(v.wait) {
+            return Err(refuse(b"repairs", why));
         }
-        if !(1..=16).contains(&repairs.goals) {
+        if !super::REPAIR_GOALS.contains(&repairs.goals) {
             return Err(refuse(b"repairs.repair_goals", b"must be 1 to 16"));
         }
-        if !(1..=8).contains(&repairs.attempts) {
+        if !super::REPAIR_ATTEMPTS.contains(&repairs.attempts) {
             return Err(refuse(b"repairs.repair_attempts", b"must be 1 to 8"));
         }
-        if !(3_600_000..=604_800_000).contains(&repairs.deadline_ms) {
+        if !super::REPAIR_DEADLINE_MS.contains(&repairs.deadline_ms) {
             return Err(refuse(b"repairs.repair_deadline_ms", b"must be 3600000 to 604800000"));
         }
     }
     Ok(())
 }
+/// # Errors
+/// The batch is empty or past the deployment's landing member count.
+pub fn judge_batch(batch: u16, landing_members: u32) -> Result<(), Refusal> {
+    if batch == 0 {
+        return Err(refuse(b"batch", b"must be at least 1"));
+    }
+    if u32::from(batch) > landing_members {
+        return Err(refuse(b"batch", b"passes forge.landing_members"));
+    }
+    Ok(())
+}
+
+/// # Errors
+/// The requested reruns pass the deployment's checkout figure.
+pub fn judge_reruns(processes: u32, rerun_processes: u32) -> Result<(), Refusal> {
+    if processes > rerun_processes {
+        return Err(refuse(b"flakes", b"rerun passes checkout.rerun_processes"));
+    }
+    Ok(())
+}
+
+/// The refusal rule when the project's landing wait does not allow repairs.
+#[must_use]
+pub const fn repair_wait_fault(wait: LandingWait) -> Option<&'static [u8]> {
+    match wait {
+        LandingWait::Cleared => Some(b"needs wait landed"),
+        LandingWait::Landed => None,
+    }
+}
+
 /// Check kind 4's gate timeout, whether set by the project or its repository.
 /// # Errors
 /// The timeout is outside the permitted range.
 pub fn judge_gate_timeout(ms: u64) -> Result<(), Refusal> {
-    if !(60_000..=86_400_000).contains(&ms) {
+    if !GATE_TIMEOUT_MS.contains(&ms) {
         return Err(refuse(b"gate_timeout_ms", b"must be 60000 to 86400000"));
     }
     Ok(())

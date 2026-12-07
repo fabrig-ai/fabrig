@@ -647,6 +647,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
                 reply: Some(skein_lib::ReplyTo::new(Token::new(u64::MAX - 3))),
                 creator: tasks::Party::Deployment { project: 1 },
                 batch: Box::new([tasks::New {
+                    wake_mark: false,
                     recipe: None,
                     recipes: None,
                     symbols: Box::new([]),
@@ -1018,6 +1019,7 @@ fn claimed_task(domain: &mut Domain, env: &Env<Limits>) {
             reply_to: skein_lib::ReplyTo::new(Token::new(2)),
             creator: tasks::Party::Deployment { project: 1 },
             batch: Box::new([tasks::New {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),

@@ -1,6 +1,7 @@
 //! A change amends its live producer (temper/docs/design/domain/forge/change/questions.md, 1).
 use super::questions::{
-    answer, ask, call, finish_producing, make_change, next_producer, plan_world_with_limits, replies, row, wait_answer,
+    answer, ask, call, finish_producing, make_change, make_raw_change, next_producer, plan_world_with_limits, replies,
+    row, wait_answer,
 };
 use super::*;
 use jig_domain_core::test_access;
@@ -22,7 +23,7 @@ fn plan_world() -> (World, engine::Assignment) {
 
 fn up_world() -> (World, engine::Assignment, u64, engine::Assignment) {
     let (mut world, requester) = plan_world();
-    let change = make_change(&mut world, &requester, CALL - 1, engine::ChangeQuestions::Up);
+    let change = make_change(&mut world, &requester, CALL - 1);
     let producer = next_producer(&mut world, change);
     world.until(Until::Ready);
     (world, requester, change, producer)
@@ -105,9 +106,9 @@ fn assert_offered(run: &engine::Assignment, amendment: &tasks::Word, words: &[u8
 #[test]
 fn a_running_then_parked_producer_hears_and_works_to_its_amendments() {
     // Both routes amend, including the route with no question relay.
-    for route in [engine::ChangeQuestions::None, engine::ChangeQuestions::Up] {
+    for route in [false, true] {
         let (mut world, requester) = plan_world();
-        let change = make_change(&mut world, &requester, CALL, route);
+        let change = make_raw_change(&mut world, &requester, CALL, route);
         let producer = next_producer(&mut world, change);
         world.until(Until::Ready);
         let original = live_task(&world, producer.task).spec.clone();
@@ -218,7 +219,7 @@ fn dependencies_alone_leave_the_producer_unamended() {
     let (mut world, requester, change, producer) = up_world();
     let original = live_task(&world, producer.task).spec.clone();
     let revision = live_task(&world, producer.task).revisions.spec;
-    let dependency = make_change(&mut world, &requester, CALL, engine::ChangeQuestions::None);
+    let dependency = make_change(&mut world, &requester, CALL);
     amend(&mut world, &requester, change, CALL + 1, None, Some(dependency));
     assert_eq!(live_task(&world, change).waiting_on.as_ref(), &[dependency]);
     assert!(live_task(&world, change).inbox.is_empty(), "the amendment was taken");
@@ -235,7 +236,7 @@ fn dependencies_alone_leave_the_producer_unamended() {
 fn an_amendment_after_production_goes_on_without_amending_a_producer() {
     let (mut world, requester) =
         plan_world_with_limits(None, &StoryLimits { batch: Some(2), ..StoryLimits::default() }, true);
-    let change = make_change(&mut world, &requester, CALL - 1, engine::ChangeQuestions::Up);
+    let change = make_change(&mut world, &requester, CALL - 1);
     let producer = next_producer(&mut world, change);
     finish_producing(&mut world, change, &producer);
     for _ in 0..TICKS {

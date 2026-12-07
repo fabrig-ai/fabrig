@@ -383,6 +383,7 @@ fn populated_rows() -> Vec<Record> {
             reply_to: ReplyTo::new(Token::new(2)),
             creator: tasks::Party::Person(1),
             batch: Box::new([tasks::New {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),

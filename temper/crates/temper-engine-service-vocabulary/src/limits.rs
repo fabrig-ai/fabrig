@@ -167,9 +167,12 @@ const FORGE: forge::Limits = forge::Limits {
     // Fabrig’s development of 2026-11-16: twice dev’s 5.
     resources_per_task: 10,
     // Four watched paths per subscription, independent of the 128 subscriptions.
+    hook_timeout_max_ms: forge::Limits::STOCK_HOOK_TIMEOUT_MAX_MS,
+    live_copies_per_person: forge::Limits::STOCK_LIVE_COPIES_PER_PERSON,
     paths_per_subscription: 4,
     // engine() takes the configured authority.segments.
     authority_segments: 8,
+    authority_segment_bytes: 64,
     // Names retained by the forge connector.
     name_bytes: 64,
     // Fabrig’s development of 2026-11-16: twice dev’s 82 rounded up.
@@ -189,6 +192,7 @@ const FORGE: forge::Limits = forge::Limits {
     landings: 32,
     // Fabrig’s development of 2026-11-16: dev’s 4, capped by the worker wire’s five prefixes.
     landing_members: 5,
+    rerun_processes: temper_service_core::limits::stock().checkout.rerun_processes,
     landings_kept: 16,
     landings_pending: 64,
     changes_rows: 32,
@@ -577,6 +581,8 @@ pub fn engine_candidate(jig: &jig_protocol_config::Limits, limits: &Limits) -> e
         forge: forge::Limits {
             waits: jig.core.waits,
             authority_segments: jig.core.authority.segments,
+            authority_segment_bytes: jig.core.authority.segment_bytes,
+            rerun_processes: limits.checkout.rerun_processes,
             roles: jig.core.authority.roles,
             setting_proposals: jig.core.settings.proposals,
             setting_history: jig.core.settings.history,

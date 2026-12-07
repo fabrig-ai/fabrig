@@ -17,9 +17,8 @@ const LAND: &[u8] =
     b"headline='Land'\nstart='land'\ntakes=['diff']\n[tasks.land]\nexecutor='change'\nproducer='handed'\ninto='base'\n";
 
 fn revise(world: &mut World, ci: bool) -> top::OfferExit {
-    let method = format!(
-        "offer=['land']\n[defaults]\nquestions='none'\ngates={{base=[]}}\nlanding={{base={{ci={ci},up_to_date=false}}}}\n"
-    );
+    let method =
+        format!("offer=['land']\n[defaults]\ngates={{base=[]}}\nlanding={{base={{ci={ci},up_to_date=false}}}}\n");
     world.push_file(b"main", b".temper/ways.toml", method.as_bytes());
     let commit = translate::commit(world.branch(b"main"));
     for _ in 0..8 {

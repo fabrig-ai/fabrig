@@ -116,7 +116,7 @@ pub(super) fn say(world: &mut World, task: u64, key: u8) -> engine::Assignment {
     run
 }
 
-pub(super) fn reply(world: &mut World, run: &engine::Assignment, parts: engine::Parts) {
+pub(in crate::forge_routes) fn reply(world: &mut World, run: &engine::Assignment, parts: engine::Parts) {
     park_after_reply(world, run, b"Here is the work", tasks::End::Parked, parts);
 }
 
@@ -1700,13 +1700,7 @@ fn copies_with_settings_owner() -> World {
     adopted(unadopted().with_settings_owner(&owner))
 }
 
-fn bounded_copies(copies: u16) -> World {
-    let mut world = copies_with_settings_owner();
-    change_copy_bounds(&mut world, 192, IDLE_SECONDS, copies);
-    world
-}
-
-fn change_copy_bounds(world: &mut World, key: u8, seconds: u32, copies: u16) {
+fn change_copy_idle_span(world: &mut World, key: u8, seconds: u32) {
     use forge_top::settings as forge_settings;
     use jig_domain_core::settings;
     use temper_engine_domain_world::kinds;
@@ -1717,7 +1711,6 @@ fn change_copy_bounds(world: &mut World, key: u8, seconds: u32, copies: u16) {
         1,
         &forge_settings::Value::Landing(forge_settings::ProjectLanding {
             copy_idle_ask_seconds: seconds,
-            live_copies_per_person: copies,
             ..forge_settings::ProjectLanding::default()
         }),
     );
@@ -1781,7 +1774,13 @@ fn ordinary_start(world: &mut World, key: u8) -> u64 {
 
 #[test]
 fn copy_start_uses_the_live_per_person_cap_and_ignores_ask_temper() {
-    let mut world = bounded_copies(2);
+    use jig_domain_core::settings::Override;
+    use temper_engine_domain_world::kinds;
+
+    let owner = forge_top::user_key(1, 7_u64);
+    let mut configured = unadopted();
+    configured.env.limits.forge.live_copies_per_person = 2;
+    let mut world = adopted(configured.with_settings_owner(&owner));
     host_stock(&mut world);
     let ordinary = ordinary_start(&mut world, 193);
     let (first, _, _) = started(begin_chat(&mut world, 194, chat_request()), b"chat");
@@ -1801,14 +1800,28 @@ fn copy_start_uses_the_live_per_person_cap_and_ignores_ask_temper() {
     assert_eq!(
         response,
         ApplicationAnswer::Work(WorkOutcome::Refused {
-            words: format!("you have 2 live copies in project 1, at most 2: tasks {first}, {second}")
-                .into_bytes()
-                .into_boxed_slice(),
+            words: format!(
+                "you have 2 live copies in project 1, at most 2 (forge.live_copies_per_person): tasks {first}, {second}"
+            )
+            .into_bytes()
+            .into_boxed_slice(),
         })
     );
     assert_eq!(test_access::core(world.root.test_engine()).tasks.view_tasks(), before, "the refusal makes no task");
     assert_eq!(world.writes.len(), writes, "the refusal makes no ref");
     ordinary_start(&mut world, 197);
+    kinds::commit_limits(
+        &mut world,
+        198,
+        &[Override {
+            name: b"forge.live_copies_per_person".as_slice().into(),
+            value: 3,
+            reason: b"room for one more copy".as_slice().into(),
+        }],
+    );
+    world.env.limits.forge.live_copies_per_person = 3;
+    world.send(engine::Event::LimitsRaised);
+    started(begin_chat(&mut world, 199, chat_request()), b"chat");
     world.close();
 }
 
@@ -1847,7 +1860,8 @@ fn park_copy(world: &mut World, key: u8) -> u64 {
 
 #[test]
 fn an_idle_copy_asks_again_after_release_and_closes_only_on_cancel() {
-    let mut world = bounded_copies(16);
+    let mut world = copies_with_settings_owner();
+    change_copy_idle_span(&mut world, 192, IDLE_SECONDS);
     let task = park_copy(&mut world, 198);
     let since = live_task(&world, task).phase_since;
     let hour = u64::from(IDLE_SECONDS);
@@ -1927,7 +1941,7 @@ fn a_shorter_project_idle_bound_applies_to_both_standing_copy_refs() {
     };
     assert_bounds(&world, 3);
     jump(&mut world, u64::from(DAY / 2));
-    change_copy_bounds(&mut world, 192, DAY, 16);
+    change_copy_idle_span(&mut world, 192, DAY);
     assert_bounds(&world, 1);
     let at = since.as_nanos() + skein_lib::Duration::from_secs(u64::from(DAY)).as_nanos();
     let before = at - skein_lib::Duration::from_secs(1).as_nanos();
@@ -1956,10 +1970,35 @@ fn held_chat() -> (World, u64, u64, u64) {
 }
 
 fn held_chat_in(world: World) -> (World, u64, u64, u64) {
+    let (world, holder, change, commit, _) = held_chat_with_handover(world, false);
+    (world, holder, change, commit)
+}
+
+fn held_chat_with_handover(world: World, handover: bool) -> (World, u64, u64, u64, Option<u64>) {
     let mut world = adopted(world.with_finish_job());
     host_chat_and_finish(&mut world);
     let (holder, _, _) = started(begin_chat(&mut world, 181, chat_request()), b"chat");
     let mut run = first_turn(&mut world, holder);
+    let watched = if handover {
+        multiple::deliver_exit(&mut world, &run, b"change", b"Related work");
+        let request = forge_top::AcceptOffer {
+            project: PROJECT,
+            task: holder,
+            offer: 1,
+            budget: forge_top::OpenBudget::Amount(3_000),
+        };
+        let answer = application(&mut world, 180, 180, Application::AcceptOffer(request));
+        let ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task, .. }) = answer else {
+            panic!("a related handover: {answer:?}");
+        };
+        assert_eq!(live_task(&world, task).requester, tasks::Party::Task(holder));
+        world.until(Until::Ready);
+        run = say(&mut world, holder, 190);
+        Some(task)
+    } else {
+        None
+    };
+    let offset = u32::from(handover);
     let copy_branch = run.workspace.repositories[0].push.clone().expect("copy ref");
     let mut commit = 0;
     for (number, words) in [(1, b"edit 1"), (2, b"edit 2"), (3, b"edit 3")] {
@@ -1968,7 +2007,7 @@ fn held_chat_in(world: World) -> (World, u64, u64, u64) {
             deliver_saved(&mut world, &run, commit),
             wire::Landing::Landed(wire::Commit { commit: translate::commit(commit) })
         );
-        assert_eq!(copy(&world, holder).offer.as_ref().expect("standing repair offer").number, number);
+        assert_eq!(copy(&world, holder).offer.as_ref().expect("standing repair offer").number, number + offset);
         if number != 3 {
             run = say(&mut world, holder, 181 + u8::try_from(number).expect("three offers"));
         }
@@ -1977,7 +2016,7 @@ fn held_chat_in(world: World) -> (World, u64, u64, u64) {
     let request = forge_top::AcceptOffer {
         project: PROJECT,
         task: holder,
-        offer: 3,
+        offer: 3 + offset,
         budget: forge_top::OpenBudget::Amount(100_000),
     };
     let answer = application(&mut world, 186, 186, Application::AcceptOffer(request));
@@ -1985,7 +2024,7 @@ fn held_chat_in(world: World) -> (World, u64, u64, u64) {
         panic!("initial landing: {answer:?}")
     };
     wait_repair_hold(&mut world, holder, change, commit);
-    (world, holder, change, commit)
+    (world, holder, change, commit, watched)
 }
 
 fn wait_repair_hold(world: &mut World, holder: u64, change: u64, commit: u64) {
@@ -2330,16 +2369,13 @@ fn a_repair_yes_is_held_until_the_chat_closes() {
     assert!(at >= kept.holding.since);
     assert_eq!(kept.holding.due, None);
 
-    let until = skein_lib::Wall::from_nanos(world.env.wall.as_nanos() + 60 * 1_000_000_000);
-    let input = format!(
-        r#"{{"form":"defer","holding":"{subject}","words":"waiting for checks","until":{{"at":{}}}}}"#,
-        until.as_nanos()
-    );
+    let input =
+        format!(r#"{{"form":"defer","holding":"{subject}","words":"waiting for checks","until":{{"task":{holder}}}}}"#);
     super::super::question_deferrals::host_write(&mut world, &run, b"message", input, 1);
     assert_eq!(
         copy(&world, holder).repair_holding.as_ref().unwrap().holding.state,
         forge_top::HoldingState::Deferred {
-            until: tasks::DeferUntil::At { at: until },
+            until: tasks::DeferUntil::Task { task: holder },
             words: b"waiting for checks".as_slice().into()
         }
     );

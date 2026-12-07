@@ -74,6 +74,7 @@ pub(super) fn run_amend(world: &mut World) {
             target: target(world),
             revision: 0,
             amendment: tasks::Amendment {
+                wake_mark: None,
                 name: None,
                 tracked: None,
                 addressed: None,

@@ -200,6 +200,7 @@ fn restore_answer_with_earlier_words(world: &mut World, goal: u64, closer: u64, 
     ] {
         header.messages += 1;
         inbox.push(tasks::Word {
+            forced: false,
             number: header.messages,
             from: tasks::Party::Task(from),
             kind,
