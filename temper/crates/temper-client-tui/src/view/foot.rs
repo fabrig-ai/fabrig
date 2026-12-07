@@ -478,7 +478,14 @@ fn context(chat: &chat::Chat, words: &Words) -> Option<Box<[u8]>> {
         return None;
     }
     // A catalogue window is a configured allowance, not a usable window reported for this turn.
-    Some(words.say(Word::ContextTokens, &[Hole::WideNumber(used)]))
+    if used == 1 {
+        return Some(words.say(Word::ContextOneToken, &[]));
+    }
+    let count = match u64::try_from(used) {
+        Ok(count) => temper_client_view_words::words::grouped(count),
+        Err(_wide) => copy_of(skein_lib::WideDecimal::of(used).as_bytes()),
+    };
+    Some(words.say(Word::ContextTokens, &[Hole::Name(count)]))
 }
 
 fn own_change(chat: Option<&chat::Chat>, words: &Words) -> Option<Box<[u8]>> {

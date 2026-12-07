@@ -107,6 +107,7 @@ pub enum Word {
     Separator,
     Between,
     ContextTokens,
+    ContextOneToken,
     LookedLandedOne,
     LookedLandedMany,
     NeedsYou,
@@ -436,7 +437,7 @@ pub enum Word {
     NoReply,
     FileSendRefused,
 }
-pub(crate) const ALL: [Word; 417] = [
+pub(crate) const ALL: [Word; 418] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::StatusTab,
@@ -526,6 +527,7 @@ pub(crate) const ALL: [Word; 417] = [
     Word::Separator,
     Word::Between,
     Word::ContextTokens,
+    Word::ContextOneToken,
     Word::LookedLandedOne,
     Word::LookedLandedMany,
     Word::NeedsYou,
@@ -892,7 +894,6 @@ impl Slot {
     const fn kind(self) -> HoleKind {
         match self {
             Self::Number => HoleKind::Number,
-            Self::ContextCount => HoleKind::WideNumber,
             Self::Moment => HoleKind::Moment,
             Self::Address
             | Self::State
@@ -913,6 +914,7 @@ impl Slot {
             | Self::PlaygroundName
             | Self::TourCommands
             | Self::LogLine
+            | Self::ContextCount
             | Self::End
             | Self::Separator => HoleKind::Name,
         }
@@ -1055,6 +1057,7 @@ impl Word {
             Self::Separator => 36,
             Self::Between => 37,
             Self::ContextTokens => 535,
+            Self::ContextOneToken => 569,
             Self::LookedLandedOne => 375,
             Self::LookedLandedMany => 376,
             Self::NeedsYou => 40,
@@ -1683,6 +1686,7 @@ impl Word {
             ),
             Self::Between => (&[b" / "], &[]),
             Self::ContextTokens => (&[b"", b" tokens (window unknown)"], &[Slot::ContextCount]),
+            Self::ContextOneToken => (&[b"1 token (window unknown)"], &[]),
             Self::LookedLandedOne => (&[b"One piece of work landed since you last looked."], &[]),
             Self::LookedLandedMany => (&[b"", b" pieces of work landed since you last looked."], &[Slot::Span]),
             Self::NeedsYou => (&[b"Needs you"], &[]),

@@ -642,13 +642,18 @@ fn the_request_rule_without_usage_is_just_its_title() {
 pub(super) const CONTEXT_USAGE: c::Usage = c::Usage { input: 60, cached: 40, cache_written: 100, output: 60 };
 const NO_USAGE: c::Usage = c::Usage { input: 0, cached: 0, cache_written: 0, output: 0 };
 
-pub(super) fn context_root(for_role: bool, usage: Option<c::Usage>, window: Option<u32>) -> Domain {
+const LUNA: &[u8] = b"gpt-6-luna";
+const NEXT_MODEL: &[u8] = b"another";
+const LUNA_BLOCK_B: c::Usage = c::Usage { input: 34_819, cached: 41_984, cache_written: 0, output: 6 };
+
+pub(super) fn context_root(for_role: bool, usage: Option<c::Usage>) -> (Domain, skein_lib::Token) {
+    use f::conversation::{chat_limits, root_watching};
     use temper_client_view_kit::choice::offer_row;
     let mut task = task();
     task.llm = Some(c::LlmChoice {
         later: None,
         account: None,
-        main: c::ModelEffort { model: text(b"picked"), effort: None, speed: None },
+        main: c::ModelEffort { model: text(LUNA), effort: None, speed: None },
         subagents: List::with_capacity(0),
     });
     if for_role {
@@ -658,51 +663,72 @@ pub(super) fn context_root(for_role: bool, usage: Option<c::Usage>, window: Opti
     let rows = if let Some(usage) = usage {
         let mut row = turn(&[]);
         let c::TurnRead::Decoded(turn) = &mut row.decoded.as_mut().unwrap().turn else { panic!("decoded fixture") };
-        turn.llm = Some(c::ModelEffort { model: text(b"ran"), effort: None, speed: None });
+        turn.llm = Some(c::ModelEffort { model: text(LUNA), effort: None, speed: None });
         turn.used = usage;
         Box::from([row])
     } else {
         Box::<[c::DecodedActivityLine]>::default()
     };
-    let mut root = root(&Input { talk: for_role, task: Some(Box::new(task)), rows, ..Input::empty() });
+    let (mut root, watches) =
+        root_watching(&Input { talk: for_role, task: Some(Box::new(task)), rows, ..Input::empty() }, &chat_limits());
     let mut me = f::me(&[b"Hello"]);
-    if let Some(window) = window {
-        let mut ran = offer_row(b"ran", None);
-        ran.window = if for_role { window } else { 2000 };
-        let mut picked = offer_row(b"picked", None);
-        picked.shown = Some(text(b"Picked model"));
-        picked.number = 2;
-        picked.window = if for_role { 2000 } else { window };
-        me.projects.get_mut(0).unwrap().models = List::from_boxed(Box::new([ran, picked]));
-    }
+    let mut luna = offer_row(LUNA, None);
+    luna.window = 1_048_576;
+    luna.shown = Some(text(b"Luna"));
+    let mut next_model = offer_row(NEXT_MODEL, None);
+    next_model.shown = Some(text(b"Another model"));
+    next_model.number = 2;
+    next_model.window = 200_000;
+    next_model.estimated = true;
+    me.projects.get_mut(0).unwrap().models = List::from_boxed(Box::new([luna, next_model]));
     f::deliver(&mut root, skein_lib::Token::new(0), me);
-    root
+    (root, watches.task.expect("the task is watched"))
 }
 
 #[test]
-fn a_chats_context_uses_all_four_counts_and_the_pickers_window() {
+fn a_chats_context_shows_measured_tokens_without_a_verified_window() {
+    const LUNA_OPENING: c::Usage = c::Usage { input: 7_219, output: 7, ..NO_USAGE };
+    const LUNA_BLOCK_A: c::Usage = c::Usage { input: 42_122, output: 6, ..NO_USAGE };
     const MAX_USAGE: c::Usage =
         c::Usage { input: u64::MAX, cached: u64::MAX, cache_written: u64::MAX, output: u64::MAX };
-    for (usage, window, expected) in [
-        (Some(CONTEXT_USAGE), Some(1_000), Some(b"26% of context".as_slice())),
-        (Some(CONTEXT_USAGE), Some(975), Some(b"26% of context")),
-        (Some(CONTEXT_USAGE), Some(200), Some(b"130% of context")),
-        (Some(c::Usage { input: 1, ..NO_USAGE }), Some(1_000), Some(b"0% of context")),
-        (Some(MAX_USAGE), Some(1), Some(b"7378697629483820646000% of context")),
-        (None, Some(1_000), None),
-        (Some(NO_USAGE), Some(1_000), None),
-        (Some(CONTEXT_USAGE), None, None),
-        (Some(CONTEXT_USAGE), Some(0), None),
+    let tui = Tui::new(f::ADDRESS);
+    let words = f::words();
+    for (usage, expected) in [
+        (Some(LUNA_OPENING), Some(b"7,226 tokens (window unknown)".as_slice())),
+        (Some(LUNA_BLOCK_A), Some(b"42,128 tokens (window unknown)")),
+        (Some(LUNA_BLOCK_B), Some(b"76,809 tokens (window unknown)")),
+        (Some(CONTEXT_USAGE), Some(b"260 tokens (window unknown)")),
+        (Some(c::Usage { input: 1, ..NO_USAGE }), Some(b"1 token (window unknown)")),
+        (Some(MAX_USAGE), Some(b"73786976294838206460 tokens (window unknown)")),
+        (None, None),
+        (Some(NO_USAGE), None),
     ] {
-        let root = context_root(false, usage, window);
-        let part = foot::read(&root, &Tui::new(f::ADDRESS), &f::words(), f::NOW);
-        if window.is_some() {
-            assert_eq!(part.closed.as_deref(), Some(b"Picked model".as_slice()));
-        }
+        let (root, _) = context_root(false, usage);
+        let part = foot::read(&root, &tui, &words, f::NOW);
+        assert_eq!(part.closed.as_deref(), Some(b"Luna".as_slice()));
         let rule = part.rule.expect("chat's rule");
         assert_eq!(rule.title.as_ref(), "What landed…".as_bytes());
-        assert_eq!(rule.context.as_deref(), expected, "window {window:?}, usage {usage:?}");
+        assert_eq!(rule.context.as_deref(), expected, "usage {usage:?}");
     }
+}
+
+#[test]
+fn choosing_the_next_model_does_not_change_the_recorded_turns_context() {
+    let (mut root, watch) = context_root(false, Some(LUNA_BLOCK_B));
+    let tui = Tui::new(f::ADDRESS);
+    let words = f::words();
+    let before = foot::read(&root, &tui, &words, f::NOW);
+    assert_eq!(before.closed.as_deref(), Some(b"Luna".as_slice()));
+
+    let mut document = root.pages().chat().unwrap().task(root.client()).unwrap().clone();
+    document.llm.as_mut().unwrap().main.model = text(NEXT_MODEL);
+    temper_client_view_kit::choice::delivered(&mut root, watch, c::Delivery::Task(Box::new(document)));
+
+    let after = foot::read(&root, &tui, &words, f::NOW);
+    assert_eq!(after.closed.as_deref(), Some(b"Another model".as_slice()));
+    let expected = Some(b"76,809 tokens (window unknown)".as_slice());
+    assert_eq!(before.rule.unwrap().context.as_deref(), expected);
+    assert_eq!(after.rule.unwrap().context.as_deref(), expected);
 }
 
 #[test]
