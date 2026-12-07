@@ -299,7 +299,9 @@ fn repair_change(driver: &mut Driver, coordinator: &engine::Assignment, number: 
         driver,
         coordinator,
         number,
-        engine::Tool::Start { batch: Box::new([engine::StartCall { call: change, advisor: None, agree: None }]) },
+        engine::Tool::Start {
+            batch: Box::new([engine::StartCall { wake_mark: false, call: change, advisor: None, agree: None }]),
+        },
     );
     let engine::CallAnswer::Delegated(made) = answer else {
         panic!("change admitted: {answer:?}");
@@ -406,6 +408,7 @@ fn push_checked(driver: &mut Driver, worker: &engine::Assignment, branch: &[u8],
         Admit {
             documents: None,
             documents_parent: None,
+            claims: None,
             offer: None,
             rewind: false,
             tag: item.tag,
@@ -650,6 +653,7 @@ pub(super) fn changes_without_settings_or_message() {
 pub(super) fn story() {
     let (mut driver, chat) = chat();
     let start = engine::StartCall {
+        wake_mark: false,
         call: engine::ChangeCall::words(b"Advise".as_slice().into(), None),
         advisor: Some(true),
         agree: None,

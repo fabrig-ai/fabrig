@@ -308,6 +308,7 @@ impl OwnedKernel {
                 | Op::Append { .. }
                 | Op::Sync { .. }
                 | Op::Wait { .. }
+                | Op::ReapWithUsage { .. }
                 | Op::ReadSignal { .. }
                 | Op::PipeRead { .. }
                 | Op::PipeWrite { .. } => Flight::Cancellable,

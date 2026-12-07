@@ -71,6 +71,7 @@ fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crat
             fit::settings(domain, &task)?;
             domain.timer_subscriptions = fit::timers(domain, &task)?;
             let executor = task.executor();
+            let wake_mark = task.wake_mark;
             let card = task.card;
             let observed_hold = match task.phase {
                 Phase::Held { why, .. } => Some(why),
@@ -94,6 +95,7 @@ fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crat
                 crate::cards::index(domain, number, card);
             }
             crate::stuck::index_executor(domain, number, executor);
+            crate::stuck::index_mark(domain, number, wake_mark);
             crate::questions::index(domain, number);
             let task = task_mut(domain, number).expect("indexed restored task");
             task.published = Some(Box::new(task.record.clone()));
@@ -452,7 +454,11 @@ pub(crate) fn restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<R
                 });
             }
             Phase::Active(Active::Idle) => {
+                let forced = crate::wake::first_forced(row);
                 publish(domain, env, number, out);
+                if let Some(word) = forced {
+                    crate::wake::after_message(domain, env, number, None, word, out);
+                }
                 // Judge the idle task's closer again, without a run between (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
                 crate::closer::ask(domain, number, out);
             }

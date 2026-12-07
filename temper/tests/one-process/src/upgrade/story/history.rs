@@ -37,9 +37,7 @@ pub(super) fn history(
             continue;
         }
         if release.remove(key) {
-            allowed.push(
-                "the stock charter, charter words, cadence template, executor delegation and agent figures release",
-            );
+            allowed.push("the stock charter, charter words, cadence, authority and agent figures release");
             continue;
         }
         if registry.contains(key) {
@@ -134,8 +132,9 @@ pub(super) fn history(
     eprintln!("upgrade history allowed: {allowed:?}");
 }
 
-/// Check each index against the source's retained summaries (jig/docs/design/protocol/store/jobs.md, 3).
-/// The kept settled source needs backfill; closing tasks in the live source writes these indexes already.
+/// Check the ended indexes against the source's retained summaries. Only
+/// missing rows count as history differences (jig/docs/design/protocol/store/jobs.md, 3).
+/// The live source keeps already-written indexes byte for byte.
 fn ended_indexes(
     before: &Maps,
     after: &Maps,
@@ -158,18 +157,18 @@ fn ended_indexes(
         })
         .collect();
     let mut indexed = BTreeMap::new();
+    let mut kept_csv = false;
     let mut check = |key: Key, row: wire::Value, reason| {
         let encoded = keys::encode(&key, 64).expect("ended index key");
-        let old = before.store.get(encoded.as_ref());
         let new = after.store.get(encoded.as_ref()).unwrap_or_else(|| panic!("the target keeps {key:?}"));
-        let bytes = serving_task(target, &encoded);
-        let found = wire::Row::decode(limits, &mut Reader::new(&bytes)).expect("ended index row");
-        assert_eq!(found.value, row, "ended index {key:?}");
-        if source_killed {
-            assert_eq!(old, Some(new), "the live source's index is kept byte for byte: {key:?}");
+        index_value(target, limits, &encoded, &key, &row);
+        if let Some(old) = before.store.get(encoded.as_ref()) {
+            assert!(source_killed, "the settled source does not keep {key:?}");
+            assert_eq!(new, old, "the live source's index is kept byte for byte: {key:?}");
+            true
         } else {
-            assert!(old.is_none(), "the settled source does not keep {key:?}");
             assert!(indexed.insert(encoded.into_vec(), reason).is_none());
+            false
         }
     };
     for key in before.store.keys() {
@@ -195,9 +194,13 @@ fn ended_indexes(
         let ended_at = summary.ended_at;
         let newest = tasks::Newest::of(ended_at);
         if summary.work != 0 && summary.work == task {
-            let key = tasks::Key::EndedWorkByProject { project, ended_at: newest, task };
+            let key = Key::Tasks(tasks::Key::EndedWorkByProject { project, ended_at: newest, task });
             let row = wire::Value::EndedWorkByProject(wire::EndedWorkByProject { project, ended_at, task });
-            check(Key::Tasks(key), row, "ended-work-by-project indexed a retained work root at its original end time");
+            let kept = check(key, row, "ended-work-by-project indexed a retained work root at its original end time");
+            if project == 1 && task == 2 {
+                // The live source ends the CSV change before the kill probe.
+                kept_csv = kept;
+            }
         }
         if summary.tracked.is_some() {
             let key = tasks::Key::EndedTrackedByProject { project, ended_at: newest, task };
@@ -209,7 +212,14 @@ fn ended_indexes(
             );
         }
     }
+    assert_eq!(kept_csv, source_killed, "the killed source keeps the ended CSV work root");
     indexed
+}
+
+fn index_value(target: &mut MapReader<'_>, limits: &wire::Limits, encoded: &[u8], key: &Key, row: &wire::Value) {
+    let bytes = serving_task(target, encoded);
+    let found = wire::Row::decode(limits, &mut Reader::new(&bytes)).expect("ended index row");
+    assert_eq!(&found.value, row, "index value for {key:?}");
 }
 
 /// Bringing delegation writes both parts. The cold change is checked separately;
@@ -261,7 +271,10 @@ fn live_layout(
 
 const IMPLEMENTER: u32 = 2;
 const COORDINATOR: u32 = 5;
+const STATUS: u32 = 9;
+const DESIGNER_PART: usize = 0;
 const QUESTION_PART: usize = 1;
+const RESULTS_PART: usize = 2;
 
 /// Release the named stock defaults, holding prior charter revisions for live tasks.
 #[expect(clippy::too_many_lines, reason = "the release comparison names every allowed setting row change")]
@@ -275,19 +288,18 @@ fn stock_release(
     use jig_protocol_store::{codec, keys, settings_v3 as wire};
     use skein_codec::Record;
     use skein_lib::Reader;
-    const STATUS: u32 = 9;
     const CHAT: u32 = temper_engine_domain::room::COPY_CHAT_CHARTER;
     // Charter number, whether shared instructions change, and which parts change.
     const CHARTERS: [(u32, bool, &[usize]); 9] = [
         (IMPLEMENTER, true, &[]),
-        (COORDINATOR, true, &[QUESTION_PART]), // The goal's shared and question-wake instructions change.
+        (COORDINATOR, true, &[DESIGNER_PART, QUESTION_PART, RESULTS_PART]),
         (STATUS, true, &[]),
         (11, true, &[]), // Ask temper points to .temper/ways.toml for what reaches a person.
-        // The standing role's parts leave the report wake to cadence.
+        // Each standing role drops its subscription and timer instructions; cadence wakes it.
         (13, true, &[0, 1]),
-        (14, true, &[]),
-        (15, true, &[]),
-        (16, true, &[]),
+        (14, true, &[0, 1]),
+        (15, true, &[0, 1]),
+        (16, true, &[0, 1]),
         (CHAT, true, &[]),
     ];
     let key = |setting| keys::encode(&Key::Core(CoreKey::Settings(setting)), 64).expect("settings key").into_vec();
@@ -307,7 +319,9 @@ fn stock_release(
             Executor::Job(6),
             Executor::Job(7),
             Executor::Procedure(8),
-            Executor::Job(8)
+            Executor::Job(8),
+            Executor::Procedure(9),
+            Executor::Job(9),
         ],
         "release's ordered brought list"
     );
@@ -348,7 +362,7 @@ fn stock_release(
                     period: skein_lib::Duration::from_secs(604_800),
                 });
             } else {
-                release_executors(&mut expected.value);
+                release_authority(&mut expected.value);
             }
             (expected.value != previous).then_some((setting, row, expected))
         })
@@ -394,13 +408,8 @@ fn stock_release(
         let wire::Value::Charter(charter) = &mut expected.value else { panic!("charter default") };
         assert_eq!(charter.number, number);
         release_words(charter, stock, shared_changes, parts);
-        if number == STATUS {
-            // A source can already let the status agent read live work, and still need the new brief instructions.
-            let reads_work = jig_domain_core::ToolFamilies::JIG.ask.0;
-            assert!(charter.policy.tools == 0 || charter.policy.tools == reads_work, "source status tools");
-            assert_eq!(stock.policy.tools.0, reads_work);
-            charter.policy.tools = reads_work;
-        }
+        charter.policy.tools = released_tools(number, charter.policy.tools);
+        assert_eq!(charter.policy.tools, stock.policy.tools.0, "charter {number} changes tools only as named");
         if number == CHAT {
             // Charter 17 leaves turns and time to the receiving agent; its reserve stays as kept.
             charter.policy.turns = 0;
@@ -411,11 +420,17 @@ fn stock_release(
             read_default(&target.serving(&default).expect("stock release row")) == expected,
             "only the named stock fields change for {number}"
         );
+        let released = expected.encode(&wire::CEILINGS).expect("new stock charter default");
+        let settings::Record::Default { default: released, .. } = decode(settings::Key::Default(setting), &released)
+        else {
+            panic!("stock charter default")
+        };
+        assert!(item.edit == settings::Edit::Set(released.value), "release records the stock charter {number}");
 
         let settings::Record::Default { default: old, .. } = decode(settings::Key::Default(setting), &bytes) else {
             panic!("source charter default")
         };
-        let settings::Value::Charter(mut old) = old.value else { panic!("source charter") };
+        let settings::Value::Charter(old) = old.value else { panic!("source charter") };
         let resolved =
             settings::charters::resolved(&old, &models, &engine.limits.core).expect("resolved source charter");
         let kept_setting = settings::Key::Charter { charter: number, revision: prior };
@@ -431,26 +446,6 @@ fn stock_release(
             "the old resolved charter is kept whole"
         );
 
-        if shared_changes {
-            old.policy.instructions.clone_from(&stock.policy.instructions);
-        }
-        if number == STATUS {
-            old.policy.tools = stock.policy.tools;
-        }
-        if number == CHAT {
-            old.policy.turns = 0;
-            old.policy.time = skein_lib::Duration::ZERO;
-        }
-        for (index, (part, stock_part)) in old.parts.iter_mut().zip(&stock.parts).enumerate() {
-            part.on = tasks::Reasons(released_wake(number, index, part.on.0));
-            if parts.contains(&index) {
-                part.instructions.clone_from(&stock_part.instructions);
-            }
-        }
-        assert!(
-            item.edit == settings::Edit::Set(settings::Value::Charter(old)),
-            "release records the stock charter {number}"
-        );
         changed.extend([default, kept]);
     }
     let delegation_released = defaults.iter().any(|(setting, _, _)| delegation.contains(setting));
@@ -461,7 +456,7 @@ fn stock_release(
         let settings::Record::Default { default, .. } = decode(setting_key, &bytes) else { panic!("stock default") };
         assert_eq!(item.setting, setting);
         assert_eq!(item.replaced, settings::Replaced::Default);
-        assert_eq!(item.edit, settings::Edit::Set(default.value));
+        assert!(item.edit == settings::Edit::Set(default.value), "the release records the named edits to {setting:?}");
         assert_eq!(
             target.serving(&row).expect("new stock row").as_ref(),
             bytes.as_ref(),
@@ -470,11 +465,10 @@ fn stock_release(
         changed.insert(row);
     }
     if delegation_released {
-        // Existing project delegations gain only missing executors in brought order,
-        // rather than taking the stock default's executor order.
         let project = keys::encode(&Key::People(jig_domain_people::Key::Policy(1)), 64).expect("project policy key");
-        project_executors(source, target, &project);
-        changed.insert(project.into_vec());
+        if project_executors(source, target, &project) {
+            changed.insert(project.into_vec());
+        }
     }
     changed
 }
@@ -579,22 +573,29 @@ fn release_application(
     assert_eq!(applications, expected, "only the named application defaults are released");
 }
 
-fn project_executors(source: &mut MapReader<'_>, target: &mut MapReader<'_>, key: &[u8]) {
+fn project_executors(source: &mut MapReader<'_>, target: &mut MapReader<'_>, key: &[u8]) -> bool {
     use jig_protocol_store::people_v17 as wire;
     use skein_codec::Record;
     let old = source.serving(key).expect("source project policy");
     let mut expected = wire::Row::decode(&wire::CEILINGS, &mut Reader::new(&old)).expect("project policy");
     let wire::Value::Policy(policy) = &mut expected.value else { panic!("project policy row") };
+    let subscribe = jig_domain_core::ToolFamilies::JIG.subscribe.0;
+    let fits_rules = policy.value.ceiling.tools & subscribe == 0;
     append_release_executors(&mut policy.value.ceiling.delegation.kinds);
     for role in policy.value.roles.iter_mut() {
         append_release_executors(&mut role.authority.delegation.kinds);
     }
-    let bytes = expected.encode(&wire::CEILINGS).expect("new project policy");
-    assert_eq!(
-        target.serving(key).expect("target project policy").as_ref(),
-        bytes.as_ref(),
-        "only missing release executors append to nonempty delegations"
-    );
+    // A widening is checked against the released rules. If the kept ceiling
+    // still grants `subscribe`, the widening is refused and the policy stays
+    // whole (jig/docs/design/domain/engine/settings-store.md, 1).
+    let found = target.serving(key).expect("target project policy");
+    if fits_rules {
+        let bytes = expected.encode(&wire::CEILINGS).expect("new project policy");
+        assert_eq!(found, bytes, "only missing release executors append to nonempty delegations");
+    } else {
+        assert_eq!(found, old, "a project policy outside the released tool ceiling stays whole");
+    }
+    fits_rules
 }
 
 fn append_release_executors(kinds: &mut Box<[u8]>) {
@@ -620,13 +621,15 @@ fn append_release_executors(kinds: &mut Box<[u8]>) {
         job(7),
         wire::Executor::Procedure(wire::ExecutorProcedure { value: 8 }),
         job(8),
+        wire::Executor::Procedure(wire::ExecutorProcedure { value: 9 }),
+        job(9),
     ]
     .into_iter()
     .enumerate()
     {
         let piece = executor.encode(&wire::CEILINGS).expect("executor piece");
         let present = held.contains(&piece.as_ref());
-        assert_eq!(present, index < 4, "the kept project holds the earlier brought executors but not Save");
+        assert_eq!(present, index < 4, "the kept project holds the earlier executors but not Save or trials");
         if !present {
             let len = u32::try_from(piece.len()).expect("executor length");
             next.extend_from_slice(&len.to_be_bytes());
@@ -636,38 +639,61 @@ fn append_release_executors(kinds: &mut Box<[u8]>) {
     *kinds = next.into_boxed_slice();
 }
 
-fn release_executors(value: &mut jig_protocol_store::settings_v3::Value) {
+fn release_authority(value: &mut jig_protocol_store::settings_v3::Value) {
     use jig_protocol_store::settings_v3 as wire;
     fn insert(kinds: &mut skein_lib::List<wire::Executor>) {
-        let added = [
-            wire::Executor::Job(wire::ExecutorJob { kind: 7 }),
-            wire::Executor::Procedure(wire::ExecutorProcedure { number: 8 }),
-            wire::Executor::Job(wire::ExecutorJob { kind: 8 }),
-        ];
         let old = kinds.as_slice();
         let at =
             kinds.iter().position(|kind| matches!(kind, wire::Executor::Role(_))).expect("stock roles follow jobs");
-        assert_eq!(
-            old[..at].iter().find(|kind| **kind == added[0]),
-            Some(&added[0]),
+        assert!(
+            old[..at].contains(&wire::Executor::Job(wire::ExecutorJob { kind: 7 })),
             "the kept default already holds the write job before the roles"
         );
-        let missing: Vec<_> = added.into_iter().filter(|kind| !old.contains(kind)).collect();
-        assert!(missing.is_empty() || missing.len() == 2, "Save and publication join together");
+        let mut missing = Vec::new();
+        for number in [8, 9] {
+            let procedure = wire::Executor::Procedure(wire::ExecutorProcedure { number });
+            let job = wire::Executor::Job(wire::ExecutorJob { kind: number });
+            assert_eq!(old.contains(&procedure), old.contains(&job), "procedure {number} and its job join together");
+            if !old.contains(&procedure) {
+                missing.extend([procedure, job]);
+            }
+        }
         let next = old[..at].iter().cloned().chain(missing).chain(old[at..].iter().cloned()).collect();
         *kinds = skein_lib::List::from_boxed(next);
     }
+    let subscribe = jig_domain_core::ToolFamilies::JIG.subscribe.0;
     match value {
-        wire::Value::Rules(rules) => insert(&mut rules.ceiling.delegation.kinds),
+        wire::Value::Rules(rules) => {
+            rules.ceiling.tools &= !subscribe;
+            insert(&mut rules.ceiling.delegation.kinds);
+        }
         wire::Value::Policy(policy) => {
+            policy.policy.ceiling.tools &= !subscribe;
             insert(&mut policy.policy.ceiling.delegation.kinds);
             for role in policy.policy.roles.iter_mut() {
+                role.authority.tools &= !subscribe;
                 if !role.authority.delegation.kinds.is_empty() {
                     insert(&mut role.authority.delegation.kinds);
                 }
             }
         }
-        _ => panic!("only the rules and policy defaults are expected to gain delegation"),
+        _ => panic!("only the rules and policy defaults are expected to change authority"),
+    }
+}
+
+fn released_tools(charter: u32, tools: u64) -> u64 {
+    let families = jig_domain_core::ToolFamilies::JIG;
+    match charter {
+        // The status agent reads its project's live work itself (temper/docs/design/domain/forge/attention.md, 3).
+        STATUS => {
+            assert!(tools == 0 || tools == families.ask.0, "source status tools");
+            families.ask.0
+        }
+        COORDINATOR | 13..=16 => {
+            assert_ne!(tools & families.subscribe.0, 0, "the kept charter had the subscribe family");
+            tools & !families.subscribe.0
+        }
+        _ => tools,
     }
 }
 
@@ -710,12 +736,55 @@ fn release_words(
         old.on = released_wake(stock.number, index, old.on);
         assert_eq!(old.on, new.on.0, "charter {} part {index} changes its wake only as named", stock.number);
         if parts.contains(&index) {
-            if stock.number == COORDINATOR && index == QUESTION_PART {
-                release_question(&old.instructions, &new.instructions);
+            match (stock.number, index) {
+                (COORDINATOR, DESIGNER_PART) => release_designer(&old.instructions, &new.instructions),
+                (COORDINATOR, QUESTION_PART) => release_question(&old.instructions, &new.instructions),
+                (COORDINATOR, RESULTS_PART) => assert_word_edits(
+                    &old.instructions,
+                    &new.instructions,
+                    &[("or one subscribed to", "or one marked `wake`")],
+                ),
+                (13..=16, _) => release_role(stock.number, index, &old.instructions, &new.instructions),
+                _ => {}
             }
             old.instructions.clone_from(&new.instructions);
         }
     }
+}
+
+fn release_designer(old: &[u8], stock: &[u8]) {
+    assert_word_edits(
+        old,
+        stock,
+        &[
+            (
+                "don't arrive: read the tree for state or `subscribe` to the change.",
+                "don't arrive by default: read the tree for state, or mark the change `wake` (`amend` with `wake: true`).",
+            ),
+            ("failure, subscribed task, escalation", "failure, change marked `wake`, escalation"),
+            (
+                "While waiting, even for your person's answer or a change that must land before delivery, `subscribe` and go on with independent work.",
+                "While waiting for a change that must land before delivery, mark it `wake`. Go on with independent work while waiting for it or for your person's answer.",
+            ),
+        ],
+    );
+}
+
+fn release_role(charter: u32, index: usize, old: &[u8], stock: &[u8]) {
+    let edits: &[(&str, &str)] = match (charter, index) {
+        (13, 0) => &[(
+            "Subscribe to what concerns your work and set your timers. Set a timer for Mondays at 06:00 UTC, repeating every week, for your weekly report, and say in your Now that it is set. ",
+            "",
+        )],
+        (_, 0) => &[("Subscribe to what concerns your work and set your timers. ", "")],
+        (13, 1) => &[
+            ("If your Now doesn't say that your weekly report's timer is set, set it. ", ""),
+            ("Set the subscriptions and timers for what comes next, revise", "Revise"),
+        ],
+        (_, 1) => &[("Set the subscriptions and timers for what comes next, revise", "Revise")],
+        _ => panic!("unnamed standing role part {index}"),
+    };
+    assert_word_edits(old, stock, edits);
 }
 
 fn release_question(old: &[u8], stock: &[u8]) {
@@ -735,7 +804,8 @@ fn release_question(old: &[u8], stock: &[u8]) {
                 "  answering or deferring it.",
             ),
             concat!(
-                "  `subscribe` to the dependency; answer only once it lands. The engine relays your\n",
+                "  defer the question until the dependency's end (`message`'s `defer`, `until`\n",
+                "  that task); answer only once it lands. The engine relays your\n",
                 "  answer at once to the producer that started from it; its next run first merges\n",
                 "  g's landing tip, then delivers.",
             ),
@@ -748,12 +818,16 @@ fn release_question(old: &[u8], stock: &[u8]) {
             ),
         ),
     ];
-    let mut expected = core::str::from_utf8(old).expect("kept coordinator question words").to_owned();
-    for (old, new) in EDITS {
-        assert_eq!(expected.matches(old).count(), 1, "each named question edit has one source");
-        expected = expected.replacen(old, new, 1);
+    assert_word_edits(old, stock, &EDITS);
+}
+
+fn assert_word_edits(old: &[u8], stock: &[u8], edits: &[(&str, &str)]) {
+    let mut expected = core::str::from_utf8(old).expect("kept charter words").to_owned();
+    for &(before, after) in edits {
+        assert_eq!(expected.matches(before).count(), 1, "each named words edit has one source: {before}");
+        expected = expected.replacen(before, after, 1);
     }
-    assert!(expected.as_bytes() == stock, "only the named edits change the coordinator's question part");
+    assert!(expected.as_bytes() == stock, "only the named edits change the part's words");
 }
 
 fn source_models(

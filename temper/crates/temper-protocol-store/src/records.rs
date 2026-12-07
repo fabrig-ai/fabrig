@@ -104,7 +104,7 @@ pub fn encode(value: &d::Stored) -> Box<[u8]> {
         d::Stored::RedPass(row) => w::Value::RedPass(reds::encode_pass(row)),
         d::Stored::Red(row) => w::Value::Red(reds::encode(row)),
         d::Stored::RedNumber { last } => w::Value::RedNumber(w::RedNumber { last: *last }),
-        d::Stored::Finding(row) => w::Value::Finding(findings::encode(row)),
+        d::Stored::Finding(row) => w::Value::Finding(Box::new(findings::encode(row))),
         d::Stored::Escalation(row) => {
             w::Value::Escalation(crate::generated::store::escalation_to_record(row).expect(FITS))
         }
@@ -241,7 +241,7 @@ fn decode_value(bytes: &[u8], bounds: &Bounds, key: Option<&[u8]>) -> Result<d::
         w::Value::Device(row) => d::Stored::Device(away::decode_device(row)?),
         w::Value::LandedDraft(row) => d::Stored::LandedDraft(drafts::decode(row)?),
         w::Value::Dial(row) => d::Stored::Dial(away::decode_dial(row)),
-        w::Value::Finding(row) => d::Stored::Finding(findings::decode(row)?),
+        w::Value::Finding(row) => d::Stored::Finding(findings::decode(*row)?),
         w::Value::Escalation(row) => d::Stored::Escalation(findings::decode_escalation(row)?),
         w::Value::Decided(row) => d::Stored::Decided(away::decode_decided(row)?),
         w::Value::ChatCard(row) => d::Stored::ChatCard(away::decode_chat_card(row)?),

@@ -4,7 +4,7 @@ use crate::{
     sequence::{self, Next},
 };
 use alloc::boxed::Box;
-use skein_lib::{Decimal, List, Writer};
+use skein_lib::{Decimal, List, Set, Writer};
 use temper_worker_domain_checkout::git;
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum CheckCommand {
@@ -80,14 +80,14 @@ pub(crate) fn after(op: &git::Op, command: &CheckCommand, code: u8, stdout: &[u8
             } else {
                 None
             };
-            let git::Reds::Write { reds } = action else { unreachable!("check base") };
+            let git::Reds::Write { reds, .. } = action else { unreachable!("check base") };
             match base {
                 Some((base, width)) => query(op, reds, base, width, 0, Box::new([])),
                 None => path(op, &[]),
             }
         }
         CheckCommand::Ancestor { base, width, index, kept, .. } => {
-            let git::Reds::Write { reds } = action else { unreachable!("check ancestry") };
+            let git::Reds::Write { reds, .. } = action else { unreachable!("check ancestry") };
             let mut accepted = List::with_capacity(u32::try_from(reds.len()).expect("bounded reds"));
             for old in kept {
                 accepted.push(*old).expect("red count");
@@ -103,20 +103,21 @@ pub(crate) fn after(op: &git::Op, command: &CheckCommand, code: u8, stdout: &[u8
 fn path(op: &git::Op, kept: &[usize]) -> Next {
     let git::Op::Reds { at, action } = op else { unreachable!("reds files") };
     let directory = invocation::joined(&[&invocation::place(at), b"/.git/temper"]);
-    let (content, marker) = match action {
+    let (content, watch, marker) = match action {
         git::Reds::Read { .. } => return Next::Results { directory },
-        git::Reds::Clear => (None, false),
+        git::Reds::Clear => (None, None, false),
         git::Reds::Prepare { wait_ms, .. } => (
             Some(invocation::joined(&[b"temper-reds-wait 1 ", Decimal::of(u64::from(*wait_ms)).as_bytes(), b"\n"])),
+            None,
             true,
         ),
-        git::Reds::Write { reds } => (Some(contents(reds, kept)), false),
+        git::Reds::Write { reds, watch } => (Some(red_contents(reds, kept)), Some(watch_contents(watch)), false),
     };
     let rerun = match action {
         git::Reds::Prepare { rerun_processes, .. } => Some(*rerun_processes),
         git::Reds::Clear | git::Reds::Read { .. } | git::Reds::Write { .. } => None,
     };
-    Next::Reds { directory, content, marker, rerun }
+    Next::Reds { directory, content, watch, marker, rerun }
 }
 
 fn query(op: &git::Op, reds: &[git::Red], base: git::Commit, width: usize, from: usize, kept: Box<[usize]>) -> Next {
@@ -127,18 +128,28 @@ fn query(op: &git::Op, reds: &[git::Red], base: git::Commit, width: usize, from:
     }
     path(op, &kept)
 }
-fn contents(reds: &[git::Red], kept: &[usize]) -> Box<[u8]> {
-    let mut keys = skein_lib::Set::with_capacity(u32::try_from(kept.len()).expect("red count"));
+fn red_contents(reds: &[git::Red], kept: &[usize]) -> Box<[u8]> {
+    let mut keys = Set::with_capacity(u32::try_from(kept.len()).expect("red count"));
     for index in kept {
         keys.insert(reds.get(*index).expect("queried red").key.clone()).expect("red count");
     }
-    let mut size = b"temper-reds 1\n".len();
-    for key in &keys {
+    contents(b"temper-reds 1\n", &keys)
+}
+fn watch_contents(watch: &[Box<[u8]>]) -> Box<[u8]> {
+    let mut keys = Set::with_capacity(u32::try_from(watch.len()).expect("watch count"));
+    for key in watch {
+        keys.insert(key.clone()).expect("watch count");
+    }
+    contents(b"temper-watch 1\n", &keys)
+}
+fn contents(header: &[u8], keys: &Set<Box<[u8]>>) -> Box<[u8]> {
+    let mut size = header.len();
+    for key in keys {
         size = size.checked_add(key.len()).expect("bounded keys").checked_add(3).expect("line separators");
     }
     let mut out = Writer::new(size);
-    out.put(b"temper-reds 1\n").expect("measured header");
-    for key in &keys {
+    out.put(header).expect("measured header");
+    for key in keys {
         for part in [b"- ".as_slice(), key, b"\n"] {
             out.put(part).expect("measured keys");
         }

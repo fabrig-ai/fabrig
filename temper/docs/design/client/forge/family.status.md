@@ -1,6 +1,7 @@
 # family: status
 
-2026-12-05. Where the tree's code lags or departs from [family.md](family.md).
+2026-12-07. Where the tree's code lags or departs from [family.md](family.md).
+
 
 - **Not yet:** 6: the form draws no read-only line on an adopted repository (`temper-client-view/src/forge/page.rs`).
 - **Not yet:** 

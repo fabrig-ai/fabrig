@@ -859,6 +859,7 @@ impl Owner {
                 | Lower::Output { .. }
                 | Lower::Spawn { .. }
                 | Lower::SpawnAlone { .. }
+                | Lower::SpawnMeasured { .. }
                 | Lower::Signal { .. }
                 | Lower::Usage { .. }
                 | Lower::Window { .. }

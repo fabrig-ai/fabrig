@@ -39,7 +39,8 @@ file. What is read of the files, and the judgement made of them, is
   approval, on the forge or in Needs you, where temper asks the
   project's owners (5.1) and admits an answer only from a person who
   owns the project (5.2). Owners turn it off by a landing, which the
-  sign-off in force covers, but a change of `ci.toml` still waits for an
+  sign-off in force covers, or in the project's settings where the home
+  holds no `landing.toml`. A change of `ci.toml` still waits for an
   owner on every forge. Whether it touches `.temper/` is read from the
   walk of its trees (`tree-walk.md`).
 - **A project without temper's method** in its home runs as it does
@@ -397,16 +398,20 @@ so that what a page accepts is what lands:
 ## 5. The owners' sign-off
 
 - **In the file:** `[landing] sign_off`, a boolean of the home's
-  `.temper/landing.toml`, on in the stock
-  (`../../draft/project-as-code.md`, 4.1), one of the guards in force
-  (`guards.md`, 1), read at each step, never from a change's own head.
-  Owners turn it off by a landing, and the change that turns it off is
-  covered by the sign-off it turns off: it waits for an owner's approval
-  as any covered change does, so whether a guard holds at all stays the
-  owners' choice, made under the sign-off. Where the home's last good
-  revision holds no `landing.toml`, kind 4's `temper_dir_sign_off`
-  stands in, on by default and taken at the next start as kind 4's
-  members are (`../landing-settings.md`, 1.1), until kind 4 retires.
+  `.temper/landing.toml` (`../../protocol/landing-file.md`, 4), on in the
+  stock (`../../draft/project-as-code.md`, 4.1). Unlike the other landing
+  settings taken at the next start (`../landing-settings.md`, 1.5), this
+  guard is read at each step (`guards.md`, 1 and 3), never from a change's
+  own head. Owners turn it off by a landing, and the change that turns it
+  off is covered by the sign-off it turns off: it waits for an owner's
+  approval as any covered change does, so whether a guard holds at all
+  stays the owners' choice (`../../draft/archive/temper-dir-settings.md`,
+  section 2), made under the sign-off.
+- **Without the file:** where the home's last good revision holds no
+  `landing.toml`, kind 4's `temper_dir_sign_off` stands in until kind 4
+  retires. It is on by default, owners can turn it off by any entrance a
+  kind 4 member takes, and it is taken at the next start
+  (`../landing-settings.md`, 1.1).
 - **In force wherever it is on:** on, it holds on each of the project's
   writable forges, the playground's included and one where no owner has
   an account, since an owner signs in temper (5.1): the sign-off alone

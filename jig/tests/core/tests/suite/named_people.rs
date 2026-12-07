@@ -281,6 +281,7 @@ fn procedure(world: &mut World, person: u64) -> Option<Refusal> {
             step: *step,
             code: u32::from(*code),
             decision: core::ProcedureStep {
+                card: None,
                 ops: Box::new([jig_domain_contract::ops::Op::Create {
                     batch: jig_domain_contract::ops::Batch::Tasks(Box::new([member])),
                 }]),
@@ -306,6 +307,7 @@ fn person_delegate_world() -> World {
 
 fn task_amendment(world: &World, person: u64, task: u64) -> tasks::Amendment {
     tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         addressed: Some(tasks::AddressChange {
@@ -419,6 +421,7 @@ fn procedure_amend(world: &mut World, person: u64) -> Option<Refusal> {
             step: *step,
             code: u32::from(*code),
             decision: core::ProcedureStep {
+                card: None,
                 ops: Box::new([jig_domain_contract::ops::Op::Amend {
                     task: PROCEDURE_DELEGATE,
                     revision: live_row(world, PROCEDURE_DELEGATE).revisions.spec,
@@ -466,6 +469,7 @@ fn raw_new(world: &mut World) -> tasks::New {
         core::fresh(&mut domain_test::core_mut(&mut world.domain).counters, core::Family::Task).expect("task number");
     let source = live_row(world, PERSON_TASK);
     tasks::New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),

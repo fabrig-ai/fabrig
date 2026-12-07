@@ -17,10 +17,15 @@ pub fn landing(forge: &Domain, project: u32) -> SeeLanding {
     for repository in &readable {
         repositories.push(repository_answer(forge, project, repository)).expect("admitted repositories");
     }
+    let file_commit = match forge.landing_file_in_force(project) {
+        Some((_, commit)) => Some(commit),
+        None => None,
+    };
     SeeLanding {
         by: forge.landing_way(project),
         after: forge.after_landing(project),
         repositories: repositories.into_boxed(),
+        file_commit,
     }
 }
 

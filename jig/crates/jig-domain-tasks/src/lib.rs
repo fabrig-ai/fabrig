@@ -208,14 +208,14 @@ pub use charter_binding::{CharterBinding, bound_executor};
 pub use control::{
     AddressChange, Amend, Amendment, AmendmentHistory, AttemptRow, BUILD_BYTES, Cancel, Change, ClaimSources,
     DependencyPlace, Fail, GUIDE_TEXT_BYTES, GUIDES, Guide, Held, History, HoldRow, OpenAttempt, Release, RunSources,
-    Settings, Tracking, address_admit, instruction_admit,
+    Settings, Tracking, address_admit, check_mark_requester, instruction_admit,
 };
 mod work_moves;
 
 pub use deferrals::DEFERRAL_HORIZON;
 pub use domain::{
     Domain, HoldingAdmission, ViewTask, deadline, fire, step, step_with_charters, step_with_holding_admission,
-    view_phase,
+    step_with_procedure_card, view_phase,
 };
 pub use escalation::{
     Escalation, EscalationContext, EscalationDecider, EscalationDecision, EscalationHolder, EscalationOutcome,

@@ -22,7 +22,7 @@ pub fn host_tool(
 ) -> (Box<[u8]>, bool) {
     let delivered = driver.delivered.len();
     driver.protocol.defer_render = true;
-    let (name, event) = request(&driver.root, run, completion, tool, input);
+    let (name, event) = request(&driver.root, run, completion, tool, input, temper_engine_smith::wire::VERSION);
     driver.send(event);
     let (to, answer) = match render(driver, delivered, &name, tool, run.task) {
         HostReply::Render { to, answer } => (to, answer),
@@ -50,7 +50,19 @@ pub fn forge_host_tool(
     tool: &[u8],
     input: &[u8],
 ) -> (Box<[u8]>, bool) {
-    let (name, event) = request(&world.root, run, completion, tool, input);
+    forge_host_tool_for_contract(world, run, completion, tool, input, temper_engine_smith::wire::VERSION)
+}
+
+/// Send a host tool as declared in a kept contract.
+pub fn forge_host_tool_for_contract(
+    world: &mut crate::forge_routes::World,
+    run: &engine::Assignment,
+    completion: u32,
+    tool: &[u8],
+    input: &[u8],
+    version: u16,
+) -> (Box<[u8]>, bool) {
+    let (name, event) = request(&world.root, run, completion, tool, input, version);
     let was_rendering = std::mem::replace(&mut world.protocol.host_calls, true);
     let before = world.protocol.host_replies.len();
     world.send(event);
@@ -71,13 +83,14 @@ fn request(
     completion: u32,
     tool: &[u8],
     input: &[u8],
+    version: u16,
 ) -> (Box<[u8]>, Event) {
     let mut name = skein_lib::Writer::new(16);
     name.put(&run.attempt.to_be_bytes()).expect("activation");
     name.put(&completion.to_be_bytes()).expect("completion");
     name.put(&0_u32.to_be_bytes()).expect("position");
     let name = name.finish();
-    let decoded = decode(root, run, completion, tool, input);
+    let decoded = decode(root, run, completion, tool, input, version);
     let decoded = match decoded {
         temper_engine_smith::Decoded::Call(body) => engine::CallInput::Tool(body),
         temper_engine_smith::Decoded::Answered(answer) => {
@@ -182,9 +195,11 @@ fn decode(
     completion: u32,
     tool: &[u8],
     bytes: &[u8],
+    version: u16,
 ) -> temper_engine_smith::Decoded {
     let input = smith_domain_run::HostInput::attested(bytes.into()).expect("host input");
-    temper_engine_smith::call_in(
+    temper_engine_smith::call_for_contract(
+        version,
         smith_domain_run::CallName { activation: run.attempt, completion, position: 0 },
         tool,
         &input,

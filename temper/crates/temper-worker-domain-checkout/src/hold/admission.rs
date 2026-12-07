@@ -1,7 +1,7 @@
 //! The destination read and lease for a push the engine must admit
 //! (temper/docs/design/domain/worker/checkouts-push.md, 1).
 use super::{
-    Asked, Hold, Holding, Push, PushStep, State, To, borrowed, branch_of, candidate, design, nth, place, tips,
+    Asked, Hold, Holding, Push, PushStep, State, To, borrowed, branch_of, candidate, claims, design, nth, place, tips,
 };
 use crate::git::{Commit, Done, Fault, Into, Missing, Op, Want};
 use crate::{Admission, FinishHook, Landing, Limits, Message, Request, goals};
@@ -119,6 +119,7 @@ pub(super) fn read_done(
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
         | Done::Message { .. }
+        | Done::CommitMessages { .. }
         | Done::Replayed { .. }
         | Done::FinishHook { .. }
         | Done::Brings { .. }
@@ -143,6 +144,13 @@ pub(super) fn read_done(
             if nth(holding, repository).offer.as_ref().expect("offer destination").expected != expected =>
         {
             super::complete_push(holding, id, push, repository, Landing::Moved, asked, env, out)
+        }
+        Target::Branch { .. }
+            if let To::Branches { claim: true, .. } = push.to
+                && !nth(holding, repository).copy
+                && let Some(&pin) = holding.pins.get(&repository) =>
+        {
+            claims::read(holding, id, push, (repository, commit, expected), pin, env, out)
         }
         Target::Branch { .. } | Target::Offer { .. } | Target::Prefix { .. } => {
             request(holding, id, push, target, commit, expected, out)
@@ -176,12 +184,24 @@ pub(super) fn request(
             finish: *finish,
             hook: hook.take(),
             way: match &push.to {
-                To::Branches { way } => way.clone(),
+                To::Branches { way, .. } => way.clone(),
                 To::Saved | To::Unchecked { .. } => unreachable!("only checked delivery can offer"),
             },
         },
         Target::Branch { .. } | Target::Prefix { .. } | Target::Design { .. } => Admission::Ordinary,
     };
+    ask_for(holding, id, push, target, (commit, expected), admission, out)
+}
+
+pub(super) fn ask_for(
+    holding: &Holding,
+    id: Id<Hold>,
+    push: Push,
+    target: Target,
+    (commit, expected): (Commit, Option<Commit>),
+    admission: Admission,
+    out: &mut Queue<Request>,
+) -> State {
     ask_with(holding, id, target.repository(), target.branch(holding, &push.to), expected, commit, admission, out);
     State::Pushing { push, step: PushStep::AdmitPush { target, commit, expected }, asked: Asked::Nothing }
 }

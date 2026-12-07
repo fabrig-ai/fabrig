@@ -4,8 +4,8 @@ use serde_json::{Value, json};
 use skein_fake_person_browser::{Script, Step};
 use std::{ffi::OsString, path::Path};
 
-// jig's ToolFamilies::JIG.subscribe, in the producer's charter settings.
-pub(crate) const SUBSCRIBE: u64 = 32;
+// jig's ToolFamilies::JIG.message, in the producer's charter settings.
+pub(crate) const MESSAGE: u64 = 2;
 const CSV_CHAT: &str = "Add CSV export to widget";
 const CSV_COPY: &str = "## Task\n\nAdd CSV export to widget\n[Report: at most ";
 const CSV_TITLE: &str = "Export widget's table as CSV";
@@ -108,9 +108,9 @@ fn board_scripts() -> Value {
         .expect("CSV producer");
     producer["cue"] = format!("## Task\n\n{BOARD_TITLE}").into();
     // A result-ended agent with nothing to await wakes as soon as it parks.
-    // An armed timer keeps the producer parked throughout the measurement.
+    // An unanswered question keeps the producer parked throughout the measurement.
     producer["turns"] = json!([
-        {"lines":[{"call":"subscribe","arguments":{"kind":"timer","at":u64::MAX}}],"finish":"tool_calls","tokens":10},
+        {"lines":[{"call":"message","arguments":{"target":2,"form":"question","words":"Which columns should the report include?"}}],"finish":"tool_calls","tokens":10},
         {"lines":[{"call":"wait","arguments":{}}],"finish":"tool_calls","tokens":2}
     ]);
     value
@@ -147,12 +147,15 @@ mod tests {
             .iter()
             .find(|script| script["cue"] == cue)
             .expect("admitted cue for the renamed goal's producer");
-        let [timer, turn] = producer["turns"].as_array().expect("producer turns").as_slice() else {
-            panic!("the delegate arms a timer and then parks");
+        let [question, turn] = producer["turns"].as_array().expect("producer turns").as_slice() else {
+            panic!("the delegate asks a question and then parks");
         };
-        assert_eq!(SUBSCRIBE, jig_domain_core::ToolFamilies::JIG.subscribe.0);
-        assert_eq!(timer["finish"], "tool_calls");
-        assert_eq!(timer["lines"], json!([{"call":"subscribe","arguments":{"kind":"timer","at":u64::MAX}}]));
+        assert_eq!(MESSAGE, jig_domain_core::ToolFamilies::JIG.message.0);
+        assert_eq!(question["finish"], "tool_calls");
+        assert_eq!(
+            question["lines"],
+            json!([{"call":"message","arguments":{"target":2,"form":"question","words":"Which columns should the report include?"}}])
+        );
         assert_eq!(turn["finish"], "tool_calls");
         assert_eq!(turn["lines"], json!([{"call":"wait","arguments":{}}]));
     }

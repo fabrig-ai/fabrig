@@ -181,62 +181,6 @@ fn the_suggestions_follow_the_meta_line_in_the_starter() {
 }
 
 #[test]
-fn starting_waits_and_each_failure_explains_why_with_try_again() {
-    use temper_client_protocol_wire::v1 as w;
-    for (why, expected) in [
-        (
-            w::StartFailure::Group(w::GroupFailed { why: b"fetch failed".as_slice().into() }),
-            "The playground did not start: its fakes did not start (fetch failed).",
-        ),
-        (w::StartFailure::Account, "The playground did not start: the scripted model's account was refused."),
-        (w::StartFailure::Adoption, "The playground did not start: acme/shop was not adopted."),
-        (w::StartFailure::NotConnected, "The playground did not start: Playground forge did not connect."),
-    ] {
-        let mut root = start_root();
-        let attempt = f::playground_start_attempt(&mut root);
-        let view = f::page_view(&root);
-        assert!(f::find(view.tree(), Role::Status, b"Starting").is_some());
-        let read = f::playground_start_answer(&mut root, attempt, w::Outcome::StartFailed(w::StartFailed { why }))
-            .expect("failure rereads the playground");
-        f::deliver_playground(&mut root, read, w::PlaygroundState::Starting, f::FORGE, None);
-        let mut view = f::page_view(&root);
-        assert!(f::find(view.tree(), Role::Status, b"Not started").is_some());
-        assert!(f::find(view.tree(), Role::Alert, expected.as_bytes()).is_some(), "{expected}");
-        let again = f::find(view.tree(), Role::Button, b"Try again").unwrap();
-        assert_eq!(
-            crate::act(&mut view, again, skein_ui::Act::Press),
-            Some(temper_client_domain::Action::Pages(temper_client_domain::pages::Act::RetryPlayground))
-        );
-        f::root_event(
-            &mut root,
-            temper_client_domain::Event::Went { place: temper_client_domain::Place::Address(Address::NewChat) },
-        );
-        let mut view = f::page_view(&root);
-        let field =
-            f::find(view.tree(), Role::TextArea, b"What do you want done?").expect("editable draft after failure");
-        assert_eq!(crate::act(&mut view, field, skein_ui::Act::Submit), None);
-        assert!(crate::act(&mut view, field, skein_ui::Act::Input { value: Box::from(*b"kept draft") }).is_some());
-    }
-}
-#[test]
-fn a_full_group_failure_keeps_each_utf8_replacement_as_the_forge_failure_does() {
-    use temper_client_protocol_wire::v1 as w;
-    let mut root = start_root();
-    let attempt = f::playground_start_attempt(&mut root);
-    let why = w::StartFailure::Group(w::GroupFailed { why: Box::from([255_u8; 256]) });
-    let read = f::playground_start_answer(&mut root, attempt, w::Outcome::StartFailed(w::StartFailed { why }))
-        .expect("failure rereads the playground");
-    f::deliver_playground(&mut root, read, w::PlaygroundState::Starting, f::FORGE, None);
-    let domain = f::domain_limits();
-    let words = f::words();
-    let limits = crate::Limits::of(&domain, &words).unwrap();
-    let mut view = crate::View::new(&limits, &domain, words, f::FORGE);
-    crate::build(&mut view, &root, f::NOW, &mut skein_lib::Queue::with_capacity(limits.tree.patches));
-    let alert = view.tree().nodes().iter().find(|node| node.role == Role::Alert).unwrap();
-    assert_eq!(core::str::from_utf8(alert.name.as_deref().unwrap()).unwrap().matches('�').count(), 256);
-}
-
-#[test]
 fn enter_and_send_wait_for_the_running_playground_read() {
     use temper_client_domain::{Action, pages::Act};
     use temper_client_protocol_wire::v1 as w;
@@ -250,6 +194,7 @@ fn enter_and_send_wait_for_the_running_playground_read() {
     assert_eq!(f::type_into(&mut root, b"What do you want done?", b"Add CSV export").as_ref(), b"Add CSV export");
     assert!(root.forge().playground_starting());
     let mut view = f::page_view(&root);
+    assert!(f::find(view.tree(), Role::Status, b"Starting").is_none());
     let button = f::find(view.tree(), Role::Button, b"Send").expect("start button");
     let field = f::find(view.tree(), Role::TextArea, b"What do you want done?").expect("editable composer");
     assert_eq!(crate::act(&mut view, button, skein_ui::Act::Press), None);
@@ -348,15 +293,35 @@ fn tour_suggestions_render_and_bind_in_playground_read_order() {
 }
 
 #[test]
-fn a_starting_row_without_a_project_keeps_its_pane_and_cues_disabled() {
+fn new_chat_keeps_its_cues_disabled_without_showing_playground_setup() {
     use temper_client_protocol_wire::v1 as w;
-    let mut root = start_root();
-    let attempt = f::playground_start_attempt(&mut root);
-    let read = f::playground_start_after_restart(&mut root, attempt).expect("playground read");
-    f::deliver_playground(&mut root, read, w::PlaygroundState::Starting, f::FORGE, None);
-    let mut view = f::page_view(&root);
-    assert!(f::find(view.tree(), Role::List, b"Suggested requests").is_some());
-    assert!(f::find(view.tree(), Role::Status, b"Starting").is_some());
-    let cue = f::find(view.tree(), Role::Button, f::PLAYGROUND_CUE).unwrap();
-    assert_eq!(crate::act(&mut view, cue, skein_ui::Act::Press), None);
+    const DRAFT: &[u8] = b"kept draft";
+    for (outcome, project, status) in [
+        (w::Outcome::Unknown, None, b"Starting".as_slice()),
+        (
+            w::Outcome::StartFailed(w::StartFailed { why: w::StartFailure::NotConnected }),
+            Some(f::PROJECT),
+            b"Not started".as_slice(),
+        ),
+    ] {
+        let mut root = start_root();
+        let attempt = f::playground_start_attempt(&mut root);
+        let read = f::playground_start_answer(&mut root, attempt, outcome).expect("playground read");
+        f::deliver_playground(&mut root, read, w::PlaygroundState::Starting, f::FORGE, project);
+        assert_eq!(f::type_into(&mut root, b"What do you want done?", DRAFT).as_ref(), DRAFT);
+        let mut view = f::page_view(&root);
+        assert!(f::find(view.tree(), Role::List, b"Suggested requests").is_some());
+        assert!(f::find(view.tree(), Role::Status, status).is_none());
+        assert!(
+            f::find(view.tree(), Role::Alert, b"The playground did not start: Playground forge did not connect.")
+                .is_none()
+        );
+        assert!(f::find(view.tree(), Role::Button, b"Try again").is_none());
+        for name in [f::PLAYGROUND_CUE, b"Send"] {
+            let button = f::find(view.tree(), Role::Button, name).unwrap();
+            assert_eq!(crate::act(&mut view, button, skein_ui::Act::Press), None);
+        }
+        let field = f::find(view.tree(), Role::TextArea, b"What do you want done?").expect("editable draft");
+        assert_eq!(crate::act(&mut view, field, skein_ui::Act::Submit), None);
+    }
 }

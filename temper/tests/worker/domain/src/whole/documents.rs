@@ -85,6 +85,7 @@ pub fn delivered_without_repository_changes_and_then_nothing() {
             rewind,
             documents: Some(change),
             documents_parent: None,
+            claims: None,
         },
     ] = &world.documents_admits[..]
     else {

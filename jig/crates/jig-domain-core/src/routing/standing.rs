@@ -79,6 +79,7 @@ fn operations(core: &mut Core, project: u32, task: u64, person: u64) -> Option<L
                 message,
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     addressed: Some(tasks::AddressChange { revision, address: tasks::PersonAddress::Person(person) }),

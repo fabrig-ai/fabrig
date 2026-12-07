@@ -17,8 +17,6 @@ const SECOND: &[u8] = b"May I widen the scope?\nKeep it small or add a file? I r
 const ANSWER: &[u8] = b"Keep the design.";
 const RETAINED_WORDS: &str = "Keep the examples short.";
 const WAKE_WORDS: &[u8] = b"Use the house style for headings.";
-// One minute, as in the host deferral story in question_deferrals.rs.
-const TIMER_DELAY: Duration = Duration::from_secs(60);
 const DEFER_REASON: &str = "I need time to check the design";
 const DEPENDENCY_ANSWER: &[u8] = b"Continue now; C orders the merge.";
 const A_REPORT: &[u8] = b"Done: added A.\n## Left\n- none";
@@ -865,9 +863,9 @@ fn assert_waiting_question(run: &engine::Assignment, asker: u64, number: u64, wo
     assert_eq!(waiting_text(run), Some([heading.as_bytes(), words, b"\n"].concat().as_slice()));
 }
 
-fn assert_waiting_met_deferral(run: &engine::Assignment, asker: u64, number: u64, at: skein_lib::Wall) {
+fn assert_waiting_met_deferral(run: &engine::Assignment, asker: u64, number: u64, watched: u64) {
     let heading = waiting_question_heading(asker, number);
-    let deferral = format!("Deferred until Unix-epoch ns {}, because {DEFER_REASON}. It is met.\n", at.as_nanos());
+    let deferral = format!("Deferred until task {watched} ends, because {DEFER_REASON}. It is met.\n");
     let expected = [heading.as_bytes(), deferral.as_bytes(), QUESTION, b"\n"].concat();
     assert_eq!(waiting_text(run).map(String::from_utf8_lossy), Some(String::from_utf8_lossy(&expected)));
 }
@@ -972,29 +970,23 @@ fn a_stock_goal_is_reminded_once_of_a_passed_up_question() {
 }
 
 #[test]
-fn a_stock_goal_defers_a_passed_up_question_until_a_time() {
+fn a_stock_goal_defers_a_passed_up_question_until_its_delegate_ends() {
     let StockQuestion { mut world, change, producer, question, first, up } = stock_question();
-    let due = world.env.now.saturating_add(TIMER_DELAY);
-    let at = skein_lib::Wall::from_nanos(due.as_nanos());
+    let watched = super::finding_deferrals::watch_delegate(&mut world, &first);
     let answer = world.scripted_call(
         &first,
         105,
         engine::Tool::Message {
             target: change,
-            form: engine::MessageForm::Defer { question: up, until: tasks::DeferUntil::At { at } },
+            form: engine::MessageForm::Defer { question: up, until: tasks::DeferUntil::Task { task: watched } },
             words: DEFER_REASON.as_bytes().into(),
         },
     );
     assert_eq!(answer, engine::CallAnswer::Sent { message: up, deferred: true, passed: None, subject: None });
     park(&mut world, &first);
     world.until(Until::Ready);
-    while world.env.now.saturating_add(world.tick_interval) < due {
-        assert_deferred_goal_idle(&world, &first, up);
-        world.tick();
-    }
     assert_deferred_goal_idle(&world, &first, up);
-    world.tick();
-    assert_eq!(world.env.now, due, "the next tick reaches the deferral's time");
+    super::finding_deferrals::finish_watch(&mut world, watched);
     let next = next_goal_run(&mut world, &first);
     assert_question_entry(
         &world,
@@ -1002,10 +994,10 @@ fn a_stock_goal_defers_a_passed_up_question_until_a_time() {
         change,
         &tasks::MessageKind::DeferralMet { question: up },
         &format!(
-            "Your deferral of question {up} is met: the time you named has come. You deferred it because {DEFER_REASON}. Answer it, or defer it again."
+            "Your deferral of question {up} is met: task {watched} has ended. You deferred it because {DEFER_REASON}. Answer it, or defer it again."
         ),
     );
-    assert_waiting_met_deferral(&next, change, up, at);
+    assert_waiting_met_deferral(&next, change, up, watched);
     world.goal_answer(&next, 110, change, up, ANSWER);
     resumed(&mut world, &producer, change, question, ANSWER);
     world.close();

@@ -544,7 +544,8 @@ fn start(world: &mut World, key: u8, request: w::StartWork, expected: &[u8]) -> 
 
 fn delegate_change(world: &mut World, run: &engine::Assignment, number: u64, words: &[u8]) -> u64 {
     let call = engine::ChangeCall::words(words.into(), Some(REPO.into()));
-    let tool = Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) };
+    let tool =
+        Tool::Start { batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]) };
     work::use_tools::delegated(world, run, number, tool)
 }
 
@@ -560,8 +561,20 @@ pub(super) fn produce(
     for (path, bytes) in files {
         head = world.worker_commit(head, path, bytes);
     }
+    produce_head(world, task, producer, head, ci.into());
+    head
+}
+
+pub(super) fn produce_head(
+    world: &mut World,
+    task: u64,
+    producer: &engine::Assignment,
+    head: u64,
+    ci: Option<raw::Check>,
+) {
+    let row = change_row(world, task);
     world.run_push(producer, &row.branch, head, WRITER);
-    if let Some(ci) = ci.into() {
+    if let Some(ci) = ci {
         status(world, head, ci);
     }
     let tasks::Contract::Change { connector, kind, .. } = live_task(world, producer.task).contract else {
@@ -578,7 +591,6 @@ pub(super) fn produce(
             words: b"Pushed the update.".as_slice().into(),
         },
     );
-    head
 }
 
 pub(super) fn reviewer(world: &mut World, task: u64, next: usize, expected: &[u8]) -> engine::Assignment {
@@ -924,6 +936,7 @@ fn assert_unreachable_recipe_refused(world: &mut World, goal: &engine::Assignmen
             position: 1,
             tool: Tool::Start {
                 batch: Box::new([engine::StartCall {
+                    wake_mark: false,
                     call: engine::ChangeCall {
                         recipe: Some(b"build".as_slice().into()),
                         ..engine::ChangeCall::words(b"Start an unreachable recipe".as_slice().into(), None)

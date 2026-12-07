@@ -915,6 +915,7 @@ fn a_completed_dependency_loaded_for_amendment_restores_without_an_optional_stub
             message: 1,
             stop_run: false,
             amendment: Box::new(jig_domain_tasks::Amendment {
+                wake_mark: None,
                 cadence: None,
                 name: None,
                 tracked: None,

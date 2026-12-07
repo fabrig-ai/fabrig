@@ -553,6 +553,7 @@ impl Process {
                 | Done::Bound(_)
                 | Done::Stat(_)
                 | Done::Exit(_)
+                | Done::ChildUsage(_)
                 | Done::Usage(_)
                 | Done::Signalled(_)
                 | Done::Window(_),
@@ -1038,7 +1039,7 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
             collect_owned(&self.processes, &self.cleanup, &mut descriptors);
         } else {
             for complete in abandoned {
-                if let Op::Wait { pidfd, .. } | Op::Signal { pidfd, .. } = &complete.kind
+                if let Op::Wait { pidfd, .. } | Op::ReapWithUsage { pidfd } | Op::Signal { pidfd, .. } = &complete.kind
                     && !self.placeholders.contains_key(pidfd)
                 {
                     children.insert(*pidfd);
@@ -1211,7 +1212,7 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                     self.spawn_started.insert(record.op, Clock::new().now().now);
                 }
             }
-            Op::Wait { pidfd, .. } | Op::Signal { pidfd, .. }
+            Op::Wait { pidfd, .. } | Op::ReapWithUsage { pidfd } | Op::Signal { pidfd, .. }
                 if self.world.adopted.is_some()
                     && !self.processes.get(host).expect("an operation owner").fds.contains(pidfd) =>
             {
@@ -1303,6 +1304,7 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
             | Op::MakeDirectory { .. }
             | Op::List { .. }
             | Op::Usage
+            | Op::ReapWithUsage { .. }
             | Op::Window { .. }
             | Op::ReadSignal { .. }
             | Op::PipeRead { .. }

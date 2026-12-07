@@ -4,7 +4,7 @@ use temper_protocol_temper_dir::{STOCK_LAND, exit_kind, exits, judge_files_with_
 
 fn only_fault(tree: &Tree, wanted: (&str, u32, &str)) {
     let (reading, _) = tree.read(FILE_BYTES);
-    let verdict = reading.judge(Home::Here, &deployment(), None);
+    let verdict = reading.judge(Home::Here, &deployment(), &LANDING_BOUNDS, None);
     let (path, line, why) = wanted;
     assert_eq!(
         verdict.faults.as_ref(),
@@ -28,18 +28,18 @@ fn a_way_line_is_held_unless_the_file_is_unchanged() {
     let (other, _) = project(edited.as_bytes()).read(FILE_BYTES);
     let deployment = deployment();
     for laid_on in [None, Some(&other)] {
-        let verdict = reading.judge(Home::Here, &deployment, laid_on);
+        let verdict = reading.judge(Home::Here, &deployment, &LANDING_BOUNDS, laid_on);
         let [fault] = verdict.faults.as_ref() else { panic!("expected one fault: {verdict:?}") };
         assert_eq!(shown(fault), ".temper/ways/fast.toml:3: `line` is 161 bytes; at most 160");
         assert_eq!(verdict.more, 0);
     }
     for laid_on in [&same, &reading] {
-        let verdict = reading.judge(Home::Here, &deployment, Some(laid_on));
+        let verdict = reading.judge(Home::Here, &deployment, &LANDING_BOUNDS, Some(laid_on));
         assert!(verdict.faults.is_empty(), "{verdict:?}");
     }
     let files = reading.method_files();
     let files: Vec<_> = files.iter().map(|file| (file.path.as_ref(), file.bytes.as_ref())).collect();
-    assert!(judge_files(&files, &deployment, &[]).faults.is_empty());
+    assert!(judge_files(&files, &deployment, &LANDING_BOUNDS, &[]).faults.is_empty());
 }
 
 const ASK_PATH: &str = ".temper/ways/ask.toml";
@@ -61,7 +61,7 @@ fn a_written_person_start_cannot_take_an_offer() {
         let reading = person_start(takes, "");
         let other = person_start(takes, "# Just a comment\n");
         for laid_on in [None, Some(&other)] {
-            let verdict = reading.judge(Home::Here, &deployment, laid_on);
+            let verdict = reading.judge(Home::Here, &deployment, &LANDING_BOUNDS, laid_on);
             let [fault] = verdict.faults.as_ref() else { panic!("expected one fault: {verdict:?}") };
             assert_eq!(
                 shown(fault),
@@ -80,7 +80,10 @@ fn an_unchanged_person_start_judges_without_a_fault() {
         let same = person_start(takes, "");
         let files = reading.method_files();
         let files: Vec<_> = files.iter().map(|file| (file.path.as_ref(), file.bytes.as_ref())).collect();
-        for verdict in [reading.judge(Home::Here, &deployment, Some(&same)), judge_files(&files, &deployment, &[])] {
+        for verdict in [
+            reading.judge(Home::Here, &deployment, &LANDING_BOUNDS, Some(&same)),
+            judge_files(&files, &deployment, &LANDING_BOUNDS, &[]),
+        ] {
             assert_eq!(verdict, Verdict { method: true, ci: false, faults: Box::new([]), more: 0 });
         }
     }
@@ -113,7 +116,7 @@ fn a_batch_judgement_holds_only_edited_overlong_way_lines() {
             *body = edited.as_bytes();
         }
     }
-    let (verdict, _) = judge_files_with_omissions(&candidate, &deployment(), &[], &below);
+    let (verdict, _) = judge_files_with_omissions(&candidate, &deployment(), &LANDING_BOUNDS, &[], &below);
     let [fault] = verdict.faults.as_ref() else { panic!("expected one fault: {verdict:?}") };
     assert_eq!(shown(fault), ".temper/ways/fast.toml:3: `line` is 161 bytes; at most 160");
 }
@@ -271,7 +274,7 @@ fn share_links_follow_charter_links_and_use_the_tree() {
     tree.file(OFFERS, b"offer = ['fast']\n");
     tree.file(".temper/ways/unlisted.toml", BASE.as_bytes());
     let (reading, _) = tree.read(FILE_BYTES);
-    let verdict = reading.judge(Home::Here, &deployment(), Some(&reading));
+    let verdict = reading.judge(Home::Here, &deployment(), &LANDING_BOUNDS, Some(&reading));
     assert_eq!(
         verdict.faults.as_ref(),
         [
@@ -464,7 +467,10 @@ fn agreement_and_depth_faults_pin_the_related_recipe() {
         only_fault(&project(source.as_bytes()), (WAY, line, why));
     }
     let (reading, _) = project(DEEP.as_bytes()).read(FILE_BYTES);
-    assert!(reading.judge(Home::Here, &deployment(), Some(&reading)).faults.is_empty(), "level four is admitted");
+    assert!(
+        reading.judge(Home::Here, &deployment(), &LANDING_BOUNDS, Some(&reading)).faults.is_empty(),
+        "level four is admitted"
+    );
 }
 
 const GATHERING: &str =
@@ -743,7 +749,12 @@ fn file_order_precedes_way_agreement_depth_and_charter_checks() {
     tree.file(OFFERS, b"offer = ['fast']\ndefault = 'fast'\n[defaults]\nquestions = false\n");
     let (reading, _) = tree.read(FILE_BYTES);
     assert_eq!(
-        reading.judge(Home::Here, &deployment(), Some(&reading)).faults.iter().map(shown).collect::<Vec<_>>(),
+        reading
+            .judge(Home::Here, &deployment(), &LANDING_BOUNDS, Some(&reading))
+            .faults
+            .iter()
+            .map(shown)
+            .collect::<Vec<_>>(),
         [
             ".temper/charters/bad.md:2: format 2; this temper-engine reads format 1: upgrade it, or write the file at format 1",
             ".temper/ways.toml:4: `questions`: `up` or `none`",
@@ -808,7 +819,7 @@ fn a_way_that_lands_first_needs_an_offered_landing_exit() {
     for offer in [b"offer = ['goal', 'milestone']\n".as_slice(), b"offer = ['goal']\n"] {
         tree.replace_file(OFFERS, offer);
         let (reading, _) = tree.read(FILE_BYTES);
-        let verdict = reading.judge(Home::Here, &deployment(), Some(&reading));
+        let verdict = reading.judge(Home::Here, &deployment(), &LANDING_BOUNDS, Some(&reading));
         let [fault] = verdict.faults.as_ref() else { panic!("expected one fault: {verdict:?}") };
         assert_eq!(shown(fault), wanted);
         assert_eq!(verdict.more, 0);

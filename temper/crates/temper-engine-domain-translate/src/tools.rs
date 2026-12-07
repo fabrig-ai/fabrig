@@ -311,6 +311,8 @@ pub enum FindingCall {
         area: Option<Box<[u8]>>,
         title: Box<[u8]>,
         body: Box<[u8]>,
+        proof: Option<forge::FindingProof>,
+        proof_why: Option<Box<[u8]>>,
     },
     Hand {
         number: u32,
@@ -357,6 +359,7 @@ impl Default for RoleWork {
 /// One member of a `start` call, retaining fields named even when empty.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct StartCall {
+    pub wake_mark: bool,
     pub call: ChangeCall,
     pub advisor: Option<bool>,
     pub agree: Option<bool>,

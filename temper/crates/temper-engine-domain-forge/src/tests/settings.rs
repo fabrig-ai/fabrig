@@ -712,24 +712,42 @@ fn landing_gates() -> crate::settings::ProjectGates {
     }
 }
 #[test]
-fn landing_hook_ceiling_includes_both_endpoints() {
-    use crate::settings::ProjectLanding;
-    for hook_timeout_max_seconds in [1, 86_400] {
-        let value = ProjectLanding { hook_timeout_max_seconds, ..ProjectLanding::default() };
-        assert_eq!(
-            judge(&Item { kind: 4, scope: PROJECT, number: 1, value: Some(Value::Landing(value)) }, &BOUNDS),
-            Ok(())
-        );
+fn landing_accepts_legacy_defaults_and_can_still_reset_or_remove() {
+    use crate::settings::{Asked, Edit, Judged, ProjectLanding, SizedValue};
+    let value =
+        ProjectLanding { hook_timeout_max_seconds: 3_600, live_copies_per_person: 16, ..ProjectLanding::default() };
+    let set = Asked {
+        kind: 4,
+        scope: PROJECT,
+        number: 1,
+        edit: Edit::Set(SizedValue { size: 64, value: Value::Landing(value) }),
+    };
+    let mut forge = super::kinds::stocked();
+    assert!(matches!(forge.judge_settings(&BOUNDS, core::slice::from_ref(&set)).as_ref(), [Judged::Accept { .. }]));
+    // Both clears are offered over a current change.
+    forge.keep_settings(&super::env(), 2, None, core::slice::from_ref(&set), &mut skein_lib::Queue::uncapped());
+    for edit in [Edit::Reset, Edit::Remove] {
+        let clear = Asked { edit, ..set.clone() };
+        assert!(matches!(forge.judge_settings(&BOUNDS, &[clear]).as_ref(), [Judged::Accept { .. }]));
     }
 }
 #[test]
-fn landing_hook_ceiling_refuses_values_outside_both_endpoints() {
+fn landing_refuses_departing_caps_and_names_the_deployment_limits() {
     use crate::settings::{ProjectLanding, Refusal};
-    for hook_timeout_max_seconds in [0, 86_401] {
-        let value = ProjectLanding { hook_timeout_max_seconds, ..ProjectLanding::default() };
-        let refusal = judge(&Item { kind: 4, scope: PROJECT, number: 1, value: Some(Value::Landing(value)) }, &BOUNDS)
-            .expect_err("hook ceiling outside bounds");
-        assert!(matches!(refusal, Refusal::Landing { field: b"hook_timeout_max_seconds", .. }));
+    for (value, field, rule) in [
+        (
+            ProjectLanding { hook_timeout_max_seconds: 7_200, ..ProjectLanding::default() },
+            b"hook_timeout_max_seconds".as_slice(),
+            b"moved to the deployment's limit forge.hook_timeout_max_ms (temper-limits)".as_slice(),
+        ),
+        (
+            ProjectLanding { live_copies_per_person: 32, ..ProjectLanding::default() },
+            b"live_copies_per_person",
+            b"moved to the deployment's limit forge.live_copies_per_person (temper-limits)",
+        ),
+    ] {
+        let item = Item { kind: 4, scope: PROJECT, number: 1, value: Some(Value::Landing(value)) };
+        assert_eq!(judge(&item, &BOUNDS), Err(Refusal::Landing { field, rule }));
     }
 }
 #[test]

@@ -54,6 +54,11 @@ fn row() -> w::FindingRow {
         no_longer_run: None,
         delivery: None,
         tests: None,
+        proof: w::FindingProof::Runs,
+        proof_why: None,
+        claim: None,
+        ask: None,
+        proved: None,
     }
 }
 fn document() -> w::Findings {
@@ -89,20 +94,55 @@ fn deliver(root: &mut f::Harness, state: Option<w::FindingState>, mine: bool) {
         },
     });
 }
-fn serve(root: &mut f::Harness, call: u32) {
-    let detail = w::FindingDetail {
+fn detail() -> w::FindingDetail {
+    w::FindingDetail {
         row: row(),
         body: b"Boot twice".as_slice().into(),
         filer: w::Filer::Party(w::HolderParty { number: 8 }),
         blame: None,
         outlook: Box::new([]),
-    };
+        rate: None,
+        trials: None,
+    }
+}
+
+fn serve(root: &mut f::Harness, call: u32) {
+    serve_detail(root, call, detail());
+}
+
+fn serve_detail(root: &mut f::Harness, call: u32, detail: w::FindingDetail) {
     let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
     root.serve_readout(
         call,
         client::Readout::Family { family: wire::FORGE, record: Some(wire::finding_answer(&answer)) },
     );
 }
+fn show_flake(rate: Option<w::FlakeRateRow>, trials: Option<w::FlakeTrialsRow>) -> String {
+    let mut root = root();
+    let show = root.submit_prepared(f::call(&["finding", "show", "shop/12"]), false, None);
+    let mut detail = w::FindingDetail { rate, trials, ..detail() };
+    detail.row.kind = w::FindingKind::Flake;
+    serve_detail(&mut root, show, detail);
+    let printed = root.answer(show).expect("finding show");
+    core::str::from_utf8(&printed.stdout).expect("UTF-8 finding show").into()
+}
+
+#[test]
+fn finding_show_marks_the_rate_frozen_only_after_integration() {
+    for (frozen, expected) in [(false, "rate: 1 failed of 2 runs"), (true, "rate: 1 failed of 2 runs, frozen")] {
+        let text = show_flake(Some(w::FlakeRateRow { failed: 1, opportunities: 2, frozen }), None);
+        assert_eq!(text.lines().find(|line| line.starts_with("rate: ")), Some(expected));
+    }
+}
+
+#[test]
+fn finding_show_names_the_unpinned_trials_count() {
+    let trials =
+        w::FlakeTrialsRow { claim: 1, pinned: None, count: 31, passed: 0, cpu_ms: 0, waited: false, log: None };
+    let text = show_flake(None, Some(trials));
+    assert!(text.contains("\ntrials: 0 of 31 passed, CPU 0 s\n"), "{text}");
+}
+
 #[test]
 fn finding_acts_send_their_fields_and_print_the_committed_holder() {
     let mut root = root();
@@ -131,7 +171,9 @@ fn finding_acts_send_their_fields_and_print_the_committed_holder() {
             severity: w::Severity::Medium,
             area: Some(b"tests".as_slice().into()),
             title: b"Flaky boot".as_slice().into(),
-            body: b"Boot twice\n".as_slice().into()
+            body: b"Boot twice\n".as_slice().into(),
+            proof: None,
+            proof_why: None,
         }
     );
     root.adoption_answer(call, w::Outcome::Filed(w::Filed { number: 12 }));
@@ -154,6 +196,14 @@ fn finding_acts_send_their_fields_and_print_the_committed_holder() {
     assert_eq!(root.answer(hand).unwrap().stdout.as_ref(), b"handed: 3/12, held by task 40\n");
     for (argv, act, output) in [
         (
+            &["finding", "proof", "3/12", "person", "needs a visual check", "--key", "proof"][..],
+            w::Triage::Proof(w::FindingProofAct {
+                proof: w::FindingProof::Person,
+                why: b"needs a visual check".as_slice().into(),
+            }),
+            "proof changed: 3/12\n",
+        ),
+        (
             &["finding", "route", "3/12", "--goal", "90", "--key", "route"][..],
             w::Triage::Route(w::FindingRoute { task: 90 }),
             "routed: 3/12\n",
@@ -172,6 +222,34 @@ fn finding_acts_send_their_fields_and_print_the_committed_holder() {
         assert_eq!(root.answer(call).unwrap().stdout.as_ref(), output.as_bytes());
     }
 }
+#[test]
+fn finding_file_sends_the_proof_and_its_why() {
+    let mut root = root();
+    let mut call = f::call(&[
+        "finding",
+        "file",
+        "--project",
+        "shop",
+        "--kind",
+        "qa",
+        "--proof",
+        "person",
+        "--why",
+        "needs a visual check",
+        "Glitch",
+        "-",
+        "--key",
+        "proof-filing",
+    ]);
+    *call.values.get_mut(5).unwrap() = Some(Values::One(Value::Text(b"Reproduce".as_slice().into())));
+    let call = root.submit_prepared(call, false, None);
+    let w::Request::FileFinding(file) = request(&root, call) else { panic!("FileFinding") };
+    assert_eq!(
+        (file.proof, file.proof_why.as_deref()),
+        (Some(w::FindingProof::Person), Some(b"needs a visual check".as_slice()))
+    );
+}
+
 fn triage(root: &f::Harness, call: u32) -> w::TriageFinding {
     let client::Ask::Family { scope, record } = root.adoption_bytes(call) else { panic!("family request") };
     assert_eq!(*scope, c::Scope::Project(2));
@@ -576,12 +654,17 @@ fn finding_reads_print_areas_triager_and_the_whole_finding() {
                 let mut parts = row();
                 parts.goal = Some(90);
                 parts.reason = Some(b"duplicate".as_slice().into());
+                parts.kind = w::FindingKind::Qa;
+                parts.proof = w::FindingProof::Person;
+                parts.proof_why = Some(b"needs a visual check".as_slice().into());
                 parts
             },
             body: b"Boot twice".as_slice().into(),
             filer: w::Filer::Party(w::HolderParty { number: 8 }),
             blame: None,
             outlook: Box::new([]),
+            rate: None,
+            trials: None,
         };
         let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
         root.serve_readout(
@@ -593,7 +676,9 @@ fn finding_reads_print_areas_triager_and_the_whole_finding() {
         if json {
             f::unique_keys(&printed.stdout).unwrap();
             assert!(f::has(&printed, br#""body":"Boot twice""#));
+            assert!(f::has(&printed, br#""proof":"person","proof_why":"needs a visual check""#));
         } else {
+            assert!(f::has(&printed, b"\nproof: person, because needs a visual check\n"));
             assert!(f::has(&printed, b"filer: party 8\nfiled: 77\nhanded on: words, not code\ngoal: task 90\ndropped: duplicate\n\nBoot twice\n"));
         }
         assert_eq!(root.watches.len(), 0, "reads close the findings watch");
@@ -801,6 +886,8 @@ fn finding_show_prints_blame_landings_and_clearing_before_the_body() {
                 filer: w::Filer::Party(w::HolderParty { number: 8 }),
                 blame: blame.clone(),
                 outlook: outlook.into(),
+                rate: None,
+                trials: None,
             };
             let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
             root.serve_readout(
@@ -978,6 +1065,8 @@ fn finding_list_and_show_name_a_tier_no_longer_run() {
             filer: w::Filer::Party(w::HolderParty { number: 8 }),
             blame: Some(w::FindingBlame { strength: w::BlameStrength::Unblamed, landings: List::uncapped() }),
             outlook: Box::new([]),
+            rate: None,
+            trials: None,
         };
         let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
         root.serve_readout(
@@ -990,7 +1079,7 @@ fn finding_list_and_show_name_a_tier_no_longer_run() {
             f::unique_keys(&show.stdout).unwrap();
             assert!(f::has(&show, br#""cleared":null,"no_longer_run":"nightly""#));
         } else {
-            assert_eq!(show.stdout.as_ref(), "3/12 · new · red · medium · tests · task 40 · Flaky boot\nfiler: party 8\nfiled: 77\nhanded on: words, not code\nblame: none\ntier nightly, no longer run\n\nBoot twice\n".as_bytes());
+            assert_eq!(show.stdout.as_ref(), "3/12 · new · red · medium · tests · task 40 · Flaky boot\nproof: runs\nfiler: party 8\nfiled: 77\nhanded on: words, not code\nblame: none\ntier nightly, no longer run\n\nBoot twice\n".as_bytes());
         }
     }
 }
@@ -1143,6 +1232,8 @@ fn check_delivery_row(delivery: Option<w::FindingDelivery>, short: &str, holding
         filer: w::Filer::Party(w::HolderParty { number: 8 }),
         blame: None,
         outlook: Box::new([]),
+        rate: None,
+        trials: None,
     };
     let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
     let subject = finding::subject(doc.project, None, false);
@@ -1170,9 +1261,67 @@ fn check_delivery_row(delivery: Option<w::FindingDelivery>, short: &str, holding
                 format!("3/12 · new · red · medium · tests · {holder_words} · {short} · Flaky boot\n[cut]\n");
             assert!(list.stdout.ends_with(expected.as_bytes()), "{expected}");
             let expected = format!(
-                "3/12 · new · red · medium · tests · {holder_words} · Flaky boot\nfiler: party 8\nfiled: 77\n{holding_line}handed on: words, not code\n\nBoot twice\n"
+                "3/12 · new · red · medium · tests · {holder_words} · Flaky boot\nproof: runs\nfiler: party 8\nfiled: 77\n{holding_line}handed on: words, not code\n\nBoot twice\n"
             );
             assert_eq!(show.stdout.as_ref(), expected.as_bytes());
         }
+    }
+}
+
+#[test]
+fn finding_accept_and_reject_send_an_answer_and_print_its_result() {
+    let mut root = root();
+    let accept = root.submit(&["finding", "accept", "3/12", "--key", "accept-fix"]);
+    let reject = root.submit(&["finding", "reject", "shop/12", "reset still fails", "--key", "reject-fix"]);
+    for (call, accept, why) in [(accept, true, None), (reject, false, Some(b"reset still fails".as_slice()))] {
+        let w::Request::AnswerFinding(answer) = request(&root, call) else { panic!("AnswerFinding") };
+        assert_eq!(answer, w::AnswerFinding { project: 3, number: 12, claim: None, accept, why: why.map(Box::from) });
+        root.adoption_answer(call, w::Outcome::Triaged(w::Triaged { goal: None, escalation: None }));
+    }
+    assert_eq!(root.answer(accept).unwrap().stdout.as_ref(), b"accepted: 3/12\n");
+    assert!(root.answer(reject).is_none(), "read the holder selected by rejection");
+    serve(&mut root, reject);
+    assert_eq!(root.answer(reject).unwrap().stdout.as_ref(), b"rejected: 3/12, back to task 40\n");
+}
+
+#[test]
+fn finding_show_prints_the_person_asked_and_the_person_who_proved_it() {
+    let mut root = root();
+    let at = 60 * 1_000_000_000;
+    for accepted in [false, true] {
+        let call = root.submit(&["finding", "show", "3/12"]);
+        let mut row = row();
+        row.state = w::FindingState::Claimed;
+        row.proof = w::FindingProof::Person;
+        if accepted {
+            row.proved = Some(w::FindingProvedRow {
+                claim: 3,
+                at,
+                evidence: w::FindingEvidence::Person(w::ProvedPersonRow { party: 8 }),
+            });
+        } else {
+            row.ask = Some(w::FindingAskRow { claim: 3, asked: Some(8), since: at, raised: true, why: None });
+        }
+        let detail = w::FindingDetail {
+            row,
+            body: b"Boot twice".as_slice().into(),
+            filer: w::Filer::Party(w::HolderParty { number: 8 }),
+            blame: None,
+            outlook: Box::new([]),
+            rate: None,
+            trials: None,
+        };
+        let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
+        root.serve_readout(
+            call,
+            client::Readout::Family { family: wire::FORGE, record: Some(wire::finding_answer(&answer)) },
+        );
+        let printed = root.answer(call).unwrap();
+        let expected = if accepted {
+            b"\nproved: by party 8 at 1970-01-01T00:01Z\n".as_slice()
+        } else {
+            b"\nasked: party 8 since 1970-01-01T00:01Z, raised to the project's owners\n".as_slice()
+        };
+        assert!(f::has(&printed, expected), "{}", String::from_utf8_lossy(&printed.stdout));
     }
 }

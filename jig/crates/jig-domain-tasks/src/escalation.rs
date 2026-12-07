@@ -51,6 +51,7 @@ pub(crate) fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Reque
 pub(crate) fn word(domain: &Domain, row: &crate::TaskRecord, revision: u64, entry: u64, since: Wall) -> crate::Word {
     let task = row.number;
     crate::Word {
+        forced: false,
         number: entry,
         from: Party::Task(task),
         kind: crate::MessageKind::Escalation { task, revision },

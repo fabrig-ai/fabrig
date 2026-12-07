@@ -257,6 +257,7 @@ pub(crate) fn route_connector_repair(
         reply_to: ReplyTo::new(core.flights.internal(Internal::Repair { number: seed.number })),
         creator: tasks::Party::Deployment { project: seed.project },
         batch: Box::new([tasks::New {
+            wake_mark: false,
             recipe: None,
             recipes: None,
             symbols: Box::new([]),
@@ -311,6 +312,7 @@ pub(crate) fn route_person_task(
         reply_to: ReplyTo::new(core.flights.internal(Internal::Repair { number: seed.number })),
         creator: tasks::Party::Deployment { project: jig_domain_people::DEPLOYMENT },
         batch: Box::new([tasks::New {
+            wake_mark: false,
             recipe: None,
             recipes: None,
             symbols: Box::new([]),
@@ -736,8 +738,8 @@ fn tag_tasks(
                 turn.accepted = Some(Ok(accepted));
             }
         }
-        tasks::Request::Ended { task, requester, ending, wake } => {
-            lifecycle::ended(core, env, task, (requester, wake), ending, pending, out);
+        tasks::Request::Ended { task, requester, ending, wake, forced } => {
+            lifecycle::ended(core, env, task, (requester, wake, forced), ending, pending, out);
         }
         tasks::Request::Refused { reply_to, problem } => {
             if let Some(turn) = turn

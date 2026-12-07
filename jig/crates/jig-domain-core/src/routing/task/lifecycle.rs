@@ -99,7 +99,7 @@ pub(crate) fn ended(
     core: &mut Core,
     env: &Env<Limits>,
     task: u64,
-    recipient: (tasks::Party, bool),
+    recipient: (tasks::Party, bool, bool),
     ending: tasks::Ending,
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Output>,
@@ -124,7 +124,7 @@ pub(crate) fn ended(
         crate::runs::proofs::tell_dropped(&proof, out);
     }
     out.push(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::RunProof(task))))));
-    let (requester, wake) = recipient;
+    let (requester, wake, forced) = recipient;
     match requester {
         tasks::Party::Person(person) => {
             out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Result {
@@ -146,6 +146,7 @@ pub(crate) fn ended(
                         number: position,
                         from: tasks::Party::Task(task),
                         kind: tasks::MessageKind::Result(kind),
+                        forced,
                         words,
                         at: env.wall,
                         hits: 1,

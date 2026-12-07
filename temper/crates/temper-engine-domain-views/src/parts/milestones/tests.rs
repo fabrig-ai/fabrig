@@ -7,8 +7,13 @@ use jig_domain_people as people;
 use jig_domain_tasks as task_domain;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
 use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_closer as closer;
-use temper_engine_step_kit::assignment::{funded_task, held_assignment};
+use temper_engine_step_kit::{
+    assignment::{funded_task, held_assignment},
+    change_row::change_row,
+    project_charters::owned_repository,
+};
 
 pub(in crate::parts) const MILESTONE: u64 = 1;
 const FIRST_GOAL: u64 = 2;
@@ -142,6 +147,7 @@ pub(in crate::parts) fn facts(
 pub(in crate::parts) fn forge() -> (forge::Domain, Env<forge::Limits>) {
     let mut limits = temper_engine_step_kit::start::limits().forge;
     limits.tasks = u32::try_from(ALL_GOALS).unwrap();
+    limits.changes = limits.changes.max(limits.tasks);
     let forge = forge::Domain::new(
         &limits,
         7,
@@ -155,19 +161,55 @@ pub(in crate::parts) fn forge() -> (forge::Domain, Env<forge::Limits>) {
 }
 
 pub(in crate::parts) fn set_closer(forge: &mut forge::Domain, env: &Env<forge::Limits>, goal: u64, step: closer::Step) {
-    let row = forge::CloserRow {
+    let mut row = closer_row(goal);
+    row.making = Some(step);
+    forge::step(forge, env, forge::Event::Closer { row }, &mut Queue::uncapped());
+}
+
+fn closer_row(goal: u64) -> forge::CloserRow {
+    forge::CloserRow {
         task: goal.checked_add(CLOSER_OFFSET).unwrap(),
         goal,
         closer: closer::Closer::new(),
-        making: Some(step),
+        making: None,
         close_changes: Box::new([]),
         catch_up_changes: Box::new([]),
         superseded: Box::new([]),
         landing_changes: Box::new([]),
         done: false,
         relay: closer::relay::Relay::new(),
-    };
-    forge::step(forge, env, forge::Event::Closer { row }, &mut Queue::uncapped());
+    }
+}
+
+const HEAD: [u8; 32] = [3; 32];
+const BASE: [u8; 32] = [4; 32];
+const QUEUED: change::State = change::State::Queued { head: HEAD, ready_since: NOW };
+
+fn land_delegates(last: u64, last_state: &change::State) -> forge::Domain {
+    let (mut forge, env) = forge();
+    let mut repo = owned_repository(1);
+    repo.project = PROJECT;
+    let mut out = Queue::uncapped();
+    let repository = repo.provider;
+    forge.restore_begin(env.wall);
+    forge::step(&mut forge, &env, forge::Event::Restore { record: forge::Stored::Repository(repo) }, &mut out);
+    for number in FIRST_GOAL..=last {
+        let mut row = closer_row(number);
+        let land = row.task.checked_add(CLOSER_OFFSET).unwrap();
+        let mut change = change_row(None);
+        change.task = land;
+        change.change.task = land;
+        change.repository = repository;
+        change.branch = skein_lib::bytes::concat(&[b"temper/", skein_lib::Decimal::of(land).as_bytes()]);
+        change.change.state = if number == last { last_state.clone() } else { QUEUED };
+        if let change::State::Queued { .. } | change::State::Resolving { .. } = change.change.state {
+            change.change.ready_since = Some(NOW);
+        }
+        forge::step(&mut forge, &env, forge::Event::Change { row: change }, &mut out);
+        row.closer.landing = Some(land);
+        forge::step(&mut forge, &env, forge::Event::Closer { row }, &mut out);
+    }
+    forge
 }
 
 fn part(memory: &mut Memory, forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts) -> w::MilestonePart {
@@ -183,12 +225,12 @@ fn landing_uses_the_goal_beyond_the_delegate_line_limit() {
     let last = FIRST_GOAL.checked_add(u64::try_from(DELEGATE_LINES).unwrap()).unwrap();
     let (row, goal) = lines();
     let (mut memory, facts) = facts(u32::try_from(ALL_GOALS).unwrap(), &goal, &[MOVING; ALL_GOALS]);
-    let (mut forge, env) = forge();
-    for number in FIRST_GOAL..=last {
-        set_closer(&mut forge, &env, number, closer::Step::Land);
-    }
-    for (step, expected) in [(closer::Step::Land, Some(MilestoneLiveGoals::Landing)), (closer::Step::Close, None)] {
-        set_closer(&mut forge, &env, last, step);
+    for (state, expected) in [
+        (QUEUED, Some(MilestoneLiveGoals::Landing)),
+        (change::State::Opening { requested: true }, None),
+        (change::State::Resolving { requested: true, base: BASE }, None),
+    ] {
+        let forge = land_delegates(last, &state);
         let part = part(&mut memory, &forge, &row, &facts);
         assert_eq!(usize::try_from(part.goals.len()).unwrap(), DELEGATE_LINES);
         assert_eq!(part.more, 1, "the last goal has no drawn line");
@@ -228,8 +270,7 @@ fn only_complete_nonempty_party_goals_supply_the_live_figure() {
 fn landing_takes_precedence_when_all_goals_also_qualify_as_waiting() {
     let (row, goal) = lines();
     let (mut memory, facts) = facts(1, &goal, &[PLACED]);
-    let (mut forge, env) = forge();
-    set_closer(&mut forge, &env, FIRST_GOAL, closer::Step::Land);
+    let forge = land_delegates(FIRST_GOAL, &QUEUED);
     assert_eq!(part(&mut memory, &forge, &row, &facts).live_goals, Some(MilestoneLiveGoals::Landing));
 }
 

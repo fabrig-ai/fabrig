@@ -356,6 +356,7 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 | w::Request::Overturn(_)
                 | w::Request::Looked(_)
                 | w::Request::FileFinding(_)
+                | w::Request::AnswerFinding(_)
                 | w::Request::HandFinding(_)
                 | w::Request::TriageFinding(_)
                 | w::Request::Checkpoint

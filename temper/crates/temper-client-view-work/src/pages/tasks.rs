@@ -2,6 +2,7 @@
 mod detail;
 mod facts;
 mod list;
+mod question;
 #[cfg(test)]
 mod tests;
 mod transcript;
@@ -25,7 +26,7 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
     let Address::Tasks { task, view: addressed, raw, .. } = root.pages().address() else { return };
     let view = Census { tasks: census, words, me: root.pages().me(root.client()), project, addressed };
     if let Some(number) = task {
-        detail::draw(b, &view, root.pages().task_detail(), *number, *raw, bindings, times);
+        detail::draw(b, root, &view, *number, *raw, bindings, times);
     } else {
         view.list(b, bindings);
     }

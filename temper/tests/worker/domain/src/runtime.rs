@@ -337,7 +337,8 @@ impl World {
                 let done = self.git(op);
                 self.owed.push_back(Event::Done { owner, done });
             }
-            Request::EncodeFinish { .. }
+            Request::Trial { .. }
+            | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
             | Request::PreMerge { .. }
             | Request::PreMergeNote { .. }
@@ -484,7 +485,8 @@ impl World {
             | Op::Look { .. }
             | Op::DiffPaths { .. }
             | Op::IsAncestor { .. }
-            | Op::Message { .. } => {
+            | Op::Message { .. }
+            | Op::CommitMessages { .. } => {
                 panic!("this fixture has no producer retry")
             }
             Op::Merge { theirs, .. } => {

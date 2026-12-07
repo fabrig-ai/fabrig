@@ -285,6 +285,17 @@ pub fn ready_change(world: &mut World, task: u64, branch: &[u8]) {
     ready_change_into(world, task, branch, b"main");
 }
 pub fn ready_change_into(world: &mut World, task: u64, branch: &[u8], base: &[u8]) {
+    ready_change_claiming(world, task, branch, base, Box::new([]));
+}
+
+/// The producer's accepted claim trailers accompany the change into the landing.
+pub fn ready_change_claiming(
+    world: &mut World,
+    task: u64,
+    branch: &[u8],
+    base: &[u8],
+    claims: Box<[top::ChangeClaim]>,
+) {
     let pull = world.open_pull(branch, base);
     let head = crate::translate::commit(world.branch(branch));
     let mut row = changes::change_row();
@@ -297,6 +308,7 @@ pub fn ready_change_into(world: &mut World, task: u64, branch: &[u8], base: &[u8
     row.change.since = world.wall();
     row.change.ready_since = Some(Wall::from_nanos(100_000_000_000));
     row.pull = Some(pull);
+    row.claims = claims;
     world.event(top::Event::Change { row });
     changes::change_step_task(world, task, task, change::Status::Passed, Box::new([]), false, false);
 }

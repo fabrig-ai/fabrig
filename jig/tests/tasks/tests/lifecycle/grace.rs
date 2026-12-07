@@ -44,6 +44,7 @@ fn amend(world: &mut World) {
             message,
             stop_run: false,
             amendment: Box::new(Amendment {
+                wake_mark: None,
                 cadence: None,
                 name: None,
                 tracked: None,
@@ -156,6 +157,7 @@ fn a_graces_ask_to_finish_is_admitted_into_a_full_inbox() {
             operation: tasks::Message {
                 task: TASK,
                 word: Word {
+                    forced: false,
                     number: message,
                     from: Party::Person(REQUESTER),
                     kind: MessageKind::Words,

@@ -220,7 +220,6 @@ fn a_connector_defer_is_answered_to_its_owner_in_the_same_decision() {
     const OWNER: u16 = 1;
     const SUBJECT: &[u8] = b"review";
     const GENERATION: u64 = 4;
-    const TIMER: skein_lib::Duration = skein_lib::Duration::from_secs(1);
     let mut world = topic_world(189, true);
     let (task, attempt) = jig_core_world::fixtures::run(&world);
     world.send(root::Event::connector_up(
@@ -233,8 +232,11 @@ fn a_connector_defer_is_answered_to_its_owner_in_the_same_decision() {
             wakes: true,
         }),
     ));
+    world.hold_procedures = true;
+    world.delegate();
+    let watched = world.procedure.expect("delegate for review");
     let env = world.env();
-    let until = tasks::DeferUntil::At { at: skein_lib::Wall::from_nanos(env.wall.as_nanos() + TIMER.as_nanos()) };
+    let until = tasks::DeferUntil::Task { task: watched };
     let event = root::port_input(root::Event::connector_up(
         OWNER,
         Up::Topics(topics::Up::Defer {
@@ -283,7 +285,13 @@ fn a_connector_defer_is_answered_to_its_owner_in_the_same_decision() {
     let deferral = row.connector_holdings()[0].state.deferral.as_ref().expect("deferred generation was kept");
     assert_eq!(deferral.until, until);
     assert!(row.subscriptions.iter().any(|watch| Some(watch.number) == deferral.condition));
-    world.advance(TIMER);
+    super::procedure_steps::decide(
+        &mut world,
+        watched,
+        core::ProcedureStep::new(core::StepEnd::Result(tasks::TaskResult::Report {
+            words: b"reviewed".as_slice().into(),
+        })),
+    );
     assert!(world.inbound.iter().any(|word| word.kind == tasks::MessageKind::HoldingMet));
 }
 

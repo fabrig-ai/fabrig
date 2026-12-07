@@ -180,14 +180,20 @@ fn a_person_chooses_a_label_by_its_option() {
     assert_eq!(example_harness().run(&mut [&mut person]), Outcome::Done);
 }
 
-#[test]
-fn escape_in_the_dialog_keeps_the_draft() {
-    let mut person = Script::new(Box::new([
+fn groceries_draft() -> [harness::Step; 2] {
+    [
         harness::Step::Person(Step::See { find: Find::exactly_named(Role::TextField, b"Title"), within: SECOND }),
         harness::Step::Person(Step::Type {
             find: Find::exactly_named(Role::TextField, b"Title"),
             words: b"Groceries".as_slice().into(),
         }),
+    ]
+}
+
+#[test]
+fn escape_in_the_dialog_keeps_the_draft() {
+    let mut steps = Vec::from(groceries_draft());
+    steps.extend([
         harness::Step::Person(Step::Press { find: Find::exactly_named(Role::Button, b"Clear") }),
         harness::Step::Person(Step::See { find: Find::exactly_named(Role::Dialog, b"Discard draft?"), within: SECOND }),
         harness::Step::Key(skein_browser::boundary::Key::Escape),
@@ -198,7 +204,25 @@ fn escape_in_the_dialog_keeps_the_draft() {
         harness::Step::Focused(Find::exactly_named(Role::TextField, b"Title")),
         harness::Step::Person(Step::Press { find: Find::exactly_named(Role::Button, b"Add") }),
         harness::Step::Person(Step::See { find: Find::exactly_named(Role::Link, b"Groceries"), within: SECOND }),
-    ]));
+    ]);
+    let mut person = Script::new(steps.into_boxed_slice());
+    assert_eq!(example_harness().run(&mut [&mut person]), Outcome::Done);
+}
+
+#[test]
+fn opening_by_key_focuses_the_dialog_before_its_controls() {
+    use skein_browser::boundary::Key;
+
+    const TABS_TO_CLEAR: usize = 5; // Body, Due date, Minutes, Label, Clear.
+    let mut steps = Vec::from(groceries_draft());
+    steps.extend((0..TABS_TO_CLEAR).map(|_| harness::Step::Key(Key::Tab)));
+    steps.extend([
+        harness::Step::Key(Key::Enter),
+        harness::Step::Focused(Find::exactly_named(Role::Dialog, b"Discard draft?")),
+        harness::Step::Key(Key::Tab),
+        harness::Step::Focused(Find::exactly_named(Role::Button, b"Discard")),
+    ]);
+    let mut person = Script::new(steps.into_boxed_slice());
     assert_eq!(example_harness().run(&mut [&mut person]), Outcome::Done);
 }
 

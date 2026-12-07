@@ -579,6 +579,11 @@ fn finding() -> temper_client_protocol_wire::v1::Findings {
         no_longer_run: None,
         delivery: None,
         tests: None,
+        proof: w::FindingProof::Person,
+        proof_why: None,
+        claim: None,
+        ask: None,
+        proved: None,
     };
     let area = w::AreaRow {
         name: b"view".as_slice().into(),

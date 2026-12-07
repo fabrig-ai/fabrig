@@ -357,6 +357,7 @@ impl Peer {
                     | IoRequest::Output { .. }
                     | IoRequest::Spawn { .. }
                     | IoRequest::SpawnAlone { .. }
+                    | IoRequest::SpawnMeasured { .. }
                     | IoRequest::Signal { .. }
                     | IoRequest::Window { .. }
                     | IoRequest::Usage { .. }) => panic!("unexpected request: {other:?}"),

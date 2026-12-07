@@ -270,6 +270,7 @@ fn offered_word(asker: u64, question: u64, offer: &QuestionOffer) -> Option<Word
     }
     let relay = offer.relay.as_ref()?;
     Some(Word {
+        forced: false,
         number: relay.entry,
         from: Party::Task(asker),
         kind: MessageKind::PassedQuestion { question },
@@ -550,6 +551,7 @@ fn party_answer(
 
 fn notice_word(question: u64, by: QuestionAnswerer, notice: &QuestionAnswerNotice) -> Word {
     Word {
+        forced: false,
         number: notice.number,
         from: by.party(),
         kind: MessageKind::PassedAnswer { question },
@@ -733,6 +735,7 @@ fn append_notice(
         return None;
     }
     let word = Word {
+        forced: false,
         number: message,
         from: Party::Task(from),
         words,

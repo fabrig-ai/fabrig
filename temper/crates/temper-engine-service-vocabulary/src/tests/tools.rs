@@ -333,6 +333,7 @@ fn stateless_calls_decode_to_run_operations() {
         (b"propose", br#"{"action":"amend","task":5,"revision":8,"reason":"Ready","amendment":{"reason":"Edit"}}"#,
             Op::Propose {
                 proposed: Proposed::Task(ProposalAction::Amend { task: 5, revision: 8, amendment: tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None, addressed: None, instructions: None, release: None, spec: None, wake: None,
