@@ -120,7 +120,7 @@ fn handle(next: &mut u64) -> Handle {
     *next = next.checked_add(1).expect("page handles fit");
     handle
 }
-fn read(handle: Handle, query: w::Read, bounds: &w::Limits, out: &mut Queue<Request>) {
+pub(super) fn read(handle: Handle, query: w::Read, bounds: &w::Limits, out: &mut Queue<Request>) {
     let record = w::Reading { read: query };
     out.push(Request::Client(jig_client::Event::Read {
         handle,
