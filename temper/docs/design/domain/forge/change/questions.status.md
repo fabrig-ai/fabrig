@@ -1,9 +1,10 @@
 # questions: status
 
-2026-12-04. Where the tree's code lags or departs from [questions.md](questions.md).
+2026-12-07. Where the tree's code lags or departs from [questions.md](questions.md).
 
-
-
+- **Not yet:** 1, *Its questions*: a way's change a task starts takes its route from its recipe, `[defaults]` or kind 6, `none` on the stock [in flight: change 38017].
+- **Not yet:** 1, *Its questions*: a change a task makes by `change` takes its route from the call or kind 6, and a call may name `"none"` [in flight: change 38023].
+- **Not yet:** 1, *Its questions*: kind 6 takes new values [in flight: change 38034].
 
 - **Not yet:** 1, *Its requester's words and amendments*: with
   `WORDS_WAITING` (16) requester words already waiting and no message

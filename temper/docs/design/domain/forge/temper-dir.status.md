@@ -1,10 +1,12 @@
 # temper-dir: status
 
-2026-12-05. Where temper's code lags or departs from [temper-dir.md](temper-dir.md).
+2026-12-07. Where temper's code lags or departs from [temper-dir.md](temper-dir.md).
 
 
 - **Not yet:** 2: at `forge.judge_projects` revision rows, a new
   project's `.temper` revision read is neither queued nor refused.
+- **Not yet:** 3, *Its warnings, logged once*: no warning of a
+  revision's reaches the engine's log [in flight: change 38017].
 
 - **Design departs:** 2: a home without method is not watched for moves; a
   first `.temper/ways.toml` added from outside temper is read at the next

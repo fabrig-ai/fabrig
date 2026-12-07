@@ -1,6 +1,8 @@
 # agents: status
 
-2026-12-06. Where the tree's code lags or departs from [agents.md](agents.md).
+2026-12-07. Where the tree's code lags or departs from [agents.md](agents.md).
+
+- **Not yet:** 2, *The work that waits asks; a change relays*: a change a task makes with no route named takes kind 6's, `none` on the stock [in flight: change 38023].
 
 
 
