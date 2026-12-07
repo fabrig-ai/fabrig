@@ -149,6 +149,15 @@ impl Domain {
         InForce::Revision(self.temper_revision(project).expect("a revision in force was taken"))
     }
 
+    /// The current home's revision in force, when it holds a landing file.
+    #[must_use]
+    pub fn home_landing_revision(&self, project: u32) -> Option<&DotTemperRevision> {
+        let InForce::Revision(revision) = self.temper_in_force(project) else { return None };
+        revision.commit?;
+        revision.landing_file()?;
+        Some(revision)
+    }
+
     /// The next retained revision in project order, for the root's start.
     #[must_use]
     pub fn next_temper_revision(&self, after: u32) -> Option<&DotTemperRevision> {
@@ -412,7 +421,7 @@ pub(crate) fn answered(
                 None => None,
             };
             let refused = refusal(commit, pending.observed, effect_words::error_words(error));
-            take(d, &pending, Observation::Failed(refused), env.wall, out);
+            take(d, env, &pending, Observation::Failed(refused), out);
             if !pending.again {
                 let retry = Retry { home: pending.home, at: env.now.saturating_add(env.limits.client.backoff) };
                 d.temper_revisions.retries.insert(project, retry).expect("one retry per observed project");
@@ -430,7 +439,7 @@ pub(crate) fn answered(
                 Ok(good) => Observation::Good(tip, good),
                 Err(words) => Observation::Fault(tip, words),
             };
-            take(d, &pending, observation, env.wall, out);
+            take(d, env, &pending, observation, out);
             if judged.method {
                 watch(d, env, &pending, tip);
             }
@@ -489,7 +498,7 @@ enum Observation {
     Failed(DotTemperRefusal),
 }
 
-fn take(d: &mut Domain, pending: &Pending, observation: Observation, wall: Wall, out: &mut Queue<Request>) {
+fn take(d: &mut Domain, env: &Env<Limits>, pending: &Pending, observation: Observation, out: &mut Queue<Request>) {
     let project = pending.project;
     let mut old_areas = None;
     let mut changed = false;
@@ -513,7 +522,7 @@ fn take(d: &mut Domain, pending: &Pending, observation: Observation, wall: Wall,
                 InForce::Revision(_) => None,
                 InForce::Unread => {
                     ways_moved = true;
-                    Some(wall)
+                    Some(env.wall)
                 }
                 InForce::Stock(stock) => Some(stock.since),
             };
@@ -539,6 +548,7 @@ fn take(d: &mut Domain, pending: &Pending, observation: Observation, wall: Wall,
         refused: None,
     });
     let previous = row.number;
+    let previous_home = row.home;
     row.observed = pending.observed;
     match observation {
         Observation::Good(commit, good) => {
@@ -565,6 +575,9 @@ fn take(d: &mut Domain, pending: &Pending, observation: Observation, wall: Wall,
     };
     let moved = row.number != previous;
     out.push(Request::SaveTemperRevision { row, moved, ways_moved, old_areas });
+    if ways_moved {
+        take_landing_rules(d, env, project, previous_home, pending.home, out);
+    }
     if changed {
         mark_approvals(out);
     }
@@ -580,6 +593,29 @@ fn differs(row: &DotTemperRevision, pending: &Pending, good: &Good) -> bool {
 
 fn mark_approvals(out: &mut Queue<Request>) {
     out.push(Request::Marked { tasks: Box::new([crate::APPROVALS_SUBJECT]) });
+}
+
+fn take_landing_rules(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    project: u32,
+    previous_home: Repository,
+    home: Repository,
+    out: &mut Queue<Request>,
+) {
+    use crate::landing::project_file;
+    let rules = if let Some(revision) = d.home_landing_revision(project)
+        && let Some(bytes) = revision.landing_file()
+    {
+        let file = temper_protocol_temper_dir::read_landing_file(bytes).expect("the taken tree was judged");
+        Some(project_file::rules(project, file.rules))
+    } else {
+        None
+    };
+    if previous_home != home {
+        d.held_rules.file_projects.remove(&project);
+    }
+    d.keep_file_rules(env, project, rules, out);
 }
 
 fn areas_moved(before: &crate::AreasInForce, after: &crate::AreasInForce) -> bool {
@@ -722,6 +758,7 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
     {
         mark_project(project, out);
     }
+    crate::landing::project_file::erase(d, project);
     d.temper_revisions.watches.remove(&project);
     d.temper_revisions.stamped.remove(&project);
     d.temper_revisions.retries.remove(&project);

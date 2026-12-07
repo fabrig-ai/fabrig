@@ -2586,6 +2586,21 @@ pub enum InForce<'a> {
     Stock(&'a TemperStock),
 }
 
+impl DotTemperRevision {
+    /// A landing file in the last good revision, if a good read has been taken.
+    #[must_use]
+    pub fn landing_file(&self) -> Option<&[u8]> {
+        if self.number != 0 {
+            for file in &self.files {
+                if file.path.as_ref() == b".temper/landing.toml" {
+                    return Some(&file.bytes);
+                }
+            }
+        }
+        None
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DotTemperFile {
     pub path: Box<[u8]>,

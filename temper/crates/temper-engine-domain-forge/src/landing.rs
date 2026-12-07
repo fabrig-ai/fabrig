@@ -28,6 +28,7 @@ pub(crate) use saved_follow::rebuild;
 pub(crate) mod claim_proofs;
 mod file_checks;
 pub(crate) mod members;
+pub(crate) mod project_file;
 mod temper_dir;
 pub(crate) mod timeout;
 
@@ -62,6 +63,8 @@ pub(crate) struct State {
     pub(crate) receipts: Map<ReceiptKey, Receipt>,
     pub(crate) projects: Map<u32, ProjectLanding>,
     file_checks: Map<api::Repository, file_checks::StartFile>,
+    files_in_force: Map<u32, (u64, api::Commit)>,
+    file_turn_refusal: Option<Box<[u8]>>,
     pub(crate) settings: Map<u32, crate::settings::ProjectLanding>,
     repairs: Map<u32, Result<crate::settings::Repairs, &'static [u8]>>,
     pub(crate) held: bool,
@@ -304,6 +307,8 @@ impl State {
             receipts: Map::with_capacity(receipt_slots(l).expect("receipt bounds")),
             projects: Map::with_capacity(l.judge_projects),
             file_checks: Map::with_capacity(l.repositories),
+            files_in_force: Map::with_capacity(l.judge_projects),
+            file_turn_refusal: None,
             settings: Map::with_capacity(l.judge_projects),
             repairs: Map::with_capacity(l.judge_projects),
             held: false,
@@ -374,6 +379,29 @@ impl State {
         kept.into_boxed()
     }
 }
+fn startup_file_warning(
+    repository: &crate::Repository,
+    path: &[u8],
+    commit: api::Commit,
+    fault: &[u8],
+    out: &mut Queue<Request>,
+) {
+    let hex = crate::commit_text(&commit);
+    out.push(Request::StartupWarning {
+        line: skein_lib::bytes::concat(&[
+            &repository.owner,
+            b"/",
+            &repository.name,
+            b": ",
+            path,
+            b" at ",
+            hex.get(..12).expect("commit has twelve digits"),
+            b" is not taken at this start: ",
+            fault,
+        ]),
+    });
+}
+
 fn valid_tier(tier: &crate::Tier, limits: &Limits) -> bool {
     if tier.name.is_empty()
         || tier.name.len() > policy::CHECK_NAME_BYTES
@@ -417,16 +445,29 @@ impl Domain {
     pub fn landing_held(&self) -> bool {
         self.landing.held
     }
-    /// The copy's idle time follows committed kind 4 live, unlike landing itself.
+    /// A home's file supplies the idle time until restart; otherwise, read committed kind 4 live.
     #[must_use]
     pub fn copy_idle_ask_seconds(&self, project: u32) -> u32 {
-        use crate::settings::{COPY_IDLE_ASK_SECONDS_DEFAULT, Value};
-        if let Some(value) = self.setting(4, project, 1)
-            && let Value::Landing(landing) = &value.value
+        if self.landing_file_in_force(project).is_some()
+            && let Some(landing) = self.landing_settings(project)
         {
             return landing.copy_idle_ask_seconds;
         }
-        COPY_IDLE_ASK_SECONDS_DEFAULT
+        match self.kind_four_landing(project) {
+            Some(landing) => landing.copy_idle_ask_seconds,
+            None => crate::settings::COPY_IDLE_ASK_SECONDS_DEFAULT,
+        }
+    }
+
+    /// Deployment-wide refusal of `turn`, supplied by the root at construction.
+    pub fn give_file_turn_refusal(&mut self, refusal: Option<Box<[u8]>>) {
+        self.landing.file_turn_refusal = refusal;
+    }
+
+    /// The number and commit of the home revision whose `[landing]` this start took.
+    #[must_use]
+    pub fn landing_file_in_force(&self, project: u32) -> Option<(u64, api::Commit)> {
+        self.landing.files_in_force.get(&project).copied()
     }
 
     /// The landing built at restore, never the current proposed or committed setting.
@@ -434,7 +475,7 @@ impl Domain {
     pub fn landing_settings(&self, project: u32) -> Option<&crate::settings::ProjectLanding> {
         self.landing.settings.get(&project)
     }
-    /// Kind 4's sign-off is taken at start and applies on every forge.
+    /// The sign-off in force is taken at start and applies on every forge.
     #[must_use]
     pub fn temper_dir_sign_off_in_force(&self, project: u32) -> bool {
         match self.landing_settings(project) {
@@ -471,6 +512,8 @@ impl Domain {
     pub(crate) fn restore_landing_settings(&mut self, out: &mut Queue<Request>) {
         use crate::settings::{SettingSlot, Value};
         self.landing.repairs = Map::with_capacity(self.landing.limits.judge_projects);
+        self.landing.files_in_force = Map::with_capacity(self.landing.limits.judge_projects);
+        self.held_rules.file_projects = Map::with_capacity(self.landing.limits.judge_projects);
         let mut projects = Map::uncapped();
         for (key, _) in &self.setting_rows {
             if (key.kind == 4 || key.kind == 5) && (key.slot == SettingSlot::Change || key.slot == SettingSlot::Default)
@@ -487,28 +530,6 @@ impl Domain {
         }
         file_checks::restore(self, &mut projects, out);
         for (&project, ()) in &projects {
-            let settings = match self.setting(4, project, 1) {
-                Some(value) => match &value.value {
-                    Value::Landing(v) => v.clone(),
-                    Value::Gates(_)
-                    | Value::Rule(_)
-                    | Value::Charter(_)
-                    | Value::Questions(_)
-                    | Value::Ways
-                    | Value::Classes(_)
-                    | Value::CharterWords(_)
-                    | Value::ProjectWords
-                    | Value::Goal(_)
-                    | Value::Follow(_)
-                    | Value::Dependency(_)
-                    | Value::ProjectAreas(_)
-                    | Value::ProjectTriager(_)
-                    | Value::Limits(_)
-                    | Value::AgentFigures(_)
-                    | Value::Welcome(_) => unreachable!("kind 4 has landing value"),
-                },
-                None => crate::settings::ProjectLanding::default(),
-            };
             let gates = match self.setting(5, project, 1) {
                 Some(value) => match &value.value {
                     Value::Gates(v) => self.landing.settings_gates(project, &v.repositories),
@@ -531,32 +552,88 @@ impl Domain {
                 },
                 None => Box::new([]),
             };
-            assert!(
-                self.project_landing(
-                    project,
-                    settings.by,
-                    gates,
-                    policy::Project {
-                        gate_retries: u32::from(settings.gate_retries),
-                        gate_timeout: skein_lib::Duration::from_millis(settings.gate_timeout_ms)
-                    },
-                    crate::AfterLanding {
-                        wait: settings.wait,
-                        verdict: temper_engine_domain_forge_tiers::Settings {
-                            retries: u32::from(settings.tier_retries),
-                            suspects: temper_engine_domain_forge_tiers::Suspects::Bisect
-                        },
-                        bound: skein_lib::Duration::from_millis(settings.verification_bound_ms)
-                    }
-                ),
-                "judged restored landing settings"
-            );
-            if settings.batch != 1 {
-                assert!(self.project_batch(project, settings.batch), "judged restored batch");
-            }
-            self.landing.settings.insert(project, settings).expect("restored project settings");
+            let settings = self.kind_four_landing(project).cloned().unwrap_or_default();
+            self.take_project_landing(project, gates, settings);
         }
     }
+
+    pub(crate) fn restore_home_landing_files(&mut self, out: &mut Queue<Request>) {
+        let mut projects = List::with_capacity(self.temper_revisions.rows.len());
+        for (&project, row) in &self.temper_revisions.rows {
+            if row.landing_file().is_some() {
+                projects.push(project).expect("one candidate file per project");
+            }
+        }
+        for project in projects.into_boxed() {
+            let gates = match self.landing.projects.get(&project) {
+                Some((_, gates, _, _, _)) => gates.as_ref(),
+                None => &[],
+            };
+            let Some((revision, file)) = project_file::at_start(self, project, gates, out) else { continue };
+            let gates = match self.landing.projects.remove(&project) {
+                Some((_, gates, _, _, _)) => gates,
+                None => Box::new([]),
+            };
+            let kind_four = self.kind_four_landing(project).cloned().unwrap_or_default();
+            let settings = crate::settings::ProjectLanding {
+                combine_main: kind_four.combine_main,
+                combine_other: kind_four.combine_other,
+                ..file.landing
+            };
+            self.landing.files_in_force.insert(project, revision).expect("one file per home");
+            self.held_rules
+                .file_projects
+                .insert(project, project_file::rules(project, file.rules))
+                .expect("one rule list per project");
+            self.take_project_landing(project, gates, settings);
+        }
+    }
+
+    fn take_project_landing(
+        &mut self,
+        project: u32,
+        gates: Box<[RepositoryGates]>,
+        settings: crate::settings::ProjectLanding,
+    ) {
+        assert!(
+            self.project_landing(
+                project,
+                settings.by,
+                gates,
+                policy::Project {
+                    gate_retries: u32::from(settings.gate_retries),
+                    gate_timeout: skein_lib::Duration::from_millis(settings.gate_timeout_ms)
+                },
+                crate::AfterLanding {
+                    wait: settings.wait,
+                    verdict: temper_engine_domain_forge_tiers::Settings {
+                        retries: u32::from(settings.tier_retries),
+                        suspects: temper_engine_domain_forge_tiers::Suspects::Bisect
+                    },
+                    bound: skein_lib::Duration::from_millis(settings.verification_bound_ms)
+                }
+            ),
+            "judged restored landing settings"
+        );
+        if settings.batch != 1 {
+            assert!(self.project_batch(project, settings.batch), "judged restored batch");
+        }
+        self.landing.settings.insert(project, settings).expect("restored project settings");
+    }
+
+    fn kind_four_landing(&self, project: u32) -> Option<&crate::settings::ProjectLanding> {
+        let value = self.setting(4, project, 1)?;
+        let crate::settings::Value::Landing(landing) = &value.value else { unreachable!("kind 4 has landing value") };
+        Some(landing)
+    }
+
+    fn turn_supported_on(&self, repository: api::Repository) -> bool {
+        match self.configured.get(&repository.forge) {
+            Some(forge) => forge.kind != crate::Kind::GitHub,
+            None => true,
+        }
+    }
+
     /// A project's way and repository test gates (domain/landing-settings.md, 1.1).
     pub fn project_landing(
         &mut self,
@@ -571,10 +648,7 @@ impl Domain {
             return false;
         }
         for (index, repository) in gates.iter().enumerate() {
-            if way == change::Way::Turn
-                && let Some(forge) = self.configured.get(&repository.repository.forge)
-                && forge.kind == crate::Kind::GitHub
-            {
+            if way == change::Way::Turn && !self.turn_supported_on(repository.repository) {
                 return false;
             }
             for prior in gates.get(..index).expect("preceding positions") {

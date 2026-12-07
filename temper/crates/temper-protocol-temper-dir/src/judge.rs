@@ -1,20 +1,26 @@
 //! Ordering and wording the tree's faults (temper/docs/design/protocol/temper-dir.md, 8).
 use crate::reading::{Format, Held, Kept, Reading};
 use crate::{
-    AREAS_TOML, CI_TOML, DeploymentCharters, Fault, Home, METHOD, READER, ROOT, Verdict, charter, read_areas, read_ci,
-    way_judgement,
+    AREAS_TOML, CI_TOML, DeploymentCharters, Fault, Home, LANDING_TOML, METHOD, READER, ROOT, Verdict, charter,
+    landing_file_checks, read_areas, read_ci, read_landing_file, way_judgement,
 };
 use alloc::boxed::Box;
 use skein_lib::{Set, bytes};
+use temper_engine_domain_forge_vocabulary::settings::Bounds;
 use temper_protocol_hooks as hooks;
 pub(crate) use temper_protocol_ways::judgement::Report;
 
 /// Judge a retained revision as regular files in the project's home, with no hooks.
 /// Way faults derived from the project's floor enter at their file as in a forge read.
 #[must_use]
-pub fn judge_files(files: &[(&[u8], &[u8])], deployment: &DeploymentCharters, way_faults: &[Fault]) -> Verdict {
+pub fn judge_files(
+    files: &[(&[u8], &[u8])],
+    deployment: &DeploymentCharters,
+    bounds: &Bounds,
+    way_faults: &[Fault],
+) -> Verdict {
     let reading = Reading::from_files(files);
-    reading.judge_with_way_faults(Home::Here, deployment, way_faults, Some(&reading))
+    reading.judge_with_way_faults(Home::Here, deployment, bounds, way_faults, Some(&reading))
 }
 
 /// Judge a candidate tree against the reading it is laid on, also noting fault paths past the report cap.
@@ -22,20 +28,27 @@ pub fn judge_files(files: &[(&[u8], &[u8])], deployment: &DeploymentCharters, wa
 pub fn judge_files_with_omissions(
     files: &[(&[u8], &[u8])],
     deployment: &DeploymentCharters,
+    bounds: &Bounds,
     way_faults: &[Fault],
     laid_on: &[(&[u8], &[u8])],
 ) -> (Verdict, Set<Box<[u8]>>) {
     let reading = Reading::from_files(files);
     let below = Reading::from_files(laid_on);
-    reading.judge_with_omissions(Home::Here, deployment, way_faults, reading.ci_format_faults(), Some(&below))
+    reading.judge_with_omissions(Home::Here, deployment, bounds, way_faults, reading.ci_format_faults(), Some(&below))
 }
 
 impl Reading {
     /// Judge the completed reading, including a reading stopped at a bound.
     /// A way's line bound and person-start offer rule are held unless its file reads byte for byte in `laid_on`.
     #[must_use]
-    pub fn judge(&self, home: Home, deployment: &DeploymentCharters, laid_on: Option<&Reading>) -> Verdict {
-        self.judge_with_way_faults(home, deployment, &[], laid_on)
+    pub fn judge(
+        &self,
+        home: Home,
+        deployment: &DeploymentCharters,
+        bounds: &Bounds,
+        laid_on: Option<&Reading>,
+    ) -> Verdict {
+        self.judge_with_way_faults(home, deployment, bounds, &[], laid_on)
     }
 
     /// Keep any caller-supplied faults just after their way's file, in the same report bound.
@@ -44,10 +57,11 @@ impl Reading {
         &self,
         home: Home,
         deployment: &DeploymentCharters,
+        bounds: &Bounds,
         faults: &[Fault],
         laid_on: Option<&Reading>,
     ) -> Verdict {
-        self.judge_with_ci_faults(home, deployment, faults, self.ci_format_faults(), laid_on)
+        self.judge_with_ci_faults(home, deployment, bounds, faults, self.ci_format_faults(), laid_on)
     }
 
     /// Format faults for a whole CI file that did not parse.
@@ -67,11 +81,12 @@ impl Reading {
         &self,
         home: Home,
         deployment: &DeploymentCharters,
+        bounds: &Bounds,
         faults: &[Fault],
         ci_faults: Box<[Fault]>,
         laid_on: Option<&Reading>,
     ) -> Verdict {
-        self.judge_report(home, deployment, faults, ci_faults, laid_on, Report::bounded()).0
+        self.judge_report(home, deployment, bounds, faults, ci_faults, laid_on, Report::bounded()).0
     }
 
     /// Give the same verdict, also naming the paths of faults beyond its first sixteen.
@@ -80,19 +95,22 @@ impl Reading {
         &self,
         home: Home,
         deployment: &DeploymentCharters,
+        bounds: &Bounds,
         faults: &[Fault],
         ci_faults: Box<[Fault]>,
         laid_on: Option<&Reading>,
     ) -> (Verdict, Set<Box<[u8]>>) {
         let (verdict, omitted) =
-            self.judge_report(home, deployment, faults, ci_faults, laid_on, Report::tracking_omissions());
+            self.judge_report(home, deployment, bounds, faults, ci_faults, laid_on, Report::tracking_omissions());
         (verdict, omitted.expect("this report tracks omitted fault paths"))
     }
 
+    #[expect(clippy::too_many_arguments, reason = "the tree report takes the same evidence for either fault collector")]
     fn judge_report(
         &self,
         home: Home,
         deployment: &DeploymentCharters,
+        bounds: &Bounds,
         faults: &[Fault],
         ci_faults: Box<[Fault]>,
         laid_on: Option<&Reading>,
@@ -139,6 +157,15 @@ impl Reading {
                             }
                         }
                     }
+                    Format::Landing => {
+                        let faults = match read_landing_file(body) {
+                            Ok(file) => landing_file_checks(&file, bounds),
+                            Err(faults) => faults,
+                        };
+                        for fault in faults {
+                            report.add(path, fault.line, fault.why);
+                        }
+                    }
                     Format::Ci => {
                         for fault in &mut ci_faults {
                             report.add(path, fault.line, fault.why);
@@ -177,8 +204,12 @@ fn home_words(home: &Home, path: &[u8]) -> Option<Box<[u8]>> {
         Home::Elsewhere { name } => name,
         Home::None => b"and it has none",
     };
-    let subject: &[u8] = if path == AREAS_TOML { b"areas" } else { b"ways" };
-    Some(bytes::concat(&[b"a project's ", subject, b" live in its home repository, ", name]))
+    let subject: &[u8] = match path {
+        LANDING_TOML => b"landing lives",
+        AREAS_TOML => b"areas live",
+        _ => b"ways live",
+    };
+    Some(bytes::concat(&[b"a project's ", subject, b" in its home repository, ", name]))
 }
 
 fn hooks_config(path: &[u8], body: &[u8], report: &mut Report) {

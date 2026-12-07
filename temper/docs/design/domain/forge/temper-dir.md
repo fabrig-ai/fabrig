@@ -37,7 +37,8 @@ file. What is read of the files, and the judgement made of them, is
   waits for one owner's approval, on the forge or in Needs you, where
   temper asks the project's owners (5.1) and admits an answer only from
   a person who owns the project (5.2). Owners turn it off in the
-  project's settings, but a change of `ci.toml` still waits for an owner
+  project's settings, or its `landing.toml` where the home holds one,
+  but a change of `ci.toml` still waits for an owner
   on every forge. Whether it touches `.temper/` is read from the walk of
   its trees (`tree-walk.md`).
 - **A project without temper's method** in its home runs as it does
@@ -397,11 +398,14 @@ so that what a page accepts is what lands:
 
 ## 5. The owners' sign-off
 
-- **A project setting:** kind 4's `temper_dir_sign_off`, a boolean, on
-  by default, taken at the next start as kind 4's members are
-  (`../landing-settings.md`, 1.1). Owners turn it off there, by any
-  entrance a kind 4 member takes; no file of `.temper/` names it, so no
-  landing turns it off, whether a guard holds at all being the owners'
+- **A project setting:** kind 4's `temper_dir_sign_off`, or, where the
+  home's last good revision holds `.temper/landing.toml`, its `[landing]
+  sign_off` (`../../protocol/landing-file.md`, 4), a boolean, on by
+  default, taken at the next start as kind 4's members are
+  (`../landing-settings.md`, 1.1 and 1.5). Owners turn it off there: by
+  any entrance a kind 4 member takes, or by a landing of the file,
+  which, while the sign-off is on, waits for an owner's sign-off itself,
+  whether a guard holds at all being the owners'
   (`../../draft/archive/temper-dir-settings.md`, section 2).
 - **In force wherever it is on:** on, it holds on each of the project's
   writable forges, the playground's included and one where no owner has

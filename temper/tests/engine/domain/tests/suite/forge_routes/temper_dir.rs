@@ -48,7 +48,7 @@ fn before_adoption(mode: forge_top::Mode, sign_off: Option<bool>, files: &[(&[u8
     before_adoption_as(&forge_top::user_key(1, 7), mode, sign_off, files, Way::Queue, None)
 }
 
-fn before_adoption_as(
+pub(super) fn before_adoption_as(
     owner: &people::IdentityKey,
     mode: forge_top::Mode,
     sign_off: Option<bool>,

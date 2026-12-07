@@ -1,5 +1,6 @@
-//! Taking a repository's CI file at the start (temper/docs/design/domain/landing-settings.md, 1.4).
+//! Taking CI and landing files at the start (temper/docs/design/domain/landing-settings.md, 1.4–1.5).
 #![expect(clippy::disallowed_methods, clippy::disallowed_types, reason = "ordinary forge world setup and assertions")]
+mod project_file;
 use super::ci_checks::{GATE_A, GATE_B};
 use super::repository_revision::{MAIN, adopted_row};
 use super::temper_revision::{PROJECT, World, file};
@@ -134,13 +135,9 @@ fn a_file_past_the_start_bound_warns_once_and_falls_back() {
     let out = start(&mut d, &env().with(ONE_GATE));
     assert_eq!(gates(&d), [STOCK]);
     assert_eq!(d.checks_revision(REPO), None);
-    let warnings: Vec<_> = out
-        .iter()
-        .filter_map(|request| if let Request::StartupWarning { line } = request { Some(line.as_ref()) } else { None })
-        .collect();
     let fault = b".temper/ci.toml:5: gates: passes forge.gates";
     let line = [b"org/repo: .temper/ci.toml at abababababab is not taken at this start: ".as_slice(), fault].concat();
-    assert_eq!(warnings, [line.as_slice()]);
+    assert_eq!(warnings(&out), [line.as_slice()]);
     assert_eq!(
         d.checks_not_taken(REPO),
         Some(&DotTemperRefusal { commit: Some(TIP), observed: STAMP, words: fault.as_slice().into() })
@@ -150,6 +147,12 @@ fn a_file_past_the_start_bound_warns_once_and_falls_back() {
     start(&mut next, &env());
     assert_eq!(next.checks_revision(REPO), Some(CHECKS));
     assert!(next.checks_not_taken(REPO).is_none());
+}
+
+fn warnings(out: &[Request]) -> Vec<&[u8]> {
+    out.iter()
+        .filter_map(|request| if let Request::StartupWarning { line } = request { Some(line.as_ref()) } else { None })
+        .collect()
 }
 
 #[test]

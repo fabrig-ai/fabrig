@@ -52,6 +52,8 @@ pub struct Limits {
     pub name_bytes: u32,
     /// Authority name depth, supplied from `authority.segments` by the root.
     pub authority_segments: u32,
+    /// From the root's `authority.segment_bytes`, for landing rule patterns.
+    pub authority_segment_bytes: u32,
     pub output: u32,
     pub facts: u32,
     pub adoptions: u32,
@@ -64,6 +66,8 @@ pub struct Limits {
     /// Live landing procedure rows (domain/landing.md, 12).
     pub landings: u32,
     pub landing_members: u32,
+    /// The deployment's `checkout.rerun_processes`, for project landing files.
+    pub rerun_processes: u32,
     /// Judged landings retained per repository (domain/after-landing-storage.md, 1).
     pub landings_kept: u32,
     /// Landings retained until every following tier judges them (domain/after-landing-storage.md, 1).
@@ -154,6 +158,7 @@ impl Limits {
     pub const fn with_live_from(mut self, next: &Self) -> Self {
         self.hook_timeout_max_ms = next.hook_timeout_max_ms;
         self.live_copies_per_person = next.live_copies_per_person;
+        self.rerun_processes = next.rerun_processes;
         self
     }
 

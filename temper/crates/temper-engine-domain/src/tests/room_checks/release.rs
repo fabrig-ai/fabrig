@@ -124,7 +124,8 @@ fn judge_project(
     }))
     .unwrap();
     assert!(read.next().is_none());
-    read.judge(Home::Here, deployment, Some(&read))
+    let bounds = temper_engine_domain_settings::kinds::bounds(&resume_fixture::limits());
+    read.judge(Home::Here, deployment, &bounds, Some(&read))
 }
 
 #[test]
