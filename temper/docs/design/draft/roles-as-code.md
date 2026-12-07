@@ -109,7 +109,8 @@ in and whom you handed it to.
   (`../protocol/configuration/limit-settings.md`, 2.3). The project
   chooses its roles' budgets, and the deployment sets the ceiling, as
   the deployment's figures bound a project's retries
-  ([project-as-code.md](project-as-code.md), 2). See section 10.
+  ([project-as-code.md](project-as-code.md), 2). The user decided,
+  2026-12-07.
 - **In the home alone** (`../protocol/temper-dir.md`, 6): `roles/` in
   another of the project's repositories is a fault, ``.temper/roles:
   a project's roles live in its home repository, OWNER/NAME``.
@@ -170,7 +171,7 @@ in and whom you handed it to.
   3). It is amended to the file and keeps its person, its status and its
   history. A file that finds none starts its own. A live role no file
   takes over is left as it is, marked on Team as not from a file, until
-  its person ends it (10).
+  its person ends it (the user, 2026-12-07).
 
 ## 4. What a person sees and does
 
@@ -300,23 +301,13 @@ One goal carries parts 1 to 5, part 1 first.
 
 ## 10. Open questions
 
-- **A role's budget:** the file names it, at most the deployment's
-  `forge.role_budget` (2), or the store keeps each role's budget and the
-  file names none. *Recommendation:* the file, bounded by the limit. A
-  role's budget is part of what it does, the project chooses it within
-  the deployment's ceiling, and one owner sets both.
-- **A role's person:** the project's owner with the lowest number (3),
-  a `person` key naming a project member by number, or whoever's landing
-  added the file. *Recommendation:* the lowest-numbered owner, as jig's
-  move picks one. A number in a file is the deployment's, and the lander
-  of a goal's change is often no person.
-- **A role ended with live work:** its work moves to its person (3), or
-  is cancelled with it. *Recommendation:* moved, as a chat's close moves
-  its work, so that removing a file never throws away a goal halfway.
-- **`role start` beside files:** refused where `roles/` stands (4), or
-  kept for a role no file holds. *Recommendation:* refused. Roles then
-  have one home, as ways do.
-- **A live role no file takes over** at the first revision: left as it
-  is and marked (3), or ended. *Recommendation:* left and marked, its
-  person ending it by hand, since dev.fabrig.ai's owners move it by hand
-  and its one live role, the triager, is taken over.
+None. The user settled all five on 2026-12-07, each as recommended:
+
+- a role's budget is in its file, at most the deployment's
+  `forge.role_budget` (2);
+- a role's person is the project's owner with the lowest number (3);
+- a role that ends moves its live work to its person (3);
+- `role start` is refused where `roles/` stands (4);
+- a live role no file takes over is left as it is and marked (3).
+
+The reasons are in [roles-as-code.notes.md](roles-as-code.notes.md).
