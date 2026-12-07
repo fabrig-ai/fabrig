@@ -202,23 +202,27 @@ fn each_event_gives_its_act() {
     }
 }
 
-#[test]
-fn a_dialogs_cancel_keeps_it_open() {
+fn check_dialog_attribute_refresh(event: Event) {
     let (mut page, mut view, mut ops) = (page(), View::new(&LIMITS), Vec::new());
     page.apply(&fixtures::patches(&mut view, 0, events), &mut Vec::new());
-    page.act(Event::Cancel { dialog: EVENT_DIALOG }, &mut ops);
+    page.act(event, &mut ops);
     assert_eq!(
         ops,
-        vec![Op::Attributes {
+        [Op::Attributes {
             node: EVENT_DIALOG,
             own_content_changed: false,
             element: crate::dom::Element {
                 tag: "dialog".into(),
-                attributes: vec![("data-node".into(), "9".into())],
+                attributes: vec![("data-node".into(), "9".into()), ("tabindex".into(), "-1".into())],
                 children: vec![],
             }
         }]
     );
+}
+
+#[test]
+fn a_dialogs_cancel_keeps_it_open() {
+    check_dialog_attribute_refresh(Event::Cancel { dialog: EVENT_DIALOG });
 }
 
 #[test]
@@ -1081,21 +1085,7 @@ fn a_choice_is_put_back_to_the_tree_after_its_change() {
 
 #[test]
 fn a_dialog_closed_by_the_browser_is_shown_again() {
-    let (mut page, mut view, mut ops) = (page(), View::new(&LIMITS), Vec::new());
-    page.apply(&fixtures::patches(&mut view, 0, events), &mut Vec::new());
-    page.act(Event::Closed { dialog: EVENT_DIALOG }, &mut ops);
-    assert_eq!(
-        ops,
-        vec![Op::Attributes {
-            node: EVENT_DIALOG,
-            own_content_changed: false,
-            element: crate::dom::Element {
-                tag: "dialog".into(),
-                attributes: vec![("data-node".into(), "9".into())],
-                children: vec![],
-            }
-        }]
-    );
+    check_dialog_attribute_refresh(Event::Closed { dialog: EVENT_DIALOG });
 }
 
 #[test]

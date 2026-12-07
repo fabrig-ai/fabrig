@@ -285,7 +285,7 @@ fn properties(e: &mut Element, made: &Made) {
             },
         );
     }
-    if a.focus.is_some() && !a.role.has_native_focus() {
+    if a.role == Role::Dialog || (a.focus.is_some() && !a.role.has_native_focus()) {
         e.set("tabindex", "-1");
     }
 }

@@ -54,7 +54,7 @@ const ROLES: &[(Role, &str, &[&[u8]])] = &[
         r#"<input data-node="1" type="checkbox" id="skein-ui-label-1"><label for="skein-ui-label-1"></label>"#,
         &[b"checkbox"],
     ),
-    (Role::Dialog, r#"<dialog data-node="1"></dialog>"#, &[b"dialog"]),
+    (Role::Dialog, r#"<dialog data-node="1" tabindex="-1"></dialog>"#, &[b"dialog"]),
     (Role::Status, r#"<div data-node="1" role="status"></div>"#, &[b"status"]),
     (Role::Alert, r#"<div data-node="1" role="alert"></div>"#, &[b"alert"]),
     (Role::Log, r#"<div data-node="1" role="log"></div>"#, &[b"log"]),
@@ -329,7 +329,11 @@ const PROPERTIES: &[(Role, Property, &str)] = &[
         r#"<details data-node="1" data-folds-away=""><summary></summary></details>"#,
     ),
     (Role::Form, Property::State(State::FoldsAway), r#"<form data-node="1" data-folds-away=""></form>"#),
-    (Role::Dialog, Property::State(State::FoldsAway), r#"<dialog data-node="1" closedby="any"></dialog>"#),
+    (
+        Role::Dialog,
+        Property::State(State::FoldsAway),
+        r#"<dialog data-node="1" tabindex="-1" closedby="any"></dialog>"#,
+    ),
     (
         Role::Button,
         Property::State(State::ToLogEnd),
