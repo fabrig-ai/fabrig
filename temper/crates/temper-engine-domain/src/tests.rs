@@ -50,7 +50,7 @@ mod removal;
 mod restore_fit;
 mod resume;
 pub(super) mod resume_fixture;
-mod role_files;
+pub(crate) mod role_files;
 mod setup;
 mod start_stop;
 mod start_wait;

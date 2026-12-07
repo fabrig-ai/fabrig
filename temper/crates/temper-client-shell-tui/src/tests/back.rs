@@ -136,6 +136,7 @@ pub(super) fn home_except(held: Option<root::pages::launchpad::Part>) -> (Host, 
         more: 0,
         follows: List::with_capacity(0),
         stock: List::with_capacity(0),
+        role_files: List::with_capacity(0),
     };
     family(
         &mut host,

@@ -536,6 +536,7 @@ fn approval(name: &str, me: u64) -> temper_client_protocol_wire::v1::Approvals {
         more: 0,
         follows: List::with_capacity(0),
         stock: List::with_capacity(0),
+        role_files: List::with_capacity(0),
     }
 }
 

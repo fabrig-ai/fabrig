@@ -17,26 +17,30 @@ pub fn stock_needs(
     // The core supplies the watcher's project rosters in project order.
     for roster in rosters {
         let forge::InForce::Stock(stock) = forge.temper_in_force(roster.scope) else { continue };
-        for member in &roster.members {
-            if member.number != party || member.kind != PartyKind::Person || member.role.number() != 0 {
-                continue;
-            }
-            let need = StockNeed {
-                project: roster.scope,
-                commit: stock.commit,
-                words: stock.words.clone(),
-                since: stock.since,
-            };
-            let Some(left) = room.checked_sub(need.owned_bytes()) else { return (rows.into_boxed(), room) };
-            room = left;
-            rows.push(need).expect("bounded stock notices");
-            break;
+        if !person_owner(roster, party) {
+            continue;
         }
+        let need =
+            StockNeed { project: roster.scope, commit: stock.commit, words: stock.words.clone(), since: stock.since };
+        let Some(left) = room.checked_sub(need.owned_bytes()) else { break };
+        room = left;
+        rows.push(need).expect("bounded stock notices");
         if rows.room() == 0 {
             break;
         }
     }
     (rows.into_boxed(), room)
+}
+
+/// Project notices go only to its owners who are people, not service holders.
+#[must_use]
+pub fn person_owner(roster: &Roster, party: u64) -> bool {
+    for member in &roster.members {
+        if member.number == party && member.kind == PartyKind::Person && member.role.number() == 0 {
+            return true;
+        }
+    }
+    false
 }
 
 #[cfg(test)]

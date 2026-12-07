@@ -855,6 +855,7 @@ pub fn approval_needs(
                 more,
                 follows: follows.into(),
                 stock: stock.into(),
+                role_files: Box::default(),
             },
         }),
     );

@@ -1,10 +1,11 @@
-//! The watcher's rule approvals, follows and stock notices (temper/docs/design/client/forge/records-stock.md, 1).
+//! The watcher's rule approvals and owner notices (temper/docs/design/client/forge/records-stock.md, 1;
+//! temper/docs/design/domain/forge/role-files.md, 9).
 use crate::{Approvals, Domain, FollowNeed, Limits};
 use alloc::boxed::Box;
 use jig_domain_contract::settings::{PartyKind, Roster};
 use skein_lib::{Env, List, Wall};
 use temper_engine_domain_forge::settings;
-use temper_engine_domain_views::approvals;
+use temper_engine_domain_views::approvals::{self, RoleNeed};
 
 pub(super) fn document(
     domain: &mut Domain,
@@ -17,6 +18,7 @@ pub(super) fn document(
     let room = skein_lib::usize_of(env.limits.journal.result_bytes.max(env.limits.journal.transcript_bytes));
     let (stock, room) = approvals::stock_needs(&domain.forge, party, rosters, room);
     let (follows, room) = follow_needs(domain, env, party, room);
+    let (role_files, room) = role_needs(domain, party, rosters, room);
     let mut rows = List::uncapped();
     let mut projects = skein_lib::Map::with_capacity(domain.limits.people.projects);
     for wait in domain.forge.approval_waits(env.wall, &env.limits.forge) {
@@ -54,6 +56,7 @@ pub(super) fn document(
     let mut document = approvals::cut(rows.into_boxed(), bound);
     document.follows = follows;
     document.stock = stock;
+    document.role_files = role_files;
     document
 }
 
@@ -82,6 +85,39 @@ fn follow_needs(domain: &Domain, env: &Env<Limits>, party: u64, mut room: usize)
         rows.push(need).expect("bounded follow owner asks");
         if rows.room() == 0 {
             break;
+        }
+    }
+    (rows.into_boxed(), room)
+}
+
+/// One row per outstanding refusal, by project and file name, for person owners.
+fn role_needs(domain: &Domain, party: u64, rosters: &[Roster], mut room: usize) -> (Box<[RoleNeed]>, usize) {
+    use crate::route::forge_route::role_files;
+    use temper_client_protocol_wire::v1::CEILINGS;
+    use temper_engine_domain_forge::{InForce, text};
+
+    let mut rows = List::with_capacity(CEILINGS.approvals_role_files);
+    for roster in rosters {
+        if !approvals::person_owner(roster, party) {
+            continue;
+        }
+        let InForce::Revision(_) = domain.forge.temper_in_force(roster.scope) else { continue };
+        for failure in &domain.role_refusals(roster.scope) {
+            let words = skein_lib::bytes::utf8_replaced(&failure.words);
+            let row = RoleNeed {
+                project: roster.scope,
+                path: role_files::path(&failure.name),
+                act: failure.act,
+                commit: failure.commit,
+                words: text::fit(&words, skein_lib::usize_of(CEILINGS.role_file_need_words), "…".as_bytes()),
+                since: failure.since,
+            };
+            let Some(left) = room.checked_sub(row.owned_bytes()) else { return (rows.into_boxed(), room) };
+            room = left;
+            rows.push(row).expect("bounded role notices");
+            if rows.room() == 0 {
+                return (rows.into_boxed(), room);
+            }
         }
     }
     (rows.into_boxed(), room)

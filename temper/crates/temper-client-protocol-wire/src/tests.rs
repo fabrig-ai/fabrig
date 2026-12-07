@@ -1736,12 +1736,52 @@ fn approvals_round_trip_stock_at_its_bound_and_default_earlier_stock() {
             })
             .unwrap();
     }
-    let mut document = v1::Approvals { rows: List::with_capacity(0), more: 0, follows: List::with_capacity(0), stock };
+    let mut document = v1::Approvals {
+        rows: List::with_capacity(0),
+        more: 0,
+        follows: List::with_capacity(0),
+        stock,
+        role_files: List::with_capacity(0),
+    };
     let bytes = crate::approvals(&document);
     assert_eq!(crate::decode_approvals(&bytes, &v1::CEILINGS), Some(document.clone()));
 
     let converted = through_layout_before_stock(b"Approvals", &bytes);
     document.stock = List::with_capacity(0);
+    assert_eq!(crate::decode_approvals(&converted, &v1::CEILINGS), Some(document));
+}
+
+#[test]
+fn approvals_round_trip_role_files_and_default_earlier_notices() {
+    // The Approvals.role_files wire bound holds entries and files of one revision.
+    const NOTICES: u32 = 128;
+    // .temper/roles/ + a 32-byte role name + .toml.
+    const ROLE_PATH_BYTES: usize = 51;
+    let mut role_files = List::with_capacity(NOTICES);
+    for since in 0..u64::from(NOTICES) {
+        role_files
+            .push(v1::RoleFileNeed {
+                project: 7,
+                path: Box::new([b'r'; ROLE_PATH_BYTES]),
+                act: v1::RoleFileAct::Change,
+                commit: Box::new([b'a'; STOCK_COMMIT_BYTES]),
+                words: Box::new([b'w'; STOCK_WORDS_BYTES]),
+                since,
+            })
+            .unwrap();
+    }
+    let mut document = v1::Approvals {
+        rows: List::with_capacity(0),
+        more: 0,
+        follows: List::with_capacity(0),
+        stock: List::with_capacity(0),
+        role_files,
+    };
+    let bytes = crate::approvals(&document);
+    assert_eq!(crate::decode_approvals(&bytes, &v1::CEILINGS), Some(document.clone()));
+
+    let converted = through_earlier_layout(b"Approvals", &bytes, " role_files: list 128 RoleFileNeed = []");
+    document.role_files = List::with_capacity(0);
     assert_eq!(crate::decode_approvals(&converted, &v1::CEILINGS), Some(document));
 }
 
@@ -1816,6 +1856,7 @@ fn through_layout_before_stock(declaration: &[u8], bytes: &[u8]) -> Box<[u8]> {
     let previous = source
         .replace("record StockNeed { project: u32 commit: text 64 words: text 1024 since: u64 }\n", "")
         .replace(" stock: list 8 StockNeed = []", "")
+        .replace(" role_files: list 128 RoleFileNeed = []", "")
         .replace(" stock: option FileRefusal = none", "")
         .replace(" not_taken: option FileRefusal = none", "");
     through_layout(declaration, bytes, previous.as_bytes())
@@ -2956,7 +2997,13 @@ fn approvals_round_trip_each_review_of_yours_and_their_watch() {
     ] {
         rows.push(approval_row(yours, goal, size)).expect("four rows fit");
     }
-    let document = v1::Approvals { rows, more: 7, follows: List::with_capacity(0), stock: List::with_capacity(0) };
+    let document = v1::Approvals {
+        rows,
+        more: 7,
+        follows: List::with_capacity(0),
+        stock: List::with_capacity(0),
+        role_files: List::with_capacity(0),
+    };
     let bytes = crate::approvals(&document);
     assert_eq!(crate::decode_approvals(&bytes, &limits), Some(document));
     assert_eq!(crate::decode_approvals(&fixtures::trailing(&bytes), &limits), None, "trailing byte refused");
@@ -3011,6 +3058,7 @@ fn bounded_approvals() -> v1::Approvals {
         more: 0,
         follows: List::with_capacity(0),
         stock: List::with_capacity(0),
+        role_files: List::with_capacity(0),
     }
 }
 

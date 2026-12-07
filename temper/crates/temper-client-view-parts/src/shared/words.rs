@@ -112,6 +112,9 @@ pub struct NeedLine {
 /// Home's need sentence (temper/docs/design/client/pages/README.md, Home, Needs you).
 #[must_use]
 pub fn need_line(root: &Domain, need: &Need<'_>, w: &Words, budgets: c::Budgets) -> NeedLine {
+    if let Need::RoleFile(row) = need {
+        return NeedLine { kind: NeedKind::Other, words: crate::common::role_need::line(w, row) };
+    }
     let (title, short, kind) = crate::common::home::need_words(root, need, w, budgets);
     NeedLine { kind, words: crate::common::home::need_sentence(&title, &short, w) }
 }

@@ -24,6 +24,7 @@ fn a_session_keeps_delivered_follow_needs() {
             bound: 66,
         }])),
         stock: List::with_capacity(0),
+        role_files: List::with_capacity(0),
     };
     let record = Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: wire::approvals(&document) };
     let event = rows(&record, limits).expect("approvals delivery");

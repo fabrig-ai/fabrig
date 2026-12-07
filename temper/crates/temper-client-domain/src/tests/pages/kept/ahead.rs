@@ -89,6 +89,7 @@ impl Launchpad {
                 more: 0,
                 follows: List::with_capacity(0),
                 stock: List::with_capacity(0),
+                role_files: List::with_capacity(0),
             }),
         );
         family(

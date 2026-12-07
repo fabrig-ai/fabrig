@@ -2587,6 +2587,10 @@ pub enum Word {
     StockProject,
     StockAt,
     StockLine,
+    RoleFileNeedKind,
+    RoleFileDidNotStart,
+    RoleFileDidNotChange,
+    RoleFileDidNotEnd,
     ApprovalKind,
     ApprovalQuestion,
     ApprovalForgejo,
@@ -3055,7 +3059,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
 // The stock notice and the repository not-taken note add seven phrases (client/pages/settings-workflow.md, 1).
 // The status agent proposal adds three phrases.
-const PHRASES: u32 = 3686;
+const PHRASES: u32 = 3658;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3096,10 +3100,10 @@ const PHRASES: u32 = 3686;
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
 // The status agent proposal adds nine literal and hole segments.
-const SEGMENTS: u32 = 6896;
+const SEGMENTS: u32 = 6874;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84096;
-const ALL: [Word; 2855] = [
+const ENGLISH_BYTES: u32 = 83586;
+const ALL: [Word; 2859] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5582,6 +5586,10 @@ const ALL: [Word; 2855] = [
     Word::StockProject,
     Word::StockAt,
     Word::StockLine,
+    Word::RoleFileNeedKind,
+    Word::RoleFileDidNotStart,
+    Word::RoleFileDidNotChange,
+    Word::RoleFileDidNotEnd,
     Word::ApprovalKind,
     Word::ApprovalQuestion,
     Word::ApprovalForgejo,
@@ -5981,6 +5989,10 @@ impl Word {
             Self::StockProject => 10176,
             Self::StockAt => 10174,
             Self::StockLine => 10175,
+            Self::RoleFileNeedKind => 10177,
+            Self::RoleFileDidNotStart => 10178,
+            Self::RoleFileDidNotChange => 10179,
+            Self::RoleFileDidNotEnd => 10180,
             Self::ApprovalKind => 4121,
             Self::ApprovalQuestion => 4122,
             Self::ApprovalForgejo => 4123,
@@ -9036,6 +9048,10 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
         let wire = temper_client_protocol_wire::v1::CEILINGS;
         return Ok(joined.max(wire.stock_need_words).max(wire.file_refusal_words));
     }
+    if [Word::RoleFileDidNotStart, Word::RoleFileDidNotChange, Word::RoleFileDidNotEnd].contains(&word) {
+        let wire = temper_client_protocol_wire::v1::CEILINGS;
+        return Ok(if last { wire.role_file_need_words } else { wire.role_file_need_path.max(12) });
+    }
     // Repository files retain the wire-bound refusal words; commits are shown short.
     if [
         Word::HowFileTaken,
@@ -9777,6 +9793,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::StockProject => (&[b"project ", b""], &[Number]),
         Word::StockAt => (&[b" at ", b""], &[Name]),
         Word::StockLine => (&[b"", b"'s .temper/", b" isn't read: ", b"; ", b" runs by temper's stock until a landing fixes it."], &[Name, Name, Name, Name]),
+        Word::RoleFileNeedKind => (&[b"role file"], &[]),
+        Word::RoleFileDidNotStart => (&[b"", b" at ", b": its role didn't start: ", b". temper tries again at the next period or landing"], &[Name, Name, Name]),
+        Word::RoleFileDidNotChange => (&[b"", b" at ", b": its role didn't change: ", b". temper tries again at the next period or landing"], &[Name, Name, Name]),
+        Word::RoleFileDidNotEnd => (&[b"", b" at ", b": its role didn't end: ", b". temper tries again at the next period or landing"], &[Name, Name, Name]),
         Word::ApprovalKind => (&[b"an approval"], &[]),
         Word::ApprovalQuestion => (&[b"Approve ", b" on ", b""], &[Name, Name]),
         Word::ApprovalForgejo => (&[b"Forgejo"], &[]),

@@ -21,12 +21,12 @@ use temper_engine_domain_forge as forge;
 use temper_engine_step_kit::project_charters::{HOME, MAIN, PROJECT, REPOSITORY, owned_repository};
 use temper_protocol_temper_dir::read_role_file;
 
-const OWNER: u64 = 1;
-const SECOND_OWNER: u64 = 2;
+pub(crate) const OWNER: u64 = 1;
+pub(crate) const SECOND_OWNER: u64 = 2;
 const OWNER_SIGN_IN: u64 = 1;
 const FINDINGS_WATCH: Token = Token::new(415);
 const CHARTER: &[u8] = b".temper/charters/triager.md";
-const ROLE: &[u8] = b".temper/roles/triager.toml";
+pub(crate) const ROLE: &[u8] = b".temper/roles/triager.toml";
 const SORTER: &[u8] = b".temper/roles/sorter.toml";
 const WORDS: &[u8] = b"+++\nsettings = 'standing-role'\n+++\nLabel questions.\n";
 const WORDS_B: &[u8] = b"+++\nsettings = 'standing-role'\n+++\nLabel proposals.\n";
@@ -42,6 +42,7 @@ fn configuration() -> (Config, Limits) {
     limits.people.requests = 32;
     limits.authority.executors = 4;
     limits.tasks.executor_kinds = 4;
+    limits.documents.executors = limits.tasks.executor_kinds;
     limits.tasks.inbox_bytes = 512;
     let mut config = step_start_fixture::config(7);
     let first = &config.core.defaults.charters[0];
@@ -97,6 +98,10 @@ fn started_with(store: &mut StartStore, pending: bool, (config, limits): (Config
 }
 
 fn world() -> World {
+    world_with_refusal(None)
+}
+
+fn world_with_refusal(refusal: Option<RoleAct>) -> World {
     let mut store = StartStore::new();
     started(&mut store, false);
     for row in store.rows.values_mut() {
@@ -132,7 +137,17 @@ fn world() -> World {
             ]),
         })));
     }
-    let (root, env) = started(&mut store, true);
+    let (mut config, limits) = configuration();
+    match refusal {
+        Some(RoleAct::End) => {
+            config.core.grants[0].may = Box::new([people::ActKind::MakeStanding, people::ActKind::AmendStanding]);
+        }
+        Some(RoleAct::Change) => {
+            config.core.grants[0].may = Box::new([people::ActKind::MakeStanding, people::ActKind::Close]);
+        }
+        Some(RoleAct::Start) | None => {}
+    }
+    let (root, env) = started_with(&mut store, true, (config, limits));
     let mut world = World::with_engine(&[(CHARTER, WORDS)], root, env, store);
     world.revision_commit();
     world
@@ -454,13 +469,17 @@ fn acted_rows(world: &World) -> u32 {
     count
 }
 
+fn party_act(key: u8, op: PartyOp) -> Act {
+    Act::one(
+        Actor::Party { sign_in: OWNER_SIGN_IN, key: [key; 16], reply: ReplyTo::new(Token::new(u64::from(key))) },
+        ApplicationScope::Project(PROJECT),
+        op,
+    )
+}
+
 fn party(world: &mut World, key: u8, op: PartyOp) {
     world.event(Event::Party(PartyInput::Act {
-        act: Box::new(Act::one(
-            Actor::Party { sign_in: OWNER_SIGN_IN, key: [key; 16], reply: ReplyTo::new(Token::new(u64::from(key))) },
-            ApplicationScope::Project(PROJECT),
-            op,
-        )),
+        act: Box::new(party_act(key, op)),
         carrying: None,
         models: Box::new([]),
         kinds: Box::new([]),
@@ -500,6 +519,146 @@ fn jig_tasks(world: &mut World, event: tasks::Event) {
 fn period(world: &mut World, period: u64) {
     let next = Wall::from_nanos(86_400_000_000_000);
     world.event(Event::Party(PartyInput::Period { project: PROJECT, period, budget: 1000, next: Some(next) }));
+}
+
+fn name_amendment(name: &[u8], reason: &[u8]) -> Box<people::Amendment> {
+    Box::new(people::Amendment {
+        tracked: None,
+        addressed: None,
+        instructions: None,
+        spec: None,
+        wake: None,
+        dependencies: None,
+        authority: None,
+        llm: None,
+        reason: reason.into(),
+        cadence: None,
+        name: Some(name.into()),
+    })
+}
+
+fn role_edits(task: u64, revision: u64) -> [PartyOp; 3] {
+    let reason = b"Rename on duty".as_slice();
+    [
+        PartyOp::Amend {
+            task,
+            revision,
+            change: jig_domain_contract::ops::Amending::People {
+                amendment: name_amendment(b"on duty", reason),
+                release: None,
+            },
+        },
+        PartyOp::Cancel { task, reason: reason.into(), grace: None },
+        PartyOp::Conclude { task },
+    ]
+}
+
+fn file_role() -> (World, u64) {
+    let mut world = world();
+    land(&mut world, ROLE, A);
+    let task = revision(&world).roles.first().expect("fixture file role").task;
+    (world, task)
+}
+
+const SCREENED: u8 = 58;
+
+fn enter_party(world: &mut World, op: PartyOp) {
+    let mut decision = crate::Decision::decide(&mut world.root.journal, &world.env.limits.journal);
+    crate::route::party_act(
+        &mut world.root,
+        &world.env,
+        &mut decision,
+        Box::new(party_act(SCREENED, op)),
+        None,
+        Box::default(),
+        Box::default(),
+    );
+    super::accept_step(&mut world.root, &world.env, decision);
+}
+
+#[test]
+fn party_edits_of_a_file_role_stop_at_the_entrance() {
+    let (mut world, task) = file_role();
+    let number = skein_lib::Decimal::of(task);
+    let words = skein_lib::bytes::concat(&[
+        b"task ",
+        number.as_bytes(),
+        b" is the role .temper/roles/triager.toml: change the file",
+    ]);
+    for op in role_edits(task, live(&world, task).revisions.spec) {
+        enter_party(&mut world, op);
+        assert!(world.root.work.is_empty(), "the act must not be sent to jig");
+        let mut out = Queue::uncapped();
+        crate::release(&mut world.root, &world.env, &mut out);
+        let Some(Request::Party(PartyRequest::Deliver(Delivery::WebReply { to, reply }))) = out.pop() else {
+            panic!("expected one local refusal")
+        };
+        assert_eq!(to.into_token(), Token::new(u64::from(SCREENED)));
+        assert_eq!(reply, people::Reply::Refused(people::Refusal::Recipe { words: words.clone() }));
+        assert!(out.is_empty());
+    }
+}
+
+fn assert_party_forwarded(world: &mut World, op: PartyOp) {
+    enter_party(world, op.clone());
+    let Some(crate::Work::JudgedAct { input, .. }) = world.root.work.pop() else { panic!("{op:?} did not reach jig") };
+    let core::Event::Party(core::engine::party::In::Act { act, .. }) = *input else {
+        panic!("{op:?} moved to the wrong door: {input:?}")
+    };
+    assert_eq!(*act, party_act(SCREENED, op));
+    assert!(world.root.work.is_empty());
+}
+
+#[test]
+fn party_edits_of_a_role_without_a_file_reach_jig() {
+    let mut world = world();
+    let task = party_role(&mut world, 59, 15);
+    for op in role_edits(task, live(&world, task).revisions.spec) {
+        assert_party_forwarded(&mut world, op);
+    }
+}
+
+#[test]
+fn party_stop_and_release_of_a_file_role_reach_jig() {
+    let (mut world, task) = file_role();
+    for op in [
+        PartyOp::Stop { task, reason: b"Pause on duty".as_slice().into() },
+        PartyOp::Release { task, revision: live(&world, task).revisions.spec, again: None },
+    ] {
+        assert_party_forwarded(&mut world, op);
+    }
+}
+
+/// A real declined connector act, for the approvals watch tests.
+pub(crate) fn refused_role(at: RoleAct) -> (World, u64) {
+    let mut world = world_with_refusal(Some(at));
+    let without_role = world.tip();
+    match at {
+        RoleAct::Start => {
+            party_role(&mut world, 59, 15);
+            party(&mut world, 60, PartyOp::SetPool { person: OWNER, budget: 80 });
+            land(&mut world, ROLE, A);
+        }
+        RoleAct::Change => {
+            land(&mut world, ROLE, A);
+            land(&mut world, ROLE, B);
+        }
+        RoleAct::End => {
+            land(&mut world, ROLE, A);
+            reset(&mut world, without_role);
+        }
+    }
+    (world, without_role)
+}
+
+pub(crate) fn fund_and_retry(world: &mut World) {
+    party(world, 61, PartyOp::SetPool { person: OWNER, budget: 200 });
+    period(world, 2);
+    settle(world, false, false);
+}
+
+pub(crate) fn remove_role_file(world: &mut World, without_role: u64) {
+    reset(world, without_role);
 }
 
 #[test]
@@ -588,19 +747,7 @@ fn takes_over_the_lowest_live_role_by_binding_name_and_keeps_its_person_and_name
     let unrelated = party_role(&mut world, 72, 15);
     let other = live(&world, unrelated).clone();
     let name = b"weekend triager".as_slice();
-    let amendment = people::Amendment {
-        tracked: None,
-        addressed: None,
-        instructions: None,
-        spec: None,
-        wake: None,
-        dependencies: None,
-        authority: None,
-        llm: None,
-        reason: b"Name the role".as_slice().into(),
-        cadence: None,
-        name: Some(name.into()),
-    };
+    let amendment = name_amendment(name, b"Name the role");
     let spec_revision = live(&world, first).revisions.spec;
     party(
         &mut world,
@@ -608,7 +755,7 @@ fn takes_over_the_lowest_live_role_by_binding_name_and_keeps_its_person_and_name
         PartyOp::Amend {
             task: first,
             revision: spec_revision,
-            change: jig_domain_contract::ops::Amending::People { amendment: Box::new(amendment), release: None },
+            change: jig_domain_contract::ops::Amending::People { amendment, release: None },
         },
     );
     land(&mut world, ROLE, A);

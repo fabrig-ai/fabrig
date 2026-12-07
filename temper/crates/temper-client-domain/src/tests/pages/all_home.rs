@@ -881,6 +881,7 @@ fn all_home_counts_unfiltered_cards_and_every_approval() {
                 more,
                 follows: List::with_capacity(0),
                 stock: List::with_capacity(0),
+                role_files: List::with_capacity(0),
             }),
         );
         assert_eq!(

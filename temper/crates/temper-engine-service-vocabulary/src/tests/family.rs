@@ -3661,6 +3661,7 @@ fn stock_notices_and_start_refusals_keep_their_faults_on_the_wire() {
             words: METHOD_FAULT.into(),
             since: skein_lib::Wall::from_nanos(SINCE),
         }]),
+        role_files: Box::default(),
     };
     let bytes = family::approvals(document, &fixtures::forge_table(&[]), &w::CEILINGS).expect("encode approvals");
     let approvals = wire::decode_approvals(&bytes, &w::CEILINGS).expect("decode approvals");
@@ -4981,7 +4982,8 @@ fn approvals_encode_each_row_with_its_kind_and_files_address() {
         .unwrap();
     }
     let rows = rows.into_boxed();
-    let document = root::Approvals { rows, more: 6, follows: Box::new([]), stock: Box::new([]) };
+    let document =
+        root::Approvals { rows, more: 6, follows: Box::new([]), stock: Box::new([]), role_files: Box::new([]) };
     let bytes = family::approvals(document.clone(), &forges, &w::CEILINGS).unwrap();
     let decoded = wire::decode_approvals(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(decoded.more, 6);

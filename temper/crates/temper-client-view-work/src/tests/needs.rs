@@ -611,6 +611,7 @@ fn refused_approvals_leave_questions_and_updates_drawable_in_both_shells() {
                 more: 0,
                 follows: List::with_capacity(0),
                 stock: List::with_capacity(0),
+                role_files: List::with_capacity(0),
             }),
         },
     };

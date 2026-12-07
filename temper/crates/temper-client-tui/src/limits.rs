@@ -100,9 +100,15 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         .capacity(domain)?
         .checked_add(forge.playground_tour_title)?
         .checked_add(forge.tour_step_title)?;
-    line = line.max(point).max(need).max(other_needs).max(tour_heading).max(forge.tour_step_words);
+    // A role-file notice adds the short commit and the words around the refusal.
+    let role_notice = forge.role_file_need_path.checked_add(forge.role_file_need_words)?.checked_add(96)?;
+    line = line.max(point).max(need).max(other_needs).max(tour_heading).max(forge.tour_step_words).max(role_notice);
     let tasks = domain.client.domain.rows;
-    let needs = tasks.checked_add(forge.approvals_rows)?.checked_add(forge.approvals_follows)?;
+    let needs = tasks
+        .checked_add(forge.approvals_rows)?
+        .checked_add(forge.approvals_follows)?
+        .checked_add(forge.approvals_stock)?
+        .checked_add(forge.approvals_role_files)?;
     let entries = tasks.checked_mul(2)?.max(needs).checked_add(1)?;
     let launchpad = Word::Title
         .capacity(domain)?

@@ -206,6 +206,9 @@ pub fn need_words(
             let question = super::stock_need::question(w, &name);
             (name, question, crate::shared::NeedKind::Other)
         }
+        needs::Need::RoleFile(row) => {
+            (row.path.clone(), super::role_need::line(w, row), crate::shared::NeedKind::Other)
+        }
     }
 }
 

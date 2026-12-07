@@ -743,6 +743,7 @@ impl Project {
                 more: 0,
                 follows: List::with_capacity(0),
                 stock: List::with_capacity(0),
+                role_files: List::with_capacity(0),
             }),
             f::Watch::Devices => wire::devices(&f::Devices { rows: List::with_capacity(0) }),
             other => panic!("unexpected family watch: {other:?}"),

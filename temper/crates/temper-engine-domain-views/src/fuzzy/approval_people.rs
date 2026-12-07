@@ -133,6 +133,7 @@ fn check_context(row: &ApprovalRow, me: u64, words: &Words) {
                 more: 0,
                 follows: Box::new([]),
                 stock: Box::new([]),
+                role_files: Box::new([]),
             },
         }),
         &mut Queue::uncapped(),

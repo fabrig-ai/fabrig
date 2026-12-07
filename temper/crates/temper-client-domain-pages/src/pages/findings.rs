@@ -258,10 +258,14 @@ impl Need<'_> {
     }
     #[must_use]
     pub fn same(self, other: Self) -> bool {
-        if let Self::Existing(needs::Need::Stock(row)) = self {
-            other.key() == Some(NeedKey::Stock(row.project))
-        } else {
-            self.subject() == other.subject()
+        match self {
+            Self::Existing(needs::Need::Stock(row)) => other.key() == Some(NeedKey::Stock(row.project)),
+            Self::Existing(needs::Need::RoleFile(row)) => {
+                let Self::Existing(needs::Need::RoleFile(other)) = other else { return false };
+                row.project == other.project && row.path == other.path
+            }
+            Self::Existing(needs::Need::Card(_) | needs::Need::Approval(_) | needs::Need::Follow { .. })
+            | Self::Row(_) => self.subject() == other.subject(),
         }
     }
     /// The same address identity for a row and its loaded card.
@@ -273,6 +277,7 @@ impl Need<'_> {
                 Some(NeedKey::Follow { project: row.project, follow: row.follow, after: row.after })
             }
             Self::Existing(needs::Need::Stock(row)) => Some(NeedKey::Stock(row.project)),
+            Self::Existing(needs::Need::RoleFile(_)) => None,
             Self::Existing(needs::Need::Card(card)) => object_key(card.object),
             Self::Row(row) => object_key(row.card_key()),
         }
@@ -285,10 +290,19 @@ impl Need<'_> {
     }
     #[must_use]
     pub fn open(self) -> super::Act {
+        if let Self::Existing(needs::Need::RoleFile(row)) = self {
+            return super::Act::Go {
+                address: crate::Address::Inbox {
+                    filter: crate::address::Filter { project: Some(row.project), ..crate::address::Filter::ALL },
+                },
+            };
+        }
         match self.subject() {
             Some(needs::Subject::Object(object)) => super::Act::Needs(needs::Act::Open { object }),
             None => {
-                let Self::Existing(needs::Need::Stock(row)) = self else { unreachable!("only stock has no subject") };
+                let Self::Existing(needs::Need::Stock(row)) = self else {
+                    unreachable!("only stock has no subject here")
+                };
                 super::Act::Go { address: crate::Address::Settings { project: row.project } }
             }
         }
@@ -449,7 +463,13 @@ impl needs::Session {
     pub(super) fn next_open(&self, inbox: &Inbox, approvals: &forge::approvals::Approvals) -> Option<needs::Subject> {
         let rows = self.all(inbox, approvals);
         let next = self.open_index(inbox, &rows)?.checked_add(1).expect("index within needs");
-        rows.get(next)?.subject()
+        for row in rows.get(next..)? {
+            if let Need::Existing(needs::Need::RoleFile(_)) = row {
+                continue;
+            }
+            return row.subject();
+        }
+        None
     }
     /// Whether this answer advances the addressed card, and its successor before the press.
     pub(super) fn after_answer(
@@ -464,11 +484,13 @@ impl needs::Session {
             return None;
         }
         let next = index.checked_add(1).expect("index within needs");
-        let key = match rows.get(next) {
-            Some(need) => need.key(),
-            None => None,
-        };
-        Some(needs::address_for(inbox.filter, key))
+        for row in rows.get(next..)? {
+            if let Need::Existing(needs::Need::RoleFile(_)) = row {
+                continue;
+            }
+            return Some(needs::address_for(inbox.filter, row.key()));
+        }
+        Some(needs::address_for(inbox.filter, None))
     }
 }
 

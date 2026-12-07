@@ -1098,7 +1098,7 @@ pub(crate) fn refuse_forge_fit(domain: &mut Domain) -> bool {
 }
 
 /// Screen application-specific values before asking the core.
-fn party_act(
+pub(crate) fn party_act(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
@@ -1109,7 +1109,10 @@ fn party_act(
 ) {
     let refusal = match roots::party(domain, env, decision, &act) {
         Some(why) => Some(why),
-        None => forge_route::owner_answer::refusal(domain, env, decision, &act),
+        None => match forge_route::role_files::party_refusal(domain, env, decision, &act) {
+            Some(why) => Some(why),
+            None => forge_route::owner_answer::refusal(domain, env, decision, &act),
+        },
     };
     if let Some(why) = refusal {
         let Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };

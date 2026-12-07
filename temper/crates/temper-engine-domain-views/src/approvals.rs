@@ -6,8 +6,11 @@ use temper_engine_domain_forge::{self as forge, settings};
 
 mod rows;
 mod stock;
-pub use rows::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, StockNeed, YourReview};
-pub use stock::stock_needs;
+pub use rows::{
+    ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, RoleAct, RoleNeed, StockNeed,
+    YourReview,
+};
+pub use stock::{person_owner, stock_needs};
 
 #[must_use]
 pub fn cut(rows: Box<[ApprovalRow]>, bound: u32) -> Approvals {
@@ -20,7 +23,7 @@ pub fn cut(rows: Box<[ApprovalRow]>, bound: u32) -> Approvals {
             more = more.saturating_add(1);
         }
     }
-    Approvals { rows: kept.into_boxed(), more, follows: Box::new([]), stock: Box::new([]) }
+    Approvals { rows: kept.into_boxed(), more, follows: Box::new([]), stock: Box::new([]), role_files: Box::new([]) }
 }
 
 /// Draw a person's standing Follow question from the observed owner wait.

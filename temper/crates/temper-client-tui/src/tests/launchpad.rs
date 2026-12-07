@@ -552,6 +552,7 @@ fn read_home(
                     more: 0,
                     follows: List::with_capacity(0),
                     stock: List::with_capacity(0),
+                    role_files: List::with_capacity(0),
                 };
                 Up::FamilyDelivered { watch, record: family(wire::approvals(&approvals)), digest: [0; 32] }
             }

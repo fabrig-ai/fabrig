@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 use jig_client::{Family, Handle, Latest, Link, Told, Watchable, contract as c};
 use skein_lib::{List, Queue, Wall};
 use temper_client_protocol_wire::v1::Record;
-pub use temper_client_protocol_wire::v1::StockNeed;
+pub use temper_client_protocol_wire::v1::{RoleFileAct, RoleFileNeed, StockNeed};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 #[cfg(test)]
@@ -93,7 +93,13 @@ pub struct FollowNeed {
 #[derive(Debug)]
 enum State {
     Unknown,
-    Rows { rows: Box<[Row]>, more: u32, follows: Box<[FollowNeed]>, stock: Box<[StockNeed]> },
+    Rows {
+        rows: Box<[Row]>,
+        more: u32,
+        follows: Box<[FollowNeed]>,
+        stock: Box<[StockNeed]>,
+        role_files: Box<[RoleFileNeed]>,
+    },
     Ended,
 }
 /// The session's approvals document: no rows until delivered, and none once refused or ended.
@@ -144,6 +150,14 @@ impl Approvals {
     pub fn stock(&self) -> &[StockNeed] {
         match &self.state {
             State::Rows { stock, .. } => stock,
+            State::Unknown | State::Ended => &[],
+        }
+    }
+    /// Refused role-file acts, for project owners (domain/forge/role-files.md, 9).
+    #[must_use]
+    pub fn role_files(&self) -> &[RoleFileNeed] {
+        match &self.state {
+            State::Rows { role_files, .. } => role_files,
             State::Unknown | State::Ended => &[],
         }
     }
@@ -201,7 +215,13 @@ pub fn configure(side: &mut Side, limits: Limits, out: &mut Queue<Request>) {
 /// A whole approvals delivery, or the end of its watch (client/forge/records.md).
 #[derive(Debug)]
 pub enum Event {
-    Rows { rows: Box<[Row]>, more: u32, follows: Box<[FollowNeed]>, stock: Box<[StockNeed]> },
+    Rows {
+        rows: Box<[Row]>,
+        more: u32,
+        follows: Box<[FollowNeed]>,
+        stock: Box<[StockNeed]>,
+        role_files: Box<[RoleFileNeed]>,
+    },
     Ended,
 }
 pub(crate) fn told(client: &jig_client::Client, told: &Told, limits: Limits) -> Option<Event> {
@@ -237,7 +257,9 @@ pub(crate) fn receive(side: &mut Side, event: Event, out: &mut Queue<Request>) {
         return;
     }
     side.approvals.state = match event {
-        Event::Rows { rows, more, follows, stock } => State::Rows { rows, more, follows, stock },
+        Event::Rows { rows, more, follows, stock, role_files } => {
+            State::Rows { rows, more, follows, stock, role_files }
+        }
         Event::Ended => {
             end(side, out);
             State::Ended
@@ -269,5 +291,6 @@ fn rows(record: &Family, limits: Limits) -> Option<Event> {
         more: document.more,
         follows: follows.into_boxed(),
         stock: document.stock.into_boxed(),
+        role_files: document.role_files.into_boxed(),
     })
 }
