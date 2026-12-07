@@ -496,6 +496,37 @@ fn media_blocks(query: &str) -> Vec<&'static str> {
 }
 
 #[test]
+fn tasks_stuck_signal_shares_the_headline_baseline_or_wraps_whole() {
+    let intro = "#app > .temper-tasks-page > .temper-work-intro";
+    for (property, value) in
+        [("flex-flow", "row wrap"), ("align-items", "baseline"), ("column-gap", "10px"), ("row-gap", "14px")]
+    {
+        assert_eq!(property_values(intro, property), [value], "{property}");
+    }
+    let full_row = "#app > .temper-tasks-page > .temper-work-intro > *";
+    assert_eq!(property_values(full_row, "flex"), ["0 0 100%"]);
+    let headline = "#app > .temper-tasks-page > .temper-work-intro > .temper-work-headline";
+    assert_eq!(property_values(headline, "flex"), ["0 1 auto"]);
+    assert_eq!(property_values(headline, "min-width"), ["0"]);
+
+    let button = "#app > .temper-tasks-page > .temper-work-intro > button.temper-tasks-signal";
+    for (property, value) in [
+        ("flex", "none"),
+        ("align-self", "baseline"),
+        ("color", "var(--gf-signal)"),
+        ("font", "500 16.33px/1.3 var(--gf-sans)"),
+        ("text-decoration", "none"),
+        ("white-space", "nowrap"),
+    ] {
+        assert_eq!(property_values(button, property), [value], "{property}");
+    }
+    let hover = "#app > .temper-tasks-page > .temper-work-intro > button.temper-tasks-signal:hover";
+    assert_eq!(property_values(hover, "text-decoration"), ["underline"]);
+    assert_eq!(property_values(hover, "text-underline-offset"), ["3px"]);
+    assert_eq!(property_values("#app .temper-tasks-signal", "color"), ["var(--gf-signal)"]);
+}
+
+#[test]
 fn tasks_rows_keep_aligned_tracks_and_cut_the_why_before_the_title() {
     let row = ".temper-tasks-row";
     assert_eq!(

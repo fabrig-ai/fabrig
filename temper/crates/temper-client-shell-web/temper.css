@@ -3889,6 +3889,12 @@ button.temper-sheet-link { border: 0; background: none; padding: 0; cursor: poin
 
 /* The project's live census and task detail (client/pages/tasks.md, 2–3). */
 #app > .temper-tasks-page { gap: 32px; }
+/* Only the headline and stuck signal share a line. */
+#app > .temper-tasks-page > .temper-work-intro { flex-flow: row wrap; align-items: baseline; column-gap: 10px; row-gap: 14px; }
+#app > .temper-tasks-page > .temper-work-intro > * { flex: 0 0 100%; }
+#app > .temper-tasks-page > .temper-work-intro > .temper-work-headline { flex: 0 1 auto; min-width: 0; }
+#app > .temper-tasks-page > .temper-work-intro > button.temper-tasks-signal { flex: none; align-self: baseline; margin: 0; padding: 0; border: 0; background: none; color: var(--gf-signal); font: 500 16.33px/1.3 var(--gf-sans); letter-spacing: -.01em; text-decoration: none; white-space: nowrap; }
+#app > .temper-tasks-page > .temper-work-intro > button.temper-tasks-signal:hover { text-decoration: underline; text-underline-offset: 3px; }
 .temper-tasks-knob { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: baseline; gap: 6px 12px; }
 .temper-tasks-knob-label { margin: 0; font-size: 12px; color: var(--gf-muted); }
 .temper-tasks-row { display: grid; grid-template-columns: 94px minmax(0, 1fr) 52px 44px; align-items: baseline; gap: 12px; padding-block: 7px; padding-inline: 8px; border-bottom: 1px solid var(--gf-line); font: 14px/20px var(--gf-sans); color: var(--gf-ink); text-decoration: none; }
@@ -3906,7 +3912,6 @@ button.temper-sheet-link { border: 0; background: none; padding: 0; cursor: poin
 .temper-tasks-why { flex: 1 1 0; }
 .temper-tasks-phase.temper-tasks-row-running { color: var(--gf-ink-2); }
 #app .temper-tasks-signal { color: var(--gf-signal); }
-#app .temper-tasks-page button.temper-tasks-signal { align-self: flex-start; padding: 0; border: 0; background: none; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .temper-tasks-page .temper-work-chip { cursor: pointer; }
 .temper-tasks-page > .temper-work-chip { align-self: flex-start; }
 .temper-tasks-page .temper-work-chip::before { margin-inline-end: 0; }
