@@ -127,6 +127,7 @@ default-filter = """
       | test(=forge_routes::landing_file::turning_sign_off_off_requires_an_owner_but_the_next_ways_edit_does_not)
       | test(=forge_routes::landing_file::turning_sign_off_on_holds_a_change_already_waiting_for_its_producer)
       | test(/^forge_routes::work::copies::way_views::/)
+      | test(=forge_routes::work::copies::landing_repair::a_landing_failure_wakes_its_chat_with_both_failures_and_the_accepted_repair_regates)
       | test(=forge_routes::work::copies::preparation::a_copy_waits_for_worker_room_and_both_confirmed_refs)
       | test(=forge_routes::work::copies::preparation::a_confirmed_copy_without_modification_permission_is_held)
       | test(=forge_routes::turn_and_tier_worlds_keep_their_project_charters)

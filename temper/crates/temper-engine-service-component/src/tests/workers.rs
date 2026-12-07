@@ -982,7 +982,7 @@ fn a_jobs_forge_workspace_becomes_worker_items() {
     repository.start =
         temper_engine_domain::ForgeStart::Merge { branch: b"temper/change".as_slice().into(), base: [4; 32] };
     repository.push = Some(b"temper/change".as_slice().into());
-    let items = job_items(repository);
+    let items = job_items(repository, JobKind(3));
     assert_eq!(items.repositories.len(), 1);
     let item = items.repositories.get(0).unwrap();
     assert_eq!(item.remote.as_ref(), b"https://forge.example/acme/shop.git");
@@ -996,7 +996,33 @@ fn a_jobs_forge_workspace_becomes_worker_items() {
     assert!(item.save.is_none());
 }
 
-fn job_items(repository: temper_engine_domain::ForgeRepository) -> temper_protocol_worker_wire::v1::Items {
+#[test]
+fn a_finish_update_carries_the_jobs_lease_without_push_admission() {
+    use temper_protocol_worker_wire::v1::{Access, Start};
+    let mut repository = fixtures::repository(7, b"acme", b"shop");
+    repository.start = temper_engine_domain::ForgeStart::Commit([4; 32]);
+    repository.expected = Some([5; 32]);
+    repository.pin = Some([6; 32]);
+    repository.save = None;
+    repository.landing = None;
+    repository.push = Some(b"temper/change".as_slice().into());
+    for (kind, admit) in [(temper_engine_domain_forge::FINISH_KIND, false), (3, true)] {
+        let items = job_items(repository.clone(), JobKind(kind));
+        let item = items.repositories.get(0).expect("one repository");
+        let Start::Commit(start) = &item.start else { panic!("offered commit start") };
+        let Access::Writable(access) = &item.access else { panic!("leased writer") };
+        assert_eq!(start.commit, [4; 32]);
+        assert_eq!(access.expected, Some([5; 32]));
+        assert_eq!(access.pin, Some([6; 32]));
+        assert_eq!(access.push.as_ref(), b"temper/change");
+        assert_eq!(item.admit, admit);
+    }
+}
+
+fn job_items(
+    repository: temper_engine_domain::ForgeRepository,
+    kind: JobKind,
+) -> temper_protocol_worker_wire::v1::Items {
     let mut service = fixtures::started();
     let engine = service.engine.as_mut().expect("engine");
     engine.workers.forges = fixtures::forge_table(&fixtures::forges());
@@ -1005,7 +1031,8 @@ fn job_items(repository: temper_engine_domain::ForgeRepository) -> temper_protoc
         repositories: Box::new([repository]),
         ..temper_engine_domain::ForgeWorkspace::default()
     };
-    let job = job_assignment(true);
+    let mut job = job_assignment(true);
+    job.kind = kind;
     let event = crate::route::job_assignment(engine, Token::new(8), job, Some(&workspace)).expect("job encodes");
     let jig_protocol_engine_workers::Event::Down { down: host::LinkDown::AssignJob { job }, parts, .. } = event else {
         panic!("job assignment")
@@ -1028,7 +1055,7 @@ fn a_prepare_jobs_items_allow_only_its_ordered_prefix_branches() {
         b"temper/61/l61-3".as_slice().into(),
     ]);
     let expected = repository.prefixes.clone();
-    let items = job_items(repository);
+    let items = job_items(repository, JobKind(3));
     let item = items.repositories.get(0).expect("train repository");
     let temper_protocol_worker_wire::v1::Access::Prefixes(prefixes) = &item.access else {
         panic!("only prefix creations are writable")

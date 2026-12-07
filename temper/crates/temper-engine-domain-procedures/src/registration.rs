@@ -332,6 +332,7 @@ pub fn start(
                 room: None,
                 kept: taken,
                 copy_update: None,
+                copy_landing_repair: None,
                 regate: None,
                 ci_recheck: None,
                 opened_source: source.clone(),

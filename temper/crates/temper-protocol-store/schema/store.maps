@@ -679,6 +679,7 @@ record CiRecheck = d::CiRecheck
 record CopyUpdate = d::CopyUpdate
 record GoalBranchLanding = d::GoalBranchLanding { at via s::wall }
 record ChildRecipe = d::ChildRecipe
+record CopyLandingRepair = d::CopyLandingRepair
 record ChangeHot by hand
 record Subscriber = d::Subscriber { goal_tasks slice, paths slice }
 record FindingCount stands for number

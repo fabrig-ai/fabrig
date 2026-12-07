@@ -27,6 +27,8 @@ pub(crate) mod handed;
 mod holdings;
 #[path = "copies/land_first.rs"]
 mod land_first;
+#[path = "copies/landing_repair.rs"]
+mod landing_repair;
 #[path = "copies/sent_files.rs"]
 pub(crate) mod sent_files;
 
@@ -2118,7 +2120,13 @@ fn finish_repair(world: &mut World, red: u64, repaired: u64, hook: bool) {
     assert_eq!(item.expected, Some(head));
     assert_eq!(item.start, engine::ForgeStart::Commit(translate::commit(repaired)));
     assert_eq!(world.fake.branch(REPO_PATH, &branch), Some(red));
-    world.job_push(CHANNEL, &job, &branch, repaired, 1);
+    // Finish spends its assigned lease; unlike other writable jobs it sends no Admit.
+    let answer = world.external_at(
+        REPO_PATH,
+        1,
+        raw::Op::Git(raw::Git::PushWithLease { branch, commit: repaired, expected: red }),
+    );
+    assert_eq!(answer, raw::Answer::Pushed(raw::Pushed::Pushed));
     let result = wire::FinishAnswer::Passed(wire::Pushed { commit: Some(translate::commit(repaired)) })
         .encode(&wire::CEILINGS)
         .expect("copy repair story fixture");

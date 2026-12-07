@@ -2840,7 +2840,12 @@ impl World {
     #[must_use]
     pub fn with_finish_job(mut self) -> Self {
         assert_eq!(self.env.now, Time::ZERO);
-        self.restart_config.core.jobs = Box::new([temper_engine_service_vocabulary::limits::finish_bound()]);
+        let mut jobs = self.restart_config.core.jobs.to_vec();
+        let finish = temper_engine_service_vocabulary::limits::finish_bound();
+        if !jobs.iter().any(|bound| bound.kind == finish.kind) {
+            jobs.push(finish);
+        }
+        self.restart_config.core.jobs = jobs.into_boxed_slice();
         let bootstrap = forge_bootstrap(&self.restart_config);
         self.store = crate::fixtures::restored_over(self.store.fresh(&self.env.limits), bootstrap, &self.env.limits);
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);

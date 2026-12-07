@@ -13024,6 +13024,53 @@ pub fn child_recipe_to_domain(record: crate::v25::ChildRecipe) -> temper_engine_
     }
 }
 
+pub fn copy_landing_repair_to_record(value: &temper_engine_domain_forge_vocabulary::CopyLandingRepair) -> Result<crate::v25::CopyLandingRepair, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::CopyLandingRepair { head: field_000000, handed: field_000001, run: field_000002, regate: field_000003, words: field_000004 } = value;
+    Ok(crate::v25::CopyLandingRepair {
+        head: *field_000000,
+        handed: landing_handed_to_record(field_000001)?,
+        run: match field_000002 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        regate: match field_000003 {
+            Some(item) => {
+                let converted = regate_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        words: field_000004.clone()
+    })
+}
+
+#[must_use]
+pub fn copy_landing_repair_to_domain(record: crate::v25::CopyLandingRepair) -> temper_engine_domain_forge_vocabulary::CopyLandingRepair {
+    let crate::v25::CopyLandingRepair { head: field_000000, handed: field_000001, run: field_000002, regate: field_000003, words: field_000004 } = record;
+    temper_engine_domain_forge_vocabulary::CopyLandingRepair {
+        head: field_000000,
+        handed: landing_handed_to_domain(field_000001),
+        run: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        regate: match field_000003 {
+            Some(item) => {
+                let converted = regate_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        words: field_000004
+    }
+}
+
 pub fn subscriber_to_record(value: &temper_engine_domain_forge_vocabulary::Subscriber) -> Result<crate::v25::Subscriber, crate::v25::Problem> {
     let temper_engine_domain_forge_vocabulary::Subscriber { task: field_000000, number: field_000001, topic: field_000002, own_change: field_000003, goal_tasks: field_000004, paths: field_000005, named: field_000006 } = value;
     Ok(crate::v25::Subscriber {

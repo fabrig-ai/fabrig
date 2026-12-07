@@ -300,6 +300,7 @@ fn change_row(site: &Site, row: &t::TaskRecord, title: &[u8], branch: &[u8], fac
         way_policy: Some(policy.clone()),
         kept: None,
         copy_update: None,
+        copy_landing_repair: None,
         regate: None,
         ci_recheck: None,
         task_release: None,

@@ -984,6 +984,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         goal_branch_landing: None,
         kept: None,
         copy_update: None,
+        copy_landing_repair: None,
         regate: None,
         ci_recheck: None,
         task_release: Some(top::TaskRelease { revision: 3, at: skein_lib::Wall::from_nanos(7), measure: false }),

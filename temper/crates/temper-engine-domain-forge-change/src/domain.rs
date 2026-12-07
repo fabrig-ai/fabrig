@@ -94,6 +94,18 @@ fn advance(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits: 
             }
             return Stepped { took: None, change: next, decision: Decision::Wait { until: None } };
         }
+        if let Some(repair) = &facts.copy_repair
+            && repair.head == head
+        {
+            if facts.behind.is_some() || standing.delegate_live || facts.writer_taken {
+                return waiting(next, facts, now, limits);
+            }
+            if facts.branch == Some(head) {
+                next.state = State::Repairing { requested: false, why: repair.why.clone() };
+                next.since = now;
+                return Stepped { took: None, change: next, decision: Decision::None };
+            }
+        }
         return take_pushed_head(next, facts.branch.unwrap_or(head), now);
     }
     if let Some(since) = facts.behind {
@@ -2822,7 +2834,26 @@ fn handed_repair(change: Change, why: Repair, number: u32, facts: &Facts, now: W
             stepped.took = Some(Took::Taken(number));
             stepped
         }
-        Recheck::Owed | Recheck::None => take_delegate(repair_due(change, why, facts, now, limits), number),
+        Recheck::Owed | Recheck::None => {
+            if let Some(repair) = &facts.copy_repair
+                && repair.number == number
+                && let Some(head) = facts.branch
+            {
+                if head != repair.head {
+                    let mut stepped = take_pushed_head(change, head, now);
+                    stepped.took = Some(Took::Taken(number));
+                    return stepped;
+                }
+                let mut stepped = repair_due(change, why, facts, now, limits);
+                if let State::Held { was, hold: Hold { cause: Cause::Copy { .. }, .. } } = stepped.change.state {
+                    stepped.change.state = *was;
+                    stepped.decision = Decision::Wait { until: None };
+                    stepped.took = Some(Took::Taken(number));
+                }
+                return take_delegate(stepped, number);
+            }
+            take_delegate(repair_due(change, why, facts, now, limits), number)
+        }
     }
 }
 

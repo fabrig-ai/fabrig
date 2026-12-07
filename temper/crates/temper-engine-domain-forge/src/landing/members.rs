@@ -336,18 +336,58 @@ pub(crate) fn kind(ask: &change::Ask) -> Kind {
 }
 
 pub(crate) fn hand(d: &mut Domain, row: &LandingRow, member: u16, ask: change::Ask, out: &mut Queue<Request>) {
-    let task = row.landing.members.get(usize::from(member)).expect("member").change;
-    let Some(change) = d.changes.get_mut(&task) else { return };
+    let m = row.landing.members.get(usize::from(member)).expect("member");
+    let task = m.change;
+    let Some(change) = d.changes.get(&task) else { return };
     let landing = row.landing.task;
     let round = row.landing.preparation;
+    let number = change.handed.checked_add(1).expect("change ask numbers fit");
+    let handed = change::Handed { number, landing, round, ask };
+    let repair = if let change::Ask::Repair { gate, candidate, .. } = handed.ask
+        && let Some(head) = m.head
+        && crate::domain::copy_repair::live_holder(d, change).is_some()
+    {
+        if let Some(prior) = &change.copy_landing_repair
+            && prior.head == head
+            && prior.handed.landing == landing
+            && prior.handed.round == round
+            && prior.handed.ask == handed.ask
+        {
+            return;
+        }
+        let (run, regate, words) = match d.handed_failure(row, member, gate) {
+            Some((failure, regate)) => (
+                Some(failure.run.number),
+                Some(regate),
+                crate::change_words::copy_landing_words(&failure, candidate, 16_000),
+            ),
+            None => (
+                None,
+                None,
+                skein_lib::bytes::concat(&[
+                    b"Landing gate ",
+                    Decimal::of(u64::from(gate)).as_bytes(),
+                    b" failed at candidate ",
+                    &crate::commit_text(&candidate),
+                    b"; its run details are unavailable.",
+                ]),
+            ),
+        };
+        Some(Box::new(crate::CopyLandingRepair { head, handed: handed.clone(), run, regate, words }))
+    } else {
+        None
+    };
+    let change = d.changes.get_mut(&task).expect("change taking the ask");
     let mut asks = List::with_capacity(ASKS);
     for old in &change.asks {
-        if old.landing != landing || kind(&old.ask) != kind(&ask) {
+        if old.landing != landing || kind(&old.ask) != kind(&handed.ask) {
             asks.push(old.clone()).expect("bounded asks");
         }
     }
-    let number = change.handed.checked_add(1).expect("change ask numbers fit");
-    asks.push(change::Handed { number, landing, round, ask }).expect("one ask of each kind per landing");
+    if let Some(repair) = repair {
+        change.copy_landing_repair = Some(repair);
+    }
+    asks.push(handed).expect("one ask of each kind per landing");
     change.handed = number;
     change.asks = asks.into_boxed();
     let saved = change.clone();

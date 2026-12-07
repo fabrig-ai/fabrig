@@ -119,3 +119,39 @@ fn landing_the_change_settles_its_repair() {
     assert!(domain.copy(CHAT).expect("chat copy").change.expect("linked change").landed);
     assert_settle(&domain, row.task, &out);
 }
+
+#[test]
+fn a_landing_repair_that_keeps_its_head_owes_a_new_gate_run() {
+    use temper_protocol_worker_wire::v1 as w;
+    use w::Record as _;
+    let (mut domain, mut row, worker) = finishing();
+    row.copy_update.as_mut().expect("accepted repair").commit = HEAD;
+    let regate = crate::Regate {
+        receipt: crate::ReceiptKey {
+            project: 5,
+            repository: row.repository,
+            check: crate::Check::Gate(b"gate".as_slice().into()),
+            key: [4; 32],
+        },
+        run: 3,
+        taken: None,
+    };
+    row.copy_landing_repair = Some(Box::new(crate::CopyLandingRepair {
+        head: HEAD,
+        handed: change::Handed {
+            number: 1,
+            landing: 9,
+            round: 1,
+            ask: change::Ask::Repair { gate: 0, candidate: MOVED, below: None, settled: None },
+        },
+        run: Some(2),
+        regate: Some(regate.clone()),
+        words: b"Gate run 3".as_slice().into(),
+    }));
+    outputs(&mut domain, Event::Restore { record: Stored::Change(Box::new(row.clone())) });
+    let passed = w::FinishAnswer::Passed(w::Pushed { commit: Some(HEAD) }).encode(&w::CEILINGS).expect("push receipt");
+    let mut out = Queue::uncapped();
+    assert!(copy_repair::result(&mut domain, &env(), row.task, worker, change::Status::Passed, &passed, &mut out));
+    assert_eq!(domain.change(row.task).expect("change with repair taken").regate, Some(regate));
+    assert_eq!(domain.copy(CHAT).expect("linked copy").due, None);
+}
