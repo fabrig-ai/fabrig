@@ -61,6 +61,7 @@ const LIMITS: Limits = Limits {
     paths_per_subscription: 4,
     // forge/host/owner/repository/branch/temper/root/marker-task.
     authority_segments: 8,
+    authority_segment_bytes: 64,
     name_bytes: 128,
     output: 80,
     facts: 16,
@@ -71,6 +72,7 @@ const LIMITS: Limits = Limits {
     collaborators: 8,
     landings: 8,
     landing_members: 2,
+    rerun_processes: 4,
     landings_kept: 16,
     landings_pending: 64,
     changes_rows: 32,

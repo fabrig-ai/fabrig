@@ -38,7 +38,13 @@ pub(crate) fn environment_forge(env: &Env<Limits>) -> Env<forge::Limits> {
 }
 
 pub(crate) const fn forge_limits(limits: &Limits) -> forge::Limits {
-    forge::Limits { waits: limits.waits, ..limits.forge }
+    forge::Limits {
+        waits: limits.waits,
+        authority_segments: limits.authority.segments,
+        authority_segment_bytes: limits.authority.segment_bytes,
+        rerun_processes: limits.rerun_processes,
+        ..limits.forge
+    }
 }
 
 pub(crate) fn checked_call(body: Call, limits: &Limits) -> Call {

@@ -123,6 +123,19 @@ impl Domain {
         self.temper_revisions.rows.get(&project)
     }
 
+    /// The current home's last good revision, when it holds a landing file.
+    #[must_use]
+    pub fn home_landing_revision(&self, project: u32) -> Option<&DotTemperRevision> {
+        let revision = self.temper_revision(project)?;
+        let home = self.home(project)?;
+        if revision.home != home.provider {
+            return None;
+        }
+        revision.commit?;
+        revision.landing_file()?;
+        Some(revision)
+    }
+
     /// The next retained revision in project order, for the root's start.
     #[must_use]
     pub fn next_temper_revision(&self, after: u32) -> Option<&DotTemperRevision> {

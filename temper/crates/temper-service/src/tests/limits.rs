@@ -524,6 +524,8 @@ fn the_root_limits_take_jigs_children_and_temper_own() {
         temper_engine_domain_forge::Limits {
             waits: jig.waits,
             authority_segments: jig.authority.segments,
+            authority_segment_bytes: jig.authority.segment_bytes,
+            rerun_processes: settings.limits.checkout.rerun_processes,
             roles: jig.authority.roles,
             setting_proposals: jig.settings.proposals,
             setting_history: jig.settings.history,

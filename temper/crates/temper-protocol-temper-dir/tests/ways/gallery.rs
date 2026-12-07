@@ -55,7 +55,7 @@ fn built_gallery_entries_judge_as_their_projects_tree() {
     let deployment = stock_deployment();
     for entry in gallery().iter().filter(|entry| entry.needs.is_none()) {
         let (reading, _) = gallery_tree(entry).read(FILE_BYTES);
-        let verdict = reading.judge(Home::Here, &deployment, Some(&reading));
+        let verdict = reading.judge(Home::Here, &deployment, &LANDING_BOUNDS, Some(&reading));
         let own_method = matches!(entry.kind, GalleryKind::Way | GalleryKind::Defaults);
         assert_eq!(
             (verdict.method, verdict.faults.iter().map(shown).collect::<Vec<_>>(), verdict.more),

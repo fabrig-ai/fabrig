@@ -13,6 +13,9 @@ use skein_fake_forge_domain::{api as raw, commit_bytes, commit_count};
 use skein_forge::api::{self, Answer, Commit, Error, Op, Read, Write};
 use temper_engine_domain_forge_change as change;
 
+#[path = "../landing_checks.rs"]
+mod landing_checks;
+
 const TASK: u64 = 61;
 const FIRST: u64 = fixtures::CHANGE;
 const SECOND: u64 = 52;

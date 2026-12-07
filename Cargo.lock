@@ -8897,6 +8897,7 @@ dependencies = [
  "skein-scratch",
  "skein-toml",
  "temper-charter-set",
+ "temper-engine-domain-forge-vocabulary",
  "temper-engine-domain-room",
  "temper-protocol-hooks",
  "temper-protocol-reaches",

@@ -80,7 +80,9 @@ fn fabrig_project_charters_leave_the_briefs_floor() {
     let engine = crate::tests::stock::initial_engine();
     let host = crate::settings::host_part(engine, Some(&super::agent().declaration()));
     let deployment = deployment_charters_after(&current, 4, &limits, &host, &[]);
-    let verdict = judge_files(&inputs, &deployment, &[]);
+    let figures = crate::limits::stock();
+    let bounds = temper_engine_domain_forge::settings::Bounds::from_forge(&figures.forge);
+    let verdict = judge_files(&inputs, &deployment, &bounds, &[]);
     for (path, body) in &files {
         report_room(path, body, &current, &limits, &deployment, &host);
     }
