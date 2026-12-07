@@ -403,7 +403,7 @@ impl Value {
 
 fn usage(call: &Call) -> Option<Value> {
     let row = table::TOOLS[usize::from(call.tool)];
-    let external = !matches!(arguments::class(call), Class::Read | Class::Wait | Class::Act)
+    let external = !matches!(arguments::class(call), Class::Read | Class::Wait | Class::Act | Class::Pending)
         || call.values.iter().flatten().any(|values| {
             let values = match values {
                 Values::One(value) => core::slice::from_ref(value),

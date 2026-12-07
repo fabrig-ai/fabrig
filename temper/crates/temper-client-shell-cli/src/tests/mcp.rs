@@ -8,7 +8,30 @@ use skein_io::kernel::{Exit, ServiceSignal};
 use skein_lib::{Duration, Time};
 use temper_client_tools::{jig::table::Reach, table};
 
-const WAIT_MOST: Duration = Duration::from_secs(2);
+mod admission;
+mod stories;
+
+const WAIT_MOST_SECS: u64 = 2;
+const WAIT_MOST: Duration = Duration::from_secs(WAIT_MOST_SECS);
+const LONG_WAIT_SECS: u64 = 90; // Past the server's wait-most, but valid for ctl.
+const CHAT_TASK: u64 = 41; // The task made by Frame's first chat act.
+const CHAT_DONE: &str = "done: task 41, chat\n";
+const WAIT_TASK: u64 = 7; // The task in jig_client_test_records::task_record().
+
+fn chat_call() -> Value {
+    json!({
+        "tool": "chat start",
+        "arguments": {"project": "shop", "template": "ask-temper", "text": "hello", "key": "start-chat"},
+    })
+}
+
+fn me_call() -> Value {
+    json!({"tool": "me", "arguments": {}, "json": true})
+}
+
+fn task_wait(timeout: u64) -> Value {
+    json!({"tool": "task show", "arguments": {"task": WAIT_TASK, "until": "changed", "timeout": timeout}})
+}
 
 #[test]
 fn mcp_takes_only_its_wait_most_flag_and_has_shell_help() {
@@ -140,17 +163,24 @@ fn help_handles_each_selector_without_reaching_the_engine() {
 }
 
 #[test]
-fn mcp_reads_me_and_projects_its_json_only_where_the_era_accepts_it() {
+fn both_eras_serve_reads_and_acts() {
     for era in [Era::Modern, Era::Legacy] {
-        let mut client = Client::new(WAIT_MOST);
+        let mut client = Client::with_engine(Frame::act_with(super::fixtures::small_store(&[])), WAIT_MOST);
+        client.engine.answer_acts();
         let _ = handshake(&mut client, era);
-        client.call(era, 2, "read", &json!({"tool": "me", "arguments": {}, "json": true}));
+        client.call(era, 2, "read", &me_call());
         let answer = client.answer(2);
         assert!(!answer.is_error);
         let record: Value = serde_json::from_str(&answer.text).expect("ctl --json record in the text block");
         assert_eq!(record["party"]["number"], 7);
         assert_eq!(answer.structured, matches!(era, Era::Modern).then_some(record));
         assert_eq!((client.engine.token_reads, client.engine.locks), (2, 0));
+
+        client.call(era, 3, "act", &chat_call());
+        let answer = client.answer(3);
+        assert!(!answer.is_error);
+        assert_eq!(answer.text, CHAT_DONE);
+        assert_eq!(client.engine.act_keys().len(), 1);
         assert_eq!(client.engine.stderr(), b"");
         client.end();
     }
@@ -171,18 +201,10 @@ fn a_keyed_mcp_act_sends_once_and_unkeyed_is_refused_without_io() {
         "an act over MCP names arguments.key: a name for this request, the same on every retry of it"
     );
 
-    client.call(
-        Era::Modern,
-        2,
-        "act",
-        &json!({
-            "tool": "chat start",
-            "arguments": {"project": "shop", "template": "ask-temper", "text": "hello", "key": "start-chat"},
-        }),
-    );
+    client.call(Era::Modern, 2, "act", &chat_call());
     let answer = client.answer(2);
     assert!(!answer.is_error, "{}", answer.text);
-    assert_eq!(answer.text, "done: task 41, chat\n");
+    assert_eq!(answer.text, CHAT_DONE);
     assert_eq!(client.engine.act_keys().len(), 1);
     assert_eq!(client.engine.locks, 1);
     assert_eq!(client.engine.released_after, Some(client.engine.store_count()));
@@ -191,15 +213,7 @@ fn a_keyed_mcp_act_sends_once_and_unkeyed_is_refused_without_io() {
 }
 
 fn wait_on_task(client: &mut Client) {
-    client.call(
-        Era::Modern,
-        2,
-        "read",
-        &json!({
-            "tool": "task show",
-            "arguments": {"task": 41, "until": "changed", "timeout": 90},
-        }),
-    );
+    client.call(Era::Modern, 2, "read", &task_wait(LONG_WAIT_SECS));
     assert!(client.engine.stream_live());
     assert_eq!(client.deadline(), Some(Time::ZERO.saturating_add(WAIT_MOST)));
     assert_eq!(client.next_line(), None);

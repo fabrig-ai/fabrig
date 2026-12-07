@@ -516,7 +516,9 @@ impl Directory {
                 self.retry = None;
                 file::Request::Lock { owner: OWNER, root: self.private.expect("private directory") }
             }
-            Stage::Address if matches!(self.class, Class::SignIn | Class::Pending) => {
+            Stage::Address
+                if self.class == Class::SignIn || (self.class == Class::Pending && self.identity.is_none()) =>
+            {
                 self.stage = Stage::Ready;
                 return;
             }

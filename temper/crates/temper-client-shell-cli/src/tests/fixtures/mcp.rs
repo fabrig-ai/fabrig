@@ -2,15 +2,16 @@
 use super::{
     Frame, startup,
     values::{FDS_PER_CALL, PARENT},
+    w,
 };
 use crate::{
     calls::{Calls, Number},
     mcp::Stdio,
 };
-use jig_client_protocol_wire::Hello;
+use jig_client_protocol_wire::{Hello, Record as _};
 use serde_json::{Value, json};
 use skein_io::kernel::{Complete, Done, Exit, Fd, Op, ServiceSignal, Signalled, Submit};
-use skein_lib::{Duration, Time, Wall};
+use skein_lib::{Duration, Reader, Secret, Time, Wall};
 use skein_shell::Host;
 use std::collections::{BTreeMap, VecDeque};
 
@@ -38,6 +39,55 @@ pub struct Client {
     input_op: Option<Submit>,
     ended: bool,
     output_at: usize,
+}
+
+/// One party's retained ordinary answers, keyed as in jig's request contract.
+pub(super) struct Replay {
+    withhold_first: bool,
+    first_task: u64,
+    decided: BTreeMap<[u8; 16], (Box<[u8]>, u64)>,
+}
+
+impl Frame {
+    pub fn retain_chat_answers(&mut self, first_task: u64, withhold_first: bool) {
+        self.replay = Some(Replay { withhold_first, first_task, decided: BTreeMap::new() });
+    }
+
+    pub fn decided_acts(&self) -> usize {
+        self.replay.as_ref().expect("retaining answers").decided.len()
+    }
+
+    pub(super) fn replay_reply(&mut self, fd: Fd, body: &[u8]) {
+        let keyed = w::Keyed::decode(&w::CEILINGS, &mut Reader::new(body)).expect("keyed chat");
+        self.acts.push(keyed.key);
+        let replay = self.replay.as_mut().expect("retaining answers");
+        let task = if let Some((request, task)) = replay.decided.get(&keyed.key) {
+            assert_eq!(request, &keyed.request, "a retry sends the same ask under its key");
+            *task
+        } else {
+            let task = replay.first_task + u64::try_from(replay.decided.len()).expect("decision count");
+            let withhold = replay.withhold_first && replay.decided.is_empty();
+            replay.decided.insert(keyed.key, (keyed.request, task));
+            if withhold {
+                return; // The decision is durable; the first exchange has no reply yet.
+            }
+            task
+        };
+        let outcome = w::Outcome::Document(w::OutcomeDocument {
+            value: w::DocumentOutcome::Created(w::OutcomeCreated { first: task, last: task, given: None }),
+        });
+        self.reply(fd, &encode!(jig_answer(outcome)));
+    }
+
+    pub fn answer_with_service_credential(&mut self, party: u64, credential: &[u8]) {
+        let service = w::MadeService { party, credential: Secret::new(credential.into()) };
+        self.act_retry = Some(jig_answer(w::Outcome::Made(w::OutcomeMade { what: w::Made::Service(service) })));
+    }
+}
+
+fn jig_answer(outcome: w::Outcome) -> w::KeyedAnswer {
+    let answer = w::Final::Done(w::Done { outcome });
+    w::KeyedAnswer::FinalAnswer(w::Owned { owner: w::Owner::Jig, version: w::VERSION, record: encode!(answer) })
 }
 
 /// The engine, lock and store are shared, its stream cursors and the fake
@@ -107,11 +157,18 @@ impl Client {
 
     /// Take one complete reply line, whether it is a result, refusal or batch.
     pub fn next_line(&mut self) -> Option<Value> {
+        Some(serde_json::from_slice(self.take_line()?).expect("stdout contains only MCP JSON"))
+    }
+
+    pub fn drop_line(&mut self) {
+        self.take_line().expect("one complete line to lose");
+    }
+
+    fn take_line(&mut self) -> Option<&[u8]> {
         let rest = &self.engine.stdout()[self.output_at..];
         let width = rest.iter().position(|byte| *byte == b'\n')? + 1;
-        let message = serde_json::from_slice(&rest[..width]).expect("stdout contains only MCP JSON");
         self.output_at += width;
-        Some(message)
+        Some(&rest[..width])
     }
 
     pub fn answer(&mut self, id: u64) -> Answer {
@@ -149,6 +206,17 @@ impl Client {
 
     pub fn deadline(&self) -> Option<Time> {
         self.host.next_policy_deadline()
+    }
+
+    pub fn advance(&mut self, duration: Duration) {
+        self.engine.now = self.engine.now.saturating_add(duration);
+        self.run();
+    }
+
+    pub fn install_shell_party(&mut self, shell: &Frame) {
+        self.engine
+            .stored
+            .insert(b"party".as_slice().into(), shell.stored(b"party").expect("shell wrote party").into());
     }
 
     pub fn run(&mut self) {

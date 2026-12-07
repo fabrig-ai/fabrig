@@ -130,6 +130,7 @@ pub struct Frame {
     pub quiet: Vec<&'static [u8]>,
     pub heartbeat: Duration,
     pub me_retention: Option<Duration>,
+    pub me_party: Option<u64>,
     store: Option<Box<[u8]>>,
     offers: Option<recovery::Offers>,
     answer_kept: Option<()>,
@@ -154,6 +155,7 @@ pub struct Frame {
     wait_task: Option<u64>,
     stopping: Option<()>,
     change: bool,
+    pub task_changed: bool,
     playground: Option<playground::Restart>,
     activity: Option<activity::Read>,
     chat: Option<chat::Read>,
@@ -167,6 +169,7 @@ pub struct Frame {
     start: Time,
     signal: Option<Submit>,
     pub act_retry: Option<w::KeyedAnswer>,
+    replay: Option<mcp::Replay>,
     pub complete_acts: bool,
     pub me_busy: bool,
     pub act_attempts: Vec<Time>,
@@ -273,6 +276,7 @@ impl Frame {
             quiet: Vec::new(),
             heartbeat: Duration::from_secs(60),
             me_retention: None,
+            me_party: None,
             store: None,
             offers: None,
             answer_kept: None,
@@ -297,6 +301,7 @@ impl Frame {
             wait_task: None,
             stopping: None,
             change: false,
+            task_changed: false,
             playground: None,
             activity: None,
             chat: None,
@@ -310,6 +315,7 @@ impl Frame {
             start: Time::ZERO,
             signal: None,
             act_retry: None,
+            replay: None,
             complete_acts: false,
             me_busy: false,
             act_attempts: Vec::new(),
@@ -492,13 +498,16 @@ impl Frame {
             };
         Done::Stat(Stat { kind, size, mode, owner: USER, links })
     }
+    fn party_bytes(&self) -> Option<&[u8]> {
+        self.stored(b"party").or(self.party)
+    }
     fn contents(&self, fd: Fd) -> &[u8] {
         if fd == self.fd(ADDRESS) {
             self.address
         } else if fd == self.fd(TOKEN) {
             self.token
         } else if fd == self.fd(PARTY) {
-            self.party.expect("party file")
+            self.party_bytes().expect("party file")
         } else if fd == LINK_FILE {
             self.link
         } else if fd == self.fd(STORE) {
@@ -590,7 +599,7 @@ impl Frame {
             self.address_error.map_or(Ok(Done::Fd(self.fd(ADDRESS))), Err)
         } else if path == b"party" {
             self.party_error
-                .map_or_else(|| self.party.map_or(Err(Error::NotFound), |_| Ok(Done::Fd(self.fd(PARTY)))), Err)
+                .map_or_else(|| self.party_bytes().map_or(Err(Error::NotFound), |_| Ok(Done::Fd(self.fd(PARTY)))), Err)
         } else if path == b"token" {
             self.token_reads += 1;
             self.token_error.map_or(Ok(Done::Fd(self.fd(TOKEN))), Err)
@@ -836,7 +845,7 @@ impl Frame {
                 } else {
                     w::SignInAnswer::SignedIn(w::SignedIn {
                         token: self.keep_link.is_none().then(|| skein_lib::Secret::new(TOKEN_BYTES.into())),
-                        party: 7,
+                        party: self.me_party.unwrap_or(7),
                         expires: u64::MAX,
                     })
                 };
@@ -910,7 +919,7 @@ impl Frame {
                     } else if self.chat.is_some() {
                         self.deliver_chat_run(open.watch, &subject);
                     } else {
-                        self.deliver_task(false);
+                        self.deliver_task(self.task_changed);
                     }
                 }
             }
@@ -920,6 +929,8 @@ impl Frame {
                 if let Some(answer) = &self.act_retry {
                     let body = encode!(answer);
                     self.reply(fd, &body);
+                } else if self.replay.is_some() {
+                    self.replay_reply(fd, &body);
                 } else if self.service_mode {
                     self.service_reply(fd, &body);
                 } else {
@@ -967,6 +978,9 @@ impl Frame {
         };
         if let Some(retention) = self.me_retention {
             me.retention = retention;
+        }
+        if let Some(party) = self.me_party {
+            me.party.number = party;
         }
         if let Some(hello) = self.opening.take() {
             let event = jig_client_test_records::opened_with_layouts(
