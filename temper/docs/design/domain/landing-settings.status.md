@@ -1,6 +1,10 @@
 # landing-settings: status
 
-2026-12-03. Where the tree's code lags or departs from [landing-settings.md](landing-settings.md).
+2026-12-07. Where the tree's code lags or departs from [landing-settings.md](landing-settings.md).
+
+- **Not yet:** 1.4 and 1.5: the forge lands no project by its home's `landing.toml`: its rules, its `[landing]` at a start, the start's line for a file it can't take, the revision it took, and a `ci.toml`'s left-out tries from it [in flight: change 38009].
+- **Not yet:** 1.5: kinds 2 and 4 are not refused while the home's `landing.toml` holds [in flight: change 38012].
+- **Not yet:** 1.5: kinds 2 and 4 are not written out as a `.temper/landing.toml` [in flight: change 38013].
 
 
 

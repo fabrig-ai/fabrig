@@ -1,7 +1,8 @@
 # temper-dir: status
 
-2026-12-05. Where temper's code lags or departs from [temper-dir.md](temper-dir.md).
+2026-12-07. Where temper's code lags or departs from [temper-dir.md](temper-dir.md).
 
+- **Not yet:** 1 and 5: the sign-off is kind 4's alone, never the home's `landing.toml`'s `sign_off` [in flight: change 38009].
 
 - **Not yet:** 2: at `forge.judge_projects` revision rows, a new
   project's `.temper` revision read is neither queued nor refused.

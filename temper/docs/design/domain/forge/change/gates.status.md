@@ -1,6 +1,8 @@
 # gates: status
 
-2026-12-04. Where the tree's code lags or departs from [gates.md](gates.md).
+2026-12-07. Where the tree's code lags or departs from [gates.md](gates.md).
+
+- **Not yet:** 3, *A project's file holds in their place*: the forge holds kind 2's rules whatever the home's `landing.toml` holds [in flight: change 38009].
 
 
 
