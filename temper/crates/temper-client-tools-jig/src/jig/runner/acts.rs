@@ -982,7 +982,8 @@ fn send(
         && !(rows::WORKER_ADD_AT..=rows::WORKER_REMOVE_AT).contains(&called.call.tool)
         && !super::worker::asking(called.call.tool)
     {
-        operation.retry = Some(render::outcome::retry(&called.call, called.json));
+        let shell = if called.json { render::ShellCall::JsonRetry } else { render::ShellCall::Text };
+        operation.retry = Some(runner.parts.expect("host vocabulary").print_call(&called.call, b"", shell));
     }
     if called.call.tool == rows::ADD_KEY_AT
         || called.call.tool == rows::REPLACE_KEY_AT

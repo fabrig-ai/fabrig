@@ -65,3 +65,5 @@ fn malformed_setting(
 }
 
 mod need;
+
+mod mcp_calls;

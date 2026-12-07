@@ -109,7 +109,7 @@ fn subject_text(wait: &Waiting<'_>, book: &Phrasebook, limits: &Limits, vocabula
         c::Delivery::Task(task) => {
             super::task_with_specification(task, wait.me, book, vocabulary, wait.specification, limits, out);
         }
-        c::Delivery::Tree(_) => super::super::lists::tree(delivery, None, book, out),
+        c::Delivery::Tree(_) => super::super::lists::tree(delivery, vocabulary, book, out),
         c::Delivery::Tasks(tasks) => {
             for row in tasks.rows.as_slice().iter().take(most) {
                 super::super::lists::chip(&row.chip, book, out);

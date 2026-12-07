@@ -292,7 +292,7 @@ fn read_project(
             Handle { asker: crate::root::RUNNER.asker(), number: 0 },
             watch.called.json,
             &env.limits.tools,
-            &crate::root::Parts,
+            &crate::root::SHELL_PARTS,
         ),
     })
 }

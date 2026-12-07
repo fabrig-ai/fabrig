@@ -31,7 +31,7 @@ pub(super) fn text(
         return;
     }
     if let Some(thread) = &reading.thread {
-        super::super::activity::chat(thread, reading.chat_asked(), call, limits, out);
+        super::super::activity::chat(thread, reading.chat_asked(), call, limits, vocabulary, out);
         return;
     }
     for (&local, page) in reading.pages.range(..crate::jig::runner::proposal::FIRST) {
@@ -83,13 +83,13 @@ pub(super) fn text(
                 ended_text(value, reading, me, book, limits, vocabulary, out);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(page))) => {
-                super::super::lists::tasks(page, call, limits, book, out);
+                super::super::lists::tasks(page, reading, limits, book, out);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Waits(page))) => {
                 super::waits::page_text(page, reading.project.expect("waits project"), call, me, vocabulary, out);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(page))) => {
-                super::super::activity::page(page, call, limits, out);
+                super::super::activity::page(page, call, limits, vocabulary, out);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Turn(turn))) => {
                 super::super::turn::text(turn.task, turn.name, &turn.turn, call, limits, out);
@@ -103,16 +103,7 @@ pub(super) fn text(
     for (local, document) in &reading.documents {
         match local {
             3 => {
-                let mut project = None;
-                for page in reading.pages.values() {
-                    if let Readout::Jig(c::ReadResult::Value(value)) = page
-                        && let Some((task, _)) = super::super::read_task(value)
-                    {
-                        project = Some(task.project);
-                        break;
-                    }
-                }
-                super::super::lists::tree(document, project, book, out);
+                super::super::lists::tree(document, vocabulary, book, out);
                 super::subjects::text_digest(
                     b"tree",
                     &super::super::Part::delivery(document).expect("tree form"),
@@ -246,14 +237,14 @@ pub(super) fn encode(
                 encode_tasks(reading, page, limits, out, budget);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Waits(page))) => {
-                super::waits::encode_page(page, call, out, budget);
+                super::waits::encode_page(page, call, vocabulary, out, budget);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(page))) => {
                 if compound {
                     out.key(b"activity");
                 }
                 budget.turn = Some(super::read_activity::page_window(call, limits, None));
-                super::read_activity::encode_page(page, call, limits, out, budget);
+                super::read_activity::encode_page(page, call, limits, vocabulary, out, budget);
                 budget.turn = None;
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Turn(turn))) => {
@@ -278,7 +269,7 @@ pub(super) fn encode(
         reading.parts.inbox_offers_json(&reading.inbox, out);
         out.key(b"read_on");
         match super::super::lists::inbox_cursor(reading, limits.rows) {
-            Some(cursor) => out.string(&super::super::lists::read_on(&reading.called.call, 3, &cursor)),
+            Some(cursor) => out.string(&super::super::lists::read_on(reading.parts, &reading.called.call, 3, &cursor)),
             None => out.null(),
         }
     }
@@ -326,7 +317,7 @@ fn encode_documents(reading: &Reading, limits: &Limits, compound: bool, out: &mu
 
 fn encode_tasks(reading: &Reading, page: &c::TaskPage, limits: &Limits, out: &mut Encoder, budget: &mut Cut) {
     let call = &reading.called.call;
-    let next = super::super::lists::task_read_on(page, call);
+    let next = super::super::lists::task_read_on(page, reading);
     if super::subjects::tasks_eligible(call) {
         out.object_start();
         out.key(b"tasks");

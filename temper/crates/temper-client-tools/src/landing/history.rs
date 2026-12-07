@@ -220,7 +220,7 @@ pub(crate) fn told(state: &mut History, client: &Client, env: &Env<Limits>, told
             render::gone(pending.query.as_ref().expect("query"), &gone, pending.called.json)
         }
         Some(w::HistoryReply::Busy) => unreachable!("busy read retried"),
-        None => print::read(page, client, *handle, pending.called.json, &env.limits.tools, &crate::root::Parts),
+        None => print::read(page, client, *handle, pending.called.json, &env.limits.tools, &crate::root::SHELL_PARTS),
     };
     complete(state, id, printed, out);
 }

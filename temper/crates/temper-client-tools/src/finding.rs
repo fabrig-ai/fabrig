@@ -587,7 +587,9 @@ pub(crate) fn told(state: &mut Findings, client: &Client, env: &Env<Limits>, tol
                     w::FindingResult::NoFinding => jig::render::failure(b"no finding", pending.json, 2),
                     w::FindingResult::Finding(_) => jig::render::failure(b"unexpected finding", pending.json, 1),
                 },
-                None => jig::render::read(page, client, *handle, pending.json, &env.limits.tools, &crate::root::Parts),
+                None => {
+                    jig::render::read(page, client, *handle, pending.json, &env.limits.tools, &crate::root::SHELL_PARTS)
+                }
             };
             finish(pending, printed, out);
         }

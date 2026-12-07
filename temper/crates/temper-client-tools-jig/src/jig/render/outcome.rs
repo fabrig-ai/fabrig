@@ -971,34 +971,6 @@ pub fn newline(bytes: &[u8]) -> Box<[u8]> {
     out.put(b"\n").expect("measured newline");
     out.finish()
 }
-pub(crate) fn retry(call: &crate::jig::call::Call, json: bool) -> Box<[u8]> {
-    use crate::jig::argv;
-    let tool = act_tool(call.tool);
-    let mut call = call.clone();
-    // JSON's embedded retry command keeps its spend-unit figures.
-    if json {
-        use crate::jig::{
-            call::{Value, Values},
-            table::Kind,
-        };
-        let form = tool.forms.get(usize::from(call.form)).expect("parsed form");
-        for (argument, slot) in form.iter().zip(&mut call.values) {
-            if argument.kind == Kind::Amount
-                && let Some(Values::One(Value::Number(value))) = slot
-            {
-                *slot = Some(Values::One(Value::Text(Box::from(skein_lib::Decimal::of(*value).as_bytes()))));
-            }
-        }
-    }
-    call.tool = 0;
-    let mut words = skein_lib::List::with_capacity(128);
-    argv::back(&[tool], &call, &mut words).expect("parsed act");
-    let mut measure = Text::measure();
-    retry_words(words.as_slice(), &mut measure);
-    let mut out = Text::writing_exact(measure);
-    retry_words(words.as_slice(), &mut out);
-    out.finish()
-}
 pub(crate) fn act_tool(tool: u8) -> &'static crate::jig::table::Tool {
     use crate::jig::rows;
     match tool {
@@ -1048,15 +1020,6 @@ pub(crate) fn act_tool(tool: u8) -> &'static crate::jig::table::Tool {
         _ => unreachable!("act tool"),
     }
 }
-fn retry_words(words: &[Box<[u8]>], out: &mut Text) {
-    for (index, word) in words.iter().enumerate() {
-        if index > 0 {
-            out.put(b" ");
-        }
-        super::lists::argument(word, out);
-    }
-}
-
 pub(crate) fn account_word(tool: u8) -> &'static [u8] {
     crate::jig::table::name_words(account_tool(tool).name).1.expect("account verb")
 }

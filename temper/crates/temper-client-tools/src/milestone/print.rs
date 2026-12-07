@@ -204,7 +204,7 @@ fn text(reading: &Reading, me: Option<&c::Me>, parts: &dyn render::Parts, out: &
             out.put(state(&row.chip));
             out.put(b"\n");
         }
-        render::lists::next(&reading.called.call, 2, after, rows.is_empty(), out);
+        render::lists::next(reading.parts, &reading.called.call, 2, after, rows.is_empty(), out);
         return;
     }
     show_text(reading, me, parts, out);
@@ -264,7 +264,7 @@ fn show_text(reading: &Reading, me: Option<&c::Me>, parts: &dyn render::Parts, o
         }
         out.put(b"\n");
     }
-    continuations(page(reading, 2), page(reading, 6), task, out);
+    continuations(page(reading, 2), page(reading, 6), task, parts, out);
 }
 fn totals_text(
     reading: &Reading,
@@ -379,12 +379,12 @@ fn maker(maker: c::Requester, reading: &Reading, me: Option<&c::Me>, out: &mut T
         }
     }
 }
-fn continuations(page: &c::TaskPage, ended: &c::TaskPage, task: &c::Task, out: &mut Text) {
+fn continuations(page: &c::TaskPage, ended: &c::TaskPage, task: &c::Task, parts: &dyn render::Parts, out: &mut Text) {
     if let Some(after) = &page.live_after {
-        render::lists::next(&delegate_call(task, false), 6, Some(after), page.live.is_empty(), out);
+        render::lists::next(parts, &delegate_call(task, false), 6, Some(after), page.live.is_empty(), out);
     }
     if let c::EndedGroup::Rows { rows, after: Some(after), .. } = &ended.ended {
-        render::lists::next(&delegate_call(task, true), 6, Some(after), rows.is_empty(), out);
+        render::lists::next(parts, &delegate_call(task, true), 6, Some(after), rows.is_empty(), out);
     }
 }
 fn delegate_call(task: &c::Task, ended: bool) -> Call {
@@ -424,7 +424,7 @@ fn encode(reading: &Reading, out: &mut Encoder) {
         }
         out.key(b"read_on");
         match after {
-            Some(after) => out.string(&render::lists::read_on(&reading.called.call, 2, after)),
+            Some(after) => out.string(&render::lists::read_on(reading.parts, &reading.called.call, 2, after)),
             None => out.null(),
         }
     } else {
@@ -468,10 +468,10 @@ fn encode_show(reading: &Reading, out: &mut Encoder) {
     out.key(b"read_on");
     out.array_start();
     if let Some(after) = &page(reading, 2).live_after {
-        out.string(&render::lists::read_on(&delegate_call(task, false), 6, after));
+        out.string(&render::lists::read_on(reading.parts, &delegate_call(task, false), 6, after));
     }
     if let c::EndedGroup::Rows { after: Some(after), .. } = &page(reading, 6).ended {
-        out.string(&render::lists::read_on(&delegate_call(task, true), 6, after));
+        out.string(&render::lists::read_on(reading.parts, &delegate_call(task, true), 6, after));
     }
     out.array_end();
 }

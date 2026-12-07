@@ -176,7 +176,7 @@ pub(crate) fn encode_inbox_read(
     reading.parts.inbox_offers_json(&reading.inbox, out);
     out.key(b"read_on");
     match super::super::lists::inbox_cursor(reading, limits.rows) {
-        Some(cursor) => out.string(&super::super::lists::read_on(&reading.called.call, 3, &cursor)),
+        Some(cursor) => out.string(&super::super::lists::read_on(reading.parts, &reading.called.call, 3, &cursor)),
         None => out.null(),
     }
     out.object_end();

@@ -4,6 +4,7 @@ use super::{
     Limits,
     call::{Call, Parsed, Source, Value, Values},
     key::Name,
+    render::{ShellCall, Text},
     rows::{AMEND_CADENCE, AMEND_CHOICE, AMEND_TITLE, CHAT_CHOICE, ChoiceFlags, ROLE_START_CADENCE},
     subject,
     table::{Argument, Keyed, Kind, Occurs, Place, Tool, bound},
@@ -631,15 +632,82 @@ fn checked_value(
 }
 /// Write positionals followed by flags, in the row's order.
 pub fn back(table: &[&Tool], call: &Call, out: &mut List<Box<[u8]>>) -> Result<(), Unwritten> {
+    back_to(table, call, &mut Back::Argv(out))
+}
+
+/// The shell's next step uses argv's order, with quoted words and verbatim placeholders.
+#[must_use]
+pub fn shell_call(table: &[&Tool], call: &Call, prefix: &[u8], form: ShellCall) -> Box<[u8]> {
+    let mut measure = Text::measure();
+    shell_words(table, call, prefix, form, &mut measure);
+    let mut out = Text::writing_exact(measure);
+    shell_words(table, call, prefix, form, &mut out);
+    out.finish()
+}
+fn shell_words(table: &[&Tool], call: &Call, prefix: &[u8], form: ShellCall, out: &mut Text) {
+    out.put(prefix);
+    back_to(table, call, &mut Back::Shell { out, first: true, form }).expect("a printable call");
+}
+
+enum Back<'a> {
+    Argv(&'a mut List<Box<[u8]>>),
+    Shell { out: &'a mut Text, first: bool, form: ShellCall },
+}
+impl Back<'_> {
+    fn push(&mut self, bytes: &[u8], placeholder: bool) -> Result<(), Unwritten> {
+        match self {
+            Self::Argv(out) => out.push(Box::from(bytes)).or(Err(Unwritten::Overflow(Overflow))),
+            Self::Shell { out, first, .. } => {
+                if !*first {
+                    out.put(b" ");
+                }
+                *first = false;
+                if placeholder {
+                    out.put(bytes);
+                } else {
+                    super::render::lists::argument(bytes, out);
+                }
+                Ok(())
+            }
+        }
+    }
+    fn key(&mut self, key: Option<&Name>) -> Result<(), Unwritten> {
+        if let Self::Shell { form: ShellCall::KeyPlaceholder, .. } = self {
+            self.push(b"--key", false)?;
+            return self.push(b"KEY", true);
+        }
+        if let Some(key) = key {
+            self.push(b"--key", false)?;
+            self.push(key.bytes(), false)?;
+        }
+        Ok(())
+    }
+    fn value(&mut self, table: &[&Tool], kind: Kind, value: &Value) -> Result<(), Unwritten> {
+        if let Self::Shell { form, .. } = self {
+            if let Value::Placeholder(word) = value {
+                return self.push(word, true);
+            }
+            // JSON's embedded shell retry keeps its spend-unit figures.
+            if *form == ShellCall::JsonRetry
+                && kind == Kind::Amount
+                && let Value::Number(number) = value
+            {
+                return self.push(skein_lib::Decimal::of(*number).as_bytes(), false);
+            }
+        }
+        self.push(&encode(table, kind, value)?, false)
+    }
+}
+fn back_to(table: &[&Tool], call: &Call, out: &mut Back<'_>) -> Result<(), Unwritten> {
     let row = table.get(usize::from(call.tool)).ok_or(Unwritten::NoForm)?;
     let args = row.forms.get(usize::from(call.form)).ok_or(Unwritten::NoForm)?;
     if args.len() != call.values.len() {
         return Err(Unwritten::NoForm);
     }
     let (group, verb) = super::table::name_words(row.name);
-    push(out, group)?;
+    out.push(group, false)?;
     if let Some(verb) = verb {
-        push(out, verb)?;
+        out.push(verb, false)?;
     }
     let delayed = escaped_position(args, &call.values, table)?;
     for positional in [true, false] {
@@ -661,22 +729,19 @@ pub fn back(table: &[&Tool], call: &Call, out: &mut List<Box<[u8]>>) -> Result<(
             }
         }
     }
-    if let Some(name) = &call.key {
-        push(out, b"--key")?;
-        push(out, name.bytes())?;
-    }
+    out.key(call.key.as_ref())?;
     if delayed < args.len() {
-        push(out, b"--")?;
+        out.push(b"--", false)?;
         for (argument, slot) in args.iter().zip(&call.values).skip(delayed) {
             if argument.place != Place::Positional {
                 continue;
             }
             match slot {
-                Some(Values::One(value)) => push(out, &encode(table, argument.kind, value)?)?,
+                Some(Values::One(value)) => out.value(table, argument.kind, value)?,
                 None => {}
                 Some(Values::Many(values)) => {
                     for value in values {
-                        push(out, &encode(table, argument.kind, value)?)?;
+                        out.value(table, argument.kind, value)?;
                     }
                 }
             }
@@ -697,6 +762,9 @@ fn escaped_position(args: &[Argument], values: &[Option<Values>], table: &[&Tool
             Values::Many(values) => values,
         };
         for value in values {
+            if let Value::Placeholder(_) = value {
+                continue;
+            }
             if encode(table, argument.kind, value)?.starts_with(b"--") {
                 return Ok(index);
             }
@@ -704,7 +772,7 @@ fn escaped_position(args: &[Argument], values: &[Option<Values>], table: &[&Tool
     }
     Ok(args.len())
 }
-fn emit(table: &[&Tool], argument: &Argument, value: &Value, out: &mut List<Box<[u8]>>) -> Result<(), Unwritten> {
+fn emit(table: &[&Tool], argument: &Argument, value: &Value, out: &mut Back<'_>) -> Result<(), Unwritten> {
     if *value == Value::Order(QueryOrder::Number) {
         return Ok(());
     }
@@ -715,19 +783,12 @@ fn emit(table: &[&Tool], argument: &Argument, value: &Value, out: &mut List<Box<
         let mut flag = Writer::new(argument.name.len().checked_add(2).ok_or(Unwritten::Overflow(Overflow))?);
         written(flag.put(b"--"))?;
         written(flag.put(argument.name))?;
-        push(out, &flag.finish())?;
+        out.push(&flag.finish(), false)?;
     }
     if argument.place != Place::Switch {
-        let word = encode(table, argument.kind, value)?;
-        if argument.place == Place::Positional && word.starts_with(b"--") {
-            push(out, b"--")?;
-        }
-        push(out, &word)?;
+        out.value(table, argument.kind, value)?;
     }
     Ok(())
-}
-fn push(out: &mut List<Box<[u8]>>, bytes: &[u8]) -> Result<(), Unwritten> {
-    out.push(Box::from(bytes)).or(Err(Unwritten::Overflow(Overflow)))
 }
 fn written(result: Result<(), Overflow>) -> Result<(), Unwritten> {
     match result {

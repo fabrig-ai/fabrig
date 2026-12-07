@@ -158,7 +158,8 @@ fn form(call: &Call, project: u32, limits: forge::Limits) -> forge::Form {
                 | Value::Cursor(_)
                 | Value::Group(_)
                 | Value::Order(_)
-                | Value::Tool(_) => valid = false,
+                | Value::Tool(_)
+                | Value::Placeholder(_) => valid = false,
             }
         }
         let typed = if valid { Some(checks.into_boxed()) } else { None };

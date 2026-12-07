@@ -188,6 +188,6 @@ impl Download {
         jig::render::failure(b"busy", self.called.json, 1)
     }
     fn read_failure(&self, client: &Client, limits: &Limits, handle: Handle, page: &Readout) -> Printed {
-        jig::render::read(page, client, handle, self.called.json, &limits.tools, &crate::root::Parts)
+        jig::render::read(page, client, handle, self.called.json, &limits.tools, &crate::root::SHELL_PARTS)
     }
 }

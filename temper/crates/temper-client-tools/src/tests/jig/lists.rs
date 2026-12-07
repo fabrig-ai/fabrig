@@ -163,7 +163,7 @@ fn ended_tasks_keep_their_flag_in_the_continuation() {
     fixtures::check_golden("tasks_ended_next", &printed.stdout);
 }
 
-const TRACKED_ENDED: &[&str] = &["task", "list", "--project", "shop", "--tracked", "--ended"];
+pub(super) const TRACKED_ENDED: &[&str] = &["task", "list", "--project", "shop", "--tracked", "--ended"];
 
 #[test]
 fn an_empty_ended_task_page_says_to_read_on() {
@@ -297,10 +297,18 @@ fn help_tasks_describes_parent() {
 }
 
 fn tree_answer(delegates: bool, folded: bool, json: bool) -> crate::jig::Printed {
+    tree_answer_with_style(delegates, folded, json, crate::root::CallStyle::Shell)
+}
+fn tree_answer_with_style(
+    delegates: bool,
+    folded: bool,
+    json: bool,
+    style: crate::root::CallStyle,
+) -> crate::jig::Printed {
     use jig_client::{Latest, Watchable};
     use skein_lib::List;
     let argv = ["task", "show", "41", "--tree", "--json"];
-    let (mut root, call) = fixtures::read_call(if json { &argv } else { &argv[..4] });
+    let (mut root, call) = fixtures::read_call_with_style(if json { &argv } else { &argv[..4] }, style);
     let mut task = fixtures::goal(41, c::WaitsOn::Nothing);
     task.chip.title = fixtures::document_text(b"Root");
     let Latest::Jig(c::Delivery::Tree(mut tree)) = fixtures::owner_tree_at(task.chip.clone()) else {
@@ -356,6 +364,19 @@ fn a_tree_says_what_is_folded_and_how_to_read_on() {
     let tree = answer.stdout.get(start..).expect("tree text");
     let end = skein_lib::bytes::find(tree, b"digest:").expect("digest");
     fixtures::check_golden("task_tree_cut", tree.get(..end).expect("tree rows"));
+}
+
+#[test]
+fn each_folded_parent_gives_one_mcp_task_list_call() {
+    const FOLDED_PARENTS: usize = 2;
+    let answer = tree_answer_with_style(true, true, false, crate::root::CallStyle::Mcp);
+    for call in [
+        br#"read {"tool":"task list","arguments":{"project":1,"parent":41}}"#.as_slice(),
+        br#"read {"tool":"task list","arguments":{"project":1,"parent":42}}"#.as_slice(),
+    ] {
+        assert!(fixtures::has(&answer, call), "{answer:?}");
+    }
+    super::mcp_calls::assert_printed_calls(&answer.stdout, FOLDED_PARENTS);
 }
 
 #[test]

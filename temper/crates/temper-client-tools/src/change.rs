@@ -125,10 +125,10 @@ impl Holds {
         self.sign_off_wait = own_sign_off_wait(task).cloned();
         self.own = if task.chip.phase == c::Phase::Held && task.hold.is_some() {
             let mut measure = Text::measure();
-            render::holds::way_out(task, &crate::root::Parts, &mut measure);
+            render::holds::way_out(task, &crate::root::SHELL_PARTS, &mut measure);
             let mut out = Text::writing_exact(measure);
-            render::holds::way_out(task, &crate::root::Parts, &mut out);
-            Some(Held { reason: render::holds::summary(task, &crate::root::Parts), way_out: out.finish() })
+            render::holds::way_out(task, &crate::root::SHELL_PARTS, &mut out);
+            Some(Held { reason: render::holds::summary(task, &crate::root::SHELL_PARTS), way_out: out.finish() })
         } else {
             None
         };
@@ -456,7 +456,7 @@ fn task_read(
             Handle { asker: crate::root::RUNNER.asker(), number: 0 },
             watch.called.json,
             &env.limits.tools,
-            &crate::root::Parts,
+            &crate::root::SHELL_PARTS,
         ));
     };
     let Some((task, result)) = render::read_task(value) else {
@@ -512,7 +512,7 @@ fn unregistered(watch: &Watching, task: &c::Task) -> Option<jig::Printed> {
         && task.chip.phase == c::Phase::Held
         && let c::TaskContractDocument::Change { connector: wire::FORGE, kind: 1, .. } = task.result_contract
     {
-        let reason = render::holds::summary(task, &crate::root::Parts);
+        let reason = render::holds::summary(task, &crate::root::SHELL_PARTS);
         let mut measure = Text::measure();
         measure.put(b"held before registration: ");
         measure.put(&reason);
@@ -596,7 +596,7 @@ fn read_page(
             Handle { asker: crate::root::RUNNER.asker(), number: 0 },
             watch.called.json,
             &env.limits.tools,
-            &crate::root::Parts,
+            &crate::root::SHELL_PARTS,
         ));
     };
     let Some((task, _)) = render::read_task(value) else {
@@ -616,7 +616,7 @@ fn read_page(
         return None;
     }
     watch.holds.run = if latest.is_some() && task.chip.phase == c::Phase::Held {
-        Some(render::holds::summary(task, &crate::root::Parts))
+        Some(render::holds::summary(task, &crate::root::SHELL_PARTS))
     } else {
         None
     };
@@ -658,7 +658,7 @@ fn panel_changed(
                     handle,
                     watch.called.json,
                     &env.limits.tools,
-                    &crate::root::Parts,
+                    &crate::root::SHELL_PARTS,
                 ));
             }
             watch.last = Some(Box::new(panel));
@@ -744,7 +744,7 @@ pub(crate) fn told(state: &mut Changes, client: &Client, env: &Env<Limits>, told
                 let (_, run) = watch.run_watch.expect("run watch");
                 if task.chip.task == run {
                     watch.holds.run = if task.chip.phase == c::Phase::Held {
-                        Some(render::holds::summary(task, &crate::root::Parts))
+                        Some(render::holds::summary(task, &crate::root::SHELL_PARTS))
                     } else {
                         None
                     };
@@ -1446,7 +1446,7 @@ fn text_state(panel: &w::ChangePanel, holds: &Holds, out: &mut Text) {
     text_holds(panel, holds, out);
     if let Some(wait) = &holds.sign_off_wait {
         out.put(b"wait: ");
-        render::document::wait_text(wait, None, &crate::root::Parts, out);
+        render::document::wait_text(wait, None, &crate::root::SHELL_PARTS, out);
         out.put(b"\n");
     } else if let Some(queue) = words::queue(&panel.step) {
         out.put(b"queued: place ");

@@ -1,6 +1,8 @@
 //! The tools' shared client and exhaustive owner routing (client/ctl/README.md, 4).
+pub(crate) mod call_style;
 use crate::jig::{self, runner};
 use alloc::{boxed::Box, collections::BTreeMap};
+pub use call_style::CallStyle;
 use jig_client::{Client, Told};
 use skein_lib::{Env, List, Queue, Time};
 use temper_client_domain_forge::owner::Owner;
@@ -101,16 +103,33 @@ impl Root {
     /// # Errors
     /// Refuses client limits that cannot be represented.
     pub fn new(limits: &Limits, seed: u64) -> Result<Self, jig_client::Unusable> {
-        Ok(Self::with_client(Client::new(&limits.domain.client, seed)?, seed, false, limits.tools.rows))
+        Self::with_call_style(limits, seed, CallStyle::Shell)
+    }
+    /// # Errors
+    /// Refuses client limits that cannot be represented.
+    pub fn with_call_style(limits: &Limits, seed: u64, style: CallStyle) -> Result<Self, jig_client::Unusable> {
+        Ok(Self::with_client(Client::new(&limits.domain.client, seed)?, seed, false, limits.tools.rows, style))
     }
     /// # Errors
     /// Refuses client limits that cannot be represented.
     pub fn unlinked(limits: &Limits, seed: u64) -> Result<Self, jig_client::Unusable> {
-        Ok(Self::with_client(Client::unlinked(&limits.domain.client, seed)?, seed, true, limits.tools.rows))
+        Self::unlinked_with_call_style(limits, seed, CallStyle::Shell)
     }
-    fn with_client(client: Client, seed: u64, unlinked: bool, rows: u32) -> Self {
+    /// # Errors
+    /// Refuses client limits that cannot be represented.
+    pub fn unlinked_with_call_style(
+        limits: &Limits,
+        seed: u64,
+        style: CallStyle,
+    ) -> Result<Self, jig_client::Unusable> {
+        Ok(Self::with_client(Client::unlinked(&limits.domain.client, seed)?, seed, true, limits.tools.rows, style))
+    }
+    fn with_client(client: Client, seed: u64, unlinked: bool, rows: u32, style: CallStyle) -> Self {
         let mut runner = runner::Runner::new(RUNNER.asker(), crate::key::TOOLS, seed);
-        runner.parts(&Parts);
+        runner.parts(match style {
+            CallStyle::Shell => &SHELL_PARTS,
+            CallStyle::Mcp => &MCP_PARTS,
+        });
         let mut root = Self {
             client,
             unlinked,
@@ -736,7 +755,11 @@ mod tests;
 
 /// Forge parts use the domain's shared words and whole resource paths.
 #[derive(Debug)]
-pub struct Parts;
+pub struct Parts {
+    style: CallStyle,
+}
+pub static SHELL_PARTS: Parts = Parts { style: CallStyle::Shell };
+pub static MCP_PARTS: Parts = Parts { style: CallStyle::Mcp };
 impl jig::render::Parts for Parts {
     fn inbox_watch(&self) -> Option<jig_client::Watchable> {
         Some(crate::attention::offers_watch())
@@ -850,6 +873,9 @@ impl jig::render::Parts for Parts {
     }
     fn command_prefix(&self) -> &'static [u8] {
         b"temper ctl DIR "
+    }
+    fn print_call(&self, call: &jig::call::Call, shell_prefix: &[u8], shell: jig::render::ShellCall) -> Box<[u8]> {
+        call_style::print(self.style, call, shell_prefix, shell)
     }
     fn project_charter_directory(&self) -> &'static [u8] {
         b".temper/charters/"

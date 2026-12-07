@@ -89,7 +89,8 @@ fn text_arg<'a>(call: &'a Call, name: &[u8]) -> Option<&'a [u8]> {
             | Value::Cursor(_)
             | Value::Group(_)
             | Value::Order(_)
-            | Value::Tool(_),
+            | Value::Tool(_)
+            | Value::Placeholder(_),
         )
         | None => None,
     }
@@ -247,7 +248,8 @@ fn prepare(call: &Call, project: u32) -> Result<w::MakeRepository, &'static [u8]
             | Value::Cursor(_)
             | Value::Group(_)
             | Value::Order(_)
-            | Value::Tool(_),
+            | Value::Tool(_)
+            | Value::Placeholder(_),
         )
         | None => 1,
     };

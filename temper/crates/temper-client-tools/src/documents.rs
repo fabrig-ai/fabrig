@@ -213,7 +213,14 @@ pub(crate) fn told(documents: &mut Documents, client: &Client, env: &Env<Limits>
             jig::render::failure(b"documents read unavailable", pending.called.json, 1)
         }
         other @ (Readout::Limit | Readout::Jig(_) | Readout::Family { .. } | Readout::NotServed { .. }) => {
-            jig::render::read(other, client, *received, pending.called.json, &env.limits.tools, &crate::root::Parts)
+            jig::render::read(
+                other,
+                client,
+                *received,
+                pending.called.json,
+                &env.limits.tools,
+                &crate::root::SHELL_PARTS,
+            )
         }
     };
     out.push(Out::Printed { number: pending.called.number, printed });

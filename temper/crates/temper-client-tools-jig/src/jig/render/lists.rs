@@ -1,5 +1,5 @@
 //! Rows keep whole identities and opaque cursors in calls that can be replayed.
-use super::Text;
+use super::{Parts, ShellCall, Text};
 use crate::jig::runner::reads::INBOX_NEED_PARTS;
 use crate::jig::runner::reads::Reading;
 use crate::jig::{
@@ -8,9 +8,15 @@ use crate::jig::{
 };
 use alloc::boxed::Box;
 use jig_client::{Readout, contract as c, words::Word};
-use skein_lib::List;
 use skein_ui::phrases::Phrasebook;
-pub(super) fn tasks(page: &c::TaskPage, call: &Call, limits: &crate::jig::Limits, book: &Phrasebook, out: &mut Text) {
+pub(super) fn tasks(
+    page: &c::TaskPage,
+    reading: &Reading,
+    limits: &crate::jig::Limits,
+    book: &Phrasebook,
+    out: &mut Text,
+) {
+    let call = &reading.called.call;
     let (rows, after) = if value(call, 4).is_some() {
         match &page.ended {
             c::EndedGroup::Rows { rows, after, .. } => (rows, after.as_ref()),
@@ -28,10 +34,11 @@ pub(super) fn tasks(page: &c::TaskPage, call: &Call, limits: &crate::jig::Limits
     if super::document::subjects::tasks_eligible(call) {
         super::document::subjects::text_digest(b"tasks", &super::Part::TaskPage(page), limits, out);
     }
-    next(call, 6, after, rows.is_empty(), out);
+    next(reading.parts, call, 6, after, rows.is_empty(), out);
 }
-pub(super) fn task_read_on(page: &c::TaskPage, call: &Call) -> Option<Box<[u8]>> {
-    Some(read_on(call, 6, task_after(page, call)?))
+pub(super) fn task_read_on(page: &c::TaskPage, reading: &Reading) -> Option<Box<[u8]>> {
+    let call = &reading.called.call;
+    Some(read_on(reading.parts, call, 6, task_after(page, call)?))
 }
 pub(super) fn task_after<'a>(page: &'a c::TaskPage, call: &Call) -> Option<&'a c::Cursor> {
     if value(call, 4).is_some() {
@@ -51,7 +58,7 @@ pub(super) fn chip(chip: &c::Chip, book: &Phrasebook, out: &mut Text) {
     out.put(&book.say(0, Word::Phase(chip.phase).id(), &[]).expect("phase phrase").text);
     out.put(b"\n");
 }
-pub(super) fn tree(delivery: &c::Delivery, project: Option<u32>, book: &Phrasebook, out: &mut Text) {
+pub(super) fn tree(delivery: &c::Delivery, parts: &dyn Parts, book: &Phrasebook, out: &mut Text) {
     out.put(b"tree:\n");
     match delivery {
         c::Delivery::Tree(tree) => {
@@ -59,7 +66,7 @@ pub(super) fn tree(delivery: &c::Delivery, project: Option<u32>, book: &Phrasebo
             for row in &tree.rows {
                 chip(&row.chip, book, out);
             }
-            tree_cut(tree, project, book, out);
+            tree_cut(tree, parts, book, out);
         }
         c::Delivery::Project(_)
         | c::Delivery::Me(_)
@@ -78,7 +85,7 @@ pub(super) fn tree(delivery: &c::Delivery, project: Option<u32>, book: &Phrasebo
     }
 }
 // The owner's counters retain their field order, independently of visible rows.
-fn tree_cut(tree: &c::Tree, _project: Option<u32>, book: &Phrasebook, out: &mut Text) {
+fn tree_cut(tree: &c::Tree, parts: &dyn Parts, book: &Phrasebook, out: &mut Text) {
     let mut counts = [0u64; 10];
     for fold in &tree.folded {
         let p = fold.phases;
@@ -156,17 +163,21 @@ fn tree_cut(tree: &c::Tree, _project: Option<u32>, book: &Phrasebook, out: &mut 
             None,
             None,
         ]);
-        write_call(&Call { tool: 2, form: 0, values, key: None }, out);
+        out.put(&parts.print_call(
+            &Call { tool: crate::jig::rows::TASKS_AT, form: 0, values, key: None },
+            b"",
+            ShellCall::Text,
+        ));
         out.put(b"\n");
     }
 }
-pub fn next(call: &Call, index: usize, cursor: Option<&c::Cursor>, empty: bool, out: &mut Text) {
+pub fn next(parts: &dyn Parts, call: &Call, index: usize, cursor: Option<&c::Cursor>, empty: bool, out: &mut Text) {
     let Some(cursor) = cursor else {
         out.put(b"no more\n");
         return;
     };
     read_on_prefix(empty, out);
-    continuation(call, index, cursor, out);
+    out.put(&read_on(parts, call, index, cursor));
     out.put(b"\n");
 }
 pub(super) fn read_on_prefix(empty: bool, out: &mut Text) {
@@ -176,44 +187,12 @@ pub(super) fn read_on_prefix(empty: bool, out: &mut Text) {
     out.put(b"read on with: ");
 }
 #[must_use]
-pub fn read_on(call: &Call, index: usize, cursor: &c::Cursor) -> Box<[u8]> {
-    let mut measure = Text::measure();
-    continuation(call, index, cursor, &mut measure);
-    let mut out = Text::writing_exact(measure);
-    continuation(call, index, cursor, &mut out);
-    out.finish()
-}
-fn continuation(call: &Call, index: usize, cursor: &c::Cursor, out: &mut Text) {
+pub fn read_on(parts: &dyn Parts, call: &Call, index: usize, cursor: &c::Cursor) -> Box<[u8]> {
     let mut call = call.clone();
     *call.values.get_mut(index).expect("continuation argument") =
         Some(Values::One(Value::Cursor(cursor.value.bytes().into())));
-    if call.tool == crate::jig::rows::WAITS_AT {
-        out.put(b"temper ctl ");
-    }
-    write_call(&call, out);
-}
-pub(super) fn write_call(call: &Call, out: &mut Text) {
-    let mut call = call.clone();
-    let mut argv = List::with_capacity(64);
-    let tool = match call.tool {
-        1 => &crate::jig::rows::INBOX,
-        2 => &crate::jig::rows::TASKS,
-        4 => &crate::jig::rows::CHAT,
-        5 => &crate::jig::rows::ACTIVITY,
-        crate::jig::rows::MILESTONE_LIST_AT => &crate::jig::rows::MILESTONE_LIST,
-        crate::jig::rows::ROLE_LIST_AT => &crate::jig::rows::ROLE_LIST,
-        crate::jig::rows::WAITS_AT => &crate::jig::rows::WAITS,
-        crate::jig::rows::TASK_RUNS_AT => &crate::jig::rows::TASK_RUNS,
-        _ => unreachable!("paged read"),
-    };
-    call.tool = 0;
-    crate::jig::argv::back(&[tool], &call, &mut argv).expect("a parsed continuation call");
-    for (index, word) in argv.as_slice().iter().enumerate() {
-        if index > 0 {
-            out.put(b" ");
-        }
-        argument(word, out);
-    }
+    let prefix = if call.tool == crate::jig::rows::WAITS_AT { b"temper ctl ".as_slice() } else { b"" };
+    parts.print_call(&call, prefix, ShellCall::Text)
 }
 pub fn argument(word: &[u8], out: &mut Text) {
     let mut quoted = word.is_empty();
@@ -292,7 +271,7 @@ pub(super) fn inboxes(
         let normalized = crate::jig::digest::inbox(reading.documents.get(&3).expect("inbox watch"));
         super::document::subjects::text_digest(b"inbox", &normalized, limits, out);
     }
-    next(&reading.called.call, 3, inbox_cursor(reading, rows).as_ref(), empty, out);
+    next(reading.parts, &reading.called.call, 3, inbox_cursor(reading, rows).as_ref(), empty, out);
 }
 fn card_about(row: &c::InboxEntry, reading: &Reading, out: &mut Text) {
     if let Some((asker, question)) = reading.parts.card_about(row) {

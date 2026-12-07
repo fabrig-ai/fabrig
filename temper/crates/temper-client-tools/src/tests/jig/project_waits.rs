@@ -231,6 +231,22 @@ fn project_waits_names_a_refused_trains_retry_as_a_wall() {
 }
 
 #[test]
+fn a_waits_page_uses_mcp_instead_of_the_shell_prefix() {
+    const ONE_CALL: usize = 1;
+    for (json, expected) in [
+        (false, br#"read on with: read {"tool":"waits","arguments":{"project":2,"after":"1122"}}"#.as_slice()),
+        (true, br#""read_on":"read {\"tool\":\"waits\",\"arguments\":{\"project\":2,\"after\":\"1122\"}}""#.as_slice()),
+    ] {
+        let mut root = f::choice_root_with_style(f::me(f::PARTY), crate::root::CallStyle::Mcp);
+        let argv = f::extended(&["waits", "--project", "2"], if json { &["--json"] } else { &[] });
+        let call = submit(&mut root, argv.as_slice());
+        let printed = answer(&mut root, call, List::with_capacity(f::EMPTY), Some(f::cursor()));
+        assert!(f::has(&printed, expected), "{printed:?}");
+        super::mcp_calls::assert_printed_calls(&printed.stdout, ONE_CALL);
+    }
+}
+
+#[test]
 fn unknown_project_waits_use_task_lists_refusal() {
     let mut root = f::signed_in(f::PARTY);
     let missing_name = root.submit(&["waits", "--project", "missing"]);

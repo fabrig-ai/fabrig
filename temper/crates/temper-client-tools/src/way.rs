@@ -268,7 +268,7 @@ pub(crate) fn page(
                 Handle { asker: crate::root::RUNNER.asker(), number: 0 },
                 reading.called.json,
                 &env.limits.tools,
-                &crate::root::Parts,
+                &crate::root::SHELL_PARTS,
             )
         };
         finish(reading.called, answer, out);

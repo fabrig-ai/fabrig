@@ -151,7 +151,7 @@ fn json_bytes(
                 jig_client::contract::ReadValue::Activity(page),
             ))) = reading.pages.get(&1)
             {
-                return read_activity::json_page(page, &reading.called.call, limits, bounds);
+                return read_activity::json_page(page, &reading.called.call, limits, vocabulary, bounds);
             }
         }
         Document::Me(_)
