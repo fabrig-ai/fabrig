@@ -337,7 +337,9 @@ machinery alone. A root recipe, at a deployment's place
   `.temper/landing.toml`, whose `[landing]` lands by `turn` at a `batch`
   of 2 (`../../protocol/landing-file.md`, 4), and `.temper/ci.toml`,
   whose gate is `gate`, workflow `gate.yml`, blocking
-  (`../../protocol/ci-file.md`, 3), one commit to its main
+  (`../../protocol/ci-file.md`, 3), with `.forgejo/workflows/gate.yml`,
+  which the file's judgement asks to be in the tree (5 there), one
+  commit to its main
   (`../../client/drive.md`, 3.5). Then `deployment restart`, so the
   start reads the home's `.temper/` as the forge holds it
   (`../../client/drive.md`, 3.8; `../../domain/landing-settings.md`, 1.4
