@@ -123,6 +123,19 @@ fn watch(runner: &Runner, reading: &mut Reading, local: u32, subject: c::Subject
         },
     });
 }
+fn read_open(runner: &Runner, reading: &mut Reading, local: u32, what: Readable, out: &mut Queue<Out>) {
+    reading.pending |= 1u8.checked_shl(local).expect("host read slot");
+    out.push(Out::Client {
+        event: Event::Read { handle: handle(runner, reading.called.call_number, local), read: what },
+    });
+}
+
+pub(super) fn open(runner: &mut Runner, called: Called, what: Readable, out: &mut Queue<Out>) {
+    let mut reading = Reading::new(called, runner.parts.expect("host vocabulary"));
+    read_open(runner, &mut reading, 1, what, out);
+    runner.active.insert(reading.called.call_number, reading);
+}
+
 pub(super) fn start(runner: &mut Runner, client: &Client, env: &Env<Limits>, called: Called, out: &mut Queue<Out>) {
     start_reading(runner, client, env, called, None, out);
 }
@@ -863,10 +876,7 @@ fn complete(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut reading
         return;
     }
     if let Some((local, what)) = reading.parts.extra_read(&reading) {
-        reading.pending |= 1u8.checked_shl(local).expect("host read slot");
-        out.push(Out::Client {
-            event: Event::Read { handle: handle(runner, reading.called.call_number, local), read: what },
-        });
+        read_open(runner, &mut reading, local, what, out);
         runner.active.insert(reading.called.call_number, reading);
         return;
     }

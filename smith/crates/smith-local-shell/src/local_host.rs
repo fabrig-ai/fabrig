@@ -577,6 +577,7 @@ impl Local {
                 | io::Event::Output { .. }
                 | io::Event::Spawned { .. }
                 | io::Event::Exited { .. }
+                | io::Event::ChildUsage { .. }
                 | io::Event::Usage { .. }
                 | io::Event::Shutdown { .. }) => panic!("unexpected terminal writer event: {other:?}"),
             }
@@ -740,6 +741,7 @@ impl Local {
             | kernel::Op::List { .. }
             | kernel::Op::Spawn { .. }
             | kernel::Op::Wait { .. }
+            | kernel::Op::ReapWithUsage { .. }
             | kernel::Op::Signal { .. }
             | kernel::Op::ReadSignal { .. }
             | kernel::Op::PipeRead { .. }

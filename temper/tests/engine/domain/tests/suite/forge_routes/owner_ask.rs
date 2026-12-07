@@ -409,10 +409,23 @@ fn an_owner_without_a_forge_account_lands_a_ci_edit_and_its_gates() {
     assert_landed_by(&world, change, owner, head);
     // Landing saves the new file; its gates take effect at the next start.
     assert_gates(&world, b"alpha");
+    let revision = world.root.forge().repository_revision(forge_world::REPO).expect("landed CI revision");
+    assert_eq!(revision.ci(), Some(BETA));
+    assert_eq!(revision.number, 2);
+    let landed = forge_top::commit_text(&revision.commit.expect("landed commit"));
+    let restart = world.party_restart();
+    let [waiting] = restart.rows.as_slice() else { panic!("one waiting repository: {restart:?}") };
+    assert_eq!(waiting.name.as_ref(), b"org/repo");
+    assert_eq!(waiting.revision.number, 2);
+    assert_eq!(waiting.revision.commit, landed);
+    assert_eq!(restart.more, 0);
     world.drain_cut();
     world.restart_same();
     settle(&mut world);
     assert_gates(&world, b"beta");
+    let restart = world.party_restart();
+    assert!(restart.rows.is_empty());
+    assert_eq!(restart.more, 0);
     world.close();
 }
 

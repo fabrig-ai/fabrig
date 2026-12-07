@@ -9,6 +9,13 @@ mod ways;
 pub(super) fn finding(number: u32) -> forge::Finding {
     forge::Finding {
         filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         escalation: None,
         holding: None,
         project: 1,

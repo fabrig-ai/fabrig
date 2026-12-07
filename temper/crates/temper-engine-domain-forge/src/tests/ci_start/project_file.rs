@@ -18,8 +18,6 @@ const FILE_TIMEOUT: Duration = Duration::from_secs(60);
 const FILE_TIER_RETRIES: u8 = 4;
 const FILE_IDLE: u32 = 7200;
 const STORED_IDLE: u32 = 10_800;
-const STORED_CAP: u16 = 5;
-const CHANGED_CAP: u16 = 6;
 const SOURCE: (u64, api::Commit) = (STAMP, TIP);
 const TURN_REFUSAL: &[u8] = b"by: turn needs prepare job kind 1";
 
@@ -27,8 +25,6 @@ fn kind_four() -> ProjectLanding {
     ProjectLanding {
         combine_main: Combine::Squash,
         combine_other: Combine::Merge,
-        hook_timeout_max_seconds: 900,
-        live_copies_per_person: STORED_CAP,
         copy_idle_ask_seconds: STORED_IDLE,
         ..ProjectLanding::default()
     }
@@ -157,23 +153,17 @@ fn a_ci_gate_inherits_the_home_files_try() {
 }
 
 #[test]
-fn copy_idle_uses_the_file_while_its_cap_remains_live() {
+fn resetting_kind_four_keeps_the_files_copy_idle_time() {
     let mut d = restored(&LIMITS, Some(HOME_FILE), None);
     start(&mut d, &env());
-    let changed = ProjectLanding { live_copies_per_person: CHANGED_CAP, ..kind_four() };
     d.keep_settings(
         &env(),
         1,
         None,
-        &[Asked {
-            kind: 4,
-            scope: PROJECT,
-            number: 1,
-            edit: Edit::Set(SizedValue { value: Value::Landing(changed), size: 0 }),
-        }],
+        &[Asked { kind: 4, scope: PROJECT, number: 1, edit: Edit::Reset }],
         &mut Queue::uncapped(),
     );
-    assert_eq!(d.copy_bounds(PROJECT), (FILE_IDLE, CHANGED_CAP));
+    assert_eq!(d.copy_idle_ask_seconds(PROJECT), FILE_IDLE);
 }
 
 #[test]

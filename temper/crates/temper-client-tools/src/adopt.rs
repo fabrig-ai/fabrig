@@ -2,7 +2,7 @@
 use crate::jig::table::{
     Keyed, Kind,
     Occurs::{Optional, Required},
-    Tool, flag, repeated, switch,
+    Reach, Tool, flag, repeated, switch,
 };
 pub const ROW: Tool = Tool {
     name: b"repository adopt",
@@ -22,6 +22,7 @@ pub const ROW: Tool = Tool {
         repeated(b"check", b"GATE", Kind::Number, 8, b"A gate, by its number, each once"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 1,
     notes: b"A project has one home; a context repository is read, never\nwritten, and never the home. A refusal says what mends it: another\nproject writes the repository (adopt it as context there), the\nproject has a home already (add --no-home, or choose a new\nproject), or the branch prefix is another deployment's (choose an\nunused one); the last two print the call to make, with a new key.\n`It is not known whether OWNER/NAME was adopted.` (exit 1): make\nthe same call again, with the same key.\n",
 };

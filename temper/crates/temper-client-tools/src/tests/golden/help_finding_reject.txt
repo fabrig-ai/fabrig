@@ -1,0 +1,8 @@
+finding reject FINDING TEXT --key KEY
+  FINDING (finding): P/N: a project name or number, then a finding number; required. P/N: the project's name or number and its finding number
+  TEXT (why): text, at most 1048576 bytes, or - to read stdin; required. Why, one line of 1 to 200 bytes
+Reject a claimed finding's fix and send it back to its owner
+Prints: rejected: P/N, back to HOLDER
+--json: the record finding_rejected.
+Key: --key KEY, required.
+Only the party asked or a project owner may answer an acceptance.

@@ -100,6 +100,7 @@ impl Lending {
                 | Done::Nothing
                 | Done::Spawned { .. }
                 | Done::Exit(_)
+                | Done::ChildUsage(_)
                 | Done::Window(_)
                 | Done::Signalled(_)
                 | Done::Stat(_)
@@ -147,6 +148,7 @@ impl Lending {
             | io::Event::Accepted { .. }
             | io::Event::Connecting { .. }
             | io::Event::Connected { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Window { .. } => false,
         }

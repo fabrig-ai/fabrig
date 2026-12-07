@@ -68,6 +68,7 @@ pub fn claim_and_accept(kernel: &mut Kernel, state: &mut io::Io, token: Token, a
                 | Event::Spawned { .. }
                 | Event::Exited { .. }
                 | Event::Usage { .. }
+                | Event::ChildUsage { .. }
                 | Event::Resized
                 | Event::Window { .. }
                 | Event::Shutdown { .. }

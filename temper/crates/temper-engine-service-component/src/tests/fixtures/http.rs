@@ -156,6 +156,7 @@ impl Peer {
                     | io::Request::Output { .. }
                     | io::Request::Spawn { .. }
                     | io::Request::SpawnAlone { .. }
+                    | io::Request::SpawnMeasured { .. }
                     | io::Request::Signal { .. }
                     | io::Request::Usage { .. }
                     | io::Request::Window { .. } => panic!("unexpected client io"),

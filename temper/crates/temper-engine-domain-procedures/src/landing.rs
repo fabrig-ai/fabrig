@@ -289,7 +289,6 @@ pub fn prepare_delegate(
     let context = forge.procedure_context(task).ok_or(b"landing task has no delegation context".as_slice())?;
     let spec = prepare::spec(&request, bound.spec)
         .ok_or(b"prepare specification exceeds its declared spec bytes".as_slice())?;
-    let ceiling = crate::workspace::hook_timeout_max_seconds(forge, context.project);
     let mut authority = context.authority.clone();
     authority.tools.0 = 0;
     authority.budget.spend = 0;
@@ -303,7 +302,7 @@ pub fn prepare_delegate(
         charter_scope: tasks::CharterScope::Project,
         executor: tasks::Executor::Job { kind: forge::PREPARE_KIND },
         spec: tasks::Spec {
-            job: Some(Box::new(prepare_job_spec(spec, ceiling))),
+            job: Some(Box::new(prepare_job_spec(spec, &env.limits.forge))),
             asks: false,
             words: Box::new([]),
             parameters: Box::new([]),
@@ -323,9 +322,12 @@ pub fn prepare_delegate(
     })
 }
 
-fn prepare_job_spec(bytes: Box<[u8]>, ceiling: u32) -> tasks::JobSpec {
+fn prepare_job_spec(bytes: Box<[u8]>, limits: &forge::Limits) -> tasks::JobSpec {
     const MIN_PREPARE_SECONDS: u32 = 600;
-    tasks::JobSpec { bytes, deadline: Duration::from_secs(u64::from(ceiling.max(MIN_PREPARE_SECONDS))) }
+    tasks::JobSpec {
+        bytes,
+        deadline: Duration::from_secs(u64::from(limits.hook_ceiling_seconds().max(MIN_PREPARE_SECONDS))),
+    }
 }
 
 #[must_use]
@@ -363,7 +365,7 @@ pub fn prepare_workspace(
         files: None,
         documents: None,
         rerun: crate::workspace::rerun_bound(forge, project),
-        hook_timeout_max_seconds: crate::workspace::hook_timeout_max_seconds(forge, project),
+        hook_timeout_max_seconds: env.limits.forge.hook_ceiling_seconds(),
         repositories: Box::new([checkout]),
     };
     let mut writes = List::with_capacity(env.limits.forge.landing_members);
@@ -627,6 +629,7 @@ pub fn landing_decision(
         landing::Decision::Prepare { .. } => {
             let decision = match prepare_delegate(forge, prepare_kind, env, task, head_trailers) {
                 Ok(delegate) => ProcedureStep {
+                    card: None,
                     ops: Box::new([jig_domain_contract::ops::Op::Create {
                         batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])),
                     }]),
@@ -794,15 +797,17 @@ fn hold(forge: &forge::Domain, connector: u16, env: &Env<Limits>, task: u64, wor
 
 #[cfg(test)]
 mod tests {
-    use super::{Duration, forge, prepare_job_spec};
+    use super::{Duration, prepare_job_spec};
     use alloc::boxed::Box;
 
     #[test]
-    fn a_prepare_job_has_at_least_ten_minutes_and_covers_the_project_hook_ceiling() {
-        let default = forge::settings::ProjectLanding::default().hook_timeout_max_seconds;
-        for (ceiling, seconds) in [(default, 3_600), (300, 600), (86_400, 86_400)] {
-            let job = prepare_job_spec(Box::new([]), ceiling);
-            assert_eq!(job.deadline, Duration::from_secs(seconds), "project hook ceiling {ceiling} s");
+    fn a_prepare_job_has_at_least_ten_minutes_and_covers_the_deployment_hook_ceiling() {
+        let mut limits = temper_engine_step_kit::start::limits().forge;
+        assert_eq!(prepare_job_spec(Box::new([]), &limits).deadline, Duration::from_secs(3_600));
+        for (millis, seconds) in [(300_000, 600), (1_800_500, 1_801), (86_400_000, 86_400)] {
+            limits.hook_timeout_max_ms = millis;
+            let job = prepare_job_spec(Box::new([]), &limits);
+            assert_eq!(job.deadline, Duration::from_secs(seconds), "deployment hook ceiling {millis} ms");
         }
     }
 }

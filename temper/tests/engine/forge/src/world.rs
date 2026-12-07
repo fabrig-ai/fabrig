@@ -56,6 +56,8 @@ pub const LIMITS: top::Limits = top::Limits {
     changes: 8,
     issues: 8,
     resources_per_task: 4,
+    hook_timeout_max_ms: top::Limits::STOCK_HOOK_TIMEOUT_MAX_MS,
+    live_copies_per_person: top::settings::LIVE_COPIES_PER_PERSON_DEFAULT,
     paths_per_subscription: 4,
     authority_segments: 8,
     authority_segment_bytes: 64,
@@ -168,6 +170,12 @@ struct ReadScript {
     comparisons_too_large: bool,
     files_excess: Option<skein_forge::api::Excess>,
     files_page: Option<u32>,
+    artifact: Option<ArtifactScript>,
+}
+
+struct ArtifactScript {
+    bytes: Box<[u8]>,
+    held: Option<Vec<(u64, top::Event)>>,
 }
 
 /// Scripted root and forge protocol surrounding the connector top.
@@ -764,6 +772,21 @@ impl World {
                 <= u64::from(self.env.limits.client.answer_bytes)
     }
 
+    /// Script `JUnit` cases in a fake report; optionally hold its reply independently of other reads.
+    pub fn script_artifact(&mut self, bytes: &[u8], hold: bool) {
+        self.read_script.artifact = Some(ArtifactScript { bytes: bytes.into(), held: hold.then(Vec::new) });
+    }
+
+    /// Deliver the scripted report(s) without changing the forge's other replies.
+    pub fn release_artifacts(&mut self) -> usize {
+        let held = self.read_script.artifact.as_mut().expect("scripted artifact").held.take().expect("held artifacts");
+        let count = held.len();
+        for event in held {
+            self.to_top.push(event);
+        }
+        count
+    }
+
     pub fn script_branch_error(&mut self, branch: &[u8], error: Option<skein_forge::api::Error>) {
         self.read_script.branch_read = error.map(|error| (branch.into(), Err(error)));
     }
@@ -997,6 +1020,7 @@ impl World {
                 comparisons_too_large: false,
                 files_excess: None,
                 files_page: None,
+                artifact: None,
             },
             landing_policy: temper_engine_domain_forge_landing::Project::DEFAULT,
             landing_batch: 1,
@@ -1443,6 +1467,11 @@ impl World {
     pub fn domain(&self) -> &top::Domain {
         &self.top
     }
+    #[must_use]
+    pub fn finding_row(&self, project: u32, number: u32) -> &top::Finding {
+        self.top.finding(project, number).expect("scenario's finding")
+    }
+
     #[must_use]
     pub fn stored(&self) -> &Map<top::Key, top::Stored> {
         &self.stored
@@ -2627,6 +2656,7 @@ impl World {
                 | top::Request::FileRedFinding { .. }
                 | top::Request::FileVerdict { .. }
                 | top::Request::ReturnFinding(_)
+                | top::Request::AskFinding { .. }
                 | top::Request::SettleFindingHolding { .. }
                 | top::Request::HoldingBackstop { .. }
                 | top::Request::FailRepair { .. }
@@ -2760,6 +2790,21 @@ impl World {
         }
     }
 
+    fn scripted_artifact(
+        &mut self,
+        op: &skein_forge::api::Op,
+        result: &mut Result<skein_forge::api::Answer, skein_forge::api::Error>,
+    ) -> Option<&mut Vec<(u64, top::Event)>> {
+        let skein_forge::api::Op::Read(skein_forge::api::Read::Artifact { max_bytes, .. }) = op else { return None };
+        let script = self.read_script.artifact.as_mut()?;
+        if let Ok(skein_forge::api::Answer::File { bytes, truncated, .. }) = result {
+            let end = script.bytes.len().min(*max_bytes as usize);
+            *bytes = script.bytes[..end].into();
+            *truncated = end < script.bytes.len();
+        }
+        script.held.as_mut()
+    }
+
     fn take_forge(&mut self) {
         for _ in 0..self.forge_out.len() {
             match self.forge_out.pop().expect("counted fake output") {
@@ -2820,7 +2865,7 @@ impl World {
                             Err(translate::error(error, forge::time(&self.forge_env.limits, self.forge_env.now)))
                         }
                     };
-                    let result = if self.lose_rerun_answer
+                    let mut result = if self.lose_rerun_answer
                         && matches!(&pending.op, skein_forge::api::Op::Write(skein_forge::api::Write::Rerun { .. }))
                     {
                         self.lose_rerun_answer = false;
@@ -2834,6 +2879,7 @@ impl World {
                         }
                         self.restart_answer(&pending.op, &result);
                     }
+                    let artifact = self.scripted_artifact(&pending.op, &mut result);
                     let event = (
                         pending.generation,
                         top::Event::Client(skein_forge_client::Event::Answered {
@@ -2844,7 +2890,9 @@ impl World {
                             result,
                         }),
                     );
-                    if matches!(pending.op, skein_forge::api::Op::Read(skein_forge::api::Read::Compare { .. }))
+                    if let Some(held) = artifact {
+                        held.push(event);
+                    } else if matches!(pending.op, skein_forge::api::Op::Read(skein_forge::api::Read::Compare { .. }))
                         && let Some(held) = &mut self.held_compares
                     {
                         held.push(event);

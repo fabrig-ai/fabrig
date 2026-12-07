@@ -18,6 +18,7 @@ mod prepare;
 mod restarts;
 mod runtime;
 mod runtime_memory;
+mod trial;
 mod whole;
 mod workload;
 mod write;

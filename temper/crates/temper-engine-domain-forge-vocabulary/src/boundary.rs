@@ -376,6 +376,7 @@ pub enum Answered {
     Device(crate::DeviceAnswer),
     FileFinding(crate::FileFindingAnswer),
     HandFinding(crate::HandFindingAnswer),
+    AnswerFinding(crate::AnswerFindingAnswer),
     TriageFinding(crate::TriageFindingAnswer),
 }
 /// Making admission (temper/docs/design/domain/forge/adoption.md, 9).
@@ -1412,6 +1413,13 @@ pub struct GoalBranchLanding {
     pub at: skein_lib::Wall,
 }
 
+/// A finding named by a change (temper/docs/design/domain/finding-proofs.md, 3).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChangeClaim {
+    pub finding: u32,
+    pub test: Option<crate::findings::ClaimTest>,
+}
+
 /// A change task's parameters and progress (temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/branches-closer.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the cohort mark is independent of the delegate and base flags")]
@@ -1458,6 +1466,8 @@ pub struct ChangeRow {
     pub title: Box<[u8]>,
     /// Whole pull body, fitted only when the open effect is made.
     pub body: Box<[u8]>,
+    pub claims: Box<[ChangeClaim]>,
+    pub reverts: Box<[skein_forge::api::Commit]>,
     pub priority: i32,
     pub change: change::Change,
     pub asks: Box<[change::Handed]>,
@@ -1597,6 +1607,8 @@ pub struct ChangeCold {
     pub close: Option<Box<[u8]>>,
     pub title: Box<[u8]>,
     pub body: Box<[u8]>,
+    pub claims: Box<[ChangeClaim]>,
+    pub reverts: Box<[skein_forge::api::Commit]>,
     pub follows: Option<ChangeFollows>,
     pub report: Box<[u8]>,
 }
@@ -1740,6 +1752,8 @@ impl ChangeRow {
             base,
             title,
             body,
+            claims,
+            reverts,
             priority,
             change,
             asks,
@@ -1813,6 +1827,8 @@ impl ChangeRow {
                 close,
                 title,
                 body,
+                claims,
+                reverts,
                 follows,
                 report,
             },
@@ -1905,6 +1921,8 @@ impl ChangeRow {
             close,
             title,
             body,
+            claims,
+            reverts,
             follows,
             report,
         } = cold;
@@ -2003,6 +2021,8 @@ impl ChangeRow {
             base,
             title,
             body,
+            claims,
+            reverts,
             priority,
             change,
             asks,
@@ -2674,7 +2694,13 @@ pub const GOAL_PLAN_FILE_BYTES: u32 = 65_536;
 pub const GOAL_PLAN_TOTAL_BYTES: u32 = 262_144;
 
 /// The connector's durable records, wrapped by the root store.
-#[expect(clippy::large_enum_variant, reason = "the durable change row keeps role choices and merge-job state inline")]
+#[cfg_attr(
+    target_pointer_width = "64",
+    expect(
+        clippy::large_enum_variant,
+        reason = "the durable tier row stays inline and crosses the variant size threshold on 64-bit targets"
+    )
+)]
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Stored {
     /// Identity only: a stored setting the codec refused, never its retired value.
@@ -3983,6 +4009,12 @@ pub enum Request {
     },
     /// Return a judged finding through the root's holder and news path.
     ReturnFinding(crate::Finding),
+    /// Resolve the filer's project role in the decision integrating this claim.
+    AskFinding {
+        project: u32,
+        number: u32,
+        claim: u32,
+    },
     /// A finding ceased to hold this generation in the forge's decision.
     SettleFindingHolding {
         project: u32,
@@ -4520,6 +4552,8 @@ pub enum TierHeld {
 /// Family 28's policy and task (temper/docs/design/domain/after-landing-storage.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TierRow {
+    /// Forge id of the whole workflow run, not the rerun or probe.
+    pub whole_run: Option<u64>,
     /// The judged run's whole report's names, retained until the next run starts.
     pub many: Option<temper_engine_domain_forge_tiers::ManyTests>,
     /// Observed execution identities awaiting or replaying the task projection across restart.
@@ -4711,7 +4745,7 @@ pub enum LoggedVerdict {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LoggedChange {
     pub work: Option<crate::WorkLanding>,
-    /// Sorted distinct finding numbers named by the pull request's body, at most eight.
+    /// Sorted distinct finding numbers claimed by the change, at most eight.
     pub fixes: Box<[u32]>,
     pub signed: Box<[SignOff]>,
     pub task: u64,

@@ -14,7 +14,7 @@ section 5's.
 
 | Tool | What it answers | jig's |
 |---|---|---|
-| `finding list --project PROJECT [--state new\|routed\|backlog\|dropped] [--mine] [--goal TASK \| --milestone TASK]` | the project's areas and triager, then its findings newest first, a line each; with a filter, those it keeps (2) | the forge's subject `findings`, read once (`../forge/records.md`) |
+| `finding list --project PROJECT [--state new\|routed\|claimed\|backlog\|dropped] [--mine] [--goal TASK \| --milestone TASK]` | the project's areas and triager, then its findings newest first, a line each; with a filter, those it keeps (2) | the forge's subject `findings`, read once (`../forge/records.md`) |
 | `finding show FINDING` | one finding whole, its blame and its clearing among it (3) | the forge's read `Finding` |
 | `goal show TASK` | a goal: its task's document, as `task show` prints it, then its reds after landing (4) | `task{n}`, and the forge's subject `findings` filtered by the goal, read once |
 
@@ -74,10 +74,24 @@ read one and its reds after landing".
   then ` in milestone M` and `, person P` where it has them, `; `
   between goals, or `no goal`; then, where cleared, `cleared: TIER run N
   at TIME`, UTC to the minute, or, where its tier is no longer run,
-  `tier TIER, no longer run`; then its body; then, where the read
-  carries one, a blank line and its outlook's lines, as the forge
-  composes them for its holder (`../../domain/red-findings.md`, section
-  4, *Read by its holder*).
+  `tier TIER, no longer run`; then its proof and what proves it
+  (`../../domain/finding-proofs.md`): `proof: PROOF`, with `, because
+  WHY` where a why is kept; where it has a claim, `claim: #N by change T,
+  pull request #M` (`, no pull request` with none), then `, on BRANCH`
+  or `, integrated at COMMIT at TIME`, COMMIT its first twelve hex
+  digits, and, where it names one, a line `test: OWNER/NAME TEST`;
+  where a person is asked, `asked: party P since TIME` or `asked: the
+  project's owners since TIME`, with `, raised to the project's owners`
+  once raised and `, because WHY` where the ask keeps one; where
+  proved, `proved: by SOURCE run N, test TEST, at TIME`, `proved: by K
+  trials at COMMIT, CPU S s, at TIME` or `proved: by party P at TIME`;
+  for a flake with a rate, `rate: F failed of O runs`, with `, frozen`
+  once frozen, and with trials, `trials: P of C passed`, then ` at
+  COMMIT` once pinned, `, CPU S s`, and the last failed trial's log
+  below it, each line indented two spaces;
+  then its body; then, where the read carries one, a blank line and its
+  outlook's lines, as the forge composes them for its holder
+  (`../../domain/red-findings.md`, section 4, *Read by its holder*).
 
   ```
   blame: owned
@@ -89,7 +103,12 @@ read one and its reds after landing".
   as `finding list --json` prints it, with `blame`,
   `{strength, landings: [{commit, goals: [{goal, milestone, person}]}]}`
   or null, `commit` its whole hex, its row's `cleared`, and `outlook`,
-  its lines as one string, or null where the read carries none.
+  its lines as one string, or null where the read carries none; and its
+  row's `proof` and `proof_why`, `claim`, `{number, change, pull,
+  integrated, test}`, `ask`, `{claim, asked, since, raised, why}`, and
+  `proved`, `{claim, at, evidence}`, `evidence` one of `{run: {source,
+  run, test}}`, `{trials: {count, commit, cpu_ms}}` and `{person:
+  {party}}`, each null where it has none.
 
 ## 4. `goal show`
 

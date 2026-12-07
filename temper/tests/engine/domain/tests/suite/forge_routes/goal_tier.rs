@@ -27,8 +27,18 @@ const GOAL_SPAN: Duration = Duration::from_secs(20 * 60); // domain/after-landin
 
 fn world() -> (World, engine::Assignment, Box<[u8]>) {
     let mut world = tier_runs::goal_world();
+    adopt_and_offer(&mut world, 2);
+    let goal = tier_runs::goal(&mut world, GOAL_REQUEST);
+    let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
+    until(&mut world, RUN_TICKS, "main baseline finished", |world| {
+        tier_runs::tier(world).record.sequence == BASELINE_SEQUENCE
+    });
+    (world, goal, branch)
+}
+
+pub(super) fn adopt_and_offer(world: &mut World, slots: u32) {
     world.adopt();
-    let mut hello = protocol::hello_slots(Token::new(7), 2, Box::new([]));
+    let mut hello = protocol::hello_slots(Token::new(7), slots, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: worker, .. }, .. }) =
         &mut hello
     else {
@@ -38,12 +48,6 @@ fn world() -> (World, engine::Assignment, Box<[u8]>) {
     worker.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     worker.bounds.inbox = world.env.limits.tasks.inbox_messages;
     world.send(hello);
-    let goal = tier_runs::goal(&mut world, GOAL_REQUEST);
-    let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
-    until(&mut world, RUN_TICKS, "main baseline finished", |world| {
-        tier_runs::tier(world).record.sequence == BASELINE_SEQUENCE
-    });
-    (world, goal, branch)
 }
 
 fn goal_runs(world: &World) -> Vec<raw::Run> {

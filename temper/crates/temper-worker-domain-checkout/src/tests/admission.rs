@@ -1,4 +1,5 @@
 use super::*;
+use crate::git::Place;
 
 const TOPIC: &[u8] = b"topic";
 const SAVED: &[u8] = b"saved/1";
@@ -15,15 +16,26 @@ fn missing_branch() -> Done {
 }
 
 fn ask(hold: Token, branch: &[u8], expected: Option<Commit>, head: Commit) -> Request {
-    Request::AdmitPush {
-        admission: crate::Admission::Ordinary,
-        client: CLIENT,
-        hold,
-        repository: 0,
-        branch: bytes(branch),
-        expected,
-        commit: head,
-    }
+    ask_with(hold, branch, expected, head, crate::Admission::Ordinary)
+}
+
+fn ask_with(
+    hold: Token,
+    branch: &[u8],
+    expected: Option<Commit>,
+    head: Commit,
+    admission: crate::Admission,
+) -> Request {
+    Request::AdmitPush { admission, client: CLIENT, hold, repository: 0, branch: bytes(branch), expected, commit: head }
+}
+
+fn read_claims(h: &mut Harness, hold: Token, at: &Place, head: Commit, request: Request) -> Request {
+    assert_eq!(io(request, hold), Op::CommitMessages { at: at.clone(), pin: commit(1), commit: head });
+    h.one(Event::Done { owner: hold, done: Done::CommitMessages { messages: Some(Box::new([])) } })
+}
+
+fn checked() -> crate::Admission {
+    crate::Admission::Checked(crate::AdmitClaims { lines: Box::new([]), reverts: Box::new([]) })
 }
 
 #[test]
@@ -46,7 +58,13 @@ fn delivery_and_both_saves_wait_and_use_the_fresh_tip_as_their_lease() {
                 Some(commit) => Done::Fetched { commit },
                 None => missing_branch(),
             };
-            assert_eq!(h.one(Event::Done { owner: hold, done }), ask(hold, branch, expected, head));
+            let request = h.one(Event::Done { owner: hold, done });
+            if which == 0 {
+                let request = read_claims(&mut h, hold, &at, head, request);
+                assert_eq!(request, ask_with(hold, branch, expected, head, checked()));
+            } else {
+                assert_eq!(request, ask(hold, branch, expected, head));
+            }
             let op = io(h.one(Event::PushAdmission { hold, answer: Ok(crate::Admitted::Push) }), hold);
             let leased = match expected {
                 Some(_) => Op::Push {
@@ -127,9 +145,14 @@ fn aborting_a_waiting_push_withdraws_the_question_without_io() {
     let mut h = Harness::new(LIMITS);
     let repo = Repository { admit: true, push: Some(bytes(TOPIC)), ..repository(b"a", true) };
     let hold = h.ready(CLIENT.raw(), spec(b"w", Box::new([repo])));
-    h.one(Event::Push { way: None, hold, message: message() });
-    h.next(hold, Done::Committed { commit: commit(9) });
-    assert_eq!(h.one(Event::Done { owner: hold, done: missing_branch() }), ask(hold, TOPIC, None, commit(9)));
+    let Op::Commit { at, .. } = io(h.one(Event::Push { way: None, hold, message: message() }), hold) else {
+        panic!("delivery first commits locally")
+    };
+    let head = commit(9);
+    fetched_tip(TOPIC, h.next(hold, Done::Committed { commit: head }));
+    let request = h.one(Event::Done { owner: hold, done: missing_branch() });
+    let request = read_claims(&mut h, hold, &at, head, request);
+    assert_eq!(request, ask_with(hold, TOPIC, None, head, checked()));
     let rows = h.step(Event::Abort { hold });
     assert_eq!(
         rows.as_slice(),

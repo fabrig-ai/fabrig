@@ -22,6 +22,7 @@ fn ends(io: &Queue<skein_io::Request>) -> (List<Token>, List<Token>) {
             | skein_io::Request::Output { .. }
             | skein_io::Request::Spawn { .. }
             | skein_io::Request::SpawnAlone { .. }
+            | skein_io::Request::SpawnMeasured { .. }
             | skein_io::Request::Signal { .. }
             | skein_io::Request::Usage { .. }
             | skein_io::Request::Window { .. } => panic!("an ending asks io only to close: {request:?}"),

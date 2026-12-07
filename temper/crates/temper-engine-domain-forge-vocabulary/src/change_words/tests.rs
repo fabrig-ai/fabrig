@@ -1328,6 +1328,8 @@ fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
         branch: Box::from(b"temper/7".as_slice()),
         base: Box::from(b"main".as_slice()),
         title: Box::from(b"Change".as_slice()),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([]),
         priority: 0,
         ci: None,
@@ -1545,7 +1547,7 @@ fn every_delegate_ends_with_the_current_spec_and_rulings_within_the_spec_bound()
         for judging in [false, true] {
             let mut row = change_row(Some(7));
             let bound = 4096;
-            let request = (2, b"Drop the file".as_slice());
+            let request = (2, b"Drop the file".as_slice(), super::tasks::Party::Task(71));
             row.change.last_head = Some(SHA1);
             if ruling_kinds & 1 != 0 {
                 row.questions.answered = Box::new([kept_answer(71, b"Question: drop the file?", b"drop it")]);
@@ -1645,13 +1647,65 @@ fn every_delegate_ends_with_the_current_spec_and_rulings_within_the_spec_bound()
     }
 }
 
+/// questions.md, 1, What every delegate is told: the deployment's line is fixed, not a ruling.
+#[test]
+fn only_the_deployments_change_keeps_the_decision_line_as_fixed_context() {
+    use super::{forge_change as change, tasks::Party};
+    const DECISION: &[u8] = b"\nNobody is asked about this change: decide what your spec leaves open, and say in your report what you decided and why.";
+    const SPEC: &[u8] = b"Keep the change's lines";
+    const REVISION: u64 = 2;
+    const WIDE: u32 = 4096; // Room for the whole spec and ruling.
+    let mut row = change_row(Some(7));
+    row.change.last_head = Some(SHA1);
+    row.questions.amended = Box::new([change::Amended { revision: REVISION, reason: b"Keep both".as_slice().into() }]);
+    let why = change::Repair::Ci;
+    let kind = change::Delegate::Repair(why.clone());
+    let parameters = word_parameters(&row, kind.clone());
+    let render = |requester, bound| {
+        super::delegate_words(
+            &row,
+            &kind,
+            (REVISION, SPEC, requester),
+            &row.questions,
+            None,
+            (&parameters, bound),
+            TOUCHED,
+        )
+    };
+    let opening = context_opening(row.task, REVISION);
+    let rest = b"\nRulings, newest first:\nAmended to spec revision 2: Keep both\nIts current spec, at revision 2:\n";
+    let deployment = Party::Deployment { project: 1 };
+    let expected = skein_lib::bytes::concat(&[opening.as_bytes(), DECISION, rest, SPEC]);
+    assert!(render(deployment, WIDE).unwrap().ends_with(&expected));
+    let expected = skein_lib::bytes::concat(&[opening.as_bytes(), rest, SPEC]);
+    for requester in [Party::Task(71), Party::Person(1)] {
+        assert!(render(requester, WIDE).unwrap().ends_with(&expected));
+    }
+
+    let required = super::repair_words_with_lists(&row, &why, None, &parameters, WIDE, false).unwrap();
+    let pinned = WIDE - super::parameter_word_room(&parameters, WIDE);
+    let fixed = super::context_fixed(row.task, REVISION, SPEC, &row.questions, false) + DECISION.len();
+    let bound = pinned + u32::try_from(required.len() + fixed).unwrap();
+    assert!(render(deployment, bound - 1).is_none(), "the line cannot be sacrificed to admit a delegate");
+    let words = render(deployment, bound).expect("the fixed lines fit exactly");
+    let cut = skein_lib::bytes::concat(&[
+        opening.as_bytes(),
+        DECISION,
+        b"\nRulings, newest first:\n[1 older rulings left out]\nIts current spec, at revision 2:\n",
+        "…\n[Its spec is cut here; read_task on task ".as_bytes(),
+        skein_lib::Decimal::of(row.task).as_bytes(),
+        b" reads it whole.]",
+    ]);
+    assert_eq!(words.as_ref(), skein_lib::bytes::concat(&[&required, &cut]).as_ref());
+}
+
 /// questions.md, 1, What every delegate is told: context takes room before optional evidence.
 #[test]
 #[expect(clippy::disallowed_methods, reason = "fixtures make long UTF-8 rulings and evidence")]
 fn delegate_context_precedes_optional_evidence_and_producer_extras_under_tight_bounds() {
     use super::forge_change as change;
     let mut row = change_row(Some(7));
-    let request = (1, b"Keep both lines".as_slice());
+    let request = (1, b"Keep both lines".as_slice(), super::tasks::Party::Task(71));
     row.change.last_head = Some(SHA1);
     row.change.gates = Box::new([change::Gate {
         number: 1,

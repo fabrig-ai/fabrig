@@ -122,10 +122,13 @@ A tier is a slow check of a branch after changes land on it: each run covers eve
   For goal-sized delivery checks, set `timeout_seconds` in the
   repository's `.temper/hooks/config.toml` under `[deliver]` and
   `[finish]`, for example `timeout_seconds = 900`. A missing timeout
-  keeps the agent's bound. The project's `hook_timeout_max_seconds`
-  caps hooks even when the repository asks for more. Set it beside `by`
-  to change that ceiling and the merge and close jobs' deadlines at the
-  next start: 1 to 86,400 seconds, 3,600 when absent.
+  keeps the agent's bound. The deployment's `forge.hook_timeout_max_ms`
+  caps hooks and sets the merge and close jobs' deadlines. It ranges
+  from 1,000 to 86,400,000 ms, with a default of 3,600,000 ms, rounded up
+  to seconds at each run or job start. Set it in `temper-limits`, which
+  also holds `forge.live_copies_per_person`, the deployment's cap on how
+  many live copies each person may hold in a project. Neither goes in
+  `project-landing`.
 - **The report format:** set `format` to `junit` for JUnit reports or
   `lines` for one failing test id per line.
 - **The workflow** is dispatch-only and takes the inputs

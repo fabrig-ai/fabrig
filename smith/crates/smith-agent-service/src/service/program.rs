@@ -739,6 +739,7 @@ pub(super) fn io_event(service: &mut Stages, event: io::Event) {
         | io::Event::Stream { .. }
         | io::Event::Output { .. }
         | io::Event::Exited { .. }
+        | io::Event::ChildUsage { .. }
         | io::Event::Usage { .. }
         | io::Event::Window { .. }
         | io::Event::Failed { .. }
@@ -789,6 +790,10 @@ pub(super) fn down(service: &mut Stages) {
                     io::Request::SpawnAlone { owner, spawn } => {
                         let route = service.owners.insert(Owner::Program(owner)).expect("program process route");
                         io::Request::SpawnAlone { owner: component_owner(route.token()), spawn }
+                    }
+                    io::Request::SpawnMeasured { owner, spawn } => {
+                        let route = service.owners.insert(Owner::Program(owner)).expect("program process route");
+                        io::Request::SpawnMeasured { owner: component_owner(route.token()), spawn }
                     }
                     other @ (io::Request::Connect { .. }
                     | io::Request::Reject { .. }

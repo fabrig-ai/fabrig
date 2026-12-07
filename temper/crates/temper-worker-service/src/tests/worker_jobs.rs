@@ -334,6 +334,7 @@ fn a_job_spec_that_does_not_decode_reaches_the_root_undecodable() {
                 Ok(root::wire::JobSpec {
                     finish: None,
                     write: None,
+                    trial: None,
                     command: b"app/.temper/hooks/close".as_slice().into(),
                     request: b"{}".as_slice().into(),
                     refusal: true,

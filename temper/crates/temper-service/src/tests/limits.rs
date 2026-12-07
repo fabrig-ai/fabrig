@@ -925,6 +925,44 @@ fn small_holds_two_document_sections_with_their_own_budget_and_override() {
     assert_eq!(limits.root.brief.budgets.document, 2048);
 }
 
+// Deployment cap bounds (configuration/limit-settings.md, 2.3).
+const HOOK_CEILING: &[u8] = b"forge.hook_timeout_max_ms";
+const COPY_CAP: &[u8] = b"forge.live_copies_per_person";
+const HOOK_CEILING_MIN: u64 = 1_000;
+const HOOK_CEILING_MAX: u64 = 86_400_000;
+const COPY_CAP_MIN: u64 = 1;
+const COPY_CAP_MAX: u64 = 1_024;
+
+#[test]
+fn forge_caps_parse_at_both_bounds() {
+    for (name, value) in [
+        (HOOK_CEILING, HOOK_CEILING_MIN),
+        (HOOK_CEILING, HOOK_CEILING_MAX),
+        (COPY_CAP, COPY_CAP_MIN),
+        (COPY_CAP, COPY_CAP_MAX),
+    ] {
+        let mut own = limits::stock();
+        assert_eq!(limits::apply(&mut own, name, value), Ok(()));
+        assert_eq!((limits::find(name).unwrap().value)(&own), value);
+        assert!(temper_engine_domain_forge::valid(&own.forge));
+    }
+}
+
+#[test]
+fn forge_caps_refuse_both_sides_outside_the_bound() {
+    let stock = limits::stock();
+    for (name, value) in [
+        (HOOK_CEILING, HOOK_CEILING_MIN - 1),
+        (HOOK_CEILING, HOOK_CEILING_MAX + 1),
+        (COPY_CAP, COPY_CAP_MIN - 1),
+        (COPY_CAP, COPY_CAP_MAX + 1),
+    ] {
+        let mut own = stock;
+        assert_eq!(limits::apply(&mut own, name, value), Err(limits::Refused::Range));
+        assert_eq!(own, stock);
+    }
+}
+
 #[test]
 fn every_row_is_a_name_the_parser_takes() {
     let small = temper_limits_fixtures::small();

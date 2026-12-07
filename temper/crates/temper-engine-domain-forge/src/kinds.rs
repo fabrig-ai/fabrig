@@ -62,7 +62,7 @@ impl Domain {
         let mut before_copy_idle = Map::uncapped();
         for item in items {
             if item.kind == 4 && item.number == 1 {
-                before_copy_idle.insert(item.scope, self.copy_bounds(item.scope).0).expect("accepted projects");
+                before_copy_idle.insert(item.scope, self.copy_idle_ask_seconds(item.scope)).expect("accepted projects");
             }
             if item.kind == 12 {
                 before_follows

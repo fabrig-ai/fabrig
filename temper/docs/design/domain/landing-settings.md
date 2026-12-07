@@ -35,7 +35,6 @@ Kind 4's members, each with its default and the section it serves:
 | `combine`: how a train combines its members (`landing-prepare.md`, 1.2), `merge` or `squash`, `main` for the trains into a repository's main and `other` for those into any other branch; a member's share may name its own, and the home's `ways.toml` `[defaults] combine` replaces it while it holds one (`landing-share.md`, 4) | `merge`; `squash` | `landing-prepare.md`, 1.2, and `landing-turn.md`, 1 |
 | `prepare`, `key`: paths in the home, or none; `home_revision`; `prepare_timeout` | temper's own prepare and key | `landing-prepare.md`, 1.3, `landing-proof.md`, 1.1 |
 | `landing_attempts`: how many of a goal closer's changes for one step may end cancelled or failed before it asks, 1 to 255 | 3 | `forge/branches-closer.md`, 1 |
-| `hook_timeout_max_seconds`: the ceiling on any of the project's hooks' time, whole seconds from 1 to 86,400, and its merge and close jobs' deadline | 3,600 | `../protocol/hooks.md`, 2.3 |
 | `flakes`: whether the project's checks can flake, `none` or `rerun N`, N from 0 to the deployment's `checkout.rerun_processes` | `rerun` at that figure | `forge/judgement.md`, 4 |
 | `dependencies_join` | yes | `landing.md`, 4.1 |
 | `pins`: each a downstream and an upstream repository; `pins_follow_main` | none; no | `landing.md`, 4.1, `landing-prepare.md`, 1.3 |
@@ -46,8 +45,26 @@ Kind 4's members, each with its default and the section it serves:
 | `repairs`: `repair_goals`, `repair_attempts` and `repair_deadline`; what a repair starts is its way's; refused without `wait: landed` | none; when set 2, 2, 24 hours | `red-repairs.md`, section 7 |
 | `questions_on_forge` | off | `forge/issues.md`, 1 |
 | `temper_dir_sign_off`: when on, a change into a landing branch touching `.temper/`, hooks included, also waits for one owner's approval on every forge, including the playground. The approval is asked for in Needs you or given by a linked owner on the forge | on | `forge/temper-dir.md`, 5 |
-| `copy_idle_ask_seconds`: how long an agent's copy waits with no turn and no words before it asks its person once whether to keep it, whole seconds from 3,600 to 31,536,000; `live_copies_per_person`: how many live copies one person may hold in the project, 1 to 1,024 | 259,200 (the user, 2026-11-27); 16 (the user, 2026-11-27) | `copies/README.md`, 5 |
+| `copy_idle_ask_seconds`: how long an agent's copy waits with no turn and no words before it asks its person once whether to keep it, whole seconds from 3,600 to 31,536,000 | 259,200 (the user, 2026-11-27) | `copies/README.md`, 5 |
 
+- **Moved to the deployment's limits:** `hook_timeout_max_seconds`,
+  the ceiling on a hook's time, and `live_copies_per_person`, the live
+  copies one person may hold, are temper's limits
+  `forge.hook_timeout_max_ms` and `forge.live_copies_per_person`, one
+  figure for every project (`../protocol/configuration/limit-settings.md`,
+  2.3; `../draft/project-as-code.md`, 4.1). Kind 4's record keeps both
+  members, in the store's text and the client wire's, until kind 4
+  retires, read by no one. A change or a proposal setting either to
+  anything but its old default, 3,600 or 16, is refused naming the
+  limit, at `hook_timeout_max_seconds` with ``moved to the deployment's
+  limit forge.hook_timeout_max_ms (temper-limits)``, and likewise for
+  `live_copies_per_person`; a settings file naming either is refused
+  with the same words. A departure stored before is kept and opens with
+  the store, read by no one; the deployment's operators carry it to the
+  limits by hand (`../protocol/configuration/limit-settings.md`, 2.3,
+  *A stored departure is carried by hand*), and the project's next
+  landing settings, written with neither member, return both to those
+  values.
 - **Gone:** `merge_job`, `close_job` and `check_timeout`, which a
   repository's `.temper/hooks/` and its `config.toml` replace
   (`../protocol/hooks.md`, section 5). Kind 4's record,
@@ -60,7 +77,7 @@ Kind 4's members, each with its default and the section it serves:
   (`../protocol/configuration/file-formats.md`, 9), and an agent's
   proposal, which takes no format, is refused the same.
 - **What is built:** kind 4's `by`, `batch`, `combine`,
-  `landing_attempts`, `hook_timeout_max_seconds`, `flakes`,
+  `landing_attempts`, `flakes`,
   `gate_retries`, `gate_timeout`, `wait`, `tier_retries`,
   `verification_bound` and `repairs`, and kind 5
   whole. Each field keeps the form, bounds and default
@@ -225,6 +242,30 @@ runs by the file alone, while kinds 4 and 5 stay.
   next start; and its last refusal. Ask temper's `see settings gates`
   names the file too, and writes a repository's kind 5 entry out as a
   file (below).
+- **A restart said where it's needed** (`../draft/project-as-code.md`,
+  7, its last item): until a landing is taken without one, the
+  deployment's owners are told which repositories wait for a start.
+  - *What waits:* a writable repository whose stored revision is good
+    and holds another file than this start took: `ci.toml` at a revision
+    other than the one taken, or no file where this start took one. These
+    are the rows How work runs says wait or were removed. A stored
+    revision this start refused to take (*A file the start can't take*,
+    above) gives none, since the next start would refuse it too; neither
+    does a repository no longer writable, whose file no start takes, nor
+    a stored kind 4 or 5 change, whose own lines say "at the next start"
+    (1.1). A file of `.temper/` the forge comes to take only at a start
+    gives its repository a row by the same rule.
+  - *The line:* each waiting repository gives one, ``restart temper to
+    take NAME's .temper/ at C12: its landing and gates wait for the next
+    start``, NAME the repository as its How work runs row names it and
+    C12 its waiting revision's commit's first twelve hex digits, the
+    draft's words whichever of the two that revision moves. It goes at
+    the start that takes the stored revision.
+  - *Where:* the forge's `restart` read answers the rows, to the
+    deployment's owner alone (`../client/forge/records-deployment.md`,
+    1); Deployment's head (`../client/pages/settings.md`, 1) and `temper
+    ctl status` (`../client/ctl/tools-reads.md`, 1) print them. How work
+    runs' rows stay as they are.
 - **Moving is a landing:** Ask temper proposes a repository's file from
   its kind 5 entry and kind 4's tries, written out
   (`../protocol/ci-file.md`, 6), as a change of that repository's, which

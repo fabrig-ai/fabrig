@@ -44,6 +44,8 @@ pub const LIMITS: top::Limits = top::Limits {
     changes: 8,
     issues: 8,
     resources_per_task: 4,
+    hook_timeout_max_ms: top::Limits::STOCK_HOOK_TIMEOUT_MAX_MS,
+    live_copies_per_person: top::settings::LIVE_COPIES_PER_PERSON_DEFAULT,
     paths_per_subscription: 4,
     authority_segments: 8,
     authority_segment_bytes: 64,
@@ -990,6 +992,8 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         branch: Box::new([2]),
         base: Box::new([3]),
         title: Box::new([4]),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([5]),
         priority: -6,
         ci: None,
@@ -1288,6 +1292,7 @@ pub fn tier_row() -> top::TierRow {
             .unwrap();
     }
     top::TierRow {
+        whole_run: None,
         many: None,
         posting: None,
         hold: None,
@@ -1454,6 +1459,13 @@ pub fn finding() -> top::Finding {
     }
     top::Finding {
         filed_tests: Some(64),
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         escalation: None,
         holding: None,
         project: u32::MAX,
