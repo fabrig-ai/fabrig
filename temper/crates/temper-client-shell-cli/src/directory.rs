@@ -1,5 +1,5 @@
 //! DIRECTORY's private files and its engine address (client/ctl/command-line.md, 1.1).
-use crate::{arguments::Class, host::Startup, limits};
+use crate::{arguments::Class, host::CallStartup, limits};
 use skein_io::{
     Addr, file,
     file_layer::{self, FileIo, Limits, step},
@@ -98,14 +98,14 @@ pub(crate) struct Directory {
 }
 impl Directory {
     pub(crate) fn new(
-        startup: Startup,
+        startup: CallStartup,
         leaf: Box<[u8]>,
         class: Class,
         files: Vec<(u8, Fd)>,
         ask_bytes: u32,
         download: bool,
     ) -> Self {
-        let Startup { parent, file_parent, user, seed, .. } = startup;
+        let CallStartup { parent, file_parent, user, seed } = startup;
         let timeout = Duration::from_secs(30);
         let limits = Limits {
             files: FILE_SLOTS + u32::try_from(files.len()).expect("input files"),

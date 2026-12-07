@@ -1,9 +1,9 @@
-//! One call owns its files, pipes and signal subscription (client/ctl/command-line.md, 1).
+//! One call, hosted with process streams or with a byte result (temper/docs/design/client/ctl/mcp.md, 5 and 8).
 use crate::{
     arguments::{self, Class},
     directory::Directory,
     limits,
-    output::Output,
+    output::{self, Output},
     recovery::Recovery,
     signing::{Credential, Signing},
     transport::Memory,
@@ -42,6 +42,13 @@ pub struct Startup {
     pub user: u32,
     pub seed: u64,
 }
+#[derive(Clone, Copy)]
+pub(crate) struct CallStartup {
+    pub(crate) parent: Option<Fd>,
+    pub(crate) file_parent: Option<Fd>,
+    pub(crate) user: u32,
+    pub(crate) seed: u64,
+}
 /// One parsed call, with DIRECTORY's leaf, absent for help.
 pub struct Invocation {
     pub directory: Option<Box<[u8]>>,
@@ -53,7 +60,7 @@ enum Waiting {
     Answer,
     Condition,
 }
-/// The shell's one-shot host.
+/// The one-call runner. The process shell supplies pipes and signals; a hosted call supplies neither.
 pub struct OneShot {
     directory: Directory,
     call: Option<Parsed>,
@@ -72,7 +79,7 @@ pub struct OneShot {
     service_file: Option<service::ServiceFile>,
     link_file: Option<link::LinkFile>,
     recovery: Recovery,
-    startup: Startup,
+    startup: CallStartup,
     until: Option<Time>,
     link: jig_client::Link,
     heard: Option<()>,
@@ -99,6 +106,7 @@ pub struct OneShot {
     told: Queue<io::Event>,
     status: Option<u8>,
     closed: bool,
+    cut: Option<()>,
     move_file: Option<Box<[u8]>>,
     exporting: bool,
     file_end: Option<temper_client_tools::jig::FileEnd>,
@@ -118,19 +126,40 @@ impl OneShot {
         startup: Startup,
         files: Vec<(u8, Fd)>,
     ) -> Result<Self, jig_client::Unusable> {
+        Self::run_call(
+            call,
+            CallStartup {
+                parent: startup.parent,
+                file_parent: startup.file_parent,
+                user: startup.user,
+                seed: startup.seed,
+            },
+            Some(startup),
+            files,
+        )
+    }
+    pub(crate) fn capture(call: Invocation, parent: Fd, user: u32, seed: u64) -> Self {
+        Self::run_call(call, CallStartup { parent: Some(parent), file_parent: None, user, seed }, None, Vec::new())
+            .expect("shipped client limits")
+    }
+    fn run_call(
+        call: Invocation,
+        startup: CallStartup,
+        process: Option<Startup>,
+        files: Vec<(u8, Fd)>,
+    ) -> Result<Self, jig_client::Unusable> {
         let limits = limits::native();
         let class = match &call.parsed {
             Parsed::Call { call, .. } => arguments::class(call),
             Parsed::File { .. } => Class::Help,
         };
         let mut root = root::Root::new(&limits.root, startup.seed)?;
-        if arguments::activity_thinking(&call.parsed) {
+        // Only direct argv selects this projection; a hosted call is a decoded --call.
+        if process.is_some() && arguments::activity_thinking(&call.parsed) {
             root.show_activity_thinking();
         }
         let mut io = io::Io::new(&limits.io);
-        let output = Output::new(&mut io, startup.stdout, startup.stderr, limits.io.output);
-        let stdin = Some(io.adopt_read_pipe(startup.stdin).expect("stdin slot"));
-        let signals = Some(io.adopt_signals(startup.signals).expect("signal slot"));
+        let (output, stdin, signals) = streams(&mut io, process, limits.io.output);
         assert!(limits::valid(&limits), "native transport limits are checked");
         let (exporting, move_file) = match &call.parsed {
             Parsed::Call { call, .. }
@@ -210,6 +239,7 @@ impl OneShot {
             told: Queue::uncapped(),
             status: None,
             closed: false,
+            cut: None,
         };
         host.prepare_start();
         Ok(host)
@@ -219,6 +249,14 @@ impl OneShot {
         self.root_env.limits.domain.client.domain.document_bytes = u64::from(bytes);
         self.root_env.limits.domain.client.domain.long_text = bytes;
         self.root = root::Root::new(&self.root_env.limits, self.startup.seed).expect("fixture root limits");
+    }
+    pub(crate) fn cancel(&mut self) {
+        self.cut = Some(());
+    }
+    pub(crate) fn take_value(&mut self) -> crate::calls::Value {
+        assert!(self.is_empty(), "the call has settled");
+        let [stdout, stderr] = self.output.take();
+        crate::calls::Value { status: self.status.expect("terminal status"), stdout, stderr }
     }
     fn request(&mut self, request: io::Request) {
         assert!(self.io.takes() && self.raw.room() >= io::MAX_OUT_DOWN.submissions, "host request room");
@@ -231,10 +269,7 @@ impl OneShot {
         if self.status.is_some() {
             return;
         }
-        let mut line = b"temper ctl: ".to_vec();
-        line.extend_from_slice(text);
-        line.push(b'\n');
-        self.output.push(true, line.into_boxed_slice());
+        self.output.push(true, output::error_line(text));
         self.finish(status, false);
     }
     fn print(&mut self, printed: temper_client_tools::jig::Printed) {
@@ -900,6 +935,10 @@ impl Host for OneShot {
         while self.io.is_due(now) && self.raw.room() >= io::MAX_OUT_FIRE.submissions {
             io::fire(&mut self.io, &self.env, &mut self.told, &mut self.raw);
         }
+        // As with Shutdown, apply the cut after reaping and before progressing the call.
+        if self.cut.take().is_some() {
+            self.finish(limits::TERMINATED, true);
+        }
         self.events(now);
         self.prepare_progress();
         if !self.preparing || self.status.is_some() {
@@ -970,7 +1009,7 @@ impl Host for OneShot {
         for request in self.output.requests() {
             self.request(request);
         }
-        if self.status.is_some() && self.output.is_empty() && self.directory.is_empty() && !self.closed {
+        if self.status.is_some() && self.output.drained() && self.directory.is_empty() && !self.closed {
             for request in self.output.close(false) {
                 self.request(request);
             }
@@ -987,7 +1026,8 @@ impl Host for OneShot {
         &mut self.submit
     }
     fn work_pending(&self, now: Time) -> bool {
-        !self.complete.is_empty()
+        self.cut.is_some()
+            || !self.complete.is_empty()
             || !self.raw.is_empty()
             || !self.submit.is_empty()
             || self.io.is_ready()
@@ -1042,6 +1082,21 @@ impl Host for OneShot {
         self.is_empty().then(|| Exit::Code(self.status.expect("terminal status")))
     }
     fn operations(&self) -> u32 {
-        io::operations(&self.env.limits).expect("io operations") * 2 + 5
+        operations(&self.env.limits)
     }
+}
+
+fn streams(io: &mut io::Io, startup: Option<Startup>, room: u32) -> (Output, Option<Token>, Option<Token>) {
+    match startup {
+        Some(process) => (
+            Output::pipes(io, process.stdout, process.stderr, room),
+            Some(io.adopt_read_pipe(process.stdin).expect("stdin slot")),
+            Some(io.adopt_signals(process.signals).expect("signal slot")),
+        ),
+        None => (Output::bytes(), None, None),
+    }
+}
+
+pub(crate) fn operations(limits: &io::Limits) -> u32 {
+    io::operations(limits).expect("io operations") * 2 + 5
 }

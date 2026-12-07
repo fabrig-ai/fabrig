@@ -5,7 +5,7 @@ use crate::{
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use skein_io::kernel::{Complete, Done, Error, Exit, Fd, Kind, Op, OpenHow, ServiceSignal, Signalled, Stat, Submit};
-use skein_lib::{Duration, Time, Wall};
+use skein_lib::{Duration, Queue, Time, Wall};
 use skein_shell::Host;
 use std::collections::{BTreeMap, VecDeque};
 macro_rules! encode {
@@ -31,6 +31,7 @@ pub mod playground;
 pub mod recovery;
 pub mod service;
 pub mod setup;
+pub mod values;
 pub mod waits;
 pub use recovery::{dropped, kept_chat, other_party, small_store};
 pub const LINK: &[u8] = b"http://127.0.0.1:4000/jig/v1/sign-in/link?secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
@@ -38,9 +39,15 @@ const LINK_FILE: Fd = Fd::new(23);
 pub const FILE_PARENT: Fd = Fd::new(6);
 pub const CHAT: &[&[u8]] =
     &[b"chat", b"start", b"--template", b"ask-temper", b"hello", b"--project", b"shop", b"--key", b"start-chat"];
-const DIRECTORY: Fd = Fd::new(20);
-const ADDRESS: Fd = Fd::new(21);
-const TOKEN: Fd = Fd::new(22);
+const DIRECTORY: i32 = 20;
+const ADDRESS: i32 = 21;
+const TOKEN: i32 = 22;
+const STORE: i32 = 24;
+const CALL_PARENT: i32 = 18;
+const NATIVE_ROOT: i32 = 19;
+const PRIVATE_PARENT: i32 = 26;
+const NATIVE_PARENT: i32 = 27;
+const NATIVE_DIRECTORY: i32 = 28;
 const STDERR: Fd = Fd::new(3);
 const USER: u32 = 7;
 pub const TOKEN_BYTES: &[u8] = b"0123456789012345678901234567890123456789";
@@ -101,6 +108,7 @@ pub struct Frame {
     pub busy_watches: bool,
     pub link_posts: Vec<Box<[u8]>>,
     pub hold_stores: Option<()>,
+    hold_store_after: Option<u32>,
     pub hold_connect: bool,
     pub quiet: Vec<&'static [u8]>,
     store: Option<Box<[u8]>>,
@@ -115,6 +123,8 @@ pub struct Frame {
     stored: BTreeMap<Box<[u8]>, Vec<u8>>,
     sockets: BTreeMap<Fd, Socket>,
     held: Vec<Submit>,
+    ready: Queue<Complete>,
+    descriptor_base: i32,
     opened: Vec<Box<[u8]>>,
     requests: Vec<Box<[u8]>>,
     deliver: Option<()>,
@@ -241,6 +251,7 @@ impl Frame {
             busy_watches: false,
             link_posts: Vec::new(),
             hold_stores: None,
+            hold_store_after: None,
             hold_connect: false,
             quiet: Vec::new(),
             store: None,
@@ -255,6 +266,8 @@ impl Frame {
             stored: BTreeMap::new(),
             sockets: BTreeMap::new(),
             held: Vec::new(),
+            ready: Queue::uncapped(),
+            descriptor_base: 0,
             opened: Vec::new(),
             requests: Vec::new(),
             deliver: None,
@@ -389,53 +402,56 @@ impl Frame {
     }
     pub fn run(&mut self) {
         for _ in 0..2000 {
-            for mut submit in std::mem::take(&mut self.held) {
-                if matches!(submit.kind, Op::Sync { .. }) && self.hold_stores.is_none()
-                    || matches!(&submit.kind, Op::Recv { fd, .. } if self.sockets.get(fd).is_some_and(|s| !s.reply.is_empty() || s.eof.is_some()))
-                {
-                    let result = self.answer(&mut submit.kind);
-                    self.host.completions().push(Complete { op: submit.op, kind: submit.kind, result });
-                } else {
-                    self.held.push(submit);
-                }
+            self.reap_held();
+            while let Some(complete) = self.ready.pop() {
+                self.host.completions().push(complete);
             }
             self.host.iterate(self.now, Wall::EPOCH);
             self.probe_reply();
-            let mut answered = false;
-            while let Some(mut submit) = self.host.submissions().pop() {
-                if self.hold_connect && matches!(submit.kind, Op::Connect { .. }) {
-                    self.held.push(submit);
-                    continue;
-                }
-                if self.hold_record_create
-                    && matches!(&submit.kind, Op::Open { path, how: OpenHow::CreateNoFollow { .. }, .. } if path.as_ref() == b"record")
-                {
-                    self.held.push(submit);
-                    continue;
-                }
-                if self.hold_stores.is_some() && matches!(submit.kind, Op::Sync { .. }) {
-                    self.held.push(submit);
-                    continue;
-                }
-                if matches!(submit.kind, Op::ReadSignal { .. }) {
-                    self.signal = Some(submit);
-                    continue;
-                }
-                if let Op::Recv { fd, .. } = &submit.kind
-                    && self.sockets.get(fd).is_some_and(|s| s.reply.is_empty() && s.eof.is_none())
-                {
-                    self.held.push(submit);
-                    continue;
-                }
-                let result = self.answer(&mut submit.kind);
-                self.host.completions().push(Complete { op: submit.op, kind: submit.kind, result });
-                answered = true;
+            while let Some(submit) = self.host.submissions().pop() {
+                self.submit(submit);
             }
-            if !answered && !self.host.work_pending(self.now) {
+            if self.ready.is_empty() && !self.host.work_pending(self.now) {
                 return;
             }
         }
         panic!("host did not settle");
+    }
+    fn reap_held(&mut self) {
+        for mut submit in std::mem::take(&mut self.held) {
+            if matches!(submit.kind, Op::Sync { .. }) && self.hold_stores.is_none()
+                || matches!(&submit.kind, Op::Recv { fd, .. } if self.sockets.get(fd).is_some_and(|s| !s.reply.is_empty() || s.eof.is_some()))
+            {
+                let result = self.answer(&mut submit.kind);
+                self.ready.push(Complete { op: submit.op, kind: submit.kind, result });
+            } else {
+                self.held.push(submit);
+            }
+        }
+    }
+    fn submit(&mut self, mut submit: Submit) {
+        if self.hold_store_after == Some(self.store_writes)
+            && matches!(submit.kind, Op::Sync { fd } if self.files.contains_key(&fd))
+        {
+            self.hold_store_after = None;
+            self.hold_stores = Some(());
+        }
+        if matches!(submit.kind, Op::ReadSignal { .. }) {
+            self.signal = Some(submit);
+        } else if self.hold_connect && matches!(submit.kind, Op::Connect { .. })
+            || self.hold_record_create
+                && matches!(&submit.kind, Op::Open { path, how: OpenHow::CreateNoFollow { .. }, .. } if path.as_ref() == b"record")
+            || self.hold_stores.is_some() && matches!(submit.kind, Op::Sync { .. })
+            || matches!(&submit.kind, Op::Recv { fd, .. } if self.sockets.get(fd).is_some_and(|s| s.reply.is_empty() && s.eof.is_none()))
+        {
+            self.held.push(submit);
+        } else {
+            let result = self.answer(&mut submit.kind);
+            self.ready.push(Complete { op: submit.op, kind: submit.kind, result });
+        }
+    }
+    fn fd(&self, local: i32) -> Fd {
+        Fd::new(self.descriptor_base + local)
     }
     fn stat(&self, fd: Fd) -> Done {
         if fd == LINK_FILE
@@ -443,23 +459,24 @@ impl Frame {
         {
             return Done::Stat(stat);
         }
-        let (kind, size, mode, links) = if fd == DIRECTORY {
-            (Kind::Directory, 0, if self.refused { 0o777 } else { 0o700 }, 2)
-        } else {
-            (Kind::File, skein_lib::len_u64(self.contents(fd).len()), 0o600, 1)
-        };
+        let (kind, size, mode, links) =
+            if fd == self.fd(DIRECTORY) || self.descriptor_base != 0 && fd == self.fd(NATIVE_DIRECTORY) {
+                (Kind::Directory, 0, if self.refused { 0o777 } else { 0o700 }, 2)
+            } else {
+                (Kind::File, skein_lib::len_u64(self.contents(fd).len()), 0o600, 1)
+            };
         Done::Stat(Stat { kind, size, mode, owner: USER, links })
     }
     fn contents(&self, fd: Fd) -> &[u8] {
-        if fd == ADDRESS {
+        if fd == self.fd(ADDRESS) {
             self.address
-        } else if fd == TOKEN {
+        } else if fd == self.fd(TOKEN) {
             self.token
         } else if fd == Fd::new(25) {
             self.party.expect("party file")
         } else if fd == LINK_FILE {
             self.link
-        } else if fd == Fd::new(24) {
+        } else if fd == self.fd(STORE) {
             self.store.as_deref().expect("existing store")
         } else {
             self.files.get(&fd).expect("fixture file")
@@ -473,6 +490,10 @@ impl Frame {
         Done::Count(u32::try_from(count).expect("fixture count"))
     }
     fn open_file(&mut self, root: Fd, path: &[u8], how: OpenHow) -> Result<Done, Error> {
+        if root == values::PARENT {
+            assert_eq!((path, how), (b".".as_slice(), OpenHow::DirectoryNoFollow));
+            return Ok(Done::Fd(self.fd(CALL_PARENT)));
+        }
         self.opened.push(path.into());
         if let Some(opened) = self.open_charter(root, path, how) {
             return opened;
@@ -529,7 +550,7 @@ impl Frame {
             return Ok(Done::Fd(LINK_FILE));
         }
         if path == b"store" {
-            return self.store.as_ref().map_or(Err(Error::NotFound), |_| Ok(Done::Fd(Fd::new(24))));
+            return self.store.as_ref().map_or(Err(Error::NotFound), |_| Ok(Done::Fd(self.fd(STORE))));
         }
         if path == b"directory" {
             if how == OpenHow::ReadNoFollow {
@@ -538,17 +559,25 @@ impl Frame {
             if self.absent {
                 return Err(Error::NotFound);
             }
-            Ok(Done::Fd(DIRECTORY))
+            let local = if root == self.fd(NATIVE_PARENT) { NATIVE_DIRECTORY } else { DIRECTORY };
+            Ok(Done::Fd(self.fd(local)))
         } else if path == b"address" {
-            self.address_error.map_or(Ok(Done::Fd(ADDRESS)), Err)
+            self.address_error.map_or(Ok(Done::Fd(self.fd(ADDRESS))), Err)
         } else if path == b"party" {
             self.party_error.map_or_else(|| self.party.map_or(Err(Error::NotFound), |_| Ok(Done::Fd(Fd::new(25)))), Err)
         } else if path == b"token" {
             self.token_reads += 1;
-            self.token_error.map_or(Ok(Done::Fd(TOKEN)), Err)
+            self.token_error.map_or(Ok(Done::Fd(self.fd(TOKEN))), Err)
         } else {
             assert_eq!(path, b".");
-            Ok(Done::Fd(Fd::new(19)))
+            let local = if self.descriptor_base != 0 && root == self.fd(NATIVE_ROOT) {
+                NATIVE_PARENT
+            } else if self.descriptor_base != 0 && how == OpenHow::DirectoryNoFollow {
+                PRIVATE_PARENT
+            } else {
+                NATIVE_ROOT
+            };
+            Ok(Done::Fd(self.fd(local)))
         }
     }
     fn rename_file(&mut self, from: &[u8], to: &[u8]) -> Result<Done, Error> {
@@ -565,7 +594,7 @@ impl Frame {
         Ok(Done::Nothing)
     }
     fn lock_directory(&mut self, fd: Fd) -> Result<Done, Error> {
-        assert_eq!(fd, DIRECTORY);
+        assert_eq!(fd, self.fd(DIRECTORY));
         self.locks += 1;
         if self.busy {
             Err(Error::Busy)
@@ -635,7 +664,7 @@ impl Frame {
                 self.first_connect = self.first_connect.or(Some(*addr));
                 self.connect()
             }
-            Op::Close { fd } if *fd == DIRECTORY && self.locked.is_some() => {
+            Op::Close { fd } if *fd == self.fd(DIRECTORY) && self.locked.is_some() => {
                 self.released_after = Some(self.store_count());
                 Ok(Done::Nothing)
             }
@@ -692,14 +721,14 @@ impl Frame {
                 } else {
                     Err(Error::Cancelled)
                 };
-            self.host.completions().push(Complete { op, kind, result });
+            self.ready.push(Complete { op, kind, result });
             return Ok(Done::Nothing);
         }
         if self.signal.as_ref().is_none_or(|signal| signal.op != target) {
             return Err(Error::TooLate);
         }
         let Submit { op, kind } = self.signal.take().expect("signal stays in flight");
-        self.host.completions().push(Complete { op, kind, result: Err(Error::Cancelled) });
+        self.ready.push(Complete { op, kind, result: Err(Error::Cancelled) });
         Ok(Done::Nothing)
     }
 }
