@@ -879,7 +879,7 @@ fn status_tab_reports_the_first_refused_read() {
     assert!(pages::launchpad::work(&fixture.root, FIRST).unwrap().is_empty(), "refused reads settle the list");
 }
 
-fn work_cursor(out: &Queue<Request>, phase: c::PhaseClass, after: Option<&c::Cursor>) -> Token {
+fn live_cursor(out: &Queue<Request>, work_roots: bool, phase: c::PhaseClass, after: Option<&c::Cursor>) -> Token {
     let mut found = None;
     for request in out {
         if let Request::Unlinked {
@@ -888,7 +888,7 @@ fn work_cursor(out: &Queue<Request>, phase: c::PhaseClass, after: Option<&c::Cur
                     down: Down::Read { read, what: Readable::Jig(c::Read::Tasks { query, live, ended }) },
                 },
         } = request
-            && query.work_roots
+            && query.work_roots == work_roots
         {
             assert_eq!(query.project, Some(FIRST));
             assert_eq!(query.phase, Some(phase));
@@ -897,10 +897,10 @@ fn work_cursor(out: &Queue<Request>, phase: c::PhaseClass, after: Option<&c::Cur
             assert!(found.replace(*read).is_none(), "one cursor read at a time");
         }
     }
-    found.expect("the kept roots list continues its traversal")
+    found.expect("the kept list continues its traversal")
 }
 
-fn work_page(read: Token, live: List<c::TaskLine>, live_after: Option<c::Cursor>) -> Up {
+fn live_page(read: Token, live: List<c::TaskLine>, live_after: Option<c::Cursor>) -> Up {
     value(
         read,
         c::ReadValue::Tasks(Box::new(c::TaskPage { ended_mark: 0, live, live_after, ended: c::EndedGroup::None })),
@@ -923,7 +923,7 @@ fn status_tab_completes_the_kept_roots_list_while_away() {
     work_ways(&mut fixture, ways);
     work_changes(&mut fixture, changes, None);
     let out = fixture.up(tasks_frame(roots, List::from_boxed(Box::new([line.clone()])), true));
-    let working = work_cursor(&out, c::PhaseClass::Working, None);
+    let working = live_cursor(&out, true, c::PhaseClass::Working, None);
     fixture.up(Up::ReadDone { read: working, result: Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)) });
     let until = fixture.now.saturating_add(PACE);
     assert_eq!(pages::next_deadline(fixture.root.pages()), Some(until), "the kept retry still arms a deadline");
@@ -932,15 +932,15 @@ fn status_tab_completes_the_kept_roots_list_while_away() {
     let env = skein_lib::Env { now: fixture.now, ..f::env(&fixture.limits) };
     let mut out = Queue::uncapped();
     crate::fire(&mut fixture.root, &env, &mut out);
-    let working = work_cursor(&out, c::PhaseClass::Working, None);
+    let working = live_cursor(&out, true, c::PhaseClass::Working, None);
     let after = c::Cursor::new(b"beyond the watch".as_slice().into(), 32).unwrap();
-    let out = fixture.up(work_page(working, List::from_boxed(Box::new([line])), Some(after.clone())));
-    let continued = work_cursor(&out, c::PhaseClass::Working, Some(&after));
+    let out = fixture.up(live_page(working, List::from_boxed(Box::new([line])), Some(after.clone())));
+    let continued = live_cursor(&out, true, c::PhaseClass::Working, Some(&after));
     let extra = work_row(PAST_WINDOW, b"milestone");
-    let mut out = fixture.up(work_page(continued, List::from_boxed(Box::new([extra.clone()])), None));
+    let mut out = fixture.up(live_page(continued, List::from_boxed(Box::new([extra.clone()])), None));
     for phase in [c::PhaseClass::Waiting, c::PhaseClass::Held, c::PhaseClass::Closing] {
-        let read = work_cursor(&out, phase, None);
-        out = fixture.up(work_page(read, List::with_capacity(0), None));
+        let read = live_cursor(&out, true, phase, None);
+        out = fixture.up(live_page(read, List::with_capacity(0), None));
     }
     let returned = fixture.go(Address::Home { project: FIRST });
     for request in &returned {
@@ -967,6 +967,69 @@ fn status_tab_completes_the_kept_roots_list_while_away() {
     assert_eq!(tasks.as_slice(), [PAST_WINDOW, FIRST_ROOT]);
     let tab = fixture.root.pages().launchpad_status_tab().unwrap();
     assert_eq!(tab.line(fixture.root.client(), PAST_WINDOW), Some(&extra));
+}
+
+#[test]
+fn a_chat_run_watch_leaves_the_kept_chats_walk_intact() {
+    const CHAT: u64 = f::acts::TASK;
+    let (mut fixture, _) = picker_home(&[FIRST], true);
+    let watch = fixture.watch(task_subject(&fixture, FIRST, None, true));
+    let mut row = task_line(FIRST);
+    row.chip.task = CHAT;
+    fixture.up(tasks_frame(watch, List::from_boxed(Box::new([row.clone()])), false));
+    fixture.go(Address::Chat { task: CHAT });
+    waiting_chat(&mut fixture);
+
+    let mut running = f::chat::task();
+    running.chip.task = CHAT;
+    running.project = FIRST;
+    running.waits_on = c::WaitsOn::Nothing;
+    row.chip.phase = running.chip.phase;
+    row.chip.details.phase = running.chip.details.phase.clone();
+    row.waits_on = running.waits_on.clone();
+    fixture.up(tasks_frame(watch, List::from_boxed(Box::new([row.clone()])), true));
+    let (handle, working) = fire_kept_chats(&mut fixture);
+
+    fixture.up(Up::Watched {
+        watch: fixture.watch(Watchable::Jig(c::Subject::Task { task: CHAT })),
+        event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(running))),
+    });
+    let run = fixture.root.pages().chat().unwrap().run.expect("the live chat watches the run");
+    assert_ne!(run, handle, "the run watch must not replace the traversal read");
+    assert!(fixture.root.client().document(run).is_some(), "the client admitted the watch");
+    let mut out = fixture.up(live_page(working, List::from_boxed(Box::new([row.clone()])), None));
+    for phase in [c::PhaseClass::Waiting, c::PhaseClass::Held, c::PhaseClass::Closing] {
+        let read = live_cursor(&out, false, phase, None);
+        out = fixture.up(live_page(read, List::with_capacity(0), None));
+    }
+    fixture.go(Address::Home { project: FIRST });
+    assert_eq!(fixture.root.pages().chats().unwrap().live(fixture.root.client()).unwrap().as_slice(), [row]);
+}
+
+fn fire_kept_chats(fixture: &mut Across) -> (jig_client::Handle, Token) {
+    let env = skein_lib::Env { now: fixture.now, ..f::env(&fixture.limits) };
+    let mut child = Queue::uncapped();
+    pages::fire(&mut fixture.root.pages, &env, &fixture.root.client, &mut child);
+    // Capture the page handle before Jig translates it to an unrelated wire token.
+    let mut started = None;
+    while let Some(request) = child.pop() {
+        if let pages::Request::Client(event) = request {
+            let handle = if let jig_client::Event::Read { handle, read: Readable::Jig(c::Read::Tasks { query, .. }) } =
+                &event
+                && query.phase == Some(c::PhaseClass::Working)
+            {
+                Some(*handle)
+            } else {
+                None
+            };
+            let out = fixture.event(Event::Client { event });
+            if let Some(handle) = handle {
+                let token = live_cursor(&out, false, c::PhaseClass::Working, None);
+                assert!(started.replace((handle, token)).is_none(), "one walk starts at a time");
+            }
+        }
+    }
+    started.expect("the kept Chats list fired a page read")
 }
 
 fn waiting_chat(fixture: &mut Across) {
