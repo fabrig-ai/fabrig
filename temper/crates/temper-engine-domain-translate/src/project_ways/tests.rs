@@ -198,14 +198,8 @@ fn a_way_row_describes_its_exit_and_derives_its_chat_preview() {
             (&talk.actor, &talk.step, talk.words.as_ref()),
             (&Actor::Person, &Step::Ask, b"you talk".as_slice())
         );
-        assert_eq!(talk.card.line.as_deref(), Some(b"You and the chat work out what to do.".as_slice()));
-        if exit == Some(CopyExitKind::Delegate) {
-            let [starts] = talk.card.facts.as_ref() else { panic!("a delegate exit's start fact") };
-            assert_eq!(starts.label.as_ref(), b"Starts");
-            assert_eq!(starts.value.as_ref(), b"when you accept the chat's offer");
-        } else {
-            assert!(talk.card.facts.is_empty());
-        }
+        assert_eq!(talk.card.line.as_deref(), Some(b"You and the agent work out what to do.".as_slice()));
+        assert!(talk.card.facts.is_empty());
         assert_eq!(
             (&path.stops[1].actor, &path.stops[1].step, path.stops[1].words.as_ref()),
             (&Actor::Agent, &next, words)
