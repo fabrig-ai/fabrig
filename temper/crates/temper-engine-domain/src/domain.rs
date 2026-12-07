@@ -389,6 +389,13 @@ impl Domain {
         &self.forge
     }
 
+    /// The root's copy of its limits, for engine service tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn inspection_limits(&self) -> &Limits {
+        &self.limits
+    }
+
     /// The engine for worlds using Jig's test-only access between iterations.
     #[doc(hidden)]
     #[must_use]

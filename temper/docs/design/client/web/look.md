@@ -316,6 +316,14 @@
   focus (`main`, a heading, a document's section) draws no outline, by
   `skein-ui.css` (skein's `ui/web/README.md`, 10), and `temper.css` says so again of
   `main` and a level-1 heading; a control keeps its ring.
+- **A dialog takes its own opening focus** (skein's `ui/web/patches.md`,
+  section 1): every dialog, the confirmation, the forges' sheets, the
+  welcome's sheet and the playground's guide among them, opens with the
+  focus on itself, a page target drawing no ring, after a key or a
+  reload as after a press; Tab then rings the control it reaches, and
+  Escape and the backdrop close it as before. A focus request naming a
+  node inside it keeps the focus there (the look request
+  `playground-arrival`).
 - **A scrolling pane holds its hidden parts:** a chat's log and its draft pane are
   positioned, so a visually hidden absolute part (a who-line) is clipped by the
   pane's overflow and does not lengthen the page: a long chat's document never

@@ -135,23 +135,22 @@ fn landing_wait_is_restored_and_a_kept_change_waits_for_the_next_start() {
 }
 
 #[test]
-fn copy_bounds_follow_committed_kind_four_without_retaking_landing() {
+fn copy_idle_time_follows_committed_kind_four_without_retaking_landing() {
     use temper_engine_domain_forge_change::Wait;
     let mut d = domain();
     let project = 5;
     let initial = item(4, project, 1, Edit::Set(landing_wait(Wait::Cleared)));
     restore(&mut d, &initial, SettingSlot::Change);
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
-    assert_eq!(d.copy_bounds(project), (259_200, 16));
+    assert_eq!(d.copy_idle_ask_seconds(project), 259_200);
     let mut changed = landing_wait(Wait::Landed);
     let Value::Landing(value) = &mut changed.value else { panic!("kind 4") };
     value.copy_idle_ask_seconds = 3_600;
-    value.live_copies_per_person = 2;
     let kept = item(4, project, 1, Edit::Set(changed));
     let mut out = Queue::uncapped();
     d.keep_settings(&env(), 2, None, from_ref(&kept), &mut out);
-    assert_eq!(d.copy_bounds(project), (3_600, 2));
-    assert_eq!(d.copy_bounds(project + 1), (259_200, 16));
+    assert_eq!(d.copy_idle_ask_seconds(project), 3_600);
+    assert_eq!(d.copy_idle_ask_seconds(project + 1), 259_200);
     assert_eq!(d.after_landing(project).unwrap().wait, Wait::Cleared);
 }
 

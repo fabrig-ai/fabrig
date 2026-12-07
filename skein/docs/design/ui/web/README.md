@@ -362,7 +362,8 @@ loop breaks them; the reference documents the rest.
   - keeps focus outlines visible on what a person reaches by keys, and
     draws none on a programmatic focus target: an element whose
     `tabindex="-1"` is there only to take the focus (a main, a heading,
-    a region; `patches.md`, section 1). A menu's item, which the arrow keys reach,
+    a region, and a dialog, which takes its own opening focus;
+    `patches.md`, section 1). A menu's item, which the arrow keys reach,
     keeps its outline;
   - follows the platform's light or dark preference, and reduced motion.
 - **It styles no owner's token and places no region:** the flow's are

@@ -613,7 +613,10 @@ fn box_help_creates_the_first_project_before_using_its_number() {
         }
         let words = command_words(command).expect("setup command words");
         let arguments = words[2..].iter().map(String::as_bytes).collect::<Vec<_>>();
-        assert!(matches!(crate::ctl::parse(&arguments), Ok((_, Parsed::Call { .. }))), "{command}");
+        assert!(
+            matches!(crate::ctl::parse(&arguments), Ok(crate::ctl::Command::Tool { parsed: Parsed::Call { .. }, .. })),
+            "{command}"
+        );
     }
     let setup = setup.split_whitespace().collect::<Vec<_>>().join(" ");
     for guidance in [
@@ -675,7 +678,7 @@ fn page_command(line: &str) -> Result<Option<&'static str>, String> {
             ["temper", "ctl", arguments @ ..] => {
                 let arguments = arguments.iter().map(|word| word.as_bytes()).collect::<Vec<_>>();
                 match crate::ctl::parse(&arguments) {
-                    Ok((_, Parsed::Call { .. } | Parsed::File { .. })) => Ok(Some("ctl")),
+                    Ok(crate::ctl::Command::Tool { .. } | crate::ctl::Command::Skill(_)) => Ok(Some("ctl")),
                     Err(why) => Err(why),
                 }
             }
@@ -725,6 +728,20 @@ fn every_command_line_in_the_pages_parses() {
         assert!(counts.get(kind).is_some_and(|count| *count > 0), "no {kind} lines checked: {counts:?}");
     }
     println!("checked command lines: {counts:?}");
+}
+
+#[test]
+fn the_skill_checks_fenced_commands_including_its_head() {
+    let rendered = temper_docs::skill::text("9.9.9", "abc123");
+    let text = std::str::from_utf8(&rendered).expect("skill is UTF-8");
+    let page = temper_docs::find(b"ctl").expect("compiled ctl page");
+    let head_lines = text.strip_suffix(page.text).expect("the skill ends with ctl").lines().count();
+    let mut checked_head = false;
+    for (at, line) in fenced_lines(text) {
+        let kind = page_command(line).unwrap_or_else(|why| panic!("skill:{at}: {why}"));
+        checked_head |= at <= head_lines && kind == Some("ctl");
+    }
+    assert!(checked_head, "no fenced ctl command in the skill's head was checked");
 }
 
 #[test]
@@ -1110,7 +1127,9 @@ fn tier_help_explains_report_formats_and_preserving_configuration() {
         "restart",
         "`tier_retries` and `verification_bound_ms` beside the project's `by`",
         "set `timeout_seconds` in the repository's `.temper/hooks/config.toml` under `[deliver]` and `[finish]`",
-        "The project's `hook_timeout_max_seconds` caps hooks",
+        "The deployment's `forge.hook_timeout_max_ms` caps hooks",
+        "`forge.live_copies_per_person`, the deployment's cap",
+        "Neither goes in `project-landing`",
         "`\"wait\": \"landed\"`",
         "a change ends at its landing and its tiers judge it later",
         "`change show TASK --until landed` for such a change",

@@ -5019,7 +5019,7 @@ fn no_state_reads_of_zero(sample: &Sample, view: &temper_client_view::View) {
 fn ask_question_card(nodes: &[skein_ui::Node]) -> bool {
     let [button, icon, label, caption] = nodes else { return false };
     button.role == Role::Button
-        && look::ASK_BUTTON_LABELS.iter().any(|style| button.styles.as_slice().contains(style))
+        && look::BUTTON_LABELS.iter().any(|style| button.styles.as_slice().contains(style))
         && [(icon, look::ASK_ICON), (label, look::ASK_Q), (caption, look::ASK_D)]
             .iter()
             .all(|(node, style)| node.role == Role::Text && node.styles.as_slice() == [*style])

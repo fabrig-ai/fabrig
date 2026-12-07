@@ -135,7 +135,8 @@ pub(super) fn start(
     context: &tasks::RunContext,
     step: u64,
 ) {
-    let (next, cannot_make) = trials::start(&domain.flake_trials, &domain.forge, domain.config.trial_kind, context);
+    let (next, cannot_make) =
+        trials::start(&domain.flake_trials, &domain.forge, &env.limits.forge, domain.config.trial_kind, context);
     if cannot_make {
         unrunnable(domain, env, decision, context.task, b"its trial job cannot be made");
     }

@@ -45,7 +45,12 @@ The welcome's look is split from [the browser's look](look.md).
   buttons line up; the default card, the one holding the
   step's primary act, is outlined in ink. A primary act is a filled
   ink button, a secondary one a white bordered button, a quiet one
-  underlined words. The muted line under the cards is 14.5 px; the
+  underlined words. While the playground's start is out
+  (`../pages/welcome.md`, 2), its card's button keeps its place, its
+  words in the second ink after a 13 px ring spinning every 0.8 s,
+  three times slower under reduced motion, and the set up card's act
+  waits dimmed to 45%, taking no press (the look request
+  `playground-arrival`). The muted line under the cards is 14.5 px; the
   foot, "‹ Back" at the left and the playground alternative at the
   right, is muted underlined words. Model's pane, "Forge and model",
   follows the choices before the foot: from 1280 px, a 272 px pane to the right of

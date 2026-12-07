@@ -2223,8 +2223,7 @@ pub enum Word {
     Ready,
     Playground,
     ConnectModel,
-    PlaygroundStarting,
-    PlaygroundNotStarted,
+    WelcomeStartingPlayground,
     PlaygroundGroupFailed,
     PlaygroundAccountFailed,
     PlaygroundAdoptionFailed,
@@ -2866,6 +2865,7 @@ pub enum Word {
     PlaygroundGuide,
     PlaygroundIntro,
     PlaygroundTours,
+    PlaygroundTakeATour,
     PlaygroundStart,
     PlaygroundTerminal,
     PlaygroundStartOver,
@@ -3119,7 +3119,7 @@ const PHRASES: u32 = 3678;
 // Project name refusals add seven literal segments.
 const SEGMENTS: u32 = 6870;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 83963;
+const ENGLISH_BYTES: u32 = 83981;
 const ALL: [Word; 2879] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
@@ -5251,8 +5251,7 @@ const ALL: [Word; 2879] = [
     Word::Ready,
     Word::Playground,
     Word::ConnectModel,
-    Word::PlaygroundStarting,
-    Word::PlaygroundNotStarted,
+    Word::WelcomeStartingPlayground,
     Word::PlaygroundGroupFailed,
     Word::PlaygroundAccountFailed,
     Word::PlaygroundAdoptionFailed,
@@ -5880,6 +5879,7 @@ const ALL: [Word; 2879] = [
     Word::PlaygroundGuide,
     Word::PlaygroundIntro,
     Word::PlaygroundTours,
+    Word::PlaygroundTakeATour,
     Word::PlaygroundStart,
     Word::PlaygroundTerminal,
     Word::PlaygroundStartOver,
@@ -8263,8 +8263,7 @@ impl Word {
             Self::Ready => 287,
             Self::Playground => 187,
             Self::ConnectModel => 189,
-            Self::PlaygroundStarting => 1900,
-            Self::PlaygroundNotStarted => 1901,
+            Self::WelcomeStartingPlayground => 12385,
             Self::PlaygroundGroupFailed => 1902,
             Self::PlaygroundAccountFailed => 1903,
             Self::PlaygroundAdoptionFailed => 1904,
@@ -8808,6 +8807,7 @@ impl Word {
             Self::PlaygroundGuide => 11348,
             Self::PlaygroundIntro => 11349,
             Self::PlaygroundTours => 11350,
+            Self::PlaygroundTakeATour => 12384,
             Self::PlaygroundStart => 11351,
             Self::PlaygroundTerminal => 11352,
             Self::PlaygroundStartOver => 11353,
@@ -9023,7 +9023,7 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     if kind == HoleKind::Name && (word == Word::PlaygroundProgress || word == Word::PlaygroundStart) {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
     }
-    if kind == HoleKind::Name && word == Word::PlaygroundTerminal {
+    if kind == HoleKind::Reference && word == Word::PlaygroundTerminal {
         return Ok(6); // temper
     }
     if kind == HoleKind::Name && (word == Word::CatalogueCleanNote || word == Word::CatalogueEditedNote) {
@@ -10354,8 +10354,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PlaygroundGuide => (&[b"This is the playground"], &[]),
         Word::PlaygroundIntro => (&[b"A scripted model and an in-memory forge are playing whiteboard. Nothing here is real work."], &[]),
         Word::PlaygroundTours => (&[b"Tours"], &[]),
+        Word::PlaygroundTakeATour => (&[b"Take a tour"], &[]),
         Word::PlaygroundStart => (&[b"Start ", b""], &[Name]),
-        Word::PlaygroundTerminal => (&[b"All of this is in your terminal too: run ", b"."], &[Name]),
+        Word::PlaygroundTerminal => (&[b"All of this is in your terminal too: run ", b"."], &[Reference]),
         Word::PlaygroundStartOver => (&[b"Start over"], &[]),
         Word::PlaygroundGotIt => (&[b"Got it"], &[]),
         Word::PlaygroundLookAround => (&[b"Look around"], &[]),
@@ -12527,8 +12528,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::Ready => (&[b"Ready"], &[]),
         Word::Playground => (&[b"Playground"], &[]),
         Word::ConnectModel => (&[b"Connect a model"], &[]),
-        Word::PlaygroundStarting => (&[b"Starting"], &[]),
-        Word::PlaygroundNotStarted => (&[b"Not started"], &[]),
+        Word::WelcomeStartingPlayground => (&[b"Starting the playground\xe2\x80\xa6"], &[]),
         Word::PlaygroundGroupFailed => (&[b"The playground did not start: its fakes did not start (", b")."], &[Name]),
         Word::PlaygroundAccountFailed => (&[b"The playground did not start: the scripted model's account was refused."], &[]),
         Word::PlaygroundAdoptionFailed => (&[b"The playground did not start: ", b"/", b" was not adopted."], &[Name, Name]),

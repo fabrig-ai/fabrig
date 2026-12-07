@@ -26,7 +26,8 @@ use crate::{
     svg,
 };
 
-/// The platform replays operations in order, settling log views and measuring after writes.
+/// The platform replays operations in order, with a tree's focus request (`Focus` then `Reveal`)
+/// and log settlement and measurement following writes.
 #[derive(Clone, PartialEq, Eq, Debug)]
 #[expect(
     clippy::large_enum_variant,
