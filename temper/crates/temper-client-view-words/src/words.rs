@@ -364,6 +364,7 @@ pub enum Word {
 
     ViewAsking,
     ViewFailed,
+    ChatHandoff,
     ViewPath,
     ViewRepositoryPath,
     ViewWayCurrent,
@@ -3051,7 +3052,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3652;
+const PHRASES: u32 = 3653;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3091,10 +3092,10 @@ const PHRASES: u32 = 3652;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6810;
+const SEGMENTS: u32 = 6811;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 83083;
-const ALL: [Word; 2853] = [
+const ENGLISH_BYTES: u32 = 83112;
+const ALL: [Word; 2854] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3406,6 +3407,7 @@ const ALL: [Word; 2853] = [
     Word::WaysEnded,
     Word::ViewAsking,
     Word::ViewFailed,
+    Word::ChatHandoff,
     Word::ViewPath,
     Word::ViewRepositoryPath,
     Word::ViewWayCurrent,
@@ -5955,6 +5957,7 @@ impl Word {
         match self {
             Self::ViewAsking => 4250,
             Self::ViewFailed => 4251,
+            Self::ChatHandoff => 11472,
             Self::ViewPath => 4254,
             Self::ViewRepositoryPath => 4255,
             Self::ViewWayCurrent => 11470,
@@ -9729,6 +9732,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
     match word {
         Word::ViewAsking => (&[b"Drawing ", b"\xe2\x80\xa6"], &[Name]),
         Word::ViewFailed => (&[b"Couldn't draw ", b"."], &[Name]),
+        Word::ChatHandoff => (&[b"Start a chat with these words"], &[]),
         Word::ViewPath => (&[b"The way a change lands on ", b""], &[Name]),
         Word::ViewRepositoryPath => (
             &[b"The way a change lands on ", b" in ", b""], &[Name, Name]

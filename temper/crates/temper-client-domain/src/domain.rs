@@ -121,6 +121,12 @@ impl Domain {
     pub const fn pages(&self) -> &crate::pages::Pages {
         &self.pages
     }
+
+    /// Use the launchpad as the terminal's destination for a held new-chat draft.
+    #[must_use]
+    pub fn launchpad_chat_prefill(&mut self) -> Option<crate::Address> {
+        self.pages.launchpad_chat_prefill()
+    }
     /// Take the answer the terminal will show on its quiet line.
     #[must_use]
     pub fn take_dial_toast(&mut self) -> Option<crate::pages::needs::Toasted> {

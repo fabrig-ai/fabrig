@@ -1829,6 +1829,91 @@ fn reply_states() {
     }
 }
 
+const HANDOFF_WORDS: &[u8] = b"Help me add a landing rule.\nRequire two reviews on main.";
+const HANDOFF_REPLY: &[u8] = b"Here you go:\n```chat\nEarlier words.\n```\n```chat\nHelp me add a landing rule.\nRequire two reviews on main.\n```";
+const HANDOFF_CHOICE: &[u8] = b"1. Start a chat with these words";
+
+fn handoff_reply(text: &[u8], mut input: f::conversation::Input, person_after: bool) -> Domain {
+    use f::conversation as c;
+    let mut rows = List::uncapped();
+    rows.push(c::turn(&[jig_client::contract::Block::Text(c::text(text))])).unwrap();
+    if person_after {
+        let mut said = c::words(jig_client::contract::Requester::Person(73), b"My own words");
+        said.source.position = 2;
+        rows.push(said).unwrap();
+    }
+    input.rows = rows.into_boxed();
+    c::root(&input)
+}
+
+#[test]
+fn chat_handoff_quotes_words_and_offers_the_last_block() {
+    use f::conversation::Input;
+    const PROJECT: u32 = 1;
+    let root = handoff_reply(HANDOFF_REPLY, Input { home: Some(true), ..Input::empty() }, false);
+    let tui = Tui::new(f::ADDRESS);
+    let mut view = f::view();
+    f::build(&mut view, &tui, &root);
+    let tree = view.tree();
+    f::find(tree, Role::Quote, b"Earlier words.");
+    let quote = f::find(tree, Role::Quote, HANDOFF_WORDS);
+    let leaf = tree.nodes().get(f::index(tree, quote.id).checked_add(1).unwrap()).unwrap();
+    assert_eq!(&*leaf.text.get(0).unwrap().text, HANDOFF_WORDS);
+    for node in tree.nodes() {
+        assert_ne!(node.role, Role::Code);
+    }
+    let field = f::find(tree, Role::TextArea, b"Message");
+    let first = f::find(tree, Role::MenuItem, HANDOFF_CHOICE);
+    let second = f::find(tree, Role::MenuItem, b"2. Tell it something else");
+    assert!(f::index(tree, field.id) < f::index(tree, first.id));
+    assert!(f::index(tree, first.id) < f::index(tree, second.id));
+    assert_eq!(
+        crate::event(&view, first.id, Act::Press),
+        Some(TuiEvent::Act { act: d::pages::Act::ChatWith { project: PROJECT, words: HANDOFF_WORDS.into() } })
+    );
+    let aside = Some(TuiEvent::ReplyAside { turn: super::chat::REPLY_TURN });
+    assert_eq!(crate::event(&view, second.id, Act::Press), aside);
+    assert_eq!(crate::escape(&view), aside);
+}
+
+#[test]
+fn chat_handoff_does_not_stand_when_the_reply_is_ineligible() {
+    use f::conversation::Input;
+    for (home, working, question, person_after, aside) in [
+        (None, false, false, false, false),
+        (Some(false), false, false, false, false),
+        (Some(true), true, false, false, false),
+        (Some(true), false, true, false, false),
+        (Some(true), false, false, true, false),
+        (Some(true), false, false, false, true),
+    ] {
+        let root = handoff_reply(HANDOFF_REPLY, Input { working, question, home, ..Input::empty() }, person_after);
+        let mut tui = Tui::new(f::ADDRESS);
+        if aside {
+            tui.step(Told::ReplyAside { turn: super::chat::REPLY_TURN });
+        }
+        let mut view = f::view();
+        f::build(&mut view, &tui, &root);
+        assert_eq!(crate::reply_number(&view, b"1"), None);
+        if question {
+            f::find(view.tree(), Role::MenuItem, b"1. Comma");
+        }
+    }
+}
+
+#[test]
+fn a_reply_list_takes_precedence_over_the_chat_handoff() {
+    use f::conversation::Input;
+    let reply = skein_lib::bytes::concat(&[HANDOFF_REPLY, b"\n\n", super::chat::CHOICES]);
+    let root = handoff_reply(&reply, Input { draft: true, home: Some(true), ..Input::empty() }, false);
+    let mut view = f::view();
+    f::build(&mut view, &Tui::new(f::ADDRESS), &root);
+    assert_eq!(
+        crate::reply_number(&view, b"1"),
+        Some(TuiEvent::Answer { words: b"Move it at once".as_slice().into() })
+    );
+}
+
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the frame's working region is checked beside its conversation keys")]
 fn calls_key_is_available_on_the_built_conversation() {

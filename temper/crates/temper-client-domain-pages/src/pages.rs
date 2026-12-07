@@ -839,6 +839,18 @@ impl Pages {
             self.shown = self.shown.checked_add(1).expect("pages shown fits");
         }
     }
+    /// The terminal answers a `NewChat` show with its launchpad, which owns its new-chat box.
+    #[must_use]
+    pub fn launchpad_chat_prefill(&mut self) -> Option<Address> {
+        let held = self.chat_prefill.as_mut()?;
+        if !self.launchpad || held.address != Address::NewChat {
+            return None;
+        }
+        let address = Address::Home { project: held.project };
+        held.address = address.clone();
+        Some(address)
+    }
+
     /// Write to the ordinary composer after navigation, without starting a chat.
     #[must_use]
     pub fn prefill_new_chat(&mut self, project: u32, words: Box<[u8]>, limits: &Limits) -> Option<Handle> {
@@ -2799,6 +2811,14 @@ fn open(
         && let Some(chat) = &pages.chat
     {
         chat.leave_talk(client, &mut pages.serial, out);
+    }
+    // NewChat has no project in its address; a hand-off supplies the destination project.
+    if !returning
+        && address == Address::NewChat
+        && let Some(held) = &pages.chat_prefill
+        && held.address == address
+    {
+        choose_project(pages, client, held.project);
     }
     went(pages, env, client, address, returning, out);
     if let Some(project) = address_project(&pages.address) {
