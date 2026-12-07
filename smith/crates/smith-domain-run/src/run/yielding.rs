@@ -187,7 +187,7 @@ fn yielded_nudged(
 ) -> State {
     let Yielding { reply_to, main, peer, held: _ } = yielding;
     match nudge(run, stop, limits) {
-        Ok(()) => say(reply_to, main, peer, prompt::nudge(run.charter.mode, stop, run.nudges, limits.nudges), out),
+        Ok(()) => say(reply_to, main, peer, prompt::nudge(&run.charter, stop, run.nudges, limits.nudges), out),
         Err(failure) => wind_down(conversations, reply_to, main, failed_ending(failure), out),
     }
 }

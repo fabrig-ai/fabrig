@@ -34,8 +34,8 @@ pub use boundary::{
 };
 pub use clock::{Clock, Execution, Reading};
 pub use domain::{
-    ReleaseTrigger, authority_account, authority_recovery, authority_words, gates_pass, held_on_ci, hold_copy,
-    prefix_verdict, prepared_head, release, review_failed, step, take_pushed_head,
+    REVIEW_ATTEMPTS, ReleaseTrigger, authority_account, authority_recovery, authority_words, gates_pass, held_on_ci,
+    hold_copy, prefix_verdict, prepared_head, release, review_failed, step, take_pushed_head,
 };
 pub use passing::{Passed, WordAct, pass};
 pub use queue::first;

@@ -291,7 +291,7 @@ pub fn review_words(
     let mut words = List::with_capacity(room);
     // domain/forge/change/gates.md, 1: the retry's own context precedes the common review words.
     if let Some(failure) = review_failure(row, gate, *head) {
-        append(&mut words, b"This review is asked again at the same head: the first review failed: ");
+        append(&mut words, b"Retry at the same head. The last review failed: ");
         append(&mut words, failure);
         append(&mut words, b"\n");
     }
@@ -330,7 +330,7 @@ pub fn review_words(
     }
     append(
         &mut words,
-        b"Verdict 1 approves; verdict 2 requests changes. Its pull request's title, supporting evidence: ",
+        b"Call `finish` with form `verdict` and label `1` to approve or `2` to request changes. Put your reasons in `text`. Its pull request's title, supporting evidence: ",
     );
     append(&mut words, &row.title);
     Some(words.into_boxed())

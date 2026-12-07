@@ -511,13 +511,13 @@ fn a_lensed_review_names_its_lens_between_the_head_and_verdict() {
     let separate = b"Way gate `review` reviews separately because it has its own lens.\n";
     let required = word_parts(&[identity, lens, separate]);
     let words = super::review_words(&row, number, &SHA1, &[], 512, TOUCHED).unwrap();
-    assert!(words.strip_prefix(&*required).unwrap().starts_with(b"Verdict 1 approves"));
+    assert!(words.strip_prefix(&*required).unwrap().starts_with(b"Call `finish` with form `verdict`"));
     let bound = u32::try_from(required.len()).unwrap();
     assert_eq!(super::review_words(&row, number, &SHA1, &[], bound, TOUCHED).unwrap(), required);
     assert!(super::review_words(&row, number, &SHA1, &[], bound - 1, TOUCHED).is_none());
 
     let floor = super::review_words(&row, 1, &SHA1, &[], 512, TOUCHED).unwrap();
-    assert!(floor.strip_prefix(identity).unwrap().starts_with(b"Verdict 1 approves"));
+    assert!(floor.strip_prefix(identity).unwrap().starts_with(b"Call `finish` with form `verdict`"));
 }
 
 #[test]

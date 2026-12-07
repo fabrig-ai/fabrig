@@ -1094,8 +1094,7 @@ fn a_failed_review_is_asked_again_at_the_same_head() {
 #[test]
 fn a_reviews_retry_says_it_is_asked_again_naming_the_failure() {
     const FAILURE: &[u8] = b"cannot read the pull";
-    const OPENING: &[u8] =
-        b"This review is asked again at the same head: the first review failed: cannot read the pull\n";
+    const OPENING: &[u8] = b"Retry at the same head. The last review failed: cannot read the pull\n";
     let (mut world, first, head) = review_world();
     let original = live_task(&world, first.task).spec.words.clone();
     assert!(original.starts_with(b"Review this change at the named head\n"));
@@ -1116,16 +1115,29 @@ fn a_reviews_retry_says_it_is_asked_again_naming_the_failure() {
 }
 
 #[test]
-fn a_second_failed_review_holds_the_change_naming_it() {
+fn a_third_failed_review_holds_the_change_naming_it() {
     use temper_engine_domain_forge_change::{Cause, GateFailure, State};
-    const SECOND_FAILURE: &[u8] = b"cannot judge the second review";
+    const LAST_FAILURE: &[u8] = b"cannot judge the third review";
     let (mut world, first, head) = review_world();
     let change = requester(&world, first.task);
     let parent = requester(&world, change);
     finish_review(&mut world, &first, tasks::TaskResult::Failure { reason: b"cannot read the pull".as_slice().into() });
     let second = next_assignment(&mut world, 3);
     assert_review_head(&world, &second, head);
-    finish_review(&mut world, &second, tasks::TaskResult::Failure { reason: SECOND_FAILURE.into() });
+    finish_review(
+        &mut world,
+        &second,
+        tasks::TaskResult::Failure { reason: b"cannot judge the second review".as_slice().into() },
+    );
+    let third = next_assignment(&mut world, 4);
+    assert_review_head(&world, &third, head);
+    assert!(
+        live_task(&world, third.task)
+            .spec
+            .words
+            .starts_with(b"Retry at the same head. The last review failed: cannot judge the second review\n")
+    );
+    finish_review(&mut world, &third, tasks::TaskResult::Failure { reason: LAST_FAILURE.into() });
     world.advance_ticks(MAX_TICKS);
     let row = change_row(&world, change);
     assert!(
@@ -1137,18 +1149,28 @@ fn a_second_failed_review_holds_the_change_naming_it() {
         row.change.state
     );
     assert_eq!(row.change.repairs, 0);
-    assert_eq!(row.change.gate_failures.as_ref(), &[GateFailure { number: 1, count: 2 }]);
+    assert_eq!(row.change.gate_failures.as_ref(), &[GateFailure { number: 1, count: 3 }]);
     assert!(row.verdicts.is_empty());
     assert_eq!(world.merges, 0);
-    assert_eq!(world.assigned.len(), 4, "no repair or third review");
-    assert!(
-        matches!(live_task(&world, change).phase, tasks::Phase::Held { why: tasks::Hold::EffectFailed, .. }),
-        "jig holds the change"
-    );
+    assert_eq!(world.assigned.len(), 5, "no repair or fourth review");
+    let tasks::Phase::Held { why: tasks::Hold::EffectFailed, source: Some(source), .. } =
+        &live_task(&world, change).phase
+    else {
+        panic!("jig holds the change with the review account");
+    };
+    let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("review account") };
+    let words = core::str::from_utf8(words).expect("review hold words");
+    for expected in [
+        "No verdict was recorded after 3 attempts.",
+        "cannot judge the third review",
+        "Release to request a fresh review of this commit.",
+    ] {
+        assert!(words.contains(expected), "missing {expected:?} in {words:?}");
+    }
     assert!(
         live_task(&world, parent).inbox.iter().any(|word| word.from == tasks::Party::Task(change)
-            && word.words.windows(SECOND_FAILURE.len()).any(|part| part == SECOND_FAILURE)),
-        "hold names the second review's failure"
+            && word.words.windows(LAST_FAILURE.len()).any(|part| part == LAST_FAILURE)),
+        "the requester hears the last failure"
     );
 }
 

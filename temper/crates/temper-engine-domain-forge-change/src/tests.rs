@@ -1897,19 +1897,22 @@ fn a_failed_review_is_asked_again_at_the_same_head() {
     assert_eq!(next.change.state, State::Gating { head: HEAD, asked: Box::new([9]) });
     assert!(
         decide(&next.change, &facts(), &heard()).decision == Decision::Wait { until: Some(at(33)) },
-        "a repeated snapshot does not request a third review"
+        "a repeated snapshot does not request another review"
     );
 }
 
 #[test]
-fn a_second_failed_review_holds_the_change() {
+fn a_third_failed_review_holds_the_change() {
     let failed = crate::review_failed(&reviewing(), 9, HEAD, at(2), &LIMITS);
     let retry = step(&failed, &facts(), &heard(), at(3), &LIMITS);
     let twice = crate::review_failed(&retry.change, 9, HEAD, at(4), &LIMITS);
-    let next = step(&twice, &facts(), &heard(), at(5), &LIMITS);
+    let retry = step(&twice, &facts(), &heard(), at(5), &LIMITS);
+    assert_eq!(retry.decision, Decision::Delegate(Delegate::Gate { number: 9, head: HEAD }));
+    let three = crate::review_failed(&retry.change, 9, HEAD, at(6), &LIMITS);
+    let next = step(&three, &facts(), &heard(), at(7), &LIMITS);
     assert_eq!(next.decision, Decision::Hold(Cause::Failed));
     assert_eq!(next.change.repairs, 0);
-    assert_eq!(next.change.gate_failures.as_ref(), &[GateFailure { number: 9, count: 2 }]);
+    assert_eq!(next.change.gate_failures.as_ref(), &[GateFailure { number: 9, count: 3 }]);
     assert_eq!(decide(&next.change, &facts(), &heard()).decision, Decision::None);
 }
 
@@ -1950,7 +1953,7 @@ fn a_release_resets_failed_review_tries_before_any_forge_read() {
         was: Box::new(State::Gating { head: HEAD, asked: Box::new([]) }),
         hold: crate::Hold::new(Cause::Failed, Wall::EPOCH),
     });
-    c.gate_failures = Box::new([GateFailure { number: 1, count: 2 }]);
+    c.gate_failures = Box::new([GateFailure { number: 1, count: 3 }]);
     c.repairs = LIMITS.repairs;
     let lifted = released(&c, at(5));
     assert_eq!(lifted.state, State::Gating { head: HEAD, asked: Box::new([]) });
