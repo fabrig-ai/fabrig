@@ -230,6 +230,7 @@ layers = ["step", "domain", "system", "machine", "protocol", "io", "simulated", 
 "temper-conformance-world::suite" = "domain" # Engine root on crash harness; workers and peers faked.
 "temper-engine-domain-boundary::journal" = "step" # Root journal decisions through public ports.
 "temper-engine-domain-forge-closer::step" = "step" # Scripted facts drive the closer policy without a world.
+"temper-engine-domain-forge-vocabulary::limits" = "step" # Hook ceiling conversion on built values, without a world.
 "temper-engine-domain-forge-vocabulary::profile_figures" = "step" # Profile figure names and bounds against committed override declarations.
 "temper-engine-domain-ways::resolution" = "step" # Work recipe resolution on built values.
 "temper-engine-domain-ways::suite" = "step"

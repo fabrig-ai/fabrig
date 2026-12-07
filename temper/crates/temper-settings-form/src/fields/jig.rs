@@ -126,7 +126,7 @@ pub static FORMS: [Form; 97] = [
         Word { word: b"up", line: b"change's questions go up to its parent." },
     ] }, line: b"route a project's change takes when its maker names none." },
     Form { shape: Shape::CharterWords, name: b"charter-words", choice: Choice::Text, line: b"Purpose by charter number: 1-120 UTF-8 bytes, no controls; default: instructions' first sentence." },
-    Form { shape: Shape::ProjectLanding, name: b"project-landing", choice: Choice::Every, line: b"Landing: next start. Copy idle time: live. Set the deployment limits `forge.hook_timeout_max_ms` and `forge.live_copies_per_person` in `temper-limits`, not here." },
+    Form { shape: Shape::ProjectLanding, name: b"project-landing", choice: Choice::Every, line: b"Landing: next start. Copy idle time: live. Set the deployment limits `forge.hook_timeout_max_ms` and `forge.live_copies_per_person` in application kind 22, not here." },
     Form { shape: Shape::LandingFlakes, name: b"landing-flakes", choice: Choice::One { words: &[Word { word: b"none", line: b"No known-flake gate reruns or delivery flake findings." }] }, line: b"String `none` or object `{\"rerun\": N}`." },
     Form { shape: Shape::RepairSettings, name: b"repairs", choice: Choice::Every, line: b"Repair limits." },
     Form { shape: Shape::ProjectGates, name: b"project-gates", choice: Choice::Every, line: b"Gates and tiers at next start." },

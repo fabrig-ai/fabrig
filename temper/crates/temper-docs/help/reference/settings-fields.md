@@ -555,7 +555,7 @@ route a project's change takes when its maker names none.
 Purpose by charter number: 1-120 UTF-8 bytes, no controls; default: instructions' first sentence.
 
 ## project-landing
-Landing: next start. Copy idle time: live. Set the deployment limits `forge.hook_timeout_max_ms` and `forge.live_copies_per_person` in `temper-limits`, not here.
+Landing: next start. Copy idle time: live. Set the deployment limits `forge.hook_timeout_max_ms` and `forge.live_copies_per_person` in application kind 22, not here.
 - by:choice;? `queue`: Default. `turn`: Prepare, prove, turn.
 - wait:choice;? `cleared`: Default. `landed`: Ends at landing.
 - combine:landing-combine-settings;? main merge, other squash.
