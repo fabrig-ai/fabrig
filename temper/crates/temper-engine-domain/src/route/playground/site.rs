@@ -7,7 +7,7 @@ use skein_lib::List;
 use temper_engine_domain_boundary::{PersonPool, Site, Standing};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_settings::{
-    playground::person::{ROLE_TEMPLATE, TRIAGER_CHARTER},
+    playground::person::{ROLE_TEMPLATE, STANDING_CHARTER},
     work::resolution::{Selection, StartRecipe, resolution_current},
 };
 use temper_engine_domain_ways::{
@@ -36,7 +36,7 @@ pub(super) fn read(domain: &mut Domain, env: &Env<Limits>) -> Option<Site> {
     let host = domain.forge.record(forge)?.place.api.host.clone();
     let standing = Standing {
         template: domain.work_settings.template(ROLE_TEMPLATE)?.clone(),
-        wake: domain.work_settings.charter(TRIAGER_CHARTER)?.wake(),
+        wake: domain.work_settings.charter(STANDING_CHARTER)?.wake(),
         funding: match funding.pool {
             Some(kept) => PersonPool::Kept(kept),
             None => PersonPool::Unopened { budget: funding.pool_budget },

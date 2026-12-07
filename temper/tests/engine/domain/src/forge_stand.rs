@@ -285,6 +285,17 @@ impl ForgeStand {
 
     /// Prepare the scripted worker's commit without moving its destination before admission.
     pub fn prepare_checked_push(&mut self, repository: u32, branch: &[u8], passing: bool) -> (Option<u64>, u64) {
+        self.prepare_file_push(repository, branch, b"file", checked_content(passing))
+    }
+
+    /// Prepare a scripted edit of a named file without pushing before admission.
+    pub fn prepare_file_push(
+        &mut self,
+        repository: u32,
+        branch: &[u8],
+        path: &[u8],
+        content: &[u8],
+    ) -> (Option<u64>, u64) {
         assert!(self.quiescent(), "prepare between forge calls");
         let name = self.repositories.get(&repository).expect("worker repository");
         let expected = self.domain.branch(name, branch);
@@ -295,10 +306,10 @@ impl ForgeStand {
         let mut files: Vec<_> = source
             .tree
             .iter()
-            .filter(|(path, _)| path.as_ref() != b"file")
+            .filter(|(name, _)| name.as_ref() != path)
             .map(|(path, content)| raw::File { path: path.clone(), content: content.clone() })
             .collect();
-        files.push(raw::File { path: b"file".as_slice().into(), content: checked_content(passing).into() });
+        files.push(raw::File { path: path.into(), content: content.into() });
         let commit =
             fake::commit_tree(&mut self.domain, &self.env.limits, Some(parent), None, files.into_boxed_slice(), b"")
                 .expect("scripted worker commit fits");

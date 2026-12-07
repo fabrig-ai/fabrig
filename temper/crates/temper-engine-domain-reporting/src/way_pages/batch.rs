@@ -120,6 +120,7 @@ fn overlay(last: &forge::DotTemperRevision, batch: WaysBatchRead) -> Prepared {
         method: true,
         delivery_hook: last.delivery_hook,
         files: Box::default(),
+        roles: Box::default(),
         observed: last.observed,
         refused: None,
     };
@@ -356,6 +357,7 @@ mod tests {
                 path: IMPLEMENTER.into(),
                 bytes: b"Kept words.".as_slice().into(),
             }]),
+            roles: Box::default(),
             observed: 0,
             refused: None,
         };

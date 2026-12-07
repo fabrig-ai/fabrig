@@ -2167,3 +2167,21 @@ fn the_settings_check_names_the_template_and_its_bad_cadence() {
         );
     }
 }
+
+#[test]
+fn a_project_charter_sets_followers_take_the_configured_charter_bound() {
+    const BOUND: u32 = 9;
+    let mut limits = limits();
+    limits.tasks.charters = BOUND;
+    let mut followers = List::with_capacity(BOUND + 1);
+    for suffix in b'a'..=b'j' {
+        followers.push(Box::from([b'f', suffix].as_slice())).expect("one name per fixture row");
+    }
+    let followers = followers.as_slice();
+    let fits = usize::try_from(BOUND).expect("index fits");
+    assert_eq!(project_charters::check_followers(&followers[..fits], &limits), Ok(()));
+    assert_eq!(
+        project_charters::check_followers(followers, &limits),
+        Err(ProjectChartersFault::FollowerCount { follower: followers[fits].clone(), bound: BOUND })
+    );
+}

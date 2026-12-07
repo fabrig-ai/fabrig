@@ -336,6 +336,7 @@ struct HomeWatches {
     ended: Option<skein_lib::Token>,
     status: Option<skein_lib::Token>,
     delegate: Option<skein_lib::Token>,
+    roles: Option<skein_lib::Token>,
 }
 
 #[expect(clippy::too_many_arguments, reason = "the fixture supplies independent public reads for two projects")]
@@ -403,8 +404,15 @@ fn read_home(
     if let Some(loading) = &mut loading {
         loading.frame_after(&root, LoadRead::Other);
     }
-    let mut watches =
-        HomeWatches { rail: None, live_chats: None, work: None, ended: None, status: None, delegate: None };
+    let mut watches = HomeWatches {
+        rail: None,
+        live_chats: None,
+        work: None,
+        ended: None,
+        status: None,
+        delegate: None,
+        roles: None,
+    };
     while let Some(request) = next_read(&mut out, loading.is_some()) {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let kind = if loading.is_some() { load_read(&down) } else { LoadRead::Other };
@@ -412,6 +420,9 @@ fn read_home(
             Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
                 if query.label == Some(3) =>
             {
+                if query.project == Some(PROJECT) {
+                    watches.roles = Some(watch);
+                }
                 let Some(team) = &team else { continue };
                 let Some(roles) = team.roles else { continue };
                 Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(team::roles(roles)))) }
@@ -541,6 +552,7 @@ fn read_home(
                     more: 0,
                     follows: List::with_capacity(0),
                     stock: List::with_capacity(0),
+                    role_files: List::with_capacity(0),
                 };
                 Up::FamilyDelivered { watch, record: family(wire::approvals(&approvals)), digest: [0; 32] }
             }
@@ -1988,15 +2000,20 @@ fn the_launchpad_list_goes_round_through_the_box() {
 #[test]
 fn the_launchpad_keys_cycle_tabs() {
     use crate::{Arrow, Event};
-    let root = list_home();
-    for (tab, forward, back) in [
-        (Tab::Chats, Tab::Needs, Tab::Config),
-        (Tab::Needs, Tab::Team, Tab::Chats),
-        (Tab::Team, Tab::Status, Tab::Needs),
-        (Tab::Status, Tab::Config, Tab::Team),
-        (Tab::Config, Tab::Chats, Tab::Status),
+    let with_team = list_home();
+    let without_team = team::root(team::Fixture { roles: Some(&[]), areas: false, you: false });
+    for (root, tab, forward, back) in [
+        (&with_team, Tab::Chats, Tab::Needs, Tab::Config),
+        (&with_team, Tab::Needs, Tab::Team, Tab::Chats),
+        (&with_team, Tab::Team, Tab::Status, Tab::Needs),
+        (&with_team, Tab::Status, Tab::Config, Tab::Team),
+        (&with_team, Tab::Config, Tab::Chats, Tab::Status),
+        (&without_team, Tab::Chats, Tab::Needs, Tab::Config),
+        (&without_team, Tab::Needs, Tab::Status, Tab::Chats),
+        (&without_team, Tab::Status, Tab::Config, Tab::Needs),
+        (&without_team, Tab::Config, Tab::Chats, Tab::Status),
     ] {
-        let view = build(&root, &on(tab));
+        let view = build(root, &on(tab));
         assert_eq!(crate::arrow(&view, Arrow::Tab), Some(Event::Tab { tab: forward }));
         assert_eq!(crate::arrow(&view, Arrow::BackTab), Some(Event::Tab { tab: back }));
     }
@@ -2245,7 +2262,7 @@ fn the_tab_band_sits_under_the_header_and_above_the_body() {
         assert_eq!(lines.next().unwrap().trim(), "");
         let first = lines.next().unwrap().trim();
         if section {
-            assert!(first.starts_with("Chats   Needs you   Team   Status   Config"));
+            assert_eq!(first.strip_suffix("Tab switches").unwrap().trim_end(), "Chats   Needs you   Status   Config");
             assert!(first.ends_with("Tab switches"));
             assert_eq!(lines.next().unwrap().trim(), "─────");
             assert_eq!(lines.next().unwrap().trim(), "Open");
@@ -2958,6 +2975,7 @@ fn narrow_keys_stack_moving_tabs_chat_then_box() {
     tui.step(Told::Keys { shown: true });
     let view = build(&root, &tui);
     let tree = view.tree();
+    f::find(tree, Role::Paragraph, "1 2 3 4    Chats … Config".as_bytes());
     let mut prev = f::index(tree, f::find(tree, Role::Heading { level: 1 }, b"Keys").id);
     for head in [b"Moving".as_slice(), b"Tabs", b"On a chat", b"The box"] {
         let row = f::find(tree, Role::Paragraph, head);

@@ -1293,6 +1293,7 @@ fn startup_calls_and_proofs_with_zero_identities_reach_the_root_unchanged() {
         kept_part: 0,
         output: None,
         worker: None,
+        charter: None,
         task: 0,
         attempt: 0,
         conversation: 0,

@@ -1228,7 +1228,7 @@ pub enum Event {
         period_budget: u64,
     },
     /// The deployment closes one person's conversation. Candidate moves that cannot be made become cancellations.
-    CloseConversation {
+    CloseForPerson {
         reply_to: ReplyTo,
         task: u64,
         operations: List<crate::Operation>,
@@ -1408,6 +1408,15 @@ pub enum Event {
         reply_to: ReplyTo,
         by: Party,
         operation: crate::Amend,
+    },
+    /// A deployment amendment adjudicated with the standing task's requester.
+    AmendStanding {
+        reads_project: bool,
+        places: Box<[crate::DependencyPlace]>,
+        reply_to: ReplyTo,
+        by: Party,
+        operation: crate::Amend,
+        binding: Option<crate::CharterBinding>,
     },
     /// Root-authorized person adoption of one live task, with its reservation moved to that person's pool.
     Move {

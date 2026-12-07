@@ -469,7 +469,8 @@ own, no `start`, no `[reaches]` and no name a start can give.
   resolution of a way at a repository revision
   (`../domain/ways/README.md`, 4), the stock ways (8), and `temper ctl
   way copy` (`../client/ctl/ways.md`); for a role's grant (7.2), the
-  engine's checks of a role's acts and `temper ctl role start`.
+  engine's checks of a role's acts and the role file's reader
+  (`role-file.md`, 5).
 - **A revision's files always read:** the revision took them judged
   (`../domain/forge/temper-dir.md`, 3), so a file that doesn't read at
   resolution is the build's fault, logged naming the file, and the start
@@ -559,8 +560,8 @@ each a whole line from its first byte:
 - **A fault** names the line by its number in the words, from 1, and
   why, as 9's do: ``line 6: `May tighten:` names `llm`, which only `May
   set:` gives``.
-- **Written** by `temper ctl role start` (`../client/ctl/tools-acts.md`,
-  1) after the words and a blank line: `Ways:`, then `May set:` and `May
+- **Laid down** from the role's file (`role-file.md`, 5) after the
+  words and a blank line: `Ways:`, then `May set:` and `May
   tighten:` where each names any, in that order, names in the order
   given, joined by a comma and a space, each line ending in a line feed;
   read back to the same values.

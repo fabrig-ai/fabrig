@@ -41,6 +41,30 @@ pub(super) fn rules(b: &mut Builder, w: &Words, project: u32, rules: &team::Rule
     b.close();
 }
 
+pub(super) fn file_rules(b: &mut Builder, w: &Words, role: &temper_client_protocol_wire::v1::RoleFrom) {
+    b.open(Role::Region);
+    b.style(look::TEAM_RULES);
+    b.open(Role::Paragraph);
+    b.style(look::TEAM_KICKER);
+    let prefix = w.say(Word::TeamRules, &[]);
+    let path = concat(&[b".temper/charters/", &role.charter, b".md"]);
+    b.name(&concat(&[&prefix, &path]));
+    b.text(Run::Plain, &prefix);
+    if let Some(address) = &role.address
+        && skein_ui::markdown::safe_url(address)
+    {
+        b.open(Role::Link);
+        b.name(&path);
+        b.text(Run::Plain, &path);
+        b.external(address);
+        b.close();
+    } else {
+        b.text(Run::Plain, &path);
+    }
+    b.close();
+    b.close();
+}
+
 pub(super) fn draw(
     b: &mut Builder,
     w: &Words,

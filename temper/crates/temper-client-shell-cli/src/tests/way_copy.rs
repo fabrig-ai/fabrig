@@ -241,6 +241,7 @@ fn judge(case: &Case) -> Verdict {
     const FILE_BYTES: u32 = 65_536; // temper/docs/design/protocol/temper-dir.md, 3.
     const CHARTER_FILES: u32 = 3;
     const BOUNDS: Bounds = Bounds {
+        role_budget: 10_000,
         landing_members: 4,
         rerun_processes: 2,
         repositories: 6,

@@ -336,6 +336,8 @@ pub struct Task {
     pub activity: Handle,
     pub run: Option<Handle>,
     current_call: Option<Box<c::CurrentCall>>,
+    role_findings: Option<(u32, Handle)>,
+    role_file: Option<Box<[u8]>>,
     pub ended: Option<Ended>,
     pub goal: Option<super::goal::Goal>,
     pub milestone: Option<Box<super::milestone::Page>>,
@@ -360,6 +362,12 @@ impl Task {
     #[must_use]
     pub fn current_call(&self) -> Option<&c::CurrentCall> {
         self.current_call.as_deref()
+    }
+
+    /// The standing role's file stem, once the project's findings name this task.
+    #[must_use]
+    pub fn role_file(&self) -> Option<&[u8]> {
+        self.role_file.as_deref()
     }
 
     pub fn new(number: u64, first: u64, limits: &Limits, out: &mut Queue<Request>) -> Self {
@@ -388,6 +396,8 @@ impl Task {
             activity,
             run: None,
             current_call: None,
+            role_findings: None,
+            role_file: None,
             ended: None,
             goal: None,
             milestone: None,
@@ -497,7 +507,6 @@ impl Task {
             | Act::Remembered(_)
             | Act::Builders(_)
             | Act::Models(_)
-            | Act::HandArea(_)
             | Act::LimitSettings(_)
             | Act::Needs(_)
             | Act::TellWords { .. }
@@ -573,6 +582,9 @@ impl Task {
         serial: &mut u64,
         out: &mut Queue<Request>,
     ) {
+        if self.role_file.is_some() {
+            return;
+        }
         match act {
             Act::Amend | Act::AmendAgain => {
                 if let Some(open) = &self.amending
@@ -658,7 +670,6 @@ impl Task {
             | Act::Remembered(_)
             | Act::Builders(_)
             | Act::Models(_)
-            | Act::HandArea(_)
             | Act::LimitSettings(_)
             | Act::Needs(_)
             | Act::TellWords { .. }
@@ -760,6 +771,7 @@ impl Task {
                 c::Ask::Leave { project: task.project, task: self.number }
             }
             Sending::Stop | Sending::Resume => control(task, kind, paused)?,
+            Sending::Cancel if self.role_file.is_some() => return None,
             Sending::Cancel => cancel(task, close_reason(self.shape))?,
             Sending::Amend if super::chat::allowed(task, c::ActKind::Amend) => {
                 let Some(open) = &self.amending else { return None };
@@ -857,6 +869,9 @@ impl Task {
         for handle in [Some(self.document), Some(self.tree), Some(self.activity), self.run].into_iter().flatten() {
             unwatch(handle, out);
         }
+        if let Some((_, handle)) = self.role_findings {
+            unwatch(handle, out);
+        }
         if let Some(ended) = &self.ended {
             unwatch(ended.handle, out);
         }
@@ -943,6 +958,9 @@ impl Task {
                 }
             }
         }
+        if self.role_file_told(client, &told) {
+            return true;
+        }
         match told {
             Told::Answered { key, outcome } if self.pending_kind(key).is_some() => {
                 self.answered(key, outcome);
@@ -1013,6 +1031,48 @@ impl Task {
         }
         if let Some(page) = &mut self.milestone {
             page.configure(client, &self.limits, out);
+        }
+        true
+    }
+    fn watch_role_file(&mut self, task: &c::Task, out: &mut Queue<Request>) {
+        let project = if task.label == 3 && self.shape == Shape::Agent { Some(task.project) } else { None };
+        if let Some((held, watch)) = self.role_findings {
+            if Some(held) == project {
+                return;
+            }
+            unwatch(watch, out);
+            self.role_findings = None;
+            self.role_file = None;
+        }
+        if let Some(project) = project
+            && let Some(subject) = crate::forge::findings::watching(
+                project,
+                Some(temper_client_protocol_wire::v1::FindingState::New),
+                false,
+                &self.limits.forge,
+            )
+        {
+            let watch = handle(self.next);
+            self.next = self.next.checked_add(1).expect("task handles fit");
+            self.role_findings = Some((project, watch));
+            out.push(Request::Client(jig_client::Event::Watch { handle: watch, subject }));
+        }
+    }
+    fn role_file_told(&mut self, client: &Client, told: &Told) -> bool {
+        let Some((project, watch)) = self.role_findings else { return false };
+        if let Told::Ended { handle, .. } = told
+            && *handle == watch
+        {
+            self.role_file = None;
+            return true;
+        }
+        let Told::Changed { handle } = told else { return false };
+        if *handle != watch {
+            return false;
+        }
+        self.role_file = role_file(client, watch, self.limits.forge, project, self.number);
+        if self.role_file.is_some() {
+            self.amending = None;
         }
         true
     }
@@ -1286,6 +1346,7 @@ impl Task {
                 | c::ChipExecutor::Role { .. } => Shape::HeaderAndPlan,
             }
         };
+        self.watch_role_file(task, out);
         self.milestone_changed(task, out);
         if self.shape == Shape::Tracked {
             for card in &self.cards {
@@ -1349,6 +1410,24 @@ impl Task {
         let template = jig_client::shapes::template(me?, task.project, jig_client::shapes::CHAT)?;
         if task.label == template.label { Some(Address::Chat { task: self.number }) } else { None }
     }
+}
+fn role_file(
+    client: &Client,
+    watch: Handle,
+    limits: crate::forge::Limits,
+    project: u32,
+    task: u64,
+) -> Option<Box<[u8]>> {
+    let document = client.document(watch)?;
+    if document.state == jig_client::State::Ended || document.too_large.is_some() {
+        return None;
+    }
+    let Latest::Family(record) = document.latest? else { return None };
+    let findings = crate::forge::findings::document(record, &limits)?;
+    if findings.project != project {
+        return None;
+    }
+    Some(super::findings::role_from(findings.roles_from.as_ref()?, task)?.name.clone())
 }
 fn handle(number: u64) -> Handle {
     Handle { asker: Owner::Pages.asker(), number }

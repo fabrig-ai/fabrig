@@ -1,0 +1,12 @@
+# The standing role for unclaimed findings.
+charter = "triager"
+budget = "12.50"
+cadence = "2026-12-14T06:00Z/7d"
+ways = ["change", "goal"]
+may_set = ["priority", "deadline"]
+may_tighten = ["approvals", "ci"]
+hears = ["landings acme/shop main", "pull acme/shop 42"]
+brief = """
+Write a "résumé" of unclaimed findings.
+Say who now owns them.
+"""

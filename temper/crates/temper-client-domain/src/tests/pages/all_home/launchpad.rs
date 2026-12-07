@@ -1729,6 +1729,7 @@ impl StartFixture {
             more: 0,
             follows: List::with_capacity(0),
             stock: List::with_capacity(0),
+            role_files: List::with_capacity(0),
         };
         self.answer(StartRead::Approvals, family_frame(watch, wire::approvals(&approvals)));
         let watch = self.across.watch(task_subject(&self.across, FIRST, None, true));
@@ -1758,6 +1759,7 @@ impl StartFixture {
             holder: w::Holder::Party(w::HolderParty { number: f::PARTY }),
             cut: false,
             areas_from: None,
+            roles_from: None,
         };
         self.answer(StartRead::Findings, family_frame(watch, wire::findings(&findings)));
     }

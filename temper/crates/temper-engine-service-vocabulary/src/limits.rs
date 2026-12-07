@@ -169,6 +169,7 @@ const FORGE: forge::Limits = forge::Limits {
     // Four watched paths per subscription, independent of the 128 subscriptions.
     hook_timeout_max_ms: forge::Limits::STOCK_HOOK_TIMEOUT_MAX_MS,
     live_copies_per_person: forge::Limits::STOCK_LIVE_COPIES_PER_PERSON,
+    role_budget: forge::Limits::STOCK_ROLE_BUDGET,
     paths_per_subscription: 4,
     // engine() takes the configured authority.segments.
     authority_segments: 8,

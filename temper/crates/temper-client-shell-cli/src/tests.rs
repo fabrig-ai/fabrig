@@ -1111,6 +1111,32 @@ fn a_json_argument_refusal_names_the_tool_before_opening_the_directory() {
     }
 }
 #[test]
+fn role_start_refuses_without_reading_the_project_or_arguments() {
+    let rows: &[&[&[u8]]] = &[
+        &[b"project", b"role", b"start"],
+        &[b"missing-project", b"role", b"start", b"--project", b"shop", b"--budget", b"1", b"-", b"--key", b"start"],
+        &[b"project", b"--json", b"role", b"start", b"--unknown", b"--cadence"],
+    ];
+    for words in rows {
+        let (status, why) = crate::start::parse_with_status(words).expect_err("no tool starts");
+        assert_eq!(status, 2);
+        assert_eq!(why, "role start: a project's roles are its .temper/roles/: add a file there");
+    }
+}
+
+#[test]
+fn a_role_start_call_file_refuses_before_contacting_the_project() {
+    let mut f = fixtures::Frame::read(&["--call", "-"]);
+    f.input = br#"{"tool":"role start","arguments":{"project":2,"budget":50,"text":"Own the tests","key":"start"}}"#;
+    f.drain();
+    assert_eq!(f.exit(), Some(Exit::Code(2)));
+    assert_eq!(f.stderr(), b"temper ctl: role start: a project's roles are its .temper/roles/: add a file there\n");
+    assert_eq!(f.stdout(), b"");
+    assert!(f.no_directory());
+    assert_eq!(f.requests(), 0);
+}
+
+#[test]
 fn a_terminal_task_phase_names_until_ended_and_sends_nothing() {
     use temper_client_tools::jig::argv::Usage;
     assert_eq!(

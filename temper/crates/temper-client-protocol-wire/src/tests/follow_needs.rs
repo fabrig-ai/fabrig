@@ -18,6 +18,7 @@ fn document() -> v1::Approvals {
             bound: 66,
         }])),
         stock: List::with_capacity(0),
+        role_files: List::with_capacity(0),
     }
 }
 

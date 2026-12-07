@@ -9,6 +9,7 @@ use skein_lib::List;
 
 // Tiny admission bounds: two gates and roles, five base segments, eight bytes each.
 const BOUNDS: Bounds = Bounds {
+    role_budget: 10_000,
     landing_members: 4,
     rerun_processes: 4,
     repositories: 2,

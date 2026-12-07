@@ -12,6 +12,7 @@ mod ci;
 mod judge;
 mod landing;
 mod reading;
+mod role;
 mod toml_write;
 mod way_judgement;
 
@@ -21,6 +22,7 @@ pub use ci::{CI_TOML, CiBranch, CiFile, CiFormat, CiGate, CiReport, CiTier, Work
 pub use judge::{judge_files, judge_files_with_omissions};
 pub use landing::{FileRule, LANDING_TOML, LandingFile, landing_file_checks, read_landing_file};
 pub use reading::{MethodFile, Reading, Unread};
+pub use role::{RoleFile, RoleLines, read_role_file};
 pub use temper_engine_domain_room::WakeRoom;
 pub use temper_protocol_ways::{
     AgentCharter, Approval, CatchUp, CharterScope, ComposedPart, ContractKind, DefaultRule, DefaultSet, Defaults, Edge,
@@ -33,8 +35,9 @@ pub use temper_protocol_ways::{
 const ROOT: &[u8] = b".temper";
 const CHARTERS: &[u8] = b".temper/charters";
 const HOOKS: &[u8] = b".temper/hooks";
-const DIRECTORIES: [&[u8]; 3] = [CHARTERS, HOOKS, WAYS];
-const METHOD: [&[u8]; 5] = [AREAS_TOML, CHARTERS, LANDING_TOML, WAYS, WAYS_TOML];
+pub const ROLES: &[u8] = b".temper/roles";
+const DIRECTORIES: [&[u8]; 4] = [CHARTERS, HOOKS, ROLES, WAYS];
+const METHOD: [&[u8]; 6] = [AREAS_TOML, CHARTERS, LANDING_TOML, ROLES, WAYS, WAYS_TOML];
 const FILES: u32 = 64;
 const TOTAL_BYTES: u32 = 524_288;
 const READER: &[u8] = b"temper-engine";
@@ -81,7 +84,9 @@ pub fn touched(paths: &[Box<[u8]>], whole: bool) -> Touch {
             || path.starts_with(b".temper/landing.toml/")
             || path.as_ref() == WAYS_TOML
             || path.starts_with(b".temper/ways/")
-            || path.starts_with(b".temper/charters/");
+            || path.starts_with(b".temper/charters/")
+            || path.as_ref() == ROLES
+            || path.starts_with(b".temper/roles/");
         temper |= path.starts_with(b".temper/");
     }
     if method {

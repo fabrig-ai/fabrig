@@ -1,4 +1,5 @@
 //! How work runs' live order edit, preview and Save controls.
+//! Chat hand-offs to the project's copy (temper/docs/design/client/pages/ask-temper.md, 1).
 use super::{Act, Address, Down, List, Queue, Role, Token, Up, c, d, event, f, pages, up, view, w, wire};
 use jig_client::{Answered, Ask, Family, Readable, Readout, Retry, UnlinkedRequest};
 use skein_lib::{RequestEnvelope, RequestKey};
@@ -648,25 +649,48 @@ const START_WITH_WORDS: &[u8] = b"Start a chat with these words";
 #[test]
 fn a_chat_handoff_prefills_the_new_composer_without_sending() {
     use crate::tests::views::{HANDOFF, handoff_root};
-    let mut limits = f::domain_limits();
-    limits.client.domain.long_text = u32::try_from(HANDOFF.len()).unwrap();
     for document in [false, true] {
-        let mut root = handoff_root(document, Some(super::forges(true)));
-        let mut page = f::browser_page_view(&root);
-        let quote = super::named(page.tree().nodes(), Role::Quote, HANDOFF);
-        assert_eq!(f::nodes_text(super::subtree(page.tree(), quote)).as_ref(), HANDOFF);
-        let link = super::named(page.tree().nodes(), Role::Link, START_WITH_WORDS).id;
-        let action = crate::act(&mut page, link, Act::Press).expect("the link hands off words");
-        let mut out = super::event_in(&mut root, d::Event::Act { action }, &limits);
-        assert_eq!(out.pop(), Some(d::Request::Show { address: Address::NewChat, replace: false }));
-        assert!(out.is_empty());
-        let out = super::event_in(&mut root, d::Event::Went { place: d::Place::Address(Address::NewChat) }, &limits);
-        assert_unsent(&out);
-        let chats = root.pages().chats().unwrap();
-        assert_eq!(root.pages().project(), Some(f::PROJECT));
-        assert_eq!(chats.words.as_ref(), HANDOFF);
-        assert!(chats.start.is_none());
+        let root = handoff_root(document, Some(super::forges(true)));
+        assert_handoff(root, None, HANDOFF);
     }
+}
+
+#[test]
+fn ask_temper_hands_starting_a_prover_to_the_project_chat() {
+    const ASKED: &[u8] = b"start a prover";
+    const WORDS: &[u8] = b"Help me start a prover. Agree on its brief and budget with me, then write .temper/roles/prover.toml and .temper/charters/prover.md and offer the change to land.";
+    let reply =
+        [b"Start a chat with these words to work on the role in the project's copy.\n\n```chat\n", WORDS, b"\n```"]
+            .concat();
+    let root = crate::tests::views::handoff_reply(ASKED, &reply, super::forges(true));
+    let task = root.pages().chat().unwrap().task(root.client()).unwrap();
+    assert!(task.proposals.is_empty(), "the reply makes no proposal");
+    assert_handoff(root, Some(ASKED), WORDS);
+}
+
+fn assert_handoff(mut root: d::Domain, asked: Option<&[u8]>, words: &[u8]) {
+    let mut limits = f::domain_limits();
+    limits.client.domain.long_text = u32::try_from(words.len()).unwrap();
+    let mut page = f::browser_page_view(&root);
+    let tree = page.tree();
+    let quote = super::named(tree.nodes(), Role::Quote, words);
+    if let Some(asked) = asked {
+        let log = super::named(tree.nodes(), Role::Log, b"Conversation");
+        let before_quote = super::subtree(tree, log).split(|node| node.id == quote.id).next().unwrap();
+        assert!(skein_lib::bytes::find(&f::nodes_text(before_quote), asked).is_some(), "the person asks first");
+    }
+    assert_eq!(f::nodes_text(super::subtree(tree, quote)).as_ref(), words);
+    let link = super::named(tree.nodes(), Role::Link, START_WITH_WORDS).id;
+    let action = crate::act(&mut page, link, Act::Press).expect("the link hands off words");
+    let mut out = super::event_in(&mut root, d::Event::Act { action }, &limits);
+    assert_eq!(out.pop(), Some(d::Request::Show { address: Address::NewChat, replace: false }));
+    assert!(out.is_empty());
+    let out = super::event_in(&mut root, d::Event::Went { place: d::Place::Address(Address::NewChat) }, &limits);
+    assert_unsent(&out);
+    let chats = root.pages().chats().unwrap();
+    assert_eq!(root.pages().project(), Some(f::PROJECT));
+    assert_eq!(chats.words.as_ref(), words);
+    assert!(chats.start.is_none());
 }
 
 #[test]

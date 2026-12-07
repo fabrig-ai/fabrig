@@ -49,6 +49,16 @@ pub enum Tab {
     Config,
 }
 
+impl Tab {
+    pub(crate) const fn drawn(team: bool) -> &'static [Self] {
+        if team {
+            &[Self::Chats, Self::Needs, Self::Team, Self::Status, Self::Config]
+        } else {
+            &[Self::Chats, Self::Needs, Self::Status, Self::Config]
+        }
+    }
+}
+
 /// The preferences in Config (temper/docs/design/client/tui/pages/config.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Preference {

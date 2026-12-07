@@ -251,6 +251,8 @@ fn op(key: &Key, limits: &Limits, value: &Op) -> Result<(), RestoreCause> {
         | Op::NoteLines { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. } => unreachable!("stored party operation form"),
     }
 }
@@ -260,6 +262,22 @@ pub(super) fn act(key: &Key, limits: &Limits, value: &DeploymentIntent) -> Resul
     match &value.op {
         Op::Close { reason, .. } => within(key, RestoreBound::Words, reason.len(), limits.words),
         Op::Adopt { adoption: value } => adoption(key, limits, value),
+        Op::MakeStanding { member, charter, name, .. } => {
+            if let Some(name) = name {
+                within(
+                    key,
+                    RestoreBound::NameBytes,
+                    name.len(),
+                    u32::try_from(jig_domain_contract::ops::TASK_NAME_BYTES).expect("bounded task name"),
+                )?;
+            }
+            charter_name(key, charter.as_deref())?;
+            batch(key, limits, core::slice::from_ref(member.as_ref()))
+        }
+        Op::AmendStanding { amendment: value, charter, .. } => {
+            charter_name(key, charter.as_deref())?;
+            amendment(key, limits, value)
+        }
         Op::MakeProject { name, .. } => within(key, RestoreBound::NameBytes, name.len(), crate::STORED_NAME_BYTES),
         Op::AddKey { .. } | Op::RemoveAccount { .. } | Op::RemoveProject { .. } => Ok(()),
         Op::Create { .. }
@@ -310,6 +328,13 @@ pub(super) fn act(key: &Key, limits: &Limits, value: &DeploymentIntent) -> Resul
         | Op::AccountChange { .. }
         | Op::Application { .. } => unreachable!("acted row holds one deployment operation"),
     }
+}
+
+fn charter_name(key: &Key, name: Option<&[u8]>) -> Result<(), RestoreCause> {
+    if let Some(name) = name {
+        within(key, RestoreBound::NameBytes, name.len(), jig_domain_contract::recipes::NAME_BYTES)?;
+    }
+    Ok(())
 }
 
 pub(super) fn outcome(key: &Key, limits: &Limits, outcome: &Outcome) -> Result<(), RestoreCause> {

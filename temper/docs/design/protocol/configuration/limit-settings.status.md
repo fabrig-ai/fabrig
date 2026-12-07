@@ -4,6 +4,7 @@
 
 
 
+
 - **Not yet:** 3: `temper-box`'s stopped tools, `upgrade`, `checkpoint` and `restore`, size their engine from the stock alone: they take neither `limits-held` nor, for `upgrade --check`, the copy's two kinds (`temper-box-shell/src/upgrade.rs`).
 
 - **Not yet:** 6: restoring more than `tasks.tasks` limit holds fails an insertion assertion at start instead of refusing the restore with the table and its figure.

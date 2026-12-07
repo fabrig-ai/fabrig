@@ -34,6 +34,10 @@ pub(super) fn row(
     filter: Filter,
     need: MergedNeed<'_>,
 ) {
+    if let MergedNeed::Existing(needs::Need::RoleFile(row)) = need {
+        ask::text(b, Role::Paragraph, &crate::common::role_need::line(w, row), look::ASK_CONTEXT);
+        return;
+    }
     let Some(to) = address(filter, need) else { return };
     let line = Line::read(root, need, w, times);
     bindings::link(b, &line.question, bindings.insert(Act::Go { address: to }));
@@ -149,6 +153,19 @@ impl<'a> Line<'a> {
                 )
             }
             MergedNeed::Existing(needs::Need::Stock(row)) => return Self::stock(root, need, row, w),
+            MergedNeed::Existing(needs::Need::RoleFile(row)) => {
+                let line = crate::common::role_need::line(w, row);
+                (
+                    Word::RoleFileNeedKind,
+                    None,
+                    line.clone(),
+                    line,
+                    row.path.clone(),
+                    Origin { project: Some(row.project), ..Origin::empty() },
+                    Some(Wall::from_nanos(row.since)),
+                    false,
+                )
+            }
             MergedNeed::Row(entry) => {
                 let title = entry_title(w, entry);
                 let from = Origin::entry(w, entry);
@@ -581,9 +598,11 @@ fn through(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, n
         {
             title(w, task, question.task.title.bytes())
         }
-        needs::Need::Card(_) | needs::Need::Approval(_) | needs::Need::Follow { .. } | needs::Need::Stock(_) => {
-            named(root, w, task, None).title
-        }
+        needs::Need::Card(_)
+        | needs::Need::Approval(_)
+        | needs::Need::Follow { .. }
+        | needs::Need::Stock(_)
+        | needs::Need::RoleFile(_) => named(root, w, task, None).title,
     };
     fact(b, w, Word::NeedsThrough, true);
     ask::link(b, bindings, &name, Address::Task { task });

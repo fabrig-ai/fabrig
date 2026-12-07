@@ -133,6 +133,18 @@ this document says how settings lie over it.
   here; 86,400,000 is the merge, close and prepare kinds' declared
   deadline. Each is a member of the forge's limits, which the root
   holds (5.2).
+- **One of its names bounds a project's files:** the most a role's
+  file may give its role each period (`../role-file.md`, 4), the
+  project choosing its roles' budgets and the deployment the ceiling
+  (the user, 2026-12-07, `../../draft/roles-as-code.md`, 2):
+
+  | Name | Unit | Stock | What | Applies |
+  |---|---|---|---|---|
+  | `forge.role_budget` | spend units | 10,000, 100 as `temper ctl` prints an amount | the most a role's `budget` may hold each period, at least 1; a role's file past it is a fault naming both, and a tree holding one doesn't land and isn't taken | live, read at each judgement of `.temper/` (5.2) |
+
+  A figure lowered below a role's budget leaves that role as it is, and
+  the next revision of its home, or a change checked before landing, is
+  refused until its file is.
 - **A stored departure is carried by hand,** at the redeploy that
   brings these names (the owner, 2026-12-07: dev.fabrig.ai is the one
   deployment to move, and its operators redeploy it). No start moves
@@ -436,6 +448,7 @@ this document says how settings lie over it.
   | `git_component.sweep_bytes` | temper's | each page of a workspace's sweep |
 | `forge.hook_timeout_max_ms` | temper's | each run's and job's start, by the engine: the ceiling its items carry, and a merge, close or prepare job's deadline (2.3) |
 | `forge.live_copies_per_person` | temper's | each copy's start, by the engine, as it counts the person's live copies (2.3) |
+| `forge.role_budget` | temper's | each judgement of `.temper/`, by the forge: the bound a role's `budget` is judged by (2.3) |
   | `link.handshake_ms` | jig's | each handshake, on the worker's dial and at the engine's workers host |
   | `link.hello_ms` | jig's | the engine's workers host's wait for each opening's hello |
   | `link.stall_ms` | jig's | each stall deadline, on either side of a link |

@@ -104,7 +104,7 @@ Status, 06:58: Two landings behind; porting the witness catch-up check
   numbered list whose last item is "Tell it something else" stands as a
   prompt under the box, its first choice active, taken by Enter or its
   number, set aside by its last choice, Esc or other words. So the role's
-  "Add it to my rules?", asked as charter 13 has it
+  "Add it to my rules?", asked as its charter has it
   (`../../../domain/agent/standing.md`, section 7).
 - **A proposal in place** (`../../../draft/surfaces.md`, 11.3: "a proposal an
   owner accepts in place"): while a card of the talk (`Chat::cards`) is a
@@ -176,7 +176,8 @@ Status, 06:58: Two landings behind; porting the witness catch-up check
   - the role asks "Add it to my rules?", its own words, where the mockup
     has "Add it to Porter's rules?"; and its choices stand under the box
     as well as in its reply, as an Ask temper chat's do;
-  - "Yes, add it" is the role's proposal, and accepting it in place is
-    the proposal's own prompt after it, where the mockup's one answer adds
-    the rule: an owner decides a proposal of settings, which the role
-    never accepts (`../../../domain/agent/standing.md`, section 5).
+  - "Yes, add it" has the role start a change of its charter's file,
+    which its person reviews and lands as any change, where the mockup's
+    one answer adds the rule: a role proposes no settings, so a talk
+    holds no proposal of its rules to accept in place
+    (`../../../domain/agent/standing.md`, sections 5 and 7).

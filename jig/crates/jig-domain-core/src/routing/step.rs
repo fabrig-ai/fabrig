@@ -59,7 +59,9 @@ pub(crate) fn step_tasks_with_charters(
     // These events can arrive after loads or effects. Stamp the fact only at the child entrance.
     if let tasks::Event::Make { creator, maker, reads_project, .. } = &mut event {
         *reads_project = maker.is_none() && core.creator_reads_project(*creator);
-    } else if let tasks::Event::Amend { by, reads_project, .. } = &mut event {
+    } else if let tasks::Event::Amend { by, reads_project, .. }
+    | tasks::Event::AmendStanding { by, reads_project, .. } = &mut event
+    {
         *reads_project = core.creator_reads_project(*by);
     } else if let tasks::Event::MakeApplicationDelegate { task, reads_project, .. }
     | tasks::Event::Subscribe { task, reads_project, .. }

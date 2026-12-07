@@ -685,8 +685,8 @@ Let a standing triager start Change and propose milestones to its person.
 Ways: change, milestone
 ```
 
-Use `temper ctl role start` with one `--way` flag per name in the grant.
-The grant is part of the role's words, not a repository file.
+Write the grant in the role's `.temper/roles/NAME.toml` file using `ways`,
+`may_set` and `may_tighten` as needed, and land the file.
 
 ## one-landing-milestone
 

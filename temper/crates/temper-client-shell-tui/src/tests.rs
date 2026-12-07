@@ -2528,7 +2528,7 @@ fn config_changes_and_saves_only_the_picked_preference() {
     let mut host = left_off_host();
     host.frame();
     host.report(Report::Key(Key::Down));
-    host.report(Report::Key(Key::Char('5')));
+    host.report(Report::Key(Key::Char('4')));
     assert_eq!(host.view.tab(), Some(Tab::Config));
     assert!(!host.state().thinking_shown());
     assert_eq!(host.state().theme_choice(), ThemeChoice::Auto);

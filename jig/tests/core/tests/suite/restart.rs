@@ -15,7 +15,7 @@ use jig_test_domain as root;
 use jig_test_system::Fault;
 use skein_lib::{Duration, Token};
 
-fn hello(world: &mut World, hosting: Box<[Hosting]>) {
+pub(super) fn hello(world: &mut World, hosting: Box<[Hosting]>) {
     world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
@@ -35,7 +35,7 @@ fn hello(world: &mut World, hosting: Box<[Hosting]>) {
     )));
 }
 
-fn account(world: &mut World) {
+pub(super) fn account(world: &mut World) {
     grant_account(world, 1, 1);
 }
 

@@ -257,6 +257,62 @@ fn the_approvals_document_includes_its_owners_stock_notice() {
     assert_eq!((notice.project, notice.commit), (FOLLOW_PROJECT, METHOD_COMMIT));
 }
 
+#[test]
+fn each_person_owner_sees_one_row_per_refused_role_act() {
+    use crate::{
+        RoleAct,
+        tests::role_files::{OWNER, ROLE, SECOND_OWNER, refused_role},
+    };
+    const NON_OWNER: u64 = 3;
+    for (act, words) in [
+        (RoleAct::Start, b"budget needs 0.60; 0.20 left".as_slice()),
+        (RoleAct::Change, b"not offered"),
+        (RoleAct::End, b"not offered"),
+    ] {
+        let (mut world, _) = refused_role(act);
+        let commit = world.root.project_temper_revision(FOLLOW_PROJECT).unwrap().commit.unwrap();
+        let row = RoleNeed {
+            project: FOLLOW_PROJECT,
+            path: ROLE.into(),
+            act,
+            commit,
+            words: words.into(),
+            since: Wall::EPOCH,
+        };
+        let wanted = core::slice::from_ref(&row);
+        for (person, expected) in [(OWNER, wanted), (SECOND_OWNER, wanted), (NON_OWNER, &[])] {
+            assert_eq!(
+                fixture_document(&mut world.root, &world.env, person).role_files.as_ref(),
+                expected,
+                "{person}: {act:?}: {:?}",
+                world.root.role_refusals(FOLLOW_PROJECT)
+            );
+        }
+    }
+}
+
+#[test]
+fn a_refused_role_need_disappears_after_a_successful_retry() {
+    use crate::{
+        RoleAct,
+        tests::role_files::{OWNER, fund_and_retry, refused_role},
+    };
+    let (mut world, _) = refused_role(RoleAct::Start);
+    fund_and_retry(&mut world);
+    assert!(fixture_document(&mut world.root, &world.env, OWNER).role_files.is_empty());
+}
+
+#[test]
+fn a_refused_role_need_disappears_when_its_file_is_removed() {
+    use crate::{
+        RoleAct,
+        tests::role_files::{OWNER, refused_role, remove_role_file},
+    };
+    let (mut world, without_role) = refused_role(RoleAct::Start);
+    remove_role_file(&mut world, without_role);
+    assert!(fixture_document(&mut world.root, &world.env, OWNER).role_files.is_empty());
+}
+
 fn fixture_document(domain: &mut Domain, env: &Env<Limits>, party: u64) -> Approvals {
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
     let roster = test_access::project_roster(&domain.engine, FOLLOW_PROJECT);

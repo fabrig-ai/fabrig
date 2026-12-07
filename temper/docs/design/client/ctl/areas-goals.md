@@ -112,7 +112,7 @@ This document holds goals and plans through ctl, split from [`areas.md`](areas.m
      fund` instead, and a hold no amendment lifts names the cancel.
    - **`--cadence` sets a standing task's turns,** a standing role's
      among them (`../../domain/agent/standing.md`, 2): TIME/PERIOD read
-     as `role start --cadence`'s (`tools-acts.md`, 1), TIME a turn and
+     as a role file's `cadence` (`../../protocol/role-file.md`, 2), TIME a turn and
      PERIOD the span between turns, to jig's `Amendment.cadence` (jig's
      `domain/tasks/cadence.md`, 2). The new cadence counts from the
      amendment's decision, so the old one's next turn wakes nothing: `task

@@ -609,16 +609,20 @@ pub(crate) fn read_call_with_style(argv: &[&str], style: root::CallStyle) -> (Ha
 pub(crate) const UNKNOWN_ASKER: client::Asker = client::Asker(999);
 /// A stable stored request's engine key, unrelated to its client call prefix.
 const KEPT_KEY: skein_lib::RequestKey = [9; 16];
-/// One slot per row and form; fewer omits decide's second form.
-pub(super) fn tool_forms() -> u32 {
+/// One slot per callable form, including decide's second form.
+pub(super) fn tool_examples() -> u32 {
     let mut forms = 0_u32;
-    for tool in crate::table::TOOLS {
-        forms = forms.checked_add(u32::try_from(tool.forms.len()).expect("form count")).expect("table forms fit");
+    for (index, tool) in crate::table::TOOLS.iter().enumerate() {
+        if examples_per_form(index) != 0 {
+            forms = forms.checked_add(u32::try_from(tool.forms.len()).expect("form count")).expect("table forms fit");
+        }
     }
     forms
 }
-/// Exactly one example exercises each row and form; zero misses it entirely.
-pub(super) const EXAMPLES_PER_FORM: u32 = 1;
+/// The retired row remains in help but cannot have a runnable example.
+pub(super) fn examples_per_form(index: usize) -> u32 {
+    u32::from(index != usize::from(crate::jig::rows::ROLE_START_AT))
+}
 /// One missing byte exercises the first refused destination; zero would fit.
 pub(super) const HELP_SHORTFALL: usize = 1;
 /// Refusing an output must publish no bytes; any positive count is partial help.

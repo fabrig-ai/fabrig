@@ -78,6 +78,7 @@ fn document() -> w::Findings {
         holder: held(41),
         cut: true,
         areas_from: None,
+        roles_from: None,
     }
 }
 fn deliver(root: &mut f::Harness, state: Option<w::FindingState>, mine: bool) {
@@ -934,7 +935,7 @@ fn filtered(project: u32, filter: w::FindingsFilter) -> client::Watchable {
 fn clearing() -> w::FindingClearing {
     w::FindingClearing { tier: b"nightly".as_slice().into(), run: 412, at: 1_795_081_200_000_000_000 }
 }
-fn deliver_document(root: &mut f::Harness, subject: &client::Watchable, document: &w::Findings) {
+pub(super) fn deliver_document(root: &mut f::Harness, subject: &client::Watchable, document: &w::Findings) {
     let watch = root.watch_token(subject);
     root.client(client::Event::Up {
         up: client::Up::FamilyDelivered {

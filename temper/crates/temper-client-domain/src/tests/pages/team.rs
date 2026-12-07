@@ -1,7 +1,6 @@
 //! Team's plain facts and parts (temper/docs/design/client/pages/README.md, Team).
 mod areas;
 mod follows;
-mod hand;
 mod sessions;
 use crate::pages::team::{self, Facts, Parts, Person, Waits};
 use jig_client::contract as c;
@@ -141,15 +140,10 @@ fn gather_lists_each_person_once_the_reader_first() {
         ),
         ("cut copied", Box::<[_]>::from([you]), None, Box::<[_]>::from([]), true, Box::<[_]>::from([reader])),
     ] {
-        let mut is_member = false;
-        for person in &expected {
-            is_member |= person.you;
-        }
         assert_eq!(
             team::gather(&project(members, cut), YOU, yours, &others, None, Wall::EPOCH),
             Facts {
                 too_large: team::Refusals::default(),
-                member: is_member,
                 people: List::from_boxed(expected),
                 cut,
                 areas: None,
@@ -185,7 +179,6 @@ fn parts_show_what_the_facts_hold() {
         }
         let facts = Facts {
             too_large: team::Refusals::default(),
-            member: true,
             people,
             cut,
             areas: None,
@@ -535,7 +528,6 @@ fn read_shown(members: &[u64], waits: &[(u64, Waits)]) -> team::Shown {
     }
     team::Shown::Read(Box::new(Facts {
         too_large: team::Refusals::default(),
-        member: true,
         people,
         cut: false,
         areas: None,
@@ -1025,10 +1017,8 @@ fn card(task: u64) -> team::Card {
         made: Some(Wall::EPOCH),
         requester: Some(team::StartedBy::You),
         hold: None,
-        paused: false,
-        pause: true,
-        resume: true,
-        talk: false,
+        file: None,
+        talk: true,
         now: None,
         report: None,
         sessions: List::with_capacity(0),
@@ -1056,13 +1046,13 @@ fn standing_parts_select_a_listed_card_and_only_read_parts() {
             standing: List::from_boxed(Box::new([41, 52])),
             roles_cut: true,
             card: Some(52),
-            pause: true,
+            talk: true,
             ..Parts::default()
         }
     );
     facts.selected = Some(99);
     assert_eq!(team::parts(&facts).card, Some(41), "unlisted selection falls back to the first");
-    assert!(!team::parts(&facts).pause, "old card's acts are not the fallback's");
+    assert!(!team::parts(&facts).talk, "old card's acts are not the fallback's");
     facts.selected = None;
     facts.card = Some(Box::new(card(41)));
     let c::ReadValue::Escalation(held) = fixtures::acts::held(c::ActKind::Release) else { panic!("held fixture") };
@@ -1076,20 +1066,14 @@ fn standing_parts_select_a_listed_card_and_only_read_parts() {
             standing: List::from_boxed(Box::new([41, 52])),
             roles_cut: true,
             card: Some(41),
+            talk: true,
             now: true,
             ..Parts::default()
         },
-        "held for another cause has neither act"
+        "Talk stays offered while held"
     );
-    facts.card.as_mut().unwrap().paused = true;
-    assert!(team::parts(&facts).resume);
-    facts.card.as_mut().unwrap().resume = false;
-    assert!(!team::parts(&facts).resume, "Release must be allowed");
     facts.card.as_mut().unwrap().now.as_mut().unwrap().body = Box::default();
     assert!(!team::parts(&facts).now, "no empty Now part");
-    facts.card.as_mut().unwrap().hold = None;
-    facts.card.as_mut().unwrap().pause = false;
-    assert!(!team::parts(&facts).pause, "Stop must be allowed");
 }
 fn note(number: u64, description: &[u8], body: &[u8]) -> c::Note {
     c::Note {
@@ -1797,7 +1781,7 @@ fn standing_reads_the_cards_report_again_on_line_delivery() {
 }
 
 #[test]
-fn a_standing_roles_pause_sends_the_web_reason() {
+fn team_pauses_no_role_even_when_the_task_offers_stop() {
     let mut f = reads_fixture();
     feed(&mut f, Feed::Open);
     let (handle, watch) = f.roles.unwrap();
@@ -1829,12 +1813,5 @@ fn a_standing_roles_pause_sends_the_web_reason() {
     delivered(&mut f, handle, watch, c::Delivery::Task(Box::new(document)));
     let mut out = Queue::uncapped();
     pages::step(&mut f.root.pages, &f.env, &f.root.client, Event::Act { act: pages::Act::Pause }, &mut out);
-    assert_eq!(
-        fixtures::acts::sent(&mut out).as_ref(),
-        [c::Ask::Stop {
-            project: PROJECT,
-            task: 52,
-            reason: c::Text::new(b"Paused from the web".as_slice().into(), u32::MAX).unwrap(),
-        }]
-    );
+    assert!(fixtures::acts::sent(&mut out).is_empty());
 }

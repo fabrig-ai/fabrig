@@ -856,12 +856,7 @@ pub(crate) fn toast(b: &mut Builder, root: &Domain, w: &crate::words::Words, bin
             let refusal = crate::shared::answer_feedback(outcome, w).words();
             (skein_lib::bytes::concat(&[&prefix, &refusal]), None)
         }
-        Toasted::AreaHanded { title, revision } => {
-            (w.say(Word::HandToast, &[Hole::Name(title.clone()), Hole::Number(u64::from(*revision))]), None)
-        }
-        Toasted::AreasGivenBack { revision } => (w.say(Word::GiveToast, &[Hole::Number(u64::from(*revision))]), None),
         Toasted::TellFiled { project, goes } => (crate::pages::tell::filed(root, w, *project, goes.as_ref()), None),
-        Toasted::AreasProposed => (w.say(Word::HandProposed, &[]), None),
         Toasted::Later => (w.say(Word::ToastLater, &[]), None),
         Toasted::NotSent => (w.say(Word::ToastNotSent, &[]), None),
         Toasted::Paused => (w.say(Word::ToastPaused, &[]), None),
@@ -895,9 +890,6 @@ pub(crate) fn toast(b: &mut Builder, root: &Domain, w: &crate::words::Words, bin
             }
         }
         Toasted::TellFiled { .. }
-        | Toasted::AreaHanded { .. }
-        | Toasted::AreasGivenBack { .. }
-        | Toasted::AreasProposed
         | Toasted::DialSaved { .. }
         | Toasted::DialUnchanged
         | Toasted::Overturned

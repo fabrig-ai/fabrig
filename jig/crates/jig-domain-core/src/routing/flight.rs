@@ -400,7 +400,7 @@ fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::Reply
         tasks::Event::Place { reply_to, .. }
         | tasks::Event::Lift { reply_to, .. }
         | tasks::Event::Compound { reply_to, .. }
-        | tasks::Event::CloseConversation { reply_to, .. }
+        | tasks::Event::CloseForPerson { reply_to, .. }
         | tasks::Event::ProposePerson { reply_to, .. }
         | tasks::Event::DecidePersonProposal { reply_to, .. }
         | tasks::Event::Procedure { reply_to, .. }
@@ -416,6 +416,7 @@ fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::Reply
         | tasks::Event::Release { reply_to, .. }
         | tasks::Event::Measure { reply_to, .. }
         | tasks::Event::Amend { reply_to, .. }
+        | tasks::Event::AmendStanding { reply_to, .. }
         | tasks::Event::Move { reply_to, .. }
         | tasks::Event::Subscribe { reply_to, .. }
         | tasks::Event::SubscribeTopic { reply_to, .. }

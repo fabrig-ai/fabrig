@@ -24,7 +24,7 @@ const MODEL: &[u8] = br#"{"listen":{"socket":"127.0.0.1:0"},"key":"/whiteboard/m
 
 #[test]
 fn whiteboard_answers_the_question_lands_the_goal_and_runs_its_dependent() {
-    let (mut driver, numbers, screenplay) = lay_whiteboard();
+    let (mut driver, numbers, screenplay) = super::whiteboard::lay_whiteboard_with_merge();
     let conflict = laid::task(&numbers, b"conflict");
     let presence = laid::task(&numbers, b"offline-peers");
     let chat = laid::task(&numbers, b"offline-chat");
@@ -89,7 +89,7 @@ fn whiteboard_answers_the_question_lands_the_goal_and_runs_its_dependent() {
     );
     assert!(contains(&file(&mut driver, repository, head, MERGE_FILE), b"policy: string = 'keep-last'"));
     no_holds(&driver, "question and dependent");
-    close_unrelated_pulls(&mut driver, &numbers, &[JAPANESE, CURSOR]);
+    close_unrelated_pulls(&mut driver, &numbers, &[JAPANESE, CURSOR], deadline);
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn whiteboard_translations_land_and_the_chat_hears() {
     let turns = play(&mut driver, &model, &run, None);
     assert_eq!(saved_reply(&mut driver, &run, &turns, Some(question.number)), b"Japanese board labels landed on main.");
     no_holds(&driver, "translations and their chat");
-    close_unrelated_pulls(&mut driver, &numbers, &[CURSOR]);
+    close_unrelated_pulls(&mut driver, &numbers, &[CURSOR], Time::from_nanos(Duration::from_secs(120).as_nanos()));
 }
 
 #[test]
@@ -205,16 +205,24 @@ fn close_unrelated_pulls(
     driver: &mut Driver,
     numbers: &temper_engine_domain_settings::playground::laying::Numbers,
     names: &[&[u8]],
+    deadline: Time,
 ) {
-    // As in the small laid question test: these unrelated pulls are still
-    // checking on a moved main. Close them only after the story's assertions,
-    // so the restart oracle does not continue a different landing story.
+    // Close unrelated pulls only after the story's assertions, so the
+    // restart oracle does not continue a different landing story. No
+    // worker is driving their catch-up jobs during this cleanup.
     for (index, name) in names.iter().enumerate() {
         let task = laid::task(numbers, name);
         assert!(driver.task(task).is_some());
         let key = 97 + u8::try_from(index).expect("two unrelated pieces at most");
-        laid::person_act(driver, key, Op::Cancel { task, reason: b"Story observed".as_slice().into(), grace: None });
-        assert!(driver.task(task).is_none(), "the unrelated pull was closed");
+        laid::person_act(
+            driver,
+            key,
+            Op::Cancel { task, reason: b"Story observed".as_slice().into(), grace: Some(Duration::ZERO) },
+        );
+        while driver.task(task).is_some_and(|row| matches!(row.phase, t::Phase::Closing(_))) {
+            next_deadline(driver, deadline);
+        }
+        assert!(driver.task(task).is_none(), "the unrelated pull T{task} was closed");
     }
     assert_no_holds(driver, "restart cleanup");
 }
@@ -602,7 +610,13 @@ fn no_holds(driver: &Driver, story: &str) {
 
 fn assert_no_holds(driver: &Driver, story: &str) {
     for (task, row) in driver.root.forge().changes() {
-        assert!(!matches!(row.change.state, State::Held { .. }), "{story}: change T{task} is {:?}", row.change.state);
+        assert!(
+            !matches!(row.change.state, State::Held { .. }),
+            "{story}: change T{task} ({}) of {:?} is {:?}",
+            String::from_utf8_lossy(&row.title),
+            row.goal,
+            row.change.state
+        );
     }
     for record in driver.store.rows.values() {
         if let engine::Record::Core(core::Record::Tasks(t::Stored::Live(task))) = record {

@@ -39,7 +39,7 @@ pub enum MadeRoute {
     /// The accepted goal needs its semantic proposal decision.
     Tasks(Box<tasks::Event>),
     /// A person request receives its keyed result.
-    Person { event: Box<people::Event>, stubs: Box<[tasks::Stub]> },
+    Person { event: Box<people::Event>, stubs: Box<[tasks::Stub]>, standing: Option<(u64, Option<Box<[u8]>>)> },
     /// A named run call receives its batch, after remembering retained stubs.
     Delegated {
         request: Token,

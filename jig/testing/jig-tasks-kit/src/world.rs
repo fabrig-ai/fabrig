@@ -652,7 +652,8 @@ impl World {
     #[expect(clippy::too_many_lines, reason = "the world records every closed task input family")]
     fn remember_input(&mut self, event: &Event) {
         self.priced = match event {
-            Event::Amend { operation: tasks::Amend { task, amendment, funder, .. }, .. } => {
+            Event::Amend { operation: tasks::Amend { task, amendment, funder, .. }, .. }
+            | Event::AmendStanding { operation: tasks::Amend { task, amendment, funder, .. }, .. } => {
                 if let Some(Stored::Live(row)) = self.records.get(&Key::Live(*task)) {
                     let destination = funder.unwrap_or(row.funder);
                     let budget = match &amendment.authority {
@@ -724,7 +725,7 @@ impl World {
             | Event::DecideSettingsProposal { .. }
             | Event::WithdrawProposal { .. }
             | Event::StalledProposal { .. }
-            | Event::CloseConversation { .. }
+            | Event::CloseForPerson { .. }
             | Event::CarvePool { .. }
             | Event::ResizePool { .. }
             | Event::ResizePeriod { .. }
@@ -808,6 +809,7 @@ impl World {
                 self.message = self.message.max(decision.message);
             }
             Event::Amend { operation: tasks::Amend { message, .. }, .. }
+            | Event::AmendStanding { operation: tasks::Amend { message, .. }, .. }
             | Event::QuestionOwedNotice { message, .. }
             | Event::NothingAwaitedNotice { message, .. } => {
                 self.message = self.message.max(*message);
@@ -864,7 +866,7 @@ impl World {
             | Event::ModelsMoved { .. }
             | Event::Move { .. }
             | Event::Compound { .. }
-            | Event::CloseConversation { .. }
+            | Event::CloseForPerson { .. }
             | Event::Propose { .. }
             | Event::ProposePerson { .. }
             | Event::WithdrawPersonProposal { .. }

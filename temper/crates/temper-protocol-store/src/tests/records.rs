@@ -5856,6 +5856,7 @@ fn temper_revision_row_is_keyed_by_project_and_bounded() {
         method: true,
         delivery_hook: true,
         files: revision_files(None),
+        roles: Box::new([forge::DotTemperRole { name: b"triager".as_slice().into(), task: 3, file: [5; 32] }]),
         observed: 43,
         refused: Some(forge::DotTemperRefusal { commit: Some([2; 32]), observed: 43, words: vec![b'w'; 1024].into() }),
     };

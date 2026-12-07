@@ -99,6 +99,7 @@ fn chat() -> (Domain, Env<RootLimits>, u64) {
         method: false,
         delivery_hook: false,
         files: Box::default(),
+        roles: Box::default(),
         observed: 1,
         refused: None,
     };

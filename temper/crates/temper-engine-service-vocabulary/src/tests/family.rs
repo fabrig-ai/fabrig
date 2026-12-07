@@ -3661,6 +3661,7 @@ fn stock_notices_and_start_refusals_keep_their_faults_on_the_wire() {
             words: METHOD_FAULT.into(),
             since: skein_lib::Wall::from_nanos(SINCE),
         }]),
+        role_files: Box::default(),
     };
     let bytes = family::approvals(document, &fixtures::forge_table(&[]), &w::CEILINGS).expect("encode approvals");
     let approvals = wire::decode_approvals(&bytes, &w::CEILINGS).expect("decode approvals");
@@ -4981,7 +4982,8 @@ fn approvals_encode_each_row_with_its_kind_and_files_address() {
         .unwrap();
     }
     let rows = rows.into_boxed();
-    let document = root::Approvals { rows, more: 6, follows: Box::new([]), stock: Box::new([]) };
+    let document =
+        root::Approvals { rows, more: 6, follows: Box::new([]), stock: Box::new([]), role_files: Box::new([]) };
     let bytes = family::approvals(document.clone(), &forges, &w::CEILINGS).unwrap();
     let decoded = wire::decode_approvals(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(decoded.more, 6);
@@ -5458,6 +5460,15 @@ fn findings_document_keeps_rows_and_source() {
         holder: forge::Holder::Party(19),
         cut: true,
         areas_from: Some(forge::AreaRevision { number: 8, commit: [0xab; 32] }),
+        roles_from: Some(Box::new(forge::findings::HeldRoles {
+            revision: forge::AreaRevision { number: 9, commit: [0xab; 32] },
+            roles: Box::new([forge::findings::RoleFrom {
+                name: b"prover".as_slice().into(),
+                task: 52,
+                charter: b"checks".as_slice().into(),
+                address: None,
+            }]),
+        })),
     };
     let bytes =
         family::document(forge::Document::Findings(document.clone()), &fixtures::forge_table(&[]), &w::CEILINGS)
@@ -5472,6 +5483,18 @@ fn findings_document_keeps_rows_and_source() {
             number: 8,
             commit: b"abababababababababababababababababababababababababababababababab".as_slice().into()
         })
+    );
+    let roles = got.roles_from.as_ref().unwrap();
+    assert_eq!(roles.revision.number, 9);
+    assert_eq!(roles.revision.commit.as_ref(), b"abababababababababababababababababababababababababababababababab");
+    assert_eq!(
+        roles.roles.as_slice(),
+        &[w::RoleFrom {
+            name: b"prover".as_slice().into(),
+            task: 52,
+            charter: b"checks".as_slice().into(),
+            address: None,
+        }]
     );
     assert_eq!(&got.holder, &w::Holder::Party(w::HolderParty { number: 19 }));
     assert_eq!(&got.triager, &Some(w::AreaOwner::Party(w::AreaParty { number: 19 })));
@@ -6229,6 +6252,7 @@ fn a_findings_document_translates_every_delivery_state() {
         holder: forge::Holder::Party(19),
         cut: false,
         areas_from: None,
+        roles_from: None,
     };
     let bytes = family::document(forge::Document::Findings(value), &fixtures::forge_table(&[]), &w::CEILINGS).unwrap();
     let doc = wire::decode_findings(&bytes, &w::CEILINGS).unwrap();

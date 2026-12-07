@@ -236,6 +236,7 @@ fn person_task_move_and_make_replies_return_the_original_keyed_outcome() {
                 Flight::Made {
                     request,
                     route: crate::routing::Made {
+                        by: crate::routing::CreationBy::Person,
                         first: 6,
                         given: None,
                         stubs: Box::new([]),

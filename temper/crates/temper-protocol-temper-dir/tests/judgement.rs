@@ -16,6 +16,10 @@ mod ci_tree;
 mod landing;
 #[path = "judgement/landing_reader.rs"]
 mod landing_reader;
+#[path = "judgement/role.rs"]
+mod role;
+#[path = "judgement/role_reader.rs"]
+mod role_reader;
 mod support;
 
 use skein_forge::api::{EntryKind, Error};
@@ -856,6 +860,7 @@ mod ways;
 
 mod fuzzy {
     mod landing_reader;
+    mod role_reader;
 
     use super::*;
     use core::fmt::Write as _;

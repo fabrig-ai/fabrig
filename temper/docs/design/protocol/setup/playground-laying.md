@@ -197,9 +197,17 @@ or not at all, so a refused commit leaves the store as it was.
 - **Dependencies and allotments:** a task waits only on the pieces it is
   `after` that have not ended; a milestone reserves only its live goals'
   allotments.
-- **The standing Triager** is laid as its creation and the project's
-  triager setting leave it (`../../domain/agent/standing.md`): its task
-  from the triager's template and charter with `change` in its grant,
+- **The standing Triager** is laid as its role's file, its creation and
+  the project's triager setting leave it (`../../domain/agent/standing.md`;
+  `../../domain/forge/role-files.md`): the playground's home tree holds
+  `.temper/charters/triager.md`, the words charter 14 holds, with
+  `settings = "standing-role"`, and `.temper/roles/triager.toml`, naming
+  it, `change` in its grant; its task from template 7 for the project's
+  owner, bound to the project's charter `triager`, a charter of the
+  playground's own set, its spec's words its file's as they are laid
+  down (`../role-file.md`, 5), the home's revision record's `roles`
+  holding it with its file's SHA-256, so that a start finds it matching
+  and asks nothing,
   the setting in jig's settings and the forge's, its parked run and
   conversation, its Now as a note in its goal scope with the Now's
   activity line, and the edge to the change it started.

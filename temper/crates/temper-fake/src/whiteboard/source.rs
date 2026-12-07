@@ -444,7 +444,12 @@ fn triager(
     let name = row.name(d)?;
     unique(names, &name, &row.path)?;
     let times = row.times(d)?;
-    let words = row.text(d, b"words", 120)?;
+    if name.as_ref() != b"triager" {
+        return Err(row.why(b"name", b"must name the role in the home tree"));
+    }
+    let Ok(role) = temper_protocol_temper_dir::read_role_file(&name, super::ROLE_FILE) else {
+        return Err(row.why(b"name", b"the home role file does not read"));
+    };
     let start = row.text(d, b"start", 32)?;
     let target = find(pieces, &start, &row, b"start")?;
     let Some(at) = &target.at else {
@@ -462,7 +467,7 @@ fn triager(
     let now = row.text(d, b"now", 4096)?;
     let again = row.text(d, b"again", 4096)?;
     row.finish(d)?;
-    let role = SeedTriager { name, words, now, times, conversation: Box::new([]) };
+    let role = SeedTriager { name, words: role.spec, now, times, conversation: Box::new([]) };
     Ok((Triager { start, read_issue, again }, role))
 }
 

@@ -216,7 +216,7 @@ fn check_seed(transport: &temper_fake_git::Typed, config: &Story) {
     };
     assert_eq!(head, 1, "one root commit");
     let api::Answer::Tree(files) = read(api::Read::Tree { commit: head }) else { panic!("root tree") };
-    assert_eq!(files.len(), 56);
+    assert_eq!(files.len(), 58);
     let api::Answer::Items { items, more: false, .. } = read(api::Read::Items {
         state: Some(api::State::Open),
         kind: Some(api::Kind::Issue),

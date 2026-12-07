@@ -2,7 +2,7 @@
   ▄█▀▀   temper
  ▄█▄█▄█  temper box · a whole deployment on this machine
 
- Chats 1   Needs you   Team   Status   Config                      Tab switches
+ Chats 1   Needs you   Status   Config                             Tab switches
  ───────
  Open
    csv-export                                            ✦ Working  today 00:00
@@ -27,7 +27,7 @@
 ..abbb...cccccc.................................................................
 .aadddd..cccccccccceeeffffffffffffffffffffffffffffffffff........................
 ................................................................................
-.ggggggg...fffffffff...ffff...ffffff...ffffff......................ffffffffffff.
+.ggggggg...fffffffff...ffffff...ffffff.............................ffffffffffff.
 .ggggggg........................................................................
 .cccc...........................................................................
 .........................................................hhhhhhhhhhhfffffffffff.

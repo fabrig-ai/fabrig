@@ -18,6 +18,11 @@ const WHITEBOARD: &[u8] = include_bytes!("../stories/whiteboard.json");
 // All cues in the authored story, counting both launch forms for each tour.
 const SCRIPT_COUNT: u32 = 41;
 
+const ROLE_PATH: &[u8] = b".temper/roles/triager.toml";
+const CHARTER_PATH: &[u8] = b".temper/charters/triager.md";
+#[expect(clippy::disallowed_macros, reason = "the composition carries the authored role file")]
+const ROLE_FILE: &[u8] = include_bytes!("../stories/triager.toml");
+
 #[derive(Debug)]
 pub struct Screenplay {
     story: Story,
@@ -87,10 +92,19 @@ fn forge_document(
 ) -> Result<forge::Document, Refusal> {
     let address = socket(listen)?;
     let (owner, name, landing) = story.repository();
+    let path = Path::root().member(b"repositories").member(b"tree");
+    let tree = match jig_protocol_config::read::list(&seed.document, seed.tree, forge::limits().limits.files) {
+        Ok(tree) => tree,
+        Err(why) => return Err(read::kind(&path, why)),
+    };
+    let words = temper_engine_service_stock::stock::TRIAGER_WORDS
+        .strip_prefix(b"## shared\n\n")
+        .expect("the stock Triager opens with a shared section");
+    let charter = skein_lib::bytes::concat(&[b"+++\nsettings = \"standing-role\"\n+++\n", words]);
     let mut measure = writer::Encoder::measure(&LIMITS);
-    write_forge(&mut measure, &address, admin_token_path, [owner, name, landing], seed);
+    write_forge(&mut measure, &address, admin_token_path, [owner, name, landing], seed, tree.as_slice(), &charter);
     let mut out = writer::Encoder::write(measured(measure)?, &LIMITS);
-    write_forge(&mut out, &address, admin_token_path, [owner, name, landing], seed);
+    write_forge(&mut out, &address, admin_token_path, [owner, name, landing], seed, tree.as_slice(), &charter);
     forge::Document::decode(&out.finish())
 }
 
@@ -100,6 +114,8 @@ fn write_forge(
     admin_token_path: &[u8],
     [owner, name, landing]: [&[u8]; 3],
     seed: &source::ForgeSource,
+    tree: &[u32],
+    charter: &[u8],
 ) {
     out.object_start();
     out.key(b"listen");
@@ -118,7 +134,21 @@ fn write_forge(
     out.string(name);
     out.key(b"landing");
     out.string(landing);
-    for (key, at) in [(b"tree".as_slice(), seed.tree), (b"issues", seed.issues), (b"ci", seed.ci)] {
+    out.key(b"tree");
+    out.array_start();
+    for &file in tree {
+        value(&seed.document, file, out);
+    }
+    for (path, body) in [(ROLE_PATH, ROLE_FILE), (CHARTER_PATH, charter)] {
+        out.object_start();
+        out.key(b"path");
+        out.string(path);
+        out.key(b"content");
+        out.string(body);
+        out.object_end();
+    }
+    out.array_end();
+    for (key, at) in [(b"issues".as_slice(), seed.issues), (b"ci", seed.ci)] {
         out.key(key);
         value(&seed.document, at, out);
     }

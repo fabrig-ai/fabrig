@@ -464,6 +464,7 @@ fn finding_list_and_show_name_a_tier_no_longer_run() {
         holder: f::Holder::Task(40),
         cut: false,
         areas_from: None,
+        roles_from: None,
     }))));
     assert!(!listed.error());
     assert_eq!(listed.text(), "triager (-, task 40)\n3/12 new red high tests task 40 -: boot flaké · tier nightly, no longer run\n3/11 new red high tests task 40 -: boot flaké".as_bytes());
@@ -552,6 +553,7 @@ fn finding_list_prints_a_named_charter_owner_as_written() {
         holder: f::Holder::Task(40),
         cut: false,
         areas_from: None,
+        roles_from: None,
     })));
     let rendered = crate::answer(&answer);
     assert!(!rendered.error());
@@ -575,6 +577,7 @@ fn finding_list_fits_whole_lines_and_counts_every_omitted_entry() {
         holder: f::Holder::Task(40),
         cut: false,
         areas_from: None,
+        roles_from: None,
     };
     let answer = engine::CallAnswer::Finding(Box::new(Answer::List(doc)));
     let first = "tests (charter 13, task 40): Suite\ntriager (task 40, task 40)\n3/12 new red high tests task 40 -: boot flaké\nand 2 more";
@@ -675,6 +678,7 @@ fn finding_tool_list_names_a_file_area_without_an_owner() {
         holder: f::Holder::Role(0),
         cut: false,
         areas_from: Some(f::AreaRevision { number: 7, commit: [0xab; 32] }),
+        roles_from: None,
     })));
     let rendered = crate::answer(&answer);
     assert!(!rendered.error());
@@ -772,6 +776,7 @@ fn finding_show_and_list_print_every_delivery_state() {
             holder,
             cut: false,
             areas_from: None,
+            roles_from: None,
         }))));
         assert!(!list.error());
         let expected = format!(

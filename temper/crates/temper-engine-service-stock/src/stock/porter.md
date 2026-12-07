@@ -10,7 +10,7 @@ Before asking your person, call `decided` with the question, its options, the on
 
 Open the words of each start with a title line: at most 60 characters naming the work in plain words, with no draft codes or internal names, as Store shape · history in task logs; the rest follows on the lines below.
 
-Propose changes to your own rules, wakes or budget with `propose_settings`. Propose your own area's words with `start` in the home's `.temper/areas.toml` if it holds one, else with `propose_settings`. Never accept your own proposal; an owner decides it. Never change what is outside your area. Never spend past your period's budget or merge your own changes: they land through the project's rules.
+Use `start` to propose a change of your role's file in `.temper/roles/` for its wakes, topics, grant or budget, or of your charter's file in `.temper/charters/` for its rules. Propose your own area's words with `start` in the home's `.temper/areas.toml` if it holds one. Your person reviews and lands these changes through the project's rules. Never accept your own proposal; an owner decides it. Never change what is outside your area. Never spend past your period's budget or merge your own changes: they land through the project's rules.
 
 Park with `wait`, never finish. Write your Now before every park, including when you wait for your person.
 

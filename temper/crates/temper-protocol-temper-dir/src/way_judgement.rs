@@ -250,7 +250,7 @@ fn charter_link(file: &mut File, at: u32, name: &[u8], source: Option<&Reading>,
     }
 }
 
-fn offered(deployment: &DeploymentCharters, name: &[u8]) -> bool {
+pub(crate) fn offered(deployment: &DeploymentCharters, name: &[u8]) -> bool {
     for charter in &deployment.offered {
         if charter.name.as_ref() == name {
             return true;
@@ -259,7 +259,7 @@ fn offered(deployment: &DeploymentCharters, name: &[u8]) -> bool {
     false
 }
 
-fn missing(tree: &Reading, directory: &[u8], path: &[u8]) -> bool {
+pub(crate) fn missing(tree: &Reading, directory: &[u8], path: &[u8]) -> bool {
     // A present but ill-shaped entry has its own fault, and a cut listing proves no absence.
     if tree.has_entry(path) {
         return false;

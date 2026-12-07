@@ -152,6 +152,8 @@ pub(super) fn admission(domain: &Domain, person: u64, role: Option<Role>, intent
         | Op::NoteLines { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. } => None,
     }
 }

@@ -92,6 +92,7 @@ Documents:
 - `temper-dir.md`: a repository's `.temper/` read as the project's repository revision, checked before it lands, and the owners' sign-off.
   - `tree-walk.md`: which paths differ between two commits, read from their trees within a budget.
   - `temper-dir-stock.md`: the `.temper/` in force, the stock where none reads, and the owners told.
+  - `role-files.md`: a project's standing roles started, amended and ended from its `.temper/roles/` as its revision moves.
   - `guards.md`: the guards a change is judged by, its rules, sign-off, classes and path sets, from the home's last good revision, never its own.
 - `keeping-up.md`: the working set, fresh reads and request budget.
 - `effects.md`: effects and recovery across restarts.

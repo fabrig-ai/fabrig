@@ -34,6 +34,11 @@ pub enum StartResume {
 /// resumed by the root and never passed to the protocol as child events.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Delivery {
+    /// A role act's durable answer, taken in the next root decision.
+    RoleActed {
+        reply: Token,
+        outcome: Box<people::Outcome>,
+    },
     /// Both lists are captured in the settings decision and released after its commit.
     LimitSettingsCommitted {
         revision: u32,
@@ -618,6 +623,7 @@ impl Decision {
             | Delivery::Link { .. }
             | Delivery::ModelGiven { .. }
             | Delivery::ProjectMade { .. }
+            | Delivery::RoleActed { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::ForgeCommitted { .. }
             | Delivery::MilestoneNext { .. }

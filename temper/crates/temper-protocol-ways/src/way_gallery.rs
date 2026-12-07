@@ -236,7 +236,7 @@ fn taking(entry: &GalleryEntry, out: &mut Writer) -> Result<(), Overflow> {
             out.put(b"\nKeep these settings outside the project files.\nA project that accepts that a landing may change this requirement can instead write a `[[defaults.rules]]` rule with `sets` in `.temper/ways.toml`.\n")?;
         }
         GalleryKind::Grant => {
-            out.put(b"\nUse `temper ctl role start` with one `--way` flag per name in the grant.\nThe grant is part of the role's words, not a repository file.\n")?;
+            out.put(b"\nWrite the grant in the role's `.temper/roles/NAME.toml` file using `ways`,\n`may_set` and `may_tighten` as needed, and land the file.\n")?;
         }
     }
     Ok(())

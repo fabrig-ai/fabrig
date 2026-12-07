@@ -284,6 +284,14 @@ pub enum ShellCall<'a> {
     Verbatim(&'a [u8]),
 }
 
+/// The project's revision in force and the names of its roles that stand from files.
+#[derive(Debug)]
+pub struct RoleFiles {
+    pub directory: &'static [u8],
+    pub commit: Box<[u8]>,
+    pub names: skein_lib::Map<u64, Box<[u8]>>,
+}
+
 /// Application vocabulary for enum phrases, parts and changes, borrowed for this step alone.
 pub trait Parts: core::fmt::Debug {
     fn inbox_watch(&self) -> Option<jig_client::Watchable> {
@@ -340,6 +348,10 @@ pub trait Parts: core::fmt::Debug {
     fn extra_watch(&self, _reading: &crate::jig::runner::reads::Reading) -> Option<(u32, jig_client::Watchable)> {
         None
     }
+    /// The role files from the host's document, or a read failure (not absence).
+    fn role_files(&self, _reading: &crate::jig::runner::reads::Reading) -> Result<Option<RoleFiles>, &'static [u8]> {
+        Ok(None)
+    }
     /// A host renders its own joined record before the generic document dispatch.
     fn print_read(
         &self,
@@ -365,16 +377,6 @@ pub trait Parts: core::fmt::Debug {
     /// What a hold for failed runs asks first.
     fn failures_recovery(&self) -> &'static [u8];
     fn phrasebook(&self, text: u32) -> skein_ui::phrases::Phrasebook;
-    /// Read the role's grant and topics and apply the flag lists before submitting the act.
-    fn role_words(
-        &self,
-        text: contract::Text,
-        ways: &[crate::jig::call::Value],
-        may_set: &[crate::jig::call::Value],
-        may_tighten: &[crate::jig::call::Value],
-        hears: &[crate::jig::call::Value],
-        words_limit: u32,
-    ) -> Result<(contract::Text, Box<[u8]>), crate::jig::runner::acts::Failed>;
     /// An application procedure may refuse a repeat choice before the act is submitted.
     fn release_again_refusal(&self, _task: &contract::Task) -> Option<&'static [u8]> {
         None
@@ -580,6 +582,11 @@ pub(crate) fn reads(
         return printed;
     }
     for (local, page) in &reading.pages {
+        if reading.called.call.tool == crate::jig::rows::ROLE_LIST_AT
+            && *local == crate::jig::runner::reads::ROLE_FILES_SLOT
+        {
+            continue;
+        }
         if reading.called.call.tool == crate::jig::rows::PROPOSAL_AT && *local >= crate::jig::runner::proposal::FIRST {
             continue;
         }

@@ -44,6 +44,7 @@ fn stock_needs_only_ask_person_owners_and_keep_the_first_eight_projects() {
                 path: b".temper/ways.toml".as_slice().into(),
                 bytes: b"offer = ['missing']\n".as_slice().into(),
             }]),
+            roles: Box::default(),
             observed: 3,
             refused: None,
         };

@@ -889,8 +889,7 @@ fn settings_show_prints_charter_words() {
 #[test]
 fn a_change_relays_questions_without_a_project_setting() {
     let mut world = super::settings::world();
-    let agent = fixtures::agent(&mut world);
-    let route = super::settings::start_change(&mut world, agent);
+    let route = super::settings::start_change(&mut world);
     assert_eq!(route, temper_engine_domain_forge_change::Route::Up);
 }
 

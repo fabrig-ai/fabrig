@@ -133,7 +133,7 @@ impl Sample {
         }
     }
 }
-pub const N: usize = 421;
+pub const N: usize = 420;
 const CHATS: Address = Address::Chats { filter: ChatsFilter::All };
 use World::{Bare, FirstRun, Reference, Solo};
 #[must_use]
@@ -154,7 +154,6 @@ pub fn samples() -> [Sample; N] {
             then: Shown,
         },
         Sample { name: "tell-page", world: Bare, address: Address::Tell { project: 1 }, then: Shown },
-        Sample { name: "team-hand", world: Bare, address: Address::Team { project: 1, role: Some(52) }, then: Shown },
         Sample { name: "team-role", world: Bare, address: Address::Team { project: 1, role: Some(52) }, then: Shown },
         Sample {
             name: "night-team-role",
@@ -1202,7 +1201,7 @@ fn special_mockup(name: &str) -> Option<String> {
         "team" | "night-team" => return Some("../whole-story/team/team.html".to_owned()),
         "tell-area" => return Some("../whole-story/needs.html".to_owned()),
         "tell-page" => return Some("../whole-story/phone-tell.html".to_owned()),
-        "team-hand" | "team-role" | "night-team-role" => return Some("../whole-story/team.html".to_owned()),
+        "team-role" | "night-team-role" => return Some("../whole-story/team.html".to_owned()),
         "all-home"
         | "all-home-nothing-new"
         | "all-home-one-project"
@@ -1733,15 +1732,6 @@ pub fn domain(sample: &Sample) -> Domain {
     }
     if sample.name == "tell-area" || sample.name == "tell-page" {
         return crate::worlds::tell_world(sample.name == "tell-page");
-    }
-    if sample.name == "team-hand" {
-        let mut root = crate::worlds::team_world("team-role");
-        step(
-            &mut root,
-            Event::Act { action: Action::Pages(Act::HandArea(temper_client_domain::pages::team::hand::Act::Open)) },
-            &mut Queue::uncapped(),
-        );
-        return root;
     }
     if sample.name == "team" || sample.name == "team-alone" || sample.name == "team-role" {
         return crate::worlds::team_world(sample.name);

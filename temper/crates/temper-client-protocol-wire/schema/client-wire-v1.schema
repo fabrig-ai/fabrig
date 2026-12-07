@@ -56,7 +56,9 @@ record ApprovalSize { files: u32 additions: u32 deletions: u32 cut: bool }
 record ApprovalRow { task: u64 project: u32 goal: option u64 forge: u16 kind: Kind owner: bytes 1024 name: bytes 1024 pull: u64 address: bytes 2048 title: bytes 256 since: u64 scope: u32 rule: u32 role: u32 required: u32 counted: u32 sets: list 6 ApprovalSet whole: bool yours: ApprovalYours signed: list 8 ApprovalPerson can_sign: list 8 ApprovalPerson can_sign_more: u32 size: option ApprovalSize bound: option u64 = none }
 record FollowNeed { project: u32 follow: u32 task: option u64 title: bytes 256 after: fixed 32 change: option u64 words: bytes 512 others: u32 since: u64 bound: u64 }
 record StockNeed { project: u32 commit: text 64 words: text 1024 since: u64 }
-versioned record Approvals { rows: list 32 ApprovalRow more: u32 follows: list 8 FollowNeed = [] stock: list 8 StockNeed = [] }
+enum RoleFileAct { start, change, end }
+record RoleFileNeed { project: u32 path: text 51 act: RoleFileAct commit: text 64 words: text 1024 since: u64 }
+versioned record Approvals { rows: list 32 ApprovalRow more: u32 follows: list 8 FollowNeed = [] stock: list 8 StockNeed = [] role_files: list 128 RoleFileNeed = [] }
 
 enum LookAct { look, read, refresh }
 record Looked { project: u32 act: LookAct = look }
@@ -816,7 +818,9 @@ record Welcome { shown: bool }
 record StatusAgent { on: bool }
 
 record AreaRow { name: text 32 words: text 480 owner: option AreaOwner holder: option Holder }
-versioned record Findings { project: u32 rows: list 128 FindingRow areas: list 16 AreaRow triager: option AreaOwner holder: Holder cut: bool areas_from: option FileRevision = none reds_owed: u32 = 0 }
+record RoleFrom { name: bytes 32 task: u64 charter: bytes 32 address: option bytes 2048 }
+record HeldRoles { revision: FileRevision roles: list 64 RoleFrom }
+versioned record Findings { project: u32 rows: list 128 FindingRow areas: list 16 AreaRow triager: option AreaOwner holder: Holder cut: bool areas_from: option FileRevision = none reds_owed: u32 = 0 roles_from: option HeldRoles = none }
 
 # The agents setting (protocol/configuration/figures.md, 5).
 record AgentFigure { name: text 64 value: u64 }

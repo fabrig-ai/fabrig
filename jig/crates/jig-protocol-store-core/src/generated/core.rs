@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 6;
 pub const LAYOUT: [u8; 32] = [
-    0x4e, 0xa5, 0x61, 0xaf, 0xc6, 0x43, 0xbe, 0x70, 0xcb, 0x0e, 0x88, 0x46, 0x9f, 0x38, 0xbd, 0xe8, 0xf4, 0x93, 0x20,
-    0xad, 0xb8, 0x41, 0xb2, 0xf7, 0xf4, 0x2b, 0xaa, 0x53, 0x4d, 0x23, 0x31, 0x51,
+    0xb7, 0xb3, 0xc7, 0xff, 0x8b, 0x5c, 0x38, 0xf4, 0x63, 0xd9, 0x5c, 0x43, 0x2b, 0x10, 0x27, 0xf9, 0x5e, 0x0e, 0x33,
+    0x3b, 0x22, 0x98, 0x93, 0x5f, 0x4f, 0x57, 0xca, 0x1d, 0xd7, 0x6d, 0xa9, 0xb1,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -637,6 +637,7 @@ pub mod paths {
     pub const RUN_PROOF_KEPT_PART: Path = Path::new("RunProof.kept_part");
     pub const RUN_PROOF_HOLDING_OFFERS: Path = Path::new("RunProof.holding_offers");
     pub const RUN_PROOF_OUTPUT: Path = Path::new("RunProof.output");
+    pub const RUN_PROOF_CHARTER: Path = Path::new("RunProof.charter");
     pub const RUN_PROOF_TAIL: Path = Path::new("RunProof (tail)");
     pub const TURN_RECORD_OPENS_WINDOW: Path = Path::new("TurnRecord.opens_window");
     pub const TURN_RECORD_TASK: Path = Path::new("TurnRecord.task");
@@ -8799,6 +8800,7 @@ pub struct RunProof {
     pub kept_part: u32,
     pub holding_offers: List<Number>,
     pub output: Option<OutputProof>,
+    pub charter: Option<u32>,
 }
 
 // Record: RunProof.
@@ -8837,11 +8839,13 @@ impl RunProof {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, run_proof_holding_offers), item: 29, size: size_of::<Number>() },
         skein_codec::bounds::Node::Named("OutputProof"),
         skein_codec::bounds::Node::Option { item: 31 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 8, 10, 11, 13, 15, 16, 17, 19, 21, 23, 25, 27, 28, 30, 32] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 33 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 8, 10, 11, 13, 15, 16, 17, 19, 21, 23, 25, 27, 28, 30, 32, 34] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 163;
+    pub const ENCODED_AT_ZERO: u64 = 168;
 }
 
 impl Record for RunProof {
@@ -8886,6 +8890,7 @@ impl Record for RunProof {
         field::write(field::U32, &self.kept_part, limits, out, paths::RUN_PROOF_KEPT_PART)?;
         field::write(field::Sequence { limit: limits.run_proof_holding_offers.min(CEILINGS.run_proof_holding_offers), minimum: 8, item: field::Nested }, &self.holding_offers, limits, out, paths::RUN_PROOF_HOLDING_OFFERS)?;
         field::write(field::Optional { item: field::Nested }, &self.output, limits, out, paths::RUN_PROOF_OUTPUT)?;
+        field::write(field::Optional { item: field::U32 }, &self.charter, limits, out, paths::RUN_PROOF_CHARTER)?;
         Ok(())
     }
 
@@ -8911,6 +8916,7 @@ impl Record for RunProof {
             kept_part: field::read(field::U32, limits, reader, paths::RUN_PROOF_KEPT_PART)?,
             holding_offers: field::read(field::Sequence { limit: limits.run_proof_holding_offers.min(CEILINGS.run_proof_holding_offers), minimum: 8, item: field::Nested }, limits, reader, paths::RUN_PROOF_HOLDING_OFFERS)?,
             output: field::read(field::Optional { item: field::Nested }, limits, reader, paths::RUN_PROOF_OUTPUT)?,
+            charter: field::read(field::Optional { item: field::U32 }, limits, reader, paths::RUN_PROOF_CHARTER)?,
         })
     }
 }
@@ -9909,7 +9915,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 164;
+    pub const ENCODED_AT_ZERO: u64 = 169;
 }
 
 impl Record for Value {
@@ -9978,7 +9984,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 166;
+    pub const ENCODED_AT_ZERO: u64 = 171;
 }
 
 impl Record for Row {

@@ -261,6 +261,26 @@ pub fn agent_root_for(
     party: u64,
     number: u64,
 ) -> temper_client_domain::Domain {
+    agent_root_with_findings(document, tree, page, party, number, None)
+}
+/// A task page with its project's findings, for fixtures of roles from files.
+#[must_use]
+pub fn role_root(
+    document: c::Task,
+    findings: &temper_client_protocol_wire::v1::Findings,
+) -> temper_client_domain::Domain {
+    let number = document.chip.task;
+    agent_root_with_findings(document, None, activity(false), fixture_me(b"Shop").party.number, number, Some(findings))
+}
+#[expect(clippy::too_many_lines, reason = "the fixture dispatch answers a task page’s reads in one pump")]
+fn agent_root_with_findings(
+    document: c::Task,
+    tree: Option<c::Delivery>,
+    page: c::ActivityPage,
+    party: u64,
+    number: u64,
+    findings: Option<&temper_client_protocol_wire::v1::Findings>,
+) -> temper_client_domain::Domain {
     use jig_client::{Event as E, Up};
     use temper_client_domain::{Event, Request};
     let mut reader = fixture_me(b"Shop");
@@ -292,8 +312,31 @@ pub fn agent_root_for(
     ] {
         temper_client_domain::step(&mut root, &env, Event::Client { event }, &mut out);
     }
-    while let Some(request) = out.pop() {
+    for _ in 0..256 {
+        let Some(request) = out.pop() else { return root };
         let up = match request {
+            Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down {
+                        down:
+                            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
+                    },
+            } if findings.is_some() => {
+                use temper_client_protocol_wire::{self as wire, v1 as w};
+                let findings = findings.unwrap();
+                let Some(watching) = wire::decode_watching(&record.bytes, &w::CEILINGS) else { continue };
+                let w::Watch::Findings(subject) = watching.watch else { continue };
+                assert_eq!(subject.project, document.project);
+                Some(Up::FamilyDelivered {
+                    watch,
+                    record: jig_client::Family {
+                        family: wire::FORGE,
+                        version: wire::CLIENT_VERSION,
+                        bytes: wire::findings(findings),
+                    },
+                    digest: [0; 32],
+                })
+            }
             Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
@@ -356,7 +399,7 @@ pub fn agent_root_for(
             temper_client_domain::step(&mut root, &env, Event::Client { event: E::Up { up } }, &mut out);
         }
     }
-    root
+    panic!("the task page’s fixture did not settle: {:?}", out.pop());
 }
 #[must_use]
 pub fn activity(conversation: bool) -> c::ActivityPage {

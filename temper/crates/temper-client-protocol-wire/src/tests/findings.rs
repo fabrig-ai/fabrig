@@ -470,6 +470,10 @@ fn findings_documents_and_details_round_trip_at_their_caps() {
         areas.push(area.clone()).unwrap();
     }
     let named = v1::AreaOwner::CharterNamed(v1::AreaCharterNamed { name: filled(32) });
+    let mut roles = List::with_capacity(64);
+    for task in 1..=64 {
+        roles.push(v1::RoleFrom { name: filled(32), task, charter: filled(32), address: Some(filled(2048)) }).unwrap();
+    }
     let document = v1::Findings {
         reds_owed: 147,
         project: 3,
@@ -479,6 +483,7 @@ fn findings_documents_and_details_round_trip_at_their_caps() {
         holder: holder(),
         cut: true,
         areas_from: Some(v1::FileRevision { number: 7, commit: filled(64) }),
+        roles_from: Some(v1::HeldRoles { revision: v1::FileRevision { number: 7, commit: filled(64) }, roles }),
     };
     let bytes = crate::findings(&document);
     assert_eq!(crate::decode_findings(&bytes, limits), Some(document.clone()));

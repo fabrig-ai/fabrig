@@ -938,6 +938,8 @@ pub struct Cadence {
     pub period: Duration,
 }
 
+pub mod text;
+
 impl Cadence {
     #[must_use]
     pub fn fits(self, ended_by: EndedBy) -> bool {

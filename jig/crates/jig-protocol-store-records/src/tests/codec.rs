@@ -1253,6 +1253,7 @@ fn run_provider_bindings_round_trip_at_the_bound_and_refuse_one_more() {
     const BINDINGS: u32 = jig_domain_tasks::MODELS;
     let limits = call_limits();
     let mut proof = fixtures::core_rows::run();
+    proof.charter = Some(2);
     let mut bindings = skein_lib::List::with_capacity(BINDINGS + 1);
     for provider in 0..BINDINGS {
         bindings.push(AccountBinding { provider, account: provider, source: provider + BINDINGS }).unwrap();
@@ -2243,4 +2244,52 @@ fn a_stored_leave_has_no_reason_but_a_stored_stop_keeps_its_words() {
     };
     assert!(value.reason.is_empty());
     ask_round_trip(leave);
+}
+
+#[test]
+fn standing_acts_round_trip_their_sent_intent_and_answer() {
+    use jig_domain_people as people;
+    let cadence = jig_domain_contract::ops::Cadence {
+        anchor: skein_lib::Wall::from_nanos(5),
+        period: skein_lib::Duration::from_secs(3_600),
+    };
+    let mut member = fixtures::holds::member();
+    member.flags.ended_by = people::EndedBy::Standing;
+    member.cadence = Some(cadence);
+    let task = 17;
+    let amendment = people::Amendment {
+        tracked: None,
+        addressed: None,
+        instructions: Some(b"read these instructions".as_slice().into()),
+        spec: None,
+        wake: None,
+        dependencies: None,
+        authority: None,
+        llm: None,
+        reason: b"rules changed".as_slice().into(),
+        name: None,
+        cadence: Some(cadence),
+    };
+    for (op, outcome) in [
+        (
+            Op::MakeStanding {
+                owner: 9,
+                name: Some(b"triager".as_slice().into()),
+                member: Box::new(member),
+                charter: Some(b"project-role".as_slice().into()),
+            },
+            people::Outcome::Created { first: task, last: task, given: None },
+        ),
+        (
+            Op::AmendStanding { task, amendment: Box::new(amendment), charter: None },
+            people::Outcome::Amended { task, released: false },
+        ),
+    ] {
+        people_round_trip(people::Stored::Acted {
+            key: people::ActKey { connector: CONNECTOR, key: [71; 16] },
+            act: Box::new(people::DeploymentIntent { scope: people::ApplicationScope::Project(PROJECT), op }),
+            outcome,
+            at: skein_lib::Wall::from_nanos(49),
+        });
+    }
 }

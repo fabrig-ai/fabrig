@@ -7,6 +7,7 @@
 
 
 
+
 - **Not yet:** *Its instructions*: `ask.txt`'s *Showing* opens with the
   former "Show a picture when it explains better than words", has no
   sketch line, and its document line in *Configuring* asks for no

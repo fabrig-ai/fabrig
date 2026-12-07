@@ -15375,8 +15375,28 @@ pub fn dot_temper_refusal_to_domain(record: crate::v25::DotTemperRefusal) -> tem
     }
 }
 
+#[must_use]
+pub fn dot_temper_role_to_record(value: &temper_engine_domain_forge_vocabulary::DotTemperRole) -> crate::v25::DotTemperRole {
+    let temper_engine_domain_forge_vocabulary::DotTemperRole { name: field_000000, task: field_000001, file: field_000002 } = value;
+    crate::v25::DotTemperRole {
+        name: field_000000.clone(),
+        task: *field_000001,
+        file: *field_000002
+    }
+}
+
+#[must_use]
+pub fn dot_temper_role_to_domain(record: crate::v25::DotTemperRole) -> temper_engine_domain_forge_vocabulary::DotTemperRole {
+    let crate::v25::DotTemperRole { name: field_000000, task: field_000001, file: field_000002 } = record;
+    temper_engine_domain_forge_vocabulary::DotTemperRole {
+        name: field_000000,
+        task: field_000001,
+        file: field_000002
+    }
+}
+
 pub fn dot_temper_revision_to_record(value: &temper_engine_domain_forge_vocabulary::DotTemperRevision) -> Result<crate::v25::DotTemperRevision, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::DotTemperRevision { project: field_000000, number: field_000001, home: field_000002, commit: field_000003, method: field_000004, delivery_hook: field_000005, files: field_000006, observed: field_000007, refused: field_000008 } = value;
+    let temper_engine_domain_forge_vocabulary::DotTemperRevision { project: field_000000, number: field_000001, home: field_000002, commit: field_000003, method: field_000004, delivery_hook: field_000005, files: field_000006, observed: field_000007, refused: field_000008, roles: field_000009 } = value;
     Ok(crate::v25::DotTemperRevision {
         project: *field_000000,
         number: *field_000001,
@@ -15407,13 +15427,23 @@ pub fn dot_temper_revision_to_record(value: &temper_engine_domain_forge_vocabula
                 Some(converted)
             }
             None => None,
+        },
+        roles: {
+            let source = field_000009;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::DOT_TEMPER_REVISION_ROLES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = dot_temper_role_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
         }
     })
 }
 
 #[must_use]
 pub fn dot_temper_revision_to_domain(record: crate::v25::DotTemperRevision) -> temper_engine_domain_forge_vocabulary::DotTemperRevision {
-    let crate::v25::DotTemperRevision { project: field_000000, number: field_000001, home: field_000002, commit: field_000003, method: field_000004, delivery_hook: field_000005, files: field_000006, observed: field_000007, refused: field_000008 } = record;
+    let crate::v25::DotTemperRevision { project: field_000000, number: field_000001, home: field_000002, commit: field_000003, method: field_000004, delivery_hook: field_000005, files: field_000006, observed: field_000007, refused: field_000008, roles: field_000009 } = record;
     temper_engine_domain_forge_vocabulary::DotTemperRevision {
         project: field_000000,
         number: field_000001,
@@ -15444,6 +15474,16 @@ pub fn dot_temper_revision_to_domain(record: crate::v25::DotTemperRevision) -> t
                 Some(converted)
             }
             None => None,
+        },
+        roles: {
+            let source = field_000009;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = dot_temper_role_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
         }
     }
 }

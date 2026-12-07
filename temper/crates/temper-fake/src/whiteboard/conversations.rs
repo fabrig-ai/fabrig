@@ -457,14 +457,8 @@ fn triager_scene(
 ) -> Option<Scene> {
     let task = task_line(numbers.task(&role.name)?, project);
     let person = Decimal::of(person);
-    let opening = concat(&[
-        &model::task_cue(&role.words),
-        b"\nWays: change\n",
-        &task,
-        b"[Requested by person ",
-        person.as_bytes(),
-        b"]\n\n",
-    ]);
+    let opening =
+        concat(&[&model::task_cue(&role.words), &task, b"[Requested by person ", person.as_bytes(), b"]\n\n"]);
     // The standing run's Task is in its opening, not in its system text.
     let mut scene = Scene::new(Box::new([]), opening, home, End::Wait);
     scene.receipt(b"recall", Box::new([]));

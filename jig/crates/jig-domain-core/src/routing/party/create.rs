@@ -32,7 +32,17 @@ impl Creation {
     }
 }
 
-pub(crate) fn create_request(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, mut creation: Creation) {
+pub(crate) fn create_request(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, creation: Creation) {
+    create(core, env, routed, creation, crate::routing::CreationBy::Person);
+}
+
+pub(super) fn create(
+    core: &mut Core,
+    env: &Env<Limits>,
+    routed: &mut Routed,
+    mut creation: Creation,
+    by: crate::routing::CreationBy,
+) {
     let request = creation.request;
     if core.store.fill() >= env.limits.fill_mark {
         crate::routing::refusals::pool_again(&mut routed.work, request, people::Again::Busy);
@@ -58,6 +68,11 @@ pub(crate) fn create_request(core: &mut Core, env: &Env<Limits>, routed: &mut Ro
             return;
         }
     }
+    if let crate::routing::CreationBy::Standing { .. } = by
+        && let Err(why) = role_allows(core, &creation)
+    {
+        return pool_refused(&mut routed.work, request, why);
+    }
     match checked(core, env, &mut creation, false) {
         Ok(Checked { members, given, executors }) => {
             party_inputs::begin(
@@ -65,6 +80,7 @@ pub(crate) fn create_request(core: &mut Core, env: &Env<Limits>, routed: &mut Ro
                 env,
                 routed,
                 party_inputs::Inputs {
+                    by,
                     beneath: creation.beneath,
                     person: creation.person,
                     project: creation.project,

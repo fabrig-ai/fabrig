@@ -122,7 +122,7 @@ pub(super) fn valid(
 pub fn decode(table: &[&Tool], kind: Kind, bounds: Bound, word: &[u8]) -> Option<Value> {
     Some(match kind {
         Kind::Number | Kind::Count => Value::Number(number(word)?),
-        Kind::Amount => Value::Number(amount(word)?),
+        Kind::Amount => Value::Number(jig_domain_contract::ops::text::read_amount(word)?),
         Kind::NumberRange { .. } | Kind::Places => {
             let Bound::Numbers { least, most } = bounds else { return None };
             Value::Number(bounded_number(word, least, most)?)
@@ -183,7 +183,7 @@ pub fn decode(table: &[&Tool], kind: Kind, bounds: Bound, word: &[u8]) -> Option
             b"priority" => QueryOrder::Priority,
             _ => return None,
         }),
-        Kind::Duration => Value::Duration(duration(word, false)?),
+        Kind::Duration => Value::Duration(duration(word)?),
         Kind::Proposal => {
             let (tag, rest) = word.split_first()?;
             let mut slash = None;
@@ -237,7 +237,7 @@ fn decimal_digits(word: &[u8]) -> bool {
     }
     true
 }
-pub(super) fn number(word: &[u8]) -> Option<u64> {
+fn number(word: &[u8]) -> Option<u64> {
     if word.is_empty() {
         return None;
     }
@@ -249,23 +249,6 @@ pub(super) fn number(word: &[u8]) -> Option<u64> {
         value = value.checked_mul(10)?.checked_add(u64::from(byte.checked_sub(b'0')?))?;
     }
     Some(value)
-}
-fn amount(word: &[u8]) -> Option<u64> {
-    for (at, byte) in word.iter().enumerate() {
-        if *byte == b'.' {
-            let whole = number(word.get(..at)?)?.checked_mul(100)?;
-            let digits = word.get(at.checked_add(1)?..)?;
-            let fraction = if digits.len() == 1 {
-                number(digits)?.checked_mul(10)?
-            } else if digits.len() == 2 {
-                number(digits)?
-            } else {
-                return None;
-            };
-            return whole.checked_add(fraction);
-        }
-    }
-    number(word)?.checked_mul(100)
 }
 pub(crate) fn worker_name(name: &[u8]) -> bool {
     let Some(first) = name.first() else { return false };
@@ -447,14 +430,12 @@ fn valid_text(spec: &Argument, value: &Value, argument: u8, limits: &Limits) -> 
     Ok(())
 }
 
-pub(super) fn duration(word: &[u8], cadence_period: bool) -> Option<Duration> {
+fn duration(word: &[u8]) -> Option<Duration> {
     let (digits, unit) = match word.last()? {
-        b's' if !cadence_period => (word.get(..word.len().checked_sub(1)?)?, 1_u64),
+        b's' => (word.get(..word.len().checked_sub(1)?)?, 1_u64),
         b'm' => (word.get(..word.len().checked_sub(1)?)?, 60),
         b'h' => (word.get(..word.len().checked_sub(1)?)?, 3600),
-        b'd' if cadence_period => (word.get(..word.len().checked_sub(1)?)?, 86_400),
-        _ if !cadence_period => (word, 1),
-        _ => return None,
+        _ => (word, 1),
     };
     Some(Duration::from_nanos(number(digits)?.checked_mul(unit)?.checked_mul(1_000_000_000)?))
 }

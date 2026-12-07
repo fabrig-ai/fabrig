@@ -360,6 +360,7 @@ fn team_replaces_each_refused_watch_without_hiding_its_neighbors() {
         holder: kit::team::holder_task(800),
         cut: false,
         areas_from: None,
+        roles_from: None,
     };
     areas
         .areas
@@ -517,6 +518,7 @@ fn team_removes_the_standing_figure_and_areas_column_live() {
             holder: owner,
             cut: false,
             areas_from: None,
+            roles_from: None,
         }),
     );
     let mut prover = role();

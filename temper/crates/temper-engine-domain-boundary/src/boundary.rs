@@ -1081,6 +1081,7 @@ pub fn take_released(released: Released) -> Delivery {
 pub fn delivery_output(delivery: Delivery) -> Request {
     match delivery {
         delivery @ (Delivery::ProjectMade { .. }
+        | Delivery::RoleActed { .. }
         | Delivery::ProjectReleased { .. }
         | Delivery::FindingsOwned { .. }
         | Delivery::ForgeCommitted { .. }

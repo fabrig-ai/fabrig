@@ -62,6 +62,7 @@ fn held_findings_document(root: &mut d::Domain, opening: &Queue<d::Request>) {
         cut: true,
         reds_owed: 0,
         areas_from: None,
+        roles_from: None,
     };
     drive(
         root,

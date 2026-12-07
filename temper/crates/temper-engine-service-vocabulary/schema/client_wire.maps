@@ -517,4 +517,6 @@ record FollowsPanel = f::FollowsView { follows slice, dependencies slice }
 record AreaCharterNamed stands for name
 enum AreaOwner = f::settings::AreaOwner { task tuple, party tuple, role tuple, charter tuple, charter_named tuple }
 record AreaRow = f::AreaRow
+record RoleFrom = f::findings::RoleFrom
+record HeldRoles = f::findings::HeldRoles { roles slice }
 record Findings = f::Findings { rows slice, areas slice }

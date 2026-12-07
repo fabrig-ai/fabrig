@@ -393,7 +393,7 @@ fn detail_page(
                     super::stock_need::context(b, root, row, w);
                     super::stock_need::open(b, row, w, bindings);
                 }
-                MergedNeed::Row(_) => {}
+                MergedNeed::Existing(needs::Need::RoleFile(_)) | MergedNeed::Row(_) => {}
             }
             b.close();
         } else {

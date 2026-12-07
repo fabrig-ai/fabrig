@@ -152,26 +152,6 @@ impl Bindings {
                         filter.goal = if value.is_empty() { None } else { Some(skein_ui::number(&value)?) };
                         PageAct::Filter { filter }
                     }
-                    (
-                        PageAct::HandArea(
-                            act @ (temper_client_domain::pages::team::hand::Act::Area(_)
-                            | temper_client_domain::pages::team::hand::Act::Role(_)
-                            | temper_client_domain::pages::team::hand::Act::Stock(_)),
-                        ),
-                        skein_ui::Act::Toggle,
-                    ) => PageAct::HandArea(act.clone()),
-                    (
-                        PageAct::HandArea(temper_client_domain::pages::team::hand::Act::Name(_)),
-                        skein_ui::Act::Input { value },
-                    ) => PageAct::HandArea(temper_client_domain::pages::team::hand::Act::Name(value)),
-                    (
-                        PageAct::HandArea(temper_client_domain::pages::team::hand::Act::Words(_)),
-                        skein_ui::Act::Input { value },
-                    ) => PageAct::HandArea(temper_client_domain::pages::team::hand::Act::Words(value)),
-                    (
-                        PageAct::HandArea(temper_client_domain::pages::team::hand::Act::Budget(_)),
-                        skein_ui::Act::Input { value },
-                    ) => PageAct::HandArea(temper_client_domain::pages::team::hand::Act::Budget(value)),
                     (PageAct::AmendWords { .. }, skein_ui::Act::Input { value }) => {
                         PageAct::AmendWords { words: value }
                     }

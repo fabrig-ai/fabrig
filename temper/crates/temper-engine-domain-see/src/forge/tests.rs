@@ -55,6 +55,7 @@ fn landing_reads_the_home_file_values_and_commit() {
         method: true,
         delivery_hook: false,
         files: Box::new([DotTemperFile { path: LANDING_TOML.into(), bytes: FILE.into() }]),
+        roles: Box::default(),
         observed: 1,
         refused: None,
     });
@@ -154,6 +155,7 @@ fn see_areas_lists_file_owners_and_writes_kind_14_for_a_landing() {
                 .as_slice()
                 .into(),
         }]),
+        roles: Box::default(),
         observed: 4,
         refused: None,
     });

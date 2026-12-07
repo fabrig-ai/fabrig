@@ -1,7 +1,8 @@
 //! The reads of one immutable tree (temper/docs/design/domain/forge/temper-dir.md, 2).
 use crate::ci::tree::CiTree;
 use crate::{
-    CHARTERS, CI_TOML, CiFile, DIRECTORIES, FILE_BYTES, FILES, HOOKS, ROOT, TOTAL_BYTES, WAYS, Workflows, read_ci,
+    CHARTERS, CI_TOML, CiFile, DIRECTORIES, FILE_BYTES, FILES, HOOKS, ROLES, ROOT, TOTAL_BYTES, WAYS, Workflows,
+    read_ci,
 };
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::people::settings::is_name;
@@ -60,12 +61,15 @@ pub(crate) enum Format {
     Ci,
     Areas,
     Landing,
+    Role,
 }
 
 impl Format {
     pub(crate) fn bound(self) -> u32 {
         match self {
-            Self::Offers | Self::Way | Self::Charter | Self::Ci | Self::Areas | Self::Landing => FILE_BYTES,
+            Self::Offers | Self::Way | Self::Charter | Self::Ci | Self::Areas | Self::Landing | Self::Role => {
+                FILE_BYTES
+            }
             Self::Hooks => u32::try_from(hooks::CONFIG_BYTES).expect("hook config limit fits a request"),
         }
     }
@@ -94,8 +98,10 @@ impl Reading {
     /// Start a reading at `head`, limiting each answer to the caller's budget.
     #[must_use]
     pub fn new(head: Commit, answer_bytes: u32, workflows: Workflows) -> Self {
-        // At most four listings, with at least one byte charged per entry by the forge.
-        let entries = answer_bytes.min(FILE_BYTES).saturating_mul(4);
+        // The root and its listed directories, with at least one byte charged per entry by the forge.
+        let entries = answer_bytes
+            .min(FILE_BYTES)
+            .saturating_mul(u32::try_from(DIRECTORIES.len()).expect("listed directories").saturating_add(1));
         Self::empty(head, answer_bytes, entries, workflows)
     }
 
@@ -118,9 +124,9 @@ impl Reading {
     #[must_use]
     pub fn from_files(files: &[(&[u8], &[u8])]) -> Self {
         let count = u32::try_from(files.len()).expect("bounded revision files");
-        let mut reading = Self::empty([0; 32], FILE_BYTES, count.saturating_add(2), Workflows::Forgejo);
+        let mut reading = Self::empty([0; 32], FILE_BYTES, count.saturating_add(3), Workflows::Forgejo);
         reading.keep_file_listing(ROOT, files, count);
-        for path in [CHARTERS, WAYS] {
+        for path in [CHARTERS, ROLES, WAYS] {
             if let Some(Kept::Directory { .. }) = reading.entries.get(path) {
                 reading.keep_file_listing(path, files, count);
             }
@@ -160,7 +166,7 @@ impl Reading {
         self.keep_directory(parent, entries.as_slice(), false);
     }
 
-    /// A known-absent way or charter file whose directory can hold an addition.
+    /// A known-absent file under `ways/`, `charters/` or `roles/` whose directory can hold an addition.
     #[must_use]
     pub fn can_compose(&self, path: &[u8]) -> bool {
         let Some((directory, _)) = composed_kind(path) else { return false };
@@ -181,8 +187,8 @@ impl Reading {
             return self;
         }
         let extra = u32::try_from(files.len()).expect("bounded composed files");
-        // Stock can create the ways and charters directories as well as their files.
-        let capacity = self.entries.len().saturating_add(extra).saturating_add(2);
+        // The additions can also create their three parent directories.
+        let capacity = self.entries.len().saturating_add(extra).saturating_add(3);
         self.entries.raise(self.entries.capacity().max(capacity));
         for file in files {
             let Some((directory, kind)) = composed_kind(&file.path) else { continue };
@@ -191,7 +197,7 @@ impl Reading {
             }
             if !self.has_entry(directory) {
                 let entry = Kept::Directory { listed: true, cut: false };
-                let _earlier = self.entries.insert(directory.into(), entry).expect("room for both directories");
+                let _earlier = self.entries.insert(directory.into(), entry).expect("room for the directories");
             }
             let length = u32::try_from(file.bytes.len()).unwrap_or(u32::MAX);
             let bound = kind.bound().min(self.answer_bytes);
@@ -454,7 +460,7 @@ impl Reading {
     #[must_use]
     pub fn method_file(&self, path: &[u8]) -> Option<&[u8]> {
         if let Some(Kept::File {
-            kind: Format::Offers | Format::Way | Format::Charter | Format::Areas | Format::Landing,
+            kind: Format::Offers | Format::Way | Format::Charter | Format::Areas | Format::Landing | Format::Role,
             held: Held::Bytes(body),
         }) = self.entries.get(path)
         {
@@ -487,7 +493,8 @@ impl Reading {
         for (path, entry) in &self.entries {
             match entry {
                 Kept::File {
-                    kind: Format::Offers | Format::Way | Format::Charter | Format::Areas | Format::Landing,
+                    kind:
+                        Format::Offers | Format::Way | Format::Charter | Format::Areas | Format::Landing | Format::Role,
                     held: Held::Bytes(body),
                 } => {
                     let file = MethodFile { path: path.clone(), bytes: body.clone() };
@@ -579,7 +586,7 @@ impl Reading {
             }
             let Some(kept) = classify(path, entry) else { continue };
             let path = bytes::concat(&[path, b"/", &entry.name]);
-            let _previous = self.entries.insert(path, kept).expect("listings fit the four forge answers");
+            let _previous = self.entries.insert(path, kept).expect("the listings fit the forge answers");
         }
         if path == ROOT {
             self.root_present = Some(true);
@@ -626,13 +633,18 @@ fn composed_kind(path: &[u8]) -> Option<(&[u8], Format)> {
     {
         return Some((CHARTERS, Format::Charter));
     }
+    if let Some(name) = path.strip_prefix(b".temper/roles/")
+        && is_name(name.strip_suffix(b".toml")?)
+    {
+        return Some((ROLES, Format::Role));
+    }
     None
 }
 
 fn classify(parent: &[u8], entry: &Entry) -> Option<Kept> {
     if parent == ROOT {
         return match entry.name.as_ref() {
-            b"charters" | b"hooks" | b"ways" => Some(if entry.kind == EntryKind::Directory {
+            b"charters" | b"hooks" | b"roles" | b"ways" => Some(if entry.kind == EntryKind::Directory {
                 Kept::Directory { listed: false, cut: false }
             } else {
                 wrong_kind(entry.kind, b"temper reads a directory here")
@@ -650,6 +662,9 @@ fn classify(parent: &[u8], entry: &Entry) -> Option<Kept> {
         }
         return None;
     }
+    if parent == ROLES {
+        return Some(role_entry(entry));
+    }
     let (suffix, kind, shape) = if parent == CHARTERS {
         (b".md".as_slice(), Format::Charter, b"temper reads a NAME.md regular file here".as_slice())
     } else {
@@ -665,6 +680,20 @@ fn classify(parent: &[u8], entry: &Entry) -> Option<Kept> {
         return Some(Kept::Fault(temper_protocol_ways::judgement::name_words(stem)));
     }
     Some(regular(entry.kind, kind))
+}
+
+fn role_entry(entry: &Entry) -> Kept {
+    let shape = b"temper reads a NAME.toml regular file here";
+    if entry.kind != EntryKind::File {
+        return wrong_kind(entry.kind, shape);
+    }
+    let Some(stem) = entry.name.strip_suffix(b".toml") else {
+        return Kept::Fault(bytes::copy_of(shape));
+    };
+    if !is_name(stem) {
+        return Kept::Fault(temper_protocol_ways::judgement::name_words(stem));
+    }
+    regular(entry.kind, Format::Role)
 }
 
 fn regular(kind: EntryKind, format: Format) -> Kept {

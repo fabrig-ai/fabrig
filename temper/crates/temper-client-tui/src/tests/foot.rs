@@ -3136,6 +3136,7 @@ fn walk_review(root: &mut Domain) {
                 more: 0,
                 follows: Box::new([]),
                 stock: Box::new([]),
+                role_files: Box::new([]),
                 rows: Box::new([d::forge::approvals::Row {
                     task: 81,
                     project: 1,

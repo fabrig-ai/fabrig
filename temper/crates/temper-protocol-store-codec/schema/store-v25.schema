@@ -875,7 +875,8 @@ record Writes { name: Name head: option fixed 32 next: u64 entries: list 32 Writ
 # The longest method path is .temper/charters/NAME.md, with NAME at most 32 bytes.
 record DotTemperFile was TemperFile { path: bytes 52 bytes: bytes 65536 }
 record DotTemperRefusal was TemperRefusal { commit: option fixed 32 observed: u64 words: bytes 1024 }
-record DotTemperRevision was TemperRevision { project: u32 number: u64 home: Repository commit: option fixed 32 method: bool delivery_hook: bool = false files: list 64 DotTemperFile observed: u64 refused: option DotTemperRefusal }
+record DotTemperRole { name: bytes 32 task: u64 file: fixed 32 }
+record DotTemperRevision was TemperRevision { project: u32 number: u64 home: Repository commit: option fixed 32 method: bool delivery_hook: bool = false files: list 64 DotTemperFile observed: u64 refused: option DotTemperRefusal roles: list 64 DotTemperRole = [] }
 
 record RepositoryRevision { repository: Repository project: u32 number: u64 commit: option fixed 32 files: list 64 DotTemperFile observed: u64 refused: option DotTemperRefusal }
 

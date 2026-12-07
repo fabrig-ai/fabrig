@@ -8,8 +8,9 @@ use core::cmp::Reverse;
 use jig_protocol_config::Path;
 use skein_fake_forge_domain::{Config, Domain, Tree, api, commit_bytes, lay};
 use skein_lib::{Decimal, Duration, Env, List, Map, Time, bytes};
-use temper_engine_domain_forge_vocabulary::playground_story::{
-    ChatKind, Name, PieceState, Requester, Seed, SeedCheck, SeedFile, SeedPiece, SeedResult,
+use temper_engine_domain_forge_vocabulary::{
+    DotTemperFile,
+    playground_story::{ChatKind, Name, PieceState, Requester, Seed, SeedCheck, SeedFile, SeedPiece, SeedResult},
 };
 use temper_engine_domain_settings::playground::laying::{Forged, ForgedChange, Numbers};
 
@@ -101,7 +102,13 @@ pub fn forge(
             }
         }
     }
-    Ok(Forged { home: commit_bytes(home), changes: laying.changes.into_boxed() })
+    let landing = domain.branch(repository, &laying.main).expect("laying retained the home branch");
+    Ok(Forged {
+        home: commit_bytes(home),
+        landing: commit_bytes(landing),
+        method_files: method_files(domain, landing),
+        changes: laying.changes.into_boxed(),
+    })
 }
 
 struct Laying {
@@ -391,6 +398,25 @@ fn piece_refusal(name: &[u8], words: &'static [u8]) -> Refusal {
 
 fn object(domain: &Domain, commit: u64) -> &skein_fake_forge_domain::Object {
     domain.object(commit).expect("a laid branch's commit is in the store")
+}
+
+/// Retain the method files that the revision reader takes from a laid tree.
+#[doc(hidden)]
+#[must_use]
+pub fn method_files(domain: &Domain, head: u64) -> Box<[DotTemperFile]> {
+    let mut files = List::uncapped();
+    for (path, body) in &object(domain, head).tree {
+        if path.starts_with(b".temper/") {
+            files.push((path.as_ref(), body.as_ref())).expect("one per method entry in the tree");
+        }
+    }
+    let reading = temper_protocol_temper_dir::Reading::from_files(files.as_slice());
+    let method = reading.method_files();
+    let mut retained = List::with_capacity(u32::try_from(method.len()).expect("bounded method tree"));
+    for file in method {
+        retained.push(DotTemperFile { path: file.path, bytes: file.bytes }).expect("one per retained file");
+    }
+    retained.into_boxed()
 }
 
 fn whole_tree(tree: &Tree) -> Box<[api::File]> {
