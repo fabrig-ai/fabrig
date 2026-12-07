@@ -7,10 +7,7 @@ use skein_lib::bytes;
 use skein_ui::phrases::Hole;
 use temper_client_domain::{
     Domain,
-    pages::{
-        findings::{self, Card},
-        needs::{self, Judgement, Need, Path},
-    },
+    pages::needs::{self, Judgement, Need, Path},
 };
 use temper_client_protocol_wire::v1::{NeedNode, NeedNodeKind};
 use temper_protocol_reaches::{Class, Classes, Kind, Reach, Reason, Subject};
@@ -163,27 +160,6 @@ pub fn why_fact(root: &Domain, w: &Words, why: &needs::Why) -> Option<Box<[u8]>>
     why_as(root, w, why, ReasonForm::Fact)
 }
 
-/// A finding's singular reason needs the card's pull or party; its grouping key does not.
-#[must_use]
-pub fn why_finding(root: &Domain, w: &Words, card: &Card, fact: bool) -> Option<Box<[u8]>> {
-    if let Some(ask) = card.acceptance() {
-        if ask.raised
-            && let Some(party) = ask.asked
-        {
-            let word = if fact { Word::WhyFactFindingAcceptRaised } else { Word::WhyFindingAcceptRaised };
-            return Some(w.say(word, &[Hole::Number(party)]));
-        }
-        if let Some(pull) = card.acceptance_pull() {
-            let word = if fact { Word::WhyFactFindingAccept } else { Word::WhyFindingAccept };
-            return Some(w.say(word, &[Hole::Number(pull)]));
-        }
-        let word = if fact { Word::WhyFactFindingAcceptLanded } else { Word::WhyFindingAcceptLanded };
-        return Some(w.say(word, &[]));
-    }
-    let why = findings::why(root, findings::Need::Finding(card))?;
-    why_as(root, w, &why, if fact { ReasonForm::Fact } else { ReasonForm::Line })
-}
-
 #[derive(Clone, Copy)]
 enum ReasonForm {
     Line,
@@ -201,7 +177,7 @@ impl ReasonForm {
 }
 
 fn why_as(root: &Domain, w: &Words, why: &needs::Why, form: ReasonForm) -> Option<Box<[u8]>> {
-    use needs::{Holds, Why};
+    use needs::Why;
     let word = match why {
         Why::Direct => form.word(Word::WhyDirect, Word::WhyPluralDirect, Word::WhyFactDirect),
         Why::Proposal => form.word(Word::WhyProposal, Word::WhyPluralProposal, Word::WhyFactProposal),
@@ -211,50 +187,6 @@ fn why_as(root: &Domain, w: &Words, why: &needs::Why, form: ReasonForm) -> Optio
                 return None;
             }
             form.word(Word::WhyFunds, Word::WhyPluralFunds, Word::WhyFactFunds)
-        }
-        Why::Finding { project, holds } => {
-            let (word, hole) = match holds {
-                Holds::Area { name } => (
-                    form.word(Word::WhyFindingArea, Word::WhyPluralFindingArea, Word::WhyFactArea),
-                    Hole::Name(name.clone()),
-                ),
-                Holds::Triager | Holds::Owner => {
-                    let word = if *holds == Holds::Triager {
-                        form.word(Word::WhyFindingTriager, Word::WhyPluralFindingTriager, Word::WhyFactTriager)
-                    } else {
-                        form.word(Word::WhyFindingOwner, Word::WhyPluralFindingOwner, Word::WhyFactOwner)
-                    };
-                    let name = crate::common::project_name(root.pages().me(root.client()), *project)
-                        .unwrap_or(w.say(Word::Project, &[Hole::Number(u64::from(*project))]));
-                    (word, Hole::Name(name))
-                }
-                Holds::Raised { task, blocked: false } => (
-                    form.word(
-                        Word::WhyFindingRaisedDelivered,
-                        Word::WhyPluralFindingRaisedDelivered,
-                        Word::WhyFactRaisedDelivered,
-                    ),
-                    Hole::Number(*task),
-                ),
-                Holds::Raised { task, blocked: true } => (
-                    form.word(
-                        Word::WhyFindingRaisedBlocked,
-                        Word::WhyPluralFindingRaisedBlocked,
-                        Word::WhyFactRaisedBlocked,
-                    ),
-                    Hole::Number(*task),
-                ),
-                Holds::Accept { raised } => {
-                    return match form {
-                        ReasonForm::Plural => Some(w.say(
-                            if *raised { Word::WhyPluralFindingAcceptRaised } else { Word::WhyPluralFindingAccept },
-                            &[],
-                        )),
-                        ReasonForm::Line | ReasonForm::Fact => None,
-                    };
-                }
-            };
-            return Some(w.say(word, &[hole]));
         }
         Why::Reach { project, reach } => return why_reach(root, w, *project, reach, form),
     };

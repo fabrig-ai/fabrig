@@ -481,9 +481,7 @@ fn load(
     part.needs_count = rail::count(root, number);
     let count = match launchpad::needs(root, number) {
         home::Needs::Unknown => home::Needs::Unknown,
-        home::Needs::Count { findings, .. } => {
-            home::Needs::Count { count: part.needs_count.count, cut: part.needs_count.cut, findings }
-        }
+        home::Needs::Count { .. } => home::Needs::Count { count: part.needs_count.count, cut: part.needs_count.cut },
     };
     activity::chats(part, root, tui, me, number, words);
     needs::read(part, root, me, number, count, words);

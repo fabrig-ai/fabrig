@@ -1906,7 +1906,6 @@ impl Chat {
             | Act::HandArea(_)
             | Act::LimitSettings(_)
             | Act::Needs(_)
-            | Act::Finding(_)
             | Act::TellWords { .. }
             | Act::Tell { .. }
             | Act::Choice(_)

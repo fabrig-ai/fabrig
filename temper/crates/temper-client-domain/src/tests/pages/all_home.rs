@@ -1,6 +1,5 @@
 mod launchpad;
 
-use crate::pages::findings::Counted;
 use crate::pages::{
     all_home::{self, Brief, BriefLine, Facts, Intro, Landed, Project},
     home::{Needs, Status},
@@ -42,7 +41,7 @@ fn facts(projects: Box<[Project]>) -> Facts {
     Facts {
         projects,
         follows: Box::default(),
-        needs: Needs::Count { count: 2, cut: true, findings: Counted::default() },
+        needs: Needs::Count { count: 2, cut: true },
         needs_too_large: None,
         decided_too_large: Box::default(),
         follows_too_large: Box::default(),
@@ -57,7 +56,7 @@ fn expected_intro(landed: Landed, previous: Option<u64>) -> Intro {
             None => None,
         },
         landed,
-        needs: Needs::Count { count: 2, cut: true, findings: Counted::default() },
+        needs: Needs::Count { count: 2, cut: true },
         brief: None,
     }
 }
@@ -855,7 +854,7 @@ fn all_home_counts_unfiltered_cards_and_every_approval() {
         );
         assert_eq!(
             all_home::facts(&fixture.root, Wall::EPOCH).needs,
-            Needs::Count { count: THREE, cut: inbox_cut || more > 0, findings: Counted::default() },
+            Needs::Count { count: THREE, cut: inbox_cut || more > 0 },
             "{case}"
         );
         let out =
@@ -864,7 +863,7 @@ fn all_home_counts_unfiltered_cards_and_every_approval() {
         assert!(fixture.root.pages().needs().held(needs::Subject::Object(f::acts::QUESTION)), "{case}");
         assert_eq!(
             all_home::facts(&fixture.root, Wall::EPOCH).needs,
-            Needs::Count { count: 2, cut: inbox_cut || more > 0, findings: Counted::default() },
+            Needs::Count { count: 2, cut: inbox_cut || more > 0 },
             "{case}: answered card removed"
         );
         let mut env = f::env(&fixture.limits);

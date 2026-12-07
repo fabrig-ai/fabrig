@@ -265,7 +265,6 @@ fn every_paged_need_has_a_row_and_the_terminal_keeps_its_task_link() {
         let actual = match need {
             pages::findings::Need::Existing(need) => need.object().expect("fixture has an object"),
             pages::findings::Need::Row(row) => row.card_key(),
-            pages::findings::Need::Finding(_) => panic!("no person's findings"),
         };
         assert_eq!(actual, expected);
     }

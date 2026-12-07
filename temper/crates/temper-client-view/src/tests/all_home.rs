@@ -6,7 +6,6 @@
     reason = "view tables inspect semantic trees with ordinary Rust"
 )]
 use super::fixtures as f;
-use temper_client_domain::pages::findings::Counted;
 
 use crate::{
     frame::Bindings,
@@ -78,7 +77,7 @@ fn project(number: u32, name: &str, landed: u64, seen: u64) -> Project {
 fn facts(projects: Vec<Project>) -> Facts {
     Facts {
         projects: projects.into_boxed_slice(),
-        needs: Needs::Count { count: 0, cut: false, findings: Counted::default() },
+        needs: Needs::Count { count: 0, cut: false },
         needs_too_large: None,
         decided_too_large: Box::default(),
         follows_too_large: Box::default(),
@@ -131,34 +130,6 @@ fn all_home_links_to_a_project_decision_without_filtering_needs() {
     assert_eq!(
         crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
         Some(b"/needs/decided/1?in=1".as_slice())
-    );
-}
-
-#[test]
-fn all_home_card_backlog_shows_an_answered_line() {
-    use d::pages::{
-        Act,
-        findings::{Act as F, Id},
-        needs,
-    };
-    let rows = f::groups::bugs();
-    let mut root = f::groups::at(&[], &[], &rows[..2], false, d::Address::AllHome);
-    let id = Id { project: f::groups::PROJECT, number: rows[0].number };
-    let mut view = f::browser_page_view(&root);
-    let backlog = f::find(view.tree(), Role::Button, b"Backlog").expect("finding card Backlog");
-    let action = crate::act(&mut view, backlog, skein_ui::Act::Press).unwrap();
-    assert_eq!(action, d::Action::Pages(Act::Finding(F::Backlog { id })));
-    f::root_event(&mut root, d::Event::Act { action });
-
-    let mut view = f::browser_page_view(&root);
-    let tree = view.tree();
-    assert!(named(tree, Role::Heading { level: 2 }, "Needs you · 1"));
-    let line = super::inbox::subtree(tree, super::inbox::styled(tree, look::ANSWERED));
-    assert_eq!(f::nodes_text(line).as_ref(), b"The model picker keeps a later choice:Backlog");
-    let undo = line.iter().find(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Undo")).unwrap().id;
-    assert_eq!(
-        crate::act(&mut view, undo, skein_ui::Act::Press),
-        Some(d::Action::Pages(Act::Needs(needs::Act::Undo { subject: needs::Subject::Finding(id) }))),
     );
 }
 

@@ -150,17 +150,14 @@ pub fn answered_label(w: &Words, label: &needs::Label) -> Box<[u8]> {
     match label {
         needs::Label::Choice(words) => words.clone(),
         needs::Label::Reply(words) => w.say(Word::AnsweredReply, &[Hole::Name(words.clone())]),
-        needs::Label::Backlog => w.say(Word::FindingBacklog, &[]),
     }
 }
 pub(super) fn answered_title(w: &Words, line: &needs::Answered) -> Box<[u8]> {
     if !line.title.is_empty() {
         return crate::common::chat::row_title(&line.title);
     }
-    let task = match line.subject {
-        needs::Subject::Object(object) => super::inbox::source_task(object),
-        needs::Subject::Finding(_) => None,
-    };
+    let needs::Subject::Object(object) = line.subject;
+    let task = super::inbox::source_task(object);
     match task {
         Some(task) => w.say(Word::Task, &[Hole::Number(task)]),
         None => w.say(Word::HomeQuestion, &[]),
@@ -170,10 +167,8 @@ pub(crate) fn answered_lines(b: &mut Builder, lines: &[&needs::Answered], w: &Wo
     for line in lines {
         b.open(Role::Slot);
         b.style(look::ANSWERED);
-        let task = match line.subject {
-            needs::Subject::Object(object) => super::inbox::source_task(object),
-            needs::Subject::Finding(_) => None,
-        };
+        let needs::Subject::Object(object) = line.subject;
+        let task = super::inbox::source_task(object);
         let title = answered_title(w, line);
         if w.shell == Shell::Terminal {
             b.open(Role::Paragraph);

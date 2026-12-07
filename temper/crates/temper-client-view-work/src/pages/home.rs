@@ -23,8 +23,8 @@ use temper_client_domain::{
     pages::{
         Act,
         home::{
-            Act as HomeAct, AddField, AddRefused, AddSheet, CopyLine, CopyState, Facts, Mode as HomeMode, Needs,
-            Repository, Status, dashboard,
+            Act as HomeAct, AddField, AddRefused, AddSheet, CopyLine, CopyState, Facts, Mode as HomeMode, Repository,
+            Status, dashboard,
         },
         parts,
         work::{self, recent},
@@ -346,42 +346,6 @@ fn open_section_head(b: &mut Builder, heading: &[u8]) {
     text(b, Role::Heading { level: 2 }, heading, None);
 }
 
-/// The head's counts follow its heading (client/pages/home.md, 1, Findings, drawn).
-pub(crate) fn severities(b: &mut Builder, words: &Words, needs: Needs) {
-    let counts = match needs {
-        Needs::Count { findings, .. } => findings,
-        Needs::Unknown => return,
-    };
-    if counts.high == 0 && counts.medium == 0 && counts.low == 0 {
-        return;
-    }
-    b.open(Role::Text);
-    b.style(look::HOME_SEVS);
-    let mut first = true;
-    for (severity, count, word) in [
-        (temper_client_protocol_wire::v1::Severity::High, counts.high, Word::FindingHigh),
-        (temper_client_protocol_wire::v1::Severity::Medium, counts.medium, Word::FindingMedium),
-        (temper_client_protocol_wire::v1::Severity::Low, counts.low, Word::FindingLow),
-    ] {
-        if count == 0 {
-            continue;
-        }
-        if !first && words.shell == Shell::Terminal {
-            b.text(Run::Plain, &words.say(Word::ToolSeparator, &[]));
-        }
-        first = false;
-        b.open(Role::Text);
-        super::findings::severity(b, words, severity);
-        text(
-            b,
-            Role::Text,
-            &words.say(Word::HomeSeverityCount, &[Hole::Number(u64::from(count)), Hole::Name(words.say(word, &[]))]),
-            None,
-        );
-        b.close();
-    }
-    b.close();
-}
 fn row_words(b: &mut Builder, w: &Words, title: &[u8], when: &[u8]) {
     b.text(Run::Plain, title);
     b.open(Role::Text);

@@ -712,70 +712,6 @@ fn answered_lines_have_titles_labels_and_undo_only_during_hold() {
 }
 
 #[test]
-fn finding_backlog_has_a_plain_title_and_undo_while_held() {
-    use pages::findings::{Act as F, Id};
-    let rows = f::groups::bugs();
-    let [row, ..] = rows.as_ref() else { panic!("finding fixture") };
-    let id = Id { project: f::groups::PROJECT, number: row.number };
-    let title = row.title.as_ref();
-    let mut root = f::groups::fixture(&[], &[], &rows[..1], false);
-    let backlog = d::Action::Pages(pages::Act::Finding(F::Backlog { id }));
-    let undo = expected(needs::Act::Undo { subject: needs::Subject::Finding(id) });
-    let mut env = Env { now: Time::ZERO, wall: f::groups::NOW, limits: f::domain_limits() };
-    let mut out = Queue::uncapped();
-    for undone in [true, false] {
-        let address = need_address(filter(&root), NeedKey::Finding(id));
-        went(&mut root, address);
-        let mut view = f::browser_page_view(&root);
-        let action = press(&mut view, b"Backlog");
-        assert_eq!(action, backlog);
-        d::step(&mut root, &env, Event::Act { action }, &mut out);
-        let list = Address::Inbox { filter: filter(&root) };
-        assert_eq!(requested(&out), [(list.clone(), true)]);
-        out.clear();
-        went(&mut root, list.clone());
-
-        let mut view = f::browser_page_view(&root);
-        assert!(f::find(view.tree(), Role::Heading { level: 1 }, b"Nothing needs you.").is_some());
-        let tree = view.tree();
-        let toast = super::inbox::subtree(tree, super::inbox::styled(tree, look::TOAST));
-        assert_eq!(f::nodes_text(toast).as_ref(), b"Answered: Backlog");
-        let line = super::inbox::subtree(tree, super::inbox::styled(tree, look::DECISION_ROW));
-        assert!(
-            skein_lib::bytes::find(&f::nodes_text(line), "The model picker keeps a later choiceBacklog✓".as_bytes())
-                .is_some()
-        );
-        assert!(f::find(tree, Role::Link, title).is_none());
-        let button =
-            line.iter().find(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Undo")).unwrap().id;
-        let action = crate::act(&mut view, button, Act::Press).unwrap();
-        assert_eq!(action, undo);
-        if undone {
-            d::step(&mut root, &env, Event::Act { action }, &mut out);
-            assert!(out.is_empty());
-            let view = f::browser_page_view(&root);
-            assert_eq!(root.pages().address(), &list);
-            assert!(f::find(view.tree(), Role::Link, title).is_some());
-            assert!(!view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::TOAST)));
-            assert!(f::find(view.tree(), Role::Button, b"Undo").is_none());
-        }
-    }
-    env.now = env.now.saturating_add(needs::HOLD);
-    d::fire(&mut root, &env, &mut out);
-    let _attempt = f::goal::sent_attempt(out);
-    let view = f::browser_page_view(&root);
-    let tree = view.tree();
-    let line = super::inbox::subtree(tree, super::inbox::styled(tree, look::DECISION_ROW));
-    assert!(
-        skein_lib::bytes::find(&f::nodes_text(line), "The model picker keeps a later choiceBacklog✓".as_bytes())
-            .is_some()
-    );
-    assert!(f::find(tree, Role::Link, title).is_none());
-    assert!(f::find(tree, Role::Button, b"Undo").is_none());
-    assert!(f::find(tree, Role::Button, b"Backlog").is_none());
-}
-
-#[test]
 fn done_with_and_without_lines_and_home_project() {
     for (answered, decided_rows) in [(false, false), (true, false), (false, true), (true, true)] {
         let (mut root, _, decided) = fixture_watched(QUESTION, false, u32::from(answered), false, Filter::ALL, None);
@@ -1208,7 +1144,6 @@ fn addressed_object(root: &d::Domain, object: c::ObjectKey) -> Address {
         .find(|need| match need {
             pages::findings::Need::Existing(need) => need.object() == Some(object),
             pages::findings::Need::Row(row) => row.card_key() == object,
-            pages::findings::Need::Finding(_) => false,
         })
         .expect("standing need");
     need_address(inbox.filter, need.key().unwrap())
@@ -1455,125 +1390,6 @@ fn assert_step_disabled(view: &mut crate::View, name: &[u8]) {
     assert!(button.shortcut.is_none());
     let id = button.id;
     assert_eq!(crate::act(view, id, Act::Press), None);
-}
-
-const ACCEPT_CLAIM: u32 = 3;
-const ACCEPT_PULL: u64 = 48;
-const ACCEPT_QUESTION: &[u8] = b"Does #48 fix finding 2/2: The model picker keeps a later choice?";
-
-fn acceptance_finding(raised: bool) -> w::FindingRow {
-    let mut row = f::groups::bugs()[0].clone();
-    row.state = w::FindingState::Claimed;
-    row.claim = Some(w::FindingClaimRow {
-        number: ACCEPT_CLAIM,
-        change: 404,
-        pull: Some(ACCEPT_PULL),
-        integrated: Some(30),
-        test: None,
-    });
-    row.ask = Some(w::FindingAskRow {
-        claim: ACCEPT_CLAIM,
-        asked: Some(if raised { 99 } else { 73 }),
-        since: 30,
-        raised,
-        why: None,
-    });
-    row
-}
-
-#[test]
-fn an_acceptance_card_asks_about_the_pull_and_binds_answers_to_its_claim() {
-    use pages::findings::{Act as F, Id, Mode};
-    let row = acceptance_finding(false);
-    let id = Id { project: f::groups::PROJECT, number: row.number };
-    let mut root = f::groups::fixture(&[], &[], &[row], false);
-    let view = f::browser_page_view(&root);
-    assert!(f::find(view.tree(), Role::Link, ACCEPT_QUESTION).is_some());
-    let address = need_address(filter(&root), NeedKey::Finding(id));
-    went(&mut root, address);
-    let mut view = f::browser_page_view(&root);
-    let bound = |act| d::Action::Pages(pages::Act::Finding(act));
-    assert_eq!(styled(&view, look::FLOW_Q).name.as_deref(), Some(ACCEPT_QUESTION));
-    assert_eq!(press(&mut view, b"Accept"), bound(F::Answer { id, claim: ACCEPT_CLAIM, accept: true }));
-    let action = press(&mut view, b"Reject");
-    assert_eq!(action, bound(F::Show { id, mode: Mode::Reject { claim: ACCEPT_CLAIM } }));
-    event(&mut root, Event::Act { action }, &mut Queue::uncapped());
-    let mut view = f::browser_page_view(&root);
-    let reject = f::find(view.tree(), Role::Button, b"Reject with reason").unwrap();
-    assert_eq!(crate::act(&mut view, reject, Act::Press), None);
-    let field = f::find(view.tree(), Role::TextField, b"Reason").unwrap();
-    let reason = b"The reset still fails";
-    let action = crate::act(&mut view, field, Act::Input { value: reason.as_slice().into() }).unwrap();
-    assert_eq!(action, bound(F::RejectReason { id, claim: ACCEPT_CLAIM, words: reason.as_slice().into() }));
-    event(&mut root, Event::Act { action }, &mut Queue::uncapped());
-    let mut view = f::browser_page_view(&root);
-    assert_eq!(press(&mut view, b"Reject with reason"), bound(F::Answer { id, claim: ACCEPT_CLAIM, accept: false }));
-    assert!(f::find(view.tree(), Role::Button, b"Backlog").is_none());
-}
-
-#[test]
-fn a_finding_acceptance_reason_names_the_pull_or_the_late_party_and_groups_in_the_plural() {
-    use pages::findings::{Need, why};
-    for (raised, singular, plural) in [
-        (
-            false,
-            "Reached you because its fix landed in #48 and only a person can say whether it fixes it.",
-            "These reached you because their fixes landed and only a person can say whether they fix them.",
-        ),
-        (
-            true,
-            "Reached you because party 99 hasn’t answered in six hours.",
-            "These reached you because the persons asked haven’t answered in six hours.",
-        ),
-    ] {
-        let root = f::groups::fixture(&[], &[], &[acceptance_finding(raised)], false);
-        let cards = root.pages().needs().findings().cards();
-        let card = cards[0];
-        let why = why(&root, Need::Finding(card)).unwrap();
-        for words in [f::browser_words(), f::words()] {
-            assert_eq!(crate::shared::why_finding(&root, &words, card, false).as_deref(), Some(singular.as_bytes()));
-            assert_eq!(crate::shared::why_words(&root, &words, &why, true).as_deref(), Some(plural.as_bytes()));
-        }
-    }
-}
-
-#[test]
-fn a_finding_neighbour_opens_as_a_finding() {
-    let rows = f::groups::bugs();
-    let finding = &rows[0];
-    let id = pages::findings::Id { project: f::groups::PROJECT, number: finding.number };
-    let mut root = f::groups::fixture(&[QUESTION], &[], &rows[..1], false);
-    let key = NeedKey::Finding(id);
-    let list_view = f::browser_page_view(&root);
-    let index = list_view
-        .tree()
-        .nodes()
-        .iter()
-        .position(|n| n.role == Role::Link && n.name.as_deref() == Some(&finding.title))
-        .unwrap();
-    let row = super::inbox::subtree(list_view.tree(), index);
-    assert!(row[0].styles.as_slice().contains(&look::NEED_ROW));
-    assert!(
-        row.iter().any(|n| n.styles.as_slice().contains(&look::NEED_KIND) && n.name.as_deref() == Some(b"finding"))
-    );
-    let link = row[0].id;
-    let address = need_address(filter(&root), key);
-    check_link(&mut { list_view }, &root, link, &address);
-    open(&mut root, object(1));
-    let all = root.pages().needs().all(root.pages().inbox().unwrap(), root.forge().approvals());
-    assert_eq!(all.len(), 2);
-    let direction = if all[0].key() == Some(key) { b"Previous need".as_slice() } else { b"Next need" };
-    drop(all);
-    let mut view = f::browser_page_view(&root);
-    let action = press(&mut view, direction);
-    assert_eq!(action, d::Action::Pages(pages::Act::StepNeed { key }));
-    let mut out = Queue::uncapped();
-    event(&mut root, Event::Act { action }, &mut out);
-    assert_eq!(requested(&out), [(address.clone(), true)]);
-    went(&mut root, address);
-    let view = f::browser_page_view(&root);
-    detail(&view);
-    assert_eq!(styled(&view, look::FLOW_Q).name.as_deref(), Some(finding.title.as_ref()));
 }
 
 #[test]

@@ -442,15 +442,6 @@ impl Inbox {
         self.arrived = [None, None];
         self.needs_page = None;
         self.needs_asking = Asking::new();
-        if self.filter.kind == Some(Kind::Finding) {
-            self.replace(out);
-            self.release_previous(out);
-            self.rows.clear();
-            self.answered = [true, false];
-            self.needs_current = true;
-            self.cut = [false; 2];
-            return;
-        }
         if self.filter.project.is_some() || self.filter.goal.is_some() {
             for group in [InboxReadGroup::Needs, InboxReadGroup::Updates] {
                 if self.filter.kind.is_some() && group == InboxReadGroup::Updates {
@@ -518,7 +509,7 @@ impl Inbox {
             group,
             project: self.filter.project,
             kind: match self.filter.kind {
-                Some(value) => kind(value),
+                Some(value) => Some(kind(value)),
                 None => None,
             },
             goal: self.filter.goal,
@@ -745,7 +736,7 @@ impl Inbox {
             return;
         }
         if let Some(filter) = self.filter.kind
-            && kind(filter) != Some(group)
+            && kind(filter) != group
         {
             return;
         }
@@ -1100,13 +1091,12 @@ fn release_card(card: &Card, out: &mut Queue<Request>) {
     }
 }
 #[must_use]
-pub const fn kind(kind: Kind) -> Option<InboxGroup> {
+pub const fn kind(kind: Kind) -> InboxGroup {
     match kind {
-        Kind::Proposal => Some(InboxGroup::Proposals),
-        Kind::Question => Some(InboxGroup::Questions),
-        Kind::Held => Some(InboxGroup::Escalations),
-        Kind::PersonTask => Some(InboxGroup::PersonTasks),
-        Kind::Finding => None,
+        Kind::Proposal => InboxGroup::Proposals,
+        Kind::Question => InboxGroup::Questions,
+        Kind::Held => InboxGroup::Escalations,
+        Kind::PersonTask => InboxGroup::PersonTasks,
     }
 }
 fn handle(number: u64) -> Handle {

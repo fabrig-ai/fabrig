@@ -799,7 +799,6 @@ fn the_kind_disclosure_names_the_choice_and_keeps_the_six_buttons_folded() {
         (None, b"Kind".as_slice(), b"All kinds".as_slice()),
         (Some(Kind::Question), "Kind · Question".as_bytes(), b"Question"),
         (Some(Kind::Held), "Kind · Stuck".as_bytes(), b"Stuck"),
-        (Some(Kind::Finding), "Kind · Finding".as_bytes(), b"Finding"),
     ] {
         let view = fixtures::page_view(&fixtures::inbox_root_filtered(Filter { kind, ..Filter::ALL }));
         let tree = view.tree();

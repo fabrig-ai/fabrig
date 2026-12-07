@@ -12,7 +12,7 @@ use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
     address::Filter,
-    pages::{Act, findings, needs},
+    pages::{Act, needs},
 };
 use temper_client_protocol_wire::v1::{ChangeFrom, NeedNodeKind};
 
@@ -152,25 +152,6 @@ impl<'a> Line<'a> {
                 )
             }
             MergedNeed::Existing(needs::Need::Stock(row)) => return Self::stock(root, need, row, w),
-            MergedNeed::Finding(card) => {
-                let from = Origin {
-                    project: Some(card.id.project),
-                    goal: named_goal(root, w, card.row.goal),
-                    ..Origin::empty()
-                };
-                let title = &card.row.title;
-                let question = super::super::findings::question(card, w);
-                (
-                    Word::NeedKindFinding,
-                    None,
-                    question.clone(),
-                    question,
-                    title.clone(),
-                    from,
-                    Some(card.since()),
-                    false,
-                )
-            }
             MergedNeed::Row(entry) => {
                 let title = entry_title(w, entry);
                 let from = Origin::entry(w, entry);
@@ -213,7 +194,7 @@ impl<'a> Line<'a> {
     const fn unread(&self) -> bool {
         match self.need {
             MergedNeed::Row(_) => true,
-            MergedNeed::Existing(_) | MergedNeed::Finding(_) => false,
+            MergedNeed::Existing(_) => false,
         }
     }
 
@@ -221,7 +202,6 @@ impl<'a> Line<'a> {
         match self.need {
             MergedNeed::Existing(need) => need.object(),
             MergedNeed::Row(entry) => Some(entry.card_key()),
-            MergedNeed::Finding(_) => None,
         }
     }
 
@@ -290,13 +270,7 @@ impl<'a> Line<'a> {
             b.close();
             b.close();
         }
-        let why = if let MergedNeed::Finding(card) = self.need {
-            crate::shared::why_finding(root, w, card, true)
-        } else if let Some(why) = findings::why(root, self.need) {
-            crate::shared::why_fact(root, w, &why)
-        } else {
-            None
-        };
+        let why = if let Some(why) = self.need.why(root) { crate::shared::why_fact(root, w, &why) } else { None };
         if let Some(words) = why {
             fact(b, w, Word::NeedsWhyYou, false);
             b.text(Run::Plain, &words);
@@ -368,7 +342,7 @@ fn task_number(need: MergedNeed<'_>) -> Option<u64> {
     use temper_client_domain::address::NeedKey;
     match need.key()? {
         NeedKey::Task { task, .. } | NeedKey::Approval(task) => Some(task),
-        NeedKey::PartyProposal { .. } | NeedKey::Finding(_) | NeedKey::Follow { .. } | NeedKey::Stock(_) => None,
+        NeedKey::PartyProposal { .. } | NeedKey::Follow { .. } | NeedKey::Stock(_) => None,
     }
 }
 

@@ -601,11 +601,10 @@ fn add_answer(outcome: &jig_client::Outcome, limits: forge::Limits) -> Result<()
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Needs {
     Unknown,
-    /// Every open needs row, with approvals and findings; `cut` where the count is incomplete.
+    /// Every open needs row, with approvals and owner notices; `cut` where the count is incomplete.
     Count {
         count: u32,
         cut: bool,
-        findings: super::findings::Counted,
     },
 }
 
