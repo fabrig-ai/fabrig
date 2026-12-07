@@ -1,4 +1,5 @@
-//! Opt-in checks of the real program's interrupt and resume contracts (smith/docs/design/protocol/programs-claude-code.md, 1.7, smith/docs/design/protocol/programs.md, 8).
+//! Opt-in checks of the real program's contracts (smith/docs/design/protocol/programs.md, 8;
+//! smith/docs/design/protocol/programs-claude-code.md, 1.3 and 1.7).
 use skein_lib::Duration;
 use skein_world::{Deadline, Expired};
 use std::{
@@ -41,6 +42,7 @@ struct Options<'a> {
     non_object: bool,
     summary: bool,
     large_argument: bool,
+    modern_mcp: bool,
 }
 
 impl Live {
@@ -59,9 +61,11 @@ impl Live {
     }
 
     fn start_with_configuration(text: &str, options: Options<'_>, configuration: std::path::PathBuf) -> Self {
-        let Options { permission, thinking, schema, non_object, summary, large_argument } = options;
+        let Options { permission, thinking, schema, non_object, summary, large_argument, modern_mcp } = options;
         let probe = Probe::new();
-        let mcp = if large_argument {
+        let mcp = if modern_mcp {
+            discovering_server(&probe)
+        } else if large_argument {
             argument_server(&probe)
         } else if permission || thinking || schema.is_some() || non_object {
             prompt_server(&probe, thinking || schema.is_some(), non_object)
@@ -76,7 +80,7 @@ impl Live {
             "--tools",
             if permission || schema.is_some() { "Read" } else { "" },
             "--max-turns",
-            if permission || thinking || schema.is_some() || large_argument { "4" } else { "1" },
+            if permission || thinking || schema.is_some() || large_argument || modern_mcp { "4" } else { "1" },
         ]);
         if permission {
             arguments.extend([
@@ -88,6 +92,9 @@ impl Live {
         }
         if large_argument {
             arguments.extend(["--settings", r#"{"permissions":{"allow":["mcp__smith"]}}"#]);
+        }
+        if modern_mcp {
+            arguments.extend(["--settings", r#"{"permissions":{"allow":["mcp__modern"]}}"#]);
         }
         if thinking {
             arguments.extend(["--effort", "high", "--settings", r#"{"permissions":{"allow":["mcp__smith"]}}"#]);
@@ -792,6 +799,93 @@ for line in sys.stdin:
     print(json.dumps({'jsonrpc':'2.0','id':request['id'],'result':result}), flush=True)
 ").expect("private echo fixture");
     serde_json::json!({"mcpServers":{"smith":{"command":"/usr/bin/python3","args":[script,probe.home.path().join("echo-inputs")]}}}).to_string()
+}
+
+// Serve legacy too, so a fallback can finish and the request record can say what happened.
+fn discovering_server(probe: &Probe) -> String {
+    assert!(std::fs::symlink_metadata("/usr/bin/python3").is_ok(), "discovery fixture needs /usr/bin/python3");
+    let script = probe.home.path().join("discover.py");
+    let requests = probe.home.path().join("discovery-requests");
+    std::fs::write(&requests, b"").expect("private discovery record");
+    std::fs::write(&script, r"import json, sys
+from pathlib import Path
+modern = '2026-07-28'
+info = {'name':'smith-live-discovery','version':'1'}
+cache = {'ttlMs':0,'cacheScope':'private'}
+for line in sys.stdin:
+    request = json.loads(line)
+    if 'id' not in request:
+        continue
+    method = request['method']
+    params = request.get('params', {})
+    params = params if isinstance(params, dict) else {}
+    meta = params.get('_meta')
+    version = meta.get('io.modelcontextprotocol/protocolVersion') if isinstance(meta, dict) else None
+    with Path(sys.argv[1]).open('a') as requests:
+        requests.write(json.dumps({'method':method,'version':version}) + '\n')
+    if method == 'server/discover':
+        result = {'supportedVersions':[modern],'capabilities':{'tools':{}},**cache}
+    elif method == 'initialize':
+        result = {'protocolVersion':'2025-06-18','capabilities':{'tools':{}},'serverInfo':info}
+    elif method == 'tools/list':
+        result = {'tools':[{'name':'echo','description':'Return a short acknowledgement','inputSchema':{'type':'object','properties':{}}}]}
+        if version == modern:
+            result.update(cache)
+    elif method == 'tools/call' and params.get('name') == 'echo':
+        result = {'isError':False,'content':[{'type':'text','text':'echo ok'}]}
+    else:
+        print(json.dumps({'jsonrpc':'2.0','id':request['id'],'error':{'code':-32601,'message':'unknown method'}}), flush=True)
+        continue
+    if method == 'server/discover' or (method != 'initialize' and version == modern):
+        result.update({'resultType':'complete','_meta':{'io.modelcontextprotocol/serverInfo':info}})
+    print(json.dumps({'jsonrpc':'2.0','id':request['id'],'result':result}), flush=True)
+").expect("private discovery fixture");
+    serde_json::json!({"mcpServers":{"modern":{"command":"/usr/bin/python3","args":[script,requests]}}}).to_string()
+}
+
+#[test]
+fn a_live_program_speaks_2026_07_28_with_a_discovering_server() {
+    const TURN_RECORDS: usize = 1000;
+    let mut live = Live::start(
+        "Call mcp__modern__echo once with no arguments, then reply with OK.",
+        Options { modern_mcp: true, ..Options::default() },
+    );
+    let mut connected = false;
+    let mut result = None;
+    for _ in 0..TURN_RECORDS {
+        let record = live.message();
+        if record["type"] == "system" && record["subtype"] == "init" {
+            connected |= record["mcp_servers"].as_array().is_some_and(|servers| {
+                servers.iter().any(|server| server["name"] == "modern" && server["status"] == "connected")
+            });
+        }
+        if record["type"] == "result" {
+            result = Some(record);
+            break;
+        }
+    }
+
+    let requests =
+        std::fs::read_to_string(live.probe.home.path().join("discovery-requests")).expect("discovery request record");
+    let requests: Vec<serde_json::Value> =
+        requests.lines().map(|line| serde_json::from_str(line).expect("discovery request")).collect();
+    assert_eq!(
+        requests.first().and_then(|request| request["method"].as_str()),
+        Some("server/discover"),
+        "the program did not ask server/discover first: {requests:?}"
+    );
+    assert!(
+        !requests.iter().any(|request| request["method"] == "initialize"),
+        "the program fell back to initialize: {requests:?}"
+    );
+    for request in &requests {
+        assert_eq!(request["version"], "2026-07-28", "request lacked the modern protocol version: {request}");
+    }
+    assert!(connected, "system/init did not list the modern server as connected");
+    assert_eq!(result.expect("discovery turn did not finish")["is_error"], false, "discovery turn completed");
+    assert!(requests.iter().any(|request| request["method"] == "tools/list"), "the program did not list tools");
+    assert_eq!(requests.iter().filter(|request| request["method"] == "tools/call").count(), 1, "one echo call");
+    live.close_input();
 }
 
 #[test]
