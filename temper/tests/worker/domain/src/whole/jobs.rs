@@ -697,9 +697,13 @@ impl World {
 /// Drives a complete job through its checkout and process terminals.
 pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     let delivers = matches!(case, Case::Delivered | Case::Stale | Case::Cancelled);
-    let mut world = World::new(seed, kind(delivers), crate::limits());
+    // The hello story advertises trial (jobs.md, 1); the command stories use a fake kind.
+    let (kind, limits) =
+        if case == Case::Hello { super::trial::declaration() } else { (kind(delivers), crate::limits()) };
+    let bound = kind.bound;
+    let mut world = World::new(seed, kind, limits);
     world.event(Event::Ready)?;
-    assert_eq!(world.report.kinds.as_ref(), [kind(delivers).bound]);
+    assert_eq!(world.report.kinds.as_ref(), [bound]);
     if case != Case::Hello {
         world.assign(case != Case::Undecodable, delivers)?;
         if case != Case::Undecodable {

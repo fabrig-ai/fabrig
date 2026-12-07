@@ -28,15 +28,21 @@ pub enum Case {
     Time,
 }
 
-/// The fake reports the hook check, one terminal per process, and the encoding.
-/// The test holds the trial state, hosting and checkout to their contracts.
-pub fn run(seed: u64, case: Case) -> Result<(), String> {
+/// The trial declaration in jobs.md, 1 and 2, using the worker's one-day hook ceiling.
+pub(super) fn declaration() -> (tooling::Kind, temper_worker_domain::Limits) {
     let bound =
         JobBound { kind: tooling::TRIAL_KIND, spec: 65_536, result: 4_096, deadline: Duration::from_secs(86_400) };
     let mut limits = crate::limits();
     limits.tooling.file_bytes = bound.spec;
-    let mut world =
-        World::new(seed, tooling::Kind { bound, verb: b"trial".as_slice().into(), delivers: false }, limits);
+    (tooling::Kind { bound, verb: b"trial".as_slice().into(), delivers: false }, limits)
+}
+
+/// The fake reports the hook check, one terminal per process, and the encoding.
+/// The test holds the trial state, hosting and checkout to their contracts.
+pub fn run(seed: u64, case: Case) -> Result<(), String> {
+    let (kind, limits) = declaration();
+    let bound = kind.bound;
+    let mut world = World::new(seed, kind, limits);
     let pinned = if case == Case::Missing {
         world.forge.branch(REMOTE, b"main").expect("base branch")
     } else {
