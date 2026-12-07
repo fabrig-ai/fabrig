@@ -2,7 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [ask-temper.md](ask-temper.md).
 
-- **Not yet:** 1: `settings landing` names no `.temper/landing.toml` it lands by, and it and `settings gates` say that a landing is no setting yet [in flight: change 38013].
 
 
 
