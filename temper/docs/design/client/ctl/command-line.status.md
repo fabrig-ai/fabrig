@@ -2,7 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [command-line.md](command-line.md).
 
-- **Not yet:** 1.3: the lock following each row's reach, `forge link-client` and `forge link` taking it, and its stories [in flight: change 37839].
 - **Not yet:** 1.2: the resume-refusal walk proof remains `testing.status.md`, 2.
 
 

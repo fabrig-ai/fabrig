@@ -2,7 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [tools.md](tools.md).
 
-- **Not yet:** 1: each row's reach, the shell's rows and their checks [in flight: change 37839].
 
 
 - **Not yet:** 1: the table's amount type; 3: `project fund`'s AMOUNT and answer in ctl's amount [in flight: change 7671].
