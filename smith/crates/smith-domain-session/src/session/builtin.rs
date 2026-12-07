@@ -137,7 +137,11 @@ pub(super) fn prepare(
         let Some(call) = part.tool_call() else { continue };
         match &call.call {
             Decoded::Builtin { .. } => builtins = builtins.checked_add(1).expect("bounded calls"),
-            Decoded::Owned { .. } | Decoded::Delegated { .. } | Decoded::Invalid { .. } | Decoded::Historical => {
+            Decoded::Owned { .. }
+            | Decoded::Delegated { .. }
+            | Decoded::Invalid { .. }
+            | Decoded::Refused { .. }
+            | Decoded::Historical => {
                 others = others.checked_add(1).expect("bounded calls");
             }
         }
@@ -201,7 +205,11 @@ pub(super) fn prepare(
                     .expect("reserved result room");
                 conversation.bytes = conversation.bytes.checked_add(kept_bytes).expect("stand-in fits history");
             }
-            Decoded::Owned { .. } | Decoded::Delegated { .. } | Decoded::Invalid { .. } | Decoded::Historical => {
+            Decoded::Owned { .. }
+            | Decoded::Delegated { .. }
+            | Decoded::Invalid { .. }
+            | Decoded::Refused { .. }
+            | Decoded::Historical => {
                 tools.slots.push(Slot::Unstarted).expect("one slot per call");
             }
         }

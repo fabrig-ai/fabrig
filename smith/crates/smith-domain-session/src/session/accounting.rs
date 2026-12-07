@@ -292,7 +292,7 @@ pub(super) fn spec_cost(model: &[u8], system: &[u8], delegated: &[Descriptor], c
 
 /// What an assistant message with `calls` tool calls costs while its tools run:
 /// the message, a block for each call's result, the copied ID it echoes and
-/// the answers to invalid calls, which are known already. Admission secured this whole
+/// the answers to invalid and refused calls, which are known already. Admission secured this whole
 /// skeleton before provider work and separately reserves each batch's payloads
 /// before effects. The terminal transfers its credit into held bytes.
 /// Slot containers and their transient coexistence with assembled Block arrays
@@ -308,6 +308,7 @@ pub(super) fn held(content: &[Block], calls: u32, choice: &ToolChoice, names: Op
         cost = cost.checked_add(len(&call.id)?)?;
         match &call.call {
             Decoded::Invalid { problem, .. } => cost = cost.checked_add(problem_cost(problem)?)?,
+            Decoded::Refused { text, .. } => cost = cost.checked_add(len(text)?)?,
             Decoded::Builtin { .. } | Decoded::Owned { .. } | Decoded::Delegated { .. } | Decoded::Historical => {}
         }
     }
@@ -341,6 +342,7 @@ pub(super) fn payload_cost(block: &Block) -> Option<u64> {
                 Decoded::Owned { call } => call_cost(call)?,
                 Decoded::Builtin { .. } | Decoded::Delegated { .. } | Decoded::Historical => 0,
                 Decoded::Invalid { problem, .. } => problem_cost(problem)?,
+                Decoded::Refused { text, .. } => len(text)?,
             };
             len(&call.id)?
                 .checked_add(len(&call.name)?)?

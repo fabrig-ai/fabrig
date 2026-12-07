@@ -265,6 +265,8 @@ pub enum Decoded {
     /// A call that is no call: it is answered with its problem, and nothing
     /// runs for it.
     Invalid { problem: Problem },
+    /// A decoded call the provider adapter has refused before dispatch.
+    Refused { text: Box<[u8]> },
 }
 
 impl Decoded {
@@ -277,6 +279,7 @@ impl Decoded {
     pub fn owned_bytes(&self) -> Option<u64> {
         let payload = match self {
             Decoded::Builtin { .. } => 0,
+            Decoded::Refused { text } => skein_lib::len_u64(text.len()),
             Decoded::Owned { call } => {
                 call.owned_bytes()?.checked_sub(u64::try_from(size_of::<tools::Call>()).ok()?)?
             }

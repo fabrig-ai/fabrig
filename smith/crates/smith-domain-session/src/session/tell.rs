@@ -209,7 +209,11 @@ pub(super) fn started(conversation: &Conversation, block: &Block, out: &mut Queu
             | smith_domain_tools::Call::Write { .. }
             | smith_domain_tools::Call::Edit { .. } => false,
         },
-        Decoded::Builtin { .. } | Decoded::Delegated { .. } | Decoded::Invalid { .. } | Decoded::Historical => false,
+        Decoded::Builtin { .. }
+        | Decoded::Delegated { .. }
+        | Decoded::Invalid { .. }
+        | Decoded::Refused { .. }
+        | Decoded::Historical => false,
     };
     if starts {
         result(

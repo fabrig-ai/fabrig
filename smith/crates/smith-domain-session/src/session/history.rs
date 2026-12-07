@@ -293,7 +293,9 @@ pub(super) fn reserve_batch(conversation: &mut Conversation, next: u32, failed: 
         let (effect, credit) = match &call.call {
             Decoded::Owned { call } => (tools::effect(call), super::owned_credit(call, limits)),
             Decoded::Delegated { effect, .. } => (*effect, super::delegated_credit(limits)),
-            Decoded::Builtin { .. } | Decoded::Invalid { .. } | Decoded::Historical => continue,
+            Decoded::Builtin { .. } | Decoded::Invalid { .. } | Decoded::Refused { .. } | Decoded::Historical => {
+                continue;
+            }
         };
         if index >= end || !joins(batch, effect, count, limits.parallel_tools) {
             end = end.min(index);
@@ -342,7 +344,9 @@ pub(super) fn reserve_batch(conversation: &mut Conversation, next: u32, failed: 
         let credit = match &call.call {
             Decoded::Owned { call } => super::owned_credit(call, &tool_limits(call, share, limits)).min(share),
             Decoded::Delegated { .. } => super::delegated_credit(limits).min(share),
-            Decoded::Builtin { .. } | Decoded::Invalid { .. } | Decoded::Historical => continue,
+            Decoded::Builtin { .. } | Decoded::Invalid { .. } | Decoded::Refused { .. } | Decoded::Historical => {
+                continue;
+            }
         };
         let index = u32::try_from(index).expect("bounded completion blocks");
         let previous = held.insert(index, Share { credit, run: None }).expect("batch plan counted every reserved call");
