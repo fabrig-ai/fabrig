@@ -177,6 +177,8 @@ fn settings_round_trip_every_slot_edit_value_and_pattern_last_and_match_their_ke
         (11, d::Value::Goal(d::TemplateGoal { design: true, close_out: true })),
         (11, d::Value::Goal(d::TemplateGoal { design: true, close_out: false })),
         (11, d::Value::Goal(d::TemplateGoal { design: false, close_out: true })),
+        (23, d::Value::StatusAgent(d::StatusAgent { on: false })),
+        (23, d::Value::StatusAgent(d::StatusAgent { on: true })),
     ] {
         for slot in [
             d::SettingSlot::Default,

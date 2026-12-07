@@ -2954,6 +2954,7 @@ fn walk_path_root(choices: bool, path: WalkPath) -> Domain {
                     recent_main: List::with_capacity(0),
                     writing_since: None,
                     brief_deferred: false,
+                    status_agent: false,
                     previous: Some(0),
                     queued: 0,
                     red: false,

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x6b, 0x33, 0xb3, 0x74, 0x52, 0x0a, 0x8b, 0x22, 0xd0, 0xa8, 0xa5, 0xb2, 0x10, 0x4b, 0x55, 0x9b, 0xfd, 0x42, 0x92,
-    0xe1, 0x3d, 0xf2, 0xee, 0x1c, 0xbf, 0x1d, 0x55, 0x1b, 0x3e, 0xd2, 0xb1, 0x4c,
+    0xb0, 0x99, 0xa9, 0x47, 0xf4, 0x61, 0xcd, 0xcb, 0xbf, 0x29, 0xcd, 0x58, 0x1d, 0xaf, 0x6f, 0x6c, 0x49, 0x74, 0x6c,
+    0x78, 0xa9, 0x6f, 0x28, 0xa4, 0x69, 0xa2, 0xa4, 0x74, 0x32, 0xbf, 0xcc, 0x05,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4971,6 +4971,7 @@ pub mod paths {
     pub const PROJECT_STATUS_RECENT_MAIN: Path = Path::new("ProjectStatus.recent_main");
     pub const PROJECT_STATUS_WRITING_SINCE: Path = Path::new("ProjectStatus.writing_since");
     pub const PROJECT_STATUS_BRIEF_DEFERRED: Path = Path::new("ProjectStatus.brief_deferred");
+    pub const PROJECT_STATUS_STATUS_AGENT: Path = Path::new("ProjectStatus.status_agent");
     pub const PROJECT_STATUS_VERSION: Path = Path::new("ProjectStatus (version)");
     pub const PROJECT_STATUS_TAIL: Path = Path::new("ProjectStatus (tail)");
     pub const WATCHING_WATCH: Path = Path::new("Watching.watch");
@@ -5470,6 +5471,8 @@ pub mod paths {
     pub const PROJECT_TRIAGER_TAIL: Path = Path::new("ProjectTriager (tail)");
     pub const WELCOME_SHOWN: Path = Path::new("Welcome.shown");
     pub const WELCOME_TAIL: Path = Path::new("Welcome (tail)");
+    pub const STATUS_AGENT_ON: Path = Path::new("StatusAgent.on");
+    pub const STATUS_AGENT_TAIL: Path = Path::new("StatusAgent (tail)");
     pub const AREA_ROW_NAME: Path = Path::new("AreaRow.name");
     pub const AREA_ROW_WORDS: Path = Path::new("AreaRow.words");
     pub const AREA_ROW_OWNER: Path = Path::new("AreaRow.owner");
@@ -38783,6 +38786,7 @@ pub struct ProjectStatus {
     pub recent_main: List<u64>,
     pub writing_since: Option<u64>,
     pub brief_deferred: bool,
+    pub status_agent: bool,
 }
 
 // Record: ProjectStatus.
@@ -38814,11 +38818,12 @@ impl ProjectStatus {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 23 },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 3, 5, 7, 8, 9, 10, 11, 12, 13, 15, 16, 18, 19, 20, 22, 24, 25] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 3, 5, 7, 8, 9, 10, 11, 12, 13, 15, 16, 18, 19, 20, 22, 24, 25, 26] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 144;
+    pub const ENCODED_AT_ZERO: u64 = 145;
 }
 
 impl Record for ProjectStatus {
@@ -38863,6 +38868,7 @@ impl Record for ProjectStatus {
         field::write(field::Sequence { limit: limits.project_status_recent_main.min(CEILINGS.project_status_recent_main), minimum: 8, item: field::U64 }, &self.recent_main, limits, out, paths::PROJECT_STATUS_RECENT_MAIN)?;
         field::write(field::Optional { item: field::U64 }, &self.writing_since, limits, out, paths::PROJECT_STATUS_WRITING_SINCE)?;
         field::write(field::Boolean, &self.brief_deferred, limits, out, paths::PROJECT_STATUS_BRIEF_DEFERRED)?;
+        field::write(field::Boolean, &self.status_agent, limits, out, paths::PROJECT_STATUS_STATUS_AGENT)?;
         Ok(())
     }
 
@@ -38888,6 +38894,7 @@ impl Record for ProjectStatus {
             recent_main: field::read(field::Sequence { limit: limits.project_status_recent_main.min(CEILINGS.project_status_recent_main), minimum: 8, item: field::U64 }, limits, reader, paths::PROJECT_STATUS_RECENT_MAIN)?,
             writing_since: field::read(field::Optional { item: field::U64 }, limits, reader, paths::PROJECT_STATUS_WRITING_SINCE)?,
             brief_deferred: field::read(field::Boolean, limits, reader, paths::PROJECT_STATUS_BRIEF_DEFERRED)?,
+            status_agent: field::read(field::Boolean, limits, reader, paths::PROJECT_STATUS_STATUS_AGENT)?,
         })
     }
 }
@@ -48139,6 +48146,56 @@ impl Record for Welcome {
     }
 }
 
+// Type: StatusAgent.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct StatusAgent {
+    pub on: bool,
+}
+
+// Record: StatusAgent.
+impl StatusAgent {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for StatusAgent {
+    type Limits = Limits;
+    const TAIL: Path = paths::STATUS_AGENT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StatusAgent")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StatusAgent")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Boolean, &self.on, limits, out, paths::STATUS_AGENT_ON)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            on: field::read(field::Boolean, limits, reader, paths::STATUS_AGENT_ON)?,
+        })
+    }
+}
+
 // Type: AreaRow.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct AreaRow {
@@ -49302,6 +49359,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "StartWork", nodes: StartWork::SHAPE },
     skein_codec::bounds::Declaration { name: "Started", nodes: Started::SHAPE },
     skein_codec::bounds::Declaration { name: "StartsWith", nodes: StartsWith::SHAPE },
+    skein_codec::bounds::Declaration { name: "StatusAgent", nodes: StatusAgent::SHAPE },
     skein_codec::bounds::Declaration { name: "StatusBrief", nodes: StatusBrief::SHAPE },
     skein_codec::bounds::Declaration { name: "StatusPurpose", nodes: StatusPurpose::SHAPE },
     skein_codec::bounds::Declaration { name: "StatusSubject", nodes: StatusSubject::SHAPE },

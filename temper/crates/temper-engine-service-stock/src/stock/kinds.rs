@@ -246,6 +246,14 @@ pub fn kinds(limits: &Limits, connector: u16) -> Box<[Kind]> {
             per_scope: 1,
             charters: 0,
         },
+        Kind {
+            number: 23,
+            scope: KindScope::Project,
+            connector,
+            value_bytes: size(&settings::Value::StatusAgent(settings::StatusAgent { on: true })),
+            per_scope: 1,
+            charters: 0,
+        },
     ])
 }
 

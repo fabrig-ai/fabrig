@@ -103,6 +103,7 @@ fn owner_refusal(
         | settings::Value::Dependency(_)
         | settings::Value::Follow(_)
         | settings::Value::AgentFigures(_)
+        | settings::Value::StatusAgent(_)
         | settings::Value::Welcome(_)
         | settings::Value::Limits(_) => None,
     }

@@ -63,6 +63,7 @@ fn status(brief: bool, points: &[&[u8]]) -> w::ProjectStatus {
         recent_main: List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
+        status_agent: false,
         previous: Some(BRIEF_AT + 1),
         queued: 0,
         red: false,

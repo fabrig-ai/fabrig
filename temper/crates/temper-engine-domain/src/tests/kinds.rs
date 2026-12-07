@@ -1416,7 +1416,7 @@ fn a_restore_refuses_a_retired_project_setting() {
 fn a_project_reads_its_own_kinds_with_a_role_there() {
     use jig_domain_core::reads::{Answer, Why};
     use jig_domain_people::{ApplicationScope, DEPLOYMENT, Role};
-    for kind in [2, 6, 12, 13, 14, 15] {
+    for kind in [2, 6, 12, 13, 14, 15, 23] {
         for (role, membership, scope, query_scope, good) in [
             (Some(Role::Member), PROJECT, ApplicationScope::Project(PROJECT), PROJECT, true),
             (None, PROJECT, ApplicationScope::Project(PROJECT), PROJECT, false),
@@ -1446,6 +1446,10 @@ fn a_project_reads_its_own_kinds_with_a_role_there() {
                         owner: settings::AreaOwner::Role(0),
                     }),
                     size: 5,
+                },
+                23 => settings::SizedValue {
+                    value: settings::Value::StatusAgent(settings::StatusAgent { on: true }),
+                    size: 1,
                 },
                 _ => unreachable!("table kind"),
             };

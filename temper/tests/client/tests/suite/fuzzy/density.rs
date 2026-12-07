@@ -480,6 +480,7 @@ impl World {
             recent_main: List::with_capacity(0),
             writing_since: None,
             brief_deferred: false,
+            status_agent: false,
             brief,
             queued: 0,
             red: false,

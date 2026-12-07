@@ -296,6 +296,7 @@ impl Domain {
             recent_main: Box::default(),
             writing_since: None,
             brief_deferred: false,
+            status_agent: self.status_agent(project),
         };
         if let Some(row) = self.project_facts.get(&project) {
             view.landed = row.landed;

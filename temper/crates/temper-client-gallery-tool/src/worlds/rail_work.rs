@@ -273,6 +273,7 @@ fn project_status(work: Work, project: u32) -> w::ProjectStatus {
         recent_main: List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
+        status_agent: false,
         brief: None,
         branch: panel.landing,
         unpaid: false,

@@ -36,6 +36,7 @@ pub enum Kind {
     Welcome,
     /// Deployment overrides (protocol/configuration/limit-settings.md, 2.3).
     Limits,
+    ProjectStatusAgent,
 }
 
 impl Kind {
@@ -60,6 +61,7 @@ impl Kind {
             Self::Agents => 21,
             Self::Welcome => 20,
             Self::Limits => 22,
+            Self::ProjectStatusAgent => 23,
         }
     }
 
@@ -84,6 +86,7 @@ impl Kind {
             21 => Some(Self::Agents),
             20 => Some(Self::Welcome),
             22 => Some(Self::Limits),
+            23 => Some(Self::ProjectStatusAgent),
             _ => None,
         }
     }
@@ -135,6 +138,12 @@ pub struct RuleApproval {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Welcome {
     pub shown: bool,
+}
+
+/// The project's status agent switch (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct StatusAgent {
+    pub on: bool,
 }
 
 /// A charter's line's byte bound (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
@@ -261,6 +270,7 @@ pub enum Value {
     Landing(ProjectLanding),
     Gates(ProjectGates),
     Welcome(Welcome),
+    StatusAgent(StatusAgent),
     Limits(Box<[Override]>),
     Rule(LandingRule),
     Charter(u32),
@@ -596,6 +606,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
         | Kind::ProjectClasses
         | Kind::ProjectAreas
         | Kind::ProjectTriager
+        | Kind::ProjectStatusAgent
         | Kind::ProjectWords
         | Kind::Dependency
         | Kind::Follow
@@ -616,6 +627,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
         | Kind::TemplateGoal
         | Kind::ProjectAreas
         | Kind::ProjectTriager
+        | Kind::ProjectStatusAgent
         | Kind::Dependency
         | Kind::Follow
         | Kind::Limits
@@ -633,6 +645,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
         | Kind::ProjectClasses
         | Kind::ProjectAreas
         | Kind::ProjectTriager
+        | Kind::ProjectStatusAgent
         | Kind::ProjectWords
         | Kind::Limits
         | Kind::Agents
@@ -658,6 +671,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     Value::AgentFigures(_)
                     | Value::Landing(_)
                     | Value::Gates(_)
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
@@ -693,6 +707,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Follow(_)
                     | Value::Dependency(_)
                     | Value::ProjectAreas(_)
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_),
                 ) => Err(Refusal::Value),
@@ -717,6 +732,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Follow(_)
                     | Value::Dependency(_)
                     | Value::ProjectAreas(_)
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_),
                 ) => Err(Refusal::Value),
@@ -738,6 +754,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 | Value::AgentFigures(_)
                 | Value::Landing(_)
                 | Value::Gates(_)
+                | Value::StatusAgent(_)
                 | Value::Welcome(_)
                 | Value::ProjectTriager(_)
                 | Value::ProjectWords,
@@ -766,6 +783,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::AgentFigures(_)
                     | Value::Landing(_)
                     | Value::Gates(_)
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
                     | Value::ProjectWords,
@@ -799,6 +817,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::AgentFigures(_)
                     | Value::Landing(_)
                     | Value::Gates(_)
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
                     | Value::ProjectWords,
@@ -824,6 +843,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::ProjectWords
                     | Value::Landing(_)
                     | Value::Gates(_)
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_),
                 ) => Err(Refusal::Value),
@@ -837,6 +857,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     Value::Limits(_)
                     | Value::Landing(_)
                     | Value::Gates(_)
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
@@ -872,6 +893,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Landing(_)
                     | Value::Gates(_)
                     | Value::ProjectAreas(_)
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_),
                 ) => Err(Refusal::Value),
             };
@@ -885,6 +907,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::AgentFigures(_)
                     | Value::Landing(_)
                     | Value::Gates(_)
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
                     | Value::Dependency(_)
@@ -910,6 +933,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::AgentFigures(_)
                     | Value::Landing(_)
                     | Value::Gates(_)
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
                     | Value::Dependency(_)
@@ -944,7 +968,32 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::ProjectAreas(_)
                     | Value::Landing(_)
                     | Value::Gates(_)
-                    | Value::ProjectTriager(_),
+                    | Value::ProjectTriager(_)
+                    | Value::StatusAgent(_),
+                ) => Err(Refusal::Value),
+            };
+        }
+        Kind::ProjectStatusAgent => {
+            return match &item.value {
+                Some(Value::StatusAgent(_)) | None => Ok(()),
+                Some(
+                    Value::AgentFigures(_)
+                    | Value::Rule(_)
+                    | Value::Charter(_)
+                    | Value::Questions(_)
+                    | Value::Ways
+                    | Value::Classes(_)
+                    | Value::Limits(_)
+                    | Value::CharterWords(_)
+                    | Value::ProjectWords
+                    | Value::Goal(_)
+                    | Value::Follow(_)
+                    | Value::Dependency(_)
+                    | Value::ProjectAreas(_)
+                    | Value::Landing(_)
+                    | Value::Gates(_)
+                    | Value::ProjectTriager(_)
+                    | Value::Welcome(_),
                 ) => Err(Refusal::Value),
             };
         }
@@ -965,6 +1014,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::AgentFigures(_)
                     | Value::Landing(_)
                     | Value::Gates(_)
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
                     | Value::ProjectWords,

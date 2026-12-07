@@ -518,6 +518,7 @@ fn drop_approvals(world: &mut World) {
                         | settings::Value::CharterWords(_)
                         | settings::Value::Goal(_)
                         | settings::Value::Classes(_)
+                        | settings::Value::StatusAgent(_)
                         | settings::Value::Welcome(_)
                         | settings::Value::ProjectAreas(_)
                         | settings::Value::AgentFigures(_)

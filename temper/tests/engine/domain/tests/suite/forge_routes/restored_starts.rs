@@ -129,6 +129,25 @@ fn sign_in_member(world: &mut World) {
     world.until(Until::SignedIn);
 }
 
+#[test]
+fn a_member_cannot_change_the_status_agent_switch() {
+    const KEY: u8 = 107;
+    use forge_top::settings::{StatusAgent, Value};
+    let mut world = stock_home(Store::Fresh, MAIN);
+    sign_in_member(&mut world);
+    let revision = world.root.settings_revision();
+    let item = kinds::item(23, PROJECT, 1, &Value::StatusAgent(StatusAgent { on: true }));
+    world.send(kinds::change(world.signed_in.expect("member session"), revision, KEY, Box::new([item])));
+    world.until(Until::Ready);
+    assert_eq!(
+        world.web_replies.last(),
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role {
+            held: Some(people::Role::Member),
+        })))
+    );
+    assert_eq!(world.root.settings_revision(), revision);
+}
+
 #[track_caller]
 fn denied(world: &mut World, lacking: people::Lack, start: impl FnOnce(&mut World) -> ApplicationAnswer) {
     sign_in_member(world);

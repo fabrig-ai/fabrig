@@ -29,3 +29,4 @@ record Area = s::Area both ways
 record ProjectAreas = s::ProjectAreas both ways { areas slice }
 record ProjectTriager = s::ProjectTriager both ways
 record Welcome = s::Welcome both ways
+record StatusAgent = s::StatusAgent both ways

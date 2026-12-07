@@ -167,6 +167,7 @@ pub fn laid(rules: &[Held], stock: &[Held], project: u32, items: &[Item]) -> Box
                 | Value::Landing(_)
                 | Value::Gates(_)
                 | Value::Limits(_)
+                | Value::StatusAgent(_)
                 | Value::Welcome(_)
                 | Value::ProjectTriager(_)
                 | Value::Dependency(_)

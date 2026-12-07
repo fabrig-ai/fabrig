@@ -2018,8 +2018,8 @@ fn project_status_round_trips_and_refuses_trailing_bytes() {
         let status = crate::decode_project_status(bytes, &v1::CEILINGS).expect("project status fixed-rule value");
         assert_eq!(crate::project_status(&status).as_ref(), bytes);
         assert_eq!(crate::decode_project_status(&fixtures::trailing(bytes), &v1::CEILINGS), None);
-        for (unpaid, main, last_main, seen_main, writing_since, brief_deferred) in
-            [(false, 0, None, 0, None, true), (true, 9, Some(123), 5, Some(456), false)]
+        for (unpaid, main, last_main, seen_main, writing_since, brief_deferred, status_agent) in
+            [(false, 0, None, 0, None, true, false), (true, 9, Some(123), 5, Some(456), false, true)]
         {
             let mut parts = status.clone();
             parts.unpaid = unpaid;
@@ -2029,6 +2029,7 @@ fn project_status_round_trips_and_refuses_trailing_bytes() {
             parts.writing = writing_since.is_some();
             parts.writing_since = writing_since;
             parts.brief_deferred = brief_deferred;
+            parts.status_agent = status_agent;
             if let Some(brief) = &mut parts.brief {
                 brief.main = 7;
             }
@@ -2051,6 +2052,18 @@ fn previous_project_status_defaults_the_writing_start_and_deferral() {
     let current = through_earlier_layout(b"ProjectStatus", &bytes, " writing_since: option u64");
     status.writing_since = None;
     status.brief_deferred = false;
+    status.status_agent = false;
+    assert_eq!(crate::decode_project_status(&current, &limits), Some(status));
+}
+
+#[test]
+fn previous_project_status_defaults_the_status_agent_to_off() {
+    let limits = v1::CEILINGS;
+    let mut status = crate::decode_project_status(fixed_value("record_project_status_full.bin"), &limits).unwrap();
+    status.status_agent = true;
+    let bytes = crate::project_status(&status);
+    let current = through_earlier_layout(b"ProjectStatus", &bytes, " status_agent:");
+    status.status_agent = false;
     assert_eq!(crate::decode_project_status(&current, &limits), Some(status));
 }
 

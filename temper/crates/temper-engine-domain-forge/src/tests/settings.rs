@@ -670,6 +670,74 @@ fn areas_are_judged_at_their_bounds_and_kept_removed_and_reset() {
     }
 }
 
+fn status_agent(edit: crate::settings::Edit) -> crate::settings::Asked {
+    crate::settings::Asked { kind: 23, scope: PROJECT, number: 1, edit }
+}
+
+#[test]
+fn status_agent_judges_scope_number_and_value() {
+    use crate::settings::{Edit, Judged, SizedValue, StatusAgent, Welcome};
+    let forge = super::domain();
+    let set = status_agent(Edit::Set(SizedValue { value: Value::StatusAgent(StatusAgent { on: true }), size: 1 }));
+    let wrong = Edit::Set(SizedValue { value: Value::Welcome(Welcome { shown: true }), size: 1 });
+    assert_eq!(Kind::of(23), Some(Kind::ProjectStatusAgent));
+    assert_eq!(Kind::ProjectStatusAgent.number(), 23);
+    for (item, expected) in [
+        (set.clone(), Judged::Accept { size: 1, charter: None }),
+        (crate::settings::Asked { scope: 0, ..set.clone() }, Judged::Refuse(Refusal::Scope)),
+        (crate::settings::Asked { number: 2, ..set }, Judged::Refuse(Refusal::Number)),
+        (status_agent(wrong), Judged::Refuse(Refusal::Value)),
+    ] {
+        assert_eq!(forge.judge_settings(&BOUNDS, &[item]).as_ref(), &[expected]);
+    }
+}
+
+#[test]
+fn status_agent_remove_and_reset_leave_no_value() {
+    use crate::settings::{Edit, Judged, SizedValue, StatusAgent};
+    for clear in [Edit::Remove, Edit::Reset] {
+        let env = super::env();
+        let mut forge = super::domain();
+        let mut out = skein_lib::Queue::uncapped();
+        let value = SizedValue { value: Value::StatusAgent(StatusAgent { on: true }), size: 1 };
+        forge.keep_settings(&env, 2, None, &[status_agent(Edit::Set(value.clone()))], &mut out);
+        assert_eq!(forge.setting(23, PROJECT, 1), Some(&value));
+        let items = [status_agent(clear)];
+        assert_eq!(forge.judge_settings(&BOUNDS, &items).as_ref(), &[Judged::Accept { size: 0, charter: None }]);
+        forge.keep_settings(&env, 3, None, &items, &mut out);
+        assert_eq!(forge.setting(23, PROJECT, 1), None);
+        assert!(!forge.status_agent(PROJECT));
+    }
+}
+
+#[test]
+fn erasing_a_projects_settings_erases_its_status_agent() {
+    use crate::settings::{Asked, Edit, SettingKey, SettingSlot, SizedValue, StatusAgent};
+    const OTHER_PROJECT: u32 = PROJECT + 1;
+    let env = super::env();
+    let mut forge = super::domain();
+    let value = SizedValue { value: Value::StatusAgent(StatusAgent { on: true }), size: 1 };
+    let set = status_agent(Edit::Set(value.clone()));
+    forge.keep_settings(
+        &env,
+        2,
+        None,
+        &[set.clone(), Asked { scope: OTHER_PROJECT, ..set }],
+        &mut skein_lib::Queue::uncapped(),
+    );
+    let mut out = skein_lib::Queue::uncapped();
+    forge.erase_project_settings(PROJECT, &mut out);
+    assert_eq!(
+        out.pop(),
+        Some(crate::Request::Erase {
+            key: crate::Key::Setting(SettingKey { kind: 23, scope: PROJECT, number: 1, slot: SettingSlot::Change }),
+        })
+    );
+    assert!(out.is_empty());
+    assert_eq!(forge.setting(23, PROJECT, 1), None);
+    assert_eq!(forge.setting(23, OTHER_PROJECT, 1), Some(&value));
+}
+
 #[path = "settings_agents.rs"]
 mod agents;
 fn landing_gates() -> crate::settings::ProjectGates {

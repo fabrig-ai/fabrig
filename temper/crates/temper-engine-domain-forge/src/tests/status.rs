@@ -66,6 +66,29 @@ fn view_at(d: &Domain, party: u64, now: Wall) -> StatusView {
     };
     view
 }
+#[test]
+fn status_shows_the_projects_current_status_agent_switch() {
+    use crate::settings::{Asked, Edit, SizedValue, StatusAgent, Value};
+    let mut forge = configured_domain(&[]);
+    assert!(!view(&forge, PARTY).status_agent);
+    let env = env();
+    for (revision, on) in [(2, true), (3, false)] {
+        forge.keep_settings(
+            &env,
+            revision,
+            None,
+            &[Asked {
+                kind: 23,
+                scope: PROJECT,
+                number: 1,
+                edit: Edit::Set(SizedValue { size: 1, value: Value::StatusAgent(StatusAgent { on }) }),
+            }],
+            &mut Queue::uncapped(),
+        );
+        assert_eq!(view(&forge, PARTY).status_agent, on);
+    }
+}
+
 fn rows(mut out: Queue<Request>) -> Box<[Request]> {
     let mut rows = List::with_capacity(out.len());
     for _ in 0..out.len() {

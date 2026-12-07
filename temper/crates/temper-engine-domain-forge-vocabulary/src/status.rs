@@ -131,6 +131,7 @@ pub struct StatusView {
     pub recent_main: Box<[Wall]>,
     pub writing_since: Option<Wall>,
     pub brief_deferred: bool,
+    pub status_agent: bool,
 }
 /// The subject status, beside `changes_subject`.
 #[must_use]

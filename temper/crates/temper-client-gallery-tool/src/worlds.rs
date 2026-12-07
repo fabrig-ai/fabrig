@@ -5390,6 +5390,7 @@ pub(super) fn home_status(name: &str) -> Option<temper_client_protocol_wire::v1:
         recent_main: List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
+        status_agent: false,
         brief: None,
         branch: b"main".as_slice().into(),
         unpaid: false,
@@ -5779,6 +5780,7 @@ pub(super) fn decided_status() -> temper_client_protocol_wire::v1::ProjectStatus
         recent_main: List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
+        status_agent: false,
         branch: b"main".as_slice().into(),
         unpaid: false,
         brief: Some(w::StatusBrief {

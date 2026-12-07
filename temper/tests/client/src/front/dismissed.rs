@@ -66,9 +66,13 @@ impl Joint {
     /// Restart from the committed store with the fixture's connector configuration.
     /// The offline interval and watch loss follow `FrontFault::Restart`.
     pub fn restart_dismissal_people(&mut self, offline: Duration) {
+        self.restart_people(offline, configurations(self.seed));
+    }
+
+    pub(super) fn restart_people(&mut self, offline: Duration, configs: [engine::Config; 2]) {
         let limits = self.engine.env.limits;
         let store = self.engine.take_store();
-        self.engine = Driver::with_repositories(store, configurations(self.seed), &limits, fixtures::REPOSITORIES);
+        self.engine = Driver::with_repositories(store, configs, &limits, fixtures::REPOSITORIES);
         self.engine.pump();
         self.engine.send(temper_engine_domain_world::protocol::hello_slots(
             fixtures::QUESTION_WORKER,

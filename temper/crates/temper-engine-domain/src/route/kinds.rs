@@ -453,7 +453,7 @@ fn read_allowed(
                 | crate::ForgeRead::Milestone { project: requested, .. } => *requested == project,
                 crate::ForgeRead::Setting { kind, scope, .. }
                 | crate::ForgeRead::RevisionSetting { kind, scope, .. } => {
-                    [2, 6, 8, 12, 13, 14, 15].contains(kind) && *scope == project
+                    [2, 6, 8, 12, 13, 14, 15, 23].contains(kind) && *scope == project
                 }
                 crate::ForgeRead::LimitHolds { .. } => true,
                 crate::ForgeRead::Limits { .. }

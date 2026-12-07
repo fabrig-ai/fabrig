@@ -463,7 +463,8 @@ impl Domain {
                 || key.kind == 12
                 || key.kind == 13
                 || key.kind == 14
-                || key.kind == 15)
+                || key.kind == 15
+                || key.kind == 23)
                 && key.scope == project
             {
                 erases.push(*key).expect("bounded project setting rows");
@@ -499,9 +500,40 @@ impl Domain {
                     | Value::ProjectAreas(_)
                     | Value::ProjectTriager(_)
                     | Value::Landing(_)
-                    | Value::Gates(_),
+                    | Value::Gates(_)
+                    | Value::StatusAgent(_),
                 ..
             }) => unreachable!("welcome setting type"),
+        }
+    }
+
+    /// The project's status agent switch; projects with no value are off.
+    #[must_use]
+    pub fn status_agent(&self, project: u32) -> bool {
+        match self.setting(23, project, 1) {
+            Some(settings::SizedValue { value: Value::StatusAgent(value), .. }) => value.on,
+            None => false,
+            Some(settings::SizedValue {
+                value:
+                    Value::Limits(_)
+                    | Value::AgentFigures(_)
+                    | Value::Rule(_)
+                    | Value::Charter(_)
+                    | Value::Questions(_)
+                    | Value::Ways
+                    | Value::Classes(_)
+                    | Value::CharterWords(_)
+                    | Value::ProjectWords
+                    | Value::Goal(_)
+                    | Value::Follow(_)
+                    | Value::Dependency(_)
+                    | Value::ProjectAreas(_)
+                    | Value::ProjectTriager(_)
+                    | Value::Landing(_)
+                    | Value::Gates(_)
+                    | Value::Welcome(_),
+                ..
+            }) => unreachable!("status agent setting type"),
         }
     }
 
@@ -555,6 +587,7 @@ impl Domain {
                     | Value::Landing(_)
                     | Value::Gates(_)
                     | Value::Limits(_)
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
                     | Value::ProjectWords,
@@ -585,6 +618,7 @@ impl Domain {
                     | Value::Landing(_)
                     | Value::Gates(_)
                     | Value::Limits(_)
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
                     | Value::ProjectWords,
@@ -863,6 +897,7 @@ impl Domain {
                     | Value::Landing(_)
                     | Value::Gates(_)
                     | Value::Limits(_)
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
                     | Value::ProjectWords,
@@ -932,6 +967,7 @@ fn value_state(value: Option<&settings::SizedValue>) -> (u32, Option<u32>) {
                 | Value::Landing(_)
                 | Value::Gates(_)
                 | Value::Limits(_)
+                | Value::StatusAgent(_)
                 | Value::Welcome(_)
                 | Value::ProjectTriager(_)
                 | Value::ProjectWords,

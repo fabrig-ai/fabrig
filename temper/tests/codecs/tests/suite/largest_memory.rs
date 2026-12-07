@@ -77,6 +77,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             ProjectAreas,
             ProjectTriager,
             Welcome,
+            StatusAgent,
             Findings,
             AgentFigures,
             LimitOverrides,

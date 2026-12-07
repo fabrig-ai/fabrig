@@ -3988,6 +3988,7 @@ fn looked_and_status_translate_both_ways() {
             recent_main: walls,
             writing_since: optional_wall(writing_since),
             brief_deferred,
+            status_agent: !brief_deferred,
             previous,
             seen: 2,
             queued: 3,
@@ -4003,6 +4004,7 @@ fn looked_and_status_translate_both_ways() {
         .unwrap();
         assert_eq!(got.unpaid, unpaid);
         assert_eq!(got.brief_deferred, brief_deferred);
+        assert_eq!(got.status_agent, !brief_deferred);
         assert_eq!((got.main, got.last_main, got.seen_main), (4, last_main, 1));
         assert_eq!((got.read, got.read_main), (read, if read.is_some() { 2 } else { 0 }));
         assert_eq!((got.writing, got.writing_since), (writing_since.is_some(), writing_since));

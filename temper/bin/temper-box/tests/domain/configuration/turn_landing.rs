@@ -111,6 +111,7 @@ fn the_turn_landing_settings_select_turn_two_and_its_blocking_gate() {
                 assert!(gate.blocking);
             }
             settings::Value::AgentFigures(_)
+            | settings::Value::StatusAgent(_)
             | settings::Value::Welcome(_)
             | settings::Value::Rule(_)
             | settings::Value::Charter(_)

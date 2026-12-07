@@ -449,6 +449,7 @@ fn a_status_document_is_the_watchers_own() {
             writing: false,
             writing_since: None,
             brief_deferred: false,
+            status_agent: false,
             queued: 0,
             red: false,
             branch: b"main".as_slice().into(),

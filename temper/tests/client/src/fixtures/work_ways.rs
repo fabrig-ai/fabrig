@@ -159,8 +159,8 @@ pub(super) fn work_forge(checks: &[&[u8]], ways: &[(u32, &[u8], &[u8])]) -> Forg
 }
 
 /// Sign in only when the story has no committed session yet.
-pub(super) fn work_session(driver: &mut Driver) -> u64 {
-    let sign_in = driver.store.rows.values().find_map(|record| {
+pub(super) fn existing_work_session(driver: &Driver) -> Option<u64> {
+    driver.store.rows.values().find_map(|record| {
         if let engine::Record::Core(jig_domain_core::Record::People(people::Stored::SignIn {
             number,
             person: super::PARTY,
@@ -171,8 +171,11 @@ pub(super) fn work_session(driver: &mut Driver) -> u64 {
         } else {
             None
         }
-    });
-    if let Some(sign_in) = sign_in {
+    })
+}
+
+pub(super) fn work_session(driver: &mut Driver) -> u64 {
+    if let Some(sign_in) = existing_work_session(driver) {
         sign_in
     } else {
         driver.sign_in();

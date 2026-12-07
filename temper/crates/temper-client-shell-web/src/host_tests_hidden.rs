@@ -339,6 +339,7 @@ pub(super) fn status(project: u32) -> f::ProjectStatus {
         recent_main: List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
+        status_agent: false,
         brief: Some(f::StatusBrief {
             points: List::from_boxed(Box::new([b"The first box is ready to pack.".as_slice().into()])),
             purposes: List::from_boxed(Box::new([f::StatusPurpose {

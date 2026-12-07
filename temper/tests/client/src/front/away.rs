@@ -180,6 +180,7 @@ impl Joint {
         front.engine.sign_in();
         front.engine.settle();
         fixtures::adopt_away_goal_exit(&mut front);
+        fixtures::enable_status_agent(&mut front, &[1]);
         front
     }
 }
