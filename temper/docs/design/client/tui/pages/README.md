@@ -565,9 +565,10 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   that match: those whose name begins with the words match, the first
   of them active; the rest keep their places, disabled and faint
   (`tui-faint`, no `tui-command`; skein's `ui/screen.md`, 5.3). While
-  it stands the box keeps the focus: Up and Down move the active
-  command among those that match, Enter presses it, Tab completes its
-  name (skein's `ui/keys.md`, 2), Esc closes the list and clears
+  it stands the box keeps the focus: Up and Down (also Ctrl-p and Ctrl-n)
+  move the active command among those that match, wrapping at either end
+  as in every options menu. Enter presses it, Tab completes its name
+  (skein's `ui/keys.md`, 2), Esc closes the list and clears
   the words (`terminal::Act::Dismiss`). A command moved to stays active
   while it matches, and gives way to the first that does once it
   doesn't (skein's `ui/screen.md`, 5.4). With no command beginning with
@@ -619,15 +620,24 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
 - **A command's list,** under the box in the quiet line's place, an
   options menu after it, its head a line of its own at the row's start
   (`tui-list-head`), its choices its items, the current one active;
-  taking one closes it, Esc closes it, and words typed close it (the
-  root's):
+  taking one closes it unless it opens another list. Esc and words typed
+  close it. `/model`, `/effort` and `/speed` each open with the current
+  choice active and ` (current)` appended to its name, even after the
+  cursor moves to another choice. Tab does not copy a picker's labels
+  into the box:
   - `/model`: the view's head, "Model. A change applies from the next
     turn."; the picker's models, each its shown name and, as its words,
     what pays and "default" on the default's (`shared::models`), taking
-    one `choice::Act::Model`. A provider with no model, which the
+    one `terminal::Act::ChooseModel`. A provider with no model, which the
     browser's terminal lists with "Connect a plan or key ›", is left
     out: connecting an account is the web's (`../../../draft/tui.md`,
-    section 2).
+    section 2). Taking a model opens `/effort` for that model if it has
+    efforts. Taking the current model keeps its current effort; another
+    model starts at its default effort. Esc or typing closes the list
+    and keeps the model at the effort shown as current. On a started
+    chat, the model and effort are sent together as one change for the
+    next turn. If the task or offer invalidates the pick while effort
+    is open, the list closes without sending the change.
   - `/effort`: "Effort. A change applies from the next turn."; the
     chosen model's efforts (`shared::efforts`), `choice::Act::Effort`.
   - `/speed`: "Speed. A change applies from the next turn.";

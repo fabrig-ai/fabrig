@@ -234,6 +234,9 @@ impl Peer {
             Decoded::Invalid { problem } => {
                 return sllm::Decoded::Invalid { descriptor: self.named_descriptor(name), problem };
             }
+            Decoded::Refused { text } => {
+                return sllm::Decoded::Refused { descriptor: self.named_descriptor(name), text };
+            }
             Decoded::Served { ask } => ask,
         };
         let offered = match &ask {
@@ -300,6 +303,7 @@ impl Peer {
                         sllm::Decoded::Owned { .. }
                         | sllm::Decoded::Builtin { .. }
                         | sllm::Decoded::Invalid { .. }
+                        | sllm::Decoded::Refused { .. }
                         | sllm::Decoded::Historical => {}
                     },
                     sllm::Block::ToolResult { .. }

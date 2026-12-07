@@ -248,6 +248,46 @@ fn edit(path: &str, old: &str, new: &str) -> Step {
 }
 
 #[test]
+fn delivery_is_refused_while_a_native_write_is_still_outstanding() {
+    const REFUSAL: &str =
+        "Wait for the mutation result, verify the intended change, then retry deliver in a separate assistant message.";
+    const WRITTEN: &str = "written before retry\n";
+    let charter = smith_agent_process_world::wire::edit_charter(&charter_tools(), |parts| {
+        // A delivery grant requires the fixture's one-minute check reserve.
+        parts.budget.time = skein_lib::Duration::from_secs(120);
+        parts.budget.reserve.time = skein_lib::Duration::from_secs(60);
+        parts.tools.deliver =
+            Some(smith_charter::ChangeRule { checks_must_pass: true, fields: List::with_capacity(0) });
+    });
+    let delivery = json!({"fields":{}});
+    let write = json!({"file_path":"a","content":WRITTEN});
+    // Together emits both blocks, then waits for the first MCP reply before
+    // asking permission for the write. Waiting for its result would deadlock.
+    let story = Story {
+        turns: vec![Turn::new(vec![
+            Step::Together(vec![
+                Step::CallChecked { tool: "deliver".into(), input: delivery, contains: REFUSAL.into() },
+                Step::Act { tool: "Write".into(), input: write.clone() },
+            ]),
+            finish(),
+        ])],
+        ..Story::default()
+    };
+    let run = program_world::run(Case::Tools, &story, Some(b"claude.ai"), &charter, &program(b"source"), None);
+    assert!(
+        !run.frames.iter().any(|frame| frame.kind == smith_channel::kind::CALL),
+        "the mixed batch must issue no host call"
+    );
+    accepted(&run);
+    assert!(run.seen.contains(&Seen::Called { tool: "deliver".into(), error: true }));
+    assert_eq!(run.workspace_file.as_deref(), Some(WRITTEN.as_bytes()));
+    let result = told_result(&run, b"Write", &write);
+    let smith_transcript::Returned::Said(said) = result.returned else { panic!("native result: {result:?}") };
+    assert_eq!(said.text.as_ref(), b"Wrote file.");
+    assert!(!said.error);
+}
+
+#[test]
 fn a_program_edits_its_workspace_through_the_prompt() {
     for path in ["a", "/work/repo/a"] {
         let run = steps(vec![edit(path, "before", "after"), finish()]);

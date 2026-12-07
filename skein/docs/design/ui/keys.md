@@ -79,7 +79,7 @@ for the application and makes no command here.
 | `BackTab`, `Up` | anywhere | the focus to the one before, from the last after the first |
 | `PageUp`, `PageDown` | anywhere | the body's scroll by its rows less one (`Focus::rows`), at least one; `PageUp` clears `Focus::follow`; the frame that shows the body's last row sets it again (`screen.md`, 5.2) |
 | `AltPageUp`, `AltPageDown` | anywhere | the side region's scroll (`Focus::side_scroll`, `screen.md`, 5.2, *A side region*) by its rows less one (`Focus::side_rows`), at least one; nothing where the last frame laid no side region, its rows 0 |
-| `Up`, `Down` | a text field or area an options menu follows | the active item to the one before or after, among the menu's enabled items, staying at the first and the last |
+| `Up`, `Down` | a text field or area an options menu follows | the active item to the one before or after, among the menu's enabled items, wrapping from first to last or last to first |
 | `Enter` | a text field or area an options menu follows | `Press` of the active item, in place of the field's `Submit` |
 | `Tab` | a text field or area an options menu follows | `Input` of the field's value as the active item's name, the caret at its end, where the value is a beginning of that name; else as any `Tab` |
 | `Enter` | a button, a link, a tab, a menu item, an option | `Press` |

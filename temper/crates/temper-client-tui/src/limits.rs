@@ -168,6 +168,8 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         bindings: 15_u32.max(choices).max(projects),
         ..skein_ui::Limits::EMPTY
     };
+    // A picker marks one of its rows as current.
+    let current_choice = u32::try_from(crate::view::foot::lists::CURRENT_CHOICE.len()).ok()?;
     let limits = skein_ui::Limits {
         nodes: screens
             .nodes
@@ -179,11 +181,13 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         text_per_node: screens
             .text_per_node
             .max(view.text_per_node)
+            .checked_add(current_choice)?
             .max(copy.text_per_node)
             .max(delegates.text_per_node),
         text_bytes: screens
             .text_bytes
             .max(view.text_bytes)
+            .checked_add(current_choice)?
             .checked_add(front_text)?
             .checked_add(copy.text_bytes)?
             .checked_add(delegates.text_bytes)?,

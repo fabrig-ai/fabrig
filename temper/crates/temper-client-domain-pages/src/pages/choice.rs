@@ -1,5 +1,5 @@
 //! Next-run drafts take their models and account preferences from the offer (client/pages/README.md).
-use super::{Pages, Request, accounts};
+use super::{Pages, Request, accounts, terminal::OpenList};
 use crate::Address;
 use crate::owner::Owner;
 use alloc::boxed::Box;
@@ -198,13 +198,20 @@ impl Draft {
             self.all = false;
             self.find = Box::default();
         }
-        if Context::unselected(self.context) != context || self.original.as_ref() != original {
+        if self.replaced_by(context, original) {
             self.context = context;
             self.original = original.cloned();
-            self.requested = original.cloned();
-            self.picked = false;
-            self.outcome = None;
+            self.restore();
         }
+    }
+    fn restore(&mut self) {
+        self.context = Context::unselected(self.context);
+        self.requested = self.original.clone();
+        self.picked = false;
+        self.outcome = None;
+    }
+    fn replaced_by(&self, context: Option<Context>, original: Option<&c::LlmChoice>) -> bool {
+        Context::unselected(self.context) != context || self.original.as_ref() != original
     }
     /// Whether this offer row under this account heading is selectable. The index is in `offer`.
     #[must_use]
@@ -433,6 +440,41 @@ impl Draft {
         }
         true
     }
+    fn pick_terminal_model(
+        &mut self,
+        me: &c::Me,
+        accounts: Option<&c::Accounts>,
+        index: u32,
+        account: Option<u32>,
+    ) -> bool {
+        if self.pending.is_some() {
+            return false;
+        }
+        if let Some((selected, model)) = self.selected_offer(me)
+            && selected == index
+            && let Some(chosen) = self.chosen(me)
+        {
+            let default = default_account(model, accounts);
+            let row = if self.model_account().is_none() { account.or(default) } else { account };
+            if row == self.model_account().or(chosen.account).or(default) && self.allows_model(me, index, row) {
+                self.picked = true;
+                return true;
+            }
+        }
+        self.edit(me, accounts, Act::Model { index, account })
+    }
+    fn selected_offer<'a>(&self, me: &'a c::Me) -> Option<(u32, &'a c::MeModel)> {
+        let index = self.selected(me)?;
+        let model = offer(me, self.project()?)?.get(index)?;
+        Some((index, model))
+    }
+    fn can_offer_efforts(&self, me: &c::Me, accounts: Option<&c::Accounts>) -> bool {
+        let Some((index, model)) = self.selected_offer(me) else { return false };
+        let Some(chosen) = self.chosen(me) else { return false };
+        let account = chosen.account.or(default_account(model, accounts));
+        let account = if self.requested == self.original { self.model_account().or(account) } else { account };
+        !model.efforts.is_empty() && self.allows_model(me, index, account)
+    }
     pub(crate) fn amend(&mut self, me: &c::Me, task: &c::Task, serial: &mut u64, out: &mut Queue<Request>) {
         let Some(Context::Task { project, task: number, revision, .. }) = self.context else { return };
         if self.pending.is_some() || self.requested == self.original || !self.valid(me) || number != task.chip.task {
@@ -531,7 +573,7 @@ pub fn default_account(model: &c::MeModel, accounts: Option<&c::Accounts>) -> Op
 pub(crate) fn refresh(pages: &mut Pages, client: &Client) {
     pages.choice.model_scope = ModelScope::Any;
     let Some(me) = accounts::current_me(client) else {
-        pages.choice.reset(None, None);
+        reset(&mut pages.choice, &mut pages.listing, None, None);
         return;
     };
     let task = if let Some(chat) = &pages.chat {
@@ -545,7 +587,9 @@ pub(crate) fn refresh(pages: &mut Pages, client: &Client) {
         if let Some(chat) = &pages.chat {
             pages.choice.model_scope = ModelScope::chat(me, task, chat.has_run());
         }
-        pages.choice.reset(
+        reset(
+            &mut pages.choice,
+            &mut pages.listing,
             Some(Context::Task {
                 project: task.project,
                 task: task.chip.task,
@@ -567,19 +611,36 @@ pub(crate) fn refresh(pages: &mut Pages, client: &Client) {
         };
         refresh_template(pages, me, template);
     } else {
-        pages.choice.reset(None, None);
+        reset(&mut pages.choice, &mut pages.listing, None, None);
     }
+    if pages.listing == Some(OpenList::ModelEffort) && !pages.choice.can_offer_efforts(me, accounts::document(client)) {
+        pages.listing = None;
+        pages.choice.restore();
+    }
+}
+fn reset(
+    choice: &mut Draft,
+    listing: &mut Option<OpenList>,
+    context: Option<Context>,
+    original: Option<&c::LlmChoice>,
+) {
+    if *listing == Some(OpenList::ModelEffort) && choice.replaced_by(context, original) {
+        *listing = None;
+    }
+    choice.reset(context, original);
 }
 fn refresh_template(pages: &mut Pages, me: &c::Me, number: u32) {
     if let Some(project) = pages.project
         && let Some(template) = jig_client::shapes::template(me, project, number)
     {
-        pages.choice.reset(
+        reset(
+            &mut pages.choice,
+            &mut pages.listing,
             Some(Context::Template { project, template: number, executor: template.executor, model_index: None }),
             template.llm.as_ref(),
         );
     } else {
-        pages.choice.reset(None, None);
+        reset(&mut pages.choice, &mut pages.listing, None, None);
     }
 }
 pub(crate) fn act(pages: &mut Pages, client: &Client, act: Act, out: &mut Queue<Request>) {
@@ -589,16 +650,44 @@ pub(crate) fn act(pages: &mut Pages, client: &Client, act: Act, out: &mut Queue<
         Act::All | Act::Back | Act::Find { .. } => false,
     };
     if pages.choice.edit(me, accounts::document(client), act) && sends {
-        let task = if let Some(chat) = &pages.chat {
-            chat.task(client)
-        } else if let Some(task) = &pages.task {
-            task.document(client)
+        amend(pages, client, me, out);
+    }
+}
+
+pub(super) fn terminal_model(
+    pages: &mut Pages,
+    client: &Client,
+    index: u32,
+    account: Option<u32>,
+    out: &mut Queue<Request>,
+) {
+    let Some(me) = accounts::current_me(client) else { return };
+    let accounts = accounts::document(client);
+    if pages.choice.pick_terminal_model(me, accounts, index, account) {
+        if pages.choice.can_offer_efforts(me, accounts) {
+            pages.listing = Some(OpenList::ModelEffort);
         } else {
-            None
-        };
-        if let Some(task) = task {
-            pages.choice.amend(me, task, &mut pages.serial, out);
+            amend(pages, client, me, out);
         }
+    }
+}
+
+pub(super) fn finish_model(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
+    if let Some(me) = accounts::current_me(client) {
+        amend(pages, client, me, out);
+    }
+}
+
+fn amend(pages: &mut Pages, client: &Client, me: &c::Me, out: &mut Queue<Request>) {
+    let task = if let Some(chat) = &pages.chat {
+        chat.task(client)
+    } else if let Some(task) = &pages.task {
+        task.document(client)
+    } else {
+        None
+    };
+    if let Some(task) = task {
+        pages.choice.amend(me, task, &mut pages.serial, out);
     }
 }
 

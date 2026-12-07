@@ -763,7 +763,10 @@ fn rejected_calls(completion: &llm::Completion) -> (u64, u64) {
                     | llm::Problem::JobsFull { .. }
                     | llm::Problem::UnknownJob { .. } => {}
                 },
-                llm::Decoded::Builtin { .. } | llm::Decoded::Owned { .. } | llm::Decoded::Served { .. } => {}
+                llm::Decoded::Builtin { .. }
+                | llm::Decoded::Owned { .. }
+                | llm::Decoded::Served { .. }
+                | llm::Decoded::Refused { .. } => {}
             },
             llm::Said::Opaque { .. } | llm::Said::Refusal { .. } | llm::Said::Text { .. } => {}
         }

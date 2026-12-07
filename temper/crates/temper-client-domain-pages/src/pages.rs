@@ -100,7 +100,7 @@ enum RailHandles {
 #[expect(clippy::partial_pub_fields, reason = "Home is public page state; navigation bookkeeping stays private")]
 pub struct Pages {
     look: terminal::Look,
-    listing: Option<terminal::Listing>,
+    listing: Option<terminal::OpenList>,
     notes: List<terminal::Note>,
     needs: needs::Session,
     limit_settings: Box<limit_settings::State>,

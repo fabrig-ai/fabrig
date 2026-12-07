@@ -137,8 +137,6 @@ fn a_copy_start_takes_the_launchpads_picked_model_and_effort() {
     host.frame();
     host.report(Report::Key(Key::Down));
     host.report(Report::Key(Key::Enter));
-    key_words(&mut host, "/effort");
-    host.report(Report::Key(Key::Enter));
     host.frame();
     host.report(Report::Key(Key::Down));
     host.report(Report::Key(Key::Enter));

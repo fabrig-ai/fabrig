@@ -141,6 +141,62 @@ fn the_unoffered_sub_agent_tool_is_not_executed() {
     );
 }
 
+fn delivery_batch(native: Option<&str>, native_first: bool) -> llm::Completion {
+    use serde_json::{Value, json};
+    let fixtures::Harness { mut backend, mut up, mut below } = fixtures::Harness::new(active());
+    let Some(Complete { prompt, deliver, .. }) = backend.current.request_mut() else { panic!("completion") };
+    prompt.served = Box::new([llm::Served::Deliver]);
+    *deliver = Some(run::outcome::ChangeSpec { checks_must_pass: true, fields: Box::default() });
+    let delivery = json!({"type":"tool_use","id":"delivery","name":"mcp__smith__deliver","input":{"fields":{}}});
+    let content = Value::Array(match native {
+        Some(name) => {
+            let native = json!({"type":"tool_use","id":"native","name":name,"input":{}});
+            if native_first { [native, delivery].into() } else { [delivery, native].into() }
+        }
+        None => [delivery].into(),
+    });
+    let line = json!({"type":"assistant","message":{"id":"batch","content":content}});
+    backend.line(&env(0), &serde_json::to_vec(&line).expect("assistant record"), &mut up, &mut below);
+    let Some(ToDomain::Completed { completion, .. }) = up.pop() else { panic!("completion") };
+    completion
+}
+
+#[test]
+fn a_mutating_native_call_refuses_delivery_in_either_order() {
+    for native in ["Write", "Edit", "Bash"] {
+        for native_first in [true, false] {
+            let completion = delivery_batch(Some(native), native_first);
+            let (native_block, delivery_block) = if native_first { (0, 1) } else { (1, 0) };
+            let Some(llm::Said::ToolCall { call: llm::Decoded::Builtin { effect }, name, .. }) =
+                completion.content.get(native_block)
+            else {
+                panic!("expected a native call: {:?}", completion.content);
+            };
+            assert_eq!(name.as_ref(), native.as_bytes());
+            assert_eq!(*effect, smith_domain::tools::Effect::Write);
+            let Some(llm::Said::ToolCall { call: llm::Decoded::Refused { text }, name, .. }) =
+                completion.content.get(delivery_block)
+            else {
+                panic!("{native} native_first={native_first}: {:?}", completion.content);
+            };
+            assert_eq!(name.as_ref(), b"deliver");
+            assert_eq!(text.as_ref(), b"Wait for the mutation result, verify the intended change, then retry deliver in a separate assistant message.");
+        }
+    }
+}
+
+#[test]
+fn delivery_without_a_native_mutation_decodes_as_a_run_ask() {
+    for native in [None, Some("Read"), Some("Glob"), Some("Grep")] {
+        let completion = delivery_batch(native, false);
+        let Some(llm::Said::ToolCall { call: llm::Decoded::Served { ask: run::Ask::Deliver { .. } }, .. }) =
+            completion.content.first()
+        else {
+            panic!("{native:?}: {:?}", completion.content);
+        };
+    }
+}
+
 #[test]
 fn arrays_keep_both_boundary_tokens() {
     // Reader records count both opening and closing container brackets.
