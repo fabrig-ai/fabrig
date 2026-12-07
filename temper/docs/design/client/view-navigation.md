@@ -67,7 +67,9 @@ navigation named by the open project, in this order:
   "Accounts", to `Accounts`; "What temper remembers about you", to
   `Remembered`, Ask temper's memory of the person (`pages/remembered.md`); "Telling you", to
   `Told`, where pushes go (`pages/told.md`); and "Sign out", the
-  `Accounts` tab's act. A press
+  `Accounts` tab's act. Each of the middle two is drawn only while its
+  page is released (`root.md`, 1.1), which no build does, so a shipped
+  menu holds "Accounts" and "Sign out" alone. A press
   on an item, Escape and a press outside close it, the focus back on the row
   unless that press took it elsewhere. Open, the row keeps the hover's grey. A
   phone has no foot, and signs out on the `Accounts` tab (`pages/README.md`);

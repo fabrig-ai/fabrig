@@ -31,6 +31,25 @@ routes nothing of jig's (jig's `client/domain/client/vocabulary.md`, section 1).
   first at start.
 - **The pages' acts in flight,** each by its key: which page's card or
   composer sent it, so its answer reaches what shows it (1.3).
+- **Which unreleased pages show,** `Unreleased { remembered, told }`, a
+  bool for each of "What temper remembers about you"
+  (`pages/remembered.md`) and "Telling you" (`pages/told.md`), pages
+  that leave the product until they are released
+  (`../draft/optional-features.md`, 7). The root starts with
+  `Unreleased::NONE`, both false, whichever constructor makes it, so every
+  shell, the web's, the TUI's and `temper-box open`'s, runs with both
+  hidden: no configuration, setting or address turns a page on. One
+  method sets it, `Domain::release_for_tests(Unreleased)`: only test
+  crates, `#[cfg(test)]` modules and the gallery tool call it
+  (`web/gallery.md`, 2), and a test of the repository's boundary tests
+  (`tests/boundary/`) fails on any other caller. Each page follows its
+  own flag. While a page is hidden, the person's menu and the phone's
+  `Accounts` row leave out its item (`view-navigation.md`, 1;
+  `pages/settings.md`, 1, *Sign out*), and its address is no page (1.3).
+  The engine's side of both is unchanged: Ask temper keeps its
+  `remember` tool and its words, and the forge `AddDevice`,
+  `RemoveDevice` and its pushes to devices already added, though no
+  shipped client sends an `AddDevice` while Told is hidden.
 
 Retained state is bounded by the domain's limits: the handles a page
 opens, the rows of each window, the composer's bytes, the acts in flight.
@@ -83,6 +102,14 @@ with temper's two children:
   it is `Adopt { project }`; any other tells the forge's side it left.
   The forge's side watches the deployment's forges for the session
   (`forge/records.md`), whatever page is open.
+- **A hidden page's address** (1.1), `Remembered` or `Told` while its
+  flag is false, is routed as a missing place, `Place::Missing`, on every
+  way in: the start's address, a `Went` or `Returned` one, and a typed
+  `Act::Go`. It opens what a path that is no page opens
+  (`web/addresses.md`, 1, *A path that is no page*), before any of the
+  page's state opens, so it reads no notes and watches no `devices`. Its
+  path stays reserved, never a project's name (`web/addresses.md`, 1,
+  *Not a project's*).
 
 ### 1.4 At start
 
@@ -101,8 +128,8 @@ credential.
 - **What names no party waits for no `me`.** The party's own and the
   deployment's watches and reads (jig's
   `client/domain/contract/watches.md`, 1.5): the forge side's
-  `dismissed`, `trials`, `approvals`, `devices` and `forges`,
-  jig's `settings`, and the `deployment`, `playground` and program
+  `dismissed`, `trials`, `approvals` and `forges`, `devices` while
+  Told is open (`pages/told.md`), jig's `settings`, and the `deployment`, `playground` and program
   environment's reads, are asked once the link is live, never after a
   value of `me`'s, so they leave in the step that hears the hello,
   beside the page's. A watch or read that needs what `me` says (a

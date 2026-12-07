@@ -90,6 +90,16 @@ printed in a world from the engine's own answers by
   `chats.html?world=first-run&step=1`); one no mockup draws takes a
   plain name (`signed-out`, `chats-empty`, `adoption-refused`). A name
   is never reused for another state.
+- **A hidden page's states** (`../root.md`, 1.1): every state starts
+  with the root's pages hidden, as every build does, so the person's
+  menu and the phone's `Accounts` row draw neither hidden page
+  (`rail-person-menu` among them). The states of "What temper
+  remembers about you" (`remembered-*`) and of "Telling you" (`told-*`),
+  by day and by night, alone turn their own page's flag on, with
+  `Domain::release_for_tests`, before they start: their worlds are
+  shared with other states, so the flag is the state's, not the
+  world's. So their look stays reviewable while no build shows them
+  (the user, 2026-12-07).
 
 ## 3. Its tests
 

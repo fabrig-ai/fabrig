@@ -49,7 +49,9 @@
     its login in small type, "What temper remembers about you", a link to
     `Remembered` (`remembered.md`), "Telling you", a link to `Told`
     (`told.md`), and "Sign out"; with "Sign out did not reach
-    the engine." beside it as `../line.md`, 6 says. A browser draws this row at 760 px and
+    the engine." beside it as `../line.md`, 6 says. Each of the two
+    links is drawn only while its page is released (`../root.md`, 1.1),
+    which no build does. A browser draws this row at 760 px and
     under alone, where the rail has no foot; wider, "Sign out" is the person's
     menu's (`../view-navigation.md`, 1). With no project, the top bar has "Sign out" (`../view.md`, 1).
   - *How work runs* is 5.13.
