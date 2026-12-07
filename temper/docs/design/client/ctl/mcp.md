@@ -214,9 +214,10 @@ The server lists them in this order, the same always:
 - **JSON when asked, in place of the text.** A `read` or `act` call with
   `json: true` is run as `--json` runs it (`results.md`, 2). Its text
   block is what `--json` prints: the `kept:` lines' objects, then the
-  record. At 2025-06-18 and later, modern included, the record, or the
-  typed refusal, is also the `structuredContent`, as MCP asks that
-  structured content come as text too. Earlier revisions have no
+  record. At 2025-06-18 and later, modern included, a result's record
+  (statuses 0 and 3) is also the `structuredContent`, as MCP asks that
+  structured content come as text too. A refusal stays typed in the
+  text block. Earlier revisions have no
   `structuredContent` and carry the text block alone. One run renders
   one form, the form asked for.
 
