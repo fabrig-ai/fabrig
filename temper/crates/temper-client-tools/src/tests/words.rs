@@ -60,6 +60,11 @@ fn every_shown_is_in_the_vocabulary() {
                         || (argument.name == b"reason"
                             && argument.shown == b"REASON"
                             && set == settings_form::view::REASON_NAMES)
+                        || (row.name == b"finding proof"
+                            && argument.name == b"proof"
+                            && argument.shown == b"PROOF"
+                            && PLACEHOLDERS.contains(&argument.shown)
+                            && set == [b"runs".as_slice(), b"test", b"person"])
                 } else {
                     PLACEHOLDERS.contains(&argument.shown) || {
                         let pair: Vec<_> = argument.shown.split(|byte| *byte == b'/').collect();

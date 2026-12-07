@@ -36,6 +36,7 @@ pub(crate) const KEPT: &[&str] = &[
     include_str!("../contract/host-tools-v25.txt"),
     include_str!("../contract/host-tools-v26.txt"),
     include_str!("../contract/host-tools-v27.txt"),
+    include_str!("../contract/host-tools-v28.txt"),
 ];
 const ADAPTERS: &[Adapter] = &[
     // Older runs can use the new field after the notes refusal names it.
@@ -87,6 +88,8 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 24, tool: b"finding", map: identity },
     Adapter { version: 25, tool: b"finding", map: identity },
     Adapter { version: 26, tool: b"finding", map: identity },
+    // The compact finding schema omits descriptions, not members.
+    Adapter { version: 27, tool: b"finding", map: identity },
     // The follow declaration is shorter without changing what it takes.
     Adapter { version: 6, tool: b"follow", map: identity },
     Adapter { version: 7, tool: b"follow", map: identity },
