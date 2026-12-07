@@ -2,9 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [home.md](home.md).
 
-- **Not yet:** 1.1, *Its mode*, and 1.3: Home takes Brief by the read
-  mark and draws the switch, the brief and Refresh whatever the
-  project's status agent says [in flight: change 38841].
 
 
 

@@ -2,8 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [address-contracts.md](address-contracts.md).
 
-- **Not yet:** 1, `Remembered` and `Told`: every build opens them [in
-  flight: change 38826].
 
 
 
