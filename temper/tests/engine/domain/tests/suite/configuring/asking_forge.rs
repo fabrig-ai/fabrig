@@ -220,9 +220,13 @@ fn an_asking_chat_reads_the_forge() {
         assert!(whole.starts_with(heading), "{line}: {whole}");
         assert!(whole.contains(content), "{line}: {whole}");
         if line == "settings landing" || line == "settings gates org/repo" {
-            assert!(whole.contains("not a setting yet: whoever runs temper here sets it in temper's configuration (its landing member); no proposal changes it."));
+            assert!(!whole.contains("not a setting yet"), "{line}: {whole}");
+        }
+        if line == "settings gates org/repo" {
+            assert!(whole.contains("\n.temper/ci.toml to propose:\n```toml\n"), "{line}: {whole}");
         }
         if line == "settings landing" {
+            assert!(!whole.contains("from .temper/landing.toml at"), "{line}: {whole}");
             assert!(!whole.contains("merge job:"));
             assert!(whole.contains("after landing: 2 tier retries, a verification's bound of 2h"));
             eprintln!("see settings landing:\n{whole}see: {following}");
