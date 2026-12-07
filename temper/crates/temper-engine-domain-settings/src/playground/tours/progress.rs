@@ -10,7 +10,7 @@ use jig_domain_core::{
     reads::{ApplicationFacts, Filter, Group, Read, Reader},
 };
 use skein_forge::api::{Commit, Repository};
-use skein_lib::{List, ReplyTo, Token};
+use skein_lib::{List, ReplyTo, Token, Wall};
 use temper_engine_domain_boundary::routing::Work;
 
 #[derive(Debug)]
@@ -44,6 +44,7 @@ impl Ledger {
         quiet: bool,
         commit: u64,
         durable: u64,
+        wall: Wall,
     ) -> Observation {
         let Some(instance) = self.active(forge) else { return Observation::None };
         let Some(next) = self.next(forge, armed) else { return Observation::None };
@@ -69,18 +70,25 @@ impl Ledger {
             TourWhen::Request | TourWhen::Accepted => None, // Only the application receipts can reach these.
         };
         if let Some(focus) = focus {
-            self.reach(forge, armed, when, Some(focus));
+            self.reach(forge, armed, when, Some(focus), wall);
             return Observation::Advanced;
         }
         Observation::None
     }
 
-    pub fn concurrent(&mut self, forge: &forge::Domain, armed: u32, facts: &Facts, work_tasks: u32) -> bool {
+    pub fn concurrent(
+        &mut self,
+        forge: &forge::Domain,
+        armed: u32,
+        facts: &Facts,
+        work_tasks: u32,
+        wall: Wall,
+    ) -> bool {
         let Facts::TaskContext(context) = facts else { unreachable!("task fact read answers with a task context") };
         let Some(snapshot) = context else { return false };
         let Some(instance) = self.active(forge) else { return false };
         let Some(focus) = self.concurrent_focus(instance.project, armed, snapshot, work_tasks) else { return false };
-        self.reach(forge, armed, TourWhen::ConcurrentGoals, Some(focus));
+        self.reach(forge, armed, TourWhen::ConcurrentGoals, Some(focus), wall);
         true
     }
 
@@ -96,7 +104,14 @@ impl Ledger {
     }
 
     /// One step at a time in story order, with just the identity the step points at.
-    pub(super) fn reach(&mut self, forge: &forge::Domain, armed: u32, when: TourWhen, focus: Option<TourFocus>) {
+    pub(super) fn reach(
+        &mut self,
+        forge: &forge::Domain,
+        armed: u32,
+        when: TourWhen,
+        focus: Option<TourFocus>,
+        wall: Wall,
+    ) {
         let Some(next) = self.next(forge, armed) else { return };
         if next.when != when {
             return;
@@ -110,13 +125,14 @@ impl Ledger {
             step: reached(row).checked_add(1).expect("bounded tour steps"),
             revision: self.revision.checked_add(1).expect("playground revision space"),
             focus,
+            since: Some(wall),
         });
         self.publish();
     }
 
     /// The connector joins the request's selected offer to its retained success.
     /// Neither a partially made milestone nor a replay supplies a new receipt.
-    pub fn accepted(&mut self, forge: &forge::Domain, holder: u64, offer: u32, token: Token) {
+    pub fn accepted(&mut self, forge: &forge::Domain, holder: u64, offer: u32, token: Token, wall: Wall) {
         if self.active(forge).is_none() {
             return;
         }
@@ -139,7 +155,7 @@ impl Ledger {
                 return;
             };
             self.armed.get_mut(armed).expect("bound tour").work = Some(work);
-            self.reach(forge, armed, TourWhen::Accepted, Some(focus));
+            self.reach(forge, armed, TourWhen::Accepted, Some(focus), wall);
         }
     }
 
@@ -272,13 +288,14 @@ impl Ledger {
         facts: Option<&ApplicationFacts>,
         commit: u64,
         durable: u64,
+        wall: Wall,
     ) -> bool {
         if let Some(read) = &self.need
             && read.reply == reply
         {
             let read = self.need.take().expect("named need read");
             if let Some(focus) = self.answered_need(forge, &read, facts, commit, durable) {
-                self.reach(forge, read.armed, TourWhen::Question, Some(focus));
+                self.reach(forge, read.armed, TourWhen::Question, Some(focus), wall);
             }
             true
         } else {

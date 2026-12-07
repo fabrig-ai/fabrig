@@ -23,22 +23,27 @@ pub fn answer(reached: Option<w::TourReached>, other_started: bool) -> w::Playgr
                 words: b"The request is in the chat.".as_slice().into(),
                 points_at: None,
                 when: w::TourWhen::Request,
+                panel: None,
             },
             w::TourStep {
                 title: b"A standing offer".as_slice().into(),
                 words: OFFER_WORDS.into(),
                 points_at: Some(w::TourPoint::Offer),
                 when: w::TourWhen::Offer,
+                panel: None,
             },
             w::TourStep {
                 title: b"A landed change".as_slice().into(),
                 words: b"The change is on the home branch.".as_slice().into(),
                 points_at: None,
                 when: w::TourWhen::Landed,
+                panel: None,
             },
         ])),
         started: reached.is_some(),
         reached,
+        chat: None,
+        work: None,
     };
     let other = w::PlaygroundTour {
         name: MILESTONE.into(),
@@ -50,9 +55,12 @@ pub fn answer(reached: Option<w::TourReached>, other_started: bool) -> w::Playgr
             words: b"The request is in the chat.".as_slice().into(),
             points_at: None,
             when: w::TourWhen::Request,
+            panel: None,
         }])),
         started: other_started,
         reached: None,
+        chat: None,
+        work: None,
     };
     w::PlaygroundAnswer {
         forge: crate::FORGE,
@@ -128,7 +136,7 @@ pub fn focus(root: &mut Domain, limits: &Limits, watch: Token, targets: w::TourF
         limits,
         watch,
         1,
-        &answer(Some(w::TourReached { step: 2, revision: 1, focus: Some(targets) }), false),
+        &answer(Some(w::TourReached { step: 2, revision: 1, focus: Some(targets), since: None }), false),
     );
     assert!(root.playground_guide_open());
     step(

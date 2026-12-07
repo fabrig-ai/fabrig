@@ -121,11 +121,12 @@ fn copy() -> w::CopyAnswer {
 }
 
 fn accept(root: &mut Domain) -> Token {
+    accept_with(root, d::Action::Pages(Act::AcceptOffer { offer: 2 }))
+}
+
+fn accept_with(root: &mut Domain, action: d::Action) -> Token {
     let mut attempt = None;
-    for event in [
-        d::Event::Act { action: d::Action::Pages(Act::AcceptOffer { offer: 2 }) },
-        d::Event::Client { event: jig_client::Event::Stored },
-    ] {
+    for event in [d::Event::Act { action }, d::Event::Client { event: jig_client::Event::Stored }] {
         for request in &step(root, event) {
             if let d::Request::Unlinked {
                 request:
@@ -268,65 +269,52 @@ fn a_pending_accept_disables_every_button_then_the_answer_draws_below() {
 }
 
 #[test]
-fn the_pair_offer_rings_only_after_got_it_and_only_for_its_chat_and_offer() {
+#[expect(clippy::disallowed_methods, reason = "the assertion locates the refusal within the panel")]
+fn a_tour_accept_uses_only_the_bound_standing_offer_and_keeps_its_refusal() {
     let (mut root, watch, forges) = chat_with_forges();
     deliver(&mut root, watch, Some(&copy()));
     let reached = w::TourReached {
         step: 2,
         revision: 2,
         focus: Some(w::TourFocus::Offer(w::TourOffer { chat: f::chat::TASK, offer: 2 })),
+        since: None,
     };
-    let initial = f::playground::answer(None, false);
-    f::playground::refresh(&mut root, &f::domain_limits(), forges, 1, &initial);
+    let mut facts = f::playground::answer(Some(reached), false);
+    // The reached identity alone does not grant the act.
+    f::playground::refresh(&mut root, &f::domain_limits(), forges, 1, &facts);
     let mut view = f::browser_page_view(&root);
     let close = f::find(view.tree(), Role::Button, b"Close playground guide").unwrap();
     let action = crate::act(&mut view, close, Press::Press).unwrap();
     step(&mut root, d::Event::Act { action });
     f::build(&mut view, &root);
-    assert_rings(&view, &[]);
+    let panel_act = f::find(view.tree(), Role::Button, b"Accept the offer").unwrap();
+    assert_eq!(crate::act(&mut view, panel_act, Press::Press), None);
 
-    let answer = f::playground::answer(Some(reached.clone()), false);
-    f::playground::refresh(&mut root, &f::domain_limits(), forges, 2, &answer);
+    facts.tours.get_mut(0).unwrap().chat = Some(f::chat::TASK);
+    f::playground::refresh(&mut root, &f::domain_limits(), forges, 2, &facts);
     f::build(&mut view, &root);
-    assert!(f::find(view.tree(), Role::Dialog, f::playground::PAIR_TITLE).is_some());
-    assert!(f::find(view.tree(), Role::Paragraph, f::playground::OFFER_WORDS).is_some());
-    assert!(f::find(view.tree(), Role::Button, "Playground · Pair on a change, 2 of 3".as_bytes()).is_some());
-    assert_rings(&view, &[]);
-
-    let got_it = f::find(view.tree(), Role::Button, b"Got it").expect("current step completion");
-    let action = crate::act(&mut view, got_it, Press::Press).unwrap();
-    assert_eq!(action, d::Action::Playground(d::PlaygroundAct::CloseGuide));
-    step(&mut root, d::Event::Act { action });
+    assert!(f::find(view.tree(), Role::Dialog, b"This is the playground").is_none());
+    let panel_act = f::find(view.tree(), Role::Button, b"Accept the offer").unwrap();
+    let action = crate::act(&mut view, panel_act, Press::Press).unwrap();
+    let attempt = accept_with(&mut root, action);
     f::build(&mut view, &root);
-    assert_rings(&view, &[2]);
-    f::playground::refresh(&mut root, &f::domain_limits(), forges, 3, &answer);
-    f::build(&mut view, &root);
-    assert!(f::find(view.tree(), Role::Dialog, f::playground::PAIR_TITLE).is_none());
-    assert_rings(&view, &[2]);
-
-    let different_chat = w::TourReached {
-        focus: Some(w::TourFocus::Offer(w::TourOffer { chat: f::chat::TASK + 1, offer: 2 })),
-        ..reached
-    };
-    f::playground::refresh(
+    let pending = f::find(view.tree(), Role::Button, b"Accept the offer").unwrap();
+    assert!(view.tree().disabled(pending));
+    assert_eq!(crate::act(&mut view, pending, Press::Press), None);
+    let reason = b"The copy has no room for this offer.";
+    answer(
         &mut root,
-        &f::domain_limits(),
-        forges,
-        4,
-        &f::playground::answer(Some(different_chat), false),
+        attempt,
+        w::Outcome::LandRefused(w::LandRefused {
+            task: f::chat::TASK,
+            offer: 2,
+            reason: w::LandRefusal::Words(w::OfferRefusalWords { words: reason.as_slice().into() }),
+        }),
     );
     f::build(&mut view, &root);
-    assert_rings(&view, &[]);
-}
-
-fn assert_rings(view: &crate::View, numbers: &[u64]) {
-    let mut rings = List::with_capacity(2);
-    for node in view.tree().nodes() {
-        if node.styles.as_slice().contains(&crate::look::PLAYGROUND_RING) {
-            assert_eq!(node.role, Role::Item);
-            assert!(node.styles.as_slice().contains(&crate::look::CARD));
-            rings.push(node.key.unwrap().a).unwrap();
-        }
-    }
-    assert_eq!(rings.as_slice(), numbers);
+    assert!(
+        super::how::styled(view.tree(), crate::look::PLAYGROUND_PANEL)
+            .iter()
+            .any(|node| { node.role == Role::Status && node.name.as_deref() == Some(reason) })
+    );
 }

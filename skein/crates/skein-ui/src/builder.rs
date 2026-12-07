@@ -14,7 +14,7 @@ use crate::{
 
 use alloc::boxed::Box;
 use core::mem::replace;
-use skein_lib::{List, Stack, bytes::copy_of};
+use skein_lib::{List, Stack, bytes::copy_of, usize_of};
 
 /// A fragment position's identity during one build.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -97,6 +97,49 @@ impl Builder {
             next_slot: 0,
             spare: room,
         }
+    }
+
+    /// Retain a complete previously displayed subtree as presentation only.
+    /// No bindings, addresses, shortcuts, or requests from it are carried forward.
+    pub fn hold_subtree(&mut self, nodes: &[Node]) {
+        self.hold(nodes, true);
+    }
+
+    fn hold(&mut self, nodes: &[Node], inert: bool) {
+        let (first, children) = nodes.split_first().expect("a held subtree has a root");
+        assert!(usize_of(first.size) == nodes.len(), "hold takes one complete subtree");
+        let mut node = first.clone();
+        node.binding = None;
+        node.link = None;
+        node.external = None;
+        node.shortcut = None;
+        node.focus = None;
+        node.end_request = None;
+        node.slot = None;
+        for run in node.text.iter_mut() {
+            if let Run::Link { .. } = run.run {
+                run.run = Run::Plain;
+            }
+        }
+        for at in 0..node.states.len() {
+            if node.states.get(at) == Some(&State::ToLogEnd) {
+                let _: Option<State> = node.states.swap_remove(at);
+                break;
+            }
+        }
+        self.open_with_runs(node.role, 0);
+        self.charge(0, node.text_bytes());
+        *self.node_mut() = node;
+        if inert {
+            self.state(State::Inert);
+        }
+        let mut rest = children;
+        while let Some(child) = rest.first() {
+            let (subtree, tail) = rest.split_at_checked(usize_of(child.size)).expect("complete child subtree");
+            self.hold(subtree, false);
+            rest = tail;
+        }
+        self.close();
     }
 
     /// Begin a node; calls between this and `close` build its children.

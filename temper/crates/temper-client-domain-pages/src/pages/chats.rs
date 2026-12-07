@@ -1,8 +1,8 @@
 //! Chats and their document provenance (temper/docs/design/client/pages/README.md).
 //! The live list is completed independently of the bounded closed page.
-mod copy_start;
+pub(super) mod copy_start;
 mod started;
-pub use copy_start::CopyRefusal;
+pub use copy_start::{CopyRefusal, CopyStartAnswer, answer as copy_start_answer};
 use started::ClosedStart;
 
 use super::{

@@ -9,6 +9,8 @@ are marked in the drawing, each with its need, and not repeated here.
 Section 2 lists the pages not under the rules yet, with the notes the
 README held for them.
 
+`playground-timeline` replaces the playground tag and step dialog with the browser panel (`../../pages/welcome.md`, 2). Its ten hand-made pages illustrate Whiteboard rather than printed mockups.
+
 The look request `outside-pages` draws every page outside a project in
 the welcome's look (`../../view.md`, 1; `../look.md`), so the
 mockups' banner over those pages is not the client's.

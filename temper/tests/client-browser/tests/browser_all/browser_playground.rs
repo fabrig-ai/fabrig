@@ -12,15 +12,15 @@ use std::{
     path::{Path, PathBuf},
     process::{Child, Command},
 };
-use temper_client_browser_world::{WITHIN, await_stock_ways, dismiss_to_begin, playground_setup};
+use temper_client_browser_world::{PLAYGROUND_HEAD, WITHIN, await_stock_ways, dismiss_to_begin, playground_setup};
 use temper_playground::{programs, story};
 
 const HOME: &[u8] = b"/whiteboard";
 const BRIEF: &[u8] = b"7 landed today, Offline mode is three fifths done, and one question waits for you.";
 const ARRIVAL: &[u8] = b"This is the playground";
-const TAG: &[u8] = "Playground · scripted model, in-memory forge".as_bytes();
+const BAR: &[u8] = b"Open playground panel: Pair on a change, 1 of 4, Ask for it";
+const PANEL: &[u8] = b"Playground";
 const PAIR: &[u8] = b"Pair on a change";
-const PAIR_LANDED: &[u8] = "Playground · Pair on a change, 4 of 4".as_bytes();
 const PAIR_REQUEST: &[u8] = b"Snap shapes to a grid while dragging";
 const PAIR_OFFER: &[u8] = b"Snap dragged shapes to the grid";
 const START_PAIR: &[u8] = b"Start Pair on a change";
@@ -33,7 +33,7 @@ struct Walk {
     parts: VecDeque<Part>,
     done: u32,
     until: Option<Time>,
-    tag_right: i64,
+    bar_top: i64,
     memory: String,
     slice: String,
     pair_log: Option<log::Read>,
@@ -46,9 +46,8 @@ enum Part {
 
 #[derive(Clone, Copy, Debug)]
 enum Readout {
-    TagBox,
+    BarBox,
     NightBox,
-    Draft,
     Memory,
     Slice,
     PairLog,
@@ -58,9 +57,8 @@ enum Readout {
 impl Readout {
     fn find(self) -> Option<Find> {
         Some(match self {
-            Self::TagBox => button(TAG),
+            Self::BarBox => button(BAR),
             Self::NightBox => button(b"Night mode"),
-            Self::Draft => Find::exactly_named(Role::TextArea, b"What do you want done?"),
             Self::Memory => Find::text(b"Memory high water"),
             Self::Slice => Find::text(b"Longest slice"),
             Self::PairLog | Self::FreshLog => return None,
@@ -93,25 +91,23 @@ impl Walk {
             return true;
         };
         let found =
-            if matches!(read, Readout::TagBox | Readout::NightBox) { face.find_boxed(&find) } else { face.find(&find) };
+            if matches!(read, Readout::BarBox | Readout::NightBox) { face.find_boxed(&find) } else { face.find(&find) };
         let Found::Node(node) = found else { return false };
         let seen = face.seen(node).expect("observed browser node");
         match read {
-            Readout::TagBox | Readout::NightBox => {
+            Readout::BarBox | Readout::NightBox => {
                 let rect = seen.rect.expect("phone control box");
                 let right = rect.x + i64::try_from(rect.width).expect("box width");
                 assert!(
                     rect.width > 0 && rect.height > 0 && rect.x >= 0 && right <= i64::from(PHONE),
                     "{read:?} at {rect:?}"
                 );
-                if matches!(read, Readout::TagBox) {
-                    self.tag_right = right;
+                if matches!(read, Readout::BarBox) {
+                    self.bar_top = rect.y;
                 } else {
-                    assert!(self.tag_right <= rect.x, "playground tag and Night mode overlap at {PHONE}px");
+                    let bottom = rect.y + i64::try_from(rect.height).expect("box height");
+                    assert!(bottom <= self.bar_top, "playground bar and Night mode overlap at {PHONE}px");
                 }
-            }
-            Readout::Draft => {
-                assert_eq!(seen.value.as_ref(), PAIR_REQUEST, "the rendered composer holds the unsent draft");
             }
             Readout::Memory => self.memory = String::from_utf8_lossy(&seen.name).into_owned(),
             Readout::Slice => self.slice = String::from_utf8_lossy(&seen.name).into_owned(),
@@ -257,49 +253,40 @@ fn arrival() -> Part {
     script(steps)
 }
 
-fn open_draft() -> Part {
+fn select_pair() -> Part {
     script(vec![
-        // This press also hit-tests the tag at phone width, beside Night mode.
-        press(button(TAG)),
+        // Hit-test the compact bar and the sheet's head at phone width.
+        press(button(BAR)),
+        see(dialog(PANEL)),
+        press(within(button(PLAYGROUND_HEAD), Role::Dialog, PANEL)),
         see(dialog(ARRIVAL)),
-        Step::Viewport { width: 1280, height: 800 },
         press(within(button(START_PAIR), Role::Dialog, ARRIVAL)),
         gone(dialog(ARRIVAL)),
-        see(Find::text(b"playground/whiteboard")),
-        see(button(b"Send")),
-        address(b"/chats/new"),
+        press(within(button(b"Close playground panel"), Role::Dialog, PANEL)),
+        gone(dialog(PANEL)),
+        Step::Viewport { width: 1280, height: 800 },
+        address(HOME),
+        see(within(Find::text(PAIR_REQUEST), Role::Region, PAIR)),
+        see(within(button(b"Send it in a new chat"), Role::Region, PAIR)),
         gone(Find::exactly_named(Role::Log, b"Conversation")),
         gone(Find::exactly_named(Role::Region, b"Offers")),
     ])
 }
 
 fn pair_steps() -> Part {
-    // Only the current step's paragraph is shown; the list headings are there from step one.
-    let step = |words| within(Find::paragraph_text(words), Role::Dialog, PAIR);
-    let close = |name| press(within(button(name), Role::Dialog, PAIR));
+    let step = |words| within(Find::paragraph_text(words), Role::Region, PAIR);
     let conversation = |find| within(find, Role::Log, b"Conversation");
     let offers = |find| within(find, Role::Region, b"Offers");
-    let ask = b"Send the request in the chat and follow the file reads.";
-    let watch = b"Follow the change's card, or watch Home's Dashboard or the terminal. CI runs, review asks for corner snapping, and the repaired head runs through the checks again.";
     script(vec![
-        // Read and dismiss the first step before the paced model can reach the offer.
         press(button("1×".as_bytes())),
-        press(button(b"Send")),
-        see(step(ask)),
-        close(b"Got it"),
-        gone(step(ask)),
-        see(step(b"Accept the change offer on the chat's page.")),
-        close(b"Got it"),
-        gone(dialog(PAIR)),
+        press(within(button(b"Send it in a new chat"), Role::Region, PAIR)),
         see(conversation(Find::text(PAIR_REQUEST))),
+        see(step(b"The agent is reading the drag and grid code, to offer a change.")),
         see(offers(Find::text(PAIR_OFFER))),
         press(button("10×".as_bytes())),
-        press(offers(button(b"Accept"))),
-        see(step(watch)),
-        close(b"Got it"),
-        gone(step(watch)),
-        see(step(b"The change is in main. Look around or run a milestone next.")),
-        close(b"Look around"),
+        press(within(button(b"Accept the offer"), Role::Region, PAIR)),
+        see(step(b"CI runs and a reviewer reads the change. Review asks for corner snapping; the agent fixes it and the checks run again.")),
+        see(step(b"Grid snapping is on main: shapes now line up by their corners.")),
         gone(dialog(PAIR)),
         see(conversation(Find::text("CI passed. Landed · merge commit".as_bytes()))),
         press(chats_link()),
@@ -311,15 +298,14 @@ fn pair_steps() -> Part {
 fn start_over() -> Part {
     let new_change = || Find::exactly_named(Role::Link, b"New change");
     let mut steps = vec![
-        press(button(PAIR_LANDED)),
-        see(dialog(PAIR)),
-        press(within(button(b"Start over"), Role::Dialog, PAIR)),
+        press(within(button(b"Start over"), Role::Complementary, PANEL)),
         see(dialog(ARRIVAL)),
         address(HOME),
         see(within(button(START_PAIR), Role::Dialog, ARRIVAL)),
         see(within(button(START_MILESTONE), Role::Dialog, ARRIVAL)),
         Step::Key(Key::Escape),
         gone(dialog(ARRIVAL)),
+        see(within(button(b"Send it in a new chat"), Role::Region, PAIR)),
     ];
     steps.extend(dismiss_to_begin());
     steps.extend([
@@ -340,13 +326,13 @@ fn start_over() -> Part {
 fn set_up_temper() -> Part {
     script(vec![
         press(Find::exactly_named(Role::Link, b"Home")),
-        see(button(TAG)),
-        press(button(TAG)),
+        see(button(PLAYGROUND_HEAD)),
+        press(button(PLAYGROUND_HEAD)),
         see(dialog(ARRIVAL)),
         press(within(button(b"Set up temper"), Role::Dialog, ARRIVAL)),
         see(Find::exactly_named(Role::Heading { level: 1 }, b"Connect a forge")),
         address(b"/welcome?at=forge"),
-        gone(button(TAG)),
+        gone(button(PLAYGROUND_HEAD)),
     ])
 }
 
@@ -395,10 +381,9 @@ fn whiteboard_walks_the_pair_tour_in_the_built_playground() {
     let mut walk = Walk {
         parts: [
             arrival(),
-            Part::Read(Readout::TagBox),
+            Part::Read(Readout::BarBox),
             Part::Read(Readout::NightBox),
-            open_draft(),
-            Part::Read(Readout::Draft),
+            select_pair(),
             pair_steps(),
             Part::Read(Readout::Memory),
             Part::Read(Readout::Slice),
@@ -410,7 +395,7 @@ fn whiteboard_walks_the_pair_tour_in_the_built_playground() {
         .into(),
         done: 0,
         until: None,
-        tag_right: 0,
+        bar_top: 0,
         memory: String::new(),
         slice: String::new(),
         pair_log: None,

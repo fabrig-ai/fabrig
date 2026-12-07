@@ -1,14 +1,16 @@
 //! Requests and the page after each answer (temper/docs/design/client/pages/remembered.md).
-use super::{accounts::deliver, fixtures};
 use crate::{
     Address,
     pages::{
         self, Pages,
         remembered::{Act, Refusal, Row},
     },
+    tests::fixtures,
 };
-use jig_client::{Answered, Outcome, Readable, Readout, Told, contract as c};
-use skein_lib::{Duration, List, Queue, Time, Wall};
+use jig_client::{
+    Answered, Client, Event as ClientEvent, Outcome, Readable, Readout, Told, Up, Watchable, With, contract as c,
+};
+use skein_lib::{Duration, List, Queue, Time, Token, Wall};
 
 fn text(words: &[u8]) -> c::Text {
     c::Text::new(words.into(), u32::try_from(words.len()).unwrap()).unwrap()
@@ -152,8 +154,16 @@ fn remembered_requests_and_answers() {
     ];
     for (case, steps) in cases.into_iter().enumerate() {
         let limits = fixtures::limits();
-        let mut root = crate::unlinked(&limits, fixtures::SEED);
-        let watch = fixtures::start(&mut root, List::uncapped());
+        let mut client = Client::unlinked(&limits.client, fixtures::SEED).unwrap();
+        let mut client_out = Queue::uncapped();
+        for event in [
+            ClientEvent::StartUnlinked { kept: List::uncapped() },
+            ClientEvent::SignIn { with: With::Transport },
+            ClientEvent::Up { up: Up::Served { served: true } },
+            ClientEvent::Watch { handle: pages::me_handle(), subject: Watchable::Jig(c::Subject::Me) },
+        ] {
+            client.step_unlinked(Time::ZERO, Wall::EPOCH, event, &mut client_out);
+        }
         let mut party = None;
         let mut page = Pages::new();
         let mut env = fixtures::env(&limits);
@@ -166,7 +176,14 @@ fn remembered_requests_and_answers() {
             let event = match expected.input {
                 Enter => pages::Event::Went { address: Address::Remembered },
                 Me => {
-                    deliver(&mut root, watch, fixtures::frame(fixtures::PARTY));
+                    client.step_unlinked(
+                        Time::ZERO,
+                        Wall::EPOCH,
+                        ClientEvent::Up {
+                            up: Up::Watched { watch: Token::new(0), event: fixtures::frame(fixtures::PARTY) },
+                        },
+                        &mut client_out,
+                    );
                     party = Some(fixtures::PARTY);
                     pages::Event::Told { told: Told::Changed { handle: pages::me_handle() } }
                 }
@@ -256,7 +273,7 @@ fn remembered_requests_and_answers() {
                 }
                 Fire => {
                     env.now = Time::ZERO.saturating_add(Duration::from_secs(1));
-                    pages::fire(&mut page, &env, root.client(), &mut out);
+                    pages::fire(&mut page, &env, &client, &mut out);
                     pages::Event::Told { told: Told::Dropped { count: 0 } }
                 }
                 Change(note) => pages::Event::Act { act: pages::Act::Remembered(Act::Change { note }) },
@@ -265,7 +282,7 @@ fn remembered_requests_and_answers() {
                 Cancel => pages::Event::Act { act: pages::Act::Remembered(Act::Cancel) },
                 Delete(note) => pages::Event::Act { act: pages::Act::Remembered(Act::Delete { note }) },
             };
-            pages::step(&mut page, &env, root.client(), event, &mut out);
+            pages::step(&mut page, &env, &client, event, &mut out);
             let mut sent = List::uncapped();
             for request in &out {
                 if let pages::Request::Client(jig_client::Event::Read { handle, read: Readable::Jig(request) }) =

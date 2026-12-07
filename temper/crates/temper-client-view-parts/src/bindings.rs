@@ -11,6 +11,7 @@ use temper_client_domain::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShellEvent {
     Reload,
+    PlaygroundSheet { open: bool },
 }
 
 #[derive(Debug)]
@@ -19,6 +20,7 @@ enum Act {
     Approve(temper_client_domain::approve::Act),
     Reading { earlier: bool, later: bool },
     Reload,
+    PlaygroundSheet { open: bool },
 }
 #[derive(Debug)]
 #[expect(
@@ -83,6 +85,7 @@ impl Bindings {
             if *key == token {
                 return match meaning {
                     Act::Reload => Some(ShellEvent::Reload),
+                    Act::PlaygroundSheet { open } => Some(ShellEvent::PlaygroundSheet { open: *open }),
                     Act::Page(_) | Act::Approve(_) | Act::Reading { .. } => None,
                 };
             }
@@ -91,6 +94,9 @@ impl Bindings {
     }
     pub fn reload(&mut self) -> Binding {
         self.meaning(Act::Reload)
+    }
+    pub fn playground_sheet(&mut self, open: bool) -> Binding {
+        self.meaning(Act::PlaygroundSheet { open })
     }
     fn meaning(&mut self, act: Act) -> Binding {
         self.next = self.next.checked_add(1).expect("pages binding tokens fit");
@@ -121,7 +127,7 @@ impl Bindings {
                             | skein_ui::Act::Drawing { .. } => None,
                         };
                     }
-                    Act::Reload => return None,
+                    Act::Reload | Act::PlaygroundSheet { .. } => return None,
                     Act::Approve(meaning) => return decode_approve(meaning, act),
                     Act::Page(meaning) => meaning,
                 };

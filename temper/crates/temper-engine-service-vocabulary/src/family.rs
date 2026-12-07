@@ -1761,7 +1761,7 @@ pub fn playground_answer(
         for (tour, progress) in demo.story.tours.iter().zip(progress) {
             let mut steps = List::with_capacity(limits.playground_tour_steps);
             for step in &tour.steps {
-                steps.push(maps::tour_step_to_record(step)).ok()?;
+                steps.push(maps::tour_step_to_record(step).ok()?).ok()?;
             }
             let reached = match &progress.reached {
                 Some(reached) => Some(maps::tour_reached_to_record(reached).ok()?),
@@ -1776,6 +1776,8 @@ pub fn playground_answer(
                     steps,
                     started: progress.started,
                     reached,
+                    chat: progress.chat,
+                    work: progress.work,
                 })
                 .ok()?;
         }

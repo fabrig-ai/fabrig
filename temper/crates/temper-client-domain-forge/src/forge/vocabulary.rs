@@ -141,15 +141,15 @@ pub struct Playground {
 }
 
 impl Playground {
-    /// A story's suggestions use its tour order. Only a tourless fixture uses cues.
+    /// Only a story without tours suggests requests in the browser.
     #[must_use]
     pub fn suggestion(&self, index: usize) -> Option<&[u8]> {
-        if self.tours.is_empty() { Some(self.cues.get(index)?) } else { Some(&self.tours.get(index)?.request) }
+        if self.tours.is_empty() { Some(self.cues.get(index)?) } else { None }
     }
 
     #[must_use]
     pub fn suggestion_count(&self) -> usize {
-        if self.tours.is_empty() { self.cues.len() } else { self.tours.len() }
+        if self.tours.is_empty() { self.cues.len() } else { 0 }
     }
 }
 
@@ -170,6 +170,8 @@ pub struct PlaygroundTour {
     pub steps: Box<[TourStep]>,
     pub started: bool,
     pub reached: Option<TourReached>,
+    pub chat: Option<u64>,
+    pub work: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -178,6 +180,31 @@ pub struct TourStep {
     pub words: Box<[u8]>,
     pub points_at: Option<TourPoint>,
     pub when: TourWhen,
+    pub panel: Option<TourPanel>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TourPanel {
+    pub title: Option<Box<[u8]>>,
+    pub words: Box<[u8]>,
+    pub waiting: Option<Box<[u8]>>,
+    pub quote: Option<Box<[u8]>>,
+    pub look: Box<[TourLook]>,
+    pub waiting_look: Box<[TourLook]>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TourLook {
+    pub at: TourPlace,
+    pub words: Box<[u8]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TourPlace {
+    Chat,
+    Work,
+    Home,
+    Terminal,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -207,6 +234,7 @@ pub struct TourReached {
     pub step: u8,
     pub revision: u32,
     pub focus: Option<TourFocus>,
+    pub since: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,4 +1,4 @@
-//! Replay uses the new sign-in and the welcome's ordinary offer (temper/docs/design/playground.md, 6).
+//! Replay holds the mount while the new sign-in uses the welcome's ordinary offer (temper/docs/design/playground.md, 6).
 use super::*;
 use temper_client_protocol_wire::{self as wire, v1 as f};
 
@@ -10,7 +10,11 @@ fn delivery(host: &mut Host, watch: u64, document: w::Owned) -> Duties {
 #[test]
 fn a_replay_waits_for_sign_in_and_the_welcome_offer_then_chooses_once() {
     for replay in [false, true] {
-        let mut host = Host::new(limits::client_for(true), 11, Time::ZERO, Wall::EPOCH, 0, view::sign_in::Ways::NONE);
+        let mut host = if replay {
+            replacement_host()
+        } else {
+            Host::new(limits::client_for(true), 11, Time::ZERO, Wall::EPOCH, 0, view::sign_in::Ways::NONE)
+        };
         let secret = Box::from([5_u8; 32].as_slice());
         if replay {
             host.start_playground_replay(b"/welcome", Vec::new(), secret);
@@ -32,6 +36,8 @@ fn a_replay_waits_for_sign_in_and_the_welcome_offer_then_chooses_once() {
             })
             .expect("the new printed link is spent");
         assert!(!host.playground_start_pending());
+        assert_eq!(host.playground_restart_held(), replay, "starting sign-in does not release the mount");
+        assert_eq!(duties.show, None);
 
         let party = playground_me(&host.env.limits.client.domain).party.number;
         let body = w::SignInAnswer::SignedIn(w::SignedIn { token: None, party, expires: 3600 })
@@ -48,6 +54,8 @@ fn a_replay_waits_for_sign_in_and_the_welcome_offer_then_chooses_once() {
         }
         assert_eq!(host.root.client().link().state, jig_client::Link::Live);
         assert!(!host.playground_start_pending(), "sign-in alone is not the welcome offer");
+        assert_eq!(host.playground_restart_held(), replay);
+        assert_eq!(duties.show, None);
 
         let (accounts, forges) = admit_welcome(&mut host, duties);
         let mut blank = jig_client_test_records::accounts_record(None);
@@ -73,15 +81,45 @@ fn a_replay_waits_for_sign_in_and_the_welcome_offer_then_chooses_once() {
             "the one-shot choice is spent, not a policy to retry"
         );
         assert_eq!(duties.show, None, "choosing the playground keeps the welcome address");
-        build(&mut host);
+        let repeated = delivery(&mut host, forges, empty);
+        assert_eq!(repeated.writes, 0, "a repeated delivery does not choose again");
         if replay {
-            node(&host, Role::Button, "Starting the playground…".as_bytes());
+            assert!(host.playground_restart_held(), "a kept start is still not Home");
+            assert_eq!(host.root.pages().address(), &Address::Welcome { step: root::Step::Welcome });
+            build(&mut host);
+            let old = node(&host, Role::Button, "Starting over…".as_bytes());
+            assert!(!host.playground_start_over(old), "the held binding cannot restart the new worker");
+            assert_eq!(host.report(Report::Act { node: old, act: Act::Press }).writes, 0);
         } else {
+            build(&mut host);
             let choose = node(&host, Role::Button, b"Try the playground");
             assert!(!host.playground_start_over(choose));
         }
-        assert_eq!(delivery(&mut host, forges, empty).writes, 0, "a repeated delivery does not choose again");
     }
+}
+
+fn replacement_host() -> Host {
+    let (mut old, _) = opened_playground_chats();
+    build(&mut old);
+    let restart = node(&old, Role::Button, b"Start over");
+    assert!(old.playground_start_over(restart));
+    let old_path = old.path.clone().expect("mounted old page");
+    let mut next = old.replace_playground(23, Time::ZERO, Wall::EPOCH, 0);
+    assert!(next.playground_restart_held(), "the old mount waits even before the printed link");
+    assert!(next.root.pages().project().is_none());
+    assert!(!next.playground_start_over(restart), "a stale press can't start a second worker");
+    assert_eq!(next.report(Report::Act { node: restart, act: Act::Press }).writes, 0);
+    next.fail_playground_replacement();
+    assert!(next.playground_restart_held());
+    assert!(next.root.playground_restart_failed());
+    build(&mut next);
+    let retry = node(&next, Role::Button, b"Try again");
+    assert!(next.playground_start_over(retry), "only the worker failure returns to its owner");
+    let mut retry = next.replace_playground(29, Time::ZERO, Wall::EPOCH, 0);
+    assert!(retry.playground_restart_held());
+    assert!(!retry.root.playground_restart_failed());
+    assert_eq!(retry.report(Report::Place { path: Box::from(&b"/welcome"[..]) }).show, Some((old_path, true)));
+    retry
 }
 
 fn admit_welcome(host: &mut Host, duties: Duties) -> (u64, u64) {
@@ -135,4 +173,92 @@ fn read_welcome(read: w::Owned) -> w::ReadAnswer {
         }
     }
     w::ReadAnswer::None(w::ReadAnswerNone { value: w::ReadNone::Unknown })
+}
+
+fn mount_playground(host: &mut Host) -> Page<'static> {
+    // The transport fixture consumes its initial patches while checking the
+    // first loads. Mount a fresh view at the same ordinary domain facts.
+    let (bounds, words) = limits::checked(&host.env.limits).unwrap();
+    host.view = view::View::new(&bounds, &host.env.limits, words, wire::FORGE);
+    let mut page = super::super::page(&bounds.tree, Primary::Control);
+    host.draw(&mut page, &mut Vec::new());
+    page
+}
+
+#[test]
+fn the_phone_bar_opens_its_own_dialog_and_the_guide_over_it() {
+    use skein_ui_web::page::Event as Ui;
+    let (mut host, _) = opened_playground_chats();
+    let mut page = mount_playground(&mut host);
+    let guide_name = b"This is the playground";
+    let guide = node(&host, Role::Dialog, guide_name);
+    let bar = node(&host, Role::Button, b"Open playground panel");
+    let click = |node| Ui::Click { node, modifier: false };
+    let turn = |host: &mut Host, page: &mut Page<'_>, event| {
+        let mut ops = Vec::new();
+        let (node, act) = page.act(event, &mut ops).expect("ordinary dialog and button events are bound");
+        assert_eq!(host.report(Report::Act { node, act }).writes, 0);
+        host.draw(page, &mut ops);
+    };
+    assert!(page.html().contains("closedby=\"any\""));
+    turn(&mut host, &mut page, Ui::Cancel { dialog: guide });
+    assert!(!page.html().contains("temper-playground-guide"));
+    turn(&mut host, &mut page, click(bar));
+    let sheet = node(&host, Role::Dialog, b"Playground");
+    let html = page.html();
+    assert!(html.contains("<aside") && html.contains("temper-playground-panel"));
+    let (_, sheet_html) = html.split_once("temper-playground-sheet").unwrap();
+    for class in ["temper-playground-panel-head", "temper-playground-panel-body", "temper-playground-panel-foot"] {
+        assert!(sheet_html.contains(class));
+    }
+    let dialog = host.tree().find(sheet).unwrap();
+    let at = host.tree().nodes().iter().position(|node| node.id == sheet).unwrap();
+    let end = at + usize::try_from(dialog.size).unwrap();
+    let head = host.tree().nodes()[at..end]
+        .iter()
+        .find(|node| {
+            node.role == Role::Button
+                && node.name.as_deref() == Some(b"Playground: scripted model, in-memory forge. About the playground")
+        })
+        .unwrap()
+        .id;
+    turn(&mut host, &mut page, click(head));
+    let guide = node(&host, Role::Dialog, guide_name);
+    let html = page.html();
+    assert!(html.find("temper-playground-sheet").unwrap() < html.find("temper-playground-guide").unwrap());
+    turn(&mut host, &mut page, Ui::Cancel { dialog: guide });
+    assert!(page.html().contains("temper-playground-sheet"));
+    let close = node(&host, Role::Button, b"Close playground panel");
+    turn(&mut host, &mut page, click(close));
+    assert!(!page.html().contains("temper-playground-sheet"));
+    turn(&mut host, &mut page, click(bar));
+    let sheet = node(&host, Role::Dialog, b"Playground");
+    turn(&mut host, &mut page, Ui::Cancel { dialog: sheet });
+    assert!(!page.html().contains("temper-playground-sheet"));
+}
+
+#[test]
+fn worker_replacement_keeps_the_last_main_mounted_but_inert() {
+    use skein_ui_web::page::Event as Ui;
+    let (mut host, watch) = opened_playground_chats();
+    host.report(chats_delivery(watch, NEXT_CHATS[0]));
+    let mut page = mount_playground(&mut host);
+    let mut ops = Vec::new();
+    let main = host.tree().nodes().iter().find(|node| node.role == Role::Main).unwrap().id;
+    let before = page.html();
+    assert!(before.contains("T8") && before.contains("temper-playground-guide"));
+    let mut host = host.replace_playground(23, Time::ZERO, Wall::EPOCH, 0);
+    assert!(host.root.pages().project().is_none());
+    host.draw(&mut page, &mut ops);
+    let after = page.html();
+    assert!(after.contains("T8") && after.contains("temper-playground-restarting"));
+    assert!(!after.contains("temper-playground-guide") && !after.contains("No project yet"));
+    assert!(host.tree().find(main).unwrap().states.as_slice().contains(&skein_ui::State::Inert));
+    assert!(after.contains("inert=\"\""));
+    let busy = node(&host, Role::Button, "Starting over…".as_bytes());
+    assert!(page.act(Ui::Click { node: busy, modifier: false }, &mut ops).is_none());
+    assert!(page.act(Ui::Enter { node: busy, shift: false, composing: false }, &mut ops).is_none());
+    assert!(!host.playground_start_over(busy));
+    let setup = node(&host, Role::Button, b"Set up temper");
+    assert!(page.act(Ui::Click { node: setup, modifier: false }, &mut ops).is_none());
 }

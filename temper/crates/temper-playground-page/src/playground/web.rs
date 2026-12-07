@@ -102,7 +102,6 @@ pub fn start() {
     controls(&inbox);
     let history = Rc::new(browser_history(Rc::clone(&inbox)));
     let mut life = Life {
-        worker: None,
         shell: None,
         history,
         inbox: Rc::downgrade(&inbox),
@@ -112,6 +111,7 @@ pub fn start() {
         speed: Speed::ONE,
         figures: Figures::new(),
         failed: false,
+        awaiting_link: true,
         entry: PlaygroundEntry::Welcome,
     };
     life.reset(&inbox, PlaygroundEntry::Welcome);
@@ -119,9 +119,8 @@ pub fn start() {
 }
 
 struct Life {
-    worker: Option<Worker<Report>>,
     shell: Option<Shell<World>>,
-    // The history listeners and inbox live for the page; each client DOM and worker ends on reset.
+    // The history listeners and inbox live for the page. A replay hands its mount to the next shell.
     history: Rc<history::web::History>,
     inbox: std::rc::Weak<Inbox<Report>>,
     effect_scope: Option<Rc<()>>,
@@ -130,6 +129,7 @@ struct Life {
     speed: Speed,
     figures: Figures,
     failed: bool,
+    awaiting_link: bool,
     entry: PlaygroundEntry,
 }
 
@@ -139,7 +139,7 @@ impl Life {
     }
 
     fn worker(&self) -> Option<&Worker<Report>> {
-        self.shell.as_ref().map(|shell| &shell.platform().0).or(self.worker.as_ref())
+        self.shell.as_ref().map(|shell| &shell.platform().0)
     }
 
     fn end(&mut self) {
@@ -147,26 +147,26 @@ impl Life {
         if let Some(shell) = &mut self.shell {
             shell.end();
         }
-        if let Some(worker) = &self.worker {
-            worker.end();
-        }
         web_sys::window().expect("window").set_onbeforeunload(None);
     }
 
     fn reset(&mut self, inbox: &Rc<Inbox<Report>>, entry: PlaygroundEntry) {
         self.end();
-        self.shell = None;
-        self.worker = None;
+        let keep_frame = entry == PlaygroundEntry::Replay && self.shell.is_some();
+        if !keep_frame {
+            self.shell = None;
+            element(super::APP).set_text_content(None);
+        }
         // All queued reports belong to the ended life; its worker can raise no more.
         while inbox.next().is_some() {}
         FAIL_STOP.with(|slot| slot.replace(None));
-        element(super::APP).set_text_content(None);
-        hidden(super::APP, true);
-        hidden(super::LOADING, false);
+        hidden(super::APP, !keep_frame);
+        hidden(super::LOADING, keep_frame);
         hidden(super::FAILURE, true);
         clear_log_link();
         disabled(false);
         self.failed = false;
+        self.awaiting_link = true;
         self.entry = entry;
         self.speed = Speed::ONE;
         self.facts = platform::facts();
@@ -192,42 +192,11 @@ impl Life {
         );
         FAIL_STOP.with(|slot| slot.replace(Some(worker.fail_stop())));
         worker.visibility(document().hidden());
-        self.worker = Some(worker);
+        self.attach(World(worker), inbox);
         self.figures();
     }
 
-    fn client(&mut self, path: &str, inbox: &Rc<Inbox<Report>>) {
-        let window = web_sys::window().expect("window");
-        window
-            .history()
-            .expect("history")
-            .replace_state_with_url(&JsValue::NULL, "", Some(path))
-            .expect("printed link on this page");
-        // As in the shipped starter, erase the secret before the host can send.
-        let secret = sign_in::web::take_from_page(&sign_in::Route {
-            path: b"/jig/v1/sign-in/link",
-            page: Some(temper_client_domain_forge::sign_in::LINK_PAGE),
-            home: b"/welcome",
-        });
-        let path = window.location().pathname().expect("path") + &window.location().search().expect("query");
-        let platform = self.worker.take().expect("the waiting world's worker");
-        let (now, wall) = platform.clocks();
-        let store = Store::new(b"temper.", None);
-        let mut host = host::Host::new(
-            limits::client(),
-            self.facts.seed,
-            now,
-            wall,
-            self.facts.offset,
-            temper_client_view::sign_in::Ways::NONE,
-        );
-        let records = store.read_all(&platform);
-        match (self.entry, secret) {
-            (PlaygroundEntry::Replay, Some(secret)) => host.start_playground_replay(path.as_bytes(), records, secret),
-            (_, secret) => host.start(path.as_bytes(), records, secret),
-        }
-        let page: Rc<RefCell<Page<'static>>> = Rc::new(RefCell::new(host::page(&host.bounds.tree, self.facts.primary)));
-        let dom = Dom::new(element(super::APP), &page, inbox, Report::Act, &[]);
+    fn attach(&mut self, world: World, inbox: &Rc<Inbox<Report>>) {
         // Browser promises may settle after this shell is gone. Unlike the worker,
         // they can't be stopped, so their reports need a life of their own.
         let effects = Inbox::new();
@@ -244,10 +213,65 @@ impl Life {
             }
         }));
         self.effect_scope = Some(alive);
-        self.shell = Some(Shell::new(host, page, dom, World(platform), store, Rc::clone(&self.history), (), &effects));
+        self.shell = Some(if let Some(shell) = self.shell.take() {
+            shell.replace_playground(world, self.facts.seed, self.facts.offset, (), &effects)
+        } else {
+            let (now, wall) = world.clocks();
+            let host = host::Host::new(
+                limits::client(),
+                self.facts.seed,
+                now,
+                wall,
+                self.facts.offset,
+                temper_client_view::sign_in::Ways::NONE,
+            );
+            let page: Rc<RefCell<Page<'static>>> =
+                Rc::new(RefCell::new(host::page(&host.bounds.tree, self.facts.primary)));
+            let dom = Dom::new(element(super::APP), &page, inbox, Report::Act, &[]);
+            let store = Store::new(b"temper.", None);
+            Shell::new(host, page, dom, world, store, Rc::clone(&self.history), (), &effects)
+        });
+    }
+
+    fn client(&mut self, path: &str, inbox: &Rc<Inbox<Report>>) {
+        // Spend the normal printed link without putting its secret in history.
+        let route = sign_in::Route {
+            path: b"/jig/v1/sign-in/link",
+            page: Some(temper_client_domain_forge::sign_in::LINK_PAGE),
+            home: b"/welcome",
+        };
+        let Some(taken) = sign_in::take(&route, path.as_bytes()) else { return };
+        self.awaiting_link = false;
+        if self.entry == PlaygroundEntry::Welcome {
+            let window = web_sys::window().expect("window");
+            window
+                .history()
+                .expect("history")
+                .replace_state_with_url(
+                    &JsValue::NULL,
+                    "",
+                    Some(std::str::from_utf8(&taken.address).expect("welcome path UTF-8")),
+                )
+                .expect("welcome on this page");
+        }
+        let shell = self.shell.as_mut().expect("the waiting world's shell");
+        shell.start_playground(self.entry, &taken.address, taken.secret);
         hidden(super::LOADING, true);
         hidden(super::APP, false);
         inbox.raise(Report::Start);
+    }
+
+    fn stopped(&mut self, words: &str) {
+        self.end();
+        self.failed = true;
+        if let Some(shell) = &mut self.shell
+            && shell.playground_restart_held()
+        {
+            shell.fail_playground_replacement();
+        } else {
+            let log = self.worker().map(Worker::log);
+            failure(words, log.as_deref(), false);
+        }
     }
 
     fn turn(&mut self, inbox: &Inbox<Report>) {
@@ -258,8 +282,9 @@ impl Life {
         let mut carried = false;
         while let Some(mut report) = inbox.next() {
             if let Report::Act(node, act) = &report
-                && !self.failed
-                && self.shell.as_ref().is_some_and(|shell| shell.playground_start_over(*node, act))
+                && self.shell.as_ref().is_some_and(|shell| {
+                    (!self.failed || shell.playground_restart_held()) && shell.playground_start_over(*node, act)
+                })
             {
                 report = Report::Frame(Control::Replay);
             }
@@ -269,7 +294,7 @@ impl Life {
                         self.story = story;
                         self.reset(&self.inbox(), entry);
                         carried = false;
-                        now = None;
+                        now = self.shell.as_mut().map(Shell::begin);
                     } else {
                         self.control(control);
                         now = self.shell.as_mut().map(Shell::begin);
@@ -277,7 +302,7 @@ impl Life {
                 }
                 Report::World(Heard::Printed(printed)) => {
                     if !self.failed
-                        && self.shell.is_none()
+                        && self.awaiting_link
                         && let Some(path) = printed_link(&printed)
                     {
                         self.client(path, &self.inbox());
@@ -285,16 +310,10 @@ impl Life {
                     }
                 }
                 Report::World(Heard::Failed { words }) => {
-                    self.end();
-                    self.failed = true;
-                    let log = self.worker().map(Worker::log);
-                    failure(&String::from_utf8_lossy(&words), log.as_deref(), false);
+                    self.stopped(&String::from_utf8_lossy(&words));
                 }
                 Report::World(Heard::Stopped) => {
-                    self.end();
-                    self.failed = true;
-                    let log = self.worker().map(Worker::log);
-                    failure("The playground world stopped.", log.as_deref(), false);
+                    self.stopped("The playground world stopped.");
                 }
                 // The worker platform does not report tab visibility (skein/docs/design/ui/web/README.md, 15).
                 Report::World(Heard::Clock) | Report::Visibility(_) => {}
@@ -312,6 +331,7 @@ impl Life {
                 | Report::Returned(_)) => {
                     if !self.failed
                         && let Some(shell) = &mut self.shell
+                        && (!self.awaiting_link || shell.playground_restart_held())
                     {
                         carried = true;
                         shell.report(inbox, report);
@@ -319,6 +339,7 @@ impl Life {
                 }
                 report @ (Report::Mark | Report::Save) => {
                     if !self.failed
+                        && !self.awaiting_link
                         && let Some(shell) = &mut self.shell
                     {
                         shell.report(inbox, report);
@@ -326,8 +347,9 @@ impl Life {
                 }
             }
         }
-        if !self.failed
-            && let Some(shell) = &mut self.shell
+        if let Some(shell) = &mut self.shell
+            && (!self.failed || shell.playground_restart_held())
+            && (!self.awaiting_link || shell.playground_restart_held())
         {
             let now = now.unwrap_or_else(|| shell.begin());
             if shell.needs_draw() {

@@ -1,6 +1,6 @@
 //! A composition's typed playground story (temper/docs/design/playground.md, 5.1).
 use alloc::boxed::Box;
-use skein_lib::Duration;
+use skein_lib::{Duration, Wall};
 
 /// A screenplay-local binding, not a task ID.
 pub type Name = Box<[u8]>;
@@ -163,6 +163,31 @@ pub struct TourStep {
     pub words: Box<[u8]>,
     pub points_at: Option<TourPoint>,
     pub when: TourWhen,
+    pub panel: Option<TourPanel>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TourPanel {
+    pub title: Option<Box<[u8]>>,
+    pub words: Box<[u8]>,
+    pub waiting: Option<Box<[u8]>>,
+    pub quote: Option<Box<[u8]>>,
+    pub look: Box<[TourLook]>,
+    pub waiting_look: Box<[TourLook]>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TourLook {
+    pub at: TourPlace,
+    pub words: Box<[u8]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TourPlace {
+    Chat,
+    Work,
+    Home,
+    Terminal,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -199,6 +224,8 @@ pub enum TourStart {
 pub struct TourProgress {
     pub started: bool,
     pub reached: Option<TourReached>,
+    pub chat: Option<u64>,
+    pub work: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -206,6 +233,7 @@ pub struct TourReached {
     pub step: u8,
     pub revision: u32,
     pub focus: Option<TourFocus>,
+    pub since: Option<Wall>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

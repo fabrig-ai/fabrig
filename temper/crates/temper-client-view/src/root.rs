@@ -19,7 +19,8 @@ pub struct View {
     rows: u32,
     text: u32,
     next_change: Option<Wall>,
-    clock_revision: u64,
+    draw_revision: u64,
+    playground: crate::playground::Display,
     revision: Option<u64>,
 }
 impl View {
@@ -59,7 +60,8 @@ impl View {
             rows: domain.client.domain.rows,
             text: domain.client.domain.text,
             next_change: None,
-            clock_revision: 0,
+            draw_revision: 0,
+            playground: crate::playground::Display::new(),
             revision: None,
         }
     }
@@ -90,12 +92,19 @@ impl View {
     pub fn needs_build(&self, root: &Domain, wall: Wall) -> bool {
         self.pending(root, wall).is_some()
     }
+    /// Open or dismiss the compact browser's playground sheet without a domain act.
+    pub fn playground_sheet(&mut self, open: bool) {
+        if self.playground.sheet != open {
+            self.playground.sheet = open;
+            self.draw_revision = self.draw_revision.checked_add(1).expect("view-local revisions fit");
+        }
+    }
     fn pending(&self, root: &Domain, wall: Wall) -> Option<(u64, bool)> {
         let shown = temper_client_domain::shown(root)
             .checked_add(self.accounts.revision())
             .expect("view revisions fit")
-            .checked_add(self.clock_revision)
-            .expect("view clock revisions fit");
+            .checked_add(self.draw_revision)
+            .expect("view-local revisions fit");
         let due = match self.next_change {
             Some(next) => wall >= next,
             None => false,
@@ -116,7 +125,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
     let Some((shown, due)) = view.pending(root, wall) else { return };
     // skein-ui also gates finish by its revision: a clock wake advances it.
     let shown = if due {
-        view.clock_revision = view.clock_revision.checked_add(1).expect("view clock revisions fit");
+        view.draw_revision = view.draw_revision.checked_add(1).expect("view-local revisions fit");
         shown.checked_add(1).expect("view revisions fit")
     } else {
         shown
@@ -132,6 +141,21 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
     view.accounts.begin(root.pages().accounts().is_none());
     let mut builder = view.render.builder();
     builder.open(Role::Page);
+    if root.playground_restart_held() && view.forge_words.shell == crate::words::Shell::Browser {
+        crate::playground::held(
+            &mut builder,
+            view.render.tree(),
+            &mut view.playground,
+            root,
+            &view.forge_words,
+            &mut view.forge,
+        );
+        builder.close();
+        view.next_change = None;
+        view.render.finish(builder, shown, out);
+        view.revision = Some(shown);
+        return;
+    }
     let rail_project = crate::frame::rail_project(root, &view.forge_words, &view.sign_in);
     let no_project = crate::outside::no_project(root);
     let reading = crate::outside::reading_me(root, &view.forge_words, &view.sign_in);
@@ -204,9 +228,6 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
         if view.forge_words.shell == crate::words::Shell::Terminal && !reading && root.approval().is_none() {
             crate::frame::playground_banner(&mut builder, root, &view.forge_words, &mut view.forge);
         }
-    }
-    if !reading && !no_project && rail_project.is_some() {
-        crate::playground::tag(&mut builder, root, &view.forge_words, &mut view.forge);
     }
     if let Some(page) = root.authorization() {
         crate::sign_in::authorize(
@@ -460,8 +481,17 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
     if let Some(open) = root.pages().hand_area() {
         crate::pages::team::hand_sheet(&mut builder, root, open, &view.forge_words, &mut view.pages);
     }
-    if !reading && !no_project && rail_project.is_some() {
-        crate::playground::guide(&mut builder, root, &view.forge_words, &mut view.forge);
+    let panel_rail = if reading || no_project || terminal { None } else { rail_project };
+    if let Some((project, previous)) = view.playground.scope(root, panel_rail, &view.forge_words) {
+        crate::playground::Frame {
+            root,
+            words: &view.forge_words,
+            forge: &mut view.forge,
+            pages: &mut view.pages,
+            times: &mut times,
+            project,
+        }
+        .draw(&mut builder, previous.then_some(view.render.tree()), view.playground.sheet);
     }
     builder.close();
     view.next_change = [times.next, view.pages.model_times.next].into_iter().flatten().min();

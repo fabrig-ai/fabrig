@@ -63,12 +63,12 @@ desktop browsers are well supported (the user, 10-26).
   runs, its pages offer nothing to add, no forge and no model, as on
   any deployment (`client/forge/family.md`, 7). The playground's world can
   set nothing up, so the client should offer neither the welcome's Set
-  up temper nor the banner's "set up temper", which resets the
+  up temper nor the panel's "set up temper", which resets the
   playground (`EndPlayground`) and opens the welcome's Forge step. That
   is the client's rule for every deployment that can set nothing up,
   never a branch for the playground (`client/README.md`). Until `playground.md`, section 11
   's question is answered, the welcome offers Set up temper beside
-  Try the playground, and the banner its link, as on any deployment,
+  Try the playground, and the panel its exit, as on any deployment,
   and the playground's stories press neither.
 - **The frame around the client** is the page's own, not the client's:
   what this is ("temper's playground: a scripted model and forge,
@@ -264,9 +264,9 @@ desktop browsers are well supported (the user, 10-26).
   displayed precision.
 - **One life per page.** A reload, a reset or a new story ends the
   worker and starts a fresh world; nothing is saved. The guide's Start
-  over starts a fresh life for the same story, choosing Try the
-  playground once after the new sign-in, so the visitor returns to
-  Home and a fresh guide. The frame's Reset still opens the welcome.
+  over, also in the panel, starts a fresh life for the same story, choosing Try the
+  playground once after the new sign-in. Keep the restarting frame until that
+  world's Home and fresh guide are ready; never expose setup or an empty project on the way. The frame's Reset still opens the welcome.
   The ended life cannot report to its replacement. Set up temper
   ends the playground's records and opens Forge without choosing
   Try the playground again (`client/forge/family.md`, 7).
@@ -356,7 +356,7 @@ desktop browsers are well supported (the user, 10-26).
   from the welcome through arrival: check the repository, seven landed
   and three in-flight pieces, three chats, the question, Triager and brief
   on their ordinary reads, by title as well as count. In two fresh
-  starts, walk Pair on a change and Run a milestone through their guides
+  starts, walk Pair on a change and Run a milestone on their timelines
   in both orders, with no reset between tours. Observe the pair's home
   landing; for the milestone, observe the two overlapping runs, the
   pins change's failed and repaired checks, the Needs you answer and
@@ -420,7 +420,7 @@ desktop browsers are well supported (the user, 10-26).
 - **In a browser, outside the gate:** the browser tier walks Whiteboard's
   pair tour through its landing on the built playground in headless
   Chromium (`client/web/testing.md`). It checks arrival at Home, the
-  real dialog's dismissal, the prefilled composer and a fresh guide
+  arrival dialog's dismissal, the timeline sending the request and a fresh guide
   after Start over; Set up temper opens Forge. It measures the download
   from the bundle's files (raw,
   and each compressed alone by the machine's `gzip`, a tool beside the

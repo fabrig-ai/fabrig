@@ -6,6 +6,7 @@
 
 
 
+
 - **Not yet:** 1: two endings leave nothing under "Model none yet"
   (`temper-client-view`'s `pages/connect_model.rs`, `welcome_end`), and no
   test holds either: a sign-in `Made` or `Renewed`, not declined, with no

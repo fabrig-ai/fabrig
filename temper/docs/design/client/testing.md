@@ -120,10 +120,10 @@ own tests:
   account alone leaving it offered; a start sent once, its failure's
   words and "Try again"; the playground's pages, Forges listing its
   forge and Accounts its account, neither offering anything to add;
-  the banner's one line and its "set up temper", sending
+  the panel's "Set up temper", sending
   `EndPlayground`, "Leaving the playground…" until the reset answers
   or the read answers none, then `Welcome { Forge }`, and a read
-  answering resetting showing the same; a model usable by another
+  answering resetting showing the same; Start over holds the current page until fresh Home, with neither Welcome nor an empty-project page in between; a model usable by another
   provider's account, the person's own, and for an owner the
   deployment's too, an undelivered or cut `deployment` adding none, the
   owner's one watch open while a playground is read and dropped after;

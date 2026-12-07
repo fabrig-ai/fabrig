@@ -2293,14 +2293,14 @@ fn outputs_judging(
             }
             forge::Request::ApplicationDone { request, token } => {
                 super::playground::done(domain, env, decision, request, true);
-                super::playground::tours::chat_done(domain, request, token);
+                super::playground::tours::chat_done(domain, request, token, env.wall);
                 super::applications::finished(domain, request, Ok(token));
                 if let Some(forge::ApplicationOutcome::WaysWriting(row)) = domain.forge.application_outcome(token) {
                     super::publication::wake(domain, row.task);
                 }
             }
             forge::Request::OfferAccepted { holder, offer, token } => {
-                super::playground::tours::accepted(domain, holder, offer, token);
+                super::playground::tours::accepted(domain, holder, offer, token, env.wall);
             }
             forge::Request::CiRepairHead { task, from, head } => {
                 domain.tours.kept.repaired(&domain.forge, task, from, head);

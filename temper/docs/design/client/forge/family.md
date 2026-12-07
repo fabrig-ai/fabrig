@@ -319,8 +319,7 @@ client removes no account and closes no chat of its own.
 - **Reset by "Set up temper" or "Start over"** (`../pages/welcome.md`, 2).
   Set up temper sends `EndPlayground` while a playground is read and
   no reset is under way. Start over takes the same reset, then sends
-  one fresh `StartPlayground` and opens the welcome's Welcome step,
-  whose card shows it, rather than opening Forge. The self-contained
+  one fresh `StartPlayground`. Only the initiating browser holds its page through both operations. Its panel, not the welcome, shows waiting, failure and retry. A missing project in `me`, an unavailable read or a late answer from the replaced playground cannot draw an intervening page or send another start. On the new running read with membership, discard the previous project's page and tour state and open Home with the arrival guide. The self-contained
   browser playground instead starts a fresh worker with the same story
   and chooses Try the playground after sign-in (`../../playground.md`, 6).
   From an end's sending, the side holds the playground as leaving;
@@ -357,9 +356,9 @@ client removes no account and closes no chat of its own.
   For any other person, and on any other page, Work's among them, it
   opens none, so that it never holds a page's drawing a wave past its
   batch (`../pages/work.md`, 1, *Its budget*).
-- **What shows:** the web tag and guide in the playground's project
-  and the noninteractive leaving tag during its reset (`../view.md`, 1,
-  `../pages/welcome.md`, 2); the playground's start, on the welcome's
+- **What shows:** the web panel and arrival guide in the playground's project
+  and the panel's noninteractive leaving or restarting state during its reset (`../view.md`, 1,
+  `../pages/welcome.md`, 2); the first playground start, on the welcome's
   card, while this client's start is out, its read answers starting or
   it runs before Home opens, and its failure (`../pages/welcome.md`,
   2); the context line, on `NewChat` and on a
@@ -379,9 +378,9 @@ client removes no account and closes no chat of its own.
 The playground read carries the story's tours in order: their names,
 titles, approximate lengths, requests, and steps. Each step names its
 title, words, the kind of target (if any), and the work transition that
-starts it. The wire is `temper/crates/temper-client-protocol-wire/schema/client-wire-v1.schema`.
+starts it. Beside the terminal's words, the story supplies the browser timeline's words for the step, for waiting for its offer, and for where to look. A destination names a role (the bound chat or work, Home, or the terminal), never a story-written URL or task number. The transition distinguishes send, accept and answer from live work and its ending. The wire is `temper/crates/temper-client-protocol-wire/schema/client-wire-v1.schema`.
 The tourless Widget fixture may still carry suggested requests; a story
-with tours takes its suggested requests from them instead.
+with tours offers their requests on the web only through the timeline (`../pages/welcome.md`, 2).
 
 - **StartTour** is a keyed act by a person in the named running
   playground project. A known, unused tour is armed for that person. A
@@ -411,7 +410,7 @@ with tours takes its suggested requests from them instead.
   question). Work identities follow the same visibility as their ordinary
   reads. The tour revision advances when a tour is armed or reaches a
   step; its `forges` watch invalidates the read after the decision. A
-  reader catching up need not replay passed steps.
+  reader catching up need not replay passed steps. For the browser timeline the snapshot also gives the bound chat and the accepted change or milestone, each subject to its ordinary read visibility. Those are the destinations throughout the tour: passed request and offer lead to that chat, passed work and the ending to that work. No history of every observed CI job or goal is needed. The time a live step began is the engine's wall time when its transition first held, not when a client first read it; the clock advances the display, not the step or the revision. The question's quote is the story's scripted question, shown only at the recipient's visible question. The absence of a visible target offers no link or act; the client never guesses identities from titles.
 
 ## 8. Open questions
 

@@ -13,7 +13,7 @@ use alloc::boxed::Box;
 use skein_ui::{Builder, Role, Run, Shortcut, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    address::{Filter, InboxDetail, NeedKey, TaskNeed},
+    address::{Filter, InboxDetail},
     forge::approvals::Approvals,
     pages::{
         Act,
@@ -301,14 +301,6 @@ fn answered_section(
     b.close();
 }
 
-fn question_focused(root: &Domain, w: &Words, key: Option<NeedKey>) -> bool {
-    if let Some(NeedKey::Task { task, at: Some(TaskNeed::Question(message)) }) = key {
-        super::tour_focus::shown(root, w) == Some(&temper_client_domain::forge::TourFocus::Need { task, message })
-    } else {
-        false
-    }
-}
-
 pub(super) fn address(filter: Filter, need: MergedNeed<'_>) -> Option<Address> {
     Some(Address::InboxDetail { filter, detail: InboxDetail::Need(need.key()?) })
 }
@@ -372,9 +364,6 @@ fn detail_page(
     b.open(Role::Slot);
     b.style(look::NEED_BOX);
     if let (Some(inbox), Some(need)) = (inbox, selected) {
-        if ready && question_focused(root, w, need.key()) {
-            b.style(look::PLAYGROUND_RING);
-        }
         let line = lines::Line::read(root, need, w, times);
         b.open(Role::Slot);
         b.style(look::NEED_HEAD);

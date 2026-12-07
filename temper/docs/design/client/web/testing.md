@@ -437,9 +437,7 @@ functions in `tests/client-browser/tests/browser_all` are:
     load (`../README.md`, 2), and the ways' head and its drop-down
     (`../pages/ask-temper.md`, 1, *Ask temper's page*), are held below.
 12. **Whiteboard's pair tour** on the built playground
-    (`../../playground.md`, 9): Home on arrival, the guide's native
-    dialog dismissed from the keyboard, the draft sent from its
-    prefilled composer, and the change landed. Download and replay
+    (`../../playground.md`, 9): Home on arrival, the native arrival guide dismissed from the keyboard, the request sent from the timeline, its standing offer accepted there, and the change landed. Download and replay
     its log natively. Start over returns to the guide at Home with
     unused tours; Set up temper reaches Forge.
 13. **Reading a public project** (`public.md`, 4), with no sign-in, on a board

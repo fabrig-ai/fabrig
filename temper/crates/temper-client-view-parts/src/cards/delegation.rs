@@ -16,15 +16,12 @@ use temper_client_domain::{
     },
 };
 
-pub fn card(b: &mut Builder, task: &c::Task, words: &Words, bindings: &mut Bindings, ringed: bool) {
+pub fn card(b: &mut Builder, task: &c::Task, words: &Words, bindings: &mut Bindings) {
     let facts = delegation::facts(task);
     b.open(Role::Region);
     b.name(&words.say(Word::Task, &[Hole::Number(facts.task)]));
     b.style(look::CARD);
     b.style(look::TASK_CARD);
-    if ringed {
-        b.style(look::PLAYGROUND_RING);
-    }
     b.open(Role::Slot);
     b.style(look::META);
     let kind = match facts.kind {
@@ -142,13 +139,10 @@ pub fn said(b: &mut Builder, said: Said<'_>, words: &Words) {
 }
 
 /// The browser's terminal needs one line; the task's page holds its details (client/pages/README.md).
-pub fn terminal_card(b: &mut Builder, task: &c::Task, words: &Words, bindings: &mut Bindings, ringed: bool) {
+pub fn terminal_card(b: &mut Builder, task: &c::Task, words: &Words, bindings: &mut Bindings) {
     let facts = delegation::facts(task);
     b.open(Role::Region);
     b.style(look::TERMINAL_CARD);
-    if ringed {
-        b.style(look::PLAYGROUND_RING);
-    }
     b.name(&words.say(Word::Task, &[Hole::Number(facts.task)]));
     b.open(Role::Slot);
     b.style(look::TERMINAL_CARD_LINE);

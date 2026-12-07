@@ -332,9 +332,44 @@ fn start_over_lays_again_on_the_same_disk() {
         skein_fake_forge_domain::lay::branch(&mut forge.domain, REPOSITORY, previous_branch, head)
             .expect("a branch present only in the first playground");
     }
-    press(&mut page, Role::Button, b"Start over");
-    // The guide's Start over sends EndPlayground and then starts again on reset.
-    read_start(&mut page);
+    let dashboard_piece = b"Export a board as SVG";
+    see(&mut page, dashboard_piece);
+    let restart = Find::exactly_named(Role::Button, b"Start over").within(Box::new([Target::ExactRole {
+        role: Role::Dialog,
+        name: b"This is the playground".as_slice().into(),
+    }]));
+    let restart = page.wait(&restart, Some(&Act::Press), BOUND).expect("Start over in the arrival guide");
+    page.act(restart, Act::Press).expect("start over from the guide");
+    let starting = Find::exactly_named(Role::Button, "Starting over…".as_bytes());
+    let setup = Find::exactly_named(Role::Button, b"Set up temper");
+    let mut held = false;
+    page.until(page.now().saturating_add(BOUND), |page| {
+        let mut face = TreeFace::new(page.tree());
+        assert_eq!(face.find(&Find::text(b"No project yet")), Found::Absent);
+        assert_eq!(face.find(&Find::exactly_named(Role::Button, b"Try the playground")), Found::Absent);
+        if let Found::Node(button) = face.find(&starting) {
+            assert!(
+                matches!(face.find(&Find::text(dashboard_piece)), Found::Node(_)),
+                "the busy panel holds the old Home's dashboard"
+            );
+            held = true;
+            assert!(page.tree().disabled(button));
+            assert!(
+                page.tree()
+                    .find(button)
+                    .expect("Starting over button")
+                    .states
+                    .as_slice()
+                    .contains(&skein_ui::State::Busy)
+            );
+            let Found::Node(setup) = face.find(&setup) else { panic!("the held panel shows Set up temper") };
+            assert!(page.tree().disabled(setup));
+        }
+        Ok(matches!(face.find(&Find::exactly_named(Role::Dialog, b"This is the playground")), Found::Node(_))
+            .then_some(()))
+    })
+    .expect("Start over opens the fresh guide directly on Home");
+    assert!(held, "Start over shows its busy panel before fresh Home");
     read_home(&mut page);
     let second = assert_arrival(page.world());
     assert_ne!(first.project, second.project, "the renewed arrival is not the previous project");
@@ -342,6 +377,7 @@ fn start_over_lays_again_on_the_same_disk() {
     assert!(parameters.forge.forge.borrow().domain.branch(REPOSITORY, previous_branch).is_none());
     assert!(engine(page.world()).project_home(first.project).is_none());
     tours::dismiss_arrival(&mut page);
+    tours::read_fresh_panel(&mut page);
     // Reconnection can wake the role before Team reads it. Read its
     // title in the new project rather than waiting on its earlier Now.
     read_details(&mut page, &second, b"Triage Whiteboard's open issues");

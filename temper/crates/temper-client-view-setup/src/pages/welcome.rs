@@ -123,16 +123,7 @@ fn playground_control(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut 
     } else if let Some(failure) = root.forge().playground_failure()
         && let Some(playground) = root.forge().playground()
     {
-        use temper_client_domain::forge::{playground::StartFailure, words::lossy};
-        let message = match failure {
-            StartFailure::Group(why) => w.say(Word::PlaygroundGroupFailed, &[Hole::Name(lossy(why))]),
-            StartFailure::Account => w.say(Word::PlaygroundAccountFailed, &[]),
-            StartFailure::Adoption => w.say(
-                Word::PlaygroundAdoptionFailed,
-                &[Hole::Name(playground.owner.clone()), Hole::Name(playground.name.clone())],
-            ),
-            StartFailure::NotConnected => w.say(Word::PlaygroundNotConnected, &[]),
-        };
+        let message = playground_failure(w, failure, Some((&playground.owner, &playground.name)));
         b.open(Role::Alert);
         b.name(&message);
         b.text(Run::Plain, &message);
@@ -140,6 +131,28 @@ fn playground_control(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut 
         control(b, w, bindings, Word::PlaygroundTryAgain, Act::RetryPlayground);
     } else {
         control(b, w, bindings, Word::WelcomePlayground, Act::Playground);
+    }
+}
+
+/// A playground start's why, also used in a held browser restart.
+#[must_use]
+pub fn playground_failure(
+    w: &Words,
+    failure: &temper_client_domain::forge::playground::StartFailure,
+    repository: Option<(&[u8], &[u8])>,
+) -> Box<[u8]> {
+    use temper_client_domain::forge::{playground::StartFailure, words::lossy};
+    match failure {
+        StartFailure::Group(why) => w.say(Word::PlaygroundGroupFailed, &[Hole::Name(lossy(why))]),
+        StartFailure::Account => w.say(Word::PlaygroundAccountFailed, &[]),
+        StartFailure::Adoption => {
+            if let Some((owner, name)) = repository {
+                w.say(Word::PlaygroundAdoptionFailed, &[Hole::Name(owner.into()), Hole::Name(name.into())])
+            } else {
+                w.say(Word::PlaygroundAdoptionUnknown, &[])
+            }
+        }
+        StartFailure::NotConnected => w.say(Word::PlaygroundNotConnected, &[]),
     }
 }
 

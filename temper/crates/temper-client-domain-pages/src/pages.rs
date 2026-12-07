@@ -862,28 +862,86 @@ impl Pages {
         Some(address)
     }
 
-    /// Write to the ordinary composer after navigation, without starting a chat.
+    /// Start a copy with the tour's words and the project's default chat model, not the page's draft.
     #[must_use]
-    pub fn prefill_new_chat(&mut self, project: u32, words: Box<[u8]>, limits: &Limits) -> Option<Handle> {
-        if self.address != Address::NewChat || self.project != Some(project) {
+    pub fn start_tour_chat(
+        &mut self,
+        env: &Env<Limits>,
+        client: &Client,
+        words: &[u8],
+        out: &mut Queue<Request>,
+    ) -> Option<jig_client::Key> {
+        let me = self.me(client)?;
+        let project = self.project?;
+        if let Some(chats) = &self.chats
+            && (chats.start.is_some() || chats.opening.is_some())
+        {
+            return None;
+        }
+        chats::copy_start::send(
+            &env.limits,
+            me,
+            project,
+            words,
+            &choice::Draft::default(),
+            accounts::document(client),
+            &mut self.serial,
+            out,
+        )
+    }
+
+    /// Check only the named copy and offer, using the ordinary chat watches once they are live.
+    #[must_use]
+    pub fn accept_tour_offer(
+        &mut self,
+        env: &Env<Limits>,
+        client: &Client,
+        project: u32,
+        task: u64,
+        offer: u32,
+        out: &mut Queue<Request>,
+    ) -> TourOffer {
+        if self.address != (Address::Chat { task }) || self.project != Some(project) {
+            return TourOffer::Stale;
+        }
+        let Some(chat) = &mut self.chat else { return TourOffer::Stale };
+        if chat.task != task {
+            return TourOffer::Stale;
+        }
+        match chat.tour_offer_ready(client, project, offer) {
+            None => TourOffer::Reading,
+            Some(false) => TourOffer::Stale,
+            Some(true) => match chat.accept_offer(offer, client, env.limits.forge, &mut self.serial, out) {
+                Some(key) => TourOffer::Sent(key),
+                None => TourOffer::Stale,
+            },
+        }
+    }
+
+    /// Keep a person's unsent `NewChat` words across a tour's own navigation.
+    #[must_use]
+    #[expect(clippy::mem_replace_with_default, reason = "the step subset moves bytes with mem::replace")]
+    pub fn take_new_chat_words(&mut self) -> Option<(Box<[u8]>, u64)> {
+        if self.address != Address::NewChat {
             return None;
         }
         let chats = self.chats.as_mut()?;
-        if chats.start.is_some() {
+        if chats.start.is_some() || chats.opening.is_some() || (chats.words.is_empty() && chats.beyond == 0) {
             return None;
         }
-        chats.write(words, limits);
-        self.shown = self.shown.checked_add(1).expect("pages shown fits");
-        Some(chats.live)
+        let words = core::mem::replace(&mut chats.words, Box::default());
+        let beyond = core::mem::replace(&mut chats.beyond, 0);
+        Some((words, beyond))
     }
 
-    /// Discard a tour's draft only if its composer is still held.
-    pub fn clear_new_chat_draft(&mut self, composer: Handle) {
-        if let Some(chats) = &mut self.chats
-            && chats.live == composer
+    pub fn restore_new_chat_words(&mut self, words: Box<[u8]>, beyond: u64) {
+        if self.address == Address::NewChat
+            && let Some(chats) = &mut self.chats
+            && chats.words.is_empty()
+            && chats.beyond == 0
         {
-            chats.words = Box::default();
-            chats.beyond = 0;
+            chats.words = words;
+            chats.beyond = beyond;
             self.shown = self.shown.checked_add(1).expect("pages shown fits");
         }
     }
@@ -929,6 +987,13 @@ impl Pages {
         }
     }
 }
+#[derive(Debug)]
+pub enum TourOffer {
+    Reading,
+    Stale,
+    Sent(jig_client::Key),
+}
+
 #[must_use]
 pub fn me_handle() -> Handle {
     Handle { asker: Owner::Pages.asker(), number: 0 }
@@ -1180,71 +1245,7 @@ fn step_inner(
             }
         }
         Event::Left => {
-            lone_delegates::leave(pages, out);
-            let row = kept::leaving(pages, client, env.limits.kept);
-            pages.reaches_focus_for = None;
-            work::expand::leave(pages, out);
-            leave_work_roots(pages, out);
-            launchpad::Kept::discard(pages, out);
-            pages.landing = None;
-            if let Some(mut reads) = pages.milestones.take() {
-                reads.leave(out);
-            }
-            if let Some(chat) = &pages.chat {
-                chat.leave_talk(client, &mut pages.serial, out);
-            }
-            needs::select(pages, None);
-            team::hand::leave(pages, out);
-            pages.rail_handles = RailHandles::None;
-            pages.switcher.close();
-            pages.chat_name = None;
-            pages.chat_sheet = None;
-            leave_project_needs(pages, out);
-            if let Some(inbox) = pages.inbox.take() {
-                pages.next = pages.next.max(inbox.leave(out));
-            }
-            if let Some(page) = pages.how.take() {
-                page.leave(out);
-            }
-            if let Some(mut page) = pages.project_ways.take() {
-                page.leave(out);
-            }
-            if let Some(changes) = pages.changes.take() {
-                changes.leave(out);
-            }
-            if let Some(mut home) = pages.home.take() {
-                home.leave(out);
-            }
-            leave_across(pages, out);
-            pages.ask_line = Box::default();
-            pages.chat_prefill = None;
-            if let Some(mut chats) = pages.chats.take() {
-                pages.next = pages.next.max(chats.leave(out));
-            }
-            if let Some(mut goals) = pages.goals.take() {
-                pages.next = pages.next.max(goals.leave(out));
-            }
-            leave_conversations(pages, client, row, env.limits.kept, out);
-            pages.accounts.leave(out);
-            pages.builders.leave(out);
-            if let Some(mut page) = pages.waits.take() {
-                page.reset(out);
-            }
-            leave_tasks(pages, out);
-            pages.members = None;
-            pages.remembered = None;
-            pages.told_open = false;
-            pages.told.close(out);
-            pages.roles.leave(out);
-            pages.team.leave(out);
-            if let Some(mut page) = pages.connect_model.take() {
-                page.leave();
-            }
-            pages.welcome = None;
-            pages.accounts_open = false;
-            pages.builders_open = false;
-            pages.roles_open = false;
-            pages.team_open = false;
+            leave(pages, client, false, env.limits.kept, out);
         }
         Event::Act { act: Act::Switcher(act) } => {
             let me = pages.me(client);
@@ -1329,7 +1330,7 @@ fn step_inner(
                 && let Some(chat) = &mut pages.chat
                 && chat.task == task
             {
-                chat.accept_offer(offer, client, env.limits.forge, &mut pages.serial, out);
+                let _sent = chat.accept_offer(offer, client, env.limits.forge, &mut pages.serial, out);
             }
         }
         Event::Act { act: act @ (Act::Attach | Act::Detach { .. } | Act::Download { .. }) } => {
@@ -2378,6 +2379,100 @@ fn unwatch(handle: Handle, out: &mut Queue<Request>) {
 fn select_task(pages: &mut Pages, env: &Env<Limits>, project: u32, number: u64, out: &mut Queue<Request>) {
     pages.task_detail =
         Some(Box::new(task_detail::TaskDetail::open(project, number, &mut pages.next, &env.limits, out)));
+}
+
+/// Close foreground readers and discard local page state for a held playground restart.
+/// The renderer, not this page, holds what was last drawn (client/forge/family.md, 7).
+pub fn park_playground(pages: &mut Pages, client: &Client, limits: &Limits, out: &mut Queue<Request>) {
+    if let Some(chat) = &mut pages.chat {
+        chat.discard_on_leave();
+    }
+    leave(pages, client, true, limits.kept, out);
+    pages.needs.configure(false, limits, out);
+    pages.has_goals.leave(out);
+    let findings_next = findings::leave(&pages.needs.findings, out);
+    decided::leave(&pages.decided, out);
+
+    let mut fresh = Pages::new();
+    fresh.needs.findings = findings::Store::starting_at(findings_next);
+    fresh.look = pages.look;
+    fresh.hidden = pages.hidden;
+    fresh.next = pages.next;
+    fresh.serial = pages.serial;
+    fresh.shown = pages.shown.checked_add(1).expect("pages shown fits");
+    fresh.watching = pages.watching;
+    fresh.accounts_watching = pages.accounts_watching;
+    fresh.party = pages.party;
+    fresh.chat_thinking = pages.chat_thinking;
+    *pages = fresh;
+}
+
+fn leave(pages: &mut Pages, client: &Client, park: bool, kept: crate::limits::KeptChats, out: &mut Queue<Request>) {
+    lone_delegates::leave(pages, out);
+    let row = if park { None } else { kept::leaving(pages, client, kept) };
+    pages.reaches_focus_for = None;
+    work::expand::leave(pages, out);
+    leave_work_roots(pages, out);
+    launchpad::Kept::discard(pages, out);
+    pages.landing = None;
+    if let Some(mut reads) = pages.milestones.take() {
+        reads.leave(out);
+    }
+    if !park && let Some(chat) = &pages.chat {
+        chat.leave_talk(client, &mut pages.serial, out);
+    }
+    needs::select(pages, None);
+    team::hand::leave(pages, out);
+    pages.rail_handles = RailHandles::None;
+    pages.switcher.close();
+    pages.chat_name = None;
+    pages.chat_sheet = None;
+    leave_project_needs(pages, out);
+    if let Some(inbox) = pages.inbox.take() {
+        pages.next = pages.next.max(inbox.leave(out));
+    }
+    if let Some(page) = pages.how.take() {
+        page.leave(out);
+    }
+    if let Some(mut page) = pages.project_ways.take() {
+        page.leave(out);
+    }
+    if let Some(changes) = pages.changes.take() {
+        changes.leave(out);
+    }
+    if let Some(mut home) = pages.home.take() {
+        home.leave(out);
+    }
+    leave_across(pages, out);
+    pages.ask_line = Box::default();
+    pages.chat_prefill = None;
+    if let Some(mut chats) = pages.chats.take() {
+        pages.next = pages.next.max(chats.leave(out));
+    }
+    if let Some(mut goals) = pages.goals.take() {
+        pages.next = pages.next.max(goals.leave(out));
+    }
+    leave_conversations(pages, client, row, kept, out);
+    pages.accounts.leave(out);
+    pages.builders.leave(out);
+    if let Some(mut page) = pages.waits.take() {
+        page.reset(out);
+    }
+    leave_tasks(pages, out);
+    pages.members = None;
+    pages.remembered = None;
+    pages.told_open = false;
+    pages.told.close(out);
+    pages.roles.leave(out);
+    pages.team.leave(out);
+    if let Some(mut page) = pages.connect_model.take() {
+        page.leave();
+    }
+    pages.welcome = None;
+    pages.accounts_open = false;
+    pages.builders_open = false;
+    pages.roles_open = false;
+    pages.team_open = false;
 }
 
 fn leave_task_detail(pages: &mut Pages, out: &mut Queue<Request>) {

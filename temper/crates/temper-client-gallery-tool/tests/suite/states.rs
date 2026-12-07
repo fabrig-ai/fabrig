@@ -41,6 +41,7 @@ fn navigation_links_have_addresses_and_install_action_links_keep_their_binding(
         } else if let Some(temper_client_domain::Action::Forge(temper_client_domain::forge::Act::EndPlayground)) =
             temper_client_view::act(view, node, skein_ui::Act::Press)
         {
+            // The rail keeps its exit link; the panel's exit is a button checked separately.
             let reset = view.tree().nodes().iter().find(|shown| shown.id == node).expect("bound reset link");
             assert!(
                 matches!(reset.name.as_deref(), Some(b"set up temper" | b"Set up temper")),
@@ -3333,14 +3334,19 @@ static HOLDS: [Holds; samples::N] = [
     Holds {
         name: "playground-resetting",
         heading: "Talk to an agent",
-        parts: &[Part::Text { text: "Leaving the playground…" }],
+        parts: &[
+            Part::Named { role: Role::Complementary, name: "Playground" },
+            Part::Named { role: Role::Status, name: "Leaving the playground…" },
+            Part::AbsentExact { role: Role::Button, name: "Set up temper" },
+            Part::AbsentExact { role: Role::Button, name: "Start over" },
+        ],
     },
     Holds {
         name: "chats-first-run-5",
         heading: "Talk to an agent",
         parts: &[
             Part::Absent { role: Role::List, name: "Suggested requests" },
-            Part::Named { role: Role::Region, name: "Playground" },
+            Part::Named { role: Role::Complementary, name: "Playground" },
             Part::Absent { role: Role::Link, name: "Manage usage" },
         ],
     },
@@ -4308,7 +4314,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Link, name: "Ask temper" },
             Part::Absent { role: Role::List, name: "Suggested requests" },
             Part::Named { role: Role::Paragraph, name: "None." },
-            Part::Named { role: Role::Region, name: "Playground" },
+            Part::Named { role: Role::Complementary, name: "Playground" },
         ],
     },
     Holds {
@@ -5017,7 +5023,8 @@ fn ask_question_card(nodes: &[skein_ui::Node]) -> bool {
 }
 
 // A named button, tab or option shows its name unless it has an intentional text child:
-// a tag, a count, or Ask's question and caption (temper/docs/design/client/pages/ask-temper.md, 1).
+// a tag, a count, Ask's question and caption (temper/docs/design/client/pages/ask-temper.md, 1),
+// or the playground's title and backend line (temper/docs/design/client/pages/welcome.md, 2).
 fn named_controls_draw_only_intentional_text_children(sample: &Sample, view: &temper_client_view::View) {
     let nodes = view.tree().nodes();
     for (index, node) in nodes.iter().enumerate() {
@@ -5046,8 +5053,12 @@ fn named_controls_draw_only_intentional_text_children(sample: &Sample, view: &te
                 || tagged == b"defaultnew"
                 || (node.styles.as_slice().contains(&temper_client_view::look::MODEL_ALL)
                     && tagged.iter().all(u8::is_ascii_digit)));
+        let playground_head = node.role == Role::Button
+            && (node.styles.as_slice().contains(&look::PLAYGROUND_PANEL_HEAD)
+                || node.styles.as_slice().contains(&look::PLAYGROUND_BAR))
+            && text == "PlaygroundScripted model · in-memory forge".as_bytes();
         assert!(
-            text.is_empty() || text == b"recommended" || model_tag || ask_question_card(control),
+            text.is_empty() || text == b"recommended" || model_tag || ask_question_card(control) || playground_head,
             "{}: {:?} {:?} also draws the text {:?}",
             sample.name,
             node.role,
@@ -5744,6 +5755,17 @@ fn states(project_home: bool) {
         no_state_reads_of_zero(&sample, &view);
         named_controls_draw_only_intentional_text_children(&sample, &view);
         navigation_links_have_addresses_and_install_action_links_keep_their_binding(&sample, &root, &mut view);
+        if matches!(sample.name, "chats-first-run-1" | "chats-first-run-5") {
+            let exit = find(view.tree(), Role::Button, "Set up temper", sample.name);
+            assert!(
+                matches!(
+                    temper_client_view::act(&mut view, exit, skein_ui::Act::Press),
+                    Some(temper_client_domain::Action::Forge(temper_client_domain::forge::Act::EndPlayground))
+                ),
+                "{}: the panel's Set up temper ends the playground",
+                sample.name
+            );
+        }
         inputs = ViewInputs::from_view(view, limits);
     }
 }

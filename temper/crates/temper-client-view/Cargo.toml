@@ -26,6 +26,9 @@ skein-ui-text.workspace = true
 temper-client-protocol-wire.workspace = true
 temper-client-view-kit.workspace = true
 temper-fixtures.workspace = true
+temper-fake.workspace = true
+temper-engine-domain-forge-vocabulary.workspace = true
+temper-engine-service-vocabulary.workspace = true
 temper-protocol-reaches = { path = "../temper-protocol-reaches" }
 
 [lints]

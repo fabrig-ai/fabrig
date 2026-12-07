@@ -232,6 +232,30 @@ impl Chat {
         copy.changes.as_ref()?.next_deadline()
     }
 
+    pub(in crate::pages) fn tour_offer_ready(&self, client: &Client, project: u32, number: u32) -> Option<bool> {
+        let copy = self.copy.as_ref()?;
+        let task_state = state(client.document(self.document));
+        let copy_state = state(client.document(copy.handle));
+        if task_state == Some(jig_client::State::Ended) || copy_state == Some(jig_client::State::Ended) {
+            return Some(false);
+        }
+        if task_state == Some(jig_client::State::Live) && copy_state == Some(jig_client::State::Live) {
+            let ours = if let Some(task) = self.task(client) {
+                task.project == project && task.chip.task == self.task
+            } else {
+                false
+            };
+            if ours
+                && copy.pending.is_none()
+                && let Some(held) = copy.read.held()
+            {
+                return Some(standing(held, number).is_some());
+            }
+            return Some(false);
+        }
+        None
+    }
+
     pub(in crate::pages) fn accept_offer(
         &mut self,
         number: u32,
@@ -239,22 +263,22 @@ impl Chat {
         limits: forge::Limits,
         serial: &mut u64,
         out: &mut Queue<Request>,
-    ) {
-        let Some(task) = self.task(client) else { return };
+    ) -> Option<Key> {
+        let task = self.task(client)?;
         let project = task.project;
-        let Some(copy) = &mut self.copy else { return };
+        let copy = self.copy.as_mut()?;
         if copy.pending.is_some() {
-            return;
+            return None;
         }
-        let Read::Held(held) = &copy.read else { return };
-        let Some(offer) = standing(held, number) else { return };
+        let held = copy.read.held()?;
+        let offer = standing(held, number)?;
         let request = w::Request::AcceptOffer(w::AcceptOffer {
             project,
             task: self.task,
             offer: number,
             budget: w::OpenBudget::AsAllowed,
         });
-        let Some(request) = forge::family::scoped_request(c::Scope::Project(project), request, &limits) else { return };
+        let request = forge::family::scoped_request(c::Scope::Project(project), request, &limits)?;
         let accept = Accept { offer: offer.clone(), exit: exit(held, offer).cloned(), answer: Accepted::Asked };
         if let Err(mut accept) = copy.accepts.push(accept) {
             // Shift from the newest end so the pending accept stays last.
@@ -262,7 +286,9 @@ impl Chat {
                 core::mem::swap(previous, &mut accept);
             }
         }
-        copy.pending = Some(send(request, serial, out));
+        let key = send(request, serial, out);
+        copy.pending = Some(key);
+        Some(key)
     }
 
     pub(in crate::pages) fn copy_told(
@@ -314,7 +340,7 @@ impl Chat {
                 copy.pending = None;
                 let tail = copy.accepts.len().checked_sub(1).expect("pending accept is the last sent");
                 let accept = copy.accepts.get_mut(tail).expect("pending accept is the last sent");
-                accept.answer = answered(outcome, env.limits.forge);
+                accept.answer = accept_answer(outcome, env.limits.forge);
                 true
             }
             Told::Changed { .. }
@@ -362,6 +388,10 @@ impl Watching {
     }
 }
 
+fn state(document: Option<jig_client::Document<'_>>) -> Option<jig_client::State> {
+    Some(document?.state)
+}
+
 #[expect(clippy::manual_find, reason = "the subset searches the standing offers without a closure")]
 fn standing(copy: &w::CopyAnswer, number: u32) -> Option<&w::StandingOffer> {
     if let Some(offer) = &copy.offer
@@ -389,7 +419,8 @@ fn exit<'a>(copy: &'a w::CopyAnswer, offer: &w::StandingOffer) -> Option<&'a w::
     None
 }
 
-fn answered(outcome: &jig_client::Outcome, limits: forge::Limits) -> Accepted {
+#[must_use]
+pub fn accept_answer(outcome: &jig_client::Outcome, limits: forge::Limits) -> Accepted {
     let answer = forge::findings::outcome(outcome, limits);
     if let Some(w::Outcome::OfferLanding(landed)) = answer {
         return Accepted::Landing { task: landed.task };
