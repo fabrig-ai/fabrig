@@ -3741,7 +3741,7 @@ fn a_home_chat_names_a_lone_goal_after_its_watch_answers() {
     }
     let watch = delegate_watch.expect("Home lone delegate watch");
     for (answered, name, line) in [
-        (false, "README, waiting on 1, 4 min", "waiting on 1 · 4 min"),
+        (false, "README, waiting on a delegate, 4 min", "waiting on a delegate · 4 min"),
         (true, "README, waiting on a goal, 4 min", "waiting on a goal · 4 min"),
     ] {
         if answered {

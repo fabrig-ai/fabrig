@@ -278,7 +278,10 @@ Ended
   "waiting on 3" for several, by its chip's `live_delegates`; for one,
   "waiting on" and that delegate's tag in the row's form, "waiting on a
   goal", "waiting on your answer", from its lone delegate's read;
-  "waiting on 1" until that read answers, and past the reads' bound. A
+  "waiting on a delegate" until that read answers, and past the reads'
+  bound, never a bare "waiting on 1". The count is the chat's live
+  delegates as its line counts them now (`../../pages/chats.md`, 1,
+  *Following its chat*), so a wait that has ended leaves the row. A
   line has no result contract, so a delegate with no way and no person
   reads "waiting on a task" there. The shared surface's chat state says
   it, given the root; a chat's other waits keep their words.
@@ -295,7 +298,7 @@ Ended
   the rows, the filter, the project or the page change; a watch closes
   when its chat leaves the rows or its count changes, and all close when
   the page is left. A read the client has no room to open leaves its
-  row "waiting on 1".
+  row "waiting on a delegate".
 
 ## 4. Why
 

@@ -1797,18 +1797,8 @@ fn step_inner(
     } else {
         pages.roles.leave(out);
     }
-    // Cross-page reads allocate beyond every page's growing handle range.
-    if let Some(chat) = &pages.chat {
-        pages.next = pages.next.max(chat.next);
-    }
-    if let Some(task) = &pages.task {
-        pages.next = pages.next.max(task.next);
-    }
+    collect_page_handles(pages);
     configure_piece(pages, client, out);
-    // The rail's document read shares the page handles with growing card reads.
-    if let Some(inbox) = &pages.inbox {
-        pages.next = pages.next.max(inbox.next);
-    }
     if let Some(chats) = &pages.chats {
         pages.next = pages.next.max(chats.goals.number.checked_add(1).expect("chat handles fit"));
     }
@@ -1837,15 +1827,7 @@ fn step_inner(
     {
         select_task(pages, env, project, number, out);
     }
-    if let Some(chat) = &mut pages.chat {
-        chat.next = chat.next.max(pages.next);
-    }
-    if let Some(task) = &mut pages.task {
-        task.next = task.next.max(pages.next);
-    }
-    if let Some(inbox) = &mut pages.inbox {
-        inbox.next = inbox.next.max(pages.next);
-    }
+    share_page_handles(pages);
     let showing = pages.watching
         && pages.project.is_some()
         && match pages.address {
@@ -1985,11 +1967,8 @@ fn step_inner(
         needs::reconcile_address(pages, client, approvals, out);
     }
     fire_live_lists(pages, env.now, link, out);
-    if let Some(task) = &mut pages.task {
-        task.next = task.next.max(pages.next);
-    }
+    share_page_handles(pages);
     if let Some(chat) = &mut pages.chat {
-        chat.next = chat.next.max(pages.next);
         chat.refresh_talk(client, out);
     }
     configure_waiting(pages, env, client, out);
@@ -2436,6 +2415,32 @@ fn live_lists<'a>(
     ]
 }
 
+// Cross-page reads allocate beyond every standing page's growing handle range.
+fn collect_page_handles(pages: &mut Pages) {
+    if let Some(chat) = &pages.chat {
+        pages.next = pages.next.max(chat.next);
+    }
+    if let Some(task) = &pages.task {
+        pages.next = pages.next.max(task.next);
+    }
+    if let Some(inbox) = &pages.inbox {
+        pages.next = pages.next.max(inbox.next);
+    }
+}
+
+// A later page watch or read must not replace a cross-page read still out.
+fn share_page_handles(pages: &mut Pages) {
+    if let Some(chat) = &mut pages.chat {
+        chat.next = chat.next.max(pages.next);
+    }
+    if let Some(task) = &mut pages.task {
+        task.next = task.next.max(pages.next);
+    }
+    if let Some(inbox) = &mut pages.inbox {
+        inbox.next = inbox.next.max(pages.next);
+    }
+}
+
 fn fire_live_lists(pages: &mut Pages, now: Time, link: Link, out: &mut Queue<Request>) {
     if let Some(home) = &mut pages.home
         && let Some(tab) = &mut home.status_tab
@@ -2455,6 +2460,7 @@ fn fire_live_lists(pages: &mut Pages, now: Time, link: Link, out: &mut Queue<Req
 }
 
 pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
+    collect_page_handles(pages);
     decided::fire(pages, client, env.wall, out);
     fire_live_lists(pages, env.now, client.link().state, out);
     if let Some(at) = pages.limit_settings.next_deadline()
@@ -2497,6 +2503,7 @@ pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Que
     if let Some(piece) = &mut pages.piece {
         piece.fire(env.now, &mut pages.next, out);
     }
+    share_page_handles(pages);
 }
 #[must_use]
 pub fn next_deadline(pages: &Pages) -> Option<Time> {
@@ -2636,31 +2643,13 @@ fn prepare_rail_chats(pages: &mut Pages, client: &Client) {
     if jig_client::shapes::template(me, project, chats::ASKING_TEMPLATE).is_none() {
         return;
     }
-    let mut first = pages.next;
-    if let Some(chat) = &pages.chat {
-        first = first.max(chat.next);
-    }
-    if let Some(task) = &pages.task {
-        first = first.max(task.next);
-    }
-    if let Some(inbox) = &pages.inbox {
-        first = first.max(inbox.next);
-    }
+    collect_page_handles(pages);
     if let Some(goals) = &pages.goals {
-        first = first.max(goals.ended.number.checked_add(1).expect("goal handles fit"));
+        pages.next = pages.next.max(goals.ended.number.checked_add(1).expect("goal handles fit"));
     }
-    let next = first.checked_add(3).expect("rail chat handles fit");
-    if let Some(chat) = &mut pages.chat {
-        chat.next = chat.next.max(next);
-    }
-    if let Some(task) = &mut pages.task {
-        task.next = task.next.max(next);
-    }
-    if let Some(inbox) = &mut pages.inbox {
-        inbox.next = inbox.next.max(next);
-    }
-    pages.chats = Some(chats::Chats::new(first));
-    pages.next = pages.next.max(next);
+    pages.chats = Some(chats::Chats::new(pages.next));
+    pages.next = pages.next.checked_add(3).expect("rail chat handles fit");
+    share_page_handles(pages);
     pages.rail_handles = RailHandles::None;
 }
 

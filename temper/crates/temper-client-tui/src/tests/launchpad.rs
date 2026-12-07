@@ -324,6 +324,7 @@ fn next_read(out: &mut Queue<Request>, staged: bool) -> Option<Request> {
 
 struct HomeWatches {
     rail: Option<skein_lib::Token>,
+    live_chats: Option<skein_lib::Token>,
     work: Option<skein_lib::Token>,
     ended: Option<skein_lib::Token>,
     delegate: Option<skein_lib::Token>,
@@ -395,7 +396,7 @@ fn read_home(
     if let Some(loading) = &mut loading {
         loading.frame_after(&root, LoadRead::Other);
     }
-    let mut watches = HomeWatches { rail: None, work: None, ended: None, delegate: None };
+    let mut watches = HomeWatches { rail: None, live_chats: None, work: None, ended: None, delegate: None };
     while let Some(request) = next_read(&mut out, loading.is_some()) {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let kind = if loading.is_some() { load_read(&down) } else { LoadRead::Other };
@@ -447,6 +448,9 @@ fn read_home(
                     watches.work = Some(watch);
                     work
                 } else {
+                    if query.requester == Some(c::Requester::Person(PARTY)) && query.project == Some(PROJECT) {
+                        watches.live_chats = Some(watch);
+                    }
                     chats
                 };
                 for row in source {
@@ -1440,7 +1444,10 @@ fn waiting_on(mut row: c::TaskLine, count: u32) -> c::TaskLine {
 }
 
 fn delegating_home(count: u32) -> (Domain, HomeWatches) {
-    let chat = waiting_on(line(CHAT, ASKING_TITLE, BRIEF_AT, false), count);
+    chat_row_home(waiting_on(words_waiting_chat(BRIEF_AT), count))
+}
+
+fn chat_row_home(chat: c::TaskLine) -> (Domain, HomeWatches) {
     read_home(
         Some(false),
         &[chat],
@@ -1455,18 +1462,186 @@ fn delegating_home(count: u32) -> (Domain, HomeWatches) {
     )
 }
 
-fn deliver_delegate(root: &mut Domain, watch: skein_lib::Token, mut delegate: c::TaskLine) {
-    delegate.requester = c::Requester::Task(CHAT);
+fn deliver_line(root: &mut Domain, watch: skein_lib::Token, row: c::TaskLine, more: bool) {
     let up = Up::Watched {
         watch,
         event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
             live_tail: None,
             ended_mark: 0,
-            rows: List::from_boxed(Box::new([delegate])),
-            more: false,
+            rows: List::from_boxed(Box::new([row])),
+            more,
         }))),
     };
     f::client(root, jig_client::Event::Up { up });
+}
+
+fn deliver_delegate(root: &mut Domain, watch: skein_lib::Token, mut delegate: c::TaskLine) {
+    delegate.requester = c::Requester::Task(CHAT);
+    deliver_line(root, watch, delegate, false);
+}
+
+const WAITING_WORDS: &[u8] = b"waiting on your words";
+const WORKING_WORDS: &[u8] = "✦ Working".as_bytes();
+const RUN_ATTEMPT: u64 = 1;
+
+fn words_waiting_chat(at: u64) -> c::TaskLine {
+    let mut row = line(CHAT, ASKING_TITLE, at, false);
+    row.requester = c::Requester::Person(PARTY);
+    row.waits_on = c::WaitsOn::News;
+    row.chip.details.details.live_delegates = 0;
+    row.chip.details.details.wake.words = c::WakeRule::Immediate;
+    row
+}
+
+fn working_chat() -> c::TaskLine {
+    let mut row = words_waiting_chat(BRIEF_AT);
+    row.waits_on = c::WaitsOn::Nothing;
+    row.chip.phase = c::Phase::Running;
+    row.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: RUN_ATTEMPT });
+    row.chip.details.details.observation = None;
+    row
+}
+
+struct RunTransition {
+    before: c::TaskLine,
+    after: c::TaskLine,
+    phase: c::PhaseClass,
+    words: &'static [u8],
+    paint: skein_ui::Style,
+}
+
+fn run_transitions() -> [RunTransition; 2] {
+    let waiting = words_waiting_chat(BRIEF_AT);
+    let working = working_chat();
+    [
+        RunTransition {
+            before: waiting.clone(),
+            after: working.clone(),
+            phase: c::PhaseClass::Working,
+            words: WORKING_WORDS,
+            paint: look::CHAT_WORKING,
+        },
+        RunTransition {
+            before: working,
+            after: waiting,
+            phase: c::PhaseClass::Waiting,
+            words: WAITING_WORDS,
+            paint: look::CHAT_IDLE,
+        },
+    ]
+}
+
+#[test]
+fn standing_chat_rows_follow_the_run_and_its_end() {
+    for RunTransition { before, after, words, paint, .. } in run_transitions() {
+        let (mut root, watches) = chat_row_home(before);
+        deliver_line(&mut root, watches.live_chats.unwrap(), after, false);
+        assert_eq!(span_style(build(&root, &on(Tab::Chats)).tree(), words), paint);
+    }
+}
+
+fn go(root: &mut Domain, address: Address) -> Queue<Request> {
+    f::event(root, Event::Went { place: d::Place::Address(address) })
+}
+
+fn chat_document_watch(out: &Queue<Request>) -> skein_lib::Token {
+    for request in out {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: CHAT }), .. },
+                },
+        } = request
+        {
+            return *watch;
+        }
+    }
+    panic!("the chat watches its document")
+}
+
+fn deliver_chat_document(root: &mut Domain, watch: skein_lib::Token, row: &c::TaskLine) {
+    let mut task = task_document();
+    task.chip = row.chip.clone();
+    task.project = row.project;
+    task.requester = row.requester;
+    task.result = None;
+    task.flags.conversation = true;
+    task.wake = row.chip.details.details.wake;
+    task.waits_on = row.waits_on.clone();
+    let up = Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task))) };
+    f::client(root, jig_client::Event::Up { up });
+}
+
+fn task_page_read(out: &Queue<Request>, phase: c::PhaseClass) -> skein_lib::Token {
+    for request in out {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Read { read, what: Readable::Jig(c::Read::Tasks { query, .. }) },
+                },
+        } = request
+            && query.phase == Some(phase)
+            && query.requester == Some(c::Requester::Person(PARTY))
+        {
+            return *read;
+        }
+    }
+    panic!("the kept Chats list reads its {phase:?} page: {out:?}")
+}
+
+fn finish_chat_walk(root: &mut Domain, mut out: Queue<Request>, row: c::TaskLine, phase: c::PhaseClass) {
+    for reading in [c::PhaseClass::Working, c::PhaseClass::Waiting, c::PhaseClass::Held, c::PhaseClass::Closing] {
+        let read = task_page_read(&out, reading);
+        let live = if reading == phase { List::from_boxed(Box::new([row.clone()])) } else { List::with_capacity(0) };
+        let page = c::TaskPage { ended_mark: 0, live, live_after: None, ended: c::EndedGroup::None };
+        let up = Up::ReadDone {
+            read,
+            result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(Box::new(page)))),
+        };
+        out = f::client(root, jig_client::Event::Up { up });
+    }
+}
+
+#[test]
+fn kept_chat_rows_follow_the_run_and_its_end() {
+    for RunTransition { before, after, phase, words, paint } in run_transitions() {
+        let (mut root, watches) = chat_row_home(before.clone());
+        let task = chat_document_watch(&go(&mut root, Address::Chat { task: CHAT }));
+        deliver_chat_document(&mut root, task, &before);
+        deliver_line(&mut root, watches.live_chats.unwrap(), after.clone(), true);
+        let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: f::NOW, limits: f::limits() };
+        let mut out = Queue::uncapped();
+        d::fire(&mut root, &env, &mut out);
+        deliver_chat_document(&mut root, task, &after);
+        finish_chat_walk(&mut root, out, after, phase);
+        go(&mut root, Address::Home { project: PROJECT });
+        assert_eq!(span_style(build(&root, &on(Tab::Chats)).tree(), words), paint);
+    }
+}
+
+#[test]
+fn a_chat_row_stops_waiting_for_its_ended_delegate() {
+    let (mut root, watches) = delegating_home(ONE_DELEGATE);
+    let goal = piece(WAITED_TASK, b"goal", b"Goal", BRIEF_AT);
+    deliver_delegate(&mut root, watches.delegate.unwrap(), goal);
+    let tui = on(Tab::Chats);
+    let before = build(&root, &tui);
+    deliver_line(&mut root, watches.live_chats.unwrap(), words_waiting_chat(BRIEF_AT), false);
+    let after = build(&root, &tui);
+    assert_eq!(span_style(before.tree(), b"waiting on a goal"), look::CHAT_IDLE);
+    assert_eq!(span_style(after.tree(), WAITING_WORDS), look::CHAT_IDLE);
+}
+
+#[test]
+fn a_chat_rows_time_moves_with_its_last_activity() {
+    const AT_2300_47: u64 = 23 * 60 * MINUTE + Duration::from_secs(47).as_nanos();
+    const AFTER: Wall = Wall::from_nanos((23 * 60 + 1) * MINUTE);
+    let (mut root, watches) = chat_row_home(words_waiting_chat(BRIEF_AT));
+    deliver_line(&mut root, watches.live_chats.unwrap(), words_waiting_chat(AT_2300_47), false);
+    let mut view = f::view();
+    frame_at(&mut view, &mut on(Tab::Chats), &root, AFTER);
+    let rows = item_lines(&view);
+    assert!(rows.get(0).unwrap().ends_with(b"today 23:00"), "{rows:?}");
 }
 
 #[test]
@@ -1489,11 +1664,24 @@ fn chats_word_a_lone_delegate_by_its_tag() {
 
 #[test]
 fn chats_show_the_count_without_a_lone_delegate_answer() {
-    for (count, expected) in [(ONE_DELEGATE, b"waiting on 1".as_slice()), (THREE_DELEGATES, b"waiting on 3")] {
+    for (count, expected) in [(ONE_DELEGATE, b"waiting on a delegate".as_slice()), (THREE_DELEGATES, b"waiting on 3")] {
         let (root, _) = delegating_home(count);
         let view = build(&root, &on(Tab::Chats));
         assert_eq!(span_style(view.tree(), expected), look::CHAT_IDLE);
     }
+}
+
+#[test]
+fn a_chat_row_names_its_delegate_when_the_watch_answers() {
+    let (mut root, watches) = delegating_home(ONE_DELEGATE);
+    let tui = on(Tab::Chats);
+    let pending = build(&root, &tui);
+    assert_eq!(span_style(pending.tree(), b"waiting on a delegate"), look::CHAT_IDLE);
+
+    let goal = piece(WAITED_TASK, b"goal", b"Goal", BRIEF_AT);
+    deliver_delegate(&mut root, watches.delegate.expect("lone delegate watch"), goal);
+    let answered = build(&root, &tui);
+    assert_eq!(span_style(answered.tree(), b"waiting on a goal"), look::CHAT_IDLE);
 }
 
 #[test]
