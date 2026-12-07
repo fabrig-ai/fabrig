@@ -693,6 +693,10 @@ pub(super) fn finish_goal(world: &mut World, goal: &engine::Assignment) {
 }
 
 pub(super) fn wait_finished_goal(world: &mut World, goal: u64) {
+    wait_finished_goal_with(world, goal, |_| {});
+}
+
+pub(super) fn wait_finished_goal_with(world: &mut World, goal: u64, mut drive_peers: impl FnMut(&mut World)) {
     let mut passed = None;
     for _ in 0..STEPS {
         if ended(world, goal).is_some() {
@@ -709,6 +713,7 @@ pub(super) fn wait_finished_goal(world: &mut World, goal: u64) {
             pass_landing_ci(world, &row, head);
             passed = Some((head, queued));
         }
+        drive_peers(world);
         world.tick();
     }
     let done = ended(world, goal).unwrap_or_else(|| {
