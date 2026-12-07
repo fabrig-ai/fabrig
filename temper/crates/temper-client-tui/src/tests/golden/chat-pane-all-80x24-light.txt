@@ -18,7 +18,7 @@ Replace raft with vsr in cowsql.
 
 
 
-───────────────────────────────────────────────────────────────── Raft to vsr ──
+───────────────────────────────── Raft to vsr · 8,220 tokens (window unknown) ──
 ❯ 1
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · cowsql · Opus 5.5 · xhigh             pane: all · Ctrl-o or Esc folds
@@ -43,15 +43,15 @@ aaaaaaaaaaaaaaaaaaaaaaaaa.......................................................
 ................................................................................
 ................................................................................
 ................................................................................
-ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaaaaaaaccc
-dd..............................................................................
+ccccccccccccccccccccccccccccccccccaaaaaaaaaaacccdddddddddddddddddddddddddddddccc
+ee..............................................................................
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-.eeeeeecccffffffcccffffffffffffffff.............fffffffffffffffffffffffffffffff.
+.ffffffcccddddddcccdddddddddddddddd.............ddddddddddddddddddddddddddddddd.
 --
 a: bold
 b: fore #B8664E bold
 c: fore #B5AEA3
-d: fore #B8664E
-e: fore #3F7D4E
-f: fore #7A736A
+d: fore #7A736A
+e: fore #B8664E
+f: fore #3F7D4E
 cursor 21 3

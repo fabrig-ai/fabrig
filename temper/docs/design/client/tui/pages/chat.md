@@ -19,7 +19,7 @@ Illustrative (the request's 03, with the look request
   csv-export's last task waits on you: whether the file separates its
   values with a comma or a▌
 
-─────────────────────────────────────────────── What landed… · 26% of context ──
+───────────────────────────────── What landed… · 76,809 tokens (window unknown) ──
 ❯ Reply
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · Claude Opus 5.5 · high                            1 needs you
@@ -36,8 +36,8 @@ which a frame's text doesn't show.
   skein draws in its top rule (skein's `ui/screen.md`, 5.2), its parts
   each aligned to the end (`tui-rule-title`), so that they end two
   glyphs across before the rule's end: the title (`tui-name`), then
-  " · " (`tui-faint`) and "N% of context" (`tui-hint`) when known. The
-  look request `tui-chat-title-below` (2026-11-08) moved the title from a
+  " · " (`tui-faint`) and the context figure (`tui-hint`) when present.
+  The look request `tui-chat-title-below` (2026-11-08) moved the title from a
   top line, freeing the screen's first row for the conversation. No
   "✦", task number, engine place or project; when the task read is
   refused, its number "TN" stands as the title. The quiet line names
@@ -51,16 +51,15 @@ which a frame's text doesn't show.
     first word alone does not fit, its first 19 characters and "…". A
     character is a Unicode scalar value.
   - *The context figure* uses `Thread::latest_usage` (jig's
-    `client/domain/client/conversations.md`, 2). Add the newest
-    ordinary turn's input, cache reads, cache writes and output; divide
-    100 times that sum by the model's window, rounding down without a
-    cap. Use `MeModel.window` from the project's offered models by name:
-    the model in the quiet line's picker, or, with no picker, the model
-    in `Thread.latest_llm`. With no ordinary turn, all four counts zero,
-    or no matching nonzero window, leave the figure out. It updates as
-    turns commit, even mid-run, and stays while reading back. If a smaller
-    model is chosen, it can read over 100% before the next turn compacts.
-    It is not the agent's compaction threshold.
+    `client/domain/client/conversations.md`, 2). Show the newest
+    ordinary turn's measured tokens as "N tokens (window unknown)"
+    ("1 token (window unknown)" for one): add uncached input, cache
+    reads, cache writes and output, counting each once. Omit the
+    figure if usage is unavailable or the sum is zero. It updates as
+    turns commit, even mid-run, and stays while reading back. It
+    describes the recorded turn, so changing the picker for the next
+    turn does not change it. The catalogue's window is a configured
+    allowance, not a verified usable window for the recorded turn.
   - *A narrow terminal:* if the title, separator, figure and six spare
     columns don't fit, leave the separator and figure out together.
     If the title still doesn't fit, skein leaves it out, whole
@@ -642,7 +641,7 @@ Illustrative (the request's 04):
 ```
 ❯ Answer it with a comma
 
-─────────────────────────────────────────────── What landed… · 26% of context ──
+───────────────────────────────── What landed… · 76,809 tokens (window unknown) ──
 ❯
 ────────────────────────────────────────────────────────────────────────────────
 Answer csv-export's question with "Comma"?
@@ -688,3 +687,10 @@ Answer csv-export's question with "Comma"?
   line a quote of its own (skein's `ui/markdown.md`): whether a quote's
   lines join one block is skein's reader's to decide, and the request of
   2026-12-01 named none.
+- **A context percentage** waits for a verified usable window for the
+  recorded turn's model and provider route (section 1, *The context
+  figure*). The `258,400` reported for GPT-6 Luna by Codex CLI 0.171.0
+  is that CLI's effective window, not a verified limit for Temper's
+  direct ChatGPT route. Codex subtracts a 12,000-token baseline from
+  both usage and window before clamping and rounding its percentage;
+  Temper's token reading subtracts no baseline.
