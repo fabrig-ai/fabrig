@@ -414,9 +414,7 @@ fn a_served_sub_agent_is_listed_inspect_only() {
         .expect("direct schema UTF-8")
         .replace(r#"["inspect","modify","shell"]"#, r#"["inspect"]"#);
     assert_eq!(tool.input_schema.as_ref(), expected.as_bytes(), "only the enum changes");
-    let list = mcp::json::tool_list(&tools, backend.settings.mcp.answer_bytes, backend.settings.mcp.schema_bytes)
-        .expect("MCP inventory");
-    let list: serde_json::Value = serde_json::from_slice(&list).expect("MCP list JSON");
+    let list = fixtures::tool_inventory(&backend);
     assert_eq!(list["tools"][0]["name"], "sub_agent");
     assert_eq!(list["tools"][0]["inputSchema"], schema);
     assert_eq!(list["tools"][0]["description"].as_str().expect("description").as_bytes(), tool.description.as_ref());
@@ -552,10 +550,7 @@ fn every_charter_inventory_serves_only_object_input_schemas() {
         prompt.served = served.into_boxed_slice();
         *result = outcome.clone();
         *grant = deliver;
-        let tools = backend.tools();
-        let list = mcp::json::tool_list(&tools, backend.settings.mcp.answer_bytes, backend.settings.mcp.schema_bytes)
-            .expect("inventory");
-        let list: serde_json::Value = serde_json::from_slice(&list).expect("MCP list");
+        let list = fixtures::tool_inventory(&backend);
         assert_eq!(
             list["tools"]
                 .as_array()
@@ -580,7 +575,7 @@ fn every_charter_inventory_serves_only_object_input_schemas() {
             assert_eq!(tool["inputSchema"]["properties"]["outcome"]["oneOf"], expected["oneOf"]);
         }
         let bare = protocol::finish_schema(&outcome, backend.settings.contract_bytes).expect("finish alternatives");
-        for tool in tools.iter().filter(|tool| tool.name.as_ref() == b"finish") {
+        for tool in backend.tools().iter().filter(|tool| tool.name.as_ref() == b"finish") {
             assert_eq!(
                 tool.input_schema,
                 mcp::json::outcome_schema(&bare, backend.settings.contract_bytes).expect("object wrapper")

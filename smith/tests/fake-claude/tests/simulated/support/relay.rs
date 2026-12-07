@@ -37,8 +37,13 @@ fn limits() -> io::Limits {
     }
 }
 
-fn server_limits() -> mcp::Limits {
-    mcp::Limits { unauthenticated: Time::from_nanos(1_000_000_000), ..smith_protocol_program_fixtures::mcp::SMALL }
+fn server_limits(interrupt_first: bool) -> mcp::Limits {
+    let small = smith_protocol_program_fixtures::mcp::SMALL;
+    mcp::Limits {
+        calls: if interrupt_first { 1 } else { small.calls },
+        unauthenticated: Time::from_nanos(1_000_000_000),
+        ..small
+    }
 }
 
 fn move_requests(below: &mut Queue<Below>, requests: &mut Queue<Request>) {
@@ -56,6 +61,7 @@ pub struct Agent {
     above: Queue<mcp::Up>,
     below: Queue<Below>,
     seen: Vec<mcp::Up>,
+    mcp_requests: Vec<Value>,
     messages: Vec<Value>,
     root: Option<Fd>,
     root_closing: bool,
@@ -67,6 +73,7 @@ pub struct Agent {
     turns: usize,
     sent: usize,
     deny: bool,
+    interrupt_first: bool,
     fake_done: bool,
     server_done: bool,
     completions: Queue<Complete>,
@@ -76,7 +83,7 @@ pub struct Agent {
 }
 
 impl Agent {
-    fn new(root: Fd, turns: usize, deny: bool) -> Self {
+    fn new(root: Fd, turns: usize, deny: bool, interrupt_first: bool) -> Self {
         let mut requests = Queue::with_capacity(QUEUE);
         let mut below = Queue::with_capacity(QUEUE);
         let server = Server::new(
@@ -88,7 +95,7 @@ impl Agent {
                 description: b"Finish".as_slice().into(),
                 input_schema: br#"{"type":"object"}"#.as_slice().into(),
             }]),
-            server_limits(),
+            server_limits(interrupt_first),
             &mut below,
         )
         .expect("small tool list");
@@ -99,6 +106,7 @@ impl Agent {
             above: Queue::with_capacity(2),
             below,
             seen: Vec::new(),
+            mcp_requests: Vec::new(),
             messages: Vec::new(),
             root: Some(root),
             root_closing: false,
@@ -110,6 +118,7 @@ impl Agent {
             turns,
             sent: 0,
             deny,
+            interrupt_first,
             fake_done: false,
             server_done: false,
             completions: Queue::with_capacity(QUEUE),
@@ -149,8 +158,13 @@ impl Agent {
                 }
                 mcp::Up::Connected | mcp::Up::Cancel { .. } => {}
                 mcp::Up::Call { call, .. } => {
-                    self.server.answer(*call, Answer::Text(b"accepted".as_slice().into()), &mut self.below);
-                    move_requests(&mut self.below, &mut self.requests);
+                    if self.interrupt_first {
+                        self.interrupt_first = false;
+                        self.send_input(Box::from(super::CONTROL_INTERRUPT));
+                    } else {
+                        self.server.answer(*call, Answer::Text(b"accepted".as_slice().into()), &mut self.below);
+                        move_requests(&mut self.below, &mut self.requests);
+                    }
                 }
                 mcp::Up::Prompt { call, input, .. } => {
                     let verdict = if self.deny {
@@ -179,19 +193,24 @@ impl Agent {
             let mut bytes = serde_json::to_vec(&json!({"type":"user","message":{"role":"user","content":"hello"}}))
                 .expect("user JSON");
             bytes.push(b'\n');
-            self.requests.push(Request::Stream {
-                stream: input,
-                down: Down::Demand {
-                    read: Read::Nothing,
-                    room: u32::try_from(bytes.len()).expect("short user message"),
-                },
-            });
-            self.input_bytes = Some(bytes.into_boxed_slice());
+            self.send_input(bytes.into_boxed_slice());
         }
+    }
+    fn send_input(&mut self, bytes: Box<[u8]>) {
+        self.requests.push(Request::Stream {
+            stream: self.input.expect("fake input pipe"),
+            down: Down::Demand { read: Read::Nothing, room: u32::try_from(bytes.len()).expect("short input line") },
+        });
+        assert!(self.input_bytes.replace(bytes).is_none(), "one input line at a time");
     }
     fn event(&mut self, now: Time, event: Event) {
         let owner = event.owner();
         if owner.is_some_and(|owner| self.server.owns(owner)) {
+            if self.seen.get(1) == Some(&mcp::Up::Connected)
+                && let Event::Stream { up: Up::Bytes(bytes), .. } = &event
+            {
+                self.mcp_requests.push(serde_json::from_slice(bytes).expect("fake's MCP request JSON"));
+            }
             self.server.from_io(now, event, &mut self.above, &mut self.below);
             move_requests(&mut self.below, &mut self.requests);
             self.notices();
@@ -217,7 +236,8 @@ impl Agent {
                 Up::Bytes(bytes) => {
                     if Some(owner) == self.output {
                         let message: Value = serde_json::from_slice(&bytes).expect("fake line JSON");
-                        let advance = message["subtype"] == "init" || message["type"] == "result";
+                        // The fake repeats its init at the start of later turns.
+                        let advance = (self.sent == 0 && message["subtype"] == "init") || message["type"] == "result";
                         self.messages.push(message);
                         if advance {
                             self.next_user();
@@ -397,11 +417,20 @@ fn make_relay(spawn: &Spawn, inherited: &Inherited) -> Process {
 pub struct Run {
     pub seen: Vec<mcp::Up>,
     pub messages: Vec<Value>,
+    pub mcp_requests: Vec<Value>,
     pub relay_exit: Option<Exit>,
     pub relay_detail: Option<&'static [u8]>,
 }
 
 pub fn run(story: Story, deny: bool, wrong_secret: bool) -> Run {
+    run_with(story, deny, wrong_secret, false)
+}
+
+pub fn interrupt_first_call(story: Story) -> Run {
+    run_with(story, false, false, true)
+}
+
+fn run_with(story: Story, deny: bool, wrong_secret: bool, interrupt_first: bool) -> Run {
     let entropy = if wrong_secret { [8; 32] } else { [7; 32] };
     let secret = mcp::secret_text(&entropy);
     let config = json!({"mcpServers":{"smith":{"type":"stdio","command":"smith-agent","args":[mcp::RELAY_FLAG,"127.0.0.1:47100"],"env":{"SMITH_MCP_SECRET":core::str::from_utf8(&secret).expect("hex")}}}});
@@ -440,7 +469,7 @@ pub fn run(story: Story, deny: bool, wrong_secret: bool) -> Run {
         instances: 1,
         operations: smith_agent_shell::relay::operations(),
     });
-    world.spawn_root(root, |fd| Process::Agent(Box::new(Agent::new(fd, story.turns.len(), deny))));
+    world.spawn_root(root, |fd| Process::Agent(Box::new(Agent::new(fd, story.turns.len(), deny, interrupt_first))));
     let mut outcome = world.run();
     assert_eq!(outcome.procs.len(), 3, "agent, fake, relay");
     assert!(outcome.procs.iter().all(Host::is_empty));
@@ -450,5 +479,11 @@ pub fn run(story: Story, deny: bool, wrong_secret: bool) -> Run {
     outcome.machine.files.close(base);
     assert_eq!(outcome.machine.files.open_handles(), 0, "all fixture handles settle");
     let Process::Agent(agent) = &outcome.procs[0] else { panic!("agent first") };
-    Run { seen: agent.seen.clone(), messages: agent.messages.clone(), relay_exit, relay_detail }
+    Run {
+        seen: agent.seen.clone(),
+        messages: agent.messages.clone(),
+        mcp_requests: agent.mcp_requests.clone(),
+        relay_exit,
+        relay_detail,
+    }
 }

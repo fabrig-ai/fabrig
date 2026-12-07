@@ -1,6 +1,7 @@
 //! The run's MCP listener (protocol/programs-claude-code.md, sections 1.3 and 1.4, and protocol/programs.md, section 9).
-//! Keeps one secret, two authentication slots, bounded calls and output lines;
-//! knows no tool policy. `from_io`/`fire` tell calls and cancels through
+//! Keeps one secret, two authentication slots and ordered output lines;
+//! skein-mcp keeps the negotiation and calls in flight. Knows no tool policy.
+//! `from_io`/`fire` tell calls and cancels through
 //! `above`, and `answer`/`verdict` return the owner's decisions. Drain
 //! `above` after each entry point and reserve eight downward records before calling one.
 
@@ -8,7 +9,8 @@ use crate::backend::Below;
 use alloc::boxed::Box;
 use core::net::{Ipv4Addr, SocketAddr};
 use skein_io::{self as io, Addr};
-use skein_lib::{Duration, List, Queue, Secret, Time, Token, sha256, stream};
+use skein_lib::{Duration, List, Queue, Secret, Time, Token, sha256, stream, usize_of};
+use skein_mcp::{About, Bounds, Line, Out};
 
 pub(crate) mod json;
 #[cfg(test)]
@@ -31,9 +33,6 @@ pub const SECRET_ENV: &str = "SMITH_MCP_SECRET";
 
 /// Lowercase hexadecimal bytes for 256 bits of entropy (smith/docs/design/protocol/programs.md, section 9).
 pub const SECRET_BYTES: usize = 64;
-
-/// Negotiated MCP versions, newest first (protocol/programs-claude-code.md, section 1.3).
-pub const PROTOCOL_VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 /// An owner's tool exposed to Claude Code (protocol/programs-claude-code.md, section 1.3).
 #[derive(Debug)]
@@ -58,7 +57,7 @@ pub struct Limits {
 
 /// One unanswered call, sent by the server to its owner (smith/docs/design/protocol/programs-claude-code.md, 1.3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CallId(u32);
+pub struct CallId(skein_mcp::CallId);
 
 /// The server's events to its backend (protocol/programs-claude-code.md, section 1.3, and protocol/programs.md, section 9).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -110,10 +109,12 @@ pub enum Verdict {
 /// Startup refusal returned to the backend before any listener (smith/docs/design/protocol/programs-claude-code.md, 1.3).
 #[derive(Debug)]
 pub enum Refused {
-    /// The tool inventory exceeds a configured schema or answer bound.
+    /// The inventory cannot be rendered within the configured bounds.
     TooLarge,
     /// The named tool cannot be served as an MCP object schema.
     Schema { tool: Box<[u8]> },
+    /// The named tool has an empty, overlong or duplicate name.
+    Name { tool: Box<[u8]> },
 }
 
 #[derive(Debug)]
@@ -123,10 +124,9 @@ struct Pending {
     deadline: Option<Time>,
 }
 
-#[derive(Debug)]
-struct Call {
-    call: CallId,
-    id: Box<[u8]>,
+struct Sending {
+    bytes: Box<[u8]>,
+    sent: usize,
 }
 
 /// Sans-io run server driven by its backend (protocol/programs-claude-code.md, 1.3, 1.4, protocol/programs.md, 9).
@@ -142,13 +142,12 @@ pub struct Server {
     connected: Option<Token>,
     acknowledging: bool,
     secret: Secret,
-    tools: Box<[Tool]>,
+    layer: skein_mcp::Server,
+    layer_out: Queue<Out>,
     tool_list: Box<[u8]>,
     limits: Limits,
-    calls: List<Call>,
-    sequence: u32,
     output: Queue<Box<[u8]>>,
-    sending: Option<Box<[u8]>>,
+    sending: Option<Sending>,
     demanding: bool,
     writing: bool,
     write_sequence: u64,
@@ -180,7 +179,7 @@ pub fn secret_text(entropy: &[u8; 32]) -> [u8; SECRET_BYTES] {
 }
 
 impl Server {
-    /// The exact tools/list answer, without connection authentication.
+    /// The tool inventory in the spelling recorded as `Given::Tools`.
     #[must_use]
     pub fn tool_list(&self) -> &[u8] {
         &self.tool_list
@@ -196,10 +195,37 @@ impl Server {
         below: &mut Queue<Below>,
     ) -> Result<Self, Refused> {
         assert!(limits.calls > 0 && limits.message_bytes > 0, "positive MCP admission bounds");
-        let tool_list = json::tool_list(&tools, limits.answer_bytes, limits.schema_bytes)?;
+        if limits.answer_bytes == 0 {
+            return Err(Refused::TooLarge);
+        }
+        let calls = u32::from(limits.calls);
+        let bounds = Bounds {
+            line_bytes: limits.message_bytes,
+            answer_bytes: limits.answer_bytes,
+            calls,
+            batch: calls,
+            id_bytes: 64,
+            depth: 64,
+            name_bytes: 128,
+        };
+        #[expect(
+            clippy::disallowed_macros,
+            reason = "MCP serverInfo reports the package version required by the protocol"
+        )]
+        let version = Box::from(env!("CARGO_PKG_VERSION").as_bytes());
+        let about = About { name: Box::from(SERVER), version, instructions: None, ttl_ms: 300_000 };
+        let tools = json::tools(tools, limits.schema_bytes.min(limits.answer_bytes))?;
+        let tool_list = json::tool_list(&tools, limits.answer_bytes);
+        let layer = match skein_mcp::Server::new(about, tools, bounds) {
+            Ok(layer) => layer,
+            Err(skein_mcp::Refused::TooLarge) => return Err(Refused::TooLarge),
+            Err(skein_mcp::Refused::Name { tool }) => return Err(Refused::Name { tool }),
+            Err(skein_mcp::Refused::Schema { tool }) => return Err(Refused::Schema { tool }),
+        };
+        let tool_list = tool_list?;
         let second = Token::new(first.raw().checked_add(1).expect("MCP token range"));
         let third = Token::new(first.raw().checked_add(2).expect("MCP token range"));
-        let calls = u32::from(limits.calls);
+        let output_slots = calls.checked_mul(2).expect("u16 calls").checked_add(1).expect("output sentinel");
         below.push(Below::Io(io::Request::Listen {
             owner: first,
             addr: Addr::Ip(SocketAddr::from((Ipv4Addr::LOCALHOST, port))),
@@ -215,14 +241,11 @@ impl Server {
             connected: None,
             acknowledging: false,
             secret: Secret::new(Box::from(secret_text(entropy).as_slice())),
-            tools,
+            layer,
+            layer_out: Queue::with_capacity(output_slots),
             tool_list,
             limits,
-            calls: List::with_capacity(calls),
-            sequence: 0,
-            output: Queue::with_capacity(
-                calls.checked_mul(2).expect("u16 calls").checked_add(1).expect("output sentinel"),
-            ),
+            output: Queue::with_capacity(output_slots),
             sending: None,
             demanding: false,
             writing: false,
@@ -294,7 +317,7 @@ impl Server {
                 if self.ending.is_none() {
                     match outcome {
                         stream::OutputOutcome::Granted => {
-                            let bytes = self.sending.take().expect("requested output line");
+                            let bytes = self.take_part();
                             below.push(Below::Io(io::Request::Output {
                                 stream: self.socket(),
                                 down: stream::OutputDown::Send { right, bytes },
@@ -406,7 +429,7 @@ impl Server {
                     Some(b'\n' | b'\r') => {
                         let line = bytes.get(..bytes.len().checked_sub(1).expect("line end")).expect("line prefix");
                         if !line.is_empty() {
-                            self.message(line, above);
+                            self.line(Box::from(line), above);
                         }
                     }
                     Some(_) | None => self.stop(Ended::Failed, true, below),
@@ -428,22 +451,89 @@ impl Server {
         unreachable!("authenticated pending slot")
     }
 
+    fn line(&mut self, line: Box<[u8]>, above: &mut Queue<Up>) {
+        self.layer.line(Line::Message(line), &mut self.layer_out);
+        let mut rejected = List::with_capacity(u32::from(self.limits.calls));
+        for _ in 0..self.layer_out.len() {
+            match self.layer_out.pop().expect("one of the line's outputs") {
+                Out::Write(bytes) => self.output.push(bytes),
+                Out::Call { call, tool, arguments } => {
+                    if tool.as_ref() == PROMPT_TOOL {
+                        match json::prompt(CallId(call), &arguments, self.limits.message_bytes) {
+                            Some(prompt) => above.push(prompt),
+                            None => {
+                                self.layer.answer(
+                                    call,
+                                    tool_answer(Answer::Error(Box::from(
+                                        b"smith: invalid permission prompt parameters".as_slice(),
+                                    ))),
+                                    &mut self.layer_out,
+                                );
+                                // A cancel later in this batch may name the rejected prompt.
+                                rejected.push(call).expect("at most one rejection per call");
+                            }
+                        }
+                    } else {
+                        above.push(Up::Call { call: CallId(call), tool, input: arguments });
+                    }
+                }
+                Out::Cancel { call } => {
+                    self.layer.answer(call, cancelled(), &mut self.layer_out);
+                    if !rejected.as_slice().contains(&call) {
+                        above.push(Up::Cancel { call: CallId(call) });
+                    }
+                }
+            }
+        }
+        self.take_writes();
+    }
+
+    fn take_writes(&mut self) {
+        for _ in 0..self.layer_out.len() {
+            match self.layer_out.pop().expect("one of the answer's outputs") {
+                Out::Write(bytes) => self.output.push(bytes),
+                Out::Call { .. } | Out::Cancel { .. } => unreachable!("an answer can only produce a write"),
+            }
+        }
+    }
+
+    // A batch is one line, possibly larger than the I/O grant for one answer.
+    fn take_part(&mut self) -> Box<[u8]> {
+        let sending = self.sending.as_mut().expect("requested output line");
+        let limit = usize_of(self.limits.answer_bytes);
+        if sending.sent == 0 && sending.bytes.len() <= limit {
+            return self.sending.take().expect("requested output line").bytes;
+        }
+        let remaining = sending.bytes.len().checked_sub(sending.sent).expect("sent part is within the line");
+        let end = sending.sent.checked_add(remaining.min(limit)).expect("part ends within the line");
+        let part = Box::from(sending.bytes.get(sending.sent..end).expect("part within the line"));
+        sending.sent = end;
+        if end == sending.bytes.len() {
+            self.sending = None;
+        }
+        part
+    }
+
     fn progress(&mut self, below: &mut Queue<Below>) {
         if self.ending.is_some() || self.connected.is_none() {
             return;
         }
         if !self.writing {
-            if self.sending.is_none() {
-                self.sending = self.output.pop();
+            if self.sending.is_none()
+                && let Some(bytes) = self.output.pop()
+            {
+                self.sending = Some(Sending { bytes, sent: 0 });
             }
-            if let Some(bytes) = &self.sending {
+            if let Some(sending) = &self.sending {
+                let remaining = sending.bytes.len().checked_sub(sending.sent).expect("sent part is within the line");
+                let bytes = remaining.min(usize_of(self.limits.answer_bytes));
                 self.write_sequence = self.write_sequence.checked_add(1).expect("output rights fit process lifetime");
                 self.writing = true;
                 below.push(Below::Io(io::Request::Output {
                     stream: self.socket(),
                     down: stream::OutputDown::Room {
                         right: Token::new(self.write_sequence),
-                        bytes: u32::try_from(bytes.len()).expect("bounded answer"),
+                        bytes: u32::try_from(bytes).expect("bounded part"),
                     },
                 }));
             }
@@ -462,22 +552,13 @@ impl Server {
 
     /// Return text for a live call; duplicate and late answers are ignored (5.3).
     pub fn answer(&mut self, call: CallId, answer: Answer, below: &mut Queue<Below>) {
-        let Some(id) = self.take_call(call) else {
-            return;
-        };
-        let result = match answer {
-            Answer::Text(text) => json::result(&text, false, self.limits.answer_bytes),
-            Answer::Error(text) => json::result(&text, true, self.limits.answer_bytes),
-        };
-        self.send_result(&id, result);
+        self.layer.answer(call.0, tool_answer(answer), &mut self.layer_out);
+        self.take_writes();
         self.progress(below);
     }
 
     /// Return the backend's permission decision to a live prompt call (5.4).
     pub fn verdict(&mut self, call: CallId, verdict: Verdict, below: &mut Queue<Below>) {
-        let Some(id) = self.take_call(call) else {
-            return;
-        };
         let bound = self.limits.answer_bytes;
         let text = match verdict {
             Verdict::Allow { updated_input } => {
@@ -500,37 +581,11 @@ impl Server {
                 None => None,
             },
         };
-        let result = match text {
-            Some(text) => json::result(&text, false, bound),
-            None => None,
+        let answer = match text {
+            Some(text) => Answer::Text(text),
+            None => Answer::Error(Box::from(ANSWER_BOUND)),
         };
-        self.send_result(&id, result);
-        self.progress(below);
-    }
-
-    fn take_call(&mut self, call: CallId) -> Option<Box<[u8]>> {
-        if self.ending.is_some() {
-            return None;
-        }
-        for index in 0..self.calls.len() {
-            if self.calls.get(index).expect("call slot").call == call {
-                return Some(self.calls.swap_remove(index).expect("matching call").id);
-            }
-        }
-        None
-    }
-
-    fn send_result(&mut self, id: &[u8], result: Option<Box<[u8]>>) {
-        if let Some(result) = result {
-            let line = json::reply(id, &result);
-            if line.len() <= usize::try_from(self.limits.answer_bytes).expect("u32 fits usize") {
-                self.output.push(line);
-                return;
-            }
-        }
-        let result = json::result(b"smith: the answer passed its bound", true, self.limits.answer_bytes)
-            .expect("tool list admits fallback");
-        self.output.push(json::reply(id, &result));
+        self.answer(call, answer, below);
     }
 
     /// Abort unauthenticated connections whose accept-relative deadline expired (9).
@@ -583,10 +638,10 @@ impl Server {
             }
         }
         self.sending = None;
-        for _ in 0..self.output.len() {
-            drop(self.output.pop());
-        }
-        self.calls.clear();
+        self.output.clear();
+        self.layer.end(&mut self.layer_out);
+        // Ended settles the server as a whole; it is not a peer's cancel.
+        self.layer_out.clear();
     }
 
     fn settle(&mut self, above: &mut Queue<Up>) {
@@ -603,6 +658,25 @@ impl Server {
             self.told_end = true;
         }
     }
+}
+
+fn tool_answer(answer: Answer) -> skein_mcp::Answer {
+    let (text, error) = match answer {
+        Answer::Text(text) => (text, false),
+        Answer::Error(text) => (text, true),
+    };
+    // Openers can return opaque bytes. The layer takes UTF-8 text only.
+    if skein_lib::bytes::is_utf8(&text) {
+        skein_mcp::Answer { text, error, structured: None }
+    } else {
+        skein_mcp::Answer { text: Box::from(ANSWER_BOUND), error: true, structured: None }
+    }
+}
+
+const ANSWER_BOUND: &[u8] = b"smith: the answer passed its bound";
+
+fn cancelled() -> skein_mcp::Answer {
+    skein_mcp::Answer { text: Box::new([]), error: false, structured: None }
 }
 
 /// Small listener limits for deterministic scenarios (testing-strategy.md, 1).

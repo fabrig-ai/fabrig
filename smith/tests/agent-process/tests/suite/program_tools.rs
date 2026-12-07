@@ -6,7 +6,7 @@ use smith_agent_process_world::{
 };
 use smith_channel::Record;
 use smith_channel::{ModelFault, RunFailure, RunResult};
-use smith_fake_claude::{Decision, End, Seen, Step, Story, Turn};
+use smith_fake_claude::{Decision, End, Mcp, Seen, Step, Story, Turn};
 
 fn charter_tools() -> Box<[u8]> {
     charter_mode(smith_charter::Mode::Finite)
@@ -129,6 +129,22 @@ fn a_program_grant_starts_claude_with_its_tools() {
             keys: vec!["permissions".into()]
         }
     );
+}
+
+#[test]
+fn a_program_discovers_modern_mcp_and_finishes() {
+    let input = json!({"outcome":{"form":"report","text":"done","fields":{}}});
+    let story = Story {
+        mcp: Mcp::Discover,
+        turns: vec![Turn::new(vec![Step::Call { tool: "finish".into(), input: input.clone() }])],
+        ..Story::default()
+    };
+    let run = run(&story);
+    accepted(&run);
+    let result = told_result(&run, b"finish", &input);
+    let smith_transcript::Returned::Said(said) = &result.returned else { panic!("finish result") };
+    assert_eq!(said.text.as_ref(), b"accepted");
+    assert!(!said.error);
 }
 
 #[test]
