@@ -5,7 +5,6 @@
 
 
 
-- **Not yet:** 1: *What waits for a restart*: Deployment's head draws no line for a repository waiting for a restart [in flight: change 37967].
 - **Not yet:** 1: *Deleting a project*: How work runs has no "Delete project", so no sheet, no `RemoveProject` from `temper-client-domain` and no going to `AllHome` after [in flight: change 633].
 
 

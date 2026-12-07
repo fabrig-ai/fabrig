@@ -40,4 +40,3 @@ macOS, is `../README.md`, section 5's after-landing work, owned by temper/tui.
   `PATH` each names that one. That plan's cut names the pages' commands alone, and no
   reason is recorded. Seen by reading.
 
-- **Not yet:** 1: *What waits for a restart, `restart`*: no read lists the repositories whose `.temper/` waits for the next start [in flight: change 37966].
