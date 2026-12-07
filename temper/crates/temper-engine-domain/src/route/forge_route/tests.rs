@@ -3309,6 +3309,7 @@ fn a_change_made_with_parameter_14_keeps_its_route() {
     use super::{forge, forge_change};
     // forge, host, owner, repository, branch, main.
     const BASE_AUTHORITY_SEGMENTS: u32 = 6;
+    const PERSON: tasks::Party = tasks::Party::Person(1);
     for (parameter, requester, expected) in [
         (None, tasks::Party::Task(91), Some(forge_change::Route::None)),
         (Some(tasks::Parameter::Number { name: 14, value: 1 }), tasks::Party::Task(91), None),
@@ -3317,11 +3318,8 @@ fn a_change_made_with_parameter_14_keeps_its_route() {
         (Some(tasks::Parameter::Number { name: 14, value: 0 }), tasks::Party::Task(91), None),
         (Some(tasks::Parameter::Bytes { name: 14, value: b"foreman".as_slice().into() }), tasks::Party::Task(91), None),
         (Some(tasks::Parameter::Resource { name: 14, connector: 0, resource: 1 }), tasks::Party::Task(91), None),
-        (
-            Some(tasks::Parameter::Number { name: 14, value: 2 }),
-            tasks::Party::Person(1),
-            Some(forge_change::Route::None),
-        ),
+        (Some(tasks::Parameter::Number { name: 14, value: 2 }), PERSON, Some(forge_change::Route::Up)),
+        (None, PERSON, Some(forge_change::Route::Up)),
         (Some(tasks::Parameter::Number { name: 14, value: 1 }), tasks::Party::Deployment { project: 1 }, None),
     ] {
         let (mut domain, mut env) = procedure_root();
@@ -3659,6 +3657,7 @@ fn live_delegate_amendment(
         let revision = skein_lib::len_u64(index).checked_add(1).unwrap();
         inbox
             .push(tasks::Word {
+                forced: false,
                 number: revision,
                 from: change.requester,
                 kind: tasks::MessageKind::Amendment { revision },
@@ -3735,6 +3734,7 @@ fn change_with_offered_answer() -> (super::Domain, skein_lib::Env<super::Limits>
     record.waiting_on = Box::new([]);
     record.phase = tasks::Phase::Active(tasks::Active::Idle);
     record.inbox = Box::new([tasks::Word {
+        forced: false,
         number: 26,
         from: record.requester,
         kind: tasks::MessageKind::Answer { question: QUESTION },
@@ -6278,6 +6278,7 @@ fn a_prepare_inbox_answer_precedes_a_live_child_without_a_record() {
     row.job = None;
     let mut context = test_access::core(&domain.engine).tasks.run_context(row.landing.task).expect("landing context");
     context.inbox = Box::new([tasks::Word {
+        forced: false,
         number: 1,
         from: tasks::Party::Task(100),
         kind: tasks::MessageKind::Result(tasks::ResultKind::Job),
@@ -6385,6 +6386,7 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
                 message: 1,
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,

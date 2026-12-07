@@ -42,7 +42,8 @@ fn a_kept_start_procedure_made_with_a_pending_dependency_is_active_and_kept() {
     assert_eq!(world.contexts[&PROCEDURE].pending.as_ref(), [DEPENDENCY]);
     assert_eq!(world.record(PROCEDURE).due_reason, tasks::Why::Made);
     let before = world.records.clone();
-    let decision = ProcedureDecision { batch: Box::new([task(4, &[])]), ..ProcedureDecision::new(result()) };
+    let decision =
+        ProcedureDecision { card: None, batch: Box::new([task(4, &[])]), ..ProcedureDecision::new(result()) };
     assert!(matches!(step(&mut world, PROCEDURE, decision), Reply::Refused(problem) if problem.why == Refusal::Kept));
     assert_eq!(world.records, before, "the done step and its batch are refused whole");
     assert_eq!(step(&mut world, PROCEDURE, ProcedureDecision::new(StepEnd::Hold(Hold::Drift))), Reply::Done);
@@ -182,7 +183,11 @@ fn a_kept_starts_job_with_a_pending_dependency_waits() {
         step(
             &mut world,
             PROCEDURE,
-            ProcedureDecision { batch: Box::new([dependency, job]), ..ProcedureDecision::new(StepEnd::Wait) }
+            ProcedureDecision {
+                card: None,
+                batch: Box::new([dependency, job]),
+                ..ProcedureDecision::new(StepEnd::Wait)
+            }
         ),
         Reply::Made(vec![DEPENDENCY, job_number])
     );

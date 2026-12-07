@@ -1095,6 +1095,7 @@ mod tests {
         crate::tests::make_task(&mut core, &limits, 1);
         let record = tasks::Stored::Live(Box::new(core.tasks.task(1).expect("proposer").clone()));
         let word = tasks::Word {
+            forced: false,
             number: 1,
             from: tasks::Party::Deployment { project: people::DEPLOYMENT },
             kind: tasks::MessageKind::SettingsDecision {

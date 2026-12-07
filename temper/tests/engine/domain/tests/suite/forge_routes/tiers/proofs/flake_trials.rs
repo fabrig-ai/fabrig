@@ -134,6 +134,24 @@ fn a_flake_pins_only_after_all_tiers_clear_and_closes_at_its_count() {
 }
 
 #[test]
+fn a_trial_job_takes_the_live_hook_ceiling_for_its_deadline_and_workspace() {
+    // The fractional second rounds up for both the deadline and the workspace.
+    const HOOK_CEILING_MS: u32 = 1_800_500;
+    const ROUNDED_SECONDS: u32 = 1_801;
+
+    let (mut world, chat) = fixture(&[NUMBER], false);
+    world.env.limits.forge.hook_timeout_max_ms = HOOK_CEILING_MS;
+    world.send(engine::Event::LimitsRaised);
+
+    let (_, job) = first_job(&mut world, &chat);
+    let workspace = &world.job_workspaces[&job.run.raw()];
+    assert_eq!(job.deadline, Duration::from_secs(u64::from(ROUNDED_SECONDS)));
+    assert_eq!(workspace.hook_timeout_max_seconds, ROUNDED_SECONDS);
+    result(&mut world, &job, COUNT, 0, w::TrialEnd::Done);
+    world.close();
+}
+
+#[test]
 fn a_trial_lost_at_restart_is_remade_with_only_the_unproved_count() {
     let (mut world, chat) = fixture(&[NUMBER], false);
     let (commit, first) = first_job(&mut world, &chat);

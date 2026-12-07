@@ -11,6 +11,7 @@ use skein_lib::Duration;
 
 fn amendment(dependencies: &[u64]) -> Amendment {
     Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,
@@ -753,6 +754,7 @@ fn a_restored_met_and_amendment_leave_all_ordinary_sender_room_available() {
     row.last_message += 1;
     let mut inbox = row.inbox.to_vec();
     inbox.push(tasks::Word {
+        forced: false,
         number: row.last_message,
         from: PERSON_PARTY,
         kind: tasks::MessageKind::Met { dependency: 2, removed: true },
@@ -768,6 +770,7 @@ fn a_restored_met_and_amendment_leave_all_ordinary_sender_room_available() {
     for _ in 0..LIMITS.inbox_messages {
         let number = world.record(1).last_message + 1;
         let message = tasks::Word {
+            forced: false,
             number,
             from: PERSON_PARTY,
             kind: tasks::MessageKind::Words,

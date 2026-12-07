@@ -646,6 +646,8 @@ pub enum Word {
     LimitsTab,
     LimitsHeading,
     LimitsLede,
+    DeploymentRestart,
+    DeploymentRestartMore,
     MembersDeployment,
     MembersOwner,
     MembersNoRole,
@@ -2221,8 +2223,7 @@ pub enum Word {
     Ready,
     Playground,
     ConnectModel,
-    PlaygroundStarting,
-    PlaygroundNotStarted,
+    WelcomeStartingPlayground,
     PlaygroundGroupFailed,
     PlaygroundAccountFailed,
     PlaygroundAdoptionFailed,
@@ -2864,6 +2865,7 @@ pub enum Word {
     PlaygroundGuide,
     PlaygroundIntro,
     PlaygroundTours,
+    PlaygroundTakeATour,
     PlaygroundStart,
     PlaygroundTerminal,
     PlaygroundStartOver,
@@ -3075,7 +3077,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3676;
+const PHRASES: u32 = 3678;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3115,10 +3117,10 @@ const PHRASES: u32 = 3676;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6862;
+const SEGMENTS: u32 = 6870;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 83843;
-const ALL: [Word; 2877] = [
+const ENGLISH_BYTES: u32 = 83981;
+const ALL: [Word; 2879] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3706,6 +3708,8 @@ const ALL: [Word; 2877] = [
     Word::LimitsTab,
     Word::LimitsHeading,
     Word::LimitsLede,
+    Word::DeploymentRestart,
+    Word::DeploymentRestartMore,
     Word::MembersDeployment,
     Word::MembersOwner,
     Word::MembersNoRole,
@@ -5247,8 +5251,7 @@ const ALL: [Word; 2877] = [
     Word::Ready,
     Word::Playground,
     Word::ConnectModel,
-    Word::PlaygroundStarting,
-    Word::PlaygroundNotStarted,
+    Word::WelcomeStartingPlayground,
     Word::PlaygroundGroupFailed,
     Word::PlaygroundAccountFailed,
     Word::PlaygroundAdoptionFailed,
@@ -5876,6 +5879,7 @@ const ALL: [Word; 2877] = [
     Word::PlaygroundGuide,
     Word::PlaygroundIntro,
     Word::PlaygroundTours,
+    Word::PlaygroundTakeATour,
     Word::PlaygroundStart,
     Word::PlaygroundTerminal,
     Word::PlaygroundStartOver,
@@ -6555,6 +6559,8 @@ impl Word {
             Self::LimitsStoreFill => 4786,
             Self::LimitsProject => 4787,
             Self::LimitsCut => 4788,
+            Self::DeploymentRestart => 4789,
+            Self::DeploymentRestartMore => 4790,
             Self::LimitsSettings => 9859,
             Self::LimitsStock => 9860,
             Self::LimitsSetting => 9861,
@@ -8257,8 +8263,7 @@ impl Word {
             Self::Ready => 287,
             Self::Playground => 187,
             Self::ConnectModel => 189,
-            Self::PlaygroundStarting => 1900,
-            Self::PlaygroundNotStarted => 1901,
+            Self::WelcomeStartingPlayground => 12385,
             Self::PlaygroundGroupFailed => 1902,
             Self::PlaygroundAccountFailed => 1903,
             Self::PlaygroundAdoptionFailed => 1904,
@@ -8802,6 +8807,7 @@ impl Word {
             Self::PlaygroundGuide => 11348,
             Self::PlaygroundIntro => 11349,
             Self::PlaygroundTours => 11350,
+            Self::PlaygroundTakeATour => 12384,
             Self::PlaygroundStart => 11351,
             Self::PlaygroundTerminal => 11352,
             Self::PlaygroundStartOver => 11353,
@@ -9017,7 +9023,7 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     if kind == HoleKind::Name && (word == Word::PlaygroundProgress || word == Word::PlaygroundStart) {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
     }
-    if kind == HoleKind::Name && word == Word::PlaygroundTerminal {
+    if kind == HoleKind::Reference && word == Word::PlaygroundTerminal {
         return Ok(6); // temper
     }
     if kind == HoleKind::Name && (word == Word::CatalogueCleanNote || word == Word::CatalogueEditedNote) {
@@ -9098,6 +9104,10 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
         } else {
             12
         });
+    }
+    // The restart line holds a wire-bounded repository name and a short commit.
+    if word == Word::DeploymentRestart {
+        return Ok(if last { 12 } else { temper_client_protocol_wire::v1::CEILINGS.restart_row_name });
     }
     // Limit names and reasons have wire bounds independent of the client's ordinary text projection.
     if word == Word::LimitsSetting && kind == HoleKind::Name {
@@ -10344,8 +10354,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PlaygroundGuide => (&[b"This is the playground"], &[]),
         Word::PlaygroundIntro => (&[b"A scripted model and an in-memory forge are playing whiteboard. Nothing here is real work."], &[]),
         Word::PlaygroundTours => (&[b"Tours"], &[]),
+        Word::PlaygroundTakeATour => (&[b"Take a tour"], &[]),
         Word::PlaygroundStart => (&[b"Start ", b""], &[Name]),
-        Word::PlaygroundTerminal => (&[b"All of this is in your terminal too: run ", b"."], &[Name]),
+        Word::PlaygroundTerminal => (&[b"All of this is in your terminal too: run ", b"."], &[Reference]),
         Word::PlaygroundStartOver => (&[b"Start over"], &[]),
         Word::PlaygroundGotIt => (&[b"Got it"], &[]),
         Word::PlaygroundLookAround => (&[b"Look around"], &[]),
@@ -12151,6 +12162,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::LimitsTab => (&[b"Limits"], &[]),
         Word::LimitsHeading => (&[b"What this deployment holds."], &[]),
         Word::LimitsLede => (&[b"Every limit, its stock and setting, and the figure in force. An owner can change settings; each row says when a change applies."], &[]),
+        Word::DeploymentRestart => (&[b"Restart temper to take ", b"'s .temper/ at ", b": its landing and gates wait for the next start."], &[Reference, Name]),
+        Word::DeploymentRestartMore => (&[b"And ", b" more wait for the next start."], &[Number]),
         Word::MembersDeployment => (&[b"The deployment"], &[]),
         Word::MembersOwner => (&[b"You are its owner."], &[]),
         Word::MembersNoRole => (&[b"You hold no role in it."], &[]),
@@ -12515,8 +12528,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::Ready => (&[b"Ready"], &[]),
         Word::Playground => (&[b"Playground"], &[]),
         Word::ConnectModel => (&[b"Connect a model"], &[]),
-        Word::PlaygroundStarting => (&[b"Starting"], &[]),
-        Word::PlaygroundNotStarted => (&[b"Not started"], &[]),
+        Word::WelcomeStartingPlayground => (&[b"Starting the playground\xe2\x80\xa6"], &[]),
         Word::PlaygroundGroupFailed => (&[b"The playground did not start: its fakes did not start (", b")."], &[Name]),
         Word::PlaygroundAccountFailed => (&[b"The playground did not start: the scripted model's account was refused."], &[]),
         Word::PlaygroundAdoptionFailed => (&[b"The playground did not start: ", b"/", b" was not adopted."], &[Name, Name]),

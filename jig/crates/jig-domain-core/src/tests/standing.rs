@@ -158,6 +158,7 @@ fn question(core: &mut Core, limits: &Limits) {
             task: STANDING,
             person: BOB,
             word: tasks::Word {
+                forced: false,
                 each: false,
                 number: QUESTION,
                 from: tasks::Party::Task(QUESTION_TASK),

@@ -684,6 +684,7 @@ fn corrected_finish_cancels_delegates_and_closes_deepest_first() {
         operation: jig_domain_tasks::Message {
             task: 1,
             word: jig_domain_tasks::Word {
+                forced: false,
                 number: 1,
                 from: Party::Person(1),
                 kind: jig_domain_tasks::MessageKind::Words,

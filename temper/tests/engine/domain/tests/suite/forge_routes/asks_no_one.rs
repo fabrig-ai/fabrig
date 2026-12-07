@@ -204,6 +204,7 @@ fn replies_past_the_batch_are_capped() {
     for _ in 0..=batch {
         header.messages += 1;
         inbox.push(tasks::Word {
+            forced: false,
             number: header.messages,
             from: tasks::Party::Task(producer.task),
             kind: tasks::MessageKind::Words,
@@ -281,6 +282,7 @@ fn a_hold_notice_keeps_its_place_before_replies() {
     header.messages += 1;
     let mut inbox = row.inbox.into_vec();
     inbox.push(tasks::Word {
+        forced: false,
         number: header.messages,
         from: tasks::Party::Task(chat.task),
         kind: tasks::MessageKind::Words,

@@ -196,6 +196,7 @@ pub fn routes() -> crate::store::route::Routes {
 pub fn task_record(number: u64) -> tasks::TaskRecord {
     use skein_lib::Wall;
     tasks::TaskRecord {
+        wake_mark: false,
         timeline: None,
         name: None,
         work: 0,

@@ -78,7 +78,8 @@ fn a_coordinators_kept_change_takes_the_held_recipe() {
 #[test]
 fn start_still_makes_an_advisor_as_a_leaf() {
     let (mut world, run) = coordinator();
-    let call = StartCall { call: ChangeCall::words(WORDS.into(), None), advisor: Some(true), agree: None };
+    let call =
+        StartCall { wake_mark: false, call: ChangeCall::words(WORDS.into(), None), advisor: Some(true), agree: None };
     let task = delegated(&mut world, &run, FIRST_CALL, Tool::Start { batch: Box::new([call]) });
     let advisor = live_task(&world, task);
     assert_eq!(advisor.requester, tasks::Party::Task(run.task));

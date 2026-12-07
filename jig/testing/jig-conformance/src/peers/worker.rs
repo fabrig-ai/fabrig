@@ -426,6 +426,7 @@ pub fn scripted_end(end: workers::End) -> tasks::End {
 
 fn delegate(words: Box<[u8]>, executor: tasks::Executor, budget: u64) -> engine::Delegate {
     engine::Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

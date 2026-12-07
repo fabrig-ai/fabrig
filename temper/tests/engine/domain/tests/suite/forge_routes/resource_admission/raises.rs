@@ -4,33 +4,15 @@ use jig_domain_core::test_access;
 
 fn raise(world: &mut World, member: &[u8], figure: u32) {
     use jig_domain_core::settings as s;
-    let revision = world.root.settings_revision();
-    let values = Box::new([s::Override {
-        name: member.into(),
-        value: u64::from(figure),
-        reason: b"room for held work".as_slice().into(),
-    }]);
-    let item = temper_engine_domain_world::kinds::item(22, 0, 1, &forge_top::settings::Value::Limits(values.clone()));
-    world.send(temper_engine_domain_world::kinds::change(
-        world.signed_in.expect("signed-in owner"),
-        revision,
+    temper_engine_domain_world::kinds::commit_limits(
+        world,
         51,
-        Box::new([item]),
-    ));
-    assert!(world.limit_settings.is_empty(), "acceptance alone sends no raised figures");
-    for _ in 0..STEPS {
-        if !world.limit_settings.is_empty() {
-            break;
-        }
-        world.tick();
-    }
-    let Some(engine::Request::LimitSettingsCommitted { revision: durable, jig, temper }) = world.limit_settings.pop()
-    else {
-        panic!("the raise must be accepted and durable: {:?}", world.web_replies);
-    };
-    assert_eq!(durable, revision + 1);
-    assert!(jig.is_empty());
-    assert_eq!(temper.as_ref(), values.as_ref());
+        &[s::Override {
+            name: member.into(),
+            value: u64::from(figure),
+            reason: b"room for held work".as_slice().into(),
+        }],
+    );
     match member {
         b"forge.entries" => world.env.limits.forge.entries = figure,
         b"forge.holds" => world.env.limits.forge.holds = figure,

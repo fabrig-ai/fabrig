@@ -1422,7 +1422,7 @@ impl Domain {
         })
     }
 
-    /// Raise every holder of the at-once limits (configuration/limit-settings.md, 5).
+    /// Update the live caps and raise every holder of the at-once limits (configuration/limit-settings.md, 5).
     fn raise(&mut self, limits: &Limits) {
         self.catching_up_seen.raise(limits.forges);
         let before = self.landing.limits;
@@ -1433,7 +1433,7 @@ impl Domain {
                 && limits.client.entries >= before.client.entries,
             "at-once limits only rise"
         );
-        let mut raised = before;
+        let mut raised = before.with_live_from(limits);
         raised.tasks = limits.tasks;
         raised.holds = limits.holds;
         raised.entries = limits.entries;
@@ -13699,10 +13699,11 @@ fn catch_up_job_failure(d: &Domain, authorized: bool) -> Box<[u8]> {
     Box::from(words)
 }
 
-fn empty_rules(limits: &Limits) -> crate::settings::HeldRules {
+pub(crate) fn empty_rules(limits: &Limits) -> crate::settings::HeldRules {
     crate::settings::HeldRules {
         deployment: Box::new([]),
         every_project: Box::new([]),
         projects: Map::with_capacity(limits.judge_projects),
+        file_projects: Map::with_capacity(limits.judge_projects),
     }
 }

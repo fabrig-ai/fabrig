@@ -732,6 +732,7 @@ pub fn build_change(
         return Err(ChangeBuildRefused::Task(why));
     }
     Ok(Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

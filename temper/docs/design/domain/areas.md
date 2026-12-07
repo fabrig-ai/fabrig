@@ -306,7 +306,7 @@ project its areas' names and words, kind 14 their owners by name.
 | `route`, `backlog`, `drop` | the same | `findings.md`, section 6 |
 | `repair`, `blame` | the same, on blamed red findings (`red-findings.md`, 3) | `red-repairs.md`, sections 3 and 4 |
 | `escalate` | the findings' holder | a person task asking about them, made by code, holding them while it is open: `escalations.md` |
-| `defer` | the task holding its live holding, its holder | its holding deferred until what it names and why, six hours at most: `finding-holdings.md`, 6 |
+| `defer` | the task holding its live holding, its holder | its holding deferred until an answer it asked for or the end of a task of its own work, and why, six hours at most: `finding-holdings.md`, 6 |
 | `return` | the task it is routed to, alone | back `new` to its owner by section 4, with why: `finding-acceptance.md`, 4 |
 | `list`, `show`, `areas` | anyone of the project | the project's findings, one whole, the areas with their owners and holders |
 

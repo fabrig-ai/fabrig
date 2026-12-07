@@ -48,6 +48,8 @@ pub struct Delegate {
     pub symbolic_grants: Box<[Grant]>,
     pub dependencies: Box<[Dependency]>,
     pub wake: Option<WakePolicy>,
+    /// Whether this delegate's result wakes its requester regardless of policy.
+    pub wake_mark: bool,
     pub tracked: Option<u32>,
     pub label: u32,
     pub flags: Flags,
@@ -64,13 +66,14 @@ pub struct ProcedureStep {
     pub started_from: Box<[u64]>,
     pub ops: Box<[Op]>,
     pub notices: Box<[StepNotice]>,
+    pub card: Option<StepCard>,
     pub end: StepEnd,
 }
 
 impl ProcedureStep {
     #[must_use]
     pub fn new(end: StepEnd) -> Self {
-        Self { words: None, started_from: Box::new([]), ops: Box::new([]), notices: Box::new([]), end }
+        Self { words: None, started_from: Box::new([]), ops: Box::new([]), notices: Box::new([]), card: None, end }
     }
 }
 
@@ -79,6 +82,14 @@ impl ProcedureStep {
 pub struct StepNotice {
     pub question: u64,
     pub target: u64,
+    pub words: Box<[u8]>,
+}
+
+/// A person task asking the procedure's requester about a question (domain/people/cards.md, 3).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct StepCard {
+    pub asker: u64,
+    pub question: u64,
     pub words: Box<[u8]>,
 }
 
@@ -97,6 +108,7 @@ pub struct ProcedureDecision {
     /// Replace this procedure task's specification words, within the specification byte bound.
     pub words: Option<Box<[u8]>>,
     pub batch: Box<[New]>,
+    pub card: Option<StepCard>,
     pub amendments: Box<[Amend]>,
     pub cancels: Box<[Cancel]>,
     pub messages: Box<[ProcedureMessage]>,
@@ -112,6 +124,7 @@ impl ProcedureDecision {
         Self {
             words: None,
             batch: Box::new([]),
+            card: None,
             amendments: Box::new([]),
             cancels: Box::new([]),
             messages: Box::new([]),
@@ -615,6 +628,7 @@ impl RepairSeed {
             reply: None,
             creator: Party::Task(task),
             batch: Box::new([New {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),
@@ -718,6 +732,7 @@ impl RepairSeed {
                 dependencies: Box::new([]),
                 holdings,
                 wake: delegate.wake.unwrap_or(WakePolicy::DEFAULT),
+                wake_mark: delegate.wake_mark,
                 recurring: None,
                 tracked: delegate.tracked,
             }]),
@@ -756,6 +771,7 @@ impl RepairSeed {
             return Err(TaskRefusal::Project);
         }
         Ok(New {
+            wake_mark: false,
             recipe: None,
             recipes: None,
             symbols: Box::new([]),
@@ -821,6 +837,7 @@ impl RepairSeed {
             reply: Some(ReplyTo::new(Token::new(self.number))),
             task,
             batch: Box::new([New {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),

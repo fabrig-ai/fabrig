@@ -248,6 +248,11 @@ impl Core {
     ) -> jig_domain_authority::Authority {
         let mut given = self.authority.role(project, role.number()).expect("configured role policy").authority.clone();
         given.models = self.authority.models(project, role.number()).expect("configured role policy");
+        // An offer cannot grant the retired subscribe family from a kept role.
+        let subscribe = self.settings.configured().tools.subscribe.0;
+        if self.authority.rules().ceiling.tools.0 & subscribe == 0 {
+            given.tools.0 &= !subscribe;
+        }
         let (_, pool) = self.person_pool(project, person);
         given.delegation.tasks = given.delegation.tasks.min(tasks_left).saturating_sub(1);
         given.delegation.depth = given.delegation.depth.saturating_sub(1);

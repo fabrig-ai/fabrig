@@ -294,6 +294,7 @@ impl Core {
             tasks::NewsClass::Dropped => None,
             tasks::NewsClass::Wakes | tasks::NewsClass::Kept => {
                 let mut word = tasks::Word {
+                    forced: false,
                     number: 0,
                     from: tasks::Party::Task(task),
                     kind: tasks::MessageKind::News { subscription, class },

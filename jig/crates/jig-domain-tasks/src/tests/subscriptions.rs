@@ -160,6 +160,7 @@ fn notice(h: &mut Harness, number: u64, kind: MessageKind) {
     h.send(Event::Notice {
         task: HOLDER,
         word: Word {
+            forced: false,
             number,
             from: Party::Task(HOLDER),
             kind,
@@ -208,6 +209,7 @@ fn each_news_uses_spare_count_and_bytes_beside_the_merged_slot() {
             h.send(Event::Notice {
                 task: HOLDER,
                 word: Word {
+                    forced: false,
                     number,
                     from: Party::Task(HOLDER),
                     kind: MessageKind::News { subscription: TOPIC, class: NewsClass::Kept },
@@ -260,6 +262,7 @@ fn topics_still_reserve_an_inbox_slot() {
     row.last_message = u64::from(words);
     row.inbox = (1..=words)
         .map(|number| Word {
+            forced: false,
             number: u64::from(number),
             from: Party::Person(9),
             kind: MessageKind::Words,

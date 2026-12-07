@@ -262,7 +262,18 @@ fn entry_word(message: &KeptMessage, number: u64, kind: HoldingEntryKind) -> Wor
             )
         }
     };
-    Word { number, from: message.word.from, kind, words, at, hits: 1, eligible: true, each: false, passed: None }
+    Word {
+        forced: false,
+        number,
+        from: message.word.from,
+        kind,
+        words,
+        at,
+        hits: 1,
+        eligible: true,
+        each: false,
+        passed: None,
+    }
 }
 
 #[expect(clippy::manual_find, reason = "step code scans the bounded kept messages without closures")]
@@ -316,8 +327,7 @@ pub(crate) fn defer(
         row,
         UntilCheck {
             until: act.until,
-            at: env.wall,
-            bound: None,
+            asker: None,
             subscription: admission.subscription,
             reads_project: admission.reads_project,
             replacing: old,

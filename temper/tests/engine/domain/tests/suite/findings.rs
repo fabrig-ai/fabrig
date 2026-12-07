@@ -52,6 +52,25 @@ pub(crate) fn driver() -> (Driver, engine::Assignment) {
 pub(crate) fn driver_with_limits(limits: &engine::Limits) -> (Driver, engine::Assignment) {
     configured_driver(limits, configuration(), 0, 1)
 }
+pub(crate) fn driver_for_holding_watches(limits: &engine::Limits) -> (Driver, engine::Assignment) {
+    let mut limits = *limits;
+    limits.tasks.executor_kinds = 2;
+    limits.authority.executors = 2;
+    limits.documents.executors = 2;
+    let mut config = configuration();
+    let kinds: Box<[_]> =
+        Box::new([jig_domain_authority::Executor::Charter(1), jig_domain_authority::Executor::Role(0)]);
+    config.core.defaults.rules.ceiling.delegation.depth = 2;
+    config.core.defaults.rules.ceiling.delegation.kinds.clone_from(&kinds);
+    let policy = &mut config.core.seed_projects[0].policy.policy;
+    policy.ceiling.delegation.depth = 2;
+    policy.ceiling.delegation.kinds.clone_from(&kinds);
+    for role in &mut policy.roles {
+        role.authority.delegation.depth = 2;
+        role.authority.delegation.kinds.clone_from(&kinds);
+    }
+    configured_driver(&limits, config, 0, 1)
+}
 const FINDING_WAY: &[u8] = br"
 headline = 'Handle a finding'
 start = 'goal'
@@ -70,6 +89,7 @@ pub(crate) fn goal_driver_with_limits(limits: &engine::Limits) -> (Driver, engin
     limits.tasks.parameters = limits.tasks.parameters.max(2);
     let mut config = configuration();
     temper_engine_domain_world::fixtures::way_shapes(&mut config);
+    admit_goal_issue(&mut config);
     config.core.defaults.charters.iter_mut().find(|row| row.number == 1).expect("fixture charter").name =
         Some(b"fixture".as_slice().into());
     let (mut driver, run) = configured_driver(&limits, config, 0, 1);
@@ -83,6 +103,25 @@ pub(crate) fn goal_driver_with_limits(limits: &engine::Limits) -> (Driver, engin
         &[],
     );
     (driver, run)
+}
+
+fn admit_goal_issue(config: &mut engine::Config) {
+    use jig_domain_authority as authority;
+    // Routing needs a tracked goal, whose issue opens in the fixture's home.
+    const CREATE_ISSUE: u16 = 8;
+    let home = temper_engine_domain_world::fixtures::adoption(1);
+    let grant = authority::Grant {
+        connector: config.core.connectors[0],
+        kind: CREATE_ISSUE,
+        pattern: authority::Pattern {
+            segments: Box::new([b"forge".as_slice().into(), home.host, home.owner]),
+            last: authority::Last::Exact(home.name),
+        },
+    };
+    config.core.defaults.rules.ceiling.grants = Box::new([grant.clone()]);
+    let policy = &mut config.core.seed_projects[0].policy.policy;
+    policy.ceiling.grants = Box::new([grant.clone()]);
+    policy.projections = Box::new([grant]);
 }
 
 pub(crate) fn start_goal(driver: &mut Driver, key: u8, words: &[u8]) -> u64 {

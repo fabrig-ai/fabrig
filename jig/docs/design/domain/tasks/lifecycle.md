@@ -99,7 +99,8 @@ a result-ended agent task that parks still idle is due again if it is not
 kept, owes no requester question, holds no live question (asked of it
 and open, passed up to it, or deferred: `deferrals.md`, 4) and no
 connector's holding (`holdings.md`, 2), has no live
-delegate or pending proposal, and has no executor-taken timer or task
+delegate or pending proposal, keeps no forced result that no fence has
+taken (`messages.md`, 3), and has no executor-taken timer or task
 watch. Topic
 subscriptions do not count: news is a hint (`messages.md`, 2). The tasks child asks the
 core to number a `NothingAwaited` notice whose words are: "Nothing more

@@ -253,6 +253,7 @@ pub(crate) fn checked(
     Ok(Checked { members, given, executors })
 }
 #[expect(clippy::too_many_arguments, reason = "one member translates its complete creation shape and dependency reach")]
+#[expect(clippy::too_many_lines, reason = "one translation of a party batch member supplies every field")]
 fn new_task(
     core: &Core,
     env: &Env<Limits>,
@@ -335,6 +336,7 @@ fn new_task(
         },
     };
     Ok(tasks::New {
+        wake_mark: false,
         recipe: member.recipe.clone(),
         recipes: member.recipes.clone(),
         symbols: member.symbols.clone(),

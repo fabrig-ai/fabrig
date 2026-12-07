@@ -27,6 +27,7 @@ pub(super) fn wake(world: &mut World) {
         operation: tasks::Message {
             task: 1,
             word: Word {
+                forced: false,
                 number,
                 from: Party::Person(1),
                 kind: MessageKind::Words,
@@ -222,6 +223,7 @@ fn talk_event(world: &mut World, party: u64) -> Event {
         operation: tasks::Message {
             task: 1,
             word: Word {
+                forced: false,
                 number,
                 from: Party::Person(party),
                 kind: MessageKind::Words,

@@ -65,7 +65,9 @@ Its `hosted` puts a run's whole hand-over together from the assignment the engin
     to agents; or a widening of the task's own authority;
   - `withdraw`: the proposal;
   - `subscribe`, `unsubscribe`, a task's own: a topic a connector offers
-    to agents, a referenced task's state, or a timer.
+    to agents, a referenced task's state, or a timer; declared to no
+    agent (`../model.md`, 12), and translated only for a run an earlier
+    build declared them to.
 - **A revision is shown before it is named** (../engine/executors-tools.md, 1): this
   translation renders each revision where the run sees it, and a call
   answered moved with what the task is now.

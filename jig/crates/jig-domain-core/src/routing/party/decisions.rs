@@ -390,6 +390,7 @@ pub(crate) fn person_proposal_accept(
                     message: amend_message,
                     stop_run: false,
                     amendment: Box::new(tasks::Amendment {
+                        wake_mark: None,
                         cadence: None,
                         name: None,
                         tracked: None,
@@ -556,6 +557,7 @@ fn escalation_notice(
     let notice = tasks::Message {
         task,
         word: tasks::Word {
+            forced: false,
             number,
             from: tasks::Party::Person(party.person),
             kind: tasks::MessageKind::Words,

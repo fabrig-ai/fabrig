@@ -324,7 +324,6 @@ fn finding_defer_checks_its_condition_and_words_and_prints_each_until() {
     for (condition, until, text) in [
         (r#"{"answer":43}"#, DeferUntil::Answer { question: 43 }, "the answer to question 43"),
         (r#"{"task":44}"#, DeferUntil::Task { task: 44 }, "task 44 ends"),
-        (r#"{"at":45}"#, DeferUntil::At { at: Wall::from_nanos(45) }, "Unix-epoch ns 45"),
     ] {
         let input = format!(r#"{{"act":"defer","number":12,"why":"grouping","until":{condition}}}"#);
         assert_eq!(
@@ -348,8 +347,30 @@ fn finding_defer_checks_its_condition_and_words_and_prints_each_until() {
         (r"two\nlines".into(), false),
         (r"two\u2028lines".into(), false),
     ] {
-        let input = format!(r#"{{"act":"defer","number":12,"why":"{why}","until":{{"at":45}}}}"#);
+        let input = format!(r#"{{"act":"defer","number":12,"why":"{why}","until":{{"task":44}}}}"#);
         assert_eq!(decided(b"finding", input.as_bytes()).is_ok(), fits, "{why}");
+    }
+}
+
+#[test]
+fn finding_at_reaches_admission_only_from_kept_deferral_contracts() {
+    let input = br#"{"act":"defer","number":12,"why":"grouping","until":{"at":45}}"#;
+    // v29 removed `at` from the offer; being kept does not restore it.
+    for version in 19..29 {
+        let crate::Decoded::Call(call) = crate::tests::decoded_for_contract(version, b"finding", input).unwrap() else {
+            panic!("a kept finding defer reaches admission")
+        };
+        assert_eq!(
+            call.tool,
+            engine::Tool::Finding(Call::Defer {
+                number: 12,
+                until: f::findings::DeferUntil::At { at: Wall::from_nanos(45) },
+                why: b"grouping".as_slice().into(),
+            })
+        );
+    }
+    for version in 29..=crate::wire::VERSION {
+        assert_eq!(crate::tests::decoded_for_contract(version, b"finding", input).unwrap_err(), Problem::Malformed);
     }
 }
 

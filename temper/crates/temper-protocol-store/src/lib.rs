@@ -89,6 +89,8 @@ pub struct Bounds {
 impl Bounds {
     /// Raise the runtime codec bounds, retaining the opening stock and format.
     pub fn raise(&mut self, forge: &temper_engine_domain_forge_vocabulary::Limits) {
+        // Operation-start caps do not size the codec.
+        let forge = forge.with_live_from(&self.forge);
         let mut raised = self.forge;
         assert!(
             forge.tasks >= raised.tasks
@@ -101,10 +103,10 @@ impl Bounds {
         raised.holds = forge.holds;
         raised.entries = forge.entries;
         raised.client.entries = forge.client.entries;
-        assert_eq!(raised, *forge, "other codec bounds wait for the next start");
-        let next = bounds(forge, self.change_words).expect("accepted limits fit compile-time codec ceilings");
+        assert_eq!(raised, forge, "other codec bounds wait for the next start");
+        let next = bounds(&forge, self.change_words).expect("accepted limits fit compile-time codec ceilings");
         self.limits = next.limits;
-        self.forge = *forge;
+        self.forge = forge;
     }
     /// Retain the opening stock to classify a refused runtime row, without
     /// changing either the configured decoder or the durable format.

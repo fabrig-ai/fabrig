@@ -135,13 +135,14 @@ A fence that commits after a settle reopens nothing (the same, 5).
 
 - **`finding defer`,** an act of the `finding` tool (`agent/tools.md`,
   7) by the task that holds the finding's live holding: its `number`,
-  `until` (an answer it asked for, `answer`; a task's end, `task`; or a
-  time, `at`, in Unix-epoch nanoseconds), and `why`, 1 to 200 bytes on
+  `until` (an answer it asked for, `answer`, or the end of a task of its
+  own work, itself or one of its live delegates, `task`; never a time,
+  jig's `domain/model.md`, 12), and `why`, 1 to 200 bytes on
   one line. The root sends jig the holding's `defer`, naming the call's
   attempt, and answers the call from jig's answer in that decision
   (`jig/docs/design/domain/tasks/deferrals.md`, 3): `Deferred finding P/N
-  until UNTIL: WHY`, or the refusal in the words its check gives, so a
-  time more than six hours ahead is refused there.
+  until UNTIL: WHY`, or the refusal in the words its check gives, so an
+  `at` and a task outside its work are refused there.
 - **Refused before jig** where the caller holds no live holding of it:
   `finding P/N is not yours: its owner is HOLDER` (`areas.md`, 7) where
   another holds it, `finding P/N is held by no task` where none does.

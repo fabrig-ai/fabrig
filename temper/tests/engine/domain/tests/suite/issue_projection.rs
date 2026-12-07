@@ -169,6 +169,7 @@ fn delegate(world: &mut World, run: &engine::Assignment, words: &[u8], tracked: 
     let recipes = jig_domain_core::test_access::core(world.root.test_engine()).work(run.task).expect("issue way");
     let recipe = recipes.named(if tracked { b"goal".as_slice() } else { b"report" }).expect("issue edge");
     let member = engine::Delegate {
+        wake_mark: false,
         recipe: Some(recipe.name.clone()),
         recipes: None,
         charter: recipe.charter_ref(&recipes.name),
@@ -350,7 +351,9 @@ fn agreed_goal() -> (World, engine::Assignment) {
     let answer_start = call(
         &mut world,
         &chat,
-        engine::Tool::Start { batch: Box::new([engine::StartCall { call: start, advisor: None, agree: Some(true) }]) },
+        engine::Tool::Start {
+            batch: Box::new([engine::StartCall { wake_mark: false, call: start, advisor: None, agree: Some(true) }]),
+        },
     );
     let engine::CallAnswer::Delegated(made) = answer_start else { panic!("start the agreed goal: {answer_start:?}") };
     let goal_task = made[0].task;
@@ -402,6 +405,7 @@ fn an_advisor_is_titled_by_the_callers_first_line() {
         &goal,
         engine::Tool::Start {
             batch: Box::new([engine::StartCall {
+                wake_mark: false,
                 call: engine::ChangeCall::words(
                     b"Inspect widget CSV export.\nRead the code and report a plan; change nothing.".as_slice().into(),
                     None,

@@ -61,6 +61,7 @@ belongs in each start, not beside batch: way``, as `change`'s `changes`
 | `agree` | `true`: the agent asks its requester to agree its plan first | an agent's start |
 | `repository` | owner/name | a change's start; a role's, too, where its way's start holds a branch |
 | `name`, `after`, `merge`, `repairs`, `producer`, `llm`, `questions` | as `change`'s same members (`tools-change.md`, 1) | a change's start; `name` any start's |
+| `wake` | `true`: the task this start makes is marked `wake`, its result waking the caller whatever its policy; left out, `false`; a start answered with a proposal marks nothing (jig's `domain/tasks/messages.md`, 3; `declarations.md`, 4, *Version 27*) | any start's |
 
 - **No `landing` and no `branch`:** a way's recipe says where its change
   lands and from what branch (`../ways/README.md`, 6), and neither
@@ -184,8 +185,9 @@ its charter says so. Each section is cut within the brief's room
 
 ## 6. The declaration
 
-- **Its description:** "Start a way your grant names, or a recipe your
-  work delegates, as your brief lists them; hear what happened." Each
+- **Its description:** "Start a granted way or delegated recipe. Set
+  wake to hear its result regardless of policy.", which since version 27
+  (`declarations.md`, 4) names 2's `wake` mark. Each
   caller is declared the members of 2 that are its own and both callers',
   each described within 120 bytes (`declarations.md`, 2).
 - **No declaration names a kind of work** where `start` is declared:

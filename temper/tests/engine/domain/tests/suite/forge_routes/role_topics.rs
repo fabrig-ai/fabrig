@@ -86,8 +86,17 @@ fn amend(world: &mut World, task: u64, words: &[u8]) {
 #[test]
 fn a_standing_role_hears_only_its_named_and_manual_topics_after_amending() {
     let mut defaults = temper_engine_domain_world::starting::stock_defaults();
+    // The direct calls below stand for a run that was offered subscriptions before v27.
+    let subscribe = jig_domain_core::ToolFamilies::JIG.subscribe.0;
+    defaults.rules.ceiling.tools.0 |= subscribe;
+    let policy = &mut defaults.policies.get_mut(&1).expect("project policy").policy;
+    policy.ceiling.tools.0 |= subscribe;
+    for role in &mut policy.roles {
+        role.authority.tools.0 |= subscribe;
+    }
     let charter = defaults.charters.iter_mut().find(|row| row.number == 13).unwrap();
     charter.wake = tasks::WakePolicy::DEFAULT;
+    charter.policy.tools.0 |= subscribe;
     let mut world = temper_engine_domain_world::starting::adopted(work::unadopted_with(&defaults));
     work::use_tools::worker(&mut world);
     let ask = world.standing(1, 13, 190_000, WORDS);

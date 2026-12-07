@@ -279,9 +279,13 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   holding as it takes it, and gives it again where the setting changes,
   and jig holds the chat at it (jig's `domain/tasks/holds.md`, 5), so the
   forge keeps no sweep and reads no task's phase for it.
-- **Live copies** per person, in a project: at most the project's
-  `live_copies_per_person`, 16 unless set. A start past it is refused,
-  naming the open ones. A live copy costs its two refs and its reserved
+- **Live copies** per person, in a project: at most the deployment's
+  limit `forge.live_copies_per_person`, 16 unless an owner sets it, one
+  figure for every project, read at each copy's start
+  (`../../protocol/configuration/limit-settings.md`, 2.3). A start past
+  it is refused, naming the open ones and the limit, as `you have 2
+  live copies in project 1, at most 2 (forge.live_copies_per_person):
+  tasks 41, 42`; a raise lets the next start through with no restart. A live copy costs its two refs and its reserved
   funds, and no worker between turns.
 - **Closing,** by its person's cancel: its run ends, its refs are
   deleted (2), its funds released; a change it opened stays open, its
@@ -313,12 +317,9 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   5); one asked later goes to them at once (`../../draft/one-door.md`,
   6). A moved change,
   its requester now that person, passes each question its agents ask,
-  and one it had taken but not yet passed up, as a follow's change
-  passes one to a person owner (`../forge/follows.md`, 4,
-  *Questions*): a person task addressed to them, its words `Change N
-  asks (question Q): WORDS`; when that task ends, the change answers
-  question Q with its result's words, or, cancelled or failed, with
-  `The change's person gave no answer.` One passed up before the close
+  and one it had taken but not yet passed up, to them by its card, as
+  any person's change does (`../forge/change/questions.md`, 1, *A
+  change no task requested*). One passed up before the close
   moves with the change, and its person answers it in their inbox.
 
 ## 6. Starting one, and what a person reads

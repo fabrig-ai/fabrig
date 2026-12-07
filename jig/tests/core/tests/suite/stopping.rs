@@ -293,6 +293,7 @@ fn settling_leaves_a_queued_job_unplaced_when_the_host_frees_its_slot() {
             step: *step,
             code: u32::from(*code),
             decision: core::ProcedureStep {
+                card: None,
                 ops: Box::new([jig_domain_contract::ops::Op::Create { batch }]),
                 ..core::ProcedureStep::new(core::StepEnd::Wait)
             },

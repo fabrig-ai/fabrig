@@ -205,8 +205,9 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   acceptance (`finding-acceptance.md`); the backlog and a drop end it;
   an escalation holds it until its end; `blame` settles nothing.
 - **Not now, said once:** the task holding a finding defers it with
-  `finding defer`, why and until what, at most six hours ahead
-  (`finding-holdings.md`, 6), rather than leaving it owed and reminded
+  `finding defer`, why and until an answer it asked for or the end of
+  a task of its own work, six hours at most (`finding-holdings.md`, 6),
+  rather than leaving it owed and reminded
   every 30 minutes.
 - **Its acts,** by its holder or a project owner (`areas.md`, section
   7), a task's through its `finding` tool and a party's through `temper

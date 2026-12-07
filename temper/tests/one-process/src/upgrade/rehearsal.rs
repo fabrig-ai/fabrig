@@ -272,7 +272,7 @@ pub fn accounts_check(directory: &Path) {
 }
 
 fn golden_check_with(directory: &Path, configuration: temper_playground::documents::Configuration, copy: Copy) {
-    // Records decoded on the source pass include registered map rows and committed turn frames.
+    // The kept source includes registered map rows, task history and committed turn frames.
     // The version-1 opening is read by its head alone and does not count.
     const FLOOR_RECORDS: u64 = 315;
     let mut disk = golden::files::load_kept(directory);
