@@ -180,6 +180,7 @@ fn files(name: Option<&str>) -> List<w::RepositoryFile> {
         return List::with_capacity(0);
     }
     let taken = w::FileRevision { number: 1, commit: bytes::copy_of(b"b61485dad64bf669b61485dad64bf669b61485da") };
+    let not_read = w::FileRevision { number: 2, commit: bytes::copy_of(b"9c04d7e1a2b39c04d7e1a2b39c04d7e1a2b39c04") };
     List::from_boxed(Box::new([
         w::RepositoryFile {
             forge: 1,
@@ -194,10 +195,7 @@ fn files(name: Option<&str>) -> List<w::RepositoryFile> {
             forge: 1,
             repository: 2,
             name: bytes::copy_of(b"cowsql/vsr-rs"),
-            stored: w::FileState::Held(w::FileRevision {
-                number: 2,
-                commit: bytes::copy_of(b"9c04d7e1a2b39c04d7e1a2b39c04d7e1a2b39c04"),
-            }),
+            stored: w::FileState::Held(not_read),
             taken: None,
             refused: None,
             not_taken: None,

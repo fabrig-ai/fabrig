@@ -844,10 +844,10 @@ fn the_file_section_needs_rows_from_the_ways_read() {
 }
 
 #[test]
-fn file_rows_explain_which_revision_runs_and_what_waits() {
+fn file_rows_explain_which_revision_runs_and_which_isnt_taken() {
     let (mut root, watch) = fixture(&Case { read: 0, ..own_way() });
     let taken = w::FileRevision { number: 1, commit: b"1111222233334444555566667777888899990000".as_slice().into() };
-    let waiting = w::FileRevision { number: 2, commit: b"aaaabbbbccccddddeeeeffffaaaabbbbccccdddd".as_slice().into() };
+    let stored = w::FileRevision { number: 2, commit: b"aaaabbbbccccddddeeeeffffaaaabbbbccccdddd".as_slice().into() };
     let removed = w::FileRevision { number: 3, commit: b"0123456789abcdef0123456789abcdef01234567".as_slice().into() };
     let refused = w::FileRefusal {
         commit: Some(b"feedbeeffeedbeeffeedbeeffeedbeeffeedbeef".as_slice().into()),
@@ -859,29 +859,22 @@ fn file_rows_explain_which_revision_runs_and_what_waits() {
         ("shop/tools", w::FileState::Held(taken.clone()), Some(taken.clone()), None, None, &[by_file]),
         (
             "shop/site",
-            w::FileState::Held(waiting.clone()),
+            w::FileState::Held(stored.clone()),
             None,
             None,
             None,
-            &[by_settings, "aaaabbbbcccc waits for the next start."],
+            &[by_settings, "aaaabbbbcccc isn't taken: it doesn't read under this start's limits."],
         ),
-        (
-            "shop/core",
-            w::FileState::Absent(removed),
-            Some(taken.clone()),
-            None,
-            None,
-            &[by_file, "Its file was removed at 0123456789ab; its settings take over at the next start."],
-        ),
+        ("shop/core", w::FileState::Absent(removed), Some(taken.clone()), None, None, &[by_file]),
         (
             "shop/app",
-            w::FileState::Held(waiting.clone()),
+            w::FileState::Held(stored.clone()),
             Some(taken),
             Some(refused.clone()),
             None,
             &[
                 by_file,
-                "aaaabbbbcccc waits for the next start.",
+                "aaaabbbbcccc isn't taken: it doesn't read under this start's limits.",
                 "A read at feedbeeffeed was refused: unknown tier. The last good one holds.",
             ],
         ),
@@ -895,10 +888,10 @@ fn file_rows_explain_which_revision_runs_and_what_waits() {
         ),
         (
             "shop/worker",
-            w::FileState::Held(waiting.clone()),
+            w::FileState::Held(stored.clone()),
             None,
             None,
-            Some(w::FileRefusal { commit: Some(waiting.commit), words: b"too many tiers".as_slice().into() }),
+            Some(w::FileRefusal { commit: Some(stored.commit), words: b"too many tiers".as_slice().into() }),
             &[by_settings, "aaaabbbbcccc isn't taken at this start: too many tiers."],
         ),
     ];

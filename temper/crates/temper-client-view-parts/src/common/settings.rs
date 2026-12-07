@@ -233,36 +233,7 @@ fn intro(b: &mut Builder, root: &Domain, w: &Words, project: u32, tab: Tab) {
     }
     text(b, Role::Heading { level: 1 }, &w.say(heading, &[]), look::SETTINGS_HEADLINE);
     text(b, Role::Paragraph, &w.say(lede, &[]), look::SETTINGS_LEDE);
-    if deployment(tab) {
-        restart_lines(b, root, w);
-    }
     b.close();
-}
-
-fn restart_lines(b: &mut Builder, root: &Domain, w: &Words) {
-    let Some(answer) = root.pages().restart(root.client()) else { return };
-    for row in &answer.rows {
-        let commit = row.revision.commit.get(..12).unwrap_or(&row.revision.commit);
-        // The reference span locates the code face, without attaching an action.
-        let said = w.saying(
-            Word::DeploymentRestart,
-            &[Hole::Reference { number: 0, name: row.name.clone() }, Hole::Name(skein_lib::bytes::copy_of(commit))],
-        );
-        let span = said.references.first().expect("restart words mark the repository name");
-        let start = usize::try_from(span.start).expect("phrase offset fits");
-        let end = usize::try_from(span.end).expect("phrase offset fits");
-        b.open(Role::Paragraph);
-        b.style(look::SETTINGS_LEDE);
-        b.name(&said.text);
-        b.text(Run::Plain, said.text.get(..start).expect("words before the repository name"));
-        b.text(Run::Code, said.text.get(start..end).expect("repository name in the restart words"));
-        b.text(Run::Plain, said.text.get(end..).expect("words after the repository name"));
-        b.close();
-    }
-    if answer.more > 0 {
-        let said = w.say(Word::DeploymentRestartMore, &[Hole::Number(u64::from(answer.more))]);
-        text(b, Role::Paragraph, &said, look::SETTINGS_LEDE);
-    }
 }
 
 /// Opens the column without a project's kicker or tabs (client/pages/README.md, Settings).

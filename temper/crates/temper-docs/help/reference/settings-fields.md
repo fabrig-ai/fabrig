@@ -555,7 +555,7 @@ route a project's change takes when its maker names none.
 Purpose by charter number: 1-120 UTF-8 bytes, no controls; default: instructions' first sentence.
 
 ## project-landing
-Landing: next start. Copy idle time: live. Set the deployment limits `forge.hook_timeout_max_ms` and `forge.live_copies_per_person` in application kind 22, not here.
+Landing: at once; a train's shape at its next train. Set the deployment limits `forge.hook_timeout_max_ms` and `forge.live_copies_per_person` in application kind 22, not here.
 - by:choice;? `queue`: Default. `turn`: Prepare, prove, turn.
 - wait:choice;? `cleared`: Default. `landed`: Ends at landing.
 - combine:landing-combine-settings;? main merge, other squash.
@@ -582,7 +582,7 @@ Repair limits.
 - repair_deadline_ms:u64;? 3600000 to 604800000; default 86400000 (24h).
 
 ## project-gates
-Gates and tiers at next start.
+Gates at each repository's next train; tiers at once.
 - repositories:[1114240] repository-gates;! unique project repos; encoding fits settings carrier.
 
 ## landing-combine-settings

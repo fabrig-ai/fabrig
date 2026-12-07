@@ -452,7 +452,7 @@ fn settings_ways(with_files: bool) -> Box<[u8]> {
 fn settings_files() -> skein_lib::List<temper_client_protocol_wire::v1::RepositoryFile> {
     use temper_client_protocol_wire::v1 as w;
     let taken = w::FileRevision { number: 1, commit: b"1111222233334444555566667777888899990000".as_slice().into() };
-    let waiting = w::FileRevision { number: 2, commit: b"aaaabbbbccccddddeeeeffffaaaabbbbccccdddd".as_slice().into() };
+    let stored = w::FileRevision { number: 2, commit: b"aaaabbbbccccddddeeeeffffaaaabbbbccccdddd".as_slice().into() };
     let removed = w::FileRevision { number: 3, commit: b"0123456789abcdef0123456789abcdef01234567".as_slice().into() };
     skein_lib::List::from_boxed(Box::new([
         w::RepositoryFile {
@@ -468,7 +468,7 @@ fn settings_files() -> skein_lib::List<temper_client_protocol_wire::v1::Reposito
             forge: 1,
             repository: 2,
             name: b"playground/worker".as_slice().into(),
-            stored: w::FileState::Held(waiting),
+            stored: w::FileState::Held(stored),
             taken: None,
             refused: None,
             not_taken: None,

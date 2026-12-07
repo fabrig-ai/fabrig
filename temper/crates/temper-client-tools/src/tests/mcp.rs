@@ -145,6 +145,7 @@ fn wrong_tool_and_missing_key_have_their_own_refusals() {
     table::refusal(why, &[], &mut write).expect("ctl refusal");
     let expected = concat(&[b"temper ctl: ", &write.finish(), b"\n"]);
     assert_eq!(refusal(mcp::route(b"read", unknown)), expected);
+    assert_eq!(refusal(mcp::route(b"read", br#"{"tool":"status","arguments":{}}"#)), expected);
 }
 
 #[test]

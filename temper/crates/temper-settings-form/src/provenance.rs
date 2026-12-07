@@ -38,20 +38,12 @@ pub fn details_text(kind: u32, answer: &w::SettingAnswer, out: &mut Text) {
             out.put(b" isn't taken at this start: ");
             out.put(&not_taken.words);
             out.put(b"\n");
-        } else {
-            match &row.stored {
-                w::FileState::Held(stored) if Some(stored) != row.taken.as_ref() => {
-                    out.put(b"  .temper/ci.toml at ");
-                    revision_text(stored, out);
-                    out.put(b", waits for the next start\n");
-                }
-                w::FileState::Absent(stored) if row.taken.is_some() => {
-                    out.put(b"  its file was removed at ");
-                    revision_text(stored, out);
-                    out.put(b"; its settings take over at the next start\n");
-                }
-                w::FileState::Unread | w::FileState::Held(_) | w::FileState::Absent(_) => {}
-            }
+        } else if let w::FileState::Held(stored) = &row.stored
+            && Some(stored) != row.taken.as_ref()
+        {
+            out.put(b"  .temper/ci.toml at ");
+            revision_text(stored, out);
+            out.put(b", isn't taken: it doesn't read under this start's limits\n");
         }
         if let Some(refused) = &row.refused {
             out.put(b"  a read at ");

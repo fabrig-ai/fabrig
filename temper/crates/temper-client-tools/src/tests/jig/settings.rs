@@ -2468,6 +2468,7 @@ fn project_settings_show_repository_files_without_changing_the_apply_value() {
                 assert_eq!(forge_file_value(&file_from_setting(&answer.stdout)), bytes);
                 golden(&format!("{golden_stem}_json"), &answer.stdout);
             } else {
+                assert!(!text.contains("next start"), "{text}");
                 golden(golden_stem, &answer.stdout);
             }
         }

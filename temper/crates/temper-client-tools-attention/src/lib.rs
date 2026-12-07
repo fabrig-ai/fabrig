@@ -13,7 +13,6 @@ pub mod dial;
 pub mod finding_delivery;
 pub mod finding_read;
 pub mod inbox;
-pub mod status;
 
 use alloc::boxed::Box;
 use jig::{
