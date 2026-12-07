@@ -645,10 +645,10 @@ fn program_offer_has_a_runnable_model_route_in_both_documents() {
         let names: Vec<_> = stock
             .models
             .iter()
-            .filter(|entry| entry.model.provider == 2)
+            .filter(|entry| entry.model.provider == 2 && !entry.withdrawn)
             .map(|entry| entry.model.name.as_ref())
             .collect();
-        assert_eq!(names, [b"claude-opus-5-5".as_slice(), b"claude-sonnet-5-5", b"claude-fable-5-1"]);
+        assert_eq!(names, [b"claude-opus-5-5".as_slice(), b"claude-sonnet-5-5", b"claude-fable-5-2"]);
     }
 }
 

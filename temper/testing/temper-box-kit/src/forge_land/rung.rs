@@ -1284,7 +1284,7 @@ fn setup_tools(driver: &mut Driver) -> Result<(), String> {
     driver.project.clone_from(&project);
     fund_project(driver, &project)?;
     let charter = driver.ctl(&["settings", "show", "charter", "17"], None)?;
-    require(charter["value"]["model"]["name"] == "gpt-6.1-sol", "QA charter uses sol")?;
+    require(charter["value"]["model"]["name"] == "gpt-6.2-sol", "QA charter uses sol")?;
     Ok(())
 }
 
@@ -1326,9 +1326,9 @@ fn owner_role(project: &Value) -> Result<&Value, String> {
 fn configure_model(driver: &mut Driver) -> Result<(), String> {
     let inventory = driver.ctl(&["settings", "show"], None)?;
     let revision = inventory["newest"].as_u64().ok_or("settings revision")?.to_string();
-    let setting = driver.ctl(&["settings", "show", "model", "4"], None)?;
+    let setting = driver.ctl(&["settings", "show", "model", "9"], None)?;
     let mut value = setting["value"].clone();
-    require(value["model"]["name"] == "gpt-6.1-sol", "stock row 4 is sol")?;
+    require(value["model"]["name"] == "gpt-6.2-sol", "stock row 9 is Sol 6.2")?;
     value["model"]["window"] = 1_048_576.into();
     value["model"]["output"] = 32_000.into();
     let mut items = vec![json!({"setting":setting["setting"], "set":value})];
@@ -1581,7 +1581,7 @@ fn walk(driver: &mut Driver, paths: &[PathBuf; 3], account: &Path, probe: Option
             "--project",
             &project,
             "--model",
-            "gpt-6.1-sol",
+            "gpt-6.2-sol",
             "--effort",
             "high",
             "--key",

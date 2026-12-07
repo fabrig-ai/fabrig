@@ -20,12 +20,12 @@ use temper_engine_domain::{self as engine, Delivery, Event, PartyInput};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_world::{direct::Driver, forge_stand::ForgeStand, protocol, store::Store};
 
-/// Model 4, an `OpenAI` model a test names on purpose.
-const OPENAI: &[u8] = b"gpt-6.1-sol";
-/// The stock's first `OpenAI` choice (temper/docs/design/protocol/configuration/stock.md, 8).
+/// The stock chat's first `OpenAI` choice (temper/docs/design/protocol/configuration/stock.md, 8).
 const SOL: &[u8] = b"gpt-6.2-sol";
-const ASTRA: &[u8] = b"gpt-6-astra";
+const ASTRA: &[u8] = b"gpt-6.2-astra";
 const CLAUDE: &[u8] = b"claude-opus-5-5";
+const FABLE: &[u8] = b"claude-fable-5-2";
+const TERRA: &[u8] = b"gpt-6.1-terra";
 const CHANNEL: Token = Token::new(7);
 const LOGIN: &[u8] = b"personal";
 const ME_WATCH: Token = Token::new(802);
@@ -52,6 +52,7 @@ struct StockBox {
 enum WrittenStock {
     Current,
     WithoutModel(u32),
+    WithActiveModel(u32),
     WithOutput(u32),
 }
 
@@ -70,6 +71,11 @@ impl WrittenStock {
                         charter.policy.alternatives.iter().filter(|model| &model.name != missing).cloned().collect();
                 }
                 *models = models.iter().filter(|model| model.number != number).cloned().collect();
+            }
+            Self::WithActiveModel(number) => {
+                let model = models.iter_mut().find(|row| row.number == number).expect("stock model");
+                model.withdrawn = false;
+                model.picker = true;
             }
             Self::WithOutput(output) => {
                 for entry in &mut **models {
@@ -317,7 +323,7 @@ impl StockBox {
                 jig_domain_contract::requests::ApplicationScope::Own,
                 jig_domain_contract::ops::Op::AccountSignIn {
                     holder: people::AccountHolder::Own,
-                    provider: self.provider(OPENAI),
+                    provider: self.provider(SOL),
                 },
             )),
             carrying: None,
@@ -500,20 +506,31 @@ impl StockBox {
             .expect("application answer")
     }
 
-    fn start_goal(&mut self) -> u64 {
+    fn start_goal(&mut self, in_milestone: bool) -> u64 {
         let home = temper_engine_domain_world::fixtures::adoption(1);
         let adoption = self.application(18, engine::Application::Forge(forge::Ask::Adopt(home)));
         let engine::ApplicationAnswer::Adopt(forge::ApplicationOutcome::Adopted(_)) = adoption else {
             panic!("adopt the stock goal's home: {adoption:?}");
         };
         let mut start = engine::ways::work::creation(1, b"Do the work".as_slice().into());
-        start.way = Some(b"goal".as_slice().into());
-        start.values.budget = Some(people::TemplateBudget::AsAllowed { cap: None });
+        if in_milestone {
+            let mut milestone = engine::ways::work::creation(1, b"Gather the work".as_slice().into());
+            milestone.way = Some(b"milestone".as_slice().into());
+            milestone.values.budget = Some(people::TemplateBudget::AsAllowed { cap: None });
+            let answer = self.application(19, engine::Application::StartWork(Box::new(milestone)));
+            let engine::ApplicationAnswer::Work(forge::WorkOutcome::Started { task, .. }) = answer else {
+                panic!("start the stock milestone: {answer:?}")
+            };
+            start.into = Some(task);
+        } else {
+            start.way = Some(b"goal".as_slice().into());
+            start.values.budget = Some(people::TemplateBudget::AsAllowed { cap: None });
+        }
         let answer = self.application(20, engine::Application::StartWork(Box::new(start)));
         let engine::ApplicationAnswer::Work(forge::WorkOutcome::Started { task, way, .. }) = answer else {
             panic!("start the stock goal: {answer:?}")
         };
-        assert_eq!(way.as_ref(), b"goal");
+        assert_eq!(way.as_ref(), if in_milestone { b"milestone".as_slice() } else { b"goal" });
         self.driver.send(Event::Credential { number: 1, generation: 1, valid: Duration::from_secs(3600) });
         self.pump();
         task
@@ -705,7 +722,7 @@ impl StockBox {
 fn claude_alone_runs_the_stock_chat() {
     let mut world = stock_box(OneAccount::Claude);
     world.worker();
-    world.assert_offer(&[(CLAUDE, b"high"), (b"claude-sonnet-5-5", b"high"), (b"claude-fable-5-1", b"high")]);
+    world.assert_offer(&[(CLAUDE, b"high"), (b"claude-sonnet-5-5", b"high"), (FABLE, b"high")]);
     world.assert_previews(Some(CLAUDE), Some(CLAUDE));
     let task = world.create(1, None);
     let document = world.document(task);
@@ -727,7 +744,7 @@ fn claude_alone_runs_the_stock_ask_temper_chat() {
 #[test]
 fn claude_alone_runs_the_goals_coding_task() {
     let mut world = stock_box_with(OneAccount::Claude, WrittenStock::Current, true);
-    let task = world.start_goal();
+    let task = world.start_goal(false);
     let document = world.document(task);
     assert_eq!(world.main(&document), CLAUDE, "goal Task before claim");
     assert_eq!(document.goal, Some(task));
@@ -740,13 +757,7 @@ fn claude_alone_runs_the_goals_coding_task() {
 fn chatgpt_alone_runs_the_stock_chat() {
     let mut world = stock_box(OneAccount::ChatGpt);
     world.worker();
-    world.assert_offer(&[
-        (OPENAI, b"high"),
-        (ASTRA, b"high"),
-        (b"gpt-6.1-terra", b"medium"),
-        (b"gpt-6-luna", b"medium"),
-        (SOL, b"high"),
-    ]);
+    world.assert_offer(&[(TERRA, b"medium"), (SOL, b"high"), (ASTRA, b"high")]);
     world.assert_previews(Some(SOL), Some(ASTRA));
     let task = world.create(1, None);
     let document = world.document(task);
@@ -755,24 +766,37 @@ fn chatgpt_alone_runs_the_stock_chat() {
 }
 
 #[test]
-fn chatgpt_alone_runs_the_goals_coding_task() {
+fn chatgpt_alone_runs_the_goal_agent_on_astra_at_high_and_standard() {
     let mut world = stock_box_with(OneAccount::ChatGpt, WrittenStock::Current, true);
-    let task = world.start_goal();
+    let task = world.start_goal(false);
     let document = world.document(task);
-    assert_eq!(world.main(&document), SOL, "goal Task before claim");
+    assert_eq!(world.main(&document), ASTRA, "goal Task before claim");
     assert_eq!(document.goal, Some(task));
     world.worker();
-    let assignment = world.assert_claim(task, SOL);
+    let assignment = world.assert_claim(task, ASTRA);
     assert_eq!(assignment.charter, 5);
+    assert_eq!(assignment.run.policy.model.speed, None, "no faster tier selected");
+}
+
+#[test]
+fn chatgpt_alone_runs_a_gathered_goal_on_astra_at_high_and_standard() {
+    let mut world = stock_box_with(OneAccount::ChatGpt, WrittenStock::Current, true);
+    let task = world.start_goal(true);
+    let document = world.document(task);
+    assert_eq!(world.main(&document), ASTRA);
+    world.worker();
+    let assignment = world.assert_claim(task, ASTRA);
+    assert_eq!(assignment.charter, 5);
+    assert_eq!(assignment.run.policy.model.speed, None, "no faster tier selected");
 }
 
 #[test]
 fn a_named_openai_model_waits_on_the_claude_box() {
     let mut world = stock_box(OneAccount::Claude);
-    let task = world.create(1, Some(OPENAI));
+    let task = world.create(1, Some(ASTRA));
     world.worker();
     let document = world.document(task);
-    assert_eq!(world.main(&document), OPENAI);
+    assert_eq!(world.main(&document), ASTRA);
     assert_eq!(
         document.run_wait,
         Some(core::documents::TaskRunWait::Account {
@@ -862,12 +886,10 @@ fn both_accounts_offer_every_model_and_preview_the_users_first_choice() {
     world.assert_offer(&[
         (CLAUDE, b"high"),
         (b"claude-sonnet-5-5", b"high"),
-        (b"claude-fable-5-1", b"high"),
-        (OPENAI, b"high"),
-        (ASTRA, b"high"),
-        (b"gpt-6.1-terra", b"medium"),
-        (b"gpt-6-luna", b"medium"),
+        (TERRA, b"medium"),
         (SOL, b"high"),
+        (FABLE, b"high"),
+        (ASTRA, b"high"),
     ]);
     world.assert_previews(Some(CLAUDE), Some(CLAUDE));
 }
@@ -875,10 +897,10 @@ fn both_accounts_offer_every_model_and_preview_the_users_first_choice() {
 #[test]
 fn no_account_keeps_an_explicitly_named_model_while_waiting() {
     let mut world = stock_box(OneAccount::None);
-    let task = world.create(1, Some(OPENAI));
+    let task = world.create(1, Some(ASTRA));
     world.worker();
     let document = world.document(task);
-    assert_eq!(world.main(&document), OPENAI);
+    assert_eq!(world.main(&document), ASTRA);
     assert_eq!(
         document.run_wait,
         Some(core::documents::TaskRunWait::Account {
@@ -936,14 +958,14 @@ fn a_lapsed_login_withdraws_its_offer_and_marks_me_but_keeps_the_tasks_model() {
 }
 
 #[test]
-fn init_limits_hold_eight_models_and_three_previews_per_project_on_the_wire() {
+fn init_limits_hold_the_stock_models_and_four_previews_per_project_on_the_wire() {
     let mut world = stock_box(OneAccount::Claude);
     world.add_openai();
     world.worker();
     let mut frame = world.frame();
     let limits = world.driver.env.limits;
     let mut project = frame.projects.as_slice().first().unwrap().clone();
-    assert_eq!(project.offer.len(), 8);
+    assert_eq!(project.offer.len(), 6);
     // Size the goal preview too: a project's chosen goal executor may be resolved
     // to the coding charter. The stock leaves that executor for the person to pick.
     let choice = project.defaults.as_slice().first().unwrap().1.clone();
@@ -998,8 +1020,7 @@ fn init_limits_hold_eight_models_and_three_previews_per_project_on_the_wire() {
     let mut seen = 0_u32;
     while let Some(bytes) = skein_codec::piece::split(&mut projects).unwrap() {
         let project = wire::MeProject::decode(&world.client_limits.wire, &mut Reader::new(&bytes)).unwrap();
-        assert_eq!(project.models.len(), 8);
-        // The standing template still names its settings charter and contributes a preview.
+        assert_eq!(project.models.len(), 6);
         assert_eq!(project.defaults.len(), 4);
         seen = seen.checked_add(1).unwrap();
     }
@@ -1083,6 +1104,34 @@ fn a_stored_charter_keeps_its_value_across_stock_changes() {
     assert_eq!(assignment.run.policy.instructions, stored.policy.instructions);
 }
 
+#[test]
+fn a_release_withdraws_a_stock_model_from_new_work_without_renaming_a_held_choice() {
+    use core::settings::{Setting, Value};
+    let mut world = stock_box_written(OneAccount::ChatGpt, WrittenStock::WithActiveModel(4));
+    let old_name = b"gpt-6.1-sol";
+    let task = world.create(1, Some(old_name));
+    let document = world.document(task);
+    assert_eq!(world.main(&document), old_name);
+    let before = world.driver.task(task).unwrap().llm().unwrap().main;
+    assert_eq!(before.model, 3, "the choice holds stock model number 4");
+
+    world.driver.reopen(temper_engine_domain_world::oracle::config::copy(&world.config));
+    world.driver.settle();
+    assert!(world.driver.root.ready(), "{:?}", world.driver.root.start_stop());
+    let domain = test_access::core(world.driver.root.test_engine());
+    let Some(Value::Model(model)) = domain.settings.current().value(Setting::Model(4)) else {
+        panic!("retirement keeps the model's number")
+    };
+    assert_eq!(model.model.name.as_ref(), old_name);
+    assert!(model.withdrawn && !model.picker);
+    let offered = domain.tasks.charter_models(17, domain.tasks.newest()).expect("new chats' models");
+    assert!(!offered.contains(&before.model), "new chats do not offer the retired model");
+    assert_eq!(world.driver.task(task).unwrap().llm().unwrap().main, before);
+    world.sign_in();
+    let document = world.document(task);
+    assert_eq!(world.main(&document), old_name);
+}
+
 // temper/docs/design/protocol/configuration/stock.md, 8: a release raises the stock
 // models' output and leaves a deployment's own changes as they are.
 #[test]
@@ -1121,6 +1170,8 @@ fn a_release_raises_the_stock_output_past_the_stored_model_changes() {
     assert_eq!(opus.model.output, OUTPUT);
     let mut sol = stock(4);
     sol.model.output = OWN;
+    sol.withdrawn = false;
+    sol.picker = true;
     let changes = [(1, Value::Model(Box::new(opus))), (4, Value::Model(Box::new(sol)))];
     world.driver.store.seed(
         changes
@@ -1159,7 +1210,7 @@ fn a_release_raises_the_stock_output_past_the_stored_model_changes() {
         })
         .collect();
     raised.sort_unstable();
-    assert_eq!(raised.as_ref(), [2_u32, 3, 5, 6, 7, 9], "the release carries the unchanged stock models");
+    assert_eq!(raised.as_ref(), [2_u32, 3, 5, 6, 7, 9, 10, 11], "the release carries the unchanged stock models");
 
     let current = test_access::core(world.driver.root.test_engine()).settings.current();
     for (number, value) in &changes {

@@ -56,7 +56,7 @@
           "dialect": 3,
           "endpoint": 1,
           "program": null,
-          "name": "gpt-6.1-sol",
+          "name": "gpt-6.2-sol",
           "window": 1048576,
           "output": 48000,
           "input_price": 1,

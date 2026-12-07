@@ -765,7 +765,7 @@ fn plan_chat(directory: &Path, issuer: oauth::Peer, exceeded: bool) {
                     "--project",
                     "1",
                     "--model",
-                    "gpt-6-luna",
+                    "gpt-6.1-terra",
                     "--key",
                     "chat-on-plan",
                     "Hello",

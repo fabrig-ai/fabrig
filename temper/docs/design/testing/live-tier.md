@@ -77,7 +77,7 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
 - **The owned-forge landing story,**
   `a_person_asks_chatgpt_to_land_a_change_on_the_owned_forge`, run by
   `bin/temper-box/proof-live.sh forge-land`: a fresh ChatGPT sign-in, init's
-  shipped charters and real Responses on `gpt-6-luna`; the chat, in its own
+  shipped charters and real Responses on `gpt-6.1-terra`; the chat, in its own
   copy, offers the stock way `change` and the person accepts it
   (`../draft/ways-only.md`, 7), and a tagged README line lands on work/hello with CI green: its
   final nonempty line matches exactly, skipping only zero-length lines.
