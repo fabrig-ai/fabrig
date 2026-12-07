@@ -2,6 +2,10 @@
 
 2026-12-07. Where the tree's code lags or departs from [welcome.md](welcome.md).
 
+- **Not yet:** 2: take the selected step once with a scoped arm, accept or question navigation. [in flight: change 38898]
+- **Not yet:** 2: draw the panel, guide, restart and phone sheet, with tourless-only starters. [in flight: change 38903]
+- **Not yet:** 2: style the timeline and sheet at all widths and in both themes. [in flight: change 38901]
+
 
 
 

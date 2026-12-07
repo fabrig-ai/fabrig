@@ -2,6 +2,8 @@
 
 2026-12-05. Where the tree's code lags or departs from [view.md](view.md).
 
+- **Not yet:** 1: mount the playground panel and hold the frame through restart. [in flight: change 38903]
+
 
 
 

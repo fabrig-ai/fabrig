@@ -7,7 +7,7 @@ project; the box runs a fake LLM and a fake Forgejo from temper's own
 binary for that forge, the engine sets itself up on the fake as on an
 owned one, and adopts `playground/whiteboard` into the project `whiteboard`
 itself (its start, below). Once the person sets temper up, its reset
-removes them all (below). Its pages and its banner are the client's
+removes them all (below). Its pages and its controls are the client's
 (`../../client/forge/family.md`, 7).
 Whiteboard's arrival is laid, never played: the service writes its
 rows, built from their owners' records, in one commit beside the fake

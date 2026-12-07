@@ -273,9 +273,7 @@
     under the composer, the words kept.
   - *With no usable model,* "No model yet · Connect a model" sits above the
     composer (`../accounts-words.md`, 1).
-  - *The playground's start* (`../../forge/family.md`, 7, `../welcome.md`, 2): its status, its failure and "Try
-    again" and its context line draw above the `.meta-line`'s place, and its
-    suggestions as `.starters` under it.
+  - *The playground's context* (`../welcome.md`, 2): its line draws above `.meta-line`. Tour requests belong to the panel, not to this composer. With a tourless story only, its cues draw as `.starters` below it.
 - **A suggested request** (`chats.html`) starts a chat in its own copy with
   the cue's words as its first words, as the composer's send does: one
   act, one `StartChat` (`../../root.md`, 1.6), the suggestions and the send
@@ -311,8 +309,4 @@
 
 ## 4. Open questions on a new chat
 
-- **The playground's suggested requests** (`../welcome.md`, 2): the look requests
-  (`../../web/journeys.md`, 7) drew the chats page without the playground's
-  invitation, its suggestions among it; the user kept the suggestions
-  while tests walk the playground by them, to revisit (11-03).
-  Default: `.starters` under the playground's start, on `NewChat`.
+None.
