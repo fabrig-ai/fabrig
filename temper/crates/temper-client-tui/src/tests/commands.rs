@@ -356,8 +356,8 @@ fn open_model_list(root: &mut Domain) -> crate::view::foot::Foot {
 fn slash_model_lists_only_the_account_after_a_run() {
     use temper_client_view_kit::choice::chat_picker_fixture;
     for (ran, expected) in [
-        (false, &[b"Opus 5.5".as_slice(), b"Haiku 5.5", b"Opus 5.5", b"Haiku 5.5", b"GPT-6.1 Sol"][..]),
-        (true, &[b"Opus 5.5".as_slice(), b"Haiku 5.5"][..]),
+        (false, &[b"Opus 5.5 (current)".as_slice(), b"Haiku 5.5", b"Opus 5.5", b"Haiku 5.5", b"GPT-6.1 Sol"][..]),
+        (true, &[b"Opus 5.5 (current)".as_slice(), b"Haiku 5.5"][..]),
     ] {
         let (mut root, _) = chat_picker_fixture(ran);
         let list = open_model_list(&mut root).list.unwrap();
@@ -385,7 +385,7 @@ fn parked_state(root: &Domain) -> Box<[u8]> {
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the test locates a bound option and counts its outgoing sends")]
-fn a_parked_chats_model_press_only_amends_its_choice() {
+fn a_parked_chats_model_and_effort_only_amend_its_choice() {
     use jig_client::{Answered, Ask, Down, UnlinkedRequest, Up};
     use temper_client_view_kit::choice::{PICKER_ACCOUNT, PICKER_CHAT, chat_picker_fixture, delivered};
     let (mut root, watch) = chat_picker_fixture(true);
@@ -395,6 +395,13 @@ fn a_parked_chats_model_press_only_amends_its_choice() {
     let item = list.items.iter().find(|item| item.name.as_ref() == b"Haiku 5.5").unwrap();
     let crate::Event::Act { act } = item.event.clone() else { panic!("a model option binds a page act") };
     let mut out = f::event(&mut root, Event::Act { action: d::Action::Pages(act) });
+    let efforts = crate::view::foot::read(&root, &crate::Tui::new(f::ADDRESS), &f::words(), f::NOW).list.unwrap();
+    let low = efforts.items.iter().find(|item| item.name.as_ref() == b"low").unwrap();
+    let crate::Event::Act { act } = low.event.clone() else { panic!("an effort option binds a page act") };
+    let mut effort = f::event(&mut root, Event::Act { action: d::Action::Pages(act) });
+    while let Some(request) = effort.pop() {
+        out.push(request);
+    }
     let mut stored = f::client(&mut root, jig_client::Event::Stored);
     while let Some(request) = stored.pop() {
         out.push(request);
@@ -411,6 +418,7 @@ fn a_parked_chats_model_press_only_amends_its_choice() {
     let [(attempt, Ask::Jig(ask))] = sends.as_ref() else { panic!("one jig ask: {sends:?}") };
     let mut choice = task.llm.take().unwrap();
     choice.main.model = text(b"claude-haiku-5-5");
+    choice.main.effort = Some(text(b"low"));
     choice.account = Some(PICKER_ACCOUNT);
     assert_eq!(
         ask.as_ref(),
@@ -438,10 +446,7 @@ fn a_parked_chats_model_press_only_amends_its_choice() {
         &mut root,
         Event::Act { action: d::Action::Pages(d::pages::Act::Terminal(d::pages::terminal::Act::Dismiss)) },
     );
-    assert_eq!(
-        super::foot::quiet_left(&root).as_ref(),
-        "● Live · Shop · Claude Haiku 5.5 · high · Personal".as_bytes()
-    );
+    assert_eq!(super::foot::quiet_left(&root).as_ref(), "● Live · Shop · Claude Haiku 5.5 · low · Personal".as_bytes());
     f::client(
         &mut root,
         jig_client::Event::Up {

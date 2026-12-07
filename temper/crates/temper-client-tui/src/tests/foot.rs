@@ -728,10 +728,20 @@ fn the_foot_says_each_state() {
             };
             good &= items.len() == choices.len();
             for (item, choice) in items.iter().zip(&choices) {
-                good &= item.name.as_deref() == Some(&choice.name)
-                    && item.description.as_deref() == Some(&choice.words)
+                let name = item.name.as_deref().unwrap_or_default();
+                let act = if let d::pages::Act::Choice(d::pages::choice::Act::Model { index, account }) = choice.act {
+                    d::pages::Act::Terminal(d::pages::terminal::Act::ChooseModel { index, account })
+                } else {
+                    choice.act.clone()
+                };
+                good &= if choice.selected {
+                    name.strip_suffix(b" (current)") == Some(choice.name.as_ref())
+                } else {
+                    name == choice.name.as_ref()
+                };
+                good &= item.description.as_deref() == Some(&choice.words)
                     && item.states.as_slice().contains(&State::Selected) == choice.selected
-                    && crate::event(&view, item.id, Act::Press) == Some(TuiEvent::Act { act: choice.act.clone() });
+                    && crate::event(&view, item.id, Act::Press) == Some(TuiEvent::Act { act });
             }
         } else {
             good &= menu.is_none();
@@ -1271,7 +1281,7 @@ fn slash_model_marks_the_default_account_row_active() {
         ],
         [
             (b"GPT-6.2 Sol".as_slice(), b"Model".as_slice(), false),
-            (b"GPT-6.2 Sol".as_slice(), "bob@example.com · default".as_bytes(), true),
+            (b"GPT-6.2 Sol (current)".as_slice(), "bob@example.com · default".as_bytes(), true),
         ]
     );
 }
@@ -2460,7 +2470,7 @@ fn the_launchpad_effort_list_changes_homes_choice() {
     assert_eq!(heading.styles.as_slice(), [look::LIST_HEAD]);
     let field = f::find(view.tree(), Role::TextArea, b"New chat");
     assert!(f::index(view.tree(), field.id) < f::index(view.tree(), heading.id));
-    for (name, index) in [(b"low".as_slice(), 0), (b"high".as_slice(), 1)] {
+    for (name, index) in [(b"low".as_slice(), 0), (b"high (current)".as_slice(), 1)] {
         let item = f::find(view.tree(), Role::MenuItem, name);
         assert_eq!(
             crate::event(&view, item.id, Act::Press),

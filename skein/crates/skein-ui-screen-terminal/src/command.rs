@@ -250,6 +250,8 @@ fn option_command(key: &Key, tree: &Tree, focus: &mut Focus, limits: &Limits) ->
 
 fn move_active(tree: &Tree, menu: &Node, focus: &mut Focus, forward: bool) -> Command {
     let mut left = 0;
+    let mut first = None;
+    let mut last = None;
     let mut before = None;
     let mut after = None;
     let mut seen = false;
@@ -265,17 +267,26 @@ fn move_active(tree: &Tree, menu: &Node, focus: &mut Focus, forward: bool) -> Co
         if node.role != Role::MenuItem || tree.disabled(node.id) {
             continue;
         }
+        if first.is_none() {
+            first = Some(node.id);
+        }
+        last = Some(node.id);
         if Some(node.id) == focus.active {
             seen = true;
-        } else if seen {
+            if !forward && before.is_some() {
+                break;
+            }
+        } else if !seen {
+            before = Some(node.id);
+        } else if forward {
             after = Some(node.id);
             break;
-        } else {
-            before = Some(node.id);
         }
     }
-    let next = if forward { after } else { before };
-    if let Some(next) = next {
+    let next = if forward { after.or(first) } else { before.or(last) };
+    if let Some(next) = next
+        && Some(next) != focus.active
+    {
         focus.active = Some(next);
         Command::Moved
     } else {
