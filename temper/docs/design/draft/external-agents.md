@@ -341,14 +341,20 @@ things, count as reads.
 - **The shell's alone,** never served over MCP and never offered in an
   MCP result:
   - `sign-in`, `sign-out` and `link`;
-  - every tool with a file's argument in any form (`--call` already
-    refuses one, `temper/docs/design/client/ctl/command-line.md`, 1.1);
+  - every tool whose every form requires a path. A file's words that
+    `--call` takes inline are content, not a path, and do not change a
+    row's reach; an optional path keeps the row's reach. MCP refuses a
+    call that supplies a path or `-`, before anything is sent
+    (`temper/docs/design/client/ctl/mcp.md`, 4);
   - every tool that writes a local file (`charter copy`, `way copy`,
     `account export`);
   - every authorization flow, whose input or output carries an
     address to open in a browser or a code it shows: `account connect`,
     `forge connect`, `forge install`, `forge link-client`, `forge link`,
     and any row like them;
+  - every tool that reads a credential, even if a form takes it inline
+    (`account import`, `account add-key`, `account replace-key`, `forge
+    connect`, `forge replace`, `push add`);
   - every tool that answers a credential (`party make`, `party
     reissue`).
 - **ctl's own class follows the field** for the lock: an act takes
@@ -488,8 +494,8 @@ Listed in this order, the same always:
   environment and not by its OAuth; here that is DIRECTORY, private to
   its user (`temper/docs/design/client/ctl/command-line.md`, 1.1).
 - **The person signs DIRECTORY in, never the model.** No sign-in, no
-  authorization flow, no credential and no file passes through MCP
-  (6.2). A key a call names is no credential: it names a request, and
+  authorization flow, no credential and no path argument passes through
+  MCP (6.2). A program can give it the content it already holds. A key a call names is no credential: it names a request, and
   the engine scopes it to the party
   (`temper/docs/design/client/ctl/requests.md`, section 1).
 - **The agent's own DIRECTORY, advised:** the page `ctl` and the skill

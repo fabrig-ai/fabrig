@@ -62,18 +62,28 @@ pub fn decode_call(bytes: &[u8], from: Source) -> Result<(Call, Class), crate::c
 pub(crate) fn reject_call_files(call: &Call) -> Result<(), crate::calls::Value> {
     let row = TOOLS[usize::from(call.tool)];
     let specs = row.forms[usize::from(call.form)];
-    let why = if chat_files::paths(call).is_some() || chat_files::destination(call).is_some() {
-        b"chat file paths must come from command-line arguments, not --call".as_slice().into()
-    } else if matches!(call.tool, table::CHARTER_COPY_AT | table::WAY_COPY_AT) {
-        [row.name, b" takes its destination from command-line arguments, not --call"].concat().into_boxed_slice()
-    } else if specs.iter().zip(call.values.iter()).any(|(spec, value)| {
-        spec.kind == Kind::File && matches!(value, Some(Values::One(Value::File(_) | Value::Stdin)))
-    }) {
-        table::USAGE.into()
-    } else {
-        return Ok(());
-    };
-    Err(crate::calls::Value::refused(1, &why))
+    // These copy rows also take a path from the shell when --into is absent.
+    if matches!(call.tool, table::CHARTER_COPY_AT | table::WAY_COPY_AT) {
+        return Err(crate::calls::Value::refused(
+            1,
+            &[row.name, b" takes its destination from command-line arguments, not --call"].concat(),
+        ));
+    }
+    for (spec, values) in specs.iter().zip(&call.values) {
+        if values.is_none() {
+            continue;
+        }
+        if spec.kind == Kind::Path {
+            return Err(crate::calls::Value::refused(
+                1,
+                b"chat file paths must come from command-line arguments, not --call",
+            ));
+        }
+        if spec.kind == Kind::File {
+            return Err(crate::calls::Value::refused(1, table::USAGE));
+        }
+    }
+    Ok(())
 }
 
 /// Select the display projection before a machine call file can be parsed as a tool call.
@@ -119,18 +129,18 @@ pub fn file_root(parsed: &Parsed) -> Option<Box<[u8]>> {
             if let Some(path) = chat_files::destination(call) {
                 return Some(parent(path).into());
             }
-            let name = TOOLS[usize::from(call.tool)].name;
-            if class(call) == Class::Help
-                || name == b"finding file"
-                || name == b"task amend"
-                || name == rows::UPGRADE_SETTINGS.name
-                || name == b"settings apply"
-                || name == b"settings propose"
-            {
+            if class(call) == Class::Help {
                 return None;
             }
-            call.values.iter().find_map(|values| {
-                if let Some(Values::One(Value::File(path))) = values { Some(path.as_ref()) } else { None }
+            let specs = TOOLS[usize::from(call.tool)].forms[usize::from(call.form)];
+            specs.iter().zip(&call.values).find_map(|(spec, values)| {
+                if !spec.kind.is_content()
+                    && let Some(Values::One(Value::File(path))) = values
+                {
+                    Some(path.as_ref())
+                } else {
+                    None
+                }
             })?
         }
     };
@@ -213,16 +223,11 @@ pub fn text_files(parsed: &Parsed) -> Vec<(u8, Box<[u8]>)> {
         }
         return files;
     }
-    let name = TOOLS[usize::from(call.tool)].name;
-    if name != b"task amend"
-        && name != b"settings apply"
-        && name != b"settings propose"
-        && name != rows::UPGRADE_SETTINGS.name
-        && name != b"finding file"
-    {
-        return files;
-    }
-    for (index, slot) in call.values.iter().enumerate() {
+    let specs = TOOLS[usize::from(call.tool)].forms[usize::from(call.form)];
+    for (index, (spec, slot)) in specs.iter().zip(&call.values).enumerate() {
+        if !spec.kind.is_content() {
+            continue;
+        }
         let values = match slot {
             Some(Values::One(value)) => core::slice::from_ref(value),
             Some(Values::Many(values)) => values,
@@ -230,7 +235,7 @@ pub fn text_files(parsed: &Parsed) -> Vec<(u8, Box<[u8]>)> {
         };
         for (ordinal, value) in values.iter().enumerate() {
             if let Value::File(path) = value {
-                let id = if name == b"settings apply" { ordinal } else { index };
+                let id = if call.tool == rows::CHANGE_SETTINGS_AT { ordinal } else { index };
                 files.push((u8::try_from(id).expect("input index"), parent(path).into()));
             }
         }

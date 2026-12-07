@@ -159,6 +159,8 @@ fn sample(word: &str, spec: Option<&Argument>) -> Value {
         | Kind::NamedNumber { .. }
         | Kind::Literal
         | Kind::File
+        | Kind::Path
+        | Kind::Content { .. }
         | Kind::Project { .. } => sample_word(word).into(),
     }
 }

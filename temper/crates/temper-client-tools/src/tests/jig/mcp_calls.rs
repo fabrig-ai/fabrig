@@ -66,10 +66,10 @@ fn a_limited_task_activity_offers_an_unlimited_mcp_read() {
 }
 
 #[test]
-fn a_refusal_offers_task_message_in_the_shell() {
+fn a_refusal_offers_a_words_only_message_as_an_act() {
     for (json, expected) in [
-        (false, b"propose instead: the shell's alone: temper ctl DIR task message 41 'Use port 8080' --key port-answer".as_slice()),
-        (true, br#""propose_instead":"the shell's alone: temper ctl DIR task message 41 'Use port 8080' --key port-answer""#.as_slice()),
+        (false, br#"propose instead: act {"tool":"task message","arguments":{"task":41,"text":"Use port 8080","key":"KEY"}}"#.as_slice()),
+        (true, br#""propose_instead":"act {\"tool\":\"task message\",\"arguments\":{\"task\":41,\"text\":\"Use port 8080\",\"key\":\"KEY\"}}""#.as_slice()),
     ] {
         let mut root = f::choice_root_with_style(f::chat_me(f::CHAT_BUDGET), CallStyle::Mcp);
         let message = f::call(f::MESSAGE_CALL);
@@ -137,7 +137,7 @@ fn call_placeholders_stay_words_including_for_number_arguments() {
         (
             f::MODEL_AMEND,
             &[(1, b"REV".as_slice()), (12, b"TEXT")][..],
-            b"the shell's alone: temper ctl DIR task amend 41 TEXT --rev REV --model chosen-model --effort high --key model-amend".as_slice(),
+            br#"act {"tool":"task amend","arguments":{"task":41,"rev":"REV","model":"chosen-model","effort":"high","reason":"TEXT","key":"KEY"}}"#.as_slice(),
         ),
     ] {
         let mut call = f::call(argv);

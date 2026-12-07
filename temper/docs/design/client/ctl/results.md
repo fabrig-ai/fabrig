@@ -484,7 +484,10 @@ may change with them.
   (its whole records are `help NAME --json`'s); with GROUP,
   every record of the group; with GROUP VERB, every record of that name
   (`settings show` has two). Each record is whole: its name, line,
-  every form with every argument, result, keyedness and notes.
+  every form with every argument, result, keyedness and notes. An argument's
+  `kind` distinguishes `content` (a file or stdin in argv, inline words in
+  JSON) from `file` (a file path or stdin in argv) and `path` (a literal
+  local path, distinct from a `literal` name).
 - **`--call`'s arguments** are named as the table names them: `proposal
   decide`'s are `proposal`, and `task decide`'s `task` and `hold`, then
   `outcome` and `reason`. An AMOUNT among them is a JSON integer of

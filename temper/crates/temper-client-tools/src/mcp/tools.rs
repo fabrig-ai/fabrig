@@ -9,7 +9,7 @@ help {"tool":"task message"}
 Read and act take a ctl tool name and an arguments object, with optional "json":true for a typed record.
 read {"tool":"me","arguments":{}}
 act {"tool":"task stop","arguments":{"task":12,"reason":"Not ready","key":"stop-12"}}
-In a help template, replace placeholders and keep only the arguments for the form you want. Reuse an act's key only for the same request, including a retry after cancellation or timeout. Use the shell for shell-only tools."#;
+In a help template, replace placeholders and keep only the arguments for the form you want. Reuse an act's key only for the same request, including a retry after cancellation or timeout. Pass file contents inline where shown. Use the shell for paths, stdin and shell-only tools."#;
 
 const SCHEMA: &[u8] = b"https://json-schema.org/draft/2020-12/schema";
 const HELP_SCHEMA: &[u8] = br#"{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"properties":{"tool":{"type":"string"},"page":{"type":"string"},"search":{"type":"string"},"from":{"type":"integer","minimum":0,"maximum":4294967295}}}"#;

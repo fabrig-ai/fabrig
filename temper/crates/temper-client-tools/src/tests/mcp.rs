@@ -1,4 +1,9 @@
-use crate::jig::{argv::Usage, call::Source, json, table::Reach};
+use crate::jig::{
+    argv::Usage,
+    call::Source,
+    json,
+    table::{Keyed, Reach, Tool, required},
+};
 use crate::mcp::{self, Admission, Answer, Asking, Class, Help, Refused, Route};
 use crate::table::TOOLS;
 use crate::{limits, table};
@@ -8,6 +13,94 @@ use skein_lib::{
     List, Time, Writer,
     bytes::{concat, find},
 };
+
+#[test]
+fn each_rows_reach_agrees_with_its_arguments_and_key() {
+    const SHELL: &[&[u8]] = &[
+        b"sign-in",
+        b"sign-out",
+        b"link",
+        b"mcp",
+        b"charter copy",
+        b"way copy",
+        b"task file",
+        b"account export",
+        b"account import",
+        b"account add-key",
+        b"account replace-key",
+        b"forge replace",
+        b"push add",
+        b"account connect",
+        b"forge connect",
+        b"forge install",
+        b"forge link-client",
+        b"forge link",
+        b"party make",
+        b"party reissue",
+        b"chat attend",
+        b"worker pause",
+        b"worker drain",
+        b"worker resume",
+    ];
+    for (name, reach) in [
+        (b"task message".as_slice(), Reach::Act),
+        (b"task amend", Reach::Act),
+        (b"settings apply", Reach::Act),
+        (b"settings propose", Reach::Act),
+        (b"finding file", Reach::Act),
+        (b"settings upgrade", Reach::Read),
+    ] {
+        let mut found = false;
+        for row in TOOLS {
+            if row.name == name {
+                assert_eq!(row.reach, reach, "{name:?}");
+                found = true;
+            }
+        }
+        assert!(found, "missing inline row {name:?}");
+    }
+    for name in SHELL {
+        let mut found = false;
+        for row in TOOLS {
+            if row.name == *name {
+                assert_shell(row);
+                found = true;
+            }
+        }
+        assert!(found, "missing shell row {name:?}");
+    }
+    for row in TOOLS {
+        if row.name == b"help" || row.name == b"pending" {
+            assert_eq!(row.reach, Reach::Read);
+        }
+        if requires_a_path(row) {
+            assert_shell(row);
+        }
+        match row.keyed {
+            Keyed::Never => assert_ne!(row.reach, Reach::Act, "{row:?}"),
+            Keyed::Optional | Keyed::Required => {
+                assert!(row.reach == Reach::Act || row.reach == (Reach::Shell { lock: true }), "{row:?}");
+            }
+        }
+    }
+}
+
+fn requires_a_path(row: &Tool) -> bool {
+    for form in row.forms {
+        let mut required_path = false;
+        for arg in *form {
+            required_path |= arg.kind.is_path() && required(arg);
+        }
+        if !required_path {
+            return false;
+        }
+    }
+    true
+}
+
+fn assert_shell(row: &Tool) {
+    let Reach::Shell { .. } = row.reach else { panic!("expected a shell row: {row:?}") };
+}
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the test splits instruction examples into lines")]
@@ -94,7 +187,7 @@ fn advertises_three_closed_schemas_with_names_partitioned_by_reach() {
 const ME: &[u8] = br#"{"tool":"me","arguments":{}}"#;
 const STOP: &[u8] = br#"{"tool":"task stop","arguments":{"task":12,"reason":"hi","key":"stop-12"}}"#;
 const MESSAGE: &[u8] = br#"{"tool":"task message","arguments":{"task":12,"text":"hi","key":"message-12"}}"#;
-const MESSAGE_SHELL: &[u8] = b"task message is the shell's alone: temper ctl DIR task message ...";
+
 const KEY_RULE: &[u8] = b"an act over MCP names arguments.key: a name for this request, the same on every retry of it";
 
 #[test]
@@ -128,8 +221,7 @@ fn wrong_tool_and_missing_key_have_their_own_refusals() {
         (b"act".as_slice(), unsigned.as_slice(), KEY_RULE),
         (b"act", br#"{"tool":"task stop","arguments":{"key":12}}"#, KEY_RULE),
         (b"read", unsigned, b"task stop is an act: call act, with a key"),
-        (b"act", MESSAGE, MESSAGE_SHELL),
-        (b"read", MESSAGE, MESSAGE_SHELL),
+        (b"read", MESSAGE, b"task message is an act: call act, with a key"),
         (b"act", ME, b"me is a read: call read"),
         (b"act", br#"{"tool":"sign-in","arguments":{}}"#, b"sign-in is the shell's alone: temper ctl DIR sign-in ..."),
         (b"read", br#"{"tool":"sign-in","arguments":{}}"#, b"sign-in is the shell's alone: temper ctl DIR sign-in ..."),
@@ -148,6 +240,31 @@ fn wrong_tool_and_missing_key_have_their_own_refusals() {
 }
 
 #[test]
+fn a_path_or_stdin_argument_names_the_shell_instead() {
+    for (input, expected) in [
+        (
+            br#"{"tool":"task message","arguments":{"task":12,"text":"hi","file":["/handed/log"],"key":"message-12"}}"#
+                .as_slice(),
+            b"task message's file is a path: the shell's alone, temper ctl DIR task message ...".as_slice(),
+        ),
+        (
+            br#"{"tool":"task message","arguments":{"task":12,"text":"-","key":"message-12"}}"#,
+            b"task message's text is standard input: the shell's alone, temper ctl DIR task message ...",
+        ),
+        (
+            br#"{"tool":"task amend","arguments":{"task":12,"rev":7,"spec":"-","reason":"hi","key":"amend"}}"#,
+            b"task amend's spec is standard input: the shell's alone, temper ctl DIR task amend ...",
+        ),
+        (
+            br#"{"tool":"settings apply","arguments":{"items":["{\"items\":[]}","\u002d"],"against":7,"key":"apply"}}"#,
+            b"settings apply's items is standard input: the shell's alone, temper ctl DIR settings apply ...",
+        ),
+    ] {
+        assert_eq!(refusal(mcp::route(b"act", input)).as_ref(), expected);
+    }
+}
+
+#[test]
 fn decoded_rows_are_checked_again_and_waits_count_separately() {
     let read = json::call(TOOLS, ME, Source::Stdin, &limits::tools()).expect("me");
     assert_eq!(mcp::check_reach(Asking::Read, &read), Ok(Class::Read));
@@ -161,8 +278,12 @@ fn decoded_rows_are_checked_again_and_waits_count_separately() {
         mcp::check_reach(Asking::Read, &act),
         Err(Answer::refused(b"task stop is an act: call act, with a key".as_slice().into()))
     );
-    let shell = json::call(TOOLS, MESSAGE, Source::Stdin, &limits::tools()).expect("task message is valid ctl JSON");
-    assert_eq!(mcp::check_reach(Asking::Act, &shell), Err(Answer::refused(MESSAGE_SHELL.into())));
+    let shell = br#"{"tool":"sign-in","arguments":{"file":"link"}}"#;
+    let shell = json::call(TOOLS, shell, Source::Stdin, &limits::tools()).expect("sign-in is valid ctl JSON");
+    assert_eq!(
+        mcp::check_reach(Asking::Act, &shell),
+        Err(Answer::refused(b"sign-in is the shell's alone: temper ctl DIR sign-in ...".as_slice().into()))
+    );
     let waiting = br#"{"tool":"task show","arguments":{"task":12,"until":"changed"}}"#;
     let wait = json::call(TOOLS, waiting, Source::Stdin, &limits::tools()).expect("task show wait");
     assert_eq!(mcp::check_reach(Asking::Read, &wait), Ok(Class::Wait));
@@ -214,10 +335,11 @@ fn help_keeps_the_ctl_records_but_replaces_usages_with_call_templates() {
     assert_eq!(overview.text, super::fixtures::help(None));
     let message = mcp::help_answer(&Help::Tool(b"task message".as_slice().into()));
     assert!(!message.is_error);
-    let template = b"the shell's alone: temper ctl DIR task message TASK WORDS --file PATH --key KEY\n";
+    let template = br#"act {"tool":"task message","arguments":{"task":"TASK","text":"WORDS","key":"KEY"}}"#;
     assert!(message.text.starts_with(template));
-    let shell = super::fixtures::help(Some(crate::jig::rows::MESSAGE_AT));
-    assert_eq!(after_first_line(&message.text), after_first_line(&shell));
+    assert!(find(&message.text, b"Use the shell to pass --file.").is_some());
+    let upgrade = mcp::help_answer(&Help::Tool(b"settings upgrade".as_slice().into()));
+    assert!(upgrade.text.starts_with(br#"read {"tool":"settings upgrade","arguments":{"items":"CONTENTS"}}"#));
     let sign_in = mcp::help_answer(&Help::Tool(b"sign-in".as_slice().into()));
     assert!(!sign_in.is_error);
     assert!(sign_in.text.starts_with(b"the shell's alone: temper ctl DIR sign-in FILE\n"));
@@ -235,11 +357,6 @@ fn help_keeps_the_ctl_records_but_replaces_usages_with_call_templates() {
         assert!(unknown.is_error);
         assert!(find(&unknown.text, clue).is_some());
     }
-}
-
-fn after_first_line(text: &[u8]) -> &[u8] {
-    let start = find(text, b"\n").expect("first line").checked_add(1).expect("body starts after line end");
-    &text[start..]
 }
 
 #[test]
@@ -365,5 +482,9 @@ fn the_answer_ceiling_covers_the_worst_text_and_structured_json() {
     let json = (result + kept) * 6 + result + 4096;
     assert!(mcp::ANSWER_BYTES >= text, "escaped text and kept lines need {text} bytes");
     assert!(mcp::ANSWER_BYTES >= json, "duplicated JSON and kept lines need {json} bytes");
+    // settings upgrade can write a whole result plus its line feed. It replays
+    // nothing and the current settings format has no migration notices.
+    let upgrade = (result + 1) * 7 + 4096;
+    assert!(mcp::ANSWER_BYTES >= upgrade, "escaped and structured upgrade need {upgrade} bytes");
     assert!(u32::try_from(mcp::ANSWER_BYTES).is_ok(), "answer cap fits the JSON writer");
 }

@@ -262,7 +262,7 @@ const WAY_COPY: Tool = Tool {
     result: b"way_files",
     forms: &[&[
         positional(b"name", b"NAME", Kind::Literal, Occurs::Required, b"The way's name in the gallery"),
-        flag(b"into", b"DIR", Kind::Literal, Occurs::Optional, b"The destination directory; the working directory when absent"),
+        flag(b"into", b"DIR", Kind::Path, Occurs::Optional, b"The destination directory; the working directory when absent"),
     ]],
     keyed: Keyed::Never,
     reach: Reach::Shell { lock: false },

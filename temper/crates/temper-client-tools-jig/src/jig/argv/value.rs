@@ -52,9 +52,10 @@ pub(super) fn valid(
             }
             return valid_text(spec, value, argument, limits);
         }
-        Kind::Literal if *value == Value::Stdin => false,
-        Kind::Literal | Kind::Text => return valid_text(spec, value, argument, limits),
-        Kind::File => return valid_file(spec, value, argument, limits),
+        Kind::Literal | Kind::Path if *value == Value::Stdin => false,
+        Kind::Literal | Kind::Path | Kind::Text => return valid_text(spec, value, argument, limits),
+        Kind::Content { .. } if let Value::Text(_) = value => return valid_text(spec, value, argument, limits),
+        Kind::Content { .. } | Kind::File => return valid_file(value, argument),
         Kind::Project { empty } => return valid_project(value, argument, empty),
         Kind::Finding => {
             let Value::Text(text) = value else { return Err(Usage::Kind { tool: 0, form: 0, argument }) };
@@ -141,15 +142,15 @@ pub fn decode(table: &[&Tool], kind: Kind, bounds: Bound, word: &[u8]) -> Option
             }
             Value::Word(found?)
         }
-        Kind::Text | Kind::File if word == b"-" => Value::Stdin,
-        Kind::Text | Kind::Literal => Value::Text(Box::from(word)),
+        Kind::Text | Kind::File | Kind::Content { .. } if word == b"-" => Value::Stdin,
+        Kind::Text | Kind::Literal | Kind::Path => Value::Text(Box::from(word)),
         Kind::Worker => {
             if !worker_name(word) {
                 return None;
             }
             Value::Text(Box::from(word))
         }
-        Kind::File => Value::File(Box::from(word)),
+        Kind::File | Kind::Content { .. } => Value::File(Box::from(word)),
         Kind::Project { empty } => {
             if word.is_empty() {
                 return if empty { Some(Value::Project(Project::Name(Box::default()))) } else { None };
@@ -530,12 +531,7 @@ fn named_text(word: &[u8], words: &[&[u8]], prefixes: &[&[u8]], min: u64, max: u
     if named_number(word, words, prefixes, min, max) { Some(Box::from(word)) } else { None }
 }
 
-fn valid_file(spec: &Argument, value: &Value, argument: u8, limits: &Limits) -> Result<(), Usage> {
-    if let Value::Text(_) = value
-        && let Bound::Bytes { .. } = bound(spec, limits)
-    {
-        return valid_text(spec, value, argument, limits);
-    }
+fn valid_file(value: &Value, argument: u8) -> Result<(), Usage> {
     if *value == Value::Stdin {
         return Ok(());
     }

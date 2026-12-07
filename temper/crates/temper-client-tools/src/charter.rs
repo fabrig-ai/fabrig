@@ -29,7 +29,7 @@ pub(crate) const CHARTER_COPY: Tool = Tool {
             Required,
             b"The charter's name or number",
         ),
-        flag(b"into", b"DIR", Kind::Literal, Optional, b"The destination directory; the working directory when absent"),
+        flag(b"into", b"DIR", Kind::Path, Optional, b"The destination directory; the working directory when absent"),
     ]],
     keyed: Keyed::Never,
     reach: Reach::Shell { lock: false },

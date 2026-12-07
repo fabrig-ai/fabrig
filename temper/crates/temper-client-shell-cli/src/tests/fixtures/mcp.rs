@@ -45,12 +45,24 @@ pub struct Client {
 pub(super) struct Replay {
     withhold_first: bool,
     first_task: u64,
-    decided: BTreeMap<[u8; 16], (Box<[u8]>, u64)>,
+    answer: Option<w::KeyedAnswer>,
+    decided: BTreeMap<[u8; 16], (Box<[u8]>, w::KeyedAnswer)>,
 }
 
 impl Frame {
     pub fn retain_chat_answers(&mut self, first_task: u64, withhold_first: bool) {
-        self.replay = Some(Replay { withhold_first, first_task, decided: BTreeMap::new() });
+        self.replay = Some(Replay { withhold_first, first_task, answer: None, decided: BTreeMap::new() });
+    }
+
+    pub fn retain_act_answer(&mut self, answer: w::KeyedAnswer) {
+        self.replay =
+            Some(Replay { withhold_first: false, first_task: 0, answer: Some(answer), decided: BTreeMap::new() });
+    }
+
+    pub fn decided_request(&self) -> &[u8] {
+        let decided = &self.replay.as_ref().expect("retaining answers").decided;
+        assert_eq!(decided.len(), 1, "one act decided");
+        &decided.values().next().expect("the decided act").0
     }
 
     pub fn decided_acts(&self) -> usize {
@@ -61,28 +73,32 @@ impl Frame {
         let keyed = w::Keyed::decode(&w::CEILINGS, &mut Reader::new(body)).expect("keyed chat");
         self.acts.push(keyed.key);
         let replay = self.replay.as_mut().expect("retaining answers");
-        let task = if let Some((request, task)) = replay.decided.get(&keyed.key) {
+        let answer = if let Some((request, answer)) = replay.decided.get(&keyed.key) {
             assert_eq!(request, &keyed.request, "a retry sends the same ask under its key");
-            *task
+            answer.clone()
         } else {
-            let task = replay.first_task + u64::try_from(replay.decided.len()).expect("decision count");
+            let answer = replay.answer.clone().unwrap_or_else(|| {
+                let task = replay.first_task + u64::try_from(replay.decided.len()).expect("decision count");
+                document_reply(w::DocumentOutcome::Created(w::OutcomeCreated { first: task, last: task, given: None }))
+            });
             let withhold = replay.withhold_first && replay.decided.is_empty();
-            replay.decided.insert(keyed.key, (keyed.request, task));
+            replay.decided.insert(keyed.key, (keyed.request, answer.clone()));
             if withhold {
                 return; // The decision is durable; the first exchange has no reply yet.
             }
-            task
+            answer
         };
-        let outcome = w::Outcome::Document(w::OutcomeDocument {
-            value: w::DocumentOutcome::Created(w::OutcomeCreated { first: task, last: task, given: None }),
-        });
-        self.reply(fd, &encode!(jig_answer(outcome)));
+        self.reply(fd, &encode!(answer));
     }
 
     pub fn answer_with_service_credential(&mut self, party: u64, credential: &[u8]) {
         let service = w::MadeService { party, credential: Secret::new(credential.into()) };
         self.act_retry = Some(jig_answer(w::Outcome::Made(w::OutcomeMade { what: w::Made::Service(service) })));
     }
+}
+
+pub(crate) fn document_reply(value: w::DocumentOutcome) -> w::KeyedAnswer {
+    jig_answer(w::Outcome::Document(w::OutcomeDocument { value }))
 }
 
 fn jig_answer(outcome: w::Outcome) -> w::KeyedAnswer {
@@ -241,6 +257,10 @@ impl Client {
             }
         }
         panic!("the MCP host did not settle");
+    }
+
+    pub fn calls_with_io(&self) -> usize {
+        self.ports.len()
     }
 
     pub fn stdin_buffered(&self) -> usize {
