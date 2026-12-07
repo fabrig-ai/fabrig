@@ -5,9 +5,10 @@ step 1 (its section 10, part 2). What a project's `.temper/landing.toml`
 says: its landing rules, kind 2's, and how it lands, kind 4's members,
 the owners' sign-off among them. Its form is read here, and the checks
 it adds to the judgement of `.temper/` (`temper-dir.md`, 8) are section
-5's. How the forge lands a project by it in place of kinds 2 and 4, and
-refuses either kind while it holds, is `../domain/landing-settings.md`,
-1.5.
+5's. How the forge lands a project by it, or by the stock's where the
+home holds none, is `../domain/landing-settings.md`, 1.5. Kinds 2 and 4,
+whose members it holds, are retired
+(`configuration/settings-kinds.md`, 1).
 
 ## 1. In one page
 
@@ -21,11 +22,12 @@ refuses either kind while it holds, is `../domain/landing-settings.md`,
   `ways.toml`, `ways/`, `charters/` and `areas.toml`, and refused in any
   other repository.
 - **Present, it is the project's landing:** a home whose last good
-  revision holds it lands the project by the file, kinds 2 and 4 unread
-  but for the members the file doesn't hold
-  (`../domain/landing-settings.md`, 1.5).
-- **The checks** (5): its form and format, then kind 2's and kind 4's
-  checks with the deployment's figures; each fault `FILE:LINE: why`.
+  revision holds it lands the project by the file, and by the stock's
+  for a part it leaves out; a home with none lands by the stock's rule 1
+  and landing (`../domain/landing-settings.md`, 1.5).
+- **The checks** (5): its form and format, then a rule's and
+  `[landing]`'s checks with the deployment's figures; each fault
+  `FILE:LINE: why`.
 - **One reader** (6) for every caller; nothing writes the file out.
 - **Format 1** (7); no stored value or setting moves (8).
 
@@ -74,14 +76,15 @@ Kind 2's `LandingRule` (`configuration/settings-kinds.md`, 1;
 
 - **A rule's number** is its place in the file, from 1.
 - **Texts are UTF-8:** a segment's and a value's bytes are the text's.
-- **`sets` is a fault,** in kind 2's words: ``.temper/landing.toml:9:
+- **`sets` is a fault,** in a landing rule's words
+  (`configuration/settings-kinds.md`, 1): ``.temper/landing.toml:9:
   `sets`: a landing rule names no path set: rules by path are written
   in .temper/ways.toml``.
 
 ## 4. How it lands
 
-`[landing]`: the members of kind 4's record (`../domain/landing-settings.md`,
-1.1), by the names `settings apply` takes (1.1 there, *Named*), each
+`[landing]`: a project's landing's members (`../domain/landing-settings.md`,
+1.1), by their names there (1.1 there, *Named*), each
 left out at its default:
 
 | Key | Its value | Absent |
@@ -89,14 +92,14 @@ left out at its default:
 | `by` | `"queue"` or `"turn"` | `"queue"` |
 | `batch` | a whole number from 1 to the deployment's `forge.landing_members` | 1 |
 | `landing_attempts` | a whole number from 1 to 255 | 3 |
-| `sign_off` | true or false: kind 4's `temper_dir_sign_off` (`../domain/forge/temper-dir.md`, 5) | true |
+| `sign_off` | true or false: the owners' sign-off, `temper_dir_sign_off` in the landing's members (`../domain/forge/temper-dir.md`, 5) | true |
 | `flakes` | `"none"`, or an inline table `{ rerun = N }`, N from 0 to the deployment's `checkout.rerun_processes` | `rerun` at that figure |
 | `gate_retries` | a whole number from 0 to 255 | 2 |
 | `gate_timeout_ms` | a whole number from 60,000 to 86,400,000 | 3,600,000 |
 | `tier_retries` | a whole number from 0 to 255 | 2 |
-| `verification_bound_ms` | a whole number of milliseconds, as kind 4 holds it | 7,200,000 |
+| `verification_bound_ms` | a whole number of milliseconds | 7,200,000 |
 | `wait` | `"cleared"` or `"landed"` | `"cleared"` |
-| `repairs` | an inline table: `repair_goals`, `repair_attempts` and `repair_deadline_ms`, each within kind 4's bounds; with `wait = "landed"` alone | none |
+| `repairs` | an inline table: `repair_goals`, `repair_attempts` and `repair_deadline_ms`, each within its bounds (`../domain/red-repairs.md`, 7), each left out at its default; with `wait = "landed"` alone | none |
 | `copy_idle_ask_seconds` | a whole number from 3,600 to 31,536,000 | 259,200 |
 
 - **Not the file's,** each a fault at its line:
@@ -111,10 +114,10 @@ left out at its default:
     forge.live_copies_per_person (temper-limits)``;
   - `temper_dir_sign_off`: ``.temper/landing.toml:14:
     `temper_dir_sign_off` is `sign_off` here``.
-- **A member kind 4's record lacks** (`prepare`, `key`, `pins`,
+- **A member not yet built** (`prepare`, `key`, `pins`,
   `dependencies_join`, `suspects`, `red_pauses`, `findings`,
-  `questions_on_forge`) is an unknown key; the build that adds one to
-  the record reads it here too.
+  `questions_on_forge`) is an unknown key; the build that builds one
+  reads it here (`../domain/landing-settings.md`, 1.1, *What is built*).
 
 ## 5. What the judgement adds
 
@@ -125,32 +128,32 @@ order, each fault `FILE:LINE: why`:
 1. **Its form and format** (2 to 4; `temper-dir.md`, 7). A format the
    build doesn't read, or a form that doesn't read, judges nothing
    further.
-2. **Kind 2's and kind 4's checks with the deployment's figures,** as a
-   value of either kind is judged when proposed
-   (`configuration/settings-kinds.md`, 1; `../domain/landing-settings.md`,
-   1.1), in the file's order: at most `forge.landing_rules` rules; each
+2. **A rule's and `[landing]`'s checks with the deployment's figures,**
+   a rule's as a kind 1 rule is judged when proposed
+   (`configuration/settings-kinds.md`, 1), `[landing]`'s as
+   `../domain/landing-settings.md`, 1.1 has them, in the file's order: at most `forge.landing_rules` rules; each
    rule's pattern within jig's pattern bounds, at most
    `forge.change_policy.gates` gates, none twice, and its approvals each
    a role under `authority.roles`, none twice, of one person or more;
    `batch` within `forge.landing_members`; `flakes`' N within
    `checkout.rerun_processes`; `repairs` with `wait = "landed"`. A
    fault is at the line of its rule's table or its key, its words the
-   field and the rule kind 2's or kind 4's refusal names, with the
+   field and the rule it breaks, with the
    figure: ``.temper/landing.toml:14: `batch`: 8 is past this
    deployment's forge.landing_members, 4``. Never cut to the figure.
 
 Not judged here: `turn`'s refusals that read the deployment's jobs or a
 repository's forge (`../domain/landing-settings.md`, 1.1), which the
-start judges as it judges a stored kind 4 (1.5 there). Nor is whether an approval's role has people known on the
+start that takes the home's revision judges (1.5 there). Nor is whether an approval's role has people known on the
 forge a rule covers (`../domain/forge/change/gates.md`, 3), which no
 tree shows (11).
 
 ## 6. One reader
 
 - **One reader** in `temper-protocol-temper-dir` reads the text to the
-  file's rules, in order, each with its line, and its landing, a kind 4
-  value whose `combine` and two caps are their defaults, the file never
-  holding them, for every caller: the judgement, the forge's start and
+  file's rules, in order, each with its line, and its landing, each
+  member it holds, `combine` and the two caps never among them, for
+  every caller: the judgement, the forge's start and
   its taking of a revision (`../domain/landing-settings.md`, 1.5), and
   Ask temper's `see settings landing` through the forge.
 - **Nothing writes it out:** a project's first file is written by its
@@ -173,10 +176,11 @@ tree shows (11).
   `landing.toml` (`temper-dir.md`, 2: the rest of `.temper/` is not
   judged), so a file landed before the redeploy that carries this
   design changes nothing until that build reads the home at its start.
-- **No setting moves:** kinds 2 and 4 keep every member, and a project
-  whose home holds no file lands by them as before. They retire later,
-  once dev.fabrig.ai has landed its file
-  (`../draft/project-as-code.md`, 4.3, steps 2 and 3).
+- **The kinds retire:** kinds 2 and 4 are retired, a stored value of
+  either read by no one, and a project whose home holds no file lands by
+  the stock's rule 1 and landing (`configuration/settings-kinds.md`, 1;
+  `../domain/landing-settings.md`, 1.5;
+  `../draft/project-as-code.md`, 4.3, steps 2 and 3).
 
 ## 9. Testing
 
@@ -197,15 +201,15 @@ part is `../domain/landing-settings.md`, 1.5's.
 - **One kind of rule:** `[[rules]]`, by branch, and `ways.toml`'s
   `[[defaults.rules]]`, by path, folded into one
   (`../draft/project-as-code.md`, 11).
-- **Kind 4's other members** join `[landing]` as each joins kind 4's
-  record (4).
+- **The landing's other members** join `[landing]` as each is built
+  (4; `../domain/landing-settings.md`, 1.1, *What is built*).
 
 ## 11. Open questions
 
 - **A rule no one can meet:** a file's rule whose enforcing approvals no
   person known on a covered forge can give holds every merge it covers,
   the file's own fix among them, until the file changes from outside
-  temper, where kind 2's root check would have refused it
+  temper, where the root's check refuses a kind 1 rule's
   (`configuration/settings-kinds.md`, 1). Default: judged by form and
   figures alone (5), as `ci.toml` is, until the people a role holds on
   each forge reach the judgement.

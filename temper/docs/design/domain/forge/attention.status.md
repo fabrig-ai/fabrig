@@ -67,7 +67,7 @@ decision. A review's stop names its gate's reviews' charter; CI's card
 names the repository's workflows, less those a test gate or a tier
 dispatches, then the landing branch's required checks or every check
 the workflows report; the view `rule K/N` draws a landing rule's card,
-the stock rule of kind 2 among them, from the forge's rules as they
+the stock's rule 1 among them, from the forge's rules as they
 stand; and the view `roles` gives the project's roles, a card a charter
 at its first place, from where each charter runs
 (`route/ways/view/roles.rs`; `route/ways/tests.rs`,

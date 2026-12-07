@@ -63,7 +63,7 @@ comes and lands its branch, and the report carries what the run said
      a conflict's resolution, a CI repair and the after-landing
      verification are what they are for any change, and the step waits
      for the landing's result: at cleared, repaired or not, or, where
-     the project's kind 4 says `wait: landed`, at landed, so that the
+     the project's `[landing]` says `wait = "landed"`, at landed, so that the
      goal ends as its branch lands into its base
      (`../after-landing.md`, section 6). A goal with no goal branch, or whose base
      already holds its tip, skips it. A goal whose branch holds its own
