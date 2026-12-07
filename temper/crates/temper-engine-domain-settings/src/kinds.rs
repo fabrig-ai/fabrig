@@ -427,8 +427,8 @@ pub fn judge(
         }
         settings::Judged::Refuse(_) => judgement(answer),
         settings::Judged::Accept { .. } | settings::Judged::Same => {
-            match approval_refusal(connector, facts, &asked)
-                .or(project_refusal(connector, config, facts, &asked, true))
+            match project_refusal(connector, config, facts, &asked, true)
+                .or(approval_refusal(connector, facts, &asked))
                 .or(owner_refusal_words(
                     facts,
                     connector,
@@ -451,7 +451,6 @@ fn project_refusal(
     check_file: bool,
 ) -> Option<Box<[u8]>> {
     let settings::Edit::Set(value) = &asked.edit else { return None };
-    let forge = connector;
     let standing_owner = if let settings::Value::Follow(follow) = &value.value
         && let settings::FollowOwner::Task(owner) = follow.owner
         && let Some(row) = project_settings::task(facts, asked.scope, owner)
@@ -460,13 +459,13 @@ fn project_refusal(
     } else {
         false
     };
-    if let settings::Value::Landing(landing) = &value.value {
-        if let Some(why) = project_settings::turn_refusal(landing, config.prepare, config.slots, config.turn) {
-            return Some(why);
-        }
-        return None;
+    if let Some(why) = project_settings::refusal(facts, connector, asked, standing_owner, check_file) {
+        return Some(why);
     }
-    project_settings::refusal(facts, forge, asked, standing_owner, check_file)
+    if let settings::Value::Landing(landing) = &value.value {
+        return project_settings::turn_refusal(landing, config.prepare, config.slots, config.turn);
+    }
+    None
 }
 
 fn approval_refusal(connector: &forge::Domain, facts: &Facts, asked: &settings::Asked) -> Option<Box<[u8]>> {

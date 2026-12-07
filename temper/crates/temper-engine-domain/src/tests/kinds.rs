@@ -2521,7 +2521,11 @@ fn setting_home_revision(
     path: &[u8],
     file: &[u8],
 ) {
-    let row = forge::DotTemperRevision {
+    restore_forge_setting_row(domain, env, forge::Stored::DotTemperRevision(home_revision(revision, path, file)));
+}
+
+fn home_revision(revision: forge::ChecksRevision, path: &[u8], file: &[u8]) -> forge::DotTemperRevision {
+    forge::DotTemperRevision {
         project: PROJECT,
         home: CI_REPOSITORY,
         number: revision.number,
@@ -2531,11 +2535,14 @@ fn setting_home_revision(
         files: Box::new([forge::DotTemperFile { path: path.into(), bytes: file.into() }]),
         observed: revision.number,
         refused: None,
-    };
+    }
+}
+
+fn restore_forge_setting_row(domain: &mut Domain, env: &Env<RootLimits>, record: forge::Stored) {
     forge::step(
         &mut domain.forge,
         &env.with(env.limits.forge),
-        forge::Event::Restore { record: forge::Stored::DotTemperRevision(row) },
+        forge::Event::Restore { record },
         &mut Queue::uncapped(),
     );
 }
@@ -2663,8 +2670,27 @@ fn judge_gates_value(
     value: settings::SizedValue,
     proposal: Option<u64>,
 ) -> connector::Judged {
-    domain.kinds = Box::new([KindValue { kind: GATES_KIND, scope: PROJECT, number: GATES_NUMBER, value }]);
-    let item = gates_item(application::Edit::Set(Box::default()));
+    judge_setting_value(
+        domain,
+        env,
+        KindValue { kind: GATES_KIND, scope: PROJECT, number: GATES_NUMBER, value },
+        proposal,
+    )
+}
+
+fn judge_setting_value(
+    domain: &mut Domain,
+    env: &Env<RootLimits>,
+    value: KindValue,
+    proposal: Option<u64>,
+) -> connector::Judged {
+    let item = application::Item {
+        kind: value.kind,
+        scope: value.scope,
+        number: value.number,
+        edit: application::Edit::Set(Box::default()),
+    };
+    domain.kinds = Box::new([value]);
     if let Some(proposal) = proposal {
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         ask(
@@ -2732,6 +2758,181 @@ fn applying_gates_can_change_entries_without_a_last_good_file() {
         let judged = judge_gates_value(&mut domain, &env, value.clone(), None);
         let connector::Judged::Accept { .. } = judged else { panic!("{judged:?}") };
     }
+}
+
+const PROJECT_RULES: u32 = 2;
+const PROJECT_RULE: u32 = 2;
+const NEW_PROJECT_RULE: u32 = 3;
+const LANDING_NUMBER: u32 = 1;
+const LANDING_REVISION: forge::ChecksRevision = forge::ChecksRevision { number: 1, commit: CI_COMMIT };
+const FILE_HOLDS_LANDING: &[u8] =
+    b"a project's landing is in .temper/landing.toml at 0123456789ab: change it by a landing";
+
+fn landing_file_revision(home: skein_forge::api::Repository) -> forge::DotTemperRevision {
+    forge::DotTemperRevision {
+        home,
+        observed: 2,
+        refused: Some(forge::DotTemperRefusal {
+            commit: Some(REFUSED_CI_COMMIT),
+            observed: 2,
+            words: b"read refused".as_slice().into(),
+        }),
+        ..home_revision(LANDING_REVISION, b".temper/landing.toml", b"[landing]\nbatch = 1\n")
+    }
+}
+
+fn stored_queue() -> settings::ProjectLanding {
+    // Kind 4's stored batch differs from the file's and the default.
+    settings::ProjectLanding { batch: 2, ..settings::ProjectLanding::default() }
+}
+
+fn landing_item(landing: settings::ProjectLanding) -> KindValue {
+    KindValue {
+        kind: KIND_LANDING,
+        scope: PROJECT,
+        number: LANDING_NUMBER,
+        value: sized_landing(settings::Value::Landing(landing)),
+    }
+}
+
+fn project_rule_value(number: u32, ci: bool) -> KindValue {
+    KindValue { kind: PROJECT_RULES, scope: PROJECT, number, value: rule(ci) }
+}
+
+fn landing_kinds_root(revision: Option<forge::DotTemperRevision>) -> (Domain, Env<RootLimits>) {
+    let (mut domain, env) = gates_root(None, None);
+    domain.forge.give_settings_defaults(Box::new([settings::Stock {
+        kind: PROJECT_RULES,
+        scope: 0,
+        number: RULE,
+        value: rule(true),
+    }]));
+    if let Some(revision) = revision {
+        restore_forge_setting_row(&mut domain, &env, forge::Stored::DotTemperRevision(revision));
+    }
+    for value in [landing_item(stored_queue()), project_rule_value(PROJECT_RULE, false)] {
+        restore_landing_kind(&mut domain, &env, value, settings::SettingSlot::Change);
+    }
+    (domain, env)
+}
+
+fn restore_landing_kind(domain: &mut Domain, env: &Env<RootLimits>, value: KindValue, slot: settings::SettingSlot) {
+    restore_forge_setting_row(
+        domain,
+        env,
+        forge::Stored::Setting(settings::SettingRow {
+            key: settings::SettingKey { kind: value.kind, scope: value.scope, number: value.number, slot },
+            edit: settings::Edit::Set(value.value),
+        }),
+    );
+}
+
+fn changed_landing_kinds() -> [KindValue; 4] {
+    [
+        project_rule_value(NEW_PROJECT_RULE, true),
+        project_rule_value(PROJECT_RULE, true),
+        project_rule_value(RULE, false),
+        landing_item(settings::ProjectLanding::default()),
+    ]
+}
+
+#[test]
+fn applying_or_accepting_cannot_change_file_held_landing() {
+    let (mut domain, env) = landing_kinds_root(Some(landing_file_revision(CI_REPOSITORY)));
+    for proposal in [None, Some(PROPOSAL)] {
+        for value in changed_landing_kinds() {
+            assert_eq!(
+                judge_setting_value(&mut domain, &env, value, proposal),
+                connector::Judged::Refuse { why: FILE_HOLDS_LANDING.into() },
+            );
+        }
+    }
+}
+
+#[test]
+fn applying_landing_kinds_can_keep_the_standing_values() {
+    let (mut domain, env) = landing_kinds_root(Some(landing_file_revision(CI_REPOSITORY)));
+    for value in [project_rule_value(PROJECT_RULE, false), landing_item(stored_queue())] {
+        assert_eq!(judge_setting_value(&mut domain, &env, value, None), connector::Judged::Same);
+    }
+    let stock = project_rule_value(RULE, true);
+    assert_eq!(
+        judge_setting_value(&mut domain, &env, stock, None),
+        connector::Judged::Accept { size: RULE_BYTES, charters: Box::default() },
+    );
+}
+
+#[test]
+fn removing_or_resetting_landing_kinds_is_good_with_a_file() {
+    let (mut domain, env) = landing_kinds_root(Some(landing_file_revision(CI_REPOSITORY)));
+    for (kind, number) in [(PROJECT_RULES, PROJECT_RULE), (KIND_LANDING, LANDING_NUMBER)] {
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        // A batch with a reset goes through the root instead of the remove-only fast path.
+        let items = Box::new([application::Edit::Remove, application::Edit::Reset].map(|edit| application::Item {
+            kind,
+            scope: PROJECT,
+            number,
+            edit,
+        }));
+        judge(&mut domain, &env, &mut decision, None, items);
+        let accepted = connector::Judged::Accept { size: 0, charters: Box::default() };
+        assert_eq!(answer(&mut domain).as_ref(), &[accepted.clone(), accepted]);
+        crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+    }
+}
+
+#[test]
+fn applying_landing_can_change_fields_the_file_leaves_out() {
+    let (mut domain, env) = landing_kinds_root(Some(landing_file_revision(CI_REPOSITORY)));
+    for landing in [
+        settings::ProjectLanding { combine_main: forge::LandingCombine::Squash, ..stored_queue() },
+        settings::ProjectLanding { combine_other: forge::LandingCombine::Merge, ..stored_queue() },
+        settings::ProjectLanding { hook_timeout_max_seconds: 1_800, ..stored_queue() },
+        settings::ProjectLanding { live_copies_per_person: 8, ..stored_queue() },
+    ] {
+        let value = landing_item(landing);
+        let size = value.value.size;
+        assert_eq!(
+            judge_setting_value(&mut domain, &env, value, None),
+            connector::Judged::Accept { size, charters: Box::default() },
+        );
+    }
+}
+
+#[test]
+fn landing_changes_are_allowed_without_the_current_homes_file() {
+    let without_file = forge::DotTemperRevision { files: Box::default(), ..landing_file_revision(CI_REPOSITORY) };
+    for revision in [None, Some(without_file), Some(landing_file_revision(SETTINGS_REPOSITORY))] {
+        let (mut domain, env) = landing_kinds_root(revision);
+        for proposal in [None, Some(PROPOSAL)] {
+            for value in changed_landing_kinds() {
+                let size = value.value.size;
+                assert_eq!(
+                    judge_setting_value(&mut domain, &env, value, proposal),
+                    connector::Judged::Accept { size, charters: Box::default() },
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn restoring_landing_kinds_is_not_refused_by_the_file() {
+    const REPLACING_REVISION: u64 = 3;
+    let (mut domain, env) = landing_kinds_root(Some(landing_file_revision(CI_REPOSITORY)));
+    let changed = changed_landing_kinds();
+    let items = changed.each_ref().map(|value| {
+        restored(value.kind, value.scope, value.number, application::RestoredEdit::Set { revision: REPLACING_REVISION })
+    });
+    let expected =
+        changed.each_ref().map(|value| connector::Judged::Accept { size: value.value.size, charters: Box::default() });
+    for value in changed {
+        restore_landing_kind(&mut domain, &env, value, settings::SettingSlot::Replaced(REPLACING_REVISION));
+    }
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    restore_proposal(&mut domain, &env, &mut decision, RESTORE_OWNER, Box::new(items));
+    assert_eq!(restored_answer(&mut domain, RESTORE_OWNER).as_ref(), &expected);
+    committed_writes(&mut domain, &env, decision);
 }
 
 fn repairs_setting() -> settings::ProjectLanding {
