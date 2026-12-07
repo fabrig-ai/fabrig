@@ -131,12 +131,16 @@ fn sign_in_member(world: &mut World) {
 
 #[test]
 fn a_member_cannot_change_the_status_agent_switch() {
-    const KEY: u8 = 107;
-    use forge_top::settings::{StatusAgent, Value};
     let mut world = stock_home(Store::Fresh, MAIN);
-    sign_in_member(&mut world);
+    assert_member_cannot_enable_status_agent(&mut world);
+}
+
+pub(super) fn assert_member_cannot_enable_status_agent(world: &mut World) {
+    const KEY: u8 = 107;
+    let owner = world.signed_in;
+    sign_in_member(world);
     let revision = world.root.settings_revision();
-    let item = kinds::item(23, PROJECT, 1, &Value::StatusAgent(StatusAgent { on: true }));
+    let item = kinds::status_agent_on(PROJECT);
     world.send(kinds::change(world.signed_in.expect("member session"), revision, KEY, Box::new([item])));
     world.until(Until::Ready);
     assert_eq!(
@@ -146,6 +150,7 @@ fn a_member_cannot_change_the_status_agent_switch() {
         })))
     );
     assert_eq!(world.root.settings_revision(), revision);
+    world.signed_in = owner;
 }
 
 #[track_caller]

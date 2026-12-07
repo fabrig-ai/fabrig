@@ -187,6 +187,67 @@ fn keep_project_rule(domain: &mut Domain, env: &Env<RootLimits>) -> Decision {
     decision
 }
 
+fn assert_status_marked(edit: application::Edit) {
+    let (mut domain, env) = root();
+    let value =
+        settings::SizedValue { value: settings::Value::StatusAgent(settings::StatusAgent { on: true }), size: 1 };
+    let on = match &edit {
+        application::Edit::Set(_) => true,
+        application::Edit::Remove | application::Edit::Reset => false,
+    };
+    if on {
+        domain.kinds = Box::new([KindValue { kind: 23, scope: PROJECT, number: 1, value }]);
+    } else {
+        domain.forge.keep_settings(
+            &env.with(env.limits.forge),
+            2,
+            None,
+            &[settings::Asked { kind: 23, scope: PROJECT, number: 1, edit: settings::Edit::Set(value) }],
+            &mut Queue::uncapped(),
+        );
+    }
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let facts = facts(&domain);
+    ask(
+        &mut domain,
+        &env,
+        &mut decision,
+        jig_domain_contract::settings::Ask::Keep {
+            facts,
+            revision: 3,
+            proposal: None,
+            items: Box::new([application::Item { kind: 23, scope: PROJECT, number: 1, edit }]),
+        },
+    );
+    assert_eq!(domain.forge.status_agent(PROJECT), on);
+    let mut marked = false;
+    for work in &domain.work {
+        if let Work::ForgeSettings(out) = work {
+            for effect in out {
+                if let forge::Request::Marked { tasks } = effect {
+                    marked |= tasks.as_ref() == [forge::status_subject(PROJECT)];
+                }
+            }
+        }
+    }
+    assert!(marked, "the project's status is marked");
+}
+
+#[test]
+fn saving_the_status_agent_switch_marks_status() {
+    assert_status_marked(application::Edit::Set(Box::default()));
+}
+
+#[test]
+fn removing_the_status_agent_switch_marks_status() {
+    assert_status_marked(application::Edit::Remove);
+}
+
+#[test]
+fn resetting_the_status_agent_switch_marks_status() {
+    assert_status_marked(application::Edit::Reset);
+}
+
 fn restored(kind: u32, scope: u32, number: u32, edit: application::RestoredEdit) -> application::Restored {
     application::Restored { kind, scope, number, edit }
 }

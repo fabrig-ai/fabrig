@@ -36,6 +36,9 @@ pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 if item.kind == 14 || item.kind == 15 {
                     temper_engine_domain_forge::findings::mark_findings(item.scope, &mut out);
                 }
+                if item.kind == 23 {
+                    out.push(forge::Request::Marked { tasks: Box::new([forge::status_subject(item.scope)]) });
+                }
             }
             for project in &facts.projects {
                 let project = project.number;

@@ -1,4 +1,5 @@
-//! Project landings, sittings and briefs (temper/docs/design/domain/forge/attention.md, 2, temper/docs/design/domain/forge/status-agent.md, 1).
+//! Project landings, sittings and briefs (temper/docs/design/domain/forge/attention.md, 2,
+//! temper/docs/design/domain/forge/status-agent.md, 1 and 2).
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use crate::{Answered, Domain, Key, Limits, Request, Stored, changes_subject};
 use alloc::boxed::Box;
@@ -125,7 +126,10 @@ pub(crate) fn looked(
             None => false,
         },
     };
-    let check = if sitting || refresh {
+    let check = if !d.status_agent(project) {
+        row.brief_deferred = Some(false);
+        false
+    } else if sitting || refresh {
         true
     } else {
         // A legacy decision uses the counts at the stored latest look, not this look.
@@ -308,7 +312,8 @@ impl Domain {
         if let Some(row) = self.person_briefs.get(&(party, project)) {
             view.brief.clone_from(&row.brief);
             view.unpaid = row.unpaid.is_some();
-            if let Some(run) = &row.running
+            if view.status_agent
+                && let Some(run) = &row.running
                 && !at_least(now, run.since, HOUR)
             {
                 view.writing_since = Some(run.since);
@@ -323,7 +328,7 @@ impl Domain {
                 view.seen = row.next_seen;
                 view.seen_main = row.next_seen_main;
                 let key = (party, project);
-                if !brief_due(self, key, now) {
+                if view.status_agent && !brief_due(self, key, now) {
                     let (_, mark) = words::findings(self, project);
                     view.brief_deferred = run_decision(self, key, now, false, mark).is_deferred();
                 }
@@ -331,7 +336,7 @@ impl Domain {
                 view.previous = row.previous;
                 view.seen = row.seen;
                 view.seen_main = row.seen_main;
-                view.brief_deferred = deferred(self, row, now, limits.sitting);
+                view.brief_deferred = view.status_agent && deferred(self, row, now, limits.sitting);
             }
             view.read = row.read;
             view.read_main = row.read_main;
