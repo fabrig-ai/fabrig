@@ -14,9 +14,5 @@
   writing form whatever they are;
   `../client/pages/home-across-projects.md`, 1, joins every project's
   brief; `../client/tui/pages/launchpad.md`, 3, always draws the brief.
-- **Design lags:** 5: `../client/tui/pages/config.md`, 1 to 4, has three
-  rows and nothing to read but the dial; `../client/tui/pages/launchpad.md`,
-  2, reads no setting for Config and counts any changed project setting
-  toward To begin's end.
-- **Design lags:** 6: `../protocol/setup/playground-laying.md`, 3.3, lays
-  no status agent setting.
+- **Design lags:** 5: `../client/tui/pages/launchpad.md`, 2, *Beside
+  them*, lists no read of the status agent's setting among Config's.
