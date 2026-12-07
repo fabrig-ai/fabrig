@@ -18,7 +18,7 @@ Worked for 17 s · 00:00
 
 
 
-──────────────────────────────────────────────────────────────── What landed… ──
+──────────────────────────────── What landed… · 8,220 tokens (window unknown) ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · vsr · the default model                       Ctrl-t shows every call
@@ -43,7 +43,7 @@ aaaaaaaaaaaaaaaaaaaaaaa.........................................................
 ................................................................................
 ................................................................................
 ................................................................................
-fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffggggggggggggfff
+fffffffffffffffffffffffffffffffffggggggggggggfffaaaaaaaaaaaaaaaaaaaaaaaaaaaaafff
 ddfffffffffffffffffffff.........................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 .eeeeeefffaaafffaaaaaaaaaaaaaaaaa.......................aaaaaaaaaaaaaaaaaaaaaaa.

@@ -299,6 +299,45 @@ fn assert_whole_ended_task_erasure(tracked: Option<u32>) {
 }
 
 #[test]
+fn a_project_erasure_checks_past_pages_of_other_tasks_updates() {
+    const TASK: u64 = 9;
+    const OTHER: u64 = 12;
+    let (mut core, limits) = make_tree();
+    let record = fixtures::ended_report(TASK, tasks::Party::Person(1));
+    let first = ended(&mut core, &limits, record);
+    let mut out = page(&mut core, &limits, &first, Box::new([]), None);
+
+    for at in [2, 1] {
+        let unrelated = Key::Tasks(
+            tasks::Update { party: 1, at: Wall::from_nanos(at), task: OTHER, object: tasks::UpdateObject::Result }
+                .key(),
+        );
+        // The broad scan spends a page on keys for other tasks even when it returns no rows for this task.
+        let more = page(&mut core, &limits, &out, Box::new([]), Some(unrelated.clone()));
+        assert_eq!(load(&more).1.after, Some(crate::reads::Position::Owner(unrelated)));
+        for output in &more {
+            if let Output::Port(Request::Write(write)) = output {
+                panic!("the confirmation page must not write: {write:?}");
+            }
+        }
+        out = page(&mut core, &limits, &more, Box::new([]), None);
+        if at == 2 {
+            let mut dropped = false;
+            for output in &out {
+                if let Output::Port(Request::Write(Write::DropTranscript { task: TASK })) = output {
+                    dropped = true;
+                }
+            }
+            assert!(dropped, "only the exhausted cleanup scan drops the transcript");
+            assert!(!erases(&out).contains(&Key::Tasks(tasks::Key::Ended(TASK))) && !drops_history(&out));
+        }
+    }
+    assert!(drops_history(&out));
+    assert_eq!(erases(&out).as_ref(), &[Key::Tasks(tasks::Key::Ended(TASK)), Key::Tasks(tasks::Key::Summary(TASK))]);
+    assert_eq!(load(&out).1.scope, crate::reads::Scope::TaskSummaries);
+}
+
+#[test]
 fn a_project_erasure_page_cannot_write_after_drained() {
     const ENDED_TASK: u64 = 9;
     const REQUESTER: u64 = 1;

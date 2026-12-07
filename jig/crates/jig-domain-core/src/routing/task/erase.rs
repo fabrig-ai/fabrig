@@ -197,6 +197,15 @@ fn task_rows(
     next: Option<reads::Position>,
 ) {
     let number = task.record.number;
+    if let Phase::Cleanup | Phase::Record = task.phase {
+        assert!(rows.is_empty(), "task rows committed");
+        // The broad project scan can spend a page on keys owned by other tasks.
+        if next.is_some() {
+            walk.task = Some(task);
+            own_rows(core, env, out, walk, next);
+            return;
+        }
+    }
     match task.phase {
         Phase::Rows => {
             for row in rows {
@@ -213,14 +222,12 @@ fn task_rows(
             own_rows(core, env, out, walk, after);
         }
         Phase::Cleanup => {
-            assert!(rows.is_empty() && next.is_none(), "task rows committed");
             erase_indexes(core, env, &task.record, task.mode.whole(), out);
             task.phase = Phase::Record;
             walk.task = Some(task);
             own_rows(core, env, out, walk, range.after);
         }
         Phase::Record => {
-            assert!(rows.is_empty() && next.is_none(), "rows gone before owner");
             out.push(Output::Port(Request::Write(Write::DropHistory { task: number })));
             if let Mode::Whole | Mode::Record { .. } = task.mode {
                 out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(tasks::Key::Ended(number))))));

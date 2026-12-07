@@ -116,7 +116,8 @@ pub enum Word {
     TypeCode,
     Separator,
     Between,
-    ContextUsed,
+    ContextTokens,
+    ContextOneToken,
     LookedLandedOne,
     LookedLandedMany,
     NeedsYou,
@@ -446,7 +447,7 @@ pub enum Word {
     NoReply,
     FileSendRefused,
 }
-pub(crate) const ALL: [Word; 423] = [
+pub(crate) const ALL: [Word; 424] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::StatusTab,
@@ -541,7 +542,8 @@ pub(crate) const ALL: [Word; 423] = [
     Word::TypeCode,
     Word::Separator,
     Word::Between,
-    Word::ContextUsed,
+    Word::ContextTokens,
+    Word::ContextOneToken,
     Word::LookedLandedOne,
     Word::LookedLandedMany,
     Word::NeedsYou,
@@ -887,7 +889,7 @@ enum Slot {
     Port,
     Span,
     Number,
-    ContextPercent,
+    ContextCount,
     Moment,
     Clock,
     Step,
@@ -908,7 +910,6 @@ impl Slot {
     const fn kind(self) -> HoleKind {
         match self {
             Self::Number => HoleKind::Number,
-            Self::ContextPercent => HoleKind::WideNumber,
             Self::Moment => HoleKind::Moment,
             Self::Address
             | Self::State
@@ -929,6 +930,7 @@ impl Slot {
             | Self::PlaygroundName
             | Self::TourCommands
             | Self::LogLine
+            | Self::ContextCount
             | Self::End
             | Self::Separator => HoleKind::Name,
         }
@@ -973,7 +975,7 @@ impl Slot {
             Self::Span | Self::Label => 32,
             Self::Number => 20,
             Self::Separator => u32::try_from(SEPARATOR.len()).expect("separator length fits"),
-            Self::ContextPercent => skein_lib::WideDecimal::DIGITS,
+            Self::ContextCount => skein_lib::WideDecimal::DIGITS,
             Self::Moment | Self::Clock => 13,
             Self::State => 320, // A deployment's name and the last TLS failure's words.
         }
@@ -1003,7 +1005,7 @@ impl Word {
             Self::ConfigDialHint => 524,
             Self::DialSaved => 525,
             Self::DialUnchanged => 526,
-            Self::ConfigStatusAgent => 569,
+            Self::ConfigStatusAgent => 575,
             Self::StatusAgentOff => 570,
             Self::StatusAgentOn => 571,
             Self::ConfigStatusAgentHint => 572,
@@ -1076,7 +1078,8 @@ impl Word {
             Self::ApprovalNotAskedDown => 35,
             Self::Separator => 36,
             Self::Between => 37,
-            Self::ContextUsed => 535,
+            Self::ContextTokens => 535,
+            Self::ContextOneToken => 569,
             Self::LookedLandedOne => 375,
             Self::LookedLandedMany => 376,
             Self::NeedsYou => 40,
@@ -1710,7 +1713,8 @@ impl Word {
                 &[Slot::Separator, Slot::Number, Slot::Number],
             ),
             Self::Between => (&[b" / "], &[]),
-            Self::ContextUsed => (&[b"", b"% of context"], &[Slot::ContextPercent]),
+            Self::ContextTokens => (&[b"", b" tokens (window unknown)"], &[Slot::ContextCount]),
+            Self::ContextOneToken => (&[b"1 token (window unknown)"], &[]),
             Self::LookedLandedOne => (&[b"One piece of work landed since you last looked."], &[]),
             Self::LookedLandedMany => (&[b"", b" pieces of work landed since you last looked."], &[Slot::Span]),
             Self::NeedsYou => (&[b"Needs you"], &[]),
