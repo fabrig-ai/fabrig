@@ -1,7 +1,10 @@
 # look: status
 
-2026-12-06. Where the tree's code lags or departs from [look.md](look.md).
+2026-12-07. Where the tree's code lags or departs from [look.md](look.md).
 
+- **Not yet:** 15, *A dialog takes its own opening focus*: a dialog opens
+  with the focus on its first control (`skein-ui-web`'s `page/web.rs`,
+  `finish_writes`). [in flight: change 38056]
 
 - **Not yet:** *Day and night*: the look request `brief-graphite`'s rendered comparison follows landing on main, owned by temper/ui (`look-requests.md`, 4): its rules select every night page, rendered under its overlay against the landed graphite night at 1440, 1000 and 420 px; its own pages are hand-made and not compared. The stylesheet tests check the rules; compilation and print checks establish no rendered equality.
 - **Not yet:** *Day and night*, *The switch*: the `night-switch-top`

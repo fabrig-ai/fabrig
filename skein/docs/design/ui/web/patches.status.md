@@ -1,6 +1,11 @@
 # patches: status
 
-2026-12-03. Where the tree's code lags or departs from [patches.md](patches.md).
+2026-12-07. Where the tree's code lags or departs from [patches.md](patches.md).
+
+- **Not yet:** 1, *A dialog*: a dialog carries no `tabindex="-1"` and
+  opens with the focus where the browser's focusing steps put it, on its
+  first control (`skein-ui-web`'s `mapping.rs` and `page/web.rs`,
+  `finish_writes`). [in flight: change 38056]
 
 - **Departs:** 1: a press outside an open menu returns the focus to its button
   unless that press took it to another control, where the code asks only whether
