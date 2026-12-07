@@ -2,7 +2,6 @@
 
 2026-12-07. Where temper's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 10: a role's grant changed by a landing of its file alone. [in flight: change 38995]
 
 
 - **Not yet:**

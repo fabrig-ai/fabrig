@@ -2,7 +2,6 @@
 
 2026-12-07. Where jig's code lags or departs from [standing.md](standing.md).
 
-- **Not yet:** 2 and 5.2: a standing task made by the deployment's `MakeStanding`; its session ended at *Rules* by an amendment of its spec's words or by the deployment's new charter. [in flight: change 38984]
 
 
 - **Not yet:** 5.2: *Fresh* for a window that ran on another endpoint or backend than the run's source. [in flight: change 8569]

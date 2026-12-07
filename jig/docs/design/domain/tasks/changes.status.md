@@ -2,7 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [changes.md](changes.md).
 
-- **Not yet:** 1: a standing task's cadence and charter set by the deployment's `AmendStanding`; an amendment of a standing task's spec words ending its session. [in flight: change 38984]
 
 
 

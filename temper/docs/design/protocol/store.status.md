@@ -2,7 +2,6 @@
 
 2026-12-07. Where temper's code lags or departs from [store.md](store.md).
 
-- **Not yet:** 2: `DotTemperRole` and `DotTemperRevision`'s `roles`. [in flight: change 38994]
 
 
 
