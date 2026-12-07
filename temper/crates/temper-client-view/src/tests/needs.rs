@@ -5,6 +5,7 @@
     reason = "ordinary tests inspect semantic subtrees and actions"
 )]
 mod row_paging;
+mod stock;
 use super::{
     documents, fixtures as f,
     task::{ITS_OUTPUT, MERGE_JOB, MERGE_TITLE, go_to_task, last_child},
@@ -1205,7 +1206,7 @@ fn addressed_object(root: &d::Domain, object: c::ObjectKey) -> Address {
         .iter()
         .copied()
         .find(|need| match need {
-            pages::findings::Need::Existing(need) => need.object() == object,
+            pages::findings::Need::Existing(need) => need.object() == Some(object),
             pages::findings::Need::Row(row) => row.card_key() == object,
             pages::findings::Need::Finding(_) => false,
         })
@@ -3262,8 +3263,8 @@ fn approval_parts_say_the_rule_and_offer_the_review_where_it_counts() {
     act(&mut root, needs::Act::Later { object: c::ObjectKey::Task(row.task) });
     assert_eq!(root.pages().needs().needs(root.pages().inbox().unwrap(), root.forge().approvals()).len(), 2);
     let standing = root.pages().needs().needs(root.pages().inbox().unwrap(), root.forge().approvals());
-    assert_eq!(standing.first().unwrap().object(), object(1));
-    assert_eq!(standing.last().unwrap().object(), c::ObjectKey::Task(row.task));
+    assert_eq!(standing.first().unwrap().object(), Some(object(1)));
+    assert_eq!(standing.last().unwrap().object(), Some(c::ObjectKey::Task(row.task)));
     // A fresh question comes before the approval marked later, without changing its count.
     choose(&mut root, 1);
     f::build(&mut view, &root);

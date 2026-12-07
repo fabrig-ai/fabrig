@@ -79,6 +79,7 @@ pub struct WaysDocument {
     pub own_ways: bool,
     pub written_default: Option<WrittenDefault>,
     pub classes: Option<temper_protocol_reaches::Classes>,
+    pub stock: Option<temper_engine_domain_forge_vocabulary::DotTemperRefusal>,
 }
 
 /// The project's train methods held by its home's `ways.toml` (temper/docs/design/domain/landing-share.md, 4).
@@ -100,6 +101,7 @@ pub struct RepositoryFile {
     pub stored: FileState,
     pub taken: Option<temper_engine_domain_forge_vocabulary::ChecksRevision>,
     pub refused: Option<temper_engine_domain_forge_vocabulary::DotTemperRefusal>,
+    pub not_taken: Option<temper_engine_domain_forge_vocabulary::DotTemperRefusal>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

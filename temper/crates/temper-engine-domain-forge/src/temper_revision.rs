@@ -1,10 +1,13 @@
 //! Whole reads of the project's home (temper/docs/design/domain/forge/temper-dir.md, 2–3).
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};
-use skein_lib::{Decimal, Env, List, Map, Queue, Set, Time, Token, bytes, len_u64};
+use skein_lib::{Decimal, Env, List, Map, Queue, Set, Time, Token, Wall, bytes, len_u64};
 use temper_protocol_temper_dir::{Fault, Reading, Touch, Verdict};
 
-use crate::{Domain, DotTemperFile, DotTemperRefusal, DotTemperRevision, Key, Limits, Request, Role, effect_words};
+use crate::{
+    Domain, DotTemperFile, DotTemperRefusal, DotTemperRevision, InForce, Key, Limits, Request, Role, TemperStock,
+    effect_words,
+};
 
 const WORDS: usize = 1024;
 
@@ -77,9 +80,17 @@ struct Retry {
     at: Time,
 }
 
+// An absent entry is unread; an entry without a stock cause takes the row.
+#[derive(Hash, Debug)]
+struct Taken {
+    home: Repository,
+    stock: Option<TemperStock>,
+}
+
 #[derive(Hash, Debug)]
 pub(crate) struct State {
     pub(crate) rows: Map<u32, DotTemperRevision>,
+    in_force: Map<u32, Taken>,
     provisional: Map<Repository, Token>,
     stamped: Map<u32, u64>,
     read_good: Set<u32>,
@@ -92,6 +103,7 @@ impl State {
     pub(crate) fn new(limits: &Limits) -> Self {
         Self {
             rows: Map::with_capacity(limits.judge_projects),
+            in_force: Map::with_capacity(limits.judge_projects),
             provisional: Map::with_capacity(limits.repositories),
             stamped: Map::with_capacity(limits.judge_projects),
             read_good: Set::with_capacity(limits.judge_projects),
@@ -125,14 +137,24 @@ impl Domain {
         self.temper_revisions.rows.get(&project)
     }
 
-    /// The current home's last good revision, when it holds a landing file.
+    /// The project's home `.temper/` in force; `temper_revision` stays the stored record.
+    #[must_use]
+    pub fn temper_in_force(&self, project: u32) -> InForce<'_> {
+        let Some(home) = self.home(project) else { return InForce::Unread };
+        let Some(taken) = self.temper_revisions.in_force.get(&project) else { return InForce::Unread };
+        if taken.home != home.provider {
+            return InForce::Unread;
+        }
+        if let Some(stock) = &taken.stock {
+            return InForce::Stock(stock);
+        }
+        InForce::Revision(self.temper_revision(project).expect("a revision in force was taken"))
+    }
+
+    /// The current home's revision in force, when it holds a landing file.
     #[must_use]
     pub fn home_landing_revision(&self, project: u32) -> Option<&DotTemperRevision> {
-        let revision = self.temper_revision(project)?;
-        let home = self.home(project)?;
-        if revision.home != home.provider {
-            return None;
-        }
+        let InForce::Revision(revision) = self.temper_in_force(project) else { return None };
         revision.commit?;
         revision.landing_file()?;
         Some(revision)
@@ -155,7 +177,7 @@ pub(crate) fn forget(d: &mut Domain, repository: Repository) {
     d.temper_revisions.provisional.remove(&repository);
 }
 
-pub(crate) fn adopted(d: &mut Domain, env: &Env<Limits>, home: Repository, request: Token) {
+pub(crate) fn adopted(d: &mut Domain, env: &Env<Limits>, home: Repository, request: Token, out: &mut Queue<Request>) {
     if d.temper_revisions.provisional.get(&home) != Some(&request) {
         return;
     }
@@ -164,7 +186,7 @@ pub(crate) fn adopted(d: &mut Domain, env: &Env<Limits>, home: Repository, reque
     if row.home && row.role != Role::Context {
         read(d, env, row.project, None);
     } else {
-        retire(d, home);
+        retire(d, home, out);
     }
 }
 
@@ -182,6 +204,40 @@ fn is_home(d: &Domain, project: u32, repository: Repository) -> bool {
         return row.provider == repository;
     }
     false
+}
+
+/// Judge the kept trees before fresh reads, without writing any observation.
+pub(crate) fn restore(d: &mut Domain, wall: Wall, out: &mut Queue<Request>) {
+    let since = d.restore_started.unwrap_or(wall);
+    let mut in_force = Map::with_capacity(d.temper_revisions.rows.capacity());
+    let mut ways = List::with_capacity(crate::MARKED);
+    let mut stock_ask = false;
+    for (&project, row) in &d.temper_revisions.rows {
+        let Some(commit) = row.commit else { continue };
+        if row.number == 0 || !is_home(d, project, row.home) {
+            continue;
+        }
+        let verdict = d.judge_temper_revision(row, d.deployment_charters());
+        let stock = if let Some(words) = fault_words(&verdict) {
+            stock_ask = true;
+            ways.push(temper_engine_domain_ways::subject(project)).expect("bounded ways marks");
+            if ways.room() == 0 {
+                out.push(Request::Marked { tasks: ways.into_boxed() });
+                ways = List::with_capacity(crate::MARKED);
+            }
+            Some(TemperStock { commit, words, since })
+        } else {
+            None
+        };
+        in_force.insert(project, Taken { home: row.home, stock }).expect("one per kept revision");
+    }
+    d.temper_revisions.in_force = in_force;
+    if !ways.is_empty() {
+        out.push(Request::Marked { tasks: ways.into_boxed() });
+    }
+    if stock_ask {
+        mark_approvals(out);
+    }
 }
 
 pub(crate) fn restart(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
@@ -366,7 +422,8 @@ pub(crate) fn answered(
                 Some(tree) => Some(tree.commit),
                 None => None,
             };
-            take(d, env, &pending, commit, Err(effect_words::error_words(error)), out);
+            let refused = refusal(commit, pending.observed, effect_words::error_words(error));
+            take(d, env, &pending, Observation::Failed(refused), out);
             if !pending.again {
                 let retry = Retry { home: pending.home, at: env.now.saturating_add(env.limits.client.backoff) };
                 d.temper_revisions.retries.insert(project, retry).expect("one retry per observed project");
@@ -381,7 +438,11 @@ pub(crate) fn answered(
                 crate::domain::temper_dir::judge_tree(d, pending.home, &tree.reading, &env.limits, Some(&tree.reading));
             let tip = tree.commit;
             let method = judged.method;
-            take(d, env, &pending, Some(tip), judgement(&tree.reading, judged), out);
+            let observation = match judgement(&tree.reading, judged) {
+                Ok(good) => Observation::Good(tip, good),
+                Err(words) => Observation::Fault(tip, words),
+            };
+            take(d, env, &pending, observation, out);
             if method {
                 watch(d, env, &pending, tip);
             }
@@ -444,15 +505,50 @@ fn prefix(words: &[u8], room: usize) -> &[u8] {
     words.get(..words.len().min(room)).expect("prefix is within the slice")
 }
 
-fn take(
-    d: &mut Domain,
-    env: &Env<Limits>,
-    pending: &Pending,
-    commit: Option<Commit>,
-    result: Result<Good, Box<[u8]>>,
-    out: &mut Queue<Request>,
-) {
+enum Observation {
+    Good(Commit, Good),
+    Fault(Commit, Box<[u8]>),
+    Failed(DotTemperRefusal),
+}
+
+fn take(d: &mut Domain, env: &Env<Limits>, pending: &Pending, observation: Observation, out: &mut Queue<Request>) {
     let project = pending.project;
+    let mut old_areas = None;
+    let mut changed = false;
+    let mut ways_moved = false;
+    let next = match &observation {
+        Observation::Good(_, good) => {
+            let in_force = d.temper_in_force(project);
+            changed = match in_force {
+                InForce::Revision(row) => differs(row, pending, good),
+                InForce::Stock(_) | InForce::Unread => true,
+            };
+            ways_moved = changed;
+            if changed {
+                old_areas = Some(d.project_areas(project));
+            }
+            Some(Taken { home: pending.home, stock: None })
+        }
+        Observation::Fault(commit, words) => {
+            let in_force = d.temper_in_force(project);
+            let since = match in_force {
+                InForce::Revision(_) => None,
+                InForce::Unread => {
+                    ways_moved = true;
+                    Some(env.wall)
+                }
+                InForce::Stock(stock) => Some(stock.since),
+            };
+            if let Some(since) = since {
+                let stock = TemperStock { commit: *commit, words: words.clone(), since };
+                changed = in_force != InForce::Stock(&stock);
+                Some(Taken { home: pending.home, stock: Some(stock) })
+            } else {
+                None
+            }
+        }
+        Observation::Failed(_) => None,
+    };
     let mut row = d.temper_revisions.rows.remove(&project).unwrap_or(DotTemperRevision {
         project,
         number: 0,
@@ -467,45 +563,54 @@ fn take(
     let previous = row.number;
     let previous_home = row.home;
     row.observed = pending.observed;
-    let mut old_areas = None;
-    match result {
-        Ok(good) => {
-            if row.number == 0
-                || row.home != pending.home
-                || row.method != good.method
-                || row.delivery_hook != good.delivery_hook
-                || row.files != good.files
-            {
-                let before = d.areas_at(project, Some(&row));
+    match observation {
+        Observation::Good(commit, good) => {
+            if differs(&row, pending, &good) {
                 row.number = row.number.saturating_add(1);
                 row.home = pending.home;
-                row.commit = commit;
+                row.commit = Some(commit);
                 row.method = good.method;
                 row.delivery_hook = good.delivery_hook;
                 row.files = good.files;
-                let after = d.areas_at(project, Some(&row));
-                if areas_moved(&before, &after) {
-                    old_areas = Some(before.areas);
-                }
             }
             row.refused = None;
             let first_good = d.temper_revisions.read_good.insert(project).expect("one mark per observed project");
             if (first_good || row.number != previous) && !good.warnings.is_empty() {
                 let repository = d.repository(pending.home).expect("accepted observation of the home");
-                let commit = commit.expect("a good read has a commit");
                 log_warnings(repository, &commit, &good.warnings, out);
             }
         }
-        Err(words) => {
-            row.refused = Some(refusal(commit, row.observed, words));
-        }
+        Observation::Fault(commit, words) => row.refused = Some(refusal(Some(commit), row.observed, words)),
+        Observation::Failed(refused) => row.refused = Some(refused),
     }
     d.temper_revisions.rows.insert(project, row.clone()).expect("one revision per observed project");
+    if let Some(taken) = next {
+        d.temper_revisions.in_force.insert(project, taken).expect("one per observed project");
+    }
+    let old_areas = match old_areas {
+        Some(before) if areas_moved(&before, &d.project_areas(project)) => Some(before.areas),
+        Some(_) | None => None,
+    };
     let moved = row.number != previous;
-    out.push(Request::SaveTemperRevision { row, moved, old_areas });
-    if moved {
+    out.push(Request::SaveTemperRevision { row, moved, ways_moved, old_areas });
+    if ways_moved {
         take_landing_rules(d, env, project, previous_home, pending.home, out);
     }
+    if changed {
+        mark_approvals(out);
+    }
+}
+
+fn differs(row: &DotTemperRevision, pending: &Pending, good: &Good) -> bool {
+    row.number == 0
+        || row.home != pending.home
+        || row.method != good.method
+        || row.delivery_hook != good.delivery_hook
+        || row.files != good.files
+}
+
+fn mark_approvals(out: &mut Queue<Request>) {
+    out.push(Request::Marked { tasks: Box::new([crate::APPROVALS_SUBJECT]) });
 }
 
 fn take_landing_rules(
@@ -626,8 +731,19 @@ pub(crate) fn fire(d: &mut Domain, env: &Env<Limits>) {
     }
 }
 
-pub(crate) fn retire(d: &mut Domain, repository: Repository) {
+pub(crate) fn retire(d: &mut Domain, repository: Repository, out: &mut Queue<Request>) {
     forget(d, repository);
+    let mut taken = None;
+    for (project, state) in &d.temper_revisions.in_force {
+        if state.home == repository {
+            taken = Some(*project);
+            break;
+        }
+    }
+    if let Some(project) = taken {
+        d.temper_revisions.in_force.remove(&project);
+        mark_project(project, out);
+    }
     let mut watched = None;
     for (project, watch) in &d.temper_revisions.watches {
         if watch.home == repository {
@@ -658,7 +774,18 @@ pub(crate) fn retire(d: &mut Domain, repository: Repository) {
     }
 }
 
+fn mark_project(project: u32, out: &mut Queue<Request>) {
+    out.push(Request::Marked {
+        tasks: Box::new([temper_engine_domain_ways::subject(project), crate::APPROVALS_SUBJECT]),
+    });
+}
+
 pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Request>) {
+    if let Some(taken) = d.temper_revisions.in_force.remove(&project)
+        && taken.stock.is_some()
+    {
+        mark_project(project, out);
+    }
     crate::landing::project_file::erase(d, project);
     d.temper_revisions.watches.remove(&project);
     d.temper_revisions.stamped.remove(&project);

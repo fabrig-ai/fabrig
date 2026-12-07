@@ -536,6 +536,7 @@ impl World {
                 own_ways: false,
                 written_default: None,
                 classes: None,
+                stock: None,
             }),
         );
     }
@@ -545,6 +546,7 @@ impl World {
             rows: List::from_boxed(self.approvals.clone().into_boxed_slice()),
             more: 0,
             follows: List::with_capacity(0),
+            stock: List::with_capacity(0),
         };
         self.family(forge::approvals::watch(&self.env.limits.forge), wire::approvals(&document));
     }
@@ -612,7 +614,13 @@ impl World {
             assert!(matches!(self.root.pages().address(), Address::Home { .. }), "card pages own an inbox");
             return Vec::new();
         };
-        self.root.pages().needs().needs(inbox, self.root.forge().approvals()).iter().map(|need| need.object()).collect()
+        self.root
+            .pages()
+            .needs()
+            .needs(inbox, self.root.forge().approvals())
+            .iter()
+            .filter_map(|need| need.object())
+            .collect()
     }
 
     fn relations(&mut self, project: u32) {
@@ -866,6 +874,7 @@ fn check_unpaid_line(world: &mut World, view: &temper_client_view::View) {
     world.observed.insert(if expected { "unpaid line" } else { "no unpaid line" });
 }
 
+#[expect(clippy::match_same_arms, reason = "a stock notice is not an actionable need or an approval size")]
 fn check_approval_sizes(world: &mut World, view: &mut temper_client_view::View) {
     use temper_client_view::look;
     if let Address::Home { project } = *world.root.pages().address() {
@@ -907,6 +916,7 @@ fn check_approval_sizes(world: &mut World, view: &mut temper_client_view::View) 
         .filter_map(|need| match need {
             needs::Need::Approval(row) => Some(row.size),
             needs::Need::Card(_) | needs::Need::Follow { .. } => None,
+            needs::Need::Stock(_) => None,
         })
         .collect();
     check_approval_cards(world, view, look::NEED_CARD, &expected);

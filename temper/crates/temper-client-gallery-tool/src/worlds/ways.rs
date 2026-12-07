@@ -101,6 +101,7 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Optio
         own_ways: yours,
         written_default: None,
         classes: Some(classes_record(&reaches(name)).expect("the story's classes fit")),
+        stock: None,
     };
     for up in [
         jig_client::Up::Watched { watch, event: c::WatchEvent::Opened },
@@ -179,6 +180,7 @@ fn files(name: Option<&str>) -> List<w::RepositoryFile> {
             stored: w::FileState::Held(taken.clone()),
             taken: Some(taken),
             refused: None,
+            not_taken: None,
         },
         w::RepositoryFile {
             forge: 1,
@@ -190,6 +192,7 @@ fn files(name: Option<&str>) -> List<w::RepositoryFile> {
             }),
             taken: None,
             refused: None,
+            not_taken: None,
         },
     ]))
 }

@@ -122,6 +122,7 @@ default-filter = """
       | test(=forge_routes::work::copies::preparation::a_copy_waits_for_worker_room_and_both_confirmed_refs)
       | test(=forge_routes::work::copies::preparation::a_confirmed_copy_without_modification_permission_is_held)
       | test(=forge_routes::turn_and_tier_worlds_keep_their_project_charters)
+      | test(=forge_routes::temper_stock::a_start_with_less_charter_room_uses_stock_until_an_owner_signs_the_fix)
       | test(=forge_routes::work::use_tools::start_tool::a_marked_start_result_wakes_the_parked_goal_before_its_last_change)
       | test(=forge_routes::work::use_tools::start_tool::a_v26_message_deferral_reaches_jigs_instant_refusal)
       | test(=stock_retired::stock_refuses_a_stale_design_session_without_making_a_task)

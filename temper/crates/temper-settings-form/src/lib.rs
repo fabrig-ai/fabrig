@@ -21,6 +21,7 @@ mod kinds;
 pub mod overlay;
 pub mod page;
 pub mod proposal;
+pub mod provenance;
 pub mod providers;
 pub mod render;
 mod text;

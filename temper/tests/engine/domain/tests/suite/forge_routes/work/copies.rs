@@ -1067,8 +1067,8 @@ fn a_chat_cannot_offer_while_its_home_temper_dir_is_unread() {
     let (task, _, _) = started(begin_chat(&mut world, 181, chat_request()), b"chat");
     let run = first_turn(&mut world, task);
     reply(&mut world, &run, engine::Parts::none());
-    // Restart without a good revision to keep, with a bad first tree still on the home.
-    put_files(&mut world, &[(WAY_FILE, b"format = 99\n")]);
+    // Restart without a good revision to keep and without a fresh forge answer.
+    world.refuse_temper_reads(true);
     world.store.seed(Box::new([]), Box::new([Key::Forge(forge_top::Key::DotTemperRevision { project: PROJECT })]));
     world.crash_restart(93);
     world.sign_in();

@@ -366,7 +366,9 @@ fn the_trees_fit_their_limits() {
             for task in 0..domain.client.domain.rows {
                 part.entries
                     .push(launchpad::Entry::Need(launchpad::NeedRow {
-                        object: jig_client::contract::ObjectKey::Task(u64::from(task)),
+                        target: temper_client_view_parts::shared::NeedTarget::Object(
+                            jig_client::contract::ObjectKey::Task(u64::from(task)),
+                        ),
                         overdue: true,
                         asked: b"asked 2 h ago".as_slice().into(),
                         mark: temper_client_view_parts::shared::NeedMark::SignOff,

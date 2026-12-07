@@ -197,7 +197,11 @@ fn held_home(d: &mut Domain, files: Option<&[u8]>, read: bool) {
     if read {
         let files = match files {
             Some(text) => Box::from(
-                [DotTemperFile { path: b".temper/ways.toml".as_slice().into(), bytes: text.into() }].as_slice(),
+                [
+                    DotTemperFile { path: b".temper/ways.toml".as_slice().into(), bytes: text.into() },
+                    DotTemperFile { path: temper_revision::WAYS.into(), bytes: temper_revision::GOOD.into() },
+                ]
+                .as_slice(),
             ),
             None => Box::default(),
         };
@@ -217,6 +221,7 @@ fn held_home(d: &mut Domain, files: Option<&[u8]>, read: bool) {
                 }),
             },
         );
+        crate::temper_revision::restore(d, NOW, &mut Queue::uncapped());
     }
 }
 
@@ -257,8 +262,8 @@ reaches = 'decide'
         }
         let actual = d.project_classes(PROJECT);
         match name {
-            "no home" | "no ways file" => assert_eq!(actual, Classes::stock(), "{name}"),
-            "unread home" | "unread file" => {
+            "no home" | "no ways file" | "unread file" => assert_eq!(actual, Classes::stock(), "{name}"),
+            "unread home" => {
                 assert_eq!(actual, Classes::default(), "{name}");
                 let expected = reach(Kind::Implementation, Class::MustAsk, false, Reason::Kind);
                 assert_eq!(

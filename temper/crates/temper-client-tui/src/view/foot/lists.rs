@@ -15,7 +15,6 @@ use skein_lib::{
 use skein_ui::{Builder, Role, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    address::Filter,
     pages::{
         Act,
         chat::Copy,
@@ -670,10 +669,10 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
     let Some(walk) = tui.walk() else { return WalkPrompt::Done };
     let mut picked = None;
     for prompt in shared::need_prompts(root, words.view()) {
-        if walk.shown(&prompt.object) {
+        if walk.shown(&prompt.target) {
             continue;
         }
-        if walk.first() == prompt.object {
+        if walk.first() == prompt.target {
             picked = Some(prompt);
             break;
         }
@@ -694,7 +693,7 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
         }
         shared::NeedAct::Review { words, address } => (words, address),
         shared::NeedAct::Web => {
-            let page = Address::Inbox { filter: Filter { project: prompt.project, ..Filter::ALL } };
+            let page = prompt.target.web_page(prompt.project);
             (words.say(Word::OpenOnWeb, &[]), page_address(root, tui.address(), &page))
         }
     };
@@ -706,10 +705,10 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
             side: Box::default(),
             selected: false,
             disabled: false,
-            event: Event::Walk { object: prompt.object, step: WalkStep::Open { address } },
+            event: Event::Walk { target: prompt.target, step: WalkStep::Open { address } },
         })
         .expect("open counted");
-    next(&mut items, prompt.object, words);
+    next(&mut items, prompt.target, words);
     WalkPrompt::Ready(Box::new(Options {
         style: look::OPTION,
         close_work: Box::default(),
@@ -724,7 +723,7 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
 pub(crate) fn numbered(name: &[u8], number: u64, words: &Words) -> Box<[u8]> {
     super::notes::join(&[&words.say(Word::Numbered, &[Hole::Number(number)]), name])
 }
-fn next(items: &mut List<OptionItem>, object: jig_client::contract::ObjectKey, words: &Words) {
+fn next(items: &mut List<OptionItem>, target: shared::NeedTarget, words: &Words) {
     items
         .push(OptionItem {
             name: numbered(
@@ -736,7 +735,7 @@ fn next(items: &mut List<OptionItem>, object: jig_client::contract::ObjectKey, w
             side: Box::default(),
             selected: false,
             disabled: false,
-            event: Event::Walk { object, step: WalkStep::Next },
+            event: Event::Walk { target, step: WalkStep::Next },
         })
         .expect("next counted");
 }
@@ -779,7 +778,10 @@ fn question_options(question: shared::Question, words: &Words, walking: bool) ->
                     selected,
                     disabled: false,
                     event: if walking {
-                        Event::Walk { object: question.object, step: WalkStep::Choose { words: choice.words.clone() } }
+                        Event::Walk {
+                            target: shared::NeedTarget::Object(question.object),
+                            step: WalkStep::Choose { words: choice.words.clone() },
+                        }
                     } else {
                         Event::Act {
                             act: Act::Needs(needs::Act::Choose {
@@ -805,7 +807,7 @@ fn question_options(question: shared::Question, words: &Words, walking: bool) ->
         })
         .expect("else fits");
     if walking {
-        next(&mut items, question.object, words);
+        next(&mut items, shared::NeedTarget::Object(question.object), words);
     }
     Options {
         style: look::OPTION,

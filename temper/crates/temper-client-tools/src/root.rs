@@ -898,6 +898,15 @@ impl jig::render::Parts for Parts {
     fn setting_value(&self, kind: u32, bytes: &[u8], out: &mut skein_json::writer::Encoder) -> bool {
         crate::settings::render(kind, bytes, out)
     }
+    fn setting_notice_text(
+        &self,
+        setting: jig_client::contract::Setting,
+        me: Option<&jig_client::contract::Me>,
+        page: &jig_client::Readout,
+        out: &mut jig::render::Text,
+    ) {
+        crate::settings::notice_text(setting, me, page, out);
+    }
     fn setting_details_text(&self, kind: u32, page: &jig_client::Readout, out: &mut jig::render::Text) {
         crate::settings::details_text(kind, page, out);
     }

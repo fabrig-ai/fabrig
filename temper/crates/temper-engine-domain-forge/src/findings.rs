@@ -53,7 +53,11 @@ impl Domain {
     /// The areas used by every finding decision and read (domain/areas.md, 2).
     #[must_use]
     pub fn project_areas(&self, project: u32) -> AreasInForce {
-        self.areas_at(project, self.temper_revision(project))
+        let revision = match self.temper_in_force(project) {
+            crate::InForce::Revision(row) => Some(row),
+            crate::InForce::Unread | crate::InForce::Stock(_) => None,
+        };
+        self.areas_at(project, revision)
     }
 
     pub(crate) fn areas_at(&self, project: u32, revision: Option<&crate::DotTemperRevision>) -> AreasInForce {

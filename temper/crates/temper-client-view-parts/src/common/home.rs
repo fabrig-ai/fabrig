@@ -3,6 +3,7 @@
 use crate::words::{TimeForm, Times, Word, Words};
 use alloc::boxed::Box;
 use skein_ui::phrases::Hole;
+use temper_client_domain::Domain;
 use temper_client_domain::pages::{
     home::{Facts, Mode, Needs, Status},
     needs,
@@ -176,6 +177,7 @@ pub fn number_word(count: u32) -> Option<Word> {
 /// Home's need words (temper/docs/design/client/pages/README.md, Home, Needs you).
 #[must_use]
 pub fn need_words(
+    root: &Domain,
     need: &needs::Need<'_>,
     w: &Words,
     budgets: jig_client::contract::Budgets,
@@ -199,6 +201,11 @@ pub fn need_words(
         }
         needs::Need::Follow { row, .. } => {
             (row.title.clone(), super::follow_need::question(row, w), crate::shared::NeedKind::Other)
+        }
+        needs::Need::Stock(row) => {
+            let name = super::stock_need::name(root, w, row.project);
+            let question = super::stock_need::question(w, &name);
+            (name, question, crate::shared::NeedKind::Other)
         }
     }
 }

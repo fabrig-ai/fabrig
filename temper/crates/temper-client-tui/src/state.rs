@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use jig_client::contract::{ObjectKey, TurnName};
 use skein_lib::{Duration, List, Lru, Map, Queue, Secret, Set, Wall, bytes::copy_of};
 use temper_client_domain::{Address, Domain};
+use temper_client_view_parts::shared::NeedTarget;
 
 /// The thinking preference kept in the TUI's small store (temper/docs/design/client/tui/pages/config.md, 2).
 pub const THINKING_KEY: &[u8] = b"thinking";
@@ -259,10 +260,10 @@ pub enum Told {
     Lent,
     Send,
     Walk {
-        first: ObjectKey,
+        first: NeedTarget,
     },
     Walked {
-        object: ObjectKey,
+        target: NeedTarget,
     },
     EndWalk,
     Tab {
@@ -1105,9 +1106,9 @@ impl Tui {
                 self.walk = Some(Walk { first, shown: List::with_capacity(limits::WALK) });
                 changed
             }
-            Told::Walked { object } => match &mut self.walk {
-                Some(walk) if !walk.shown(&object) && walk.shown.room() > 0 => {
-                    walk.shown.push(object).expect("room for a shown object");
+            Told::Walked { target } => match &mut self.walk {
+                Some(walk) if !walk.shown(&target) && walk.shown.room() > 0 => {
+                    walk.shown.push(target).expect("room for a shown need");
                     true
                 }
                 Some(_) | None => false,
@@ -1423,16 +1424,16 @@ impl Tui {
 /// The needs already shown during this walk (temper/docs/design/client/tui/pages/README.md).
 #[derive(Debug)]
 pub struct Walk {
-    shown: List<ObjectKey>,
-    first: ObjectKey,
+    shown: List<NeedTarget>,
+    first: NeedTarget,
 }
 impl Walk {
     #[must_use]
-    pub fn shown(&self, object: &ObjectKey) -> bool {
-        self.shown.as_slice().contains(object)
+    pub fn shown(&self, target: &NeedTarget) -> bool {
+        self.shown.as_slice().contains(target)
     }
     #[must_use]
-    pub const fn first(&self) -> ObjectKey {
+    pub const fn first(&self) -> NeedTarget {
         self.first
     }
 }

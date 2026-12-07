@@ -112,7 +112,7 @@ fn card_charters(forge: &forge::Domain, facts: &ProjectFacts, project: u32) -> w
         }
     }
     let mut files = List::uncapped();
-    if let Some(revision) = forge.temper_revision(project) {
+    if let forge::InForce::Revision(revision) = forge.temper_in_force(project) {
         for file in &revision.files {
             files.push((file.path.as_ref(), file.bytes.as_ref())).expect("the retained tree is bounded");
         }
@@ -273,9 +273,8 @@ fn project_chat<'a>(defaults: &'a WaysToml, charters: &'a [ProjectCharter]) -> O
 }
 
 fn delivery_hook(forge: &forge::Domain, project: u32) -> bool {
-    let Some(home) = forge.home(project) else { return false };
-    let Some(row) = forge.temper_revision(project) else { return false };
-    row.home == home.provider && row.number != 0 && row.commit.is_some() && row.delivery_hook
+    let forge::InForce::Revision(row) = forge.temper_in_force(project) else { return false };
+    row.delivery_hook
 }
 
 /// Draw one offered way over the reader's branch and landing rules.
@@ -332,7 +331,7 @@ fn offered(
     inputs: &ways::Inputs,
     preview: Preview<'_>,
 ) -> (Box<[ways::WayRow]>, Option<ways::WrittenDefault>) {
-    let catalog = offers::catalog(forge.home(project), forge.temper_revision(project)).ok();
+    let catalog = offers::catalog(forge.home(project), forge.temper_in_force(project)).ok();
     draw_catalogue(catalog.as_ref(), forge.deployment_charters().reviewer.as_ref(), inputs, preview, None)
 }
 
@@ -344,7 +343,7 @@ pub fn offered_way(
     kind: jig_domain_core_vocabulary::people::Kind,
     name: &[u8],
 ) -> Result<Option<ways::WayRow>, ways::work::Refusal> {
-    let catalog = offers::catalog(forge.home(project), forge.temper_revision(project))?;
+    let catalog = offers::catalog(forge.home(project), forge.temper_in_force(project))?;
     let inputs = inputs(facts, forge, project, kind, &[], None, None);
     let preview = Preview { delivery_hook: delivery_hook(forge, project), facts: Some(facts) };
     let (rows, _) =
@@ -416,19 +415,27 @@ pub fn document(
         own_ways: own_ways(forge, project),
         written_default,
         classes: Some(forge.project_classes(project)),
+        stock: stock_refusal(forge, project),
+    }
+}
+
+/// The fault that put a project's home on the stock, not a later failed forge read.
+#[must_use]
+pub fn stock_refusal(forge: &forge::Domain, project: u32) -> Option<forge::DotTemperRefusal> {
+    match forge.temper_in_force(project) {
+        forge::InForce::Stock(stock) => {
+            Some(forge::DotTemperRefusal { commit: Some(stock.commit), observed: 0, words: stock.words.clone() })
+        }
+        forge::InForce::Revision(_) | forge::InForce::Unread => None,
     }
 }
 
 fn own_ways(forge: &forge::Domain, project: u32) -> bool {
-    let Some(home) = forge.home(project) else { return false };
-    let Some(row) = forge.temper_revision(project) else { return false };
-    row.home == home.provider
-        && row.number != 0
-        && row.commit.is_some()
-        && offers::file(row, offers::WAYS_TOML).is_some()
+    let forge::InForce::Revision(row) = forge.temper_in_force(project) else { return false };
+    offers::file(row, offers::WAYS_TOML).is_some()
 }
 
-/// The pair set by the home's last good revision, if that file holds it.
+/// The pair set by the home revision in force, if that file holds it.
 pub(crate) fn file_combine(
     forge: &forge::Domain,
     project: u32,
@@ -436,7 +443,7 @@ pub(crate) fn file_combine(
     use ways::work::offers::{Catalog, catalog};
 
     let home = forge.home(project)?;
-    let Catalog::Own { ways, row, .. } = catalog(Some(home), forge.temper_revision(project)).ok()? else {
+    let Catalog::Own { ways, row, .. } = catalog(Some(home), forge.temper_in_force(project)).ok()? else {
         return None;
     };
     Some((home, forge::ChecksRevision { number: row.number, commit: row.commit? }, ways.defaults.combine?))
@@ -478,6 +485,7 @@ pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::Repos
         }
         let key = repository.provider;
         let taken = forge.checks_revision(key);
+        let not_taken = forge.checks_not_taken(key);
         let revision = forge.repository_revision(key);
         let stored = stored_file(revision);
         let refused = match revision {
@@ -487,6 +495,7 @@ pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::Repos
         if let ways::FileState::Unread | ways::FileState::Absent(_) = stored
             && taken.is_none()
             && refused.is_none()
+            && not_taken.is_none()
         {
             continue;
         }
@@ -498,6 +507,7 @@ pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::Repos
                 stored,
                 taken,
                 refused,
+                not_taken: not_taken.cloned(),
             })
             .expect("bounded file rows");
     }

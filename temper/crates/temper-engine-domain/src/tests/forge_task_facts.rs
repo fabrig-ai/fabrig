@@ -395,12 +395,19 @@ fn step_fixture_hands_charter_holder_and_hold_notices_in_order() {
         Ask::Resources(resources::Ask::WriterTaken { task, resource: written, writer }),
     )) = notice
     else {
-        panic!("expected the writer last, got {notice:?}");
+        panic!("expected the writer after the resource hold, got {notice:?}");
     };
     assert_eq!(
         (connector, task, written, writer),
         (story.connector, None, resource, resources::Writer::Effect { entry: ENTRY })
     );
+    let notice = notices.pop();
+    let Some(core::Request::Now(core::engine::Peer::Application(core::engine::application::Out::SettingsRestored {
+        ..
+    }))) = notice
+    else {
+        panic!("expected restored settings before the forge judges its trees, got {notice:?}");
+    };
     assert!(notices.is_empty(), "no duplicate notices: {notices:?}");
 }
 

@@ -51,7 +51,7 @@ pub fn grant_fault(faults: &[Fault]) -> Box<[u8]> {
 pub fn outside_work(inputs: crate::work_members::Inputs<'_>, project: u32, tool: &[u8]) -> Box<[u8]> {
     let digits = Decimal::of(u64::from(project));
     let project_name = inputs.settings.project_name(project).unwrap_or(digits.as_bytes());
-    let listing = match offers::catalog(inputs.forge.home(project), inputs.forge.temper_revision(project)) {
+    let listing = match offers::catalog(inputs.forge.home(project), inputs.forge.temper_in_force(project)) {
         Ok(catalog) => bytes::concat(&[project_name, b" offers ", &offers::start_names(&catalog)]),
         Err(why) => bytes::concat(&[project_name, b": ", &temper_engine_domain_ways::work::tool_refusal_words(why)]),
     };

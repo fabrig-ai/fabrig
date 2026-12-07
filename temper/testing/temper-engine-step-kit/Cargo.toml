@@ -25,6 +25,7 @@ jig-domain-tasks.workspace = true
 jig-protocol-config-fixtures.workspace = true
 jig-test-profile.workspace = true
 skein-forge.workspace = true
+skein-forge-client.workspace = true
 skein-lib.workspace = true
 temper-client-protocol-wire.workspace = true
 temper-engine-domain-limits.workspace = true

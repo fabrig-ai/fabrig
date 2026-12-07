@@ -2447,7 +2447,7 @@ fn outputs_judging(
             forge::Request::UnreadableAreas { project, commit } => {
                 super::diagnostics::emit(domain, crate::Fact::UnreadableAreas { project, commit });
             }
-            forge::Request::SaveTemperRevision { row, moved, old_areas } => {
+            forge::Request::SaveTemperRevision { row, moved, ways_moved, old_areas } => {
                 let project = row.project;
                 if let Some(areas) = old_areas {
                     super::findings::areas_changed(domain, env, decision, project, &areas, out);
@@ -2455,6 +2455,8 @@ fn outputs_judging(
                 }
                 if moved {
                     project_charters::moved(domain, env, decision, &row);
+                }
+                if ways_moved {
                     follow_route::ways_read(domain, project);
                 }
                 save(
@@ -2869,7 +2871,7 @@ fn outputs_judging(
                 for _ in 0..keys.len() {
                     super::forge_up(domain, keys.pop().expect("one notification per restored key"));
                 }
-                project_charters::begin_restore(domain, env, decision);
+                super::forge_up(domain, Up::Lifecycle(lifecycle::Up::Done { stage: forge::RestartStage::Restored }));
             }
             forge::Request::Up(Up::Lifecycle(lifecycle::Up::Done { stage })) => {
                 if !domain.stopping && !domain.settling.active() {

@@ -180,7 +180,7 @@ fn a_chats_exits_say_when_temper_is_unread() {
     world.drain_cut();
     // Restore the copy, but simulate a first .temper read that is refused.
     world.store.seed(Box::new([]), Box::new([Key::Forge(forge_top::Key::DotTemperRevision { project: PROJECT })]));
-    put_files(&mut world, &[(WAY_FILE, b"offer = []")]);
+    world.refuse_temper_reads(true);
     world.restart_same();
     world.sign_in();
     host_stock(&mut world);

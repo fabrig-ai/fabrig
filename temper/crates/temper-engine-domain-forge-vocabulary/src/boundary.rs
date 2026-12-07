@@ -2567,6 +2567,25 @@ pub struct DotTemperRevision {
     pub refused: Option<DotTemperRefusal>,
 }
 
+/// Why a project runs by temper's stock (temper/docs/design/domain/forge/temper-dir-stock.md, 2).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct TemperStock {
+    /// The commit whose tree isn't read.
+    pub commit: skein_forge::api::Commit,
+    /// The first fault and the count past it, as in the record's refusal.
+    pub words: Box<[u8]>,
+    /// When this engine began running the stock for the project.
+    pub since: skein_lib::Wall,
+}
+
+/// What a project's readers take of its home `.temper/` (temper/docs/design/domain/forge/temper-dir-stock.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum InForce<'a> {
+    Unread,
+    Revision(&'a DotTemperRevision),
+    Stock(&'a TemperStock),
+}
+
 impl DotTemperRevision {
     /// A landing file in the last good revision, if a good read has been taken.
     #[must_use]
@@ -4275,10 +4294,11 @@ pub enum Request {
         release: Option<u64>,
         read_afresh: Option<Name>,
     },
-    /// Save the whole repository revision. Only a moved number changes what readers take.
+    /// Save the whole repository revision and say whether the read moved the ways in force.
     SaveTemperRevision {
         row: DotTemperRevision,
         moved: bool,
+        ways_moved: bool,
         old_areas: Option<Box<[crate::AreaInForce]>>,
     },
     /// A retained home file does not read under this build.

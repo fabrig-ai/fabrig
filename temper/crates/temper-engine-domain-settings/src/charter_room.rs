@@ -5,7 +5,7 @@ use jig_domain_core::{
     self as core,
     settings::{Current, Item, Setting, Value, charters as models},
 };
-use jig_domain_core_vocabulary::settings::preview::Preview;
+use jig_domain_core_vocabulary::{engine::application::SettingsEntrance, people::Refusal, settings::preview::Preview};
 use skein_lib::List;
 use temper_engine_domain_forge::{CharterRoom, DeploymentCharters, FloorReviewer};
 use temper_engine_domain_limits::{Limits, core_limits};
@@ -116,12 +116,11 @@ use skein_forge::api::Commit;
 use skein_lib::{Overflow, Writer};
 use temper_engine_domain_boundary::KindValue;
 use temper_engine_domain_forge as forge;
-use temper_engine_domain_room::RUN_BYTES_SETTING;
+use temper_engine_domain_room::{LimitChange, ModelLimits, RUN_BYTES_SETTING, journal_run_bytes};
 use temper_protocol_temper_dir::Fault;
 
-pub const FLOOR_REVIEWER: Setting = Setting::Application { kind: 3, scope: 0, number: 2 };
-#[must_use]
-pub fn first_item(items: &[Item]) -> Option<(u32, Setting)> {
+const FLOOR_REVIEWER: Setting = Setting::Application { kind: 3, scope: 0, number: 2 };
+fn first_item(items: &[Item]) -> Option<(u32, Setting)> {
     for (at, item) in items.iter().enumerate() {
         if let Setting::Charter(_) | Setting::Model(_) | Setting::Limits | RUN_BYTES_SETTING | FLOOR_REVIEWER =
             item.setting
@@ -132,8 +131,7 @@ pub fn first_item(items: &[Item]) -> Option<(u32, Setting)> {
     None
 }
 
-#[must_use]
-pub fn reviewer_after(forge: &forge::Domain, items: &[Item], kinds: &[KindValue]) -> u32 {
+fn reviewer_after(forge: &forge::Domain, items: &[Item], kinds: &[KindValue]) -> u32 {
     match check::edit(items, FLOOR_REVIEWER) {
         Some(Edit::Reset) => forge.default_floor_reviewer(),
         Some(Edit::Removed) => 0,
@@ -151,8 +149,7 @@ pub fn reviewer_after(forge: &forge::Domain, items: &[Item], kinds: &[KindValue]
     }
 }
 
-#[must_use]
-pub fn refusal_words(project: &[u8], commit: Commit, fault: &Fault) -> Box<[u8]> {
+fn refusal_words(project: &[u8], commit: Commit, fault: &Fault) -> Box<[u8]> {
     let commit = forge::commit_text(&commit);
     let short = commit.get(..12).expect("both commit formats have twelve digits");
     let mut size = Writer::measure(usize::MAX);
@@ -169,4 +166,107 @@ fn write_refusal(words: &mut Writer, project: &[u8], commit: &[u8], fault: &Faul
     words.put(commit)?;
     words.put(b" would fail: ")?;
     fault.write(words)
+}
+
+/// The current and proposed journal figures used to judge charter room.
+#[must_use]
+pub fn limit_change(forge: &forge::Domain, stock: ModelLimits, kinds: &[KindValue]) -> LimitChange {
+    let mut set_run_bytes = stock.run_bytes;
+    for kind in kinds {
+        if (Setting::Application { kind: kind.kind, scope: kind.scope, number: kind.number }) == RUN_BYTES_SETTING
+            && let forge::settings::Value::Limits(overrides) = &kind.value.value
+        {
+            set_run_bytes = journal_run_bytes(overrides, stock.run_bytes);
+            break;
+        }
+    }
+    let current_run_bytes =
+        if let Some(forge::settings::SizedValue { value: forge::settings::Value::Limits(overrides), .. }) =
+            forge.setting(22, 0, 1)
+        {
+            journal_run_bytes(overrides, stock.run_bytes)
+        } else {
+            stock.run_bytes
+        };
+    LimitChange { stock, current_run_bytes, set_run_bytes }
+}
+
+/// Guard the retained good reads only after the room check of the charters themselves.
+#[must_use]
+pub fn revision_refusal(
+    forge: &forge::Domain,
+    asked: &SettingsEntrance,
+    kinds: &[KindValue],
+    stock: ModelLimits,
+    limits: &Limits,
+    host: &HostPart,
+) -> Option<Refusal> {
+    let items = asked.items.as_ref();
+    let (at, setting) = first_item(items)?;
+    let current = asked.values.preview();
+    // No prospective snapshot is needed until a retained method can be judged.
+    let mut after = 0;
+    let first = loop {
+        let row = forge.next_temper_revision(after)?;
+        if row.method && in_force(forge, row.project) {
+            break row;
+        }
+        after = row.project;
+    };
+    let now = forge.deployment_charters();
+    let live_limits = core_limits(limits);
+    let limits = limit_change(forge, stock, kinds).after(current, items, &live_limits);
+    let reviewer = reviewer_after(forge, items, kinds);
+    let next = snapshot_preview(current, reviewer, &limits, host, items);
+    // Charter, model and floor edits can take effect before next-start limits do.
+    let live = if live_limits.run_bytes != limits.run_bytes
+        || live_limits.settings.alternatives != limits.settings.alternatives
+    {
+        let live = snapshot_preview(current, reviewer, &live_limits, host, items);
+        (live != *now && live != next).then_some(live)
+    } else {
+        None
+    };
+    let next = (&next != now).then_some(&next);
+    let live = live.as_ref();
+    if next.is_none() && live.is_none() {
+        return None;
+    }
+    let mut following = Some(first);
+    while let Some(row) = following {
+        following = forge.next_temper_revision(row.project);
+        if !row.method || !in_force(forge, row.project) {
+            continue;
+        }
+        let Some(commit) = row.commit else { continue };
+        let Some(name) = project_name(&asked.names, row.project) else { continue };
+        if !forge.judge_temper_revision(row, now).faults.is_empty() {
+            continue;
+        }
+        for deployment in [next, live] {
+            let Some(deployment) = deployment else { continue };
+            let verdict = forge.judge_temper_revision(row, deployment);
+            if let Some(fault) = verdict.faults.first() {
+                return Some(Refusal::Judged { at, setting, why: refusal_words(name.as_bytes(), commit, fault) });
+            }
+        }
+    }
+    None
+}
+
+fn in_force(forge: &forge::Domain, project: u32) -> bool {
+    use temper_engine_domain_forge::InForce;
+    match forge.temper_in_force(project) {
+        InForce::Revision(_) => true,
+        InForce::Unread | InForce::Stock(_) => false,
+    }
+}
+
+fn project_name(names: &[(u32, Box<str>)], project: u32) -> Option<&str> {
+    for (number, name) in names {
+        if *number == project {
+            return Some(name);
+        }
+    }
+    None
 }

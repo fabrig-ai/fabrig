@@ -49,7 +49,11 @@ fn home_file(body: &[u8]) -> Stored {
 }
 
 fn restored(limits: &Limits, file: Option<&[u8]>, ci: Option<&[u8]>) -> Domain {
-    let mut d = stored_config(limits, adopted(), file.map(home_file));
+    restored_with_home(limits, file.map(home_file), ci)
+}
+
+fn restored_with_home(limits: &Limits, home: Option<Stored>, ci: Option<&[u8]>) -> Domain {
+    let mut d = stored_config(limits, adopted(), home);
     let clock = env().with(*limits);
     for record in
         [kind_two(), setting(4, Value::Landing(kind_four()))].into_iter().chain(ci.map(|ci| revision(Some(ci))))
@@ -92,9 +96,31 @@ fn a_file_past_a_lowered_batch_warns_and_falls_back() {
     assert_eq!(d.landing_file_in_force(PROJECT), None);
     assert_eq!(d.landing_settings(PROJECT), Some(&kind_four()));
     assert_eq!(d.landing_rules(PROJECT).as_ref(), [held_rule(true)]);
-    let expected = b"org/repo: .temper/landing.toml at abababababab is not taken at this start: \
-        .temper/landing.toml:9: `batch`: 2 is past this deployment's forge.landing_members, 1";
+    let fault = b".temper/landing.toml:9: `batch`: 2 is past this deployment's forge.landing_members, 1";
+    let InForce::Stock(cause) = d.temper_in_force(PROJECT) else { panic!("the home tree did not read") };
+    assert_eq!((cause.commit, cause.words.as_ref()), (TIP, fault.as_slice()));
+    let expected =
+        [b"org/repo: .temper/landing.toml at abababababab is not taken at this start: ".as_slice(), fault].concat();
     assert_eq!(warnings(&out), [expected.as_slice()]);
+}
+
+#[test]
+fn stock_does_not_take_landing_from_a_refused_tree() {
+    let Stored::DotTemperRevision(mut row) = home_file(HOME_FILE) else { unreachable!("home revision fixture") };
+    row.files = Box::new([
+        row.files[0].clone(),
+        DotTemperFile {
+            path: b".temper/ways.toml".as_slice().into(),
+            bytes: b"offer = ['missing']\n".as_slice().into(),
+        },
+    ]);
+    let mut d = restored_with_home(&LIMITS, Some(Stored::DotTemperRevision(row)), None);
+    start(&mut d, &env());
+
+    assert_eq!(d.landing_file_in_force(PROJECT), None);
+    assert_eq!(d.landing_settings(PROJECT), Some(&kind_four()));
+    assert_eq!(d.landing_rules(PROJECT).as_ref(), [held_rule(true)]);
+    assert!(d.temper_dir_sign_off_in_force(PROJECT));
 }
 
 #[test]

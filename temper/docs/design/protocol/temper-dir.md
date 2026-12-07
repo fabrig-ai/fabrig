@@ -367,7 +367,9 @@ this judgement's, at its line. Missing, it is silent.
   read and at the next check before landing, against the charters then,
   where a fault the base has is held for a person and repairs no change
   (`../domain/forge/temper-dir.md`, 4); and an engine's start, whose
-  defaults may move, reads each home again (there, 2).
+  defaults may move, reads each home again (there, 2), and judges each
+  last good revision again, the stock running where it faults
+  (`../domain/forge/temper-dir-stock.md`, 2).
 
 ### 8.2 Who can sign
 

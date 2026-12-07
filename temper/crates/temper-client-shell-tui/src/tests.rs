@@ -68,6 +68,7 @@ use temper_client_domain::{
     },
 };
 use temper_client_tui::{BoxEnd, BoxStage, Event, Local, Note, Own, Row, Scheme, Tab, Told, WalkStep};
+use temper_client_view::shared::NeedTarget;
 
 fn settings() -> Settings {
     let mut limits = limits::tui();
@@ -3648,7 +3649,7 @@ fn the_launchpad_takes_its_own_words() {
         }
         let object = aside.then(|| shared_question(&host));
         if let Some(object) = object {
-            host.tell(Told::Walk { first: object });
+            host.tell(Told::Walk { first: NeedTarget::Object(object) });
             give(&mut host, Event::Aside { object });
         }
         typed(&mut host, words);
@@ -3703,7 +3704,10 @@ fn the_launchpad_takes_its_own_words() {
                         && line.label == root::pages::needs::Label::Reply(b"Use a comma".as_slice().into())),
                     "reply words reach card"
                 );
-                assert!(host.state().walk().is_some_and(|walk| walk.shown(&object)), "answered need marked shown");
+                assert!(
+                    host.state().walk().is_some_and(|walk| walk.shown(&NeedTarget::Object(object))),
+                    "answered need marked shown"
+                );
                 assert_eq!((host.words()).len(), 0);
             }
         }
@@ -3889,10 +3893,11 @@ fn waiting_host() -> Host {
 }
 
 fn shared_question(host: &Host) -> jig_client::contract::ObjectKey {
-    temper_client_view::shared::need_prompts(&host.root, host.view.words().view())
-        .first()
-        .expect("fixture question")
-        .object
+    let prompts = temper_client_view::shared::need_prompts(&host.root, host.view.words().view());
+    let NeedTarget::Object(object) = prompts.first().expect("fixture question").target else {
+        panic!("a question has an object key");
+    };
+    object
 }
 
 fn inbox_subject(window: u32, project: Option<u32>, cards: bool) -> w::Subject {
@@ -4117,6 +4122,7 @@ fn background_single_with(request: &Request, projects: bool) -> Option<Report> {
             files: List::with_capacity(0),
             revision: None,
             value: None,
+            stock: None,
         });
         w::ReadAnswer::Value(w::Owned { owner: owned.owner.clone(), version: wire::CLIENT_VERSION, record })
     } else {
