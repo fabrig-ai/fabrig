@@ -699,10 +699,12 @@ fn message_defer_rejects_malformed_conditions_and_unfit_words() {
     }
 }
 
+const FIRST_CONTRACT_WITHOUT_AT: u16 = 29;
+
 #[test]
 fn message_at_reaches_admission_only_from_kept_deferral_contracts() {
     let input = defer_body(r#"{"at":42}"#, "waiting");
-    for version in 16..crate::wire::VERSION {
+    for version in 16..FIRST_CONTRACT_WITHOUT_AT {
         let crate::Decoded::Call(call) = decoded_for_contract(version, b"message", &input).unwrap() else {
             panic!("a kept defer reaches admission")
         };
@@ -718,7 +720,9 @@ fn message_at_reaches_admission_only_from_kept_deferral_contracts() {
             }
         );
     }
-    assert_eq!(decoded_for_contract(crate::wire::VERSION, b"message", &input).unwrap_err(), Problem::Malformed);
+    for version in FIRST_CONTRACT_WITHOUT_AT..=crate::wire::VERSION {
+        assert_eq!(decoded_for_contract(version, b"message", &input).unwrap_err(), Problem::Malformed, "v{version}");
+    }
 }
 
 fn decoded_for_contract(version: u16, tool: &[u8], json: &[u8]) -> Result<crate::Decoded, Problem> {
