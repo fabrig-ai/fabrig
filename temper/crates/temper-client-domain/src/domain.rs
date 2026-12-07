@@ -233,6 +233,7 @@ pub fn fire(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         route::route_client(root, env, &mut client, out);
     }
     route::fire_pages(root, env, out);
+    route::fire_playground(root, env, out);
     route::welcome_progress(root, env, out);
     route::welcome_model_progress(root, out);
     route::playground_progress(root, env, out);
@@ -275,6 +276,7 @@ pub fn next_deadline(root: &Domain) -> Option<Time> {
         crate::approve::next_deadline(root),
         crate::pages::next_deadline(&root.pages),
         root.client.next_deadline(),
+        forge::playground::next_deadline(&root.forge),
     ]
     .into_iter()
     .flatten()
