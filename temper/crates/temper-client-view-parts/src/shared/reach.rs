@@ -7,7 +7,10 @@ use skein_lib::bytes;
 use skein_ui::phrases::Hole;
 use temper_client_domain::{
     Domain,
-    pages::needs::{self, Judgement, Need, Path},
+    pages::{
+        findings::{self, Card},
+        needs::{self, Judgement, Need, Path},
+    },
 };
 use temper_client_protocol_wire::v1::{NeedNode, NeedNodeKind};
 use temper_protocol_reaches::{Class, Classes, Kind, Reach, Reason, Subject};
@@ -160,6 +163,27 @@ pub fn why_fact(root: &Domain, w: &Words, why: &needs::Why) -> Option<Box<[u8]>>
     why_as(root, w, why, ReasonForm::Fact)
 }
 
+/// A finding's singular reason needs the card's pull or party; its grouping key does not.
+#[must_use]
+pub fn why_finding(root: &Domain, w: &Words, card: &Card, fact: bool) -> Option<Box<[u8]>> {
+    if let Some(ask) = card.acceptance() {
+        if ask.raised
+            && let Some(party) = ask.asked
+        {
+            let word = if fact { Word::WhyFactFindingAcceptRaised } else { Word::WhyFindingAcceptRaised };
+            return Some(w.say(word, &[Hole::Number(party)]));
+        }
+        if let Some(pull) = card.acceptance_pull() {
+            let word = if fact { Word::WhyFactFindingAccept } else { Word::WhyFindingAccept };
+            return Some(w.say(word, &[Hole::Number(pull)]));
+        }
+        let word = if fact { Word::WhyFactFindingAcceptLanded } else { Word::WhyFindingAcceptLanded };
+        return Some(w.say(word, &[]));
+    }
+    let why = findings::why(root, findings::Need::Finding(card))?;
+    why_as(root, w, &why, if fact { ReasonForm::Fact } else { ReasonForm::Line })
+}
+
 #[derive(Clone, Copy)]
 enum ReasonForm {
     Line,
@@ -220,6 +244,15 @@ fn why_as(root: &Domain, w: &Words, why: &needs::Why, form: ReasonForm) -> Optio
                     ),
                     Hole::Number(*task),
                 ),
+                Holds::Accept { raised } => {
+                    return match form {
+                        ReasonForm::Plural => Some(w.say(
+                            if *raised { Word::WhyPluralFindingAcceptRaised } else { Word::WhyPluralFindingAccept },
+                            &[],
+                        )),
+                        ReasonForm::Line | ReasonForm::Fact => None,
+                    };
+                }
             };
             return Some(w.say(word, &[hole]));
         }

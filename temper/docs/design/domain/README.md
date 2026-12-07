@@ -104,7 +104,10 @@ all. Then temper's:
    - `after-landing-runs.md`: tier definitions, scheduling and run reports.
    - `after-landing-storage.md`: after-landing effects, reads and durable records.
 8. **findings.md:** findings as labelled issues read back, matched,
-   triaged and closed when their fix clears; QA after landing.
+   triaged and closed by proof; QA after landing.
+   - `finding-proofs.md`: a finding's proof recorded at filing, claims
+     checked at delivery and carried into the base, and the run, trials
+     or person's acceptance that closes it, each outcome with an owner.
    - `red-findings.md`: each red after landing a finding blamed on the
      landing and goal behind it, held until a run
      passes its tests, and shown on that goal and owed by its milestone.

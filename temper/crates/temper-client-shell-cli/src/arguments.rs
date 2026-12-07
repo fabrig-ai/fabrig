@@ -5,7 +5,7 @@ use temper_client_tools::{
         argv::Usage,
         call::{Call, Parsed, Source, Value, Values},
         json, rows,
-        table::{Keyed, Kind},
+        table::{Kind, Reach},
     },
     table::{self, TOOLS},
 };
@@ -146,24 +146,28 @@ fn parent(path: &[u8]) -> &[u8] {
 #[must_use]
 pub fn class(call: &Call) -> Class {
     let tool = TOOLS.get(usize::from(call.tool)).expect("parsed tool");
-    if tool.keyed != Keyed::Never || tool.name == rows::EXPORT.name {
-        Class::Act
-    } else if tool.name == rows::SIGN_IN.name {
-        Class::SignIn
+    if tool.name == rows::SIGN_IN.name {
+        return Class::SignIn;
     } else if tool.name == rows::SIGN_OUT.name {
-        Class::SignOut
+        return Class::SignOut;
     } else if tool.name == rows::LINK.name {
-        Class::Link
+        return Class::Link;
     } else if tool.name == rows::PENDING.name {
-        Class::Pending
+        return Class::Pending;
     } else if tool.name == rows::UPGRADE_SETTINGS.name {
-        Class::SettingsUpgrade
+        return Class::SettingsUpgrade;
     } else if tool.name == rows::HELP.name {
-        Class::Help
-    } else if temper_client_tools::jig::call::waiting(tool, call) {
-        Class::Wait
-    } else {
-        Class::Read
+        return Class::Help;
+    }
+    match tool.reach {
+        Reach::Act | Reach::Shell { lock: true } => Class::Act,
+        Reach::Read | Reach::Shell { lock: false } => {
+            if temper_client_tools::jig::call::waiting(tool, call) {
+                Class::Wait
+            } else {
+                Class::Read
+            }
+        }
     }
 }
 

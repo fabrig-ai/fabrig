@@ -578,6 +578,7 @@ fn documents_admission_carries_all_edits_and_the_cut_patch_to_the_engine() {
     let patch = b"--- a/design.md\n+++ b/design.md\n@@ -1 +1 @@\n-Old\n+New\n".as_slice();
     let ask = worker::Ask::Admit {
         documents_parent: None,
+        claims: None,
         tag: 7,
         branch: branch.into(),
         expected: Some([2; 32]),
@@ -601,6 +602,7 @@ fn documents_admission_carries_all_edits_and_the_cut_patch_to_the_engine() {
         Some(root::wire::Ask::Admit {
             goals: root::wire::goals::Delivery::NotRead,
             documents_parent: None,
+            claims: None,
             tag: 7,
             branch: branch.into(),
             expected: Some([2; 32]),
@@ -616,5 +618,86 @@ fn documents_admission_carries_all_edits_and_the_cut_patch_to_the_engine() {
                 cut: 31,
             }),
         })
+    );
+}
+
+#[test]
+fn a_trial_request_and_each_ending_cross_the_worker_wire() {
+    use temper_worker_domain::wire as worker;
+
+    let limits = fixtures::wire_limits();
+    let source: Box<[u8]> = b"source with spaces".as_slice().into();
+    let ids = Box::<[Box<[u8]>]>::from([b"-id".as_slice().into(), b"\xff another".as_slice().into()]);
+    let request = root::wire::TrialRequest {
+        project: 7,
+        number: 39,
+        claim: 3,
+        source: source.clone(),
+        ids: ids.clone(),
+        trials: 5,
+    };
+    let spec = temper_engine_service::translate::trial_spec(&request, &limits).expect("engine writes trial spec");
+    let spec = temper_worker_service::worker_route::job_spec(temper_worker_domain::tooling::TRIAL_KIND, &spec, &limits)
+        .expect("worker reads trial spec");
+    assert!(spec.command.is_empty());
+    assert_eq!(
+        spec.trial.as_deref(),
+        Some(&worker::TrialRequest { project: 7, number: 39, claim: 3, source, ids, trials: 5 })
+    );
+
+    let log = Box::<[u8]>::from([b'x'; 2048]);
+    let words = Box::<[u8]>::from([b'y'; 512]);
+    for (on_worker, on_engine) in [
+        (worker::TrialEnd::Done, root::wire::TrialEnd::Done),
+        (worker::TrialEnd::Time, root::wire::TrialEnd::Time),
+        (worker::TrialEnd::Failed { trial: 3, log: log.clone() }, root::wire::TrialEnd::Failed { trial: 3, log }),
+        (worker::TrialEnd::Unrun { words: words.clone() }, root::wire::TrialEnd::Unrun { words }),
+    ] {
+        let bytes = temper_worker_service::worker_route::trial_result(
+            &worker::TrialResult { passed: 2, cpu_ms: u64::from(u32::MAX) + 32, end: on_worker },
+            &limits,
+        )
+        .expect("worker writes trial result");
+        assert_eq!(
+            temper_engine_service::translate::trial_result(&bytes, &limits),
+            Some(root::wire::TrialResult { passed: 2, cpu_ms: u64::from(u32::MAX) + 32, end: on_engine })
+        );
+    }
+}
+
+#[test]
+fn push_admission_carries_claim_lines_and_reverts_from_worker_to_engine() {
+    use temper_worker_domain::wire as worker;
+
+    let test = b"suite.findings::claimed".as_slice();
+    let reverted = [19; 32];
+    let bytes = crate::worker_route::translate::ask(worker::Ask::Admit {
+        claims: Some(worker::AdmitClaims {
+            lines: Box::new([
+                worker::ClaimLine { finding: 41, test: None },
+                worker::ClaimLine { finding: 41, test: Some(test.into()) },
+            ]),
+            reverts: Box::new([reverted]),
+        }),
+        tag: 7,
+        branch: b"temper/7/c41".as_slice().into(),
+        expected: None,
+        commit: [3; 32],
+        offer: None,
+        rewind: false,
+        documents: None,
+        documents_parent: None,
+    });
+    let decoded = temper_engine_service::translate::ask(&bytes, &fixtures::wire_limits());
+    let Some(root::wire::Ask::Admit { claims, .. }) = decoded else { panic!("expected Admit: {decoded:?}") };
+    assert_eq!(
+        claims,
+        Some(Box::new(root::wire::AdmitClaims {
+            lines: Box::new([
+                root::wire::ClaimLine { finding: 41, test: None },
+                root::wire::ClaimLine { finding: 41, test: Some(test.into()) },
+            ]),
+            reverts: Box::new([reverted]),
+        }))
     );
 }

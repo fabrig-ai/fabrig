@@ -11,7 +11,7 @@ use crate::{
         table::{
             Keyed, Kind,
             Occurs::{Optional, Required},
-            Tool, flag, positional,
+            Reach, Tool, flag, positional,
         },
     },
     root::{
@@ -42,6 +42,7 @@ pub const READ: Tool = Tool {
         flag(b"timeout", b"DURATION", Kind::Duration, Optional, b"How long a wait lasts; 300 seconds when absent, at most 3600"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 6,
     notes: b"Outstanding landing-rule approval lists each requirement, counted people,\nreview heads, remaining count and unmapped reviews, then the pull for review.\nUnread/incomplete evidence differs from zero qualifying approvals.\nSign-offs are listed separately, with the person, review head and time.\nNext: `temper ctl DIR change show TASK --until landed`; held, `temper ctl DIR\ntask show N`; verifying/red, `temper ctl DIR change show TASK --until cleared`;\nlanded, its merge. No-change completion prints `result: completed, no change`\nand that task-show command for its report.\nUnmet waits: `not met: ended`, `not met: ended: cancelled` or\n`not met: ended: failed` (exit 3); landing waits at a hold: `not met: held` (3).\nGone record: last 8 history events and the all-events read (0), up to 16 pages,\nnaming more. Empty history: record and history gone (2). JSON: events/read\nor history: gone. A wait without a panel: `no change panel for task N` (2).\nRead the forge for its diff, reviews and logs.\n",
 };

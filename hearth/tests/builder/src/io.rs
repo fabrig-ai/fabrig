@@ -120,7 +120,9 @@ impl Below {
     }
     fn io(&mut self, request: records::Request) {
         match request {
-            records::Request::Spawn { owner, spawn } | records::Request::SpawnAlone { owner, spawn } => {
+            records::Request::Spawn { owner, spawn }
+            | records::Request::SpawnAlone { owner, spawn }
+            | records::Request::SpawnMeasured { owner, spawn } => {
                 self.spawn(owner, spawn);
             }
             records::Request::Stream { stream, down } => self.stream(stream, down),

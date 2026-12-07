@@ -847,6 +847,7 @@ fn a_refused_procedure_step_takes_nothing_and_restart_offers_the_unread_storm_ag
             2,
             Some(3),
             jig_domain_tasks::ProcedureDecision {
+                card: None,
                 batch: Box::new([invalid]),
                 ..jig_domain_tasks::ProcedureDecision::new(jig_domain_tasks::StepEnd::Wait)
             }

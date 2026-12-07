@@ -80,16 +80,18 @@ fn line_status(root: Option<&Domain>, line: &TaskLine, me: &c::Me, words: &Words
         && waits_on_delegates(&line.waits_on)
         && !chat::paused(&line.chip, me)
     {
-        let wait = if count == 1
-            && let Some(delegate) = root.pages().lone_delegate(root.client(), line.chip.task)
-        {
-            let tag = crate::shared::tag_words(
-                delegation::line_tag(delegate),
-                Some(me.party.number),
-                crate::shared::TagForm::Row,
-                words,
-            );
-            words.say(Word::ChatWaitTag, &[Hole::Name(tag)])
+        let wait = if count == 1 {
+            if let Some(delegate) = root.pages().lone_delegate(root.client(), line.chip.task) {
+                let tag = crate::shared::tag_words(
+                    delegation::line_tag(delegate),
+                    Some(me.party.number),
+                    crate::shared::TagForm::Row,
+                    words,
+                );
+                words.say(Word::ChatWaitTag, &[Hole::Name(tag)])
+            } else {
+                words.say(Word::ChatWaitDelegate, &[])
+            }
         } else {
             words.say(Word::ChatWaitCount, &[Hole::Number(u64::from(count))])
         };

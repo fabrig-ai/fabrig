@@ -400,6 +400,12 @@ impl Client {
         self.domain.reads_out()
     }
 
+    /// Whether a new watch's admission is waiting on a closing watch's slot.
+    #[must_use]
+    pub fn watch_waits_for_close(&self, subject: &Watchable) -> bool {
+        self.domain.watch_waits_for_close(subject, &self.limits.domain)
+    }
+
     #[must_use]
     pub fn document(&self, handle: Handle) -> Option<Document<'_>> {
         self.domain.document(handle)

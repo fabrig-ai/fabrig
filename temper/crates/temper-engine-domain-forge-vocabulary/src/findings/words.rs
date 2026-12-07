@@ -102,6 +102,14 @@ pub fn news_words(row: &forge::Finding, hand: bool, limit: u32) -> Box<[u8]> {
         append(&mut out, why);
         append(&mut out, b"\n");
     }
+    if hand
+        && let Some(trials) = &row.trials
+        && let Some(log) = &trials.log
+    {
+        append(&mut out, b"Trial log:\n");
+        append(&mut out, &skein_lib::bytes::utf8_replaced(log));
+        append(&mut out, b"\n");
+    }
     append(&mut out, &row.body);
     cut_words(out.as_slice(), limit)
 }

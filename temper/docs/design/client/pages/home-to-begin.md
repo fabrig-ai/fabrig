@@ -134,10 +134,11 @@ on a project's [Home](home.md).
     `../../domain/forge/change/written.md`, 7), or while the person's
     dismissals name `Ways { project }`, Keep these with no edits pressed on
     that project's ways on any device (`../forge/records.md`, 8). Otherwise
-    left once both are delivered, a watch refused or ended counting as
-    delivered, the step left; unknown while either is not and the other
-    says nothing done. A written change that ended without landing leaves
-    it to do, since nothing was written. A reader-side fact, as the skip is:
+    left once a ways panel says neither `writing` nor `own_ways` and the
+    dismissals say nothing done (a refusal or end of the dismissals read
+    also says nothing done). An unopened, unanswered, refused or ended
+    ways watch says unknown, not left. A written change that ended without
+    landing leaves it to do, since nothing was written. A reader-side fact, as the skip is:
     no flag says the step is done, and each of its sources is the engine's,
     so a refresh, a restart or another device computes the same;
     `home::ways_step` computes it from the document and the dismissals'
@@ -162,8 +163,10 @@ on a project's [Home](home.md).
     skipped or done never flashes it. A repository or chats read refused
     or ended counts as delivered with its step left; a dismissals watch
     refused or ended leaves To begin out, since nothing then says it
-    was not skipped. The ways step's independent fact can still be read
-    on How work runs.
+    was not skipped. While any step is unknown, Home draws as without To
+    begin: its ordinary Brief or Dashboard, in its loading state before
+    the page's facts arrive. The ways step's independent fact can still be
+    read on How work runs.
   - *The line client* prints the three steps, their lines and their
     done states; the interactive terminal keeps its own launchpad.
 

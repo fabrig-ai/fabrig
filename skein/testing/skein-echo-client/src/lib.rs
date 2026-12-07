@@ -484,6 +484,7 @@ fn owner(event: &io::Event) -> u32 {
         | io::Event::Accepted { .. }
         | io::Event::Spawned { .. }
         | io::Event::Exited { .. }
+        | io::Event::ChildUsage { .. }
         | io::Event::Usage { .. }
         | io::Event::Resized
         | io::Event::Window { .. }

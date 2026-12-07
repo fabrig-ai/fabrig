@@ -20,6 +20,11 @@ fn row(state: w::FindingState) -> w::FindingRow {
         no_longer_run: None,
         delivery: None,
         tests: None,
+        proof: w::FindingProof::Runs,
+        proof_why: None,
+        claim: None,
+        ask: None,
+        proved: None,
     }
 }
 
@@ -29,7 +34,13 @@ fn clearing() -> w::FindingClearing {
 
 #[test]
 fn clearing_takes_precedence_over_every_triage_state() {
-    for state in [w::FindingState::New, w::FindingState::Routed, w::FindingState::Backlog, w::FindingState::Dropped] {
+    for state in [
+        w::FindingState::New,
+        w::FindingState::Routed,
+        w::FindingState::Backlog,
+        w::FindingState::Dropped,
+        w::FindingState::Claimed,
+    ] {
         let finding = w::FindingRow {
             goal: Some(830),
             reason: Some(b"No repair planned".as_slice().into()),

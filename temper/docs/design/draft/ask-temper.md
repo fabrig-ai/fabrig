@@ -57,9 +57,12 @@ carries it out (`ask-temper.md`, section 11). Reasons: `ask-temper.notes.md`.
 - **What it never reads:** anything its person may not read, and nothing of
   their other projects (5.1).
 - **What it never proposes:** a provider the deployment isn't set up for,
-  listeners, workers or limits, which belong to whoever runs the deployment
-  (`configuring.md`, 5.3). Connecting an LLM account, a forge or a repository
-  is the person's own act on Settings, and it names the tab.
+  or listeners, which are the machine's file's ([config.md](config.md), 3);
+  nor a change to a project's `.temper/`, which it writes in words for a
+  chat in the project's own copy ([project-as-code.md](project-as-code.md),
+  8). Workers and limits it proposes to the deployment's owners alone
+  ([config.md](config.md), 1). Connecting an LLM account, a forge or a
+  repository is the person's own act on Settings, and it names the tab.
 - **The person's other chats** go on starting work; this one explains and
   configures.
 

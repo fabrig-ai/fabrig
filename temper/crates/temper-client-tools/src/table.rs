@@ -4,7 +4,7 @@ use crate::jig::{
     argv::{self, Usage},
     call::{Call, Parsed},
     rows,
-    table::{Keyed, Kind, Occurs, Tool, flag, positional},
+    table::{Keyed, Kind, Occurs, Reach, Tool, flag, positional},
 };
 use crate::root::call_style::help_for;
 /// A tool's first word: a noun of temper's, or one of the client's own names.
@@ -21,6 +21,7 @@ pub const GROUPS: &[Group] = &[
     Group { name: b"pending", line: b"List the requests DIR keeps, without reaching the engine" },
     Group { name: b"help", line: b"Read the page ctl and the groups, a group's tools, or one tool's record" },
     Group { name: b"me", line: b"Read your party: its projects, what it may start, and what waits on it" },
+    Group { name: crate::status::ROW.name, line: crate::status::ROW.line },
     Group { name: b"inbox", line: b"Read what waits on your party, then its updates" },
     Group { name: rows::WAITS.name, line: rows::WAITS.line },
     Group { name: b"task", line: b"Tasks: read one and its parts, exchange chat files, and act on it" },
@@ -214,6 +215,10 @@ pub const TOOLS: &[&Tool] = &[
     &crate::dial::SET,
     &rows::TASK_OUTPUT,
     &crate::chat_files::FILE,
+    &rows::FINDING_PROOF,
+    &rows::FINDING_ACCEPT,
+    &rows::FINDING_REJECT,
+    &crate::status::ROW,
 ];
 
 /// The handed-file download row.
@@ -239,6 +244,7 @@ const WAY_COPY: Tool = Tool {
         flag(b"into", b"DIR", Kind::Literal, Occurs::Optional, b"The destination directory; the working directory when absent"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
     area: 1,
     notes: b"Adds the way's name to offer in .temper/ways.toml. The first ways.toml switches the project to its own ways once it lands.
 Never writes over a way or a charter already there. Takes its destination from command-line arguments, not --call.

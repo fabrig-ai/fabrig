@@ -348,6 +348,7 @@ pub(super) fn publish_offer(
             rewind: false,
             documents: None,
             documents_parent: None,
+            claims: None,
         },
     );
     assert!(matches!(answer, worker::Answer::Admitted), "admit copy push: {answer:?}");
@@ -377,6 +378,7 @@ pub(super) fn publish_offer(
             rewind: false,
             documents: None,
             documents_parent: None,
+            claims: None,
         },
     );
     let worker::Answer::Offered(offered) = answer else { panic!("admit offer: {answer:?}") };
@@ -481,6 +483,7 @@ pub(super) fn finish_producer_run(driver: &mut Driver, run: &engine::Assignment,
             rewind: false,
             documents: None,
             documents_parent: None,
+            claims: None,
         },
     );
     assert!(matches!(answer, worker::Answer::Admitted), "producer's push: {answer:?}");

@@ -522,11 +522,12 @@ between two of one time, in the window (1).
   (`../../pages/shared-behaviour.md`, 1, *A task's title on a line*); its state as
   Home's Chats row words it (`shared::chat_state`), in the state's
   column, but for a chat whose wait is its delegates the chat's waiting
-  row in brief, "waiting on a goal" or "waiting on 3", in place of
-  "waiting on 1 delegate" (`waiting.md`, 3, *On the launchpad*), Home's
-  row in the browser saying it as before; and its last activity at the row's end, in the view's *dated*
+  row in brief, "waiting on a goal", "waiting on a delegate" or
+  "waiting on 3" (`waiting.md`, 3, *A row's state*); and its last activity at the row's end, in the view's *dated*
   form (`../../view.md`, 6: "today 08:12" today, "Thu 18:40" in the
-  week, the date before; `tui-hint`).
+  week, the date before; `tui-hint`). Both follow the chat's run and
+  delegates, the launchpad standing or kept, since the row is what the
+  person picks a chat by (`../../pages/chats.md`, 1, *Following its chat*).
 - *A state's paint,* by what it says: waiting on the person, "waiting
   on you", `tui-chat-waiting`; at work, the chat's run under way,
   "Working" or the run's other words the view gives while it goes,

@@ -11,7 +11,7 @@ use jig::{
     table::{
         Argument, Keyed, Kind,
         Occurs::{Optional, Required},
-        Tool, flag, positional,
+        Reach, Tool, flag, positional,
     },
 };
 use jig_client::{Answered, Ask, Client, Event, Handle, Key, Latest, Outcome, State, Told, Why, contract as c};
@@ -28,6 +28,7 @@ pub const SHOW: Tool = Tool {
     result: b"dials",
     forms: &[&[Argument { occurs: Optional, ..PROJECT }]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"Omit --project to show every project listed by me. A project with no dial row shows as-set.\n",
 };
@@ -41,6 +42,7 @@ pub const SET: Tool = Tool {
         positional(b"position", b"POSITION", Kind::Literal, Required, b"hands-on, as-set or hands-off"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 1,
     notes: b"Changes only your dial for that project.\n",
 };

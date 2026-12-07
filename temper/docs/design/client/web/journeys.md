@@ -510,6 +510,24 @@ is a source for main's pages (section 7).
   Each step. The gallery's fetching, fetching-bytes and preparing
   states show the words in the welcome and Forges, while
   `welcome-set-up`'s walk marks the world's box peer's progress.
+- `brief-graphite`'s five hand-made pages at its request commit show
+  Brief with purposes closed and open, Dashboard, and both modes at
+  night (`../pages/home.md`, 1.1; `look.md`, 16). They are references, not
+  walk sources or render pairs. The writer compares journey prints to
+  which its rules apply; the account covers the states named in words
+  (`look-requests.md`, 4 and 5).
+- `playground-arrival`'s three hand-made pages at its request commit
+  show the playground's arrival guide with tours, by day and at night,
+  and the welcome while the playground starts
+  (`../pages/welcome.md`, 2): no journey prints either state, since
+  `welcome-playground`'s Widget has no tours and the start lasts about
+  a second. They are references, not walk sources or render pairs.
+- `even-rows`' nine hand-made pages at its request commit show the ruled
+  lists of Home, Changes, a Work page, Work, Waits, How work runs, Team
+  and a milestone's page, each starting at its head's line (`look.md`,
+  1, *A ruled row sits halfway between its lines*). They are
+  references, not walk sources or render pairs; the writer compares
+  the journeys' prints its rules select.
 
 Print comparisons establish no rendered equality. The outstanding
 render comparisons belong to section 10 and `look-requests.md`, 4.

@@ -538,11 +538,15 @@ pub(crate) fn result(b: &mut Builder, task: &c::Task, words: &Words, style: skei
     }
     region(b, Word::GoalResult, words);
     b.style(style);
+    result_body(b, facts, words);
+    b.close();
+}
+
+pub(super) fn result_body(b: &mut Builder, facts: delegation::Facts<'_>, words: &Words) {
     crate::cards::delegation::status(b, facts.state, words);
     if let Some(said) = facts.said {
         crate::cards::delegation::said(b, said, words);
     }
-    b.close();
 }
 fn chip(b: &mut Builder, chip: &c::Chip, words: &Words, bindings: &mut Bindings, budgets: c::Budgets) {
     b.open(Role::TreeItem);

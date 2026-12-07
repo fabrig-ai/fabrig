@@ -10,7 +10,7 @@ use crate::{
         table::{
             Keyed, Kind,
             Occurs::{Optional, Required},
-            Tool, flag, positional,
+            Reach, Tool, flag, positional,
         },
     },
     root::Limits,
@@ -33,6 +33,7 @@ pub const FILE: Tool = Tool {
         flag(b"out", b"PATH", Kind::Literal, Optional, b"Write to this path instead of stdout; it must not exist"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
     area: 1,
     notes: b"Checks the whole file's SHA-256 before writing any bytes. Without --out,\nstdout is the file itself, even with --json.\n",
 };

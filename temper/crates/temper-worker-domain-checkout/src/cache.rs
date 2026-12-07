@@ -629,6 +629,7 @@ impl Cache {
             | Op::IsAncestor { .. }
             | Op::FinishHook { .. }
             | Op::Message { .. }
+            | Op::CommitMessages { .. }
             | Op::Brings { .. }
             | Op::DiffPaths { .. }
             | Op::Tracked { .. }

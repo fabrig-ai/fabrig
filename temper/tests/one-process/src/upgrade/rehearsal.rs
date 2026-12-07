@@ -272,9 +272,9 @@ pub fn accounts_check(directory: &Path) {
 }
 
 fn golden_check_with(directory: &Path, configuration: temper_playground::documents::Configuration, copy: Copy) {
-    // 298 map rows (including the two frame layouts, three settings overrides and held revision)
-    // and 10 committed turn frames. The version-1 opening is read by its head alone and does not count.
-    const FLOOR_RECORDS: u64 = 308;
+    // Records decoded on the source pass include registered map rows and committed turn frames.
+    // The version-1 opening is read by its head alone and does not count.
+    const FLOOR_RECORDS: u64 = 315;
     let mut disk = golden::files::load_kept(directory);
     let broken =
         jig_protocol_store::keys::encode(&jig_domain_core::Key::Core(jig_domain_core::CoreKey::Deployment), 64)
@@ -314,6 +314,7 @@ fn golden_check_with(directory: &Path, configuration: temper_playground::documen
                 [
                     "escalation-deciders",
                     super::ENDED_WORK,
+                    super::ENDED_TRACKED,
                     "test-ids-landing",
                     "test-ids-receipt",
                     "test-ids-tier",
@@ -325,8 +326,11 @@ fn golden_check_with(directory: &Path, configuration: temper_playground::documen
             assert_eq!(code, 0, "{lines}");
             assert!(report.restored, "{lines}");
             assert!(
-                report.events.iter().any(|event| matches!(event, Event::Decoded { records: FLOOR_RECORDS, .. })),
-                "literal record count: {lines}"
+                matches!(
+                    report.events.iter().find(|event| matches!(event, Event::Decoded { .. })),
+                    Some(Event::Decoded { records: FLOOR_RECORDS, .. })
+                ),
+                "literal source record count: {lines}"
             );
             assert!(lines.contains("registry commit, jobs and restores pass; opened in "), "{lines}");
         }

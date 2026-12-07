@@ -199,10 +199,19 @@ pub fn start_change() -> [Step; 2] {
 pub fn playground_ready() -> Vec<Step> {
     playground_button(b"Try the playground")
 }
-/// Choose the playground from Forge after the world's model account is connected.
+/// Choose the playground from Forge, then let ctl seed the histories before
+/// any page starts watching them (temper/docs/design/client/web/testing.md, 3).
 #[must_use]
 pub fn scripted_playground_ready() -> Vec<Step> {
-    playground_button(b"Try the playground instead")
+    let mut steps = playground_button(b"Try the playground instead");
+    steps.push(park_page());
+    steps
+}
+
+/// The bundle's plain text, on the same origin but with no page or watches.
+#[must_use]
+pub fn park_page() -> Step {
+    Step::Person(PersonStep::Go { address: b"/robots.txt".as_slice().into() })
 }
 fn playground_button(button: &[u8]) -> Vec<Step> {
     let see = |find| Step::Person(PersonStep::See { find, within: WITHIN });
@@ -231,13 +240,49 @@ const PLAYGROUND_GUIDE: &[u8] = b"This is the playground";
 /// (temper/docs/design/client/pages/welcome.md, 2).
 #[must_use]
 pub fn dismiss_playground_guide() -> [Step; 3] {
-    let dialog = Find::exactly_named(Role::Dialog, PLAYGROUND_GUIDE);
     let close = Find::exactly_named(Role::Button, b"Close playground guide")
         .within(Box::new([skein_fake_person::Target::ExactRole { role: Role::Dialog, name: PLAYGROUND_GUIDE.into() }]));
+    playground_guide_through(Step::Person(PersonStep::Press { find: close }))
+}
+
+/// The same native dialog dismissed from the keyboard, without locating its close control.
+#[must_use]
+pub fn escape_playground_guide() -> [Step; 3] {
+    playground_guide_through(Step::Key(skein_browser::boundary::Key::Escape))
+}
+
+fn playground_guide_through(dismiss: Step) -> [Step; 3] {
+    let dialog = Find::exactly_named(Role::Dialog, PLAYGROUND_GUIDE);
     [
         Step::Person(PersonStep::See { find: dialog.clone(), within: WITHIN }),
-        Step::Person(PersonStep::Press { find: close }),
+        dismiss,
         Step::Person(PersonStep::Gone { find: dialog, within: ABSENT }),
+    ]
+}
+
+/// Leave Home's optional "To begin" card so the Dashboard and full rail are available
+/// (temper/docs/design/client/pages/home-to-begin.md, 1).
+#[must_use]
+pub fn dismiss_to_begin() -> [Step; 2] {
+    use skein_fake_person::{Find, Target};
+    let skip = Find::exactly_named(Role::Button, b"Skip")
+        .within(Box::new([Target::ExactRole { role: Role::Region, name: b"To begin".as_slice().into() }]));
+    [
+        Step::Person(PersonStep::See { find: skip.clone(), within: WITHIN }),
+        Step::Person(PersonStep::Press { find: skip }),
+    ]
+}
+
+/// Read the project's settled stock catalogue before starting named work or a copy chat
+/// (temper/docs/design/client/pages/settings-workflow.md, 1).
+#[must_use]
+pub fn await_stock_ways() -> [Step; 3] {
+    use skein_fake_person::Find;
+    let ways = Find::exactly_named(Role::Link, b"How work runs");
+    [
+        Step::Person(PersonStep::See { find: ways.clone(), within: WITHIN }),
+        Step::Person(PersonStep::Press { find: ways }),
+        Step::Person(PersonStep::See { find: Find::text(b"that come with temper"), within: WITHIN }),
     ]
 }
 
@@ -672,12 +717,12 @@ impl Tier {
         configuration::persist(tier.scratch.path(), &value);
         tier
     }
-    /// The box's serve step, on this deployment's directories rather than its startup command.
+    /// The serve step after the playground's planned restart (temper/docs/design/protocol/setup/box-supervision.md, 1).
     #[must_use]
-    pub fn box_serve(&self) -> Vec<std::ffi::OsString> {
+    pub fn restarted_box_serve(&self) -> Vec<std::ffi::OsString> {
         let mut args = vec!["internal".into(), "serve".into()];
         args.extend(configuration::flags(self.scratch.path()));
-        args.push("--box".into());
+        args.extend(["--box".into(), "--no-first-link".into()]);
         args
     }
     /// The box's arguments after exec, also used to identify it in the process tree.

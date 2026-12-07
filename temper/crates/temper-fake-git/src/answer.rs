@@ -7,6 +7,7 @@ use skein_fake_checkout::{
     in_git,
 };
 use temper_worker_domain_checkout::git::Commit;
+use temper_worker_protocol_git::history::Step as History;
 use temper_worker_protocol_git::invocation::{self, Command, CopyCommand, Project, SnapshotCheck, Source};
 
 mod documents;
@@ -66,6 +67,7 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
         Command::Project(step) => project(checkout, at, transport, step, &checked.message),
         Command::Overlay(step) => overlay::answer(checkout, at, transport, step, &checked.message),
         Command::Reds(command) => reds(command, checkout, at, transport),
+        Command::History(step) => history(step, checkout, at, transport, &checked.message),
         Command::SnapshotHead => {
             let Some(head) = checkout.content(&meta(checkout, at, b"temper-head")).map(count_bytes) else {
                 return Answer::local_failure();
@@ -368,6 +370,48 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
         }
         Command::Push { remote, commit, branch, expected } => {
             push(checkout, at, transport, remote, commit, branch, *expected)
+        }
+    }
+}
+fn history(step: &History, checkout: &Checkout, at: &[u8], transport: &impl Transport, input: &[u8]) -> Answer {
+    match step {
+        History::Base { pin, commit } => {
+            let (pin, commit) = (count(*pin), count(*commit));
+            if [pin, commit].iter().any(|id| !git::object_present(checkout, at, *id)) {
+                return Answer::local_failure();
+            }
+            match crate::merge_kept::history_base(transport, pin, commit) {
+                Some(base) => Answer::success([id(base).as_slice(), b"\n"].concat()),
+                None => Answer { exit: 1, stdout: Vec::new(), stderr: Vec::new() },
+            }
+        }
+        History::Range { base, commit } => {
+            let (base, commit) = (count(*base), count(*commit));
+            if [base, commit].iter().any(|id| !git::object_present(checkout, at, *id)) {
+                return Answer::local_failure();
+            }
+            let mut out = Vec::new();
+            for commit in crate::merge_kept::message_range(transport, base, commit) {
+                out.extend(id(commit));
+                out.push(b'\n');
+            }
+            Answer::success(out)
+        }
+        History::Batch { .. } => {
+            let Some(input) = input.strip_suffix(b"\n") else { return Answer::local_failure() };
+            let mut out = Vec::new();
+            for object in input.split(|&byte| byte == b'\n') {
+                let Some(commit) = invocation::object(object).map(count) else { return Answer::local_failure() };
+                if !git::object_present(checkout, at, commit) {
+                    return Answer::local_failure();
+                }
+                let raw = [b"tree fake\n\n".as_slice(), &transport.message(commit)].concat();
+                out.extend(object);
+                out.extend(format!(" commit {}\n", raw.len()).as_bytes());
+                out.extend(raw);
+                out.push(b'\n');
+            }
+            Answer::success(out)
         }
     }
 }

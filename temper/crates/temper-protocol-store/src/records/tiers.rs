@@ -199,6 +199,7 @@ fn decode_run(run: w::TierRun) -> Result<p::Run, Undecodable> {
 pub(super) fn encode(row: &d::TierRow) -> w::TierRow {
     let record = encode_record(&row.record);
     w::TierRow {
+        whole_run: row.whole_run,
         many: match &row.many {
             Some(many) => {
                 let (tests, dropped) = encode_shown(&many.tests);
@@ -265,6 +266,7 @@ pub(super) fn encode(row: &d::TierRow) -> w::TierRow {
 }
 pub(super) fn decode(row: w::TierRow) -> Result<d::TierRow, Undecodable> {
     let w::TierRow {
+        whole_run,
         many,
         observations,
         waiting,
@@ -303,6 +305,7 @@ pub(super) fn decode(row: w::TierRow) -> Result<d::TierRow, Undecodable> {
     let record = decode_record(record)?;
     let run = record.run.as_ref();
     Ok(d::TierRow {
+        whole_run,
         many: decode_many(many)?,
         observations,
         waiting: super::findings::decode_filings(waiting)?,

@@ -456,12 +456,14 @@ pub fn resolution_words(result: Option<&[u8]>, parameters: &[tasks::Parameter], 
 
 pub const CONTEXT_OPENING: &[u8] = b"\n\nThis change's current spec and rulings: task ";
 const RULINGS_LABEL: &[u8] = b"\nRulings, newest first:";
+const DEPLOYMENT_DECISION: &[u8] = b"\nNobody is asked about this change: decide what your spec leaves open, and say in your report what you decided and why.";
 
-fn context_opening(task: u64, revision: u64) -> Box<[u8]> {
+fn context_opening(task: u64, revision: u64, deployment: bool) -> Box<[u8]> {
     skein_lib::bytes::concat(&[
         CONTEXT_OPENING, skein_lib::Decimal::of(task).as_bytes(), b" at spec revision ",
         skein_lib::Decimal::of(revision).as_bytes(),
         b". They come first: its original request, its pull request's title and body, and CI's and reviews' remarks are supporting evidence, and where they differ from these, follow these. To preserve the requested change is to preserve it as its current spec and rulings state it.",
+        if deployment { DEPLOYMENT_DECISION } else { b"" },
     ])
 }
 
@@ -499,8 +501,20 @@ pub fn context_fixed(
     questions: &forge_change::Questions,
     producer: bool,
 ) -> usize {
+    let opening = context_opening(task, revision, false);
+    context_fixed_with_opening(task, revision, request, questions, producer, &opening)
+}
+
+fn context_fixed_with_opening(
+    task: u64,
+    revision: u64,
+    request: &[u8],
+    questions: &forge_change::Questions,
+    producer: bool,
+    opening: &[u8],
+) -> usize {
     let count = questions.answered.len().saturating_add(questions.amended.len());
-    let mut fixed = context_opening(task, revision).len().saturating_add(context_spec_label(revision, producer).len());
+    let mut fixed = opening.len().saturating_add(context_spec_label(revision, producer).len());
     if count > 0 {
         fixed = fixed
             .saturating_add(RULINGS_LABEL.len())
@@ -522,7 +536,20 @@ pub fn change_context(
     producer: bool,
     room: usize,
 ) -> Option<Box<[u8]>> {
-    let left = room.checked_sub(context_fixed(task, revision, request, questions, producer))?;
+    let opening = context_opening(task, revision, false);
+    context_with_opening(task, revision, request, questions, producer, &opening, room)
+}
+
+fn context_with_opening(
+    task: u64,
+    revision: u64,
+    request: &[u8],
+    questions: &forge_change::Questions,
+    producer: bool,
+    opening: &[u8],
+    room: usize,
+) -> Option<Box<[u8]>> {
+    let left = room.checked_sub(context_fixed_with_opening(task, revision, request, questions, producer, opening))?;
     let rulings = context_rulings(questions);
     let mut needed = 0_usize;
     for ruling in &rulings {
@@ -532,7 +559,7 @@ pub fn change_context(
     let half = left.checked_div(2)?;
     let ruling_room = needed.min(half.max(left.saturating_sub(request.len())));
     let mut out = List::uncapped();
-    append(&mut out, &context_opening(task, revision));
+    append(&mut out, opening);
     if !rulings.is_empty() {
         append(&mut out, RULINGS_LABEL);
         let mut remaining = ruling_room;
@@ -618,17 +645,23 @@ fn context_rulings(questions: &forge_change::Questions) -> List<Box<[u8]>> {
 pub fn delegate_words(
     row: &forge::ChangeRow,
     kind: &forge_change::Delegate,
-    (revision, request): (u64, &[u8]),
+    (revision, request, requester): (u64, &[u8], tasks::Party),
     questions: &forge_change::Questions,
     failure: Option<&forge::LandingFailure>,
     (parameters, bound): (&[tasks::Parameter], u32),
     touched: forge::Touched,
 ) -> Option<Box<[u8]>> {
     use forge_change::Delegate;
+    let deployment = match requester {
+        tasks::Party::Deployment { .. } => true,
+        tasks::Party::Task(_) | tasks::Party::Person(_) => false,
+    };
+    let opening = context_opening(row.task, revision, deployment);
     if *kind == Delegate::Produce {
-        return production_words((revision, request), row, questions, bound);
+        return production_words_with_opening((revision, request), row, questions, &opening, bound);
     }
-    let fixed = u32::try_from(context_fixed(row.task, revision, request, questions, false)).ok()?;
+    let fixed =
+        u32::try_from(context_fixed_with_opening(row.task, revision, request, questions, false, &opening)).ok()?;
     let required_bound = bound.checked_sub(fixed)?;
     let required = match kind {
         Delegate::Gate { number, head } => review_words(row, *number, head, parameters, required_bound, touched)?,
@@ -639,7 +672,7 @@ pub fn delegate_words(
         }
     };
     let room = usize::try_from(parameter_word_room(parameters, bound)).ok()?.checked_sub(required.len())?;
-    let block = change_context(row.task, revision, request, questions, false, room)?;
+    let block = context_with_opening(row.task, revision, request, questions, false, &opening, room)?;
     let optional_bound = bound.checked_sub(u32::try_from(block.len()).ok()?)?;
     let words = match kind {
         Delegate::Gate { .. } => required,
@@ -658,12 +691,23 @@ pub fn production_words(
     questions: &forge_change::Questions,
     bound: u32,
 ) -> Option<Box<[u8]>> {
+    let opening = context_opening(row.task, revision, false);
+    production_words_with_opening((revision, words), row, questions, &opening, bound)
+}
+
+fn production_words_with_opening(
+    (revision, words): (u64, &[u8]),
+    row: &forge::ChangeRow,
+    questions: &forge_change::Questions,
+    opening: &[u8],
+    bound: u32,
+) -> Option<Box<[u8]>> {
     let room = usize::try_from(bound)
         .ok()?
         .saturating_sub(row.base.len())
         .saturating_sub(row.branch.len())
         .saturating_sub(words.len());
-    let block = change_context(row.task, revision, words, questions, true, room).unwrap_or_default();
+    let block = context_with_opening(row.task, revision, words, questions, true, opening, room).unwrap_or_default();
     let bound = bound.saturating_sub(u32::try_from(block.len()).ok()?);
     let words = produce_words(words, started_from(&row.change.early), &row.base, &row.branch, bound);
     Some(skein_lib::bytes::concat(&[&words, &block]))

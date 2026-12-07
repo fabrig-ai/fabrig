@@ -16,6 +16,7 @@ use temper_worker_domain_checkout::{
 };
 
 pub mod chat;
+pub mod claims;
 pub mod documents;
 
 #[derive(Clone, Copy, Debug)]
@@ -2168,8 +2169,15 @@ pub fn design_admits_each_leased_attempt() {
     world.disk.write(&[at.as_slice(), b"/docs/a.md"].concat(), b"design\n");
     world.push_races = 1;
 
-    let Request::AdmitPush { hold: waiting, repository: 0, branch, expected: Some(tip), commit: first, .. } =
-        push_question(&mut world, hold)
+    let Request::AdmitPush {
+        hold: waiting,
+        repository: 0,
+        branch,
+        expected: Some(tip),
+        commit: first,
+        admission: temper_worker_domain_checkout::Admission::Ordinary,
+        ..
+    } = push_question(&mut world, hold)
     else {
         panic!("the first push waits for admission")
     };

@@ -298,7 +298,7 @@ fn a_deciding_card_survives_its_removal_from_inbox() {
     crate::pages::step(
         &mut pages,
         &fixtures::env(&limits),
-        crate::unlinked(&limits, fixtures::SEED).client(),
+        &f::unlinked(&limits),
         crate::pages::Event::Told { told: jig_client::Told::Changed { handle: entries } },
         &mut out,
     );
@@ -347,7 +347,7 @@ fn sheet_answer(pages: &mut crate::pages::Pages, key: jig_client::Key, outcome: 
     crate::pages::step(
         pages,
         &fixtures::env(&limits),
-        crate::unlinked(&limits, fixtures::SEED).client(),
+        &f::unlinked(&limits),
         crate::pages::Event::Told { told: jig_client::Told::Answered { key, outcome } },
         &mut skein_lib::Queue::uncapped(),
     );

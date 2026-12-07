@@ -28,6 +28,7 @@ pub(super) fn document(landed: u64, seen: u64, brief: Option<u64>) -> w::Project
                 at: 100,
                 landed,
                 main: landed,
+                tones: skein_lib::List::with_capacity(0),
             }),
             None => None,
         },

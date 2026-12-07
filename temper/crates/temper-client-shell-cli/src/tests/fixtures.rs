@@ -31,6 +31,7 @@ pub mod playground;
 pub mod recovery;
 pub mod service;
 pub mod setup;
+pub mod skill;
 pub mod values;
 pub mod waits;
 pub use recovery::{dropped, kept_chat, other_party, small_store};
@@ -54,6 +55,19 @@ const USER: u32 = 7;
 pub const TOKEN_BYTES: &[u8] = b"0123456789012345678901234567890123456789";
 pub const PARTIAL: usize = 3; // More than one short write is needed for every host diagnostic.
 pub const FULL_STREAMS: u32 = 2; // A small engine bound shared by the full-stream stories.
+
+fn startup(parent: Option<Fd>, file_parent: Option<Fd>) -> Startup {
+    Startup {
+        parent,
+        file_parent,
+        stdin: Fd::new(2),
+        stdout: Fd::new(4),
+        stderr: STDERR,
+        signals: Fd::new(5),
+        user: USER,
+        seed: 1,
+    }
+}
 #[expect(clippy::struct_excessive_bools, reason = "independent scripted file and network facts")]
 pub struct Frame {
     pub charter: Option<charter::Case>,
@@ -83,6 +97,7 @@ pub struct Frame {
     pub host: OneShot,
     pub link: &'static [u8],
     pub input: &'static [u8],
+    pub call_input: VecDeque<u8>,
     pub link_root: Option<Fd>,
     pub link_leaf: Option<Box<[u8]>>,
     pub input_stat: Option<Stat>,
@@ -130,6 +145,9 @@ pub struct Frame {
     descriptor_base: i32,
     opened: Vec<Box<[u8]>>,
     requests: Vec<Box<[u8]>>,
+    pub first_request_locked: Option<bool>,
+    pub refuse_reads: bool,
+    pub file_mutations: u32,
     deliver: Option<()>,
     watch: Option<u64>,
     wait_task: Option<u64>,
@@ -173,7 +191,6 @@ pub struct Frame {
     probe_replies: Vec<(u64, Time, Box<[u8]>)>,
 }
 impl Frame {
-    #[expect(clippy::too_many_lines, reason = "initializes the scripted file and network facts together")]
     pub fn act(words: &[&[u8]]) -> Self {
         let parsed = arguments::parse(words).expect("fixture call");
         let move_mode = matches!(&parsed, temper_client_tools::jig::call::Parsed::Call { call, .. } if call.tool == temper_client_tools::jig::rows::EXPORT_AT || call.tool == temper_client_tools::jig::rows::IMPORT_AT);
@@ -187,19 +204,14 @@ impl Frame {
         let directory = service::GIVEN_DIRECTORY.rsplit(|&byte| byte == b'/').next().expect("directory leaf");
         let host = OneShot::with_text_files(
             Invocation { directory: Some(directory.into()), parsed },
-            Startup {
-                parent: (!offline).then_some(Fd::new(1)),
-                file_parent,
-                stdin: Fd::new(2),
-                stdout: Fd::new(4),
-                stderr: STDERR,
-                signals: Fd::new(5),
-                user: USER,
-                seed: 1,
-            },
+            startup((!offline).then_some(Fd::new(1)), file_parent),
             files,
         )
         .expect("native limits");
+        Self::with_host(host, move_mode, service_mode)
+    }
+    #[expect(clippy::too_many_lines, reason = "initializes the scripted file and network facts together")]
+    fn with_host(host: OneShot, move_mode: bool, service_mode: bool) -> Self {
         Self {
             charter: None,
             asked_answers: VecDeque::new(),
@@ -228,6 +240,7 @@ impl Frame {
             host,
             link: LINK,
             input: b"",
+            call_input: VecDeque::new(),
             link_root: None,
             link_leaf: None,
             input_stat: None,
@@ -275,6 +288,9 @@ impl Frame {
             descriptor_base: 0,
             opened: Vec::new(),
             requests: Vec::new(),
+            first_request_locked: None,
+            refuse_reads: false,
+            file_mutations: 0,
             deliver: None,
             watch: None,
             wait_task: None,
@@ -337,6 +353,9 @@ impl Frame {
     }
     pub fn requests(&self) -> usize {
         self.requests.len()
+    }
+    pub fn routes(&self) -> &[Box<[u8]>] {
+        &self.requests
     }
     pub fn read_requests(&self) -> usize {
         self.requests.iter().filter(|path| path.as_ref() == b"/jig/v1/read").count()
@@ -618,6 +637,7 @@ impl Frame {
         }
     }
     fn answer(&mut self, kind: &mut Op) -> Result<Done, Error> {
+        self.file_mutations += u32::from(mutates_file(kind));
         match kind {
             Op::Open { root, path, how } => self.open_file(*root, path, *how),
             Op::Write { fd, bytes, from, at } => {
@@ -671,6 +691,7 @@ impl Frame {
                 self.connect()
             }
             Op::Close { fd } if *fd == self.fd(DIRECTORY) && self.locked.is_some() => {
+                self.locked = None;
                 self.released_after = Some(self.store_count());
                 Ok(Done::Nothing)
             }
@@ -695,12 +716,7 @@ impl Frame {
                 Ok(Done::Count(u32::try_from(count).expect("recv count")))
             }
             Op::Cancel { target } => self.cancel(*target),
-            Op::PipeRead { buf, .. } => {
-                let count = buf.len().min(self.input.len());
-                buf[..count].copy_from_slice(&self.input[..count]);
-                self.input = &self.input[count..];
-                Ok(Done::Count(u32::try_from(count).expect("input count")))
-            }
+            Op::PipeRead { buf, .. } => Ok(self.pipe_read(buf)),
             Op::MakeDirectory { dir, name, .. } => self.make_charter_directory(*dir, name),
             Op::HardLink { .. }
             | Op::Bind { .. }
@@ -711,11 +727,27 @@ impl Frame {
             | Op::List { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::Usage
             | Op::Window { .. }
             | Op::ReadSignal { .. } => panic!("unexpected kernel operation"),
         }
+    }
+    fn pipe_read(&mut self, buf: &mut [u8]) -> Done {
+        let count = if self.call_input.is_empty() {
+            let count = buf.len().min(self.input.len());
+            buf[..count].copy_from_slice(&self.input[..count]);
+            self.input = &self.input[count..];
+            count
+        } else {
+            let count = self.call_input.len().min(buf.len());
+            for (byte, input) in buf.iter_mut().zip(self.call_input.drain(..count)) {
+                *byte = input;
+            }
+            count
+        };
+        Done::Count(u32::try_from(count).expect("input count"))
     }
     fn cancel(&mut self, target: skein_lib::Token) -> Result<Done, Error> {
         if let Some(index) = self.held.iter().position(|submit| submit.op == target) {
@@ -766,6 +798,9 @@ impl Frame {
             return;
         }
         let path = head.split_whitespace().nth(1).expect("request path").as_bytes().to_vec();
+        if self.first_request_locked.is_none() {
+            self.first_request_locked = Some(self.locked.is_some());
+        }
         self.requests.push(path.clone().into_boxed_slice());
         if self.stopping.is_some() || self.quiet.contains(&path.as_slice()) {
             return;
@@ -838,8 +873,9 @@ impl Frame {
             b"/jig/v1/watch" => {
                 let open = w::Open::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&socket.request[end + 4..]))
                     .expect("watch record");
-                if self.busy_watches {
-                    let answer = w::OpenAnswer::Refused(w::OpenAnswerRefused { why: w::WatchRefusal::Busy });
+                if self.busy_watches || self.refuse_reads {
+                    let why = if self.refuse_reads { w::WatchRefusal::NotAllowed } else { w::WatchRefusal::Busy };
+                    let answer = w::OpenAnswer::Refused(w::OpenAnswerRefused { why });
                     self.reply(fd, &encode!(answer));
                     return;
                 }
@@ -909,6 +945,10 @@ impl Frame {
         let request = &self.sockets.get(&fd).expect("read socket").request;
         let read =
             w::Owned::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&request[body_at..])).expect("owned read");
+        if self.refuse_reads {
+            self.reply(fd, &encode!(w::ReadAnswer::None(w::ReadAnswerNone { value: w::ReadNone::Unknown })));
+            return;
+        }
         match read.owner {
             w::Owner::Family(_) => self.read_forge(fd, read),
             w::Owner::Jig if self.activity.is_some() => self.read_activity(fd, &read.record),
@@ -953,6 +993,19 @@ impl Frame {
         });
         self.sockets.get_mut(&self.stream.expect("open stream")).expect("stream socket").reply.extend(sse(&event));
     }
+}
+fn mutates_file(op: &Op) -> bool {
+    matches!(
+        op,
+        Op::Open { how: OpenHow::Create { .. } | OpenHow::CreateNoFollow { .. }, .. }
+            | Op::Write { .. }
+            | Op::Append { .. }
+            | Op::Truncate { .. }
+            | Op::Rename { .. }
+            | Op::Remove { .. }
+            | Op::HardLink { .. }
+            | Op::MakeDirectory { .. }
+    )
 }
 fn sse(event: &w::StreamEvent) -> Vec<u8> {
     use skein_lib::base64::{self, Alphabet};

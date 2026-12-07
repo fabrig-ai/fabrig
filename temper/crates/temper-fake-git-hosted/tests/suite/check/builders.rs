@@ -121,6 +121,7 @@ fn classification(op: &Op, command: &Command, spawn: &Spawn) -> Result<(), Refus
         | Command::BringsList { .. }
         | Command::IsAncestor { .. }
         | Command::ReadMessage { .. }
+        | Command::History(_)
         | Command::Overlay(_) => Ok(()),
     }
 }
@@ -319,6 +320,7 @@ impl Examples {
         let op = Op::Reds {
             at,
             action: git::Reds::Write {
+                watch: Box::new([]),
                 reds: Box::new([git::Red { key: b"check".as_slice().into(), head: two.raw()[..20].into() }]),
             },
         };

@@ -24,6 +24,20 @@
     | Members | Who may do what. | Each project’s people and services, and the role each holds there. Who owns an area of a project is its Team’s. |
     | Limits | What this deployment holds. | The capacities temper’s engine runs within, as it reports them. Its owner sets them in its configuration. |
 
+  - *What waits for a restart* (`../../domain/landing-settings.md`, 1.4,
+    *A restart said where it's needed*): under the lede, on each of
+    Deployment's six tabs drawn in its frame, for a person whose `me`'s
+    `deployment_role` is owner, a line per row of the forge's
+    `restart` read (`../forge/records-deployment.md`, 1), in its order:
+    "Restart temper to take NAME's .temper/ at C12: its landing and
+    gates wait for the next start.", NAME in the code face and C12 the
+    row's commit's first twelve hex digits; then, where `more` is above
+    0, "And N more wait for the next start.". The page reads it as the
+    tab opens and again when the link goes live, so a line goes once the
+    start that took its revision has answered. No row, an unread or
+    refused read, or a person who
+    isn't the owner: no line and no room for one. Nothing in it is a
+    control.
   - *Its tabs:* a navigation, links, the current one current, wrapping on a
     phone. How work runs' is named "How work runs": "How work runs", to
     `Settings { project }`, at `/projects/<project>/settings`; and

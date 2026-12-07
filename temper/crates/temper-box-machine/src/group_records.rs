@@ -165,6 +165,7 @@ impl GroupFiles {
             | Op::PipeWrite { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::ReadSignal { .. }
             | Op::Usage
@@ -303,6 +304,7 @@ impl GroupFiles {
                 | Op::PipeWrite { .. }
                 | Op::Spawn { .. }
                 | Op::Wait { .. }
+                | Op::ReapWithUsage { .. }
                 | Op::Signal { .. }
                 | Op::ReadSignal { .. }
                 | Op::Usage

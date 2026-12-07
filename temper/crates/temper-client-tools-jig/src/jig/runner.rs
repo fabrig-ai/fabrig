@@ -273,8 +273,12 @@ fn run(runner: &mut Runner, client: &Client, env: &Env<crate::jig::Limits>, call
             reads::start(runner, client, env, called, out);
         }
         _ => {
-            let printed = render::failure(b"call not supported", called.json, 1);
-            finish(called, printed, out);
+            if let Some(what) = runner.parts.expect("host vocabulary").opening_read(&called.call) {
+                reads::open(runner, called, what, out);
+            } else {
+                let printed = render::failure(b"call not supported", called.json, 1);
+                finish(called, printed, out);
+            }
         }
     }
 }
