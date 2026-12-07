@@ -232,6 +232,11 @@ fn start_goal(spec: &[u8]) -> (Ctl, u64) {
 fn role_configuration() -> engine::Config {
     use jig_domain_authority::{Executor, Scopes};
     let mut config = temper_engine_domain_world::walking::config(fixtures::SEED);
+    // The role's file provenance is read from the forge's findings watch, even with no role files.
+    config.core.connectors = Box::new([fixtures::FORGE]);
+    for permission in &mut config.core.seed_projects[0].policy.permissions {
+        permission.connector = fixtures::FORGE;
+    }
     config.core.owners = Box::new([
         config.core.owners[0].clone(),
         jig_domain_people::InitialOwner { project: 0, identity: config.core.owners[0].identity.clone() },
@@ -280,13 +285,50 @@ fn start_standing_role() -> (Ctl, u64) {
     start_standing_role_in(standing_ctl(false, None))
 }
 fn start_standing_role_in(mut ctl: Ctl) -> (Ctl, u64) {
-    let started = ctl.call(
-        &[b"role", b"start", b"--project", b"1", b"--budget", b"0.50", b"Owns the tests", b"--key", b"tests-role"],
-        None,
-    );
-    assert_eq!(started.status, 0, "{started:?}");
-    let task = fixtures::done_task(&started);
-    (ctl, task)
+    use jig_domain_contract::ops::{Batch, Op};
+    use jig_domain_core::{
+        documents::Document,
+        reads::{Answer, Read},
+    };
+    use jig_domain_people as people;
+    const PROJECT: u32 = 1;
+    const ROLE_TEMPLATE: u32 = 7;
+    const ROLE_BUDGET: u64 = 50; // 0.50 in the role's budget units.
+    const CREATE_KEY: u8 = 201; // Separate from the ctl client's request keys.
+
+    // Seed a role no file holds by sending the person's Create to the joined engine.
+    let Answer::Document(document) = role_read(&mut ctl, Read::Frame) else { panic!("the owner's frame") };
+    let Document::Frame(frame) = document.as_ref() else { panic!("the owner's frame document") };
+    let project = frame.projects.iter().find(|row| row.project == PROJECT).expect("the owner's project");
+    let template = project.templates.iter().find(|row| row.number == ROLE_TEMPLATE).expect("standing-role template");
+    let people::TemplateExecutor::Charter(charter) = template.executor else { panic!("standing-role charter") };
+    let tasks::Contract::Report { words } = template.contract else { panic!("standing-role report") };
+    let mut ask = ctl.front.engine.chat_ask(PROJECT, b"Owns the tests");
+    let Some(Op::Create { batch: Batch::People(batch) }) = ask.ops.get_mut(0) else { panic!("create fixture") };
+    let [member] = batch.as_mut() else { panic!("one member to create") };
+    member.executor = people::TaskExecutor::Agent { charter };
+    member.contract = people::Contract::Report { words };
+    member.authority.spend = ROLE_BUDGET;
+    member.authority.deadline = None;
+    member.authority.delegation.depth =
+        member.authority.delegation.depth.saturating_sub(template.shallower.saturating_sub(1));
+    member.budget = people::Budget::Named;
+    member.wake = None;
+    member.symbols.clone_from(&template.resources);
+    member.tracked = template.tracked;
+    member.label = template.label;
+    member.flags = people::Flags {
+        ended_by: people::EndedBy::Standing,
+        conversation: template.flags.conversation,
+        listed: template.flags.listed,
+        retention: people::Retention::Kept,
+    };
+    member.cadence = template.cadence;
+    let started = account_acts::party_ask(&mut ctl.front, CREATE_KEY, ask);
+    let people::Outcome::Created { first, last, .. } = started else { panic!("standing-role creation: {started:?}") };
+    assert_eq!(first, last, "one standing role was created");
+    account_acts::settle(&mut ctl.front, &mut ctl.root);
+    (ctl, first)
 }
 
 fn parked_role_ctl() -> (Ctl, u64) {
@@ -352,21 +394,25 @@ const TEST_RULES: &[u8] = b".temper/charters/tests.md";
 const TEST_CHARTER: &[u8] = b"+++\nsettings = 'standing-role'\n+++\nOwns the tests.\n";
 const TEST_ROLE: &[u8] = b"charter = 'tests'\nbrief = 'Owns the tests'\nbudget = '0.50'\nways = ['change']\n";
 
-fn file_role_ctl() -> (Ctl, u64) {
+pub(super) fn adopt_file_role(front: &mut Joint, file: &[u8]) -> u64 {
     const PROJECT: u32 = 1;
     const REPOSITORY: u32 = 7; // acme/shop in the joined world's change fixture.
-    let mut front = Joint::with_standing_rule_change(fixtures::SEED, &fixtures::domain_limits());
     fixtures::adopt_stock_ways(
-        &mut front,
+        front,
         &[
             (REPOSITORY, TEST_RULES, TEST_CHARTER),
-            (REPOSITORY, b".temper/roles/tests.toml", TEST_ROLE),
+            (REPOSITORY, b".temper/roles/tests.toml", file),
             (REPOSITORY, b".temper/landing.toml", b"[landing]\nby = 'queue'\nsign_off = false\n"),
         ],
     );
     let revision = front.engine.root.project_temper_revision(PROJECT).expect("adopted home revision");
     let [role] = revision.roles.as_ref() else { panic!("one role, at {revision:?}") };
-    let task = role.task;
+    role.task
+}
+
+fn file_role_ctl() -> (Ctl, u64) {
+    let mut front = Joint::with_standing_rule_change(fixtures::SEED, &fixtures::domain_limits());
+    let task = adopt_file_role(&mut front, TEST_ROLE);
     let (front, root) = fixtures::tools_on(front, fixtures::SEED);
     (Ctl::new(front, root), task)
 }
@@ -1039,12 +1085,7 @@ fn standing_worker(driver: &mut temper_engine_domain_world::direct::Driver) {
 }
 #[test]
 fn a_started_standing_role_has_its_budget_on_how_work_runs() {
-    let mut ctl = standing_ctl(true, None);
-    let started = ctl.call(
-        &[b"role", b"start", b"--project", b"1", b"--budget", b"0.50", b"Owns the tests", b"--key", b"tests-role"],
-        None,
-    );
-    assert_eq!(started.status, 0, "{started:?}");
+    let (mut ctl, _) = start_standing_role_in(standing_ctl(true, None));
     account_acts::reopen(&mut ctl.front, &mut ctl.root, temper_client_domain::Address::Settings { project: 1 });
     let root = ctl.root.person();
     let words = fixtures::phrasebooks(&fixtures::domain_limits());

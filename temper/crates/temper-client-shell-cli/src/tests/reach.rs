@@ -11,6 +11,7 @@ use temper_client_tools::{
     jig::{
         call::{Call, Parsed, Value, Values},
         json,
+        rows::ROLE_START_AT,
         table::Reach,
     },
     table::TOOLS,
@@ -37,8 +38,8 @@ fn each_rows_reach_sets_its_calls_lock() {
         };
         assert_eq!(arguments::class(&call).locks(), lock, "{words:?}");
     }
-    for (row, seen) in TOOLS.iter().zip(seen) {
-        assert!(seen, "no example for {row:?}");
+    for (index, (row, seen)) in TOOLS.iter().zip(seen).enumerate() {
+        assert_eq!(seen, index != usize::from(ROLE_START_AT), "example coverage for {row:?}");
     }
     let classes: &[(&[&str], Class)] = &[
         (LINK_CLIENT_CALL, Class::Act),

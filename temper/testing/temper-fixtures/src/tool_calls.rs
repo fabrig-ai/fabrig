@@ -81,6 +81,7 @@ pub const FINDING_BLAME_NONE_CALL: &[&str] =
     &["finding", "blame", "1/3", "--none", "no landing", "--key", "blame-none"];
 pub const ACCEPT_OFFER: &[&str] = &["task", "accept", "5", "2", "--as-allowed", "--key", "accept-offer"];
 pub const FILTERED_WAITS: &[&str] = &["waits", "--project", "2", "--kind", "party", "--party", "73", "--due", "2h"];
+/// One executable example per callable tool form; retired help rows have none.
 pub const EVERY_TOOL: &[&[&str]] = &[
     &["mcp", "--wait-most", "240s"],
     FILTERED_WAITS,
@@ -132,7 +133,6 @@ pub const EVERY_TOOL: &[&[&str]] = &[
     ],
     &["party", "make", "--project", "1", "--role", "2", "--out", "service", "scout"],
     &["sign-in", "--service", "service"],
-    &["role", "start", "--project", "2", "--budget", "0.50", "Owns the tests", "--key", "k"],
     &["role", "list", "--project", "shop"],
     &["role", "show", "41"],
     &["goal", "show", "820"],

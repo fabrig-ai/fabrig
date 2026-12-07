@@ -93,7 +93,7 @@ fn a_refusal_offers_a_words_only_message_as_an_act() {
 
 #[test]
 fn every_help_form_example_prints_with_its_declared_reach() {
-    // The shared help cases fill in every row and form without combining incompatible optional arguments.
+    // The shared examples fill every callable form without combining incompatible optional arguments.
     for words in f::EVERY_TOOL {
         let call = f::call(words);
         let row = TOOLS.get(usize::from(call.tool)).expect("help example's row");
