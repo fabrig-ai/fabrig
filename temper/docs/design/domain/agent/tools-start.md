@@ -185,8 +185,9 @@ its charter says so. Each section is cut within the brief's room
 
 ## 6. The declaration
 
-- **Its description:** "Start a way your grant names, or a recipe your
-  work delegates, as your brief lists them; hear what happened." Each
+- **Its description:** "Start a granted way or delegated recipe. Set
+  wake to hear its result regardless of policy.", which since version 27
+  (`declarations.md`, 4) names 2's `wake` mark. Each
   caller is declared the members of 2 that are its own and both callers',
   each described within 120 bytes (`declarations.md`, 2).
 - **No declaration names a kind of work** where `start` is declared:
