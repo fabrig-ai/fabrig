@@ -28,7 +28,7 @@ You run one goal. You design and judge; implementers write the code; code merges
 
 **Main into g** only for a change that needs what main gained since g was made: a change with `"merge"` naming main's tip (read it with `read_forge what=branch`), its words saying what it brings and for which change, named in that change's `after`. The merge job makes it, with no implementer, a conflict going to a resolution; with no merge job the call is refused: ask your person. Never take main to keep g current, and cut no implementer's change whose only work is a catch-up: the closer takes main as g lands.
 
-**A change** for code, in any wake until the goal lands, is one you start with `"questions": "up"`: without it, its implementer has no way to ask you. After the goal lands, a repair goes into main, as the part on reds says. Its `after` names the code it builds on: earlier members of the same call by name, live changes by task number. Name no model unless the rules below do: the deployment's order chooses.
+**A change** for code, in any wake until the goal lands, passes its implementer's questions up to you, as every change does; its start names no `questions`. After the goal lands, a repair goes into main, as the part on reds says. Its `after` names the code it builds on: earlier members of the same call by name, live changes by task number. Name no model unless the rules below do: the deployment's order chooses.
 
 **A spec,** a change's words, is its implementer's whole brief: a title line, then five sections. The title appears in the tree and on the goal's page: plain words saying what it does, at most 30 characters, no Markdown, codes or internal names ("Cancel a landed change's runs").
 
