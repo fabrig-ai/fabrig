@@ -1099,10 +1099,10 @@ fn ready_home(launchpad: bool) -> (Across, Queue<Request>) {
     own_chats(&mut fixture, &out);
     assert!(looks(&fixture.frame(&[FIRST, SECOND, THIRD])).is_empty(), "forge unsettled");
     if !launchpad {
-        // An ended project ways watch settles the step without completing it.
+        // A delivered panel with no project-owned ways leaves the step known but unfinished.
         let ways = fixture.watch(pages::project_ways::watch(FIRST, &fixture.limits.forge).unwrap());
         fixture.up(Up::Watched { watch: ways, event: c::WatchEvent::Opened });
-        fixture.up(Up::WatchEnded { watch: ways, end: c::WatchEnd::SubjectEnded });
+        work_ways(&mut fixture, ways);
     }
     assert!(looks(&fixture.settle()).is_empty(), "root is still To begin");
     let dismissed = List::from_boxed(Box::new([w::PersonFact::ToBegin(w::ToBegin { project: FIRST })]));
