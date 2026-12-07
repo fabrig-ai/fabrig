@@ -73,7 +73,7 @@ impl Placement {
         let mut positions = List::with_capacity(u32::try_from(stops.len()).ok()?);
         let mut low = 0;
         let gaps = u16::try_from(stops.len()).ok()?.saturating_sub(1).max(1);
-        let mut high = layout::FINAL.checked_sub(layout::FIRST)?.checked_div(gaps)?;
+        let mut high = layout::FINAL.checked_sub(first_x(stops.first()?)?)?.checked_div(gaps)?;
         // Packing greedily gives the earliest positions for a share. A
         // larger share can only move positions and right edges to the right.
         for _ in 0..u16::BITS {
@@ -92,6 +92,15 @@ impl Placement {
     }
 }
 
+fn first_x(stop: &wire::Stop) -> Option<u16> {
+    let inset = width(&stop.words)?.div_ceil(2).max(layout::FIRST);
+    if stop.actor == wire::Actor::Agent && stop.step == wire::PathStep::ProduceMany {
+        Some(inset.max(layout::FAN_OFFSET.checked_add(layout::FAN_RADIUS)?))
+    } else {
+        Some(inset)
+    }
+}
+
 impl Measure<'_> {
     fn place(&self, share: u16, positions: &mut List<u16>) -> Option<[u16; 2]> {
         positions.clear();
@@ -107,11 +116,7 @@ impl Measure<'_> {
             let top = stop.actor == wire::Actor::Agent || stop.actor == wire::Actor::Person;
             let (last, limit) = if top { (&mut judgement, self.judgement) } else { (&mut mechanics, self.mechanics) };
             let x = if index == 0 {
-                if stop.actor == wire::Actor::Agent && stop.step == wire::PathStep::ProduceMany {
-                    layout::FAN_OFFSET.checked_add(layout::FAN_RADIUS)?
-                } else {
-                    layout::FIRST
-                }
+                first_x(stop)?
             } else {
                 let gap = if previous_top && top { 64 } else { 48 };
                 let mut x = previous_x.checked_add(share.max(gap))?;
@@ -125,7 +130,7 @@ impl Measure<'_> {
                 return None;
             }
             let x = if end { layout::FINAL } else { x };
-            let (label_x, anchor) = layout::label_x(x, index == 0, end);
+            let (label_x, anchor) = layout::label_x(x, end);
             let span = Span::at(label_x, anchor, &stop.words)?;
             if !end {
                 if span.right > limit {

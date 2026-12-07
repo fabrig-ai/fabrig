@@ -230,7 +230,7 @@ fn floor(d: &Domain, repository: &Repository) -> Inputs {
         // Neither the reader's role nor the agents' card text changes which stops are drawn.
         roles: Box::default(),
         agents: Box::default(),
-        card_charters: ways::CardCharters::empty(),
+        models: Box::default(),
     }
 }
 
@@ -294,10 +294,6 @@ impl Domain {
             name: repository.name.clone(),
             ci: repository.ci,
             checks: repository.checks.clone(),
-            contexts: match &repository.protection {
-                crate::Protection::Rule(rule) => rule.contexts.clone(),
-                crate::Protection::Unknown | crate::Protection::Absent => Box::default(),
-            },
             workflows: workflows.into_boxed(),
             gates: gates.into_boxed(),
             tiers: tiers.into_boxed(),

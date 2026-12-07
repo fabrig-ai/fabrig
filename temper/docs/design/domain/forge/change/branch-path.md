@@ -284,39 +284,16 @@ stands then (`../../../draft/ways-recipes.md`, 5):
 
 ## 4. Stop cards and their capabilities
 
-- **A stop's card,** from the same reads: for an agent, its charter's
-  number and its name on the path ("the coding agent" for the producer,
-  "the reviewer" for the reviews' charter, "the coordinator" for a
-  goal template's), whether it holds the change (a blocking gate), the
-  model and effort a run of it would take now for the reader, what its
-  tool families let it do, in words (*What an agent can*, below), and
-  its instructions' first
-  sentence, whole, in quotes, within 184 bytes, and past them cut at the
-  last word's end that fits with "…", and its line (*A card's line*,
-  below); for a person, the role, how many it asks and what they
-  decide (*An approval's card*, below); for code, what it checks or does: CI, the repository's
-  gates or tiers by name, the queue or the turn, a merge of exactly
-  the commit its checks saw (`gates.md`, 2); for a bar, the branch. A review's
-  stop opens its gate and names the gate's reviews' charter beside it,
-  the role its card describes and opens. Every other fact's value is at
-  most 128 bytes, cut the same way.
-- **An approval's card,** a role's sign-off's (step 5): `who` "a person ·
-  decides whether it lands"; `name` the role's name; its facts, in this
-  order:
-  - "Only for", where the stop is rules by path's alone: their sets'
-    patterns, each set's in its order and the sets in number order, joined
-    by " · ", cut after the last whole pattern that fits, then " · …";
-  - "Role", the role's name, then, where the reader holds it with
-    others, ": the N of you", N how many hold it, in words to ten
-    ("owner: the three of you");
-  - "Asks", the stop's count and "of them", or "of you" where the reader
-    holds the role with others ("1 of you"); then, for each rule by path asking the
-    role more than that, in the rules' order, "; " and its sets' names
-    joined by " or ", ": " and its count ("1 of you; payments: 2");
-  - "Counts", "code counts the sign-offs at this head", then "; a clean
-    update keeps them" where every approval of the stop is `clean`
-    (`../../../protocol/configuration/engine.md`).
-- **What an agent can,** its card's "Can": each tool family its charter
+- **A stop's card,** from the same reads: its name, who acts and one
+  line of what happens at that step. Its facts, if any, are only Model,
+  Gates, Checks or Workflows. Model is the recipe's choice or the model
+  and effort from its charter's settings. The stop still carries the
+  same opening, actor, step, coverage and order; the card does not
+  duplicate the rule or the charter.
+- **An approval's card** names the role and says the change needs its
+  approval before it lands. The count and conditional scope still shape
+  the label, and the rule view names the detailed conditions.
+- **What an agent can,** on its role card's "Can": each tool family its charter
   holds, in this order, "read the code and the forge", "change and push
   its branch", "run commands" and "start sub-agents", joined by "; ",
   then "; never merge", no agent holding a merge tool and the queue's
@@ -330,57 +307,22 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   own words in place of the branch's: "read the code and the forge;
   change its copy; run commands; start sub-agents; never merge". A
   branch's push keeps its phrase.
-- **A card's line,** every card's, one line of what its actor is for,
-  at most 184 bytes, beside `who`, which says what it does at this stop:
-  - an agent's: its charter's `line` where the charter is a project's
-    whose file's front matter holds one (`../../../protocol/temper-dir.md`,
-    3.3); otherwise its "Asked to", the first sentence of the
-    instructions the card's charter runs, without the quotes, cut as
-    "Asked to" is. A way's agent, whose card names its recipe's charter
-    (2.1), takes the same from that charter: the project's file, the
-    deployment's charter of that name, or for one composed in place the
-    first of its files;
-  - a person's, code's and a branch's bar's: fixed words of the
-    derivation's, beside its `who` words, one line for each `who` it
-    draws, so that the terminal and the web say the same.
-  - an offered path's "you talk": "a person · works it out with the
-    chat"; its line "You and the chat work out what to do." A delegate
-    exit adds the fact "Starts", "when you accept the chat's offer".
-    "It makes" opens the chat's agent, in its copy, not a coding agent
-    on a separate branch: "an agent · makes the change with you"; its
-    line "The chat makes the change in its copy, with you." The delivery
-    check is "code · runs the delivery check as the chat offers"; its line "The delivery check runs before you accept the
-    change." "You accept" is "a person · decides whether it lands",
-    with the same fixed line as a role's sign-off but no role or count.
-  A gallery's entry whose own charter a way names reads that charter's
-  "Charter" fact as `NAME, the gallery's`, its file being the entry's
-  and not yet the project's (`../../../protocol/way-gallery.md`, 2).
+- **A card's line** for a stop is written for its step, not taken from
+  any charter. Role and rule cards are separate and retain their own
+  words. Needed stops say what makes them run; a branch names what it
+  holds or where the finished work lands.
 
 ## 5. CI's card
 
-- **CI's card** names what CI is. Its fact "Workflows", where the forge
-  holds the repository's CI workflows (`../adoption.md`, 11), their names as the record
-  holds them, joined by ", " and a last " and ", but those a test gate
-  or a tier of the repository names: temper dispatches those on its own
-  branches, never at a change's head, so they report no check CI folds,
-  and their own stops name them (`../../landing-proof.md`, 2.1; `../../after-landing-runs.md`,
-  section 1); with none left, no such fact. Then its fact "Checks",
-  where the landing branch's protection names required checks (`gates.md`, 2,
-  the forge's `contexts`), "the CI workflows' checks A, B and C, at the
-  change's head", each context as the forge holds it, joined the same
-  way; with none, "every check the repository's CI workflows report, at
-  the change's head", since CI then folds every check reported there. A
-  name or a context not UTF-8 is left out whole. The workflows are the
-  landing branch's on every segment of the path.
+- **CI's card** says the repository's checks run on the change. It
+  lists the push-triggered workflow filenames as Workflows, when known;
+  down the rail the stop keeps its existing opening and coverage.
 
 ## 6. Tiers and rules on cards
 
-- **A tier's card** names the tier: `who` "code · checks what landed"
-  on the landing branch, "code · checks the goal's branch" on a goal's;
-  `name` the tier's name; its fact "Runs", "the tier NAME after each
-  landing" or "the tier NAME on the goal's branch"; then, where the tier
-  has a description (`../../../protocol/configuration/engine.md`), its fact
-  "Checks", the description whole, its 120 bytes within a fact's value.
+- **A tier's card** says when the tier checks the branch or what landed.
+  Its Checks fact names the tier's description, or its name if it has no
+  description. The tier's existing opening is kept.
 - **A rule's card,** the view `rule K/N` (`../../../client/pages/chat/conversation.md`, 3),
   for the landing rule N of kind K (1, the deployment's; 2, the
   project's), as the forge holds it then: `who` "a landing rule ·

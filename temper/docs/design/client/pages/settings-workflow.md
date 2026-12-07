@@ -23,16 +23,14 @@ changed by a landing (`../../draft/project-as-code.md`, 2 and 8).
   whole story's `web/whole-story/how.html` and `pair/how.html`
   (`../web/look.md`, *How work runs' look*). It draws what the engine
   holds (`../../draft/whole-story.execution.md`, section 2).
-  - *Its top* is the frame's tabs, including before the ways read answers
-    and on Repositories. On the How work runs tab alone, while To begin's
-    ways step is left (`home-to-begin.md`, 1), put the kicker "PROJECT · how
-    work runs" with "Optional", the heading "Talk first, then pick how it
-    runs", and the lede "Once a chat's work takes shape, it offers one of
-    these ways; you accept, and code runs it. They're plain files you can
-    keep, change or add to, now or any time." before the tabs.
+  - *Its top* in the browser has no settings tabs: the kicker "PROJECT ·
+    how work runs", "Optional" only while To begin's step is left, the
+    heading "Say how you work. Agents do the rest.", and the lede
+    "Decide in which ways your agents should work, and what the path to a
+    landed change should be. Any work you task your agents to do will
+    follow one of these ways."
 
-  Below the tabs, its sections in order, 44 px apart, each a section title
-  and its rows:
+  Below it, the sections in order, 44 px apart:
   - *The project's ways:* "In PROJECT", beside it "the N that come
     with temper" when stock runs, or "the N in .temper/ways.toml" for
     the home's own catalogue, N its offered count. Before the watch
@@ -51,7 +49,14 @@ changed by a landing (`../../draft/project-as-code.md`, 2 and 8).
     in place; Left and Right cycle through the tabs, and Home and End
     jump to the first and last, selecting and focusing the destination.
     Keep selection by way, not its position after an edit.
-  - *Edits* are available only with `may_change` and a known
+  - *Your own, in the browser:* ask an agent in a temper chat to write
+    the project's own ways in `.temper/`. A single Examples card opens
+    the nine shipped examples beyond the four stock ways: their names,
+    lines and paths over the same rail. A defaults example previews the
+    first way it accompanies. A standing role's grant has no path. The
+    dialog changes nothing. The browser has no catalogue edit or batch
+    controls; the next landed change to `.temper/` moves the watch.
+  - *Edits, in the line client only,* are available only with `may_change` and a known
     `written_default` (`../forge/records.md`, 13). "Move earlier" (named
     "Move NAME earlier") is absent on the first offered row. "Change",
     offered where the project has a home repository too (*Your own*),
@@ -66,7 +71,7 @@ changed by a landing (`../../draft/project-as-code.md`, 2 and 8).
     never guess at an unanswered batch. Removing the way the catalogue
     names as default clears the key; putting it back restores that key.
     No effective default is copied in its place.
-  - *Your own,* where the project has a home repository, as `NewChat`
+  - *In the line client: Your own,* where the project has a home repository, as `NewChat`
     reads it (`chat/README.md`, 2): "Describe how you want a kind of
     work to run. A chat in its own copy of REPOSITORY writes its files,
     shows you the way, and offers the change for you to land.",
@@ -83,14 +88,14 @@ changed by a landing (`../../draft/project-as-code.md`, 2 and 8).
     Ask temper's template in `me` decides neither act, and Ask temper
     has none here. Once the chat's change lands, the `ways` watch moves
     and the way is listed as any other.
-  - *From the gallery:* "ways shipped with temper; each can be changed
+  - *In the line client: From the gallery:* "ways shipped with temper; each can be changed
     after". Show `gallery` in its order excluding already offered
     entries. Name and line come from the row. A built way has "Add",
     which appends its name to the batch's offer (the engine composes the
     files); its gallery row says "Added" while the pick is pending.
     The other entries have words, no act: "sets defaults", "sets the
     floor", "a standing role's grant", or the held entry's `needs`.
-  - *The batch:* removals, additions and order live on this page only.
+  - *In the line client: The batch:* removals, additions and order live on this page only.
     Each edit asks `WaysBatch`. After it answers, show the matching rows
     and paths, a way's faults under its row and the batch's faults under
     the foot. The preview does not write. The foot's note is "Nothing
@@ -99,7 +104,7 @@ changed by a landing (`../../draft/project-as-code.md`, 2 and 8).
     lands." when clean of edits. When edited, name the changes ("land
     removed; hotfix added.") then "temper writes it as one change to
     REPOSITORY, which you read before it lands.".
-  - *The foot's acts:* "Later", while To begin's ways step is left
+  - *In the line client: The foot's acts:* "Later", while To begin's ways step is left
     (`home-to-begin.md`, 1), drops the batch and returns Home. With no
     edits, "Keep these" sends `Dismiss { ways(project) }` and goes Home
     on success. A refusal says "temper couldn't keep that. Try again."
@@ -327,7 +332,10 @@ changed by a landing (`../../draft/project-as-code.md`, 2 and 8).
     (`../../draft/project-as-code.md`, 3):
     - "Your dial" (`../../draft/autonomy-dial.md`, 4 and 6;
       `../../domain/forge/attention.md`, 4), a select, live, small
-      "Yours alone on PROJECT. Hands-on asks you what agents would
+      In the browser its detail is "Yours alone on PROJECT. Hands-on asks
+      you first; hands-off decides and tells you; as set follows the
+      project's ways. What can't be undone always waits for you." In the
+      line client: "Yours alone on PROJECT. Hands-on asks you what agents would
       decide; hands-off decides what would ask you, but for what asks
       whatever your dial.", its three choices in the dial's order:
       "Hands-on" (`hands_on`), "As set" (`as_set`) and "Hands-off"

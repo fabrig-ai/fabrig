@@ -48,8 +48,8 @@ see `../pages/settings-workflow.md`, 1, for the current page.
   which stands after the ways' rules under Settings' marker, scoped under
   the project's frame on tokens of its own, `temper-how-*`:
   - *its column and catalogue* follow `look-settings.md`, 1, *Choosing ways*;
-  - *its head* is the tabs, with Settings' intro styles only for To begin
-    (`../pages/settings-workflow.md`, 1);
+  - *its head* uses Settings' intro styles with no settings tabs; To
+    begin adds only the Optional tag (`../pages/settings-workflow.md`, 1);
   - *a section's head,* `.shead`: its title and, at its right,
     `temper-how-way`, "the way: NAME", as `.shead span`;
   - *the ways,* the ways rail of `../pages/settings-workflow.md`, 1, in
@@ -65,16 +65,10 @@ see `../pages/settings-workflow.md`, 1, for the current page.
     `temper-how-role-more`;
   - *Budgets' row,* `temper-how-row`, `.row`'s grid with the first column
     200 px, its small words muted and its figure at its right;
-  - *What reaches you,* `whole-story.css`' `.grid3`, `.box` and `.who`
-    rules taken exactly, on tokens of its own: `temper-how-reaches`, the
-    columns' grid, `repeat(auto-fit, minmax(240px, 1fr))` with a gap of
-    16, so two boxes share the width and a phone stacks them;
-    `temper-how-reach`, a box, its lines `.small` with no bullets' margin
-    of their own; `temper-how-who-agent` and `temper-how-who-person`, the
-    chip and its mark, `.who.a`'s star (`--star`, `--gf-ink`) and
-    `.who.p`'s ring (`--gf-signal`); `temper-how-reach-note`, the box's
-    last line, `.small.muted`; its rows under the grid Settings'
-    `.setting` rows;
+  - *What reaches you* is the dial alone. Reading lines, including a
+    way's line, Your own, the dial, follows and Delete project, are 15 px
+    on 1.6. Section asides and Roles' lines, facts and instruction link
+    are 14 px. The key, stop labels, terms, pills and tags keep their sizes;
   - *Rules by path,* `whole-story.css`' `.shead a`, `.scroll` and `.tbl`
     rules taken exactly, on tokens of its own: `temper-how-add`, "+ A
     rule" at the head's right; `temper-how-rules`, the `.scroll` box
@@ -95,8 +89,12 @@ see `../pages/settings-workflow.md`, 1, for the current page.
     `temper-how-who-agent`;
   - *Budgets' head,* the period's words at the section head's right, as
     `temper-how-way` is;
+  - *Delete project* ends the owner's page, on its own surface with a
+    soft red border. The outline button fills red on hover and its bin
+    lid lifts, except with reduced motion. Its confirmation is unchanged;
   - *on a phone,* at 760 px and under, the column takes the frame's phone
-    width and the ways rail its stop list (`look-settings.md`, 1).
+    width. The page omits its rail; Examples uses the stop list
+    (`look-settings.md`, 1).
 
 ## 2. Open questions
 

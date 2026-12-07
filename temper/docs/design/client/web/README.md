@@ -23,6 +23,9 @@ skein's (skein's `ui/web/README.md`), and how a client of jig's does is jig's
   writes no web wire and no web protocol of its own: the client's
   records cross as jig's wire carries them, binary records from a schema
   per owner, never JSON (jig's `protocol/client/wire.md`, section 1).
+- **How work runs** reads the project's ways. Its Examples dialog draws
+  the shipped examples with the same rail, without editing the project
+  (`../pages/settings-workflow.md`, 1; `look-settings.md`, 1).
 - **The pages temper has,** in both shells: the client's (`../pages/README.md`
   ). A page added to the view is in the browser once it is in the
   view, with its look and, where it has one, its browser-only story

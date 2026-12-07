@@ -1,7 +1,7 @@
 //! The work's recorded path inputs (temper/docs/design/domain/forge/change/branch-path.md, 2.1).
 use super::{
-    Card, CharterLine, Inputs, Opens,
-    cards::{card, fact},
+    Agent, Card, Fact, Inputs, Opens,
+    cards::{card, fact, model_fact},
 };
 use crate::resolving::{gate_charter, landing};
 use crate::work::change::{ReviewerWords, charter_files, copies_reviewer};
@@ -23,8 +23,14 @@ pub struct WayStart {
     pub(super) base: Box<[Landing]>,
     pub(super) gathered: Option<RecipeName>,
     pub(super) handed: bool,
-    project_lines: Box<[CharterLine]>,
-    composed_lines: Box<[CharterLine]>,
+    project_settings: Box<[SettingsName]>,
+    composed_settings: Box<[SettingsName]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+struct SettingsName {
+    name: Box<[u8]>,
+    settings: Box<[u8]>,
 }
 
 impl WayStart {
@@ -137,18 +143,17 @@ pub fn way_start(
             .expect("recorded recipes");
     }
     let mut start = from_route(route.as_slice(), start)?;
-    start.project_lines = project_lines(charters);
+    start.project_settings = project_settings(charters);
     if let Some(set) = set {
-        let mut lines = List::uncapped();
+        let mut settings = List::uncapped();
         for charter in &set.composed {
             if charter.way == recipes.name {
-                let line = crate::instruction_line(&charter.instructions);
-                lines
-                    .push(CharterLine { name: charter.recipe.clone(), line })
+                settings
+                    .push(SettingsName { name: charter.recipe.clone(), settings: charter.settings.clone() })
                     .expect("compositions in the charter set");
             }
         }
-        start.composed_lines = lines.into_boxed();
+        start.composed_settings = settings.into_boxed();
     }
     Some(start)
 }
@@ -241,35 +246,41 @@ pub fn candidate_start(
             .expect("parsed recipes");
     }
     let mut start = from_route(route.as_slice(), &way.start)?;
-    start.project_lines = project_lines(charters);
+    start.project_settings = project_settings(charters);
     let mut composed = List::uncapped();
     for recipe in &way.tasks {
-        if let Executor::Agent { charter: AgentCharter::Composed { instructions, .. }, .. } = &recipe.executor
-            && let Some(file) = instructions.first()
-            && let Some(line) = named_line(&start.project_lines, file)
+        if let Executor::Agent { charter: AgentCharter::Composed { instructions, .. }, settings, .. } = &recipe.executor
         {
-            composed
-                .push(CharterLine { name: recipe.name.clone(), line: line.into() })
-                .expect("compositions in the way");
+            let first = if let Some(name) = instructions.first() {
+                named_settings(&start.project_settings, name)
+            } else {
+                None
+            };
+            if let Some(settings) = settings.as_deref().or(first) {
+                composed
+                    .push(SettingsName { name: recipe.name.clone(), settings: settings.into() })
+                    .expect("compositions in the way");
+            }
         }
     }
-    start.composed_lines = composed.into_boxed();
+    start.composed_settings = composed.into_boxed();
     Some(start)
 }
 
-fn project_lines(charters: &[ProjectCharter]) -> Box<[CharterLine]> {
-    let mut lines = List::uncapped();
+fn project_settings(charters: &[ProjectCharter]) -> Box<[SettingsName]> {
+    let mut settings = List::uncapped();
     for charter in charters {
-        let line = crate::instruction_line(&charter.instructions);
-        lines.push(CharterLine { name: charter.name.clone(), line }).expect("the tree bounds its charters");
+        settings
+            .push(SettingsName { name: charter.name.clone(), settings: charter.settings.clone() })
+            .expect("the tree bounds its charters");
     }
-    lines.into_boxed()
+    settings.into_boxed()
 }
 
-fn named_line<'a>(lines: &'a [CharterLine], name: &[u8]) -> Option<&'a [u8]> {
-    for item in lines {
+fn named_settings<'a>(all: &'a [SettingsName], name: &[u8]) -> Option<&'a [u8]> {
+    for item in all {
         if item.name.as_ref() == name {
-            return Some(&item.line);
+            return Some(&item.settings);
         }
     }
     None
@@ -364,8 +375,8 @@ fn from_route(route: &[RouteRecipe<'_>], start: &[u8]) -> Option<WayStart> {
         base: base.into_boxed(),
         gathered,
         handed,
-        project_lines: Box::default(),
-        composed_lines: Box::default(),
+        project_settings: Box::default(),
+        composed_settings: Box::default(),
     })
 }
 
@@ -500,49 +511,67 @@ pub(super) fn agent_card(
     inputs: &Inputs,
     charter: &GateCharter,
     models: Option<&WayLlm>,
-    lens: Option<&[u8]>,
     who: &[u8],
+    line: &[u8],
 ) -> Card {
-    let gallery = named_line(&inputs.card_charters.gallery, &charter.name);
-    let value = match charter.scope {
-        CharterScope::Project if gallery.is_some() => bytes::concat(&[&charter.name, b", the gallery's"]),
-        CharterScope::Project => bytes::concat(&[&charter.name, b", the project's"]),
-        CharterScope::Deployment => bytes::concat(&[&charter.name, b", the deployment's"]),
-        CharterScope::Composed => b"composed for this way".as_slice().into(),
-    };
-    let mut facts = List::with_capacity(3);
-    facts.push(fact(b"Charter", &value)).expect("the recipe's charter");
+    let fallback = named_model(inputs, charter);
+    card(who, &charter.name, model_facts(models, fallback), line)
+}
+
+fn model_facts(models: Option<&WayLlm>, fallback: Option<&Fact>) -> Box<[Fact]> {
     if let Some(models) = models
         && let Some(model) = &models.model
     {
-        facts.push(fact(b"Model", model)).expect("the recipe's model");
+        let value = if let Some(effort) = &models.effort {
+            bytes::concat(&[model, " · ".as_bytes(), effort])
+        } else {
+            model.clone()
+        };
+        return Box::new([fact(b"Model", &value)]);
     }
-    if let Some(lens) = lens {
-        facts.push(fact(b"Judges by", lens)).expect("the gate's lens");
+    if let Some(fallback) = fallback {
+        return Box::new([fallback.clone()]);
     }
-    let line = charter_line(inputs, charter).unwrap_or(crate::AGENT_LINE);
-    card(who, &charter.name, facts.into_boxed(), line)
+    Box::default()
 }
 
-fn charter_line<'a>(inputs: &'a Inputs, charter: &GateCharter) -> Option<&'a [u8]> {
+fn named_model<'a>(inputs: &'a Inputs, charter: &GateCharter) -> Option<&'a Fact> {
     let start = match &inputs.start {
         super::Start::Way(start) => Some(start.as_ref()),
         super::Start::Chat | super::Start::Goal { .. } => None,
     };
     let name = charter.name.as_ref();
-    match charter.scope {
-        CharterScope::Project => named_line(&inputs.card_charters.gallery, name)
-            .or(named_line(&inputs.card_charters.project, name))
-            .or(if let Some(start) = start { named_line(&start.project_lines, name) } else { None }),
-        CharterScope::Deployment => named_line(&inputs.card_charters.deployment, name),
-        CharterScope::Composed => named_line(&start?.composed_lines, name),
+    let settings = match charter.scope {
+        CharterScope::Project => {
+            if let Some(start) = start {
+                named_settings(&start.project_settings, name).unwrap_or(name)
+            } else {
+                name
+            }
+        }
+        CharterScope::Deployment => name,
+        CharterScope::Composed => named_settings(&start?.composed_settings, name)?,
+    };
+    for model in &inputs.models {
+        if model.name.as_ref() == settings {
+            return Some(&model.fact);
+        }
     }
+    None
 }
 
-/// A chat recipe uses the project's charter. Its agenda is not the change producer's.
-pub(super) fn project_chat_card(inputs: &Inputs, recipe: &dir::Recipe, who: &[u8]) -> Option<(Opens, Card)> {
+/// A chat recipe can override the model from its charter's settings.
+pub(super) fn project_chat_card(
+    recipe: &dir::Recipe,
+    chat: Option<&Agent>,
+    who: &[u8],
+    line: &[u8],
+) -> Option<(Opens, Card)> {
     let Executor::Agent { llm, .. } = &recipe.executor else { return None };
     let charter = gate_charter(None, &recipe.name, recipe, false).ok()?;
-    let card = agent_card(inputs, &charter, llm.as_ref(), None, who);
-    Some((Opens::Recipe(recipe.name.clone()), card))
+    #[expect(clippy::manual_map, reason = "step code makes the optional agent explicit without callbacks")]
+    let fallback = if let Some(agent) = chat { Some(model_fact(agent)) } else { None };
+    let card = card(who, &charter.name, model_facts(llm.as_ref(), fallback.as_ref()), line);
+    let opens = if let Some(chat) = chat { Opens::Charter(chat.charter) } else { Opens::Recipe(recipe.name.clone()) };
+    Some((opens, card))
 }

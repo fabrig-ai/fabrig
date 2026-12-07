@@ -1068,6 +1068,7 @@ pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out:
                 chat_repository = home::chat_repository(root, *project).is_some();
             }
             WaysAct::Select { .. }
+            | WaysAct::Examples { .. }
             | WaysAct::Add { .. }
             | WaysAct::Remove { .. }
             | WaysAct::Restore { .. }
@@ -1367,6 +1368,7 @@ fn step_inner(
                     }
                     WaysAct::Describe { .. } | WaysAct::Change { .. } => {}
                     act @ (WaysAct::Select { .. }
+                    | WaysAct::Examples { .. }
                     | WaysAct::Add { .. }
                     | WaysAct::Remove { .. }
                     | WaysAct::Restore { .. }

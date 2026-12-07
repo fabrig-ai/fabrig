@@ -30,39 +30,43 @@ pub(super) fn fact(label: &[u8], value: &[u8]) -> Fact {
 }
 
 pub(super) fn card(who: &[u8], name: &[u8], facts: Box<[Fact]>, line: &[u8]) -> Card {
-    Card { who: text(who, WHO), name: text(name, NAME), facts, line: Some(line.into()) }
+    let line = cut_on_word(line, ASKED);
+    let line = if line.is_empty() { b"The work continues here.".as_slice().into() } else { line };
+    Card { who: text(who, WHO), name: text(name, NAME), facts, line: Some(line) }
 }
 
 pub(super) fn stop(actor: Actor, step: Step, words: &[u8], opens: Opens, card: Card) -> Stop {
     Stop { actor, step, words: text(words, WORDS), opens, card, needed: false, over: Box::default() }
 }
 
-pub(super) fn agent_card(inputs: &Inputs, charter: u32, who: &[u8], name: &[u8]) -> Card {
+pub(super) fn agent_card(inputs: &Inputs, charter: u32, who: &[u8], name: &[u8], line: &[u8]) -> Card {
     for agent in &inputs.agents {
-        if agent.charter != charter {
-            continue;
+        if agent.charter == charter {
+            return card(who, name, Box::new([model_fact(agent)]), line);
         }
-        return role_card(agent, who, name);
     }
-    let value = bytes::concat(&[b"charter ", &number(charter)]);
-    card(who, name, Box::new([fact(b"Charter", &value)]), crate::AGENT_LINE)
+    card(who, name, Box::default(), line)
 }
 
-/// The coordinator's agent facts followed by its order or landing (temper/docs/design/domain/forge/change/branch-path.md).
-pub(super) fn coordinator_card(inputs: &Inputs, charter: u32, who: &[u8], extra: Fact) -> Card {
-    let mut card = agent_card(inputs, charter, who, b"the coordinator");
-    let mut facts = List::uncapped();
-    for fact in card.facts {
-        facts.push(fact).expect("agent facts fit memory");
-    }
-    facts.push(extra).expect("one coordinator fact follows the agent facts");
-    card.facts = facts.into_boxed();
-    card
-}
-
-/// An agent’s role facts (temper/docs/design/domain/forge/change/branch-path.md).
+/// The role's own reading page also has instructions and permissions. A stop only borrows its model.
 #[must_use]
 pub fn role_card(agent: &super::Agent, who: &[u8], name: &[u8]) -> Card {
+    let asked = bytes::concat(&[
+        "“".as_bytes(),
+        &cut_on_word(&agent.asked, ASKED.checked_sub("“”".len()).expect("quote room")),
+        "”".as_bytes(),
+    ]);
+    card(
+        who,
+        name,
+        Box::new([model_fact(agent), fact(b"Can", &agent.can), Fact { label: text(b"Asked to", LABEL), value: asked }]),
+        &crate::line_from_asked(&agent.asked),
+    )
+}
+
+/// The model an agent's charter picks, independent of the charter's words.
+#[must_use]
+pub fn model_fact(agent: &super::Agent) -> Fact {
     let mut model = List::uncapped();
     if let Some(value) = &agent.model {
         append(&mut model, value);
@@ -79,21 +83,7 @@ pub fn role_card(agent: &super::Agent, who: &[u8], name: &[u8]) -> Card {
     if !agent.usable {
         append(&mut model, " · no account runs it now".as_bytes());
     }
-    let asked = bytes::concat(&[
-        "“".as_bytes(),
-        &cut_on_word(&agent.asked, ASKED.checked_sub("“”".len()).expect("quote room")),
-        "”".as_bytes(),
-    ]);
-    card(
-        who,
-        name,
-        Box::new([
-            fact(b"Model", model.as_slice()),
-            fact(b"Can", &agent.can),
-            Fact { label: text(b"Asked to", LABEL), value: asked },
-        ]),
-        &crate::line_from_asked(&agent.asked),
-    )
+    fact(b"Model", model.as_slice())
 }
 
 pub(super) fn append(out: &mut List<u8>, value: &[u8]) {

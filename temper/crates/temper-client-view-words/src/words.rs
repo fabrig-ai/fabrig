@@ -1803,10 +1803,6 @@ pub enum Word {
     AllModels,
     Effort,
     Speed,
-    SpeedUsual,
-    SpeedTimes,
-    SpeedHigher,
-    SpeedCredits,
     ModelDefault,
     Model,
 
@@ -2863,6 +2859,21 @@ pub enum Word {
     BeginChatOtherTerminal,
     BeginChatBrowser,
     BeginChatDone,
+    HowOwnAsk,
+    HowOwnMore,
+    HowExamples,
+    HowExamplesTitle,
+    HowExamplesDetail,
+    HowExamplesFoot,
+    HowExamplesAll,
+    HowExamplesStanding,
+    HowExamplesNoPath,
+    HowExamplesUnavailable,
+    HowExamplesPrevious,
+    HowExamplesNext,
+    HowExamplesCount,
+    HowDeleteTitle,
+    HowDeleteDetail,
     BeginSettingsKicker,
     BeginSettingsHeading,
     BeginSettingsLede,
@@ -3106,7 +3117,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The stock notice and the repository not-taken note add seven phrases (client/pages/settings-workflow.md, 1).
 // The status agent proposal adds three phrases.
 // Browser timeline replaces the old launcher and step dialog.
-const PHRASES: u32 = 3704;
+const PHRASES: u32 = 3715;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3147,10 +3158,10 @@ const PHRASES: u32 = 3704;
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
 // The status agent proposal adds nine literal and hole segments.
-const SEGMENTS: u32 = 6922;
+const SEGMENTS: u32 = 6939;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84455;
-const ALL: [Word; 2905] = [
+const ENGLISH_BYTES: u32 = 85074;
+const ALL: [Word; 2916] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4869,10 +4880,6 @@ const ALL: [Word; 2905] = [
     Word::AllModels,
     Word::Effort,
     Word::Speed,
-    Word::SpeedUsual,
-    Word::SpeedTimes,
-    Word::SpeedHigher,
-    Word::SpeedCredits,
     Word::ModelDefault,
     Word::Model,
     Word::WaitRefused,
@@ -5907,6 +5914,21 @@ const ALL: [Word; 2905] = [
     Word::BeginChatOtherTerminal,
     Word::BeginChatBrowser,
     Word::BeginChatDone,
+    Word::HowOwnAsk,
+    Word::HowOwnMore,
+    Word::HowExamples,
+    Word::HowExamplesTitle,
+    Word::HowExamplesDetail,
+    Word::HowExamplesFoot,
+    Word::HowExamplesAll,
+    Word::HowExamplesStanding,
+    Word::HowExamplesNoPath,
+    Word::HowExamplesUnavailable,
+    Word::HowExamplesPrevious,
+    Word::HowExamplesNext,
+    Word::HowExamplesCount,
+    Word::HowDeleteTitle,
+    Word::HowDeleteDetail,
     Word::BeginSettingsKicker,
     Word::BeginSettingsHeading,
     Word::BeginSettingsLede,
@@ -7875,10 +7897,6 @@ impl Word {
             Self::AllModels => 3954,
             Self::Effort => 3953,
             Self::Speed => 3946,
-            Self::SpeedUsual => 3947,
-            Self::SpeedTimes => 3948,
-            Self::SpeedHigher => 3949,
-            Self::SpeedCredits => 3950,
             Self::ModelDefault => 3952,
             Self::Model => 3951,
             Self::WaitRefused => 1029,
@@ -8861,6 +8879,21 @@ impl Word {
             Self::BeginChatOtherTerminal => 11312,
             Self::BeginChatBrowser => 11313,
             Self::BeginChatDone => 11314,
+            Self::HowOwnAsk => 12386,
+            Self::HowOwnMore => 12387,
+            Self::HowExamples => 12388,
+            Self::HowExamplesTitle => 12389,
+            Self::HowExamplesDetail => 12390,
+            Self::HowExamplesFoot => 12391,
+            Self::HowExamplesAll => 12392,
+            Self::HowExamplesStanding => 12393,
+            Self::HowExamplesNoPath => 12394,
+            Self::HowExamplesUnavailable => 12395,
+            Self::HowExamplesPrevious => 12396,
+            Self::HowExamplesNext => 12397,
+            Self::HowExamplesCount => 12398,
+            Self::HowDeleteTitle => 12399,
+            Self::HowDeleteDetail => 12400,
             Self::BeginSettingsKicker => 11315,
             Self::BeginSettingsHeading => 11316,
             Self::BeginSettingsLede => 11317,
@@ -9911,6 +9944,13 @@ impl Words {
         Some(most.max(forge::capacity(self)?).max(accounts::capacity(self)?))
     }
 }
+const fn shell_is_browser(shell: Shell) -> bool {
+    match shell {
+        Shell::Browser => true,
+        Shell::Terminal => false,
+    }
+}
+
 #[expect(clippy::too_many_lines, reason = "one exhaustive table of the client's English words")]
 #[expect(clippy::match_same_arms, reason = "welcome phrases stay independent of the other pages in translations")]
 const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'static [HoleKind]) {
@@ -10913,8 +10953,25 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::BeginChatOtherTerminal => (&[b"Or open another terminal and run:"], &[]),
         Word::BeginChatBrowser => (&[b"Chat in the browser instead"], &[]),
         Word::BeginChatDone => (&[b"Done"], &[]),
+        Word::HowOwnAsk => (&[b"Ask an agent in a temper chat how you want your work to be carried out and to come up with your own ways, which will be written in the ", b" directory of your repository."], &[Name]),
+        Word::HowOwnMore => (&[b"Not sure what's possible? Look through the ways that come with temper."], &[]),
+        Word::HowExamples => (&[b"Examples"], &[]),
+        Word::HowExamplesTitle => (&[b"Ways that come with temper"], &[]),
+        Word::HowExamplesDetail => (&[b"Some example ways you can see to understand what's possible, drawn stop by stop. Come with your own if you wish."], &[]),
+        Word::HowExamplesFoot => (&[b"To use one, ask an agent in a chat to add it to your ways, or one like it."], &[]),
+        Word::HowExamplesAll => (&[b"applies to every way"], &[]),
+        Word::HowExamplesStanding => (&[b"for a standing role"], &[]),
+        Word::HowExamplesNoPath => (&[b"This example has no path of its own."], &[]),
+        Word::HowExamplesUnavailable => (&[b"This example's path isn't available."], &[]),
+        Word::HowExamplesPrevious => (&[b"Previous way"], &[]),
+        Word::HowExamplesNext => (&[b"Next way"], &[]),
+        Word::HowExamplesCount => (&[b"", b" of ", b""], &[Number, Number]),
+        Word::HowDeleteTitle => (&[b"Delete ", b""], &[Name]),
+        Word::HowDeleteDetail => (&[b"Its chats, goals and notes are deleted. Its repositories stay on their forge."], &[]),
         Word::BeginSettingsKicker => (&[b"", b" \xc2\xb7 how work runs"], &[Name]),
+        Word::BeginSettingsHeading if shell_is_browser(shell) => (&[b"Say how you work. Agents do the rest."], &[]),
         Word::BeginSettingsHeading => (&[b"Talk first, then pick how it runs"], &[]),
+        Word::BeginSettingsLede if shell_is_browser(shell) => (&[b"Decide in which ways your agents should work, and what the path to a landed change should be. Any work you task your agents to do will follow one of these ways."], &[]),
         Word::BeginSettingsLede => (&[b"Once a chat's work takes shape, it offers one of these ways; you accept, and code runs it. They're plain files you can keep, change or add to, now or any time."], &[]),
         Word::NeedsDecidedOne => (&[b"One was decided for you."], &[]),
         Word::NeedsAllowed => (&[b"Allowed: "], &[]),
@@ -11595,10 +11652,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ModelDefault => (&[b"default"], &[]),
         Word::Effort => (&[b"Effort"], &[]),
         Word::Speed => (&[b"Speed"], &[]),
-        Word::SpeedUsual => (&[b"the usual price"], &[]),
-        Word::SpeedTimes => (&[b"", b"\xc3\x97 the price"], &[Name]),
-        Word::SpeedHigher => (&[b"a higher price"], &[]),
-        Word::SpeedCredits => (&[b"from usage credits beyond your plan"], &[]),
         Word::AllModels => (&[b"All models"], &[]),
         Word::ModelsBack => (&[b"\xe2\x80\xb9 Models"], &[]),
         Word::FindModel => (&[b"Find a model"], &[]),
@@ -12209,6 +12262,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::SettingsWays => (&[b"Ways of working"], &[]),
         Word::SettingsDefault => (&[b"The default"], &[]),
         Word::DialLabel => (&[b"Your dial"], &[]),
+        Word::DialDetail if shell_is_browser(shell) => (&[b"Yours alone on ", b". Hands-on asks you first; hands-off decides and tells you; as set follows the project's ways. What can't be undone always waits for you."], &[Name]),
         Word::DialDetail => (&[b"Yours alone on ", b". Hands-on asks you what agents would decide; hands-off decides what would ask you, but for what asks whatever your dial."], &[Name]),
         Word::DialHandsOn => (&[b"Hands-on"], &[]),
         Word::DialAsSet => (&[b"As set"], &[]),
