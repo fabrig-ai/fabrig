@@ -60,6 +60,13 @@ const BASE_WRITES: u32 = 2_118;
 // Writes for the system forge change world's twelve-task route.
 const CHANGE_WRITES: u32 = 8_696;
 
+// The change way supplies its own reviewer; the base rule requires CI, not a second review gate.
+const CHANGE_LANDING: &[u8] = b"[[rules]]\n\
+pattern = { segments = ['branch'], last = 'exact', value = 'main' }\n\
+enforce = true\n\
+ci = true\n\
+up_to_date = true\n";
+
 fn change_charters(config: &mut engine::Config, limits: &mut engine::Limits) {
     limits.tasks.executor_kinds = 4;
     limits.tasks.charters = 3;
@@ -277,7 +284,7 @@ impl World {
                 default: Box::from(&b"main"[..]),
                 tree: Box::new([raw::File {
                     path: b".temper/landing.toml".as_slice().into(),
-                    content: super::composed::FIXTURE_LANDING.into(),
+                    content: CHANGE_LANDING.into(),
                 }]),
                 labels: Box::new([]),
                 checks: raw::Checks {
