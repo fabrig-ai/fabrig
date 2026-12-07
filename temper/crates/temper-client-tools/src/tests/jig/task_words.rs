@@ -1493,3 +1493,60 @@ fn an_own_question_wait_prints_its_words_and_kind_named_json() {
     assert_eq!(json.status, 0);
     assert!(f::has(&json, br#""waits_on":{"question":{"number":7}}"#), "missing question wait object");
 }
+
+#[test]
+fn task_show_prints_the_same_mcp_source_reads_in_both_forms() {
+    const CALLS: &[(&str, &str)] = &[
+        ("result", r#"read {"tool":"task text","arguments":{"task":41,"field":"result","from":0}}"#),
+        ("specification", r#"read {"tool":"task text","arguments":{"task":41,"field":"specification","from":0}}"#),
+        ("instructions", r#"read {"tool":"task text","arguments":{"task":41,"field":"instructions","from":0}}"#),
+    ];
+    for json in [false, true] {
+        let argv = if json { f::TASK_JSON_CALL } else { f::TASK_CALL };
+        let (mut root, call) = f::read_call_with_style(argv, crate::root::CallStyle::Mcp);
+        let mut task = f::waiting_goal();
+        task.spec.specification.words.cut = true;
+        let mut instructions = f::document_text(b"Keep the tests small.");
+        instructions.cut = true;
+        task.instructions = Some(instructions);
+        let mut report = f::document_text(KEPT_REPORT);
+        report.cut = true;
+        root.serve(call, ended(task, c::Ending::Done, Some(c::ResultValue::Report(report))));
+        if root.copy_requested(call).is_some() {
+            root.serve_no_copy(call);
+        }
+        if !json {
+            // Complete the asked words; the bounded overview still links all three stored sources.
+            const TAIL: &[u8] = b" The rest of the specification.";
+            let Some((_, c::Read::TaskText { task, field, from })) = root.reads.get(&call) else {
+                panic!("cut specification needs its tail");
+            };
+            let text = f::document_text(TAIL).bytes;
+            let total = from.checked_add(skein_lib::len_u64(TAIL.len())).expect("fixture length");
+            root.serve(
+                call,
+                c::ReadResult::Value(c::ReadValue::TaskText(Box::new(c::TaskText {
+                    task: *task,
+                    field: *field,
+                    from: *from,
+                    total,
+                    text,
+                    next: None,
+                }))),
+            );
+        }
+        let answer = root.answer(call).expect("task show answered");
+        if json {
+            let record: serde_json::Value = serde_json::from_slice(&answer.stdout).expect("task record");
+            for (field, read) in CALLS {
+                assert_eq!(record["text_reads"][field], *read);
+            }
+        } else {
+            for (field, read) in CALLS {
+                let expected = skein_lib::bytes::concat(&[b"read ", field.as_bytes(), b": ", read.as_bytes()]);
+                assert!(f::has(&answer, &expected), "missing {field}");
+            }
+        }
+        super::mcp_calls::assert_printed_reads(&answer.stdout, CALLS.len());
+    }
+}

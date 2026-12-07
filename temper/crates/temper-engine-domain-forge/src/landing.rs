@@ -62,10 +62,9 @@ pub(crate) struct State {
     pub(crate) due: Map<u64, Wall>,
     pub(crate) receipts: Map<ReceiptKey, Receipt>,
     pub(crate) projects: Map<u32, ProjectLanding>,
-    file_checks: Map<api::Repository, file_checks::Checks>,
+    file_checks: Map<api::Repository, file_checks::StartFile>,
     files_in_force: Map<u32, (u64, api::Commit)>,
     file_turn_refusal: Option<Box<[u8]>>,
-    refused_file_checks: Map<api::Repository, crate::ChecksRevision>,
     pub(crate) settings: Map<u32, crate::settings::ProjectLanding>,
     repairs: Map<u32, Result<crate::settings::Repairs, &'static [u8]>>,
     pub(crate) held: bool,
@@ -310,7 +309,6 @@ impl State {
             file_checks: Map::with_capacity(l.repositories),
             files_in_force: Map::with_capacity(l.judge_projects),
             file_turn_refusal: None,
-            refused_file_checks: Map::with_capacity(l.repositories),
             settings: Map::with_capacity(l.judge_projects),
             repairs: Map::with_capacity(l.judge_projects),
             held: false,
@@ -365,8 +363,10 @@ impl State {
         None
     }
     fn file_checks(&self, project: u32, repository: api::Repository) -> Option<&file_checks::Checks> {
-        let checks = self.file_checks.get(&repository)?;
-        if checks.project == project { Some(checks) } else { None }
+        match self.file_checks.get(&repository)? {
+            file_checks::StartFile::Taken(checks) if checks.project == project => Some(checks),
+            file_checks::StartFile::Taken(_) | file_checks::StartFile::NotTaken { .. } => None,
+        }
     }
 
     fn settings_gates(&self, project: u32, repositories: &[RepositoryGates]) -> Box<[RepositoryGates]> {
@@ -529,11 +529,6 @@ impl Domain {
             }
         }
         file_checks::restore(self, &mut projects, out);
-        for (project, _) in &self.temper_revisions.rows {
-            if self.home_landing_revision(*project).is_some() {
-                projects.insert(*project, ()).expect("projects with a home file");
-            }
-        }
         for (&project, ()) in &projects {
             let gates = match self.setting(5, project, 1) {
                 Some(value) => match &value.value {
@@ -557,48 +552,75 @@ impl Domain {
                 },
                 None => Box::new([]),
             };
-            let kind_four = self.kind_four_landing(project).cloned().unwrap_or_default();
-            let settings = match project_file::at_start(self, project, &gates, out) {
-                Some((revision, file)) => {
-                    self.landing.files_in_force.insert(project, revision).expect("one file per home");
-                    self.held_rules
-                        .file_projects
-                        .insert(project, project_file::rules(project, file.rules))
-                        .expect("one rule list per project");
-                    crate::settings::ProjectLanding {
-                        combine_main: kind_four.combine_main,
-                        combine_other: kind_four.combine_other,
-                        ..file.landing
-                    }
-                }
-                None => kind_four,
-            };
-            assert!(
-                self.project_landing(
-                    project,
-                    settings.by,
-                    gates,
-                    policy::Project {
-                        gate_retries: u32::from(settings.gate_retries),
-                        gate_timeout: skein_lib::Duration::from_millis(settings.gate_timeout_ms)
-                    },
-                    crate::AfterLanding {
-                        wait: settings.wait,
-                        verdict: temper_engine_domain_forge_tiers::Settings {
-                            retries: u32::from(settings.tier_retries),
-                            suspects: temper_engine_domain_forge_tiers::Suspects::Bisect
-                        },
-                        bound: skein_lib::Duration::from_millis(settings.verification_bound_ms)
-                    }
-                ),
-                "judged restored landing settings"
-            );
-            if settings.batch != 1 {
-                assert!(self.project_batch(project, settings.batch), "judged restored batch");
-            }
-            self.landing.settings.insert(project, settings).expect("restored project settings");
+            let settings = self.kind_four_landing(project).cloned().unwrap_or_default();
+            self.take_project_landing(project, gates, settings);
         }
     }
+
+    pub(crate) fn restore_home_landing_files(&mut self, out: &mut Queue<Request>) {
+        let mut projects = List::with_capacity(self.temper_revisions.rows.len());
+        for (&project, row) in &self.temper_revisions.rows {
+            if row.landing_file().is_some() {
+                projects.push(project).expect("one candidate file per project");
+            }
+        }
+        for project in projects.into_boxed() {
+            let gates = match self.landing.projects.get(&project) {
+                Some((_, gates, _, _, _)) => gates.as_ref(),
+                None => &[],
+            };
+            let Some((revision, file)) = project_file::at_start(self, project, gates, out) else { continue };
+            let gates = match self.landing.projects.remove(&project) {
+                Some((_, gates, _, _, _)) => gates,
+                None => Box::new([]),
+            };
+            let kind_four = self.kind_four_landing(project).cloned().unwrap_or_default();
+            let settings = crate::settings::ProjectLanding {
+                combine_main: kind_four.combine_main,
+                combine_other: kind_four.combine_other,
+                ..file.landing
+            };
+            self.landing.files_in_force.insert(project, revision).expect("one file per home");
+            self.held_rules
+                .file_projects
+                .insert(project, project_file::rules(project, file.rules))
+                .expect("one rule list per project");
+            self.take_project_landing(project, gates, settings);
+        }
+    }
+
+    fn take_project_landing(
+        &mut self,
+        project: u32,
+        gates: Box<[RepositoryGates]>,
+        settings: crate::settings::ProjectLanding,
+    ) {
+        assert!(
+            self.project_landing(
+                project,
+                settings.by,
+                gates,
+                policy::Project {
+                    gate_retries: u32::from(settings.gate_retries),
+                    gate_timeout: skein_lib::Duration::from_millis(settings.gate_timeout_ms)
+                },
+                crate::AfterLanding {
+                    wait: settings.wait,
+                    verdict: temper_engine_domain_forge_tiers::Settings {
+                        retries: u32::from(settings.tier_retries),
+                        suspects: temper_engine_domain_forge_tiers::Suspects::Bisect
+                    },
+                    bound: skein_lib::Duration::from_millis(settings.verification_bound_ms)
+                }
+            ),
+            "judged restored landing settings"
+        );
+        if settings.batch != 1 {
+            assert!(self.project_batch(project, settings.batch), "judged restored batch");
+        }
+        self.landing.settings.insert(project, settings).expect("restored project settings");
+    }
+
     fn kind_four_landing(&self, project: u32) -> Option<&crate::settings::ProjectLanding> {
         let value = self.setting(4, project, 1)?;
         let crate::settings::Value::Landing(landing) = &value.value else { unreachable!("kind 4 has landing value") };
@@ -751,12 +773,26 @@ impl Domain {
     /// The revision whose CI file supplied this start's gates and tiers.
     #[must_use]
     pub fn checks_revision(&self, repository: api::Repository) -> Option<crate::ChecksRevision> {
-        Some(self.landing.file_checks.get(&repository)?.revision)
+        match self.landing.file_checks.get(&repository)? {
+            file_checks::StartFile::Taken(checks) => Some(checks.revision),
+            file_checks::StartFile::NotTaken { .. } => None,
+        }
+    }
+    /// A stored CI file rejected at this start, while kind 5 supplies the repository's checks.
+    #[must_use]
+    pub fn checks_not_taken(&self, repository: api::Repository) -> Option<&crate::DotTemperRefusal> {
+        match self.landing.file_checks.get(&repository)? {
+            file_checks::StartFile::Taken(_) => None,
+            file_checks::StartFile::NotTaken { refusal, .. } => Some(refusal),
+        }
     }
     /// The stored CI revision this start could not take.
     #[must_use]
     pub fn refused_checks_revision(&self, repository: api::Repository) -> Option<crate::ChecksRevision> {
-        self.landing.refused_file_checks.get(&repository).copied()
+        match self.landing.file_checks.get(&repository)? {
+            file_checks::StartFile::Taken(_) => None,
+            file_checks::StartFile::NotTaken { revision, .. } => Some(*revision),
+        }
     }
     pub(crate) fn tier_retries(&self, project: u32, repository: api::Repository, tier: u16) -> Option<u8> {
         *self.landing.file_checks(project, repository)?.tries.tiers.get(usize::from(tier))?
@@ -7781,7 +7817,6 @@ pub(crate) fn release_repository(
         let _row = d.landing.flights.remove(&key).expect("collected landing.flights");
     }
     d.landing.file_checks.remove(&repository);
-    d.landing.refused_file_checks.remove(&repository);
     let mut projects = List::with_capacity(d.landing.projects.len());
     for (project, (_, repositories, _, _, _)) in &d.landing.projects {
         let mut kept = List::with_capacity(u32::try_from(repositories.len()).expect("bounded gate repositories"));

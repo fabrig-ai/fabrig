@@ -189,7 +189,16 @@ fn answer(result: w::MilestoneResult) -> jig_client::Readout {
     jig_client::Readout::Family { family: wire::FORGE, record: Some(wire::milestone_answer(&answer)) }
 }
 fn show(json: bool, task: c::Task, result: w::MilestoneResult) -> crate::jig::Printed {
+    show_with_style(json, task, result, crate::root::CallStyle::Shell)
+}
+fn show_with_style(
+    json: bool,
+    task: c::Task,
+    result: w::MilestoneResult,
+    style: crate::root::CallStyle,
+) -> crate::jig::Printed {
     show_goals(
+        f::choice_root_with_style(me(), style),
         json,
         task,
         result,
@@ -199,6 +208,7 @@ fn show(json: bool, task: c::Task, result: w::MilestoneResult) -> crate::jig::Pr
     )
 }
 fn show_goals(
+    mut root: f::Harness,
     json: bool,
     task: c::Task,
     result: w::MilestoneResult,
@@ -206,7 +216,6 @@ fn show_goals(
     ended: Vec<c::TaskLine>,
     more: bool,
 ) -> crate::jig::Printed {
-    let mut root = f::choice_root(me());
     let call = root.submit_prepared(f::call(&["milestone", "show", "812"]), json, None);
     root.serve(call, f::task_result(task));
     let c::Read::Tasks { query, .. } = &root.reads.get(&call).unwrap().1 else { panic!("goals query") };
@@ -249,6 +258,25 @@ fn milestone_show_joins_facts_totals_and_goals_in_task_order() {
     }
     assert_eq!(rows::MILESTONE_SHOW.result, b"milestone_show");
 }
+#[test]
+fn milestone_delegate_pages_offer_mcp_reads_for_live_and_ended_goals() {
+    const CALLS: &[&str] = &[
+        r#"read {"tool":"task list","arguments":{"project":1,"after":"1122","parent":812}}"#,
+        r#"read {"tool":"task list","arguments":{"project":1,"ended":true,"after":"1122","parent":812}}"#,
+    ];
+    for json in [false, true] {
+        let printed = show_with_style(json, milestone(), totals(false), crate::root::CallStyle::Mcp);
+        if json {
+            let record: serde_json::Value = serde_json::from_slice(&printed.stdout).expect("milestone JSON");
+            assert_eq!(record["read_on"], serde_json::to_value(CALLS).expect("both calls"));
+        } else {
+            let text = str::from_utf8(&printed.stdout).expect("milestone text");
+            assert_eq!(text.lines().filter_map(|line| line.strip_prefix("read on with: ")).collect::<Vec<_>>(), CALLS);
+        }
+        super::mcp_calls::assert_printed_calls(&printed.stdout, CALLS.len());
+    }
+}
+
 #[test]
 fn milestone_show_names_the_chat_and_its_person() {
     let mut task = milestone();
@@ -319,6 +347,7 @@ fn show_waits(json: bool) -> crate::jig::Printed {
         totals.live = 2;
     }
     show_goals(
+        f::choice_root(me()),
         json,
         milestone(),
         result,

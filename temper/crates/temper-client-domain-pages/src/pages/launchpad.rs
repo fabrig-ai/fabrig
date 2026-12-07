@@ -537,7 +537,7 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
 fn card_handle(need: Option<Need<'_>>) -> Option<Handle> {
     match need {
         Some(Need::Card(card)) => Some(card.handle),
-        Some(Need::Approval(_) | Need::Follow { .. }) | None => None,
+        Some(Need::Approval(_) | Need::Follow { .. } | Need::Stock(_)) | None => None,
     }
 }
 

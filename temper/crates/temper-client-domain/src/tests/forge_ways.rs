@@ -134,6 +134,7 @@ fn value_at(route: Route, revision: Option<u32>) -> Box<[u8]> {
         files: List::with_capacity(0),
         value: Some(questions_bytes(route)),
         revision,
+        stock: None,
     })
 }
 fn page(root: &mut Domain, read: Token, record: Option<Box<[u8]>>) -> Queue<Request> {
@@ -149,6 +150,7 @@ fn none_at(revision: Option<u32>) -> Box<[u8]> {
         files: List::with_capacity(0),
         value: None,
         revision,
+        stock: None,
     })
 }
 fn set(root: &mut Domain, route: Route) -> Queue<forge::Request> {
@@ -310,6 +312,7 @@ fn a_refused_read_hides_and_a_malformed_value_too() {
         files: List::with_capacity(0),
         revision: None,
         value: Some(b"bad".as_slice().into()),
+        stock: None,
     });
     for result in [
         Readout::Limit,

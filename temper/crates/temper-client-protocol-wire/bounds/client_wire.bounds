@@ -23,7 +23,7 @@ ApprovalRow: ceilings encoded=5955 decoded=6144; at_most(3) encoded=243 decoded=
 ApprovalSet: ceilings encoded=45 decoded=40; at_most(3) encoded=8 decoded=3
 ApprovalSize: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
 ApprovalYours: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-Approvals: ceilings encoded=197406 decoded=212480; at_most(3) encoded=1019 decoded=1983
+Approvals: ceilings encoded=206274 decoded=221568; at_most(3) encoded=1101 decoded=2145
 Area: ceilings encoded=557 decoded=544; at_most(3) encoded=23 decoded=9
 AreaCharter: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AreaCharterNamed: ceilings encoded=36 decoded=32; at_most(3) encoded=7 decoded=3
@@ -542,7 +542,7 @@ RemoveRefused: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 RepairSettings: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 Repairing: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Replace: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
-RepositoryFile: ceilings encoded=1518 decoded=1472; at_most(3) encoded=61 decoded=15
+RepositoryFile: ceilings encoded=2616 decoded=2560; at_most(3) encoded=77 decoded=21
 RepositoryGates: ceilings encoded=2228494 decoded=2228480; at_most(3) encoded=20 decoded=6
 RepositoryMaking: ceilings encoded=3616 decoded=3584; at_most(3) encoded=44 decoded=12
 Request: ceilings encoded=1048480 decoded=1050718; at_most(3) encoded=180 decoded=174
@@ -578,7 +578,7 @@ SetUpFirst: ceilings encoded=8261 decoded=8448; at_most(3) encoded=26 decoded=57
 SetUpRefusal: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 SetUpRefused: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 SetUpStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-SettingAnswer: ceilings encoded=1074136 decoded=1075328; at_most(3) encoded=275 decoded=453
+SettingAnswer: ceilings encoded=1092802 decoded=1094336; at_most(3) encoded=339 decoded=573
 SettingEdit: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
 SettingRead: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 SettingUp: ceilings encoded=21 decoded=0; at_most(3) encoded=21 decoded=0
@@ -613,6 +613,7 @@ StatusBrief: ceilings encoded=1720 decoded=1892; at_most(3) encoded=165 decoded=
 StatusPurpose: ceilings encoded=216 decoded=208; at_most(3) encoded=35 decoded=27
 StatusSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Step: ceilings encoded=262310 decoded=262656; at_most(3) encoded=59 decoded=57
+StockNeed: ceilings encoded=1108 decoded=1088; at_most(3) encoded=26 decoded=6
 StockWay: ceilings encoded=10536853 decoded=10543720; at_most(3) encoded=479 decoded=1080
 Stop: ceilings encoded=1417 decoded=1480; at_most(3) encoded=98 decoded=132
 Stopped: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
@@ -673,7 +674,7 @@ Ways: ceilings encoded=280060 decoded=297344; at_most(3) encoded=319 decoded=954
 WaysBatchAnswer: ceilings encoded=4235090 decoded=4686080; at_most(3) encoded=1287 decoded=3699
 WaysBatchRead: ceilings encoded=1048479 decoded=1050718; at_most(3) encoded=83 decoded=174
 WaysKept: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-WaysPanel: ceilings encoded=5917052 decoded=6592064; at_most(3) encoded=3109 decoded=8544
+WaysPanel: ceilings encoded=5935718 decoded=6611072; at_most(3) encoded=3173 decoded=8664
 WaysPushed: ceilings encoded=1060 decoded=1024; at_most(3) encoded=39 decoded=3
 WaysRead: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 WaysRefused: ceilings encoded=16456 decoded=16640; at_most(3) encoded=29 decoded=57
@@ -697,4 +698,4 @@ WorkPart: ceilings encoded=21089 decoded=22056; at_most(3) encoded=57 decoded=10
 WorkRefused: ceilings encoded=4612 decoded=4608; at_most(3) encoded=7 decoded=3
 WriteWays: ceilings encoded=1048479 decoded=1050718; at_most(3) encoded=83 decoded=174
 WrittenDefault: ceilings encoded=37 decoded=32; at_most(3) encoded=8 decoded=3
-family: ceilings encoded=1146487769 decoded=1159858615; at_most(3) encoded=4142 decoded=8544
+family: ceilings encoded=1146487769 decoded=1159858615; at_most(3) encoded=4142 decoded=8664

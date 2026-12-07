@@ -112,6 +112,12 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
   `ways.toml` and its `number` isn't the core's newest for the project,
   so a revision taken before this build gets its set at the first
   start.
+- **Under the stock** (`../forge/temper-dir-stock.md`, 3): where no
+  revision of the home's `.temper/` reads, the root gives the core no
+  set, the start's included, and the core keeps the set it holds, the
+  last good revision's, its words read and checked when given. Once a
+  revision is in force again, a good read whose `number` moved gives
+  its set as above; one whose `number` didn't finds it held.
 - **Judged before:** the read judged the same files before the revision
   took them (`../../protocol/temper-dir.md`, 8), so a revision's charter
   files always read. One that doesn't is the build's fault: the root

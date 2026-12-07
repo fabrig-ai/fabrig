@@ -3,11 +3,16 @@
 use crate::{
     arguments,
     host::{Invocation, OneShot, Startup},
+    mcp::Stdio,
 };
 use skein_io::kernel::{Exit, Fd};
+use skein_lib::Duration;
 use skein_shell::{Clock, Config, Host, Kernel};
 use std::{ffi::OsString, os::unix::ffi::OsStrExt, path::Path};
-use temper_client_tools::jig::call::Parsed;
+use temper_client_tools::{
+    jig::call::{self, Parsed, Value},
+    limits::MCP_WAIT_DEFAULT,
+};
 use temper_shell::directories::EnvironmentEntry;
 
 pub(crate) mod skill;
@@ -17,6 +22,7 @@ pub use skill::Skill;
 pub enum Command<'a> {
     Tool { directory: Option<&'a [u8]>, parsed: Parsed },
     Skill(Skill<'a>),
+    Mcp { directory: &'a [u8], wait_most: Duration },
 }
 
 pub fn parse<'a>(words: &[&'a [u8]]) -> Result<Command<'a>, String> {
@@ -38,6 +44,16 @@ pub(crate) fn parse_with_status<'a>(words: &[&'a [u8]]) -> Result<Command<'a>, (
         temper_client_tools::table::refusal(why, words, &mut exact).expect("measured usage");
         (arguments::usage_status(why), String::from_utf8_lossy(&exact.finish()).into_owned())
     })?;
+    if let Parsed::Call { call, .. } = &parsed
+        && arguments::class(call) == arguments::Class::Mcp
+    {
+        let wait_most = match call::value(call, 0) {
+            Some(Value::Duration(most)) => *most,
+            None => MCP_WAIT_DEFAULT,
+            Some(_) => unreachable!("checked --wait-most"),
+        };
+        return Ok(Command::Mcp { directory: directory.expect("mcp follows DIRECTORY"), wait_most });
+    }
     Ok(Command::Tool { directory, parsed })
 }
 
@@ -46,12 +62,8 @@ fn start_tool(directory: Option<&[u8]>, parsed: Parsed, clock: &Clock) -> Result
     let mut owned = Vec::new();
     let result = (|| {
         let (parent, directory) = if let Some(directory) = directory.filter(|_| !offline) {
-            let path = path(directory);
-            let leaf = path.file_name().ok_or("DIRECTORY requires a last component")?;
-            let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
-            let root = skein_shell::open_root(parent).map_err(|errno| format!("DIRECTORY parent: errno {errno}"))?;
-            owned.push(root);
-            (Some(root), Some(leaf.as_bytes().into()))
+            let (root, leaf) = directory_parent(directory, &mut owned)?;
+            (Some(root), Some(leaf))
         } else {
             (None, None)
         };
@@ -71,9 +83,9 @@ fn start_tool(directory: Option<&[u8]>, parsed: Parsed, clock: &Clock) -> Result
             text_files.push((index, root));
         }
         let startup = startup(parent, file_parent, &mut owned)?;
-        let host = OneShot::with_text_files(Invocation { directory, parsed }, startup, text_files)
+        let mut host = OneShot::with_text_files(Invocation { directory, parsed }, startup, text_files)
             .map_err(|_| "client limits refused")?;
-        drive(host, clock, &mut owned)
+        drive(&mut host, clock, &mut owned)
     })();
     close(owned);
     result
@@ -92,11 +104,33 @@ fn start_skill(
     let result = (|| {
         let startup = startup(None, parent, &mut owned)?;
         let text = temper_docs::skill::text(version, commit);
-        let host = OneShot::skill(startup, target, text).map_err(|_| "client limits refused")?;
-        drive(host, clock, &mut owned)
+        let mut host = OneShot::skill(startup, target, text).map_err(|_| "client limits refused")?;
+        drive(&mut host, clock, &mut owned)
     })();
     close(owned);
     result
+}
+
+fn start_mcp(directory: &[u8], wait_most: Duration, version: &str, clock: &Clock) -> Result<u8, String> {
+    let mut owned = Vec::new();
+    let result = (|| {
+        let (parent, leaf) = directory_parent(directory, &mut owned)?;
+        let startup = startup(Some(parent), None, &mut owned)?;
+        let mut host = Stdio::new(startup, leaf, wait_most, version.as_bytes())
+            .map_err(|why| format!("MCP tool definitions refused: {why:?}"))?;
+        drive(&mut host, clock, &mut owned)
+    })();
+    close(owned);
+    result
+}
+
+fn directory_parent(directory: &[u8], owned: &mut Vec<Fd>) -> Result<(Fd, Box<[u8]>), String> {
+    let path = path(directory);
+    let leaf = path.file_name().ok_or("DIRECTORY requires a last component")?;
+    let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let root = skein_shell::open_root(parent).map_err(|errno| format!("DIRECTORY parent: errno {errno}"))?;
+    owned.push(root);
+    Ok((root, leaf.as_bytes().into()))
 }
 
 fn startup(parent: Option<Fd>, file_parent: Option<Fd>, owned: &mut Vec<Fd>) -> Result<Startup, String> {
@@ -115,10 +149,10 @@ fn startup(parent: Option<Fd>, file_parent: Option<Fd>, owned: &mut Vec<Fd>) -> 
     })
 }
 
-fn drive(mut host: OneShot, clock: &Clock, owned: &mut Vec<Fd>) -> Result<u8, String> {
+fn drive(host: &mut impl Host, clock: &Clock, owned: &mut Vec<Fd>) -> Result<u8, String> {
     let mut kernel = Kernel::open(Config { operations: host.operations() }).map_err(|why| why.to_string())?;
     owned.clear();
-    Ok(match skein_shell::drive(&mut kernel, clock, &mut host) {
+    Ok(match skein_shell::drive(&mut kernel, clock, host) {
         Exit::Code(code) => code,
         Exit::Signal(_) => 1,
     })
@@ -137,6 +171,7 @@ pub fn run(arguments: &[OsString], environment: &[EnvironmentEntry], version: &s
     let result = match call {
         Command::Tool { directory, parsed } => start_tool(directory, parsed, clock),
         Command::Skill(form) => start_skill(form, environment, version, commit, clock),
+        Command::Mcp { directory, wait_most } => start_mcp(directory, wait_most, version, clock),
     };
     match result {
         Ok(code) => code,

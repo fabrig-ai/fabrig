@@ -48,7 +48,7 @@ pub(super) fn panel(step: w::Step) -> w::ChangePanel {
     }
 }
 fn print_panel(panel: &w::ChangePanel, json: bool) -> jig::Printed {
-    change::print(Some(panel), json, None, b"", &f::limits_root(), &change::Holds::new())
+    change::print(Some(panel), json, None, b"", &f::limits_root(), &change::Holds::new(), &crate::root::SHELL_PARTS)
 }
 fn read_panel(root: &mut f::Harness, panel: w::ChangePanel, json: bool) -> jig::Printed {
     let argv = ["change", "show", "2", "--project", "1", "--json"];
@@ -404,7 +404,15 @@ fn an_unmet_final_panel_or_a_task_without_a_change_keeps_its_last_panel() {
 #[test]
 fn since_and_condition_both_must_hold_and_timeout_keeps_last_digest() {
     let mut root = f::signed_in(f::PARTY);
-    let answer = change::print(Some(&panel(w::Step::Checking)), true, None, b"", &root.limits, &change::Holds::new());
+    let answer = change::print(
+        Some(&panel(w::Step::Checking)),
+        true,
+        None,
+        b"",
+        &root.limits,
+        &change::Holds::new(),
+        &crate::root::SHELL_PARTS,
+    );
     let marker = b"\"digest\":\"";
     let start = skein_lib::bytes::find(&answer.stdout, marker).unwrap() + marker.len();
     let digest = &answer.stdout[start..start + 16];
@@ -1378,4 +1386,21 @@ fn a_no_test_hold_has_its_machine_word() {
         assert_eq!(answer.status, 0);
         contains(&answer.stdout, if json { b"no_test" } else { b"its repair found no failed test" });
     }
+}
+
+#[test]
+fn mcp_change_next_waits_until_landed() {
+    let mut root = f::choice_root_with_style(f::me(f::PARTY), crate::root::CallStyle::Mcp);
+    let answer = read_panel(&mut root, panel(w::Step::Checking), false);
+    contains(&answer.stdout, br#"next: read {"tool":"change show","arguments":{"task":2,"until":"landed"}}"#);
+    super::jig::assert_printed_calls(&answer.stdout, 1);
+}
+
+#[test]
+fn mcp_task_next_reads_its_change_panel() {
+    let (mut root, call) = f::read_call_with_style(&["task", "show", "2"], crate::root::CallStyle::Mcp);
+    root.serve(call, f::task_result(task(false, true)));
+    let answer = root.answer(call).expect("task read answered");
+    contains(&answer.stdout, br#"next: read {"tool":"change show","arguments":{"task":2}}"#);
+    super::jig::assert_printed_reads(&answer.stdout, 1);
 }

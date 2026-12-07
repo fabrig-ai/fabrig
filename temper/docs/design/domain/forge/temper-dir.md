@@ -20,7 +20,8 @@ file. What is read of the files, and the judgement made of them, is
 - **The repository revision** (3): what a read gave, judged, saved as a
   record of the project's own that only a landing moves; a read that
   fails or doesn't judge good keeps the last good revision, and the
-  record says which commit it couldn't take.
+  record says which commit it couldn't take; where none reads, the stock
+  runs (`temper-dir-stock.md`).
 - **The check before landing** (4): a change into a landing branch that
   touches temper's method waits for temper's own judgement of the tree
   that will land: under the queue its head once up to date, under the
@@ -130,7 +131,9 @@ file. What is read of the files, and the judgement made of them, is
 - **The last good revision holds:** a read that failed, or a tree with a
   fault, leaves the good revision as it was
   and sets `refused`. Work started meanwhile takes the last good
-  revision; before the first good one there is none.
+  revision; before the first good one there is none. Where no revision
+  reads under this build, the project runs the stock
+  (`temper-dir-stock.md`, 2).
 - **Its warnings, logged once** (`../../protocol/temper-dir.md`, 8): a
   good read whose judgement warns writes each warning in the engine's
   log, ``OWNER/NAME at C12: PATH:LINE: WHY``, C12 the commit's first
@@ -148,8 +151,9 @@ file. What is read of the files, and the judgement made of them, is
   row, written whole.
 - **Erased with the project,** when it is released, as its other forge
   rows are; never at a change of home.
-- **What its readers take:** a project whose record has `method` false
-  at its home runs the stock ways (`../../draft/ways-temper-dir.md`,
+- **What its readers take:** the `.temper/` in force
+  (`temper-dir-stock.md`, 2 and 3); a project whose record has `method`
+  false at its home runs the stock ways (`../../draft/ways-temper-dir.md`,
   5). The root gives jig's core the project's charters from `files` in
   the decision that saves a moved `number`, and at a start
   (`../agent/project-charters.md`, 4); what else reads `files` is the

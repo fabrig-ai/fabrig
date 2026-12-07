@@ -67,7 +67,12 @@ fn up(root: &mut Domain, up: Up) -> Queue<Request> {
     event(root, Event::Client { event: jig_client::Event::Up { up } })
 }
 pub(super) fn deliver(root: &mut Domain, watch: Token, rows: &[w::ApprovalRow], more: u32) -> Queue<Request> {
-    let document = w::Approvals { rows: List::from_boxed(rows.into()), more, follows: List::with_capacity(0) };
+    let document = w::Approvals {
+        rows: List::from_boxed(rows.into()),
+        more,
+        follows: List::with_capacity(0),
+        stock: List::with_capacity(0),
+    };
     bytes(root, watch, wire::approvals(&document))
 }
 fn bytes(root: &mut Domain, watch: Token, bytes: Box<[u8]>) -> Queue<Request> {
@@ -175,7 +180,12 @@ fn approvals_are_watched_once_for_the_session_and_end_with_it() {
             }]
         );
         assert_eq!(root.forge().approvals().more(), MORE);
-        let document = w::Approvals { rows: List::with_capacity(0), more: 0, follows: List::with_capacity(0) };
+        let document = w::Approvals {
+            rows: List::with_capacity(0),
+            more: 0,
+            follows: List::with_capacity(0),
+            stock: List::with_capacity(0),
+        };
         let bytes = wire::approvals(&document);
         let mut trailing = Writer::new(bytes.len().checked_add(1).unwrap());
         trailing.put(&bytes).unwrap();

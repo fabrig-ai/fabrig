@@ -129,6 +129,7 @@ fn client_wire_decoders_never_panic_and_reencode_the_same() {
             } else {
                 None
             },
+            stock: None,
         };
         let encoded = temper_client_protocol_wire::setting_answer(&record);
         assert_eq!(temper_client_protocol_wire::decode_setting_answer(&encoded, &v1::CEILINGS), Some(record));

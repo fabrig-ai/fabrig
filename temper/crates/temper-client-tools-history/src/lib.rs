@@ -12,12 +12,21 @@ use skein_lib::Wall;
 use temper_client_protocol_wire::v1 as w;
 use temper_client_tools_jig::jig::{
     self,
-    render::{self, Text},
+    call::{Call, Project, Value, Values},
+    render::{self, Parts, ShellCall, Text},
 };
 
 /// Print a page, or refuse a result that exceeds the selected format's bound.
 #[must_use]
-pub fn page(query: &w::HistoryRead, page: &w::HistoryPage, json: bool, limits: &jig::Limits) -> jig::Printed {
+#[expect(clippy::manual_map, reason = "step code matches an optional cursor without closures")]
+pub fn page(
+    query: &w::HistoryRead,
+    page: &w::HistoryPage,
+    json: bool,
+    limits: &jig::Limits,
+    tool: u8,
+    parts: &dyn Parts,
+) -> jig::Printed {
     let stdout = if json {
         let bounds = JsonLimits { depth: 12, length: u32::try_from(limits.result_bytes).expect("result bound") };
         let mut measure = Encoder::measure(&bounds);
@@ -28,17 +37,18 @@ pub fn page(query: &w::HistoryRead, page: &w::HistoryPage, json: bool, limits: &
         out.finish()
     } else {
         let mut measure = Text::measure();
-        page_text(query, page, &mut measure);
+        let next = if let Some(after) = &page.after { Some(command(query, Some(after), tool, parts)) } else { None };
+        page_text(query, page, next.as_deref(), &mut measure);
         if measure.structural() > usize::try_from(limits.text).expect("text bound") {
             return render::failure(b"result limit", false, 1);
         }
         let mut out = Text::writing_exact(measure);
-        page_text(query, page, &mut out);
+        page_text(query, page, next.as_deref(), &mut out);
         out.finish()
     };
     jig::Printed { file: jig::FileEnd::Keep, status: 0, stdout, stderr: Box::default() }
 }
-fn page_text(query: &w::HistoryRead, page: &w::HistoryPage, out: &mut Text) {
+fn page_text(query: &w::HistoryRead, page: &w::HistoryPage, next: Option<&[u8]>, out: &mut Text) {
     out.put(b"project ");
     out.number(u64::from(query.project));
     out.put(b": events through ");
@@ -51,9 +61,9 @@ fn page_text(query: &w::HistoryRead, page: &w::HistoryPage, out: &mut Text) {
     for event in &page.events {
         event_line(event, out);
     }
-    match &page.after {
-        Some(after) => {
-            command(query, Some(after), out);
+    match next {
+        Some(next) => {
+            out.put(next);
             out.put(b"\n");
         }
         None => out.put(b"end\n"),
@@ -90,41 +100,49 @@ fn hex(bytes: &[u8]) -> Box<[u8]> {
     }
     out.finish()
 }
-fn command(query: &w::HistoryRead, after: Option<&[u8; 17]>, out: &mut Text) {
-    out.put(b"temper ctl DIR landing history --project ");
-    out.number(u64::from(query.project));
-    match &query.of {
-        w::HistoryOf::Project => {}
-        w::HistoryOf::Change(task) => {
-            out.put(b" --change ");
-            out.number(task.task);
-        }
-        w::HistoryOf::Landing(task) => {
-            out.put(b" --landing ");
-            out.number(task.task);
-        }
-    }
-    for (key, at) in [(b" --since ".as_slice(), &query.since), (b" --until ", &query.until)] {
-        if let Some(at) = at {
-            out.put(key);
-            render::document::clock::minute(Wall::from_nanos(*at), out);
-        }
-    }
-    if let Some(after) = after {
-        out.put(b" --after ");
-        out.put(&hex(after));
-    }
+#[expect(clippy::manual_map, reason = "step code matches an optional cursor without closures")]
+fn command(query: &w::HistoryRead, after: Option<&[u8; 17]>, tool: u8, parts: &dyn Parts) -> Box<[u8]> {
+    let (change, landing) = match &query.of {
+        w::HistoryOf::Project => (None, None),
+        w::HistoryOf::Change(task) => (Some(Values::One(Value::Number(task.task))), None),
+        w::HistoryOf::Landing(task) => (None, Some(Values::One(Value::Number(task.task)))),
+    };
+    let after =
+        if let Some(after) = after { Some(Values::One(Value::Cursor(Box::from(after.as_slice())))) } else { None };
+    let call = Call {
+        tool,
+        key: None,
+        form: 0,
+        values: Box::new([
+            Some(Values::One(Value::Project(Project::Number(query.project)))),
+            change,
+            landing,
+            minute(query.since),
+            minute(query.until),
+            after,
+        ]),
+    };
+    parts.print_call(&call, parts.command_prefix(), ShellCall::Text)
+}
+fn minute(at: Option<u64>) -> Option<Values> {
+    let at = Wall::from_nanos(at?);
+    let mut measure = Text::measure();
+    render::document::clock::minute(at, &mut measure);
+    let mut out = Text::writing_exact(measure);
+    render::document::clock::minute(at, &mut out);
+    Some(Values::One(Value::Text(out.finish())))
 }
 /// Print the cursor refusal and the command to read the history again.
 #[must_use]
-pub fn gone(query: &w::HistoryRead, gone: &w::HistoryGone, json: bool) -> jig::Printed {
+pub fn gone(query: &w::HistoryRead, gone: &w::HistoryGone, json: bool, tool: u8, parts: &dyn Parts) -> jig::Printed {
+    let next = command(query, None, tool, parts);
     let mut measure = Text::measure();
-    gone_text(query, gone, &mut measure);
+    gone_text(gone, &next, &mut measure);
     let mut out = Text::writing_exact(measure);
-    gone_text(query, gone, &mut out);
+    gone_text(gone, &next, &mut out);
     render::failure(&out.finish(), json, 2)
 }
-fn gone_text(query: &w::HistoryRead, gone: &w::HistoryGone, out: &mut Text) {
+fn gone_text(gone: &w::HistoryGone, next: &[u8], out: &mut Text) {
     out.put(b"history from event ");
     out.number(gone.from);
     out.put(b" is gone; ");
@@ -136,7 +154,7 @@ fn gone_text(query: &w::HistoryRead, gone: &w::HistoryGone, out: &mut Text) {
         None => out.put(b"none remains after it"),
     }
     out.put(b"\nread again: ");
-    command(query, None, out);
+    out.put(next);
 }
 /// Print one event's complete line and newline. Commit prefixes have twelve digits.
 pub fn event_line(event: &w::HistoryEvent, out: &mut Text) {

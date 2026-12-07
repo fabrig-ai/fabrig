@@ -163,6 +163,7 @@ fn ways_panel(rows: List<w::PathRule>, classes: Option<&Classes>) -> w::WaysPane
             Some(table) => temper_protocol_reaches::classes_record(table),
             None => None,
         },
+        stock: None,
     }
 }
 

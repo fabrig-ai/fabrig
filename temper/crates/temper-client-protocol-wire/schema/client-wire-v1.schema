@@ -55,7 +55,8 @@ record ApprovalPerson { person: u64 name: bytes 64 }
 record ApprovalSize { files: u32 additions: u32 deletions: u32 cut: bool }
 record ApprovalRow { task: u64 project: u32 goal: option u64 forge: u16 kind: Kind owner: bytes 1024 name: bytes 1024 pull: u64 address: bytes 2048 title: bytes 256 since: u64 scope: u32 rule: u32 role: u32 required: u32 counted: u32 sets: list 6 ApprovalSet whole: bool yours: ApprovalYours signed: list 8 ApprovalPerson can_sign: list 8 ApprovalPerson can_sign_more: u32 size: option ApprovalSize bound: option u64 = none }
 record FollowNeed { project: u32 follow: u32 task: option u64 title: bytes 256 after: fixed 32 change: option u64 words: bytes 512 others: u32 since: u64 bound: u64 }
-versioned record Approvals { rows: list 32 ApprovalRow more: u32 follows: list 8 FollowNeed = [] }
+record StockNeed { project: u32 commit: text 64 words: text 1024 since: u64 }
+versioned record Approvals { rows: list 32 ApprovalRow more: u32 follows: list 8 FollowNeed = [] stock: list 8 StockNeed = [] }
 
 enum LookAct { look, read, refresh }
 record Looked { project: u32 act: LookAct = look }
@@ -299,11 +300,11 @@ record RevisionSettingRead { kind: u32 scope: u32 number: u32 revision: u32 }
 record FileRevision { number: u64 commit: text 64 }
 record FileRefusal { commit: option text 64 words: text 1024 }
 enum FileState { unread, absent: FileRevision, held: FileRevision }
-record RepositoryFile { forge: u16 repository: u32 name: text 256 stored: FileState taken: option FileRevision refused: option FileRefusal }
+record RepositoryFile { forge: u16 repository: u32 name: text 256 stored: FileState taken: option FileRevision refused: option FileRefusal not_taken: option FileRefusal = none }
 record HeldAreas { home: text 256 revision: FileRevision names: list 16 text 32 }
 enum SettingsCombine { merge, squash }
 record HeldCombine { home: text 256 revision: FileRevision main: SettingsCombine other: SettingsCombine }
-versioned record SettingAnswer { value: option bytes 1048576 revision: option u32 files: list 16 RepositoryFile = [] areas_from: option HeldAreas = none combine_from: option HeldCombine = none }
+versioned record SettingAnswer { value: option bytes 1048576 revision: option u32 files: list 16 RepositoryFile = [] areas_from: option HeldAreas = none combine_from: option HeldCombine = none stock: option FileRefusal = none }
 record SettingValue { value: bytes 1048576 }
 enum SettingEdit { set: SettingValue, removed, reset }
 record ProposalItem { kind: u32 scope: u32 number: u32 edit: SettingEdit }
@@ -343,7 +344,7 @@ record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass act:
 record PathSet { number: u8 name: bytes 40 patterns: list 6 bytes 80 }
 record ProjectClasses { items: list 20 ClassItem sets: list 6 PathSet }
 
-versioned record WaysPanel { project: u32 dropped ways: list 4 StockWay = [] dropped current: option u32 = none own: BranchPath dropped words: option ProjectWords = none rules: PathRules may_change: bool files: list 16 RepositoryFile = [] offered: list 64 WayRow = [] gallery: list 32 GalleryRow = [] writing: option WaysWriting = none own_ways: bool = false written_default: option WrittenDefault = none classes: option ProjectClasses = none }
+versioned record WaysPanel { project: u32 dropped ways: list 4 StockWay = [] dropped current: option u32 = none own: BranchPath dropped words: option ProjectWords = none rules: PathRules may_change: bool files: list 16 RepositoryFile = [] offered: list 64 WayRow = [] gallery: list 32 GalleryRow = [] writing: option WaysWriting = none own_ways: bool = false written_default: option WrittenDefault = none classes: option ProjectClasses = none stock: option FileRefusal = none }
 # A view, read when shown (client/forge/records.md and client/pages/chat/conversation.md, 3).
 record ViewRead { project: u32 address: text 512 }
 record WayView { name: text 64 line: text 256 path: BranchPath current: bool }

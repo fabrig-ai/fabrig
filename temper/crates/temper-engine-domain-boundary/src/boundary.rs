@@ -16,7 +16,7 @@ use jig_domain_link::Grant;
 use skein_lib::{ReplyTo, Token, Wall};
 use temper_engine_domain_forge as forge;
 pub use temper_engine_domain_views::approvals::{
-    ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, YourReview,
+    ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, StockNeed, YourReview,
 };
 
 /// A complete claim's assignment, root to worker after durability; its
@@ -716,6 +716,7 @@ pub enum ForgeReadAnswer {
         files: Box<[temper_engine_domain_ways::RepositoryFile]>,
         areas_from: Option<Box<HeldAreas>>,
         combine_from: Option<Box<temper_engine_domain_ways::HeldCombine>>,
+        stock: Option<Box<forge::DotTemperRefusal>>,
     },
     /// The proposal's items and whether an enforcing approval covers an owned Forgejo (domain/forge/change/questions.md, 2).
     ProposalItems {

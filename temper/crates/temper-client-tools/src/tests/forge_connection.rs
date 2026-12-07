@@ -413,6 +413,9 @@ fn an_admin_connect_is_not_recovered_as_a_durable_request() {
             request: root.adoption_bytes(call).clone(),
         },
         &mut out,
+        &crate::root::SHELL_PARTS,
+        &crate::root::SHELL_PARTS.forge_context(),
+        &crate::root::SHELL_PARTS,
     );
     assert_eq!(restored.calls(), 0);
     assert!(out.is_empty());
@@ -848,34 +851,6 @@ fn new_managed_forge_refuses_bad_addresses_before_sending() {
     }
 }
 
-#[test]
-fn tokens_file_layout_preserves_values_and_names_only_errors() {
-    use crate::forges::tokens::Tokens;
-    let file = b"git git placeholder  \nwebhook_secret hook placeholder\napi api placeholder";
-    let Ok(bundle) = Tokens::read(file, true) else { panic!("connect tokens") };
-    let expected = temper_client_domain_forge::forge::forges::pasted_tokens(
-        Some(b"api placeholder"),
-        Some(b"git placeholder  "),
-        Some(b"hook placeholder"),
-    )
-    .unwrap();
-    assert!(bundle.expose() == expected.expose());
-    for (file, connect, words) in [
-        (b"api placeholder\nother hidden".as_slice(), true, b"tokens file line 2: unknown name".as_slice()),
-        (b"api placeholder\napi hidden", true, b"tokens file line 2: a name twice"),
-        (b"api placeholder\ngit", true, b"tokens file line 2: no value"),
-        (b"api placeholder\ngit ", true, b"tokens file line 2: no value"),
-        (b"api placeholder\n", true, b"tokens file line 2: unknown name"),
-        (b"api placeholder\n\ngit hidden", true, b"tokens file line 2: unknown name"),
-        (b"api placeholder", true, b"tokens file names no git"),
-        (b"git placeholder", true, b"tokens file names no api"),
-        (b"webhook_secret placeholder", false, b"tokens file names no token"),
-    ] {
-        let Err(error) = Tokens::read(file, connect) else { panic!("invalid tokens file accepted") };
-        assert_eq!(error.words().as_ref(), words);
-    }
-}
-
 const TOKENS: &[&str] = &["forge", "connect", "3", "forgejo", "tokens", "--key", "tokens"];
 const NEW_TOKENS: &[&str] = &[
     "forge",
@@ -1108,4 +1083,13 @@ fn tokens_connect_and_replace_print_engine_refusals_with_exit_two() {
             }
         }
     }
+}
+
+#[test]
+fn mcp_forge_connect_link_reads_until_settled() {
+    let (mut root, call) = f::read_call_with_style(MANIFEST, crate::root::CallStyle::Mcp);
+    root.adoption_answer(call, link());
+    let answer = root.answer(call).expect("link answered");
+    assert!(f::has(&answer, br#"read {"tool":"forge list","arguments":{"until":"settled"}}"#));
+    super::jig::assert_printed_calls(&answer.stdout, 1);
 }

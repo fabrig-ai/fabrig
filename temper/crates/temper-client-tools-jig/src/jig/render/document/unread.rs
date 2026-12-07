@@ -1,10 +1,11 @@
 //! Directing words awaiting a run's record (client/ctl/results.md, 1 and 2).
 use super::{Cut, Text};
+use crate::jig::render::{Parts, next_step};
 use jig_client::contract as c;
 use skein_json::writer::Encoder;
 use skein_lib::List;
 
-pub(super) fn text(task: &c::Task, me: Option<&c::Me>, out: &mut Text) {
+pub(super) fn text(task: &c::Task, me: Option<&c::Me>, parts: &dyn Parts, out: &mut Text) {
     if task.unread.is_empty() {
         return;
     }
@@ -23,8 +24,8 @@ pub(super) fn text(task: &c::Task, me: Option<&c::Me>, out: &mut Text) {
         if skein_lib::length::usize_of(word.bytes) > word.head.bytes().len() {
             out.put(b"\xe2\x80\xa6 (");
             out.number(u64::from(word.bytes));
-            out.put(b" bytes; task activity ");
-            out.number(task.chip.task);
+            out.put(b" bytes; ");
+            out.put(&next_step::task_activity(parts, b"", task.chip.task));
             out.put(b" prints them whole)");
         }
         out.put(b"\n");

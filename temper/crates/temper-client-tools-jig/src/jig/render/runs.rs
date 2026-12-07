@@ -1,12 +1,12 @@
 //! Attempts and sources from a page of task history (client/ctl/tools-reads.md, 1).
-use super::{Limits, Printed, Text, document, lists};
+use super::{Limits, Parts, Printed, Text, document, lists};
 use crate::jig::call::{Call, Value};
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_json::writer::{Encoder, Limits as JsonLimits};
 use skein_lib::Wall;
 
-pub(super) fn print(page: &c::HistoryPage, call: &Call, json: bool, limits: &Limits) -> Printed {
+pub(super) fn print(page: &c::HistoryPage, call: &Call, json: bool, limits: &Limits, parts: &dyn Parts) -> Printed {
     let stdout = if json {
         let bounds = JsonLimits { depth: 8, length: u32::try_from(limits.result_bytes).expect("output bound fits") };
         let mut measure = Encoder::measure(&bounds);
@@ -17,18 +17,18 @@ pub(super) fn print(page: &c::HistoryPage, call: &Call, json: bool, limits: &Lim
         out.finish()
     } else {
         let mut measure = Text::measure();
-        text(page, call, &mut measure);
+        text(page, call, parts, &mut measure);
         if skein_lib::len_u64(measure.structural()) > limits.result_bytes {
             return super::failure(b"result limit", false, 1);
         }
         let mut out = Text::writing_exact(measure);
-        text(page, call, &mut out);
+        text(page, call, parts, &mut out);
         out.finish()
     };
     Printed { file: crate::jig::FileEnd::Keep, status: 0, stdout, stderr: Box::default() }
 }
 
-fn text(page: &c::HistoryPage, call: &Call, out: &mut Text) {
+fn text(page: &c::HistoryPage, call: &Call, parts: &dyn Parts, out: &mut Text) {
     let mut found = false;
     for row in &page.rows {
         if let c::HistoryRow::Attempt(attempt) = row {
@@ -42,7 +42,7 @@ fn text(page: &c::HistoryPage, call: &Call, out: &mut Text) {
     if page.cut {
         out.put(b"history cut\n");
     }
-    lists::next(call, 1, page.after.as_ref(), !found, out);
+    lists::next(parts, call, 1, page.after.as_ref(), !found, out);
 }
 
 fn attempt_text(attempt: &c::AttemptLine, out: &mut Text) {
@@ -317,9 +317,9 @@ mod tests {
             values: Box::new([Some(Values::One(Value::Number(TASK))), None]),
         };
         let mut measure = Text::measure();
-        text(&page, &call, &mut measure);
+        text(&page, &call, &crate::jig::test_parts::Parts, &mut measure);
         let mut out = Text::writing_exact(measure);
-        text(&page, &call, &mut out);
+        text(&page, &call, &crate::jig::test_parts::Parts, &mut out);
         assert_eq!(out.finish().as_ref(), b"\
 attempt 1: claimed 1970-01-01T00:00Z, started 1970-01-01T00:00Z, ended 1970-01-01T00:01Z, finished\n\
 \x20\x20build build-name, settings revision 12\n\

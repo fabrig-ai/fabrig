@@ -6,7 +6,8 @@ changes, with `temper ctl`, a command line. It serves any agent working
 with temper for a person, which reaches the systems temper works with,
 the forge first, by tools of its own choosing (`tools-reads.md`, 1). QA's passes after
 landing are one such agent (`../../../development/qa.md`). The tools'
-bounds are `bounds.md`, section 1, and what they take of jig `README.md`, section 10; an MCP endpoint and the tools' extraction into jig are later
+bounds are `bounds.md`, section 1, and what they take of jig `README.md`, section 10; a coding agent with no shell drives them over MCP
+(`mcp.md`); the engine's MCP endpoint and the tools' extraction into jig are later
 (`README.md`, section 11). What is still open is listed in `README.md`, section 12.
 
 ## 1. In one page
@@ -63,8 +64,11 @@ bounds are `bounds.md`, section 1, and what they take of jig `README.md`, sectio
   goal and the reds after landing blamed on it; milestones are
   `milestones.md`'s.
 - **Grown by areas,** the first, the fifth and the sixth designed in
-  full, the others named (`areas.md`); **later, named:** the MCP endpoint and
+  full, the others named (`areas.md`); **later, named:** the engine's MCP endpoint and
   the extraction into `jig-client-tools` (section 11).
+- **Over MCP, three tools:** `temper ctl DIRECTORY mcp` serves `help`,
+  `read` and `act` to a coding agent on standard input and output, each
+  `read` or `act` call one call as `--call` runs it (`mcp.md`).
 
 - **Documents:**
   - `README.md`: ctl's one page, composition, identity and box.
@@ -80,12 +84,13 @@ bounds are `bounds.md`, section 1, and what they take of jig `README.md`, sectio
   - `ways.md`: starts in a way, `way list`, `way copy` and `way update`.
   - `areas-accounts.md`: accounts, model choices and moving an account.
   - `areas-forges.md`: forge setup, connects, changes and repository reads.
+  - `mcp.md`: the tools over MCP, `temper ctl DIRECTORY mcp`.
 
 ## 2. What it is for, and what not
 
 - **Any agent working for a person.** An agent driving temper for a
   person, or a service of a project acting as a party, uses these tools;
-  MCP gives them to agents that have no shell (section 11). How it
+  MCP gives them to agents that have no shell (`mcp.md`). How it
   reaches the forge, or any other system temper works with, is its own
   choice: temper serves its own part and names the rest by id and link
   (`tools-reads.md`, 1; the user, 10-26).
@@ -369,15 +374,16 @@ contract's reads, watches and requests, they take:
   text with the task. Storing the last failure needs the user's bound and
   readers, with its stored and wire changes, as `../../domain/worker/README.md`,
   section 10 asks. Default: direct the reader to the engine's log.
-- **An MCP endpoint of the engine,** for agents with no shell:
-  `temper-service` serves the same tools at `/mcp` on the clients'
-  listener, each session a tools' root holding `jig-client` over an
-  in-process transport to jig's clients' component (jig's
-  `protocol/service.md`, section 10), signed in by its bearer, a wait a
-  long call. It needs jig's client in the engine's process, and an
-  agent other than a shell agent to drive temper. Area 1 leaves it
-  wiring: a call decoded from JSON (`--call`), the rendering told how to
-  print a call, a call per asker.
+- **The engine's MCP endpoint,** for programs that cannot start a local
+  server (`mcp.md` is the local one): `temper-service` serves the same
+  three tools at `/mcp` on the clients' listener, over MCP's Streamable
+  HTTP, with no session. Each POST is one call, as each `tools/call` is
+  in `mcp.md`, 5: a tools' root holding `jig-client` over an in-process
+  transport to jig's clients' component (jig's `protocol/service.md`,
+  section 10), signed in by its bearer, a wait a long call. It needs
+  jig's client in the engine's process, and MCP's authorization for the
+  bearer, a milestone of its own
+  (`../../draft/external-agents.md`, section 8).
 - **Extraction into jig,** `temper-client-tools-jig` moved to jig's tree as
   `jig-client-tools`, when a second application wants the tools; it names
   `temper-settings-form` today (`tools-crates.md`, 7).

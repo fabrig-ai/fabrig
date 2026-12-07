@@ -251,7 +251,6 @@ pub(super) fn read(
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "the forge dispatch keeps each read beside its scope check")]
 fn read_visible(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -338,28 +337,7 @@ fn read_visible(
         crate::ForgeRead::Setting { kind, scope: setting_scope, number } => {
             let setting = jig_domain_core::settings::Setting::Application { kind, scope: setting_scope, number };
             let revision = setting_revision(domain, env, decision, &frame, scope, setting);
-            crate::ForgeReadAnswer::Setting {
-                value: match domain.forge.setting(kind, setting_scope, number) {
-                    Some(value) => Some(Box::new(value.clone())),
-                    None => None,
-                },
-                revision,
-                areas_from: if kind == 14 && number == 1 {
-                    temper_engine_domain_settings::kinds::held_areas(&domain.forge, setting_scope)
-                } else {
-                    None
-                },
-                combine_from: if kind == 4 && number == 1 {
-                    project_ways::held_combine(&domain.forge, setting_scope)
-                } else {
-                    None
-                },
-                files: if (kind == 4 || kind == 5) && number == 1 {
-                    project_ways::repository_files(&domain.forge, setting_scope)
-                } else {
-                    Box::new([])
-                },
-            }
+            settings_routes::current_value(&domain.forge, kind, setting_scope, number, revision)
         }
         query @ crate::ForgeRead::RevisionSetting { .. } => {
             return revision_begin(domain, env, decision, reply, frame.party, scope, query);
@@ -693,6 +671,7 @@ pub(super) fn revision_answered(
                 revision: None,
                 areas_from: None,
                 combine_from: None,
+                stock: None,
                 files: Box::new([]),
             },
         },

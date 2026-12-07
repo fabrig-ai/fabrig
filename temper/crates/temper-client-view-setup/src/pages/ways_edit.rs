@@ -48,6 +48,13 @@ pub(super) fn draw(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut
         None
     };
     b.close();
+    if let Some(panel) = panel
+        && let Some(stock) = &panel.stock
+    {
+        let name = crate::common::stock_need::name(root, words, project);
+        let line = crate::common::stock_need::line(words, &name, stock.commit.as_deref(), &stock.words);
+        text(b, Role::Paragraph, &line, look::CATALOGUE_MUTED);
+    }
     if let Some(catalogue) = catalogue {
         draw_catalogue(b, root, words, bindings, project, ways, catalogue, &title);
     } else if let Some(refused) = ways.too_large(root.client()) {

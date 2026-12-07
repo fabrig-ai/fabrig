@@ -2709,7 +2709,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::Adopt { request } => adoption::adopt(d, env, request, out),
         Event::TakeAdoption { repository, request } => {
-            crate::temper_revision::adopted(d, env, repository, request);
+            crate::temper_revision::adopted(d, env, repository, request, out);
             crate::repository_revision::adopted(d, env, repository, request);
         }
         Event::ForgetAdoption { repository, restore } => {
@@ -12574,7 +12574,10 @@ pub(super) fn restored(
     }
     sent_files::restored(d, env, out);
     d.rebuild_settings();
+    // Judge the kept trees with the repository checks and the no-file landing in place.
     d.restore_landing_settings(out);
+    crate::temper_revision::restore(d, env.wall, out);
+    d.restore_home_landing_files(out);
     crate::landing_log::restored(d, out);
     d.restore_phase = RestorePhase::Restoring;
     d.restart_reads_started = false;
@@ -12728,7 +12731,7 @@ fn read_afresh(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
 // A permanently retired forge has no future observation to await. Its
 // kept task names retain repository rows; live watches and release gates retire.
 /// Drop the forge's local reads now; the event's environment retires its watches before returning.
-pub(crate) fn retire_forge(d: &mut Domain, forge: u16) {
+pub(crate) fn retire_forge(d: &mut Domain, forge: u16, out: &mut Queue<Request>) {
     let mut repositories = List::with_capacity(d.repositories.len());
     for (repository, _) in &d.repositories {
         if repository.forge == forge {
@@ -12736,7 +12739,7 @@ pub(crate) fn retire_forge(d: &mut Domain, forge: u16) {
         }
     }
     for repository in repositories.into_boxed() {
-        release::retire(d, repository);
+        release::retire(d, repository, out);
     }
     connection_wait::retire(d, forge);
     outage::retire(d, forge);
@@ -12755,7 +12758,7 @@ fn retire_ended(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         return;
     }
     for forge in ended.into_boxed() {
-        retire_forge(d, forge);
+        retire_forge(d, forge, out);
         let mut entries = List::with_capacity(d.entries.capacity());
         for (number, row) in &d.entries {
             if row.entry.repository.forge == forge {

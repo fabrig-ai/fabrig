@@ -211,3 +211,17 @@ fn inbox_reports_failed_supplements_without_losing_its_base_answer() {
         assert!(root.watches.is_empty());
     }
 }
+
+#[test]
+fn mcp_inbox_offers_a_keyed_accept_and_a_read() {
+    let (mut root, call) = f::read_call_with_style(&["inbox", "--kind", "offers"], crate::root::CallStyle::Mcp);
+    let rows = List::from_boxed(Box::new([offer(CHAT, 3, b"Leader reads", false)]));
+    root.deliver_family(call, &offers_subject(), offer_record(rows, true));
+    let answer = root.answer(call).expect("offers answered");
+    assert!(f::has(
+        &answer,
+        br#"accept: act {"tool":"task accept","arguments":{"task":41,"offer":3,"budget":"AMOUNT","key":"KEY"}}"#
+    ));
+    assert!(f::has(&answer, br#"more offers: read {"tool":"offer list","arguments":{}}"#));
+    super::jig::assert_printed_calls(&answer.stdout, 2);
+}

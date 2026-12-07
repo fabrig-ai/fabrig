@@ -58,7 +58,11 @@ fn navigation_links_have_addresses_and_install_action_links_keep_their_binding(
             );
             let inbox = root.pages().inbox().unwrap_or_else(|| panic!("{}: needs link inbox", sample.name));
             assert!(
-                root.pages().needs().needs(inbox, root.forge().approvals()).iter().any(|need| need.object() == object),
+                root.pages()
+                    .needs()
+                    .needs(inbox, root.forge().approvals())
+                    .iter()
+                    .any(|need| need.object() == Some(object)),
                 "{}: needs link object {object:?}",
                 sample.name
             );

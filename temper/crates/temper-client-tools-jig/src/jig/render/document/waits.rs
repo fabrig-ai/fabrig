@@ -38,14 +38,14 @@ pub(super) fn page_text(
         out.put(b"\n");
     }
     if page.after.is_some() {
-        lists::next(call, 4, page.after.as_ref(), page.rows.is_empty(), out);
+        lists::next(vocabulary, call, 4, page.after.as_ref(), page.rows.is_empty(), out);
     } else if page.rows.is_empty() {
         let filtered = value(call, 1).is_some() || value(call, 2).is_some() || value(call, 3).is_some();
         out.put(if filtered { b"no waits match\n" } else { b"no waits\n" });
     }
 }
 
-pub(super) fn encode_page(page: &c::WaitPage, call: &Call, out: &mut Encoder, budget: &mut Cut) {
+pub(super) fn encode_page(page: &c::WaitPage, call: &Call, parts: &dyn Parts, out: &mut Encoder, budget: &mut Cut) {
     out.object_start();
     out.key(b"now");
     out.unsigned(page.now.as_nanos());
@@ -64,7 +64,7 @@ pub(super) fn encode_page(page: &c::WaitPage, call: &Call, out: &mut Encoder, bu
     out.array_end();
     out.key(b"read_on");
     match &page.after {
-        Some(after) => out.string(&lists::read_on(call, 4, after)),
+        Some(after) => out.string(&lists::read_on(parts, call, 4, after)),
         None => out.null(),
     }
     out.object_end();

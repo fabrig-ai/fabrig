@@ -401,6 +401,10 @@ fn detail_page(
                     follow_need::context(b, row, w);
                     follow_need::acts(b, row, w, bindings);
                 }
+                MergedNeed::Existing(needs::Need::Stock(row)) => {
+                    super::stock_need::context(b, root, row, w);
+                    super::stock_need::open(b, row, w, bindings);
+                }
                 MergedNeed::Finding(card) => super::findings::body(b, root, card, w, bindings),
                 MergedNeed::Row(_) => {}
             }

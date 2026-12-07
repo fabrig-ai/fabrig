@@ -1,4 +1,5 @@
 //! Concrete integer JSON for the client contract (jig/docs/design/client/domain/contract/documents.md).
+use crate::jig::render::{Parts, TaskDetails};
 use skein_json::writer::Encoder;
 pub(super) fn encode_subscription_kind(
     value: &jig_client::contract::SubscriptionKind,
@@ -64,27 +65,33 @@ pub(super) fn encode_subscriptions(
     out.object_end();
 }
 
-pub(super) fn encode_task(value: &jig_client::contract::Task, out: &mut Encoder, budget: &mut super::Cut) {
-    encode_task_with_details(value, out, budget, None);
+pub(super) fn encode_task(
+    value: &jig_client::contract::Task,
+    out: &mut Encoder,
+    budget: &mut super::Cut,
+    parts: Option<&dyn Parts>,
+) {
+    encode_task_with_details(value, out, budget, parts, None);
 }
 
 pub(super) fn encode_task_with_details(
     value: &jig_client::contract::Task,
     out: &mut Encoder,
     budget: &mut super::Cut,
-    details: Option<(&dyn crate::jig::render::Parts, crate::jig::render::TaskDetails<'_>)>,
+    parts: Option<&dyn Parts>,
+    details: Option<TaskDetails<'_>>,
 ) {
     let digest = budget.digest.take();
     out.object_start();
-    super::super::task_source::reads(value, out);
+    super::super::task_source::reads(value, parts, out);
     encode_standing(value, out);
     encode_task_from_label(value, out, budget);
     encode_task_from_person_revision(value, out, budget);
     encode_task_from_hold(value, out, budget);
     encode_task_result_member(value, out, budget);
     encode_task_from_delegates(value, out, budget);
-    if let Some((vocabulary, page)) = details {
-        vocabulary.task_details_json(page, out);
+    if let Some(page) = details {
+        parts.expect("task details have host parts").task_details_json(page, out);
     }
     super::subject_end(digest, out);
 }
@@ -94,8 +101,9 @@ pub(super) fn encode_ended_task(
     result: &jig_client::contract::Result,
     out: &mut Encoder,
     budget: &mut super::Cut,
+    parts: &dyn Parts,
 ) {
-    encode_ended_task_with_details(value, result, out, budget, None);
+    encode_ended_task_with_details(value, result, out, budget, parts, None);
 }
 
 pub(super) fn encode_ended_task_with_details(
@@ -103,18 +111,19 @@ pub(super) fn encode_ended_task_with_details(
     result: &jig_client::contract::Result,
     out: &mut Encoder,
     budget: &mut super::Cut,
-    details: Option<(&dyn crate::jig::render::Parts, crate::jig::render::TaskDetails<'_>)>,
+    parts: &dyn Parts,
+    details: Option<TaskDetails<'_>>,
 ) {
     let digest = budget.digest.take();
     out.object_start();
-    super::super::task_source::reads(value, out);
+    super::super::task_source::reads(value, Some(parts), out);
     encode_standing(value, out);
     encode_task_from_label(value, out, budget);
     encode_task_from_person_revision(value, out, budget);
     encode_task_from_hold(value, out, budget);
     encode_task_from_delegates(value, out, budget);
-    if let Some((vocabulary, page)) = details {
-        vocabulary.task_details_json(page, out);
+    if let Some(page) = details {
+        parts.task_details_json(page, out);
     }
     out.key(b"result");
     super::encode_result(result, out, budget);

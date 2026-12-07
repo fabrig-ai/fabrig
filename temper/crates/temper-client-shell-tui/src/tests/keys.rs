@@ -1,6 +1,7 @@
 //! Single keys in the launchpad list (temper/docs/design/client/tui/pages/keys.md, 1–3 and 5).
 use super::*;
 use temper_client_tui::Notice;
+use temper_client_view::shared::NeedTarget;
 
 const DRAFT: &[u8] = b"fix the flaky";
 const FIRST: Row = Row::Chat { task: NEWEST };
@@ -313,7 +314,7 @@ fn o_and_slash_open_share_the_picked_rows_web_address() {
     row_web(&mut chats, FIRST, b"http://127.0.0.1:8367/chats/9", false);
     // Goal Enter, Right and o are also covered together in events::a_goal_row_opens_its_page.
     let mut needs = waiting_at(false);
-    let need = Row::Need { object: shared_question(&needs) };
+    let need = Row::Need { target: NeedTarget::Object(shared_question(&needs)) };
     give(&mut needs, Event::Tab { tab: Tab::Needs });
     row_web(&mut needs, need, b"http://127.0.0.1:8367/Project/needs", true);
     let mut team = talk::roles_host();
@@ -371,7 +372,7 @@ fn a_closed_chat_takes_only_its_chat_shortcuts() {
 #[test]
 fn r_and_c_on_a_need_name_no_act() {
     let mut host = waiting_at(false);
-    let row = Row::Need { object: shared_question(&host) };
+    let row = Row::Need { target: NeedTarget::Object(shared_question(&host)) };
     give(&mut host, Event::Tab { tab: Tab::Needs });
     close::pick_row(&mut host, row);
     for key in [Key::Char('r'), Key::Char('c')] {

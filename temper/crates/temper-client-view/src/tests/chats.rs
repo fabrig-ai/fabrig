@@ -855,6 +855,7 @@ impl DraftsPage {
                                 files: List::with_capacity(0),
                                 revision: None,
                                 value: None,
+                                stock: None,
                             })),
                         },
                     }

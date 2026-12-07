@@ -4,8 +4,8 @@ use jig_client::{self as client, contract as c};
 use skein_lib::{Duration, List};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
-fn missing(json: bool) -> (f::Harness, u32) {
-    let mut root = f::signed_in(f::PARTY);
+fn missing(json: bool, style: crate::root::CallStyle) -> (f::Harness, u32) {
+    let mut root = f::choice_root_with_style(f::me(f::PARTY), style);
     let words = f::extended(&["change", "show", "2"], if json { &["--json"] } else { &[] });
     let call = root.submit(words.as_slice());
     serve(&mut root, call, true, true);
@@ -69,8 +69,8 @@ fn page(root: &mut f::Harness, call: u32, numbers: core::ops::Range<u64>, after:
     }
     reply(root, call, w::HistoryReply::Page(w::HistoryPage { events, after, upper: 20, whole_since: None }));
 }
-fn eleven(json: bool) -> crate::jig::Printed {
-    let (mut root, call) = missing(json);
+fn eleven(json: bool, style: crate::root::CallStyle) -> crate::jig::Printed {
+    let (mut root, call) = missing(json, style);
     assert_eq!(query(&root, call).after, None);
     page(&mut root, call, 1..6, Some(cursor(5)));
     assert!(root.answer(call).is_none(), "read every page, not only the first");
@@ -81,7 +81,7 @@ fn eleven(json: bool) -> crate::jig::Printed {
 }
 #[test]
 fn a_gone_record_prints_the_last_eight_of_eleven_events_and_the_full_read() {
-    let answer = eleven(false);
+    let answer = eleven(false, crate::root::CallStyle::Shell);
     assert_eq!(answer.status, 0);
     assert!(answer.stderr.is_empty());
     assert_eq!(
@@ -103,7 +103,7 @@ fn a_gone_record_prints_the_last_eight_of_eleven_events_and_the_full_read() {
 }
 #[test]
 fn a_gone_records_json_keeps_the_last_eight_whole_events() {
-    let answer = eleven(true);
+    let answer = eleven(true, crate::root::CallStyle::Shell);
     assert_eq!(answer.status, 0);
     assert!(answer.stderr.is_empty());
     let json: serde_json::Value = serde_json::from_slice(&answer.stdout).unwrap();
@@ -127,7 +127,7 @@ fn a_gone_records_json_keeps_the_last_eight_whole_events() {
 #[test]
 fn a_gone_record_and_empty_history_answer_gone_in_both_modes() {
     for json in [false, true] {
-        let (mut root, call) = missing(json);
+        let (mut root, call) = missing(json, crate::root::CallStyle::Shell);
         query(&root, call);
         page(&mut root, call, 0..0, None);
         let answer = root.answer(call).unwrap();
@@ -143,7 +143,7 @@ fn a_gone_record_and_empty_history_answer_gone_in_both_modes() {
 }
 #[test]
 fn sixteen_pages_stop_the_read_and_name_the_remaining_history_before_the_command() {
-    let (mut root, call) = missing(false);
+    let (mut root, call) = missing(false, crate::root::CallStyle::Shell);
     // An empty cut page is not the end of the history.
     page(&mut root, call, 0..0, Some(cursor(1)));
     assert!(root.answer(call).is_none());
@@ -194,7 +194,7 @@ fn an_explicit_project_can_read_history_when_the_task_is_gone_too() {
 }
 #[test]
 fn a_gone_records_history_retries_busy_without_advancing_the_cursor() {
-    let (mut root, call) = missing(false);
+    let (mut root, call) = missing(false, crate::root::CallStyle::Shell);
     let before = query(&root, call);
     reply(&mut root, call, w::HistoryReply::Busy);
     assert!(root.answer(call).is_none());
@@ -204,4 +204,19 @@ fn a_gone_records_history_retries_busy_without_advancing_the_cursor() {
     assert_eq!(query(&root, call), before);
     page(&mut root, call, 1..2, None);
     assert_eq!(root.answer(call).unwrap().status, 0);
+}
+
+#[test]
+fn mcp_gone_change_reads_all_its_landing_history() {
+    const READ: &str = r#"read {"tool":"landing history","arguments":{"project":1,"change":2}}"#;
+    for json in [false, true] {
+        let answer = eleven(json, crate::root::CallStyle::Mcp);
+        if json {
+            let object: serde_json::Value = serde_json::from_slice(&answer.stdout).expect("history JSON");
+            assert_eq!(object.get("read").expect("read hint"), READ);
+        } else {
+            assert!(f::has(&answer, READ.as_bytes()));
+        }
+        crate::tests::jig::assert_printed_calls(&answer.stdout, 1);
+    }
 }

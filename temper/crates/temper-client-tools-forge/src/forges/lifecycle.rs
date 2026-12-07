@@ -1,11 +1,12 @@
 //! Forge removal and playground reset (temper/docs/design/client/ctl/areas.md).
 use super::{Forges, PLAYGROUND_END, REMOVE, finish};
+use crate::Context;
 use crate::{
+    Limits,
     jig::{
         self, render,
         runner::{Called, Out},
     },
-    root::Limits,
 };
 use alloc::boxed::Box;
 use jig_client::{Answered, Ask, Event, Family, Key, Outcome, Told, contract as c};
@@ -22,9 +23,9 @@ pub(super) struct Pending {
     checkpoint: bool,
     until: Option<Time>,
 }
-pub(super) fn owns(call: &jig::call::Call) -> bool {
-    let name = crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool").name;
-    name == REMOVE.name || name == PLAYGROUND_END.name || crate::checkpoint::owns(call)
+pub(super) fn owns(call: &jig::call::Call, context: &Context) -> bool {
+    let name = context.tools.get(usize::from(call.tool)).expect("parsed tool").name;
+    name == REMOVE.name || name == PLAYGROUND_END.name || crate::checkpoint::owns(name)
 }
 pub(super) fn ask(request: w::Request, limits: &Limits) -> Option<Ask> {
     let bounds = temper_client_domain_forge::forge::wire_limits(&limits.domain.forge)?;
@@ -34,14 +35,15 @@ pub(super) fn ask(request: w::Request, limits: &Limits) -> Option<Ask> {
         record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: record.encode(&bounds).ok()? },
     })
 }
-pub(super) fn send(state: &mut Forges, env: &Env<Limits>, called: Called, out: &mut Queue<Out>) {
-    if called.value.is_some() || jig::argv::check(crate::table::TOOLS, &called.call, &env.limits.tools).is_err() {
+pub(super) fn send(state: &mut Forges, env: &Env<Limits>, called: Called, out: &mut Queue<Out>, context: &Context) {
+    if called.value.is_some() || jig::argv::check(context.tools, &called.call, &env.limits.tools).is_err() {
         let printed = render::failure(b"invalid forge call", called.json, 1);
         finish(called, printed, out);
         return;
     }
-    let end = crate::table::TOOLS.get(usize::from(called.call.tool)).expect("parsed tool").name == PLAYGROUND_END.name;
-    let checkpoint = crate::checkpoint::owns(&called.call);
+    let name = context.tools.get(usize::from(called.call.tool)).expect("parsed tool").name;
+    let end = name == PLAYGROUND_END.name;
+    let checkpoint = crate::checkpoint::owns(name);
     let until = if checkpoint { Some(env.now.saturating_add(crate::checkpoint::wait(&called.call))) } else { None };
     let request = if checkpoint {
         w::Request::Checkpoint
@@ -61,7 +63,13 @@ pub(super) fn send(state: &mut Forges, env: &Env<Limits>, called: Called, out: &
     state.lifecycle.insert(key, Pending { request: request.clone(), end, checkpoint, until, called: Some(called) });
     out.push(Out::Client { event: Event::Send { key, name, request } });
 }
-pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) -> bool {
+pub(super) fn told(
+    state: &mut Forges,
+    env: &Env<Limits>,
+    told: &Told,
+    out: &mut Queue<Out>,
+    shell: &dyn render::Parts,
+) -> bool {
     match told {
         Told::Kept { key, request: Ask::Family { scope: c::Scope::Deployment, record } }
             if record.family == wire::FORGE && record.version == wire::CLIENT_VERSION =>
@@ -128,7 +136,7 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 Some(called) => called.json,
                 None => state.json,
             };
-            let printed = print(&pending, outcome, json, &env.limits);
+            let printed = print(&pending, outcome, json, &env.limits, shell);
             match pending.called {
                 Some(called) => finish(called, printed, out),
                 None => out.push(Out::Kept { line: if printed.status == 0 { printed.stdout } else { printed.stderr } }),
@@ -145,7 +153,7 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
         | Told::Page { .. } => false,
     }
 }
-fn print(pending: &Pending, outcome: &Outcome, json: bool, limits: &Limits) -> jig::Printed {
+fn print(pending: &Pending, outcome: &Outcome, json: bool, limits: &Limits, shell: &dyn render::Parts) -> jig::Printed {
     let kept = pending.called.is_none();
     let mut operation = render::outcome::Operation::of(&pending.request);
     operation.word = if pending.checkpoint {
@@ -157,7 +165,7 @@ fn print(pending: &Pending, outcome: &Outcome, json: bool, limits: &Limits) -> j
     };
     let answer = match outcome {
         Outcome::Full { held, room_at } => {
-            return render::answers_full(crate::root::DIAGNOSTIC_PREFIX, *held, *room_at);
+            return render::answers_full(crate::DIAGNOSTIC_PREFIX, *held, *room_at);
         }
         Outcome::Answered(Answered::Family(record))
             if record.family == wire::FORGE && record.version == wire::CLIENT_VERSION =>
@@ -189,17 +197,10 @@ fn print(pending: &Pending, outcome: &Outcome, json: bool, limits: &Limits) -> j
                 file: jig::FileEnd::Keep,
                 status: 1,
                 stdout: Box::default(),
-                stderr: render::outcome::kept(
-                    &operation,
-                    outcome,
-                    json,
-                    None,
-                    &limits.tools,
-                    crate::root::DIAGNOSTIC_PREFIX,
-                ),
+                stderr: render::outcome::kept(&operation, outcome, json, None, &limits.tools, shell),
             };
         }
-        return render::outcome::print(&operation, outcome, json, None, &limits.tools, crate::root::DIAGNOSTIC_PREFIX);
+        return render::outcome::print(&operation, outcome, json, None, &limits.tools, shell);
     };
     if pending.checkpoint {
         return crate::checkpoint::print(answer, json, limits);

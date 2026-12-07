@@ -66,8 +66,8 @@ are `../../client/ctl/ways.md`.
   resolves, or where that can't be made outside a chat is refused,
   ``way `talk` starts with an agent in a conversation; only a chat holds
   one``.
-- **The ways offered:** where the project's repository revision holds
-  `ways.toml` (`../forge/temper-dir.md`, 3), its `offer`, and no stock
+- **The ways offered:** where the project's `.temper/` in force holds
+  `ways.toml` (`../forge/temper-dir-stock.md`, 2), its `offer`, no stock
   way; else the stock ways, `land`, `change`, `goal` and `milestone`
   (`../../protocol/way-file.md`, 8). A project with no home has nothing
   to read and is offered the stock ways.
@@ -102,9 +102,9 @@ are `../../client/ctl/ways.md`.
 - **No other path makes a root of work** (`roots.md`): a party's own
   batch, and a run's outside a way's work, are refused one that is
   work, naming the ways.
-- **Before a first good read** of a project with a home, or after its
-  home changes until one, a start waits, saying why
-  (`../../draft/ways-temper-dir.md`, 5): the engine answers it as
+- **While its home's `.temper/` is unread**, none read or none judged
+  since its home changed, a start waits, saying why
+  (`../forge/temper-dir-stock.md`, 2): the engine answers it as
   unread, and the terminal waits and asks again
   (`../../client/ctl/tools-waiting.md`, 1).
 - **The web and the TUI** start a chat in its own copy with `StartChat`,

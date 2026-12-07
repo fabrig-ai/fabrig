@@ -1,6 +1,6 @@
 //! Kept process output on the command line (temper/docs/design/client/ctl/tools-reads.md, 1).
 use super::super::fixtures::{self as f, Harness};
-use crate::jig::Printed;
+use crate::{jig::Printed, root::CallStyle};
 use jig_client::{contract as c, output};
 use skein_lib::{List, Wall};
 
@@ -287,7 +287,11 @@ fn task(phase: c::Phase) -> c::ReadResult {
 }
 
 fn begin(argv: &[&str], phase: c::Phase, size: Option<u32>) -> (Harness, u32) {
-    let mut root = f::signed_in(f::PARTY);
+    begin_with_style(argv, phase, size, CallStyle::Shell)
+}
+
+fn begin_with_style(argv: &[&str], phase: c::Phase, size: Option<u32>, style: CallStyle) -> (Harness, u32) {
+    let mut root = f::choice_root_with_style(f::me(f::PARTY), style);
     if let Some(size) = size {
         root.limits.tools.text = size;
     }
@@ -310,7 +314,18 @@ fn read(
     pages: &[&[c::OutputRecord]],
     size: Option<u32>,
 ) -> Printed {
-    let (mut root, call) = begin(argv, phase, size);
+    read_with_style(argv, phase, finished, pages, size, CallStyle::Shell)
+}
+
+fn read_with_style(
+    argv: &[&str],
+    phase: c::Phase,
+    finished: Option<c::OutputEnd>,
+    pages: &[&[c::OutputRecord]],
+    size: Option<u32>,
+    style: CallStyle,
+) -> Printed {
+    let (mut root, call) = begin_with_style(argv, phase, size, style);
     let place = place(finished);
     root.serve(call, processes(core::slice::from_ref(&place), false, None));
     for _ in 0..=pages.len() {
@@ -370,5 +385,23 @@ fn keep_lines(answer: &Printed, out: &mut List<Box<[u8]>>) {
         if let Some(text) = line.strip_prefix("out| ").or(line.strip_prefix("err| ")) {
             out.push(text.as_bytes().into()).expect("line in one of the returned pages");
         }
+    }
+}
+
+#[test]
+fn output_read_on_keeps_the_same_mcp_call_in_both_forms() {
+    const CALL_COUNT: usize = 1;
+    const CALL: &str = r#"read {"tool":"task output","arguments":{"task":41,"process":"1.1","from":6}}"#;
+    let records = [chunk(0, &[(c::OutputPipe::Stdout, b"built\nhalf")])];
+    for json in [false, true] {
+        let argv = f::extended(READ, if json { &["--json"] } else { &[] });
+        let answer = read_with_style(argv.as_slice(), c::Phase::Running, None, &[&records], None, CallStyle::Mcp);
+        if json {
+            let record: serde_json::Value = serde_json::from_slice(&answer.stdout).expect("output record");
+            assert_eq!(record["read_on"], CALL);
+        } else {
+            assert_eq!(read_on(&answer), CALL);
+        }
+        super::mcp_calls::assert_printed_calls(&answer.stdout, CALL_COUNT);
     }
 }

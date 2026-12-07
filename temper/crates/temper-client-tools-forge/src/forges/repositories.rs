@@ -1,13 +1,16 @@
 //! The picker's one fresh page (client/ctl/areas.md).
 use super::{Forges, REPOSITORIES, domain, finish};
+use crate::jig::render::suggestion::Suggestion;
+use crate::jig::render::{Parts, ShellCall};
+use crate::{Context, DIRECTORY_PREFIX};
 use crate::{
+    Limits,
     jig::{
         self,
         call::number,
         render::{self, Text},
         runner::{Called, Out},
     },
-    root::Limits,
 };
 use alloc::boxed::Box;
 use jig_client::{Answered, Ask, Event, Family, Key, Outcome, Told, contract as c};
@@ -27,8 +30,8 @@ pub(super) struct Pending {
     page: u32,
     called: Option<Called>,
 }
-pub(super) fn owns(call: &jig::call::Call) -> bool {
-    crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool").name == REPOSITORIES.name
+pub(super) fn owns(call: &jig::call::Call, context: &Context) -> bool {
+    context.tools.get(usize::from(call.tool)).expect("parsed tool").name == REPOSITORIES.name
 }
 fn request(forge: u16, installation: Option<u64>, page: u32, limits: &Limits) -> Option<Ask> {
     let bounds = temper_client_domain_forge::forge::wire_limits(&limits.domain.forge)?;
@@ -39,8 +42,8 @@ fn request(forge: u16, installation: Option<u64>, page: u32, limits: &Limits) ->
         record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: request.encode(&bounds).ok()? },
     })
 }
-pub(super) fn send(state: &mut Forges, env: &Env<Limits>, called: Called, out: &mut Queue<Out>) {
-    if called.value.is_some() || jig::argv::check(crate::table::TOOLS, &called.call, &env.limits.tools).is_err() {
+pub(super) fn send(state: &mut Forges, env: &Env<Limits>, called: Called, out: &mut Queue<Out>, context: &Context) {
+    if called.value.is_some() || jig::argv::check(context.tools, &called.call, &env.limits.tools).is_err() {
         let printed = render::failure(b"invalid repositories call", called.json, 1);
         finish(called, printed, out);
         return;
@@ -57,7 +60,14 @@ pub(super) fn send(state: &mut Forges, env: &Env<Limits>, called: Called, out: &
     state.pages.insert(key, Pending { forge, installation, page, called: Some(called) });
     out.push(Out::Client { event: Event::Send { key, name: None, request } });
 }
-pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) -> bool {
+pub(super) fn told(
+    state: &mut Forges,
+    env: &Env<Limits>,
+    told: &Told,
+    out: &mut Queue<Out>,
+    parts: &dyn Parts,
+    context: &Context,
+) -> bool {
     match told {
         Told::Kept { key, request: Ask::Family { scope: c::Scope::Deployment, record } }
             if record.family == wire::FORGE && record.version == wire::CLIENT_VERSION =>
@@ -80,7 +90,7 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 Some(called) => called.json,
                 None => state.json,
             };
-            let printed = print(&pending, outcome, json, &env.limits);
+            let printed = print(&pending, outcome, json, &env.limits, parts, context);
             match pending.called {
                 Some(called) => finish(called, printed, out),
                 None => out.push(Out::Kept { line: if printed.status == 0 { printed.stdout } else { printed.stderr } }),
@@ -97,7 +107,7 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
         | Told::Page { .. } => false,
     }
 }
-fn text(pending: &Pending, page: &Page, out: &mut Text) {
+fn text(pending: &Pending, page: &Page, out: &mut Text, parts: &dyn Parts, context: &Context) {
     for row in &page.rows {
         out.put(&row.owner.login);
         out.put(b"/");
@@ -113,14 +123,7 @@ fn text(pending: &Pending, page: &Page, out: &mut Text) {
     }
     if page.more {
         if let Some(next) = pending.page.checked_add(1) {
-            out.put(b"temper ctl DIR forge repositories ");
-            out.number(u64::from(pending.forge));
-            if let Some(installation) = pending.installation {
-                out.put(b" --installation ");
-                out.number(installation);
-            }
-            out.put(b" --page ");
-            out.number(u64::from(next));
+            out.put(&repositories_call(pending.forge, pending.installation, Some(next), parts, context));
             out.put(b"\n");
         } else {
             out.put(b"More follow; the page number limit was reached.\n");
@@ -129,6 +132,24 @@ fn text(pending: &Pending, page: &Page, out: &mut Text) {
         out.put(b"No more repositories follow.\n");
     }
 }
+pub(super) fn repositories_call(
+    forge: u16,
+    installation: Option<u64>,
+    page: Option<u32>,
+    parts: &dyn Parts,
+    context: &Context,
+) -> Box<[u8]> {
+    let mut next = Suggestion::new(context.tools, REPOSITORIES.name);
+    next.number(b"forge", u64::from(forge));
+    if let Some(installation) = installation {
+        next.number(b"installation", installation);
+    }
+    if let Some(page) = page {
+        next.number(b"page", u64::from(page));
+    }
+    next.print(parts, DIRECTORY_PREFIX, ShellCall::Text)
+}
+
 fn json(page: &Page, out: &mut Encoder) {
     out.object_start();
     out.key(b"rows");
@@ -156,10 +177,17 @@ fn json(page: &Page, out: &mut Encoder) {
     out.object_end();
 }
 #[expect(clippy::too_many_lines, reason = "the wire outcome match rejects every unrelated operation")]
-fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits) -> jig::Printed {
+fn print(
+    pending: &Pending,
+    outcome: &Outcome,
+    structured: bool,
+    limits: &Limits,
+    parts: &dyn Parts,
+    context: &Context,
+) -> jig::Printed {
     let value = match outcome {
         Outcome::Full { held, room_at } => {
-            return render::answers_full(crate::root::DIAGNOSTIC_PREFIX, *held, *room_at);
+            return render::answers_full(crate::DIAGNOSTIC_PREFIX, *held, *room_at);
         }
         Outcome::Answered(Answered::Family(record))
             if record.family == wire::FORGE && record.version == wire::CLIENT_VERSION =>
@@ -191,14 +219,7 @@ fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits
                 &request(pending.forge, pending.installation, pending.page, limits).expect("checked bounds"),
             );
             operation.word = b"repositories";
-            return render::outcome::print(
-                &operation,
-                outcome,
-                structured,
-                None,
-                &limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
-            );
+            return render::outcome::print(&operation, outcome, structured, None, &limits.tools, parts);
         }
     };
     let page = match value {
@@ -285,12 +306,12 @@ fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits
         out.finish()
     } else {
         let mut measure = Text::measure();
-        text(pending, &page, &mut measure);
+        text(pending, &page, &mut measure, parts, context);
         if measure.structural() > usize::try_from(limits.tools.text).expect("text bound") {
             return render::failure(b"result limit", false, 1);
         }
         let mut out = Text::writing_exact(measure);
-        text(pending, &page, &mut out);
+        text(pending, &page, &mut out, parts, context);
         out.finish()
     };
     jig::Printed { file: jig::FileEnd::Keep, status: 0, stdout: bytes, stderr: Box::default() }

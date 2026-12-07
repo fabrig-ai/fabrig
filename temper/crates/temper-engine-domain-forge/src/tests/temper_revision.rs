@@ -152,7 +152,8 @@ impl World {
 
     pub(crate) fn restart_repository_rows(&mut self, restored: Vec<Stored>) {
         self.calls.clear();
-        self.d = domain_with_limits(&self.env.limits);
+        let previous = core::mem::replace(&mut self.d, domain_with_limits(&self.env.limits));
+        self.d.give_deployment_charters(*previous.deployment_charters);
         self.d.restore_begin(self.env.wall);
         for record in restored {
             self.event(Event::Restore { record });
@@ -950,6 +951,178 @@ fn refusal_and_tree_size_bounds_leave_the_last_good_revision() {
     w.trigger(None);
     w.settle();
     assert_eq!(w.revision().refused.as_ref().unwrap().words.len(), 1024);
+}
+
+const STOCK_WAYS: &[u8] = b".temper/ways.toml";
+const STOCK_OFFER: &[u8] = b"offer = ['build']\n[defaults.reaches]\nwording = 'decide'\n";
+const STOCK_CHARTER: &[u8] = b".temper/charters/careful.md";
+const LONG_WORDS: &[u8] = b"+++\nsettings = 'careful-impl'\n+++\nFollow the brief.\n";
+const SHORT_WORDS: &[u8] = b"+++\nsettings = 'careful-impl'\n+++\nFollow.\n";
+const WAKE_FAULT: &[u8] =
+    b".temper/charters/careful.md: on a first wake its words take 17 bytes owned; charter `careful-impl` leaves them 7";
+
+fn deployment(first_wake_bytes: u64) -> DeploymentCharters {
+    let mut wakes = WakeRoom::UNBOUNDED;
+    wakes[0].bytes = Some(first_wake_bytes);
+    DeploymentCharters {
+        reviewer: None,
+        offered: Box::new([CharterRoom { name: b"careful-impl".as_slice().into(), bytes: Some(100), parts: 8, wakes }]),
+        limit: 32,
+    }
+}
+
+fn stock_world() -> World {
+    World::new(54, vec![file(STOCK_WAYS, STOCK_OFFER), file(WAYS, GOOD), file(STOCK_CHARTER, LONG_WORDS)])
+}
+
+fn kept_method(commit: Commit) -> DotTemperRevision {
+    DotTemperRevision {
+        project: PROJECT,
+        home: REPO,
+        number: 3,
+        method: true,
+        commit: Some(commit),
+        delivery_hook: false,
+        files: [(STOCK_CHARTER, LONG_WORDS), (STOCK_WAYS, STOCK_OFFER), (WAYS, GOOD)]
+            .into_iter()
+            .map(|(path, bytes)| DotTemperFile { path: path.into(), bytes: bytes.into() })
+            .collect(),
+        observed: 4,
+        refused: Some(DotTemperRefusal { commit: None, observed: 4, words: b"unavailable".as_slice().into() }),
+    }
+}
+
+#[test]
+fn start_judges_the_retained_method_without_saving_it() {
+    for first_wake_bytes in [17, 7] {
+        let mut w = stock_world();
+        let row = kept_method(w.tip());
+        w.d.give_deployment_charters(deployment(first_wake_bytes));
+        w.restart(Some(row.clone()));
+        assert_eq!(w.revision(), &row);
+        assert_eq!(w.saved.as_slice(), &[]);
+        if first_wake_bytes == 17 {
+            assert_eq!(w.d.temper_in_force(PROJECT), InForce::Revision(&row));
+        } else {
+            let stock = TemperStock { commit: w.tip(), words: WAKE_FAULT.into(), since: w.env.wall };
+            assert_eq!(w.d.temper_in_force(PROJECT), InForce::Stock(&stock));
+        }
+    }
+}
+
+#[test]
+fn a_forge_failure_leaves_the_home_unread_but_a_judged_fault_begins_stock() {
+    let mut w = stock_world();
+    w.d.give_deployment_charters(deployment(7));
+    w.restore_home();
+    w.trigger(None);
+    let (call, _, _) = w.next().unwrap();
+    w.answer(call, Err(Error::Forbidden));
+    assert_eq!(w.revision().number, 0);
+    assert_eq!(w.d.temper_in_force(PROJECT), InForce::Unread);
+
+    let commit = w.tip();
+    w.trigger(Some(commit));
+    w.settle();
+    assert_eq!(w.revision().number, 0);
+    let refused = w.revision().refused.as_ref().unwrap();
+    assert_eq!(refused.words.as_ref(), WAKE_FAULT);
+    let since = w.env.wall;
+    assert_eq!(w.d.temper_in_force(PROJECT), InForce::Stock(&TemperStock { commit, words: WAKE_FAULT.into(), since }));
+
+    w.env.wall = Wall::from_nanos(since.as_nanos() + 1);
+    let commit = w.advance(STOCK_CHARTER, &[LONG_WORDS, b" Again."].concat());
+    w.trigger(Some(commit));
+    w.settle();
+    let refused = w.revision().refused.as_ref().unwrap();
+    assert_ne!(refused.words.as_ref(), WAKE_FAULT);
+    assert_eq!(
+        w.d.temper_in_force(PROJECT),
+        InForce::Stock(&TemperStock { commit, words: refused.words.clone(), since })
+    );
+    w.event(Event::ForgetAdoption { repository: REPO, restore: None });
+    w.event(Event::Restore { record: Stored::Repository(Repository { provider: SECOND, ..home() }) });
+    assert_eq!(w.d.temper_in_force(PROJECT), InForce::Unread);
+}
+
+#[test]
+fn a_good_read_ends_stock_even_without_a_new_revision() {
+    for changed in [false, true] {
+        let mut w = stock_world();
+        let row = kept_method(w.tip());
+        w.d.give_deployment_charters(deployment(7));
+        w.restart(Some(row.clone()));
+        w.settle();
+        let InForce::Stock(_) = w.d.temper_in_force(PROJECT) else { panic!("the retained tree faulted") };
+        let commit = if changed {
+            w.advance(STOCK_CHARTER, SHORT_WORDS)
+        } else {
+            w.d.give_deployment_charters(deployment(17));
+            w.tip()
+        };
+        w.trigger(Some(commit));
+        w.settle();
+        let current = w.revision();
+        assert_eq!(current.number, row.number + u64::from(changed));
+        assert!(current.refused.is_none());
+        assert_eq!(w.d.temper_in_force(PROJECT), InForce::Revision(current));
+
+        let bad = w.advance(STOCK_CHARTER, b"+++\nsettings = 'missing'\n+++\nFollow.\n");
+        w.trigger(Some(bad));
+        w.settle();
+        let current = w.revision();
+        assert_eq!(current.refused.as_ref().unwrap().commit, Some(bad));
+        assert_eq!(w.d.temper_in_force(PROJECT), InForce::Revision(current));
+    }
+}
+
+#[test]
+fn stock_uses_built_in_classes_and_the_stored_areas() {
+    use crate::settings::{Area, AreaOwner, Edit, ProjectAreas, SizedValue, Value};
+    use temper_engine_domain_ways::work::offers::{Catalog, catalog};
+    use temper_protocol_reaches::Classes;
+
+    let mut w = stock_world();
+    let mut row = kept_method(w.tip());
+    let path = temper_protocol_temper_dir::AREAS_TOML;
+    let mut files = row.files.into_vec();
+    files.insert(
+        0,
+        DotTemperFile {
+            path: path.into(),
+            bytes: b"[[areas]]\nname = 'file'\nwords = 'File area'\n".as_slice().into(),
+        },
+    );
+    row.files = files.into_boxed_slice();
+    let areas = ProjectAreas {
+        areas: Box::new([Area {
+            name: b"stored".as_slice().into(),
+            words: b"Stored area".as_slice().into(),
+            owner: AreaOwner::Role(0),
+        }]),
+    };
+    let setting = Stored::Setting(crate::settings::SettingRow {
+        key: crate::settings::SettingKey {
+            kind: 14,
+            scope: PROJECT,
+            number: 1,
+            slot: crate::settings::SettingSlot::Change,
+        },
+        edit: Edit::Set(SizedValue { value: Value::ProjectAreas(areas), size: 64 }),
+    });
+    w.d.give_deployment_charters(deployment(17));
+    w.restart_rows(&[Stored::DotTemperRevision(row.clone()), setting.clone()]);
+    assert_ne!(w.d.project_classes(PROJECT), Classes::stock());
+    assert!(w.d.project_areas(PROJECT).source.is_some());
+
+    w.d.give_deployment_charters(deployment(7));
+    w.restart_rows(&[Stored::DotTemperRevision(row), setting]);
+    let way = catalog(w.d.home(PROJECT), w.d.temper_in_force(PROJECT)).unwrap();
+    assert!(matches!(way, Catalog::Stock));
+    assert_eq!(w.d.project_classes(PROJECT), Classes::stock());
+    let stock = w.d.project_areas(PROJECT);
+    assert!(stock.source.is_none());
+    assert_eq!(stock.areas[0].name.as_ref(), b"stored");
 }
 
 #[test]

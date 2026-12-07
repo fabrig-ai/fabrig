@@ -1,5 +1,7 @@
 //! A gone change's last events (temper/docs/design/domain/landing-history.md, 5.2).
 use super::{Watching, handle};
+use crate::jig::render::{Parts, ShellCall};
+use crate::root::call_style::{SHELL_PREFIX, Suggestion};
 use crate::{
     jig::{
         self,
@@ -38,6 +40,7 @@ pub(super) fn answer(
     client: &Client,
     env: &Env<Limits>,
     out: &mut Queue<Out>,
+    parts: &dyn Parts,
 ) -> Option<jig::Printed> {
     let reading = watch.history.as_mut().expect("history in progress");
     let reply = history::decode(page, &env.limits);
@@ -56,10 +59,10 @@ pub(super) fn answer(
                 send(watch, out);
                 None
             } else {
-                Some(print(watch, more, &env.limits))
+                Some(print(watch, more, &env.limits, parts))
             }
         }
-        Some(w::HistoryReply::Gone(gone)) => Some(reading.pages.gone(&gone, watch.called.json)),
+        Some(w::HistoryReply::Gone(gone)) => Some(reading.pages.gone(&gone, watch.called.json, parts)),
         Some(w::HistoryReply::Busy) => unreachable!("busy read retried"),
         None => Some(render::read(
             page,
@@ -67,17 +70,18 @@ pub(super) fn answer(
             jig_client::Handle { asker: crate::root::RUNNER.asker(), number: 0 },
             watch.called.json,
             &env.limits.tools,
-            &crate::root::Parts,
+            parts,
         )),
     }
 }
-fn command(watch: &Watching, out: &mut Text) {
-    out.put(b"temper ctl landing history --project ");
-    out.number(u64::from(watch.project.expect("resolved project")));
-    out.put(b" --change ");
-    out.number(watch.task);
+fn command(watch: &Watching, parts: &dyn Parts) -> Box<[u8]> {
+    let mut next = Suggestion::new(crate::table::TOOLS, history::HISTORY.name);
+    next.project(watch.project.expect("resolved project"));
+    next.number(b"change", watch.task);
+    next.print(parts, SHELL_PREFIX, ShellCall::Text)
 }
-fn text(watch: &Watching, more: bool, out: &mut Text) {
+
+fn text(watch: &Watching, more: bool, out: &mut Text, parts: &dyn Parts) {
     let events = watch.history.as_ref().expect("history read").pages.events();
     out.put(b"change ");
     out.number(watch.task);
@@ -93,10 +97,10 @@ fn text(watch: &Watching, more: bool, out: &mut Text) {
         out.put(b"more events remain\n");
     }
     out.put(b"all of them: ");
-    command(watch, out);
+    out.put(&command(watch, parts));
     out.put(b"\n");
 }
-fn json(watch: &Watching, more: bool, out: &mut Encoder) {
+fn json(watch: &Watching, more: bool, out: &mut Encoder, parts: &dyn Parts) {
     let events = watch.history.as_ref().expect("history read").pages.events();
     out.object_start();
     out.key(b"task");
@@ -114,31 +118,27 @@ fn json(watch: &Watching, more: bool, out: &mut Encoder) {
         }
         out.array_end();
         out.key(b"read");
-        let mut measure = Text::measure();
-        command(watch, &mut measure);
-        let mut read = Text::writing_exact(measure);
-        command(watch, &mut read);
-        out.string(&read.finish());
+        out.string(&command(watch, parts));
     }
     out.object_end();
 }
-fn print(watch: &Watching, more: bool, limits: &Limits) -> jig::Printed {
+fn print(watch: &Watching, more: bool, limits: &Limits, parts: &dyn Parts) -> jig::Printed {
     let stdout = if watch.called.json {
         let bounds = JsonLimits { depth: 12, length: u32::try_from(limits.tools.result_bytes).expect("result bound") };
         let mut measure = Encoder::measure(&bounds);
-        json(watch, more, &mut measure);
+        json(watch, more, &mut measure, parts);
         let Ok(size) = measure.measured() else { return render::failure(b"result limit", true, 1) };
         let mut out = Encoder::write(size, &bounds);
-        json(watch, more, &mut out);
+        json(watch, more, &mut out, parts);
         out.finish()
     } else {
         let mut measure = Text::measure();
-        text(watch, more, &mut measure);
+        text(watch, more, &mut measure, parts);
         if measure.structural() > usize::try_from(limits.tools.text).expect("text bound") {
             return render::failure(b"result limit", false, 1);
         }
         let mut out = Text::writing_exact(measure);
-        text(watch, more, &mut out);
+        text(watch, more, &mut out, parts);
         out.finish()
     };
     let gone = watch.history.as_ref().expect("history read").pages.events().is_empty() && !more;
