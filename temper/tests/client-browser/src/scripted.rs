@@ -243,14 +243,14 @@ mod tests {
     #[test]
     fn a_parked_charter_preserves_the_rest_of_the_model_settings() {
         let settings = settings("127.0.0.1:8370");
-        let charter = json!({"number":2,"waiting":10_000_000_000_u64,"tools":514,"instructions":"Produce the change."});
+        let charter = json!({"number":2,"waiting":10_000_000_000_u64,"tools":512,"instructions":"Produce the change."});
         let setting = json!({"kind":"charter","number":2});
         let mut patched = parking_settings(settings.clone(), json!({"setting":setting,"value":charter}));
         let item = patched["items"].as_array_mut().expect("settings items").pop().expect("charter update");
         assert_eq!(patched, settings);
         assert_eq!(
             item,
-            json!({"setting":setting,"set":{"number":2,"waiting":0,"tools":546,"instructions":"Produce the change."}})
+            json!({"setting":setting,"set":{"number":2,"waiting":0,"tools":514,"instructions":"Produce the change."}})
         );
     }
 }

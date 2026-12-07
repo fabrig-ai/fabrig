@@ -6,7 +6,7 @@ use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
 use skein_lib::{Duration, ReplyTo, Token};
 use smith_domain::Transcript;
 use temper_engine_domain::{Assignment, Delivery, Event, PartyInput};
-use temper_engine_domain_world::{direct::Driver, store::Store, walking};
+use temper_engine_domain_world::{direct::Driver, starting, store::Store, walking};
 use temper_system_world::world;
 
 const SEED: u64 = 9817;
@@ -15,20 +15,32 @@ const NEW_INSTRUCTIONS: &[u8] = b"Read the owner's newly revised instructions.";
 #[test]
 fn running_work_keeps_its_revision_a_chat_moves_and_an_advance_moves_the_rest() {
     let mut limits = walking::limits();
-    // Two creations, one change, one advance and three waking messages.
-    limits.people.requests = 7;
-    // A delegate result reserves a delivery; each owner message is one byte.
-    limits.tasks.inbox_bytes = limits.tasks.result_bytes.max(limits.tasks.message_bytes) + 1;
-    limits.fleet.slots = 4;
+    // Adopt a home, start work and a chat, change settings, advance, and send three messages.
+    limits.people.requests = 8;
+    // Work and a chat, each with a pending inspection.
+    limits.tasks.tasks = 4;
+    limits.tasks.project_tasks = limits.tasks.tasks;
+    // The named way also carries its bounded reaches in the work spec.
+    limits.tasks.spec_bytes = 512;
+    limits.tasks.parameters = 2;
+    limits.people.inbox_tasks = limits.tasks.tasks * 2;
+    // Reserve room for the work's held words and the inspection result beside each owner's message.
+    limits.tasks.inbox_bytes = 512;
+    limits.fleet.slots = limits.tasks.tasks;
+    limits.fleet.workstreams = limits.fleet.slots;
+    limits.fleet.attempts = limits.fleet.slots + 3;
     let configs = std::array::from_fn(|_| {
         let mut config = world::config(SEED);
+        starting::scripted_goal_settings(&mut config, limits.tasks.result_bytes);
         config.core.defaults.rules.maximum_run_spend = 10;
-        config.core.defaults.rules.ceiling.delegation.depth = 2;
-        config.core.seed_projects[0].policy.policy.ceiling.delegation.depth = 2;
-        config.core.seed_projects[0].policy.policy.roles[0].authority.delegation.depth = 2;
+        let policy = &mut config.core.seed_projects[0].policy.policy;
+        for authority in [&mut config.core.defaults.rules.ceiling, &mut policy.ceiling, &mut policy.roles[0].authority]
+        {
+            authority.delegation.depth = limits.tasks.depth + 1;
+        }
         config
     });
-    let mut root = Driver::configured(Store::new(), configs, &limits);
+    let mut root = Driver::configured(Store::with_limits(&limits), configs, &limits);
     root.settle();
     root.send(world::hello(4));
     root.settle();
@@ -39,8 +51,9 @@ fn running_work_keeps_its_revision_a_chat_moves_and_an_advance_moves_the_rest() 
     for (assignment, _) in &parked {
         assert_eq!(root.task(assignment.task).expect("held old revision").settings.task, 1);
     }
-    let first = wake_and_run(&mut root, &parked[0], 90, 2, 1, &parked[0].0.run.policy.instructions);
-    let _chat = wake_and_run(&mut root, &parked[1], 91, 3, 2, NEW_INSTRUCTIONS);
+    let [work, chat] = &parked;
+    let first = wake_and_run(&mut root, work, 90, 2, 1, &work.0.run.policy.instructions);
+    let _chat = wake_and_run(&mut root, chat, 91, 3, 2, &overlaid_instructions(&chat.0));
     root.send(Event::Party(PartyInput::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
@@ -64,7 +77,7 @@ fn running_work_keeps_its_revision_a_chat_moves_and_an_advance_moves_the_rest() 
             ..
         } if *moved >= 1 && moved + stayed == 3 // the first task and the two outstanding inspections
     )));
-    let _advanced = wake_and_run(&mut root, &first, 92, 4, 2, NEW_INSTRUCTIONS);
+    let _advanced = wake_and_run(&mut root, &first, 92, 4, 2, &overlaid_instructions(&work.0));
 }
 
 #[test]
@@ -77,6 +90,8 @@ fn a_directors_amendment_carries_the_new_direction_to_the_owners_query() {
     use temper_engine_domain_world::fixtures::{report_delegate, tool_call};
     const DIRECTION: &[u8] = b"@amended-owner Take one end-to-end path first.";
     const REASON: &[u8] = b"The person wants the end-to-end story before the old plan.";
+    const QUESTION: &[u8] = b"Which path comes first?";
+    const ANSWER: &[u8] = b"Go on with the amended instructions.";
     let configs = std::array::from_fn(|_| {
         let mut config = world::config(SEED);
         config.core.defaults.rules.ceiling.delegation.depth = 2;
@@ -87,7 +102,11 @@ fn a_directors_amendment_carries_the_new_direction_to_the_owners_query() {
     let mut limits = walking::limits();
     limits.tasks.depth = 2;
     limits.fleet.slots = 2;
-    // Delegate, park with an unanswered question, then amend at the observed revision.
+    limits.fleet.attempts = 3;
+    // The director keeps the question beside the reserved result and answer notice.
+    limits.tasks.inbox_bytes =
+        limits.tasks.result_bytes + u32::try_from(QUESTION.len() + tasks::ANSWER_NOTICE_BYTES).unwrap();
+    // Delegate, ask, and amend at the observed revision.
     limits.call_records = 3;
     let mut root = Driver::configured(Store::new(), configs, &limits);
     root.settle();
@@ -129,12 +148,12 @@ fn a_directors_amendment_carries_the_new_direction_to_the_owners_query() {
         &mut root,
         &owner,
         92,
-        engine::Tool::Message {
-            target: director.task,
-            form: engine::MessageForm::Question,
-            words: b"Which path comes first?".as_slice().into(),
-        },
+        engine::Tool::Message { target: director.task, form: engine::MessageForm::Question, words: QUESTION.into() },
     );
+    let Some(engine::CallAnswer::Sent { message: question, .. }) = root.answered(92) else {
+        panic!("the owner's question: {:?}", root.answered(92));
+    };
+    let question = *question;
     root.answer(world::CHANNEL, owner.task, owner.attempt, 0, tasks::End::Parked, engine::Parts::none());
     root.settle();
     let revision = root.task(owner.task).expect("owner").revisions.spec;
@@ -163,6 +182,19 @@ fn a_directors_amendment_carries_the_new_direction_to_the_owners_query() {
     tool_call(&mut root, &director, 91, body.tool);
     assert!(matches!(root.answered(91), Some(engine::CallAnswer::Amended { .. })), "{:?}", root.answered(91));
     root.settle();
+    // The person's numbered answer releases the owner's park; the amendment stays in its inbox.
+    temper_engine_domain_world::budget::ask_person(
+        &mut root,
+        43,
+        people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: director.task,
+                words: ANSWER.into(),
+                kind: jig_domain_contract::ops::MessageKind::Answer { question },
+            },
+        ),
+    );
     let amended = root.last_assignment();
     assert_eq!(amended.task, owner.task);
     assert!(amended.attempt > owner.attempt);
@@ -194,72 +226,86 @@ fn a_directors_amendment_carries_the_new_direction_to_the_owners_query() {
     );
 }
 
-fn park_tasks(root: &mut Driver) -> Vec<(Assignment, Transcript)> {
+fn park_tasks(root: &mut Driver) -> [(Assignment, Transcript); 2] {
+    // A chat can delegate a report before the project has a writable home.
+    let mut ask = root.chat_ask(1, b"@revision-chat");
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("chat creation")
+    };
+    batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
+    temper_engine_domain_world::budget::ask_person(root, 42, ask);
+    let chat = park_with_inspection(root, root.last_assignment(), None, 143);
+    // Only a way can make a non-conversation root. Use the same settings charter for both tasks.
+    let files = [
+        starting::REPORT_GOAL[0],
+        starting::REPORT_GOAL[1],
+        (
+            b".temper/ways/goal.toml".as_slice(),
+            br"headline = 'Goal'
+start = 'goal'
+[tasks.goal]
+executor = { agent = 'goal' }
+tracked = true
+delegates = { inspection = {} }
+[tasks.inspection]
+executor = { agent = 'goal' }
+"
+            .as_slice(),
+        ),
+    ];
+    root.adopt_way_home(40, &files, &[]);
+    let mut start = starting::call(Some(b"goal"));
+    start.words = b"@revision-work".as_slice().into();
+    let work_task = root.start_work(41, start);
+    let work = root.last_assignment();
+    assert_eq!(work.task, work_task);
+    [park_with_inspection(root, work, Some(b"inspection"), 142), chat]
+}
+
+fn park_with_inspection(
+    root: &mut Driver,
+    assignment: Assignment,
+    recipe: Option<&[u8]>,
+    call: u64,
+) -> (Assignment, Transcript) {
+    use temper_engine_domain::{CallAnswer, Tool};
     use temper_engine_domain_world::fixtures::{report_delegate, tool_call};
-    let mut parked = Vec::new();
-    for (key, words, conversation) in
-        [(41, b"@revision-one".as_slice(), false), (42, b"@revision-two".as_slice(), true)]
-    {
-        let mut ask = root.chat_ask(1, words);
-        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
-            ask.ops.get_mut(0)
-        else {
-            panic!("chat creation")
-        };
-        batch[0].flags.conversation = conversation;
-        // Share the fixture's available spend between the two parked tasks.
-        batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
-        root.send(Event::Party(PartyInput::Act {
-            act: Box::new({
-                let intent = ask;
-                jig_domain_contract::ops::Act {
-                    by: jig_domain_contract::ops::Actor::Party {
-                        reply: ReplyTo::new(Token::new(key)),
-                        sign_in: root.session(),
-                        key: [u8::try_from(key).expect("fixture key"); 16],
-                    },
-                    scope: intent.scope,
-                    ops: intent.ops,
-                    compound: intent.compound,
-                }
-            }),
-            carrying: None,
-            models: Box::new([]),
-            kinds: Box::new([]),
-        }));
-        root.settle();
-        let assignment = root.last_assignment();
-        assert_eq!(assignment.run.revision, 1);
-        let row = root.task(assignment.task).expect("created task");
-        assert_eq!(row.settings.task, 1);
-        assert_eq!(row.flags.conversation, conversation);
-        let member = temper_engine_domain::Delegate {
-            wake_mark: true,
-            ..report_delegate(b"An outstanding inspection", Box::new([]))
-        };
-        tool_call(root, &assignment, 100 + key, temper_engine_domain::Tool::Delegate { batch: Box::new([member]) });
-        assert!(matches!(root.answered(100 + key), Some(temper_engine_domain::CallAnswer::Delegated(_))));
-        let mut agent =
-            world::scripted_waiting_agent_for(&assignment, None, waiting(&assignment.run.policy.instructions, 0));
-        world::run_assignment(root, &assignment, &mut agent);
-        assert!(matches!(
-            root.task(assignment.task).expect("parked task").phase,
-            tasks::Phase::Active(tasks::Active::Idle)
-        ));
-        parked.push((assignment, world::transcript(&agent)));
+    assert_eq!(assignment.run.revision, 1);
+    let row = root.task(assignment.task).expect("created task");
+    assert_eq!(row.settings.task, 1);
+    assert_eq!(row.flags.conversation, recipe.is_none());
+    let mut member = report_delegate(b"An outstanding inspection", Box::new([]));
+    if let Some(recipe) = recipe {
+        member = root.recipe_member(assignment.task, recipe, member);
     }
-    parked
+    member.wake_mark = true;
+    tool_call(root, &assignment, call, Tool::Delegate { batch: Box::new([member]) });
+    assert!(matches!(root.answered(call), Some(CallAnswer::Delegated(_))), "inspection: {:?}", root.answered(call));
+    let mut agent =
+        world::scripted_waiting_agent_for(&assignment, None, waiting(&assignment.run.policy.instructions, 0));
+    world::run_assignment(root, &assignment, &mut agent);
+    assert!(matches!(
+        root.task(assignment.task).expect("parked task").phase,
+        tasks::Phase::Active(tasks::Active::Idle)
+    ));
+    (assignment, world::transcript(&agent))
+}
+
+fn overlaid_instructions(then: &Assignment) -> Vec<u8> {
+    [&*then.run.policy.instructions, b"\n\n", NEW_INSTRUCTIONS].concat()
 }
 
 fn revise_charter(root: &mut Driver) {
-    let mut charter = world::charter();
-    charter.policy.instructions = NEW_INSTRUCTIONS.into();
+    let mut overlay = s::Overlay::empty();
+    overlay.instructions = NEW_INSTRUCTIONS.into();
     root.send(Event::Party({
         let change = Box::new(s::Change {
             against: 1,
             items: Box::new([s::Item {
                 setting: s::Setting::Charter(1),
-                edit: s::Edit::Set(s::Value::Charter(Box::new(charter))),
+                edit: s::Edit::Set(s::Value::Overlay(Box::new(overlay))),
             }]),
             running: s::Running::Stays,
         });

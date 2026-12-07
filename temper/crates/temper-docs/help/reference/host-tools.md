@@ -181,7 +181,7 @@ Offered only to runs declared it by a previous build.
 
 ## delegate
 
-Batch delegates within authority; lower priority first. Top-level wake marks them for you; item's wake is its policy.
+Batch direct delegates within authority. tracked {priority}: lower first.
 
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.
