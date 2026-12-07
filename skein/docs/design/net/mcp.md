@@ -127,8 +127,9 @@ struct CallId(u64)
 - **`line`** reads one line, a `Message` or the splitter's `Oversized`,
   and puts in `out` what it makes: its answer, a `Write`; or a `Call`; or
   a `Cancel`, with the `Write` of a batch that the cancel completes (7);
-  or for a batch its members' `Call`s and `Cancel`s and at most one
-  `Write`.
+  or for a batch its members' `Call`s and `Cancel`s in the members'
+  order, each `Cancel` followed by the `Write` of an earlier batch it
+  completes, and last the batch's own `Write` if it completes as read.
 - **`Write`** is one line for the host to write, its LF included, at most
   `answer_bytes`, a batch's at most `batch` × `answer_bytes` + 2 (7).
 - **`Call`** is a `tools/call` the server runs: a `CallId` the layer
@@ -354,6 +355,9 @@ as JSON-RPC's null.
   the call's slot and is dropped. A cancel racing an answer never yields
   both: whichever the layer reads first wins.
 - **A batch member cancelled** leaves the array without its answer (7).
+  A cancel that completes a batch writes that batch's array right after
+  its `Cancel`, whether the cancel came alone or as a member of a later
+  batch (3.2).
 - **The stream's end** cancels every call in flight (3.2).
 
 ## 10. Bounds
@@ -382,8 +386,10 @@ The host's, given at its start, each at least 1, each refused past it:
   `calls`, each holding at most `batch` answers.
 - **Each step's work** is bounded by its line's bytes and these bounds:
   a line makes at most one `Write` and one `Call` or `Cancel`, a batch at
-  most one `Call` or `Cancel` per member and one `Write`; an answer at
-  most one `Write`; `end` at most `calls` `Cancel`s.
+  most one `Call` or `Cancel` per member, one `Write` per `Cancel` that
+  completes an earlier batch, and its own `Write`, so at most `batch` + 1
+  `Write`s; an answer at most one `Write`; `end` at most `calls`
+  `Cancel`s.
 
 ## 11. Decoding is the layer's, meaning the server's
 
