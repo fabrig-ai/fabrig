@@ -3,7 +3,7 @@
 How a coding agent the person runs on their own machine (Claude Code,
 Codex, or any program that speaks MCP) drives temper without a shell. It
 is a local server on standard input and output, built on skein's MCP
-layer `skein-mcp`. It serves three fixed tools, `help`, `read` and `act`
+layer `skein-mcp` (`skein/docs/design/net/mcp.md`). It serves three fixed tools, `help`, `read` and `act`
 (the user, 2026-12-06), and each `read` or `act` call is one ctl call.
 It adds no authority and removes no check (`README.md`, section 3). It
 was written from `../../draft/external-agents.md`, sections 6 and 7, and
@@ -105,7 +105,8 @@ temper ctl DIRECTORY mcp [--wait-most DURATION]
   line. Both programs, at Claude Code 2.1.337 and Codex 0.174.0, first
   ask a stdio server `server/discover` and speak 2026-07-28 with one that
   answers it. An older program, or one set to legacy, sends `initialize`.
-  The server answers both eras, as `skein-mcp` routes them.
+  The server answers both eras, as `skein-mcp` routes them
+  (`skein/docs/design/net/mcp.md`, section 4).
 
 ## 3. What it serves
 
@@ -280,7 +281,8 @@ The server lists them in this order, the same always:
   - A store write already in flight completes, and the lock ends with
     it. Then the call's slot frees.
   - Nothing is answered for it: `skein-mcp` sends nothing after a
-    cancel, even an answer that races it.
+    cancel, even an answer that races it
+    (`skein/docs/design/net/mcp.md`, section 9).
 - **Standard input's end, or a signal** (`SIGINT`, `SIGTERM`), cancels
   every call in flight the same way. The server waits for each call to
   be done with DIRECTORY, then exits: 0 at standard input's end, or 128
@@ -311,16 +313,22 @@ The server lists them in this order, the same always:
   calls in a second bound the sign-ins it asks of the engine. A `help`
   call holds no stream. It counts among the calls in flight and in a
   second, but never among waits or acts.
-- **`skein-mcp`'s bounds,** given at the start:
+- **`skein-mcp`'s bounds** (`skein/docs/design/net/mcp.md`, section
+  10), given at the start:
   - a line in: a call's bytes as `--call` takes them (`bounds.md`,
-    section 1, `tools.ask_bytes`) and room for the envelope;
-  - the requests in flight: the calls in flight, and room to answer a
-    refusal at once;
+    section 1, `tools.ask_bytes`, 1,048,576) and 4,096 for the envelope,
+    1,052,672 bytes before its line feed;
+  - a value's depth: 6, ctl's decoded call's 3, the request's and its
+    params' 2, and 1 for a legacy batch;
+  - a tool's name and a request's encoded id: 256 bytes each;
+  - the requests in flight: 8, the calls in flight and room to answer a
+    refusal at once; a legacy batch: 4 members;
   - an answer out: the worst answer of each tool, with the kept lines and
     the envelope. That is the larger of two: ctl's largest text, each
     byte escaped as JSON may escape it; and ctl's largest JSON record
     (`bounds.md`, section 1), once as the `structuredContent` and once
-    escaped as the text block.
+    escaped as the text block: 648,131,168 bytes with its line feed
+    (`limits::MCP_ANSWER_BYTES`).
 
   A step test proves each tool's worst answer within the answer bound,
   so no answer is ever past it.
