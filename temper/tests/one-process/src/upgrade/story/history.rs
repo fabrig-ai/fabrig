@@ -272,9 +272,11 @@ fn live_layout(
 const IMPLEMENTER: u32 = 2;
 const COORDINATOR: u32 = 5;
 const STATUS: u32 = 9;
+const TRIAGER: u32 = 14;
 const DESIGNER_PART: usize = 0;
 const QUESTION_PART: usize = 1;
 const RESULTS_PART: usize = 2;
+const RED_PART: usize = 3;
 
 /// Release the named stock defaults, holding prior charter revisions for live tasks.
 #[expect(clippy::too_many_lines, reason = "the release comparison names every allowed setting row change")]
@@ -289,7 +291,7 @@ fn stock_release(
     use skein_codec::Record;
     use skein_lib::Reader;
     const CHAT: u32 = temper_engine_domain::room::COPY_CHAT_CHARTER;
-    // Charter number, whether shared instructions change, and which parts change.
+    // Charter number, whether shared instructions change, and which parts change words.
     const CHARTERS: [(u32, bool, &[usize]); 9] = [
         (IMPLEMENTER, true, &[]),
         (COORDINATOR, true, &[DESIGNER_PART, QUESTION_PART, RESULTS_PART]),
@@ -297,7 +299,7 @@ fn stock_release(
         (11, true, &[]), // Ask temper points to .temper/ways.toml for what reaches a person.
         // Each standing role drops its subscription and timer instructions; cadence wakes it.
         (13, true, &[0, 1]),
-        (14, true, &[0, 1]),
+        (TRIAGER, true, &[0, 1]),
         (15, true, &[0, 1]),
         (16, true, &[0, 1]),
         (CHAT, true, &[]),
@@ -698,7 +700,11 @@ fn released_tools(charter: u32, tools: u64) -> u64 {
 }
 
 fn released_wake(charter: u32, part: usize, on: u32) -> u32 {
-    if matches!(charter, 13..=16) && part == 1 { on | tasks::Reasons::CADENCE.0 } else { on }
+    match (charter, part) {
+        (COORDINATOR, RED_PART) => on & !tasks::Reasons::TIMER.0,
+        (13..=16, 1) => (on & !tasks::Reasons::TIMER.0) | tasks::Reasons::CADENCE.0,
+        _ => on,
+    }
 }
 
 fn release_words(
@@ -719,6 +725,9 @@ fn release_words(
         let old = core::str::from_utf8(&charter.policy.instructions).expect("kept implementer words");
         let expected = old.replacen(NEXT, &format!("{SENTENCE}{NEXT}"), 1);
         assert_eq!(stock.policy.instructions.as_ref(), expected.as_bytes(), "only the test rule gains a sentence");
+    }
+    if stock.number == TRIAGER {
+        release_triager(&charter.policy.instructions, &stock.policy.instructions);
     }
     if shared_changes {
         charter.policy.instructions.clone_from(&stock.policy.instructions);
@@ -765,6 +774,36 @@ fn release_designer(old: &[u8], stock: &[u8]) {
             (
                 "While waiting, even for your person's answer or a change that must land before delivery, `subscribe` and go on with independent work.",
                 "While waiting for a change that must land before delivery, mark it `wake`. Go on with independent work while waiting for it or for your person's answer.",
+            ),
+        ],
+    );
+}
+
+fn release_triager(old: &[u8], stock: &[u8]) {
+    assert_word_edits(
+        old,
+        stock,
+        &[
+            (
+                concat!(
+                    "`finding` tool's `defer`: `why` in a line, and `until` an answer you asked for, a task's end or a time at most six hours ahead. ",
+                    "Defer what you mean to act on together rather than leave it, as \"grouping with 2/162 and 2/163\".",
+                ),
+                concat!(
+                    "`finding` tool's `defer` until an answer you asked for, `why` in a line. ",
+                    "Findings you mean to act on together go together: route them as one, or put them on the backlog.",
+                ),
+            ),
+            (
+                "description exactly `now`. Write it whole the first time,",
+                concat!(
+                    "description exactly `now`. Give `headline` in plain words: one line of at most 80 characters saying what this session did and where things stand. ",
+                    "It becomes your Now's first line and your status on Team and in a talk. Give the rest in `body`. Write it whole the first time,",
+                ),
+            ),
+            (
+                "its spec your question, and subscribe to its result; a person has no task to message.",
+                "its spec your question; its result reaches you by itself. A person has no task to message.",
             ),
         ],
     );
@@ -827,7 +866,7 @@ fn assert_word_edits(old: &[u8], stock: &[u8], edits: &[(&str, &str)]) {
         assert_eq!(expected.matches(before).count(), 1, "each named words edit has one source: {before}");
         expected = expected.replacen(before, after, 1);
     }
-    assert!(expected.as_bytes() == stock, "only the named edits change the part's words");
+    assert!(expected.as_bytes() == stock, "only the named edits change the instructions");
 }
 
 fn source_models(
