@@ -214,7 +214,13 @@ The run started at `2026-12-06T22:47:54Z` and ended at `2026-12-06T23:11:25Z` (`
 
 All four configured pair budgets passed. The `browser-temper` suite used the authorized 205 CPU s ceiling in `tools/tiers/budgets.toml`; its per-test and wall ceilings were unchanged.
 
-The 205 figure does not land with this repair. The landing gate refused it on 2026-12-06 (gate run 3443, `gate.figures`), because `tools/tiers/budgets.md`, 10.1 accepts a raised figure only from a change of that file alone. The goal's branch returns `tools/tiers/budgets.toml` to main's 140. The user's 205 lands into main as its own change of that file. Until it does, main's `browser-temper` suite is red on its 140 s budget (189.90 CPU s in this run).
+The 205 figure does not land with this repair. The landing gate refused it on 2026-12-06 (gate run 3443, `gate.figures`), because `tools/tiers/budgets.md`, 10.1 accepts a raised figure only from a change of that file alone. The goal's branch returns `tools/tiers/budgets.toml` to main's 140. The user's 205 lands into main as its own change of that file: on 2026-12-07 it was offered as `583e1ac3c67586679194f5437fb21fc55b315462`, a change of `tools/tiers/budgets.toml` alone, awaiting the user's acceptance and not yet on main.
+
+Three results are kept apart:
+
+- **This candidate proof.** The run above, on `8dac5eab0a26`, with the 205 s ceiling in its tree: all 16 pairs passed. The repair as it lands differs from this tree only in `tools/tiers/budgets.toml`, which reads 140 again; no test or code differs.
+- **The 140 s interval.** While main holds this repair without the 205 change, an after verdict on main judges `browser-temper` against 140 CPU s. This run measured 189.90 s, so that pair is expected to be red on its suite budget there even with every test passing. If the 205 change lands first, the interval is instead one in which main carries 205 without this repair, and the baseline's failures in section 3 still stand. Neither interval's verdict is evidence for or against this repair's tests.
+- **The authoritative verdict.** Main's own after tier on the first main commit holding both this repair and the 205 change. It has not run; it is judged on its own commit, and any red it shows is reported against that commit, not against this candidate.
 
 | Pair | Suite CPU s / limit | Peak test CPU s / limit | Test wall s / hard limit |
 |---|---:|---:|---:|
