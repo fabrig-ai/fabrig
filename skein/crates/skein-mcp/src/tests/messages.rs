@@ -77,6 +77,10 @@ fn every_message_in_each_state() {
                 super::refusals::no_protocol(),
             ),
         };
+        let array = match state {
+            State::Legacy { revision: b"2025-03-26", .. } => super::batches::batch_write(&[super::batches::INVALID]),
+            State::Legacy { .. } | State::Unsettled | State::Ended => super::refusals::array(),
+        };
         let initialize_line = request(b"1", b"initialize", br#""protocolVersion":"2025-03-26""#);
         let other_line = request(b"1", b"server/discover", br#""_meta":false"#);
         let discover_line = modern(b"1", b"server/discover", b"");
@@ -118,7 +122,7 @@ fn every_message_in_each_state() {
                 ),
                 ("notification with bad method", (br#"{"jsonrpc":"2.0","method":false}"#, Expect::Silent)),
                 ("object without an id or envelope", (b"{}", Expect::Silent)),
-                ("array", (b"[{}]", Expect::Event(super::refusals::array()))),
+                ("array", (b"[{}]", Expect::Event(array))),
             ],
             |(line, expected)| check_line(state, line, expected),
         );

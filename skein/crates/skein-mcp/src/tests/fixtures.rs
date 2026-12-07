@@ -7,11 +7,24 @@ use alloc::boxed::Box;
 use skein_json::{Document, document, tokenizer, writer};
 use skein_lib::{Queue, bytes};
 
-use super::{BOUNDS, Out, Session, Tool, about, answer, modern, request};
+use super::{
+    BOUNDS, CallId, Out, Session, Tool, about, answer,
+    batches::{INVALID, batch_write},
+    modern, request,
+};
 use crate::Server;
 
 const WEATHER: &[u8] = br#""name":"get_weather","arguments":{"location":"New York"}"#;
 const CLIENT: &[u8] = br#""io.modelcontextprotocol/clientCapabilities":{}"#;
+
+// The plan's composed batch fixture (skein/docs/design/net/mcp.md, 12).
+// https://modelcontextprotocol.io/specification/2025-03-26/basic, Batching.
+const BATCH: &[u8] = br#"[{"jsonrpc":"2.0","id":10,"method":"tools/list"},{"jsonrpc":"2.0","method":"notifications/initialized"},{"jsonrpc":"2.0","id":"call-1","method":"tools/call","params":{"name":"get_weather","arguments":{"location":"New York"}}},{"foo":"boo"},{"jsonrpc":"2.0","id":11,"method":"ping"},{"jsonrpc":"2.0","id":12,"method":"other"}]"#;
+const BATCH_LIST: &[u8] = br#"{"jsonrpc":"2.0","id":10,"result":{"tools":[{"name":"get_weather","description":"Get current weather information for a location","inputSchema":{"type":"object","properties":{"location":{"type":"string","description":"City name or zip code"}},"required":["location"]}}]}}"#;
+const BATCH_PING: &[u8] = br#"{"jsonrpc":"2.0","id":11,"result":{}}"#;
+const BATCH_OTHER: &[u8] = br#"{"jsonrpc":"2.0","id":12,"error":{"code":-32601,"message":"Method not found"}}"#;
+const BATCH_CALL: &[u8] = r#"{"jsonrpc":"2.0","id":"call-1","result":{"content":[{"type":"text","text":"Current weather in New York:\nTemperature: 72°F\nConditions: Partly cloudy"}],"isError":false}}"#.as_bytes();
+const WEATHER_TEXT: &[u8] = "Current weather in New York:\nTemperature: 72°F\nConditions: Partly cloudy".as_bytes();
 
 fn fixture_server() -> Session {
     let mut about = about();
@@ -24,7 +37,9 @@ fn fixture_server() -> Session {
         input_schema: br#"{"type":"object","properties":{"location":{"type":"string","description":"City name or zip code"}},"required":["location"]}"#.as_slice().into(),
         read_only: None, destructive: None, idempotent: None, open_world: None,
     };
-    let server = Server::new(about, Box::new([tool]), BOUNDS).expect("the test server lists one weather tool");
+    // The documented batch fixture has six members.
+    let bounds = crate::Bounds { batch: 6, ..BOUNDS };
+    let server = Server::new(about, Box::new([tool]), bounds).expect("the test server lists one weather tool");
     Session { server, out: Queue::uncapped() }
 }
 
@@ -208,4 +223,28 @@ fn published_legacy_handshake_and_ping() {
     session.silent(&compact(examples::INITIALIZED));
     let actual = wire(session.read_one(&compact(examples::PING)));
     assert_eq!(actual, bytes::concat(&[&compact(examples::PING_RESULT), b"\n"]));
+}
+
+fn fixture_batch() -> (Session, CallId) {
+    let mut session = fixture_server();
+    drop(session.read_one(&compact(examples::INITIALIZE)));
+    let call = session.call(BATCH, b"get_weather", br#"{"location":"New York"}"#);
+    (session, call)
+}
+
+#[test]
+fn batch_fixture_writes_ordered_results_only_after_the_answer() {
+    let (mut session, call) = fixture_batch();
+    session.answer(call, answer(WEATHER_TEXT));
+    assert_eq!(session.one(), batch_write(&[BATCH_LIST, BATCH_CALL, INVALID, BATCH_PING, BATCH_OTHER]));
+}
+
+#[test]
+fn batch_fixture_writes_remaining_results_at_the_cancel() {
+    let (mut session, call) = fixture_batch();
+    session.read(br#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"call-1"}}"#);
+    assert_eq!(session.out.pop(), Some(Out::Cancel { call }));
+    assert_eq!(session.one(), batch_write(&[BATCH_LIST, INVALID, BATCH_PING, BATCH_OTHER]));
+    session.answer(call, answer(WEATHER_TEXT));
+    assert_eq!(session.out.pop(), None, "no answer after cancellation");
 }

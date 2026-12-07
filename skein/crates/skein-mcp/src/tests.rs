@@ -1,5 +1,6 @@
 //! Focused step tests (skein/docs/design/net/mcp.md, 12).
 
+mod batches;
 mod bounds;
 mod fixtures;
 mod messages;
@@ -103,7 +104,15 @@ impl Session {
     }
 
     fn call(&mut self, line: &[u8], tool: &[u8], arguments: &[u8]) -> CallId {
-        match self.read_one(line) {
+        self.read(line);
+        let call = self.pop_call(tool, arguments);
+        assert_eq!(self.out.pop(), None, "no second event");
+        call
+    }
+
+    fn pop_call(&mut self, tool: &[u8], arguments: &[u8]) -> CallId {
+        let event = self.out.pop().expect("a call was made");
+        match event {
             Out::Call { call, tool: called, arguments: given } => {
                 assert_eq!(&*called, tool, "call names the tool");
                 assert_eq!(&*given, arguments, "call carries compact arguments");

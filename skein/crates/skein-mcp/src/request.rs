@@ -1,4 +1,4 @@
-//! JSON-RPC admission, routing and tool selection (skein/docs/design/net/mcp.md, 4–6, 8 and 11).
+//! JSON-RPC admission, routing and tool selection (skein/docs/design/net/mcp.md, 4–8 and 11).
 
 use skein_json::{Document, Kind, ParseError, tokenizer};
 use skein_lib::{Queue, bytes, usize_of};
@@ -19,7 +19,7 @@ impl Server {
         }
         match line {
             Line::Message(line) if line.len() <= usize_of(self.bounds.line_bytes) => self.read(&line, out),
-            Line::Message(_) | Line::Oversized => refuse(out, Fault::LINE, None),
+            Line::Message(_) | Line::Oversized => self.refuse(Fault::LINE, None, out),
         }
     }
 
@@ -29,12 +29,12 @@ impl Server {
         }
         let document = match json::parse(line, self.bounds.depth) {
             Ok(document) => document,
-            Err(ParseError::Tokenizer(tokenizer::Error::TooDeep)) => return refuse(out, Fault::DEPTH, None),
-            Err(ParseError::Tokenizer(_) | ParseError::Document(_)) => return refuse(out, Fault::PARSE, None),
+            Err(ParseError::Tokenizer(tokenizer::Error::TooDeep)) => return self.refuse(Fault::DEPTH, None, out),
+            Err(ParseError::Tokenizer(_) | ParseError::Document(_)) => return self.refuse(Fault::PARSE, None, out),
         };
         match json::kind(&document, 0) {
-            Kind::ObjectStart => self.message(&document, out),
-            Kind::ArrayStart => refuse(out, Fault::ARRAY, None),
+            Kind::ObjectStart => self.message(&document, 0, out),
+            Kind::ArrayStart => self.batch(&document, out),
             Kind::ObjectEnd
             | Kind::ArrayEnd
             | Kind::Key
@@ -43,48 +43,101 @@ impl Server {
             | Kind::True
             | Kind::False
             | Kind::Null
-            | Kind::Long => refuse(out, Fault::OBJECT, None),
+            | Kind::Long => self.refuse(Fault::OBJECT, None, out),
         }
     }
 
-    fn message(&mut self, document: &Document, out: &mut Queue<Out>) {
-        let id = match json::field(document, 0, b"id") {
+    fn batch(&mut self, document: &Document, out: &mut Queue<Out>) {
+        if self.legacy != Some(Revision::Mar2025) {
+            return self.refuse(Fault::ARRAY, None, out);
+        }
+        let end = document.len().checked_sub(1).expect("the array has a closing token");
+        let mut index = 1;
+        let mut count = 0_u32;
+        for _ in 0..self.bounds.batch {
+            if index == end {
+                break;
+            }
+            count = count.checked_add(1).expect("counting at most the batch bound");
+            index = json::after(document, index);
+        }
+        if index != end {
+            return self.refuse(Fault::BATCH_BOUND, None, out);
+        }
+        if count == 0 {
+            return self.refuse(Fault::EMPTY_BATCH, None, out);
+        }
+        self.batches.begin(count);
+        index = 1;
+        for _ in 0..count {
+            if json::kind(document, index) == Kind::ObjectStart {
+                self.message(document, index, out);
+            } else {
+                self.refuse(Fault::OBJECT, None, out);
+            }
+            index = json::after(document, index);
+        }
+        self.batches.finish_reading(out);
+    }
+
+    fn message(&mut self, document: &Document, object: u32, out: &mut Queue<Out>) {
+        let id = match json::field(document, object, b"id") {
             Ok(Some(index)) => {
                 let Some(id) = json::request_id(document, index, self.bounds.id_bytes) else {
-                    return refuse(out, Fault::ID, None);
+                    return self.refuse(Fault::ID, None, out);
                 };
                 Some(id)
             }
             Ok(None) => None,
-            Err(_) => return refuse(out, Fault::ID, None),
+            Err(_) => return self.refuse(Fault::ID, None, out),
         };
-        // An object without an id is not answered, including if its envelope is malformed.
-        if text_field(document, 0, b"jsonrpc") != Some(b"2.0".as_slice()) {
+        // A batch member with no envelope is an invalid member, not a notification.
+        // Malformed notifications with an envelope remain silent, as on their own line.
+        if object != 0
+            && id.is_none()
+            && document.member(object, b"jsonrpc").is_none()
+            && document.member(object, b"method").is_none()
+        {
+            return self.refuse(Fault::OBJECT, None, out);
+        }
+        if text_field(document, object, b"jsonrpc") != Some(b"2.0".as_slice()) {
             if let Some(id) = &id {
-                refuse(out, Fault::JSONRPC, Some(id));
+                self.refuse(Fault::JSONRPC, Some(id), out);
             }
             return;
         }
-        let Some(method) = text_field(document, 0, b"method") else {
+        let Some(method) = text_field(document, object, b"method") else {
             if let Some(id) = &id {
-                refuse(out, Fault::METHOD_TYPE, Some(id));
+                self.refuse(Fault::METHOD_TYPE, Some(id), out);
             }
             return;
         };
         if let Some(id) = &id {
-            if let Err(fault) = self.request(document, id, method, out) {
-                refuse(out, fault, Some(id));
+            if let Err(fault) = self.request(document, object, id, method, out) {
+                self.refuse(fault, Some(id), out);
             }
         } else if method == b"notifications/cancelled" {
-            self.cancellation(document, out);
+            self.cancellation(document, object, out);
         }
     }
 
-    fn request(&mut self, document: &Document, id: &[u8], method: &[u8], out: &mut Queue<Out>) -> Result<(), Fault> {
+    fn refuse(&mut self, fault: Fault, id: Option<&[u8]>, out: &mut Queue<Out>) {
+        let write = fault.line(id);
+        self.batches.reply(write, out);
+    }
+
+    fn request(
+        &mut self,
+        document: &Document,
+        object: u32,
+        id: &[u8],
+        method: &[u8],
+        out: &mut Queue<Out>,
+    ) -> Result<(), Fault> {
         if self.call_in_flight(id).is_some() {
             return Err(Fault::IN_FLIGHT);
         }
-        let params = field(document, Some(0), b"params", Fault::PARAMS)?;
+        let params = field(document, Some(object), b"params", Fault::PARAMS)?;
         let meta = match params {
             Some(params) if json::kind(document, params) == Kind::ObjectStart => {
                 field(document, Some(params), b"_meta", Fault::PROTOCOL_VERSION)?
@@ -104,7 +157,7 @@ impl Server {
             }
             if version != Revision::Modern.version() {
                 let write = Fault::unsupported(id, version);
-                out.push(Out::Write(write));
+                self.batches.reply(write, out);
                 return Ok(());
             }
             Revision::Modern
@@ -167,13 +220,13 @@ impl Server {
         Ok(())
     }
 
-    fn fixed(&self, id: &[u8], fixed: Fixed, out: &mut Queue<Out>) {
+    fn fixed(&mut self, id: &[u8], fixed: Fixed, out: &mut Queue<Out>) {
         let write = self.builtins.line(id, fixed);
-        out.push(Out::Write(write));
+        self.batches.reply(write, out);
     }
 
-    fn cancellation(&mut self, document: &Document, out: &mut Queue<Out>) {
-        let Ok(Some(params)) = json::field(document, 0, b"params") else { return };
+    fn cancellation(&mut self, document: &Document, object: u32, out: &mut Queue<Out>) {
+        let Ok(Some(params)) = json::field(document, object, b"params") else { return };
         let Ok(Some(index)) = json::field(document, params, b"requestId") else { return };
         if let Some(id) = json::request_id(document, index, self.bounds.id_bytes) {
             self.cancel(&id, out);
@@ -207,9 +260,4 @@ fn blank(line: &[u8]) -> bool {
         }
     }
     true
-}
-
-fn refuse(out: &mut Queue<Out>, fault: Fault, id: Option<&[u8]>) {
-    let write = fault.line(id);
-    out.push(Out::Write(write));
 }

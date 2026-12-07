@@ -5,6 +5,7 @@
 
 extern crate alloc;
 
+mod batch;
 mod json;
 mod reply;
 mod request;

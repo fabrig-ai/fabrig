@@ -6,7 +6,9 @@ use skein_json::{Document, Kind};
 use skein_lib::{List, Map, Queue, Set, bytes, usize_of};
 
 use crate::{
-    About, Answer, Bounds, CallId, Out, Refused, Revision, Tool, json,
+    About, Answer, Bounds, CallId, Out, Refused, Revision, Tool,
+    batch::{Batches, Member},
+    json,
     reply::{self, Builtins, Fixed, ListedTool},
 };
 
@@ -20,12 +22,13 @@ pub struct Server {
     pub(super) names: Set<Box<[u8]>>,
     about: About,
     calls: Map<CallId, Flight>,
+    pub(super) batches: Batches,
     next_call: u64,
 }
 
 #[derive(Debug)]
 enum Flight {
-    Active { id: Box<[u8]>, revision: Revision },
+    Active { id: Box<[u8]>, revision: Revision, member: Option<Member> },
     Cancelled,
 }
 
@@ -74,6 +77,7 @@ impl Server {
             names,
             about,
             calls: Map::with_capacity(bounds.calls),
+            batches: Batches::new(bounds.calls),
             next_call: 0,
         })
     }
@@ -98,12 +102,13 @@ impl Server {
     ) {
         if self.calls.len() == self.bounds.calls {
             let write = self.builtins.line(id, Fixed::Busy(revision));
-            out.push(Out::Write(write));
+            self.batches.reply(write, out);
             return;
         }
         let call = CallId(self.next_call);
         self.next_call = self.next_call.checked_add(1).expect("the stream did not exhaust its call handles");
-        let active = Flight::Active { id: bytes::copy_of(id), revision };
+        let member = self.batches.call(call);
+        let active = Flight::Active { id: bytes::copy_of(id), revision, member };
         let replaced = self.calls.insert(call, active).expect("admitted a call with a slot free");
         assert!(replaced.is_none(), "a call handle is never reused");
         out.push(Out::Call { call, tool: bytes::copy_of(tool), arguments });
@@ -112,33 +117,43 @@ impl Server {
     pub(super) fn cancel(&mut self, id: &[u8], out: &mut Queue<Out>) {
         if let Some(call) = self.call_in_flight(id) {
             let flight = self.calls.get_mut(&call).expect("the matched call is still in flight");
-            *flight = Flight::Cancelled;
+            let cancelled = core::mem::replace(flight, Flight::Cancelled);
+            let member = match cancelled {
+                Flight::Active { member, .. } => member,
+                Flight::Cancelled => unreachable!("call_in_flight matches only active calls"),
+            };
             out.push(Out::Cancel { call });
+            if let Some(member) = member {
+                self.batches.complete(member, None, out);
+            }
         }
     }
 
     /// Answers a call once, or silently drops a late or duplicate answer.
     pub fn answer(&mut self, call: CallId, answer: Answer, out: &mut Queue<Out>) {
-        let (id, revision) = match self.calls.remove(&call) {
-            Some(Flight::Active { id, revision }) => (id, revision),
+        let (id, revision, member) = match self.calls.remove(&call) {
+            Some(Flight::Active { id, revision, member }) => (id, revision, member),
             Some(Flight::Cancelled) | None => return,
         };
         let structured = self.structured(revision, &answer);
         let whole = reply::tool_measured(&self.about, revision, &answer, structured.as_ref(), &id);
-        if whole > u64::from(self.bounds.answer_bytes) {
-            let write = self.builtins.line(&id, Fixed::TooLarge(revision));
+        let write = if whole > u64::from(self.bounds.answer_bytes) {
+            self.builtins.line(&id, Fixed::TooLarge(revision))
+        } else {
+            reply::tool_line(&self.about, revision, &answer, structured.as_ref(), &id, whole)
+        };
+        if let Some(member) = member {
+            self.batches.complete(member, Some(write), out);
+        } else {
             out.push(Out::Write(write));
-            return;
         }
-        let write = reply::tool_line(&self.about, revision, &answer, structured.as_ref(), &id, whole);
-        out.push(Out::Write(write));
     }
 
     /// Measures the tool's prospective line (its LF included), without answering the call.
     #[must_use]
     pub fn measure(&self, call: CallId, answer: &Answer) -> Option<u32> {
         let (id, revision) = match self.calls.get(&call) {
-            Some(Flight::Active { id, revision }) => (id, *revision),
+            Some(Flight::Active { id, revision, .. }) => (id, *revision),
             Some(Flight::Cancelled) | None => return None,
         };
         let structured = self.structured(revision, answer);
@@ -170,6 +185,7 @@ impl Server {
             }
         }
         self.calls = Map::with_capacity(self.bounds.calls);
+        self.batches = Batches::new(self.bounds.calls);
     }
 }
 

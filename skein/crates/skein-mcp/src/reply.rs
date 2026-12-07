@@ -53,6 +53,8 @@ impl Fault {
     pub(super) const DEPTH: Self = Self::new(-32600, b"Invalid Request: nested past its bound");
     pub(super) const ARRAY: Self =
         Self::new(-32600, b"Invalid Request: a batch, which only 2025-03-26 takes, after initialize");
+    pub(super) const EMPTY_BATCH: Self = Self::new(-32600, b"Invalid Request: an empty batch");
+    pub(super) const BATCH_BOUND: Self = Self::new(-32600, b"Invalid Request: the batch passed its bound");
     pub(super) const OBJECT: Self = Self::new(-32600, b"Invalid Request");
     pub(super) const ID: Self =
         Self::new(-32600, b"Invalid Request: an id is a string or an integer, within its bound");
@@ -73,7 +75,16 @@ impl Fault {
     pub(super) const TOOL: Self = Self::new(-32602, b"Invalid params: no tool of that name");
     pub(super) const ARGUMENTS: Self = Self::new(-32602, b"Invalid params: arguments is not an object");
 
-    const WITHOUT_ID: [Self; 6] = [Self::LINE, Self::PARSE, Self::DEPTH, Self::ARRAY, Self::OBJECT, Self::ID];
+    const WITHOUT_ID: [Self; 8] = [
+        Self::LINE,
+        Self::PARSE,
+        Self::DEPTH,
+        Self::ARRAY,
+        Self::EMPTY_BATCH,
+        Self::BATCH_BOUND,
+        Self::OBJECT,
+        Self::ID,
+    ];
     const WITH_ID: [Self; 13] = [
         Self::JSONRPC,
         Self::METHOD_TYPE,
