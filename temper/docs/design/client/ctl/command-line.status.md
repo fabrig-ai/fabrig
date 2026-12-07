@@ -2,7 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [command-line.md](command-line.md).
 
-- **Not yet:** 1.1: `temper ctl skill`'s folder lookup sits in `temper-client-tools`, not yet in ctl's own crate, `temper-client-shell-cli`, beside the rest of the command. [in flight: change 38041]
 - **Not yet:** 1.2: the resume-refusal walk proof remains `testing.status.md`, 2.
 
 
