@@ -4235,12 +4235,12 @@ button.temper-work-day-fold { align-self: flex-start; padding: 0; border: 0; bac
 #app > dialog.temper-playground-sheet[open] { display: flex; flex-direction: column; }
 #app > .temper-playground-panel,
 #app > dialog.temper-playground-sheet,
-#app > .temper-playground-bar { border-radius: 14px; background: var(--gf-surface); color: var(--gf-ink);
+.temper-playground-compact > .temper-playground-bar { border-radius: 14px; background: var(--gf-surface); color: var(--gf-ink);
   box-shadow: 0 1px 2px var(--gf-shadow-soft), 0 10px 28px rgba(24, 24, 27, .06), 0 0 0 1px var(--gf-line);
   font: 400 13.5px/1.5 var(--gf-sans); letter-spacing: normal; overflow: hidden; overflow-wrap: anywhere; }
 :root[data-night] #app > .temper-playground-panel,
 :root[data-night] #app > dialog.temper-playground-sheet,
-:root[data-night] #app > .temper-playground-bar { box-shadow: 0 10px 28px rgba(0, 0, 0, .35), 0 0 0 1px var(--gf-line-2); }
+:root[data-night] .temper-playground-compact > .temper-playground-bar { box-shadow: 0 10px 28px rgba(0, 0, 0, .35), 0 0 0 1px var(--gf-line-2); }
 
 /* Its tour's colours: the tour card's tints (Ask temper's blue for pair, its teal for a milestone). */
 :is(.temper-playground-panel, .temper-playground-sheet, .temper-playground-bar) { --tour-ink: #26538b; --tour-pale: #dbe9fc; --tour-wash: #f1f6fd; --tour-line: #c3d8f4; --tour-on: #fff; }
@@ -4287,6 +4287,8 @@ button.temper-work-day-fold { align-self: flex-start; padding: 0; border: 0; bac
 .temper-playground-steps > li { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px; padding-bottom: 14px; }
 .temper-playground-steps > li:is(.temper-playground-done, .temper-playground-ahead) { padding-bottom: 10px; }
 .temper-playground-steps > li:last-child { padding-bottom: 0; }
+/* The accessible completion word accompanies the visual tick. */
+.temper-playground-steps > li > [id^="skein-ui-state-"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* the line from one node to the next */
 .temper-playground-steps > li:not(:last-child)::after { content: ''; position: absolute; left: 9.25px; top: 22px; bottom: 2px; width: 1.5px; border-radius: 1px; background: var(--gf-line-2); }
 .temper-playground-steps > li.temper-playground-done:not(:last-child)::after { background: var(--tour-line); }
@@ -4356,7 +4358,6 @@ button.temper-work-day-fold { align-self: flex-start; padding: 0; border: 0; bac
 .temper-playground-panel-acts button.temper-playground-busy { display: inline-flex; align-items: center; gap: 8px; color: var(--gf-ink-2); cursor: progress; opacity: 1; }
 .temper-playground-panel-acts button.temper-playground-busy::before { content: ''; width: 12px; height: 12px; box-sizing: border-box; border: 2px solid var(--gf-line-2); border-top-color: var(--gf-ink-2); border-radius: 50%; animation: temper-welcome-spin .8s linear infinite; }
 :is(.temper-playground-panel, .temper-playground-sheet).temper-playground-restarting :is(.temper-playground-panel-body, .temper-playground-panel-head) { opacity: .45; pointer-events: none; }
-.temper-playground-panel-restarting,
 .temper-playground-panel-foot > :is(p, [role=status], [role=alert]) { margin: 0 0 10px; font-size: 12.5px; line-height: 1.45; color: var(--gf-muted); }
 #app:has(> :is(.temper-playground-panel, .temper-playground-sheet).temper-playground-restarting) > :is(main, .temper-rail, .temper-tabbar) { opacity: .5; pointer-events: none; transition: opacity .2s; }
 @media (prefers-reduced-motion: reduce) {
@@ -4366,7 +4367,7 @@ button.temper-work-day-fold { align-self: flex-start; padding: 0; border: 0; bac
 
 /* The guide and the phone sheet use the native dialog's top layer. Keep an
    open sheet visible even if the person turns or resizes their screen. */
-#app > .temper-playground-bar,
+#app > .temper-playground-compact,
 #app > dialog.temper-playground-sheet:not([open]) { display: none; }
 #app > dialog.temper-playground-sheet { inset: auto 8px max(8px, env(safe-area-inset-bottom)) 8px; width: min(460px, calc(100% - 16px)); height: auto;
   max-height: calc(100dvh - 8px - max(8px, env(safe-area-inset-bottom))); padding: 0; border: 0; }
@@ -4381,22 +4382,25 @@ button.temper-work-day-fold { align-self: flex-start; padding: 0; border: 0; bac
 /* The bar has a fixed height so the page can scroll and its composer stay
    clear. Chat without tabs needs only the safe area below the bar. */
 @media (max-width: 760px) {
-  #app:has(> :is(.temper-playground-panel, .temper-playground-bar)) {
+  #app:has(> :is(.temper-playground-panel, .temper-playground-compact)) {
     --tour-phone-inset: calc(72px + env(safe-area-inset-bottom));
     --tour-phone-bar: 56px;
   }
-  #app:has(> .temper-playground-bar):not(:has(> .temper-tabbar)),
-  #app:has(> .temper-playground-bar):has(> .temper-session):not(:has(> :is(.temper-tabbar-beginning, .temper-tabbar-ask))) {
+  #app:has(> .temper-playground-compact):not(:has(> .temper-tabbar)),
+  #app:has(> .temper-playground-compact):has(> .temper-session):not(:has(> :is(.temper-tabbar-beginning, .temper-tabbar-ask))) {
     --tour-phone-inset: calc(8px + env(safe-area-inset-bottom));
   }
-  #app:has(> .temper-playground-bar) { padding-bottom: var(--tour-phone-bar); }
-  #app:has(> .temper-playground-bar):has(> :is(.temper-agent-page, .temper-session)) {
+  #app:has(> :is(.temper-playground-panel, .temper-playground-compact)) { padding-bottom: var(--tour-phone-bar); }
+  #app:has(> .temper-playground-compact):has(> :is(.temper-agent-page, .temper-session)) {
     padding-bottom: calc(var(--tour-phone-inset) + var(--tour-phone-bar));
   }
   :root:has(#app > .temper-playground-bar):not(:has(#app > .temper-session)) { scroll-padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
   #app > .temper-playground-panel { display: none; }
-  #app > .temper-playground-bar {
-    position: fixed; inset: auto 8px var(--tour-phone-inset) 8px; z-index: 19; height: var(--tour-phone-bar);
+  #app > .temper-playground-compact {
+    display: block; position: fixed; inset: auto 8px var(--tour-phone-inset) 8px; z-index: 19;
+  }
+  .temper-playground-compact > .temper-playground-bar {
+    width: 100%; height: var(--tour-phone-bar); box-sizing: border-box;
     display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; column-gap: 10px;
     margin: 0; padding: 8px 12px; border: 0; border-radius: 12px; text-align: left; cursor: pointer;
   }
@@ -4415,7 +4419,7 @@ button.temper-work-day-fold { align-self: flex-start; padding: 0; border: 0; bac
     border-radius: 12px; overflow-y: auto;
   }
   #app > .temper-playground-panel > :is(.temper-playground-panel-head, .temper-playground-panel-body),
-  #app:has(> .temper-playground-panel:is(.temper-playground-restarting, :has(> .temper-playground-panel-foot > :is(p, [role=status], [role=alert])))) > .temper-playground-bar { display: none; }
+  #app:has(> .temper-playground-panel:is(.temper-playground-restarting, :has(> .temper-playground-panel-foot > :is(p, [role=status], [role=alert])))) > .temper-playground-compact { display: none; }
 }
 
 /* When the side card reduces the content column to phone size, keep wide

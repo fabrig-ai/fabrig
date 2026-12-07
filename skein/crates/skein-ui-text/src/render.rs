@@ -662,6 +662,7 @@ fn states(n: &Node, out: &mut List<u8>) {
             | State::Continues
             | State::ToLogEnd
             | State::Options
+            | State::Inert
             | State::InlineActs => {}
             State::Required => raw(out, b" (required)"),
             State::Completed => raw(out, b" (completed)"),

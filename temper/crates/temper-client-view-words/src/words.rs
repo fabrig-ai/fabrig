@@ -2863,8 +2863,6 @@ pub enum Word {
     BeginSettingsKicker,
     BeginSettingsHeading,
     BeginSettingsLede,
-    PlaygroundTag,
-    PlaygroundProgress,
     PlaygroundGuide,
     PlaygroundIntro,
     PlaygroundTours,
@@ -2872,10 +2870,30 @@ pub enum Word {
     PlaygroundStart,
     PlaygroundTerminal,
     PlaygroundStartOver,
-    PlaygroundGotIt,
-    PlaygroundLookAround,
     PlaygroundTourRefused,
     PlaygroundCloseGuide,
+    PlaygroundHeadName,
+    PlaygroundBackends,
+    PlaygroundCount,
+    PlaygroundDone,
+    PlaygroundSend,
+    PlaygroundAccept,
+    PlaygroundAnswer,
+    PlaygroundNext,
+    PlaygroundWhere,
+    PlaygroundChat,
+    PlaygroundHereChat,
+    PlaygroundChange,
+    PlaygroundHereChange,
+    PlaygroundLookDetail,
+    PlaygroundSeconds,
+    PlaygroundStartingOver,
+    PlaygroundFresh,
+    PlaygroundOpenPanel,
+    PlaygroundClosePanel,
+    PlaygroundPanelForTour,
+    PlaygroundStepUnconfirmed,
+    PlaygroundAdoptionUnknown,
     PieceTrail,
     PieceNeeds,
     PieceParts,
@@ -3083,7 +3101,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
 // The stock notice and the repository not-taken note add seven phrases (client/pages/settings-workflow.md, 1).
-const PHRASES: u32 = 3683;
+// Browser timeline replaces the old launcher and step dialog.
+const PHRASES: u32 = 3701;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3123,10 +3142,10 @@ const PHRASES: u32 = 3683;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6887;
+const SEGMENTS: u32 = 6913;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84027;
-const ALL: [Word; 2884] = [
+const ENGLISH_BYTES: u32 = 84386;
+const ALL: [Word; 2902] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5883,8 +5902,6 @@ const ALL: [Word; 2884] = [
     Word::BeginSettingsKicker,
     Word::BeginSettingsHeading,
     Word::BeginSettingsLede,
-    Word::PlaygroundTag,
-    Word::PlaygroundProgress,
     Word::PlaygroundGuide,
     Word::PlaygroundIntro,
     Word::PlaygroundTours,
@@ -5892,10 +5909,30 @@ const ALL: [Word; 2884] = [
     Word::PlaygroundStart,
     Word::PlaygroundTerminal,
     Word::PlaygroundStartOver,
-    Word::PlaygroundGotIt,
-    Word::PlaygroundLookAround,
     Word::PlaygroundTourRefused,
     Word::PlaygroundCloseGuide,
+    Word::PlaygroundHeadName,
+    Word::PlaygroundBackends,
+    Word::PlaygroundCount,
+    Word::PlaygroundDone,
+    Word::PlaygroundSend,
+    Word::PlaygroundAccept,
+    Word::PlaygroundAnswer,
+    Word::PlaygroundNext,
+    Word::PlaygroundWhere,
+    Word::PlaygroundChat,
+    Word::PlaygroundHereChat,
+    Word::PlaygroundChange,
+    Word::PlaygroundHereChange,
+    Word::PlaygroundLookDetail,
+    Word::PlaygroundSeconds,
+    Word::PlaygroundStartingOver,
+    Word::PlaygroundFresh,
+    Word::PlaygroundOpenPanel,
+    Word::PlaygroundClosePanel,
+    Word::PlaygroundPanelForTour,
+    Word::PlaygroundStepUnconfirmed,
+    Word::PlaygroundAdoptionUnknown,
     Word::PieceTrail,
     Word::PieceNeeds,
     Word::PieceParts,
@@ -8816,8 +8853,6 @@ impl Word {
             Self::BeginSettingsKicker => 11315,
             Self::BeginSettingsHeading => 11316,
             Self::BeginSettingsLede => 11317,
-            Self::PlaygroundTag => 11346,
-            Self::PlaygroundProgress => 11347,
             Self::PlaygroundGuide => 11348,
             Self::PlaygroundIntro => 11349,
             Self::PlaygroundTours => 11350,
@@ -8825,10 +8860,30 @@ impl Word {
             Self::PlaygroundStart => 11351,
             Self::PlaygroundTerminal => 11352,
             Self::PlaygroundStartOver => 11353,
-            Self::PlaygroundGotIt => 11354,
-            Self::PlaygroundLookAround => 11355,
             Self::PlaygroundTourRefused => 11356,
             Self::PlaygroundCloseGuide => 11357,
+            Self::PlaygroundHeadName => 11650,
+            Self::PlaygroundBackends => 11651,
+            Self::PlaygroundCount => 11652,
+            Self::PlaygroundDone => 11653,
+            Self::PlaygroundSend => 11654,
+            Self::PlaygroundAccept => 11655,
+            Self::PlaygroundAnswer => 11656,
+            Self::PlaygroundNext => 11657,
+            Self::PlaygroundWhere => 11658,
+            Self::PlaygroundChat => 11659,
+            Self::PlaygroundHereChat => 11660,
+            Self::PlaygroundChange => 11662,
+            Self::PlaygroundHereChange => 11663,
+            Self::PlaygroundLookDetail => 11664,
+            Self::PlaygroundSeconds => 11665,
+            Self::PlaygroundStartingOver => 11666,
+            Self::PlaygroundFresh => 11667,
+            Self::PlaygroundOpenPanel => 11668,
+            Self::PlaygroundClosePanel => 11669,
+            Self::PlaygroundPanelForTour => 11670,
+            Self::PlaygroundStepUnconfirmed => 11671,
+            Self::PlaygroundAdoptionUnknown => 11672,
             Self::PieceTrail => 11500,
             Self::PieceNeeds => 11501,
             Self::PieceParts => 11502,
@@ -9036,8 +9091,14 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     if [Word::PieceLandedOn, Word::PieceConflictBranch, Word::PieceResolvedBranch].contains(&word) {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.history_destination_branch);
     }
-    if kind == HoleKind::Name && (word == Word::PlaygroundProgress || word == Word::PlaygroundStart) {
+    if kind == HoleKind::Name && word == Word::PlaygroundStart {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
+    }
+    if kind == HoleKind::Name && word == Word::PlaygroundPanelForTour {
+        return Ok(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
+    }
+    if kind == HoleKind::Name && word == Word::PlaygroundLookDetail {
+        return Ok(temper_client_protocol_wire::v1::CEILINGS.tour_look_words);
     }
     if kind == HoleKind::Reference && word == Word::PlaygroundTerminal {
         return Ok(6); // temper
@@ -9583,7 +9644,12 @@ pub(crate) fn english_declarations() -> [(&'static str, u64, u64); 3] {
         most_text = most_text.max(text);
     }
     [
-        ("const PHRASES: u32 = ", u64::from(PHRASES), most_phrases),
+        (
+            "// Browser timeline replaces the old launcher and step dialog.
+const PHRASES: u32 = ",
+            u64::from(PHRASES),
+            most_phrases,
+        ),
         ("const SEGMENTS: u32 = ", u64::from(SEGMENTS), most_segments),
         ("const ENGLISH_BYTES: u32 = ", u64::from(ENGLISH_BYTES), most_text),
     ]
@@ -10387,19 +10453,37 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ChangesNine => (&[b"Nine"], &[]),
 
         Word::PlaygroundBanner => (&[b"This is the playground: a scripted model and in-memory forge. Use the wizard to"], &[]),
-        Word::PlaygroundTag => (&[b"Playground \xc2\xb7 scripted model, in-memory forge"], &[]),
-        Word::PlaygroundProgress => (&[b"Playground \xc2\xb7 ", b", ", b" of ", b""], &[Name, Number, Number]),
         Word::PlaygroundGuide => (&[b"This is the playground"], &[]),
-        Word::PlaygroundIntro => (&[b"A scripted model and an in-memory forge are playing whiteboard. Nothing here is real work."], &[]),
+        Word::PlaygroundIntro => (&[b"A scripted model and an in-memory forge are used as backends. Nothing here is real work."], &[]),
         Word::PlaygroundTours => (&[b"Tours"], &[]),
         Word::PlaygroundTakeATour => (&[b"Take a tour"], &[]),
         Word::PlaygroundStart => (&[b"Start ", b""], &[Name]),
         Word::PlaygroundTerminal => (&[b"All of this is in your terminal too: run ", b"."], &[Reference]),
         Word::PlaygroundStartOver => (&[b"Start over"], &[]),
-        Word::PlaygroundGotIt => (&[b"Got it"], &[]),
-        Word::PlaygroundLookAround => (&[b"Look around"], &[]),
         Word::PlaygroundTourRefused => (&[b"That tour couldn\xe2\x80\x99t be started. You can still look around."], &[]),
         Word::PlaygroundCloseGuide => (&[b"Close playground guide"], &[]),
+        Word::PlaygroundHeadName => (&[b"Playground: scripted model, in-memory forge. About the playground"], &[]),
+        Word::PlaygroundBackends => (&[b"Scripted model \xc2\xb7 in-memory forge"], &[]),
+        Word::PlaygroundCount => (&[b"", b" of ", b""], &[Number, Number]),
+        Word::PlaygroundDone => (&[b"Done"], &[]),
+        Word::PlaygroundSend => (&[b"Send it in a new chat"], &[]),
+        Word::PlaygroundAccept => (&[b"Accept the offer"], &[]),
+        Word::PlaygroundAnswer => (&[b"Answer on Needs you"], &[]),
+        Word::PlaygroundNext => (&[b"Next"], &[]),
+        Word::PlaygroundWhere => (&[b"Where to look"], &[]),
+        Word::PlaygroundChat => (&[b"Chat"], &[]),
+        Word::PlaygroundHereChat => (&[b"This chat"], &[]),
+        Word::PlaygroundChange => (&[b"The change"], &[]),
+        Word::PlaygroundHereChange => (&[b"This change"], &[]),
+        Word::PlaygroundLookDetail => (&[b": ", b""], &[Name]),
+        Word::PlaygroundSeconds => (&[b"", b" s"], &[Number]),
+        Word::PlaygroundStartingOver => (&[b"Starting over\xe2\x80\xa6"], &[]),
+        Word::PlaygroundFresh => (&[b"A fresh playground opens here in a moment."], &[]),
+        Word::PlaygroundOpenPanel => (&[b"Open playground panel"], &[]),
+        Word::PlaygroundClosePanel => (&[b"Close playground panel"], &[]),
+        Word::PlaygroundPanelForTour => (&[b"Open playground panel: ", b", ", b", ", b""], &[Name, Name, Name]),
+        Word::PlaygroundStepUnconfirmed => (&[b"The tour step could not be confirmed."], &[]),
+        Word::PlaygroundAdoptionUnknown => (&[b"The playground did not start: its repository was not adopted."], &[]),
         Word::PieceTrail => (&[b"Where it is"], &[]),
         Word::PieceNeeds => (&[b"waiting on you"], &[]),
         Word::PieceParts => (&[b"Parts"], &[]),

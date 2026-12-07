@@ -592,9 +592,9 @@ fn delegation_headings_and_shared_lines_cut_titles_in_both_shells() {
                 let mut b = Builder::new(&f::tree_limits());
                 let mut bindings = crate::bindings::Bindings::new(f::tree_limits().bindings);
                 if terminal {
-                    crate::cards::delegation::terminal_card(&mut b, &task, &words, &mut bindings, false);
+                    crate::cards::delegation::terminal_card(&mut b, &task, &words, &mut bindings);
                 } else {
-                    crate::cards::delegation::card(&mut b, &task, &words, &mut bindings, false);
+                    crate::cards::delegation::card(&mut b, &task, &words, &mut bindings);
                 }
                 let tree = b.finish();
                 let heading = tree.nodes().iter().find(|node| node.role == Role::Heading { level: 3 }).unwrap();

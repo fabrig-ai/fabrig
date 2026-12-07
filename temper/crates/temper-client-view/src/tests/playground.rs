@@ -1,3 +1,5 @@
+mod timeline;
+
 use super::{
     fixtures as f,
     how::{children, styled, subtree},
@@ -13,7 +15,7 @@ use temper_client_domain::ChatsFilter;
 use temper_client_domain::{Action, Address, Domain, Event, Place, PlaygroundAct, Request, Step, pages::Act};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
-pub(super) const TAG: &[u8] = "Playground · scripted model, in-memory forge".as_bytes();
+pub(super) const HEAD: &[u8] = b"Playground: scripted model, in-memory forge. About the playground";
 const ARRIVAL: &[u8] = b"This is the playground";
 const CLOSE: &[u8] = b"Close playground guide";
 const START_PAIR: &[u8] = b"Start Pair on a change";
@@ -173,7 +175,7 @@ fn the_accounts_banner_is_hidden_only_in_the_running_or_leaving_playground_proje
         }
         let view = f::browser_page_view(&root);
         assert_eq!(f::find(view.tree(), Role::Region, b"LLM account").is_some(), project != f::PROJECT);
-        assert_eq!(tag_node(view.tree()).is_some(), project == f::PROJECT);
+        assert_eq!(panel_node(view.tree()).is_some(), project == f::PROJECT);
     }
 }
 
@@ -188,9 +190,9 @@ fn up(root: &mut Domain, up: Up) -> Queue<Request> {
     step(root, Event::Client { event: jig_client::Event::Up { up } })
 }
 
-#[expect(clippy::disallowed_methods, reason = "the fixture locates the styled tag in the semantic tree")]
-fn tag_node(tree: &Tree) -> Option<&Node> {
-    tree.nodes().iter().find(|node| node.styles.as_slice().contains(&look::PLAYGROUND_TAG))
+#[expect(clippy::disallowed_methods, reason = "the fixture locates the styled panel in the semantic tree")]
+fn panel_node(tree: &Tree) -> Option<&Node> {
+    tree.nodes().iter().find(|node| node.styles.as_slice().contains(&look::PLAYGROUND_PANEL))
 }
 
 fn button(view: &mut crate::View, name: &[u8]) -> Action {
@@ -199,13 +201,12 @@ fn button(view: &mut crate::View, name: &[u8]) -> Action {
 }
 
 #[expect(clippy::disallowed_methods, reason = "the dialog assertion checks ordered descendants")]
-fn assert_guide(view: &crate::View, title: &[u8], tour_layout: bool) {
-    use crate::look::{PLAYGROUND_GUIDE, PLAYGROUND_TOUR};
+fn assert_guide(view: &crate::View, title: &[u8]) {
+    use crate::look::PLAYGROUND_GUIDE;
     let tree = view.tree();
     assert_eq!(skein_ui::outline::check(tree), None);
     let dialog = f::find(tree, Role::Dialog, title).and_then(|id| tree.find(id)).expect("named dialog");
     assert!(dialog.styles.as_slice().contains(&PLAYGROUND_GUIDE));
-    assert_eq!(dialog.styles.as_slice().contains(&PLAYGROUND_TOUR), tour_layout);
     assert!(dialog.states.as_slice().contains(&State::FoldsAway));
     let at = tree.nodes().iter().position(|node| node.id == dialog.id).unwrap();
     let end = at.checked_add(usize::try_from(dialog.size).unwrap()).unwrap();
@@ -259,7 +260,7 @@ fn assert_card(
     } else {
         assert_eq!(card.role, Role::Slot);
         assert!(card.binding.is_none());
-        assert_eq!(card.styles.as_slice(), [tint, look::PLAYGROUND_CARD_STARTED]);
+        assert_eq!(card.styles.as_slice(), [look::PLAYGROUND_CARD_STARTED, tint]);
     }
     let contents = children(subtree(tree, card));
     let [icon, shown_title, shown_length] = contents.as_slice() else { panic!("icon, title and length") };
@@ -313,7 +314,7 @@ fn arriving_home_auto_opens_the_arrival_layout_and_its_acts() {
     assert!(home);
     f::root_event(&mut root, Event::Went { place: Place::Address(HOME) });
     let mut view = f::browser_page_view(&root);
-    assert_guide(&view, ARRIVAL, false);
+    assert_guide(&view, ARRIVAL);
     let tree = view.tree();
     assert_arrival_order(tree, true, false);
     let head = children(styled(tree, look::PLAYGROUND_HEAD));
@@ -326,7 +327,7 @@ fn arriving_home_auto_opens_the_arrival_layout_and_its_acts() {
     assert_eq!(intro.role, Role::Paragraph);
     assert_eq!(
         intro.name.as_deref(),
-        Some(b"A scripted model and an in-memory forge are playing whiteboard. Nothing here is real work.".as_slice()),
+        Some(b"A scripted model and an in-memory forge are used as backends. Nothing here is real work.".as_slice()),
     );
     assert_eq!(f::nodes_text(styled(tree, look::PLAYGROUND_LABEL)).as_ref(), b"Take a tour");
     let list = styled(tree, look::PLAYGROUND_TOURS);
@@ -363,7 +364,7 @@ fn arriving_home_auto_opens_the_arrival_layout_and_its_acts() {
     assert_eq!((set_up.role, set_up.name.as_deref()), (Role::Button, Some(b"Set up temper".as_slice())));
     assert!(set_up.styles.is_empty());
     for (label, action) in [
-        (TAG, Action::Playground(PlaygroundAct::OpenGuide)),
+        (HEAD, Action::Playground(PlaygroundAct::OpenGuide)),
         (CLOSE, Action::Playground(PlaygroundAct::CloseGuide)),
         (START_PAIR, Action::Playground(PlaygroundAct::SelectTour { name: f::playground::PAIR.into() })),
         (START_MILESTONE, Action::Playground(PlaygroundAct::SelectTour { name: f::playground::MILESTONE.into() })),
@@ -416,7 +417,7 @@ fn the_arrival_keeps_a_started_card_and_uses_pair_tint_for_another_name() {
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the test checks sibling order in the semantic tree")]
-fn the_browser_tag_is_scoped_to_the_live_playground_project() {
+fn the_browser_panel_is_scoped_to_the_live_playground_project() {
     let (mut root, _) = toured();
     let mut view = f::view_of(f::browser_words());
     for (address, on_project) in [
@@ -428,87 +429,54 @@ fn the_browser_tag_is_scoped_to_the_live_playground_project() {
     ] {
         f::root_event(&mut root, Event::Went { place: Place::Address(address) });
         let tree = f::build(&mut view, &root);
-        assert_eq!(tag_node(tree).is_some(), on_project, "{:?}", root.pages().address());
-        assert_eq!(f::find(tree, Role::Button, TAG).is_some(), on_project);
+        assert_eq!(panel_node(tree).is_some(), on_project, "{:?}", root.pages().address());
+        assert_eq!(f::find(tree, Role::Button, HEAD).is_some(), on_project);
         assert_eq!(f::find(tree, Role::Dialog, ARRIVAL).is_some(), on_project);
-        if let Some(tag) = tag_node(tree) {
-            let index = tree.nodes().iter().position(|node| node.id == tag.id).unwrap();
-            assert_eq!(tree.nodes()[index.checked_add(usize::try_from(tag.size).unwrap()).unwrap()].role, Role::Main);
+        if let Some(panel) = panel_node(tree) {
+            assert_eq!(panel.role, Role::Complementary);
+            let root_children = children(tree.nodes());
+            assert!(root_children.iter().any(|node| node.id == panel.id));
+            let main = root_children.iter().position(|node| node.role == Role::Main).unwrap();
+            let panel = root_children.iter().position(|node| node.id == panel.id).unwrap();
+            let guide = root_children.iter().position(|node| node.role == Role::Dialog).unwrap();
+            assert!(main < panel && panel < guide);
         }
     }
     f::root_event(&mut root, Event::Went { place: Place::Address(HOME) });
     up(&mut root, Up::SignedOut);
     let tree = f::build(&mut view, &root);
-    assert!(tag_node(tree).is_none());
+    assert!(panel_node(tree).is_none());
     assert!(f::find(tree, Role::Dialog, ARRIVAL).is_none());
 }
 
 #[test]
-fn the_tourless_guide_reopens_from_the_tag_and_leaving_has_no_button() {
+#[expect(clippy::disallowed_methods, reason = "the test checks the leaving panel subtree")]
+fn the_tourless_guide_reopens_from_the_panel_and_leaving_has_no_button() {
     let mut root = f::playground_root(HOME, f::PROJECT, true);
     let mut view = f::browser_page_view(&root);
-    assert_guide(&view, ARRIVAL, false);
+    assert_guide(&view, ARRIVAL);
     assert_arrival_order(view.tree(), false, false);
     let action = button(&mut view, CLOSE);
     f::root_event(&mut root, Event::Act { action });
     f::build(&mut view, &root);
     assert!(f::find(view.tree(), Role::Dialog, ARRIVAL).is_none());
-    let action = button(&mut view, TAG);
+    let action = button(&mut view, HEAD);
     f::root_event(&mut root, Event::Act { action });
     f::build(&mut view, &root);
-    assert_guide(&view, ARRIVAL, false);
+    assert_guide(&view, ARRIVAL);
     let action = button(&mut view, b"Set up temper");
     f::root_event(&mut root, Event::Act { action });
     let tree = f::build(&mut view, &root);
-    let tag = tag_node(tree).expect("leaving tag");
-    assert_eq!(tag.size, 3, "region, status and text, no control");
+    let panel = panel_node(tree).expect("leaving panel");
+    let panel = subtree(tree, panel);
+    assert!(panel.iter().all(|node| node.binding.is_none() && node.link.is_none()));
+    assert!(panel.iter().any(|node| node.states.as_slice().contains(&State::Inert)));
     assert!(f::find(tree, Role::Status, "Leaving the playground…".as_bytes()).is_some());
-    assert!(f::find(tree, Role::Button, TAG).is_none());
+    let head = f::find(tree, Role::Button, HEAD).unwrap();
+    assert_eq!(crate::act(&mut view, head, skein_ui::Act::Press), None);
+    let tree = view.tree();
     assert!(f::find(tree, Role::Dialog, ARRIVAL).is_none());
     assert!(f::find(tree, Role::Link, b"Set up temper").is_none());
-}
-
-#[test]
-fn completion_offers_look_around_and_only_an_unused_other_tour() {
-    for other_started in [false, true] {
-        let (mut root, forges) = toured();
-        let reached = w::TourReached { step: 3, revision: 3, focus: None, since: None };
-        let answer = f::playground::answer(Some(reached), other_started);
-        f::playground::refresh(&mut root, &f::domain_limits(), forges, 2, &answer);
-        let mut view = f::browser_page_view(&root);
-        assert_guide(&view, f::playground::PAIR_TITLE, true);
-        let dialog = styled(view.tree(), look::PLAYGROUND_GUIDE);
-        assert_eq!(styled(view.tree(), look::PLAYGROUND_LIST)[0].name.as_deref(), Some(b"Steps".as_slice()));
-        for node in dialog {
-            for style in node.styles.as_slice() {
-                assert!(
-                    [
-                        look::PLAYGROUND_GUIDE,
-                        look::PLAYGROUND_TOUR,
-                        look::PLAYGROUND_CLOSE,
-                        look::PLAYGROUND_LIST,
-                        look::PLAYGROUND_FOOT,
-                    ]
-                    .contains(style)
-                );
-            }
-        }
-        assert!(f::find(view.tree(), Role::Button, "Playground · Pair on a change, 3 of 3".as_bytes()).is_some());
-        assert!(f::find(view.tree(), Role::Heading { level: 3 }, b"A landed change").is_some());
-        assert!(f::find(view.tree(), Role::Paragraph, b"The change is on the home branch.").is_some());
-        assert!(f::find(view.tree(), Role::Paragraph, f::playground::OFFER_WORDS).is_none());
-        assert_eq!(button(&mut view, b"Look around"), Action::Playground(PlaygroundAct::CloseGuide));
-        assert!(f::find(view.tree(), Role::Button, START_PAIR).is_none());
-        assert_eq!(f::find(view.tree(), Role::Button, START_MILESTONE).is_some(), !other_started);
-        if !other_started {
-            assert_eq!(
-                button(&mut view, START_MILESTONE),
-                Action::Playground(PlaygroundAct::SelectTour { name: f::playground::MILESTONE.into() })
-            );
-        }
-        assert_eq!(button(&mut view, b"Start over"), Action::Playground(PlaygroundAct::StartOver));
-        assert_eq!(button(&mut view, b"Set up temper"), Action::Forge(temper_client_domain::forge::Act::EndPlayground));
-    }
 }
 
 #[test]
@@ -516,7 +484,7 @@ fn a_refused_tour_leaves_the_guide_with_a_quiet_reason() {
     let (mut root, _) = toured();
     let mut view = f::browser_page_view(&root);
     let mut attempt = None;
-    let action = Action::Playground(PlaygroundAct::TakeTourStep { name: f::playground::PAIR.into(), revision: None });
+    let action = button(&mut view, b"Send it in a new chat");
     for event in [Event::Act { action }, Event::Client { event: jig_client::Event::Stored }] {
         for request in &step(&mut root, event) {
             if let Request::Unlinked {
@@ -546,7 +514,7 @@ fn a_refused_tour_leaves_the_guide_with_a_quiet_reason() {
         },
     );
     f::build(&mut view, &root);
-    assert_guide(&view, ARRIVAL, false);
+    assert_guide(&view, ARRIVAL);
     assert_arrival_order(view.tree(), true, true);
     assert!(
         f::find(view.tree(), Role::Status, "That tour couldn’t be started. You can still look around.".as_bytes())

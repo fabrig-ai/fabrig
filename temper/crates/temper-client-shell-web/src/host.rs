@@ -516,6 +516,7 @@ impl Host {
         if let Some(event) = view::shell_event(&self.view, node, &act) {
             match event {
                 view::ShellEvent::Reload => self.reload = true,
+                view::ShellEvent::PlaygroundSheet { open } => self.view.playground_sheet(open),
             }
         } else if let Some(event) = view::act_event(&mut self.view, node, act) {
             self.event(event);

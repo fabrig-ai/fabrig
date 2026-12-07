@@ -879,18 +879,20 @@ fn playground_desktop_reserves_a_track_and_scrolls_only_the_timeline() {
 
 #[test]
 fn playground_phone_bar_and_sheet_keep_the_page_acts_clear() {
-    let bar = "#app > .temper-playground-bar";
+    let compact = "#app > .temper-playground-compact";
+    let bar = ".temper-playground-compact > .temper-playground-bar";
     let phone = media_blocks("@media (max-width: 760px)")
         .into_iter()
         .find(|block| property_values_in(block, bar, "display") == ["grid"])
         .expect("the bar appears at phone widths");
-    assert_eq!(property_values_in(phone, bar, "inset"), ["auto 8px var(--tour-phone-inset) 8px"]);
-    assert_eq!(property_values(bar, "display"), ["none", "grid"]);
+    assert_eq!(property_values_in(phone, compact, "inset"), ["auto 8px var(--tour-phone-inset) 8px"]);
+    assert_eq!(property_values(compact, "display"), ["none", "block"]);
+    assert_eq!(property_values(bar, "display"), ["grid"]);
     assert_eq!(property_values_in(phone, "#app > .temper-playground-panel", "display"), ["none"]);
     assert_eq!(
         property_values_in(
             phone,
-            "#app:has(> .temper-playground-bar):has(> :is(.temper-agent-page, .temper-session))",
+            "#app:has(> .temper-playground-compact):has(> :is(.temper-agent-page, .temper-session))",
             "padding-bottom"
         ),
         ["calc(var(--tour-phone-inset) + var(--tour-phone-bar))"]

@@ -1055,7 +1055,7 @@ fn a_browser_chat_card_keeps_its_semantic_steps() {
 }
 
 #[test]
-fn chat_work_focus_rings_its_ordinary_delegation_card() {
+fn a_tour_reach_leaves_ordinary_delegation_cards_unchanged() {
     use temper_client_protocol_wire::v1 as w;
     let first = change();
     let mut other = change();
@@ -1063,20 +1063,17 @@ fn chat_work_focus_rings_its_ordinary_delegation_card() {
     let tasks = [CHANGE, other.chip.task];
     let limits = limits();
     let (mut root, _, forges) = root_chat_with_reads(None, &[first, other], activity(&tasks, false), &tasks, &limits);
+    let cards = |view: &crate::View| {
+        let mut cards = List::with_capacity(2);
+        for node in view.tree().nodes() {
+            if node.styles.as_slice().contains(&look::TASK_CARD) {
+                cards.push((node.role, node.name.clone(), node.styles.clone())).unwrap();
+            }
+        }
+        cards
+    };
+    let before = cards(&fixtures::browser_page_view(&root));
+    assert_eq!(before.len(), 2);
     fixtures::playground::focus(&mut root, &limits, forges, w::TourFocus::ChatWork(w::TourChatWork { task: CHANGE }));
-    let view = fixtures::browser_page_view(&root);
-    let mut rings = 0_u32;
-    let mut cards = 0_u32;
-    for node in view.tree().nodes() {
-        if node.styles.as_slice().contains(&look::TASK_CARD) {
-            cards = cards.checked_add(1).unwrap();
-        }
-        if node.styles.as_slice().contains(&look::PLAYGROUND_RING) {
-            rings = rings.checked_add(1).unwrap();
-            assert_eq!(node.role, Role::Region);
-            assert_eq!(node.name.as_deref(), Some(b"Task 2".as_slice()));
-            assert!(node.styles.as_slice().contains(&look::TASK_CARD));
-        }
-    }
-    assert_eq!((cards, rings), (2, 1));
+    assert_eq!(cards(&fixtures::browser_page_view(&root)), before);
 }

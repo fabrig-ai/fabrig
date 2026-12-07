@@ -128,6 +128,7 @@ fn state_words(n: &Node, paint: Paint, out: &mut Canvas, frame: &mut Frame, opti
             | State::Continues
             | State::ToLogEnd
             | State::Options
+            | State::Inert
             | State::InlineActs => b"",
         };
         out.safe(word, paint, false, frame);
