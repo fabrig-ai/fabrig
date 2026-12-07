@@ -132,39 +132,46 @@ pub fn chat_line() -> TaskLine {
         conversation: None,
     }
 }
+pub fn observing_me() -> jig_client::Client {
+    let mut client = jig_client::Client::unlinked(&limits().client, SEED).expect("client");
+    let mut emitted = Queue::uncapped();
+    for event in [
+        Event::StartUnlinked { kept: List::with_capacity(0) },
+        Event::SignIn { with: jig_client::With::Transport },
+        Event::Up { up: jig_client::Up::Served { served: true } },
+        Event::Watch { handle: crate::pages::me_handle(), subject: Watchable::Jig(Subject::Me) },
+    ] {
+        client.step_unlinked(Time::ZERO, Wall::EPOCH, event, &mut emitted);
+    }
+    client
+}
+
+pub fn deliver_me(client: &mut jig_client::Client, me: Me) {
+    // The hello carries Me on the client's reserved watch.
+    const ME_WATCH: Token = Token::new(0);
+    client.step_unlinked(
+        Time::ZERO,
+        Wall::EPOCH,
+        Event::Up {
+            up: jig_client::Up::Watched { watch: ME_WATCH, event: WatchEvent::Delivered(Delivery::Me(Box::new(me))) },
+        },
+        &mut Queue::uncapped(),
+    );
+}
+
 pub struct Page {
     pub pages: crate::pages::Pages,
     pub client: jig_client::Client,
 }
 impl Page {
     pub fn new(me: Me, address: crate::Address) -> Self {
-        let limits = limits();
-        let mut client = jig_client::Client::unlinked(&limits.client, SEED).expect("client");
-        let mut emitted = Queue::uncapped();
-        for event in [
-            Event::StartUnlinked { kept: List::with_capacity(0) },
-            Event::SignIn { with: jig_client::With::Transport },
-            Event::Up { up: jig_client::Up::Served { served: true } },
-            Event::Watch { handle: crate::pages::me_handle(), subject: Watchable::Jig(Subject::Me) },
-        ] {
-            client.step_unlinked(Time::ZERO, Wall::EPOCH, event, &mut emitted);
-        }
-        client.step_unlinked(
-            Time::ZERO,
-            Wall::EPOCH,
-            Event::Up {
-                up: jig_client::Up::Watched {
-                    watch: Token::new(0),
-                    event: WatchEvent::Delivered(Delivery::Me(Box::new(me))),
-                },
-            },
-            &mut emitted,
-        );
+        let mut client = observing_me();
+        deliver_me(&mut client, me);
         let mut pages = crate::pages::Pages::new();
         crate::pages::project_changed(&mut pages, &client);
         crate::pages::step(
             &mut pages,
-            &env(&limits),
+            &env(&limits()),
             &client,
             crate::pages::Event::Went { address },
             &mut Queue::uncapped(),
