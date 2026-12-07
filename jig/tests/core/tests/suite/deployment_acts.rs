@@ -837,7 +837,7 @@ fn standing_world(seed: u64) -> World {
 fn standing(owner: u64, member: people::Member, charter: Option<&[u8]>) -> (ApplicationScope, Op) {
     (
         ApplicationScope::Project(PROJECT),
-        Op::MakeStanding { owner, member: Box::new(member), charter: charter.map(Box::from) },
+        Op::MakeStanding { owner, name: None, member: Box::new(member), charter: charter.map(Box::from) },
     )
 }
 
@@ -1199,5 +1199,119 @@ fn a_live_standing_attempt_keeps_its_claimed_charter_when_the_next_run_rebinds()
     assert_ne!(assigned.attempt, run.1);
     assert_eq!(world.domain.core().charter_of(task).number, 1);
     assert!(assigned.run.policy.instructions.windows(b"new rules".len()).any(|words| words == b"new rules"));
+    world.close();
+}
+
+#[test]
+fn a_standing_pool_refusal_is_rejudged_under_its_key_and_the_made_answer_replays() {
+    let mut world = standing_world(1862);
+    let make = standing(OWNER, standing_member(&world), None);
+    act(&mut world, KEY, make.clone());
+    let held = made_standing(&world);
+    let funder = live_row(&world, held).funder;
+    let pool = world
+        .store
+        .rows
+        .values()
+        .find_map(|row| match row {
+            root::Record::Core(core::Record::Tasks(tasks::Stored::Ledger(row))) if row.funder == funder => {
+                Some(row.numbers)
+            }
+            _ => None,
+        })
+        .expect("standing task is funded from a kept pool");
+    jig_core_world::fixtures::ask(
+        &mut world,
+        KEY + 1,
+        people::PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            Op::SetPool { person: OWNER, budget: pool.reserved.saturating_add(pool.spent) },
+        ),
+    );
+    assert!(matches!(world.people_answers.last(), Some(people::Reply::Outcome(people::Outcome::PoolSet { .. }))));
+    act(&mut world, KEY + 2, make.clone());
+    assert!(
+        matches!(
+            answered(&world).party_refusal(),
+            Some(people::Refusal::Authority { lacking: people::Lack::Budget { .. }, .. })
+        ),
+        "{:?}",
+        answered(&world)
+    );
+    let key = root::Key::Core(core::Key::People(people::Key::Acted(people::ActKey {
+        connector: CONNECTOR,
+        key: [KEY + 2; 16],
+    })));
+    assert!(!world.store.rows.contains_key(&key));
+    jig_core_world::fixtures::ask(
+        &mut world,
+        KEY + 3,
+        people::PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            Op::SetPool { person: OWNER, budget: pool.budget },
+        ),
+    );
+    assert!(matches!(world.people_answers.last(), Some(people::Reply::Outcome(people::Outcome::PoolSet { .. }))));
+    act(&mut world, KEY + 2, make.clone());
+    let task = made_standing(&world);
+    assert_ne!(task, held);
+    let saved = answered(&world).clone();
+    assert!(
+        matches!(world.store.rows.get(&key), Some(root::Record::Core(core::Record::People(people::Stored::Acted { outcome, .. }))) if *outcome == saved)
+    );
+    act(&mut world, KEY + 2, make);
+    assert_eq!(answered(&world), &saved);
+    assert_eq!(made_standing(&world), task);
+    world.close();
+}
+
+#[test]
+fn a_refused_close_leaves_its_key_free_but_other_acts_keep_their_refusals() {
+    let mut world = standing_world(1863);
+    let next = world.domain.core().counters.deployment.tasks + 1;
+    let close = close(next, PROJECT, None);
+    act(&mut world, KEY, close.clone());
+    assert!(matches!(answered(&world), people::Outcome::Refused(_)));
+    let make = standing(OWNER, standing_member(&world), None);
+    act(&mut world, KEY + 1, make);
+    assert_eq!(made_standing(&world), next);
+    act(&mut world, KEY, close);
+    assert!(matches!(answered(&world), people::Outcome::Compound { .. }));
+    world.close();
+
+    let mut world = project_world(true);
+    act(&mut world, KEY, make_project(u64::MAX));
+    let refusal = answered(&world).clone();
+    assert_eq!(refusal, people::Outcome::refused(people::Refusal::Unknown));
+    act(&mut world, KEY, make_project(u64::MAX));
+    assert_eq!(answered(&world), &refusal);
+    act(&mut world, KEY, make_project(OWNER));
+    assert_eq!(answered(&world), &people::Outcome::refused(people::Refusal::KeyConflict));
+    world.close();
+}
+
+#[test]
+fn make_standing_takes_an_optional_task_name_and_checks_its_shape() {
+    let mut world = standing_world(1864);
+    let make = standing(OWNER, standing_member(&world), None);
+    for (key, name, valid) in
+        [(KEY, Some(b"triager".as_slice()), true), (KEY + 1, None, true), (KEY + 2, Some(b" triager"), false)]
+    {
+        let mut named = make.clone();
+        let Op::MakeStanding { name: field, .. } = &mut named.1 else { unreachable!() };
+        *field = name.map(Box::from);
+        act(&mut world, key, named);
+        if valid {
+            assert_eq!(live_row(&world, made_standing(&world)).name.as_deref(), name);
+        } else {
+            assert_eq!(
+                answered(&world),
+                &people::Outcome::refused(people::Refusal::NotWellFormed {
+                    at: 0,
+                    why: people::Malformed::Name(people::NameRule::Space),
+                })
+            );
+        }
+    }
     world.close();
 }

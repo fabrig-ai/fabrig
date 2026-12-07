@@ -2008,10 +2008,11 @@ pub(crate) fn save_cold(task: &Task, out: &mut Queue<Request>) {
 
 impl Domain {
     /// Record the deployment's authorship of an admitted standing creation.
-    pub fn record_standing_made(&mut self, wall: Wall, number: u64, out: &mut Queue<Request>) {
+    pub fn record_standing_made(&mut self, wall: Wall, number: u64, name: Option<Box<[u8]>>, out: &mut Queue<Request>) {
         let project = record(self, number).expect("admitted standing creation").project;
         crate::control::history(self, number, wall, Party::Deployment { project }, crate::Change::Made, &[], out);
         let task = task_mut(self, number).expect("admitted standing creation");
+        task.record.name = name;
         crate::changed::observe(task, wall);
         out.push(Request::Save { record: Stored::Live(Box::new(task.record.clone())) });
     }

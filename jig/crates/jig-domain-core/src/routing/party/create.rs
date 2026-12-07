@@ -33,7 +33,7 @@ impl Creation {
 }
 
 pub(crate) fn create_request(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, creation: Creation) {
-    create(core, env, routed, creation, false);
+    create(core, env, routed, creation, crate::routing::CreationBy::Person);
 }
 
 pub(super) fn create(
@@ -41,7 +41,7 @@ pub(super) fn create(
     env: &Env<Limits>,
     routed: &mut Routed,
     mut creation: Creation,
-    deployment: bool,
+    by: crate::routing::CreationBy,
 ) {
     let request = creation.request;
     if core.store.fill() >= env.limits.fill_mark {
@@ -68,7 +68,9 @@ pub(super) fn create(
             return;
         }
     }
-    if deployment && let Err(why) = role_allows(core, &creation) {
+    if let crate::routing::CreationBy::Standing { .. } = by
+        && let Err(why) = role_allows(core, &creation)
+    {
         return pool_refused(&mut routed.work, request, why);
     }
     match checked(core, env, &mut creation, false) {
@@ -78,7 +80,7 @@ pub(super) fn create(
                 env,
                 routed,
                 party_inputs::Inputs {
-                    deployment,
+                    by,
                     beneath: creation.beneath,
                     person: creation.person,
                     project: creation.project,

@@ -2272,7 +2272,12 @@ fn standing_acts_round_trip_their_sent_intent_and_answer() {
     };
     for (op, outcome) in [
         (
-            Op::MakeStanding { owner: 9, member: Box::new(member), charter: Some(b"project-role".as_slice().into()) },
+            Op::MakeStanding {
+                owner: 9,
+                name: Some(b"triager".as_slice().into()),
+                member: Box::new(member),
+                charter: Some(b"project-role".as_slice().into()),
+            },
             people::Outcome::Created { first: task, last: task, given: None },
         ),
         (

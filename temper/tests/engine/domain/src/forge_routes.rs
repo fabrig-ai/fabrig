@@ -3174,6 +3174,7 @@ impl World {
                     method: revision.is_some_and(|row| row.method),
                     delivery_hook: revision.is_some_and(|row| row.delivery_hook),
                     files: files.into_boxed_slice(),
+                    roles: Box::default(),
                     observed: self.env.wall.as_secs(),
                     refused: None,
                 })),

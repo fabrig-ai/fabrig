@@ -255,6 +255,7 @@ pub enum Op {
     },
     MakeStanding {
         owner: u64,
+        name: Option<Box<[u8]>>,
         member: Box<party::Member>,
         charter: Option<crate::recipes::Name>,
     },

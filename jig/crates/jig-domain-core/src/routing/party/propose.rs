@@ -29,7 +29,7 @@ pub(crate) fn propose_request(
             env,
             routed,
             party_inputs::Inputs {
-                deployment: false,
+                by: crate::routing::CreationBy::Person,
                 beneath: None,
                 person: creation.person,
                 project: creation.project,

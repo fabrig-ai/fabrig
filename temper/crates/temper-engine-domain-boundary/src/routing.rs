@@ -19,6 +19,10 @@ pub enum Work {
     },
     EngineResume(jig_domain_core::engine::Resume),
     Engine(jig_domain_core::Event),
+    ReconcileRoles {
+        project: u32,
+        retry: bool,
+    },
     JudgedAct {
         input: Box<jig_domain_core::Event>,
         kinds: Box<[crate::KindValue]>,

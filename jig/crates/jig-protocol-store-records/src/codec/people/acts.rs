@@ -12,9 +12,10 @@ pub(super) fn encode(act: &domain::DeploymentIntent, limits: &wire::Limits) -> R
         Op::MakeProject { maker: Some(maker), name, policy } if scope == ApplicationScope::Deployment => {
             wire::Act::MakeProject(wire::ActMakeProject { maker: *maker, name: text_to_record(name), policy: *policy })
         }
-        Op::MakeStanding { owner, member, charter } => wire::Act::MakeStanding(Box::new(wire::ActMakeStanding {
+        Op::MakeStanding { owner, member, charter, name } => wire::Act::MakeStanding(Box::new(wire::ActMakeStanding {
             project: project(scope).ok_or(bad)?,
             owner: *owner,
+            name: name.clone(),
             member: batch::member_to_record(member, limits)?,
             charter: match charter {
                 Some(value) => Some(wire::CharterProject { value: value.clone() }),
@@ -121,11 +122,12 @@ pub(super) fn decode(act: wire::Act, limits: &wire::Limits) -> Result<domain::De
             (Deployment, Op::MakeProject { maker: Some(maker), name, policy })
         }
         wire::Act::MakeStanding(value) => {
-            let wire::ActMakeStanding { project, owner, member, charter } = *value;
+            let wire::ActMakeStanding { project, owner, member, charter, name } = *value;
             (
                 Project(project),
                 Op::MakeStanding {
                     owner,
+                    name,
                     member: Box::new(batch::member_to_domain(member, limits)?),
                     charter: match charter {
                         Some(name) => Some(name.value),

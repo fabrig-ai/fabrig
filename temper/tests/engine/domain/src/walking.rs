@@ -1243,6 +1243,7 @@ impl World {
             }
             Delivery::Resume(_)
             | Delivery::ProjectMade { .. }
+            | Delivery::RoleActed { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::FindingsOwned { .. }
             | Delivery::ForgeCommitted { .. }

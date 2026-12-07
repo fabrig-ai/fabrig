@@ -13,7 +13,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Token};
 #[derive(Hash, Debug)]
 pub(crate) struct Inputs {
-    pub deployment: bool,
+    pub by: crate::routing::CreationBy,
     pub beneath: Option<u64>,
     pub person: u64,
     pub project: u32,
@@ -145,7 +145,7 @@ fn kind(flight: &mut Inputs, stubs: Box<[tasks::Stub]>) -> CreationKind {
     match flight.proposal.take() {
         Some((reason, to)) => CreationKind::Propose { person: flight.person, reason, to, stubs },
         None => CreationKind::Batch {
-            deployment: flight.deployment,
+            by: core::mem::replace(&mut flight.by, crate::routing::CreationBy::Person),
             beneath: flight.beneath,
             person: flight.person,
             given: flight.given,

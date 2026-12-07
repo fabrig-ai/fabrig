@@ -603,6 +603,7 @@ impl Driver {
             Delivery::Push(_)
             | Delivery::Resume(_)
             | Delivery::ProjectMade { .. }
+            | Delivery::RoleActed { .. }
             | Delivery::Bound { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::FindingsOwned { .. }

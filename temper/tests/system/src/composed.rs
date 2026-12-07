@@ -1827,6 +1827,7 @@ impl World {
             | Delivery::ForgeRead { .. }
             | Delivery::WatchEnded { .. }
             | Delivery::ProjectMade { .. }
+            | Delivery::RoleActed { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::FindingsOwned { .. }
             | Delivery::ForgeCommitted { .. }

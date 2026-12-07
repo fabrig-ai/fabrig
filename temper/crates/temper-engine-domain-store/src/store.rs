@@ -917,8 +917,9 @@ pub fn record_bytes(record: &Record) -> Option<u64> {
                 use jig_domain_contract::ops::Op;
                 let payload = match &act.op {
                     Op::Close { reason, .. } => skein_lib::len_u64(reason.len()),
-                    Op::MakeStanding { member, charter, .. } => skein_lib::len_u64(size_of::<people::Member>())
+                    Op::MakeStanding { member, charter, name, .. } => skein_lib::len_u64(size_of::<people::Member>())
                         .checked_add(people::member_bytes(member)?)?
+                        .checked_add(standing_charter_bytes(name.as_deref()))?
                         .checked_add(standing_charter_bytes(charter.as_deref()))?,
                     Op::AmendStanding { amendment, charter, .. } => skein_lib::len_u64(size_of::<people::Amendment>())
                         .checked_add(people::amendment_bytes(amendment)?)?

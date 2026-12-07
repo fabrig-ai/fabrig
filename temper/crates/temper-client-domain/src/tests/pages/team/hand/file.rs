@@ -73,6 +73,7 @@ fn judged_by_the_engine(stored: &w::ProjectAreas, items: &List<c::SettingItem>) 
         method: true,
         delivery_hook: false,
         files: Box::new([forge::DotTemperFile { path: b".temper/areas.toml".as_slice().into(), bytes: FILE.into() }]),
+        roles: Box::default(),
         observed: u64::from(REVISION),
         refused: None,
     };

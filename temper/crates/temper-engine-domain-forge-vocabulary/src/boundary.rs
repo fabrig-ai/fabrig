@@ -2588,6 +2588,15 @@ pub struct DotTemperRevision {
     pub files: Box<[DotTemperFile]>,
     pub observed: u64,
     pub refused: Option<DotTemperRefusal>,
+    pub roles: Box<[DotTemperRole]>,
+}
+
+/// A role last applied from a file (temper/docs/design/domain/forge/role-files.md, 2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DotTemperRole {
+    pub name: Box<[u8]>,
+    pub task: u64,
+    pub file: [u8; 32],
 }
 
 /// Why a project runs by temper's stock (temper/docs/design/domain/forge/temper-dir-stock.md, 2).

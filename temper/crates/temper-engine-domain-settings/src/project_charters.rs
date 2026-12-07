@@ -55,7 +55,7 @@ fn read_composed(
     row: &forge::DotTemperRevision,
     charters: &[ProjectCharter],
 ) -> Result<Box<[ComposedCharter]>, ProjectChartersDiagnostic> {
-    let file = revision_file(row, WAYS_TOML).expect("the revision offers ways");
+    let Some(file) = revision_file(row, WAYS_TOML) else { return Ok(Box::new([])) };
     let offers = match method::read_ways_toml(&file.bytes) {
         Ok(offers) => offers,
         Err(faults) => return Err(way_unreadable(row, file, &faults)),

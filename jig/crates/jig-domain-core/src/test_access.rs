@@ -57,3 +57,13 @@ pub fn start_messages(
 ) -> Box<[jig_domain_tasks::Word]> {
     crate::routing::run::preparation::start_messages(inbox, most, offered)
 }
+
+/// The instructions the run preparer takes for a standing wake.
+#[must_use]
+pub fn standing_run_instructions(engine: &Engine, task: u64, reasons: jig_domain_tasks::Reasons) -> Box<[u8]> {
+    use crate::routing::run::parts::{project_words, run_instructions};
+    let core = core(engine);
+    let row = core.tasks.task(task).expect("standing task is live");
+    let agent = row.agent().expect("standing task is an agent");
+    run_instructions(core.charter_of(task), project_words(core, task), agent.instructions.as_deref(), reasons, true)
+}

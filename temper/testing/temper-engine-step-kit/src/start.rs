@@ -433,11 +433,14 @@ macro_rules! start_fixture {
                     let mut ordered = std::collections::BTreeMap::new();
                     for (key, row) in &self.rows {
                         if range.contains(key) {
-                            ordered.insert(start_position(range, key), row.clone());
+                            if let Some(position) = row_position(range, key, row) {
+                                ordered.insert(position, row.clone());
+                            }
                         }
                     }
                     let mut rows = skein_lib::List::with_capacity(most);
                     let mut more = false;
+                    let mut last = None;
                     for (position, row) in ordered {
                         if let Some(key) = after
                             && position <= start_position(range, key)
@@ -448,9 +451,10 @@ macro_rules! start_fixture {
                             more = true;
                             break;
                         }
+                        last = Some(if let engine::Range::Census(_) = range { position.1 } else { row.key() });
                         rows.push(row).unwrap();
                     }
-                    let next = if more { Some(rows.as_slice().last().unwrap().key()) } else { None };
+                    let next = if more { last } else { None };
                     (rows.into_boxed(), next)
                 }
 
@@ -614,14 +618,36 @@ macro_rules! start_fixture {
                 }
             }
 
+            fn row_position(
+                range: &engine::Range,
+                key: &engine::Key,
+                row: &engine::Record,
+            ) -> Option<(u32, engine::Key)> {
+                use jig_domain_core as core;
+                use jig_domain_tasks as tasks;
+                if let engine::Range::Census(census) = range
+                    && let engine::Record::Core(core::Record::Tasks(tasks::Stored::Ended(task))) = row
+                {
+                    let tasks::Party::Person(party) = task.requester else { return None };
+                    let key = core::Key::Tasks(tasks::Key::Result { party, position: task.result_position });
+                    return Some((census.interval(&key)?, engine::Key::Core(key)));
+                }
+                Some(start_position(range, key))
+            }
+
             fn start_position(range: &engine::Range, key: &engine::Key) -> (u32, engine::Key) {
                 match (range, key) {
                     (engine::Range::Core(range), engine::Key::Core(key)) => {
-                        let (interval, key) = jig_domain_core::restore_cursor(range.restore_ranges(), key).unwrap();
+                        let Some((interval, key)) = jig_domain_core::restore_cursor(range.restore_ranges(), key) else {
+                            panic!("restore cursor {key:?} outside {range:?}");
+                        };
                         (interval, engine::Key::Core(key))
                     }
                     (engine::Range::Census(census), engine::Key::Core(key)) => {
-                        (census.interval(key).unwrap(), engine::Key::Core(key.clone()))
+                        let Some(interval) = census.interval(key) else {
+                            panic!("census key {key:?} outside {census:?}")
+                        };
+                        (interval, engine::Key::Core(key.clone()))
                     }
                     (engine::Range::Forge, key) => (0, key.clone()),
                     _ => panic!("startup key belongs to its range"),

@@ -216,6 +216,7 @@ fn held_home(d: &mut Domain, files: Option<&[u8]>, read: bool) {
                     method: true,
                     delivery_hook: false,
                     files,
+                    roles: Box::default(),
                     observed: 1,
                     refused: None,
                 }),

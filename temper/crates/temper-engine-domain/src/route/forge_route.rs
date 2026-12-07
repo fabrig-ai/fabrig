@@ -95,6 +95,7 @@ pub(crate) use reds::{checking as checking_run, landed_for_run};
 pub(crate) mod project_charters;
 pub(crate) mod push_admission;
 pub(super) mod reads;
+pub(crate) mod role_files;
 pub(super) mod role_topics;
 use reads::read_answer;
 pub(crate) use reads::read_call;
@@ -873,6 +874,7 @@ fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, ended_by: t
             | Work::ForgeLimitRelease { .. }
             | Work::EngineResume(_)
             | Work::Engine(..)
+            | Work::ReconcileRoles { .. }
             | Work::JudgedAct { .. }
             | Work::JigCall { .. }
             | Work::WorkerAsk { .. }
@@ -2457,6 +2459,7 @@ fn outputs_judging(
                 }
                 if moved {
                     project_charters::moved(domain, env, decision, &row);
+                    role_files::queue(domain, project, true);
                 }
                 if ways_moved {
                     follow_route::ways_read(domain, project);
@@ -2529,6 +2532,9 @@ fn outputs_judging(
                 }
             }
             forge::Request::Erase { key } => {
+                if let forge::Key::DotTemperRevision { project } = &key {
+                    domain.role_files.forget(*project);
+                }
                 if let forge::Key::Forge(_)
                 | forge::Key::Repository(_)
                 | forge::Key::Writer(_)

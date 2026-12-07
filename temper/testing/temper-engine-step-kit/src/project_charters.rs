@@ -70,6 +70,7 @@ pub fn revision(files: &[(&[u8], &[u8])]) -> Record {
                 .iter()
                 .map(|(path, bytes)| forge::DotTemperFile { path: (*path).into(), bytes: (*bytes).into() })
                 .collect(),
+            roles: Box::default(),
             observed: 5,
             refused: None,
         })),
@@ -186,12 +187,21 @@ macro_rules! project_charter_fixture {
                     Self::with_charters(files, 2, None)
                 }
 
-                #[expect(clippy::disallowed_methods, reason = "build the fake forge tree from its listed files")]
                 pub fn with_charters(files: &[(&[u8], &[u8])], charters: u32, extra: Option<&[u8]>) -> Self {
                     let mut limits = limits();
                     limits.tasks.charters = charters;
                     let mut store = old_store_with_settings(&limits, true, extra);
                     let (root, env) = start_with_settings(&limits, &mut store, true, extra);
+                    Self::with_engine(files, root, env, store)
+                }
+
+                #[expect(clippy::disallowed_methods, reason = "build the fake forge tree from its listed files")]
+                pub fn with_engine(
+                    files: &[(&[u8], &[u8])],
+                    root: Domain,
+                    env: Env<Limits>,
+                    store: StartStore,
+                ) -> Self {
                     assert_eq!(root.project_home(PROJECT).map(|repo| repo.provider), Some(HOME));
                     let mut config = fake::Config::test();
                     config.latency_min = Duration::ZERO;
@@ -242,7 +252,7 @@ macro_rules! project_charter_fixture {
                     engine::fire(&mut self.root, &self.env);
                 }
 
-                fn event(&mut self, event: Event) {
+                pub fn event(&mut self, event: Event) {
                     engine::step(&mut self.root, &self.env, event);
                     self.root.reclaim();
                 }
@@ -320,7 +330,7 @@ macro_rules! project_charter_fixture {
 
                 #[expect(clippy::disallowed_methods, reason = "translate the fake forge's ordinary Rust reads")]
                 #[expect(clippy::wildcard_enum_match_arm, reason = "only the home's reads belong on this fake route")]
-                fn answer(&mut self, read: Read) -> Result<Answer, Error> {
+                pub fn answer(&mut self, read: Read) -> Result<Answer, Error> {
                     let op = match &read {
                         Read::Branch { branch } => raw::Read::Branch { branch: branch.clone() },
                         Read::File { head, path, .. } => {

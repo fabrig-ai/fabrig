@@ -154,9 +154,9 @@ pub(crate) fn route(
                 policy,
             );
         }
-        Op::MakeStanding { owner, member, charter } => {
+        Op::MakeStanding { owner, member, charter, name } => {
             let mut routed = Routed::new(work);
-            make_standing(core, env, &mut routed, request, scope.project(), owner, *member, charter);
+            make_standing(core, env, &mut routed, request, scope.project(), owner, *member, charter, name);
             let mut placed = routed.finish(work);
             while let Some(next) = placed.pop() {
                 out.push(next);
@@ -273,6 +273,7 @@ fn make_standing(
     owner: u64,
     mut member: people::Member,
     charter: Option<contract::recipes::Name>,
+    name: Option<Box<[u8]>>,
 ) {
     if !core.open_project(project) {
         return refused(&mut routed.work, request, people::Refusal::Unknown);
@@ -303,7 +304,7 @@ fn make_standing(
             beneath: None,
             batch: Box::new([member]),
         },
-        true,
+        crate::routing::CreationBy::Standing { name },
     );
 }
 

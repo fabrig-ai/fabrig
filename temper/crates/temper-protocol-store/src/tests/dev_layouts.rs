@@ -559,3 +559,23 @@ fn kind_four_reads_an_earlier_repair_goal_by_skipping_it() {
     let row = with_payload(&mut dev, &stored, &landing_payload(false, &[]), &payload);
     assert_eq!(dev.read(&row, "setting"), stored);
 }
+
+#[test]
+fn a_deployed_home_revision_defaults_file_roles_to_empty() {
+    let mut dev = Dev::with_layout(DEV_050B8FE3D20E);
+    let mut row = d::DotTemperRevision {
+        project: 7,
+        number: 2,
+        home: fixtures::REPO,
+        commit: Some([1; 32]),
+        method: true,
+        delivery_hook: false,
+        files: Box::new([]),
+        observed: 9,
+        refused: None,
+        roles: Box::new([d::DotTemperRole { name: b"triager".as_slice().into(), task: 4, file: [3; 32] }]),
+    };
+    let old = dev.row(&d::Stored::DotTemperRevision(row.clone()), "dot_temper_revision");
+    row.roles = Box::new([]);
+    assert_eq!(dev.read(&old, "dot_temper_revision"), d::Stored::DotTemperRevision(row));
+}

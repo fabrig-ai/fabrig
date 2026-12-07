@@ -112,6 +112,7 @@ reaches = "must-ask"
             method: true,
             delivery_hook: false,
             files,
+            roles: Box::default(),
             observed: number,
             refused: None,
         }));
@@ -155,6 +156,7 @@ fn an_offer_projects_the_catalogues_written_default() {
         method: true,
         delivery_hook: false,
         files: files.into_boxed(),
+        roles: Box::default(),
         observed: REVISION,
         refused: None,
     };

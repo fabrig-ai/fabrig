@@ -234,6 +234,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             method: false,
             delivery_hook: false,
             files: Box::new([]),
+            roles: Box::default(),
             observed: 1,
             refused: None,
         }),

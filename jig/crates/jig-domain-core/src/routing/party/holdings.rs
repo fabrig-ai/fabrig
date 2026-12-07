@@ -274,10 +274,10 @@ fn finish_creation(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, requ
                 super::propose::Proposal { request, person, reason, to, batch: creating.members, stubs },
             );
         }
-        CreationKind::Batch { deployment, beneath, person, given, stubs, executors } => {
+        CreationKind::Batch { by, beneath, person, given, stubs, executors } => {
             let first = creating.members.first().expect("nonempty batch").number;
             let project = creating.members.first().expect("nonempty batch").project;
-            if deployment {
+            if let crate::routing::CreationBy::Standing { .. } = by {
                 let role = core.people.role(person, project);
                 if role != Some(people::Role::Owner) {
                     return pool_refused(&mut routed.work, request, people::Refusal::Role { held: role });
@@ -295,7 +295,7 @@ fn finish_creation(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, requ
             let request = core.flights.fly(crate::routing::flight::Flight::Made {
                 request,
                 route: crate::routing::Made {
-                    deployment,
+                    by,
                     first,
                     given,
                     stubs,

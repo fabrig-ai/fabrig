@@ -137,6 +137,16 @@ impl Domain {
         self.temper_revisions.rows.get(&project)
     }
 
+    /// Keep a role answer in the latest row, leaving the revision and observation untouched.
+    pub fn keep_temper_roles(&mut self, project: u32, roles: Box<[crate::DotTemperRole]>) -> Option<DotTemperRevision> {
+        let row = self.temper_revisions.rows.get_mut(&project)?;
+        if row.roles == roles {
+            return None;
+        }
+        row.roles = roles;
+        Some(row.clone())
+    }
+
     /// The project's home `.temper/` in force; `temper_revision` stays the stored record.
     #[must_use]
     pub fn temper_in_force(&self, project: u32) -> InForce<'_> {
@@ -557,6 +567,7 @@ fn take(d: &mut Domain, env: &Env<Limits>, pending: &Pending, observation: Obser
         method: false,
         delivery_hook: false,
         files: Box::default(),
+        roles: Box::default(),
         observed: 0,
         refused: None,
     });

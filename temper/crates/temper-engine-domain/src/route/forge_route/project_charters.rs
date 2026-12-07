@@ -5,7 +5,7 @@ use jig_domain_core::engine::application;
 use skein_lib::Env;
 use temper_engine_domain_settings::project_charters::{has_ways, read};
 
-use super::{Decision, Domain, Limits, forge};
+use super::{Decision, Domain, Limits, forge, role_files};
 use crate::{Delivery, Fact, ProjectChartersDiagnostic};
 
 pub(super) fn moved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, row: &forge::DotTemperRevision) {
@@ -15,10 +15,10 @@ pub(super) fn moved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
 }
 
 fn take_revision(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, row: &forge::DotTemperRevision) {
-    let offered = has_ways(row);
+    let offered = has_ways(row) || role_files::has_files(row);
     if offered || domain.work_settings.newest(row.project) != 0 {
         let set = read(&domain.forge, row, offered);
-        give(domain, env, decision, set);
+        give(domain, env, decision, set, role_files::followers(row));
     }
 }
 
@@ -35,7 +35,8 @@ pub(in crate::route) fn ensure(
     }
     let row = domain.forge.temper_revision(project).expect("the work resolved an own revision");
     let set = read(&domain.forge, row, true);
-    give(domain, env, decision, set);
+    let followers = role_files::followers(row);
+    give(domain, env, decision, set, followers);
 }
 
 pub(crate) fn begin_restore(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
@@ -57,7 +58,8 @@ pub(crate) fn restore(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
             unreachable!("the revision in force waits for this backfill");
         };
         let set = read(&domain.forge, row, true);
-        give(domain, env, decision, set);
+        let followers = role_files::followers(row);
+        give(domain, env, decision, set, followers);
         resume(env, decision, next(domain, project));
     } else {
         switch_store(env, decision);
@@ -67,7 +69,7 @@ pub(crate) fn restore(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
 fn next(domain: &Domain, mut after: u32) -> Option<u32> {
     while let Some(row) = domain.forge.next_temper_revision(after) {
         if let forge::InForce::Revision(current) = domain.forge.temper_in_force(row.project)
-            && has_ways(current)
+            && (has_ways(current) || role_files::has_files(current))
             && current.number != domain.work_settings.newest(row.project)
         {
             return Some(row.project);
@@ -90,10 +92,11 @@ fn give(
     env: &Env<Limits>,
     decision: &mut Decision,
     set: Result<Option<ProjectCharters>, ProjectChartersDiagnostic>,
+    followers: Box<[Box<[u8]>]>,
 ) {
     match set {
         Ok(Some(set)) => {
-            let input = application::In::Charters { set, followers: Box::new([b"triager".as_slice().into()]) };
+            let input = application::In::Charters { set, followers };
             let out = super::step_engine(domain, env, jig_domain_core::Event::Application(input));
             crate::route::route_engine_requests(domain, env, decision, out);
         }

@@ -67,8 +67,15 @@ fn valid(limits: &Limits, scope: ApplicationScope, op: &Op) -> Result<(ActKind, 
             }
             (ActKind::Close, None)
         }
-        Op::MakeStanding { member, charter, .. } => {
+        Op::MakeStanding { member, charter, name, .. } => {
             project(scope)?;
+            if let Some(name) = name {
+                match jig_domain_contract::ops::task_name_rule(name) {
+                    Ok(None) => {}
+                    Ok(Some(rule)) => return Err(Refusal::NotWellFormed { at: 0, why: crate::Malformed::Name(rule) }),
+                    Err(_) => return Err(Refusal::Limit { which: LimitKind::Words }),
+                }
+            }
             valid_standing_member(limits, member, charter.as_deref())?;
             (ActKind::MakeStanding, None)
         }
@@ -341,6 +348,13 @@ fn save(
     at: Wall,
     out: &mut Queue<Request>,
 ) {
+    // Standing-file applications retry refusals under the same key. A made
+    // answer still joins and replays exactly as other deployment acts do.
+    if let Outcome::Refused(_) = outcome
+        && let Op::MakeStanding { .. } | Op::AmendStanding { .. } | Op::Close { .. } = act.op
+    {
+        return;
+    }
     out.push(Request::Save { record: Stored::Acted { key, act: act.clone(), outcome: outcome.clone(), at } });
     retain(domain, env, key, act, outcome, at);
 }

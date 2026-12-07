@@ -36,8 +36,8 @@ pub(crate) fn made(
             }
         }
         MadeRoute::Person { event, stubs, standing } => {
-            if let Some(task) = standing {
-                core.tasks.record_standing_made(env.wall, task, pending);
+            if let Some((task, name)) = standing {
+                core.tasks.record_standing_made(env.wall, task, name, pending);
             }
             for stub in stubs {
                 let mut follow = Queue::uncapped();
@@ -140,17 +140,20 @@ fn made_flight(
             accept_task_proposal(token, proposer, proposal, message, tasks::Party::Task(key.task))
         }
         Some(Flight::Made { request, route }) => {
-            let (request, first, given, stubs, deployment) = (
+            let (request, first, given, stubs, by) = (
                 *request,
                 route.first,
                 route.given,
                 core::mem::replace(&mut route.stubs, Box::new([])),
-                route.deployment,
+                core::mem::replace(&mut route.by, crate::routing::CreationBy::Person),
             );
             core.flights.reclaim(id);
             MadeRoute::Person {
                 stubs,
-                standing: if deployment { Some(first) } else { None },
+                standing: match by {
+                    crate::routing::CreationBy::Person => None,
+                    crate::routing::CreationBy::Standing { name } => Some((first, name)),
+                },
                 event: Box::new(people::Event::Decided {
                     request,
                     outcome: people::Outcome::Created { first, given, last: batch.last },

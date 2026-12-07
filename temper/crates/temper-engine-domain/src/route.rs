@@ -702,6 +702,9 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 route_engine_requests(domain, env, decision, routed);
             }
             Work::Engine(core::Event::Application(input)) => application::step(domain, env, decision, input),
+            Work::ReconcileRoles { project, retry } => {
+                forge_route::role_files::compare(domain, env, decision, project, retry);
+            }
             Work::JudgedAct { input, kinds } => application::judge_act(domain, env, decision, *input, kinds),
             Work::Engine(input) => {
                 let routed = forge_route::step_engine(domain, env, input);
