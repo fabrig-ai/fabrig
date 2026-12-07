@@ -74,7 +74,7 @@ const CONFINE: Switch = Switch {
     name: "confine",
     set: Set::Public,
     line: "Confine this invocation's runs on Linux.",
-    notes: "Uses the worker's configured reach paths or the stock ones. Overrides reach.unconfined without changing temper.toml. macOS does not confine commands.",
+    notes: "Uses the worker's configured reach paths or the stock ones. Overrides reach.unconfined without changing the configuration file. macOS does not confine commands.",
 };
 
 pub(crate) const BOX: Command = Command {
