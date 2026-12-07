@@ -464,6 +464,15 @@ pub(super) fn finish_producer(driver: &mut Driver, change: u64, pending_ci: bool
 }
 
 pub(super) fn finish_producer_run(driver: &mut Driver, run: &engine::Assignment, pending_ci: bool) {
+    finish_producer_edit(driver, run, pending_ci, None);
+}
+
+pub(super) fn finish_producer_edit(
+    driver: &mut Driver,
+    run: &engine::Assignment,
+    pending_ci: bool,
+    file: Option<(&[u8], &[u8])>,
+) {
     use jig_domain_tasks as tasks;
     use skein_forge::api;
     let tasks::Contract::Change { connector, kind, .. } = driver.task(run.task).expect("producer").contract else {
@@ -472,7 +481,10 @@ pub(super) fn finish_producer_run(driver: &mut Driver, run: &engine::Assignment,
     let item = &run.workspace.repositories[0];
     let branch = item.push.as_deref().expect("producer's branch");
     let stand = driver.forge.as_mut().expect("producer's forge");
-    let (parent, head) = stand.prepare_checked_push(item.provider.repository, branch, true);
+    let (parent, head) = match file {
+        Some((path, bytes)) => stand.prepare_file_push(item.provider.repository, branch, path, bytes),
+        None => stand.prepare_checked_push(item.provider.repository, branch, true),
+    };
     let commit = skein_fake_forge_domain::commit_bytes(head);
     let answer = admit_push(
         driver,

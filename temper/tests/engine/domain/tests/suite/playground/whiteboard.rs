@@ -98,7 +98,15 @@ pub(super) fn lay_whiteboard_after_start() -> (Driver, Numbers, Screenplay) {
     env.wall = START;
     let result = temper_fake::laid::playground(domain, env, &header, *site, START).expect("lay Whiteboard");
     laid::commit_shared(&mut driver.store, header, result);
-    let config = driver.restart_configuration();
+    let mut config = driver.restart_configuration();
+    // As on a box, reconciliation can ask jig to make or amend roles.
+    let grant = &mut config.core.grants[0];
+    grant.may = grant
+        .may
+        .iter()
+        .copied()
+        .chain([jig_domain_core::people::ActKind::MakeStanding, jig_domain_core::people::ActKind::AmendStanding])
+        .collect();
     let limits = driver.env.limits;
     laid::rehearse_laying(&driver.store, &config, &limits, START);
     let mut driver = laid::restart_disconnected(driver.take_store(), config, &limits, peer, START);
@@ -195,7 +203,57 @@ fn whiteboard_opens_at_its_arrival() {
 
 #[test]
 fn whiteboard_start_acts_then_lays_its_arrival() {
-    read_arrival(lay_whiteboard_after_start());
+    let mut opened = lay_whiteboard_after_start();
+    check_triager_files(&mut opened.0, &opened.1);
+    read_arrival(opened);
+}
+
+fn check_triager_files(driver: &mut Driver, numbers: &Numbers) {
+    use jig_domain_contract::ops::Op;
+    use jig_domain_core::{Record, people};
+    const NAME: &[u8] = b"triager";
+    const CHARTER: &[u8] = b".temper/charters/triager.md";
+    const ROLE: &[u8] = b".temper/roles/triager.toml";
+    const HOME: &[u8] = b"playground/whiteboard";
+    let triager = task(numbers, NAME);
+    assert!(driver.root.role_refusals(PROJECT).is_empty());
+    assert!(
+        !driver.store.rows.values().any(|record| matches!(record,
+            engine::Record::Core(Record::People(people::Stored::Acted { act, .. }))
+                if matches!(act.op, Op::MakeStanding { .. } | Op::AmendStanding { .. })
+        )),
+        "restart must not replace or amend the laid role"
+    );
+    let (domain, env) = driver.forge.as_mut().expect("Whiteboard's forge").laying();
+    let tip = domain.branch(HOME, b"main").expect("home tip");
+    let read = |path: &[u8]| {
+        let raw::Answer::File(file) = domain
+            .inspect(&env.limits, HOME, &raw::Read::File { commit: tip, path: path.into() })
+            .expect("home file reads")
+        else {
+            panic!("the path is a file: {path:?}")
+        };
+        file
+    };
+    let charter = read(CHARTER);
+    let stock = temper_engine_service_stock::stock::TRIAGER_WORDS
+        .strip_prefix(b"## shared\n\n")
+        .expect("Triager shared heading");
+    assert_eq!(charter.strip_prefix(b"+++\nsettings = \"standing-role\"\n+++\n"), Some(stock));
+    let file = read(ROLE);
+    let parsed = temper_protocol_temper_dir::read_role_file(NAME, &file).expect("laid role file reads");
+    let revision = driver.root.project_temper_revision(PROJECT).expect("home revision laid");
+    assert_eq!(revision.commit, Some(fake::commit_bytes(tip)));
+    assert_eq!(
+        revision.roles.as_ref(),
+        [forge::DotTemperRole { name: NAME.into(), task: triager, file: skein_lib::sha256::digest(&file) }]
+    );
+    let row = driver.task(triager).expect("the laid Triager task");
+    assert_eq!(row.scope(), Some(&tasks::CharterRef::Project(NAME.into())));
+    assert_eq!(row.executor(), tasks::Executor::Agent { charter: 13 });
+    assert_eq!(row.spec.words, parsed.spec);
+    assert_eq!(row.numbers.budget, parsed.budget);
+    assert!(parsed.grant.expect("the Triager has a grant").ways.iter().any(|name| name.as_ref() == b"change"));
 }
 
 fn read_arrival((mut driver, numbers, _): (Driver, Numbers, Screenplay)) {

@@ -304,9 +304,10 @@ fn whiteboard_rejects_ci_states_the_repository_cannot_reach() {
 
 #[test]
 fn whiteboard_checks_the_expanded_forge_document_bound() {
+    const ROLE_FILES: usize = 2; // Expansion appends the role and its charter.
     let mut screenplay = screenplay();
     let tree = screenplay["tree"].as_array_mut().expect("tree");
-    let limit = usize::try_from(forge::limits().limits.files).expect("file limit fits");
+    let limit = usize::try_from(forge::limits().limits.files).expect("file limit fits") - ROLE_FILES;
     for i in tree.len()..limit {
         tree.push(json!({"path":format!("extra-{i}"),"content":"More files."}));
     }
@@ -756,10 +757,11 @@ fn whiteboard_copy_chat_uses_the_plain_task_cue_on_follow_up() {
 
 #[test]
 fn whiteboard_second_triager_wake_updates_now_without_starting_again() {
-    let doc = document(&load().expect("story"));
+    let story = load().expect("story");
+    let doc = document(&story);
     let system = "You are the project's triager.";
     // Standing runs send the complete Task section as user text, not system text.
-    let mut opening = task_brief("", "Triage Whiteboard's open issues");
+    let mut opening = task_brief("", utf8(&story.arrival().triager.as_ref().unwrap().words));
     let after = |opening: &str, outputs: &[&str]| {
         reply(&doc, system, vec![user(opening), previous_calls(0, outputs.len()), receipts_at(0, outputs)], false)
     };

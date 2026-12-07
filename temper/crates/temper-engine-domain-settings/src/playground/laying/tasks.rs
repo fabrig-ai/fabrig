@@ -3,7 +3,6 @@ use super::{
     EndedNumbers, Forged, Laying, Numbered, Numbers, Site, Tree, connector, ended, jig, piece as named_piece, question,
     tree, triager,
 };
-use crate::playground::person;
 use alloc::boxed::Box;
 use core::cmp::Reverse;
 use jig::tasks as t;
@@ -53,41 +52,51 @@ pub(super) fn chat(lay: &mut Laying, seed: &Seed, numbers: &Numbers, chat: &Seed
     live(lay, row);
 }
 
-pub(super) fn triager(lay: &mut Laying, seed: &Seed, numbers: &Numbers, role: &SeedTriager) {
+pub(super) fn triager(
+    lay: &mut Laying,
+    seed: &Seed,
+    numbers: &Numbers,
+    role: &SeedTriager,
+    file: temper_protocol_temper_dir::RoleFile,
+) {
     let site = numbers.site();
     let entry = numbers.get(&role.name);
     let standing = site.triager.as_ref().expect("the deployment supplies the Triager's template, wake policy and pool");
-    let member = person::template_delegate(
-        site.authority.clone(),
-        &standing.template,
-        person::Shape::Triager,
-        role.words.clone(),
-    )
-    .expect("a standing Triager uses the role template and grants change");
+    let template = &standing.template;
     let mut row = task(
         site,
         entry.task,
         Shape {
-            executor: member.executor,
+            executor: t::Executor::Agent { charter: crate::playground::person::STANDING_CHARTER },
             recipe: None,
-            label: member.label,
-            flags: member.flags,
-            tracked: member.tracked,
+            label: template.label,
+            flags: template.flags,
+            tracked: template.tracked,
             wake: standing.wake,
-            contract: member.contract,
-            llm: member.llm,
+            contract: template.contract.clone(),
+            llm: template.llm.clone(),
         },
         Member {
-            words: member.spec.words,
+            words: file.spec,
             times: role.times,
-            parameters: member.spec.parameters,
-            spend: Some(member.authority.budget.spend),
+            parameters: Box::new([]),
+            spend: Some(file.budget),
             requester: t::Party::Person(site.person),
             tree: Tree { root: entry.task, depth: 0 },
         },
         lay,
     );
-    row.authority = member.authority;
+    row.name = Some(file.name);
+    row.charters = triager::REVISION;
+    row.authority.delegation.depth =
+        row.authority.delegation.depth.saturating_sub(template.shallower.saturating_sub(1));
+    row.authority.budget.deadline = None;
+    let created = row.created_at;
+    let agent = row.agent_mut().expect("the Triager is an agent");
+    agent.scope = Some(t::CharterRef::Project(file.charter));
+    if let Some(cadence) = file.cadence.or(template.cadence) {
+        agent.cadence = Some(t::CadenceState { cadence, last_turn: created });
+    }
     row.funder = triager::fund(lay, site, standing, row.numbers.budget);
     topology(&mut row, seed, numbers, &role.name);
     row.numbers.reserved = triager::reserved(seed, site.authority.budget.spend);

@@ -151,7 +151,7 @@ fn site(core: &jig::Config, limits: &jig::Limits, source: u32) -> Site {
         },
         triager: Some(Standing {
             template: template(person::ROLE_TEMPLATE),
-            wake: defaults.charters.iter().find(|row| row.number == person::TRIAGER_CHARTER).unwrap().wake,
+            wake: defaults.charters.iter().find(|row| row.number == person::STANDING_CHARTER).unwrap().wake,
             funding: PersonPool::Unopened { budget: policy.roles[0].period_spend },
         }),
         transcript_endpoint: 3,

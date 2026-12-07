@@ -922,6 +922,7 @@ fn check_approval_sizes(world: &mut World, view: &mut temper_client_view::View) 
             needs::Need::Approval(row) => Some(row.size),
             needs::Need::Card(_) | needs::Need::Follow { .. } => None,
             needs::Need::Stock(_) => None,
+            needs::Need::RoleFile(_) => None,
         })
         .collect();
     check_approval_cards(world, view, look::NEED_CARD, &expected);

@@ -339,8 +339,8 @@ fn site(
             .defaults
             .charters
             .iter()
-            .find(|row| row.number == person::TRIAGER_CHARTER)
-            .expect("stock Triager charter")
+            .find(|row| row.number == person::STANDING_CHARTER)
+            .expect("stock standing charter")
             .wake,
         funding: person_pool(driver),
     });
@@ -414,6 +414,9 @@ fn checking_way() -> forge::change_way::ChangeWay {
 
 fn forge_part(peer: &mut ForgeStand, site: &Site, seed: &Seed, numbers: &Numbers, limits: &engine::Limits) -> Forged {
     let repository = site.repository;
+    if seed.triager.is_some() {
+        super::laid_triager::put_files(peer, repository.repository, &site.landing);
+    }
     let api::Answer::Commit(home) = peer.read(repository, api::Read::Branch { branch: site.landing.clone() }) else {
         panic!("the adopted base has a head");
     };
@@ -481,7 +484,15 @@ fn forge_part(peer: &mut ForgeStand, site: &Site, seed: &Seed, numbers: &Numbers
         );
         changes.push(ForgedChange { name: piece.name.clone(), head, pull, base: home, merge: None });
     }
-    Forged { home, changes: changes.into_boxed_slice() }
+    let repo = [site.owner.as_ref(), b"/", &site.name].concat();
+    let (domain, _) = peer.laying();
+    let head = domain.branch(&repo, &site.landing).expect("the laid home");
+    Forged {
+        home,
+        landing: home,
+        method_files: temper_fake::laid::method_files(domain, head),
+        changes: changes.into_boxed_slice(),
+    }
 }
 
 fn create_branch(

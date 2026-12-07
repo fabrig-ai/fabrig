@@ -11,7 +11,7 @@ use temper_engine_domain_forge::{
 };
 use temper_engine_domain_forge_change as change;
 
-pub(super) fn adoption(lay: &mut Laying, site: &Site) {
+pub(super) fn adoption(site: &Site) -> forge::Repository {
     let adoption = super::super::adoption_at(
         site.project,
         site.forge,
@@ -21,8 +21,7 @@ pub(super) fn adoption(lay: &mut Laying, site: &Site) {
         site.landing.clone(),
     );
     let facts = site.adoption_facts.clone().expect("the forge's part completes the adoption site");
-    let repository = forge::adopted_repository(adoption, site.repository, facts);
-    lay.forge(forge::Stored::Repository(repository));
+    forge::adopted_repository(adoption, site.repository, facts)
 }
 
 pub(super) fn goal(lay: &mut Laying, site: &Site, row: &mut t::TaskRecord, head: Commit) {

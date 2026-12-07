@@ -35,11 +35,19 @@ pub fn read(
     row: &forge::DotTemperRevision,
     offered: bool,
 ) -> Result<Option<ProjectCharters>, ProjectChartersDiagnostic> {
-    let Some(commit) = &row.commit else { return Ok(None) };
     let Some(home) = forge.repository(row.home) else { return Ok(None) };
     if home.project != row.project || forge.home(row.project).is_none() {
         return Ok(None);
     }
+    from_home(row, home, offered)
+}
+
+pub(crate) fn from_home(
+    row: &forge::DotTemperRevision,
+    home: &forge::Repository,
+    offered: bool,
+) -> Result<Option<ProjectCharters>, ProjectChartersDiagnostic> {
+    let Some(commit) = &row.commit else { return Ok(None) };
     let (charters, composed) = if offered {
         let charters = read_files(row)?;
         let composed = read_composed(row, &charters)?;

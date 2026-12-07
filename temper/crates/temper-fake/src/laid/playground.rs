@@ -49,7 +49,8 @@ fn widget(
     let head = domain.branch(&repository, &site.landing).expect("adoption found the home head");
     let seed = Seed { chats: Box::new([]), pieces: Box::new([]), triager: None, brief: None };
     let numbers = laying::number(&seed, deployment).at_site(site);
-    let forged = Forged { home: skein_fake_forge_domain::commit_bytes(head), changes: Box::new([]) };
+    let home = skein_fake_forge_domain::commit_bytes(head);
+    let forged = Forged { home, landing: home, method_files: Box::new([]), changes: Box::new([]) };
     Ok(Laid { rows: laying::seed_rows(&seed, &numbers, &forged, now), deployment: numbers.deployments().1 })
 }
 

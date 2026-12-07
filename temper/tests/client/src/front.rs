@@ -148,6 +148,7 @@ enum LandingMode {
     CopyChat,
     DelegatedChange,
     Settings,
+    StandingRule,
     Goal,
     GoalWithClose,
 }
@@ -1643,6 +1644,11 @@ impl Joint {
     pub fn with_settings_changes(seed: u64, limits: &client::Limits) -> Self {
         Self::change_landing(seed, limits, None, LandingMode::Settings, false, None, None)
     }
+    /// A file-managed standing role can start and land a change of its charter.
+    #[must_use]
+    pub fn with_standing_rule_change(seed: u64, limits: &client::Limits) -> Self {
+        Self::change_landing(seed, limits, None, LandingMode::StandingRule, false, None, None)
+    }
     /// One Change record's room, so a settled row can be evicted while its history stays.
     #[must_use]
     pub fn with_change_eviction(seed: u64, limits: &client::Limits) -> Self {
@@ -1669,7 +1675,8 @@ impl Joint {
         // domain/forge/change/repairs.md: six descendants, plus the change itself.
         const CHANGE_DESCENDANTS: u32 = 6;
         use jig_domain_authority as a;
-        let settings = matches!(mode, LandingMode::Settings);
+        let role_rules = matches!(mode, LandingMode::StandingRule);
+        let settings = role_rules || matches!(mode, LandingMode::Settings);
         let close = matches!(mode, LandingMode::GoalWithClose);
         let goal = matches!(mode, LandingMode::Goal | LandingMode::GoalWithClose);
         let delegated = matches!(mode, LandingMode::DelegatedChange);
@@ -1908,6 +1915,27 @@ impl Joint {
                 limits.documents.executors = SETTINGS_EXECUTORS;
                 limits.journal.transcript_bytes =
                     8304_u32.checked_add(opening).expect("settings row allowance").max(32768);
+            }
+            if role_rules {
+                config.core.grants = Box::new([jig_domain_people::ActGrant {
+                    connector,
+                    may: Box::new([jig_domain_people::ActKind::MakeStanding]),
+                }]);
+                config.core.parts = temper_engine_domain_forge::parts::kinds(connector);
+                limits.people.act_grants = 1;
+                // Adopt, three talk turns, their read position and leave.
+                limits.people.requests = 6;
+                rules.ceiling.notes = a::Scopes::GOAL;
+                policy.ceiling.notes = a::Scopes::GOAL;
+                policy.roles[0].authority.notes = a::Scopes::GOAL;
+                let charter =
+                    config.core.defaults.charters.iter_mut().find(|row| row.number == 13).expect("standing charter");
+                charter.policy.waiting = Duration::ZERO;
+                charter.policy.modify = false;
+                charter.policy.inspect = false;
+                let template =
+                    config.core.defaults.templates.iter_mut().find(|row| row.number == 7).expect("standing template");
+                template.executor = jig_domain_people::TemplateExecutor::Charter(13);
             }
             if close {
                 close_output::configure(&mut config, &mut limits);

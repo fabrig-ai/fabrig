@@ -318,6 +318,8 @@ fn a_laid_copy_keeps_its_live_landing_and_topic() {
     {
         let forged = Forged {
             home: base,
+            landing: base,
+            method_files: Box::new([]),
             changes: Box::new([ForgedChange { name: b"land".as_slice().into(), head, pull: 1, base, merge }]),
         };
         let mut laying = Laying { now: Wall::EPOCH, records: List::uncapped(), reserved: 0, landings: Map::uncapped() };
@@ -369,7 +371,12 @@ fn commit_rows_keep_the_moved_header_past_all_ids() {
     let site = site();
     let (person, project) = (site.person, site.project);
     let numbers = number(&seed, &deployment()).at_site(site);
-    let rows = rows(&seed, &numbers, &Forged { home: [0; 32], changes: Box::new([]) }, Wall::EPOCH);
+    let rows = rows(
+        &seed,
+        &numbers,
+        &Forged { home: [0; 32], landing: [0; 32], method_files: Box::new([]), changes: Box::new([]) },
+        Wall::EPOCH,
+    );
     let mut header = None;
     let mut max_task = 0;
     let mut max_run = 0;

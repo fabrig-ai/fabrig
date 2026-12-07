@@ -348,13 +348,36 @@ fn a_person_starts_a_standing_role_that_writes_now_and_reads_it_next_run() {
     assert!(shown.contains(ROLE_NOW));
 }
 
+const TEST_RULES: &[u8] = b".temper/charters/tests.md";
+const TEST_CHARTER: &[u8] = b"+++\nsettings = 'standing-role'\n+++\nOwns the tests.\n";
+const TEST_ROLE: &[u8] = b"charter = 'tests'\nbrief = 'Owns the tests'\nbudget = '0.50'\nways = ['change']\n";
+
+fn file_role_ctl() -> (Ctl, u64) {
+    const PROJECT: u32 = 1;
+    const REPOSITORY: u32 = 7; // acme/shop in the joined world's change fixture.
+    let mut front = Joint::with_standing_rule_change(fixtures::SEED, &fixtures::domain_limits());
+    fixtures::adopt_stock_ways(
+        &mut front,
+        &[
+            (REPOSITORY, TEST_RULES, TEST_CHARTER),
+            (REPOSITORY, b".temper/roles/tests.toml", TEST_ROLE),
+            (REPOSITORY, b".temper/landing.toml", b"[landing]\nby = 'queue'\nsign_off = false\n"),
+        ],
+    );
+    let revision = front.engine.root.project_temper_revision(PROJECT).expect("adopted home revision");
+    let [role] = revision.roles.as_ref() else { panic!("one role, at {revision:?}") };
+    let task = role.task;
+    let (front, root) = fixtures::tools_on(front, fixtures::SEED);
+    (Ctl::new(front, root), task)
+}
+
 // domain/agent/standing.md, 7: the person, tools and scripted role share the real engine.
 #[test]
-fn a_person_talks_with_a_role_accepts_its_rule_and_leaves() {
+fn a_person_talks_with_a_role_lands_its_rule_and_leaves() {
     use jig_domain_core::reads::{Answer, PageRow, Read};
-    const NOW: &str = "Discussed flaky labels; waiting on the owner's rule decision.";
+    const NOW: &str = "Discussed flaky labels; waiting for the rule change.";
     const RULE: &str = "Label flaky tests.";
-    let (mut ctl, task) = start_standing_role();
+    let (mut ctl, task) = file_role_ctl();
     let initial = ctl.front.assignments.last().expect("initial run").clone();
     role_park(&mut ctl, &initial);
     let first = pending_talk(&mut ctl, task, b"From now on, label flaky tests.", b"talk-rule");
@@ -373,48 +396,23 @@ fn a_person_talks_with_a_role_accepts_its_rule_and_leaves() {
     assert_eq!(resumed.conversation, run.conversation);
     assert!(!resumed.transcript.is_empty(), "later words resume the talk");
     assert!(resumed.messages.iter().any(|word| word.words.as_ref() == b"Yes, add it."));
-    let (charter, failed) = temper_engine_domain_world::host_tool::host_tool(
-        &mut ctl.front.engine,
-        &resumed,
-        10,
-        b"settings",
-        br#"{"setting":{"kind":"charter","number":13},"revision":1}"#,
-    );
-    assert!(!failed, "{}", String::from_utf8_lossy(&charter));
-    let (_, value) = std::str::from_utf8(&charter).expect("charter UTF-8").split_once('\n').expect("value line");
-    let value = value.lines().next().expect("whole charter JSON");
-    let value = value.replacen("\"instructions\":\"", &format!("\"instructions\":\"{RULE} "), 1);
-    let input = format!(
-        r#"{{"against":1,"reason":"The person asked during our talk to label flaky tests.","items":[{{"setting":{{"kind":"charter","number":13}},"set":{value}}}]}}"#
-    );
-    let (proposed, failed) = temper_engine_domain_world::host_tool::host_tool(
-        &mut ctl.front.engine,
-        &resumed,
-        11,
-        b"propose_settings",
-        input.as_bytes(),
-    );
-    let proposed = String::from_utf8(proposed.into_vec()).expect("proposal text");
-    assert!(!failed, "{proposed}");
-    let key =
-        proposed.strip_prefix("proposed as ").expect("proposal made").split_whitespace().next().expect("proposal key");
-    let reply = format!("An owner of the deployment accepts proposal {key} to add the rule.");
+    let input = br#"{"way":"change","words":"Label flaky tests\n\nAdd the rule to .temper/charters/tests.md as agreed in our talk."}"#;
+    let (started, failed) =
+        temper_engine_domain_world::host_tool::host_tool(&mut ctl.front.engine, &resumed, 11, b"start", input);
+    let started = std::str::from_utf8(&started).expect("start answer text");
+    assert!(!failed, "{started}");
+    let change = started.trim().strip_prefix("Delegated tasks: ").expect("change started").parse().unwrap();
+    let child = ctl.front.engine.task(change).expect("role's change");
+    assert_eq!(child.requester, tasks::Party::Task(task));
+    assert!(skein_lib::bytes::find(&child.spec.words, TEST_RULES).is_some());
+    let reply = format!("I started change {change}; you can review and land it to add the rule.");
     role_turn(&mut ctl, &resumed, reply.as_bytes());
     role_now(&mut ctl, &resumed, NOW);
     role_park(&mut ctl, &resumed);
     account_acts::settle(&mut ctl.front, &mut ctl.root);
     assert_eq!(role_reply(&ctl, second), format!("{reply}\n"));
-    let accepted = ctl.text(&[
-        b"proposal",
-        b"decide",
-        key.as_bytes(),
-        b"accept",
-        b"--running",
-        b"moves",
-        b"--key",
-        b"accept-rule",
-    ]);
-    assert!(accepted.starts_with("done:"), "{accepted}");
+    let charter = [TEST_CHARTER, RULE.as_bytes(), b"\n"].concat();
+    land_rule_change(&mut ctl, change, &charter);
 
     let third = pending_talk(&mut ctl, task, b"What rule do you follow?", b"talk-fresh");
     let fresh = ctl.front.assignments.last().expect("fresh rules run").clone();
@@ -446,10 +444,46 @@ fn a_person_talks_with_a_role_accepts_its_rule_and_leaves() {
             break;
         }
     }
-    assert!(rules, "the accepted rule ends its session");
+    assert!(rules, "the landed rule ends its session");
     assert!(ended, "leaving ends the talk");
     assert!(left, "leaving ends its session");
 }
+fn land_rule_change(ctl: &mut Ctl, change: u64, charter: &[u8]) {
+    fixtures::finish_change_file(&mut ctl.front, change, TEST_RULES, charter);
+    account_acts::settle(&mut ctl.front, &mut ctl.root);
+    let gate = ctl
+        .front
+        .assignments
+        .iter()
+        .rev()
+        .find(|run| {
+            run.run.policy.inspect
+                && matches!(
+                    ctl.front.engine.task(run.task).map(tasks::TaskRecord::executor),
+                    Some(tasks::Executor::Agent { charter: 4 })
+                )
+        })
+        .expect("review of the rule change")
+        .clone();
+    ctl.front.engine.answer(
+        WORKER,
+        gate.task,
+        gate.attempt,
+        0,
+        tasks::End::Finished {
+            result: tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
+            cancel_delegates: false,
+        },
+        engine::Parts::none(),
+    );
+    account_acts::settle(&mut ctl.front, &mut ctl.root);
+    assert!(
+        ctl.front.engine.task(change).is_none(),
+        "the rule change landed: {:?}",
+        ctl.front.engine.store.change(change).map(|row| row.change.state)
+    );
+}
+
 #[test]
 fn a_person_gets_each_delayed_reply_to_their_role_talks() {
     let (mut ctl, task) = start_standing_role();

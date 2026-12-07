@@ -63,6 +63,8 @@ pub(super) fn start(d: &mut Driver, sign_in: u64) {
     let numbers = temper_engine_domain_settings::playground::laying::number(&seed, &header).at_site(site);
     let forged = temper_engine_domain_settings::playground::laying::Forged {
         home: skein_fake_forge_domain::commit_bytes(head),
+        landing: skein_fake_forge_domain::commit_bytes(head),
+        method_files: Box::new([]),
         changes: Box::new([]),
     };
     let rows = temper_engine_domain_settings::playground::laying::rows(&seed, &numbers, &forged, d.env.wall);

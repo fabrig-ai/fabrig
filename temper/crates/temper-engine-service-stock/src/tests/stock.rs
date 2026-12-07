@@ -535,10 +535,10 @@ fn stock_agent_values_are_preserved_for_each_charter() {
         (9, 10, true, 4, 300, 60, 2048),
         (10, 10, false, 2, 120, 60, 0),
         (11, 10, true, 64, 3600, 300, 3072),
-        (13, 0, true, 800, 28_800, 300, 2015),
-        (14, 0, true, 800, 28_800, 300, 2015),
-        (15, 0, true, 800, 28_800, 300, 2015),
-        (16, 0, true, 800, 28_800, 300, 2015),
+        (13, 0, true, 800, 28_800, 300, 991),
+        (14, 0, true, 800, 28_800, 300, 991),
+        (15, 0, true, 800, 28_800, 300, 991),
+        (16, 0, true, 800, 28_800, 300, 991),
         (17, 0, true, 0, 0, 300, 514),
     ] {
         let charter = stock.charters.iter().find(|charter| charter.number == number).expect("stock agent");
@@ -680,7 +680,7 @@ fn the_standing_role_resumes_in_parts_and_keeps_its_period_budget() {
     }
     assert!(charter.policy.resume);
     assert_eq!(charter.policy.waiting, skein_lib::Duration::ZERO);
-    assert_eq!(charter.policy.tools.0, 2015);
+    assert_eq!(charter.policy.tools.0, 991);
     assert!(!charter.policy.inspect && !charter.policy.modify && !charter.policy.shell && !charter.policy.agents);
     assert!(charter.documents.is_empty());
     let coordinator = defaults.charters.iter().find(|charter| charter.number == 5).unwrap();
@@ -689,7 +689,7 @@ fn the_standing_role_resumes_in_parts_and_keeps_its_period_budget() {
     assert_eq!((charter.policy.reserve_turns, charter.policy.reserve_time), (1, skein_lib::Duration::from_secs(300)));
     let template = defaults.templates.iter().find(|template| template.number == 7).expect("standing role template");
     assert_eq!(template.shown.as_ref(), b"standing role");
-    assert_eq!(template.executor, TemplateExecutor::Chosen);
+    assert_eq!(template.executor, TemplateExecutor::Charter(13));
     assert_eq!(template.budget, TemplateBudget::Given);
     assert_eq!(template.deadline, TemplateDeadline::None);
     assert_eq!(
@@ -831,16 +831,23 @@ fn stock_goal_charters_let_changes_default_to_the_held_branch() {
 }
 
 #[test]
-fn area_owning_stock_roles_propose_words_where_the_areas_are_held() {
-    const SETTING: &str = "Propose changes to your own rules, wakes or budget with `propose_settings`. ";
-    const AREA: &str = "Propose your own area's words with `start` in the home's `.temper/areas.toml` if it holds one, else with `propose_settings`.";
+fn stock_roles_start_file_changes_instead_of_proposing_settings() {
+    const ROLE: &str = "Use `start` to propose a change of your role's file in `.temper/roles/` for its wakes, topics, grant or budget, or of your charter's file in `.temper/charters/` for its rules.";
+    const AREA: &str = "Propose your own area's words with `start` in the home's `.temper/areas.toml` if it holds one.";
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     for (number, own_area_words) in [(13, true), (14, false), (15, true), (16, true)] {
         let charter = defaults.charters.iter().find(|charter| charter.number == number).unwrap();
         let shared = core::str::from_utf8(&charter.policy.instructions).unwrap();
-        let (_, after_settings) = shared.split_once(SETTING).expect("stock explains proposals of settings");
-        assert_eq!(after_settings.starts_with(AREA), own_area_words, "charter {number}");
+        assert!(shared.contains(ROLE), "charter {number} starts a change of its file or its charter's file");
+        assert_eq!(shared.contains(AREA), own_area_words, "charter {number}");
+        for words in core::iter::once(shared)
+            .chain(charter.parts.iter().map(|part| core::str::from_utf8(&part.instructions).unwrap()))
+        {
+            for retired in ["propose_settings", "role start"] {
+                assert!(!words.contains(retired), "charter {number} names {retired}");
+            }
+        }
     }
 }
 
@@ -910,8 +917,10 @@ fn the_standing_role_talks_keeps_a_session_line_and_reports_at_its_cadence() {
     assert!(shared.contains("Add it to my rules?"));
     assert!(shared.contains("1. Yes, add it"));
     assert!(shared.contains("Tell it something else"));
-    assert!(shared.contains("with `propose_settings`, your reason naming the talk"));
-    assert!(shared.contains("an owner of the deployment accepts it, and name the proposal"));
+    assert!(shared.contains(
+        "on yes use `start` to start a change of your charter's file with the rule added, its brief naming the talk"
+    ));
+    assert!(shared.contains("your person reviews and lands it, and name the change"));
     assert!(shared.contains("An instruction for the work at hand goes in your Now"));
     assert!(shared.contains("A decision becomes a record"));
     assert!(shared.contains("Give `headline` in plain words: one line of at most 80 characters"));
