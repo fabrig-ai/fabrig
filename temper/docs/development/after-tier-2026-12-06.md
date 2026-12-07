@@ -214,6 +214,8 @@ The run started at `2026-12-06T22:47:54Z` and ended at `2026-12-06T23:11:25Z` (`
 
 All four configured pair budgets passed. The `browser-temper` suite used the authorized 205 CPU s ceiling in `tools/tiers/budgets.toml`; its per-test and wall ceilings were unchanged.
 
+The 205 figure does not land with this repair. The landing gate refused it on 2026-12-06 (gate run 3443, `gate.figures`), because `tools/tiers/budgets.md`, 10.1 accepts a raised figure only from a change of that file alone. The goal's branch returns `tools/tiers/budgets.toml` to main's 140. The user's 205 lands into main as its own change of that file. Until it does, main's `browser-temper` suite is red on its 140 s budget (189.90 CPU s in this run).
+
 | Pair | Suite CPU s / limit | Peak test CPU s / limit | Test wall s / hard limit |
 |---|---:|---:|---:|
 | `browser-temper` | 189.90 / 205 | 39.84 / 60 | 62.22 / 300 |
