@@ -52,10 +52,10 @@ fn rule_checks(file: &FileRule, bounds: &Bounds, faults: &mut Faults) {
     let rule = &file.rule;
     match rule_checks::pattern(&rule.pattern, bounds, true) {
         Some(PatternFault::Start) => {
-            faults.field(at, b"pattern", b"a landing branch pattern starts with \"branch\" or \"forge\"")
+            faults.field(at, b"pattern", b"a landing branch pattern starts with \"branch\" or \"forge\"");
         }
         Some(PatternFault::Segments) => {
-            faults.past(at, b"pattern", len_u64(rule.pattern.segments.len()), b"authority.segments", bounds.segments)
+            faults.past(at, b"pattern", len_u64(rule.pattern.segments.len()), b"authority.segments", bounds.segments);
         }
         Some(PatternFault::SegmentBytes) => faults.field(
             at,
@@ -70,14 +70,14 @@ fn rule_checks(file: &FileRule, bounds: &Bounds, faults: &mut Faults) {
     }
     match rule_checks::gates(&rule.gates, bounds) {
         Some(GateFault::Count) => {
-            faults.past(at, b"gates", len_u64(rule.gates.len()), b"forge.change_policy.gates", bounds.gates)
+            faults.past(at, b"gates", len_u64(rule.gates.len()), b"forge.change_policy.gates", bounds.gates);
         }
         Some(GateFault::Twice(n)) => faults.numbered(at, b"gates", b"gate ", n, b" is given twice"),
         None => {}
     }
     match rule_checks::approvals(&rule.approvals, bounds) {
         Some(ApprovalFault::Count) => {
-            faults.past(at, b"approvals", len_u64(rule.approvals.len()), b"authority.roles", bounds.roles)
+            faults.past(at, b"approvals", len_u64(rule.approvals.len()), b"authority.roles", bounds.roles);
         }
         Some(ApprovalFault::Role(n)) => faults.field(
             at,
