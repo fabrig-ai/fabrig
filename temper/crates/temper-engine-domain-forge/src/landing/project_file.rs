@@ -88,5 +88,6 @@ pub(crate) fn rules(project: u32, rules: Box<[FileRule]>) -> Box<[settings::Held
 
 pub(crate) fn erase(d: &mut Domain, project: u32) {
     d.landing.files_in_force.remove(&project);
+    d.landing.file_sign_offs.remove(&project);
     d.held_rules.file_projects.remove(&project);
 }

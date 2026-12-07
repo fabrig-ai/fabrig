@@ -64,6 +64,7 @@ pub(crate) struct State {
     pub(crate) projects: Map<u32, ProjectLanding>,
     file_checks: Map<api::Repository, file_checks::Checks>,
     files_in_force: Map<u32, (u64, api::Commit)>,
+    pub(crate) file_sign_offs: Map<u32, bool>,
     file_turn_refusal: Option<Box<[u8]>>,
     refused_file_checks: Map<api::Repository, crate::ChecksRevision>,
     pub(crate) settings: Map<u32, crate::settings::ProjectLanding>,
@@ -309,6 +310,7 @@ impl State {
             projects: Map::with_capacity(l.judge_projects),
             file_checks: Map::with_capacity(l.repositories),
             files_in_force: Map::with_capacity(l.judge_projects),
+            file_sign_offs: Map::with_capacity(l.judge_projects),
             file_turn_refusal: None,
             refused_file_checks: Map::with_capacity(l.repositories),
             settings: Map::with_capacity(l.judge_projects),
@@ -475,10 +477,21 @@ impl Domain {
     pub fn landing_settings(&self, project: u32) -> Option<&crate::settings::ProjectLanding> {
         self.landing.settings.get(&project)
     }
-    /// The sign-off in force is taken at start and applies on every forge.
+    /// The home's last good file supplies the sign-off on every forge.
     #[must_use]
     pub fn temper_dir_sign_off_in_force(&self, project: u32) -> bool {
-        match self.landing_settings(project) {
+        if let Some(sign_off) = self.landing.file_sign_offs.get(&project)
+            && self.home_landing_revision(project).is_some()
+        {
+            return *sign_off;
+        }
+        // If the start took the file, its snapshot has no kind 4 sign-off.
+        let kind_four = if self.landing_file_in_force(project).is_some() {
+            self.kind_four_landing(project)
+        } else {
+            self.landing_settings(project)
+        };
+        match kind_four {
             Some(settings) => settings.temper_dir_sign_off,
             None => crate::settings::SIGN_OFF_DEFAULT,
         }
@@ -513,6 +526,7 @@ impl Domain {
         use crate::settings::{SettingSlot, Value};
         self.landing.repairs = Map::with_capacity(self.landing.limits.judge_projects);
         self.landing.files_in_force = Map::with_capacity(self.landing.limits.judge_projects);
+        self.landing.file_sign_offs = Map::with_capacity(self.landing.limits.judge_projects);
         self.held_rules.file_projects = Map::with_capacity(self.landing.limits.judge_projects);
         let mut projects = Map::uncapped();
         for (key, _) in &self.setting_rows {
@@ -561,6 +575,10 @@ impl Domain {
             let settings = match project_file::at_start(self, project, &gates, out) {
                 Some((revision, file)) => {
                     self.landing.files_in_force.insert(project, revision).expect("one file per home");
+                    self.landing
+                        .file_sign_offs
+                        .insert(project, file.landing.temper_dir_sign_off)
+                        .expect("one file per home");
                     self.held_rules
                         .file_projects
                         .insert(project, project_file::rules(project, file.rules))
@@ -4120,10 +4138,17 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
     let mut candidate_fault = None;
     if let policy::Decision::Merge { member, candidate } = stepped.decision {
         let target = temper_dir::Target::new(&row, &p, member, candidate);
-        if let Some(check) = temper_dir::checked(&p, target) {
-            if let temper_dir::Judgement::Fault(fault) = check {
-                stepped = policy::candidate_fault(row.landing.clone(), &facts, &fault.departing, fault.why);
-                candidate_fault = Some(temper_dir::take_fault(&mut p));
+        let sign_off = d.temper_dir_sign_off_in_force(row.landing.project);
+        if let Some(check) = temper_dir::checked(&p, target, sign_off) {
+            match check {
+                temper_dir::Judgement::Fault(fault) => {
+                    stepped = policy::candidate_fault(row.landing.clone(), &facts, &fault.departing, fault.why);
+                    candidate_fault = Some(temper_dir::take_fault(&mut p));
+                }
+                temper_dir::Judgement::Pass { members } if !sign_off => {
+                    temper_dir::withdraw_uncovered(d, &row, &p, target, members, out);
+                }
+                temper_dir::Judgement::Pass { .. } => {}
             }
         } else {
             temper_dir::start(d, env, owner, p, &row, target, out);

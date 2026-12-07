@@ -113,7 +113,7 @@ impl Domain {
                 changed.insert(project).expect("one project per repository");
             }
         }
-        self.step_rule_changes(env, &changed, out);
+        self.step_rule_changes(env, &changed, None, out);
     }
 
     pub(crate) fn keep_file_rules(
@@ -121,10 +121,20 @@ impl Domain {
         env: &Env<Limits>,
         project: u32,
         rules: Option<Box<[settings::Held]>>,
+        sign_off_moved: bool,
         out: &mut Queue<Request>,
     ) {
+        let rules_moved = self.replace_file_rules(project, rules);
+        if rules_moved || sign_off_moved {
+            let mut changed = Set::with_capacity(1);
+            changed.insert(project).expect("one changed project");
+            self.step_rule_changes(env, &changed, sign_off_moved.then_some(project), out);
+        }
+    }
+
+    fn replace_file_rules(&mut self, project: u32, rules: Option<Box<[settings::Held]>>) -> bool {
         if self.held_rules.file_projects.get(&project) == rules.as_ref() {
-            return;
+            return false;
         }
         let previous = match self.held_rules.file_projects.get(&project) {
             Some(rules) => Some(rules.as_ref()),
@@ -135,19 +145,24 @@ impl Domain {
             Some(rules) => self.held_rules.file_projects.insert(project, rules).expect("one rule list per project"),
             None => self.held_rules.file_projects.remove(&project),
         };
-        if before != self.landing_rules(project) {
-            let mut changed = Set::with_capacity(1);
-            changed.insert(project).expect("one changed project");
-            self.step_rule_changes(env, &changed, out);
-        }
+        before != self.landing_rules(project)
     }
 
-    fn step_rule_changes(&mut self, env: &Env<Limits>, changed: &Set<u32>, out: &mut Queue<Request>) {
+    fn step_rule_changes(
+        &mut self,
+        env: &Env<Limits>,
+        changed: &Set<u32>,
+        sign_off_project: Option<u32>,
+        out: &mut Queue<Request>,
+    ) {
         if changed.is_empty() {
             return;
         }
         let cursor = out.len();
         let mut projects = Set::with_capacity(changed.len());
+        if let Some(project) = sign_off_project {
+            projects.insert(project).expect("one changed project");
+        }
         let mut wake = List::with_capacity(self.changes.capacity());
         for (task, row) in &self.changes {
             if row.terminal() {
@@ -162,6 +177,9 @@ impl Domain {
             }
         }
         for task in &wake {
+            if sign_off_project.is_some() {
+                crate::domain::temper_dir::forget_pass(self, *task);
+            }
             self.wait_change(env, *task, Some(env.wall));
         }
         for project in &projects {

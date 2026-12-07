@@ -440,6 +440,7 @@ fn take(
     out: &mut Queue<Request>,
 ) {
     let project = pending.project;
+    let previous_sign_off = d.temper_dir_sign_off_in_force(project);
     let mut row = d.temper_revisions.rows.remove(&project).unwrap_or(DotTemperRevision {
         project,
         number: 0,
@@ -485,16 +486,16 @@ fn take(
     let moved = row.number != previous;
     out.push(Request::SaveTemperRevision { row, moved, old_areas });
     if moved {
-        take_landing_rules(d, env, project, previous_home, pending.home, out);
+        take_landing_guards(d, env, project, previous_home, previous_sign_off, out);
     }
 }
 
-fn take_landing_rules(
+fn take_landing_guards(
     d: &mut Domain,
     env: &Env<Limits>,
     project: u32,
     previous_home: Repository,
-    home: Repository,
+    previous_sign_off: bool,
     out: &mut Queue<Request>,
 ) {
     use crate::landing::project_file;
@@ -502,14 +503,18 @@ fn take_landing_rules(
         && let Some(bytes) = revision.landing_file()
     {
         let file = temper_protocol_temper_dir::read_landing_file(bytes).expect("the taken tree was judged");
+        d.landing.file_sign_offs.insert(project, file.landing.temper_dir_sign_off).expect("one file per home");
         Some(project_file::rules(project, file.rules))
     } else {
+        d.landing.file_sign_offs.remove(&project);
         None
     };
-    if previous_home != home {
+    if let Some(revision) = d.temper_revision(project)
+        && revision.home != previous_home
+    {
         d.held_rules.file_projects.remove(&project);
     }
-    d.keep_file_rules(env, project, rules, out);
+    d.keep_file_rules(env, project, rules, previous_sign_off != d.temper_dir_sign_off_in_force(project), out);
 }
 
 fn areas_moved(before: &crate::AreasInForce, after: &crate::AreasInForce) -> bool {

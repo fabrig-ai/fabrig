@@ -638,6 +638,46 @@ fn revision_keeps_last_good_and_retries_only_unread_trees() {
 }
 
 #[test]
+fn removing_the_home_file_returns_to_the_right_kind_four_sign_off() {
+    use super::ci_start::setting;
+    use crate::settings::{Asked, Edit, ProjectLanding, SizedValue, Value};
+    use temper_protocol_temper_dir::LANDING_TOML;
+
+    for from_file in [false, true] {
+        let mut w = World::new(19, Vec::new());
+        let without_file = w.tip();
+        let mut stored = vec![setting(4, Value::Landing(ProjectLanding::default()))];
+        if from_file {
+            w.restore_home();
+            let tip = w.advance(LANDING_TOML, check_temper_dir::SIGN_OFF_OFF);
+            w.trigger(Some(tip));
+            w.settle();
+            stored.push(Stored::DotTemperRevision(w.revision().clone()));
+        }
+        w.restart_rows(&stored);
+        assert_eq!(w.d.landing_file_in_force(PROJECT).is_some(), from_file);
+        assert_eq!(w.d.temper_dir_sign_off_in_force(PROJECT), !from_file);
+        if !from_file {
+            // A committed kind 4 edit does not replace this start's snapshot.
+            let value = Value::Landing(ProjectLanding { temper_dir_sign_off: false, ..Default::default() });
+            let asked = Asked { kind: 4, scope: PROJECT, number: 1, edit: Edit::Set(SizedValue { value, size: 0 }) };
+            w.d.keep_settings(&w.env, 2, None, &[asked], &mut Queue::uncapped());
+            assert!(w.d.temper_dir_sign_off_in_force(PROJECT));
+            let tip = w.advance(LANDING_TOML, check_temper_dir::SIGN_OFF_OFF);
+            w.trigger(Some(tip));
+            w.settle();
+            assert_eq!(w.revision().commit, Some(tip));
+        }
+        assert!(!w.d.temper_dir_sign_off_in_force(PROJECT));
+        w.reset(REPO, BRANCH, without_file);
+        w.trigger(Some(without_file));
+        w.settle();
+        assert!(w.revision().landing_file().is_none());
+        assert!(w.d.temper_dir_sign_off_in_force(PROJECT));
+    }
+}
+
+#[test]
 fn a_home_revision_moves_on_delivery_hook_presence_alone() {
     const DELIVER: &[u8] = b".temper/hooks/deliver";
     let mut w = World::new(6, vec![file(WAYS, GOOD)]);

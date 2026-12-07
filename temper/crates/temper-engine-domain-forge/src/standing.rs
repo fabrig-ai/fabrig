@@ -346,10 +346,7 @@ impl Domain {
         repository: &Repository,
         evidence: TemperDirEvidence,
     ) -> Option<Criterion> {
-        let ci = match evidence.check {
-            TemperDirCheck::Passed { ci, .. } | TemperDirCheck::GoalPassed { ci, .. } => ci.touched,
-            TemperDirCheck::Pending | TemperDirCheck::Uncovered => false,
-        };
+        let ci = crate::domain::temper_dir::covers_ci(evidence);
         let needs_owner = ci || (evidence.sign_off && self.temper_dir_sign_off_in_force(repository.project));
         if needs_owner { Some(Criterion::TemperDirOwner) } else { None }
     }

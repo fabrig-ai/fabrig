@@ -465,6 +465,53 @@ fn a_change_of_rules_wakes_the_live_changes_it_covers() {
 }
 
 #[test]
+fn only_a_change_of_home_guards_wakes_the_projects_live_changes() {
+    use super::check_temper_dir::{SIGN_OFF_OFF, SIGN_OFF_ON, take_landing_file};
+    use super::temper_revision::{PROJECT, SECOND};
+    use temper_engine_domain_forge_change::State;
+
+    const OTHER_LIVE: u64 = CHANGE + 1;
+    const ENDED: u64 = CHANGE + 2;
+    const OTHER_PROJECT: u64 = CHANGE + 3;
+    let mut d = domain();
+    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    let another = Repository { provider: SECOND, project: PROJECT + 1, home: false, ..adopted() };
+    outputs(&mut d, Event::Restore { record: Stored::Repository(another) });
+    for (task, repo, ended) in
+        [(CHANGE, REPO, false), (OTHER_LIVE, REPO, false), (ENDED, REPO, true), (OTHER_PROJECT, SECOND, false)]
+    {
+        let mut row = opening_row();
+        row.task = task;
+        row.change.task = task;
+        row.repository = repo;
+        if ended {
+            row.change.state = State::Ended;
+        }
+        outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
+    }
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    outputs(&mut d, Event::CatchUp);
+    fixtures::connect(&mut d);
+    take_landing_file(&mut d, [19; 32], SIGN_OFF_ON);
+    let rules = d.landing_rules(PROJECT);
+    let mark = Request::Marked { tasks: Box::new([changes_subject(PROJECT), APPROVALS_SUBJECT]) };
+    for (tip, landing, changed) in [
+        ([20; 32], SIGN_OFF_OFF, true),
+        ([21; 32], b"[landing]\nsign_off = false\nwait = 'landed'\n".as_slice(), false),
+    ] {
+        for task in [CHANGE, OTHER_LIVE, ENDED, OTHER_PROJECT] {
+            d.offered_change(task);
+        }
+        let requests = take_landing_file(&mut d, tip, landing);
+        assert_eq!(d.landing_rules(PROJECT), rules);
+        assert_eq!(requests.contains(&mark), changed, "mark the changes and approvals together");
+        for (task, live_in_project) in [(CHANGE, true), (OTHER_LIVE, true), (ENDED, false), (OTHER_PROJECT, false)] {
+            assert_eq!(d.inspection_change_due(task), (changed && live_in_project).then_some(env().wall), "T{task}");
+        }
+    }
+}
+
+#[test]
 fn a_released_project_erases_its_rules() {
     let mut d = stocked();
     let project = item(2, 1, 1, Edit::Set(rule(false)));
