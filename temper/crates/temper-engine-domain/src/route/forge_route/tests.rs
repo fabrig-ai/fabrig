@@ -3273,6 +3273,7 @@ fn a_change_made_with_parameter_14_keeps_its_route() {
     use super::{forge, forge_change};
     // forge, host, owner, repository, branch, main.
     const BASE_AUTHORITY_SEGMENTS: u32 = 6;
+    const PERSON: tasks::Party = tasks::Party::Person(1);
     for (parameter, requester, expected) in [
         (None, tasks::Party::Task(91), Some(forge_change::Route::None)),
         (Some(tasks::Parameter::Number { name: 14, value: 1 }), tasks::Party::Task(91), None),
@@ -3281,11 +3282,8 @@ fn a_change_made_with_parameter_14_keeps_its_route() {
         (Some(tasks::Parameter::Number { name: 14, value: 0 }), tasks::Party::Task(91), None),
         (Some(tasks::Parameter::Bytes { name: 14, value: b"foreman".as_slice().into() }), tasks::Party::Task(91), None),
         (Some(tasks::Parameter::Resource { name: 14, connector: 0, resource: 1 }), tasks::Party::Task(91), None),
-        (
-            Some(tasks::Parameter::Number { name: 14, value: 2 }),
-            tasks::Party::Person(1),
-            Some(forge_change::Route::None),
-        ),
+        (Some(tasks::Parameter::Number { name: 14, value: 2 }), PERSON, Some(forge_change::Route::Up)),
+        (None, PERSON, Some(forge_change::Route::Up)),
         (Some(tasks::Parameter::Number { name: 14, value: 1 }), tasks::Party::Deployment { project: 1 }, None),
     ] {
         let (mut domain, mut env) = procedure_root();
