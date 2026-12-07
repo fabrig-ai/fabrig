@@ -158,6 +158,7 @@ impl Limits {
     pub const fn with_live_from(mut self, next: &Self) -> Self {
         self.hook_timeout_max_ms = next.hook_timeout_max_ms;
         self.live_copies_per_person = next.live_copies_per_person;
+        self.rerun_processes = next.rerun_processes;
         self
     }
 

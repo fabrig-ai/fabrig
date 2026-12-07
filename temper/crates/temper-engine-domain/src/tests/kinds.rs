@@ -2769,18 +2769,31 @@ fn removing_or_resetting_landing_kinds_is_good_with_a_file() {
 #[test]
 fn applying_landing_can_change_fields_the_file_leaves_out() {
     let (mut domain, env) = landing_kinds_root(Some(landing_file_revision(CI_REPOSITORY)));
-    for landing in [
-        settings::ProjectLanding { combine_main: forge::LandingCombine::Squash, ..stored_queue() },
-        settings::ProjectLanding { combine_other: forge::LandingCombine::Merge, ..stored_queue() },
-        settings::ProjectLanding { hook_timeout_max_seconds: 1_800, ..stored_queue() },
-        settings::ProjectLanding { live_copies_per_person: 8, ..stored_queue() },
+    // The file leaves out combine and the two caps, but only combine still belongs to kind 4.
+    for (landing, refusal) in [
+        (settings::ProjectLanding { combine_main: forge::LandingCombine::Squash, ..stored_queue() }, None),
+        (settings::ProjectLanding { combine_other: forge::LandingCombine::Merge, ..stored_queue() }, None),
+        (
+            settings::ProjectLanding { hook_timeout_max_seconds: 1_800, ..stored_queue() },
+            Some(
+                b"hook_timeout_max_seconds: moved to the deployment's limit forge.hook_timeout_max_ms (temper-limits)"
+                    .as_slice(),
+            ),
+        ),
+        (
+            settings::ProjectLanding { live_copies_per_person: 8, ..stored_queue() },
+            Some(
+                b"live_copies_per_person: moved to the deployment's limit forge.live_copies_per_person (temper-limits)"
+                    .as_slice(),
+            ),
+        ),
     ] {
         let value = landing_item(landing);
-        let size = value.value.size;
-        assert_eq!(
-            judge_setting_value(&mut domain, &env, value, None),
-            connector::Judged::Accept { size, charters: Box::default() },
-        );
+        let expected = match refusal {
+            Some(why) => connector::Judged::Refuse { why: why.into() },
+            None => connector::Judged::Accept { size: value.value.size, charters: Box::default() },
+        };
+        assert_eq!(judge_setting_value(&mut domain, &env, value, None), expected);
     }
 }
 
