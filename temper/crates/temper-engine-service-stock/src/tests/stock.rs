@@ -576,7 +576,7 @@ fn ask_temper_is_charter_11_and_template_5() {
         "A chat in its own copy lands changes",
         "This deployment: propose its settings for an owner to accept.",
         "Your own: your dial and what I remember about you.",
-        "This machine's `temper.toml`: its operator edits it, then restarts temper.",
+        &format!("This machine's `{}`: its operator edits it, then restarts temper.", temper_config_shell::FILE),
         "Say pressing it opens a new chat with the words unsent",
         r#"How work runs' "Describe a way" or a way's "Change""#,
     ] {

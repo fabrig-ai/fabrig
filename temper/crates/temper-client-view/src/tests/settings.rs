@@ -1035,10 +1035,7 @@ fn reaches_columns_follow_the_project_table() {
                 }
             }
             assert!(!section.iter().any(|n| n.role == Role::Check), "classes are read only");
-            assert!(
-                section.iter().any(|n| n.role == Role::Select
-                    && n.name.as_deref() == Some(b"Questions a goal can answer from its plan"))
-            );
+            assert!(!section.iter().any(|n| n.role == Role::Select), "no select before the dial is read");
             let notice = b"Written in .temper/ways.toml; a change there changes it.";
             assert_eq!(
                 section.iter().any(|n| n.role == Role::Paragraph && n.name.as_deref() == Some(notice)),
