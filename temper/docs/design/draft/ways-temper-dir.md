@@ -10,6 +10,7 @@ Split from [ways.md](ways.md), its section 8, on 2026-11-27, and part of that dr
   ways/<name>.toml     a way of the project's: new, or picked from the gallery
   charters/<name>.md   a charter of the project's, whole (6.2)
   landing.toml         the project's landing rules and how it lands, the sign-off among them (project-as-code.md, 4.1)
+  roles/<name>.toml    a standing role of the project's: landed, it starts; changed, it's amended; removed, it ends (roles-as-code.md, 2)
   hooks/               the repository's hooks and their timeouts (hooks.md)
 ```
 
