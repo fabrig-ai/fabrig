@@ -297,11 +297,13 @@ desktop browsers are well supported (the user, 10-26).
   for whatever host serves them to map. The lines are a file beside the
   policy in temper-engine-service-component, whose test holds the two
   equal (`draft/archive/own-files.md`, 3.5). How the site's host takes them is the site's design.
-- **Compressing it is its host's:** its bundle is made with `--gzip off`
-  (skein's `ui/web/bundle.md`, 2), so a site's host uploads no `.gz` files it
-  does not need and the download's figure stays the directory's (`playground.md`, section 9
-  ). It keeps its own page, its frame's line "Loading the playground…"
-  in place of the client's placeholder (`client/web/look.md`).
+- **The public playground** uses the engine's placeholder while both modules
+  download (skein's `ui/web/bundle.md`, 3). The bundle carries their gzip
+  forms and the plain modules for browsers without streaming decompression.
+  It enters the default story as the Welcome button does, under the site's
+  mount, with the arrival guide and timeline on Home. The standalone guide
+  and panel offer Start over. The diagnostic bundle keeps its top frame and
+  its loading line and leaves compression to its host.
 - **Built by `scripts/bundle.sh --playground OUT`:** temper's web shell
   with `playground`, in the `web` profile, and `temper-playground` for
   wasm32 in a profile of its own, `playground`, which inherits `web` and
@@ -311,8 +313,8 @@ desktop browsers are well supported (the user, 10-26).
   two builds at one commit are identical.
 - **Released with temper,** built at each release tag from the commit
   the download is built from, by the release's own build calling
-  `bundle.sh --playground` beside the binary's, and linked from the site
-  and the help.
+  `bundle.sh --hosted-playground MOUNT OUT` beside the binary's, and linked
+  from the site and the help.
   Between releases, a preview of `main` is private, for the user and QA.
 - **Nothing is collected.** A log reaches us only as a file a visitor
   attaches to an issue.

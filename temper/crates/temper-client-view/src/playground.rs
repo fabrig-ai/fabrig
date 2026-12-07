@@ -16,6 +16,7 @@ mod timeline;
 pub(crate) struct Display {
     scope: Option<Scope>,
     pub(crate) sheet: bool,
+    pub(crate) offer_setup: bool,
 }
 
 #[derive(Debug)]
@@ -29,7 +30,7 @@ struct Scope {
 
 impl Display {
     pub(crate) const fn new() -> Self {
-        Self { scope: None, sheet: false }
+        Self { scope: None, sheet: false, offer_setup: true }
     }
 
     pub(crate) fn scope(&mut self, root: &Domain, rail: Option<u32>, words: &Words) -> Option<(u32, bool)> {
@@ -107,6 +108,7 @@ pub(crate) struct Frame<'a> {
     pub(crate) pages: &'a mut bindings::Bindings,
     pub(crate) times: &'a mut Times,
     pub(crate) project: u32,
+    pub(crate) offer_setup: bool,
 }
 
 impl Frame<'_> {
@@ -120,7 +122,7 @@ impl Frame<'_> {
             } else {
                 head(b, self.words, None);
             }
-            foot(b, self.words, self.forge, Foot::Leaving);
+            foot(b, self.words, self.forge, Foot::Leaving, self.offer_setup);
             b.close();
             return;
         }
@@ -152,7 +154,7 @@ impl Frame<'_> {
             self.timeline(b, at);
         }
         b.close();
-        foot(b, self.words, self.forge, Foot::Panel);
+        foot(b, self.words, self.forge, Foot::Panel, self.offer_setup);
     }
 
     fn bar(&mut self, b: &mut Builder, tour: Option<&timeline::At<'_>>, sheet: bool) {
@@ -215,7 +217,7 @@ impl Frame<'_> {
             crate::cards::text(b, Role::Status, &w.say(Word::PlaygroundTourRefused, &[]));
         }
         terminal(b, w);
-        foot(b, w, self.forge, Foot::Guide);
+        foot(b, w, self.forge, Foot::Guide, self.offer_setup);
         b.close();
     }
 
@@ -323,7 +325,7 @@ enum Foot<'a> {
     Failed(&'a [u8]),
 }
 
-fn foot(b: &mut Builder, w: &Words, bindings: &mut Bindings, mode: Foot<'_>) {
+fn foot(b: &mut Builder, w: &Words, bindings: &mut Bindings, mode: Foot<'_>, offer_setup: bool) {
     b.open(Role::Slot);
     let in_guide = match mode {
         Foot::Guide => true,
@@ -362,14 +364,16 @@ fn foot(b: &mut Builder, w: &Words, bindings: &mut Bindings, mode: Foot<'_>) {
         b.bind(bindings.insert(Meaning::Playground(PlaygroundAct::StartOver)));
     }
     b.close();
-    b.open(Role::Button);
-    b.name(&w.say(Word::BannerSetUp, &[]));
-    if let Foot::Guide | Foot::Panel = mode {
-        b.bind(bindings.insert(Meaning::EndPlayground));
-    } else {
-        b.state(State::Disabled);
+    if offer_setup {
+        b.open(Role::Button);
+        b.name(&w.say(Word::BannerSetUp, &[]));
+        if let Foot::Guide | Foot::Panel = mode {
+            b.bind(bindings.insert(Meaning::EndPlayground));
+        } else {
+            b.state(State::Disabled);
+        }
+        b.close();
     }
-    b.close();
     if !in_guide {
         b.close();
     }
@@ -413,9 +417,9 @@ pub(crate) fn held(
             None
         };
         let words = crate::pages::welcome::playground_failure(w, why, repository);
-        foot(b, w, bindings, Foot::Failed(&words));
+        foot(b, w, bindings, Foot::Failed(&words), display.offer_setup);
     } else {
-        foot(b, w, bindings, Foot::Restarting);
+        foot(b, w, bindings, Foot::Restarting, display.offer_setup);
     }
     b.close();
 }

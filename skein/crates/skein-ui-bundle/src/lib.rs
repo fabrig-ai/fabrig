@@ -83,9 +83,6 @@ pub fn bundle(inputs: &Inputs, glue: &Glue, out: &Path) -> Result<Digest, Refusa
 
 /// `bundle` with a worker module (playground.md, 7).
 pub fn bundle_with(inputs: &Inputs, glue: &Glue, worker: Option<&Worker>, out: &Path) -> Result<Digest, Refusal> {
-    if let (Some(page), Some(_)) = (&inputs.page, &inputs.placeholder) {
-        return Err(Refusal::PlaceholderWithPage { page: page.clone() });
-    }
     let mut files = BTreeMap::new();
     files.insert("skein-ui.css".into(), STYLESHEET.to_vec());
     insert(&mut files, format!("{}.js", inputs.name), glue.js.clone(), Path::new(&inputs.name))?;
@@ -96,7 +93,9 @@ pub fn bundle_with(inputs: &Inputs, glue: &Glue, worker: Option<&Worker>, out: &
     if let Some(worker) = worker {
         let js = format!("{}.js", worker.name);
         let wasm = format!("{}_bg.wasm", worker.name);
-        insert(&mut files, WORKER_STARTER.into(), page::starter(&worker.name), Path::new(WORKER_STARTER))?;
+        let starter =
+            if inputs.placeholder.is_some() { page::worker_starter(&worker.name) } else { page::starter(&worker.name) };
+        insert(&mut files, WORKER_STARTER.into(), starter, Path::new(WORKER_STARTER))?;
         insert(&mut files, js.clone(), worker.glue.js.clone(), Path::new(&js))?;
         insert(&mut files, wasm.clone(), worker.glue.wasm.clone(), Path::new(&wasm))?;
         for (path, bytes) in &worker.glue.snippets {
@@ -123,7 +122,8 @@ pub fn bundle_with(inputs: &Inputs, glue: &Glue, worker: Option<&Worker>, out: &
     if inputs.gzip {
         compress(&mut files)?;
     }
-    let starter = if inputs.placeholder.is_some() { page::loader(inputs, &files) } else { page::starter(&inputs.name) };
+    let starter =
+        if inputs.placeholder.is_some() { page::loader(inputs, worker, &files) } else { page::starter(&inputs.name) };
     if inputs.gzip {
         files.insert("boot.js.gz".into(), compressed("boot.js", &starter)?);
     }
@@ -215,7 +215,9 @@ impl fmt::Display for Refusal {
             Self::NoNoscriptMarker { markup } => {
                 write!(f, "placeholder has no {{noscript}} marker: {}", markup.display())
             }
-            Self::PlaceholderWithPage { page } => write!(f, "placeholder beside an own page: {}", page.display()),
+            Self::PlaceholderWithPage { page } => {
+                write!(f, "page has no {{placeholder}} marker: {}", page.display())
+            }
             Self::NoMarker { page } => write!(f, "page has no {{bundle}} marker: {}", page.display()),
             Self::Io { path } => write!(f, "cannot read or write: {}", path.display()),
             Self::Glue => f.write_str("cannot generate module glue"),

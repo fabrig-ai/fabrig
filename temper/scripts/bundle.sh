@@ -4,16 +4,27 @@ set -eu
 profile=debug
 flag=
 playground=false
+mount=
 while [ "$#" -gt 0 ]; do
     case "$1" in
     --release) profile=web; flag="--profile web" ;;
     --playground) playground=true ;;
+    --hosted-playground)
+        [ "$#" -ge 2 ] || { echo "scripts/bundle.sh: missing playground mount" >&2; exit 2; }
+        case "$2" in
+            /*/) echo "scripts/bundle.sh: use a mount without a trailing slash" >&2; exit 2 ;;
+            /?*) mount=$2 ;;
+            *) echo "scripts/bundle.sh: use an absolute playground mount" >&2; exit 2 ;;
+        esac
+        playground=true
+        shift
+        ;;
     *) break ;;
     esac
     shift
 done
 if [ "$#" -ne 1 ]; then
-    echo "usage: scripts/bundle.sh [--release] OUT | scripts/bundle.sh --playground OUT" >&2
+    echo "usage: scripts/bundle.sh [--release | --playground | --hosted-playground MOUNT] OUT" >&2
     exit 2
 fi
 if [ "$playground" = true ] && [ -n "$flag" ]; then
@@ -44,20 +55,26 @@ if [ "$playground" = false ]; then
 else
     page=crates/temper-playground-page
     headers=crates/temper-engine-service-component/src/clients/playground-headers
-    cargo build --target wasm32-unknown-unknown --profile web -p temper-playground-page
+    TEMPER_PLAYGROUND_BASE_PATH="$mount" cargo build --target wasm32-unknown-unknown --profile web -p temper-playground-page
     cargo build --target wasm32-unknown-unknown --profile playground -p temper-playground
     cargo build -p skein-ui-bundle
-    directory=$("$target/debug/skein-ui-bundle" --gzip off \
+    set -- --gzip off --page "$page/playground/index.html"
+    if [ -n "$mount" ]; then
+        set -- --page "$page/playground/hosted.html" \
+            --placeholder "$shell/loading.html" --placeholder-stylesheet "$shell/loading.css" \
+            --noscript 'Temper’s playground needs JavaScript and WebAssembly.'
+    fi
+    prefix="$mount/bundle/"
+    directory=$("$target/debug/skein-ui-bundle" "$@" \
         --module "$target/wasm32-unknown-unknown/web/temper_playground_page.wasm" \
-        --name temper_playground_page --prefix /bundle/ \
+        --name temper_playground_page --prefix "$prefix" \
         --worker "temper_playground=$target/wasm32-unknown-unknown/playground/temper_playground.wasm" \
-        --page "$page/playground/index.html" \
         --stylesheet "$shell/temper.css" \
         --stylesheet "$shell/task-pages.css" \
         --stylesheet "$page/playground/playground.css" \
         --files "$shell/files" \
         --out "$out")
     echo "$directory" >&2
-    sed "s|{bundle}|/bundle/${directory##*/}|g" "$headers" > "$out/headers"
+    sed "s|{bundle}|$prefix${directory##*/}|g" "$headers" > "$out/headers"
 fi
 echo "$(cd "$out" && pwd)"

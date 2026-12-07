@@ -8,6 +8,7 @@ use web_sys::{Element, Window};
 pub struct History {
     model: Rc<RefCell<super::History>>,
     scrollport: Option<&'static str>,
+    mount: &'static str,
     _pop: Closure<dyn FnMut(web_sys::PopStateEvent)>,
     _show: Closure<dyn FnMut(web_sys::PageTransitionEvent)>,
     _scroll: Closure<dyn FnMut(web_sys::Event)>,
@@ -48,10 +49,21 @@ fn save(window: &Window, scroll: Position) {
     window.history().expect("history").replace_state_with_url(&state(scroll), "", None).expect("same origin entry");
 }
 
+fn address(window: &Window, mount: &str) -> String {
+    let location = window.location();
+    let path = location.pathname().expect("path");
+    let logical = if !mount.is_empty() && path == mount {
+        "/"
+    } else {
+        path.strip_prefix(mount).filter(|tail| tail.starts_with('/')).unwrap_or(&path)
+    };
+    logical.to_owned() + &location.search().expect("query")
+}
+
 impl History {
     #[must_use]
     pub fn new<R: 'static>(inbox: Rc<Inbox<R>>, wrap: fn(Box<[u8]>) -> R, returned: fn(Box<[u8]>) -> R) -> Self {
-        Self::listen(inbox, wrap, returned, None)
+        Self::listen(inbox, wrap, returned, None, "")
     }
 
     /// Also checkpoint the first matching scrollport in the active entry, when present.
@@ -62,7 +74,19 @@ impl History {
         returned: fn(Box<[u8]>) -> R,
         selector: &'static str,
     ) -> Self {
-        Self::listen(inbox, wrap, returned, Some(selector))
+        Self::listen(inbox, wrap, returned, Some(selector), "")
+    }
+
+    /// Display paths beneath a static host's mount while reporting logical paths.
+    #[must_use]
+    pub fn with_scrollport_at_mount<R: 'static>(
+        inbox: Rc<Inbox<R>>,
+        wrap: fn(Box<[u8]>) -> R,
+        returned: fn(Box<[u8]>) -> R,
+        selector: &'static str,
+        mount: &'static str,
+    ) -> Self {
+        Self::listen(inbox, wrap, returned, Some(selector), mount)
     }
 
     fn listen<R: 'static>(
@@ -70,6 +94,7 @@ impl History {
         wrap: fn(Box<[u8]>) -> R,
         returned: fn(Box<[u8]>) -> R,
         selector: Option<&'static str>,
+        mount: &'static str,
     ) -> Self {
         let window = web_sys::window().expect("window");
         window
@@ -84,8 +109,7 @@ impl History {
         let pop = Closure::new(move |event: web_sys::PopStateEvent| {
             let window = web_sys::window().expect("window");
             let scroll = saved(&event.state(), selector);
-            let location = window.location();
-            let path = location.pathname().expect("path") + &location.search().expect("query");
+            let path = address(&window, mount);
             let path = target.borrow_mut().gone_to(path.as_bytes(), scroll);
             pop_inbox.raise(wrap(path));
         });
@@ -96,8 +120,7 @@ impl History {
                 return;
             }
             let window = web_sys::window().expect("window");
-            let location = window.location();
-            let path = location.pathname().expect("path") + &location.search().expect("query");
+            let path = address(&window, mount);
             let resume = selector.and_then(|_| {
                 let state = window.history().expect("history").state().expect("entry state");
                 let scroll = saved(&state, selector);
@@ -125,7 +148,7 @@ impl History {
         window
             .add_event_listener_with_callback_and_bool("scroll", scroll.as_ref().unchecked_ref(), selector.is_some())
             .expect("scroll listener");
-        Self { model, scrollport: selector, _pop: pop, _show: show, _scroll: scroll }
+        Self { model, scrollport: selector, mount, _pop: pop, _show: show, _scroll: scroll }
     }
 
     pub fn show(&self, path: &[u8], replace: bool) {
@@ -143,6 +166,7 @@ impl History {
         let leaving = self.model.borrow_mut().writing(replace, visible);
         let history = window.history().expect("history");
         let path = String::from_utf8_lossy(path);
+        let path = if self.mount.is_empty() { path } else { format!("{}{path}", self.mount).into() };
         let kept = if keep { Some(self.model.borrow_mut().keep(visible)) } else { None };
         if replace {
             let state = state(kept.unwrap_or(leaving));

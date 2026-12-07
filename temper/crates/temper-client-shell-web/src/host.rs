@@ -124,6 +124,11 @@ fn tasks_detail_mode(address: &Address) -> Option<(u32, u64, bool)> {
 }
 
 impl Host {
+    /// Configure the view before rendering the self-contained site playground.
+    pub fn standalone_playground(&mut self) {
+        self.view.standalone_playground();
+    }
+
     #[must_use]
     pub fn new(
         client: root::Limits,
@@ -173,6 +178,18 @@ impl Host {
     #[must_use]
     pub fn playground_start_pending(&self) -> bool {
         self.root.forge().playground_request().is_some()
+    }
+
+    /// Whether the hosted entry can reveal the playground or needs to show a startup error.
+    #[must_use]
+    pub fn playground_start_state(&self) -> Option<bool> {
+        if self.root.forge().playground_running() && !self.root.playground_restart_held() {
+            Some(true)
+        } else if self.root.forge().playground_failure().is_some() || self.root.playground_replacement_failed() {
+            Some(false)
+        } else {
+            None
+        }
     }
 
     /// The kept look's night on every page (client/pages/README.md).
