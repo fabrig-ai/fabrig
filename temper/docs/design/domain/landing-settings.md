@@ -96,6 +96,18 @@ Kind 4's members, each with its default and the section it serves:
     positional in a landing's proofs (`landing-proof.md`, 2.1), so a
     landing never meets another list: the next landing into the
     repository's main forms with the list in force then.
+  - **The home's `landing.toml` alike** (1.5): its `[landing]` holds kind
+    4's members and is taken as kind 4 is, in the decision that takes
+    the home's revision, each member at the time above; its rules are
+    taken at once, as 1.5 has them. A start takes the revision the store
+    holds, as it takes kinds 4 and 5.
+  - **No restart is said for a landing:** nothing of a project's landing
+    waits for a start, so no repository waits for one to take its
+    `.temper/`. The forge's `restart` read and the "restart temper to
+    take" lines on Deployment and in `temper ctl status` go (1.4 had
+    them while a revision waited). A stored file a start's bounds
+    refused is said on its repository's rows (1.4); the next start
+    under the same bounds refuses it too.
   - The settings-fields page and each kind's line say it: kind 4's
     "Landing: at once; a train's shape at its next train.", kind 5's
     "Gates at each repository's next train; tiers at once.".
