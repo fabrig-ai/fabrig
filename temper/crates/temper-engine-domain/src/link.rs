@@ -158,6 +158,9 @@ pub(crate) fn delivery(
             {
                 run.channel = Some(channel);
             }
+            if assignment.run.ended_by == tasks::EndedBy::Standing {
+                domain.work.push(Work::RoleTopics { task: assignment.task, attempt: assignment.attempt });
+            }
             crate::route::forge_route::subscribe_documents(domain, env, &assignment);
             crate::route::forge_route::push_admission::keep(
                 domain,

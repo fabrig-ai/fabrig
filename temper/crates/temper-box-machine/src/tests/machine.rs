@@ -6,6 +6,9 @@ use crate::{
 use skein_io::kernel::Exit;
 use skein_lib::Duration;
 use temper_forge_setup::Kind;
+
+// The exit status supplied by a child for a planned restart (box-supervision.md, 1).
+const PLANNED_EXIT: Exit = Exit::Code(75);
 #[test]
 fn a_once_step_must_exit_zero_before_the_next_starts() {
     let mut rig = Rig::new(&limits::stock());
@@ -49,6 +52,64 @@ fn a_long_step_that_exits_runs_every_once_step_just_before_it_again() {
     rig.completed(ONCE_2);
     assert_eq!(&*rig.effects(), &[Order::Close { step: ONCE_2 }, Order::Spawn { step: SERVE }]);
 }
+fn settle_planned_exit(rig: &mut Rig, step: usize) {
+    rig.exited(step, PLANNED_EXIT);
+    assert_eq!(rig.out.pop(), Some(Order::Close { step }));
+    assert!(rig.out.is_empty(), "the previous child must close first");
+    rig.closed(step);
+}
+
+fn assert_start_order(rig: &mut Rig, step: usize) {
+    use crate::terminal::Fact;
+    assert_eq!(rig.out.pop(), Some(Order::Terminal { fact: Fact::Starting { step } }));
+    assert_eq!(rig.out.pop(), Some(Order::Spawn { step }));
+    assert!(rig.out.is_empty(), "only the new start, no restart or give-up fact");
+}
+
+#[test]
+fn a_planned_restart_repeats_once_steps_without_a_backoff() {
+    let mut rig = Rig::running();
+    settle_planned_exit(&mut rig, SERVE);
+    assert_start_order(&mut rig, ONCE_1);
+    for (preparation, next) in [(ONCE_1, ONCE_2), (ONCE_2, SERVE)] {
+        rig.started(preparation);
+        rig.exited(preparation, Exit::Code(0));
+        assert_eq!(rig.out.pop(), Some(Order::Close { step: preparation }));
+        assert!(rig.out.is_empty(), "the preparation must close first");
+        rig.closed(preparation);
+        assert_start_order(&mut rig, next);
+    }
+    assert_eq!(rig.machine.next_deadline(), None);
+}
+
+#[test]
+fn planned_restarts_do_not_count_toward_the_next_failure() {
+    use crate::{machine::Why, terminal::Fact};
+    let limits = limits::stock();
+    let mut rig = Rig::running();
+    // One beyond the restart limit without advancing time, all within the window.
+    for _ in 0..=limits.restarts {
+        settle_planned_exit(&mut rig, RUNNER);
+        assert_start_order(&mut rig, RUNNER);
+        assert_eq!(rig.machine.next_deadline(), None);
+        rig.started(RUNNER);
+    }
+    let exit = Exit::Code(1);
+    rig.exited(RUNNER, exit);
+    assert_eq!(rig.out.pop(), Some(Order::Close { step: RUNNER }));
+    rig.closed(RUNNER);
+    assert_eq!(
+        rig.out.pop(),
+        Some(Order::Terminal {
+            fact: Fact::Restarting { step: RUNNER, why: Why::Exited { step: RUNNER, exit }, delay: limits.backoff },
+        })
+    );
+    assert!(rig.out.is_empty(), "an ordinary failure waits for its deadline");
+    assert_eq!(rig.machine.next_deadline(), Some(rig.now.saturating_add(limits.backoff)));
+    rig.advance(limits.backoff);
+    assert_start_order(&mut rig, RUNNER);
+}
+
 #[test]
 fn a_long_step_after_a_long_step_restarts_alone() {
     let mut rig = Rig::running();
@@ -145,6 +206,23 @@ fn a_stop_signals_the_long_steps_last_first_one_at_a_time() {
     assert!(rig.machine.is_idle(), "all children closed");
     assert_eq!(rig.machine.outcome(), Some(Outcome::Stopped));
 }
+#[test]
+fn a_planned_exit_does_not_restart_a_stopping_box() {
+    use crate::terminal::Fact;
+    let mut rig = Rig::running();
+    rig.terminate();
+    assert_eq!(rig.out.pop(), Some(Order::Terminal { fact: Fact::Stopping }));
+    for step in [SERVE, RUNNER, FORGEJO] {
+        assert_eq!(rig.out.pop(), Some(Order::Signal { step }));
+        settle_planned_exit(&mut rig, step);
+    }
+    assert_eq!(rig.out.pop(), Some(Order::Terminal { fact: Fact::Stopped }));
+    assert!(rig.out.is_empty());
+    assert_eq!(rig.machine.outcome(), Some(Outcome::Stopped));
+    assert!(rig.machine.is_idle());
+    assert_eq!(rig.machine.next_deadline(), None);
+}
+
 #[test]
 fn every_long_step_is_signalled_twice_with_a_grace_after_each() {
     let mut rig = Rig::running();
@@ -982,6 +1060,47 @@ fn a_group_stop_signals_in_reverse_and_answers_only_after_all_closes_then_can_st
         start_stoppable(&mut rig, recorded);
     }
 }
+#[test]
+fn a_planned_exit_does_not_restart_a_stopping_group() {
+    use crate::{machine::Said, terminal::Fact};
+    let mut rig = stoppable_group(false);
+    start_stoppable(&mut rig, false);
+    rig.input(Input::Stop { forge: 1 });
+    for step in [2, 0] {
+        assert_eq!(rig.out.pop(), Some(Order::Signal { step }));
+        settle_planned_exit(&mut rig, step);
+    }
+    assert_eq!(rig.out.pop(), Some(Order::Terminal { fact: Fact::GroupStopped { forge: 1 } }));
+    assert_eq!(rig.out.pop(), Some(Order::Say { said: Said::Stopped { forge: 1 } }));
+    assert!(rig.out.is_empty());
+    assert_eq!(rig.machine.outcome(), None, "serve keeps running");
+    assert_eq!(rig.machine.next_deadline(), None);
+}
+
+#[test]
+fn a_planned_exit_still_fails_a_starting_group() {
+    use crate::{
+        machine::{Said, Why},
+        terminal::Fact,
+    };
+    let mut rig = stoppable_group(false);
+    rig.input(Input::Ask { forge: 1 });
+    rig.started(0);
+    rig.started(1);
+    rig.effects();
+    rig.exited(0, PLANNED_EXIT);
+    rig.closed(0);
+    rig.closed(1);
+    let why = Why::Exited { step: 0, exit: PLANNED_EXIT };
+    assert_eq!(rig.out.pop(), Some(Order::Close { step: 0 }));
+    assert_eq!(rig.out.pop(), Some(Order::Close { step: 1 }));
+    assert_eq!(rig.out.pop(), Some(Order::Terminal { fact: Fact::GroupFailed { forge: 1, why } }));
+    assert_eq!(rig.out.pop(), Some(Order::Say { said: Said::Failed { forge: 1, why } }));
+    assert!(rig.out.is_empty());
+    assert_eq!(rig.machine.outcome(), None, "only the group failed");
+    assert_eq!(rig.machine.next_deadline(), None);
+}
+
 #[test]
 fn group_stop_refusals_cover_dormant_starting_failing_closing_unknown_and_box_stopping() {
     use crate::machine::{Said, Why};

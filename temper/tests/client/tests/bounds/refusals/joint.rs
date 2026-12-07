@@ -262,6 +262,7 @@ fn amend(task: u64, revision: c::Revision, dependency: u64) -> c::Ask {
         task,
         revision: Some(revision),
         change: Box::new(c::Amendment {
+            cadence: None,
             name: None,
             addressed: None,
             spec: None,

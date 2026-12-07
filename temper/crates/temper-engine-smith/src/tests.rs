@@ -1661,6 +1661,7 @@ fn amend_and_release_calls_name_their_revision() {
                 target: CALL_TASK,
                 revision: 0,
                 amendment: tasks::Amendment {
+                    cadence: None,
                     name: None,
                     tracked: None,
                     addressed: None,
@@ -3179,6 +3180,33 @@ fn directory_answers_render_entries_and_the_root_header() {
             assert_eq!(rendered.text(), expected.finish().as_ref());
         }
     }
+}
+
+#[test]
+fn a_retained_suggested_decision_renders_its_original_words() {
+    use temper_engine_domain_forge::DecidedFeedback;
+    use temper_protocol_reaches::{Class, Dial, Kind, Reach, Reason};
+    let reply = crate::answer_for_decided(
+        &engine::CallAnswer::Decided {
+            took: None,
+            reach: Some(Reach {
+                kind: Kind::Dependency,
+                class: Class::Ask,
+                reason: Reason::Kind,
+                under: 0,
+                sets: 0,
+                matched: 0,
+                dial: Dial::AsSet,
+                words: None,
+            }),
+            feedback: Some(DecidedFeedback::Suggested { question: 7, choice: b"Replace".as_slice().into() }),
+        },
+        engine::AskHow::None,
+    );
+    assert_eq!(
+        reply.text(),
+        b"Ask: dependency asks your person unless their dial is hands-off. Your suggestion Replace waits beside question 7 for your person."
+    );
 }
 
 #[test]

@@ -80,7 +80,6 @@ record ChangeFrom = f::ChangeFrom
 record DecidedEnd = f::DecidedEnd { at via s::wall }
 record DecidedTask = f::DecidedTask
 record Answered = f::DecisionAnswer
-record Suggestion = f::Suggestion { options slice }
 record Decision = f::DecisionView { at via s::wall }
 record Asked = f::AskedView { at via s::wall }
 record Decisions = f::DecisionsView { rows slice, asked slice }
@@ -193,7 +192,6 @@ enum ForgeTable = f::ForgeTable
 record ForgeFull = f::ForgeFull
 enum SetUpRefusal = f::SetUpRefusal { full tuple }
 record GroupFailed
-record PreludeFailed
 enum StartFailure = f::StartFailure
 enum Mode = f::Mode
 enum SetUpStep = f::SetUpStep
@@ -351,7 +349,6 @@ record Offers = f::Offers { rows slice }
 record CopyChange = f::CopyChangeView
 record CopyWorkMilestone = f::CopyWorkMilestone
 record CopyWorkRed = f::CopyWorkRed
-record CopyWorkSuggestion = f::CopyWorkSuggestion
 record CopyWorkQuestion = f::CopyWorkQuestion
 record CopyStarted = f::CopyStartedView { reds slice, questions slice }
 record ChatRow = f::ChatRow { last_activity via s::wall, started slice }
@@ -433,7 +430,7 @@ enum RefusedTrainCause = f::RefusedTrainCause
 record RefusedTrain = f::RefusedTrain { since via s::wall, changes slice }
 record LandingsPanel = f::LandingsView { now via s::wall, turn_since via s::wall, landings slice, refused slice }
 record ChangesQueued = f::ChangesQueued { ready_since via s::wall, checks_since via s::wall }
-record ChangesQueue = f::ChangesQueue { changes slice }
+record ChangesQueue = f::ChangesQueue { changes slice, batch slice }
 record ChangesSigned = f::ChangesSigned { party = person, at via s::wall }
 record WorkLanding = f::WorkLanding
 record ChangesLanded = f::ChangesLanded { signed slice, at via s::wall }

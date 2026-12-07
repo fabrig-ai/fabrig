@@ -111,6 +111,7 @@ fn held(reader: Reader) -> (Clients, u64) {
     let task = front.engine.last_assignment().task;
     front.engine.send(engine::Event::Forge(Box::new(forge::Event::Subscribe {
         subscription: forge::Subscriber {
+            named: false,
             task,
             number: 100,
             topic: forge::Topic::Landings {

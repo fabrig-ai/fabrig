@@ -129,6 +129,15 @@ pub(super) fn encode_owner_message_kind(
         jig_client::contract::MessageKind::Notice { subscription, target, state } => {
             encode_message_notice(*subscription, *target, *state, out, budget);
         }
+        jig_client::contract::MessageKind::Cadence { turn } => {
+            out.object_start();
+            out.key(b"cadence");
+            out.object_start();
+            out.key(b"turn");
+            out.unsigned(turn.as_nanos());
+            out.object_end();
+            out.object_end();
+        }
         jig_client::contract::MessageKind::Timer { subscription } => {
             out.object_start();
             out.key(b"timer");

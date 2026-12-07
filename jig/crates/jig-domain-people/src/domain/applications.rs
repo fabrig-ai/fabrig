@@ -126,6 +126,7 @@ pub(super) fn admission(domain: &Domain, person: u64, role: Option<Role>, intent
         | Op::Withdraw { .. }
         | Op::Talk { .. }
         | Op::Leave { .. }
+        | Op::AskAbove { .. }
         | Op::Message { .. }
         | Op::Amend { .. }
         | Op::Seen { .. }

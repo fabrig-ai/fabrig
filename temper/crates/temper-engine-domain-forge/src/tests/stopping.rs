@@ -73,6 +73,7 @@ fn settling_during_read_afresh_drops_its_late_report_and_keeps_the_read_facts() 
         &mut d,
         Event::Restore {
             record: Stored::Subscription(Subscriber {
+                named: false,
                 task: 7,
                 number: 1,
                 topic: Topic::Landings { repository: REPO, branch: b"main".as_slice().into() },

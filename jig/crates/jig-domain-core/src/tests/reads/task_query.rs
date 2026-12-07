@@ -263,6 +263,7 @@ fn generated_event(core: &Core, draw: u64, iteration: u64) -> CoreEvent {
                 message: FIRST_GENERATED.checked_add(iteration).unwrap(),
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    cadence: None,
                     name: None,
                     tracked: None,
                     spec: Some(tasks::Spec {

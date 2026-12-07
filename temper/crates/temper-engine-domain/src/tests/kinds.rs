@@ -1603,6 +1603,7 @@ pub(crate) fn follow_way_settings(domain: &mut Domain, env: &mut Env<RootLimits>
         .into();
     facts.current.templates = [1, 2, 8]
         .map(|number| jig_domain_core::Template {
+            cadence: None,
             name: None,
             number,
             shown: b"way".as_slice().into(),

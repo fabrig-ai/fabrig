@@ -8,7 +8,10 @@ use temper_client_domain::{
     forge::TourFocus,
     pages::{
         Act,
-        work::{DirectTask, DirectTaskState, EndedPiece, Outcome, Piece, Progress, WorkState, piece::Ending},
+        work::{
+            DirectTask, DirectTaskState, Doing, EndedPiece, Outcome, Piece, Progress, RowState, WorkState,
+            piece::Ending,
+        },
     },
 };
 
@@ -28,6 +31,10 @@ impl Rows<'_> {
         for piece in pieces {
             let state = piece.state;
             let (word, hint) = work_words(state, budgets);
+            let word = match piece.doing {
+                Some(doing) => doing_word(doing),
+                None => word,
+            };
             let owed = reds(self.words, piece.reds_owed);
             let progress = piece.progress;
             let count = match progress {
@@ -54,10 +61,12 @@ impl Rows<'_> {
                         reds_cell(b, &owed, Some(&self.words.say(Word::HomeWorkRedOnMainTitle, &[])));
                     }
                     b.close();
-                    if let (Some(count), Some(progress)) = (count, progress) {
-                        bar(b, self.words, progress, &count);
-                        count_cell(b, &count);
+                    if let (Some(count), Some(progress)) = (&count, progress) {
+                        bar(b, self.words, progress, count);
+                    } else if !piece.is_change {
+                        track(b, self.words, state == WorkState::Moving);
                     }
+                    count_cell(b, count.as_deref().unwrap_or(b""));
                     b.open(Role::Text);
                     b.style(look::FLIGHT_STATE);
                     if let Some(style) = state_colour(state) {
@@ -68,7 +77,7 @@ impl Rows<'_> {
                     b.close();
                     b.close();
                     if open && let Some(tasks) = self.root.pages().work_direct_tasks(piece.task) {
-                        for row in &tasks.rows(self.root.client()) {
+                        for row in &tasks.rows(self.root) {
                             self.task_detail(b, row);
                         }
                     }
@@ -86,12 +95,7 @@ impl Rows<'_> {
             b.open(Role::Slot);
             b.style(look::FLIGHT_LINE);
             if let Some(way) = &piece.way {
-                b.open(Role::Text);
-                b.style(look::FLIGHT_TAG);
-                b.style(palette(piece.place));
-                b.hint(way);
-                b.run(Run::Plain, way);
-                b.close();
+                way_tag(b, way, piece.place);
             }
             b.open(Role::Slot);
             b.style(look::FLIGHT_NAME);
@@ -130,7 +134,7 @@ impl Rows<'_> {
     }
 
     fn tag(&mut self, b: &mut Builder, piece: &Piece, open: bool) {
-        if piece.progress.is_some() || open {
+        if piece.has_direct_tasks || open {
             b.open(Role::Button);
             b.name(&piece.way);
             b.bind(self.bindings.insert(Act::ToggleWorkRow { project: self.project, task: piece.task }));
@@ -176,9 +180,14 @@ impl Rows<'_> {
         let label = match row.state {
             DirectTaskState::Landed => end_label(Ending::Landed),
             DirectTaskState::Done => end_label(Ending::Done),
-            DirectTaskState::Running => StateLabel { mark: "▸", colour: look::FLIGHT_MUTED, word: Word::Running },
-            DirectTaskState::Waiting => {
-                StateLabel { mark: "·", colour: look::FLIGHT_MUTED, word: Word::HomeWorkWaiting }
+            DirectTaskState::Live(state) => {
+                let word = match state {
+                    RowState::WaitingOnYou => Word::PieceNeeds,
+                    RowState::Paused => Word::HomeWorkPaused,
+                    RowState::Waiting => Word::HomeWorkWaiting,
+                    RowState::Live(doing) => doing_word(doing),
+                };
+                StateLabel { mark: if state.waits() { "·" } else { "▸" }, colour: look::FLIGHT_MUTED, word }
             }
             DirectTaskState::Closed => end_label(Ending::Closed),
         };
@@ -250,7 +259,16 @@ struct Detail<'a> {
     state: &'a [u8],
 }
 
-pub(super) const fn palette(place: u32) -> Style {
+pub(in crate::pages) fn way_tag(b: &mut Builder, way: &[u8], place: u32) {
+    b.open(Role::Text);
+    b.style(look::FLIGHT_TAG);
+    b.style(palette(place));
+    b.hint(way);
+    b.run(Run::Plain, way);
+    b.close();
+}
+
+pub(in crate::pages) const fn palette(place: u32) -> Style {
     match place {
         1 => look::FLIGHT_WAY_1,
         2 => look::FLIGHT_WAY_2,
@@ -262,7 +280,7 @@ pub(super) const fn palette(place: u32) -> Style {
     }
 }
 
-pub(super) const fn piece_address(shell: Shell, task: u64) -> Address {
+pub(in crate::pages) const fn piece_address(shell: Shell, task: u64) -> Address {
     match shell {
         Shell::Browser => Address::Work { task },
         Shell::Terminal => Address::Task { task },
@@ -335,12 +353,24 @@ pub(super) fn count_words(words: &Words, done: u32, total: u32) -> Box<[u8]> {
     words.say(Word::GoalCount, &[Hole::Number(u64::from(done)), Hole::Number(u64::from(total))])
 }
 
-pub(super) fn count_cell(b: &mut Builder, count: &[u8]) {
+pub(in crate::pages) fn count_cell(b: &mut Builder, count: &[u8]) {
     b.open(Role::Text);
     b.style(look::FLIGHT_COUNT);
-    b.hint(count);
-    b.run(Run::Plain, count);
+    if !count.is_empty() {
+        b.hint(count);
+        b.run(Run::Plain, count);
+    }
     b.close();
+}
+
+const fn doing_word(doing: Doing) -> Word {
+    match doing {
+        Doing::Running => Word::Running,
+        Doing::Building => Word::WorkBuilding,
+        Doing::Repairing => Word::HomeWorkRepairing,
+        Doing::Resolving => Word::WorkResolving,
+        Doing::InReview => Word::WorkInReview,
+    }
 }
 
 const fn state_colour(state: WorkState) -> Option<Style> {
@@ -350,6 +380,19 @@ const fn state_colour(state: WorkState) -> Option<Style> {
         WorkState::Waiting | WorkState::Paused => Some(look::FLIGHT_MUTED),
         WorkState::Moving | WorkState::Repairing => None,
     }
+}
+
+pub(super) fn track(b: &mut Builder, words: &Words, light: bool) {
+    let label = words.say(Word::WorkNoPartsYet, &[]);
+    b.open(Role::Progress);
+    b.style(look::FLIGHT_BAR);
+    b.style(look::FLIGHT_EMPTY);
+    if light {
+        b.style(look::FLIGHT_SWEEP);
+    }
+    b.name(&label);
+    b.run(Run::ValueText, &label);
+    b.close();
 }
 
 pub(super) fn bar(b: &mut Builder, words: &Words, progress: Progress, count: &[u8]) {

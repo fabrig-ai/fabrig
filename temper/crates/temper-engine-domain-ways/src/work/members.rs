@@ -137,6 +137,7 @@ pub fn party(value: core::Delegate, symbols: Box<[people::Symbol]>) -> Result<pe
         dependencies.push(dependency).expect("one party dependency per delegate dependency");
     }
     Ok(people::Member {
+        cadence: None,
         charter: value.charter,
         recipe: value.recipe,
         recipes: value.recipes,

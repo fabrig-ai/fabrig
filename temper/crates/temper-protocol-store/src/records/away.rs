@@ -34,12 +34,6 @@ pub(super) fn encode_decided(row: &d::Decided) -> w::Decided {
             Some(answered) => Some(crate::generated::store::decided_answer_to_record(answered)),
             None => None,
         },
-        suggestion: match &row.suggestion {
-            Some(suggestion) => {
-                Some(crate::generated::store::suggestion_to_record(suggestion).expect("admitted options"))
-            }
-            None => None,
-        },
     }
 }
 pub(super) fn decode_decided(row: w::Decided) -> Result<d::Decided, Undecodable> {
@@ -57,12 +51,11 @@ pub(super) fn decode_decided(row: w::Decided) -> Result<d::Decided, Undecodable>
         reach,
         goal,
         answered,
-        suggestion,
     } = row;
     let options = options.into_boxed();
     match took {
         Some(index) => {
-            if suggestion.is_some() || !valid_choice(options.as_ref(), index) {
+            if !valid_choice(options.as_ref(), index) {
                 return Err(Undecodable::Malformed);
             }
         }
@@ -72,13 +65,8 @@ pub(super) fn decode_decided(row: w::Decided) -> Result<d::Decided, Undecodable>
             }
         }
     }
-    if let Some(suggestion) = &suggestion
-        && (answered.is_none() || !valid_choice(suggestion.options.as_slice(), suggestion.took))
-    {
-        return Err(Undecodable::Malformed);
-    }
     if let Some(answered) = &answered
-        && (answered.asker == 0 || answered.question == 0 || (took.is_none() && suggestion.is_none()))
+        && (answered.asker == 0 || answered.question == 0)
     {
         return Err(Undecodable::Malformed);
     }
@@ -100,10 +88,26 @@ pub(super) fn decode_decided(row: w::Decided) -> Result<d::Decided, Undecodable>
             Some(answered) => Some(crate::generated::store::decided_answer_to_domain(answered)),
             None => None,
         },
-        suggestion: match suggestion {
-            Some(suggestion) => Some(crate::generated::store::suggestion_to_domain(suggestion)),
-            None => None,
-        },
+    })
+}
+
+pub(super) fn encode_chat_card(row: &d::ChatCard) -> w::ChatCard {
+    w::ChatCard {
+        chat: row.chat,
+        card: row.card,
+        asker: row.asker,
+        question: row.question,
+        reach: encode_reach(row.reach),
+    }
+}
+
+pub(super) fn decode_chat_card(row: w::ChatCard) -> Result<d::ChatCard, Undecodable> {
+    Ok(d::ChatCard {
+        chat: row.chat,
+        card: row.card,
+        asker: row.asker,
+        question: row.question,
+        reach: decode_reach(row.reach)?,
     })
 }
 

@@ -17,6 +17,7 @@ struct Entry {
     number: u32,
     name: Option<Box<[u8]>>,
     resume: bool,
+    wake: jig_domain_core_vocabulary::tasks::WakePolicy,
     model: u32,
     alternatives: Box<[u32]>,
 }
@@ -38,6 +39,7 @@ impl Offers {
                 number: charter.number,
                 name: charter.name.clone(),
                 resume: charter.policy.resume,
+                wake: charter.wake,
                 model,
                 alternatives: alternatives.into_boxed(),
             })
@@ -151,6 +153,11 @@ impl<'a> Offer<'a> {
     #[must_use]
     pub fn name(self) -> Option<&'a [u8]> {
         self.entry.name.as_deref()
+    }
+
+    #[must_use]
+    pub const fn wake(self) -> jig_domain_core_vocabulary::tasks::WakePolicy {
+        self.entry.wake
     }
 
     pub(super) const fn resume(self) -> bool {

@@ -19,9 +19,8 @@ const STARTUP_STEPS: u64 = 10_000;
 // temper/docs/development/playground-memory.md, plus a quarter. Its other
 // bounds use the 2026-11-29 startup store commits
 // table in temper/docs/development/playground-memory.md, each plus a quarter,
-// rounded up to two significant digits. The fake disk's start bound uses the 2026-11-25
-// "Stored stock charters at start" table. The bounded-waits measurement is
-// recorded separately. The schema cache bound uses the 2026-11-23
+// rounded up to two significant digits. The fake disk's start bound uses the 2026-12-06
+// "Chat cards at start" table. The schema cache bound uses the 2026-11-23
 // "Prepared schemas before start" table. The other nonservice
 // bounds keep the 2026-11-12 figures. Each uses a quarter's margin.
 // Bounds follow process names, not admission order.
@@ -48,7 +47,7 @@ const DISK_FIRST_STEP_RETAINED: i64 = 9_393 + 9_393 / 4;
 // declarations (1,104), ClaimTest and ChangeClaim declarations (58 + 59), and
 // added Finding fields (230), claimed variant (9), ChangeCold fields (63), and TierRow field (29).
 const FINDING_PROOFS_SCHEMA_GROWTH: i64 = 1_552;
-const DISK_START_RETAINED: i64 = 270_963 + 270_963 / 4 + FINDING_PROOFS_SCHEMA_GROWTH;
+const DISK_START_RETAINED: i64 = 338_756 + 338_756 / 4 + FINDING_PROOFS_SCHEMA_GROWTH;
 const SHARED_FORGE_BEFORE_START_RETAINED: i64 = 7_061 + 7_061 / 4;
 const PREPARED_SCHEMAS_BEFORE_START_RETAINED: i64 = 665_749 + 665_749 / 4;
 

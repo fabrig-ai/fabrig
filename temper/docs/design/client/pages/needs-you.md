@@ -288,6 +288,10 @@
     every shell calls (`pages::needs::why`), its words the view's shared ones
     (`temper_client_view::shared::why`), so that the TUI's walk says it
     too (`../tui/pages/launchpad.md`, 6). By the card's kind:
+    - *A chat's card,* a person task whose need part holds a `card`
+      (`../forge/parts.md`, 3; `../../domain/copies/following.md`, 5):
+      its asking task is the card's asker, and its reach the card's,
+      read as a row's below, whatever the `decided` document holds.
     - *A question,* by `message` or a person task in words. Its asking task
       is the first node of its need's path where the need's part holds
       one (*Its path*, below), else a question's sender where that is a
@@ -423,22 +427,24 @@
   - *Its path* (`../../draft/autonomy-dial.md`, 5.2 and 6): a question
     card whose need part holds a path (`../forge/parts.md`, 3, `NeedPart`)
     has a Through fact on the need's page only when the chat did not
-    judge it. The path line remains on Home's cards, in `temper-path`,
+    judge it. A chat's card's page links the question it asks about,
+    its asker's, read only. The path line remains on Home's cards, in `temper-path`,
     from one domain function every shell calls (`pages::needs::path`),
     its words the view's shared ones, so that the TUI's walk says it too.
     Its nodes in order, joined by " → ": `build`, `repair` and
     `resolution` as those words; `change N`, `goal N`, `milestone N` and
     `task N`, N the node's task; the chat `your chat N`. Then ": " and
-    the chat's judgement: where the project's `decided` document holds
+    the chat's judgement: for a chat's card, "asks you (SUBJECT)" from
+    the card's reach; otherwise, where the project's `decided` document holds
     the chat's asked row whose `answered` names the path's node before
     the chat and the card's question (the card's task is the chat,
     `../forge/parts.md`, 3, *`path`*), "asks you (SUBJECT)", SUBJECT the reach's kind as
     `.temper/` names it, its set's name, "a path set" where it carries
-    none, or "always" for `always`, and where the row keeps a suggestion
-    "; suggests TOOK", its taken option's words; with no such row and the
+    none, or "always" for `always`; with no such row and the
     document delivered and not cut, "didn't judge it"; otherwise nothing
     after the nodes. So: "build → change 811 → your chat 805: asks you
-    (dependency); suggests crc32fast". The arrows say that each node
+    (dependency)": the chat's pick is the card's recommended choice, so
+    no "suggests" follows (`../../draft/answered-where-asked.md`, 7). The arrows say that each node
     below the chat passed the question up; why a node asked is the why
     line's. The card waits as it waits for its why line.
 

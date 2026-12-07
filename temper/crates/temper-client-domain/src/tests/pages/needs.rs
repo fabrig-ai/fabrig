@@ -1595,7 +1595,7 @@ fn a_paste_past_the_bound_stays_and_sends_nothing() {
 }
 
 fn asked_row(number: u32, task: u64, at: u64, reach: &temper_protocol_reaches::Reach) -> w::Asked {
-    w::Asked { number, task, at, reach: temper_protocol_reaches::reach_record(reach), answered: None, suggestion: None }
+    w::Asked { number, task, at, reach: temper_protocol_reaches::reach_record(reach), answered: None }
 }
 
 fn why_root(state: &str, rows: &[(u64, u64, temper_protocol_reaches::Reach)]) -> crate::Domain {
@@ -1907,15 +1907,11 @@ fn path_reach(kind: temper_protocol_reaches::Kind) -> temper_protocol_reaches::R
 }
 
 fn chat_row(answered: Option<w::Answered>, reach: &temper_protocol_reaches::Reach) -> w::Asked {
-    w::Asked {
-        answered,
-        suggestion: Some(crate::tests::documents::dependency_suggestion()),
-        ..asked_row(1, PATH_CHAT, CHAT_JUDGED_AT, reach)
-    }
+    w::Asked { answered, ..asked_row(1, PATH_CHAT, CHAT_JUDGED_AT, reach) }
 }
 
 #[test]
-fn a_matching_chat_judgement_supplies_the_suggestion_and_why() {
+fn a_matching_chat_judgement_supplies_the_path_judgement_and_why() {
     use temper_protocol_reaches::{Kind, Reason};
     let nodes = crate::tests::documents::dependency_path(PATH_BUILD, PATH_CHANGE, PATH_CHAT);
     let builder = asked_row(2, PATH_BUILD, PATH_SINCE, &path_reach(Kind::Implementation));
@@ -1931,7 +1927,7 @@ fn a_matching_chat_judgement_supplies_the_suggestion_and_why() {
         let need = needs::Need::Card(path_card(&root));
         let path = needs::path(&root, need).expect("path on the card");
         assert_eq!(path.nodes.as_slice(), nodes);
-        assert_eq!(path.judgement, needs::Judgement::Asked { reach, suggestion: Some(b"crc32fast") });
+        assert_eq!(path.judgement, needs::Judgement::Asked { reach });
         assert_eq!(needs::why(&root, need), Some(needs::Why::Reach { project: fixtures::PROJECT, reach }));
     }
 }

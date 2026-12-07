@@ -699,6 +699,7 @@ pub enum Malformed {
     AsAllowedTwice,
     Conversation,
     EndedBy,
+    Cadence,
 }
 
 /// Authority missing from a party's request.
@@ -987,6 +988,7 @@ pub enum SettingFault {
     Range,
     /// A reserved or already offered charter, template or policy name.
     Name,
+    Cadence,
 }
 
 /// The charter member rejected by the settings check (domain/engine/settings.md, 9).

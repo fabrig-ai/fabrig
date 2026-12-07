@@ -22,6 +22,7 @@ is still open is listed in `README.md`, section 8.
 - [`holdings.md`](holdings.md): work an owner hands a task, a question or a connector's, offered by its entry, heard by a fence, settled, deferred or owed, and reminded every 30 minutes while owed.
 - [`deferrals.md`](deferrals.md): a holding deferred until what its holder names, six hours at most, and a question's holding at each of its holders, heard or not.
 - [`recipes.md`](recipes.md): a work's recipes on its root, each task's recipe, and creations admitted along an edge.
+- [`cadence.md`](cadence.md): a standing task's cadence, the turns at which jig wakes it with a `cadence` message, its next turn from its last.
 
 ## 1. In one page
 
@@ -394,7 +395,9 @@ dependencies among them.
   whoever creates it: its executor, spec, result contract, authority,
   budget, deadline, wake policy, dependencies and inputs, the resources
   it will write, whether it is tracked and its priority, its label and
-  its flags, and an agent task's LLM choice (section 3). Both pass the
+  its flags, an agent task's LLM choice (section 3), and a standing
+  task's cadence, which only a party's batch makes (`cadence.md`,
+  section 2). Both pass the
   same checks; only the source of the creator's authority differs: a
   task's authority and what it has left, or a party's role and pool
   (../authority-checks.md, 1.1 and 1.4).

@@ -256,6 +256,8 @@ pub const PLACEHOLDERS: &[&[u8]] = &[
     b"CONDITION",
     b"DURATION",
     b"TIME",
+    b"PERIOD",
+    b"TOPIC",
     b"PRIORITY",
     b"MODEL",
     b"EFFORT",

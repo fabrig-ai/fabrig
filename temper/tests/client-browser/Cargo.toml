@@ -50,6 +50,7 @@ jig-client-fake-person-browser.workspace = true
 
 [dev-dependencies]
 temper-client-journeys-tool.workspace = true
+temper-client-shell-web.workspace = true
 temper-client-walk-lines.workspace = true
 jig-domain-core.workspace = true
 temper-init.workspace = true

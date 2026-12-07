@@ -202,8 +202,6 @@ pub struct Tiles {
     pub work: Result<Option<WorkTile>, jig_client::TooLarge>,
     pub running: Option<Running>,
     pub running_too_large: Option<jig_client::TooLarge>,
-    pub landing_queue: Option<LandingQueue>,
-    pub landing_queue_too_large: Option<jig_client::TooLarge>,
     pub landed: Option<Landed>,
 }
 
@@ -296,9 +294,8 @@ pub fn facts(root: &dyn Root, project: u32, landed: Option<Landed>) -> Tiles {
     } else {
         None
     };
-    let (landing_queue, landing_queue_too_large) = read_landing_queue(root, project);
     let work = if let Some(reads) = reads { reads.work.tile() } else { Ok(None) };
-    Tiles { work, running, running_too_large, landing_queue, landing_queue_too_large, landed }
+    Tiles { work, running, running_too_large, landed }
 }
 
 /// Record the counts after the root has routed changes to all of the shared inputs.
@@ -316,17 +313,17 @@ pub fn refresh(root: &mut dyn crate::pages::Routing, now: Time) {
     }
 }
 
-fn read_landing_queue(root: &dyn Root, project: u32) -> (Option<LandingQueue>, Option<jig_client::TooLarge>) {
-    let Some(changes) = root.pages().changes() else { return (None, None) };
+pub(super) fn read_landing_queue(root: &dyn Root, project: u32) -> Result<Option<LandingQueue>, jig_client::TooLarge> {
+    let Some(changes) = root.pages().changes() else { return Ok(None) };
     if changes.project != project {
-        return (None, None);
+        return Ok(None);
     }
     if let Some(refused) = changes.too_large(root.client()) {
-        return (None, Some(refused));
+        return Err(refused);
     }
     match changes.state() {
-        changes::State::Shown(panel) => (Some(landing_queue(panel)), None),
-        changes::State::Loading | changes::State::Ended => (None, None),
+        changes::State::Shown(panel) => Ok(Some(landing_queue(panel))),
+        changes::State::Loading | changes::State::Ended => Ok(None),
     }
 }
 

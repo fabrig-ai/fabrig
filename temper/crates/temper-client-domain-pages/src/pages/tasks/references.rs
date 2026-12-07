@@ -1,14 +1,12 @@
 //! On-demand names and words for the census and detail (temper/docs/design/client/pages/tasks.md, 2–3).
 use super::{Census, Request, read, unwatch};
-use crate::pages::work::is_piece;
+use crate::pages::work::{is_change, is_piece};
 use alloc::boxed::Box;
 use jig_client::{Handle, Readout, contract as c, shapes};
 use skein_lib::{List, Map, Queue};
 
 // Keep reads for names out of the way of the traversal and other page work.
 const IN_FLIGHT: u32 = 4;
-// The forge's change procedure (temper/docs/design/domain/forge/README.md).
-const CHANGE: u32 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Piece {
@@ -65,9 +63,7 @@ impl Labels {
         let label = Some(facts.label());
         if temper_client_domain_forge::milestones::is(chip) {
             Some(Piece::Milestone)
-        } else if chip.executor
-            == (c::ChipExecutor::Procedure { connector: temper_client_protocol_wire::FORGE, kind: CHANGE })
-        {
+        } else if is_change(chip) {
             Some(Piece::Change)
         } else if self.goal == label {
             Some(Piece::Goal)
@@ -466,7 +462,7 @@ fn task_page(page: &Readout, task: u64) -> Option<&c::Task> {
     None
 }
 
-fn question_page(page: &Readout, task: u64, message: u64) -> Option<&c::Question> {
+pub(in crate::pages) fn question_page(page: &Readout, task: u64, message: u64) -> Option<&c::Question> {
     let Readout::Jig(c::ReadResult::Value(value)) = page else { return None };
     if let c::ReadValue::Question(value) = value
         && value.task.task == task

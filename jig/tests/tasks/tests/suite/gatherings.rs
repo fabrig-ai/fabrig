@@ -237,6 +237,7 @@ fn an_amendment_cannot_add_a_dependency_to_a_gathering() {
                 message: 100,
                 stop_run: false,
                 amendment: Box::new(t::Amendment {
+                    cadence: None,
                     name: None,
                     tracked: None,
                     addressed: None,

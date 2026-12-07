@@ -2208,6 +2208,7 @@ const LANDING_POLL_BOUND: u64 = 41;
 
 fn landing_subscription(task: u64, branch: &[u8]) -> top::Subscriber {
     top::Subscriber {
+        named: false,
         task,
         number: 1,
         topic: top::Topic::Landings { repository: REPO, branch: branch.into() },
@@ -2353,6 +2354,7 @@ fn pending_ci_change() -> (World, skein_forge::api::Commit) {
     world.event(top::Event::Change { row });
     world.event(top::Event::Subscribe {
         subscription: top::Subscriber {
+            named: false,
             task: OUTAGE_CHANGE,
             number: 1,
             topic: top::Topic::Ci { repository: REPO, head },
@@ -2514,6 +2516,7 @@ fn a_ci_subscription_reads_its_head_and_restarts_without_repeating_old_news() {
     let topic = top::Topic::Ci { repository: REPO, head };
     world.event(top::Event::Subscribe {
         subscription: top::Subscriber {
+            named: false,
             task: 51,
             number: 1,
             topic,
@@ -3110,6 +3113,7 @@ fn a_landing_wakes_overlapping_work_and_keeps_unrelated_news() {
     world.event(top::Event::Names { task: 1, resources: Box::new([name]) });
     world.event(top::Event::Subscribe {
         subscription: top::Subscriber {
+            named: false,
             task: 1,
             number: 1,
             topic: topic.clone(),
@@ -3120,6 +3124,7 @@ fn a_landing_wakes_overlapping_work_and_keeps_unrelated_news() {
     });
     world.event(top::Event::Subscribe {
         subscription: top::Subscriber {
+            named: false,
             task: 2,
             number: 2,
             topic,
@@ -3248,6 +3253,7 @@ fn goals_classify_landings_from_their_subtree_heads_and_planned_paths_after_rest
     {
         world.event(top::Event::Subscribe {
             subscription: top::Subscriber {
+                named: false,
                 task,
                 number: task,
                 topic: topic.clone(),
@@ -3315,6 +3321,7 @@ fn a_restart_drops_goal_ci_topics_and_keeps_tasks_own_ci_subscriptions() {
     for (task, goal_tasks) in [(42, Some(Box::from([51]))), (43, None)] {
         world.event(top::Event::Subscribe {
             subscription: top::Subscriber {
+                named: false,
                 task,
                 number: task,
                 topic: topic.clone(),

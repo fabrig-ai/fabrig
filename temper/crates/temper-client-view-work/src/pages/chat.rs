@@ -179,7 +179,7 @@ pub fn main(
         {
             crate::choice::above_composer(b, root, Some(task), words, bindings, times);
         }
-        session_composer(b, root, chat, task, words, bindings);
+        session_composer(b, root, chat, task, words, bindings, times);
         b.close();
         if asking {
             super::document::pane(b, root, chat, task, words, times, bindings);
@@ -298,8 +298,19 @@ fn conversation_tail(
     }
     act_status(b, root, chat, words);
 }
-fn status_line(b: &mut Builder, root: &Domain, task: &c::Task, words: &Words) {
+fn status_line(b: &mut Builder, root: &Domain, task: &c::Task, words: &Words, times: &mut Times) {
     let Some(me) = root.pages().me(root.client()) else { return };
+    if let Some(line) = crate::common::chats::status_waiting_line(root, task, me, words, times) {
+        let whole = line.whole(words);
+        open_status_line(b, words, &whole, false);
+        if line.title.is_empty() {
+            b.text(Run::Plain, &whole);
+        } else {
+            waiting_parts(b, words, &line);
+        }
+        b.close();
+        return;
+    }
     let (token, name) = super::chats::status_words(
         &task.chip,
         (
@@ -315,12 +326,18 @@ fn status_line(b: &mut Builder, root: &Domain, task: &c::Task, words: &Words) {
     let writing = jig_client::facts::chat_status(&task.chip, &task.waits_on, task.run_wait.as_ref(), task.project, me)
         == jig_client::facts::ChatStatus::Writing;
     let name = if token == look::STATUS_ACTIVE && writing { words.say(Word::RunningWork, &[]) } else { name };
+    open_status_line(b, words, &name, token == look::STATUS_ACTIVE);
+    b.text(Run::Plain, &name);
+    b.close();
+}
+
+fn open_status_line(b: &mut Builder, words: &Words, name: &[u8], working: bool) {
     b.open(Role::Status);
     b.style(look::STATUS_LINE);
-    if super::chats::active(root, words) {
+    if working {
         b.style(look::STATUS_WORKING);
     }
-    b.name(&name);
+    b.name(name);
     b.open(Role::Slot);
     b.style(look::STATUS_STAR);
     b.text(Run::Plain, &crate::shared::say(words, crate::shared::TerminalWord::Star));
@@ -328,8 +345,27 @@ fn status_line(b: &mut Builder, root: &Domain, task: &c::Task, words: &Words) {
     if words.shell == Shell::Terminal {
         b.text(Run::Plain, b" ");
     }
-    b.text(Run::Plain, &name);
+}
+
+fn waiting_parts(b: &mut Builder, words: &Words, line: &crate::shared::WaitingLine) {
+    b.open(Role::Text);
+    b.run(Run::Plain, &line.lead);
+    b.run(Run::Plain, &line.before);
     b.close();
+    b.open(Role::Text);
+    b.style(look::STATUS_TITLE);
+    b.run(Run::Plain, &line.title);
+    b.close();
+    let separator = words.say(Word::WaitSeparator, &[]);
+    if !line.after.is_empty() || line.state.is_some() || line.time.is_some() {
+        b.open(Role::Text);
+        b.run(Run::Plain, &line.after);
+        for part in [line.state.as_deref(), line.time.as_deref()].into_iter().flatten() {
+            b.run(Run::Plain, &separator);
+            b.run(Run::Plain, part);
+        }
+        b.close();
+    }
 }
 fn rename<'a>(root: &'a Domain, task: &c::Task) -> Option<&'a chat_name::ChatName> {
     let name = root.pages().chat_name()?;
@@ -368,6 +404,7 @@ fn session_composer(
     task: &c::Task,
     words: &Words,
     bindings: &mut Bindings,
+    times: &mut Times,
 ) {
     let terminal = super::terminal::shown(root, words);
     let ended = task.result.is_some() || super::chats::ended(&task.chip);
@@ -388,12 +425,12 @@ fn session_composer(
     };
     if terminal {
         super::session::form(b, &words.say(Word::Message, &[]));
-        super::terminal::chat_running(b, root, words);
+        super::terminal::chat_running(b, root, words, times);
         super::session::composer(b);
         super::terminal::prompt(b, words);
     } else {
         super::session::form(b, &words.say(Word::Message, &[]));
-        status_line(b, root, task, words);
+        status_line(b, root, task, words, times);
         super::session::composer(b);
     }
     b.open(Role::TextArea);
@@ -1261,6 +1298,9 @@ pub(crate) fn conversation_lines(
         }
         if words.shell == Shell::Browser {
             let chat = root.pages().chat().expect("chat page");
+            if !super::terminal::shown(root, words) {
+                super::needs::chat_cards(b, root, words, bindings);
+            }
             super::offers::draw(b, root, chat, words, bindings);
         }
         b.close();

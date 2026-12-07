@@ -31,7 +31,9 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
             continue;
         }
         if release.remove(key) {
-            allowed.push("the stock charter, charter words, executor delegation and agent figures release");
+            allowed.push(
+                "the stock charter, charter words, cadence template, executor delegation and agent figures release",
+            );
             continue;
         }
         if registry.contains(key) {
@@ -274,8 +276,8 @@ fn stock_release(
         (COORDINATOR, true, &[QUESTION_PART]), // The goal's shared and question-wake instructions change.
         (STATUS, true, &[]),
         (11, true, &[]), // Ask temper points to .temper/ways.toml for what reaches a person.
-        // The standing roles' shared words describe status and its headline.
-        (13, true, &[]),
+        // The standing role's parts leave the report wake to cadence.
+        (13, true, &[0, 1]),
         (14, true, &[]),
         (15, true, &[]),
         (16, true, &[]),
@@ -283,10 +285,11 @@ fn stock_release(
     ];
     let key = |setting| keys::encode(&Key::Core(CoreKey::Settings(setting)), 64).expect("settings key").into_vec();
     let default_key = |number| key(settings::Key::Default(settings::Setting::Charter(number)));
+    let cadence_template = settings::Setting::Template(7);
     // The playground keeps an unnamed copy of stock policy 1 at policy 2.
     let delegation = [settings::Setting::Policy(1), settings::Setting::Policy(2), settings::Setting::Rules];
     let read_default =
-        |bytes: &[u8]| wire::Default::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("stock charter default");
+        |bytes: &[u8]| wire::Default::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("stock default");
     let engine = temper_playground::documents::settings::configuration(&temper_playground::stories::A.configuration());
     let stock = temper_engine_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
     assert_eq!(
@@ -319,16 +322,29 @@ fn stock_release(
             old.policy.instructions != stock.policy.instructions
                 || old.policy.tools != stock.policy.tools.0
                 || (number == CHAT && (old.policy.turns != stock.policy.turns || old.policy.time != stock.policy.time))
-                || old.parts.iter().map(|p| &p.instructions).ne(stock.parts.iter().map(|p| &p.instructions))
+                || old
+                    .parts
+                    .iter()
+                    .map(|p| (p.on, &p.instructions))
+                    .ne(stock.parts.iter().map(|p| (p.on.0, &p.instructions)))
         })
         .collect();
-    let defaults: Vec<_> = delegation
+    let defaults: Vec<_> = [cadence_template]
         .into_iter()
+        .chain(delegation)
         .filter_map(|setting| {
             let row = key(settings::Key::Default(setting));
-            let mut expected = read_default(&source.serving(&row).expect("source delegation default"));
+            let mut expected = read_default(&source.serving(&row).expect("source default"));
             let previous = expected.value.clone();
-            release_executors(&mut expected.value);
+            if setting == cadence_template {
+                let wire::Value::Template(template) = &mut expected.value else { panic!("standing-role template") };
+                template.cadence = Some(wire::Cadence {
+                    anchor: 1_796_623_200_000_000_000, // Monday 2026-12-07 at 06:00 UTC.
+                    period: skein_lib::Duration::from_secs(604_800),
+                });
+            } else {
+                release_executors(&mut expected.value);
+            }
             (expected.value != previous).then_some((setting, row, expected))
         })
         .collect();
@@ -357,7 +373,7 @@ fn stock_release(
         .collect();
     let recorded_settings: Vec<_> = recorded.items.iter().map(|item| item.setting).collect();
     assert_eq!(recorded_settings, expected_settings, "only the source's named stock changes are released");
-    let (charter_items, delegation_items) = recorded.items.split_at(charters.len());
+    let (charter_items, default_items) = recorded.items.split_at(charters.len());
     let mut changed = std::collections::BTreeSet::from([held]);
     release_application(source, target, newest, &recorded.applications, &mut changed);
     let models = if charters.is_empty() { Vec::new() } else { source_models(before, source, &limits.settings, &names) };
@@ -419,8 +435,11 @@ fn stock_release(
             old.policy.turns = 0;
             old.policy.time = skein_lib::Duration::ZERO;
         }
-        for &index in parts {
-            old.parts[index].instructions.clone_from(&stock.parts[index].instructions);
+        for (index, (part, stock_part)) in old.parts.iter_mut().zip(&stock.parts).enumerate() {
+            part.on = tasks::Reasons(released_wake(number, index, part.on.0));
+            if parts.contains(&index) {
+                part.instructions.clone_from(&stock_part.instructions);
+            }
         }
         assert!(
             item.edit == settings::Edit::Set(settings::Value::Charter(old)),
@@ -428,21 +447,19 @@ fn stock_release(
         );
         changed.extend([default, kept]);
     }
-    let delegation_released = !defaults.is_empty();
-    for ((setting, row, mut expected), item) in defaults.into_iter().zip(delegation_items) {
+    let delegation_released = defaults.iter().any(|(setting, _, _)| delegation.contains(setting));
+    for ((setting, row, mut expected), item) in defaults.into_iter().zip(default_items) {
         let setting_key = settings::Key::Default(setting);
         expected.revision = newest;
-        let bytes = expected.encode(&wire::CEILINGS).expect("new delegation default");
-        let settings::Record::Default { default, .. } = decode(setting_key, &bytes) else {
-            panic!("delegation default")
-        };
+        let bytes = expected.encode(&wire::CEILINGS).expect("new stock default");
+        let settings::Record::Default { default, .. } = decode(setting_key, &bytes) else { panic!("stock default") };
         assert_eq!(item.setting, setting);
         assert_eq!(item.replaced, settings::Replaced::Default);
         assert_eq!(item.edit, settings::Edit::Set(default.value));
         assert_eq!(
-            target.serving(&row).expect("new delegation row").as_ref(),
+            target.serving(&row).expect("new stock row").as_ref(),
             bytes.as_ref(),
-            "only the release executors join {setting:?}"
+            "only the named stock fields change for {setting:?}"
         );
         changed.insert(row);
     }
@@ -651,6 +668,10 @@ fn release_executors(value: &mut jig_protocol_store::settings_v3::Value) {
     }
 }
 
+fn released_wake(charter: u32, part: usize, on: u32) -> u32 {
+    if matches!(charter, 13..=16) && part == 1 { on | tasks::Reasons::CADENCE.0 } else { on }
+}
+
 fn release_words(
     charter: &mut jig_protocol_store::settings_v3::Charter,
     stock: &jig_domain_core::Charter,
@@ -674,16 +695,18 @@ fn release_words(
         charter.policy.instructions.clone_from(&stock.policy.instructions);
     }
     assert_eq!(charter.parts.as_slice().len(), stock.parts.len());
+    let changed_parts: Vec<_> = charter
+        .parts
+        .iter()
+        .zip(&stock.parts)
+        .enumerate()
+        .filter_map(|(index, (old, new))| (old.instructions != new.instructions).then_some(index))
+        .collect();
+    assert_eq!(changed_parts, parts, "charter {} changes words only on named wakes", stock.number);
     for (index, (old, new)) in charter.parts.iter_mut().zip(&stock.parts).enumerate() {
-        assert_eq!(old.on, new.on.0, "charter {} part {index} keeps its wake", stock.number);
-        let changes = parts.contains(&index);
-        assert_eq!(
-            old.instructions != new.instructions,
-            changes,
-            "charter {} part {index} changes words only on named wakes",
-            stock.number
-        );
-        if changes {
+        old.on = released_wake(stock.number, index, old.on);
+        assert_eq!(old.on, new.on.0, "charter {} part {index} changes its wake only as named", stock.number);
+        if parts.contains(&index) {
             if stock.number == COORDINATOR && index == QUESTION_PART {
                 release_question(&old.instructions, &new.instructions);
             }

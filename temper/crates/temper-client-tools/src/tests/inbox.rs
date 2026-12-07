@@ -1,4 +1,4 @@
-//! The owner inbox joins only the displayed questions and unattended offers.
+//! The owner inbox joins the displayed needs and unattended offers.
 use super::fixtures as f;
 use jig_client::{Family, Watchable, contract as c};
 use skein_lib::{List, Wall, bytes::find};
@@ -30,10 +30,6 @@ fn offers_subject() -> Watchable {
     subject(c::Scope::Own, w::Watch::Offers)
 }
 
-fn decided_subject(project: u32) -> Watchable {
-    subject(c::Scope::Project(project), w::Watch::Decided(w::DecidedSubject { project }))
-}
-
 fn offer(chat: u64, number: u32, title: &[u8], attended: bool) -> w::StandingOfferRow {
     w::StandingOfferRow {
         chat,
@@ -47,38 +43,6 @@ fn offer(chat: u64, number: u32, title: &[u8], attended: bool) -> w::StandingOff
 
 fn offer_record(rows: List<w::StandingOfferRow>, cut: bool) -> Family {
     record(w::Offers { rows, cut }.encode(&w::CEILINGS).expect("bounded offers"))
-}
-
-fn asked(number: u32, task: u64, asker: u64, question: u64, suggestion: Option<w::Suggestion>) -> w::Asked {
-    w::Asked {
-        number,
-        task,
-        at: 0,
-        reach: w::Reach {
-            kind: w::ReachKind::Implementation,
-            class: w::ReachClass::Ask,
-            reason: w::ReachReason::Kind,
-            under: 0,
-            sets: 0,
-            matched: 0,
-            dial: w::ReachDial::AsSet,
-            words: Box::default(),
-        },
-        answered: Some(w::Answered { asker, question, head: None }),
-        suggestion,
-    }
-}
-
-fn suggestion(why: &[u8]) -> w::Suggestion {
-    w::Suggestion {
-        options: List::from_boxed(Box::new([b"yes".as_slice().into(), b"no".as_slice().into()])),
-        took: 1,
-        why: why.into(),
-    }
-}
-
-fn decisions(project: u32, asked: List<w::Asked>) -> Family {
-    record(wire::decisions(&w::Decisions { project, rows: List::with_capacity(0), asked, cut: false }))
 }
 
 fn entry(project: u32, task: u64, message: u64) -> c::InboxEntry {
@@ -116,7 +80,7 @@ fn first_page(root: &mut f::Harness, call: u32, rows: List<c::InboxEntry>) {
 }
 
 #[test]
-fn inbox_joins_chat_suggestions_and_unattended_offers_before_updates() {
+fn inbox_joins_unattended_offers_before_updates_without_suggestions() {
     for json in [false, true] {
         let mut root = f::signed_in(f::PARTY);
         let args = f::extended(f::INBOX_CALL, if json { &["--json"] } else { &[] });
@@ -142,44 +106,23 @@ fn inbox_joins_chat_suggestions_and_unattended_offers_before_updates() {
                 true,
             ),
         );
-        root.deliver_family(
-            call,
-            &decided_subject(PROJECT),
-            decisions(
-                PROJECT,
-                List::from_boxed(Box::new([
-                    // Neither half of the identity is enough; the project must match too.
-                    asked(5, ATTENDED, ASKER + 1, QUESTION, Some(suggestion(b"different asker"))),
-                    asked(6, ATTENDED, ASKER, QUESTION + 2, Some(suggestion(b"different message"))),
-                    asked(7, CHAT, ASKER, QUESTION, Some(suggestion(b"keep reads on the leader"))),
-                    asked(8, CHAT, ASKER, QUESTION + 1, None),
-                ])),
-            ),
-        );
-        root.deliver_family(call, &decided_subject(PROJECT + 1), decisions(PROJECT + 1, List::with_capacity(0)));
         let Some(answer) = root.answers.remove(&call) else {
-            panic!("one decided watch per project, not per question")
+            panic!("inbox answers without watching project decisions")
         };
         assert_eq!(answer.status, 0);
         assert!(answer.stderr.is_empty());
         if json {
-            assert!(f::has(
-                &answer,
-                b"\"suggestion\":{\"chat\":41,\"took\":\"no\",\"why\":\"keep reads on the leader\"}"
-            ));
-            assert!(f::has(&answer, b"\"suggestion\":null"));
             assert!(f::has(&answer, b"\"offers\":[{\"chat\":41,\"number\":3,\"way\":\"hand-it-over\",\"title\":\"Leader reads\",\"prompt\":\"Start the work?\",\"attended\":false}]"));
         } else {
-            assert!(f::has(&answer, b"Read on the replica?\nanswer: temper ctl DIR task answer 812 4 TEXT\n  chat 41 suggests: no (keep reads on the leader)\n"));
+            assert!(f::has(&answer, b"Read on the replica?\nanswer: temper ctl DIR task answer 812 4 TEXT\n"));
             let offers_at = find(&answer.stdout, b"standing offers:\nchat 41, offer 3, way: hand-it-over, attended: no: Leader reads\nStart the work?\n  accept: temper ctl task accept 41 3 --budget AMOUNT\nmore offers: temper ctl offer list\n").expect("offers and cut hint");
             let update_at = find(&answer.stdout, b"result").expect("update");
             assert!(offers_at < update_at);
         }
         assert!(!f::has(&answer, b"Attended offer"));
-        assert!(!f::has(&answer, b"different"));
+        assert!(!f::has(&answer, b"suggests"));
+        assert!(!f::has(&answer, b"\"suggestion\""));
         assert!(root.closed.as_slice().contains(&offers_subject()));
-        assert!(root.closed.as_slice().contains(&decided_subject(PROJECT)));
-        assert!(root.closed.as_slice().contains(&decided_subject(PROJECT + 1)));
         assert!(root.watches.is_empty());
         assert!(root.sends.is_empty());
     }
@@ -261,12 +204,10 @@ fn inbox_reports_failed_supplements_without_losing_its_base_answer() {
         let call = root.submit(args.as_slice());
         first_page(&mut root, call, List::from_boxed(Box::new([entry(PROJECT, ASKER, QUESTION)])));
         root.end(call, &offers_subject(), c::WatchEnd::NotAllowed);
-        root.deliver_family(call, &decided_subject(PROJECT), decisions(PROJECT + 1, List::with_capacity(0)));
-        let answer = root.answers.remove(&call).expect("refused and wrong-project supplements are optional");
+        let answer = root.answers.remove(&call).expect("the refused offers watch is optional");
         assert_eq!(answer.status, plain.status);
         assert_eq!(answer.stdout, plain.stdout);
         assert!(find(&answer.stderr, b"could not read offers").is_some());
-        assert!(find(&answer.stderr, b"could not read decided for project 2").is_some());
         assert!(root.watches.is_empty());
     }
 }

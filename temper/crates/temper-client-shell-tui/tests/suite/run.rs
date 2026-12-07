@@ -1074,6 +1074,7 @@ impl CommittedChat {
     fn projects(&self) -> Box<[u8]> {
         use jig_client_protocol_wire as w;
         let template = |number, label, name: &[u8]| w::Template {
+            cadence: None,
             name: None,
             number,
             shown: jig_client_test_records::wire_text(name),
@@ -1122,6 +1123,7 @@ impl CommittedChat {
             let chat = w::ChangeFrom { task: LANDING_CHAT, title: b"Update README".as_slice().into() };
             // Another change from the same chat is waiting to land.
             let queues = skein_lib::List::from_boxed(Box::new([w::ChangesQueue {
+                batch: skein_lib::List::with_capacity(0),
                 repository: b"Widget".as_slice().into(),
                 branch: b"main".as_slice().into(),
                 red: false,

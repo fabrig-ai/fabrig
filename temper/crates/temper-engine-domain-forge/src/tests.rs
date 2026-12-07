@@ -1091,6 +1091,7 @@ fn restored_ci_subscriptions_are_read_in_the_fresh_step_and_delay_its_completion
         &mut d,
         Event::Restore {
             record: Stored::Subscription(Subscriber {
+                named: false,
                 task: 7,
                 number: 1,
                 topic: Topic::Ci { repository: REPO, head: [4; 32] },
@@ -1172,6 +1173,7 @@ fn ci_reads_retry_and_a_forge_answer_refreshes_only_its_subscriptions() {
             &mut d,
             Event::Restore {
                 record: Stored::Subscription(Subscriber {
+                    named: false,
                     task: 7,
                     number,
                     topic: Topic::Ci { repository, head },
@@ -1245,6 +1247,7 @@ fn ci_recovery_rereads_an_older_checks_snapshot_after_it_finishes() {
             &mut d,
             Event::Restore {
                 record: Stored::Subscription(Subscriber {
+                    named: false,
                     task: 7,
                     number,
                     topic: Topic::Ci { repository: REPO, head },

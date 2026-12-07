@@ -74,12 +74,12 @@ fn running(w: &Words, active: bool) -> [Row; 2] {
     [
         Row {
             name: "running words",
-            shared: Value::Words(shared::running(&root, w)),
+            shared: Value::Words(shared::running(&root, w, f::NOW)),
             browser: Value::Words(node.and_then(|node| node.name.clone())),
         },
         Row {
             name: "running offered",
-            shared: Value::Flag(shared::running(&root, w).is_some()),
+            shared: Value::Flag(shared::running(&root, w, f::NOW).is_some()),
             browser: Value::Flag(active),
         },
     ]
@@ -168,7 +168,7 @@ fn state(w: &Words) -> Row {
     let line = super::chats::line();
     page.live_chats(core::slice::from_ref(&line));
     let me = page.root.pages().me(page.root.client()).unwrap();
-    let state = shared::chat_state(&line, me, w);
+    let state = shared::chat_state(&page.root, &line, me, w);
     let view = f::browser_page_view(&page.root);
     let browser = view
         .tree()

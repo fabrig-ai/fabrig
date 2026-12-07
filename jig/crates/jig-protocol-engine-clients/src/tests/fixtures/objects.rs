@@ -80,6 +80,7 @@ pub fn person_goal() -> t::New {
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         label: 0,
         flags: t::Flags::PLAIN,
@@ -189,6 +190,7 @@ pub fn project_document() -> d::Project {
 
 pub fn template() -> jig_domain_core_vocabulary::Template {
     jig_domain_core_vocabulary::Template {
+        cadence: None,
         name: None,
         resources: Box::new([]),
         number: 1,

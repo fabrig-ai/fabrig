@@ -44,6 +44,7 @@ fn prepare_forge(domain: &mut Domain, env: &Env<crate::Limits>, outbox: bool) {
             env,
             forge::Event::Restore {
                 record: forge::Stored::Subscription(forge::Subscriber {
+                    named: false,
                     task: 1,
                     number: 1,
                     topic: forge::Topic::Landings { repository, branch: b"main".as_slice().into() },

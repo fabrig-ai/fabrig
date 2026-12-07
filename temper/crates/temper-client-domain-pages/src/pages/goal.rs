@@ -535,7 +535,6 @@ pub fn fallback(state: goals::State, task: &c::Task, counts: Counts) -> Fallback
         goals::State::Failed => Fallback::Failed { reason: bytes::copy_of(said(task).unwrap_or_default()) },
         goals::State::Waits(wait) => Fallback::Waits(wait),
         goals::State::WaitsForRoom => Fallback::WaitsForRoom,
-        goals::State::Planning => planning(task),
         goals::State::Needs { .. } | goals::State::Paused | goals::State::Running => {
             if counts.total == 0 {
                 planning(task)
@@ -586,7 +585,6 @@ pub fn landing(state: goals::State, own_branch: bool, ended_at: Option<Wall>, co
         | goals::State::Paused
         | goals::State::Waits(_)
         | goals::State::WaitsForRoom
-        | goals::State::Planning
         | goals::State::Running => {
             if own_branch {
                 Landing::Whole { total: counts.total }

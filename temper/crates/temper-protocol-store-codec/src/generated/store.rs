@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x49, 0x50, 0x98, 0x2c, 0x88, 0x36, 0x35, 0xf1, 0xee, 0xe2, 0x38, 0x2b, 0xd4, 0xfe, 0x66, 0x38, 0xc0, 0x45, 0x84,
-    0x49, 0x74, 0xa3, 0x5d, 0x77, 0x4f, 0x46, 0xb0, 0x50, 0x31, 0xc7, 0x03, 0x40,
+    0xf0, 0x33, 0x9b, 0xf4, 0xa5, 0x4c, 0x66, 0x7a, 0x22, 0xd4, 0x3d, 0xe2, 0x0c, 0xaa, 0xb3, 0x10, 0xb2, 0xbf, 0xf6,
+    0xd0, 0x56, 0x84, 0xd2, 0x87, 0xa0, 0x63, 0x29, 0x7c, 0x58, 0xfd, 0xa3, 0x7e,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3826,6 +3826,13 @@ pub mod paths {
     pub const DECIDED_CHOICE_QUESTION: Path = Path::new("DecidedChoice.question");
     pub const DECIDED_CHOICE_CHOICE: Path = Path::new("DecidedChoice.choice");
     pub const DECIDED_CHOICE_TAIL: Path = Path::new("DecidedChoice (tail)");
+    pub const DECIDED_CARDED_QUESTION: Path = Path::new("DecidedCarded.question");
+    pub const DECIDED_CARDED_TASK: Path = Path::new("DecidedCarded.task");
+    pub const DECIDED_CARDED_TAIL: Path = Path::new("DecidedCarded (tail)");
+    pub const DECIDED_CARD_REFUSAL_TAG: Path = Path::new("DecidedCardRefusal (tag)");
+    pub const DECIDED_UNCARDED_QUESTION: Path = Path::new("DecidedUncarded.question");
+    pub const DECIDED_UNCARDED_WHY: Path = Path::new("DecidedUncarded.why");
+    pub const DECIDED_UNCARDED_TAIL: Path = Path::new("DecidedUncarded (tail)");
     pub const DECIDED_FEEDBACK_TAG: Path = Path::new("DecidedFeedback (tag)");
     pub const CALL_DECIDED_TOOK: Path = Path::new("CallDecided.took");
     pub const CALL_DECIDED_REACH: Path = Path::new("CallDecided.reach");
@@ -5069,8 +5076,13 @@ pub mod paths {
     pub const DECIDED_REACH: Path = Path::new("Decided.reach");
     pub const DECIDED_GOAL: Path = Path::new("Decided.goal");
     pub const DECIDED_ANSWERED: Path = Path::new("Decided.answered");
-    pub const DECIDED_SUGGESTION: Path = Path::new("Decided.suggestion");
     pub const DECIDED_TAIL: Path = Path::new("Decided (tail)");
+    pub const CHAT_CARD_CHAT: Path = Path::new("ChatCard.chat");
+    pub const CHAT_CARD_CARD: Path = Path::new("ChatCard.card");
+    pub const CHAT_CARD_ASKER: Path = Path::new("ChatCard.asker");
+    pub const CHAT_CARD_QUESTION: Path = Path::new("ChatCard.question");
+    pub const CHAT_CARD_REACH: Path = Path::new("ChatCard.reach");
+    pub const CHAT_CARD_TAIL: Path = Path::new("ChatCard (tail)");
     pub const CLOSING_STEP_TAG: Path = Path::new("ClosingStep (tag)");
     pub const CLOSING_RUN_STEP: Path = Path::new("ClosingRun.step");
     pub const CLOSING_RUN_CHANGE: Path = Path::new("ClosingRun.change");
@@ -5566,6 +5578,7 @@ pub mod paths {
     pub const SUBSCRIBER_OWN_CHANGE: Path = Path::new("Subscriber.own_change");
     pub const SUBSCRIBER_GOAL_TASKS: Path = Path::new("Subscriber.goal_tasks");
     pub const SUBSCRIBER_PATHS: Path = Path::new("Subscriber.paths");
+    pub const SUBSCRIBER_NAMED: Path = Path::new("Subscriber.named");
     pub const SUBSCRIBER_TAIL: Path = Path::new("Subscriber (tail)");
     pub const FINDING_COUNT_NUMBER: Path = Path::new("FindingCount.number");
     pub const FINDING_COUNT_TAIL: Path = Path::new("FindingCount (tail)");
@@ -16543,6 +16556,191 @@ impl Record for DecidedChoice {
     }
 }
 
+// Type: DecidedCarded.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DecidedCarded {
+    pub question: u64,
+    pub task: u64,
+}
+
+// Record: DecidedCarded.
+impl DecidedCarded {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for DecidedCarded {
+    type Limits = Limits;
+    const TAIL: Path = paths::DECIDED_CARDED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DecidedCarded")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DecidedCarded")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.question, limits, out, paths::DECIDED_CARDED_QUESTION)?;
+        field::write(field::U64, &self.task, limits, out, paths::DECIDED_CARDED_TASK)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            question: field::read(field::U64, limits, reader, paths::DECIDED_CARDED_QUESTION)?,
+            task: field::read(field::U64, limits, reader, paths::DECIDED_CARDED_TASK)?,
+        })
+    }
+}
+
+// Type: DecidedCardRefusal.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum DecidedCardRefusal {
+    NoPerson,
+    Closing,
+    Held,
+    NotOpen,
+    NotHeld,
+    Linked,
+    Room,
+}
+
+// Record: DecidedCardRefusal.
+impl DecidedCardRefusal {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for DecidedCardRefusal {
+    type Limits = Limits;
+    const TAIL: Path = paths::DECIDED_CARD_REFUSAL_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DecidedCardRefusal")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DecidedCardRefusal")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::NoPerson => field::put(out, &[0], paths::DECIDED_CARD_REFUSAL_TAG),
+            Self::Closing => field::put(out, &[1], paths::DECIDED_CARD_REFUSAL_TAG),
+            Self::Held => field::put(out, &[2], paths::DECIDED_CARD_REFUSAL_TAG),
+            Self::NotOpen => field::put(out, &[3], paths::DECIDED_CARD_REFUSAL_TAG),
+            Self::NotHeld => field::put(out, &[4], paths::DECIDED_CARD_REFUSAL_TAG),
+            Self::Linked => field::put(out, &[5], paths::DECIDED_CARD_REFUSAL_TAG),
+            Self::Room => field::put(out, &[6], paths::DECIDED_CARD_REFUSAL_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::DECIDED_CARD_REFUSAL_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::NoPerson),
+            1 => Ok(Self::Closing),
+            2 => Ok(Self::Held),
+            3 => Ok(Self::NotOpen),
+            4 => Ok(Self::NotHeld),
+            5 => Ok(Self::Linked),
+            6 => Ok(Self::Room),
+            7..=u8::MAX => Err(Problem { path: paths::DECIDED_CARD_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: DecidedUncarded.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DecidedUncarded {
+    pub question: u64,
+    pub why: DecidedCardRefusal,
+}
+
+// Record: DecidedUncarded.
+impl DecidedUncarded {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("DecidedCardRefusal"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for DecidedUncarded {
+    type Limits = Limits;
+    const TAIL: Path = paths::DECIDED_UNCARDED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DecidedUncarded")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DecidedUncarded")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.question, limits, out, paths::DECIDED_UNCARDED_QUESTION)?;
+        field::write(field::Nested, &self.why, limits, out, paths::DECIDED_UNCARDED_WHY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            question: field::read(field::U64, limits, reader, paths::DECIDED_UNCARDED_QUESTION)?,
+            why: field::read(field::Nested, limits, reader, paths::DECIDED_UNCARDED_WHY)?,
+        })
+    }
+}
+
 // Type: DecidedFeedback.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum DecidedFeedback {
@@ -16554,6 +16752,8 @@ pub enum DecidedFeedback {
     Meanwhile(DecidedQuestionNumber),
     NotSent(DecidedQuestionNumber),
     Suggested(DecidedChoice),
+    Carded(DecidedCarded),
+    Uncarded(DecidedUncarded),
 }
 
 // Record: DecidedFeedback.
@@ -16567,7 +16767,9 @@ impl DecidedFeedback {
         skein_codec::bounds::Node::Named("DecidedQuestionNumber"),
         skein_codec::bounds::Node::Named("DecidedQuestionNumber"),
         skein_codec::bounds::Node::Named("DecidedChoice"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7] },
+        skein_codec::bounds::Node::Named("DecidedCarded"),
+        skein_codec::bounds::Node::Named("DecidedUncarded"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -16605,6 +16807,8 @@ impl Record for DecidedFeedback {
             Self::Meanwhile(value) => { field::put(out, &[5], paths::DECIDED_FEEDBACK_TAG)?; value.write(limits, out) },
             Self::NotSent(value) => { field::put(out, &[6], paths::DECIDED_FEEDBACK_TAG)?; value.write(limits, out) },
             Self::Suggested(value) => { field::put(out, &[7], paths::DECIDED_FEEDBACK_TAG)?; value.write(limits, out) },
+            Self::Carded(value) => { field::put(out, &[8], paths::DECIDED_FEEDBACK_TAG)?; value.write(limits, out) },
+            Self::Uncarded(value) => { field::put(out, &[9], paths::DECIDED_FEEDBACK_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -16619,7 +16823,9 @@ impl Record for DecidedFeedback {
             5 => Ok(Self::Meanwhile(DecidedQuestionNumber::read(limits, reader)?)),
             6 => Ok(Self::NotSent(DecidedQuestionNumber::read(limits, reader)?)),
             7 => Ok(Self::Suggested(DecidedChoice::read(limits, reader)?)),
-            8..=u8::MAX => Err(Problem { path: paths::DECIDED_FEEDBACK_TAG, reason: skein_codec::Reason::Tag }),
+            8 => Ok(Self::Carded(DecidedCarded::read(limits, reader)?)),
+            9 => Ok(Self::Uncarded(DecidedUncarded::read(limits, reader)?)),
+            10..=u8::MAX => Err(Problem { path: paths::DECIDED_FEEDBACK_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -33751,6 +33957,7 @@ pub enum PlaygroundState {
     Starting,
     Running,
     Resetting(Resetting),
+    Laid,
 }
 
 // Record: PlaygroundState.
@@ -33759,7 +33966,8 @@ impl PlaygroundState {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("Resetting"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -33792,6 +34000,7 @@ impl Record for PlaygroundState {
             Self::Starting => field::put(out, &[0], paths::PLAYGROUND_STATE_TAG),
             Self::Running => field::put(out, &[1], paths::PLAYGROUND_STATE_TAG),
             Self::Resetting(value) => { field::put(out, &[2], paths::PLAYGROUND_STATE_TAG)?; value.write(limits, out) },
+            Self::Laid => field::put(out, &[3], paths::PLAYGROUND_STATE_TAG),
         }
     }
 
@@ -33801,7 +34010,8 @@ impl Record for PlaygroundState {
             0 => Ok(Self::Starting),
             1 => Ok(Self::Running),
             2 => Ok(Self::Resetting(Resetting::read(limits, reader)?)),
-            3..=u8::MAX => Err(Problem { path: paths::PLAYGROUND_STATE_TAG, reason: skein_codec::Reason::Tag }),
+            3 => Ok(Self::Laid),
+            4..=u8::MAX => Err(Problem { path: paths::PLAYGROUND_STATE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -38411,7 +38621,6 @@ pub struct Decided {
     pub reach: Reach,
     pub goal: Option<u64>,
     pub answered: Option<DecidedAnswer>,
-    pub suggestion: Option<Suggestion>,
 }
 
 // Record: Decided.
@@ -38434,13 +38643,11 @@ impl Decided {
         skein_codec::bounds::Node::Option { item: 13 },
         skein_codec::bounds::Node::Named("DecidedAnswer"),
         skein_codec::bounds::Node::Option { item: 15 },
-        skein_codec::bounds::Node::Named("Suggestion"),
-        skein_codec::bounds::Node::Option { item: 17 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 14, 16, 18] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 14, 16] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 104;
+    pub const ENCODED_AT_ZERO: u64 = 94;
 }
 
 impl Record for Decided {
@@ -38478,7 +38685,6 @@ impl Record for Decided {
         field::write(field::Nested, &self.reach, limits, out, paths::DECIDED_REACH)?;
         field::write(field::Optional { item: field::U64 }, &self.goal, limits, out, paths::DECIDED_GOAL)?;
         field::write(field::Optional { item: field::Nested }, &self.answered, limits, out, paths::DECIDED_ANSWERED)?;
-        field::write(field::Optional { item: field::Nested }, &self.suggestion, limits, out, paths::DECIDED_SUGGESTION)?;
         Ok(())
     }
 
@@ -38497,7 +38703,72 @@ impl Record for Decided {
             reach: field::read(field::Nested, limits, reader, paths::DECIDED_REACH)?,
             goal: field::read(field::Optional { item: field::U64 }, limits, reader, paths::DECIDED_GOAL)?,
             answered: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DECIDED_ANSWERED)?,
-            suggestion: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DECIDED_SUGGESTION)?,
+        })
+    }
+}
+
+// Type: ChatCard.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ChatCard {
+    pub chat: u64,
+    pub card: u64,
+    pub asker: u64,
+    pub question: u64,
+    pub reach: Reach,
+}
+
+// Record: ChatCard.
+impl ChatCard {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("Reach"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 48;
+}
+
+impl Record for ChatCard {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHAT_CARD_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChatCard")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChatCard")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.chat, limits, out, paths::CHAT_CARD_CHAT)?;
+        field::write(field::U64, &self.card, limits, out, paths::CHAT_CARD_CARD)?;
+        field::write(field::U64, &self.asker, limits, out, paths::CHAT_CARD_ASKER)?;
+        field::write(field::U64, &self.question, limits, out, paths::CHAT_CARD_QUESTION)?;
+        field::write(field::Nested, &self.reach, limits, out, paths::CHAT_CARD_REACH)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            chat: field::read(field::U64, limits, reader, paths::CHAT_CARD_CHAT)?,
+            card: field::read(field::U64, limits, reader, paths::CHAT_CARD_CARD)?,
+            asker: field::read(field::U64, limits, reader, paths::CHAT_CARD_ASKER)?,
+            question: field::read(field::U64, limits, reader, paths::CHAT_CARD_QUESTION)?,
+            reach: field::read(field::Nested, limits, reader, paths::CHAT_CARD_REACH)?,
         })
     }
 }
@@ -46414,6 +46685,7 @@ pub struct Subscriber {
     pub own_change: Option<u64>,
     pub goal_tasks: Option<List<u64>>,
     pub paths: List<Box<[u8]>>,
+    pub named: bool,
 }
 
 // Record: Subscriber.
@@ -46429,11 +46701,12 @@ impl Subscriber {
         skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, subscriber_paths_item) },
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, subscriber_paths), item: 8, size: size_of::<Box<[u8]>>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 7, 9] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 7, 9, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 73;
+    pub const ENCODED_AT_ZERO: u64 = 74;
 }
 
 impl Record for Subscriber {
@@ -46464,6 +46737,7 @@ impl Record for Subscriber {
         field::write(field::Optional { item: field::U64 }, &self.own_change, limits, out, paths::SUBSCRIBER_OWN_CHANGE)?;
         field::write(field::Optional { item: field::Sequence { limit: limits.subscriber_goal_tasks_some.min(CEILINGS.subscriber_goal_tasks_some), minimum: 8, item: field::U64 } }, &self.goal_tasks, limits, out, paths::SUBSCRIBER_GOAL_TASKS)?;
         field::write(field::Sequence { limit: limits.subscriber_paths.min(CEILINGS.subscriber_paths), minimum: 4, item: field::Bytes { limit: limits.subscriber_paths_item.min(CEILINGS.subscriber_paths_item) } }, &self.paths, limits, out, paths::SUBSCRIBER_PATHS)?;
+        field::write(field::Boolean, &self.named, limits, out, paths::SUBSCRIBER_NAMED)?;
         Ok(())
     }
 
@@ -46475,6 +46749,7 @@ impl Record for Subscriber {
             own_change: field::read(field::Optional { item: field::U64 }, limits, reader, paths::SUBSCRIBER_OWN_CHANGE)?,
             goal_tasks: field::read(field::Optional { item: field::Sequence { limit: limits.subscriber_goal_tasks_some.min(CEILINGS.subscriber_goal_tasks_some), minimum: 8, item: field::U64 } }, limits, reader, paths::SUBSCRIBER_GOAL_TASKS)?,
             paths: field::read(field::Sequence { limit: limits.subscriber_paths.min(CEILINGS.subscriber_paths), minimum: 4, item: field::Bytes { limit: limits.subscriber_paths_item.min(CEILINGS.subscriber_paths_item) } }, limits, reader, paths::SUBSCRIBER_PATHS)?,
+            named: field::read(field::Boolean, limits, reader, paths::SUBSCRIBER_NAMED)?,
         })
     }
 }
@@ -53618,6 +53893,7 @@ pub enum Value {
     WaitingPiece(ChatFilePiece),
     HandedFile(HandedFileRecord),
     HandedPiece(ChatFilePiece),
+    ChatCard(ChatCard),
 }
 
 // Record: Value.
@@ -53696,7 +53972,8 @@ impl Value {
         skein_codec::bounds::Node::Named("ChatFilePiece"),
         skein_codec::bounds::Node::Named("HandedFileRecord"),
         skein_codec::bounds::Node::Named("ChatFilePiece"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 42, 43, 44, 45, 46, 47, 48, 49, 50, 52, 54, 55, 56, 57, 58, 59, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72] },
+        skein_codec::bounds::Node::Named("ChatCard"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 42, 43, 44, 45, 46, 47, 48, 49, 50, 52, 54, 55, 56, 57, 58, 59, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -53791,6 +54068,7 @@ impl Record for Value {
             Self::WaitingPiece(value) => { field::put(out, &[62], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::HandedFile(value) => { field::put(out, &[63], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::HandedPiece(value) => { field::put(out, &[64], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::ChatCard(value) => { field::put(out, &[65], paths::VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -53862,7 +54140,8 @@ impl Record for Value {
             62 => Ok(Self::WaitingPiece(ChatFilePiece::read(limits, reader)?)),
             63 => Ok(Self::HandedFile(HandedFileRecord::read(limits, reader)?)),
             64 => Ok(Self::HandedPiece(ChatFilePiece::read(limits, reader)?)),
-            65..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            65 => Ok(Self::ChatCard(ChatCard::read(limits, reader)?)),
+            66..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -53994,6 +54273,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ChangeWay", nodes: ChangeWay::SHAPE },
     skein_codec::bounds::Declaration { name: "CharterValue", nodes: CharterValue::SHAPE },
     skein_codec::bounds::Declaration { name: "CharterWords", nodes: CharterWords::SHAPE },
+    skein_codec::bounds::Declaration { name: "ChatCard", nodes: ChatCard::SHAPE },
     skein_codec::bounds::Declaration { name: "ChatFilePiece", nodes: ChatFilePiece::SHAPE },
     skein_codec::bounds::Declaration { name: "Check", nodes: Check::SHAPE },
     skein_codec::bounds::Declaration { name: "ChecksAnswer", nodes: ChecksAnswer::SHAPE },
@@ -54069,10 +54349,13 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CreateIssue", nodes: CreateIssue::SHAPE },
     skein_codec::bounds::Declaration { name: "Decided", nodes: Decided::SHAPE },
     skein_codec::bounds::Declaration { name: "DecidedAnswer", nodes: DecidedAnswer::SHAPE },
+    skein_codec::bounds::Declaration { name: "DecidedCardRefusal", nodes: DecidedCardRefusal::SHAPE },
+    skein_codec::bounds::Declaration { name: "DecidedCarded", nodes: DecidedCarded::SHAPE },
     skein_codec::bounds::Declaration { name: "DecidedChoice", nodes: DecidedChoice::SHAPE },
     skein_codec::bounds::Declaration { name: "DecidedDestination", nodes: DecidedDestination::SHAPE },
     skein_codec::bounds::Declaration { name: "DecidedFeedback", nodes: DecidedFeedback::SHAPE },
     skein_codec::bounds::Declaration { name: "DecidedQuestionNumber", nodes: DecidedQuestionNumber::SHAPE },
+    skein_codec::bounds::Declaration { name: "DecidedUncarded", nodes: DecidedUncarded::SHAPE },
     skein_codec::bounds::Declaration { name: "Delegate", nodes: Delegate::SHAPE },
     skein_codec::bounds::Declaration { name: "DelegateGate", nodes: DelegateGate::SHAPE },
     skein_codec::bounds::Declaration { name: "DelegateRef", nodes: DelegateRef::SHAPE },

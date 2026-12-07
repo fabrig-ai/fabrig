@@ -362,7 +362,7 @@ fn the_previous_copy_layout_defaults_work_facts() {
         state: b"asks you".as_slice().into(),
         milestone: Some(w::CopyWorkMilestone { goals: 3, landed: 1 }),
         reds: List::from_boxed(Box::new([w::CopyWorkRed { goal: 43, key: b"layout".as_slice().into() }])),
-        questions: List::from_boxed(Box::new([w::CopyWorkQuestion { task: 43, number: 9, suggestion: None }])),
+        questions: List::from_boxed(Box::new([w::CopyWorkQuestion { task: 43, number: 9, card: None }])),
         answered: 2,
         cut: true,
         title: b"A work root".as_slice().into(),

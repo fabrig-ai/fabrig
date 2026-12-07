@@ -3,6 +3,7 @@
 2026-12-06. Where the tree's code lags or departs from [changes.md](changes.md).
 
 
+
 - **Not yet:** an owner's deletion of a project with live tasks cancels them, where it is refused [in flight: change 628].
 
 

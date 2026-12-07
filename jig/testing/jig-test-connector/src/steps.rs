@@ -175,6 +175,7 @@ fn amendment(task: u64, revision: u64, words: u64, priority: Option<u32>) -> cor
             revision,
             change: tasks::Amending::Tasks {
                 amendment: Box::new(tasks::Amendment {
+                    cadence: None,
                     name: None,
                     spec: if priority.is_some() { None } else { Some(specification(text.finish())) },
                     tracked,

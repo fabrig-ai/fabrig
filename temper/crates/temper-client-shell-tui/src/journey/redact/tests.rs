@@ -109,7 +109,7 @@ fn web_browse_and_its_wrapped_note_are_redacted_and_prove() {
     world.report(Report::Resize(Size { columns: 80, rows: 24 }));
     world.report(Report::Stage(temper_client_tui::BoxStage::Running));
     world.report(Report::Front(BoxLine::Link { url: skein_lib::Secret::new(url.clone()) }));
-    for character in "/web".chars() {
+    for character in "/sign-in".chars() {
         world.report(Report::Key(Key::Char(character)));
     }
     assert_eq!(world.report(Report::Key(Key::Enter)).open.as_deref(), Some(url.as_ref()));
@@ -123,11 +123,9 @@ fn web_browse_and_its_wrapped_note_are_redacted_and_prove() {
     let recording = world.save();
     let records = lines(&recording).expect("web records");
     assert!(records.iter().any(|line| matches!(line, Line::BoxLine(bytes) if bytes.starts_with(b"link "))));
-    assert!(
-        records.iter().any(
-            |line| matches!(line, Line::Key { event: Some(event), .. } if event.as_ref() == b"Own { command: Web }")
-        )
-    );
+    assert!(records.iter().any(
+        |line| matches!(line, Line::Key { event: Some(event), .. } if event.as_ref() == b"Own { command: SignIn }")
+    ));
     assert!(records.iter().any(|line| matches!(line, Line::Browse(bytes) if bytes == &url)));
     assert!(prove(&recording).is_ok(), "original proof");
     let redacted = redact(&recording, &[]).expect("redact web");

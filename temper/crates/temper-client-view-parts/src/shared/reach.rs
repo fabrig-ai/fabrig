@@ -109,7 +109,7 @@ pub fn path(root: &Domain, w: &Words, need: Need<'_>) -> Option<Box<[u8]>> {
     Some(path_words(w, &needs::path(root, need)?))
 }
 
-fn path_words(w: &Words, path: &Path<'_>) -> Box<[u8]> {
+fn path_words(w: &Words, path: &Path) -> Box<[u8]> {
     let mut line = Box::<[u8]>::default();
     let step = w.say(Word::NeedPathStep, &[]);
     for node in &path.nodes {
@@ -119,7 +119,7 @@ fn path_words(w: &Words, path: &Path<'_>) -> Box<[u8]> {
     match &path.judgement {
         Judgement::Unknown => line,
         Judgement::Unjudged => bytes::concat(&[&line, &w.say(Word::NeedPathUnjudged, &[])]),
-        Judgement::Asked { reach, suggestion } => {
+        Judgement::Asked { reach } => {
             let subject = match &reach.reason {
                 Reason::Kind => bytes::copy_of(reach.kind.name()),
                 Reason::Set { name: Some(name), .. } => bytes::copy_of(name.as_bytes()),
@@ -127,11 +127,7 @@ fn path_words(w: &Words, path: &Path<'_>) -> Box<[u8]> {
                 Reason::Always => w.say(Word::NeedPathAlways, &[]),
             };
             let asks = w.say(Word::NeedPathAsks, &[Hole::Name(subject)]);
-            let suggests = match suggestion {
-                Some(took) => w.say(Word::NeedPathSuggests, &[Hole::Name(bytes::copy_of(took))]),
-                None => Box::default(),
-            };
-            bytes::concat(&[&line, &asks, &suggests])
+            bytes::concat(&[&line, &asks])
         }
     }
 }
@@ -344,26 +340,19 @@ mod tests {
         for (judgement, expected) in [
             (Judgement::Unknown, "build → change 2 → your chat 1"),
             (Judgement::Unjudged, "build → change 2 → your chat 1: didn't judge it"),
-            (
-                Judgement::Asked { reach, suggestion: Some(b"crc32fast") },
-                "build → change 2 → your chat 1: asks you (dependency); suggests crc32fast",
-            ),
+            (Judgement::Asked { reach }, "build → change 2 → your chat 1: asks you (dependency)"),
             (
                 Judgement::Asked {
                     reach: Reach { reason: Reason::Set { number: 1, name: Name::from_checked(b"schemas") }, ..reach },
-                    suggestion: None,
                 },
                 "build → change 2 → your chat 1: asks you (schemas)",
             ),
             (
-                Judgement::Asked {
-                    reach: Reach { reason: Reason::Set { number: 1, name: None }, ..reach },
-                    suggestion: None,
-                },
+                Judgement::Asked { reach: Reach { reason: Reason::Set { number: 1, name: None }, ..reach } },
                 "build → change 2 → your chat 1: asks you (a path set)",
             ),
             (
-                Judgement::Asked { reach: Reach { reason: Reason::Always, ..reach }, suggestion: None },
+                Judgement::Asked { reach: Reach { reason: Reason::Always, ..reach } },
                 "build → change 2 → your chat 1: asks you (always)",
             ),
         ] {

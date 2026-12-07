@@ -69,6 +69,7 @@ pub(crate) fn make_work(world: &mut World, agent: core::Delegate, recipes: tasks
             recipes: Some(Box::new(recipes)),
             symbols: Box::new([]),
             charter: None,
+            cadence: None,
             charter_scope: agent.charter_scope,
             number,
             project: PROJECT,

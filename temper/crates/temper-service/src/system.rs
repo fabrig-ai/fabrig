@@ -346,6 +346,18 @@ impl Service {
         }
         self.join_end();
     }
+    /// Take the host's laying request after the root has drained.
+    pub fn take_lay(&mut self) -> Option<temper_engine_service::Lay> {
+        self.engine.as_mut()?.take_lay()
+    }
+
+    /// Answer the request taken by the host.
+    pub fn lay(&mut self, answer: Result<temper_engine_service::Laid, temper_engine_service::LayRefusal>) {
+        if let Some(engine) = &mut self.engine {
+            engine.lay(answer);
+        }
+    }
+
     /// How this service ended, once it has.
     #[must_use]
     pub fn end(&self) -> Option<&End> {

@@ -405,7 +405,13 @@ pub(crate) fn client(root: &mut Domain, env: &Env<Limits>, event: jig_client::Ev
         route_unlinked(root, env, &mut child, out);
     } else {
         let mut child = Queue::uncapped();
-        root.client.step(env.now, env.wall, event, &mut child);
+        if let jig_client::Event::StreamGone = &event
+            && root.forge.playground_starting()
+        {
+            root.client.stream_gone_retry_now(env.now, env.wall, &mut child);
+        } else {
+            root.client.step(env.now, env.wall, event, &mut child);
+        }
         route_client(root, env, &mut child, out);
     }
 }

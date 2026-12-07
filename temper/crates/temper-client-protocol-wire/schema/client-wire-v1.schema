@@ -87,7 +87,7 @@ record DecidedTask { title: bytes 256 milestone: option ChangeFrom ended: option
 record Answered { asker: u64 question: u64 head: option bytes 64 }
 record Suggestion { options: list 6 bytes 120 took: u8 why: bytes 400 }
 record Decision { number: u32 task: u64 at: u64 question: bytes 400 took: bytes 120 why: bytes 400 overturned: bool reach: Reach facts: option DecidedTask = none goal: option u64 = none answered: option Answered = none goal_title: option bytes 256 = none }
-record Asked { number: u32 task: u64 at: u64 reach: Reach answered: option Answered = none suggestion: option Suggestion = none }
+record Asked { number: u32 task: u64 at: u64 reach: Reach answered: option Answered = none dropped suggestion: option Suggestion = none }
 versioned record Decisions { project: u32 rows: list 128 Decision asked: list 128 Asked cut: bool }
 enum OverturnRefusal { already, unknown }
 record OverturnRefused { reason: OverturnRefusal }
@@ -245,8 +245,7 @@ record SetUpRefused { why: SetUpRefusal }
 enum StartRefusal { not_offered }
 record StartRefused { why: StartRefusal }
 record GroupFailed { why: bytes 256 }
-record PreludeFailed { act: bytes 256 }
-enum StartFailure { group: GroupFailed, account, adoption, not_connected, prelude: PreludeFailed, history }
+enum StartFailure { group: GroupFailed, account, adoption, not_connected }
 record StartFailed { why: StartFailure }
 
 
@@ -479,7 +478,7 @@ record CopyChange { task: u64 state: text 16 }
 record CopyWorkMilestone { goals: u32 landed: u32 }
 record CopyWorkRed { goal: u64 key: bytes 256 }
 record CopyWorkSuggestion { took: bytes 120 why: bytes 400 }
-record CopyWorkQuestion { task: u64 number: u64 suggestion: option CopyWorkSuggestion = none }
+record CopyWorkQuestion { task: u64 number: u64 dropped suggestion: option CopyWorkSuggestion = none card: option u64 = none }
 record CopyStarted { offer: u32 way: text 32 task: u64 state: text 16 milestone: option CopyWorkMilestone = none reds: list 1024 CopyWorkRed = [] questions: list 128 CopyWorkQuestion = [] answered: u32 = 0 cut: bool = false title: text 240 = "" }
 record ChatRow { chat: u64 project: u32 title: text 240 last_activity: u64 state: CopyState change: option CopyChange started: list 16 CopyStarted cut: bool }
 versioned record Chats { rows: list 32 ChatRow cut: bool }
@@ -601,7 +600,7 @@ record RefusedTrain { train: Train since: u64 cause: RefusedTrainCause changes: 
 versioned record LandingsPanel { now: u64 turn_since: option u64 project: u32 turn: option u64 landings: list 64 LandingLine refused: list 16 RefusedTrain = [] refused_more: u32 = 0 }
 # A project's changes (temper/docs/design/client/forge/records.md).
 record ChangesQueued { task: u64 title: bytes 256 ready_since: u64 checks_since: option u64 goal: option ChangeFrom chat: option ChangeFrom milestone: option ChangeFrom }
-record ChangesQueue { repository: bytes 2048 branch: bytes 1024 red: bool changes: list 32 ChangesQueued way: Way in_flight: option TrainLanding waiting: u32 = 0 home: bool = false }
+record ChangesQueue { repository: bytes 2048 branch: bytes 1024 red: bool changes: list 32 ChangesQueued way: Way in_flight: option TrainLanding waiting: u32 = 0 home: bool = false batch: list 32 ChangesQueued = [] }
 record ChangesSigned { party: u64 head: fixed 32 at: u64 name: option bytes 256 }
 record WorkLanding { piece: ChangeFrom inside: option ChangeFrom }
 record ChangesLanded { signed: list 8 ChangesSigned task: u64 title: bytes 256 at: u64 commit: fixed 32 default_branch: bool goal: option ChangeFrom chat: option ChangeFrom milestone: option ChangeFrom work: option WorkLanding = none }
@@ -644,10 +643,12 @@ record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
 enum MilestoneLiveGoals { landing, waiting }
 versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none live_goals: option MilestoneLiveGoals = none waiting_goals: option u32 = none }
 record GoalBranchLanding { goal: u64 at: u64 }
-versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none recipe: option text 32 = none }
+enum ChangeStep { building, repairing, resolving, reviewing }
+versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none recipe: option text 32 = none step: option ChangeStep = none }
 enum NeedNodeKind { build, repair, resolution, change, goal, milestone, chat, task }
 record NeedNode { task: u64 kind: NeedNodeKind }
-versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom path: list 4 NeedNode = [] }
+record NeedCard { asker: u64 question: u64 reach: Reach }
+versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom path: list 4 NeedNode = [] card: option NeedCard = none }
 
 versioned record WorkPart { attention: option Attention reds_owed: u32 closing: GoalClosing live_tasks: option MilestoneLiveGoals waiting_tasks: u32 source_chat: option text 256 = none }
 

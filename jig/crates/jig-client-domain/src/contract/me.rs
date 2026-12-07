@@ -120,6 +120,7 @@ pub struct Template {
     pub grace: Option<Duration>,
     /// The LLM choice the template gives its task; `None` is its charter's default.
     pub llm: Option<super::LlmChoice>,
+    pub cadence: Option<super::Cadence>,
 }
 
 /// A template's preview, separate from its configured LLM intent (client/domain/contract/documents.md, 1).

@@ -15,7 +15,8 @@ pub(crate) fn hint_of(kind: &MessageKind) -> Option<u64> {
         MessageFamily::Hint(
             Hint::Notice { subscription, .. } | Hint::Timer { subscription } | Hint::News { subscription, .. },
         ) => Some(subscription),
-        MessageFamily::Spoken(_)
+        MessageFamily::Hint(Hint::Cadence)
+        | MessageFamily::Spoken(_)
         | MessageFamily::Slot(_)
         | MessageFamily::Separate(_)
         | MessageFamily::Result
@@ -24,7 +25,8 @@ pub(crate) fn hint_of(kind: &MessageKind) -> Option<u64> {
 }
 
 pub(crate) fn credit(task: &crate::TaskRecord, limits: &Limits) -> Option<(usize, usize)> {
-    credit_replacing(task, limits, None)
+    let (count, bytes) = credit_replacing(task, limits, None)?;
+    Some((count.checked_add(crate::cadence::credit(task.cadence(), &task.inbox))?, bytes))
 }
 
 pub(crate) fn credit_replacing(
@@ -147,20 +149,7 @@ pub(crate) fn check(
     if !crate::moving::mutable(&task.phase) {
         return Err(Box::new(Problem { why: Refusal::State, ..problem }));
     }
-    if subscription.number == 0 || find(task, subscription.number).is_some() {
-        return Err(Box::new(problem));
-    }
-    let old = find(task, replaces.unwrap_or(0));
-    let count_limit = kept_capacity(limits).expect("validated subscriptions");
-    let capacity = crate::Capacity {
-        project: Some(task.project),
-        by: crate::Party::Task(number),
-        action: crate::CapacityAction::Subscription { number: subscription.number },
-        cause: crate::CapacityCause::Subscriptions { limit: count_limit },
-    };
-    if task.subscriptions.len().saturating_sub(usize::from(old.is_some())) >= skein_lib::usize_of(count_limit) {
-        return Err(Box::new(Problem::capacity(Some(number), Refusal::Busy, capacity)));
-    }
+    let old = check_count(limits, task, subscription.number, replaces)?;
     let connector_topic = match admission {
         Admission::Own => false,
         Admission::Topic => true,
@@ -197,13 +186,73 @@ pub(crate) fn check(
     if timer && !replacing_timer && domain.timer_subscriptions == domain.timer_capacity {
         return Err(Box::new(Problem { why: Refusal::Busy, ..problem }));
     }
+    check_inbox(domain, limits, number, subscription.number, old, (0, 0))
+}
+
+/// Check a subscription's kept room, including any result credits made with it.
+pub(crate) fn check_room(
+    domain: &Domain,
+    limits: &Limits,
+    task: &crate::TaskRecord,
+    subscription: u64,
+    replaces: Option<u64>,
+    (additional_count, additional_bytes): (u32, usize),
+) -> Result<(), Box<Problem>> {
+    let old = check_count(limits, task, subscription, replaces)?;
+    check_inbox(domain, limits, task.number, subscription, old, (additional_count, additional_bytes))
+}
+
+fn check_count(
+    limits: &Limits,
+    task: &crate::TaskRecord,
+    subscription: u64,
+    replaces: Option<u64>,
+) -> Result<Option<Subscription>, Box<Problem>> {
+    let number = task.number;
+    if subscription == 0 || find(task, subscription).is_some() {
+        return Err(Box::new(Problem::new(Some(number), Refusal::Subscription)));
+    }
+    let old = find(task, replaces.unwrap_or(0));
+    let count_limit = kept_capacity(limits).expect("validated subscriptions");
+    let capacity = crate::Capacity {
+        project: Some(task.project),
+        by: crate::Party::Task(number),
+        action: crate::CapacityAction::Subscription { number: subscription },
+        cause: crate::CapacityCause::Subscriptions { limit: count_limit },
+    };
+    if task.subscriptions.len().saturating_sub(usize::from(old.is_some())) >= skein_lib::usize_of(count_limit) {
+        return Err(Box::new(Problem::capacity(Some(number), Refusal::Busy, capacity)));
+    }
+    Ok(old)
+}
+
+fn check_inbox(
+    domain: &Domain,
+    limits: &Limits,
+    number: u64,
+    subscription: u64,
+    old: Option<Subscription>,
+    (additional_count, additional_bytes): (u32, usize),
+) -> Result<(), Box<Problem>> {
     let reserve = skein_lib::usize_of(limits.result_bytes.max(limits.message_bytes));
     let replacing = if let Some(old) = old { Some(old.number) } else { None };
-    if !crate::inbox::room_replacing_subscription(domain, limits, number, reserve, replacing) {
+    if !crate::inbox::room_replacing_subscription(
+        domain,
+        limits,
+        number,
+        1_u32.saturating_add(additional_count),
+        reserve.saturating_add(additional_bytes),
+        replacing,
+    ) {
         return Err(Box::new(Problem::capacity(
             Some(number),
             Refusal::Busy,
-            crate::Capacity { cause: crate::capacity::inbox(number, limits), ..capacity },
+            crate::Capacity {
+                project: Some(record(domain, number).expect("subscriber live").project),
+                by: crate::Party::Task(number),
+                action: crate::CapacityAction::Subscription { number: subscription },
+                cause: crate::capacity::inbox(number, limits),
+            },
         )));
     }
     Ok(())
@@ -328,7 +377,8 @@ fn matches_kind(kind: &MessageKind, subscription: &SubscriptionKind) -> bool {
             SubscriptionKind::Topic { .. } => class != NewsClass::Dropped,
             SubscriptionKind::Task { .. } | SubscriptionKind::Timer { .. } => false,
         },
-        MessageFamily::Spoken(_)
+        MessageFamily::Hint(Hint::Cadence)
+        | MessageFamily::Spoken(_)
         | MessageFamily::Slot(_)
         | MessageFamily::Separate(_)
         | MessageFamily::Result
@@ -367,24 +417,12 @@ pub(crate) fn notice(domain: &mut Domain, env: &Env<Limits>, number: u64, word: 
     }
     let prepared = crate::inbox::prepare(domain, &env.limits, number, word, crate::inbox::Admission::Merged)
         .expect("subscribed hint has a merged inbox slot");
-    let row = task_mut(domain, number).expect("subscriber live");
-    row.record.last_message = prepared.word.number;
-    row.record.inbox = prepared.inbox;
-    // The final notice uses the watch's reserved slot before releasing it.
-    match crate::message_family(&prepared.word.kind) {
-        MessageFamily::Hint(Hint::Notice { state: NoticeState::Unreadable, .. }) => {
-            forget(&mut row.record, subscription_number);
-        }
-        MessageFamily::Hint(_)
-        | MessageFamily::Spoken(_)
-        | MessageFamily::Slot(_)
-        | MessageFamily::Separate(_)
-        | MessageFamily::Result
-        | MessageFamily::Virtual => {}
-    }
-    crate::activity::message(&mut row.record, &prepared.activity_word, env.limits.inbox_messages, out);
-    publish(domain, env, number, out);
-    crate::wake::received(domain, env, number, prepared.previous, prepared.word.clone(), out);
+    let disarm = if let MessageKind::Notice { state: NoticeState::Unreadable, .. } = prepared.word.kind {
+        Some(subscription_number)
+    } else {
+        None
+    };
+    keep_hint(domain, env, number, prepared, disarm, out);
     match subscription.kind {
         SubscriptionKind::Timer { period: Some(period), .. } => {
             let at = Wall::from_nanos(env.wall.as_nanos().saturating_add(period.as_nanos()));
@@ -431,6 +469,27 @@ pub(crate) fn notice(domain: &mut Domain, env: &Env<Limits>, number: u64, word: 
     crate::closer::ask(domain, number, out);
 }
 
+/// Keep a numbered merged hint in its reservation, then apply its normal wake rule.
+pub(crate) fn keep_hint(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    number: u64,
+    prepared: crate::inbox::Prepared,
+    disarm: Option<u64>,
+    out: &mut Queue<Request>,
+) {
+    let row = task_mut(domain, number).expect("hint recipient live");
+    row.record.last_message = prepared.word.number;
+    row.record.inbox = prepared.inbox;
+    // The final notice uses the watch’s reserved slot before releasing it.
+    if let Some(subscription) = disarm {
+        forget(&mut row.record, subscription);
+    }
+    crate::activity::message(&mut row.record, &prepared.activity_word, env.limits.inbox_messages, out);
+    publish(domain, env, number, out);
+    crate::wake::received(domain, env, number, prepared.previous, prepared.word, out);
+}
+
 fn deferral_notice(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -448,7 +507,9 @@ fn deferral_notice(
             Hint::Timer { .. }
             | Hint::Notice { state: NoticeState::Done | NoticeState::Failed | NoticeState::Cancelled, .. },
         ) => conditions::subscription_met(domain, task, subscription, out),
-        MessageFamily::Hint(Hint::News { .. } | Hint::Notice { state: NoticeState::Held { .. }, .. })
+        MessageFamily::Hint(
+            Hint::Cadence | Hint::News { .. } | Hint::Notice { state: NoticeState::Held { .. }, .. },
+        )
         | MessageFamily::Spoken(_)
         | MessageFamily::Slot(_)
         | MessageFamily::Separate(_)

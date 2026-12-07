@@ -1,11 +1,12 @@
 //! The ctl tools for chat attendance, standing offers, Decided for you,
-//! project dials and finding readouts.
+//! project dials, finding readouts and task amendments.
 //! See temper/docs/design/client/ctl/tools-reads.md and tools-acts.md, 1.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 
 extern crate alloc;
 
+pub mod amend;
 pub mod attention;
 pub mod decided;
 pub mod dial;

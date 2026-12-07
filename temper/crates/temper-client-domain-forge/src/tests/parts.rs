@@ -31,8 +31,8 @@ fn change_asks_name_the_kind_at_the_forge_version() {
 
 #[test]
 fn a_change_part_keeps_attention_and_explicit_absence() {
-    for attention in [Some(reds()), None] {
-        let part = w::ChangePart { attention, goal_branch_landing: None, recipe: None };
+    for (attention, step) in [(Some(reds()), Some(w::ChangeStep::Resolving)), (None, None)] {
+        let part = w::ChangePart { attention, goal_branch_landing: None, recipe: None, step };
         let bytes = part.encode(&w::CEILINGS).expect("change part");
         assert_eq!(parts::change(&row(Some(row_part(bytes)))), Some(part));
     }
@@ -40,7 +40,7 @@ fn a_change_part_keeps_attention_and_explicit_absence() {
 
 #[test]
 fn a_change_part_refuses_other_envelopes_and_bad_payloads() {
-    let part = w::ChangePart { attention: Some(reds()), goal_branch_landing: None, recipe: None };
+    let part = w::ChangePart { attention: Some(reds()), goal_branch_landing: None, recipe: None, step: None };
     let encoded = part.encode(&w::CEILINGS).expect("change part");
     for part in [
         None,
@@ -100,6 +100,7 @@ fn need_record() -> w::NeedPart {
         milestone: None,
         goal: None,
         path: List::with_capacity(0),
+        card: None,
     }
 }
 

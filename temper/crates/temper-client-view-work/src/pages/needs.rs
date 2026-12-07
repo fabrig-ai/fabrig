@@ -45,6 +45,7 @@ pub fn main(
     if let Address::InboxDetail { filter, detail } = root.pages().address() {
         match detail {
             InboxDetail::Need(_) => detail_page(b, root, w, bindings, times, rows, sign_in, *filter),
+            InboxDetail::About { asker, question } => about_page(b, root, w, bindings, *filter, (*asker, *question)),
             InboxDetail::Decided { project, number } => {
                 super::decided::detail(b, root, w, bindings, times, *filter, *project, *number);
             }
@@ -53,6 +54,36 @@ pub fn main(
         let filter = root.pages().address().inbox_filter().unwrap_or(Filter::ALL);
         list(b, root, w, bindings, times, rows, filter);
     }
+}
+
+fn about_label(asker: u64, question: u64) -> Box<[u8]> {
+    use skein_lib::{Decimal, bytes::concat};
+    concat(&[b"Question ", Decimal::of(question).as_bytes(), b" from task ", Decimal::of(asker).as_bytes()])
+}
+
+fn about_page(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, filter: Filter, key: (u64, u64)) {
+    use temper_client_domain::pages::inbox::About;
+    b.open(Role::Main);
+    b.style(look::MAIN);
+    b.style(look::NEED_DETAIL);
+    b.open(Role::Slot);
+    b.style(look::TASKS_DETAIL_BODY);
+    link(b, bindings, &kicker(root, w, filter), Address::Inbox { filter }, look::WORK_KICKER);
+    b.open(Role::Slot);
+    b.style(look::NEED_BOX);
+    ask::text(b, Role::Heading { level: 1 }, &about_label(key.0, key.1), look::FLOW_Q);
+    match about(root) {
+        Some(About::Shown(question)) => ask::text(b, Role::Paragraph, question.words.bytes(), look::ASK_CONTEXT),
+        Some(About::Unavailable) => ask::text(b, Role::Status, b"Question unavailable.", look::WORK_BYLINE),
+        Some(About::Reading(_)) | None => b.state(State::Busy),
+    }
+    b.close();
+    b.close();
+    b.close();
+}
+
+fn about(root: &Domain) -> Option<&temper_client_domain::pages::inbox::About> {
+    root.pages().inbox()?.about.as_ref()
 }
 
 fn approvals(root: &Domain) -> Option<&Approvals> {
@@ -570,6 +601,38 @@ fn limit_details(
     }
 }
 
+/// The copy chat's inline cards use the same question words and answer controls as Needs you.
+pub(super) fn chat_cards(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings) {
+    let Some(inbox) = root.pages().inbox() else { return };
+    let mut region = false;
+    for card in &root.pages().needs().open(inbox) {
+        if !needs::inline_card(root, card) || card.key.is_some() {
+            continue;
+        }
+        if !region {
+            b.open(Role::Region);
+            b.name(b"Asks you");
+            region = true;
+        }
+        let mut asked = ask::read(card, w, crate::shared::budgets(root));
+        ask::primary_first(&mut asked);
+        let (_, question, _) = lines::card_words(&asked, w);
+        b.open(Role::Slot);
+        b.style(look::NEED_BOX);
+        b.key(super::inbox::card_key(card.object));
+        ask::text(b, Role::Heading { level: 2 }, &question, look::FLOW_Q);
+        ask::whole_parts(b, &asked, w, bindings);
+        if let Some(outcome) = root.pages().needs().refused(card.object) {
+            crate::confirm::answer_refusal(b, w, outcome);
+        }
+        question_reply(b, root, &asked, w, bindings);
+        b.close();
+    }
+    if region {
+        b.close();
+    }
+}
+
 fn question_reply(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, bindings: &mut Bindings) {
     if let Some(parsed) = &asked.parsed
         && !parsed.choices.is_empty()
@@ -584,7 +647,7 @@ fn question_reply(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Wo
     }
 }
 
-fn tell(
+pub(super) fn tell(
     b: &mut Builder,
     root: &Domain,
     card: &temper_client_domain::pages::inbox::Card,

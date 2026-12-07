@@ -45,9 +45,6 @@ fn configure(bytes: &[u8], screenplay: &Screenplay) -> (documents::Configuration
         provider,
         key_file: llm.key().into(),
         story: screenplay.story().clone(),
-        // At 1× the worker reaches the whole prelude after about 53 s.
-        // Answer at adoption while the same history continues.
-        wait_for_arrival: false,
         cues: llm.asked().iter().map(|script| script.cue.clone()).collect(),
     });
     (deployment, llm)
@@ -68,8 +65,8 @@ pub(super) fn start(bytes: &[u8], seed: u64, wall: Wall, address: SocketAddr) ->
     Start { seed, wall, deployment, fakes: Fakes { llm, forge: transport, peer, issuer: None }, links: Links::Print }
 }
 
-/// Rebuild the screenplay's forge at its numbered handover, after the old peer has ended.
-/// Keep the same inspection handle; the new peer takes that same fresh state for HTTP and Git.
+/// Serve the already laid forge at its numbered handover, after the old peer has ended.
+/// Keep the same inspection handle for HTTP and Git.
 #[must_use]
 pub fn restart_forge(handover: &[u8]) -> skein_fake_peers::forge::Peer {
     let parameters = crate::programs::parameters();
@@ -89,7 +86,7 @@ fn forge_peer(
     let wire = documents::configuration::whiteboard_forge_wire(deployment.limits.checkout.workspaces);
     let mut bounds = forge::limits().limits;
     // The checked seed holds 56 files; the union of both tours and the
-    // prelude already has 64 paths, before generated goal and review files.
+    // seed already has 64 paths, before generated goal and review files.
     bounds.files = 96;
     // Checked against the Git wire's worst-case base64 tree. Whiteboard's
     // 12 KiB tool payloads and the screenplay's files fit under this cap.
@@ -100,12 +97,7 @@ fn forge_peer(
     let forge_seed = documents::seeds(seed).forge;
     let (state, mut table) = forge.seed_with_limits(forge_seed, bounds);
     table.base = format!("http://{address}").into_bytes().into();
-    let transport = if let Some(transport) = transport {
-        transport.forge.replace(state);
-        transport
-    } else {
-        temper_fake_git::Typed::new(Rc::new(RefCell::new(state)), &table)
-    };
+    let transport = transport.unwrap_or_else(|| temper_fake_git::Typed::new(Rc::new(RefCell::new(state)), &table));
     let mut peer = skein_fake_peers::forge::Peer::new(
         forge.listen(),
         temper_fake::limits::peer_with_connections(wire.connections),
@@ -118,6 +110,14 @@ fn forge_peer(
     .without_records();
     forge::setup(peer.setup_mut(), &stories::admin_token(seed));
     (transport, peer)
+}
+
+/// A new start gets the same repository seed, not the previous project's history.
+pub(crate) fn reseed(parameters: &crate::programs::Parameters, forge: &mut skein_fake_peers::forge::Forge) {
+    let screenplay = whiteboard::load().expect("checked Whiteboard screenplay");
+    let address = parameters.deployment.forge;
+    let document = screenplay.forge(address, b"/setup/admin_token").expect("checked Whiteboard forge");
+    *forge = document.seed_with_limits(documents::seeds(parameters.seed).forge, forge.config.limits).0;
 }
 
 #[cfg(test)]

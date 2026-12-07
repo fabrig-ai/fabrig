@@ -212,6 +212,7 @@ impl Core {
                     project: 0,
                     executor: member.executor,
                     charter: member.charter.clone(),
+                    cadence: None,
                     charter_scope: member.charter_scope,
                     spec: tasks::Spec {
                         asks: false,

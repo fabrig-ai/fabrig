@@ -19,6 +19,16 @@ impl Harness for Clients {
     fn agent_workspace_roots() -> u32 {
         4 // the copy, documents, received and to-hand
     }
+    fn agent_profile() -> smith_agent_service::profile::Profile {
+        let mut profile = temper_playground::documents::agent_profile();
+        profile.declared.tool_payload = crate::facts::CARD_TOOL_PAYLOAD;
+        profile
+    }
+    fn agent_settings() -> temper_service::settings::Agent {
+        let mut agent = temper_playground::documents::agent_for(&Self::agent_profile());
+        agent.bounds.message_bytes = crate::facts::CARD_REPORT;
+        agent
+    }
     fn prepare(
         disk: &mut skein_fake_machine::Machine,
         document: &temper_playground::documents::Configuration,

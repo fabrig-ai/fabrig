@@ -52,15 +52,8 @@ fn unanswered_questions_survive_reads_and_refuse_past_the_position_bound() {
         ..crate::HoldingState::EMPTY
     });
     let expected = [
-        crate::QuestionLine {
-            message: 3,
-            line: 5,
-            answer: None,
-            resolution: None,
-            held_until: None,
-            holding: seen.clone(),
-        },
-        crate::QuestionLine { message: 1, line: 3, answer: None, resolution: None, held_until: None, holding: seen },
+        crate::QuestionLine { message: 3, line: 5, answer: None, resolution: None, holding: seen.clone() },
+        crate::QuestionLine { message: 1, line: 3, answer: None, resolution: None, holding: seen },
     ];
     assert_eq!(live(&h, 2).question_lines.as_ref(), expected);
     h.env.limits = LIMITS;

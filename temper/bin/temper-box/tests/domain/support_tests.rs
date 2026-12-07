@@ -924,6 +924,7 @@ fn landing_configuration_admission(root: &str, profile: support::turn_restart::P
         entries.push((file.path, Secret::new(bytes.into()))).expect("named file count");
     }
     let seeds = Seeds {
+        first_link: temper_service::settings::FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
         deployment: [7; 16],

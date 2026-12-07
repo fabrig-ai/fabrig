@@ -15,8 +15,12 @@ fn shell_editing_key_words_parse_in_walks() {
         ("alt-backspace", Key::AltBackspace),
         ("control-left", Key::ControlLeft),
         ("control-right", Key::ControlRight),
+        ("control-underscore", Key::ControlUnderscore),
         ("alt-left", Key::AltLeft),
         ("alt-right", Key::AltRight),
+        ("alt-pageup", Key::AltPageUp),
+        ("alt-pagedown", Key::AltPageDown),
+        ("control-alt \"v\"", Key::ControlAlt(b'v')),
         ("paste-too-long", Key::PasteTooLong),
     ] {
         let source = format!("tui key {word}");

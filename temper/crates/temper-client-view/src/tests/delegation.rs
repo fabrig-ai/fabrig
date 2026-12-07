@@ -869,7 +869,15 @@ fn assert_csv_card(view: &crate::View, landed: bool) {
         if landed { b"Landed" } else { b"Running" },
         if landed { look::STATUS_DONE } else { look::STATUS_ACTIVE },
     );
-    assert_eq!(fixtures::find(view.tree(), Role::Status, b"waiting on 1 delegate").is_some(), !landed);
+    assert_eq!(
+        fixtures::find(
+            view.tree(),
+            Role::Status,
+            "Waiting on a change: Export widget's table as CSV · Running · 0 s".as_bytes()
+        )
+        .is_some(),
+        !landed
+    );
     assert_eq!(fixtures::find(view.tree(), Role::Status, b"waiting on your words").is_some(), landed);
 }
 #[test]

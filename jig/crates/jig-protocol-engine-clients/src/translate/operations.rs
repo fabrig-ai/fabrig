@@ -312,6 +312,10 @@ fn member(
         label: v.label,
         flags: mapped::task_flags_to_domain(v.flags),
         llm: super::llm::people(v.llm, models, w::paths::NEW_TASK_LLM)?,
+        cadence: match v.cadence {
+            Some(cadence) => Some(mapped::cadence_to_domain(cadence)),
+            None => None,
+        },
     })
 }
 

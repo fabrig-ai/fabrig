@@ -558,6 +558,7 @@ fn a_bound_run_takes_project_words_then_the_overlay_and_selected_parts() {
                 message: 1,
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    cadence: None,
                     name: None,
                     tracked: None,
                     addressed: None,

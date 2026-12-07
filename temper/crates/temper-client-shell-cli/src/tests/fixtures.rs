@@ -27,6 +27,7 @@ pub mod chat;
 pub mod chat_files;
 pub mod local;
 pub mod moves;
+pub mod playground;
 pub mod recovery;
 pub mod service;
 pub mod setup;
@@ -121,6 +122,7 @@ pub struct Frame {
     wait_task: Option<u64>,
     stopping: Option<()>,
     change: bool,
+    playground: Option<playground::Restart>,
     activity: Option<activity::Read>,
     chat: Option<chat::Read>,
     pub download: Option<chat_files::Download>,
@@ -260,6 +262,7 @@ impl Frame {
             wait_task: None,
             stopping: None,
             change: false,
+            playground: None,
             activity: None,
             chat: None,
             download: None,

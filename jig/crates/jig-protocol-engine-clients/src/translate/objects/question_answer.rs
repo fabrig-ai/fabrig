@@ -56,6 +56,7 @@ pub fn message_kind(value: &t::MessageKind) -> Result<w::MessageKind, w::Problem
             w::MessageKind::Amendment(w::MessageKindAmendment { revision: *revision })
         }
         t::MessageKind::Answer { question } => w::MessageKind::Answer(w::MessageKindAnswer { question: *question }),
+        t::MessageKind::Cadence { turn } => w::MessageKind::Cadence(w::MessageKindCadence { turn: turn.as_nanos() }),
         t::MessageKind::Timer { subscription } => {
             w::MessageKind::Timer(w::MessageKindTimer { subscription: *subscription })
         }

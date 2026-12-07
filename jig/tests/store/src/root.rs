@@ -363,6 +363,7 @@ pub fn live_task(number: u64) -> core::Record {
         kept_recipes: None,
         recipe_counts: Box::new([]),
         application_delegate: false,
+        card: None,
         closer: None,
         purpose: tasks::TaskPurpose::Ordinary,
         ordinary_endings: None,

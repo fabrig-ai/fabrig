@@ -288,6 +288,7 @@ fn the_three_steps_count_only_what_is_left() {
             skip: Skip::NotSkipped,
             skip_refused: false,
             status: home::Status::Unknown,
+            landing_queue: Ok(None),
         };
         assert_eq!(facts.left(), left);
     }
@@ -2762,11 +2763,14 @@ fn the_message_says_question_and_took() {
     );
     let question = [b'q'; 400];
     let took = [b't'; 120];
-    let words = forge::decided::overturn_words(&question, &took, None);
+    let mut row =
+        w::Decision { question: question.as_slice().into(), took: took.as_slice().into(), goal: None, ..original };
+    let words = forge::decided::overturn_words(&row);
     assert_eq!(words.len(), 512);
     c::Text::new(words, 512).expect("maximum overturn fits the deployed message bound");
     let unicode = "é".repeat(200);
-    let words = forge::decided::overturn_words(unicode.as_bytes(), &took, None);
+    row.question = unicode.as_bytes().into();
+    let words = forge::decided::overturn_words(&row);
     assert!(words.len() <= 512);
     assert!(skein_lib::bytes::is_utf8(&words));
     assert!(words.ends_with(&skein_lib::bytes::concat(&[
@@ -2777,11 +2781,12 @@ fn the_message_says_question_and_took() {
 #[test]
 fn overturning_a_titled_repair_quotes_its_question() {
     const GOAL: u64 = 41;
-    let words = forge::decided::overturn_words(
-        b"Repair 10 tests that broke when handed-work tracking landed?",
-        b"A repair goal",
-        Some(GOAL),
-    );
+    let words = forge::decided::overturn_words(&w::Decision {
+        question: b"Repair 10 tests that broke when handed-work tracking landed?".as_slice().into(),
+        took: b"A repair goal".as_slice().into(),
+        goal: Some(GOAL),
+        ..decision(1, 0)
+    });
     assert_eq!(
         words.as_ref(),
         b"I overturn your decision. Repair 10 tests that broke when handed-work tracking landed? You took A repair goal. Cancel task 41 if it is still live; its findings come back to you, and their next repair asks me."
@@ -2958,6 +2963,7 @@ fn progress_changes(queued: usize) -> w::ChangesPanel {
         project: f::PROJECT,
         landing: b"main".as_slice().into(),
         queues: List::from_boxed(Box::new([w::ChangesQueue {
+            batch: List::with_capacity(0),
             waiting: 0,
             home: false,
             way: w::Way::Queue,
@@ -3690,6 +3696,8 @@ fn dashboard_work_counts_the_same_way_roots_as_work() {
     lone.chip.details.phase = c::ChipPhase::Waiting { dependencies: List::uncapped(), more: false, holds: true };
     let mut change = progress_goal(PROGRESS_QUEUED, b"Fix links");
     way_root(&mut change, b"change");
+    change.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+    change.ordinary_delegates = c::OrdinaryDelegates { done: 0, running: ONE, waiting: 0, total: ONE };
     let mut panel = progress_changes(1);
     panel.attending.clear();
     deliver_progress_changes(&mut f, &opening, &panel);
@@ -3795,6 +3803,71 @@ fn dashboard_work_uses_goal_closer_waits_and_the_exact_hold_category() {
             check_work_tile(&f, ONE, &[(expected, ONE)], red_pieces);
             check_work_piece(&f, PROGRESS_ACTIVE, expected, owed);
         }
+    }
+}
+
+#[test]
+fn home_work_states_take_precedence_over_a_change_step() {
+    use WorkState::{Failed, Landing, NeedsYou, Paused, Repairing, Stuck, Waiting};
+    use w::Record;
+
+    let (mut f, roots, mut change) = work_with_live_goal();
+    temper_fixtures::client_documents::way_root(&mut change, b"change");
+    change.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+    let moving = change.chip.details.phase.clone();
+    let part =
+        w::ChangePart { recipe: None, attention: None, step: Some(w::ChangeStep::Building), goal_branch_landing: None };
+    let building = c::RowPart::Value(jig_client::Family {
+        family: wire::FORGE,
+        version: wire::CLIENT_VERSION,
+        bytes: part.encode(&w::CEILINGS).unwrap(),
+    });
+    for (state, phase, closing, attention) in [
+        (Stuck, c::ChipPhase::Held { reason: c::HoldCategory::EffectFailed, revision: 1 }, w::GoalClosing::None, None),
+        (Failed, moving.clone(), w::GoalClosing::None, Some(w::Attention::Failed(w::AttentionFailed { at: None }))),
+        (
+            Repairing,
+            moving.clone(),
+            w::GoalClosing::None,
+            Some(w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci })),
+        ),
+        (Landing, moving.clone(), w::GoalClosing::Landing, None),
+        (
+            Waiting,
+            c::ChipPhase::Waiting {
+                dependencies: List::from_boxed(Box::new([PROGRESS_DONE])),
+                more: false,
+                holds: false,
+            },
+            w::GoalClosing::None,
+            None,
+        ),
+        (
+            Paused,
+            c::ChipPhase::Held { reason: c::HoldCategory::Placed { hold: TILE_WORK }, revision: 1 },
+            w::GoalClosing::None,
+            None,
+        ),
+        (NeedsYou, moving, w::GoalClosing::None, None),
+    ] {
+        if state == NeedsYou {
+            let need = f::inbox_entry(
+                c::ObjectKey::Question { task: PROGRESS_ACTIVE, message: 1 },
+                c::InboxGroup::Questions,
+                f::PROJECT,
+                0,
+            );
+            deliver_needs(&mut f, List::from_boxed(Box::new([need])), ONE);
+        }
+        change.chip.phase = phase.compact();
+        change.chip.details.phase = phase;
+        set_work_part(&mut change, closing, attention, None, 0);
+        change.parts = List::from_boxed(Box::new([change.parts.get(0).unwrap().clone(), building.clone()]));
+        work_list_at(&mut f, roots, Time::ZERO, core::slice::from_ref(&change));
+        let flight = pages::work::flight(&f.root, f::PROJECT).unwrap();
+        let [piece] = flight.pieces.as_slice() else { panic!("one change root") };
+        assert_eq!((piece.state, piece.doing), (state, None));
+        check_work_tile(&f, ONE, &[(state, ONE)], 0);
     }
 }
 
@@ -3965,7 +4038,7 @@ fn dashboard_reads_the_whole_home_train_not_listed_rows() {
     panel.queues = List::from_boxed(Box::new([goal, train]));
     deliver_progress_changes(&mut f, &opening, &panel);
 
-    let queue = tile_facts(&f, Wall::from_nanos(TILE_NOW)).landing_queue.unwrap();
+    let queue = home::facts(&f.root, f::PROJECT, Wall::from_nanos(TILE_NOW)).landing_queue.unwrap().unwrap();
     assert_eq!(queue.count(), 43);
     assert_eq!(
         queue,

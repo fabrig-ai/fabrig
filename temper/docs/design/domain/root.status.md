@@ -58,6 +58,7 @@ LINKED`, as for every link jig's start cannot make
 
 ## Gaps and departures
 
+- **Not yet:** the crates' tree and *Child flights*: Settings still keeps the playground's prelude, its ordered acts and receipts, and the arrival's observations and read flight `[in flight: change 36827]`.
 - **Not yet:** 4.1: when transcript and turn bytes reach `transcript_memory` in `temper-limits`, a due task stays due until bytes drain, with no room wait record or bound of its own.
 - **Not yet:** 9: the settings-answer bound must include temper's declared
   application kinds, because `temper-engine-domain/src/limits.rs`, `valid`,

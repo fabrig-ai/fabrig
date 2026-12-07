@@ -331,6 +331,7 @@ pub fn ask_to_record(value: &domain::PartyIntent, limits: &wire::Limits) -> Resu
             wire::Ask::ReissueService(wire::ServiceParty { party: *party })
         }
         Op::Create { .. }
+        | Op::AskAbove { .. }
         | Op::Message { .. }
         | Op::Introduce { .. }
         | Op::Amend { .. }
@@ -615,6 +616,7 @@ fn operation_to_record(op: &Op, limits: &wire::Limits) -> Result<wire::Operation
         }
         Op::Stop { task, reason } => wire::Operation::Stop(wire::OperationStop { task: *task, reason: reason.clone() }),
         Op::Amend { change: Amending::Tasks { .. }, .. }
+        | Op::AskAbove { .. }
         | Op::Message { .. }
         | Op::Create { .. }
         | Op::Delegate { .. }

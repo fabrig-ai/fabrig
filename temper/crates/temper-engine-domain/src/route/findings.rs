@@ -388,8 +388,15 @@ fn subscribe(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, ta
         topics::Ask::TopicNumbered { request: answered, task: owner, subscription: number, topic: hub_topic } => {
             assert_eq!((answered, owner), (request, task), "findings topic's numbering answer");
             let subscription = forge_route::numbered_topic(domain, number, hub_topic);
-            let subscriber =
-                forge::Subscriber { task, number, topic, own_change: None, goal_tasks: None, paths: Box::default() };
+            let subscriber = forge::Subscriber {
+                named: false,
+                task,
+                number,
+                topic,
+                own_change: None,
+                goal_tasks: None,
+                paths: Box::default(),
+            };
             if !domain.forge.can_subscribe(&env.limits.forge, &subscriber)
                 || !install_topic(domain, env, decision, task, subscription)
             {

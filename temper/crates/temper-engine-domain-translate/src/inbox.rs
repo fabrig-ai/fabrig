@@ -80,6 +80,7 @@ pub fn inbox_words(task: u64, word: &tasks::Word) -> Box<[u8]> {
         | tasks::MessageKind::QuestionOwed
         | tasks::MessageKind::NothingAwaited
         | tasks::MessageKind::News { .. }
+        | tasks::MessageKind::Cadence { .. }
         | tasks::MessageKind::Timer { .. }
         | tasks::MessageKind::FinishRequested { .. }
         | tasks::MessageKind::Amendment { .. }
@@ -224,6 +225,7 @@ pub fn inbox_sender(word: &tasks::Word) -> Box<[u8]> {
         | tasks::MessageKind::NothingAwaited
         | tasks::MessageKind::QuestionEnded { .. }
         | tasks::MessageKind::News { .. }
+        | tasks::MessageKind::Cadence { .. }
         | tasks::MessageKind::Timer { .. }
         | tasks::MessageKind::FinishRequested { .. }
         | tasks::MessageKind::Amendment { .. }

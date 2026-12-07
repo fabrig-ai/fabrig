@@ -129,6 +129,8 @@ fn milestone() -> Seed {
         PieceState::Asking {
             question: b"Keep both edits?".as_slice().into(),
             choices: Box::new([b"Keep both".as_slice().into(), b"Keep the last".as_slice().into()]),
+            card_question: b"How should the board merge concurrent edits?".as_slice().into(),
+            why: b"Keeping both preserves the edits.".as_slice().into(),
         },
     );
     asking.times = past(24, 4);
@@ -803,15 +805,12 @@ fn finish_checking_landing(driver: &mut Driver, land: u64, due: Time) {
 
 #[test]
 fn a_laid_brief_covers_the_project_until_the_next_landing() {
+    const UNSEEN_MAIN: u64 = 0;
     let mut seed = translations(false);
     seed.pieces = [goal(GOAL, GOAL_TITLE, Requester::Person, 30), seed.pieces.into_vec()].concat().into_boxed_slice();
     seed.brief = Some(brief());
     let (mut driver, numbers) = opened(&seed);
     let look_key = Key::Forge(forge::Key::Looked { party: PERSON, project: PROJECT });
-    assert!(
-        !driver.store.rows.contains_key(&look_key),
-        "the laying and the restart leave the first look to the person"
-    );
     let (_, deployment) = numbers.deployments();
     assert_eq!(driver.store.header().tasks, deployment.tasks, "opening did not create a status task");
     let sign_in = driver.session();
@@ -824,13 +823,14 @@ fn a_laid_brief_covers_the_project_until_the_next_landing() {
     assert_eq!(shown.at.as_nanos(), START.as_nanos() - brief().at.as_nanos());
     assert_eq!((home.landed, home.main), (2, 1), "the goal branch and main both moved");
     assert_eq!((shown.landed, shown.main, shown.findings), (home.landed, home.main, None));
+    // Home shows the laid brief as unread work in the visitor's first sitting.
+    assert_eq!((home.previous, home.read, home.seen_main), (None, None, UNSEEN_MAIN));
     assert!(!home.writing && !home.unpaid);
 
     look(&mut driver, 80, forge::LookAct::Look);
     let Some(Record::Forge { row }) = driver.store.rows.get(&look_key) else { panic!("the first look was saved") };
-    assert!(
-        matches!(row.as_ref(), forge::Stored::Looked(row) if row.previous.is_none() && row.seen_main == shown.main)
-    );
+    assert!(matches!(row.as_ref(), forge::Stored::Looked(row)
+        if row.previous.is_none() && row.seen_main == UNSEEN_MAIN && row.next_seen_main == shown.main));
     assert_eq!(driver.store.header().tasks, deployment.tasks, "the first look did not create a status task");
 
     // Refresh exercises the run decision without the first look's exemption or the hour's cooldown.

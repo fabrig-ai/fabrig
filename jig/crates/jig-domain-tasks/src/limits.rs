@@ -192,17 +192,12 @@ pub fn valid(limits: &Limits, kept: crate::Kept) -> bool {
     }
     stub_capacity(limits).is_some()
         && timer_capacity(limits).is_some()
-        && question_hold_capacity(limits).is_some()
         && limits.tasks.checked_mul(limits.holdings).is_some()
         && kept.revisions.checked_add(1).is_some()
         && crate::activity::line_bytes_limit(limits).is_some()
         && crate::waits::valid(limits)
         && limits.tasks.checked_mul(4).is_some()
         && effort_tables_bound(limits, kept).is_some()
-}
-
-pub(crate) fn question_hold_capacity(limits: &Limits) -> Option<u32> {
-    limits.tasks.checked_mul(limits.inbox_messages)
 }
 
 pub(crate) fn timer_capacity(limits: &Limits) -> Option<u32> {

@@ -18,7 +18,7 @@
 ❯ /ask      Ask temper
   /model    Change the model, from the next turn
   /effort   Change the effort
-  /open     Open this on the web
+  /web      Open this on the web
   /theme    Auto, light or dark
   /help     Commands and keys
   /quit     Close temper

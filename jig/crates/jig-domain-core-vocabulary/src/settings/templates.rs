@@ -52,6 +52,15 @@ pub fn shape_executor(flags: Flags, executor: TemplateExecutor) -> jig_domain_ta
     }
 }
 
+/// Cadence is a standing template's alone (protocol/configuration-templates.md, 1).
+#[must_use]
+pub fn valid_cadence(template: &Template) -> bool {
+    match template.cadence {
+        Some(value) => value.fits(template.flags.ended_by),
+        None => true,
+    }
+}
+
 /// Whether a template's retained choice fits its effective executor (protocol/configuration-templates.md, 1).
 /// A chosen executor still requires configured models and valid efforts and speeds; a named
 /// charter must also allow the choice. This checks data served in `me`, without granting task authority.
@@ -62,7 +71,8 @@ pub fn valid_executor(
     charters: &[crate::Charter],
     models: &[crate::Model],
 ) -> bool {
-    if !jig_domain_tasks::shaped(template.flags, shape_executor(template.flags, executor))
+    if !valid_cadence(template)
+        || !jig_domain_tasks::shaped(template.flags, shape_executor(template.flags, executor))
         || (template.flags.ended_by == jig_domain_tasks::EndedBy::Standing && template.tracked.is_some())
     {
         return false;
@@ -150,7 +160,8 @@ pub fn valid_current_executor(
     template: &Template,
     executor: TemplateExecutor,
 ) -> bool {
-    if !jig_domain_tasks::shaped(template.flags, shape_executor(template.flags, executor))
+    if !valid_cadence(template)
+        || !jig_domain_tasks::shaped(template.flags, shape_executor(template.flags, executor))
         || (template.flags.ended_by == jig_domain_tasks::EndedBy::Standing && template.tracked.is_some())
     {
         return false;

@@ -630,6 +630,7 @@ fn start_ask(root: &dyn Root, env: &Env<Limits>) -> Result<c::Ask, c::Refusal> {
         return Err(c::Refusal::NotOffered);
     };
     let draft = GoalDraft {
+        cadence: None,
         words,
         executor: c::Executor::Agent { charter: stock.charter() },
         budget: open.submitted_budget.expect("stock budget judged on submit"),

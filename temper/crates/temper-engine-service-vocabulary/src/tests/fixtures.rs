@@ -203,6 +203,7 @@ pub fn task_record(number: u64) -> tasks::TaskRecord {
         kept_recipes: None,
         recipe_counts: Box::new([]),
         application_delegate: false,
+        card: None,
         closer: None,
         purpose: tasks::TaskPurpose::Ordinary,
         ordinary_endings: None,

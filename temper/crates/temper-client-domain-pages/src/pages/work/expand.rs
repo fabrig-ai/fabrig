@@ -1,10 +1,12 @@
 //! Work's opened rows (temper/docs/design/client/pages/work.md, 1, Opening a line).
+use super::row::{self, RowState};
 use crate::Address;
-use crate::pages::{Pages, Request, ended::EndedRead, goal, handle, unwatch};
+use crate::pages::{Pages, Request, Root, attention, ended::EndedRead, goal, handle, task, unwatch};
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Latest, Link, Readable, Readout, Told, Watchable, contract as c};
 use skein_lib::{List, Map, Queue, Wall, bytes::copy_of};
 use temper_client_domain_forge::parts;
+use temper_client_protocol_wire::v1 as w;
 
 /// One direct delegate of an opened piece.
 #[derive(Debug, PartialEq, Eq)]
@@ -20,8 +22,7 @@ pub struct DirectTask {
 pub enum DirectTaskState {
     Landed,
     Done,
-    Running,
-    Waiting,
+    Live(RowState),
     Closed,
 }
 
@@ -133,10 +134,11 @@ impl DirectTasks {
         let mut clocks = Map::uncapped();
         for (task, delegate) in &self.delegates(client) {
             let Some(line) = delegate.task_line else { continue };
-            if direct_task_state(delegate.chip).is_none() {
+            let change = parts::change(line);
+            if direct_task_state(line, change.as_ref(), false).is_none() {
                 continue;
             }
-            let clock = match parts::change(line) {
+            let clock = match change {
                 Some(part) => match part.goal_branch_landing {
                     Some(landing) if landing.goal == self.task => Some(Wall::from_nanos(landing.at)),
                     Some(_) | None => None,
@@ -165,22 +167,23 @@ impl DirectTasks {
 
     /// First ended page and live watch, in task-number order.
     #[must_use]
-    pub fn rows(&self, client: &Client) -> List<DirectTask> {
+    pub fn rows(&self, root: &dyn Root) -> List<DirectTask> {
+        let client = root.client();
         let delegates = self.delegates(client);
+        let project = self.query.project.expect("Work delegate query has a project");
+        let needs = attention::needs(root, project);
+        let me = root.pages().me(client);
         let mut rows = List::with_capacity(delegates.len());
-        for (task, row) in &delegates {
-            let Some(state) = direct_task_state(row.chip) else { continue };
+        for (task, delegate) in &delegates {
+            let Some(line) = delegate.task_line else { continue };
+            let change = parts::change(line);
+            let on_you = attention::waits(&needs, *task).is_some() || waits_on_reader(line, me);
+            let Some(state) = direct_task_state(line, change.as_ref(), on_you) else { continue };
             rows.push(DirectTask {
                 task: *task,
-                title: copy_of(row.chip.title.bytes()),
-                recipe: match row.task_line {
-                    Some(line) => {
-                        let change = if line.recipe.is_none() { parts::change(line) } else { None };
-                        match recipe(line, change.as_ref()) {
-                            Some(name) => Some(copy_of(name)),
-                            None => None,
-                        }
-                    }
+                title: copy_of(line.chip.title.bytes()),
+                recipe: match recipe(line, change.as_ref()) {
+                    Some(name) => Some(copy_of(name)),
                     None => None,
                 },
                 state,
@@ -193,44 +196,54 @@ impl DirectTasks {
 }
 
 // Jig's recipe edge takes precedence over a display-only name kept by Forge.
-pub(super) fn recipe<'a>(
-    line: &'a c::TaskLine,
-    change: Option<&'a temper_client_protocol_wire::v1::ChangePart>,
-) -> Option<&'a [u8]> {
+pub(super) fn recipe<'a>(line: &'a c::TaskLine, change: Option<&'a w::ChangePart>) -> Option<&'a [u8]> {
     if let Some(name) = &line.recipe {
         return Some(name);
     }
     change?.recipe.as_deref()
 }
 
-fn direct_task_state(chip: &c::Chip) -> Option<DirectTaskState> {
-    let state = match goal::line(chip, false)? {
-        goal::Line::Landed => DirectTaskState::Landed,
-        goal::Line::Done => DirectTaskState::Done,
-        goal::Line::Running => DirectTaskState::Running,
-        goal::Line::Failed => DirectTaskState::Closed,
-        goal::Line::WaitsOn(_)
-        | goal::Line::WaitsOnTasks(_)
-        | goal::Line::WaitsOnYou
-        | goal::Line::WaitsOnResources
-        | goal::Line::Held
-        | goal::Line::Waits => match chip.phase {
-            c::Phase::Cancelled => return None,
-            c::Phase::Done => DirectTaskState::Done,
-            c::Phase::Ended | c::Phase::Failed => DirectTaskState::Closed,
-            c::Phase::Waiting
-            | c::Phase::Idle
-            | c::Phase::Due
-            | c::Phase::Preparing
-            | c::Phase::Claimed
-            | c::Phase::Running
-            | c::Phase::BackingOff
-            | c::Phase::Active
-            | c::Phase::Closing
-            | c::Phase::Held => DirectTaskState::Waiting,
-        },
-    };
-    Some(state)
+fn direct_task_state(line: &c::TaskLine, change: Option<&w::ChangePart>, on_you: bool) -> Option<DirectTaskState> {
+    let chip = &line.chip;
+    if chip.details.phase == c::ChipPhase::Ended {
+        match &chip.details.details.ending {
+            Some(c::ChipEnding::Done(c::ResultValue::Change { kind: 1, .. })) => return Some(DirectTaskState::Landed),
+            Some(c::ChipEnding::Done(_)) => return Some(DirectTaskState::Done),
+            Some(c::ChipEnding::Failed(_)) => return Some(DirectTaskState::Closed),
+            Some(c::ChipEnding::Cancelled { .. }) => return None,
+            None => {}
+        }
+    }
+    match chip.phase {
+        c::Phase::Done => Some(DirectTaskState::Done),
+        c::Phase::Ended | c::Phase::Failed => Some(DirectTaskState::Closed),
+        c::Phase::Cancelled => None,
+        c::Phase::Idle
+        | c::Phase::Due
+        | c::Phase::Preparing
+        | c::Phase::Claimed
+        | c::Phase::Running
+        | c::Phase::BackingOff
+        | c::Phase::Active
+        | c::Phase::Closing
+        | c::Phase::Held
+        | c::Phase::Waiting => Some(DirectTaskState::Live(row::row_state(line, change, on_you)?)),
+    }
+}
+
+fn waits_on_reader(line: &c::TaskLine, me: Option<&c::Me>) -> bool {
+    let Some(me) = me else { return false };
+    if let c::WaitsOn::Party { whom, .. } = line.waits_on
+        && task::reader(whom, line.project, me)
+    {
+        return true;
+    }
+    if let Some(wait) = &line.wait
+        && let c::WaitObject::Question { answerer, .. } = wait.object
+    {
+        return me.party.number == answerer;
+    }
+    false
 }
 
 pub(in crate::pages) fn toggle(

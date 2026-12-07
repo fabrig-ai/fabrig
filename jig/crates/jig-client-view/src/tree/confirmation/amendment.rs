@@ -268,6 +268,7 @@ fn numbers(chips: &skein_lib::List<jig_client::contract::TaskLink>) -> skein_lib
 }
 fn empty() -> Amendment {
     Amendment {
+        cadence: None,
         name: None,
         addressed: None,
         spec: None,
@@ -283,6 +284,7 @@ fn empty() -> Amendment {
 // The replacement request remains the separate selected delta.
 fn values(before: &Amendment, change: &Amendment) -> Amendment {
     Amendment {
+        cadence: change.cadence.or(before.cadence),
         name: None,
         addressed: change.addressed.or(before.addressed),
         spec: change.spec.clone().or(before.spec.clone()),
@@ -371,6 +373,7 @@ fn task_address(doc: &Task) -> Option<AddressChange> {
 
 fn task_before(doc: &Task) -> Amendment {
     Amendment {
+        cadence: None,
         name: None,
         addressed: task_address(doc),
         spec: doc.spec.whole(),

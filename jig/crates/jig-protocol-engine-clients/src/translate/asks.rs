@@ -424,6 +424,10 @@ pub(super) fn amendment(
         None => None,
     };
     Ok(p::Amendment {
+        cadence: match v.cadence {
+            Some(value) => Some(mapped::cadence_to_domain(value)),
+            None => None,
+        },
         tracked: match v.tracked {
             Some(value) => Some(super::operations::tracking(value)),
             None => None,

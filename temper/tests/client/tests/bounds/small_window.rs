@@ -147,6 +147,7 @@ fn goal(words: Box<[u8]>) -> t::New {
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: t::CharterScope::Project,
         label: 0,
         flags: t::Flags::PLAIN,

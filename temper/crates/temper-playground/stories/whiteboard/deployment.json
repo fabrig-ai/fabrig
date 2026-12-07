@@ -11,7 +11,7 @@
           "dialect": 3,
           "handshake_ms": 10000,
           "headers": [],
-          "name": "fake",
+          "name": "demo",
           "number": 1,
           "provider": "fake-provider",
           "transport": "plaintext"
@@ -24,13 +24,13 @@
           "sources": {
             "keys": true
           },
-          "endpoint": "fake"
+          "endpoint": "demo"
         }
       ],
       "models": [
         {
-          "endpoint": "fake",
-          "name": "fake",
+          "endpoint": "demo",
+          "name": "demo",
           "output": 512,
           "prices": {
             "cached": 1,

@@ -142,6 +142,7 @@ pub(in crate::codec) fn wire_message_kind(value: &c::MessageKind) -> w::MessageK
             target: *(target),
             state: wire_notice_state(state),
         }),
+        c::MessageKind::Cadence { turn } => w::MessageKind::Cadence(w::MessageKindCadence { turn: turn.as_nanos() }),
         c::MessageKind::Timer { subscription } => {
             w::MessageKind::Timer(w::MessageKindTimer { subscription: *(subscription) })
         }

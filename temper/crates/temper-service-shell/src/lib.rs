@@ -146,7 +146,7 @@ pub struct Served<S> {
     pub is_empty: fn(&S) -> bool,
     pub shutdown: fn(&mut S),
     pub ending: Ending<S>,
-    pub handover: fn(&mut S),
+    pub handover: fn(&mut S, &Directories),
     pub listening: fn(&mut S, &str) -> Option<(String, bool)>,
     pub note: fn(&mut S, &str) -> Option<String>,
     pub link: fn(&mut S) -> Option<Box<[u8]>>,

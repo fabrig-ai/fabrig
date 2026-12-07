@@ -311,7 +311,7 @@ fn a_writing_run_says_working_before_the_first_answer() {
 }
 
 fn assert_working_line(root: &d::Domain, expected: Option<&[u8]>) {
-    assert_eq!(crate::shared::running(root, &f::browser_words()).as_deref(), expected);
+    assert_eq!(crate::shared::running(root, &f::browser_words(), f::NOW).as_deref(), expected);
     let terminal = view(root, Shell::Browser);
     let running = terminal.tree().nodes().iter().find(|node| node.styles.as_slice().contains(&look::TERMINAL_RUN));
     assert_eq!(running.and_then(|node| node.name.as_deref()), expected);
@@ -449,7 +449,7 @@ fn the_running_line_stands_while_the_reply_is_written_without_browser_dots() {
         .find(|node| node.styles.as_slice().contains(&look::TERMINAL_RUN))
         .expect("the running line stands while reply words stream");
     assert_eq!(running.name.as_deref(), Some(b"Working".as_slice()));
-    assert_eq!(crate::shared::running(&root, &f::browser_words()).as_deref(), Some(b"Working".as_slice()));
+    assert_eq!(crate::shared::running(&root, &f::browser_words(), f::NOW).as_deref(), Some(b"Working".as_slice()));
     assert!(!styled(terminal.tree(), look::TYPING));
 }
 

@@ -186,6 +186,7 @@ fn refused_rows(repository: Repository) -> Vec<(&'static str, Stored)> {
         (
             "Subscription",
             Stored::Subscription(d::Subscriber {
+                named: false,
                 task: 1,
                 number: 1,
                 topic: d::Topic::Pull { repository, number: 3 },

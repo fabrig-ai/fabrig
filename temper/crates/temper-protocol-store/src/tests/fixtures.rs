@@ -455,6 +455,7 @@ fn add_subscriptions(_name: &top::Name, rows: &mut List<(&'static str, top::Stor
         rows.push((
             label,
             top::Stored::Subscription(top::Subscriber {
+                named: false,
                 task: 1,
                 number: 2,
                 topic,

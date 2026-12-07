@@ -292,8 +292,17 @@ fn an_unchanged_milestone_ages_out_of_the_drawing() {
     }
 }
 
+fn milestone_query(request: &Down) -> bool {
+    if let Down::Open { subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
+    | Down::Read { what: Readable::Jig(c::Read::Tasks { query, .. }), .. } = request
+    {
+        return query.label == Some(LABEL);
+    }
+    false
+}
+
 #[test]
-fn milestones_read_the_query_and_keep_it_across_the_four_pages() {
+fn milestone_reads_survive_home_and_goals_but_not_changes() {
     let root = crate::unlinked(&limits(), f::SEED);
     let mut next = 31;
     let mut reads = Milestones::new(&mut next);
@@ -351,19 +360,29 @@ fn milestones_read_the_query_and_keep_it_across_the_four_pages() {
     assert!(marked_ended_reads(&delivered).is_empty(), "the first live delivery does not reread ended milestones");
     no_drawn_reads(&delivered);
     let handles = (h.reads().live, h.reads().ended);
-    for address in [
-        Address::Home { project: PROJECT },
-        Address::Changes { project: PROJECT },
-        Address::Goals { project: PROJECT, filter: GoalsFilter::Live },
-    ] {
+    for address in [Address::Home { project: PROJECT }, Address::Goals { project: PROJECT, filter: GoalsFilter::Live }]
+    {
         h.went(address.clone());
         h.down();
         assert_eq!((h.reads().live, h.reads().ended), handles);
         assert!(h.reads().milestone(M).is_some(), "drawn read kept on {address:?}");
     }
+    h.went(Address::Changes { project: PROJECT });
+    let moved = h.down();
+    assert!(moved.contains(&Down::Close { watch: live }));
+    assert!(h.root.pages().milestones().is_none());
+    assert!(!moved.iter().any(milestone_query), "Changes asks for neither the list nor its fact");
+    let opened = h.open();
+    assert_eq!(opened.iter().filter(|request| milestone_query(request)).count(), 2, "one watch and one read");
+    let back = watch(&opened, Some(LABEL), None, WINDOW);
+    assert_ne!(back, live);
+    h.answer(ended_read(&opened, Some(LABEL), None), page(&[], false));
+    h.live(back, &[line(M, WALL)]);
+    assert!(h.reads().milestone(M).is_some(), "Goals draws the reopened list");
+    h.down();
     h.went(Address::Settings { project: PROJECT });
     assert!(h.root.pages().milestones().is_none(), "Settings does not draw milestones");
-    assert!(h.down().contains(&Down::Close { watch: live }));
+    assert!(h.down().contains(&Down::Close { watch: back }));
     let opened = h.open();
     let reopened = watch(&opened, Some(LABEL), None, WINDOW);
     assert_ne!(reopened, live);
@@ -716,11 +735,7 @@ fn milestone_facts_take_each_pages_list_and_keep_it_until_their_own_delivery() {
     let mut identity = me();
     let templates = &mut identity.projects.get_mut(0).unwrap().templates;
     *templates = List::from_boxed(Box::new([templates.get(1).unwrap().clone()]));
-    for address in [
-        Address::Home { project: PROJECT },
-        Address::Goals { project: PROJECT, filter: GoalsFilter::All },
-        Address::Changes { project: PROJECT },
-    ] {
+    for address in [Address::Home { project: PROJECT }, Address::Goals { project: PROJECT, filter: GoalsFilter::All }] {
         let mut h = Harness::at(identity.clone(), Some(address));
         let opened = h.down();
         let listed = watch(&opened, Some(LABEL), None, WINDOW);
@@ -779,6 +794,11 @@ fn milestone_facts_take_each_pages_list_and_keep_it_until_their_own_delivery() {
         assert!(h.root.has_goals(PROJECT), "kept until the first own delivery");
         h.live(own, &[]);
         assert!(!h.root.has_goals(PROJECT));
+        h.down();
+        h.went(Address::Changes { project: PROJECT });
+        let moved = h.down();
+        assert!(moved.contains(&Down::Close { watch: own }), "Changes drops the narrower fact, too");
+        assert!(!moved.iter().any(milestone_query), "Changes does not open a milestone reader");
     }
 }
 

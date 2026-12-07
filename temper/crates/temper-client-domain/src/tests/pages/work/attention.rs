@@ -62,7 +62,7 @@ fn goal_row(task: u64, attention: Option<w::Attention>) -> c::TaskLine {
 fn chat_row(attention: Option<w::Attention>) -> c::TaskLine {
     let mut line = super::super::chats::chat_line();
     line.chip.task = CHAT;
-    let record = w::ChangePart { attention, goal_branch_landing: None, recipe: None };
+    let record = w::ChangePart { attention, goal_branch_landing: None, recipe: None, step: None };
     line.parts = list(&[
         super::super::chats::document_part(Some(b"Draft")),
         part(record.encode(&w::CEILINGS).expect("change part")),

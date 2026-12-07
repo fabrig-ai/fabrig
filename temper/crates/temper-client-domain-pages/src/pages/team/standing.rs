@@ -54,7 +54,7 @@ struct Listed {
     line: c::TaskLine,
     handle: Option<Handle>,
     now: Option<Now>,
-    now_answered: bool,
+    now_read: super::super::launchpad::ReadState,
     reading: bool,
     refresh: bool,
 }
@@ -73,6 +73,7 @@ impl Report {
 pub(super) struct Standing {
     watch: Option<Handle>,
     read: bool,
+    watch_ended: bool,
     rows: List<Listed>,
     more: bool,
     selected: Option<u64>,
@@ -86,6 +87,7 @@ impl Default for Standing {
         Self {
             watch: None,
             read: false,
+            watch_ended: false,
             rows: List::with_capacity(ROLES),
             more: false,
             selected: None,
@@ -113,11 +115,22 @@ impl Standing {
             return false;
         }
         for row in self.rows.iter().take(4) {
-            if !row.now_answered {
+            if row.now_read != super::super::launchpad::ReadState::Answered {
                 return false;
             }
         }
         true
+    }
+    pub(super) fn launchpad_failed(&self, client: &Client) -> bool {
+        if self.watch_ended || super::too_large(client, self.watch).is_some() {
+            return true;
+        }
+        for row in self.rows.iter().take(4) {
+            if row.now_read == super::super::launchpad::ReadState::Failed {
+                return true;
+            }
+        }
+        false
     }
     pub(super) fn configure(
         &mut self,
@@ -296,6 +309,7 @@ impl Standing {
                 self.read = tasks.is_some();
                 self.more = false;
                 if let Some(tasks) = tasks {
+                    self.watch_ended = false;
                     self.update(tasks, out);
                 } else {
                     self.update(
@@ -307,6 +321,7 @@ impl Standing {
             }
             Told::Ended { handle, .. } if self.watch == Some(*handle) => {
                 self.read = false;
+                self.watch_ended = true;
                 self.more = false;
                 for row in self.rows.iter_mut() {
                     close_now(row, out);
@@ -321,16 +336,7 @@ impl Standing {
                         if let Some(handle) = row.handle.take() {
                             unwatch(handle, out);
                         }
-                        row.now_answered = false;
-                        row.now = match page {
-                            Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(page))) => {
-                                row.now_answered = page.after.is_none() && !page.cut;
-                                note_body(page, b"now")
-                            }
-                            Readout::Jig(_) | Readout::Family { .. } | Readout::Limit | Readout::NotServed { .. } => {
-                                None
-                            }
-                        };
+                        now_answer(row, page);
                         return true;
                     }
                 }
@@ -341,7 +347,7 @@ impl Standing {
                     if row.handle == Some(*handle) {
                         row.reading = false;
                         row.now = None;
-                        row.now_answered = false;
+                        row.now_read = super::super::launchpad::ReadState::Failed;
                         if let Some(handle) = row.handle.take() {
                             unwatch(handle, out);
                         }
@@ -384,7 +390,7 @@ impl Standing {
                 line: line.clone(),
                 handle: None,
                 now: None,
-                now_answered: false,
+                now_read: super::super::launchpad::ReadState::Out,
                 reading: false,
                 refresh: true,
             };
@@ -392,7 +398,7 @@ impl Standing {
                 if row.line.chip.task == line.chip.task {
                     listed.handle = row.handle.take();
                     listed.now = row.now.take();
-                    listed.now_answered = row.now_answered;
+                    listed.now_read = row.now_read;
                     listed.reading = row.reading;
                     // A note write and a park do not move last_activity. Each
                     // delivered line invalidates its Now; an in-flight read coalesces it.
@@ -567,12 +573,22 @@ impl Standing {
 fn unwatch(handle: Handle, out: &mut Queue<Request>) {
     out.push(Request::Client(jig_client::Event::Unwatch { handle }));
 }
+fn now_answer(row: &mut Listed, page: &Readout) {
+    use super::super::launchpad::{ReadState, interrupted};
+    if let Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(notes))) = page {
+        row.now_read = if notes.after.is_none() && !notes.cut { ReadState::Answered } else { ReadState::Failed };
+        row.now = note_body(notes, b"now");
+    } else {
+        row.now_read = if interrupted(page) { ReadState::Out } else { ReadState::Failed };
+        row.now = None;
+    }
+}
 fn close_now(row: &mut Listed, out: &mut Queue<Request>) {
     if let Some(handle) = row.handle.take() {
         unwatch(handle, out);
     }
     row.now = None;
-    row.now_answered = false;
+    row.now_read = super::super::launchpad::ReadState::Out;
     row.reading = false;
     row.refresh = true;
 }

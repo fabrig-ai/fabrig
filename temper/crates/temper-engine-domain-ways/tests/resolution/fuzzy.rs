@@ -42,6 +42,7 @@ fn judged_way_records_resolve_twice_and_round_trip() {
                 exit,
                 input.revision,
                 input.text_bytes,
+                Budgets::On,
             )
             .expect("the exit's recipe resolves independently");
             let handed = read_change(&offer.recipe).unwrap();

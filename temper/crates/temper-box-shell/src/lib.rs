@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 use temper_fake::demo::Playground;
-use temper_service as service;
+use temper_service::{self as service, settings::FirstLink};
 #[cfg(test)]
 use temper_worker_shell::agent;
 
@@ -87,6 +87,7 @@ pub enum Command {
         directories: Directories,
         boxed: bool,
         record: bool,
+        first_link: FirstLink,
     },
     Box {
         directories: Directories,
@@ -332,8 +333,15 @@ fn configure_row(
     match words {
         ["init"] if rest.is_empty() => Ok(Command::Init { directories, boxed: false }),
         ["init"] if rest == ["--box"] => Ok(Command::Init { directories, boxed: true }),
-        ["serve"] if rest.is_empty() => Ok(Command::Serve { directories, boxed: false, record }),
-        ["internal", "serve"] if rest == ["--box"] => Ok(Command::Serve { directories, boxed: true, record }),
+        ["serve"] if rest.is_empty() => {
+            Ok(Command::Serve { directories, boxed: false, record, first_link: FirstLink::Drawn })
+        }
+        ["internal", "serve"] if rest == ["--box"] => {
+            Ok(Command::Serve { directories, boxed: true, record, first_link: FirstLink::Drawn })
+        }
+        ["internal", "serve"] if rest == ["--box", "--no-first-link"] || rest == ["--no-first-link", "--box"] => {
+            Ok(Command::Serve { directories, boxed: true, record, first_link: FirstLink::Absent })
+        }
         ["internal", "fetch-ripgrep"] if rest.is_empty() => Ok(Command::FetchRipgrep { directories }),
         ["program-login"] if rest.len() == 1 => Ok(Command::ProgramLogin { directories, name: rest[0].clone() }),
         _ => Err(invalid()),
@@ -410,8 +418,8 @@ fn run_with_stdout(
         Command::Init { directories, boxed } => {
             return init::run(&directories, boxed, environment).map_err(|why| prefixed("temper init", &why));
         }
-        Command::Serve { directories, boxed, record } => {
-            serve::run("temper-box", environment, working, &directories, boxed, record, commit, playground)?
+        Command::Serve { directories, boxed, record, first_link } => {
+            serve::run("temper-box", environment, working, &directories, boxed, record, first_link, commit, playground)?
         }
         Command::BoxFakeBackends { directories, bundle, scripts, strict, echo, front, record } => {
             dispatch_box(fake_backends::run(
@@ -593,61 +601,82 @@ mod tests;
 
 #[cfg(test)]
 mod box_tests {
+    use super::{Command, FirstLink, configure_with};
+
+    fn configure_serve(words: &[&str], flags: &[&str]) -> Result<Command, String> {
+        let args = words
+            .iter()
+            .chain(flags)
+            .copied()
+            .chain(["--config", "/c", "--data", "/d", "--cache", "/k"])
+            .map(|word| Box::from(word.as_bytes()))
+            .collect::<Vec<_>>();
+        configure_with(&args, &[], b"/")
+    }
+
     #[test]
     fn serve_box_flag_is_carried_to_the_command() {
         for (boxed, record) in [(false, false), (false, true), (true, false), (true, true)] {
-            let mut args = ["serve", "--config", "/c", "--data", "/d", "--cache", "/k"]
-                .iter()
-                .map(|word| Box::from(word.as_bytes()))
-                .collect::<Vec<_>>();
+            let words: &[&str] = if boxed { &["internal", "serve"] } else { &["serve"] };
+            let mut flags = Vec::new();
             if boxed {
-                args.insert(0, Box::from(b"internal".as_slice()));
-                args.push(Box::from(b"--box".as_slice()));
+                flags.push("--box");
             }
             if record {
-                args.push(Box::from(b"--record".as_slice()));
+                flags.push("--record");
             }
-            let super::Command::Serve { boxed: found, record: found_record, .. } =
-                super::configure_with(&args, &[], b"/").expect("serve arguments")
+            let Command::Serve { boxed: found, record: found_record, first_link, .. } =
+                configure_serve(words, &flags).expect("serve arguments")
             else {
                 panic!("serve command");
             };
             assert_eq!(found, boxed);
             assert_eq!(found_record, record);
+            assert_eq!(first_link, FirstLink::Drawn);
+        }
+    }
+
+    #[test]
+    fn boxed_serve_accepts_no_first_link() {
+        for (flags, record) in
+            [(&["--box", "--no-first-link"][..], false), (&["--no-first-link", "--box", "--record"][..], true)]
+        {
+            let Command::Serve { boxed, record: found_record, first_link, .. } =
+                configure_serve(&["internal", "serve"], flags).expect("boxed serve arguments")
+            else {
+                panic!("serve command");
+            };
+            assert_eq!((boxed, found_record, first_link), (true, record, FirstLink::Absent));
+        }
+    }
+
+    #[test]
+    fn no_first_link_requires_box_and_cannot_repeat() {
+        for (words, flags, error) in [
+            (&["serve"][..], &["--no-first-link"][..], "temper-box serve: invalid arguments"),
+            (&["internal", "serve"][..], &["--no-first-link"][..], "temper-box internal serve: invalid arguments"),
+            (
+                &["internal", "serve"][..],
+                &["--box", "--no-first-link", "--no-first-link"][..],
+                "temper-box internal serve: invalid arguments",
+            ),
+        ] {
+            let refusal = configure_serve(words, flags).expect_err("invalid no-first-link flag");
+            assert_eq!(refusal.lines().next(), Some(error));
         }
     }
 
     #[test]
     fn boxed_serve_refuses_the_removed_start_flag() {
-        let args = [
-            "internal",
-            "serve",
-            "--box",
-            "--fixed\x2dstart",
-            "1767690000,7",
-            "--config",
-            "/c",
-            "--data",
-            "/d",
-            "--cache",
-            "/k",
-        ]
-        .iter()
-        .map(|word| Box::from(word.as_bytes()))
-        .collect::<Vec<_>>();
-        let refusal = super::configure_with(&args, &[], b"/").expect_err("removed flag");
+        let refusal = configure_serve(&["internal", "serve"], &["--box", "--fixed\x2dstart", "1767690000,7"])
+            .expect_err("removed flag");
         assert_eq!(refusal.lines().next(), Some("temper-box internal serve: invalid arguments"));
     }
 
     #[test]
     fn serve_refuses_unknown_or_repeated_flags() {
         for flags in [&["--other"][..], &["--box", "--box"][..], &["--record", "--record"][..]] {
-            let args = core::iter::once("serve")
-                .chain(flags.iter().copied())
-                .chain(["--config", "/c", "--data", "/d", "--cache", "/k"])
-                .map(|word| Box::from(word.as_bytes()))
-                .collect::<Vec<_>>();
-            assert!(super::configure_with(&args, &[], b"/").is_err());
+            assert!(configure_serve(&["serve"], flags).is_err());
         }
     }
 }

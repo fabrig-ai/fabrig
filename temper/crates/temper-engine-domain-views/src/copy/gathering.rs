@@ -134,10 +134,10 @@ impl Gathering {
     }
 
     /// Keep project needs that may belong to the work and queue their missing lineage.
-    pub fn attention(&mut self, forge: &forge::Domain, needs: Box<[NeedFacts]>) {
+    pub fn attention(&mut self, forge: &forge::Domain, holder: u64, needs: Box<[NeedFacts]>) {
         let mut kept = List::uncapped();
         for need in needs {
-            let Some(task) = need_task(&need) else { continue };
+            let Some(task) = need_task(forge, holder, &need) else { continue };
             if self.may_belong(task) {
                 self.lineage(forge, task);
                 kept.push(need).expect("subset of the project needs");

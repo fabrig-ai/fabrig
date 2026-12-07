@@ -121,6 +121,24 @@ fn role_follow_is_its_delegate_with_inherited_authority_and_capped_funds() {
 }
 
 #[test]
+fn a_follow_links_its_changes_question_to_its_question_for_the_role() {
+    let (mut world, role) = owned(s::FollowStart::Code, 200, 1000);
+    let after = push(&mut world, b"Port vsr_tick");
+    let change = change(&world, after);
+    let producer = next_delegate(&mut world, change, 0);
+    let number = world.producer_question(&producer, 152, b"Port `vsr_tick` as a loop or recursion?");
+    let open = relayed(&mut world, change);
+    let follow = row(&world).task.expect("follow task");
+    let up = open.relayed.expect("role's question");
+    super::super::goal_questions::assert_relay_link(&world, follow, open.number, up);
+    super::super::goal_questions::assert_relay_link(&world, change, number, open.number);
+    let run = ready_role(&mut world, role);
+    world.goal_answer(&run, 154, follow, up, b"A loop, as C does.");
+    answered(&mut world, producer.task, change, number, b"A loop, as C does.");
+    world.close();
+}
+
+#[test]
 fn role_question_survives_restart_words_answer_nothing_and_answer_resumes_producer() {
     let (mut world, role) = owned(s::FollowStart::Code, 200, 1000);
     let after = push(&mut world, b"Port vsr_tick");
@@ -187,6 +205,7 @@ fn independent(world: &mut World, change: u64) {
                     revision,
                     change: jig_domain_contract::ops::Amending::People {
                         amendment: Box::new(people::Amendment {
+                            cadence: None,
                             name: None,
                             tracked: None,
                             addressed: None,
@@ -400,6 +419,7 @@ fn amend_funds(world: &mut World, role: u64, budget: u64, key: u8) {
                     revision,
                     change: jig_domain_contract::ops::Amending::People {
                         amendment: Box::new(people::Amendment {
+                            cadence: None,
                             name: None,
                             tracked: None,
                             addressed: None,

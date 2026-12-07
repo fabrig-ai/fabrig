@@ -1,7 +1,69 @@
 use crate::parts;
 use jig_domain_core_vocabulary::{PartInputs, PartKind};
-use skein_lib::{List, Reader};
+use skein_lib::{List, Reader, Wall};
 use temper_client_protocol_wire::{self as wire, v1 as w, v1::Record as _};
+use temper_engine_domain_forge_change as change;
+
+#[test]
+fn a_change_step_describes_the_saved_state_even_when_held() {
+    use change::State;
+    use w::ChangeStep::{Building, Repairing, Resolving, Reviewing};
+
+    const HEAD: [u8; 32] = [1; 32];
+    const BASE: [u8; 32] = [2; 32];
+    let since = Wall::from_nanos(7);
+    let gate = State::Gating { head: HEAD, asked: Box::new([]) };
+    let queued = State::Queued { head: HEAD, ready_since: since };
+    let hold = change::Hold::new(change::Cause::Stalled, since);
+    for (state, expected) in [
+        (State::Producing { requested: true }, Some(Building)),
+        (State::WaitingProducer { base: BASE }, Some(Building)),
+        (State::Repairing { requested: true, why: change::Repair::Ci }, Some(Repairing)),
+        (State::Repairing { requested: true, why: change::Repair::TemperDir { head: HEAD } }, Some(Repairing)),
+        (State::Resolving { requested: true, base: BASE }, Some(Resolving)),
+        (gate.clone(), Some(Reviewing)),
+        (
+            State::Judging {
+                head: HEAD,
+                ready_since: since,
+                asked: Box::new([]),
+                target: change::Judgement {
+                    landing: 1,
+                    round: 1,
+                    pull: 1,
+                    branch: b"review".as_slice().into(),
+                    base: b"main".as_slice().into(),
+                    prefix: HEAD,
+                    rule_paths: None,
+                },
+            },
+            Some(Reviewing),
+        ),
+        (State::CancellingGates { head: HEAD }, Some(Reviewing)),
+        (State::Held { was: Box::new(gate), hold: hold.clone() }, Some(Reviewing)),
+        (State::Held { was: Box::new(queued.clone()), hold }, None),
+        (State::Taking { requested: true }, None),
+        (State::Opening { requested: true }, None),
+        (State::Recreating { head: HEAD }, None),
+        (State::Reopening { requested: true, retarget: false }, None),
+        (State::Checking { head: HEAD }, None),
+        (State::Ready { head: HEAD, ready_since: since }, None),
+        (State::Preparing { from: HEAD, main: BASE, ready_since: since }, None),
+        (queued, None),
+        (State::First { head: HEAD, ready_since: since }, None),
+        (State::Updating { from: HEAD, base: BASE, ready_since: since }, None),
+        (State::WaitingCopy { holder: 1, head: HEAD }, None),
+        (State::Landing { head: HEAD }, None),
+        (State::Landed { merge: HEAD, since }, None),
+        (State::NoChange { words: b"no change".as_slice().into() }, None),
+        (State::Ended, None),
+        (State::Red { merge: HEAD, since }, None),
+        (State::Cleared { merge: HEAD }, None),
+        (State::Uncleared { merge: HEAD }, None),
+    ] {
+        assert_eq!(parts::display_step(&state), expected, "{state:?}");
+    }
+}
 
 #[test]
 fn work_registers_only_line_and_record_inputs() {

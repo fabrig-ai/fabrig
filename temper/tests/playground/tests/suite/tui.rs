@@ -37,6 +37,7 @@ fn playground(page: &mut Page) {
     page.act(playground, Act::Press).expect("make playground project");
     page.wait(&Find::exactly_named(Role::Dialog, b"This is the playground"), None, WITHIN)
         .expect("browser playground ready at Home");
+    super::wait_for_home_ways(page, WITHIN);
 }
 fn type_words(page: &mut Page, words: &str) {
     for key in words.chars().map(Key::Char) {

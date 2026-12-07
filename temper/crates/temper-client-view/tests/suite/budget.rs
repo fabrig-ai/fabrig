@@ -256,8 +256,9 @@ mod tests {
             }
             Address::Changes { .. } => {
                 let main = MainText::new(main);
-                main.assert_contains("Queue");
-                main.assert_contains("on the way to main.");
+                main.assert_contains("On the way · ");
+                main.assert_contains(" on the way.");
+                main.assert_contains("into main, newest first");
                 for queue in &project.changes.queues {
                     for change in &queue.changes {
                         main.assert_contains(&change.title);
@@ -388,16 +389,25 @@ mod tests {
                 "each retained key keeps its route and identity"
             );
         }
-        let members: &[&str] = if let Address::WorkOverview { .. } = address {
-            assert!(root.pages().goals().is_none());
-            assert!(root.pages().milestones().is_none());
-            assert!(root.pages().chats().is_none());
-            &["ways", "roots", "work-ended", "needs", "changes", "rail 8", "read 8", "rail 9", "read 9"]
-        } else {
-            assert!(root.pages().goals().expect("goals").known(root.client()));
-            assert!(root.pages().milestones().expect("milestones").known(root.client()));
-            assert!(root.pages().chats().expect("chats").known(root.client()));
-            &["watch 8", "read 8", "needs", "watch 9", "read 9", "watch 7", "read 7", "changes"]
+        let members: &[&str] = match address {
+            Address::Changes { .. } => {
+                assert!(root.pages().goals().is_none());
+                assert!(root.pages().milestones().is_none());
+                assert!(root.pages().chats().is_none());
+                &["ways", "roots", "changes"]
+            }
+            Address::WorkOverview { .. } => {
+                assert!(root.pages().goals().is_none());
+                assert!(root.pages().milestones().is_none());
+                assert!(root.pages().chats().is_none());
+                &["ways", "roots", "work-ended", "needs", "changes", "rail 8", "read 8", "rail 9", "read 9"]
+            }
+            _ => {
+                assert!(root.pages().goals().expect("goals").known(root.client()));
+                assert!(root.pages().milestones().expect("milestones").known(root.client()));
+                assert!(root.pages().chats().expect("chats").known(root.client()));
+                &["watch 8", "read 8", "needs", "watch 9", "read 9", "watch 7", "read 7", "changes"]
+            }
         };
         assert_eq!(page_members(&page.engine.batches[0]), members);
         page.draw();

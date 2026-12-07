@@ -20,6 +20,7 @@ fn amend(world: &mut World, dependencies: &[u64]) {
                 message,
                 stop_run: false,
                 amendment: Box::new(Amendment {
+                    cadence: None,
                     name: None,
                     tracked: None,
                     addressed: None,

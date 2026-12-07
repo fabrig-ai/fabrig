@@ -103,6 +103,7 @@ fn hosted_runs_round_trip_in_live_and_ended_tasks() {
     }
 }
 
+const ABSENT_OFFERED: u32 = 0x3fff;
 const NO_TRIES: wire::Tries =
     wire::Tries { transient: 0, permanent: 0, run: 0, agent: 0, lost: 0, invalid: 0, infrastructure: 0 };
 
@@ -146,7 +147,7 @@ fn non_hosted_tasks_write_only_creation_values_for_runs() {
                 } else {
                     panic!("expected live hot or ended task");
                 };
-            assert_eq!((run.reasons, run.offered), (domain::Reasons::FIRST.0, domain::Reasons::ALL.0));
+            assert_eq!((run.reasons, run.offered), (domain::Reasons::FIRST.0, ABSENT_OFFERED));
             assert_eq!((activation_open, run_since, retry_notice), (false, None, &None));
             assert!(!run.narrowing);
             assert!(run.open_attempt.is_none());
@@ -393,13 +394,13 @@ fn question_positions_and_offers_round_trip_their_holdings_and_context() {
             reminded: true,
             deferral: Some(deferral.clone()),
             mark: Some(SINCE),
+            ..domain::HoldingState::EMPTY
         };
         record.question_lines = Box::new([domain::QuestionLine {
             message: QUESTION,
             line: 7,
             answer: None,
             resolution: None,
-            held_until: None,
             holding: Some(holding.clone()),
         }]);
         record.questions = Box::new([domain::QuestionCredit {
@@ -419,6 +420,33 @@ fn question_positions_and_offers_round_trip_their_holdings_and_context() {
         let row = live_record(record);
         assert_eq!(saved_tasks(&row), Ok(row));
     }
+}
+
+#[test]
+fn live_tasks_keep_their_cadence_and_turn_or_no_cadence() {
+    const TURN: Wall = Wall::from_nanos(1_797_228_000_000_000_000);
+    let cadence =
+        domain::Cadence { anchor: Wall::from_nanos(1_796_623_200_000_000_000), period: Duration::from_secs(604_800) };
+    for state in [Some(domain::CadenceState { cadence, last_turn: TURN }), None] {
+        let mut record = current_record();
+        record.flags.ended_by = domain::EndedBy::Standing;
+        record.flags.conversation = false;
+        record.tracked = None;
+        record.agent_mut().expect("agent task").cadence = state;
+        let row = live_record(record);
+        assert_eq!(saved_tasks(&row), Ok(row));
+    }
+}
+
+#[test]
+fn a_cadence_message_round_trips_its_turn() {
+    const TURN: Wall = Wall::from_nanos(1_797_228_000_000_000_000);
+    let mut word = fixtures::task_word(5);
+    word.kind = domain::MessageKind::Cadence { turn: TURN };
+    word.words = Box::new([]);
+    word.from = domain::Party::Deployment { project: 3 };
+    let row = activity(domain::Line::Heard(word));
+    assert_eq!(saved_tasks(&row), Ok(row));
 }
 
 #[test]
@@ -947,14 +975,8 @@ fn a_task_record_without_optional_values_reads_back() {
     record.hold_wait_since = None;
     record.run_mut().expect("hosted fixture").last_answer = None;
     record.run_mut().expect("hosted fixture").invalid_result = None;
-    record.question_lines = Box::new([domain::QuestionLine {
-        message: 5,
-        line: 7,
-        answer: None,
-        resolution: None,
-        held_until: None,
-        holding: None,
-    }]);
+    record.question_lines =
+        Box::new([domain::QuestionLine { message: 5, line: 7, answer: None, resolution: None, holding: None }]);
     let row = live_record(record);
     assert_eq!(saved_tasks(&row), Ok(row));
 }
@@ -1266,7 +1288,7 @@ fn a_task_outcome_with_or_without_a_room_wait_reads_back() {
 
 fn run_reason_bits_refuse_unknown_kinds() {
     // Bit 14 is the first bit outside the fourteen stored reasons.
-    const UNKNOWN: domain::Reasons = domain::Reasons(1 << 14);
+    const UNKNOWN: domain::Reasons = domain::Reasons(1 << 15);
     for (reasons, offered, path) in [
         (UNKNOWN, domain::Reasons::ALL, wire::paths::TASK_RUN_REASONS),
         (domain::Reasons::FIRST, UNKNOWN, wire::paths::TASK_RUN_OFFERED),
