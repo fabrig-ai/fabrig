@@ -147,15 +147,25 @@ fn help_handles_each_selector_without_reaching_the_engine() {
     let mut client = Client::new(WAIT_MOST);
     for (id, args, phrase) in [
         (1, json!({}), "me  Read your party"),
-        (2, json!({"tool": "task message"}), "act {\"tool\":\"task message\""),
+        (2, json!({"tool": "task stop"}), r#"act {"tool":"task stop""#),
         (3, json!({"page": "index"}), "end\n"),
         (4, json!({"search": "loopback"}), "ctl:"),
+        (
+            5,
+            json!({"tool": "task message"}),
+            "the shell's alone: temper ctl DIR task message TASK WORDS --file PATH --key KEY\n",
+        ),
     ] {
         client.call(Era::Modern, id, "help", &args);
         let answer = client.answer(id);
-        assert!(!answer.is_error);
-        assert!(answer.text.contains(phrase), "help {id} should contain {phrase:?}");
+        assert!(!answer.is_error, "help {id}: {}", answer.text);
+        assert!(answer.text.contains(phrase), "help {id} should contain {phrase:?}: {}", answer.text);
+        if args["tool"] == "task message" {
+            assert!(!answer.text.contains("act {") && !answer.text.contains("read {"), "{}", answer.text);
+        }
         assert_eq!(answer.structured, None);
+        // Exercise the selectors independently of the starts-per-second limit.
+        client.advance(Duration::from_secs(1));
     }
     assert_eq!((client.engine.token_reads, client.engine.requests(), client.engine.locks), (1, 0, 0));
     assert_eq!(client.engine.stderr(), b"");

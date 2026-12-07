@@ -1547,6 +1547,6 @@ fn task_show_prints_the_same_mcp_source_reads_in_both_forms() {
                 assert!(f::has(&answer, &expected), "missing {field}");
             }
         }
-        super::mcp_calls::assert_printed_calls(&answer.stdout, CALLS.len());
+        super::mcp_calls::assert_printed_reads(&answer.stdout, CALLS.len());
     }
 }

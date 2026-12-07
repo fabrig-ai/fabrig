@@ -7,7 +7,7 @@
     reason = "test-only scanner and template substitution over rendered fixtures"
 )]
 mod parse_back;
-pub(in crate::tests) use parse_back::assert_printed_calls;
+pub(in crate::tests) use parse_back::{assert_printed_calls, assert_printed_reads};
 
 use crate::jig::{
     call::{Value, Values},
@@ -39,10 +39,10 @@ fn a_cut_task_page_prints_the_same_mcp_read_in_both_forms() {
 
 #[test]
 fn a_limited_task_activity_offers_an_unlimited_mcp_read() {
-    const JSON_CALLS: usize = 3; // Activity read-on, plus the task's specification and instructions in text_reads.
-    for (json, expected, calls) in [
+    const JSON_READS: usize = 3; // Activity read-on, plus the task's specification and instructions in text_reads.
+    for (json, expected, reads) in [
         (false, br#"read with: read {"tool":"task activity","arguments":{"task":41}}"#.as_slice(), ONE_CALL),
-        (true, br#""read_on":"read {\"tool\":\"task activity\",\"arguments\":{\"task\":41}}""#.as_slice(), JSON_CALLS),
+        (true, br#""read_on":"read {\"tool\":\"task activity\",\"arguments\":{\"task\":41}}""#.as_slice(), JSON_READS),
     ] {
         let argv = f::extended(f::LIMITED_TASK_CALL, if json { &["--json"] } else { &[] });
         let (mut root, call) = f::read_call_with_style(argv.as_slice(), CallStyle::Mcp);
@@ -50,7 +50,18 @@ fn a_limited_task_activity_offers_an_unlimited_mcp_read() {
         root.serve(call, f::activity_words());
         let answer = root.answer(call).expect("task and activity answered");
         assert!(f::has(&answer, expected), "{answer:?}");
-        assert_printed_calls(&answer.stdout, calls);
+        if json {
+            let record: serde_json::Value = serde_json::from_slice(&answer.stdout).expect("task activity record");
+            assert_eq!(
+                record["task"]["text_reads"]["specification"],
+                r#"read {"tool":"task text","arguments":{"task":41,"field":"specification","from":0}}"#
+            );
+            assert_eq!(
+                record["task"]["text_reads"]["instructions"],
+                r#"read {"tool":"task text","arguments":{"task":41,"field":"instructions","from":0}}"#
+            );
+        }
+        assert_printed_reads(&answer.stdout, reads);
     }
 }
 

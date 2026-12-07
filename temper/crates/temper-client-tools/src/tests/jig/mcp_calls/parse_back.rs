@@ -12,30 +12,42 @@ use serde_json::{Deserializer, Value};
 const SHELL: &str = "the shell's alone: temper ctl DIR ";
 
 pub(in crate::tests) fn assert_printed_calls(rendered: &[u8], expected: usize) {
+    assert_call_count(rendered, expected, false);
+}
+
+// Parse and validate every call, but count only the reads under test.
+pub(in crate::tests) fn assert_printed_reads(rendered: &[u8], expected: usize) {
+    assert_call_count(rendered, expected, true);
+}
+
+fn assert_call_count(rendered: &[u8], expected: usize, reads_only: bool) {
     let rendered = str::from_utf8(rendered).expect("UTF-8 rendering");
     let count: usize = rendered
         .lines()
         .map(|line| match serde_json::from_str(line) {
-            Ok(result) => in_json(&result),
-            Err(_) => in_text(line),
+            Ok(result) => in_json(&result, reads_only),
+            Err(_) => in_text(line, reads_only),
         })
         .sum();
     assert_eq!(count, expected, "{rendered}");
 }
 
-fn in_json(result: &Value) -> usize {
+fn in_json(result: &Value, reads_only: bool) -> usize {
+    let nested = |value| in_json(value, reads_only);
     match result {
-        Value::String(text) => text.lines().map(in_text).sum(),
-        Value::Object(object) => object.values().map(in_json).sum(),
-        Value::Array(values) => values.iter().map(in_json).sum(),
+        Value::String(text) => text.lines().map(|line| in_text(line, reads_only)).sum(),
+        Value::Object(object) => object.values().map(nested).sum(),
+        Value::Array(values) => values.iter().map(nested).sum(),
         Value::Number(_) | Value::Bool(_) | Value::Null => 0,
     }
 }
 
-fn in_text(mut line: &str) -> usize {
+fn in_text(mut line: &str, reads_only: bool) -> usize {
     let mut count = 0;
     while let Some((at, prefix)) = next_call(line) {
-        count += 1;
+        if !reads_only || prefix == "read " {
+            count += 1;
+        }
         line = &line[at + prefix.len()..];
         if prefix == SHELL {
             let call = parse_shell(line);

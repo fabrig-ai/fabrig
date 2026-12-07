@@ -1402,5 +1402,5 @@ fn mcp_task_next_reads_its_change_panel() {
     root.serve(call, f::task_result(task(false, true)));
     let answer = root.answer(call).expect("task read answered");
     contains(&answer.stdout, br#"next: read {"tool":"change show","arguments":{"task":2}}"#);
-    super::jig::assert_printed_calls(&answer.stdout, 1);
+    super::jig::assert_printed_reads(&answer.stdout, 1);
 }

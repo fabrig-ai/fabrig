@@ -376,7 +376,7 @@ fn each_folded_parent_gives_one_mcp_task_list_call() {
     ] {
         assert!(fixtures::has(&answer, call), "{answer:?}");
     }
-    super::mcp_calls::assert_printed_calls(&answer.stdout, FOLDED_PARENTS);
+    super::mcp_calls::assert_printed_reads(&answer.stdout, FOLDED_PARENTS);
 }
 
 #[test]
