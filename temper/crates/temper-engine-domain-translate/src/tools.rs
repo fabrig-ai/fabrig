@@ -319,6 +319,10 @@ pub enum FindingCall {
         area: Box<[u8]>,
         why: Box<[u8]>,
     },
+    Return {
+        number: u32,
+        why: Box<[u8]>,
+    },
     Triage {
         number: u32,
         act: forge::Triage,

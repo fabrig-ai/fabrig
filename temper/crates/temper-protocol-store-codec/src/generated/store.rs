@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x2f, 0xae, 0xcf, 0x2b, 0x13, 0xde, 0x84, 0xde, 0x32, 0x74, 0x5f, 0xde, 0x78, 0x9c, 0x58, 0x9b, 0x76, 0xc4, 0x09,
-    0x83, 0x9d, 0xe9, 0x05, 0x4b, 0x70, 0xc0, 0x75, 0x43, 0x47, 0xfd, 0x90, 0xc3,
+    0xe6, 0x67, 0x32, 0xcd, 0x0a, 0xf1, 0xb5, 0xdf, 0x89, 0x8d, 0x0e, 0x8b, 0x59, 0xd3, 0x89, 0x24, 0x0f, 0xdc, 0xdf,
+    0xc1, 0xad, 0x17, 0xbe, 0xed, 0x1c, 0x59, 0xd4, 0x66, 0xb4, 0x00, 0xf5, 0x1c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -47239,6 +47239,7 @@ pub enum FindingResult {
     Escalated(Number),
     Deferred(FindingDeferred),
     ProofChanged,
+    Returned(FindingHeld),
 }
 
 // Record: FindingResult.
@@ -47255,7 +47256,8 @@ impl FindingResult {
         skein_codec::bounds::Node::Named("Number"),
         skein_codec::bounds::Node::Named("FindingDeferred"),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+        skein_codec::bounds::Node::Named("FindingHeld"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -47296,6 +47298,7 @@ impl Record for FindingResult {
             Self::Escalated(value) => { field::put(out, &[8], paths::FINDING_RESULT_TAG)?; value.write(limits, out) },
             Self::Deferred(value) => { field::put(out, &[9], paths::FINDING_RESULT_TAG)?; value.write(limits, out) },
             Self::ProofChanged => field::put(out, &[10], paths::FINDING_RESULT_TAG),
+            Self::Returned(value) => { field::put(out, &[11], paths::FINDING_RESULT_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -47313,7 +47316,8 @@ impl Record for FindingResult {
             8 => Ok(Self::Escalated(Number::read(limits, reader)?)),
             9 => Ok(Self::Deferred(FindingDeferred::read(limits, reader)?)),
             10 => Ok(Self::ProofChanged),
-            11..=u8::MAX => Err(Problem { path: paths::FINDING_RESULT_TAG, reason: skein_codec::Reason::Tag }),
+            11 => Ok(Self::Returned(FindingHeld::read(limits, reader)?)),
+            12..=u8::MAX => Err(Problem { path: paths::FINDING_RESULT_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

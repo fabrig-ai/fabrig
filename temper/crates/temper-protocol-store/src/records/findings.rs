@@ -389,6 +389,9 @@ pub fn finding_result_to_record(
         Ok(d::FindingDone::Handed(holder)) => {
             w::FindingResult::Handed(w::FindingHeld { holder: encode_holder(*holder) })
         }
+        Ok(d::FindingDone::Returned(holder)) => {
+            w::FindingResult::Returned(w::FindingHeld { holder: encode_holder(*holder) })
+        }
         Ok(d::FindingDone::Routed(number)) => w::FindingResult::Routed(w::Number { number: *number }),
         Ok(d::FindingDone::Backlog) => w::FindingResult::Backlog,
         Ok(d::FindingDone::Dropped) => w::FindingResult::Dropped,
@@ -411,6 +414,7 @@ pub fn finding_result_to_domain(
     Ok::<_, w::Problem>(match value {
         w::FindingResult::Filed(value) => Ok(d::FindingDone::Filed(decode_holder(value.holder))),
         w::FindingResult::Handed(value) => Ok(d::FindingDone::Handed(decode_holder(value.holder))),
+        w::FindingResult::Returned(value) => Ok(d::FindingDone::Returned(decode_holder(value.holder))),
         w::FindingResult::Routed(value) => Ok(d::FindingDone::Routed(value.number)),
         w::FindingResult::Backlog => Ok(d::FindingDone::Backlog),
         w::FindingResult::Dropped => Ok(d::FindingDone::Dropped),

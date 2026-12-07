@@ -111,6 +111,13 @@ fn write(text: &mut Text, reply: &f::FindingReply) -> Result<bool, Problem> {
             holder(text, *held)?;
             text.add(b"'s.")?;
         }
+        f::FindingDone::Returned(held) => {
+            text.add(b"Returned finding ")?;
+            identity(text, reply.project, reply.number)?;
+            text.add(b"; it is ")?;
+            holder(text, *held)?;
+            text.add(b"'s.")?;
+        }
         f::FindingDone::Routed(goal) => {
             text.add(b"Routed finding ")?;
             identity(text, reply.project, reply.number)?;
@@ -197,13 +204,7 @@ fn blamed(text: &mut Text, reply: &f::FindingReply) -> Result<(), Problem> {
 fn row(text: &mut Text, project: u32, row: &f::FindingRow, list: bool) -> Result<(), Problem> {
     identity(text, project, row.number)?;
     text.add(b" ")?;
-    text.add(match row.state {
-        f::FindingState::New => b"new",
-        f::FindingState::Routed => b"routed",
-        f::FindingState::Backlog => b"backlog",
-        f::FindingState::Dropped => b"dropped",
-        f::FindingState::Claimed => b"claimed",
-    })?;
+    text.add(row.state.word())?;
     text.add(b" ")?;
     text.add(match row.kind {
         f::FindingKind::Qa => b"qa",

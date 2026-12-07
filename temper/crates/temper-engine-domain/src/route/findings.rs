@@ -154,6 +154,20 @@ pub fn hand_finding(
         Err(why) => forge::HandFindingAnswer::Refused(why),
     }
 }
+pub(super) fn return_finding(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    task: u64,
+    call: forge::ReturnFinding,
+    roster: &Roster,
+) -> Result<forge::FindingDone, FindingRefusal> {
+    let write = domain.forge.prepare_return_finding(task, call)?;
+    let owner = holder(domain, write.row.project, write.row.area.as_deref(), Some(roster));
+    let _number = commit(domain, env, decision, write, Notice::Hand)?;
+    Ok(forge::FindingDone::Returned(owner))
+}
+
 #[expect(clippy::too_many_arguments, reason = "the caller context joins the named task facts of this request")]
 pub fn triage_finding(
     domain: &mut Domain,

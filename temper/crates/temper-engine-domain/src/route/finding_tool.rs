@@ -52,6 +52,17 @@ pub(crate) fn call(
             };
             forge::FindingReply { project, number, area: Some(area), result, more: Box::default(), landing: None }
         }
+        FindingCall::Return { number, why } => {
+            let result = findings::return_finding(
+                domain,
+                env,
+                decision,
+                key.task,
+                forge::ReturnFinding { project, number, why },
+                &caller.roster,
+            );
+            forge::FindingReply { project, number, area: None, result, more: Box::default(), landing: None }
+        }
         FindingCall::Triage { number, act } => {
             let (done, more, landing) = match &act {
                 forge::Triage::Route(goal) => (Some(forge::FindingDone::Routed(*goal)), Box::default(), None),

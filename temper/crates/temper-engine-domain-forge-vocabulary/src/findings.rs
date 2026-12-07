@@ -56,6 +56,17 @@ pub enum FindingState {
 }
 impl FindingState {
     #[must_use]
+    pub const fn word(self) -> &'static [u8] {
+        match self {
+            Self::New => b"new",
+            Self::Routed => b"routed",
+            Self::Backlog => b"backlog",
+            Self::Dropped => b"dropped",
+            Self::Claimed => b"claimed",
+        }
+    }
+
+    #[must_use]
     pub const fn ended(self) -> bool {
         match self {
             Self::Routed | Self::Dropped | Self::Claimed => true,
@@ -413,6 +424,12 @@ pub struct HandFinding {
     pub why: Box<[u8]>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ReturnFinding {
+    pub project: u32,
+    pub number: u32,
+    pub why: Box<[u8]>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AnswerFinding {
     pub project: u32,
     pub number: u32,
@@ -536,6 +553,7 @@ pub enum FindingDone {
     ProofChanged,
     Escalated(u64),
     Deferred { until: DeferUntil, words: Box<[u8]> },
+    Returned(Holder),
 }
 #[must_use]
 pub fn reply_bytes(reply: &FindingReply) -> Option<u64> {

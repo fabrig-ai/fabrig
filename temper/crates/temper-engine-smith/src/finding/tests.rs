@@ -86,6 +86,36 @@ fn blame_decodes_full_commits_or_none_and_checks_why_like_hand() {
 }
 
 #[test]
+#[expect(clippy::disallowed_types, reason = "ordinary Rust text fixtures at byte bounds")]
+fn return_takes_only_a_finding_number_and_a_why_like_hand() {
+    for why in ["x".into(), "é".repeat(100)] {
+        let input = format!(r#"{{"act":"return","number":3,"why":"{why}"}}"#);
+        assert_eq!(
+            decided(b"finding", input.as_bytes()).unwrap().tool,
+            engine::Tool::Finding(Call::Return { number: 3, why: why.into_bytes().into() })
+        );
+    }
+    for why in [String::new(), format!("{}x", "é".repeat(100)), r"line\nline".into(), r"tab\tline".into()] {
+        let input = format!(r#"{{"act":"return","number":3,"why":"{why}"}}"#);
+        assert_eq!(
+            decided(b"finding", input.as_bytes()),
+            Err(Problem::Range(b"why: one line of 1 to 200 UTF-8 bytes, no control characters"))
+        );
+    }
+    for (input, expected) in [
+        (br#"{"act":"return","number":0,"why":"not mine"}"#.as_slice(), Problem::Range(b"number")),
+        (br#"{"act":"return","why":"not mine"}"#, Problem::Missing(b"number")),
+        (br#"{"act":"return","number":3}"#, Problem::Missing(b"why")),
+        (
+            br#"{"act":"return","number":3,"why":"not mine","area":"tests"}"#,
+            Problem::Range(b"finding: member does not belong to this act"),
+        ),
+    ] {
+        assert_eq!(decided(b"finding", input), Err(expected));
+    }
+}
+
+#[test]
 fn repair_and_blame_answers_use_only_the_kept_reply_context() {
     for (done, more, landing, expected) in [
         (

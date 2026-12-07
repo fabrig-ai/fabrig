@@ -128,6 +128,7 @@ default-filter = """
       | test(=findings::proof::a_check_flake_files_at_one_failed_of_one)
       | test(=forge_routes::red_findings::a_claimed_red_that_still_fails_goes_back_to_its_owner)
       | test(=forge_routes::red_findings::a_goals_end_takes_precedence_over_the_same_runs_claim_judgement)
+      | test(/^forge_routes::red_findings::returns::/)
       | test(/^forge_routes::change_claims::landings::/)
       | test(/^findings::person::/)
       | test(=forge_routes::milestone_branch::a_claim_follows_its_goal_and_milestone_into_main)
