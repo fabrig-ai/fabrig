@@ -1,7 +1,7 @@
 //! The launchpad tabs, laid with the measured body rows of the window.
 use super::{
     BRIEF_AT, CHAT, FOUR_POINTS, MINUTE, NOW, PROJECT, deliver_history, editing_name, f, family, history_example, line,
-    me, on, piece, project_needs, read_home, team,
+    me, on, piece, project_needs, read_home, status, team,
 };
 use crate::{
     Preference, Row, Scheme, Tab, Told, Tui,
@@ -27,6 +27,10 @@ const NARROW_KEYS: Size = Size { columns: 40, rows: 14 }; // Enough body rows to
 const BILLING_CHAT: u64 = 21;
 
 fn root(scrolled: bool) -> Domain {
+    root_with_status_agent(scrolled, true)
+}
+
+fn root_with_status_agent(scrolled: bool, status_agent: bool) -> Domain {
     // In flight's newest-started order, independent of last activity.
     const MILESTONE: u64 = 13;
     const GOAL: u64 = 12;
@@ -96,14 +100,14 @@ fn root(scrolled: bool) -> Domain {
     let [first, second, _, fourth] = FOUR_POINTS;
     // Two lines at 80 columns, leaving room there for all four pieces.
     let point = b"Project URLs now use names, and you can choose how work runs without losing the conversation you already opened.";
+    let document = w::ProjectStatus { status_agent, ..status(true, &[first, second, point, fourth]) };
     let (mut root, watches) = read_home(
-        Some(true),
+        Some(&document),
         chats.as_slice(),
         &[milestone, goal, change, land],
         &project_needs(true, false),
         None,
         Address::Home { project: PROJECT },
-        &[first, second, point, fourth],
         me(false),
         Some(team::Fixture { roles: Some(&[b"Prover", b"Triager", b"Writer"]), areas: true, you: true }),
         None,
@@ -357,18 +361,44 @@ fn the_launchpads_are_their_goldens() {
             tui.step(Told::Picked { row: Some(Row::Chat { task: 46 }), in_list: true });
             tui.step(Told::Window { first: 10 });
         }
-        let view = laid(root, &mut tui, scheme, size, empty);
-        super::super::goldens::check(&[super::super::goldens::Golden {
-            name,
-            tree: view.tree(),
-            scheme,
-            size,
-            background: Some(crate::theme::palette(scheme)[0].1),
-            focus: Focus::default(),
-            want: expected,
-        }]);
+        check_frame(root, &mut tui, scheme, size, empty, name, expected);
     }
     row_name_golden(&mut normal);
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the golden table embeds its reviewed prints")]
+fn status_without_the_brief_keeps_both_work_sections() {
+    let root = root_with_status_agent(false, false);
+    for (name, scheme, expected) in [
+        (
+            "launchpad-status-agent-off-80x24-dark",
+            Scheme::Dark,
+            include_bytes!("../golden/launchpad-status-agent-off-80x24-dark.txt").as_slice(),
+        ),
+        (
+            "launchpad-status-agent-off-80x24-light",
+            Scheme::Light,
+            include_bytes!("../golden/launchpad-status-agent-off-80x24-light.txt").as_slice(),
+        ),
+    ] {
+        let mut tui = on(Tab::Status);
+        tui.step(Told::Size { columns: FULL.columns });
+        check_frame(&root, &mut tui, scheme, FULL, false, name, expected);
+    }
+}
+
+fn check_frame(root: &Domain, tui: &mut Tui, scheme: Scheme, size: Size, empty: bool, name: &str, expected: &[u8]) {
+    let view = laid(root, tui, scheme, size, empty);
+    super::super::goldens::check(&[super::super::goldens::Golden {
+        name,
+        tree: view.tree(),
+        scheme,
+        size,
+        background: Some(crate::theme::palette(scheme)[0].1),
+        focus: Focus::default(),
+        want: expected,
+    }]);
 }
 
 fn config_root() -> (Domain, Token) {
@@ -558,13 +588,12 @@ fn stock_and_follow_needs_on_the_launchpad_are_their_golden() {
     let mut person = me(false);
     person.projects.get_mut(0).unwrap().name = f::me(&[b"acme"]).projects.get(0).unwrap().name.clone();
     let (mut root, _) = read_home(
-        Some(false),
+        Some(&status(false, &[])),
         &[],
         &[],
         &List::with_capacity(0),
         None,
         Address::Home { project: PROJECT },
-        &super::BRIEF_POINTS,
         person,
         None,
         None,

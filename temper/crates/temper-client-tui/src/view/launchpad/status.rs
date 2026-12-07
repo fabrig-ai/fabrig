@@ -144,7 +144,9 @@ fn status(part: &mut Launchpad, root: &Domain, project: u32, needs: home::Needs,
     add_tick(&mut part.tick, tick);
     match &facts.status {
         home::Status::Shown(document) => {
-            if let Some(brief) = &document.brief {
+            if document.status_agent
+                && let Some(brief) = &document.brief
+            {
                 let (clock, tick) = words.view().time(TimeForm::Clock, Wall::from_nanos(brief.at), part.wall);
                 add_tick(&mut part.tick, tick);
                 part.summary.points = Some(Points {

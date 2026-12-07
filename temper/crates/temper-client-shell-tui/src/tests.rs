@@ -4599,7 +4599,7 @@ fn brief_document() -> Box<[u8]> {
         recent_main: List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
-        status_agent: false,
+        status_agent: true,
         previous: Some(0),
         seen: 0,
         seen_main: 0,
