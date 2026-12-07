@@ -3,6 +3,11 @@
 2026-12-07. Where the tree's code lags or departs from [look.md](look.md).
 
 
+- **Not yet:** 1, *A ruled row sits halfway between its lines*: no
+  ruled list starts at its line yet; the section's or report's gap
+  still comes between a head's line and the first row, and between two
+  of Waits', a milestone's and Team's "Wakes on" rows.
+  [in flight: change 38232]
 - **Not yet:** 1, *A ruled row sits halfway between its lines*: the look
   request `even-rows`' rendered comparison follows landing on main, owned
   by temper/ui (`look-requests.md`, 4): the journeys' pages whose lists
