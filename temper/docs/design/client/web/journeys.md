@@ -482,7 +482,7 @@ change, as a test's words change with the control.
 | Name | The walk | Its pages |
 |---|---|---|
 | `welcome-set-up` | its `walk`: welcome marked, Set up temper, Forge choices marked, Run on this machine's sheet marked, Run pressed, then marks at fetching, preparing, starting and connected; the world's box peer plays the box's side | `01.html` welcome; `02.html` Forge choices; `03.html` the sheet; `04.html` to `07.html` Model with the progress and connected Forgejo. Its [README](journeys/welcome-set-up/README.md) describes each mark. |
-| `welcome-playground` | its `walk`: welcome seen and marked, Try the playground pressed, the banner and New chat seen and marked | `01.html` welcome; `02.html` the playground's New chat. Its [README](journeys/welcome-playground/README.md) describes both marks. |
+| `welcome-playground` | its `walk`: welcome seen and marked, Try the playground pressed, the arrival guide over Home seen and marked | `01.html` welcome; `02.html` Widget's Home and guide. Its [README](journeys/welcome-playground/README.md) describes both marks. |
 | `project-landing` | its `walk`: Forgejo run with the sample, Continue with ChatGPT, Create your project, Home seen, `/projects/1` reloaded, "Hello is ready." seen and marked; the world's tab plays sign-in | `01.html` Home in Hello, with its model plan, forge and To begin. Its [README](journeys/project-landing/README.md) describes the mark. |
 
 Each row is its directory's `walk` and `README.md`: sources read by the
@@ -516,6 +516,7 @@ is a source for main's pages (section 7).
   walk sources or render pairs. The writer compares journey prints to
   which its rules apply; the account covers the states named in words
   (`look-requests.md`, 4 and 5).
+- `playground-timeline`'s ten hand-made references show Whiteboard's panel, its steps, a restart and night. No walk was added and no print pairs with these examples (`../pages/welcome.md`, 2).
 - `playground-arrival`'s three hand-made pages at its request commit
   show the playground's arrival guide with tours, by day and at night,
   and the welcome while the playground starts

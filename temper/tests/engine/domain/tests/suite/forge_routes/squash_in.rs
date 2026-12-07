@@ -11,13 +11,18 @@ const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000;
 const LEFT: &[u8] = b"{\"left\":[\"file\"]}";
 
-fn goal_world() -> (World, engine::Assignment, Box<[u8]>, u64) {
+fn goal_world(carries_prepare: bool) -> (World, engine::Assignment, Box<[u8]>, u64) {
     // The prepare carries both messages and the goal train's upstream beside its member.
     let (mut world, goal, branch, head) = super::catch_up::goal_world_with_limits(
         true,
         true,
-        &StoryLimits { turn: true, spec_bytes: Some(4096), ..StoryLimits::default() },
+        &StoryLimits { turn: true, spec_bytes: (!carries_prepare).then_some(4096), ..StoryLimits::default() },
     );
+    if carries_prepare {
+        let revision = world.root.project_temper_revision(1).expect("goal train's home revision");
+        assert_eq!(revision.commit, Some(translate::commit(head)));
+        assert_eq!(world.root.forge().landing_way(1), change::Way::Turn, "effective home rule");
+    }
     world.manual_prepare_jobs();
     assert_eq!(forge_hold(&world, &branch).expect("goal holds its train").task, goal.task);
     assert_eq!(branch_tip(&mut world, b"main"), head, "G starts at main's tip");
@@ -114,7 +119,7 @@ fn landed(world: &mut World, task: u64, branch: &[u8], base: u64, head: u64, mer
 
 #[test]
 fn a_clean_catch_up_lands_merged_on_the_goals_turn() {
-    let (mut world, goal, branch, head) = goal_world();
+    let (mut world, goal, branch, head) = goal_world(true);
     let main = main_moves(&mut world);
     let task = catch_up(&mut world, &goal, main);
     let job = next_job(&mut world, task);
@@ -153,7 +158,7 @@ fn finish_producer(world: &mut World, producer: &engine::Assignment) {
 
 #[test]
 fn a_conflicting_catch_up_resolves_then_lands_merged_on_the_goals_turn() {
-    let (mut world, goal, branch, head) = goal_world();
+    let (mut world, goal, branch, head) = goal_world(true);
     let main = main_moves(&mut world);
     let task = catch_up(&mut world, &goal, main);
     let job = next_job(&mut world, task);
@@ -188,7 +193,7 @@ fn a_conflicting_catch_up_resolves_then_lands_merged_on_the_goals_turn() {
 
 #[test]
 fn a_contained_catch_up_ends_without_a_landing_under_turn() {
-    let (mut world, goal, branch, head) = goal_world();
+    let (mut world, goal, branch, head) = goal_world(false);
     let task = catch_up(&mut world, &goal, head);
     for _ in 0..STEPS {
         if ended(&world, task).is_some() {
@@ -225,7 +230,7 @@ fn new_change(world: &mut World, goal: &engine::Assignment, call: u64) -> (u64, 
 
 #[test]
 fn a_change_after_a_squashed_turn_starts_from_the_goal_tip_on_its_own_branch() {
-    let (mut world, goal, branch, base) = goal_world();
+    let (mut world, goal, branch, base) = goal_world(true);
     let (a, producer_a) = new_change(&mut world, &goal, 94);
     let a_branch = producer_a.workspace.repositories[0].push.clone().expect("A branch");
     assert_eq!(

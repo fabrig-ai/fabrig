@@ -73,7 +73,17 @@ const GOAL_WORDS: &[u8] = b"Plan the examples and delegate the updates.";
 
 #[test]
 fn a_home_lands_its_ways_and_runs_work_by_them() {
-    let mut world = world();
+    // The setup commit and six landings keep seventeen commits in the peer.
+    let mut world = configured_world_with_storage(&goal_branch::stock_defaults(), Some(17));
+    // Start before the first method, not with the fixture's home landing file.
+    let base = world.main_tip();
+    let tip = fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(base), None, Box::new([]), b"Empty home")
+        .expect("an empty home tree");
+    assert_eq!(
+        world.external(OWNER, raw::Op::Git(raw::Git::Push { branch: MAIN.into(), commit: tip, expected: Some(base) })),
+        raw::Answer::Pushed(raw::Pushed::Pushed)
+    );
+    let mut world = home(world);
     let before = revision(&world);
     assert!(!before.method);
     let editor = home_editor(&mut world);
@@ -393,12 +403,17 @@ pub(super) fn configured_world() -> World {
 }
 
 fn configured_world_with(defaults: &jig_domain_core::settings::Defaults) -> World {
+    configured_world_with_storage(defaults, None)
+}
+
+fn configured_world_with_storage(defaults: &jig_domain_core::settings::Defaults, forge_commits: Option<u32>) -> World {
     let mut world = World::configured_stock_limits_with(
         defaults,
         &stock::box_model(),
         &temper_engine_domain_world::forge_routes::box_limits(),
         StoryLimits {
             settings_owner: Some(forge_top::user_key(1, OWNER)),
+            forge_commits,
             goal_closer: true,
             landing_deployment: Some(Box::new([engine::LandingRule {
                 sets: Box::new([]),
@@ -851,7 +866,11 @@ fn milestone(world: &mut World) {
     let child_rule = read_change(change_parameter(world, child)).expect("recipe for the child change");
     assert!(child_rule.landing.approvals.is_empty(), "the override applies to base landings only");
     let producer = producer_for(world, child);
+    let at = world.assigned.len();
     produce(world, child, &producer, &[(b"examples/second.md", b"A second clear example.\n")], raw::Check::Passed);
+    let floor = floor_words(world);
+    let review = reviewer(world, child, at, &floor);
+    approve(world, &review);
     landed(world, child);
     let tip = goal_branch::branch_tip(world, branch.as_bytes());
     status(world, tip, raw::Check::Passed);
@@ -859,6 +878,7 @@ fn milestone(world: &mut World) {
     assert_unreachable_recipe_refused(world, &goal);
     land_goal_branch(world, &goal, branch.as_bytes());
     // Retire the gathering too: this story ends after its last goal.
+    world.renew_sign_in();
     let _ = milestones::ask(
         world,
         111,

@@ -437,7 +437,7 @@ fn the_forge_pages_have_navigation_and_the_playground_tag() {
         assert!(root.forge().playground().is_some());
         let view = f::browser_page_view(&root);
         node(view.tree(), Role::Navigation, b"Shop");
-        assert!(f::find(view.tree(), Role::Button, super::playground::TAG).is_some());
+        assert!(f::find(view.tree(), Role::Button, super::playground::HEAD).is_some());
     }
 }
 

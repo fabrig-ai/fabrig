@@ -3578,9 +3578,75 @@ pub fn tour_when_to_record(value: &temper_engine_domain_forge::playground_story:
 }
 
 #[must_use]
-pub fn tour_step_to_record(value: &temper_engine_domain_forge::playground_story::TourStep) -> temper_client_protocol_wire::v1::TourStep {
-    let temper_engine_domain_forge::playground_story::TourStep { title: field_000000, words: field_000001, points_at: field_000002, when: field_000003 } = value;
-    temper_client_protocol_wire::v1::TourStep {
+pub fn tour_place_to_record(value: &temper_engine_domain_forge::playground_story::TourPlace) -> temper_client_protocol_wire::v1::TourPlace {
+    match value {
+        temper_engine_domain_forge::playground_story::TourPlace::Chat => temper_client_protocol_wire::v1::TourPlace::Chat,
+        temper_engine_domain_forge::playground_story::TourPlace::Work => temper_client_protocol_wire::v1::TourPlace::Work,
+        temper_engine_domain_forge::playground_story::TourPlace::Home => temper_client_protocol_wire::v1::TourPlace::Home,
+        temper_engine_domain_forge::playground_story::TourPlace::Terminal => temper_client_protocol_wire::v1::TourPlace::Terminal,
+    }
+}
+
+#[must_use]
+pub fn tour_look_to_record(value: &temper_engine_domain_forge::playground_story::TourLook) -> temper_client_protocol_wire::v1::TourLook {
+    let temper_engine_domain_forge::playground_story::TourLook { at: field_000000, words: field_000001 } = value;
+    temper_client_protocol_wire::v1::TourLook {
+        at: tour_place_to_record(field_000000),
+        words: field_000001.clone()
+    }
+}
+
+pub fn tour_panel_to_record(value: &temper_engine_domain_forge::playground_story::TourPanel) -> Result<temper_client_protocol_wire::v1::TourPanel, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::playground_story::TourPanel { title: field_000000, words: field_000001, waiting: field_000002, quote: field_000003, look: field_000004, waiting_look: field_000005 } = value;
+    Ok(temper_client_protocol_wire::v1::TourPanel {
+        title: match field_000000 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        words: field_000001.clone(),
+        waiting: match field_000002 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        quote: match field_000003 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        look: {
+            let source = field_000004;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::TOUR_PANEL_LOOK.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = tour_look_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        waiting_look: {
+            let source = field_000005;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::TOUR_PANEL_WAITING_LOOK.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = tour_look_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+pub fn tour_step_to_record(value: &temper_engine_domain_forge::playground_story::TourStep) -> Result<temper_client_protocol_wire::v1::TourStep, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::playground_story::TourStep { title: field_000000, words: field_000001, points_at: field_000002, when: field_000003, panel: field_000004 } = value;
+    Ok(temper_client_protocol_wire::v1::TourStep {
         title: field_000000.clone(),
         words: field_000001.clone(),
         points_at: match field_000002 {
@@ -3590,8 +3656,15 @@ pub fn tour_step_to_record(value: &temper_engine_domain_forge::playground_story:
             }
             None => None,
         },
-        when: tour_when_to_record(field_000003)
-    }
+        when: tour_when_to_record(field_000003),
+        panel: match field_000004 {
+            Some(item) => {
+                let converted = tour_panel_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
+        }
+    })
 }
 
 pub fn tour_focus_to_record(value: &temper_engine_domain_forge::playground_story::TourFocus) -> Result<temper_client_protocol_wire::v1::TourFocus, temper_client_protocol_wire::v1::Problem> {
@@ -3626,13 +3699,20 @@ pub fn tour_focus_to_record(value: &temper_engine_domain_forge::playground_story
 }
 
 pub fn tour_reached_to_record(value: &temper_engine_domain_forge::playground_story::TourReached) -> Result<temper_client_protocol_wire::v1::TourReached, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::playground_story::TourReached { step: field_000000, revision: field_000001, focus: field_000002 } = value;
+    let temper_engine_domain_forge::playground_story::TourReached { step: field_000000, revision: field_000001, focus: field_000002, since: field_000003 } = value;
     Ok(temper_client_protocol_wire::v1::TourReached {
         step: *field_000000,
         revision: *field_000001,
         focus: match field_000002 {
             Some(item) => {
                 let converted = tour_focus_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
+        },
+        since: match field_000003 {
+            Some(item) => {
+                let converted = skein_codec::convert::wall_to_record(item);
                 Some(converted)
             }
             None => None,

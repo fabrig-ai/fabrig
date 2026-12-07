@@ -1017,7 +1017,7 @@ fn checked_start_over(
             parsed.workers = Box::new([part.worker.jig]);
             (Some(part.limits), part.worker.confinement)
         }
-        None => (None, temper_worker_service::settings::Confinement::Unconfined),
+        None => (None, temper_worker_service::settings::Confinement::Stock),
     };
     check_files(&parsed, files)?;
     let mut problems = Problems::empty();

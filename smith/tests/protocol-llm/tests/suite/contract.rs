@@ -35,7 +35,10 @@ fn contract() -> run::outcome::OutcomeSpec {
 fn served(ask: llm::Decoded) -> run::Ask {
     match ask {
         llm::Decoded::Served { ask } => ask,
-        llm::Decoded::Builtin { .. } | llm::Decoded::Owned { .. } | llm::Decoded::Invalid { .. } => {
+        llm::Decoded::Builtin { .. }
+        | llm::Decoded::Owned { .. }
+        | llm::Decoded::Invalid { .. }
+        | llm::Decoded::Refused { .. } => {
             panic!("typed run ask")
         }
     }

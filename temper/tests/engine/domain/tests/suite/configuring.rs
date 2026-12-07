@@ -126,8 +126,17 @@ fn box_approval_world(second_owner: bool) -> World {
         forge.grant(b"org/repo", user, Permission::None);
     }
     world.driver.forge = Some(forge);
-    adopt_repository(&mut world, PROJECT, b"repo", 28);
+    adopt_repository_home(&mut world, PROJECT, b"repo", 28, temper_engine_domain_forge::Role::Owned, true);
     world
+}
+
+pub(super) fn hex_segment(segment: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut hex = String::with_capacity(segment.len() * 2);
+    for byte in segment {
+        write!(hex, "{byte:02x}").expect("writing a hex address to a string");
+    }
+    hex
 }
 
 fn approval_items(
@@ -138,7 +147,7 @@ fn approval_items(
     people: u32,
 ) -> serde_json::Value {
     use serde_json::json;
-    let setting = json!({"kind":"landing-rule","project":PROJECT,"number":1});
+    let setting = json!({"kind":"landing-rule","number":1});
     let (text, _) = see_whole(&mut world.driver, run, completion, "settings landing-rule 1 project");
     let (_, text) = text.split_once('\n').expect("landing rule heading");
     let mut landing = serde_json::Deserializer::from_str(text)
@@ -146,6 +155,14 @@ fn approval_items(
         .next()
         .expect("rule before application status")
         .expect("landing rule JSON");
+    let home = world
+        .driver
+        .root
+        .forge()
+        .repository(skein_forge::api::Repository { forge: 1, repository: 2 })
+        .expect("adopted repository for the approval");
+    let segments = [b"forge".as_slice(), home.host.as_ref(), home.owner.as_ref(), home.name.as_ref(), b"branch"];
+    landing["pattern"]["segments"] = json!(segments.map(hex_segment));
     landing["approvals"] = json!([{"role":role,"people":people,"freshness":"exact"}]);
     json!([{"setting":setting,"set":landing}])
 }
@@ -181,15 +198,15 @@ fn approval_context(world: &mut World, run: &engine::Assignment, requester: &str
     approval_documentation(world, run);
     let words = std::str::from_utf8(&run.run.policy.instructions).expect("stock instructions");
     for rule in [
-        "propose their own role: owner (0)",
-        "Read the inventory first",
+        "use their own role: owner (0)",
+        "Read inventory",
         "needs nothing added",
         "is not a person",
-        "the project, not the person, asks for the approval",
-        "current permission mapping",
+        "the project asks for approval, not the person",
+        "the project policy's permission mapping first; use only a verified role",
         "maintainer (1), never owner (0)",
-        "never promise that an admin",
-        "read the inventory again and propose afresh",
+        "don't promise that an admin can make role 0 work",
+        "After re-adoption, reread inventory and start the request afresh",
     ] {
         assert!(words.contains(rule), "missing stock rule: {rule}");
     }
@@ -800,32 +817,14 @@ fn a_read_that_finds_nothing_says_it_was_not_read() {
     let run = world.chat(SETTINGS_TEMPLATE, world.owner, 20);
     let asking = world.chat(ASK_TEMPLATE, world.owner, 22);
     world.change(1, 21, Box::new([owner_charter(b"Keep commits small.")]));
-    let settings_refusal = "not read: no such setting at that revision. This says nothing about the settings: read the inventory; project-questions: project, no number; charter-words, template-goal: number, no project.\nend\n";
+    let settings_refusal = "not read: no such setting at that revision. This says nothing about the settings: read the inventory; charter-words, template-goal and landing-rule take a number and no project.\nend\n";
     let see_refusal = "see settings charter 999: not read: no such setting. This says nothing about the settings: see settings lists them.";
     for (run, completion, tool, input, expected) in [
-        (
-            &run,
-            1,
-            b"settings".as_slice(),
-            json!({"setting":{"kind":"project-questions","project":999}}),
-            settings_refusal,
-        ),
-        (&run, 2, b"settings", json!({"setting":{"kind":"project-questions","project":999}}), settings_refusal),
+        (&run, 1, b"settings".as_slice(), json!({"setting":{"kind":"charter","number":999}}), settings_refusal),
+        (&run, 2, b"settings", json!({"setting":{"kind":"charter","number":999}}), settings_refusal),
         (&run, 3, b"settings", json!({"setting":{"kind":"charter","number":REMOVED}}), settings_refusal),
-        (
-            &run,
-            4,
-            b"settings",
-            json!({"setting":{"kind":"project-questions","project":PROJECT},"revision":1}),
-            settings_refusal,
-        ),
-        (
-            &run,
-            5,
-            b"settings",
-            json!({"setting":{"kind":"project-questions","project":PROJECT},"revision":1}),
-            settings_refusal,
-        ),
+        (&run, 4, b"settings", json!({"setting":{"kind":"landing-rule","number":1},"revision":1}), settings_refusal),
+        (&run, 5, b"settings", json!({"setting":{"kind":"landing-rule","number":1},"revision":1}), settings_refusal),
         (&asking, 1, b"see", json!({"address":"settings charter 999"}), see_refusal),
     ] {
         let before = world.driver.store.applied;
@@ -1042,9 +1041,9 @@ fn an_accepted_proposal_moves_running_work() {
     assert_eq!(stayed.run.policy.instructions, removed.run.policy.instructions);
 }
 
-#[test]
-fn the_stock_gives_each_project_rule_one_and_reset_restores_it() {
-    use serde_json::json;
+// The home file supplies project rule 1, independently of the deployment's
+// held settings revision (temper/docs/design/domain/landing-settings.md, 1.5).
+fn landing_rule_projects() -> (World, u32) {
     let mut world = World::stock();
     world.ask(
         world.owner,
@@ -1058,123 +1057,134 @@ fn the_stock_gives_each_project_rule_one_and_reset_restores_it() {
         panic!("second project made: {:?}", world.reply(19))
     };
     assert_ne!(other, PROJECT);
-    let run = world.chat(ASK_TEMPLATE, world.owner, 20);
-    let stock = json!({
+    world.driver.adopt_way_home(
+        23,
+        &[
+            (b".temper/ways.toml", b"offer = ['land']\n"),
+            (b".temper/ways/land.toml", temper_protocol_temper_dir::STOCK_LAND.text),
+        ],
+        &[],
+    );
+    (world, other)
+}
+
+fn assert_stock_rule(world: &World, project: u32) {
+    let rules = world.driver.root.forge().landing_rules(project);
+    let [held] = rules.as_ref() else { panic!("one rule for project {project}: {rules:?}") };
+    assert_eq!((held.scope, held.number), (project, 1));
+    assert_eq!(held.rule, temper_engine_domain_forge::settings::stock_project_rule());
+}
+
+fn read_home_rule(world: &mut World, run: &engine::Assignment, completion: u32) -> (String, serde_json::Value) {
+    let (text, _) = see_whole(&mut world.driver, run, completion, "settings landing-rule 1 project");
+    let mut lines = text.lines();
+    let heading = lines.next().expect("landing rule heading").to_owned();
+    let value = serde_json::from_str(lines.next().expect("landing rule value")).expect("rule JSON");
+    (heading, value)
+}
+
+fn stock_rule() -> serde_json::Value {
+    serde_json::json!({
         "pattern":{"segments":["6272616e6368"],"last":{"open":""}},
         "enforce":true,"ci":true,"up_to_date":true,
         "gates":[{"number":1,"blocking":true,"freshness":"clean"}],"approvals":[]
-    });
+    })
+}
+
+fn land_rule_file(world: &mut World, file: &[u8]) -> String {
+    use skein_forge::api;
+    let path = temper_protocol_temper_dir::LANDING_TOML;
+    let driver = &mut world.driver;
+    driver.connect_forges();
+    driver.send(Event::Credential { number: 1, generation: 1, valid: skein_lib::Duration::from_secs(3600) });
+    driver.settle();
+    let tip = driver.forge.as_mut().expect("adopted home").advance_file(2, b"main", path, file);
+    driver.send(Event::Forge(Box::new(temper_engine_domain_forge::Event::Hint {
+        hint: api::Hint {
+            repository: api::Repository { forge: 1, repository: 2 },
+            change: api::Change::Branch(b"main".as_slice().into()),
+            key: None,
+        },
+    })));
+    driver.settle();
+    for _ in 0..200 {
+        if driver.root.project_temper_revision(PROJECT).is_some_and(|row| row.commit == Some(tip)) {
+            break;
+        }
+        let at = driver.env.now.saturating_add(driver.env.limits.forge.client.hinted);
+        driver.fire_at(skein_lib::Duration::from_nanos(at.as_nanos()));
+        driver.settle();
+    }
+    let row = driver.root.project_temper_revision(PROJECT).expect("retained home");
+    assert_eq!((row.commit, row.landing_file(), &row.refused), (Some(tip), Some(file), &None));
+    let hex = engine::commit_text(&tip);
+    format!(
+        "landing-rule 1 --project {PROJECT}, from .temper/landing.toml at {}",
+        std::str::from_utf8(&hex[..12]).expect("hex commit")
+    )
+}
+
+const HOME_RULE: &[u8] =
+    b"[[rules]]\npattern = { segments = ['branch'], last = 'open', value = '' }\nenforce = true\nci = true\n";
+
+#[test]
+fn the_stock_gives_each_project_rule_one_and_reset_restores_it() {
+    use serde_json::json;
+    let (mut world, other) = landing_rule_projects();
+    let run = world.chat(ASK_TEMPLATE, world.owner, 20);
+    let stock = stock_rule();
+    let stock_heading = format!("landing-rule 1 --project {PROJECT}, from stock");
     let mut changed = stock.clone();
     changed["up_to_date"] = json!(false);
     changed["gates"] = json!([]);
-    let value = temper_engine_domain_forge::settings::Value::Rule(temper_engine_domain_forge::settings::LandingRule {
-        sets: Box::new([]),
-        pattern: temper_engine_domain_forge::GatePattern {
-            segments: Box::new([b"branch".as_slice().into()]),
-            last: temper_engine_domain_forge::GateLast::Open(Box::default()),
-        },
-        enforce: true,
-        ci: true,
-        up_to_date: false,
-        gates: Box::default(),
-        approvals: Box::default(),
-    });
-    let bytes = temper_engine_smith::kinds::encode(&value);
-    let setting = s::Setting::Application { kind: 2, scope: PROJECT, number: 1 };
-    let mut completion = 1;
-    for (revision, expected) in [(1, &stock), (2, &changed), (3, &stock), (4, &stock)] {
-        for (project, expected) in [(PROJECT, expected), (other, &stock)] {
-            let (text, _) = settings_whole(
-                &mut world.driver,
-                &run,
-                completion,
-                json!({"setting":{"kind":"landing-rule","project":project,"number":1}}),
-            );
-            let (_, text) = text.split_once('\n').expect("landing rule heading");
-            let value = serde_json::Deserializer::from_str(text)
-                .into_iter::<serde_json::Value>()
-                .next()
-                .expect("rule value")
-                .expect("rule JSON");
-            assert_eq!(&value, expected, "project {project} at revision {revision}");
-            completion += 10;
-        }
+    let mut reset_heading = None;
+    for step in 0..4 {
+        let (heading, expected) = match step {
+            1 => (land_rule_file(&mut world, &[HOME_RULE, b"up_to_date = false\n"].concat()), &changed),
+            2 => {
+                // A revision without a rule resets the project's effective rule to stock.
+                let heading = land_rule_file(&mut world, b"[landing]\n");
+                reset_heading = Some(heading.clone());
+                (heading, &stock)
+            }
+            3 => {
+                restart_stock_world(&mut world, &run);
+                (reset_heading.take().expect("cleared file used after restart"), &stock)
+            }
+            _ => (stock_heading.clone(), &stock),
+        };
+        let completion = 1 + step * 20;
+        let (read_heading, read_value) = read_home_rule(&mut world, &run, completion);
+        assert_eq!((read_heading, &read_value), (heading, expected));
+        assert_stock_rule(&world, other);
         let (body, error) = host_tool(
             &mut world.driver,
             &run,
-            completion,
+            completion + 10,
             b"settings",
             br#"{"setting":{"kind":"landing-rule","number":1}}"#,
         );
         assert!(error, "the deployment has no stock rule: {}", String::from_utf8_lossy(&body));
         assert!(String::from_utf8_lossy(&body).starts_with("not read: no such setting at that revision."));
-        completion += 10;
-        if revision == 1 {
-            world.change(
-                1,
-                21,
-                Box::new([s::Item { setting, edit: s::Edit::Set(s::Value::Application(bytes.clone())) }]),
-            );
-        } else if revision == 2 {
-            world.change(2, 22, Box::new([s::Item { setting, edit: s::Edit::Reset }]));
-        } else if revision == 3 {
-            // jig rebuilds default metadata at startup; the forge's private
-            // every-project rule must still answer after that rebuild.
-            restart_stock_world(&mut world, &run);
-        }
     }
 }
 
 #[test]
 fn a_projects_changed_rule_and_charter_are_read_after_a_restart() {
-    use serde_json::{Value as Json, json};
-    use temper_engine_domain_forge::{
-        GateLast, GatePattern,
-        settings::{LandingRule, Value},
-    };
+    use serde_json::json;
+    use temper_engine_domain_forge::settings::Value;
     use temper_engine_domain_world::kinds::item;
 
-    let mut world = World::stock();
-    world.ask(
-        world.owner,
-        19,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Deployment,
-            jig_domain_contract::ops::Op::MakeProject { name: "Other-project".into(), policy: 1, maker: None },
-        ),
-    );
-    let people::Reply::Outcome(people::Outcome::ProjectMade { project: other }) = *world.reply(19) else {
-        panic!("second project made: {:?}", world.reply(19));
-    };
+    let (mut world, other) = landing_rule_projects();
     let run = world.chat(ASK_TEMPLATE, world.owner, 20);
-    let read = |world: &mut World, completion, setting: Json, revision: u32| {
-        let (text, _) = settings_whole(&mut world.driver, &run, completion, json!({"setting":setting}));
-        let (heading, value) = text.split_once('\n').expect("setting heading");
-        assert!(heading.ends_with(&format!(", revision {revision}")), "{text}");
-        let mut lines = value.lines();
-        let value: Json = serde_json::from_str(lines.next().expect("setting value")).expect("setting JSON");
-        (value, lines.collect::<Vec<_>>().join("\n"))
-    };
-    let rule = |project| json!({"kind":"landing-rule","project":project,"number":1});
-    let charter = json!({"kind":"forge-charter","number":1});
-    let (stock, stock_state) = read(&mut world, 1, rule(other), 1);
+    assert_stock_rule(&world, other);
+    let stock = stock_rule();
     assert_eq!(stock["gates"], json!([{"number":1,"blocking":true,"freshness":"clean"}]));
-    let no_review = Value::Rule(LandingRule {
-        sets: Box::new([]),
-        pattern: GatePattern {
-            segments: Box::new([b"branch".as_slice().into()]),
-            last: GateLast::Open(Box::default()),
-        },
-        enforce: true,
-        ci: true,
-        up_to_date: true,
-        gates: Box::new([]),
-        approvals: Box::new([]),
-    });
-    // The producer also defaults to 2. First replace the stock, then read the
-    // final edit as changed rather than accepting a fallback to the stock.
+    let heading = land_rule_file(&mut world, &[HOME_RULE, b"up_to_date = true\n"].concat());
+    // The producer defaults to 2. First replace stock, then check the final edit
+    // is a change rather than falling back to stock.
     world.change(1, 21, Box::new([item(3, 0, 1, &Value::Charter(CHAT))]));
-    world.change(2, 22, Box::new([item(2, PROJECT, 1, &no_review), item(3, 0, 1, &Value::Charter(2))]));
+    world.change(2, 22, Box::new([item(3, 0, 1, &Value::Charter(2))]));
     let mut expected = stock.clone();
     expected["gates"] = json!([]);
     for (restarted, completion) in [(false, 20), (true, 50)] {
@@ -1182,12 +1192,18 @@ fn a_projects_changed_rule_and_charter_are_read_after_a_restart() {
             restart_stock_world(&mut world, &run);
         }
         assert_eq!(world.head().number, 3);
-        for (step, setting, expected) in [(0, rule(PROJECT), &expected), (10, charter.clone(), &json!(2))] {
-            let (value, state) = read(&mut world, completion + step, setting, 3);
-            assert_eq!(&value, expected);
-            assert!(state.contains("changed at revision 3"), "{state}");
-        }
-        assert_eq!(read(&mut world, completion + 20, rule(other), 3), (stock.clone(), stock_state.clone()));
+        assert_eq!(read_home_rule(&mut world, &run, completion), (heading.clone(), expected.clone()));
+        let (text, _) = settings_whole(
+            &mut world.driver,
+            &run,
+            completion + 10,
+            json!({"setting":{"kind":"forge-charter","number":1}}),
+        );
+        let mut lines = text.lines();
+        assert_eq!(lines.next(), Some("forge-charter 1, revision 3"));
+        assert_eq!(lines.next(), Some("2"));
+        assert!(lines.any(|line| line.contains("changed at revision 3")), "{text}");
+        assert_stock_rule(&world, other);
     }
 }
 
@@ -1216,7 +1232,7 @@ fn the_asking_chat_reads_each_kind() {
         ("settings template 1", "template 1, revision 2\n", "\"shown\":\"chat\""),
         ("settings policy 1", "policy 1, revision 2\n", "\"roles\":"),
         ("settings rules", "rules, revision 2\n", "\"ceiling\":"),
-        ("settings landing-rule 1 project", "landing-rule 1 --project 1, revision 2\n", "\"enforce\":true"),
+        ("settings landing-rule 1 project", "landing-rule 1 --project 1, from stock\n", "\"enforce\":true"),
         ("settings forge-charter 1", "forge-charter 1, revision 2\n", "default, "),
         ("settings template-goal 4", "template-goal 4: none kept;", "its coordinator plans and makes no close-out."),
         ("revision 2", "revision 2, against revision 1,", "The newest chat instructions."),
@@ -1275,7 +1291,7 @@ fn an_asking_chat_reads_each_address() {
         ("settings template 5", "template 5, revision 2", "ask", false),
         ("settings model 1", "model 1, revision 2", "scripted", false),
         ("settings rules", "rules, revision 2", "\"ceiling\":", false),
-        ("settings landing-rule 1 project", "landing-rule 1 --project 1, revision 2", "\"enforce\":true", false),
+        ("settings landing-rule 1 project", "landing-rule 1 --project 1, from stock", "\"enforce\":true", false),
         (
             "settings landing-rule 1",
             "see settings landing-rule 1: not read: the deployment has no landing rule 1; this project's is settings landing-rule 1 project",
@@ -1634,7 +1650,7 @@ fn settings_and_named_documents_use_the_host_answer_allowance() {
             .any(|row| row == &json!({"connector":1,"permission":3,"role":1})),
         "{policy}"
     );
-    let kind = json!({"setting":{"kind":"project-questions","project":PROJECT},"revision":1});
+    let kind = json!({"setting":{"kind":"landing-rule","number":1},"revision":1});
     let (body, error) = host_tool(&mut world.driver, &run, 102, b"settings", kind.to_string().as_bytes());
     assert!(error);
     assert!(std::str::from_utf8(&body).unwrap().starts_with("not read: no such setting at that revision."), "{body:?}");
@@ -2466,6 +2482,7 @@ fn an_asking_chat_proposes_a_large_set_in_parts() {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the same approvals go through preflight, buffering, and acceptance")]
 fn an_asking_chat_is_refused_an_unsatisfiable_approval_at_the_call() {
     use temper_engine_domain_forge as forge;
     let mut world = box_approval_world(false);
@@ -2498,6 +2515,38 @@ fn an_asking_chat_is_refused_an_unsatisfiable_approval_at_the_call() {
     assert_eq!(world.driver.store.rows, before);
     let items = approval_items(&mut world, &run, 200, 0, 1);
     propose(&mut world.driver, &run, 201, 1, &items);
+
+    let mut retired = items.clone();
+    retired[0]["setting"]["project"] = serde_json::json!(PROJECT);
+    retired[0]["set"]["pattern"]["segments"] = serde_json::json!(["6272616e6368"]);
+    let before = world.driver.store.rows.clone();
+    assert_eq!(
+        parts_call(&mut world, &run, 202, 1, &retired, false),
+        ("a project's landing is in .temper/landing.toml: change it by a landing".into(), true)
+    );
+    assert_eq!(world.driver.store.rows, before, "the retired write changes no rows");
+    let file =
+        [HOME_RULE, b"up_to_date = true\napprovals = [{ role = 0, people = 1, freshness = 'exact' }]\n"].concat();
+    let mut home_world = box_approval_fixture(false);
+    home_world.driver.forge = Some(temper_engine_domain_world::forge_stand::ForgeStand::with_checks_and_files(
+        &[(b"org", b"repo", 2)],
+        &[],
+        &[(2, temper_protocol_temper_dir::LANDING_TOML, &file)],
+    ));
+    home_world.driver.connect_forges();
+    home_world
+        .driver
+        .send(Event::Forge(Box::new(forge::Event::PersonOf { forge: 1, answer: forge::PersonAnswer::Is(7) })));
+    home_world.driver.settle();
+    adopt_repository_home(&mut home_world, PROJECT, b"repo", 28, forge::Role::Owned, true);
+    let row = home_world.driver.root.project_temper_revision(PROJECT).expect("adopted home rule");
+    assert_eq!(row.landing_file(), Some(file.as_slice()), "{row:?}");
+    let hex = engine::commit_text(&row.commit.expect("adopted home commit"));
+    let c12 = std::str::from_utf8(&hex[..12]).unwrap();
+    let run = home_world.chat(ASK_TEMPLATE, home_world.owner, 20);
+    let (found, rule) = read_home_rule(&mut home_world, &run, 1);
+    assert_eq!(found, format!("landing-rule 1 --project {PROJECT}, from .temper/landing.toml at {c12}"));
+    assert_eq!(rule["approvals"], serde_json::json!([{"role":0,"people":1,"freshness":"exact"}]));
 
     // Project 2 has no members of role 2; only project 1's eligibility reaches this chat.
     let mut world = repository_projects();

@@ -460,7 +460,7 @@ committed journeys is the repository step's (`tools/repository-step/design.md`, 
   DIR`, and compares DIR's pages three ways with the request's commit's
   (`journey-writer-requests.md`, 1.1; `web/look-requests.md`, 3).
 - **`welcome-playground`:** the welcome seen and marked, "Try the
-  playground" pressed, the playground's New chat seen and marked.
+  playground" pressed, Widget's arrival guide over Home seen and marked.
   Two pages.
 - **`sign-in-approved`:** the TUI's approval frame seen by "then press
   Approve." and marked, `tui approve`, the launchpad seen by "Setting

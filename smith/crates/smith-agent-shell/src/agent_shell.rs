@@ -55,7 +55,6 @@ pub struct Agent {
     dumps: Option<crate::dump::Dumps>,
     service: service::Service,
     header: Option<smith_events::SessionStarted>,
-    trace_root: Option<Fd>,
     run_files_root: Option<Fd>,
     roots: Option<std::vec::IntoIter<Fd>>,
     errors: Box<dyn Write>,
@@ -72,7 +71,6 @@ pub struct Agent {
 struct PreparedAgent {
     service: service::Service,
     header: Option<smith_events::SessionStarted>,
-    trace_root: Option<Fd>,
     unused_program_root: Option<Fd>,
     operations: u32,
     queue: u32,
@@ -129,7 +127,6 @@ impl Agent {
             dumps: None,
             service: prepared.service,
             header: prepared.header,
-            trace_root: prepared.trace_root,
             run_files_root,
             roots: resources.roots.map(|roots| roots.into_vec().into_iter()),
             errors,
@@ -262,18 +259,35 @@ fn prepare_program(configuration: &mut service::Config, resources: Option<&Progr
 }
 
 #[cfg(unix)]
-fn open_trace(path: &Path) -> Result<(Fd, Fd), String> {
+fn open_trace(path: &Path, host_reach: bool) -> Result<Fd, String> {
     let path = std::path::absolute(path).map_err(|error| format!("trace path: {error}"))?;
     let parent = path.parent().ok_or("trace path has no parent")?;
     let file = path.file_name().ok_or("trace path has no filename")?;
-    let root = skein_shell::open_root(parent).map_err(|error| format!("trace root: {error:?}"))?;
-    let fd = skein_shell::open_append(root, file.as_encoded_bytes(), 0o600)
-        .map_err(|error| format!("trace append: {error:?}"))?;
-    Ok((fd, root))
+    let root = trace_anchor(parent, host_reach)?;
+    let fd = skein_shell::open_append(root, file.as_encoded_bytes(), 0o600);
+    skein_shell::close_startup_fd(root);
+    fd.map_err(|error| format!("trace append: {error:?}"))
+}
+
+#[cfg(target_os = "linux")]
+fn trace_anchor(parent: &Path, host_reach: bool) -> Result<Fd, String> {
+    if host_reach {
+        // The host grants the trace file, not directory listing on its parent.
+        // Resolve the configured parent as for open_root; open_append still
+        // resolves the filename beneath the resulting anchor.
+        let parent = parent.canonicalize().map_err(|error| format!("trace root: {error}"))?;
+        return skein_shell::open_path_root(&parent).map_err(|error| format!("trace root: {error:?}"));
+    }
+    skein_shell::open_root(parent).map_err(|error| format!("trace root: {error:?}"))
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+fn trace_anchor(parent: &Path, _host_reach: bool) -> Result<Fd, String> {
+    skein_shell::open_root(parent).map_err(|error| format!("trace root: {error:?}"))
 }
 
 #[cfg(not(unix))]
-fn open_trace(path: &std::path::Path) -> Result<(Fd, Fd), String> {
+fn open_trace(path: &std::path::Path, _host_reach: bool) -> Result<Fd, String> {
     Err(format!("the trace at {} is not supplied by the host", path.display()))
 }
 
@@ -308,7 +322,6 @@ fn extra_operations(
         .ok()?
         .checked_add(u32::from(resources.error.is_some()))
         .and_then(|count| count.checked_add(u32::from(has_run_files)))
-        .and_then(|count| count.checked_add(u32::from(configuration.trace.is_some() && resources.trace.is_none())))
         .and_then(|count| {
             // An unbound program leaves one inherited root for the shell to close.
             count.checked_add(u32::from(
@@ -377,22 +390,20 @@ fn prepare(
     service
         .adopt_streams(resources.input, resources.output, resources.signals)
         .map_err(|fd| format!("agent stream {} cannot be adopted", fd.raw()))?;
-    let mut trace_root = None;
     if let Some(trace) = configuration.trace {
-        let fd = if let Some(fd) = resources.trace {
-            fd
-        } else {
-            let (fd, root) = open_trace(&trace.path)?;
-            trace_root = Some(root);
-            fd
-        };
-        service
-            .adopt_destination(fd, smith_protocol_events::Destination::Trace, trace.delivery, true)
-            .map_err(|fd| format!("trace descriptor {} cannot be adopted", fd.raw()))?;
+        let fd = if let Some(fd) = resources.trace { fd } else { open_trace(&trace.path, host_reach)? };
+        if let Err(fd) = service.adopt_destination(fd, smith_protocol_events::Destination::Trace, trace.delivery, true)
+        {
+            #[cfg(unix)]
+            if resources.trace.is_none() {
+                skein_shell::close_startup_fd(fd);
+            }
+            return Err(format!("trace descriptor {} cannot be adopted", fd.raw()));
+        }
     } else if resources.trace.is_some() {
         return Err("an inherited trace requires a configured destination".into());
     }
-    Ok(PreparedAgent { service, header, trace_root, unused_program_root, operations, queue })
+    Ok(PreparedAgent { service, header, unused_program_root, operations, queue })
 }
 
 impl Host for Agent {
@@ -434,9 +445,6 @@ impl Host for Agent {
         if let Some(mut header) = self.header.take() {
             header.wall_ms = wall.as_nanos() / 1_000_000;
             self.service.start_session(now, header);
-        }
-        if let Some(root) = self.trace_root.take() {
-            self.close(root);
         }
         service::iterate(&mut self.service, now, wall);
         #[cfg(unix)]

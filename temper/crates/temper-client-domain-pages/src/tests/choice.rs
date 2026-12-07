@@ -716,6 +716,43 @@ fn allowed_chat_rows_amend_by_their_original_index() {
 }
 
 #[test]
+fn dismissing_the_effort_menu_keeps_the_models_default() {
+    use crate::pages::{self, terminal};
+    const SECOND_MODEL_ROW: u32 = 1;
+    let mut me = me();
+    require_effort(me.projects.get_mut(0).unwrap().models.get_mut(SECOND_MODEL_ROW).unwrap());
+    let env = fixtures::env(&fixtures::limits());
+    for close in [
+        pages::Act::Terminal(terminal::Act::Dismiss),
+        pages::Act::MessageWords { words: b"next words".as_slice().into() },
+    ] {
+        let (mut pages, client, task) = task_page_with_me(me.clone());
+        for act in [
+            terminal::Act::Run { command: terminal::Command::Model },
+            terminal::Act::ChooseModel { index: SECOND_MODEL_ROW, account: None },
+        ] {
+            pages::step(
+                &mut pages,
+                &env,
+                &client,
+                pages::Event::Act { act: pages::Act::Terminal(act) },
+                &mut Queue::uncapped(),
+            );
+        }
+        let mut out = Queue::uncapped();
+        pages::step(&mut pages, &env, &client, pages::Event::Act { act: close }, &mut out);
+        let asks = fixtures::acts::sent(&mut out);
+        let [c::Ask::Amend { task: number, change, .. }] = asks.as_ref() else { panic!("one amendment: {asks:?}") };
+        let main = &change.llm.as_ref().unwrap().main;
+        assert_eq!(
+            (*number, main.model.bytes(), main.effort.as_ref().unwrap().bytes()),
+            (task.chip.task, b"second".as_slice(), HIGH)
+        );
+        assert_eq!(pages.listing(), None);
+    }
+}
+
+#[test]
 fn a_model_then_an_effort_press_send_one_amendment_each() {
     let mut me = me();
     require_effort(me.projects.get_mut(0).unwrap().models.get_mut(1).unwrap());

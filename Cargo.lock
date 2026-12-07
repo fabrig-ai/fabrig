@@ -6810,6 +6810,9 @@ dependencies = [
  "temper-client-view-setup",
  "temper-client-view-words",
  "temper-client-view-work",
+ "temper-engine-domain-forge-vocabulary",
+ "temper-engine-service-vocabulary",
+ "temper-fake",
  "temper-fixtures",
  "temper-protocol-reaches",
 ]

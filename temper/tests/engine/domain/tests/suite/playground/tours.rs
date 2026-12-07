@@ -342,6 +342,17 @@ fn a_tour_reaches_only_on_its_persons_first_successful_matching_chat() {
     assert_eq!(initial.tours[0].steps[1].when, client::TourWhen::Offer);
     assert_eq!(initial.tours[0].steps[1].points_at, Some(client::TourPoint::Offer));
     assert!(initial.tours.iter().all(|tour| !tour.started && tour.reached.is_none()));
+    assert!(initial.tours.iter().all(|tour| tour.chat.is_none() && tour.work.is_none()));
+    let waiting = initial.tours[0].steps[1].panel.as_ref().expect("browser offer copy");
+    assert_eq!(
+        waiting.waiting.as_deref(),
+        Some(b"The agent is reading the drag and grid code, to offer a change.".as_slice())
+    );
+    assert_eq!(waiting.waiting_look[0].at, client::TourPlace::Chat);
+    assert_eq!(waiting.waiting_look[1].at, client::TourPlace::Terminal);
+    let failed = &initial.tours[1].steps[4];
+    assert_eq!(failed.title.as_ref(), b"A red");
+    assert_eq!(failed.panel.as_ref().unwrap().title.as_deref(), Some(b"A check fails".as_slice()));
 
     assert_eq!(apply(&mut d, &demo, guest_session, project, 92, 92, arm(project, PAIR)), StartTour(TourStart::Refused));
     assert_eq!(apply(&mut d, &demo, sign_in, other, 93, 93, arm(other, PAIR)), StartTour(TourStart::Refused));
@@ -378,11 +389,17 @@ fn a_tour_reaches_only_on_its_persons_first_successful_matching_chat() {
     assert_eq!(read(&mut d, &demo, sign_in).expect("running playground"), armed_read);
     assert!(watched(&d).is_empty(), "replay, other chats and refused starts do not publish progress");
 
+    let since = Some(d.env.wall.as_nanos());
     let task = chat_task(apply(&mut d, &demo, sign_in, project, 101, 101, chat(project, ASK, Box::new([]))));
     let reached = watched(&d);
     assert_eq!(reached, [(armed[0].0.clone(), armed[0].1 + 1)], "one new watch revision on the same row");
     let result = read(&mut d, &demo, sign_in).expect("running playground");
-    assert_eq!(result.tours[0].reached, Some(client::TourReached { step: 1, revision: reached[0].1, focus: None }));
+    assert_eq!(
+        result.tours[0].reached,
+        Some(client::TourReached { step: 1, revision: reached[0].1, focus: None, since })
+    );
+    assert_eq!(result.tours[0].chat, Some(task));
+    assert_eq!(result.tours[0].work, None);
     assert_eq!(result.tours[1], initial.tours[1]);
     assert_eq!(d.root.test_playground_tour_chat(PAIR), Some(task));
     next_document(&mut d);
@@ -397,6 +414,7 @@ fn a_tour_reaches_only_on_its_persons_first_successful_matching_chat() {
     let resetting = read(&mut d, &demo, sign_in).expect("reset has not removed the fake forge yet");
     assert_eq!(resetting.state, client::PlaygroundState::Resetting);
     assert!(resetting.tours.iter().all(|tour| !tour.started && tour.reached.is_none()));
+    assert!(resetting.tours.iter().all(|tour| tour.chat.is_none() && tour.work.is_none()));
     assert_eq!(d.root.playground_revision(), revision + 1);
     finish_forge_removal(&mut d);
     assert_eq!(read(&mut d, &demo, sign_in), None);

@@ -34,10 +34,10 @@ pub(crate) const ENTRIES: usize = 16;
 pub(crate) const VARIABLES: usize = 8;
 pub(crate) const CACHE_NAME_BYTES: usize = 64;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Reach {
-    /// A file without the table, or one that explicitly opts out, is unconfined.
-    pub unconfined: bool,
+    /// The file's explicit choice, if any. None confines only a custom reach.
+    pub unconfined: Option<bool>,
     pub present: bool,
     pub scratch: Option<String>,
     /// `None` uses the stock paths in [`MACHINE`].
@@ -46,21 +46,31 @@ pub struct Reach {
     pub caches: Vec<CacheEntry>,
 }
 
-impl Default for Reach {
-    fn default() -> Self {
-        Self::with_presence(false)
-    }
-}
-
 impl Reach {
-    /// An empty `[reach]` table opts into confinement with stock paths.
+    /// An empty `[reach]` table names no custom paths and leaves confinement to the default.
+    #[must_use]
+    pub fn stock() -> Self {
+        Self { present: true, ..Self::default() }
+    }
+
+    /// An explicit opt-in with stock paths.
     #[must_use]
     pub fn confined() -> Self {
-        Self::with_presence(true)
+        Self { unconfined: Some(false), ..Self::stock() }
     }
 
-    fn with_presence(present: bool) -> Self {
-        Self { unconfined: !present, present, scratch: None, machine: None, toolchains: Vec::new(), caches: Vec::new() }
+    /// The file's effective choice before the platform checks whether it can enforce it.
+    #[must_use]
+    pub fn is_confined(&self) -> bool {
+        match self.unconfined {
+            Some(choice) => !choice,
+            None => {
+                self.scratch.is_some()
+                    || self.machine.is_some()
+                    || !self.toolchains.is_empty()
+                    || !self.caches.is_empty()
+            }
+        }
     }
 }
 

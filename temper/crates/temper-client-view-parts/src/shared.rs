@@ -21,7 +21,7 @@ pub use lists::{Choice, Confirmation, chats, confirmation, efforts, list_head, m
 pub use needs::{NeedAct, NeedMark, NeedPrompt, NeedTarget, need_prompts};
 pub use question::{Question, QuestionChoice, question};
 pub use refusal::{Feedback, answer_feedback, composer_refusals, live_tasks_words, outcome_feedback};
-pub use refusal::{core_refusal_words, outcome_refusal, refusal};
+pub use refusal::{copy_start as copy_start_feedback, core_refusal_words, outcome_refusal, refusal};
 pub use waiting::{TagForm, WaitingLine, since, tag_words, waited_state, waiting_line};
 pub use words::{
     ChatState, NeedKind, NeedLine, Run, RunCall, RunCount, RunLine, RunStatus, TerminalWord, after_title,

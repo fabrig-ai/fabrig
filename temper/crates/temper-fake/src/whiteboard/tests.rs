@@ -14,7 +14,7 @@ use skein_fake_llm_domain::{self as model, api as m};
 use skein_fake_peers::forge::Forge;
 use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};
 use temper_engine_domain_forge_vocabulary::playground_story::{
-    ChatKind, PieceState, Requester, Seed, SeedCheck, SeedPiece, SeedResult, TourPoint as P, TourWhen as W,
+    ChatKind, PieceState, Requester, Seed, SeedCheck, SeedPiece, SeedResult, TourPlace, TourPoint as P, TourWhen as W,
 };
 
 const REPO: &[u8] = b"playground/whiteboard";
@@ -74,7 +74,36 @@ fn whiteboard_tour_transitions_are_bound_in_order() {
     ] {
         assert_eq!((&*tour.name, &*tour.request), (name, request));
         assert_eq!(tour.steps.iter().map(|step| (step.when, step.points_at)).collect::<Vec<_>>(), transitions);
+        assert!(tour.steps.iter().all(|step| step.panel.is_some()), "every Whiteboard step has browser words");
     }
+    let offer = pair.steps[1].panel.as_ref().unwrap();
+    assert_eq!(
+        offer.waiting.as_deref(),
+        Some(b"The agent is reading the drag and grid code, to offer a change.".as_slice())
+    );
+    assert_eq!(offer.waiting_look[0].at, TourPlace::Chat);
+    assert_eq!(utf8(&offer.waiting_look[0].words), "the agent’s reads");
+    assert_eq!(offer.waiting_look[1].at, TourPlace::Terminal);
+    assert_eq!(offer.waiting_look[1].words.as_ref(), b"the Chats tab");
+    let landed = pair.steps[3].panel.as_ref().unwrap();
+    assert_eq!(landed.look[0].at, TourPlace::Work);
+    assert_eq!(landed.look[0].words.as_ref(), b"checks and review");
+
+    let failed = &milestone.steps[4];
+    let panel = failed.panel.as_ref().unwrap();
+    assert_eq!(failed.title.as_ref(), b"A red");
+    assert_eq!(panel.title.as_deref(), Some(b"A check fails".as_slice()));
+    assert_eq!(
+        panel.look.iter().map(|look| look.at).collect::<Vec<_>>(),
+        [TourPlace::Work, TourPlace::Home, TourPlace::Terminal]
+    );
+    let question = milestone.steps[6].panel.as_ref().unwrap();
+    assert_eq!(
+        question.quote.as_deref(),
+        Some(b"Resolved comments: hide them for everyone, or only for whoever resolved them?".as_slice())
+    );
+    assert_eq!(question.look[0].at, TourPlace::Terminal);
+    assert_eq!(question.look[0].words.as_ref(), b"the Needs you tab");
 }
 
 fn names(values: &[Box<[u8]>]) -> Vec<&[u8]> {
@@ -248,6 +277,22 @@ fn whiteboard_rejects_unbound_names_and_dependencies() {
         ("/chats/0/name", json!("svg"), "chats[0].name:"),
         ("/work/2/after/0", json!("missing"), "work[2].after:"),
         ("/work/15/after/0", json!("resolve"), "work[15].after:"),
+    ]);
+}
+
+#[test]
+fn whiteboard_rejects_look_lists_past_three_and_unbound_places() {
+    mutations(&[
+        (
+            "/tours/0/steps/1/panel/waiting_look/0/at",
+            json!("/chats/212"),
+            "tours[0].steps[1].panel.waiting_look[0].at:",
+        ),
+        (
+            "/tours/0/steps/1/panel/waiting_look",
+            json!(vec![json!({"at":"chat","words":"the reads"}); 4]),
+            "tours[0].steps[1].panel.waiting_look:",
+        ),
     ]);
 }
 

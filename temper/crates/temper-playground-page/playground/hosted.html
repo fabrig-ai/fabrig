@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Temper playground</title>
+  <link rel="stylesheet" href="{bundle}loading.css">
+  <script type="module" src="{bundle}boot.js"></script>
+</head>
+<body class="playground">
+  {placeholder}
+  <p id="playground-loading" class="playground-loading" role="status" hidden>Starting…</p>
+  <section id="playground-failure" class="playground-failure" tabindex="-1" aria-labelledby="playground-failure-heading" hidden>
+    <h1 id="playground-failure-heading">The playground failed.</h1>
+    <p id="playground-failure-words"></p>
+    <p id="playground-failure-log"></p>
+    <button id="playground-start-over" type="button">Start over</button>
+  </section>
+  <div id="app" hidden></div>
+</body>
+</html>

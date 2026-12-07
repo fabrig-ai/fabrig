@@ -63,44 +63,16 @@ impl Chats {
         out: &mut Queue<Request>,
     ) {
         let words = suggestion.unwrap_or(&self.words);
-        if self.start.is_some() || !has_words(words) || !choice.valid(me) {
+        if self.start.is_some() {
             return;
         }
-        let llm = match choice.start_choice(me, project, jig_client::shapes::CHAT, accounts) {
-            Some(choice) => Some(w::WorkLlm {
-                model: Some(choice.main.model.bytes().into()),
-                effort: match &choice.main.effort {
-                    Some(effort) => Some(effort.bytes().into()),
-                    None => None,
-                },
-                speed: match &choice.main.speed {
-                    Some(speed) => Some(speed.bytes().into()),
-                    None => None,
-                },
-                account: choice.account,
-            }),
-            None => None,
-        };
-        let work = w::StartChat {
-            project,
-            words: words.into(),
-            budget: Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: None })),
-            deadline: None,
-            llm,
-            after: List::with_capacity(0),
-        };
-        let Some(request) = forge::findings::request(project, w::Request::StartChat(work), limits.forge) else {
-            return;
-        };
-        *serial = serial.checked_add(1).expect("page keys fit");
-        let key = Key { asker: Owner::Pages.asker(), number: *serial };
+        let Some(key) = send(limits, me, project, words, choice, accounts, serial, out) else { return };
         self.start = Some(key);
         self.starting_copy = true;
         self.keep_words = suggestion.is_some();
         self.copy_refusal = None;
         self.refusal = None;
         self.outcome = None;
-        out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
     }
 
     pub(crate) fn copy_told(
@@ -116,31 +88,93 @@ impl Chats {
         }
         self.start = None;
         self.starting_copy = false;
-        let answer = forge::findings::outcome(outcome, limits.forge);
-        if let Some(w::Outcome::Started(started)) = answer {
-            self.opening = Some(started.task);
-            if !self.keep_words {
-                self.words = Box::default();
-                self.beyond = 0;
+        match answer(outcome, limits) {
+            CopyStartAnswer::Started(task) => {
+                self.opening = Some(task);
+                if !self.keep_words {
+                    self.words = Box::default();
+                    self.beyond = 0;
+                }
+                show_chat(task, address, out);
             }
-            show_chat(started.task, address, out);
-        } else if let Some(w::Outcome::Unread) = answer {
-            self.copy_refusal =
-                Some(CopyRefusal::Work(b"This project's .temper/ has not been read yet.".as_slice().into()));
-        } else if let Some(w::Outcome::WorkRefused(why)) = answer {
-            self.copy_refusal = Some(CopyRefusal::Work(why.words));
-        } else if let Some(w::Outcome::CoreRefused(why)) = answer
-            && let Ok(link) = jig_client_protocol_link::Limits::new(limits.client.domain, limits.client.exchanges)
-            && let Some(why) = forge::family::core_refusal(&why.refusal, &link)
-        {
-            self.copy_refusal = Some(CopyRefusal::Core(why));
-        } else if let Outcome::Answered(Answered::Family(_) | Answered::Jig(c::Answer::Done(_))) = outcome {
-            self.outcome = Some(Outcome::Lost);
-        } else {
-            self.outcome = Some(outcome.clone());
+            CopyStartAnswer::Refused(why) => self.copy_refusal = Some(why),
+            CopyStartAnswer::Other(outcome) => self.outcome = Some(outcome),
         }
         true
     }
+}
+
+/// The ordinary copy start's answer, whether the words came from a draft or a tour.
+#[derive(Debug)]
+pub enum CopyStartAnswer {
+    Started(u64),
+    Refused(CopyRefusal),
+    Other(Outcome),
+}
+
+#[must_use]
+pub fn answer(outcome: &Outcome, limits: &Limits) -> CopyStartAnswer {
+    let answer = forge::findings::outcome(outcome, limits.forge);
+    if let Some(w::Outcome::Started(started)) = answer {
+        CopyStartAnswer::Started(started.task)
+    } else if let Some(w::Outcome::Unread) = answer {
+        CopyStartAnswer::Refused(CopyRefusal::Work(b"This project's .temper/ has not been read yet.".as_slice().into()))
+    } else if let Some(w::Outcome::WorkRefused(why)) = answer {
+        CopyStartAnswer::Refused(CopyRefusal::Work(why.words))
+    } else if let Some(w::Outcome::CoreRefused(why)) = answer
+        && let Ok(link) = jig_client_protocol_link::Limits::new(limits.client.domain, limits.client.exchanges)
+        && let Some(why) = forge::family::core_refusal(&why.refusal, &link)
+    {
+        CopyStartAnswer::Refused(CopyRefusal::Core(why))
+    } else if let Outcome::Answered(Answered::Family(_) | Answered::Jig(c::Answer::Done(_))) = outcome {
+        CopyStartAnswer::Other(Outcome::Lost)
+    } else {
+        CopyStartAnswer::Other(outcome.clone())
+    }
+}
+
+#[expect(clippy::too_many_arguments, reason = "copy starts share the page's keys and account choice")]
+pub(in crate::pages) fn send(
+    limits: &Limits,
+    me: &c::Me,
+    project: u32,
+    words: &[u8],
+    choice: &choice::Draft,
+    accounts: Option<&c::Accounts>,
+    serial: &mut u64,
+    out: &mut Queue<Request>,
+) -> Option<Key> {
+    if !has_words(words) || !choice.valid(me) {
+        return None;
+    }
+    let llm = match choice.start_choice(me, project, jig_client::shapes::CHAT, accounts) {
+        Some(choice) => Some(w::WorkLlm {
+            model: Some(choice.main.model.bytes().into()),
+            effort: match &choice.main.effort {
+                Some(effort) => Some(effort.bytes().into()),
+                None => None,
+            },
+            speed: match &choice.main.speed {
+                Some(speed) => Some(speed.bytes().into()),
+                None => None,
+            },
+            account: choice.account,
+        }),
+        None => None,
+    };
+    let work = w::StartChat {
+        project,
+        words: words.into(),
+        budget: Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: None })),
+        deadline: None,
+        llm,
+        after: List::with_capacity(0),
+    };
+    let request = forge::findings::request(project, w::Request::StartChat(work), limits.forge)?;
+    *serial = serial.checked_add(1).expect("page keys fit");
+    let key = Key { asker: Owner::Pages.asker(), number: *serial };
+    out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
+    Some(key)
 }
 
 #[expect(clippy::disallowed_methods, reason = "the composer reads text for Unicode whitespace before submitting it")]

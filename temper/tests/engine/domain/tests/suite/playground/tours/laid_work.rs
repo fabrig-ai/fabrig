@@ -89,9 +89,12 @@ impl Walk {
     fn reached(&mut self, step: u8, focus: Option<client::TourFocus>) {
         let sign_in = self.driver.session();
         let page = read(&mut self.driver, &self.demo, sign_in).expect("running playground");
-        let tour = page.tours.iter().find(|row| row.name.as_ref() == self.tour).expect("armed tour");
+        let tour = page.tours.into_iter().find(|row| row.name.as_ref() == self.tour).expect("armed tour");
         assert!(tour.started);
-        assert_eq!(tour.reached, Some(client::TourReached { step, revision: self.armed + u32::from(step), focus }));
+        assert_eq!(tour.chat, Some(self.chat));
+        let reached = tour.reached.expect("observed step");
+        assert_eq!((reached.step, reached.revision, reached.focus), (step, self.armed + u32::from(step), focus));
+        assert!(reached.since.expect("observation wall time") <= self.driver.env.wall.as_nanos());
     }
 
     fn make_and_accept_offer(&mut self, way: &[u8], title: &[u8], goals: worker::DeliveryGoals) -> (u64, Box<[u64]>) {

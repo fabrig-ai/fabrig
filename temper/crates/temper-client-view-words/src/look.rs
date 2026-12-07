@@ -1982,13 +1982,13 @@ pub const NAMES: Names<'static> = Names {
         b"temper-catalogue-move",
         b"temper-tell-foot",
         b"temper-role-status-update",
-        b"temper-playground-tag",
+        b"temper-reserved-1173",
         b"temper-playground-guide",
         b"temper-playground-tour",
         b"temper-playground-close",
-        b"temper-playground-list",
+        b"temper-reserved-1177",
         b"temper-playground-foot",
-        b"temper-playground-ring",
+        b"temper-reserved-1179",
         b"temper-piece",
         b"temper-piece-head",
         b"temper-piece-top",
@@ -2041,6 +2041,41 @@ pub const NAMES: Names<'static> = Names {
         b"temper-playground-quiet",
         b"temper-playground-card-started",
         b"temper-piece-run",
+        b"temper-playground-panel",
+        b"temper-playground-panel-head",
+        b"temper-playground-panel-mark",
+        b"temper-playground-panel-name",
+        b"temper-playground-panel-what",
+        b"temper-playground-panel-body",
+        b"temper-playground-panel-tours",
+        b"temper-playground-tour-pair",
+        b"temper-playground-tour-milestone",
+        b"temper-playground-tour-head",
+        b"temper-playground-tour-icon",
+        b"temper-playground-tour-count",
+        b"temper-playground-steps",
+        b"temper-playground-done",
+        b"temper-playground-ahead",
+        b"temper-playground-yours",
+        b"temper-playground-working",
+        b"temper-playground-live",
+        b"temper-playground-finished",
+        b"temper-playground-node",
+        b"temper-playground-step",
+        b"temper-playground-was",
+        b"temper-playground-go",
+        b"temper-playground-look",
+        b"temper-playground-term",
+        b"temper-playground-here",
+        b"temper-playground-elapsed",
+        b"temper-playground-next",
+        b"temper-playground-panel-foot",
+        b"temper-playground-panel-acts",
+        b"temper-playground-busy",
+        b"temper-playground-restarting",
+        b"temper-playground-bar",
+        b"temper-playground-sheet",
+        b"temper-playground-compact",
     ],
     regions: &[b"temper-link"],
 };
@@ -2713,14 +2748,11 @@ pub const NEW_CHAT_FOOT: Style = Style { owner: owner(), token: 999 };
 pub const HOW_OPTIONAL: Style = Style { owner: owner(), token: 1000 };
 pub const HOW_KICKER: Style = Style { owner: owner(), token: 1001 };
 
-// The playground guide (temper/docs/design/client/pages/welcome.md, 2).
-pub const PLAYGROUND_TAG: Style = Style { owner: owner(), token: 1173 };
+// The playground timeline and guide (temper/docs/design/client/pages/welcome.md, 2).
 pub const PLAYGROUND_GUIDE: Style = Style { owner: owner(), token: 1174 };
 pub const PLAYGROUND_TOUR: Style = Style { owner: owner(), token: 1175 };
 pub const PLAYGROUND_CLOSE: Style = Style { owner: owner(), token: 1176 };
-pub const PLAYGROUND_LIST: Style = Style { owner: owner(), token: 1177 };
 pub const PLAYGROUND_FOOT: Style = Style { owner: owner(), token: 1178 };
-pub const PLAYGROUND_RING: Style = Style { owner: owner(), token: 1179 };
 pub const PLAYGROUND_HEAD: Style = Style { owner: owner(), token: 1219 };
 pub const PLAYGROUND_MARK: Style = Style { owner: owner(), token: 1220 };
 pub const PLAYGROUND_LABEL: Style = Style { owner: owner(), token: 1221 };
@@ -2733,9 +2765,51 @@ pub const PLAYGROUND_CARD_LENGTH: Style = Style { owner: owner(), token: 1227 };
 pub const PLAYGROUND_TERMINAL: Style = Style { owner: owner(), token: 1228 };
 pub const PLAYGROUND_QUIET: Style = Style { owner: owner(), token: 1229 };
 pub const PLAYGROUND_CARD_STARTED: Style = Style { owner: owner(), token: 1230 };
+pub const PLAYGROUND_PANEL: Style = Style { owner: owner(), token: 1232 };
+pub const PLAYGROUND_PANEL_HEAD: Style = Style { owner: owner(), token: 1233 };
+pub const PLAYGROUND_PANEL_MARK: Style = Style { owner: owner(), token: 1234 };
+pub const PLAYGROUND_PANEL_NAME: Style = Style { owner: owner(), token: 1235 };
+pub const PLAYGROUND_PANEL_WHAT: Style = Style { owner: owner(), token: 1236 };
+pub const PLAYGROUND_PANEL_BODY: Style = Style { owner: owner(), token: 1237 };
+pub const PLAYGROUND_PANEL_TOURS: Style = Style { owner: owner(), token: 1238 };
+pub const PLAYGROUND_TOUR_PAIR: Style = Style { owner: owner(), token: 1239 };
+pub const PLAYGROUND_TOUR_MILESTONE: Style = Style { owner: owner(), token: 1240 };
+pub const PLAYGROUND_TOUR_HEAD: Style = Style { owner: owner(), token: 1241 };
+pub const PLAYGROUND_TOUR_ICON: Style = Style { owner: owner(), token: 1242 };
+pub const PLAYGROUND_TOUR_COUNT: Style = Style { owner: owner(), token: 1243 };
+pub const PLAYGROUND_STEPS: Style = Style { owner: owner(), token: 1244 };
+pub const PLAYGROUND_DONE: Style = Style { owner: owner(), token: 1245 };
+pub const PLAYGROUND_AHEAD: Style = Style { owner: owner(), token: 1246 };
+pub const PLAYGROUND_YOURS: Style = Style { owner: owner(), token: 1247 };
+pub const PLAYGROUND_WORKING: Style = Style { owner: owner(), token: 1248 };
+pub const PLAYGROUND_LIVE: Style = Style { owner: owner(), token: 1249 };
+pub const PLAYGROUND_FINISHED: Style = Style { owner: owner(), token: 1250 };
+pub const PLAYGROUND_NODE: Style = Style { owner: owner(), token: 1251 };
+pub const PLAYGROUND_STEP: Style = Style { owner: owner(), token: 1252 };
+pub const PLAYGROUND_WAS: Style = Style { owner: owner(), token: 1253 };
+pub const PLAYGROUND_GO: Style = Style { owner: owner(), token: 1254 };
+pub const PLAYGROUND_LOOK: Style = Style { owner: owner(), token: 1255 };
+pub const PLAYGROUND_TERM: Style = Style { owner: owner(), token: 1256 };
+pub const PLAYGROUND_HERE: Style = Style { owner: owner(), token: 1257 };
+pub const PLAYGROUND_ELAPSED: Style = Style { owner: owner(), token: 1258 };
+pub const PLAYGROUND_NEXT: Style = Style { owner: owner(), token: 1259 };
+pub const PLAYGROUND_PANEL_FOOT: Style = Style { owner: owner(), token: 1260 };
+pub const PLAYGROUND_PANEL_ACTS: Style = Style { owner: owner(), token: 1261 };
+pub const PLAYGROUND_BUSY: Style = Style { owner: owner(), token: 1262 };
+pub const PLAYGROUND_RESTARTING: Style = Style { owner: owner(), token: 1263 };
+pub const PLAYGROUND_BAR: Style = Style { owner: owner(), token: 1264 };
+pub const PLAYGROUND_SHEET: Style = Style { owner: owner(), token: 1265 };
+pub const PLAYGROUND_COMPACT: Style = Style { owner: owner(), token: 1266 };
 
 /// Card buttons show their own text children and keep a separate accessible name.
-pub const BUTTON_LABELS: &[Style] = &[ASK_EXPLAIN, ASK_CONFIGURE, PLAYGROUND_CARD_PAIR, PLAYGROUND_CARD_MILESTONE];
+pub const BUTTON_LABELS: &[Style] = &[
+    ASK_EXPLAIN,
+    ASK_CONFIGURE,
+    PLAYGROUND_CARD_PAIR,
+    PLAYGROUND_CARD_MILESTONE,
+    PLAYGROUND_PANEL_HEAD,
+    PLAYGROUND_BAR,
+];
 
 // Choosing ways (temper/docs/design/client/web/look-settings.md, 1).
 pub const CATALOGUE_LAYOUT: Style = Style { owner: owner(), token: 1020 };

@@ -7,7 +7,7 @@ use temper_engine_domain::{self as engine, Event, PartyInput};
 use temper_engine_domain_world::{direct::Driver, host_tool::host_tool, store::Store, walking};
 
 const SEED: u64 = 9761;
-const NOT_READ: &[u8] = b"not read: no such setting at that revision. This says nothing about the settings: read the inventory; project-questions: project, no number; charter-words, template-goal: number, no project.\nend\n";
+const NOT_READ: &[u8] = b"not read: no such setting at that revision. This says nothing about the settings: read the inventory; charter-words, template-goal and landing-rule take a number and no project.\nend\n";
 
 fn landing_value() -> temper_engine_domain_forge::settings::Value {
     use temper_engine_domain_forge::{GateLast, GatePattern, settings};
@@ -28,11 +28,11 @@ fn landing_value() -> temper_engine_domain_forge::settings::Value {
 fn settings_agent_config(allowed: bool) -> engine::Config {
     let mut config = walking::config(SEED);
     if allowed {
-        config.core.defaults.rules.ceiling.tools.0 |= core::ToolFamilies::JIG.settings;
+        config.core.defaults.rules.ceiling.tools.0 |= core::ToolFamilies::JIG.settings | core::ToolFamilies::JIG.ask.0;
         for project in &mut config.core.seed_projects {
-            project.policy.policy.ceiling.tools.0 |= core::ToolFamilies::JIG.settings;
+            project.policy.policy.ceiling.tools.0 |= core::ToolFamilies::JIG.settings | core::ToolFamilies::JIG.ask.0;
             for role in &mut project.policy.policy.roles {
-                role.authority.tools.0 |= core::ToolFamilies::JIG.settings;
+                role.authority.tools.0 |= core::ToolFamilies::JIG.settings | core::ToolFamilies::JIG.ask.0;
             }
         }
     }
@@ -44,15 +44,6 @@ fn settings_agent_config(allowed: bool) -> engine::Config {
         scope: 0,
         number: 1,
         value: temper_engine_domain_forge::settings::SizedValue { size: 0, value: landing_value() },
-    });
-    let mut given = landing_value();
-    let temper_engine_domain_forge::settings::Value::Rule(rule) = &mut given else { panic!("rule fixture") };
-    rule.pattern.segments = Box::new([b"branch".as_slice().into()]);
-    stock.push(temper_engine_domain_forge::settings::Stock {
-        kind: 2,
-        scope: 0,
-        number: 1,
-        value: temper_engine_domain_forge::settings::SizedValue { size: 0, value: given },
     });
     config.kinds_stock = stock.into_boxed_slice();
     // The deployment owner creates the project through the root, acquiring
@@ -131,29 +122,25 @@ fn settings_agent(allowed: bool) -> (Driver, engine::Assignment) {
 
 #[test]
 fn a_run_reads_a_landing_rule_and_the_forges_charter() {
+    const HOME: &[u8] = b"[[rules]]\npattern = { segments = ['branch'], last = 'open', value = '' }\nenforce = true\nci = true\nup_to_date = false\n";
     let (mut driver, run) = settings_agent(true);
+    driver.adopt_way_home(94, &[(temper_protocol_temper_dir::LANDING_TOML, HOME)], &[]);
+    let (_, commit) = driver.root.forge().landing_file_in_force(1).expect("the adopted rule in force");
+    let hex = engine::commit_text(&commit);
+    let c12 = &std::str::from_utf8(&hex).expect("hex commit")[..12];
     let original = driver.store.rows.clone();
-    for (completion, input, heading, value, state) in [
+    for (completion, input, heading, value) in [
         (
             1,
             br#"{"setting":{"kind":"landing-rule","number":1}}"#.as_slice(),
             b"landing-rule 1, revision 1\n".as_slice(),
             br#"{"pattern":{"segments":["666f726765"],"last":{"open":""}},"enforce":true,"ci":true,"up_to_date":false,"gates":[],"approvals":[]}"#.as_slice(),
-            true,
         ),
         (
             2,
             br#"{"setting":{"kind":"forge-charter","number":1}}"#.as_slice(),
             b"forge-charter 1, revision 1\n".as_slice(),
             b"1".as_slice(),
-            true,
-        ),
-        (
-            3,
-            br#"{"setting":{"kind":"landing-rule","project":1,"number":1}}"#.as_slice(),
-            b"landing-rule 1 --project 1, revision 1\n".as_slice(),
-            br#"{"pattern":{"segments":["6272616e6368"],"last":{"open":""}},"enforce":true,"ci":true,"up_to_date":false,"gates":[],"approvals":[]}"#.as_slice(),
-            false,
         ),
     ] {
         let (answer, error) = host_tool(&mut driver, &run, completion, b"settings", input);
@@ -162,13 +149,27 @@ fn a_run_reads_a_landing_rule_and_the_forges_charter() {
         assert!(answer.starts_with(heading), "{}", String::from_utf8_lossy(&answer));
         let rest = answer.strip_prefix(heading).expect("document heading");
         assert!(rest.starts_with(value), "{}", String::from_utf8_lossy(&answer));
-        if state {
-            assert!(rest[value.len()..].starts_with(b"\ndefault, "));
-            assert!(answer.ends_with(b" bytes\nend\n"));
-        } else {
-            assert_eq!(&rest[value.len()..], b"\nend\n");
-        }
+        assert!(rest[value.len()..].starts_with(b"\ndefault, "));
+        assert!(answer.ends_with(b" bytes\nend\n"));
     }
+    let (answer, error) =
+        host_tool(&mut driver, &run, 3, b"settings", br#"{"setting":{"kind":"landing-rule","project":1,"number":1}}"#);
+    assert!(error);
+    assert_eq!(answer.as_ref(), b"a project's landing is in .temper/landing.toml: change it by a landing");
+    let (answer, error) = host_tool(&mut driver, &run, 4, b"see", br#"{"address":"settings landing-rule 1 project"}"#);
+    assert!(!error, "{}", String::from_utf8_lossy(&answer));
+    assert!(answer.len() <= usize::try_from(temper_engine_smith::DOC_ANSWER).expect("host answer bound"));
+    let text = std::str::from_utf8(&answer).expect("rule words");
+    let mut lines = text.lines();
+    assert_eq!(lines.next(), Some(format!("landing-rule 1 --project 1, from .temper/landing.toml at {c12}").as_str()));
+    assert_eq!(
+        lines.next(),
+        Some(
+            r#"{"pattern":{"segments":["6272616e6368"],"last":{"open":""}},"enforce":true,"ci":true,"up_to_date":false,"gates":[],"approvals":[]}"#
+        )
+    );
+    assert_eq!(lines.next(), Some("see: settings landing · settings · help landing-rule"));
+    assert_eq!(lines.next(), None);
     assert_eq!(driver.store.rows, original, "settings reads decide and save nothing");
 }
 

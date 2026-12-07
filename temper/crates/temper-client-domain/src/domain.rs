@@ -23,6 +23,7 @@ pub struct Domain {
     pub(crate) pages: crate::pages::Pages,
     pub(crate) forge: forge::Side,
     pub(crate) playground: crate::playground::State,
+    pub(crate) playground_restart: crate::playground_restart::Restart,
     pub(crate) client: jig_client::Client,
     pub(crate) home_watches: Map<jig_client::Handle, jig_client::Watchable>,
     pub(crate) unlinked: bool,
@@ -64,6 +65,7 @@ fn build(limits: &Limits, seed: u64, unlinked: bool) -> Domain {
         pages: crate::pages::Pages::seeded(rng.next_u64()),
         forge: forge::Side::new(&limits.forge, rng.next_u64()),
         playground: crate::playground::State::new(),
+        playground_restart: crate::playground_restart::Restart::new(),
         client,
         home_watches: Map::with_capacity(limits.client.domain.handles),
         unlinked,
@@ -188,6 +190,10 @@ pub fn step(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<
     route::welcome_progress(root, env, out);
     route::welcome_model_progress(root, out);
     route::playground_progress(root, env, out);
+    if root.playground_restart_held() {
+        welcome(root, out);
+        return;
+    }
     route::ways_progress(root, env, out);
     crate::authorize::progress(root, env, out);
     crate::approve::progress(root, env, out);
@@ -211,6 +217,10 @@ pub fn fire(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     route::welcome_progress(root, env, out);
     route::welcome_model_progress(root, out);
     route::playground_progress(root, env, out);
+    if root.playground_restart_held() {
+        welcome(root, out);
+        return;
+    }
     route::ways_progress(root, env, out);
     crate::authorize::progress(root, env, out);
     crate::approve::progress(root, env, out);
@@ -228,6 +238,9 @@ pub fn settle(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
 }
 
 fn finish_routing(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>, before: u64) {
+    if crate::playground_restart::parked(root) {
+        return;
+    }
     route::admit_home_watches(root, env, out);
     let mut routed = route::Routed { root, out };
     if shown(routed.root) != before {
@@ -269,6 +282,8 @@ pub fn shown(root: &Domain) -> u64 {
         .expect("tab revision fits")
         .checked_add(root.playground.shown)
         .expect("playground revision fits")
+        .checked_add(root.playground_restart.shown())
+        .expect("playground restart revision fits")
 }
 
 fn welcome(root: &mut Domain, out: &mut Queue<Request>) {
@@ -279,10 +294,12 @@ fn welcome(root: &mut Domain, out: &mut Queue<Request>) {
         && let Some(deployment) = root.forge.deployment()
         && !deployment.welcome
     {
-        out.push(Request::Show {
-            address: crate::Address::Inbox { filter: crate::address::Filter::ALL },
-            replace: true,
-        });
+        if !root.playground_restart_held() {
+            out.push(Request::Show {
+                address: crate::Address::Inbox { filter: crate::address::Filter::ALL },
+                replace: true,
+            });
+        }
         return;
     }
     let crate::Address::Welcome { step: crate::Step::Welcome | crate::Step::WelcomeAsked } = root.pages.address()
@@ -295,6 +312,10 @@ fn welcome(root: &mut Domain, out: &mut Queue<Request>) {
     }
     if let Some(state) = crate::pages::welcome::decision(root) {
         root.pages.decide_welcome();
+        if root.playground_restart_held() {
+            // The replacement worker uses the same decision to recognize its offer, not to navigate.
+            return;
+        }
         let address = match state {
             crate::pages::welcome::FirstRun::Empty => return,
             crate::pages::welcome::FirstRun::Unfinished { step } => {

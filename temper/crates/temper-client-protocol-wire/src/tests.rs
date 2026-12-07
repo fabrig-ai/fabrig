@@ -2251,13 +2251,26 @@ fn reading_refuses_the_retired_restart_tag() {
 }
 
 #[test]
-fn guided_playground_answers_bound_tours_steps_and_focus() {
+fn guided_playground_answers_bound_tours_steps_panel_and_focus() {
     let limits = v1::CEILINGS;
+    let look = List::from_boxed(Box::new([
+        v1::TourLook { at: v1::TourPlace::Chat, words: filled(96) },
+        v1::TourLook { at: v1::TourPlace::Work, words: filled(96) },
+        v1::TourLook { at: v1::TourPlace::Terminal, words: filled(96) },
+    ]));
     let step = v1::TourStep {
         title: filled(96),
         words: filled(512),
         points_at: Some(v1::TourPoint::Work),
         when: v1::TourWhen::MilestoneEnded,
+        panel: Some(v1::TourPanel {
+            title: Some(filled(96)),
+            words: filled(512),
+            waiting: Some(filled(256)),
+            quote: Some(filled(256)),
+            look: look.clone(),
+            waiting_look: look,
+        }),
     };
     let mut steps = List::with_capacity(8);
     for _ in 0..steps.capacity() {
@@ -2274,7 +2287,10 @@ fn guided_playground_answers_bound_tours_steps_and_focus() {
             step: 8,
             revision: u32::MAX,
             focus: Some(v1::TourFocus::Work(v1::TourWork { tasks: List::from_boxed(Box::new([1, 2, 3, u64::MAX])) })),
+            since: Some(1_800_000_000_123_456_789),
         }),
+        chat: Some(u64::MAX - 1),
+        work: Some(u64::MAX),
     };
     let answer = v1::PlaygroundAnswer {
         forge: 1,
@@ -2288,15 +2304,73 @@ fn guided_playground_answers_bound_tours_steps_and_focus() {
     };
     let bytes = crate::playground_answer(&answer);
     assert_eq!(crate::decode_playground_answer(&bytes, &limits), Some(answer.clone()));
-    for lower in [
-        v1::Limits { playground_answer_tours: 1, ..limits },
-        v1::Limits { playground_tour_steps: 7, ..limits },
-        v1::Limits { tour_work_tasks: 3, ..limits },
-        v1::Limits { tour_step_words: 511, ..limits },
-    ] {
+    let refuses = |lower| {
         let Err(_) = answer.encode(&lower) else { panic!("a tour exceeds the lower encoding limit") };
         assert_eq!(crate::decode_playground_answer(&bytes, &lower), None);
-    }
+    };
+    refuses(v1::Limits { playground_answer_tours: 1, ..limits });
+    refuses(v1::Limits { playground_tour_steps: 7, ..limits });
+    refuses(v1::Limits { tour_work_tasks: 3, ..limits });
+    refuses(v1::Limits { tour_step_words: 511, ..limits });
+    refuses(v1::Limits { tour_panel_title_some: 95, ..limits });
+    refuses(v1::Limits { tour_panel_words: 511, ..limits });
+    refuses(v1::Limits { tour_panel_waiting_some: 255, ..limits });
+    refuses(v1::Limits { tour_panel_quote_some: 255, ..limits });
+    refuses(v1::Limits { tour_panel_look: 2, ..limits });
+    refuses(v1::Limits { tour_panel_waiting_look: 2, ..limits });
+    refuses(v1::Limits { tour_look_words: 95, ..limits });
+}
+
+#[test]
+fn a_guided_playground_answer_at_the_previous_layout_defaults_timeline_fields() {
+    let tour = v1::PlaygroundTour {
+        name: b"pair".as_slice().into(),
+        title: b"Pair".as_slice().into(),
+        length: b"Two minutes".as_slice().into(),
+        request: b"Snap shapes to a grid while dragging".as_slice().into(),
+        steps: List::from_boxed(Box::new([v1::TourStep {
+            title: b"Ask for it".as_slice().into(),
+            words: b"Send the request.".as_slice().into(),
+            points_at: None,
+            when: v1::TourWhen::Request,
+            panel: None,
+        }])),
+        started: true,
+        reached: Some(v1::TourReached { step: 1, revision: 3, focus: None, since: None }),
+        chat: None,
+        work: None,
+    };
+    let expected = v1::PlaygroundAnswer {
+        forge: 1,
+        project: Some(2),
+        provider: 3,
+        owner: b"playground".as_slice().into(),
+        name: b"whiteboard".as_slice().into(),
+        state: v1::PlaygroundState::Running,
+        cues: List::with_capacity(0),
+        tours: List::from_boxed(Box::new([tour])),
+    };
+    let previous = crate::CLIENT_SCHEMA
+        .replace(" panel: option TourPanel = none", "")
+        .replace("focus: option TourFocus since: option u64 = none", "focus: option TourFocus")
+        .replace(" chat: option u64 = none work: option u64 = none", "");
+    let mut current = expected.clone();
+    let tour = current.tours.get_mut(0).expect("one tour");
+    let step = tour.steps.get_mut(0).expect("one step");
+    step.panel = Some(v1::TourPanel {
+        title: None,
+        words: b"Ask in a new chat.".as_slice().into(),
+        waiting: None,
+        quote: None,
+        look: List::with_capacity(0),
+        waiting_look: List::with_capacity(0),
+    });
+    tour.chat = Some(42);
+    tour.work = Some(43);
+    tour.reached.as_mut().unwrap().since = Some(123_456);
+    let current = crate::playground_answer(&current);
+    let lifted = through_layout(b"PlaygroundAnswer", &current, previous.as_bytes());
+    assert_eq!(crate::decode_playground_answer(&lifted, &v1::CEILINGS), Some(expected));
 }
 
 #[test]

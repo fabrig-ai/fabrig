@@ -11,17 +11,10 @@ const SPEED: fn() -> Host = speed_host;
 const FAST: &[u8] = b"fast";
 
 fn speed_host() -> Host {
-    let mut host = own::picker_host_with_speeds(List::from_boxed(Box::new([w::SettingSpeed {
-        name: FAST.into(),
-        also: List::with_capacity(0),
-        input_price: 1,
-        cached_price: 1,
-        cache_write_price: None,
-        output_price: 1,
-    }])));
+    let mut host = own::picker_host_with_speeds(List::from_boxed(Box::new([own::picker_speed(FAST)])));
     finish_launchpad_wait(&mut host);
     typed(&mut host, b"/model");
-    local_keys(&mut host, &[Key::Enter, Key::Enter]);
+    local_keys(&mut host, &[Key::Enter, Key::Enter, Key::Enter]);
     host
 }
 
@@ -59,6 +52,7 @@ fn t_lists_only_talk_and_theme() {
 fn enter_completes_the_active_bare_command_without_running_it() {
     for (fixture, word, keys, expected) in [
         (TALK, "t", [Key::Down, Key::Enter].as_slice(), b"/theme".as_slice()),
+        (TALK, "t", [Key::Control(b'p'), Key::Enter].as_slice(), b"/theme".as_slice()),
         (speed_host, "sp", [Key::Enter].as_slice(), b"/speed".as_slice()),
     ] {
         let mut host = with_word(fixture(), word);

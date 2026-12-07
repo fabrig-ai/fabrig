@@ -87,11 +87,10 @@ pub struct Store {
 }
 impl Store {
     pub(super) fn new() -> Self {
-        Self {
-            projects: List::with_capacity(super::decided::WITH_LAUNCHPAD),
-            background: None,
-            next: u64::MAX.checked_sub(4).expect("reserved findings handles"),
-        }
+        Self::starting_at(u64::MAX.checked_sub(4).expect("reserved findings handles"))
+    }
+    pub(super) fn starting_at(next: u64) -> Self {
+        Self { projects: List::with_capacity(super::decided::WITH_LAUNCHPAD), background: None, next }
     }
     #[must_use]
     pub fn group<'a>(&'a self, need: Need<'_>) -> Option<Group<'a>> {
@@ -492,6 +491,15 @@ impl needs::Session {
         }
         Some(needs::address_for(inbox.filter, None))
     }
+}
+
+pub(super) fn leave(store: &Store, out: &mut Queue<Request>) -> u64 {
+    for row in &store.projects {
+        for handle in [row.metadata_handle, row.open_handle].into_iter().flatten() {
+            out.push(Request::Client(jig_client::Event::Unwatch { handle }));
+        }
+    }
+    store.next
 }
 
 /// Hold open findings only for questions that name them, and a separate read

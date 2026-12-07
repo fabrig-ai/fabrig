@@ -6,6 +6,9 @@ pub(crate) fn forge(root: &mut Domain, env: &Env<Limits>, event: forge::Event, o
     let mut child = Queue::uncapped();
     forge::step(&mut root.forge, &env.with(env.limits.forge), event, &mut child);
     route_forge(root, env, &mut child, out);
+    if crate::playground_restart::parked(root) {
+        return;
+    }
     if approvals {
         let mut pages = Queue::uncapped();
         crate::pages::needs::reconcile_address(&mut root.pages, &root.client, root.forge.approvals(), &mut pages);
@@ -19,6 +22,9 @@ fn approvals_changed(event: &forge::Event) -> bool {
     if let forge::Event::Approvals { .. } = event { true } else { false }
 }
 pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
+    if blocked_during_restart(root, env, &event, out) {
+        return;
+    }
     if let Event::Act { .. } = &event {
         crate::pages::acted(&mut root.pages);
     }
@@ -114,10 +120,43 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
         Event::TabRefused => crate::sign_in_tab::refused(root),
         Event::SignedOut => client(root, env, jig_client::Event::Up { up: jig_client::Up::SignedOut }, out),
     }
-    crate::pages::launchpad::reconcile(&mut Routed { root, out }, env);
-    // Findings subscriptions follow the event's foreground reads and acts.
-    crate::pages::findings::reconcile(&mut Routed { root, out }, env);
+    reconcile_pages(root, env, out);
 }
+
+fn reconcile_pages(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    if !crate::playground_restart::parked(root) {
+        crate::pages::launchpad::reconcile(&mut Routed { root, out }, env);
+        // Findings subscriptions follow the event's foreground reads and acts.
+        crate::pages::findings::reconcile(&mut Routed { root, out }, env);
+    }
+}
+
+fn blocked_during_restart(root: &mut Domain, env: &Env<Limits>, event: &Event, out: &mut Queue<Request>) -> bool {
+    if !root.playground_restart_held() {
+        return false;
+    }
+    if let Event::Act { action: Action::Playground(crate::PlaygroundAct::StartOver) } = event {
+        crate::playground_restart::retry(root, env, out);
+        return true;
+    }
+    if let Event::Act { action: Action::Pages(crate::pages::Act::SignOut) }
+    | Event::SignedOut
+    | Event::Client { event: jig_client::Event::SignIn { .. } | jig_client::Event::SignOut } = event
+    {
+        crate::playground_restart::cancel(root);
+    } else if let Event::Act { .. }
+    | Event::Went { .. }
+    | Event::Returned { .. }
+    | Event::Forge(_)
+    | Event::Files { .. }
+    | Event::Saved { .. }
+    | Event::ScreenLeft = event
+    {
+        return true;
+    }
+    false
+}
+
 fn went(root: &mut Domain, env: &Env<Limits>, place: Place, returned: bool, out: &mut Queue<Request>) {
     let place = if let Place::Address(address) = &place
         && root.unreleased().hides(address)
@@ -131,18 +170,21 @@ fn went(root: &mut Domain, env: &Env<Limits>, place: Place, returned: bool, out:
     match place {
         Place::Address(address) => went_address(root, env, address, returned, out),
         Place::Named { name, page } => {
+            crate::playground::leaving_page(root);
             crate::playground::page(root, true);
             pages(root, env, crate::pages::Event::Named { name, page, returning: returned }, out);
             crate::playground::navigated(root);
             went_forge(root, env, out);
         }
         Place::Root | Place::Missing => {
+            crate::playground::leaving_page(root);
             crate::playground::page(root, true);
             pages(root, env, crate::pages::Event::Root, out);
             crate::playground::navigated(root);
             forge(root, env, forge::Event::Left, out);
         }
         Place::Approve { .. } | Place::Authorize { .. } | Place::AuthorizeMalformed | Place::Public(_) => {
+            crate::playground::leaving_page(root);
             crate::playground::page(root, false);
             pages(root, env, crate::pages::Event::Left, out);
             forge(root, env, forge::Event::Left, out);
@@ -152,6 +194,7 @@ fn went(root: &mut Domain, env: &Env<Limits>, place: Place, returned: bool, out:
 fn went_address(root: &mut Domain, env: &Env<Limits>, address: Address, returned: bool, out: &mut Queue<Request>) {
     crate::playground::page(root, true);
     crate::playground::navigating(root, &address);
+    crate::playground::will_navigate(root, &address);
     let event =
         if returned { crate::pages::Event::Returned { address } } else { crate::pages::Event::Went { address } };
     pages(root, env, event, out);
@@ -166,7 +209,25 @@ fn went_forge(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         forge(root, env, forge::Event::Left, out);
     }
 }
+pub(crate) fn park_playground(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    let mut child = Queue::uncapped();
+    crate::pages::park_playground(&mut root.pages, &root.client, &env.limits, &mut child);
+    route_pages(root, env, &mut child, out);
+    root.home_watches = skein_lib::Map::with_capacity(root.home_watches.capacity());
+    forge(root, env, forge::Event::Left, out);
+    forge(root, env, forge::Event::Panel { subject: None }, out);
+}
+
+pub(crate) fn playground_home(root: &mut Domain, env: &Env<Limits>, project: u32, out: &mut Queue<Request>) {
+    let address = Address::Home { project };
+    went_address(root, env, address.clone(), false, out);
+    out.push(Request::Show { address, replace: true });
+}
+
 pub(crate) fn pages(root: &mut Domain, env: &Env<Limits>, event: crate::pages::Event, out: &mut Queue<Request>) {
+    if crate::playground_restart::parked(root) {
+        return;
+    }
     let mut child = Queue::uncapped();
     playground_facts(root);
     root.pages.push = match root.forge.deployment() {
@@ -265,13 +326,16 @@ fn refresh_panel(
 }
 
 pub(crate) fn fire_pages(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    if crate::playground_restart::parked(root) {
+        return;
+    }
     let mut child = Queue::uncapped();
     crate::pages::fire(&mut root.pages, env, &root.client, &mut child);
     route_pages(root, env, &mut child, out);
     crate::pages::home::fire(&mut Routed { root, out }, env);
 }
 
-fn route_pages(
+pub(crate) fn route_pages(
     root: &mut Domain,
     env: &Env<Limits>,
     child: &mut Queue<crate::pages::Request>,
@@ -499,7 +563,12 @@ pub(crate) fn route_unlinked(
     forge_served(root, env, out);
 }
 pub(crate) fn told(root: &mut Domain, env: &Env<Limits>, told: jig_client::Told, out: &mut Queue<Request>) {
+    let link = if let jig_client::Told::Link { link } = &told { Some(*link) } else { None };
+    crate::playground_restart::credentials(root, link);
     tell(root, env, told, out);
+    if crate::playground_restart::parked(root) {
+        return;
+    }
     crate::pages::decided::reconcile(&mut Routed { root, out }, env);
     crate::pages::home::look(&mut Routed { root, out }, env);
     trials(root, env, out);
@@ -527,7 +596,10 @@ fn tell(root: &mut Domain, env: &Env<Limits>, told: jig_client::Told, out: &mut 
         }
     };
     match Owner::of(asker) {
-        Some(Owner::Pages) => pages(root, env, crate::pages::Event::Told { told }, out),
+        Some(Owner::Pages) => {
+            crate::playground::told(root, env, &told, out);
+            pages(root, env, crate::pages::Event::Told { told }, out);
+        }
         Some(Owner::Forge) => {
             if root.forge.held_refusal(&root.client, &told)
                 || forge::model::told(&mut root.forge, &told)
@@ -670,11 +742,12 @@ fn playground_facts(root: &mut Domain) {
 /// Reconcile playground lifecycle after the shared client's account and forge tells.
 pub(crate) fn playground_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let mut child = Queue::uncapped();
-    let page_needs_model = page_needs_model(root);
+    let page_needs_model = !crate::playground_restart::parked(root) && page_needs_model(root);
     forge::model::progress(&mut root.forge, &root.client, page_needs_model, &mut child);
     route_forge(root, env, &mut child, out);
     playground_facts(root);
-    crate::playground::progress(root, &env.limits, out);
+    crate::playground_restart::progress(root, env, out);
+    crate::playground::progress(root, env, out);
 }
 
 /// The model line's readers, including the no-project screen's setup destination

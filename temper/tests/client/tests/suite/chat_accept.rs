@@ -59,7 +59,16 @@ fn an_asking_chat_accepts_its_own_proposal() {
             },
             Step::Gone { find: Find::exactly_named(Role::Dialog, b"Accept this proposal?"), within: fixtures::WITHIN },
             see(Find::exactly_named(Role::Paragraph, ACCEPTED)),
-            Step::Gone { find: Find::exactly_named(Role::Link, b"Work"), within: fixtures::WITHIN },
+            see(Find::exactly_named(Role::Log, b"Conversation")),
+            Step::Gone {
+                find: Find::exactly_named(Role::Link, b"Work")
+                    .within(Box::new([Target::ExactRole { role: Role::Log, name: b"Conversation".as_slice().into() }])),
+                within: fixtures::WITHIN,
+            },
+            see(Find::exactly_named(Role::Link, b"Work").within(Box::new([Target::ExactRole {
+                role: Role::Navigation,
+                name: b"Project-1".as_slice().into(),
+            }]))),
         ],
     );
     assert!(world.root(person).person().pages().confirmation().is_none());

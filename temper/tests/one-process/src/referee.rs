@@ -50,6 +50,7 @@ pub(crate) struct Referee {
     controls: skein_world::Controls,
     pub(crate) store: Rc<RefCell<Store>>,
     rules: Rc<RefCell<rules::Referee>>,
+    ticked: bool,
     run: Rc<RefCell<Run>>,
     restart_faults: Option<Rc<RefCell<crate::restarts::Injector>>>,
     phase: crate::world::Phase,
@@ -144,6 +145,7 @@ impl Referee {
             controls,
             store,
             rules,
+            ticked: false,
             run,
             restart_faults,
             phase,
@@ -606,6 +608,8 @@ impl Referee {
 }
 impl skein_world::Referee<Proc> for Referee {
     fn act(&mut self, now: Time, procs: &mut [Proc]) {
+        // `act` runs once per world iteration; `watch` also runs after individual process turns.
+        self.ticked = false;
         if self.finding.is_none() {
             self.finding = self.act_checked(now, procs).err();
         }
@@ -749,9 +753,13 @@ impl skein_world::Referee<Proc> for Referee {
         // end leaves teardown waiting on IO alone (protocol/service-process.md, 1).
         self.ended = service.service.end().is_some();
         self.observe_drain(now, service)?;
-        self.say(now, rules::Observed::Tick)?;
-
-        Ok(())
+        if !std::mem::replace(&mut self.ticked, true) {
+            return self.say(now, rules::Observed::Tick);
+        }
+        self.rules
+            .borrow()
+            .check_at(now.as_nanos())
+            .map_err(|why| format!("one-process conformance over bytes and durable rows: {why:?}"))
     }
     fn next_deadline(&self) -> Option<Time> {
         if self.restart_faults.as_ref().is_some_and(|injector| injector.borrow().waiting()) {

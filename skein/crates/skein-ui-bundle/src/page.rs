@@ -3,10 +3,15 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::fs;
 
-use crate::{Digest, Inputs, Refusal, io};
+use crate::{Digest, Inputs, Placeholder, Refusal, Worker, io};
 
 pub(crate) fn starter(name: &str) -> Vec<u8> {
     format!("import init from \"./{name}.js\";\ninit();\n").into_bytes()
+}
+
+pub(crate) fn worker_starter(name: &str) -> Vec<u8> {
+    let module = format!("const glue = import(\"./{name}.js\");\n");
+    [module.as_bytes(), include_bytes!("../worker.js")].concat()
 }
 
 fn sheets(inputs: &Inputs) -> impl Iterator<Item = &str> {
@@ -18,7 +23,7 @@ fn sheets(inputs: &Inputs) -> impl Iterator<Item = &str> {
     )
 }
 
-pub(crate) fn loader(inputs: &Inputs, files: &BTreeMap<String, Vec<u8>>) -> Vec<u8> {
+pub(crate) fn loader(inputs: &Inputs, worker: Option<&Worker>, files: &BTreeMap<String, Vec<u8>>) -> Vec<u8> {
     let row = |name: &str| {
         let plain = files.get(name).expect("bundle holds loader file").len();
         let gzipped = files.get(&format!("{name}.gz")).map_or(plain, Vec::len);
@@ -26,10 +31,12 @@ pub(crate) fn loader(inputs: &Inputs, files: &BTreeMap<String, Vec<u8>>) -> Vec<
         format!("[\"{name}\", {plain}, {gzipped}]")
     };
     let head = format!(
-        "const GLUE = {};\nconst WASM = {};\nconst SHEETS = [{}];\n",
+        "const GLUE = {};\nconst WASM = {};\nconst SHEETS = [{}];\nconst WORKER = {};\nconst SIDECARS = {};\n",
         row(&format!("{}.js", inputs.name)),
         row(&format!("{}_bg.wasm", inputs.name)),
-        sheets(inputs).map(row).collect::<Vec<_>>().join(", ")
+        sheets(inputs).map(row).collect::<Vec<_>>().join(", "),
+        worker.map_or_else(|| "null".into(), |worker| row(&format!("{}_bg.wasm", worker.name))),
+        inputs.gzip,
     );
     [head.as_bytes(), include_str!("../loader.js").as_bytes()].concat()
 }
@@ -41,7 +48,11 @@ fn escape(text: &str) -> String {
 pub(crate) fn render(inputs: &Inputs, digest: Digest) -> Result<Vec<u8>, Refusal> {
     let directory = format!("{}{digest}/", inputs.prefix);
     if let Some(path) = &inputs.page {
-        let bytes = io(path, fs::read(path))?;
+        let mut bytes = io(path, fs::read(path))?;
+        if let Some(placeholder) = &inputs.placeholder {
+            bytes = replace_marker(&bytes, b"{placeholder}", &markup(placeholder, &inputs.noscript)?)
+                .ok_or_else(|| Refusal::PlaceholderWithPage { page: path.clone() })?;
+        }
         return replace_marker(&bytes, b"{bundle}", directory.as_bytes())
             .ok_or_else(|| Refusal::NoMarker { page: path.clone() });
     }
@@ -61,18 +72,24 @@ pub(crate) fn render(inputs: &Inputs, digest: Digest) -> Result<Vec<u8>, Refusal
     }
     writeln!(page, "<script type=\"module\" src=\"{}boot.js\"></script>", escape(&directory)).expect("write page");
     page.push_str("</head>\n<body>\n<div id=\"app\"></div>\n");
-    let noscript = format!("<noscript>{}</noscript>", escape(&inputs.noscript));
     let mut page = page.into_bytes();
     if let Some(placeholder) = &inputs.placeholder {
-        let markup = io(&placeholder.markup, fs::read(&placeholder.markup))?;
-        let markup = replace_marker(&markup, b"{noscript}", noscript.as_bytes())
-            .ok_or_else(|| Refusal::NoNoscriptMarker { markup: placeholder.markup.clone() })?;
-        page.extend_from_slice(&markup);
+        page.extend_from_slice(&markup(placeholder, &inputs.noscript)?);
     } else {
-        page.extend_from_slice(noscript.as_bytes());
+        page.extend_from_slice(noscript(&inputs.noscript).as_bytes());
     }
     page.extend_from_slice(b"\n</body>\n</html>\n");
     Ok(page)
+}
+
+fn noscript(words: &str) -> String {
+    format!("<noscript>{}</noscript>", escape(words))
+}
+
+fn markup(placeholder: &Placeholder, words: &str) -> Result<Vec<u8>, Refusal> {
+    let markup = io(&placeholder.markup, fs::read(&placeholder.markup))?;
+    replace_marker(&markup, b"{noscript}", noscript(words).as_bytes())
+        .ok_or_else(|| Refusal::NoNoscriptMarker { markup: placeholder.markup.clone() })
 }
 
 fn replace_marker(bytes: &[u8], marker: &[u8], replacement: &[u8]) -> Option<Vec<u8>> {

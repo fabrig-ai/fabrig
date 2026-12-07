@@ -36,7 +36,7 @@ impl Referee<Process> for Judge {
 
 pub fn run() {
     let scratch = Scratch::new();
-    let (program, document) = agent(&scratch, None);
+    let (program, document) = agent(&scratch, None, None);
     let kind = smith_local_shell::compose::AgentKind::Spawned { program };
     let root = skein_shell::open_root(scratch.path()).expect("sample host fixture");
     let clock = Clock::new();
@@ -55,14 +55,16 @@ pub fn run_reached(
     scratch: &Scratch,
     workspace: &Path,
     script: Script,
+    trace: &Path,
     reach: impl FnOnce(skein_io::kernel::Fd, &Path, &Path) -> skein_io::kernel::Reach,
 ) -> Vec<skein_fake_llm_domain::api::Query> {
-    let (program, document) = agent(scratch, Some("/usr/bin:/bin"));
+    let (program, document) = agent(scratch, Some("/usr/bin:/bin"), Some(trace));
     let root = skein_shell::open_root(Path::new("/")).expect("root for reach rules");
     let reach = reach(root, &program, &document);
     let kind = smith_local_shell::compose::AgentKind::Spawned { program };
     let mut launch = kind.launch(root, &document);
     launch.reach = Some(Box::new(reach));
+    launch.environment = Box::new([b"SMITH_REACH=1".as_slice().into()]);
     launch.directory = workspace.strip_prefix("/").expect("absolute workspace").as_os_str().as_encoded_bytes().into();
     let clock = Clock::new();
     let at = clock.now();
@@ -86,7 +88,7 @@ pub fn run_reached(
     smith_agent_process_world::fake::queries(peer).cloned().collect()
 }
 
-fn agent(scratch: &Scratch, commands_path: Option<&str>) -> (PathBuf, PathBuf) {
+fn agent(scratch: &Scratch, commands_path: Option<&str>, trace: Option<&Path>) -> (PathBuf, PathBuf) {
     let mut scenario = World::new(91, scratch, Placement::Spawned, b"First answer").scenario;
     scenario.launch.tls = true;
     scenario.launch.trust_der = Some(scratch.path().join("root.der"));
@@ -94,8 +96,11 @@ fn agent(scratch: &Scratch, commands_path: Option<&str>) -> (PathBuf, PathBuf) {
         scenario.launch.commands_path = Some(commands_path.to_owned());
     }
     let document = scratch.path().join("agent.json");
-    let bytes = serde_json::to_vec(&smith_local_process_world::process::agent_document(&scenario.launch))
-        .expect("sample host fixture");
+    let mut configuration = smith_local_process_world::process::agent_document(&scenario.launch);
+    if let Some(trace) = trace {
+        configuration["trace"] = serde_json::json!({"path":trace,"capture":"none","delivery":"complete"});
+    }
+    let bytes = serde_json::to_vec(&configuration).expect("sample host fixture");
     std::fs::write(&document, bytes).expect("sample host fixture");
     (skein_scratch::paths::built("smith", "smith-agent"), document)
 }

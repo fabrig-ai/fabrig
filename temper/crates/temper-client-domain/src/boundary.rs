@@ -25,7 +25,17 @@ pub enum Action {
 pub enum PlaygroundAct {
     OpenGuide,
     CloseGuide,
-    StartTour { name: Box<[u8]> },
+    /// Arm for the native launchpad, which keeps the request unsent until Enter.
+    StartTour {
+        name: Box<[u8]>,
+    },
+    SelectTour {
+        name: Box<[u8]>,
+    },
+    TakeTourStep {
+        name: Box<[u8]>,
+        revision: Option<u32>,
+    },
     StartOver,
 }
 /// One external fact or act for the root to route.

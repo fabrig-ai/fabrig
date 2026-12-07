@@ -649,8 +649,76 @@ pub fn tour_when_to_domain(record: temper_client_protocol_wire::v1::TourWhen) ->
 }
 
 #[must_use]
+pub fn tour_place_to_domain(record: temper_client_protocol_wire::v1::TourPlace) -> crate::forge::TourPlace {
+    match record {
+        temper_client_protocol_wire::v1::TourPlace::Chat => crate::forge::TourPlace::Chat,
+        temper_client_protocol_wire::v1::TourPlace::Work => crate::forge::TourPlace::Work,
+        temper_client_protocol_wire::v1::TourPlace::Home => crate::forge::TourPlace::Home,
+        temper_client_protocol_wire::v1::TourPlace::Terminal => crate::forge::TourPlace::Terminal,
+    }
+}
+
+#[must_use]
+pub fn tour_look_to_domain(record: temper_client_protocol_wire::v1::TourLook) -> crate::forge::TourLook {
+    let temper_client_protocol_wire::v1::TourLook { at: field_000000, words: field_000001 } = record;
+    crate::forge::TourLook {
+        at: tour_place_to_domain(field_000000),
+        words: field_000001
+    }
+}
+
+#[must_use]
+pub fn tour_panel_to_domain(record: temper_client_protocol_wire::v1::TourPanel) -> crate::forge::TourPanel {
+    let temper_client_protocol_wire::v1::TourPanel { title: field_000000, words: field_000001, waiting: field_000002, quote: field_000003, look: field_000004, waiting_look: field_000005 } = record;
+    crate::forge::TourPanel {
+        title: match field_000000 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        words: field_000001,
+        waiting: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        quote: match field_000003 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        look: {
+            let source = field_000004;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = tour_look_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        waiting_look: {
+            let source = field_000005;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = tour_look_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    }
+}
+
+#[must_use]
 pub fn tour_step_to_domain(record: temper_client_protocol_wire::v1::TourStep) -> crate::forge::TourStep {
-    let temper_client_protocol_wire::v1::TourStep { title: field_000000, words: field_000001, points_at: field_000002, when: field_000003 } = record;
+    let temper_client_protocol_wire::v1::TourStep { title: field_000000, words: field_000001, points_at: field_000002, when: field_000003, panel: field_000004 } = record;
     crate::forge::TourStep {
         title: field_000000,
         words: field_000001,
@@ -661,7 +729,14 @@ pub fn tour_step_to_domain(record: temper_client_protocol_wire::v1::TourStep) ->
             }
             None => None,
         },
-        when: tour_when_to_domain(field_000003)
+        when: tour_when_to_domain(field_000003),
+        panel: match field_000004 {
+            Some(item) => {
+                let converted = tour_panel_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
@@ -714,7 +789,7 @@ pub fn tour_focus_to_domain(record: temper_client_protocol_wire::v1::TourFocus) 
 
 #[must_use]
 pub fn tour_reached_to_domain(record: temper_client_protocol_wire::v1::TourReached) -> crate::forge::TourReached {
-    let temper_client_protocol_wire::v1::TourReached { step: field_000000, revision: field_000001, focus: field_000002 } = record;
+    let temper_client_protocol_wire::v1::TourReached { step: field_000000, revision: field_000001, focus: field_000002, since: field_000003 } = record;
     crate::forge::TourReached {
         step: field_000000,
         revision: field_000001,
@@ -724,13 +799,20 @@ pub fn tour_reached_to_domain(record: temper_client_protocol_wire::v1::TourReach
                 Some(converted)
             }
             None => None,
+        },
+        since: match field_000003 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
         }
     }
 }
 
 #[must_use]
 pub fn playground_tour_to_domain(record: temper_client_protocol_wire::v1::PlaygroundTour) -> crate::forge::PlaygroundTour {
-    let temper_client_protocol_wire::v1::PlaygroundTour { name: field_000000, title: field_000001, length: field_000002, request: field_000003, steps: field_000004, started: field_000005, reached: field_000006 } = record;
+    let temper_client_protocol_wire::v1::PlaygroundTour { name: field_000000, title: field_000001, length: field_000002, request: field_000003, steps: field_000004, started: field_000005, reached: field_000006, chat: field_000007, work: field_000008 } = record;
     crate::forge::PlaygroundTour {
         name: field_000000,
         title: field_000001,
@@ -750,6 +832,20 @@ pub fn playground_tour_to_domain(record: temper_client_protocol_wire::v1::Playgr
         reached: match field_000006 {
             Some(item) => {
                 let converted = tour_reached_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        chat: match field_000007 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        work: match field_000008 {
+            Some(item) => {
+                let converted = item;
                 Some(converted)
             }
             None => None,

@@ -38,10 +38,14 @@ draft. Show your person what the review found, what you changed and what
 you didn't, with why. Without `sub_agent`, or when the call is refused,
 say so and ask whether to go on without a review.
 
-When the work's shape is clear, suggest the exit that fits from your brief's
-`Exits` section. Deliver for it with a title and description when your
-person says yes, or at once when the exit is plain, as for a finished small
-change. Tell your person of an offer only as the delivery's answer names it,
+Use the `Exits` in your brief. For a plain exit, such as landing a finished
+small change, you may offer without asking first. Otherwise, suggest the
+exit and wait for your person to agree. Before offering, wait for the edits
+and checks the offer depends on to succeed, and verify the intended change.
+Then call `deliver` with a title and description in a separate assistant
+message, never in the same message as a workspace mutation.
+
+Tell your person of an offer only as the delivery's answer names it,
 by its number and way. An answer of `nothing` made no offer: its words name
 the offer that already stands. Your person sees your offers in this chat,
 under the box in the terminal, and on Needs you once they've left it, and

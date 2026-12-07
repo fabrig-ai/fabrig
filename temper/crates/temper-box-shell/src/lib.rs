@@ -87,6 +87,7 @@ pub enum Command {
         directories: Directories,
         boxed: bool,
         record: bool,
+        confine: bool,
         first_link: FirstLink,
     },
     Box {
@@ -94,6 +95,7 @@ pub enum Command {
         echo: temper_box_machine::host::Echo,
         front: bool,
         record: bool,
+        confine: bool,
     },
     BoxFakeBackends {
         directories: Directories,
@@ -103,6 +105,7 @@ pub enum Command {
         echo: temper_box_machine::host::Echo,
         front: bool,
         record: bool,
+        confine: bool,
     },
     ProgramLogin {
         directories: Directories,
@@ -213,6 +216,12 @@ fn configure_box(arguments: &[Box<[u8]>], environment: &[EnvironmentEntry], work
     }
     let record = record_count == 1;
     let rest: Box<[_]> = rest.into_vec().into_iter().filter(|word| word.as_ref() != b"--record").collect();
+    let confine_count = rest.iter().filter(|word| word.as_ref() == b"--confine").count();
+    if confine_count > 1 {
+        return Err(refused("invalid arguments"));
+    }
+    let confine = confine_count == 1;
+    let rest: Box<[_]> = rest.into_vec().into_iter().filter(|word| word.as_ref() != b"--confine").collect();
     let front_count = rest.iter().filter(|word| word.as_ref() == b"--front").count();
     if front_count > 1 {
         return Err(refused("invalid arguments"));
@@ -224,7 +233,7 @@ fn configure_box(arguments: &[Box<[u8]>], environment: &[EnvironmentEntry], work
         return Err(refused("--front cannot be used with --echo steps"));
     }
     if rest.is_empty() {
-        return Ok(Command::Box { directories, echo, front, record });
+        return Ok(Command::Box { directories, echo, front, record, confine });
     }
     let mut words = rest.iter();
     while let Some(word) = words.next() {
@@ -239,7 +248,7 @@ fn configure_box(arguments: &[Box<[u8]>], environment: &[EnvironmentEntry], work
     let rest: Vec<_> = rest.iter().map(|arg| std::ffi::OsStr::from_bytes(arg).to_owned()).collect();
     let fake_backends::Options { bundle, scripts, strict } =
         fake_backends::configure(&rest, working).map_err(|why| refused(&why))?;
-    Ok(Command::BoxFakeBackends { directories, bundle, scripts, strict, echo, front, record })
+    Ok(Command::BoxFakeBackends { directories, bundle, scripts, strict, echo, front, record, confine })
 }
 
 fn configure_row(
@@ -321,26 +330,28 @@ fn configure_row(
     }
     let (directories, rest) = directories::resolve(arguments, environment, working).map_err(|why| why.to_string())?;
     let rest = os(&rest);
-    let (rest, record) = if matches!(words, ["serve"] | ["internal", "serve"]) {
+    let (rest, record, confine) = if matches!(words, ["serve"] | ["internal", "serve"]) {
         let record = rest.iter().filter(|word| *word == "--record").count();
-        if record > 1 {
+        let confine = rest.iter().filter(|word| *word == "--confine").count();
+        if record > 1 || confine > 1 {
             return Err(invalid());
         }
-        (rest.into_iter().filter(|word| word != "--record").collect::<Vec<_>>(), record == 1)
+        let rest = rest.into_iter().filter(|word| word != "--record" && word != "--confine").collect::<Vec<_>>();
+        (rest, record == 1, confine == 1)
     } else {
-        (rest, false)
+        (rest, false, false)
     };
     match words {
         ["init"] if rest.is_empty() => Ok(Command::Init { directories, boxed: false }),
         ["init"] if rest == ["--box"] => Ok(Command::Init { directories, boxed: true }),
         ["serve"] if rest.is_empty() => {
-            Ok(Command::Serve { directories, boxed: false, record, first_link: FirstLink::Drawn })
+            Ok(Command::Serve { directories, boxed: false, record, confine, first_link: FirstLink::Drawn })
         }
         ["internal", "serve"] if rest == ["--box"] => {
-            Ok(Command::Serve { directories, boxed: true, record, first_link: FirstLink::Drawn })
+            Ok(Command::Serve { directories, boxed: true, record, confine, first_link: FirstLink::Drawn })
         }
         ["internal", "serve"] if rest == ["--box", "--no-first-link"] || rest == ["--no-first-link", "--box"] => {
-            Ok(Command::Serve { directories, boxed: true, record, first_link: FirstLink::Absent })
+            Ok(Command::Serve { directories, boxed: true, record, confine, first_link: FirstLink::Absent })
         }
         ["internal", "fetch-ripgrep"] if rest.is_empty() => Ok(Command::FetchRipgrep { directories }),
         ["program-login"] if rest.len() == 1 => Ok(Command::ProgramLogin { directories, name: rest[0].clone() }),
@@ -418,21 +429,23 @@ fn run_with_stdout(
         Command::Init { directories, boxed } => {
             return init::run(&directories, boxed, environment).map_err(|why| prefixed("temper init", &why));
         }
-        Command::Serve { directories, boxed, record, first_link } => {
-            serve::run("temper-box", environment, working, &directories, boxed, record, first_link, commit, playground)?
+        Command::Serve { directories, boxed, record, confine, first_link } => {
+            let invocation = serve::Invocation { boxed, record, confine, first_link };
+            serve::run("temper-box", environment, working, &directories, invocation, commit, playground)?
         }
-        Command::BoxFakeBackends { directories, bundle, scripts, strict, echo, front, record } => {
+        Command::BoxFakeBackends { directories, bundle, scripts, strict, echo, front, record, confine } => {
             dispatch_box(fake_backends::run(
                 &directories,
                 &fake_backends::Options { bundle, scripts, strict },
                 echo,
                 front,
                 record,
+                confine,
                 environment,
             ))?
         }
-        Command::Box { directories, echo, front, record } => {
-            return box_status(box_command::run(&directories, echo, front, record, environment));
+        Command::Box { directories, echo, front, record, confine } => {
+            return box_status(box_command::run(&directories, echo, front, record, confine, environment));
         }
         Command::Agent { configuration } => {
             return temper_agent_shell::run(
@@ -615,8 +628,10 @@ mod box_tests {
     }
 
     #[test]
-    fn serve_box_flag_is_carried_to_the_command() {
-        for (boxed, record) in [(false, false), (false, true), (true, false), (true, true)] {
+    fn serve_switches_are_carried_to_the_command() {
+        for (boxed, record, confine) in
+            [(false, false, false), (false, true, true), (true, false, false), (true, true, true)]
+        {
             let words: &[&str] = if boxed { &["internal", "serve"] } else { &["serve"] };
             let mut flags = Vec::new();
             if boxed {
@@ -625,28 +640,33 @@ mod box_tests {
             if record {
                 flags.push("--record");
             }
-            let Command::Serve { boxed: found, record: found_record, first_link, .. } =
+            if confine {
+                flags.push("--confine");
+            }
+            let Command::Serve { boxed: found, record: found_record, confine: found_confine, first_link, .. } =
                 configure_serve(words, &flags).expect("serve arguments")
             else {
                 panic!("serve command");
             };
             assert_eq!(found, boxed);
             assert_eq!(found_record, record);
+            assert_eq!(found_confine, confine);
             assert_eq!(first_link, FirstLink::Drawn);
         }
     }
 
     #[test]
     fn boxed_serve_accepts_no_first_link() {
-        for (flags, record) in
-            [(&["--box", "--no-first-link"][..], false), (&["--no-first-link", "--box", "--record"][..], true)]
-        {
-            let Command::Serve { boxed, record: found_record, first_link, .. } =
+        for (flags, record, confine) in [
+            (&["--box", "--no-first-link"][..], false, false),
+            (&["--confine", "--no-first-link", "--box", "--record"][..], true, true),
+        ] {
+            let Command::Serve { boxed, record: found_record, confine: found_confine, first_link, .. } =
                 configure_serve(&["internal", "serve"], flags).expect("boxed serve arguments")
             else {
                 panic!("serve command");
             };
-            assert_eq!((boxed, found_record, first_link), (true, record, FirstLink::Absent));
+            assert_eq!((boxed, found_record, found_confine, first_link), (true, record, confine, FirstLink::Absent));
         }
     }
 
@@ -675,7 +695,9 @@ mod box_tests {
 
     #[test]
     fn serve_refuses_unknown_or_repeated_flags() {
-        for flags in [&["--other"][..], &["--box", "--box"][..], &["--record", "--record"][..]] {
+        for flags in
+            [&["--other"][..], &["--box", "--box"][..], &["--record", "--record"][..], &["--confine", "--confine"][..]]
+        {
             assert!(configure_serve(&["serve"], flags).is_err());
         }
     }

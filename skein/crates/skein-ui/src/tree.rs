@@ -302,6 +302,8 @@ impl Role {
 pub enum State {
     /// The node is disabled.
     Disabled,
+    /// A retained display subtree, out of the web's focus and pointer order.
+    Inert,
     /// The node is expanded.
     Expanded,
     /// A bound button's content is folded. Mutually exclusive with `Expanded`.

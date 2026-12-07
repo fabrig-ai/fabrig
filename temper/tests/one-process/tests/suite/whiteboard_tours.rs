@@ -117,9 +117,10 @@ fn open_chats(page: &mut Page) {
 }
 
 fn accept_pair(page: &mut Page, chat: u64) -> u32 {
-    page.wait(&Find::exactly_named(Role::Button, "Playground · Pair on a change, 2 of 4".as_bytes()), None, WITHIN)
-        .expect("the browser also reads the pair offer step");
-    press(page, b"Got it");
+    press(page, b"Close playground guide");
+    let accept = Find::exactly_named(Role::Button, b"Accept the offer")
+        .within(Box::new([Target::ExactRole { role: Role::Region, name: PAIR_TITLE.as_bytes().into() }]));
+    actionable(page, &accept);
     open_chats(page);
     let link = actionable(page, &Find::exactly_named(Role::Link, format!("T{chat}").as_bytes()));
     assert!(matches!(page.host().event_of(link, Act::Press),
@@ -129,13 +130,13 @@ fn accept_pair(page: &mut Page, chat: u64) -> u32 {
     page.wait(&Find::text(PAIR.as_bytes()), None, WITHIN).expect("terminal's request in the browser chat");
     let region = || Box::new([Target::ExactRole { role: Role::Region, name: b"Offers".as_slice().into() }]);
     page.wait(&Find::text(OFFER).within(region()), None, WITHIN).expect("named change in the Offers region");
-    let accept = actionable(page, &Find::exactly_named(Role::Button, b"Accept").within(region()));
+    let accept = actionable(page, &accept);
     let offer = pair_offer(page, chat);
     assert_eq!(offer.state, CopyOfferState::Standing);
     let number = offer.number;
     assert!(matches!(
         page.host().event_of(accept, Act::Press),
-        Some(Event::Act { action: Action::Pages(pages::Act::AcceptOffer { offer }) }) if offer == number
+        Some(Event::Act { action: Action::Playground(temper_client_domain::PlaygroundAct::TakeTourStep { name, revision: Some(_) }) }) if name.as_ref() == b"pair"
     ));
     page.act(accept, Act::Press).expect("accept the pair chat's offer in the browser");
     number
@@ -162,15 +163,11 @@ fn assert_pair_landed(page: &Page, project: u32, chat: u64, offered: u32) {
 }
 
 fn send_milestone(page: &mut Page) {
-    press(page, START_MILESTONE);
-    let send = actionable(page, &Find::exactly_named(Role::Button, b"Send"));
-    assert!(matches!(
-        page.host().event_of(send, Act::Press),
-        Some(Event::Act { action: Action::Pages(pages::Act::StartChat) })
-    ));
-    let composer = page.tree().nodes().iter().find(|row| row.role == Role::TextArea).expect("new chat composer");
-    assert_eq!(composer.value.as_ref().map(|value| value.text.as_ref()), Some(MILESTONE.as_bytes()));
-    page.act(send, Act::Press).expect("send the browser's prefilled request");
+    let next = Find::exactly_named(Role::Button, START_MILESTONE)
+        .within(Box::new([Target::ExactRole { role: Role::List, name: b"Next".as_slice().into() }]));
+    let start = actionable(page, &next);
+    page.act(start, Act::Press).expect("select the next tour on the browser timeline");
+    press(page, b"Send it in a new chat");
 }
 
 fn terminal_connection(page: &Page) -> (usize, u64) {
@@ -228,7 +225,9 @@ fn whiteboard_tours_cross_clients_and_start_over() {
     let fresh = project(&mut page);
     assert_ne!(fresh, first, "Start over adopts a different project");
     for tour in [START_PAIR, START_MILESTONE] {
-        actionable(&mut page, &Find::exactly_named(Role::Button, tour));
+        let card = Find::exactly_named(Role::Button, tour)
+            .within(Box::new([Target::ExactRole { role: Role::Dialog, name: ARRIVAL.into() }]));
+        actionable(&mut page, &card);
     }
     status(&mut page);
     let fresh_frame = frame(&mut page);

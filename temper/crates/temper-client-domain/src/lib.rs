@@ -14,13 +14,14 @@ pub mod boundary;
 pub mod copy;
 pub mod domain;
 mod playground;
+mod playground_restart;
 mod route;
 mod sign_in_tab;
 pub use address::{Address, ChatsFilter, Choice, GoalsFilter, ModelWay, Place, Step, WaitsFilter, WayKind};
 pub use boundary::{Action, Event, Fact, Given, Opening, PlaygroundAct, Request, Saved, Tab};
 pub use domain::{Domain, Unreleased, fire, new, next_deadline, settle, shown, step, take, unlinked};
 pub use limits::{KeptChats, Limits, valid};
-pub use playground::LaunchpadTourReply;
+pub use playground::{LaunchpadTourReply, PlaygroundStepFailure};
 pub use temper_client_domain_forge::{
     address, amend, delegation, forge, key, limits, milestones, owner, parts, public, question, sign_in, views, words,
 };

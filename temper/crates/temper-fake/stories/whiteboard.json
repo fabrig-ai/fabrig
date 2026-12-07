@@ -146,23 +146,35 @@
       {"path":"client/src/shapes/drag.ts","cue":"export const dragX"},
       {"path":"client/src/canvas/grid.ts","cue":"export const spacing"}
     ],"say":"I'll keep the drag offset in board units and snap the resulting position to the grid.\nA small test will check that the shape stays put within the same grid cell.","landed":"Grid snapping landed on main. Shapes now line up by their corners.","steps":[
-      {"title":"Ask for it","words":"Send the request in the chat and follow the file reads.","when":"request"},
-      {"title":"Accept the offer","words":"Accept the change offer on the chat's page.","when":"offer","points_at":"offer"},
-      {"title":"Watch it go","words":"Follow the change's card, or watch Home's Dashboard or the terminal. CI runs, review asks for corner snapping, and the repaired head runs through the checks again.","when":"accepted","points_at":"chat-work"},
-      {"title":"Landed","words":"The change is in main. Look around or run a milestone next.","when":"landed","points_at":"chat-work"}
+      {"title":"Ask for it","words":"Send the request in the chat and follow the file reads.","when":"request",
+        "panel":{"words":"Ask the agent for a small feature, in a new chat."}},
+      {"title":"Accept the offer","words":"Accept the change offer on the chat's page.","when":"offer","points_at":"offer",
+        "panel":{"words":"The agent offers a change: snap the dragged shape to the grid, with a small test. Accepting hands it over.","waiting":"The agent is reading the drag and grid code, to offer a change.","waiting_look":[{"at":"chat","words":"the agent’s reads"},{"at":"terminal","words":"the Chats tab"}]}},
+      {"title":"Watch it go","words":"Follow the change's card, or watch Home's Dashboard or the terminal. CI runs, review asks for corner snapping, and the repaired head runs through the checks again.","when":"accepted","points_at":"chat-work",
+        "panel":{"words":"CI runs and a reviewer reads the change. Review asks for corner snapping; the agent fixes it and the checks run again.","look":[{"at":"chat","words":"the change’s card"},{"at":"home","words":"its Work and Progress"},{"at":"terminal","words":"the Status tab"}]}},
+      {"title":"Landed","words":"The change is in main. Look around or run a milestone next.","when":"landed","points_at":"chat-work",
+        "panel":{"words":"Grid snapping is on main: shapes now line up by their corners.","look":[{"at":"work","words":"checks and review"}]}}
     ]},
     {"name":"milestone","title":"Run a milestone","length":"About seven minutes","request":"Add comments to boards","offer":"comments","way":"milestone","reads":[
       {"path":"client/src/sync/doc.ts","cue":"The document applies operations"},
       {"path":"client/src/canvas/render.ts","cue":"Paint the shapes in board order"}
     ],"landed":"The comments milestone ended: threads, pins, mentions and resolution are on main.","steps":[
-      {"title":"Ask for it","words":"Send the request. The chat writes a four-goal plan alongside it.","when":"request"},
-      {"title":"Accept the offer","words":"Accept the milestone offer, then find it on Home’s Dashboard.","when":"offer","points_at":"offer"},
-      {"title":"Work starts","words":"The first goal starts on its own branch.","when":"accepted","points_at":"work"},
-      {"title":"Side by side","words":"The thread store landed. Watch pins and mentions run together on Home’s Dashboard or in the terminal.","when":"concurrent-goals","points_at":"work"},
-      {"title":"A red","words":"A pin drifts from its shape when zoomed. The end-to-end job failed.","when":"ci-failed","points_at":"failed-check"},
-      {"title":"Repaired","words":"The repair scales the pin offset with its shape. The checks are green again.","when":"ci-passed-again","points_at":"work"},
-      {"title":"A question","words":"Choose who should stop seeing resolved comments on Needs you or in the terminal's /needs.","when":"question","points_at":"need"},
-      {"title":"Landed","words":"All four goals landed. Look around or pair on a change next.","when":"milestone-ended","points_at":"work"}
+      {"title":"Ask for it","words":"Send the request. The chat writes a four-goal plan alongside it.","when":"request",
+        "panel":{"words":"Ask the agent for a milestone to add comments to boards, in a new chat."}},
+      {"title":"Accept the offer","words":"Accept the milestone offer, then find it on Home’s Dashboard.","when":"offer","points_at":"offer",
+        "panel":{"words":"The agent offers a four-goal milestone: threads, pins, mentions and resolving comments. Accepting starts the work.","waiting":"The agent is writing the milestone’s four-goal plan.","waiting_look":[{"at":"chat","words":"the agent’s reads"},{"at":"terminal","words":"the Chats tab"}]}},
+      {"title":"Work starts","words":"The first goal starts on its own branch.","when":"accepted","points_at":"work",
+        "panel":{"words":"The first goal starts on its own branch.","look":[{"at":"work","words":"the milestone’s goals"},{"at":"home","words":"its Work and Progress"},{"at":"terminal","words":"the Status tab"}]}},
+      {"title":"Side by side","words":"The thread store landed. Watch pins and mentions run together on Home’s Dashboard or in the terminal.","when":"concurrent-goals","points_at":"work",
+        "panel":{"words":"The thread store landed. Pins and mentions are running side by side.","look":[{"at":"work","words":"the milestone’s goals"},{"at":"home","words":"its Work and Progress"},{"at":"terminal","words":"the Status tab"}]}},
+      {"title":"A red","words":"A pin drifts from its shape when zoomed. The end-to-end job failed.","when":"ci-failed","points_at":"failed-check",
+        "panel":{"words":"A pin drifts from its shape when zoomed. The end-to-end job failed.","title":"A check fails","look":[{"at":"work","words":"the milestone’s goals"},{"at":"home","words":"its Work and Progress"},{"at":"terminal","words":"the Status tab"}]}},
+      {"title":"Repaired","words":"The repair scales the pin offset with its shape. The checks are green again.","when":"ci-passed-again","points_at":"work",
+        "panel":{"words":"The repair scales the pin offset with its shape. The checks are green again.","look":[{"at":"work","words":"the milestone’s goals"},{"at":"home","words":"its Work and Progress"},{"at":"terminal","words":"the Status tab"}]}},
+      {"title":"A question","words":"Choose who should stop seeing resolved comments on Needs you or in the terminal's /needs.","when":"question","points_at":"need",
+        "panel":{"words":"A goal needs your call before it goes on:","quote":"Resolved comments: hide them for everyone, or only for whoever resolved them?","look":[{"at":"terminal","words":"the Needs you tab"}]}},
+      {"title":"Landed","words":"All four goals landed. Look around or pair on a change next.","when":"milestone-ended","points_at":"work",
+        "panel":{"words":"All four goals landed: threads, pins, mentions and resolution are on main.","look":[{"at":"work","words":"the four landed goals"}]}}
     ]}
   ]
 }

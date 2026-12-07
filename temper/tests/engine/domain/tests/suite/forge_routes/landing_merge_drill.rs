@@ -74,9 +74,10 @@ fn drill_16_a_batch_four_conflict_is_settled_by_the_merge_job_without_an_agent()
             turn: true,
             batch: Some(4),
             landing_members: Some(0),
+            // Three live slots and four held prefixes per slot fit twelve holds.
+            landings: Some(3),
             slots: Some(8),
             tasks: Some(12),
-            spec_bytes: Some(4096),
             inbox_messages: Some(16),
             merge_kind: true,
             merge_authority: true,
@@ -89,6 +90,7 @@ fn drill_16_a_batch_four_conflict_is_settled_by_the_merge_job_without_an_agent()
     client.pending = 8;
     world = world.with_forge_client(client);
     world = change_tool::coordinated(world);
+    assert_eq!(world.root.forge().landing_way(1), temper_engine_domain_forge_change::Way::Turn);
     world.send(hello());
     let coordinator = change_tool::coordinator(&mut world, 92, 400);
     let mut changes = Vec::new();
@@ -112,6 +114,7 @@ fn drill_16_a_batch_four_conflict_is_settled_by_the_merge_job_without_an_agent()
     world.manual_prepare_jobs();
     world.drain_cut();
     restart_waiting_batch(&mut world, 4, &changes);
+    assert_eq!(world.root.forge().landing_way(1), temper_engine_domain_forge_change::Way::Turn);
     world.send(hello());
     for _ in 0..PAIR_TICKS {
         world.tick();

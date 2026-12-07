@@ -20,7 +20,7 @@ pub const BOX: Command = Command {
     settings: &[&directories::SETTINGS],
     switches: &[],
     variables: &[&environment::INTERNAL_RECORD],
-    notes: "Finds temper-box beside this executable, then in the cache, then at the download site. A checkout build downloads none: build it with cargo build -p temper-box. In a terminal, runs the TUI in front of the box. Without a terminal, or with --echo steps, runs the box in this process's place.",
+    notes: "Finds temper-box beside this executable, then in the cache, then at the download site. A checkout build downloads none: build it with cargo build -p temper-box. In a terminal, runs the TUI in front of the box. Without a terminal, or with --echo steps, runs the box in this process's place. Pass --confine to opt into Linux run confinement for this invocation.",
 };
 
 const CACHE: Settings = Settings {

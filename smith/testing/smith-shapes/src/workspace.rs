@@ -59,7 +59,9 @@ pub fn decode_bounded(name: &[u8], arguments: &[u8], limits: &smith_protocol_llm
     match smith_protocol_llm::decode(name, arguments, grants, &[], llm::Asker::Main, limits) {
         llm::Decoded::Owned { call } => agent::Decoded::Owned { call },
         llm::Decoded::Invalid { problem } => agent::Decoded::Invalid { descriptor: None, problem },
-        llm::Decoded::Builtin { .. } | llm::Decoded::Served { .. } => unreachable!("only workspace tools are granted"),
+        llm::Decoded::Builtin { .. } | llm::Decoded::Served { .. } | llm::Decoded::Refused { .. } => {
+            unreachable!("only direct workspace tools are decoded")
+        }
     }
 }
 

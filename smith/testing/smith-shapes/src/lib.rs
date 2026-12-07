@@ -432,10 +432,13 @@ pub fn completion_tools(blocks: &[llm::Block]) -> impl Iterator<Item = (usize, T
     blocks.iter().enumerate().filter_map(|(position, block)| {
         let call = block.tool_call()?;
         let tool = match &call.call {
-            llm::Decoded::Delegated { .. } | llm::Decoded::Invalid { descriptor: Some(_), .. } => Tool::Delegated,
+            llm::Decoded::Delegated { .. }
+            | llm::Decoded::Invalid { descriptor: Some(_), .. }
+            | llm::Decoded::Refused { descriptor: Some(_), .. } => Tool::Delegated,
             llm::Decoded::Invalid { problem: llm::Problem::UnknownTool, .. } => Tool::Unknown,
             llm::Decoded::Owned { .. }
             | llm::Decoded::Invalid { .. }
+            | llm::Decoded::Refused { .. }
             | llm::Decoded::Builtin { .. }
             | llm::Decoded::Historical => Tool::ALL
                 .iter()

@@ -1,6 +1,6 @@
 //! Worker modules beside a page's module (playground.md, 7).
 
-use super::{assert_best_form, contents, glue, inputs};
+use super::{assert_best_form, contents, glue, inputs, placeholder};
 use crate::{Refusal, WORKER_STARTER, Worker, bundle, bundle_with};
 use skein_scratch::Scratch;
 use std::{fs, path::Path};
@@ -76,6 +76,29 @@ fn a_worker_changes_the_digest() {
         let digest = bundle_with(&inputs, &glue(), Some(&changed), &out).expect("changed worker bundle");
         assert_ne!(first, digest, "{changed:?}");
     }
+}
+
+#[test]
+fn a_workers_download_joins_the_placeholder_on_an_own_page() {
+    let scratch = Scratch::new("bundle-worker-placeholder");
+    let mut inputs = inputs(&scratch);
+    inputs.placeholder = Some(placeholder(&scratch));
+    let page = scratch.path().join("own.html");
+    fs::write(&page, b"<script src=\"{bundle}boot.js\"></script>{placeholder}<div id=\"app\"></div>")
+        .expect("page with a placeholder");
+    inputs.page = Some(page);
+    let out = scratch.path().join("out");
+    let digest = bundle_with(&inputs, &glue(), Some(&worker()), &out).expect("worker and placeholder");
+    let page = fs::read_to_string(out.join("index.html")).expect("page");
+    assert!(page.contains(&format!("{}{digest}/boot.js", inputs.prefix)));
+    assert!(page.contains("<div id=\"boot\">Notes <noscript>"));
+    let directory = out.join(digest.to_string());
+    let boot = fs::read_to_string(directory.join("boot.js")).expect("loader");
+    assert!(boot.contains("const WORKER = [\"world_bg.wasm\","));
+    assert!(boot.contains("const SIDECARS = true;"));
+    assert!(directory.join("world_bg.wasm.gz").is_file());
+    let worker = fs::read_to_string(directory.join(WORKER_STARTER)).expect("worker loader");
+    assert!(worker.contains("import(\"./world.js\")") && worker.contains("module_or_path: wasm"));
 }
 
 #[test]

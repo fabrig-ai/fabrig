@@ -21,7 +21,7 @@ const LATER: u32 = 2;
 const RESET: u32 = 3;
 
 fn reached(step: u8, revision: u32) -> w::PlaygroundAnswer {
-    story::answer(Some(w::TourReached { step, revision, focus: None }), false)
+    story::answer(Some(w::TourReached { step, revision, focus: None, since: None }), false)
 }
 
 fn root(address: Address, playground: w::PlaygroundAnswer) -> Domain {
@@ -126,10 +126,24 @@ fn a_chat_points_to_the_destination_of_its_tour_step() {
         step.when = when;
         step.points_at = points_at;
         step.words = body.into();
+        let heading = if step.when == w::TourWhen::CiFailed {
+            step.title = b"A red".as_slice().into();
+            step.panel = Some(w::TourPanel {
+                title: Some(b"A check fails".as_slice().into()),
+                words: b"A pin drifts from its shape when zoomed.".as_slice().into(),
+                waiting: None,
+                quote: None,
+                look: List::with_capacity(0),
+                waiting_look: List::with_capacity(0),
+            });
+            b"Pair on a change, 2 of 3: A red".as_slice()
+        } else {
+            OFFER_HEADING
+        };
         let root = root(CHAT_PAGE, read);
         let view = launchpad::build(&root, &on(Tab::Chats));
         let tree = view.tree();
-        f::find(tree, Role::Paragraph, OFFER_HEADING);
+        f::find(tree, Role::Paragraph, heading);
         f::find(tree, Role::Paragraph, direction);
         assert!(!paragraph(tree, b"Use /needs to answer this."));
     }

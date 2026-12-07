@@ -1002,6 +1002,11 @@ fn restart_waiting_batch(world: &mut World, batch: u16, changes: &[u64]) {
         }
     }
     assert!(batch_waiting(world, changes), "the restored batch settles while forming is held");
+    assert_eq!(
+        world.root.forge().landing_way(1),
+        temper_engine_domain_forge_change::Way::Turn,
+        "batch restart takes the Turn file"
+    );
     world.release_landings();
 }
 
@@ -1014,6 +1019,23 @@ fn batch_waiting(world: &World, changes: &[u64]) -> bool {
                     matches!(row.change.state, temper_engine_domain_forge_change::State::Ready { .. })
                 })
         })
+}
+
+fn landing_home_tree(world: &World) -> Vec<raw::File> {
+    let tip = world.fake.branch(b"org/repo", b"main").expect("fixture home");
+    world
+        .fake
+        .object(tip)
+        .expect("fixture tree")
+        .tree
+        .iter()
+        .filter(|(path, _)| {
+            path.starts_with(b".temper/")
+                || path.starts_with(b".forgejo/workflows/")
+                || path.starts_with(b".github/workflows/")
+        })
+        .map(|(path, content)| raw::File { path: path.clone(), content: content.clone() })
+        .collect()
 }
 
 pub(crate) fn landing_rows(world: &World) -> Vec<&forge_top::LandingRow> {
@@ -1521,18 +1543,25 @@ fn a_prepare_job_waits_for_a_worker_with_enough_time() {
     assert_eq!(assigned.deadline, Duration::from_secs(600), "the deployment ceiling with the ten-minute floor");
 }
 
-fn assert_prepare_hold(limits: &StoryLimits, reason: &str) {
-    let (mut world, _) = produced_turn_change_with(limits);
+fn assert_prepare_hold(world: &mut World, formed: Option<u64>, reason: &str) {
+    let mut held = None;
     for _ in 0..600 {
         world.tick();
-        if landing_rows(&world).iter().any(|row| {
-            task_row(&world, row.landing.task).is_some_and(|task| matches!(task.phase, tasks::Phase::Held { .. }))
-        }) {
+        held = landing_rows(world)
+            .into_iter()
+            .find(|row| {
+                task_row(world, row.landing.task).is_some_and(|task| matches!(task.phase, tasks::Phase::Held { .. }))
+            })
+            .map(|row| row.landing.task);
+        if held.is_some() {
             break;
         }
     }
-    let row = landing_rows(&world).into_iter().next().expect("landing formed");
-    let task = task_row(&world, row.landing.task).expect("landing task");
+    let held = held.expect("landing held");
+    if let Some(formed) = formed {
+        assert_eq!(held, formed, "the restored landing holds");
+    }
+    let task = task_row(world, held).expect("landing task");
     let tasks::Phase::Held { source: Some(source), .. } = &task.phase else {
         panic!("landing must hold with words: {:?}", task.phase)
     };
@@ -1551,16 +1580,39 @@ fn assert_prepare_hold(limits: &StoryLimits, reason: &str) {
 
 #[test]
 fn an_undeclared_prepare_holds_the_landing_with_its_reason() {
-    assert_prepare_hold(
-        &StoryLimits { turn: true, omit_prepare: true, ..StoryLimits::default() },
-        "prepare job kind 1 is not declared",
-    );
+    use temper_engine_domain_forge_change::Way;
+    let (mut world, member) = produced_turn_change(None);
+    assert_eq!(world.root.forge().landing_way(1), Way::Turn);
+    world.manual_prepare_jobs();
+    let mut formed = None;
+    for _ in 0..600 {
+        world.tick();
+        if let Some(row) = landing_rows(&world).into_iter().next() {
+            assert_eq!(row.landing.phase, forge_top::LandingPhase::Waiting);
+            let [change] = row.landing.members.as_ref() else { panic!("one member") };
+            assert_eq!(change.change, member);
+            assert_eq!(change.asked, None, "no prepare admission before the cut");
+            let landing = row.landing.task;
+            assert!(task_row(&world, landing).expect("formed landing task").delegates.is_empty());
+            assert!(world.jobs.is_empty(), "no assigned prepare: {:?}", world.jobs);
+            formed = Some(landing);
+            break;
+        }
+    }
+    let formed = formed.expect("Turn formed and persisted before delegation");
+    world.crash_restart_without_prepare(71);
+    assert_prepare_hold(&mut world, Some(formed), "prepare job kind 1 is not declared");
+    assert_eq!(world.root.forge().landing_way(1), Way::Queue);
+    assert!(world.root.forge().landing_file_in_force(1).is_none());
 }
 
 #[test]
 fn a_refused_prepare_holds_the_landing_with_authority_findings() {
+    let (mut world, _) =
+        produced_turn_change_with(&StoryLimits { turn: true, refuse_prepare: true, ..StoryLimits::default() });
     assert_prepare_hold(
-        &StoryLimits { turn: true, refuse_prepare: true, ..StoryLimits::default() },
+        &mut world,
+        None,
         "job 1 is outside the deployment's rules; an owner of the deployment adds it to the rules",
     );
 }

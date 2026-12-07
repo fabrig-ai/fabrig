@@ -6,9 +6,9 @@ use alloc::boxed::Box;
 use forge::playground_story::{TourProgress, TourReached, TourStart, TourWhen};
 use progress::NeedRead;
 pub use progress::Observation;
-pub use reading::{ReadFlight, Reading, denied};
+pub use reading::{ReadFlight, Reading, checked, denied};
 use skein_forge::api::Commit;
-use skein_lib::{List, Map, Token};
+use skein_lib::{List, Map, Token, Wall};
 use temper_engine_domain_forge as forge;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -150,7 +150,7 @@ impl Ledger {
         self.chats.remove(&request);
     }
 
-    pub fn chat_done(&mut self, forge: &forge::Domain, request: Token, token: Token) {
+    pub fn chat_done(&mut self, forge: &forge::Domain, request: Token, token: Token, wall: Wall) {
         let Some(armed) = self.chats.remove(&request) else { return };
         let Some(instance) = running(forge.playground()) else { return };
         if self.instance != Some(instance) {
@@ -164,7 +164,7 @@ impl Ledger {
         let row = self.armed.get_mut(armed).expect("the candidate's arm");
         if row.chat.is_none() {
             row.chat = Some(*task);
-            self.reach(forge, armed, TourWhen::Request, None);
+            self.reach(forge, armed, TourWhen::Request, None, wall);
         }
     }
 
@@ -180,6 +180,10 @@ impl Ledger {
                     if armed.tour == index {
                         progress.started = true;
                         progress.reached.clone_from(&armed.reached);
+                        progress.chat = armed.chat;
+                        if let Some(work) = &armed.work {
+                            progress.work = Some(work.task);
+                        }
                         break;
                     }
                 }

@@ -1,6 +1,6 @@
 //! Branch names resolve before admission; a file's render is pinned to the answered head.
 use super::*;
-use skein_forge::api::{Answer, Error, Read};
+use skein_forge::api::{self, Answer, Error, Read};
 
 fn file(branch: &[u8], max_bytes: u32) -> engine::Tool {
     engine::Tool::ReadBranchFile { repository: None, branch: branch.into(), path: b"file".as_slice().into(), max_bytes }
@@ -30,9 +30,24 @@ fn no_record(world: &World, chat: &engine::Assignment, completion: u32) {
 #[test]
 fn branch_reads_resolve_defaults_and_render_files_at_the_answered_head() {
     let (mut world, chat) = change_tool::chat_world_with_words(true, b"Read files at a branch");
+    let before = translate::commit(world.main_tip());
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"file", b"contents", 1)
         .expect("file head");
     let head = translate::commit(head);
+    // Let the home observe the setup push before counting only the tool's reads.
+    world.forge_reads = Some(Vec::new());
+    world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
+        hint: api::Hint {
+            repository: forge_world::REPO,
+            change: api::Change::Branch(b"main".as_slice().into()),
+            key: None,
+        },
+    })));
+    let observation = Read::Compare { before, after: head };
+    ways::until(&mut world, "the comparison of the home's tips", |world| {
+        world.forge_reads.as_ref()?.iter().any(|(_, read)| *read == observation).then_some(())
+    });
+    world.until(Until::ForgeReplies);
     let branch = Read::Branch { branch: b"main".as_slice().into() };
     let protection = Read::Protection { branch: b"main".as_slice().into() };
     let limit = world.env.limits.forge.client.answer_bytes;

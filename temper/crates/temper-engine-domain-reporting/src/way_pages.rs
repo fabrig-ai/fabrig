@@ -292,16 +292,26 @@ pub fn proposal_items(forge: &forge::Domain, project: u32, proposal: &documents:
     }
     let mut items = List::uncapped();
     for (key, edit) in &kept {
-        if key.scope != project {
+        if !proposal_scope(key, project) {
             continue;
         }
         let edit = match edit {
             settings::Edit::Set(value) => ways::Edit::Set(value.value.clone()),
+            settings::Edit::Reset if key.kind == 1 && key.scope == 0 => {
+                match forge.default_deployment_rule(key.number) {
+                    Some(rule) => ways::Edit::Set(settings::Value::Rule(rule.clone())),
+                    None => ways::Edit::Remove,
+                }
+            }
             settings::Edit::Remove | settings::Edit::Reset => ways::Edit::Remove,
         };
         items.push(ways::Item { kind: key.kind, scope: key.scope, number: key.number, edit }).expect("proposal items");
     }
     Some(items)
+}
+
+fn proposal_scope(key: &settings::SettingKey, project: u32) -> bool {
+    key.scope == project || (key.kind == 1 && key.scope == 0)
 }
 
 /// Draw the path before and after the pending project edits.
@@ -324,4 +334,18 @@ pub fn proposal_name(flight: &Flight) -> Box<[u8]> {
 #[must_use]
 pub fn decided(flight: &Flight) -> ways::View {
     not_drawn(&[b"proposal ", &proposal_name(flight), b" is decided; a decided proposal's paths aren't drawn yet."])
+}
+
+#[cfg(test)]
+mod proposal_tests {
+    use super::{proposal_scope, settings};
+
+    #[test]
+    fn proposal_preview_keeps_deployment_rules_but_not_other_projects_edits() {
+        let key = |kind, scope| settings::SettingKey { kind, scope, number: 1, slot: settings::SettingSlot::Change };
+        assert!(proposal_scope(&key(1, 0), 5));
+        assert!(proposal_scope(&key(14, 5), 5));
+        assert!(!proposal_scope(&key(14, 6), 5));
+        assert!(!proposal_scope(&key(3, 0), 5));
+    }
 }

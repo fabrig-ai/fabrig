@@ -1,4 +1,4 @@
-use super::fixtures::{self as f, chat::TASK};
+use crate::tests::fixtures::{self as f, chat::TASK};
 use crate::{
     Address,
     pages::{self, Act as PageAct, Event, Pages, Request, chat_name::Act},

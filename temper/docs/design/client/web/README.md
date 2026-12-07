@@ -268,7 +268,7 @@ The documents:
   switcher alone, as the mock's does, so a project's page on a phone shows no
   link's state, no "Behind" and, but on the `Accounts` tab, no "Sign out did
   not reach the engine.", and
-  the way out of the playground is its banner on `Chats` alone. The mock has no
+  the playground panel opens as a sheet from its tour bar (`../pages/welcome.md`, 2). The mock has no
   link to say so of. Default: so; whether a link not live takes a place in the
   top bar is a look request's.
 - **A covered page's other edges** (`look.md`): the mock and the sheet keep off the

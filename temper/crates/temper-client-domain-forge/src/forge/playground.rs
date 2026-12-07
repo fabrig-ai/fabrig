@@ -12,13 +12,19 @@ pub(super) struct State {
     pub answer: Option<Playground>,
     pub pending: Option<Handle>,
     pub live: bool,
-    pub answered: bool,
+    pub read_status: ReadStatus,
     pub forges_revision: u32,
     pub start: Option<Starting>,
-    pub failure: Option<StartFailure>,
+    pub start_answer: Option<StartAnswer>,
     pub end: Option<Token>,
     pub leaving: bool,
     pub deployment: Option<(Handle, u32)>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum ReadStatus {
+    Unread,
+    Absent,
+    Answered,
 }
 #[derive(Debug)]
 pub(super) struct Starting {
@@ -30,10 +36,10 @@ impl State {
             answer: None,
             pending: None,
             live: false,
-            answered: false,
+            read_status: ReadStatus::Unread,
             forges_revision: 0,
             start: None,
-            failure: None,
+            start_answer: None,
             end: None,
             leaving: false,
             deployment: None,
@@ -69,7 +75,8 @@ pub fn told(side: &mut Side, told: &Told, limits: Limits, out: &mut Queue<Reques
                 Readout::Family { family, record: None } => *family == wire::FORGE,
                 Readout::Family { .. } | Readout::NotServed { .. } | Readout::Limit | Readout::Jig(_) => false,
             };
-            let changed = !side.playground.answered || side.playground.answer != answer;
+            let status = if empty { ReadStatus::Absent } else { ReadStatus::Answered };
+            let changed = side.playground.read_status != status || side.playground.answer != answer;
             let was_leaving = side.playground.leaving;
             if empty && side.playground.leaving {
                 reset(side, out);
@@ -80,7 +87,7 @@ pub fn told(side: &mut Side, told: &Told, limits: Limits, out: &mut Queue<Reques
                 side.playground.leaving = true;
             }
             side.playground.answer = answer;
-            side.playground.answered = true;
+            side.playground.read_status = status;
             if changed || was_leaving != side.playground.leaving {
                 side.changed();
             }
@@ -91,17 +98,8 @@ pub fn told(side: &mut Side, told: &Told, limits: Limits, out: &mut Queue<Reques
         }
         Told::Answered { key, outcome } if owns(side, *key, true) => {
             side.playground.start = None;
-            side.playground.failure = match outcome {
-                jig_client::Outcome::Answered(value) => match answer(value, &limits) {
-                    Some(StartAnswer::Failed(why)) => Some(why),
-                    Some(
-                        StartAnswer::Running
-                        | StartAnswer::NotOffered
-                        | StartAnswer::Unknown
-                        | StartAnswer::EntranceRefused(_),
-                    )
-                    | None => None,
-                },
+            side.playground.start_answer = match outcome {
+                jig_client::Outcome::Answered(value) => answer(value, &limits),
                 jig_client::Outcome::Unknown
                 | jig_client::Outcome::Limit
                 | jig_client::Outcome::Held
@@ -142,7 +140,7 @@ fn read_transition(side: &Side) -> bool {
     match answer.state {
         // Our own start's answer will read again. Do not spin on the same
         // Starting row while that request is pending, or after it failed.
-        PlaygroundState::Starting => side.playground.start.is_none() && side.playground.failure.is_none(),
+        PlaygroundState::Starting => side.playground.start.is_none() && side.playground_failure().is_none(),
         PlaygroundState::Resetting => true,
         PlaygroundState::Running => false,
     }
@@ -165,11 +163,27 @@ fn reset(side: &mut Side, out: &mut Queue<Request>) {
     side.playground.leaving = false;
     side.playground.end = None;
     side.playground.start = None;
-    side.playground.failure = None;
+    side.playground.start_answer = None;
     side.playground.answer = None;
+    side.playground.pending = None;
+    side.playground.read_status = ReadStatus::Absent;
     out.push(Request::PlaygroundReset);
 }
-pub(crate) fn read(side: &mut Side, out: &mut Queue<Request>) {
+/// Do not let a previous credential's reads or outcomes complete a restart.
+pub fn forget(side: &mut Side) {
+    side.playground.answer = None;
+    side.playground.pending = None;
+    side.playground.live = false;
+    side.playground.read_status = ReadStatus::Unread;
+    side.playground.start = None;
+    side.playground.start_answer = None;
+    side.playground.end = None;
+    side.playground.leaving = false;
+    side.changed();
+}
+
+/// Invalidate the previous read and request the current playground.
+pub fn read(side: &mut Side, out: &mut Queue<Request>) {
     side.serial = side.serial.checked_add(1).expect("forge handles fit");
     let handle = Handle { asker: crate::owner::Owner::Forge.asker(), number: side.serial };
     side.playground.pending = Some(handle);
@@ -193,7 +207,7 @@ pub(crate) fn start(side: &mut Side, limits: Limits, out: &mut Queue<Request>) {
     if side.party.is_none()
         || side.served == super::Served::OutOfDate
         || side.playground.start.is_some()
-        || (side.playground.answer.is_some() && side.playground.failure.is_none())
+        || (side.playground.answer.is_some() && side.playground_failure().is_none())
         || side.playground.leaving
     {
         return;
@@ -202,7 +216,7 @@ pub(crate) fn start(side: &mut Side, limits: Limits, out: &mut Queue<Request>) {
     side.serial = side.serial.checked_add(1).expect("forge request serial fits");
     let request = Token::new(side.serial);
     side.playground.start = Some(Starting { request });
-    side.playground.failure = None;
+    side.playground.start_answer = None;
     out.push(Request::Send { request, name: None, ask });
     side.changed();
 }
@@ -233,6 +247,17 @@ pub(crate) fn end(side: &mut Side, limits: Limits, out: &mut Queue<Request>) {
     {
         return;
     }
+    send_end(side, limits, out);
+}
+
+/// Await the authoritative reset again, after a held restart's end could not be confirmed.
+pub fn retry_end(side: &mut Side, limits: Limits, out: &mut Queue<Request>) {
+    if side.party.is_some() && side.served != super::Served::OutOfDate && side.playground.end.is_none() {
+        send_end(side, limits, out);
+    }
+}
+
+fn send_end(side: &mut Side, limits: Limits, out: &mut Queue<Request>) {
     let Some(ask) = end_ask(&limits) else { return };
     side.serial = side.serial.checked_add(1).expect("forge request serial fits");
     let request = Token::new(side.serial);

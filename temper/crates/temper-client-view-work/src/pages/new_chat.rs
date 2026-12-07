@@ -91,7 +91,9 @@ pub fn main(
         context(b, root, w);
     }
     text(b, &repository_line(root, project, w), look::META_LINE);
-    if let Some(playground) = playground {
+    if let Some(playground) = playground
+        && playground.suggestion_count() != 0
+    {
         suggestions(b, root, playground, w, bindings);
     }
     if terminal {

@@ -621,7 +621,7 @@ fn change_panel_refusal_replaces_loading_and_held_forge_facts_then_heals() {
 }
 
 #[test]
-fn a_failed_check_focus_rings_only_the_matching_failed_ci_at_its_head() {
+fn a_tour_check_reach_leaves_both_ordinary_gate_rows_in_place() {
     let (mut root, watch, forges) = opened();
     let mut panel = parts(repair(w::Reason::Ci));
     panel.head = Some([9; 32]);
@@ -639,14 +639,15 @@ fn a_failed_check_focus_rings_only_the_matching_failed_ci_at_its_head() {
         deliver(&mut root, watch, &panel);
         let tree = draw_root(&root, &browser);
         let rows = styled(&tree, look::GATE);
-        assert_eq!(styled(&tree, look::PLAYGROUND_RING).as_ref(), if expected { &rows[..1] } else { &[] });
+        assert_eq!(rows.len(), 2);
+        assert_eq!(tree.nodes()[rows[0]].styles.as_slice(), [look::GATE]);
         if expected {
             assert_eq!(f::node_text(&tree, rows[0]).as_ref(), b"CI at its headFailed");
         }
     }
     panel.ci = w::Ci::Failed;
     deliver(&mut root, watch, &panel);
-    let other = w::TourReached { step: 2, revision: 1, focus: Some(focus(TASK + 1)) };
+    let other = w::TourReached { step: 2, revision: 1, focus: Some(focus(TASK + 1)), since: None };
     f::playground::refresh(&mut root, &f::limits(), forges, 2, &f::playground::answer(Some(other), false));
-    assert!(styled(&draw_root(&root, &browser), look::PLAYGROUND_RING).is_empty());
+    assert_eq!(styled(&draw_root(&root, &browser), look::GATE).len(), 2);
 }

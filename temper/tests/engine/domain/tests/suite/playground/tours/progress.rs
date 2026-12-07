@@ -68,8 +68,11 @@ impl Tour {
         let revision = self.armed + u32::from(step);
         assert_eq!(self.driver.root.playground_revision(), revision, "reached step {step}");
         let page = read(&mut self.driver, &self.demo, self.person).expect("running playground");
-        let tour = page.tours.iter().find(|row| row.name.as_ref() == self.name).expect("named tour");
-        assert_eq!(tour.reached, Some(client::TourReached { step, revision, focus }));
+        let tour = page.tours.into_iter().find(|row| row.name.as_ref() == self.name).expect("named tour");
+        assert_eq!(tour.chat, Some(self.chat));
+        let reached = tour.reached.expect("tour reached a step");
+        assert_eq!((reached.step, reached.revision, reached.focus), (step, revision, focus));
+        assert!(reached.since.expect("observation wall time") <= self.driver.env.wall.as_nanos());
     }
 }
 
@@ -167,6 +170,21 @@ fn a_milestone_tour_follows_only_its_accepted_work() {
     tour.reached(6, Some(work(&[pins])));
     arrival::ask_by_card(&mut tour.driver, tour.chat, mentions, question);
     let need = Some(client::TourFocus::Need { task: tour.chat, message: question });
+    tour.reached(7, need.clone());
+    let (guest, session) = guest(&mut tour.driver);
+    let outside = read(&mut tour.driver, &tour.demo, session).expect("playground without project membership");
+    assert_eq!((outside.tours[1].chat, outside.tours[1].work), (None, None));
+    let reached = outside.tours[1].reached.as_ref().expect("public tour progress");
+    assert_eq!(reached.step, 7);
+    assert_eq!(reached.focus, None);
+    add_member(&mut tour.driver, tour.person, tour.project, guest);
+    let member = read(&mut tour.driver, &tour.demo, session).expect("member's playground");
+    assert_eq!((member.tours[1].chat, member.tours[1].work), (Some(tour.chat), Some(task)));
+    assert_eq!(
+        member.tours[1].reached.as_ref().unwrap().focus,
+        None,
+        "membership cannot show another person's question"
+    );
     tour.reached(7, need.clone());
     park(&mut tour.driver, mentions, 0);
 
@@ -311,6 +329,8 @@ fn accepted_pair() -> (Tour, u64) {
         None,
     );
     tour.reached(2, Some(client::TourFocus::Offer { chat: tour.chat, offer: OFFER }));
+    // A wall reading deliberately distinct from the timer clock.
+    tour.driver.env.wall = skein_lib::Wall::from_nanos(1_234_567_890);
     let (task, goals) = tour.accept(115, tour.chat);
     assert!(goals.is_empty());
     (tour, task)
@@ -321,6 +341,16 @@ fn a_pair_tour_ends_at_its_home_landing() {
     let (mut tour, task) = accepted_pair();
     let change = Some(client::TourFocus::ChatWork { task });
     tour.reached(3, change.clone());
+    let initial = read(&mut tour.driver, &tour.demo, tour.person).expect("accepted work");
+    assert_eq!((initial.tours[0].chat, initial.tours[0].work), (Some(tour.chat), Some(task)));
+    assert_eq!(initial.tours[0].reached.as_ref().unwrap().since, Some(1_234_567_890));
+    let later = tour.driver.env.now.saturating_add(Duration::from_secs(2));
+    tour.driver.advance_to(later);
+    assert_eq!(
+        read(&mut tour.driver, &tour.demo, tour.person),
+        Some(initial),
+        "a later read keeps the first observation"
+    );
     let intermediate = landing_fact(&tour.driver, task, b"goal-branch");
     observe_forge(&mut tour.driver, intermediate);
     tour.reached(3, change.clone());
@@ -341,6 +371,7 @@ fn reset_retires_an_unlanded_tour_before_late_evidence() {
     let resetting = read(&mut tour.driver, &tour.demo, tour.person).expect("the forge is still being removed");
     assert_eq!(resetting.state, client::PlaygroundState::Resetting);
     assert!(resetting.tours.iter().all(|tour| !tour.started && tour.reached.is_none()));
+    assert!(resetting.tours.iter().all(|tour| tour.chat.is_none() && tour.work.is_none()));
     assert_eq!(tour.driver.root.playground_revision(), before + 1, "reset alone invalidates the read");
     finish_forge_removal(&mut tour.driver);
 }

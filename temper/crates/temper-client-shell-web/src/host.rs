@@ -81,6 +81,12 @@ impl Duties {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RestartFrame {
+    Ordinary,
+    Held,
+}
+
 pub struct Host {
     root: root::Domain,
     view: view::View,
@@ -91,6 +97,8 @@ pub struct Host {
     address: Address,
     waiting_path: bool,
     playground_entry: PlaygroundEntry,
+    playground_mount: &'static str,
+    restart_frame: RestartFrame,
     path: Option<Box<[u8]>>,
     hidden: bool,
     mapping: jig_client_protocol_http::Mapping,
@@ -117,6 +125,12 @@ fn tasks_detail_mode(address: &Address) -> Option<(u32, u64, bool)> {
 }
 
 impl Host {
+    /// Configure the view before rendering the self-contained site playground.
+    pub fn standalone_playground(&mut self, mount: &'static str) {
+        self.playground_mount = mount;
+        self.view.standalone_playground();
+    }
+
     #[must_use]
     pub fn new(
         client: root::Limits,
@@ -129,16 +143,23 @@ impl Host {
         let (bounds, words) = limits::checked(&client).expect("web capacities are checked");
         let mut root = root::new(&client, seed);
         root.set_zone_minutes(zone_minutes);
+        let view = view::View::with_sign_in(&bounds, &client, words, temper_client_protocol_wire::FORGE, ways);
+        Self::session(root, view, bounds, Env { now, wall, limits: client })
+    }
+
+    fn session(root: root::Domain, view: view::View, bounds: view::Limits, env: Env<root::Limits>) -> Self {
         Self {
             root,
-            view: view::View::with_sign_in(&bounds, &client, words, temper_client_protocol_wire::FORGE, ways),
+            view,
             bounds,
-            env: Env { now, wall, limits: client },
+            env,
             out: Queue::uncapped(),
             patches: Queue::with_capacity(bounds.tree.patches),
             address: Address::AllHome,
             waiting_path: false,
             playground_entry: PlaygroundEntry::Welcome,
+            playground_mount: "",
+            restart_frame: RestartFrame::Ordinary,
             path: None,
             hidden: false,
             mapping: jig_client_protocol_http::Mapping::new(b"/jig").expect("mapping prefix"),
@@ -162,6 +183,18 @@ impl Host {
         self.root.forge().playground_request().is_some()
     }
 
+    /// Whether the hosted entry can reveal the playground or needs to show a startup error.
+    #[must_use]
+    pub fn playground_start_state(&self) -> Option<bool> {
+        if self.root.forge().playground_running() && !self.root.playground_restart_held() {
+            Some(true)
+        } else if self.root.forge().playground_failure().is_some() || self.root.playground_replacement_failed() {
+            Some(false)
+        } else {
+            None
+        }
+    }
+
     /// The kept look's night on every page (client/pages/README.md).
     #[must_use]
     pub fn night(&self) -> bool {
@@ -170,6 +203,32 @@ impl Host {
     pub fn forge_sign_in(&mut self, forges: view::forge_sign_in::Forges) {
         self.view.forge_sign_in(forges);
     }
+    /// Keep the renderer's last frame, not the ended worker's domain, tickets or effects.
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn replace_playground(self, seed: u64, now: Time, wall: Wall, zone_minutes: i32) -> Self {
+        let limits = self.env.limits;
+        let mut root = root::new(&limits, seed);
+        root.set_zone_minutes(zone_minutes);
+        root.hold_playground_replacement(root::shown(&self.root));
+        let mut next = Self::session(root, self.view, self.bounds, Env { now, wall, limits });
+        next.path = self.path;
+        next.playground_mount = self.playground_mount;
+        next.restart_frame = RestartFrame::Held;
+        next
+    }
+
+    /// The normal browser's and the worker page's shared presentation gate.
+    #[cfg(any(target_arch = "wasm32", test))]
+    #[must_use]
+    pub(crate) fn playground_restart_held(&self) -> bool {
+        self.root.playground_restart_held()
+    }
+
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn fail_playground_replacement(&mut self) {
+        self.root.fail_playground_replacement();
+    }
+
     /// Arm one ordinary playground choice for the replacement world's printed sign-in.
     pub fn start_playground_replay(
         &mut self,
@@ -178,7 +237,13 @@ impl Host {
         secret: Box<[u8]>,
     ) {
         self.playground_entry = PlaygroundEntry::Replay;
+        let held_path = self.path.clone();
+        if !self.root.playground_restart_held() {
+            self.root.hold_playground_replacement(root::shown(&self.root));
+        }
         self.start(path, records, Some(secret));
+        self.path = held_path;
+        self.show = None;
     }
     pub fn start(&mut self, path: &[u8], records: Vec<skein_ui_web::store::Record>, secret: Option<Box<[u8]>>) {
         let mut kept = List::with_capacity(u32::try_from(records.len()).expect("bounded store"));
@@ -244,13 +309,32 @@ impl Host {
         }
         self.address = address;
     }
+    fn restore_held_path(&mut self) {
+        if let Some(path) = &self.path {
+            self.show = Some((path.clone(), true));
+        }
+    }
+
     fn went(&mut self, path: &[u8]) {
+        if self.root.playground_restart_held() {
+            self.restore_held_path();
+            return;
+        }
         let place = parse(path);
         self.opened(path, &place);
         self.event(Event::Went { place });
     }
     fn href(&mut self, node: NodeId) -> Option<Box<[u8]>> {
-        view::href(&mut self.view, node, self.root.pages().me(self.root.client()))
+        if self.root.playground_restart_held() {
+            return None;
+        }
+        let path = view::href(&mut self.view, node, self.root.pages().me(self.root.client()))?;
+        if self.playground_mount.is_empty() || !skein_ui_web::platform::worker::shown(&path) {
+            return Some(path);
+        }
+        let mut mounted = self.playground_mount.as_bytes().to_vec();
+        mounted.extend_from_slice(&path);
+        Some(mounted.into_boxed_slice())
     }
     /// A page's path from the same project names the host draws.
     #[must_use]
@@ -289,6 +373,7 @@ impl Host {
             Report::TabRefused => self.event(Event::TabRefused),
             Report::Act { node, act } => self.act(node, act),
             Report::Place { path } => self.went(&path),
+            Report::Returned { .. } if self.root.playground_restart_held() => self.restore_held_path(),
             Report::Returned { path } => {
                 let place = parse(&path);
                 self.opened(&path, &place);
@@ -340,6 +425,9 @@ impl Host {
     #[cfg(any(target_arch = "wasm32", test))]
     pub(crate) fn reload(&self, marked: Option<bool>) -> crate::reload::Action {
         use crate::reload::Action;
+        if self.root.playground_restart_held() {
+            return Action::None;
+        }
         let Some(marked) = marked else { return Action::None };
         let link = self.root.client().link().state;
         let forge = self.root.forge().served();
@@ -395,6 +483,9 @@ impl Host {
             None => false,
         };
         root::step(&mut self.root, &self.env, event, &mut self.out);
+        if self.root.playground_restart_held() {
+            self.restart_frame = RestartFrame::Held;
+        }
         if had_approval_code
             && let Some(page) = self.root.approval()
             && page.code().is_none()
@@ -416,6 +507,15 @@ impl Host {
     /// Only the embedded page intercepts this bound press; hosted pages give it to the domain.
     #[must_use]
     pub fn playground_start_over(&self, node: NodeId) -> bool {
+        (self.root.playground_replacement_failed()
+            || (self.restart_frame == RestartFrame::Ordinary
+                && !self.root.playground_restart_held()
+                && self.root.client().link().state == jig_client::Link::Live
+                && self.root.playground_project().is_some()))
+            && self.start_over_bound(node)
+    }
+
+    fn start_over_bound(&self, node: NodeId) -> bool {
         matches!(
             self.event_of(node, Act::Press),
             Some(Event::Act { action: root::Action::Playground(root::PlaygroundAct::StartOver) })
@@ -430,13 +530,20 @@ impl Host {
             && self.root.forge().playground().is_none()
         {
             self.playground_entry = PlaygroundEntry::Welcome;
-            self.event(Event::Act { action: root::Action::Pages(root::pages::Act::Playground) });
+            self.root.start_playground_replacement(&self.env, &mut self.out);
         }
     }
     fn act(&mut self, node: NodeId, act: Act) {
+        if self.restart_frame == RestartFrame::Held || self.root.playground_restart_held() {
+            if self.root.playground_restart_failed() && matches!(act, Act::Press) && self.start_over_bound(node) {
+                self.event(Event::Act { action: root::Action::Playground(root::PlaygroundAct::StartOver) });
+            }
+            return;
+        }
         if let Some(event) = view::shell_event(&self.view, node, &act) {
             match event {
                 view::ShellEvent::Reload => self.reload = true,
+                view::ShellEvent::PlaygroundSheet { open } => self.view.playground_sheet(open),
             }
         } else if let Some(event) = view::act_event(&mut self.view, node, act) {
             self.event(event);
@@ -530,6 +637,9 @@ impl Host {
                     self.carry(request, &mut duties.asked);
                 }
                 Request::Show { address, replace } => {
+                    if self.root.playground_restart_held() {
+                        continue;
+                    }
                     let authorizing = self.root.authorization().is_some();
                     if address != self.address || self.waiting_path || authorizing {
                         self.waiting_path = false;
@@ -574,7 +684,7 @@ impl Host {
     }
     // A learned or renamed project name changes the path without reopening the page.
     fn renamed(&mut self) {
-        if self.waiting_path {
+        if self.waiting_path || self.root.playground_restart_held() {
             return;
         }
         let Some(path) = self.path.as_deref() else { return };
@@ -642,6 +752,9 @@ impl Host {
     }
     pub fn build(&mut self) {
         view::build(&mut self.view, &self.root, self.env.wall, &mut self.patches);
+        // The delivered facts may be ready earlier in the turn than the bindings for Home.
+        self.restart_frame =
+            if self.root.playground_restart_held() { RestartFrame::Held } else { RestartFrame::Ordinary };
     }
     pub fn patches(&mut self) -> Vec<Patch> {
         self.build();

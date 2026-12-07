@@ -5,10 +5,7 @@ use alloc::boxed::Box;
 use jig_client::{Answered, Outcome, contract as c};
 use skein_lib::List;
 use skein_ui::phrases::Hole;
-use temper_client_domain::{
-    Address, Domain,
-    pages::{chat::Sending, chats::CopyRefusal},
-};
+use temper_client_domain::{Address, Domain, pages::chat::Sending};
 
 /// Words beneath the composer's last send (temper/docs/design/client/tui/pages/chat.md, 2).
 /// Explanatory paragraphs follow the status with a space between them.
@@ -181,11 +178,7 @@ pub fn composer_refusals(root: &Domain, w: &Words) -> List<Feedback> {
                         feedback.push(refused(&c::Refusal::NotOffered, w, false)).expect("one local refusal");
                     }
                     if let Some(why) = &chats.copy_refusal {
-                        let line = match why {
-                            CopyRefusal::Work(head) => Feedback { head: head.clone(), refused: true, after: None },
-                            CopyRefusal::Core(why) => refused(why, w, false),
-                        };
-                        feedback.push(line).expect("one copy start refusal");
+                        feedback.push(copy_start(why, w)).expect("one copy start refusal");
                     }
                     if let Some(outcome) = &chats.outcome
                         && let Some(line) = outcome_feedback(outcome, w, false)
@@ -235,4 +228,14 @@ pub fn composer_refusals(root: &Domain, w: &Words) -> List<Feedback> {
 pub fn outcome_refusal(outcome: &Outcome, words: &Words) -> Option<Box<[u8]>> {
     let feedback = outcome_feedback(outcome, words, true)?;
     Some(feedback.words())
+}
+
+/// The ordinary copy-start refusal, also used by tour steps.
+#[must_use]
+pub fn copy_start(value: &temper_client_domain::pages::chats::CopyRefusal, words: &Words) -> Feedback {
+    use temper_client_domain::pages::chats::CopyRefusal;
+    match value {
+        CopyRefusal::Work(head) => Feedback { head: head.clone(), refused: true, after: None },
+        CopyRefusal::Core(why) => refused(why, words, false),
+    }
 }

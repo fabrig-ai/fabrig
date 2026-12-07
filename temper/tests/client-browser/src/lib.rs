@@ -218,16 +218,13 @@ fn playground_button(button: &[u8]) -> Vec<Step> {
     let button = Find::exactly_named(Role::Button, button);
     let mut steps = vec![see(button.clone()), Step::Person(PersonStep::Press { find: button })];
     steps.extend(dismiss_playground_guide());
-    // The running tag and arrival dialog mark readiness (temper/docs/design/client/pages/welcome.md, 2).
+    // The running panel and arrival guide mark readiness (temper/docs/design/client/pages/welcome.md, 2).
     steps.extend([
-        see(Find::exactly_named(Role::Region, b"Playground")),
+        see(Find::exactly_named(Role::Complementary, b"Playground")),
         Step::Person(PersonStep::Gone { find: Find::exactly_named(Role::Status, b"Starting"), within: WITHIN }),
-        see(Find::exactly_named(Role::Button, "Playground · scripted model, in-memory forge".as_bytes()).within(
-            Box::new([skein_fake_person::Target::ExactRole {
-                role: Role::Region,
-                name: b"Playground".as_slice().into(),
-            }]),
-        )),
+        see(Find::exactly_named(Role::Button, PLAYGROUND_HEAD).within(Box::new([
+            skein_fake_person::Target::ExactRole { role: Role::Complementary, name: b"Playground".as_slice().into() },
+        ]))),
         see(live()),
         connected(),
     ]);
@@ -235,6 +232,9 @@ fn playground_button(button: &[u8]) -> Vec<Step> {
 }
 
 const PLAYGROUND_GUIDE: &[u8] = b"This is the playground";
+
+/// The desktop playground panel button that opens the guide.
+pub const PLAYGROUND_HEAD: &[u8] = b"Playground: scripted model, in-memory forge. About the playground";
 
 /// The arrival dialog opens in each fresh client in the running playground
 /// (temper/docs/design/client/pages/welcome.md, 2).
@@ -310,7 +310,7 @@ struct HistoryGuide {
 enum GuideLook {
     Dialog,
     Owner,
-    Tag,
+    Panel,
 }
 
 enum Arrival {
@@ -328,22 +328,22 @@ impl HistoryGuide {
         let find = match self.look {
             GuideLook::Dialog => Find::exactly_named(Role::Dialog, PLAYGROUND_GUIDE),
             // Look for the signed-in rail, then for the running playground's
-            // accessible, enabled tag. On these private project pages a fresh
+            // accessible, enabled panel head. On these private project pages a fresh
             // client's member and running-playground facts open its guide in
-            // the same domain step, before painting the tag. A modal guide
-            // makes the rail and tag unavailable to accessibility queries.
+            // the same domain step, before painting the panel. A modal guide
+            // makes the rail and panel unavailable to accessibility queries.
             GuideLook::Owner => live(),
-            GuideLook::Tag => {
-                Find::exactly_named(Role::Button, "Playground · scripted model, in-memory forge".as_bytes())
-            }
+            GuideLook::Panel => Find::exactly_named(Role::Button, PLAYGROUND_HEAD),
         };
         match (self.look, face.find(&find)) {
             (_, Found::Pending) => {}
             (GuideLook::Dialog, Found::Node(_)) => return Some(Arrival::GuideOpen),
             (GuideLook::Dialog, Found::Absent) => self.look = GuideLook::Owner,
-            (GuideLook::Owner, Found::Node(_)) => self.look = GuideLook::Tag,
-            (GuideLook::Tag, Found::Node(node)) if face.allows(node, &Act::Press) => return Some(Arrival::GuideClosed),
-            (GuideLook::Owner, Found::Absent) | (GuideLook::Tag, Found::Absent | Found::Node(_)) => {
+            (GuideLook::Owner, Found::Node(_)) => self.look = GuideLook::Panel,
+            (GuideLook::Panel, Found::Node(node)) if face.allows(node, &Act::Press) => {
+                return Some(Arrival::GuideClosed);
+            }
+            (GuideLook::Owner, Found::Absent) | (GuideLook::Panel, Found::Absent | Found::Node(_)) => {
                 self.retry = face.look_again_at(&find);
                 self.look = GuideLook::Dialog;
             }

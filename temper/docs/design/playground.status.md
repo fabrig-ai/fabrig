@@ -3,6 +3,7 @@
 2026-12-05. Where temper's code lags or departs from [playground.md](playground.md).
 
 
+
 Section 9's walk of story A in the one-process world, by the terminal
 client, from the welcome to the CSV change landed and the three replies
 seen, runs (`temper/tests/one-process/tests/suite/story_a.rs`): the

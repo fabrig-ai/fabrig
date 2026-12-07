@@ -80,11 +80,7 @@ section 5.
 - **A first run's playground.** When the person chooses it, the
   engine makes the playground, a fake forge, the scripted model's
   account and the playground's project (`../protocol/setup/playground.md`),
-  and the client reads it from the engine (`forge/family.md`, 7): a banner of one line
-  on every page says it is the playground and offers "set up temper",
-  which resets it and opens the welcome's Forge step, and the
-  playground's `NewChat` suggests the requests its model
-  plays (`pages/welcome.md`, 2). The printed link's sign-in in a browser lands on the
+  and the client reads it from the engine (`forge/family.md`, 7): its browser panel guides a tour beside each playground project page and offers Start over or Set up temper. A story without tours keeps its NewChat suggestions (`pages/welcome.md`, 2). The printed link's sign-in in a browser lands on the
   welcome where the document shows it, and on the inbox otherwise
   (`web/sign-in.md`, 1).
 - **The forge's family.** Its words for the connector, a repository, a

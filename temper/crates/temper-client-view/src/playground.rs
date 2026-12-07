@@ -1,170 +1,295 @@
-//! The web's playground tag and guide (temper/docs/design/client/pages/welcome.md, 2).
+//! The browser playground's frame and dialogs (temper/docs/design/client/pages/welcome.md, 2).
 use crate::{
+    bindings,
     forge::bindings::{Bindings, Meaning},
     look,
-    words::{Shell, Word, Words},
+    words::{Shell, Times, Word, Words},
 };
 use alloc::boxed::Box;
-use skein_ui::{Builder, Role, Run, Shortcut, State, Style, phrases::Hole};
+use skein_lib::usize_of;
+use skein_ui::{Binding, Builder, Node, Role, Run, Shortcut, State, Style, Tree, phrases::Hole};
 use temper_client_domain::{Address, Domain, PlaygroundAct, forge::PlaygroundTour};
 
-fn tagged(root: &Domain, w: &Words) -> bool {
-    if w.shell != Shell::Browser || root.client().link().state != jig_client::Link::Live {
-        return false;
-    }
-    if let Address::AllHome = root.pages().address() {
-        return false;
-    }
-    if let Some(playground) = root.forge().playground() {
-        return playground.project.is_some()
-            && playground.project == root.pages().project()
-            && (root.forge().playground_running() || root.forge().leaving());
-    }
-    false
+mod timeline;
+
+#[derive(Debug)]
+pub(crate) struct Display {
+    scope: Option<Scope>,
+    pub(crate) sheet: bool,
+    pub(crate) offer_setup: bool,
 }
 
-pub(crate) fn tag(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings) {
-    if !tagged(root, w) {
-        return;
-    }
-    b.open(Role::Region);
-    b.name(&w.say(Word::Playground, &[]));
-    b.style(look::PLAYGROUND_TAG);
-    if root.forge().leaving() {
-        crate::cards::text(b, Role::Status, &w.say(Word::PlaygroundLeaving, &[]));
-    } else {
-        let name = match root.playground_tour() {
-            Some(tour) => w.say(
-                Word::PlaygroundProgress,
-                &[
-                    Hole::Name(tour.title.clone()),
-                    Hole::Number(u64::from(tour.reached.as_ref().expect("featured tour is reached").step)),
-                    Hole::Number(u64::try_from(tour.steps.len()).expect("step count fits")),
-                ],
-            ),
-            None => w.say(Word::PlaygroundTag, &[]),
-        };
-        b.open(Role::Button);
-        b.name(&name);
-        b.bind(bindings.insert(Meaning::Playground(PlaygroundAct::OpenGuide)));
-        b.close();
-    }
-    b.close();
+#[derive(Debug)]
+struct Scope {
+    party: u64,
+    project: u32,
+    address: Address,
+    owner: Box<[u8]>,
+    name: Box<[u8]>,
 }
 
-pub(crate) fn guide(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings) {
-    if !tagged(root, w) || !root.playground_guide_open() {
-        return;
+impl Display {
+    pub(crate) const fn new() -> Self {
+        Self { scope: None, sheet: false, offer_setup: true }
     }
-    let playground = root.forge().playground().expect("the guide has a playground");
-    let tour = root.playground_tour();
-    let title = match tour {
-        Some(tour) => tour.title.clone(),
-        None => w.say(Word::PlaygroundGuide, &[]),
-    };
-    let close = bindings.insert(Meaning::Playground(PlaygroundAct::CloseGuide));
-    b.open(Role::Dialog);
-    b.name(&title);
-    b.style(look::PLAYGROUND_GUIDE);
-    b.state(State::FoldsAway);
-    if tour.is_some() {
-        b.style(look::PLAYGROUND_TOUR);
-    }
-    // The dialog takes opening focus, so Tab reaches Close first. Native
-    // cancel resolves Escape and backdrop dismissal (FoldsAway).
-    b.open(Role::Button);
-    b.name(&w.say(Word::PlaygroundCloseGuide, &[]));
-    b.bind(close);
-    b.reassign_shortcut(Shortcut::ESCAPE);
-    b.style(look::PLAYGROUND_CLOSE);
-    b.close();
-    if let Some(tour) = tour {
-        crate::cards::text(b, Role::Heading { level: 2 }, &title);
-        let reached = usize::from(tour.reached.as_ref().expect("featured tour is reached").step);
-        steps(b, tour, reached, w);
-        b.open(Role::Slot);
-        b.style(look::PLAYGROUND_FOOT);
-        if reached == tour.steps.len() {
-            button(b, &w.say(Word::PlaygroundLookAround, &[]), close);
-            for other in &playground.tours {
-                if !other.started && other.name != tour.name {
-                    open_start(b, other, w, bindings);
-                    b.close();
-                }
+
+    pub(crate) fn scope(&mut self, root: &Domain, rail: Option<u32>, words: &Words) -> Option<(u32, bool)> {
+        if let Some((party, project)) = scoped(root, rail, words) {
+            let address = root.pages().address();
+            let previous =
+                if let Some(old) = &self.scope { old.party == party && old.project == project } else { false };
+            let same_page = if let Some(old) = &self.scope { old.address == *address } else { false };
+            if !previous || !same_page {
+                self.sheet = false;
+                let playground = root.forge().playground().expect("scope has a playground");
+                self.scope = Some(Scope {
+                    party,
+                    project,
+                    address: address.clone(),
+                    owner: playground.owner.clone(),
+                    name: playground.name.clone(),
+                });
             }
+            if root.forge().leaving() {
+                self.sheet = false;
+            }
+            Some((project, previous))
         } else {
-            button(b, &w.say(Word::PlaygroundGotIt, &[]), close);
+            self.sheet = false;
+            self.scope = None;
+            None
+        }
+    }
+
+    // The party can be temporarily unknown while the replacement signs in.
+    fn held_scope(&mut self, root: &Domain) -> Option<&Scope> {
+        self.sheet = false;
+        if let Some(party) = root.client().link().party
+            && let Some(old) = &self.scope
+            && old.party != party
+        {
+            self.scope = None;
+        }
+        self.scope.as_ref()
+    }
+}
+
+fn scoped(root: &Domain, rail: Option<u32>, w: &Words) -> Option<(u64, u32)> {
+    if w.shell != Shell::Browser || root.client().link().state != jig_client::Link::Live {
+        return None;
+    }
+    let project = rail?;
+    let address = root.pages().address();
+    if let Address::AllHome = address {
+        return None;
+    }
+    if let Some(explicit) = address.project()
+        && explicit != project
+    {
+        return None;
+    }
+    let playground = root.forge().playground()?;
+    if playground.project != Some(project) || !(root.forge().playground_running() || root.forge().leaving()) {
+        return None;
+    }
+    let me = root.pages().me(root.client())?;
+    for row in &me.projects {
+        if row.project == project {
+            return Some((me.party.number, project));
+        }
+    }
+    None
+}
+
+pub(crate) struct Frame<'a> {
+    pub(crate) root: &'a Domain,
+    pub(crate) words: &'a Words,
+    pub(crate) forge: &'a mut Bindings,
+    pub(crate) pages: &'a mut bindings::Bindings,
+    pub(crate) times: &'a mut Times,
+    pub(crate) project: u32,
+    pub(crate) offer_setup: bool,
+}
+
+impl Frame<'_> {
+    pub(crate) fn draw(&mut self, b: &mut Builder, previous: Option<&Tree>, sheet: bool) {
+        panel_open(b, self.words);
+        if self.root.forge().leaving() {
+            if let Some(tree) = previous
+                && let Some(panel) = part(children(tree.nodes()), look::PLAYGROUND_PANEL)
+            {
+                retain_panel_content(b, panel);
+            } else {
+                head(b, self.words, None);
+            }
+            foot(b, self.words, self.forge, Foot::Leaving, self.offer_setup);
+            b.close();
+            return;
+        }
+        let at = match self.root.playground_panel_tour() {
+            Some(tour) => timeline::At::of(tour),
+            None => None,
+        };
+        self.panel(b, at.as_ref());
+        b.close();
+        self.bar(b, at.as_ref(), sheet);
+        if sheet {
+            b.open(Role::Dialog);
+            b.name(&self.words.say(Word::Playground, &[]));
+            b.style(look::PLAYGROUND_SHEET);
+            dismiss(b, self.words, Word::PlaygroundClosePanel, self.pages.playground_sheet(false));
+            self.panel(b, at.as_ref());
+            b.close();
+        }
+        if self.root.playground_guide_open() {
+            self.guide(b);
+        }
+    }
+
+    fn panel(&mut self, b: &mut Builder, at: Option<&timeline::At<'_>>) {
+        head(b, self.words, Some(self.forge.insert(Meaning::Playground(PlaygroundAct::OpenGuide))));
+        b.open(Role::Slot);
+        b.style(look::PLAYGROUND_PANEL_BODY);
+        if let Some(at) = at {
+            self.timeline(b, at);
         }
         b.close();
-    } else {
-        arrival_head(b, &title, w);
-        tours(b, &playground.tours, w, bindings);
+        foot(b, self.words, self.forge, Foot::Panel, self.offer_setup);
     }
-    if root.playground_tour_failed() {
-        crate::cards::text(b, Role::Status, &w.say(Word::PlaygroundTourRefused, &[]));
-    }
-    if tour.is_none() {
-        terminal(b, w);
-    }
-    b.open(Role::Slot);
-    b.style(look::PLAYGROUND_FOOT);
-    b.open(Role::Button);
-    b.name(&w.say(Word::PlaygroundStartOver, &[]));
-    b.bind(bindings.insert(Meaning::Playground(PlaygroundAct::StartOver)));
-    if tour.is_none() {
-        b.style(look::PLAYGROUND_QUIET);
-    }
-    b.close();
-    button(b, &w.say(Word::BannerSetUp, &[]), bindings.insert(Meaning::EndPlayground));
-    b.close();
-    b.close();
-}
 
-fn arrival_head(b: &mut Builder, title: &[u8], w: &Words) {
-    b.open(Role::Slot);
-    b.style(look::PLAYGROUND_HEAD);
-    b.open(Role::Text);
-    b.style(look::PLAYGROUND_MARK);
-    b.close();
-    crate::cards::text(b, Role::Heading { level: 2 }, title);
-    crate::cards::text(b, Role::Paragraph, &w.say(Word::PlaygroundIntro, &[]));
-    b.close();
-}
-
-fn tours(b: &mut Builder, tours: &[PlaygroundTour], w: &Words, bindings: &mut Bindings) {
-    if tours.is_empty() {
-        return;
-    }
-    b.open(Role::Paragraph);
-    b.style(look::PLAYGROUND_LABEL);
-    b.text(Run::Plain, &w.say(Word::PlaygroundTakeATour, &[]));
-    b.close();
-    b.open(Role::List);
-    b.name(&w.say(Word::PlaygroundTours, &[]));
-    b.style(look::PLAYGROUND_TOURS);
-    for tour in tours {
-        b.open(Role::Item);
-        if tour.started {
-            b.open(Role::Slot);
+    fn bar(&mut self, b: &mut Builder, tour: Option<&timeline::At<'_>>, sheet: bool) {
+        let w = self.words;
+        b.open(Role::Complementary);
+        b.name(&w.say(Word::Playground, &[]));
+        b.style(look::PLAYGROUND_COMPACT);
+        b.open(Role::Button);
+        b.style(look::PLAYGROUND_BAR);
+        b.bind(self.pages.playground_sheet(true));
+        b.state(if sheet { State::Expanded } else { State::Collapsed });
+        if let Some(at) = tour {
+            let count = at.count(w);
+            let step = at.title();
+            b.style(timeline::tint(at.tour));
+            b.name(&w.say(
+                Word::PlaygroundPanelForTour,
+                &[Hole::Name(at.tour.title.clone()), Hole::Name(count.clone()), Hole::Name(step.into())],
+            ));
+            icon(b, look::PLAYGROUND_TOUR_ICON);
+            card_text(b, look::PLAYGROUND_CARD_TITLE, &at.tour.title);
+            card_text(b, look::PLAYGROUND_TOUR_COUNT, &count);
+            card_text(b, look::PLAYGROUND_STEP, step);
         } else {
-            open_start(b, tour, w, bindings);
+            b.name(&w.say(Word::PlaygroundOpenPanel, &[]));
+            head_words(b, w);
+        }
+        b.close();
+        b.close();
+    }
+
+    fn guide(&mut self, b: &mut Builder) {
+        let w = self.words;
+        let playground = self.root.forge().playground().expect("the guide has a playground");
+        let title = w.say(Word::PlaygroundGuide, &[]);
+        b.open(Role::Dialog);
+        b.name(&title);
+        b.style(look::PLAYGROUND_GUIDE);
+        dismiss(b, w, Word::PlaygroundCloseGuide, self.forge.insert(Meaning::Playground(PlaygroundAct::CloseGuide)));
+        b.open(Role::Slot);
+        b.style(look::PLAYGROUND_HEAD);
+        icon(b, look::PLAYGROUND_MARK);
+        crate::cards::text(b, Role::Heading { level: 2 }, &title);
+        crate::cards::text(b, Role::Paragraph, &w.say(Word::PlaygroundIntro, &[]));
+        b.close();
+        if !playground.tours.is_empty() {
+            b.open(Role::Paragraph);
+            b.style(look::PLAYGROUND_LABEL);
+            w.text(b, Word::PlaygroundTakeATour, &[]);
+            b.close();
+            b.open(Role::List);
+            b.name(&w.say(Word::PlaygroundTours, &[]));
+            b.style(look::PLAYGROUND_TOURS);
+            for tour in &playground.tours {
+                self.tour_card(b, tour, look::PLAYGROUND_CARD_ICON);
+            }
+            b.close();
+        }
+        if self.root.playground_tour_failed() {
+            crate::cards::text(b, Role::Status, &w.say(Word::PlaygroundTourRefused, &[]));
+        }
+        terminal(b, w);
+        foot(b, w, self.forge, Foot::Guide, self.offer_setup);
+        b.close();
+    }
+
+    fn tour_card(&mut self, b: &mut Builder, tour: &PlaygroundTour, art: Style) {
+        b.open(Role::Item);
+        if taken(tour) {
+            b.open(Role::Slot);
+            b.style(look::PLAYGROUND_CARD_STARTED);
+        } else {
+            b.open(Role::Button);
+            b.name(&self.words.say(Word::PlaygroundStart, &[Hole::Name(tour.title.clone())]));
+            if self.root.playground_can_select_tour() {
+                b.bind(self.forge.insert(Meaning::Playground(PlaygroundAct::SelectTour { name: tour.name.clone() })));
+            } else {
+                b.state(State::Disabled);
+            }
         }
         b.style(if tour.name.as_ref() == b"milestone" {
             look::PLAYGROUND_CARD_MILESTONE
         } else {
             look::PLAYGROUND_CARD_PAIR
         });
-        if tour.started {
-            b.style(look::PLAYGROUND_CARD_STARTED);
-        }
-        b.open(Role::Text);
-        b.style(look::PLAYGROUND_CARD_ICON);
-        b.close();
+        icon(b, art);
         card_text(b, look::PLAYGROUND_CARD_TITLE, &tour.title);
         card_text(b, look::PLAYGROUND_CARD_LENGTH, &tour.length);
         b.close();
         b.close();
     }
+}
+
+fn taken(tour: &PlaygroundTour) -> bool {
+    tour.started || tour.reached.is_some() || tour.chat.is_some()
+}
+
+fn dismiss(b: &mut Builder, w: &Words, word: Word, binding: Binding) {
+    b.state(State::FoldsAway);
+    b.open(Role::Button);
+    b.name(&w.say(word, &[]));
+    b.bind(binding);
+    b.reassign_shortcut(Shortcut::ESCAPE);
+    b.style(look::PLAYGROUND_CLOSE);
+    b.close();
+}
+
+fn panel_open(b: &mut Builder, w: &Words) {
+    b.open(Role::Complementary);
+    b.name(&w.say(Word::Playground, &[]));
+    b.style(look::PLAYGROUND_PANEL);
+}
+
+fn head(b: &mut Builder, w: &Words, binding: Option<Binding>) {
+    b.open(Role::Button);
+    b.name(&w.say(Word::PlaygroundHeadName, &[]));
+    b.style(look::PLAYGROUND_PANEL_HEAD);
+    if let Some(binding) = binding {
+        b.bind(binding);
+    } else {
+        b.state(State::Disabled);
+    }
+    head_words(b, w);
+    b.close();
+}
+
+fn head_words(b: &mut Builder, w: &Words) {
+    icon(b, look::PLAYGROUND_PANEL_MARK);
+    card_text(b, look::PLAYGROUND_PANEL_NAME, &w.say(Word::Playground, &[]));
+    card_text(b, look::PLAYGROUND_PANEL_WHAT, &w.say(Word::PlaygroundBackends, &[]));
+}
+
+fn icon(b: &mut Builder, style: Style) {
+    b.open(Role::Text);
+    b.style(style);
     b.close();
 }
 
@@ -176,11 +301,10 @@ fn card_text(b: &mut Builder, style: Style, words: &[u8]) {
 }
 
 fn terminal(b: &mut Builder, w: &Words) {
-    let said =
-        w.saying(Word::PlaygroundTerminal, &[Hole::Reference { number: 0, name: Box::from(b"temper".as_slice()) }]);
+    let said = w.saying(Word::PlaygroundTerminal, &[Hole::Reference { number: 0, name: w.say(Word::Brand, &[]) }]);
     let [command] = said.references.as_ref() else { unreachable!("terminal line names one command") };
-    let start = skein_lib::usize_of(command.start);
-    let end = skein_lib::usize_of(command.end);
+    let start = usize_of(command.start);
+    let end = usize_of(command.end);
     b.open(Role::Paragraph);
     b.name(&said.text);
     b.style(look::PLAYGROUND_TERMINAL);
@@ -192,36 +316,137 @@ fn terminal(b: &mut Builder, w: &Words) {
     b.close();
 }
 
-fn steps(b: &mut Builder, tour: &PlaygroundTour, reached: usize, w: &Words) {
-    b.open(Role::List);
-    b.name(&w.say(Word::Steps, &[]));
-    b.style(look::PLAYGROUND_LIST);
-    for (index, step) in tour.steps.iter().enumerate() {
-        let number = index.checked_add(1).expect("step count fits");
-        b.open(Role::Item);
-        if number < reached {
-            b.state(State::Completed);
-        } else if number == reached {
-            b.state(State::Current);
+#[derive(Clone, Copy)]
+enum Foot<'a> {
+    Guide,
+    Panel,
+    Leaving,
+    Restarting,
+    Failed(&'a [u8]),
+}
+
+fn foot(b: &mut Builder, w: &Words, bindings: &mut Bindings, mode: Foot<'_>, offer_setup: bool) {
+    b.open(Role::Slot);
+    let in_guide = match mode {
+        Foot::Guide => true,
+        Foot::Panel | Foot::Leaving | Foot::Restarting | Foot::Failed(_) => false,
+    };
+    b.style(if in_guide { look::PLAYGROUND_FOOT } else { look::PLAYGROUND_PANEL_FOOT });
+    match mode {
+        Foot::Leaving => {
+            crate::cards::text(b, Role::Status, &w.say(Word::PlaygroundLeaving, &[]));
+            b.close();
+            return;
         }
-        crate::cards::text(b, Role::Heading { level: 3 }, &step.title);
-        if number == reached {
-            crate::cards::text(b, Role::Paragraph, &step.words);
+        Foot::Restarting => crate::cards::text(b, Role::Status, &w.say(Word::PlaygroundFresh, &[])),
+        Foot::Failed(why) => crate::cards::text(b, Role::Alert, why),
+        Foot::Guide | Foot::Panel => {}
+    }
+    if !in_guide {
+        b.open(Role::Slot);
+        b.style(look::PLAYGROUND_PANEL_ACTS);
+    }
+    b.open(Role::Button);
+    b.style(look::PLAYGROUND_QUIET);
+    let restart = match mode {
+        Foot::Restarting => {
+            b.state(State::Disabled);
+            b.state(State::Busy);
+            b.style(look::PLAYGROUND_BUSY);
+            Word::PlaygroundStartingOver
         }
+        Foot::Failed(_) => Word::PlaygroundTryAgain,
+        Foot::Guide | Foot::Panel => Word::PlaygroundStartOver,
+        Foot::Leaving => unreachable!("leave has only status"),
+    };
+    b.name(&w.say(restart, &[]));
+    if let Foot::Guide | Foot::Panel | Foot::Failed(_) = mode {
+        b.bind(bindings.insert(Meaning::Playground(PlaygroundAct::StartOver)));
+    }
+    b.close();
+    if offer_setup {
+        b.open(Role::Button);
+        b.name(&w.say(Word::BannerSetUp, &[]));
+        if let Foot::Guide | Foot::Panel = mode {
+            b.bind(bindings.insert(Meaning::EndPlayground));
+        } else {
+            b.state(State::Disabled);
+        }
+        b.close();
+    }
+    if !in_guide {
         b.close();
     }
     b.close();
 }
 
-fn open_start(b: &mut Builder, tour: &PlaygroundTour, w: &Words, bindings: &mut Bindings) {
-    b.open(Role::Button);
-    b.name(&w.say(Word::PlaygroundStart, &[Hole::Name(tour.title.clone())]));
-    b.bind(bindings.insert(Meaning::Playground(PlaygroundAct::StartTour { name: tour.name.clone() })));
+/// The renderer's last page, not another read of the ended project's membership.
+#[expect(clippy::manual_map, reason = "the subset matches the old display scope without closures")]
+pub(crate) fn held(
+    b: &mut Builder,
+    old: &Tree,
+    display: &mut Display,
+    root: &Domain,
+    w: &Words,
+    bindings: &mut Bindings,
+) {
+    let scope = display.held_scope(root);
+    let old = if scope.is_some() { children(old.nodes()) } else { &[] };
+    let mut rest = old;
+    while let Some(node) = rest.first() {
+        let (subtree, tail) = rest.split_at_checked(usize_of(node.size)).expect("complete subtree");
+        if node.role != Role::Dialog && !styled(node, look::PLAYGROUND_PANEL) && !styled(node, look::PLAYGROUND_COMPACT)
+        {
+            b.hold_subtree(subtree);
+        }
+        rest = tail;
+    }
+    panel_open(b, w);
+    b.style(look::PLAYGROUND_RESTARTING);
+    if let Some(panel) = part(old, look::PLAYGROUND_PANEL) {
+        retain_panel_content(b, panel);
+    } else {
+        head(b, w, None);
+    }
+    if let Some(why) = root.playground_restart_failure() {
+        let repository = if let Some(playground) = root.forge().playground() {
+            Some((playground.owner.as_ref(), playground.name.as_ref()))
+        } else if let Some(scope) = scope {
+            Some((scope.owner.as_ref(), scope.name.as_ref()))
+        } else {
+            None
+        };
+        let words = crate::pages::welcome::playground_failure(w, why, repository);
+        foot(b, w, bindings, Foot::Failed(&words), display.offer_setup);
+    } else {
+        foot(b, w, bindings, Foot::Restarting, display.offer_setup);
+    }
+    b.close();
 }
 
-fn button(b: &mut Builder, name: &[u8], binding: skein_ui::Binding) {
-    b.open(Role::Button);
-    b.name(name);
-    b.bind(binding);
-    b.close();
+fn retain_panel_content(b: &mut Builder, panel: &[Node]) {
+    for style in [look::PLAYGROUND_PANEL_HEAD, look::PLAYGROUND_PANEL_BODY] {
+        if let Some(subtree) = part(children(panel), style) {
+            b.hold_subtree(subtree);
+        }
+    }
+}
+
+fn styled(node: &Node, style: Style) -> bool {
+    node.styles.as_slice().contains(&style)
+}
+
+fn children(nodes: &[Node]) -> &[Node] {
+    if let Some((_, children)) = nodes.split_first() { children } else { &[] }
+}
+
+fn part(mut nodes: &[Node], style: Style) -> Option<&[Node]> {
+    while let Some(node) = nodes.first() {
+        let (subtree, rest) = nodes.split_at_checked(usize_of(node.size)).expect("complete subtree");
+        if styled(node, style) {
+            return Some(subtree);
+        }
+        nodes = rest;
+    }
+    None
 }

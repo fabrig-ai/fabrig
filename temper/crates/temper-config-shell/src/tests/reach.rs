@@ -32,7 +32,7 @@ const ALL_KEYS: &str = "\
 fn reach_is_worker_configuration_and_round_trips_every_key() {
     let expected = Reach {
         present: true,
-        unconfined: true,
+        unconfined: Some(true),
         scratch: Some("/deployment/scratch".into()),
         machine: Some(vec!["/machine/tools".into(), "/machine/libs".into()]),
         toolchains: vec![ToolchainEntry { path: "/toolchains/rust".into(), variables: vec!["RUSTUP_HOME".into()] }],
@@ -77,18 +77,22 @@ fn reach_is_worker_configuration_and_round_trips_every_key() {
 }
 
 #[test]
-fn reach_presence_survives_render_without_opting_legacy_files_in() {
-    for (text, present, unconfined) in [
-        ("", false, true),
-        ("[reach]\n", true, false),
-        ("[reach]\nunconfined = true\n", true, true),
-        ("[reach]\nunconfined = false\n", true, false),
-        ("[[reach.toolchains]]\npath = '/toolchains/rust'\n", true, false),
+fn effective_reach_and_explicit_choice_survive_render() {
+    for (text, present, unconfined, confined) in [
+        ("", false, None, false),
+        ("[reach]\n", true, None, false),
+        ("[reach]\nunconfined = true\n", true, Some(true), false),
+        ("[reach]\nunconfined = false\n", true, Some(false), true),
+        ("[reach]\nmachine = ['/machine']\n", true, None, true),
+        ("[reach]\nscratch = '/deployment/scratch'\n", true, None, true),
+        ("[[reach.toolchains]]\npath = '/toolchains/rust'\n", true, None, true),
+        ("[[reach.caches]]\nname = 'target'\nway = 'workstream'\n", true, None, true),
+        ("[reach]\nunconfined = true\nmachine = ['/machine']\n", true, Some(true), false),
     ] {
         let read = parse(text.as_bytes(), Shape::Standalone, &facts()).expect("valid reach presence");
         assert_eq!(read.file.reach.present, present, "{text:?}");
         assert_eq!(read.file.reach.unconfined, unconfined, "{text:?}");
-        assert_eq!(read.file.reach.machine, None, "no explicit replacement");
+        assert_eq!(read.file.reach.is_confined(), confined, "{text:?}");
         assert_eq!(read.notices, Vec::<String>::new());
         let rendered = render(&read.file, Shape::Standalone);
         let rendered_text = std::str::from_utf8(&rendered).expect("UTF-8");

@@ -3254,6 +3254,24 @@ fn an_agent_changes_a_live_delegates_controls_and_replays_the_answer() {
     );
     assert_eq!(live(&driver, child).instructions(), Some(b"Use the full new plan.".as_slice()));
     assert!(messages_to(&driver, &running).iter().any(|(_, words)| words.as_ref() == b"Use the full new plan."));
+    // Each observed amendment is consumed before another control changes the
+    // same coalesced amendment slot.
+    let seen = messages_to(&driver, &running).iter().map(|(number, _)| *number).max().expect("delivered amendments");
+    let turn = host::Turn {
+        opens_window: false,
+        refused: Box::new([]),
+        turn: live(&driver, child).turn() + 1,
+        spent: 1,
+        read: Some(Token::new(seen)),
+        body: b"Read the amendment".as_slice().into(),
+    };
+    driver.send(protocol::up(
+        Token::new(7),
+        host::LinkUp::Turn { run: Token::new(child), attempt: Token::new(running.attempt), turn },
+        engine::Parts::none(),
+    ));
+    driver.pump();
+    assert!(!live(&driver, child).inbox.iter().any(|word| word.number <= seen));
     let mut untrack = task_amendment(None, None, b"no longer a goal");
     untrack.tracked = Some(tasks::Tracking::Untracked);
     tool_call(

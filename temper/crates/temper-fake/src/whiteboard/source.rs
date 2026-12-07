@@ -5,8 +5,8 @@ use jig_protocol_config::{Path, read::Object};
 use skein_json::{Document, Kind};
 use skein_lib::{Duration, List, Set, bytes};
 use temper_engine_domain_forge_vocabulary::playground_story::{
-    ChatKind, Name, Seed, SeedBrief, SeedChat, SeedCheck, SeedOffer, SeedTimes, SeedTriager, Story, Tour, TourPoint,
-    TourStep, TourWhen,
+    ChatKind, Name, Seed, SeedBrief, SeedChat, SeedCheck, SeedOffer, SeedTimes, SeedTriager, Story, Tour, TourLook,
+    TourPanel, TourPlace, TourPoint, TourStep, TourWhen,
 };
 
 mod arrival;
@@ -268,6 +268,10 @@ impl Record {
 
     fn records(&mut self, d: &Document, field: &[u8], min: u32, max: u32) -> Result<List<Record>, Refusal> {
         let at = self.required(d, field)?;
+        self.records_at(d, at, field, min, max)
+    }
+
+    fn records_at(&self, d: &Document, at: u32, field: &[u8], min: u32, max: u32) -> Result<List<Record>, Refusal> {
         let p = self.path.member(field);
         let slots = input::bounded_list(d, at, min, max, &p)?;
         let mut result = List::with_capacity(slots.len());
@@ -799,6 +803,38 @@ fn step(d: &Document, mut row: Record) -> Result<TourStep, Refusal> {
         b"milestone-ended" => TourWhen::MilestoneEnded,
         _ => return Err(row.why(b"when", b"unknown tour transition")),
     };
+    let panel =
+        if let Some(at) = row.take(d, b"panel") { Some(tour_panel(d, row.nested(d, at, b"panel")?)?) } else { None };
     row.finish(d)?;
-    Ok(TourStep { title, words, points_at, when })
+    Ok(TourStep { title, words, points_at, when, panel })
+}
+
+fn tour_panel(d: &Document, mut row: Record) -> Result<TourPanel, Refusal> {
+    let title = row.optional(d, b"title", 96)?;
+    let words = row.text(d, b"words", 512)?;
+    let waiting = row.optional(d, b"waiting", 256)?;
+    let quote = row.optional(d, b"quote", 256)?;
+    let look = tour_looks(d, &mut row, b"look")?;
+    let waiting_look = tour_looks(d, &mut row, b"waiting_look")?;
+    row.finish(d)?;
+    Ok(TourPanel { title, words, waiting, quote, look, waiting_look })
+}
+
+fn tour_looks(d: &Document, row: &mut Record, field: &[u8]) -> Result<Box<[TourLook]>, Refusal> {
+    let Some(at) = row.take(d, field) else { return Ok(Box::new([])) };
+    let rows = row.records_at(d, at, field, 0, 3)?;
+    let mut looks = List::with_capacity(rows.len());
+    for mut row in rows.into_boxed() {
+        let at = match row.text(d, b"at", 8)?.as_ref() {
+            b"chat" => TourPlace::Chat,
+            b"work" => TourPlace::Work,
+            b"home" => TourPlace::Home,
+            b"terminal" => TourPlace::Terminal,
+            _ => return Err(row.why(b"at", b"unknown tour place")),
+        };
+        let words = row.text(d, b"words", 96)?;
+        row.finish(d)?;
+        looks.push(TourLook { at, words }).expect("one look per admitted row");
+    }
+    Ok(looks.into_boxed())
 }

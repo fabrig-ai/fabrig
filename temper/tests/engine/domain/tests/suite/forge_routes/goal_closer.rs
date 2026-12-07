@@ -355,10 +355,29 @@ pub(super) fn closer_row(world: &World, task: u64) -> Option<&forge_top::CloserR
     }
 }
 pub(super) fn wait_ended(world: &mut World, task: u64) {
+    wait_ended_with_peer(world, task, |_| {});
+}
+
+pub(super) fn wait_ended_with_landing_ci(world: &mut World, task: u64, landing: u64) {
+    let mut passed = None;
+    wait_ended_with_peer(world, task, |world| {
+        let row = row(world, landing);
+        if let Some((head, _)) = goal_landing::landing_ci_state(&row)
+            && passed != Some(head)
+        {
+            goal_landing::pass_landing_ci(world, &row, head);
+            passed = Some(head);
+        }
+    });
+    assert!(passed.is_some(), "CI passed for the observed landing head");
+}
+
+fn wait_ended_with_peer(world: &mut World, task: u64, mut peer: impl FnMut(&mut World)) {
     for _ in 0..4000 {
         if ended(world, task).is_some() {
             return;
         }
+        peer(world);
         world.tick();
     }
     panic!(

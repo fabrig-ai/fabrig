@@ -375,6 +375,9 @@ record CopyChanges = d::CopyChanges { files slice }
 enum PlaygroundState by hand
 enum TourPoint = tour::TourPoint
 enum TourWhen = tour::TourWhen
+enum TourPlace = tour::TourPlace
+record TourLook = tour::TourLook
+record TourPanel = tour::TourPanel { look slice, waiting_look slice }
 record TourStep = tour::TourStep
 record TourOffer
 record TourChatWork
@@ -382,7 +385,7 @@ record TourWork { tasks slice }
 record TourNeed
 record TourFailedCheck
 enum TourFocus = tour::TourFocus
-record TourReached = tour::TourReached
+record TourReached = tour::TourReached { since via s::wall }
 
 record PlaygroundAnswer by hand
 record DeploymentAnswer = h::Deployment

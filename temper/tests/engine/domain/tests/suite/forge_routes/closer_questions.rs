@@ -444,6 +444,17 @@ fn a_landings_resolution_asks_the_goal_through_its_closer_and_goes_on() {
     wait_ended(&mut world, landing);
     assert!(matches!(row(&world, landing).change.state, change::State::Landed { .. }));
     wait_ended(&mut world, closer);
+    // Settle the goal's issue notes before taking the cold snapshot.
+    for _ in 0..STEPS {
+        if !world.store.rows.values().any(|record| {
+            matches!(record,
+            Record::Forge { row } if matches!(row.as_ref(), forge_top::Stored::Entry { entry, .. }
+                if entry.task == goal.task && matches!(entry.effect.write, skein_forge::api::Write::Post { .. })))
+        }) {
+            break;
+        }
+        world.tick();
+    }
     world.close();
 }
 #[test]

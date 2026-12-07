@@ -503,10 +503,8 @@ fn strings(values: &[Value]) -> Vec<String> {
 
 fn reach(value: &Value) -> Reach {
     let Some(table) = value.get("reach") else { return Reach::default() };
-    let mut reach = Reach::confined();
-    if let Some(unconfined) = table.get("unconfined") {
-        reach.unconfined = unconfined.as_bool().expect("checked boolean");
-    }
+    let mut reach = Reach::stock();
+    reach.unconfined = table.get("unconfined").map(|value| value.as_bool().expect("checked boolean"));
     reach.scratch = text(table, "scratch");
     reach.machine = table.get("machine").map(|v| strings(v.as_array().expect("checked paths")));
     reach.toolchains = items(table, "toolchains")

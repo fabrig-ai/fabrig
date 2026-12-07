@@ -161,16 +161,22 @@ fn refused(words: &[u8]) -> wire::Answer {
     wire::Answer::Unadmitted(wire::Unadmitted { words: words.into() })
 }
 
-fn keep_goal_open(world: &mut World, run: &engine::Assignment) {
-    // These runs wait for more work rather than asking the goal's closer to start.
-    let timer = world.scripted_call(
+fn await_report(world: &mut World, run: &engine::Assignment) -> u64 {
+    // The goal has work left while its holder parks (jig's tasks/lifecycle-endings.md, 3).
+    let answer = world.scripted_call(
         run,
         97,
-        engine::Tool::Subscribe {
-            kind: tasks::SubscriptionKind::Timer { at: skein_lib::Wall::from_nanos(u64::MAX), period: None },
+        engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            agree: false,
+            words: b"Review the plan's contracts".as_slice().into(),
+            advisor: true,
         },
     );
-    assert!(matches!(timer, engine::CallAnswer::Subscribed { .. }), "{timer:?}");
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("a live advisor keeps the goal open: {answer:?}") };
+    let [advisor] = made.as_ref() else { panic!("one advisor") };
+    advisor.task
 }
 
 pub(super) fn park_with_documents(world: &mut World, run: &engine::Assignment, outcome: forge_top::CopyLanding) {
@@ -446,7 +452,6 @@ fn a_goal_designers_documents_settle_before_the_delivery_and_reach_its_next_runs
     assert_eq!(record(&world, designer.task), Some(&kept));
     world.run_push(&designer, &branch, design, 1);
 
-    keep_goal_open(&mut world, &designer);
     park_with_documents(&mut world, &designer, forge_top::CopyLanding::Moved);
     let next = world
         .assigned
@@ -653,7 +658,7 @@ fn a_malformed_handed_documents_parameter_refuses_the_change_start() {
 #[test]
 fn an_unsaved_documents_holding_survives_failure_and_settles_on_a_noop_delivery() {
     let (mut world, first, _) = goal_branch::running_stock_goal();
-    keep_goal_open(&mut world, &first);
+    await_report(&mut world, &first);
     let file_too_large = forge_top::CopyLanding::Explained(forge_top::CopyPushFailure {
         repository: None,
         reason: forge_top::CopyPushReason::TooLarge,

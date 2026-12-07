@@ -7,10 +7,10 @@ Generated from temper-box's table (`skein/docs/design/runtime/shell-table.md`, 1
 ### `temper-box`
 
 - **Set:** public
-- **Forms:** `[--config DIR] [--data DIR] [--cache DIR] [--echo none|steps] [--record]`
+- **Forms:** `[--config DIR] [--data DIR] [--cache DIR] [--echo none|steps] [--record] [--confine]`
 - Run a deployment as one box: the setup steps of each forge it sets up, then temper-box serve, each a child process.
 - **Arguments:** `DIRECTORIES`: [--config CONFIG] [--data DATA] [--cache CACHE], anywhere among the arguments: the deployment's configuration, data and cache directories, each from its flag, else its variable, else its default.
-- **Flags:** `--config CONFIG`, `--data DATA`, `--cache CACHE`, `--echo none|steps`, `--record`
+- **Flags:** `--config CONFIG`, `--data DATA`, `--cache CACHE`, `--echo none|steps`, `--record`, `--confine`
 - **Notes:** Without --front, the box runs with no TUI, in a terminal or not. With --front, its local link goes to fd 3, its lines to fd 4 and stdin's end stops it; it writes nothing on its terminal. Steps run in order, each restarted when it exits until it has exited too often within its window, when the box gives up, stops the others and exits 1; they stop in reverse order. Its stdout is its sign-in links, each line whole; its stderr, the block's other lines and errors, and what --echo chooses; the box and each step log under the data directory.
 
 ### `temper-box init`
@@ -31,10 +31,10 @@ Refused unchanged if the configuration directory holds a current or former confi
 ### `temper-box serve`
 
 - **Set:** public
-- **Forms:** `[DIRECTORIES] [--record]`
+- **Forms:** `[DIRECTORIES] [--record] [--confine]`
 - Run the engine and its worker in one process until stopped.
 - **Arguments:** `DIRECTORIES`: [--config CONFIG] [--data DATA] [--cache CACHE], anywhere among the arguments: the deployment's configuration, data and cache directories, each from its flag, else its variable, else its default.
-- **Flags:** `--config CONFIG`, `--data DATA`, `--cache CACHE`, `--record`
+- **Flags:** `--config CONFIG`, `--data DATA`, `--cache CACHE`, `--record`, `--confine`
 - **Notes:** Its stdout carries only sign-in links, one a line; its stderr, its startup notes and the reason of a failure. A first termination signal settles the engine's forge writes and drains it; a second aborts. Exit 0 after a drained stop, 1 on a refused start or any failure.
 
 ### `temper-box config upgrade`
@@ -147,6 +147,12 @@ Refused unchanged if the configuration directory holds a current or former confi
 - **Set:** public
 - Have every page served record a journey in its browser, saved by Alt+Shift+S.
 
+### `--confine`
+
+- **Set:** public
+- Confine this invocation's runs on Linux.
+- **Notes:** Uses the worker's configured reach paths or the stock ones. Overrides reach.unconfined without changing the configuration file. macOS does not confine commands.
+
 ## Internal
 
 ### `temper-box forge fetch`
@@ -230,7 +236,7 @@ Refused unchanged if the configuration directory holds a current or former confi
 ### `temper-box internal serve`
 
 - **Set:** internal
-- **Forms:** `[DIRECTORIES] --box [--record]`
+- **Forms:** `[DIRECTORIES] --box [--record] [--confine]`
 - Run temper-box serve as the box's step, on the listeners and the pipe the box gives it.
 - **Arguments:** `DIRECTORIES`: [--config CONFIG] [--data DATA] [--cache CACHE], anywhere among the arguments: the deployment's configuration, data and cache directories, each from its flag, else its variable, else its default.
 - **Flags:** `--box`

@@ -4,14 +4,10 @@ use super::{
 };
 use crate::pages::home::tiles::work_words;
 use skein_ui::{Fraction, State};
-use temper_client_domain::{
-    forge::TourFocus,
-    pages::{
-        Act,
-        work::{
-            DirectTask, DirectTaskState, Doing, EndedPiece, Outcome, Piece, Progress, RowState, WorkState,
-            piece::Ending,
-        },
+use temper_client_domain::pages::{
+    Act,
+    work::{
+        DirectTask, DirectTaskState, Doing, EndedPiece, Outcome, Piece, Progress, RowState, WorkState, piece::Ending,
     },
 };
 
@@ -54,11 +50,6 @@ impl Rows<'_> {
                 b.open(Role::Slot);
                 b.style(look::FLIGHT_LINE);
                 if openable {
-                    if let Some(TourFocus::Work { tasks }) = super::super::tour_focus::shown(self.root, self.words)
-                        && tasks.contains(&piece.task)
-                    {
-                        b.style(look::PLAYGROUND_RING);
-                    }
                     self.tag(b, piece, open);
                 } else {
                     way_tag(b, &piece.way, piece.place);
@@ -215,11 +206,6 @@ impl Rows<'_> {
     fn detail(&mut self, b: &mut Builder, row: Detail<'_>) {
         b.open(Role::Slot);
         b.style(look::FLIGHT_DETAIL);
-        if let Some(TourFocus::Work { tasks }) = super::super::tour_focus::shown(self.root, self.words)
-            && tasks.contains(&row.task)
-        {
-            b.style(look::PLAYGROUND_RING);
-        }
         b.open(Role::Slot);
         b.style(look::FLIGHT_NAME);
         b.open(Role::Text);

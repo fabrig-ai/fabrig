@@ -641,7 +641,7 @@ fn refused_approvals_leave_questions_and_updates_drawable_in_both_shells() {
 }
 
 #[test]
-fn need_focus_rings_only_the_matching_row_and_detail() {
+fn a_tour_question_leaves_the_ordinary_detail_and_row_link() {
     use crate::{look, words::Times};
     use d::address::{InboxDetail, NeedKey, TaskNeed};
     use jig_client::contract::ObjectKey;
@@ -657,20 +657,14 @@ fn need_focus_rings_only_the_matching_row_and_detail() {
     f::playground::focus(&mut root, &f::needs::limits(), forges, w::TourFocus::Need(w::TourNeed { task, message }));
     let browser = f::browser_words();
     let (tree, bindings) = draw_inbox(&root, &browser, &mut Times::new(f::NOW));
-    let list_rings = rings(&tree);
-    let [row] = list_rings.as_slice() else { panic!("one ring in the list") };
-    assert!(row.styles.as_slice().contains(&look::NEED_ROW));
-    assert_eq!(
-        bindings.decode(row.binding.unwrap().token, skein_ui::Act::Press),
-        Some(d::Action::Pages(d::pages::Act::Go { address: address.clone() }))
-    );
+    assert!(tree.nodes().iter().any(|row| {
+        row.styles.as_slice() == [look::NEED_ROW]
+            && row.binding.is_some_and(|binding| {
+                bindings.decode(binding.token, skein_ui::Act::Press)
+                    == Some(d::Action::Pages(d::pages::Act::Go { address: address.clone() }))
+            })
+    }));
     f::root_event(&mut root, d::Event::Went { place: d::Place::Address(address) });
     let detail = inbox_tree(&root, &browser, &mut Times::new(f::NOW));
-    let detail_rings = rings(&detail);
-    let [card] = detail_rings.as_slice() else { panic!("one ring in the detail") };
-    assert!(card.styles.as_slice().contains(&look::NEED_BOX));
-}
-
-fn rings(tree: &skein_ui::Tree) -> Vec<&skein_ui::Node> {
-    tree.nodes().iter().filter(|node| node.styles.as_slice().contains(&crate::look::PLAYGROUND_RING)).collect()
+    assert!(detail.nodes().iter().any(|node| node.styles.as_slice() == [look::NEED_BOX]));
 }

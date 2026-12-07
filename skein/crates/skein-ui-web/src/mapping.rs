@@ -89,6 +89,7 @@ fn core_element(made: &Made, look: &Look<'_>, prefix: &[u8], primary: Primary) -
     }
     for state in [
         State::Disabled,
+        State::Inert,
         State::Expanded,
         State::Collapsed,
         State::Busy,
@@ -366,6 +367,7 @@ fn state_attribute(e: &mut Element, role: Role, bound: bool, state: State) {
             if role.has_native_disabled() { "disabled" } else { "aria-disabled" },
             if role.has_native_disabled() { "" } else { "true" },
         ),
+        State::Inert => e.set("inert", ""),
         // A modal's light-dismiss requests the same cancel event as Escape.
         State::FoldsAway if role == Role::Dialog => e.set("closedby", "any"),
         State::FoldsAway => e.set("data-folds-away", ""),
