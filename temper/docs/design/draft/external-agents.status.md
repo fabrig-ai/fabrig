@@ -2,8 +2,6 @@
 
 2026-12-07. Where the design lags or departs from [external-agents.md](external-agents.md).
 
-- **Design lags:**
-  - 5: `smith/docs/design/protocol/programs-claude-code.md`, 1.3 names no MCP version and no cancel.
 - **Design departs:**
   - 4.4: `structuredContent` at 2025-06-18 and 2025-11-25 is written only where the answer's is an object, as those revisions' schemas type it; 2026-07-28 takes any value (`skein/docs/design/net/mcp.md`, 6.2). The goal's designer, 2026-12-07.
   - 4.5: a blank line is no message and is answered nothing, not `-32700`, so that a host framing lines at CR as well as LF meets no refusal at a CRLF line end, as smith's server skips one today (`skein/docs/design/net/mcp.md`, 2). The goal's designer, 2026-12-07.

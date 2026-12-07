@@ -6,7 +6,15 @@ use crate::support;
 use crate::support::print::{self, messages};
 use serde_json::{Value, json};
 use skein_io::kernel::{Exit, ServiceSignal};
-use smith_fake_claude::{Answer, Decision, Seen, ServerScript, Step, Story, Tool, Turn, Verdict, seen};
+use smith_fake_claude::{
+    Answer, Decision, Mcp, Seen, ServerScript, Step, Story, Tool, Turn, Verdict, WireMessage, seen,
+};
+
+const MODERN: Option<&str> = Some("2026-07-28");
+
+fn request(id: u64, method: &str, protocol: Option<&str>) -> WireMessage {
+    WireMessage::Request { method: method.into(), id: Some(id), protocol: protocol.map(str::to_owned) }
+}
 
 fn story(steps: Vec<Step>) -> Story {
     Story { turns: vec![Turn::new(steps)], ..Story::default() }
@@ -102,8 +110,68 @@ fn a_server_tool_call_returns_its_answer_to_the_model() {
         json!({"type":"tool_result", "tool_use_id":"toolu_1", "content":"accepted", "is_error":false})
     );
     assert_eq!(run.calls, ["finish"]);
+    assert_eq!(
+        run.wire,
+        [
+            request(1, "initialize", None),
+            WireMessage::Initialized,
+            request(2, "tools/list", None),
+            request(3, "tools/call", None),
+        ]
+    );
     let result = messages(&run).pop().expect("result");
     assert_eq!(result["usage"]["input_tokens"], 10);
+}
+
+fn call_with_era(era: Mcp, supported_versions: Option<Vec<String>>) -> support::Run {
+    let mut story = story(vec![Step::Call { tool: "finish".into(), input: json!({}) }]);
+    story.mcp = era;
+    let mut server = script(Answer::Text("accepted".into()));
+    server.supported_versions = supported_versions;
+    let run = print::with_server(story, print::invocation(1), server);
+    assert_eq!(messages(&run)[0]["tools"], json!(["Read", "Bash", "mcp__smith__finish"]));
+    assert_eq!(tool_result(&run)["content"], "accepted");
+    assert_eq!(tool_result(&run)["is_error"], false);
+    run
+}
+
+#[test]
+fn discover_uses_the_modern_era_when_the_server_advertises_it() {
+    let run = call_with_era(Mcp::Discover, Some(vec!["2099-01-01".into(), "2026-07-28".into()]));
+    assert_eq!(
+        run.wire,
+        [request(1, "server/discover", MODERN), request(2, "tools/list", MODERN), request(3, "tools/call", MODERN),]
+    );
+}
+
+fn assert_legacy_fallback(supported_versions: Option<Vec<String>>) {
+    let run = call_with_era(Mcp::Discover, supported_versions);
+    assert_eq!(
+        run.wire,
+        [
+            request(1, "server/discover", MODERN),
+            request(2, "initialize", None),
+            WireMessage::Initialized,
+            request(3, "tools/list", None),
+            request(4, "tools/call", None),
+        ]
+    );
+}
+
+#[test]
+fn discover_falls_back_to_legacy_when_the_method_is_unknown() {
+    assert_legacy_fallback(None);
+}
+
+#[test]
+fn discover_falls_back_to_legacy_when_the_version_is_not_advertised() {
+    assert_legacy_fallback(Some(vec!["2099-01-01".into()]));
+}
+
+#[test]
+fn modern_lists_and_calls_tools_without_discover() {
+    let run = call_with_era(Mcp::Modern, Some(vec!["2026-07-28".into()]));
+    assert_eq!(run.wire, [request(1, "tools/list", MODERN), request(2, "tools/call", MODERN)]);
 }
 
 #[test]
@@ -198,15 +266,17 @@ fn an_unreadable_prompt_answer_is_an_error_for_the_model() {
 
 #[test]
 fn an_interrupt_during_a_server_call_ends_the_turn() {
-    for count in [1, 2] {
+    for (era, count, first_id) in [(Mcp::Legacy, 1, 3), (Mcp::Legacy, 2, 3), (Mcp::Modern, 2, 2)] {
         let invocation = print::signal(print::invocation(1), ServiceSignal::Interrupt, "call");
-        let run = print::with_server(
-            story(vec![Step::AllAtOnce(
-                (0..count).map(|_| Step::Call { tool: "finish".into(), input: json!({}) }).collect(),
-            )]),
-            invocation,
-            script(Answer::Never),
-        );
+        let mut story = story(vec![Step::AllAtOnce(
+            (0..count).map(|_| Step::Call { tool: "finish".into(), input: json!({}) }).collect(),
+        )]);
+        story.mcp = era;
+        let mut server = script(Answer::Never);
+        if era == Mcp::Modern {
+            server.supported_versions = Some(vec!["2026-07-28".into()]);
+        }
+        let run = print::with_server(story, invocation, server);
         assert!(run.signalled);
         let messages = messages(&run);
         assert!(!messages.iter().any(|message| message["type"] == "user"));
@@ -215,6 +285,14 @@ fn an_interrupt_during_a_server_call_ends_the_turn() {
         assert_eq!(results.len(), 1);
         assert_eq!(run.records[0].exit, Some(skein_io::kernel::Exit::Code(0)));
         assert_eq!(run.calls, vec!["finish"; count]);
+        let protocol = if era == Mcp::Modern { MODERN } else { None };
+        let ids = first_id..first_id + u64::try_from(count).expect("wire request count");
+        let calls_and_cancels: Vec<_> = ids
+            .clone()
+            .map(|id| request(id, "tools/call", protocol))
+            .chain(ids.map(|request_id| WireMessage::Cancelled { request_id }))
+            .collect();
+        assert!(run.wire.ends_with(&calls_and_cancels), "{era:?}: {:?}", run.wire);
         assert_eq!(
             seen(run.observations.as_ref().expect("observations"))
                 .iter()
@@ -235,6 +313,7 @@ fn a_termination_ends_the_server_first() {
     );
     assert_eq!(run.server_exit, Some(Exit::Code(0)));
     assert_eq!(run.records[0].exit, Some(Exit::Code(143)));
+    assert_eq!(run.wire.last(), Some(&request(3, "tools/call", None)));
     assert_eq!(
         seen(run.observations.as_ref().expect("observations"))[2],
         Seen::Called { tool: "finish".into(), error: true }

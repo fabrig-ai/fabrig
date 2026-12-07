@@ -382,7 +382,10 @@ impl Print {
             .unwrap_or(std::path::Path::new("."))
             .to_string_lossy()
             .into_owned();
-        vec![Effect::Seen(seen), Effect::McpStart { configuration: self.server_config.take(), directory }]
+        vec![
+            Effect::Seen(seen),
+            Effect::McpStart { configuration: self.server_config.take(), directory, era: self.story.mcp },
+        ]
     }
 
     pub fn input(&mut self, bytes: Option<&[u8]>) -> Vec<Effect> {

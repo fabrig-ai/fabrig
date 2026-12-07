@@ -258,12 +258,15 @@ impl Backend {
                         below,
                     );
                 }
-                mcp::Up::Listening { .. } | mcp::Up::Connected | mcp::Up::Ended(_) => unreachable!("held calls"),
+                mcp::Up::Listening { .. } | mcp::Up::Connected | mcp::Up::Cancel { .. } | mcp::Up::Ended(_) => {
+                    unreachable!("held calls")
+                }
             }
         }
         for index in 0..self.ledger.len() {
             let call = self.ledger.get_mut(index).expect("ledger cell");
-            if !call.answered
+            if !call.builtin
+                && !call.answered
                 && let Some(rpc) = call.rpc.take()
             {
                 self.startup.server_mut().expect("correlated MCP call").answer(
@@ -280,9 +283,7 @@ impl Backend {
         self.refuse_unanswered(below);
         for index in 0..self.ledger.len() {
             let call = self.ledger.get_mut(index).expect("ledger cell");
-            call.rpc = None;
-            call.answer = None;
-            call.answered = true;
+            call.drop_reply();
         }
         match self.stopping.action() {
             Some(super::stopping::Action::Close | super::stopping::Action::Park) => {

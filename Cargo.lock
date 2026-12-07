@@ -5729,6 +5729,7 @@ dependencies = [
  "skein-lib",
  "skein-llm-connection",
  "skein-llm-kit",
+ "skein-mcp",
  "skein-tls",
  "smith-domain",
  "smith-events",

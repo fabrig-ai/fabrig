@@ -137,6 +137,13 @@ pub(super) fn pop_io(below: &mut Queue<Below>) -> Option<io::Request> {
     }
 }
 
+pub(super) fn tool_inventory(backend: &Backend) -> serde_json::Value {
+    let mut below = Queue::with_capacity(1);
+    let server = mcp::Server::new(Token::new(100), 0, &[7; 32], backend.tools(), backend.settings.mcp, &mut below)
+        .expect("MCP inventory");
+    serde_json::from_slice(server.tool_list()).expect("MCP list JSON")
+}
+
 pub(super) fn connect_server(backend: &mut Backend) {
     let first = Token::new(100);
     let owner = Token::new(101);
@@ -218,7 +225,22 @@ pub(super) fn connect_server(backend: &mut Backend) {
         &mut io,
     );
     assert_eq!(backend.server_up.pop(), Some(mcp::Up::Connected));
+    io.clear();
+    server.from_io(
+        env(0).now,
+        io::Event::Stream {
+            owner,
+            up: skein_lib::stream::Up::Bytes(Box::from(
+                br#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}
+"#
+                .as_slice(),
+            )),
+        },
+        &mut backend.server_up,
+        &mut io,
+    );
     backend.startup.install_server(server, &mut backend.server_up, &mut io);
+    assert_eq!(server_reply(backend, &mut io)["result"]["protocolVersion"], "2025-11-25");
 }
 
 pub(super) fn server_reply(backend: &mut Backend, below: &mut Queue<Below>) -> serde_json::Value {

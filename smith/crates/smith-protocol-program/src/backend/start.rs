@@ -207,6 +207,7 @@ impl Backend {
                     self.calls.push(call).expect("server bounds admitted calls");
                     self.match_calls(below);
                 }
+                Some(mcp::Up::Cancel { call }) => self.drop_call(call, up, below),
                 Some(mcp::Up::Ended(_)) => {
                     self.mcp_ended(env, up, below);
                 }

@@ -11,6 +11,7 @@ publish.workspace = true
 skein-lib.workspace = true
 skein-io.workspace = true
 skein-json.workspace = true
+skein-mcp.workspace = true
 smith-protocol-llm.workspace = true
 smith-events.workspace = true
 smith-domain.workspace = true
