@@ -334,7 +334,7 @@ fn repair_change(driver: &mut Driver, coordinator: &engine::Assignment, number: 
     let branch = branch.clone();
     let mut workers = Vec::new();
     for round in 0..3 {
-        no_settings_or_message_tools(&worker);
+        change_delegate_tools(&worker, true);
         assert_eq!(worker.charter, 2);
         assert_eq!(worker.run.policy.model, box_model());
         workers.push(worker.task);
@@ -357,7 +357,7 @@ fn repair_change(driver: &mut Driver, coordinator: &engine::Assignment, number: 
         worker = child_run(driver, change);
     }
     assert_eq!(worker.charter, 4);
-    no_settings_or_message_tools(&worker);
+    change_delegate_tools(&worker, false);
     assert!(matches!(worker.run.contract, tasks::Contract::Verdict { .. }), "one review follows both repairs");
     workers.push(worker.task);
     workers.sort_unstable();
@@ -509,17 +509,19 @@ fn restart_after_delegate(
     assert_eq!(driver.store.header().commits, commit, "the restart changes only its copy");
 }
 
-fn no_settings_or_message_tools(run: &engine::Assignment) {
-    assert_eq!(run.run.authority.tools.0 & core::ToolFamilies::JIG.settings, 0);
-    assert_eq!(run.run.authority.tools.0 & core::ToolFamilies::JIG.message.0, 0);
+fn change_delegate_tools(run: &engine::Assignment, message: bool) {
+    let families = core::ToolFamilies::JIG;
+    assert_eq!(run.run.authority.tools.0 & families.settings, 0);
+    assert_eq!(run.run.authority.tools.0 & families.message.0 != 0, message);
     let charter = temper_engine_smith::charter(run);
-    let mut names: Vec<_> =
-        charter.grants.host_tools.iter().map(|tool| std::str::from_utf8(&tool.name).expect("host tool name")).collect();
-    for forbidden in ["settings", "propose_settings", "message", "introduce"] {
-        assert!(!names.contains(&forbidden), "host tool {forbidden} must not be offered");
-    }
+    let mut names: Vec<_> = charter.grants.host_tools.iter().map(|tool| tool.name.as_ref()).collect();
     names.sort_unstable();
-    assert_eq!(names, ["read_ci", "read_docs", "read_forge", "read_issues", "read_task", "read_ways"]);
+    let mut expected = Vec::new();
+    if message {
+        expected.extend([b"introduce".as_slice(), b"mark_read", b"message"]);
+    }
+    expected.extend([b"read_ci".as_slice(), b"read_docs", b"read_forge", b"read_issues", b"read_task", b"read_ways"]);
+    assert_eq!(names, expected);
 }
 
 fn asking_declarations() {
