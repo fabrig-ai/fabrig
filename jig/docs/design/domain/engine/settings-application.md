@@ -88,25 +88,6 @@ judges and keeps it within the change's decision.
   (`../../protocol/store/jobs.md`, 4). Nothing is judged
   again: a stored value was judged when its change was made, and the
   defaults are the application's own.
-- **A connector's changes at a start.** With its defaults, a connector
-  may hand the core changes of its own kinds' settings
-  (`settings::Up::Defaults`' `changes`), each an item as a party's
-  change carries one, a value whole or a removal: an application's
-  upgrade of what it stores, as a release that moves a setting from one
-  kind to another needs. They join the release's revision
-  (`settings-store.md`, 1), which the start makes for them where no
-  default differs too: decided by the release, with no proposal,
-  `Running::Stays`, each item recorded with what it replaced, as a
-  party's change's items are, and like any revision it withdraws stale
-  proposals. Nothing judges them, as nothing judges a default: they are
-  the connector's own. The connector keeps them as a committed change's
-  items (*Kept in the same decision*, above), told them with the
-  revision as for any change. An item of a kind the connector doesn't
-  own or whose values name charters, one past its kind's bounds or
-  values per scope, a setting named twice, or more items than a
-  change's set holds refuses the start, naming the kind, scope and
-  number. A connector hands a change only from what its store holds, so
-  the start after the one that commits it finds nothing to hand.
 - **Charters a value names.** A kind may declare that its values name
   charters, at most a number per value it declares. The connector says
   which a value names when it judges an item and when it reports a

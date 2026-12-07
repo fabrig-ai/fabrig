@@ -58,9 +58,12 @@ Kind 4's members, each with its default and the section it serves:
   limit, at `hook_timeout_max_seconds` with ``moved to the deployment's
   limit forge.hook_timeout_max_ms (temper-limits)``, and likewise for
   `live_copies_per_person`; a settings file naming either is refused
-  with the same words. A start's upgrade writes a stored departure as
-  an override and returns both members to those values
-  (`../protocol/configuration/limit-settings.md`, 2.3).
+  with the same words. A departure stored before is kept and opens with
+  the store, read by no one; the deployment's operators carry it to the
+  limits by hand (`../protocol/configuration/limit-settings.md`, 2.3,
+  *A stored departure is carried by hand*), and the project's next
+  landing settings, written with neither member, return both to those
+  values.
 - **Gone:** `merge_job`, `close_job` and `check_timeout`, which a
   repository's `.temper/hooks/` and its `config.toml` replace
   (`../protocol/hooks.md`, section 5). Kind 4's record,

@@ -548,7 +548,7 @@ inputs. `Phase`, `Failure` and `RestoreRange` are the start's (`jig_domain_core:
   The connector loads its own records (`../connectors.md`, 14). What it says up meanwhile is its
   phase's: an adoption (`lifecycle::Up::Adopted`) or a resource's role (`resources::Up::Resource`),
   taken as restored report state that decides nothing, as `restore_resource_role` takes a role
-  today, a role the engine cannot take refusing nothing; its settings' defaults and its own changes at the start, `settings::Up::Defaults`; and a stored value of
+  today, a role the engine cannot take refusing nothing; its settings' defaults, `settings::Up::Defaults`; and a stored value of
   its kinds it cannot hold, `settings::Up::Unfit { kind, scope, number }`, which refuses the start
   as `Failure::Application` with `ApplicationWhy::Shape`. A `Done { stage: Restored }` from
   another connector or outside its phase is dropped. The catch-up after the opening stays as it

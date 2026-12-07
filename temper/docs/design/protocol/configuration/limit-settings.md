@@ -133,31 +133,41 @@ this document says how settings lie over it.
   here; 86,400,000 is the merge, close and prepare kinds' declared
   deadline. Each is a member of the forge's limits, which the root
   holds (5.2).
-- **A start moves a stored departure here,** until kind 4 retires. As
-  the forge reports its kinds' defaults at a start (jig's
-  `domain/engine/settings-application.md`, 1, *A connector's changes at
-  a start*), it reads, for each of the two members, every project's kind
-  4 value in force, its change's or the stock's. Where a project's
-  change departs from the member's old default, 3,600 seconds or 16, it
-  hands jig one change, which joins the release's revision:
-  - *kind 22's whole list,* the overrides it held kept and, for each
-    member a project departs on, the largest of every project's value,
-    the ceiling in milliseconds, added as an override where it departs
-    from the stock and the list holds none of that name; one the list
-    holds stays. Its reason names each departing project and its value
-    in project order: `from project 3's kind 4: 7200 s` for one, and
-    `the largest of the projects' kind 4: project 3 at 7200 s, project 7 at 1800 s`
-    for several, a count bare (`project 3 at 32`); a list past the
-    reason's 120 bytes ends at the last whole project that fits, then
-    `, and N more`;
-  - *each departing project's kind 4 value,* both members at the old
-    defaults, so that the next start finds nothing to move.
+- **A stored departure is carried by hand,** at the redeploy that
+  brings these names (the owner, 2026-12-07: dev.fabrig.ai is the one
+  deployment to move, and its operators redeploy it). No start moves
+  anything. The store opens as it is: kind 4's record keeps its layout,
+  and a start judges no stored value (jig's
+  `domain/engine/settings-application.md`, 1: nothing is judged again),
+  so a project's kind 4 change holding 7,200 or 32 opens as one holding
+  the old defaults does, read by no one (`../../domain/landing-settings.md`,
+  1.1). The operators:
+  1. *Before the redeploy,* on the build running, read each project's
+     kind 4 with `temper ctl settings show project-landing PROJECT`:
+     `hook_timeout_max_seconds` (printed only where it is not 3,600)
+     and `live_copies_per_person`. A project with no value, or a member
+     not printed, holds the old default, 3,600 seconds or 16. The new
+     build writes neither member out, so this read comes first.
+  2. *The figures to set,* for each member, the largest of every
+     project's value: where that is above the old default, the override
+     `forge.hook_timeout_max_ms` at the seconds times 1,000, or
+     `forge.live_copies_per_person` at the count; at or below it, none,
+     the stock holding. The largest, since one figure now holds every
+     project's work and a smaller one would cut a project's hooks or
+     copies below what it held. A reason naming the projects and their
+     values (`from kind 4: project 3 at 7200 s, project 7 at 1800 s`)
+     keeps the history's record of the move.
+  3. *After the redeploy,* apply kind 22's whole list with both
+     overrides added, the ones it held kept (`temper ctl settings
+     apply`, or from the Limits page). Both are live (5.2), so they are
+     in force at the next run, job or copy with no restart; until then
+     the stock holds.
 
-  The largest, since one figure now holds every project's work and a
-  smaller one would cut a project's hooks or copies below what it held:
-  a project below the stock beside one at it moves no override. A start
-  with no departure hands no change. The revision is recorded as the
-  release's, with no proposal, and is the history's record of the move.
+  Nothing else needs doing: a project's kind 4 departure stays stored,
+  read by no one, until the project's next landing settings, written
+  with neither member, return both to the old defaults, or kind 4
+  retires. A pending proposal or a restore carrying a departure is
+  refused naming the limit, as any change is.
 
 ### 2.4 The two lists as one
 
@@ -602,9 +612,10 @@ Focused and fuzzy, in the crates that hold each piece:
   accepted then lets the next start through with no restart; a run's
   items and a merge job's deadline follow a changed
   `forge.hook_timeout_max_ms`, rounded up to whole seconds. A start over
-  a store whose two projects' kind 4 hold differing ceilings writes the
-  largest as an override, its reason naming both, and both members back
-  at their old defaults; the next start writes nothing.
+  a store whose two projects' kind 4 hold differing departures (7,200
+  seconds and 32; 1,800 and 16) opens with no refusal and no revision,
+  keeps both values as stored, and holds the stock; the overrides the
+  operators set then (7,200,000 and 32) are taken with no restart.
 - **A limit reached:** the hold's words name the setting; room freeing
   ends the oldest hold; a restart ends them all; the Needs-you card's
   raise is the round figure, and its act sends the list with the
@@ -671,8 +682,6 @@ These names cross changes:
   `live_copies_per_person`, the rows `forge.hook_timeout_max_ms` and
   `forge.live_copies_per_person`, and the one conversion of the ceiling
   to a worker's whole seconds (2.3).
-- jig's `settings::Up::Defaults`' `changes`, the forge's upgrade of
-  kind 4's two members (2.3).
 
 ## 11. Open questions
 
