@@ -2,17 +2,4 @@
 
 2026-12-07. Where the design lags or departs from [optional-features.md](optional-features.md).
 
-- **Design lags:** 3: `../domain/forge/attention.md`, 2, gives the
-  status view no `status_agent` and projects `brief_deferred` and
-  `writing` whatever the project's settings; 3, *When*, checks a run
-  whatever the project's settings; `../client/forge/records-status.md`, 1,
-  gives `ProjectStatus` no `status_agent`.
-- **Design lags:** 4: `../client/pages/home.md`, 1.1, *Its mode*, *The
-  switch*, *The top line* and *Refresh*, always draw the switch and take
-  Brief by the read mark; 1.3's table shows the brief whatever the
-  project's settings; `../client/pages/home-writing.md`, 1, draws the
-  writing form whatever they are;
-  `../client/pages/home-across-projects.md`, 1, joins every project's
-  brief; `../client/tui/pages/status.md`, 1, always draws the brief.
-- **Design lags:** 5: `../client/tui/pages/launchpad.md`, 2, *Beside
-  them*, lists no read of the status agent's setting among Config's.
+No gap.

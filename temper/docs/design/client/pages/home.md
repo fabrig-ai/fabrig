@@ -140,7 +140,9 @@
     A link that opens Dashboard selects it for this entry instead, even
     before `status`; a later delivery does not undo that choice. It does
     not mark the brief read. A regular Home entry still uses the first
-    delivery's rule. To begin takes precedence over either mode.
+    delivery's rule. To begin takes precedence over either mode. While
+    the project's status agent is off, the mode is Dashboard, with no
+    switch, brief or Refresh (`home-status-agent.md`, 1).
   - *The switch,* `temper-home-switch`: at the right end of the top line,
     on its baseline row, the chat page's two-way control, `.temper-seg`
     (`../web/look-chats.md`, 1), with icons only: two buttons of 30 x 26 px in its
@@ -659,7 +661,7 @@
   | Part | Shows when |
   |---|---|
   | A project's Home's top line, area and list | To begin gone: always, each in its kept room, the mode's state shown (1, *Nothing moves*) |
-  | Home's brief and byline | on a project's Home, a brief new to the sitting; on All projects, a brief new to the person, on a project shown |
+  | Home's brief and byline | the project's status agent on (`home-status-agent.md`): on a project's Home, a brief new to the sitting; on All projects, a brief new to the person, on a project shown |
   | Home's Needs you | on All projects, an open card waits |
   | Decided for you, on All projects and on Needs you | a row shows, within its day |
   | Home's Projects | on All projects, the person is in two projects or more |

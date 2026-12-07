@@ -200,6 +200,10 @@ its Chats tab open, the box holding the focus:
     every project's row, opened the first time the Config tab shows, as
     Brief's are on Brief's, and kept as they are. Nothing at the start
     waits on it (*Drawn together at the start*, below).
+  - *the project's status agent,* for Config's Status agent row
+    (`config.md`, 4): a read of the setting, no watch, sent each time
+    Config shows and after each answer of its act, its handle given back
+    at its answer, so it keeps no room.
 
   Leaving Home leaves none of the launchpad's own (*Read once, then kept
   by watches*, below).

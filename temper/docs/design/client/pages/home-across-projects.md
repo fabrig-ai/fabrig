@@ -60,7 +60,8 @@ This document holds home on All projects, split from [`home.md`](home.md).
       points: across projects the headline is code's;
     - *the lede:* the briefs joined, `all_home::brief`: each project's
       brief that is new to the person by Home's rule (`home.md`, 1, *The
-      brief*), newest `at` first, at most four, each its project's name
+      brief*), of the projects whose `status` says their status agent
+      is on alone (`home-status-agent.md`, 2), newest `at` first, at most four, each its project's name
       and ": " in the strong weight, then the brief's first point
       (`../../domain/forge/status-agent.md`, 1, *Heard*). The name says whose,
       since the person's brief in each project is written in that project's words

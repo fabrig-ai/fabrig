@@ -1,6 +1,10 @@
 # The forge's records: what changed
 
+This document holds the records of the subject `status`, split from
+[`records.md`](records.md).
+
 ## 1. What changed
+
 - **What changed since the person last looked, the subject `status`:** of
   the project's scope, for a party with a role there, its window unused;
   on the wire `Watching`'s `status`, `StatusSubject`: `project`. `Home`
@@ -44,15 +48,26 @@
   - `writing_since`, option, none when absent: the wall at which that
     run began, none where `writing` is false, so that Home says how long
     the brief has been written (`../pages/home-writing.md`, 1);
-  - `brief_deferred`, bool, a brief deferred by cooldown for this sitting.
+  - `brief_deferred`, bool, a brief deferred by cooldown for this sitting;
+  - `status_agent`, bool, last, `= false`: whether the project's status
+    agent is on (`../../domain/forge/status-agent.md`, 2), so that every
+    page drawing a brief learns it from this document
+    (`../pages/home-status-agent.md`). While it is false, `writing` and
+    `brief_deferred` are false.
 
   Times are nanoseconds since the epoch. It is marked with the subject
-  `changes`, and at a look, a run asked and a brief. A field moved here
+  `changes`, and at a look, a run asked, a brief and a change of the
+  project's status agent switch. A field moved here
   changes the client wire's layout, its version frozen
   (`../../protocol/wires.md`, 9): an older page is refused by name and
-  reloads.
+  reloads. A field added last with a default, as `status_agent` is, is
+  read from an older layout by a derived plan, at its default.
 - **`Looked { project, act }`,** a FORGE request on the project's
   scope, `act` the `LookAct` `look`, `read` or `refresh`: the page's
   look, Dashboard chosen, or Brief's Refresh (`../pages/home.md`, 1;
   `../../domain/forge/attention.md`, 2). Its outcome is `looked`; past the
   bound of looks it is refused too large.
+
+## 2. Open questions
+
+None: what the forge's records leave open is `records.md`'s.

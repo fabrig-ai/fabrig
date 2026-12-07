@@ -80,6 +80,7 @@ and links to the forge for code. What is still open is listed in
 - **Records and deployment documents:**
   - `records.md`: the family and work's read models.
   - `records-requests.md`: requests, outcomes and refusals.
+  - `records-status.md`: the subject `status`, what changed since the person last looked.
   - `records-deployment.md`: deployment reads and the forges' subject.
   - `records-stock.md`: the fields that say a project runs by the stock.
   - `deployment.md`: the Forges page and each forge's row.

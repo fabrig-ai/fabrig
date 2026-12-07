@@ -181,11 +181,16 @@ read.
     branch: a live repair of the branch (`queues.md`), or a landing a tier
     still holds red (`../after-landing.md`, 5.3). False with no home;
   - `branch`, the home repository's landing branch, its record's
-    `landing` (`adoption.md`, 12); empty with no home.
+    `landing` (`adoption.md`, 12); empty with no home;
+  - `status_agent`, the project's status agent switch as the forge holds
+    it at the read (`status-agent.md`, 2), false with no value. While it
+    is false, `writing` and `brief_deferred` are false whatever the rows
+    hold.
 
   It is marked wherever the subject `changes` is (a queue, a branch's
-  red, a merge), and at a look of any act, a run asked, a brief and a
-  run found unpaid. A look makes the document
+  red, a merge), and at a look of any act, a run asked, a brief, a
+  run found unpaid and a save, removal or reset of the project's status
+  agent switch. A look makes the document
   again for every watcher of the project's, each its own party's; a
   subject per party would make the root read the sign-in on every
   watch (1).

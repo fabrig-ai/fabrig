@@ -1,5 +1,9 @@
 # The status agent
 
+This document holds the status agent, split from
+[`attention.md`](attention.md): when it writes a person's brief and
+from what (1), and the project's switch that turns it on (2).
+
 ## 1. The status agent
 
 The few lines at the top of a project's Home, written by an agent from
@@ -261,3 +265,55 @@ and only with something new to say to them
   PointTone = []`, so a brief stored before tones reads with none, every
   point `none`, as does a point past the list's end, and Home draws it
   the faint marker (`../../client/pages/home.md`, 1.1, *The brief*).
+
+## 2. The project's switch
+
+A project gets briefs only if its owners ask for them, so a project
+that never asks spends nothing on them (`../../draft/optional-features.md`,
+1 and 3; the user, 2026-12-07: "status will be per-project", off by
+default):
+
+- **The switch** is the project's settings kind 23
+  (`../../protocol/configuration/settings-kinds.md`, 1): on where its
+  `StatusAgent` value says `on`, and off with no value, after a removal
+  or a reset, and from the stock. The forge reads it itself, as it reads
+  the welcome, kind 20, `Domain::status_agent(project)`.
+- **While off, a look checks nothing for a brief.** In the decision of
+  a `Looked` (1, *When*), a look's check for a run, whether a new
+  sitting's, a refresh's or a deferral's recheck (*Deferred by the
+  cooldown*), is skipped: no words or findings mark is made (*The open
+  findings*), no `ProjectFacts` row is made for open findings (*A
+  project that has landed nothing*), no deferral is inferred (*An open
+  sitting at upgrade*), no run is asked, and the `Looked` row's
+  `brief_deferred` is saved false. Everything else a look does stays as
+  with the switch on: the sitting, `previous`, `seen`, `latest` and the
+  read mark move, and the subject `status` is marked (`attention.md`, 2).
+- **The status document** says the switch, `status_agent`, and while it
+  is off says `writing` and `brief_deferred` false, whatever the rows
+  hold (`attention.md`, 2, *Its document*). A save, removal or reset of
+  kind 23 marks the project's subject `status`, so every watch of it
+  sees the change at its next delivery (jig's
+  `client/domain/contract/watches.md`, 1.2). Every page that draws a
+  brief learns the switch from that document
+  (`../../client/pages/home-status-agent.md`).
+- **Turning it off** cancels nothing. A run in flight ends as before
+  (*Heard*), and the brief it writes is saved, but not drawn while the
+  switch is off.
+- **Turning it on** starts nothing at once. The next look checks by
+  *When*: a deferral saved before the switch went off, and never cleared
+  by a look while off, is rechecked as any deferral is. A brief kept from
+  before is drawn only where Home finds it new to the sitting
+  (`../../client/pages/home.md`, 1.1, *The brief*), so a stale one stays
+  hidden.
+- **Upgrading** needs no code: every project on dev.fabrig.ai starts
+  off after the deploy, its briefs already kept staying in the store,
+  unshown, until an owner turns it on (`../../draft/optional-features.md`,
+  8).
+
+## 3. Open questions
+
+- **A deferral kept across a switch turned off and on** with no look
+  between is rechecked as though the switch had stayed on (2, *Turning
+  it on*). Default: as written; clearing deferrals as the switch goes
+  off would be a decision on the setting's save, which the forge's
+  judging of settings doesn't make.

@@ -11,7 +11,9 @@ how long the status agent has been writing.
   document's `writing` holds (`../forge/records-status.md`, 1), and from a
   Refresh's press until its new brief comes (`home.md`, 1.1,
   *Refresh*), as the page takes the Refresh before the engine says so.
-  The writing parts are drawn only then, each where `home.md`, 1.1 says.
+  The writing parts are drawn only then, each where `home.md`, 1.1 says,
+  and never while the project's status agent is off
+  (`home-status-agent.md`, 1).
 - **Deferred:** in Brief, with no brief shown, no writing or account
   line taking its place, and the `status` document's `brief_deferred`
   true, the byline says "Your next brief is delayed by the one-hour

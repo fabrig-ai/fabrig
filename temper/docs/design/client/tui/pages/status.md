@@ -1,5 +1,8 @@
 # The TUI's Status tab
 
+This document holds the launchpad's Status tab, split from
+[`launchpad.md`](launchpad.md).
+
 ## 1. Status
 
 The fourth tab (the user's request of 2026-12-05: "read on demand
@@ -61,7 +64,10 @@ ended work. Illustrative, at 80 columns:
   `HomeByline`'s "Written by the status agent at HH:MM" (`tui-byline`,
   aligned to the end), HH:MM the brief's `at` in the view's clock
   (`../../view.md`, 6, *clock*). With no brief, none of them; refused
-  as too large, the refusal's line in their place.
+  as too large, the refusal's line in their place. While the project's
+  status agent is off, no brief part at all: no points, byline, writing
+  line, or deferred or unpaid line, the headline, Your work in flight
+  and Ended drawn as with it on (`../../pages/home-status-agent.md`, 3).
 - **Your work in flight** (the same request, after a milestone of the
   user's was missing from "Your goals"): the head "Your work in flight"
   (`tui-head`) and under it `pages::launchpad::work` (`launchpad.md`, 2), the person's
@@ -111,3 +117,7 @@ ended work. Illustrative, at 80 columns:
   lists under it.
 - **Reaching it:** Tab, or `4` from the list (`keys.md`, 2); no
   command opens it, `/brief` gone (`README.md`, 2, *Offered*).
+
+## 2. Open questions
+
+None: what the tab leaves open is `launchpad.md`'s.
