@@ -10,11 +10,11 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
 | Kind | Scope | Numbers | Value | Decided by |
 |---|---|---|---|---|
 | 1, the deployment's landing rules | the deployment | a rule's, from 1; at most `forge.landing_rules` | a landing rule (below) | the deployment's owners |
-| 2, a project's landing rules | each project | a rule's, from 1; at most `forge.landing_rules` per project | a landing rule | that project's owners |
+| 2, a project's landing rules | each project | a rule's, from 1; at most `forge.landing_rules` per project | retired (below): once a project's landing rules, a landing rule | that project's owners |
 | 3, the forge's charters | the deployment | 1, the change's; 2, its reviews' | a charter's number, a u32 | the deployment's owners |
-| 4, a project's landing | each project | 1 | how the project lands, by queue or by turn, and the turn's settings (`../../domain/landing-settings.md`, 1.1), taken at once, a train's shape at its next train | that project's owners |
-| 5, a project's gates | each project | 1 | each of the project's repositories' test gates and tiers (`../../domain/landing-settings.md`, 1.1), gates taken at each repository's next train, tiers at once | that project's owners |
-| 6, a project's questions | each project | 1 | no new value (below): once the question route a change of the project took when its maker named none, a `ProjectQuestions` | that project's owners |
+| 4, a project's landing | each project | 1 | retired (below): once how the project landed, a `ProjectLanding` | that project's owners |
+| 5, a project's gates | each project | 1 | retired (below): once each of the project's repositories' test gates and tiers, a `ProjectGates` | that project's owners |
+| 6, a project's questions | each project | 1 | retired (below): once the question route a change of the project took when its maker named none, a `ProjectQuestions` | that project's owners |
 | 7, a project's ways | each project | 1 | retired (below): once what the project showed and the way a goal started by, a `ProjectWays` | that project's owners |
 | 8, a project's classes | each project | 1 | retired (below): once what agents decided for a person and what reached them, a `ProjectClasses` | that project's owners |
 | 9, a charter's words | the deployment | a charter's, 1 to 64 (jig's `domain/engine/settings.md`, 1) | what the charter does, in a line, a `CharterWords` (below) | the deployment's owners |
@@ -22,12 +22,18 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
 | 21, the agents' figures | the deployment | 1 | the agents' profile figures and each endpoint's limits, an `AgentFigures` (`figures.md`, section 5), taken at each worker's next start | the deployment's owners |
 | 22, temper's limits, `temper-limits` | the deployment | 1 | a list of overrides of temper's limits, each a name, a value and a reason (`limit-settings.md`, 2.3) | the deployment's owners |
 
-- **Kinds 7, 8 and 10 are retired** (`../../draft/ways-only.md`, 7 and
-  9; `../../draft/autonomy-dial.md`, 2): a project's ways are its way
+- **Kinds 2, 4, 5, 6, 7, 8 and 10 are retired** (`../../draft/ways-only.md`, 7 and
+  9; `../../draft/autonomy-dial.md`, 2; `../../draft/project-as-code.md`,
+  3 and 4.3): a project's ways are its way
   files' (`../way-file.md`), what reaches a person is its
-  `.temper/ways.toml`'s (`../../domain/forge/attention.md`, 6), and How
+  `.temper/ways.toml`'s (`../../domain/forge/attention.md`, 6), How
   work runs says what the project's settings and ways do, in the page's
-  own words (`../../client/pages/settings-workflow.md`, 1). Each kind stays
+  own words (`../../client/pages/settings-workflow.md`, 1), a project's
+  landing rules and how it lands are its home's `.temper/landing.toml`'s
+  (`../landing-file.md`), a repository's gates and tiers are its
+  `.temper/ci.toml`'s (`../ci-file.md`), and every change a task makes
+  relays its agents' questions to its requester
+  (`../../domain/forge/change/questions.md`, 1). Each kind stays
   declared to jig, at its number, scope and bound, since jig keeps a
   stored item of a declared kind and has no job to erase one of a kind
   dropped (jig's `domain/engine/settings-application.md`, 1); so:
@@ -36,34 +42,43 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
     one refused: Work draws its filters by its own rule alone
     (`../../client/pages/work.md`, 1, *Its filters*), no switch of kind 7
     shows on Settings, no goal's template is chosen by it, and no
-    judgement, start or page reads kind 8.
-  - *No new value:* the forge refuses an item setting any of them
-    (below); a removal or a reset of one is good, and a project's
+    judgement, start or page reads kind 8. A project's landing rules are
+    kind 1's and its home's file's, or the stock's rule 1 where the file
+    holds none or the home holds no file; how it lands is the file's
+    `[landing]`, or the stock's landing, the sign-off on, where it holds
+    none (`../../domain/landing-settings.md`, 1.5); a repository with no
+    `ci.toml` has no gates or tiers (1.4 there); the two caps are kind
+    22's (`limit-settings.md`, 2.3), and combine is the home's
+    `ways.toml`'s or the stock's (`../way-file.md`, 6).
+  - *No new value:* the forge refuses an item setting any of them,
+    whatever its value (below); a removal or a reset of one is good, and a project's
     deletion erases them as before. The kinds it has retired and their
     words are one list in its settings vocabulary, which its judgement
     and `propose_settings` at an asking call both read
     (`../../domain/agent/ask-temper.md`, 2), so that a kind retired later
-    joins both by joining it.
-  - *Their records,* `ProjectWays` and `ProjectWords`, keep their places
+    joins both by joining it. ctl's and the agents' settings forms name
+    none of them (`../../client/ctl/tools-acts.md`, 1): `landing-rule`
+    takes no `project`, and no form has `project-landing`,
+    `project-gates`, `project-questions`, `project-ways`,
+    `project-classes` or `project-words`.
+  - *Their records,* `ProjectLanding`, `ProjectGates`,
+    `ProjectQuestions`, `ProjectWays` and `ProjectWords`, keep their places
     as `SettingValue`'s variants in the store's text, a variant having no
     tombstone (skein's `docs/design/data/codec/README.md`, 3), but every
     field of each is dropped by its tombstone, in the store's text and in
     the client wire's, so that a value dev.fabrig.ai stored decodes to an
-    empty record, read by no one (`AGENTS.md`, 2). The `ways` read's
-    project's words member is dropped by its tombstone too. Kind 8's
+    empty record, read by no one (`AGENTS.md`, 2); a field with no
+    default takes its kind's former stock default for its tombstone, and
+    `ProjectQuestions`' route `none`. A stored kind 6 whose route was
+    the retired one decodes empty as any other. The `ways` read's
+    project's words member is dropped by its tombstone too. Each kind's
+    bound stays what it was, its declaration unchanged. Kind 8's
     `ProjectClasses` keeps its members, a stored value of it left unread,
     since the `ways` document carries the project's table in the same
-    record (`../../client/forge/records.md`).
-- **Kind 6 takes no new value** (`../../draft/project-as-code.md`, 3):
-  every change a task makes relays its agents' questions to its
-  requester (`../../domain/forge/change/questions.md`, 1). The stock
-  gives it none and nothing reads one; the forge refuses an item
-  setting it, whatever its value (below), and a removal or a reset of
-  one is good. Its words, ``questions always go up``, are on the one
-  list of retired kinds above, so an asking call refuses it too
-  (`../../draft/project-as-code.md`, 8). A value stored before stays in the store, read by no
-  one, and its `ProjectQuestions` record, its route alone, keeps its
-  fields; a client's read of it is answered as before.
+    record (`../../client/forge/records.md`). Kind 2's value is the
+    `LandingRule` kind 1 holds, the store's one `rule` variant, whose
+    fields can't go: a stored kind 2 rule keeps decoding whole, read by
+    no one (`../../draft/project-as-code.status.md`, *Design departs*).
 - **A table's record** is a `ProjectClasses` in temper's codec, the
   table of `../../domain/forge/attention.md`, 6, member for member: `items`, at most 20 `ClassItem { subject, words, class }`, its
   `subject` a `ClassSubject`, `kind` with a `ReachKind` or `set` with a
@@ -107,7 +122,8 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   gates, `authority.roles` approvals and 6 sets. jig refuses a settings
   item that takes its scope past `forge.landing_rules` (`limits.md`).
 - **A project's rule may name a branch** (`../../draft/archive/stock-ways.md`,
-  3.2): a pattern of kind 2 may begin at `branch` in place of `forge`,
+  3.2): a pattern of a project's rule, its home's `landing.toml`'s
+  (`../landing-file.md`, 3) as kind 2's was, may begin at `branch` in place of `forge`,
   the host, the owner and the name, `{"segments": ["branch"], "last":
   "exact", "value": "main"}` for `main`, or `"last": "open", "value": ""`
   for every branch, and covers that branch in each repository of the
@@ -115,19 +131,19 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   a merge's landing branch past its repository's segments, the forge's
   resource path but its first four (`engine.md`), and a project's rules are
   judged for its own merges alone (`settings.md`, 3), so that a project's way is data
-  naming no repository. A pattern of kind 2 beginning at `forge` keeps
+  naming no repository. A project's rule's pattern beginning at `forge` keeps
   its meaning; one of kind 1 begins at `forge` alone.
 - **Judged by the forge, in the change's decision.** The root hands the
   forge each item of its kinds with the value it would leave (jig's
   `domain/connectors.md`, section 17); the forge reads only its own
   state, and refuses an item, naming it by kind, scope and number and
   saying what fails:
-  - *a rule* that does not decode; whose pattern's first segment is not
-    `forge`, or, of kind 2, `branch`; whose pattern passes jig's pattern
+  - *a rule* of kind 1 that does not decode; whose pattern's first segment is not
+    `forge`; whose pattern passes jig's pattern
     bounds; with more gates than
     `forge.change_policy.gates`, or a gate's number twice; with an
     approval of no people, or a role twice, or one past
-    `authority.roles`; or with any set, of kind 1 or 2: ``a landing
+    `authority.roles`; or with any set: ``a landing
     rule names no path set: rules by path are written in
     .temper/ways.toml`` (`../../draft/autonomy-dial.md`, 2). A rule
     stored with sets keeps them, and covers every change of its branch,
@@ -136,37 +152,34 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   - *the forge's charter* outside 1 to 64, a charter's numbers (jig's
     `domain/engine/settings.md`, 1), or removed: the forge always has all three charters, and an owner who
     wants the stock's back resets it;
-  - *an item setting kind 6,* whatever its value (above): ``questions
-    always go up``;
   - *words* of kind 9 that are empty, past their bound, not UTF-8
     or holding a control character, or at a number outside 1
     to 64, a charter's numbers; a removed or reset item is
     always good;
-  - *an item setting kind 7, 8 or 10,* whatever its value, as retired
-    (above): ``kind 7, a project's ways, is retired: a project's ways are
+  - *an item setting kind 2, 4, 5, 6, 7, 8 or 10,* whatever its value, as retired
+    (above): of kind 2 or 4, ``a project's landing is in
+    .temper/landing.toml: change it by a landing``; of kind 5, ``gates
+    and tiers are in each repository's .temper/ci.toml``, naming no
+    repository, since the value it judges is empty
+    (`../../draft/project-as-code.status.md`, *Design departs*);
+    of kind 6, ``questions always go up``; ``kind 7, a project's ways, is retired: a project's ways are
     its .temper/ways files``, ``kind 8, a project's classes, is retired:
     what reaches a person is written in .temper/ways.toml``, ``kind 10, a
     project's words, is retired``;
-    a removed or reset item of kind 6, 7, 8 or 10 is always good, the
-    project going back to the stock (`stock.md`), which has none of 6,
-    7, 8 or 10;
+    a removed or reset item of any of them is always good, the
+    project going back to the stock (`stock.md`), which has none of them;
   - *any item* whose value is not its kind's (a rule for
-    kind 1 or 2, a charter's number for kind 3, a `CharterWords` for kind
+    kind 1, a charter's number for kind 3, a `CharterWords` for kind
     9), or whose kind, scope or number
     the table above does not have.
   An item that leaves its setting as it is (a value equal to the
   stored change's, a removal of a setting already removed, a reset of
   one with no change) the forge answers as the same, which jig records
   as no change of it (jig's `domain/connectors.md`, section 17).
-  The root also refuses a project's kind 2 or 4 item that changes what
-  its home's `.temper/landing.toml` holds, while the home's last good
-  revision holds that file (`../../domain/landing-settings.md`, 1.5).
   The root also checks a set rule's enforcing approvals against the
   core's project memberships and known forge user ids, including at
   proposal acceptance (`../../domain/forge/change/gates.md`, 3). For each affected
-  project and each forge of the repositories the rule covers, a rule of
-  kind 2 beginning at `branch` covering each repository of its project,
-  too few
+  project and each forge of the repositories the rule covers, too few
   people eligible on that forge refuses the whole change, naming project,
   forge, role, required and eligible counts with the remedy; a rule
   covering the playground's fake forge is refused in its own words. An
@@ -190,8 +203,7 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   as jig's history keeps that revision's record, so that a restore
   proposes it again (jig's `domain/engine/settings.md`, 10). jig keeps only
   their states and sizes. Once a change is committed, the forge saves
-  its items and replaces its rules, the deployment's or the project's,
-  whole; each live change into a repository it serves is stepped after
+  its items and replaces the deployment's rules whole; each live change into a repository it serves is stepped after
   the commit, so a gate a rule added is asked for and one it dropped no
   longer waited on (`../../domain/forge/change/gates.md`, 1), and a change
   a rule's sets now cover waits for what the rule asks. At a start the forge is given the stock
@@ -205,14 +217,13 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   the deployment's kinds 1, 3 and 9 stay. A project made later, its number
   never the deleted one's, starts from the stock defaults.
 - **Read from the forge.** A client reads a landing rule's value, the
-  forge's charter, a charter's words, a project's questions, ways and
-  words, and a pending
+  forge's charter, a charter's words, and a pending
   proposal's items of temper's kinds through the forge's family
   (`../../client/forge/served.md`); jig's documents give their states
   and sizes alone. A read asks in a scope: the deployment's, by a party
-  with a role in the deployment, for any kind; or a project's, by a party
-  with a role in that project, for a kind of each project's scope (2, 6,
-  12 and 13) in that scope alone, a retired kind's read refused. How work runs reads a project's words in
+  with a role in the deployment, for any kind but a retired one; or a project's, by a party
+  with a role in that project, for a kind of each project's scope (12,
+  13, 14 and 15) in that scope alone, a retired kind's read refused. How work runs reads a project's words in
   its `ways` read (`settings.md`, 8), which any party of the project reads. A
   `Setting` read's answer, `SettingAnswer { value, revision }`, names
   the revision its value was set or removed at, read from the same
@@ -242,13 +253,14 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   changes made after it (`../../domain/root-translation.md`, section 1).
 - **The foreman is retired** (`../../draft/stock-charters.md`, 3): kind 3
   has no number 3 and kind 6 no `foreman`. Their codecs keep each
-  remaining value's encoding and reuse none: a stored kind 3 number 3,
-  or a stored kind 6 whose value is the retired route, is refused, not
+  remaining value's encoding and reuse none: a stored kind 3 number 3
+  is refused, not
   read, naming its setting as ctl names it (as a start names
   `charter 1.hosts`), with no compatibility before v0.1.0: at a start,
   which then does not start, and at a restore of a settings revision
   holding it, which then changes nothing. A proposal or a change setting
-  either is refused as an unknown value is.
+  it is refused as an unknown value is. A stored kind 6, the retired
+  route's among them, decodes empty, read by no one (above).
 - **A goal template's work, kind 11** (`../../draft/archive/stock-ways.md`, section
   4; `../../draft/whole-story.execution.md`, P3f): whether the coordinator
   of a goal started from a template designs first and whether it makes a
@@ -313,7 +325,7 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   - *named* `follow`, with the `project` and its `number`, in a settings
     file and a run's `settings`, `see` and `propose_settings`, its value
     `follows.md`'s settings-file form; read by a party with a role in the
-    project, as kinds 6 to 8 are;
+    project, as kinds 13 to 15 are;
   - *the stock's:* none.
 - **A project's dependencies, kind 13**
   (`../../domain/forge/dependencies.md`, section 2): each another project
@@ -331,7 +343,7 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   - *named* `dependency`, with the `project` and its `number`, in a
     settings file and a run's `settings`, `see` and `propose_settings`,
     its value `{"project": Q}`; read by a party with a role in the
-    project, as kinds 6 to 8 and 12 are;
+    project, as kinds 12, 14 and 15 are;
   - *the stock's:* none.
 - **A project's areas, kind 14, and its triager, kind 15**
   (`../../domain/areas.md`; `../../draft/standing-roles.md`, section 4):
@@ -367,7 +379,7 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
     OWNER}`, OWNER one of `{"task": N}`, `{"party": N}`, `{"role": N}`,
     `{"charter": N}` and `{"charter": "NAME"}`, the text form's `charter
     N` and `charter NAME`, kept as written; read by any party with a role in the project,
-    as kinds 2, 6, 7, 8 and 10 are;
+    as kinds 12 and 13 are;
   - *read by* the root's owner rule (`../../domain/areas.md`, section 4)
     and the forge's `findings` subject (`../../client/forge/records.md`);
     a save of either moves the findings it concerns, and tells their new
