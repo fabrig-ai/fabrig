@@ -214,9 +214,7 @@ impl Walk {
             Value::Shape(shape) => (shape, name),
             Value::Setting => {
                 let Some(shape) = setting_shape(&self.doc, node.at) else { return self.copy(at, out) };
-                // The landing decoder reports members directly after the item number.
-                let member = if shape == Shape::ProjectLanding { b"".as_slice() } else { fields::form(shape).name };
-                (shape, member)
+                (shape, fields::form(shape).name)
             }
             Value::Integer(_)
             | Value::CharterOwner

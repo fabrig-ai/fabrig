@@ -71,7 +71,7 @@ A tier is a slow check of a branch after changes land on it: each run covers eve
 
 - **A change lives to cleared:** landed, then verifying, until every
   tier following its branch has cleared its landing, and its result
-  comes then (temper help change). Under `"wait": "landed"` in kind 4,
+  comes then (temper help change). Under `wait = "landed"` in kind 4,
   a change ends at its landing and its tiers judge it later.
 - **Bounded:** past the project's verification bound, two hours unless
   set, with no verdict, the change ends landed and uncleared, saying
@@ -80,43 +80,28 @@ A tier is a slow check of a branch after changes land on it: each run covers eve
 
 ## Acting on it
 
-- **The settings:** a project's landing is `project-landing` (kind 4),
-  its repository gates and tiers `project-gates` (kind 5). Landing settings
-  take effect at once, except that a change keeps the `by` and `wait` it was
-  registered with, and a train takes its shape when it forms. Each repository
-  takes new gates at its next train and new tiers at once: a tier run in
-  flight keeps its name, and its next run takes the new definition.
-  Put a settings file in `landing.json`:
+- **The files:** change a project’s landing in its home repository’s
+  `.temper/landing.toml`. Change each repository’s gates and tiers in
+  its `.temper/ci.toml`. Land the changes; keep existing rules, gates
+  and tiers unless you mean to change them. A train takes its shape when
+  it forms. A tier run in flight keeps its name; its next run takes the
+  new definition.
 
-  ```json
-  {
-    "items": [
-      {"setting": {"kind": "project-landing", "project": 1}, "set": {
-        "by": "queue",
-        "tier_retries": 2, "verification_bound_ms": 7200000
-      }},
-      {"setting": {"kind": "project-gates", "project": 1}, "set": {
-        "repositories": [{"forge": 1, "repository": 7, "gates": [], "tiers": [{
-          "name": "browser", "workflow": "browser.yml", "ignored": ["docs"],
-          "artifact": "report", "format": "junit"
-        }]}]
-      }}
-    ]
-  }
+  For example, append this entry to the repository’s `.temper/ci.toml`:
+
+  ```toml
+  [[tiers]]
+  name = "browser"
+  workflow = "browser.yml"
+  ignored = ["docs"]
+  artifact = "report"
+  format = "junit"
   ```
 
-  Read the current revision with `temper ctl settings show`, then apply:
-  `temper ctl settings apply landing.json --against REVISION --key KEY`.
-  Stop and restart with the same directories (temper help deployment).
-  A setting accepted while running leaves that run's landing unchanged.
-  Use project, forge and repository numbers from `project show PROJECT`,
-  `forge list` and `forge repositories FORGE` through ctl (temper help ctl).
-  Preserve the existing settings: add the tier to the matching repository,
-  keeping other repositories, workflow gates, tiers, and the project's
-  `by` (`queue` or `turn`). The `repositories` array holds repository
-  entries; each repository's `gates` array holds workflow gates beside
-  its `tiers`. Set `tier_retries` and `verification_bound_ms` beside the
-  project's `by`; the example shows their defaults.
+  Use the `[[gates]]` entries for workflow gates. Set the project-wide
+  `tier_retries` and `verification_bound_ms` under `[landing]` in
+  `.temper/landing.toml`; a tier can override `tier_retries` in its own
+  entry.
   Set `branch` to another branch's name to follow it instead, or to
   `goal` to follow the goals' own branches. Set `span_ms` to keep a tier's
   runs on one branch at least that many milliseconds apart; none when
@@ -132,7 +117,7 @@ A tier is a slow check of a branch after changes land on it: each run covers eve
   to seconds at each run or job start. Set it in `temper-limits`, which
   also holds `forge.live_copies_per_person`, the deployment's cap on how
   many live copies each person may hold in a project. Neither goes in
-  `project-landing`.
+  `.temper/landing.toml`.
 - **The report format:** set `format` to `junit` for JUnit reports or
   `lines` for one failing test id per line.
 - **The workflow** is dispatch-only and takes the inputs
@@ -175,7 +160,7 @@ For the configuration members that need a restart, read `temper help configurati
   at most 64 failing tests, each id at most 512 bytes; past them its
   failures are many, blamed by landing alone.
 - A tier follows one branch: following two takes two tiers.
-- Under `"wait": "landed"`, main's red reaches no goal; it is a project
+- Under `wait = "landed"`, main's red reaches no goal; it is a project
   finding blamed on the landing and goal behind it, filed once for
   failures no uncleared red finding of the tier holds. Goal-branch tiers
   still tell their goals.

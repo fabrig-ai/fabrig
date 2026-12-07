@@ -5,7 +5,7 @@ use skein_json::writer::{Encoder, Limits as JsonLimits};
 use skein_lib::List;
 
 // T1 names every decoder shape, including the alternative-only objects.
-const SHAPES: [Shape; 97] = [
+const SHAPES: [Shape; 87] = [
     Shape::File,
     Shape::Item,
     Shape::Setting,
@@ -80,17 +80,7 @@ const SHAPES: [Shape; 97] = [
     Shape::FollowTarget,
     Shape::FollowOwner,
     Shape::FollowCheck,
-    Shape::ProjectQuestions,
     Shape::CharterWords,
-    Shape::ProjectLanding,
-    Shape::LandingFlakes,
-    Shape::RepairSettings,
-    Shape::ProjectGates,
-    Shape::LandingCombineSettings,
-    Shape::RepositoryGatesSettings,
-    Shape::GateCheckSettings,
-    Shape::GateReportSettings,
-    Shape::TierCheckSettings,
     Shape::Welcome,
     Shape::ProjectAreas,
     Shape::ProjectTriager,
@@ -361,11 +351,7 @@ fn emit(kind: &[u8], edit: Edit, route: &[bool; SHAPES.len()], changed: &mut boo
                     }
                     if shape == Shape::Setting
                         && field.name == b"project"
-                        && kind != b"landing-rule"
                         && kind != b"project-policy"
-                        && kind != b"project-questions"
-                        && kind != b"project-landing"
-                        && kind != b"project-gates"
                         && kind != b"project-areas"
                         && kind != b"project-triager"
                         && kind != b"follow"
@@ -382,9 +368,6 @@ fn emit(kind: &[u8], edit: Edit, route: &[bool; SHAPES.len()], changed: &mut boo
                             b"limits",
                             b"temper-limits",
                             b"project-policy",
-                            b"project-questions",
-                            b"project-landing",
-                            b"project-gates",
                             b"project-areas",
                             b"project-triager",
                         ]
@@ -446,8 +429,6 @@ fn emit(kind: &[u8], edit: Edit, route: &[bool; SHAPES.len()], changed: &mut boo
                     out.string(b"0000000000000000000000000000000000000000000000000000000000000000");
                 } else if field.shape == Shape::Document && field.name == b"repository" {
                     out.string(b"owner/name");
-                } else if field.shape == Shape::ProjectLanding && field.name == b"copy_idle_ask_seconds" {
-                    out.unsigned(3_600);
                 } else if field.shape == Shape::Cadence && field.name == b"period_ms" {
                     out.unsigned(3_600_000);
                 } else if field.shape == Shape::Flags && field.name == b"ended_by" && target(edit) == Shape::Cadence {
@@ -535,19 +516,6 @@ fn optional_worker(field: &Field) -> bool {
     field.shape == Shape::Worker && [b"number".as_slice(), b"digest", b"withdrawn"].contains(&field.name)
 }
 
-fn optional_landing(field: &Field) -> bool {
-    field.shape == Shape::ProjectLanding
-        || field.shape == Shape::RepairSettings
-        || field.shape == Shape::LandingCombineSettings
-        || (field.shape == Shape::RepositoryGatesSettings && [b"gates".as_slice(), b"tiers"].contains(&field.name))
-        || (field.shape == Shape::GateCheckSettings
-            && [b"ignored".as_slice(), b"base", b"report"].contains(&field.name))
-        || (field.shape == Shape::GateReportSettings
-            && [b"fuzzy".as_slice(), b"matched", b"rest"].contains(&field.name))
-        || (field.shape == Shape::TierCheckSettings
-            && [b"ignored".as_slice(), b"branch", b"span_ms", b"description"].contains(&field.name))
-}
-
 fn optional_follow(field: &Field) -> bool {
     (field.shape == Shape::Follow && [b"start".as_slice(), b"way"].contains(&field.name))
         || (field.shape == Shape::FollowSource && [b"branch".as_slice(), b"paths"].contains(&field.name))
@@ -577,7 +545,6 @@ fn every_generated_file_decodes() {
             || optional_model_speed(field)
             || optional_worker(field)
             || optional_follow(field)
-            || optional_landing(field)
         {
             decodes(Edit::Omit(field));
         }
@@ -614,7 +581,6 @@ fn a_member_left_out_is_refused_naming_it() {
             || optional_worker(field)
             || optional_provider(field)
             || optional_follow(field)
-            || optional_landing(field)
         {
             continue;
         }
