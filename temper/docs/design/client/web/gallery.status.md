@@ -2,6 +2,10 @@
 
 2026-11-19. Where the tree's code lags or departs from [gallery.md](gallery.md).
 
+- **Not yet:** 2, *A hidden page's states*: every state draws both
+  pages' items in the person's menu, and the two pages' states turn no
+  flag on [in flight: change 38826].
+
 
 - **Departs:** 3: the gallery's tests exceed their 1 CPU s budget:
   `cargo test -p temper-client-gallery-tool --lib`, serial, measured

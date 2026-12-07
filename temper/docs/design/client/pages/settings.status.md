@@ -6,6 +6,8 @@
 
 
 - **Not yet:** 1: *Deleting a project*: How work runs has no "Delete project", so no sheet, no `RemoveProject` from `temper-client-domain` and no going to `AllHome` after [in flight: change 633].
+- **Not yet:** 1, *Sign out*: the phone's row links to Remembered and
+  Told in every build [in flight: change 38826].
 
 
 - **Departs:** 2: A role's model is drawn among its opened terms, not

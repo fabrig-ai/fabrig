@@ -2,6 +2,8 @@
 
 2026-12-07. Where the tree's code lags or departs from [view-navigation.md](view-navigation.md).
 
+- **Not yet:** 1, the person's menu: it draws "What temper remembers
+  about you" and "Telling you" in every build [in flight: change 38826].
 
 
 - **Not yet:** 1: the rename's form asks the focus, and so does an open reply:
