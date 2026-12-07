@@ -1,4 +1,4 @@
-//! Replay uses the new sign-in and the welcome's ordinary offer (temper/docs/design/playground.md, 6).
+//! Replay holds the mount while the new sign-in uses the welcome's ordinary offer (temper/docs/design/playground.md, 6).
 use super::*;
 use temper_client_protocol_wire::{self as wire, v1 as f};
 
@@ -10,7 +10,11 @@ fn delivery(host: &mut Host, watch: u64, document: w::Owned) -> Duties {
 #[test]
 fn a_replay_waits_for_sign_in_and_the_welcome_offer_then_chooses_once() {
     for replay in [false, true] {
-        let mut host = Host::new(limits::client_for(true), 11, Time::ZERO, Wall::EPOCH, 0, view::sign_in::Ways::NONE);
+        let mut host = if replay {
+            replacement_host()
+        } else {
+            Host::new(limits::client_for(true), 11, Time::ZERO, Wall::EPOCH, 0, view::sign_in::Ways::NONE)
+        };
         let secret = Box::from([5_u8; 32].as_slice());
         if replay {
             host.start_playground_replay(b"/welcome", Vec::new(), secret);
@@ -32,6 +36,8 @@ fn a_replay_waits_for_sign_in_and_the_welcome_offer_then_chooses_once() {
             })
             .expect("the new printed link is spent");
         assert!(!host.playground_start_pending());
+        assert_eq!(host.playground_restart_held(), replay, "starting sign-in does not release the mount");
+        assert_eq!(duties.show, None);
 
         let party = playground_me(&host.env.limits.client.domain).party.number;
         let body = w::SignInAnswer::SignedIn(w::SignedIn { token: None, party, expires: 3600 })
@@ -48,6 +54,8 @@ fn a_replay_waits_for_sign_in_and_the_welcome_offer_then_chooses_once() {
         }
         assert_eq!(host.root.client().link().state, jig_client::Link::Live);
         assert!(!host.playground_start_pending(), "sign-in alone is not the welcome offer");
+        assert_eq!(host.playground_restart_held(), replay);
+        assert_eq!(duties.show, None);
 
         let (accounts, forges) = admit_welcome(&mut host, duties);
         let mut blank = jig_client_test_records::accounts_record(None);
@@ -73,15 +81,42 @@ fn a_replay_waits_for_sign_in_and_the_welcome_offer_then_chooses_once() {
             "the one-shot choice is spent, not a policy to retry"
         );
         assert_eq!(duties.show, None, "choosing the playground keeps the welcome address");
-        build(&mut host);
+        let repeated = delivery(&mut host, forges, empty);
+        assert_eq!(repeated.writes, 0, "a repeated delivery does not choose again");
         if replay {
-            node(&host, Role::Button, "Starting the playground…".as_bytes());
+            assert!(host.playground_restart_held(), "a kept start is still not Home");
+            assert_eq!(host.root.pages().address(), &Address::Welcome { step: root::Step::Welcome });
+            let old = node(&host, Role::Button, b"Start over");
+            assert!(!host.playground_start_over(old), "the held binding cannot restart the new worker");
+            assert_eq!(host.report(Report::Act { node: old, act: Act::Press }).writes, 0);
         } else {
+            build(&mut host);
             let choose = node(&host, Role::Button, b"Try the playground");
             assert!(!host.playground_start_over(choose));
         }
-        assert_eq!(delivery(&mut host, forges, empty).writes, 0, "a repeated delivery does not choose again");
     }
+}
+
+fn replacement_host() -> Host {
+    let (mut old, _) = opened_playground_chats();
+    build(&mut old);
+    let restart = node(&old, Role::Button, b"Start over");
+    assert!(old.playground_start_over(restart));
+    let old_path = old.path.clone().expect("mounted old page");
+    let mut next = old.replace_playground(23, Time::ZERO, Wall::EPOCH, 0);
+    assert!(next.playground_restart_held(), "the old mount waits even before the printed link");
+    assert!(next.root.pages().project().is_none());
+    assert!(!next.playground_start_over(restart), "a stale press can't start a second worker");
+    assert_eq!(next.report(Report::Act { node: restart, act: Act::Press }).writes, 0);
+    next.fail_playground_replacement();
+    assert!(next.playground_restart_held());
+    assert!(next.root.playground_restart_failed());
+    assert!(next.playground_start_over(restart), "only the worker failure returns to its owner");
+    let mut retry = next.replace_playground(29, Time::ZERO, Wall::EPOCH, 0);
+    assert!(retry.playground_restart_held());
+    assert!(!retry.root.playground_restart_failed());
+    assert_eq!(retry.report(Report::Place { path: Box::from(&b"/welcome"[..]) }).show, Some((old_path, true)));
+    retry
 }
 
 fn admit_welcome(host: &mut Host, duties: Duties) -> (u64, u64) {

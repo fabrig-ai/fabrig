@@ -552,6 +552,14 @@ pub(super) fn keep_launchpad(wanted: &mut List<u32>, pages: &Pages) -> Option<u3
     }
 }
 
+pub(super) fn leave(store: &Store, out: &mut Queue<super::Request>) {
+    for row in &store.projects {
+        if let Some(handle) = row.handle {
+            out.push(super::Request::Client(jig_client::Event::Unwatch { handle }));
+        }
+    }
+}
+
 /// Keep the watches for projects on the open page and on the kept launchpad.
 pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
     let mut wanted = watch_projects(&*root, true);

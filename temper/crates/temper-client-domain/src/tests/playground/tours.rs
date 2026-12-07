@@ -24,6 +24,7 @@ const OTHER_HOME: Address = Address::Home { project: OTHER };
 struct Session {
     root: Domain,
     watch: Token,
+    me: Token,
 }
 
 fn go(root: &mut Domain, address: Address) -> Queue<Request> {
@@ -55,7 +56,7 @@ fn opened(address: Address) -> Session {
             request
             && *subject == forges
         {
-            return Session { root, watch: *watch };
+            return Session { root, watch: *watch, me };
         }
     }
     panic!("the Forges watch opens with me");
@@ -332,35 +333,201 @@ fn reset_discards_the_pending_prefill_and_opens_forge_only() {
     assert!(!root.playground_guide_open());
 }
 
+const FRESH: Address = Address::Home { project: OTHER };
+const OLD_DRAFT: &[u8] = b"A draft in the replaced world";
+
+fn held(root: &Domain, failed: bool) {
+    assert!(root.playground_restart_held(), "the previous frame is held");
+    assert_eq!(root.playground_restart_failed(), failed);
+    assert!(!root.playground_guide_open(), "the old guide is closed");
+    assert!(root.playground_tour().is_none(), "no surviving foreground tour");
+    assert!(root.pages().chats().is_none(), "no surviving composer");
+}
+
+fn membership(session: &mut Session, frame: c::Me) -> Queue<Request> {
+    up(
+        &mut session.root,
+        Up::Watched { watch: session.me, event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(frame))) },
+    )
+}
+
+fn one_send(out: &Queue<Request>, expected: w::Request) -> Token {
+    let requests = sent(out);
+    let [(key, c::Scope::Deployment, act)] = requests.as_slice() else { panic!("one deployment act: {requests:?}") };
+    assert_eq!(*act, expected);
+    *key
+}
+
 #[test]
 fn start_over_sends_one_fresh_start_only_after_reset() {
     for via_read in [false, true] {
-        let mut session = with_tours(HOME);
+        let mut session = with_tours(Address::NewChat);
+        let old_read = read_in(&forges(&mut session, FIRST_REACHED, false));
+        deliver(&mut session.root, old_read, Some(record(Some(FIRST_REACHED), None)));
+        act(&mut session.root, Act::ChatWords { words: OLD_DRAFT.into() });
+        assert_eq!(session.root.pages().chats().unwrap().words.as_ref(), OLD_DRAFT);
+        let mut me = session.root.pages().me(session.root.client()).unwrap().clone();
+        let fresh = me.projects.get(1).unwrap().clone();
         let leaving = control(&mut session.root, PlaygroundAct::StartOver);
-        let requests = sent(&leaving);
-        let [(attempt, c::Scope::Deployment, w::Request::EndPlayground)] = requests.as_slice() else {
-            panic!("one end before reset, got {requests:?}");
-        };
-        assert_eq!(sent(&control(&mut session.root, PlaygroundAct::StartOver)).as_slice(), []);
-        let reset = if via_read {
-            let read = read_in(&forges(&mut session, NEXT_REACHED, false));
-            deliver(&mut session.root, read, None)
-        } else {
-            reply(&mut session.root, *attempt, w::Outcome::Reset)
-        };
-        let requests = sent(&reset);
-        let [(start, c::Scope::Deployment, w::Request::StartPlayground)] = requests.as_slice() else {
-            panic!("one new start after reset, got {requests:?}");
-        };
-        assert_ne!(start, attempt);
-        let welcome = Address::Welcome { step: Step::WelcomeAsked };
-        shows_once(&reset, &welcome, false);
-        go(&mut session.root, welcome);
-        assert_eq!(sent(&reply(&mut session.root, *attempt, w::Outcome::Reset)).as_slice(), []);
-        assert!(!session.root.playground_guide_open());
+        let end = one_send(&leaving, w::Request::EndPlayground);
+        held(&session.root, false);
+        assert_eq!(shows(&leaving).as_slice(), NO_SHOW);
+        let blocked = act(&mut session.root, Act::Go { address: OTHER_HOME });
+        assert!(blocked.is_empty(), "no ordinary action reads or selects from the old frame");
+        assert!(go(&mut session.root, HOME).is_empty(), "history is held too");
+        assert!(sent(&control(&mut session.root, PlaygroundAct::StartOver)).is_empty());
 
-        let read = read_in(&reply(&mut session.root, *start, w::Outcome::Running));
-        let arrived = deliver(&mut session.root, read, Some(record(None, None)));
-        shows_once(&arrived, &HOME, true);
+        me.projects.clear();
+        let gap = membership(&mut session, me.clone());
+        assert_eq!(shows(&gap).as_slice(), NO_SHOW);
+        assert!(sent(&gap).is_empty(), "losing membership does not prove a reset");
+        held(&session.root, false);
+
+        let before_reset = read_in(&forges(&mut session, NEXT_REACHED, false));
+        let reset = if via_read {
+            deliver(&mut session.root, before_reset, None)
+        } else {
+            reply(&mut session.root, end, w::Outcome::Reset)
+        };
+        let start = one_send(&reset, w::Request::StartPlayground);
+        assert_ne!(start, end);
+        assert_eq!(shows(&reset).as_slice(), NO_SHOW);
+        held(&session.root, false);
+        assert!(sent(&reply(&mut session.root, end, w::Outcome::Reset)).is_empty());
+        assert!(deliver(&mut session.root, before_reset, Some(record(Some(NEXT_REACHED), None))).is_empty());
+
+        let read = read_in(&reply(&mut session.root, start, w::Outcome::Running));
+        let mut answer = wire::decode_playground_answer(&record(None, None), &w::CEILINGS).unwrap();
+        answer.project = Some(OTHER);
+        let running = deliver(&mut session.root, read, Some(wire::playground_answer(&answer)));
+        assert_eq!(shows(&running).as_slice(), NO_SHOW);
+        assert!(sent(&running).is_empty());
+        held(&session.root, false);
+
+        me.projects.push(fresh).unwrap();
+        let arrived = membership(&mut session, me);
+        shows_once(&arrived, &FRESH, true);
+        assert!(!session.root.playground_restart_held());
+        assert_eq!(session.root.pages().address(), &FRESH);
+        assert!(session.root.pages().home().is_some());
+        assert!(session.root.playground_guide_open(), "fresh arrival guide on Home, not on Welcome");
+        assert!(session.root.playground_tour().is_none(), "new world has no reached tour");
+        go(&mut session.root, Address::NewChat);
+        assert!(session.root.pages().chats().unwrap().words.is_empty());
     }
+}
+
+#[test]
+fn a_refused_restart_retries_only_the_start() {
+    let Session { mut root, .. } = with_tours(HOME);
+    let end = one_send(&control(&mut root, PlaygroundAct::StartOver), w::Request::EndPlayground);
+    let start = one_send(&reply(&mut root, end, w::Outcome::Reset), w::Request::StartPlayground);
+    let refusal = w::Outcome::StartFailed(w::StartFailed { why: w::StartFailure::Account });
+    let failed = reply(&mut root, start, refusal.clone());
+    let read = read_in(&failed);
+    assert_eq!(shows(&failed).as_slice(), NO_SHOW);
+    held(&root, true);
+    assert_eq!(root.playground_restart_failure(), Some(&forge::playground::StartFailure::Account));
+    deliver(&mut root, read, None);
+    held(&root, true);
+    let retry = control(&mut root, PlaygroundAct::StartOver);
+    assert_ne!(one_send(&retry, w::Request::StartPlayground), start);
+    assert_eq!(shows(&retry).as_slice(), NO_SHOW);
+    held(&root, false);
+    assert!(sent(&control(&mut root, PlaygroundAct::StartOver)).is_empty());
+    reply(&mut root, start, refusal);
+    held(&root, false);
+}
+
+#[test]
+fn an_unconfirmed_end_retries_only_the_end() {
+    let Session { mut root, .. } = with_tours(HOME);
+    let end = one_send(&control(&mut root, PlaygroundAct::StartOver), w::Request::EndPlayground);
+    let read = read_in(&reply(&mut root, end, w::Outcome::Unknown));
+    let before = up(&mut root, Up::ReadDone { read, result: Readout::Limit });
+    assert!(sent(&before).is_empty(), "an unavailable read is not a reset");
+    assert_eq!(shows(&before).as_slice(), NO_SHOW);
+    held(&root, true);
+    let again = one_send(&control(&mut root, PlaygroundAct::StartOver), w::Request::EndPlayground);
+    assert_ne!(end, again);
+    held(&root, false);
+    assert!(sent(&control(&mut root, PlaygroundAct::StartOver)).is_empty());
+}
+
+#[test]
+fn a_link_gap_defers_the_restart_to_the_same_reader() {
+    let mut session = with_tours(HOME);
+    let me = session.root.pages().me(session.root.client()).unwrap().clone();
+    let end = one_send(&control(&mut session.root, PlaygroundAct::StartOver), w::Request::EndPlayground);
+    let watch = session.me;
+    up(&mut session.root, Up::WatchEnded { watch, end: c::WatchEnd::Dropped });
+    assert_eq!(session.root.client().link().state, jig_client::Link::Offline);
+    let reset = reply(&mut session.root, end, w::Outcome::Reset);
+    assert!(sent(&reset).is_empty());
+    assert!(shows(&reset).is_empty());
+    held(&session.root, false);
+    assert!(sent(&control(&mut session.root, PlaygroundAct::StartOver)).is_empty());
+    let resumed = membership(&mut session, me);
+    assert_eq!(session.root.client().link().state, jig_client::Link::Live);
+    let retried = one_send(&resumed, w::Request::EndPlayground);
+    assert_ne!(end, retried, "the reliable table resumes the same end at a new attempt");
+    assert!(shows(&resumed).is_empty());
+    held(&session.root, false);
+    let reset = reply(&mut session.root, retried, w::Outcome::Reset);
+    one_send(&reset, w::Request::StartPlayground);
+    assert!(shows(&reset).is_empty());
+    held(&session.root, false);
+}
+
+#[test]
+fn a_credential_boundary_discards_a_held_restart_and_ignores_its_last_answers() {
+    for signing_again in [false, true] {
+        let mut session = with_tours(HOME);
+        let mut me = session.root.pages().me(session.root.client()).unwrap().clone();
+        let end = one_send(&control(&mut session.root, PlaygroundAct::StartOver), w::Request::EndPlayground);
+        let read = read_in(&forges(&mut session, NEXT_REACHED, false));
+        up(&mut session.root, if signing_again { Up::SignedIn } else { Up::SignedOut });
+        assert!(!session.root.playground_restart_held());
+        assert!(session.root.forge().playground().is_none());
+        assert!(session.root.pages().home().is_none());
+        if signing_again {
+            me.party.number += 1;
+            assert!(sent(&membership(&mut session, me)).is_empty());
+        }
+        assert!(sent(&reply(&mut session.root, end, w::Outcome::Reset)).is_empty());
+        assert!(sent(&deliver(&mut session.root, read, None)).is_empty());
+    }
+}
+
+#[test]
+fn retry_after_an_accepted_start_only_rereads() {
+    let Session { mut root, .. } = with_tours(HOME);
+    let end = one_send(&control(&mut root, PlaygroundAct::StartOver), w::Request::EndPlayground);
+    let start = one_send(&reply(&mut root, end, w::Outcome::Reset), w::Request::StartPlayground);
+    let read = read_in(&reply(&mut root, start, w::Outcome::Running));
+    up(&mut root, Up::ReadDone { read, result: Readout::Limit });
+    held(&root, true);
+    let again = control(&mut root, PlaygroundAct::StartOver);
+    assert_ne!(read_in(&again), read);
+    assert!(sent(&again).is_empty());
+    held(&root, false);
+}
+
+#[test]
+fn a_replacement_keeps_its_hold_until_its_own_home_opens() {
+    let (mut root, _, _, _) = with_model(Address::Welcome { step: Step::Welcome });
+    root.hold_playground_replacement(0);
+    super::deliver_playground_read(&mut root, Readout::Family { family: wire::FORGE, record: None });
+    held(&root, false);
+    let mut launch = Queue::uncapped();
+    root.start_playground_replacement(&f::env(&f::limits()), &mut launch);
+    let start = one_send(&launch, w::Request::StartPlayground);
+    assert!(shows(&launch).is_empty());
+    let answered = reply(&mut root, start, w::Outcome::Running);
+    assert!(shows(&answered).is_empty());
+    held(&root, false);
+    let read = read_in(&answered);
+    shows_once(&deliver(&mut root, read, Some(record(None, None))), &HOME, true);
+    assert!(!root.playground_restart_held());
+    assert!(root.playground_guide_open());
 }

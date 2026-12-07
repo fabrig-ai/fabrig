@@ -19,7 +19,6 @@ pub(crate) struct State {
 enum Setup {
     Idle,
     Starting { party: u64, replace: bool },
-    Restarting { party: u64 },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -166,7 +165,7 @@ fn running_project(root: &Domain) -> Option<u32> {
 }
 
 fn scope(root: &Domain) -> Option<Scope> {
-    if !root.playground.private_page {
+    if !root.playground.private_page || root.playground_restart_held() {
         return None;
     }
     if let Address::Welcome { .. } | Address::AllHome = root.pages.address() {
@@ -203,7 +202,7 @@ fn starting_here(root: &Domain) -> bool {
             let Some(me) = person(root) else { return false };
             me.party.number == party
         }
-        Setup::Idle | Setup::Restarting { .. } => false,
+        Setup::Idle => false,
     }
 }
 
@@ -243,17 +242,16 @@ fn setup(root: &mut Domain, env: &Env<Limits>, party: u64, out: &mut Queue<Reque
 }
 
 pub(crate) fn reset(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
-    discard(root);
-    let setup_intent = core::mem::replace(&mut root.playground.setup, Setup::Idle);
-    if let Setup::Restarting { party } = setup_intent {
-        if let Some(me) = person(root)
-            && me.party.number == party
-        {
-            setup(root, env, party, out);
-        }
-    } else {
-        out.push(Request::Show { address: Address::Welcome { step: Step::Forge { forge: None } }, replace: false });
+    if crate::playground_restart::reset(root, env, out) {
+        return;
     }
+    depart(root);
+    out.push(Request::Show { address: Address::Welcome { step: Step::Forge { forge: None } }, replace: false });
+}
+
+pub(crate) fn depart(root: &mut Domain) {
+    root.playground.setup = Setup::Idle;
+    discard(root);
 }
 
 pub(crate) fn act(root: &mut Domain, env: &Env<Limits>, act: PlaygroundAct, out: &mut Queue<Request>) {
@@ -262,10 +260,7 @@ pub(crate) fn act(root: &mut Domain, env: &Env<Limits>, act: PlaygroundAct, out:
         PlaygroundAct::OpenGuide => visible(root, true),
         PlaygroundAct::CloseGuide => visible(root, false),
         PlaygroundAct::StartTour { name } => arm(root, env, scope, name, out),
-        PlaygroundAct::StartOver => {
-            root.playground.setup = Setup::Restarting { party: scope.party };
-            route::forge(root, env, forge::Event::Act { act: forge::Act::EndPlayground }, out);
-        }
+        PlaygroundAct::StartOver => crate::playground_restart::begin(root, env, scope.party, scope.project, out),
     }
 }
 
@@ -398,8 +393,7 @@ pub(crate) fn progress(root: &mut Domain, limits: &Limits, out: &mut Queue<Reque
                 out.push(Request::Show { address: Address::Home { project }, replace });
             }
         }
-        Setup::Restarting { .. } if !root.forge.leaving() => root.playground.setup = Setup::Idle,
-        Setup::Idle | Setup::Restarting { .. } => {}
+        Setup::Idle => {}
     }
     guide_progress(root, limits);
 }

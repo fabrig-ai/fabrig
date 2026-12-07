@@ -185,8 +185,9 @@ impl Side {
         self.playground.answer.as_ref()
     }
     #[must_use]
+    #[expect(clippy::match_like_matches_macro, reason = "the step subset does not use matches!")]
     pub const fn playground_answered(&self) -> bool {
-        self.playground.answered
+        if let playground::ReadStatus::Unread = self.playground.read_status { false } else { true }
     }
     #[must_use]
     pub const fn deployment(&self) -> Option<&deployment::Answer> {
@@ -204,7 +205,12 @@ impl Side {
     }
     #[must_use]
     pub const fn playground_failure(&self) -> Option<&playground::StartFailure> {
-        self.playground.failure.as_ref()
+        if let Some(playground::StartAnswer::Failed(why)) = &self.playground.start_answer { Some(why) } else { None }
+    }
+    /// The start was accepted even if its following read could not be served.
+    #[must_use]
+    pub fn playground_start_accepted(&self) -> bool {
+        self.playground.start_answer == Some(playground::StartAnswer::Running)
     }
     /// From the act's send until the read is none (temper/docs/design/client/forge/family.md, 7).
     #[must_use]
@@ -225,6 +231,16 @@ impl Side {
     #[must_use]
     pub fn playground_request(&self) -> Option<skein_lib::Token> {
         Some(self.playground.start.as_ref()?.request)
+    }
+    /// An end request may still be awaiting an answer after membership has gone away.
+    #[must_use]
+    pub const fn playground_end_pending(&self) -> bool {
+        self.playground.end.is_some()
+    }
+    /// A successful reset or a read of none, never a refused or missing delivery.
+    #[must_use]
+    pub fn playground_absent(&self) -> bool {
+        self.playground.read_status == playground::ReadStatus::Absent
     }
     /// A start answer rereads the playground before the root can decide whether it arrived.
     #[must_use]

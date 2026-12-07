@@ -14,6 +14,7 @@ pub mod boundary;
 pub mod copy;
 pub mod domain;
 mod playground;
+mod playground_restart;
 mod route;
 mod sign_in_tab;
 pub use address::{Address, ChatsFilter, Choice, GoalsFilter, ModelWay, Place, Step, WaitsFilter, WayKind};

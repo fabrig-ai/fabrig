@@ -316,6 +316,40 @@ impl<P: ShellPlatform> Shell<P> {
     pub fn playground_start_over(&self, node: NodeId, act: &Act) -> bool {
         matches!(act, Act::Press) && self.host.playground_start_over(node)
     }
+    /// Start from the replacement world's ordinary one-use link, without showing its Welcome.
+    pub fn start_playground(&mut self, entry: PlaygroundEntry, path: &[u8], secret: Box<[u8]>) {
+        let records = self.store.read_all(&self.platform);
+        match entry {
+            PlaygroundEntry::Welcome => self.host.start(path, records, Some(secret)),
+            PlaygroundEntry::Replay => self.host.start_playground_replay(path, records, secret),
+        }
+    }
+
+    /// Hand off the mounted frame to a fresh session; no ended-worker domain or
+    /// effects cross the seam. The renderer redraws the held controls in place.
+    #[must_use]
+    pub fn replace_playground(
+        self,
+        platform: P,
+        seed: u64,
+        zone: i32,
+        timer: P::Timer,
+        inbox: &Rc<Inbox<Report>>,
+    ) -> Self {
+        let (now, wall) = platform.clocks();
+        let host = self.host.replace_playground(seed, now, wall, zone);
+        Self::new(host, self.page, self.dom, platform, self.store, self.history, timer, inbox)
+    }
+
+    #[must_use]
+    pub fn playground_restart_held(&self) -> bool {
+        self.host.playground_restart_held()
+    }
+
+    pub fn fail_playground_replacement(&mut self) {
+        self.host.fail_playground_replacement();
+    }
+
     /// Ends this page's platform and its timer before a fresh life starts.
     pub fn end(&mut self) {
         self.ways_rail.clear();

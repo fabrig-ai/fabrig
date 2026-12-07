@@ -1161,71 +1161,7 @@ fn step_inner(
             }
         }
         Event::Left => {
-            lone_delegates::leave(pages, out);
-            let row = kept::leaving(pages, client, env.limits.kept);
-            pages.reaches_focus_for = None;
-            work::expand::leave(pages, out);
-            leave_work_roots(pages, out);
-            launchpad::Kept::discard(pages, out);
-            pages.landing = None;
-            if let Some(mut reads) = pages.milestones.take() {
-                reads.leave(out);
-            }
-            if let Some(chat) = &pages.chat {
-                chat.leave_talk(client, &mut pages.serial, out);
-            }
-            needs::select(pages, None);
-            team::hand::leave(pages, out);
-            pages.rail_handles = RailHandles::None;
-            pages.switcher.close();
-            pages.chat_name = None;
-            pages.chat_sheet = None;
-            leave_project_needs(pages, out);
-            if let Some(inbox) = pages.inbox.take() {
-                pages.next = pages.next.max(inbox.leave(out));
-            }
-            if let Some(page) = pages.how.take() {
-                page.leave(out);
-            }
-            if let Some(mut page) = pages.project_ways.take() {
-                page.leave(out);
-            }
-            if let Some(changes) = pages.changes.take() {
-                changes.leave(out);
-            }
-            if let Some(mut home) = pages.home.take() {
-                home.leave(out);
-            }
-            leave_across(pages, out);
-            pages.ask_line = Box::default();
-            pages.chat_prefill = None;
-            if let Some(mut chats) = pages.chats.take() {
-                pages.next = pages.next.max(chats.leave(out));
-            }
-            if let Some(mut goals) = pages.goals.take() {
-                pages.next = pages.next.max(goals.leave(out));
-            }
-            leave_conversations(pages, client, row, env.limits.kept, out);
-            pages.accounts.leave(out);
-            pages.builders.leave(out);
-            if let Some(mut page) = pages.waits.take() {
-                page.reset(out);
-            }
-            leave_tasks(pages, out);
-            pages.members = None;
-            pages.remembered = None;
-            pages.told_open = false;
-            pages.told.close(out);
-            pages.roles.leave(out);
-            pages.team.leave(out);
-            if let Some(mut page) = pages.connect_model.take() {
-                page.leave();
-            }
-            pages.welcome = None;
-            pages.accounts_open = false;
-            pages.builders_open = false;
-            pages.roles_open = false;
-            pages.team_open = false;
+            leave(pages, client, false, env.limits.kept, out);
         }
         Event::Act { act: Act::Switcher(act) } => {
             let me = pages.me(client);
@@ -2356,6 +2292,100 @@ fn unwatch(handle: Handle, out: &mut Queue<Request>) {
 fn select_task(pages: &mut Pages, env: &Env<Limits>, project: u32, number: u64, out: &mut Queue<Request>) {
     pages.task_detail =
         Some(Box::new(task_detail::TaskDetail::open(project, number, &mut pages.next, &env.limits, out)));
+}
+
+/// Close foreground readers and discard local page state for a held playground restart.
+/// The renderer, not this page, holds what was last drawn (client/forge/family.md, 7).
+pub fn park_playground(pages: &mut Pages, client: &Client, limits: &Limits, out: &mut Queue<Request>) {
+    if let Some(chat) = &mut pages.chat {
+        chat.discard_on_leave();
+    }
+    leave(pages, client, true, limits.kept, out);
+    pages.needs.configure(false, limits, out);
+    pages.has_goals.leave(out);
+    let findings_next = findings::leave(&pages.needs.findings, out);
+    decided::leave(&pages.decided, out);
+
+    let mut fresh = Pages::new();
+    fresh.needs.findings = findings::Store::starting_at(findings_next);
+    fresh.look = pages.look;
+    fresh.hidden = pages.hidden;
+    fresh.next = pages.next;
+    fresh.serial = pages.serial;
+    fresh.shown = pages.shown.checked_add(1).expect("pages shown fits");
+    fresh.watching = pages.watching;
+    fresh.accounts_watching = pages.accounts_watching;
+    fresh.party = pages.party;
+    fresh.chat_thinking = pages.chat_thinking;
+    *pages = fresh;
+}
+
+fn leave(pages: &mut Pages, client: &Client, park: bool, kept: crate::limits::KeptChats, out: &mut Queue<Request>) {
+    lone_delegates::leave(pages, out);
+    let row = if park { None } else { kept::leaving(pages, client, kept) };
+    pages.reaches_focus_for = None;
+    work::expand::leave(pages, out);
+    leave_work_roots(pages, out);
+    launchpad::Kept::discard(pages, out);
+    pages.landing = None;
+    if let Some(mut reads) = pages.milestones.take() {
+        reads.leave(out);
+    }
+    if !park && let Some(chat) = &pages.chat {
+        chat.leave_talk(client, &mut pages.serial, out);
+    }
+    needs::select(pages, None);
+    team::hand::leave(pages, out);
+    pages.rail_handles = RailHandles::None;
+    pages.switcher.close();
+    pages.chat_name = None;
+    pages.chat_sheet = None;
+    leave_project_needs(pages, out);
+    if let Some(inbox) = pages.inbox.take() {
+        pages.next = pages.next.max(inbox.leave(out));
+    }
+    if let Some(page) = pages.how.take() {
+        page.leave(out);
+    }
+    if let Some(mut page) = pages.project_ways.take() {
+        page.leave(out);
+    }
+    if let Some(changes) = pages.changes.take() {
+        changes.leave(out);
+    }
+    if let Some(mut home) = pages.home.take() {
+        home.leave(out);
+    }
+    leave_across(pages, out);
+    pages.ask_line = Box::default();
+    pages.chat_prefill = None;
+    if let Some(mut chats) = pages.chats.take() {
+        pages.next = pages.next.max(chats.leave(out));
+    }
+    if let Some(mut goals) = pages.goals.take() {
+        pages.next = pages.next.max(goals.leave(out));
+    }
+    leave_conversations(pages, client, row, kept, out);
+    pages.accounts.leave(out);
+    pages.builders.leave(out);
+    if let Some(mut page) = pages.waits.take() {
+        page.reset(out);
+    }
+    leave_tasks(pages, out);
+    pages.members = None;
+    pages.remembered = None;
+    pages.told_open = false;
+    pages.told.close(out);
+    pages.roles.leave(out);
+    pages.team.leave(out);
+    if let Some(mut page) = pages.connect_model.take() {
+        page.leave();
+    }
+    pages.welcome = None;
+    pages.accounts_open = false;
+    pages.builders_open = false;
+    pages.roles_open = false;
+    pages.team_open = false;
 }
 
 fn leave_task_detail(pages: &mut Pages, out: &mut Queue<Request>) {
