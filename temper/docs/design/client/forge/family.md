@@ -379,9 +379,9 @@ client removes no account and closes no chat of its own.
 The playground read carries the story's tours in order: their names,
 titles, approximate lengths, requests, and steps. Each step names its
 title, words, the kind of target (if any), and the work transition that
-starts it. The wire is `temper/crates/temper-client-protocol-wire/schema/client-wire-v1.schema`.
+starts it. Beside the terminal's words, the story supplies the browser timeline's words for the step, for waiting for its offer, and for where to look. A destination names a role (the bound chat or work, Home, or the terminal), never a story-written URL or task number. The transition distinguishes send, accept and answer from live work and its ending. The wire is `temper/crates/temper-client-protocol-wire/schema/client-wire-v1.schema`.
 The tourless Widget fixture may still carry suggested requests; a story
-with tours takes its suggested requests from them instead.
+with tours offers their requests on the web only through the timeline (`../pages/welcome.md`, 2).
 
 - **StartTour** is a keyed act by a person in the named running
   playground project. A known, unused tour is armed for that person. A
@@ -411,7 +411,7 @@ with tours takes its suggested requests from them instead.
   question). Work identities follow the same visibility as their ordinary
   reads. The tour revision advances when a tour is armed or reaches a
   step; its `forges` watch invalidates the read after the decision. A
-  reader catching up need not replay passed steps.
+  reader catching up need not replay passed steps. For the browser timeline the snapshot also gives the bound chat and the accepted change or milestone, each subject to its ordinary read visibility. Those are the destinations throughout the tour: passed request and offer lead to that chat, passed work and the ending to that work. No history of every observed CI job or goal is needed. The time a live step began is the engine's wall time when its transition first held, not when a client first read it; the clock advances the display, not the step or the revision. The question's quote is the story's scripted question, shown only at the recipient's visible question. The absence of a visible target offers no link or act; the client never guesses identities from titles.
 
 ## 8. Open questions
 
