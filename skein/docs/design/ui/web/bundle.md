@@ -108,8 +108,9 @@
     start, so the others go in by script.
   - **Its body** holds `<div id="app">`, then the markup, copied as bytes,
     the bundler reading no HTML, with one marker, `{noscript}`, replaced
-    by the `<noscript>`. A markup without it is refused, naming it; so is
-    a placeholder beside an own page, which is whole already.
+    by the `<noscript>`. A markup without it is refused, naming it.
+    An own page using a placeholder puts its stylesheet and starter in
+    the head and uses `{placeholder}` for this markup in the body.
   - **The markup is what the loader finds:** `#boot`, holding a `progress`,
     `#boot-line`, `#boot-note` and a hidden `button`. The words are the
     markup's, since the phrasebook isn't there yet, as data attributes on
@@ -140,6 +141,11 @@
   skein's under a head the bundler writes, holding the glue's, the
   module's and each stylesheet's name, size and compressed form's size
   (its size again, with no form), as the digest's directory fixes them.
+  With a worker, it counts both module downloads and compiles them in
+  parallel. It requests their gzip files directly when the bundle has
+  them and the browser can decompress them. The page passes the compiled
+  worker module to each new worker, and sets `data-bundle-ready` on `#app`
+  when it can take over from the loader.
   - **The stylesheets** go in by script, `skein-ui.css` then the given
     ones in their order, where they can't hold back a paint. Each counts
     whole when it has loaded.

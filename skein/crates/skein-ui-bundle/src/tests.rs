@@ -447,6 +447,7 @@ fn a_placeholder_is_refused_where_it_cant_hold() {
     assert_eq!(bundle(&inputs, &glue(), &out), Err(Refusal::NoNoscriptMarker { markup: placeholder.markup.clone() }));
     fs::write(&placeholder.markup, b"{noscript}").expect("marker");
     let page = scratch.path().join("own.html");
+    fs::write(&page, b"<script src=\"{bundle}boot.js\"></script>").expect("page without a placeholder");
     inputs.page = Some(page.clone());
     assert_eq!(bundle(&inputs, &glue(), &out), Err(Refusal::PlaceholderWithPage { page }));
     inputs.page = None;

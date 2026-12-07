@@ -1,7 +1,10 @@
 // The loader (ui/web/bundle.md, 3); words belong to the markup.
 const $=s=>document.querySelector(s), b=$("#boot"), p=$("#boot progress"), l=$("#boot-line"), n=$("#boot-note"), r=$("#boot button"), w={...b.dataset};
 const url=s=>new URL(s,import.meta.url).href, mb=n=>(n/1e6).toFixed(1), say=(s,v)=>s.replace(/\{(\w+)\}/g,(_,k)=>v[k]);
-const rows=[GLUE,WASM,...SHEETS], TOTAL=rows.reduce((s,r)=>s+r[1],0), begun=performance.now();
+const sidecars = WORKER && SIDECARS && typeof DecompressionStream === "function";
+const moduleFile = ([name, plain, gzip]) => sidecars ? [`${name}.gz`, gzip] : [name, plain];
+const rows = WORKER ? [GLUE, moduleFile(WASM), moduleFile(WORKER), ...SHEETS] : [GLUE, WASM, ...SHEETS];
+const TOTAL=rows.reduce((s,r)=>s+r[1],0), begun=performance.now();
 let got=0, first=0, last=begun, left="", over=0, travel=TOTAL, answered=0;
 const figure=s=>say(s,{got:mb(got/TOTAL*travel),total:mb(travel)});
 function draw(){
@@ -34,14 +37,43 @@ const sheets=Promise.all(SHEETS.map(([name,n])=>new Promise((done,no)=>{
   link.addEventListener("load",()=>{add(n);done();});link.addEventListener("error",no);document.head.append(link);
 })));
 sheets.catch(()=>fail());
-new MutationObserver((_,watch)=>{
+const app = $("#app");
+const ready = new MutationObserver((_,watch)=>{
+  if (WORKER && !app.hasAttribute("data-bundle-ready")) return;
   watch.disconnect();sheets.then(()=>{
     stop();b.classList.add("out");b.inert=true;setTimeout(()=>b.remove(),200);
   },()=>{});
-}).observe($("#app"),{childList:true});
+});
+ready.observe(app, WORKER ? {attributes:true, attributeFilter:["data-bundle-ready"]} : {childList:true});
+const loadGlue = () => import(url(GLUE[0])).then(module => { add(GLUE[1]); return module; });
+
+async function compile(row) {
+  const [name] = moduleFile(row);
+  const answer = await fetch(url(name));
+  answered = 1;
+  if (!answer.ok) {
+    fail(say(w.answered, {status: answer.status}));
+    throw new Error(w.failed);
+  }
+  draw();
+  let body = answer.body.pipeThrough(new TransformStream({
+    transform(chunk, controller) { add(chunk.byteLength); controller.enqueue(chunk); },
+  }));
+  if (sidecars) body = body.pipeThrough(new DecompressionStream("gzip"));
+  const response = new Response(body, {headers: {"Content-Type": "application/wasm"}});
+  return typeof WebAssembly.compileStreaming === "function"
+    ? WebAssembly.compileStreaming(response) : WebAssembly.compile(await response.arrayBuffer());
+}
+
 async function start(){
   if(typeof WebAssembly!=="object")return fail(w.noWasm);
-  const [glue,answer]=await Promise.all([import(url(GLUE[0])).then(m=>{add(GLUE[1]);return m;}),fetch(url(WASM[0]))]);
+  if (WORKER) {
+    const [glue, page, worker] = await Promise.all([loadGlue(), compile(WASM), compile(WORKER), sheets]);
+    globalThis.skeinBundleWorkerModule = worker;
+    await glue.default({module_or_path: page});
+    return;
+  }
+  const [glue,answer]=await Promise.all([loadGlue(),fetch(url(WASM[0]))]);
   travel=rows.reduce((s,r)=>s+r[answer.headers.get("Content-Encoding")==="gzip"?2:1],0);answered=1;
   if(!answer.ok)return fail(say(w.answered,{status:answer.status}));
   draw();const count=answer.clone().body.getReader();

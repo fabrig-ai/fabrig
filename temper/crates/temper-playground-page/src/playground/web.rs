@@ -13,16 +13,20 @@ use skein_ui_web::{
     page::{Page, web::Dom},
     platform::{
         self,
-        worker::{FailStop, Heard, Worker, worker_address},
+        worker::{FailStop, Heard, Worker, shown, worker_address},
     },
     store::Store,
 };
 use std::{cell::RefCell, rc::Rc};
-use temper_client_shell_web::{PlaygroundEntry, Report, Shell, ShellPlatform, browser_history, host, limits};
+use temper_client_shell_web::{PlaygroundEntry, Report, Shell, ShellPlatform, host, limits, playground_history};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 
 // Four MiB bounds the page's kept log; past this the kit writes a replayable cut.
 const LOG_BYTES: u32 = 4 * 1024 * 1024;
+const MOUNT: &str = match option_env!("TEMPER_INTERNAL_PLAYGROUND_BASE_PATH") {
+    Some(mount) => mount,
+    None => "",
+};
 
 thread_local! {
     // Independent of the shell and the inbox: the panic may hold either one's borrow.
@@ -46,7 +50,12 @@ impl platform::Platform for World {
         self.0.send(exchange);
     }
     fn navigate(&mut self, to: &[u8]) {
-        self.0.navigate(to);
+        if MOUNT.is_empty() {
+            self.0.navigate(to);
+        } else if shown(to) {
+            let logical = std::str::from_utf8(to).expect("visible ASCII navigation");
+            self.0.navigate(format!("{MOUNT}{logical}").as_bytes());
+        }
     }
     fn stream(&mut self, duty: skein_ui_web::transport::StreamDuty) {
         self.0.stream(duty);
@@ -88,19 +97,21 @@ pub fn start() {
         });
         failure(&info.to_string(), log.as_deref(), true);
     }));
-    let document = document();
-    element(super::FRAME).remove_attribute("hidden").expect("show frame");
-    element(super::VERSION).set_text_content(Some(concat!("temper ", env!("CARGO_PKG_VERSION"))));
-    let select = element(super::STORY).unchecked_into::<web_sys::HtmlSelectElement>();
-    for (name, _) in STORIES {
-        let option = document.create_element("option").expect("story option");
-        option.set_attribute("value", name).expect("story name");
-        option.set_text_content(Some(&format!("Story {}", name.to_uppercase())));
-        select.append_child(&option).expect("offered story");
+    if MOUNT.is_empty() {
+        let document = document();
+        element(super::FRAME).remove_attribute("hidden").expect("show frame");
+        element(super::VERSION).set_text_content(Some(concat!("temper ", env!("CARGO_PKG_VERSION"))));
+        let select = element(super::STORY).unchecked_into::<web_sys::HtmlSelectElement>();
+        for (name, _) in STORIES {
+            let option = document.create_element("option").expect("story option");
+            option.set_attribute("value", name).expect("story name");
+            option.set_text_content(Some(&format!("Story {}", name.to_uppercase())));
+            select.append_child(&option).expect("offered story");
+        }
     }
     let inbox = Inbox::new();
     controls(&inbox);
-    let history = Rc::new(browser_history(Rc::clone(&inbox)));
+    let history = Rc::new(playground_history(Rc::clone(&inbox), MOUNT));
     let mut life = Life {
         shell: None,
         history,
@@ -114,7 +125,7 @@ pub fn start() {
         awaiting_link: true,
         entry: PlaygroundEntry::Welcome,
     };
-    life.reset(&inbox, PlaygroundEntry::Welcome);
+    life.reset(&inbox, if MOUNT.is_empty() { PlaygroundEntry::Welcome } else { PlaygroundEntry::Replay });
     inbox.start(Box::new(move |inbox| life.turn(inbox)));
 }
 
@@ -155,7 +166,9 @@ impl Life {
         let keep_frame = entry == PlaygroundEntry::Replay && self.shell.is_some();
         if !keep_frame {
             self.shell = None;
-            element(super::APP).set_text_content(None);
+            let app = element(super::APP);
+            app.set_text_content(None);
+            app.remove_attribute("data-bundle-ready").expect("reset hosted entry");
         }
         // All queued reports belong to the ended life; its worker can raise no more.
         while inbox.next().is_some() {}
@@ -170,9 +183,11 @@ impl Life {
         self.entry = entry;
         self.speed = Speed::ONE;
         self.facts = platform::facts();
-        element(super::STORY).unchecked_into::<web_sys::HtmlSelectElement>().set_value(self.story);
-        let description = STORIES.iter().find(|(name, _)| *name == self.story).expect("offered story").1;
-        element(super::DESCRIPTION).set_text_content(Some(description));
+        if MOUNT.is_empty() {
+            element(super::STORY).unchecked_into::<web_sys::HtmlSelectElement>().set_value(self.story);
+            let description = STORIES.iter().find(|(name, _)| *name == self.story).expect("offered story").1;
+            element(super::DESCRIPTION).set_text_content(Some(description));
+        }
         let Some(address) = worker_address() else {
             self.failed = true;
             failure("Could not find the playground worker beside boot.js.", None, false);
@@ -191,6 +206,12 @@ impl Life {
             || Report::Due,
         );
         FAIL_STOP.with(|slot| slot.replace(Some(worker.fail_stop())));
+        if !MOUNT.is_empty() {
+            let window = web_sys::window().expect("window");
+            let module = js_sys::Reflect::get(window.as_ref(), &JsValue::from_str("skeinBundleWorkerModule"))
+                .expect("read hosted worker module");
+            worker.load_module(&module);
+        }
         worker.visibility(document().hidden());
         self.attach(World(worker), inbox);
         self.figures();
@@ -217,7 +238,7 @@ impl Life {
             shell.replace_playground(world, self.facts.seed, self.facts.offset, (), &effects)
         } else {
             let (now, wall) = world.clocks();
-            let host = host::Host::new(
+            let mut host = host::Host::new(
                 limits::client(),
                 self.facts.seed,
                 now,
@@ -225,6 +246,9 @@ impl Life {
                 self.facts.offset,
                 temper_client_view::sign_in::Ways::NONE,
             );
+            if !MOUNT.is_empty() {
+                host.standalone_playground(MOUNT);
+            }
             let page: Rc<RefCell<Page<'static>>> =
                 Rc::new(RefCell::new(host::page(&host.bounds.tree, self.facts.primary)));
             let dom = Dom::new(element(super::APP), &page, inbox, Report::Act, &[]);
@@ -244,20 +268,19 @@ impl Life {
         self.awaiting_link = false;
         if self.entry == PlaygroundEntry::Welcome {
             let window = web_sys::window().expect("window");
+            let logical = std::str::from_utf8(&taken.address).expect("welcome path UTF-8");
             window
                 .history()
                 .expect("history")
-                .replace_state_with_url(
-                    &JsValue::NULL,
-                    "",
-                    Some(std::str::from_utf8(&taken.address).expect("welcome path UTF-8")),
-                )
+                .replace_state_with_url(&JsValue::NULL, "", Some(&format!("{MOUNT}{logical}")))
                 .expect("welcome on this page");
         }
         let shell = self.shell.as_mut().expect("the waiting world's shell");
         shell.start_playground(self.entry, &taken.address, taken.secret);
-        hidden(super::LOADING, true);
-        hidden(super::APP, false);
+        if MOUNT.is_empty() {
+            hidden(super::LOADING, true);
+            hidden(super::APP, false);
+        }
         inbox.raise(Report::Start);
     }
 
@@ -266,6 +289,7 @@ impl Life {
         self.failed = true;
         if let Some(shell) = &mut self.shell
             && shell.playground_restart_held()
+            && (MOUNT.is_empty() || element(super::APP).has_attribute("data-bundle-ready"))
         {
             shell.fail_playground_replacement();
         } else {
@@ -292,6 +316,7 @@ impl Life {
                 Report::Frame(control) => {
                     if let Some((story, entry)) = restart(control, self.story) {
                         self.story = story;
+                        let entry = if MOUNT.is_empty() { entry } else { PlaygroundEntry::Replay };
                         self.reset(&self.inbox(), entry);
                         carried = false;
                         now = self.shell.as_mut().map(Shell::begin);
@@ -360,7 +385,26 @@ impl Life {
                 shell.retime(now);
             }
         }
+        if !MOUNT.is_empty() {
+            self.reveal_when_ready();
+        }
         self.figures();
+    }
+
+    fn reveal_when_ready(&mut self) {
+        let app = element(super::APP);
+        if app.has_attribute("data-bundle-ready") || self.failed {
+            return;
+        }
+        match self.shell.as_ref().and_then(Shell::playground_start_state) {
+            Some(true) => {
+                hidden(super::LOADING, true);
+                hidden(super::APP, false);
+                app.set_attribute("data-bundle-ready", "").expect("reveal hosted playground");
+            }
+            Some(false) => self.stopped("Whiteboard could not start."),
+            None => {}
+        }
     }
 
     fn control(&mut self, control: Control) {
@@ -386,6 +430,9 @@ impl Life {
     }
 
     fn figures(&mut self) {
+        if !MOUNT.is_empty() {
+            return;
+        }
         let reading = self.worker().map(|worker| {
             let (now, _) = worker.clocks();
             let (memory, slice) = worker.high_water();
@@ -431,6 +478,9 @@ fn hidden(id: &str, hide: bool) {
 }
 
 fn disabled(disable: bool) {
+    if !MOUNT.is_empty() {
+        return;
+    }
     for id in [super::PAUSE, super::HALF, super::ONE, super::TEN, super::STORY] {
         if disable {
             element(id).set_attribute("disabled", "").expect("disable world control");
@@ -444,10 +494,17 @@ fn controls(inbox: &Rc<Inbox<Report>>) {
     for id in
         [super::PAUSE, super::HALF, super::ONE, super::TEN, super::RESET, super::LOG, super::START_OVER, super::STORY]
     {
+        if !MOUNT.is_empty() && id != super::START_OVER {
+            continue;
+        }
         let reports = Rc::clone(inbox);
         let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
             event.prevent_default();
-            let story = element(super::STORY).unchecked_into::<web_sys::HtmlSelectElement>().value();
+            let story = if MOUNT.is_empty() {
+                element(super::STORY).unchecked_into::<web_sys::HtmlSelectElement>().value()
+            } else {
+                DEFAULT_STORY.to_owned()
+            };
             if let Some(control) = control(id, &story) {
                 reports.raise(Report::Frame(control));
             }
@@ -507,6 +564,9 @@ fn failure(words: &str, log: Option<&[u8]>, trapped: bool) {
     hidden(super::APP, true);
     hidden(super::LOADING, true);
     hidden(super::FAILURE, false);
+    if !MOUNT.is_empty() {
+        element(super::APP).set_attribute("data-bundle-ready", "").expect("reveal playground failure");
+    }
     web_sys::window().expect("window").set_onbeforeunload(None);
     element(super::FAILURE_WORDS).set_text_content(Some(words));
     disabled(true);
@@ -533,7 +593,9 @@ fn failure(words: &str, log: Option<&[u8]>, trapped: bool) {
             .expect("start over parent")
             .replace_child(&anchor, &restart)
             .expect("plain start over link");
-        hidden(super::FRAME, true);
+        if MOUNT.is_empty() {
+            hidden(super::FRAME, true);
+        }
     }
     element(super::FAILURE).unchecked_into::<web_sys::HtmlElement>().focus().expect("failure focus");
 }

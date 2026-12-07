@@ -254,6 +254,13 @@ pub fn browser_history(inbox: Rc<Inbox<Report>>) -> history::web::History {
     history::web::History::with_scrollport(inbox, Report::Place, Report::Returned, viewport::web::PORT)
 }
 
+/// The playground's logical addresses may be hosted under a site prefix.
+#[cfg(target_arch = "wasm32")]
+#[must_use]
+pub fn playground_history(inbox: Rc<Inbox<Report>>, mount: &'static str) -> history::web::History {
+    history::web::History::with_scrollport_at_mount(inbox, Report::Place, Report::Returned, viewport::web::PORT, mount)
+}
+
 /// The page follows the domain's look even when keeping it is refused (client/pages/README.md).
 #[cfg(target_arch = "wasm32")]
 fn night(document: &web_sys::Document, on: bool) {
@@ -310,6 +317,11 @@ impl<P: ShellPlatform> Shell<P> {
     /// The page's platform, for its frame's controls and figures.
     pub fn platform(&self) -> &P {
         &self.platform
+    }
+    /// Read the shared host's playground start state.
+    #[must_use]
+    pub fn playground_start_state(&self) -> Option<bool> {
+        self.host.playground_start_state()
     }
     /// Recognize the bound guide press without sending it to the old world.
     #[must_use]

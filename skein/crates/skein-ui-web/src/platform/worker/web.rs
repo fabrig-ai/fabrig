@@ -70,6 +70,14 @@ impl<R: 'static> Worker<R> {
         Self { shared }
     }
 
+    /// Give a hosted worker the module that the page already downloaded and compiled.
+    pub fn load_module(&self, module: &JsValue) {
+        let sent = self.shared.worker.borrow().as_ref().is_some_and(|worker| worker.post_message(module).is_ok());
+        if !sent {
+            self.shared.fail(b"Could not send the compiled module to the worker.".as_slice().into());
+        }
+    }
+
     pub fn pace(&self, speed: bridge::Speed) {
         if self.shared.ended.get() {
             return;

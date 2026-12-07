@@ -378,6 +378,17 @@ fn arriving_home_auto_opens_the_arrival_layout_and_its_acts() {
         crate::act(&mut view, rail, skein_ui::Act::Press),
         Some(Action::Forge(temper_client_domain::forge::Act::EndPlayground))
     );
+
+    let mut hosted = f::view_of(f::browser_words());
+    hosted.standalone_playground();
+    f::build(&mut hosted, &root);
+    let tree = hosted.tree();
+    assert!(f::find(tree, Role::Button, b"Set up temper").is_none());
+    for style in [look::PLAYGROUND_FOOT, look::PLAYGROUND_PANEL_ACTS] {
+        let controls = children(styled(tree, style));
+        let [start_over] = controls.as_slice() else { panic!("standalone foot has only Start over") };
+        assert_eq!((start_over.role, start_over.name.as_deref()), (Role::Button, Some(b"Start over".as_slice())));
+    }
 }
 
 #[test]

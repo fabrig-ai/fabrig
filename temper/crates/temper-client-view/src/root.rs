@@ -79,6 +79,10 @@ impl View {
     pub fn forge_sign_in(&mut self, forges: crate::forge_sign_in::Forges) {
         self.forge_sign_in = forges;
     }
+    /// Omit the guide and panel's setup buttons for the self-contained site playground.
+    pub fn standalone_playground(&mut self) {
+        self.playground.offer_setup = false;
+    }
     fn task_main(&mut self, b: &mut Builder, root: &Domain, times: &mut crate::words::Times) {
         crate::pages::task::main(b, root, &self.forge_words, &mut self.pages, self.rows, times, &self.forge_sign_in);
     }
@@ -490,6 +494,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             pages: &mut view.pages,
             times: &mut times,
             project,
+            offer_setup: view.playground.offer_setup,
         }
         .draw(&mut builder, previous.then_some(view.render.tree()), view.playground.sheet);
     }
