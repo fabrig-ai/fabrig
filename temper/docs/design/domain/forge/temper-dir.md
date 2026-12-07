@@ -115,6 +115,9 @@ file. What is read of the files, and the judgement made of them, is
     row from a layout that did not retain it; this is a hint for drawing
     offered ways, not a judgement of whether a hook can run;
   - `observed`, the latest observation it took (below);
+  - `roles`, each role from a file of the revision's `.temper/roles/`:
+    its name, its task and its file as last applied, empty in a row
+    from a layout that did not retain it (`role-files.md`, 2);
   - `refused`, none, or the latest read since that failed or judged with
     a fault: its commit, where one was read; its observation; and its
     words, the first fault written ``PATH:LINE: WHY`` with the count
@@ -159,7 +162,9 @@ file. What is read of the files, and the judgement made of them, is
   false at its home runs the stock ways (`../../draft/ways-temper-dir.md`,
   5). The root gives jig's core the project's charters from `files` in
   the decision that saves a moved `number`, and at a start
-  (`../agent/project-charters.md`, 4); what else reads `files` is the
+  (`../agent/project-charters.md`, 4), and in the same decision starts,
+  amends and ends the project's roles from its role files
+  (`role-files.md`, 3); what else reads `files` is the
   ways' design.
 
 ### 3.1 A repository's own revision

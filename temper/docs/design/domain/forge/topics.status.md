@@ -2,6 +2,8 @@
 
 2026-12-07. Where the tree's code lags or departs from [topics.md](topics.md).
 
+- **Not yet:** 1.4: a role's topics laid down from its file.
+
 
 
 - **Not yet:** 1.1: follows reading the landings on a branch

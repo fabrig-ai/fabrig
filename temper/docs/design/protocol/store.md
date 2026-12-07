@@ -283,8 +283,11 @@ configuration/limits.md).
   3): 53 `DotTemperRevision`, keyed `DotTemperRevision { project }`. One row
   for the last good home, commit, number, method, method files and
   whether the tree lists the delivery hook (default false for the older
-  layout), the latest observation and any refusal (its commit, observation and words).
-  `DotTemperFile` holds each file and `DotTemperRefusal` holds the refusal.
+  layout), the latest observation, any refusal (its commit, observation and words)
+  and the roles from its files (each name, task and file's SHA-256; default
+  none for the older layout, `../domain/forge/role-files.md`, 2).
+  `DotTemperFile` holds each file, `DotTemperRefusal` the refusal and
+  `DotTemperRole` each role.
   Its `Value` variant is `dot_temper_revision`, named
   `temper.dot-temper-revision` for the census. Written whole when a read's
   final answer is taken; erased with the project, not with its home.

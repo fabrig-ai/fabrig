@@ -285,15 +285,19 @@ project its areas' names and words, kind 14 their owners by name.
   (`findings.md`, section 6), with its `finding` tool and the goals it
   starts, and a reply in words as its person's direction. A finding
   alone, which no other shares an act with, is a group of one, its noun
-  singular. Grouping is the triager's judgement, in its charter's words
-  (14, `../../../crates/temper-engine-service-stock/src/stock/triager.md`):
+  singular. Grouping is the triager's judgement, in its charter's words,
+  its project's `triager` (`../protocol/role-file.md`, 3):
   code groups nothing and acts on no group but the escalation's
   findings, and a group is no record. The client draws such a question
   as a group's card (`../client/pages/needs-you.md`, 1, *A group of
   findings*).
 - **A project names its triager** by kind 15; ways bring no standing
-  roles. Start the stock triager, charter 14, with `role start`
-  (`agent/standing.md`, 6).
+  roles, and temper brings none (`../draft/roles-as-code.md`, 4). A
+  project that wants a triager writes its charter's file,
+  `.temper/charters/triager.md`, and its role's file,
+  `.temper/roles/triager.toml` (`../protocol/role-file.md`), which
+  start it as they land (`forge/role-files.md`), and kind 15 names it.
+  With none, the project's owners triage, as before.
 
 ## 7. Acts
 

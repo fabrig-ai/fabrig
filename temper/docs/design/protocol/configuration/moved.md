@@ -50,7 +50,7 @@ worker's two itself:
 | `engine.deployment` | the directory `state` in the data directory, as the owned example and dev.fabrig.ai have it (the user, 2026-11-16); the seed 7. A box made before by `temper-box init`, whose store is in `deployment`, moves that directory to `state` while stopped, or starts afresh |
 | `engine.providers` | 1, the printed link's (`link`); 2, the deployment's own (`deployment`); 3, Google's sign-in (`application`), which `sign_in.google.provider` names |
 | `engine.connectors` | `[1]`, the forge connector (`README.md`, section 2) |
-| `engine.acts` | connector 1 may `remove_project`, `remove_account` and `adopt` |
+| `engine.acts` | connector 1 may `remove_project`, `remove_account`, `adopt`, `close`, `make_standing` and `amend_standing`, the last three for a project's roles from its files (`../../domain/forge/role-files.md`) |
 | `engine.projects` | none: a first start seeds no project, and projects are made at runtime on policy 1 (`settings.md`, 5) |
 | `engine.clients`' `heartbeat_ms`, `link`, `approval` | 10,000 ms; the printed link on; the approval on. Both stay on loopback alone, as the start's check of the clients' listener holds them (`engine.md`, `clients`) |
 | `workers[].graces` | `grace_ms` 300,000, `drain_ms` 180,000, `agent_stop_ms` 5,000, `delivery_ms` 1,000, `save_ms` 1,000, as `temper-box init` writes them: a stop bound of 326 seconds with jig's link profile (`worker.md`, section 1) |
