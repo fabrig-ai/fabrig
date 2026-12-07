@@ -51,7 +51,7 @@ ctl` (section 9).
   the project's `.temper/charters/`, as a way's agents' are. temper
   brings no role, no charter with a role's words, and starts no role.
   Charter 13 stays as the settings a role's charter runs by, its models,
-  tools and wakes, with no words.
+  tools and wakes, with no words (the user, 2026-12-07).
 - **Landing moves the roles** (3): when temper takes a revision of the
   home's `.temper/`, it starts the role of each new file, amends the
   role of each changed one, and ends the role of each file removed. A
@@ -64,12 +64,14 @@ ctl` (section 9).
   Needs you. Then the role ends. Its status and reports stay readable.
 - **Nothing but a taken revision moves a role** (3): a revision with a
   fault, a forge that can't be read, or a project running temper's
-  stock starts, changes and ends none. `role start` retires, and an
-  amendment or a close of a role from a file is refused, naming the
-  file.
+  stock starts, changes and ends none. `role start` retires (the user,
+  2026-12-07), and an amendment or a close of a role from a file is
+  refused, naming the file.
 - **Views read** (5): Team, the TUI's Team tab and `temper ctl` show a
   role and change nothing of it. A project with no role shows no role's
-  part: no Standing roles on Team, and no Team tab in the TUI.
+  part: no Standing roles on Team, and no Team tab in the TUI. A role is
+  paused and resumed as any agent's task, on its task's page or with
+  `temper ctl`.
 - **What doesn't change** (7): talking with a role, its status, its
   sessions, its weekly report, its authority, and how its work lands.
 - **jig first** (6): the deployment may make a standing task for a
@@ -272,10 +274,13 @@ files name, and none where it names none (the user, 2026-12-07).
   - Standing roles and a role's card are drawn while the project has a
     role, as today, and the rail's Team while the project has two people
     or a role, as today;
-  - "Talk to it" stays (7). Pause and Resume stay or go by section 11's
-    question;
-  - a role's task page (`../client/pages/task.md`) draws no Amend and
-    no Close for a role from a file.
+  - the card keeps "Talk to it", a link (7), and loses Pause and
+    Resume (the user, 2026-12-07);
+  - a role's task's page (`../client/pages/task.md`, 4) keeps Pause and
+    Resume, as on any agent's task, and is offered no Amend and no Close
+    for a role from a file. `temper ctl task stop` and `task release`
+    pause and resume a role as any task. Ask temper doesn't: it proposes
+    settings and acts on no task.
 - **The TUI's Team tab** is one of the launchpad's tabs while the roles'
   watch lists a role of the project or the person holds an area of it,
   and is drawn nowhere otherwise: the tabs read "Chats", "Needs you",
@@ -284,7 +289,8 @@ files name, and none where it names none (the user, 2026-12-07).
 - **`temper ctl`:** `role list` adds the name, and `role show` the file
   and the commit (`../client/ctl/tools-reads.md`, 1). `role start`
   retires, ``role start: a project's roles are its .temper/roles/: add a
-  file there``. `role talk` stays.
+  file there``, in every project, whether or not its home holds
+  `roles/`. `role talk` stays.
 - **A role's own rules:** a role proposes a change to its rules, its
   wakes or its budget as a change of its own file or its charter's file,
   with `start`, as it proposes its area's words as a change of
@@ -424,31 +430,19 @@ One goal carries parts 1 to 6, part 1 first and part 6 last.
 
 ## 11. Open questions
 
-The user settled five on 2026-12-07, each as recommended: a role's
-budget is in its file, at most `forge.role_budget` (2); its person is
-the project's owner with the lowest number (3); a role that ends moves
-its live work to its person (3); a live role no file takes over is left
-as it is and marked (3); and `role start` refused where `roles/`
-stands, which the user's word that no role is stock reopens (below).
-The reasons are in [roles-as-code.notes.md](roles-as-code.notes.md).
+None. The user settled each on 2026-12-07:
 
-- **What gives a role's charter its settings** (2, 4). A project's
-  charter file holds words alone; its models, tools, sessions and wakes
-  come from a deployment's charter it names. *Recommended:* charter 13
-  stays, its settings alone and no words, so every role's charter names
-  `settings = "standing-role"` and no role runs words temper wrote. Or:
-  charter 13 goes too, and a deployment's owners make a role's settings
-  charter by Ask temper's proposal before any role runs, one more step
-  on a new deployment; or charter 13 keeps its words as a base every
-  role's charter adds to, and only 14 to 16 go.
-- **`role start`** (3, 5). *Recommended:* it retires, so a role comes
-  from a file alone, as the user's word that settings are code or Ask
-  temper's says, and with no charter 13 words it has no default to run.
-  Or: as settled before, refused where `roles/` stands and kept where it
-  doesn't, its `--charter` required.
-- **Pause and Resume on a role's card** (5). *Recommended:* they stay on
-  Team's card and its task's page: they act on a running role, as a
-  brake on its spend, and set nothing a file holds, and stopping a role
-  by a landing waits for its checks. Or: they go, every view strictly
-  reading, and a role is paused with `temper ctl task stop` and resumed
-  with `task release`, or its file removed.
+- a role's budget is in its file, at most `forge.role_budget` (2);
+- its person is the project's owner with the lowest number (3);
+- a role that ends moves its live work to its person (3);
+- a live role no file takes over is left as it is and marked (3);
+- no role is stock, nothing starts one, and every view of a role reads
+  (4, 5);
+- charter 13 stays as the settings a role's charter runs by, with no
+  words (4);
+- `role start` retires in every project (5), replacing the earlier
+  choice to refuse it only where `roles/` stands;
+- Pause and Resume leave Team's card, and a role is paused on its
+  task's page or with `temper ctl` (5).
+
+The reasons are in [roles-as-code.notes.md](roles-as-code.notes.md).
