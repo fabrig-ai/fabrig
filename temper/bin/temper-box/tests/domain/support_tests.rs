@@ -841,9 +841,7 @@ fn native_forgejo_settings_preserve_the_coding_producer() {
     let api = local(3000);
     let recipe = support::recipe(root, &forge(api));
     let settings = json_bytes(recipe.landing_settings.as_ref().expect("native landing settings"));
-    let producer = &settings["items"][1]["set"];
-    assert_eq!(producer, 2, "the native way uses coding charter 2");
-    assert_eq!(settings["items"][0]["set"]["gates"], json!([]));
+    assert_eq!(settings, producer_setting(2), "the native way uses coding charter 2");
     let scripts = support::forgejo::native_scripts(b"hello", b"README");
     let skein_fake_llm_domain::api::Line::Call { name, arguments } = &scripts[0].turns[0].lines[0] else {
         panic!("offer call")
@@ -872,22 +870,27 @@ fn native_forgejo_settings_preserve_the_coding_producer() {
 fn owned_settings_preserve_the_ordinary_producer_without_review() {
     let owned = support::owned::Owned { review: false, ..support::owned::Owned::example() };
     let settings = json_bytes(&support::owned::owned_landing_settings(&owned).expect("no-review settings"));
-    assert_eq!(settings["items"][1]["set"], 1, "owned fixture uses the ordinary charter");
-    assert_eq!(settings["items"][0]["set"]["gates"], serde_json::json!([]));
+    assert_eq!(settings, producer_setting(1), "owned fixture uses the ordinary charter");
+}
+
+fn producer_setting(producer: u64) -> Value {
+    json!({"items":[{"setting":{"kind":"forge-charter","number":1},"set":producer}]})
 }
 
 #[test]
 fn native_landing_rules_replace_the_projects_stock_review() {
+    let landing = support::owned::no_review_landing(None);
+    assert_eq!(
+        landing,
+        "format = 1\n\n[[rules]]\npattern = { segments = [\"branch\"], last = \"open\", value = \"\" }\n\
+         enforce = true\nci = true\nup_to_date = true\n",
+        "no-review fixtures replace project rule 1 and keep CI and freshness",
+    );
     for producer in [1, 2] {
-        let settings = json_bytes(&support::owned::producer_landing_settings_bytes(producer));
-        assert_eq!(
-            settings["items"][0],
-            serde_json::json!({"setting":{"kind":"landing-rule","project":1,"number":1},"set":{
-                "pattern":{"segments":["6272616e6368"],"last":{"open":""}},
-                "enforce":true,"ci":true,"up_to_date":true,"gates":[],"approvals":[]}}),
-            "no-review fixtures replace project rule 1 and keep CI and freshness"
-        );
-        assert_eq!(settings["items"][1]["set"], producer);
+        let settings = support::owned::producer_landing_settings_bytes(producer);
+        assert_eq!(json_bytes(&settings), producer_setting(producer));
+        let values = temper_playground::documents::settings::kind_defaults(&settings);
+        assert!(matches!(values.as_ref(), [only] if (only.kind, only.scope, only.number) == (3, 0, 1)));
     }
 }
 
@@ -992,46 +995,35 @@ fn landing_fixture(root: &Path, profile: Option<support::turn_restart::Profile>)
         programs: &recipe.read_start().file.programs,
         configuration,
         agent: json_bytes(&recipe.agent.bytes),
-        native_settings: json_bytes(recipe.landing_settings.as_ref().expect("native settings")),
     };
     let prepare = |setting: &temper_agent_fixtures::Setting| {
         let agent = temper_agent_fixtures::with_figures(&start, &setting.figures, root, &setting.providers);
         support::prepare_agent(serde_json::to_vec(&agent).expect("agent JSON").into())
     };
-    let mut seeded = Vec::new();
+    let mut files = Vec::new();
     let mut figures = Vec::new();
     let stage = |step: Stage<'_>| match step {
-        Stage::Landing(bytes) => turn_restart::stage_landing_with(
-            root,
-            bytes,
-            |path| path == root.join("state"),
-            |path, _| assert_eq!(path, root.join("landing-settings.json")),
-            |path, bytes| {
-                temper_real_loop_world::fixtures::seed_settings_file_with(path, bytes, |path, writes| {
-                    assert_eq!(path, root.join("state"));
-                    assert_eq!(writes.len(), 4, "metadata and data for both landing settings");
-                });
-                seeded.push(json_bytes(bytes));
-            },
-        ),
+        Stage::RepositoryFile { path, bytes } => {
+            files.push((path, std::str::from_utf8(bytes).expect("repository file text").to_owned()));
+        }
         Stage::Figures(value) => figures = support::limit_settings::figures_bytes(value),
-        Stage::LocalPlaces(_) | Stage::Native(_) => {}
+        Stage::LocalPlaces(_) => {}
     };
     let configured = match profile {
-        Some(profile) => turn_restart::configure_with(inputs, 1, profile, prepare, stage),
-        None => turn_restart::configure_batch_with(inputs, 1, 3, prepare, stage),
+        Some(profile) => turn_restart::configure_with(inputs, profile, prepare, stage),
+        None => turn_restart::configure_batch_with(inputs, 3, prepare, stage),
     };
-    let narrowed = matches!(profile, Some(Profile::NarrowedBatch));
-    assert_eq!(seeded.len(), if narrowed { 2 } else { 1 });
-    let last = seeded.last().expect("landing settings seed");
+    let [(landing_path, landing), (ci_path, ci)] = files.as_slice() else { panic!("two repository files") };
+    assert_eq!((*landing_path, *ci_path), (".temper/landing.toml", ".temper/ci.toml"));
     let batch = if matches!(profile, Some(Profile::Turn)) { 1 } else { 3 };
-    assert_eq!(last["items"][0]["set"], json!({"by":"turn","batch":batch}));
-    if narrowed {
-        assert_eq!(
-            last["items"][1]["set"]["repositories"][0]["gates"][0]["report"],
-            json!({"artifact":"failed-tests","format":"lines"}),
-        );
-    }
+    assert!(landing.ends_with(&format!("[landing]\nby = \"turn\"\nbatch = {batch}\n")), "{landing}");
+    assert!(landing.contains("number = 1, blocking = true, freshness = \"clean\""), "{landing}");
+    assert!(
+        ci.contains("name = \"gate\"\nworkflow = \"gate.yml\"\nblocking = true\nignored = [\"docs\"]\nbase = true\n"),
+        "{ci}"
+    );
+    let narrowed = matches!(profile, Some(Profile::NarrowedBatch));
+    assert_eq!(ci.contains("report = { artifact = \"failed-tests\", format = \"lines\" }"), narrowed, "{ci}");
     LandingFixture { recipe, configured, figures }
 }
 

@@ -220,7 +220,7 @@ fn batch_landing(case: &str) {
     forge.add_file(".forgejo/workflows/gate.yml", workflow.as_bytes());
     forge.add_file("check.sh", batch_landing::CHECK.as_bytes());
     support::lay_configuration(scratch.path(), &forge.forge());
-    batch_landing::configure(scratch.path(), forge.repository());
+    batch_landing::configure(scratch.path(), &forge);
     batch_landing::run_narrowed(scratch.path(), &forge, &barrier);
     forge.stop();
     scratch.remove();
@@ -234,7 +234,7 @@ fn turn_landing_restarts(case: &str) {
     let workflow = barrier.gate_workflow(landing_by_turn::WORKFLOW);
     forge.add_file(".forgejo/workflows/gate.yml", workflow.as_bytes());
     support::lay_configuration(scratch.path(), &forge.forge());
-    turn_restart::configure(scratch.path(), forge.repository());
+    turn_restart::configure(scratch.path(), &forge);
     let (proof, _) = turn_restart::run(scratch.path(), &forge, &barrier, None);
     let proof = proof.expect("held gate");
     let candidate = proof.reads.landing["members"][0]["candidate"].as_str().expect("candidate");

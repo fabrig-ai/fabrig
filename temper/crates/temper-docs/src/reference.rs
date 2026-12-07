@@ -9,5 +9,3 @@ pub const SETTINGS: &str = include_str!("../reference/settings.json");
 pub const ROOM: &str = include_str!("../reference/room.json");
 /// The reference's landing rules.
 pub const LANDING: &str = include_str!("../reference/landing.json");
-/// The reference's project settings.
-pub const PROJECT: &str = include_str!("../reference/project.json");
