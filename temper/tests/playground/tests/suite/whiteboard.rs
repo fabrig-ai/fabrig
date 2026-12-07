@@ -49,8 +49,7 @@ const LANDED: &[&[u8]] = &[
     b"Show who's viewing a board",
     b"Undo across reconnects",
 ];
-const CHATS: &[&[u8]] =
-    &[TRANSLATIONS, b"Bump dependencies", b"Plan offline mode", b"Why does a big board load slowly?"];
+const CHATS: &[&[u8]] = &[TRANSLATIONS, b"Bump dependencies", b"Plan offline mode"];
 
 pub(super) fn worker() -> Page<()> {
     Page::worker(bridge::Start { story: WHITEBOARD.name.as_bytes().into(), seed: SEED, start: Wall::EPOCH })
