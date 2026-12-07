@@ -245,7 +245,6 @@ fn run(runner: &mut Runner, client: &Client, env: &Env<crate::jig::Limits>, call
         rows::TAKE_AT
         | rows::HAND_BACK_AT
         | rows::MILESTONE_WHOLE_AT
-        | rows::ROLE_START_AT
         | rows::NEED_ASK_AT
         | rows::ROLE_TALK_AT
         | rows::CHAT_CREATE_AT..=rows::CANCEL_AT

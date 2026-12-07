@@ -5,7 +5,7 @@ use super::{
     call::{Call, Parsed, Source, Value, Values},
     key::Name,
     render::{ShellCall, Text},
-    rows::{AMEND_CADENCE, AMEND_CHOICE, AMEND_TITLE, CHAT_CHOICE, ChoiceFlags, ROLE_START_CADENCE},
+    rows::{AMEND_CADENCE, AMEND_CHOICE, AMEND_TITLE, CHAT_CHOICE, ChoiceFlags},
     subject,
     table::{Argument, Keyed, Kind, Occurs, Place, Tool, bound},
 };
@@ -37,6 +37,7 @@ pub enum Usage {
     WaitPart { tool: u8, argument: u8 },
     Json,
     AmendmentRevision,
+    RoleStartRetired,
 }
 impl Usage {
     /// Argument indexes belong to the form that refused them.
@@ -66,7 +67,8 @@ impl Usage {
             | Self::Timeout
             | Self::WaitPart { .. }
             | Self::Json
-            | Self::AmendmentRevision => {}
+            | Self::AmendmentRevision
+            | Self::RoleStartRetired => {}
         }
         self
     }
@@ -83,7 +85,7 @@ struct Form {
 }
 /// Parse argv after the host's directory.
 pub fn parse(table: &[&Tool], words: &[&[u8]], limits: &Limits) -> Result<Parsed, Usage> {
-    u16::try_from(words.len()).or(Err(Usage::Tool))?;
+    let word_count = words.len();
     let (first, rest) = words.split_first().ok_or(Usage::Tool)?;
     let (name, words, json) = if *first == b"--json" {
         let (name, words) = rest.split_first().ok_or(Usage::Tool)?;
@@ -91,6 +93,10 @@ pub fn parse(table: &[&Tool], words: &[&[u8]], limits: &Limits) -> Result<Parsed
     } else {
         (*first, rest, false)
     };
+    if name == b"role" && words.first() == Some(&b"start".as_slice()) {
+        return Err(Usage::RoleStartRetired);
+    }
+    u16::try_from(word_count).or(Err(Usage::Tool))?;
     if name == b"--call" {
         let (file, tail) = words.split_first().ok_or(Usage::Json)?;
         let json = match tail {
@@ -380,6 +386,9 @@ pub fn check(table: &[&Tool], call: &Call, limits: &Limits) -> Result<(), Usage>
 }
 fn check_form(table: &[&Tool], call: &Call, limits: &Limits) -> Result<(), Usage> {
     let tool = table.get(usize::from(call.tool)).ok_or(Usage::Tool)?;
+    if tool.name == super::rows::ROLE_START.name {
+        return Err(Usage::RoleStartRetired);
+    }
     let args = *tool.forms.get(usize::from(call.form)).ok_or(Usage::Tool)?;
     match tool.keyed {
         Keyed::Never if call.key.is_some() => return Err(Usage::Key),
@@ -395,9 +404,6 @@ fn check_form(table: &[&Tool], call: &Call, limits: &Limits) -> Result<(), Usage
     }
     if tool.name == b"task amend" {
         check_amend(call, limits)?;
-    }
-    if tool.name == super::rows::ROLE_START.name {
-        check_cadence(call, ROLE_START_CADENCE)?;
     }
     if tool.name == b"push add" {
         if call.values.contains(&Some(Values::One(Value::Stdin))) {
@@ -920,14 +926,10 @@ fn check_amend(call: &Call, limits: &Limits) -> Result<(), Usage> {
     if let Some(priority) = crate::jig::call::number(call, 2) {
         u32::try_from(priority).or(Err(Usage::Kind { tool: 0, form: 0, argument: 2 }))?;
     }
-    check_cadence(call, AMEND_CADENCE)
-}
-
-fn check_cadence(call: &Call, argument: u8) -> Result<(), Usage> {
-    if let Some(Value::Text(text)) = super::call::value(call, usize::from(argument))
+    if let Some(Value::Text(text)) = super::call::value(call, usize::from(AMEND_CADENCE))
         && cadence(text).is_none()
     {
-        return Err(Usage::Kind { tool: 0, form: 0, argument });
+        return Err(Usage::Kind { tool: 0, form: 0, argument: AMEND_CADENCE });
     }
     Ok(())
 }

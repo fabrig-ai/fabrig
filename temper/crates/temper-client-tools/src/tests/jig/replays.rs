@@ -302,7 +302,6 @@ const DIRECT_CALLS: &[&[&str]] = &[
     ],
     &["party", "make", "--project", "1", "--role", "2", "--out", "service", "scout", "--key", "scout"],
     &["project", "make", "Second", "--key", "second-project"],
-    super::role::START,
     f::CREATE_CHAT_CALL,
     f::ADOPTION,
     f::ACCEPT_OFFER,
@@ -345,16 +344,10 @@ const DIRECT_CALLS: &[&[&str]] = &[
     &["push", "add", "subscription.json", "--key", "push-add"],
     &["push", "remove", "1", "--key", "push-remove"],
 ];
-fn direct_me(argv: &[&str]) -> c::Me {
-    match argv.first() {
-        Some(&"role") => super::role::me(),
-        _ => f::chat_me(f::CHAT_BUDGET),
-    }
-}
 fn direct(argv: &[&str]) {
     for json in [false, true] {
         let mut root = f::chat_root(f::CHAT_BUDGET, f::SEED);
-        let mut me = direct_me(argv);
+        let mut me = f::chat_me(f::CHAT_BUDGET);
         me.providers = f::provider_offers();
         root.deliver(c::Delivery::Me(Box::new(me)));
         let mut parsed = f::call(argv);

@@ -1,5 +1,5 @@
 //! Standing roles and their whole Now (client/ctl/tools-reads.md, 1).
-use super::{Limits, Parts, Printed, Text};
+use super::{Limits, Parts, Printed, RoleFiles, Text};
 use crate::jig::runner::reads::Reading;
 use alloc::boxed::Box;
 use jig_client::{Readout, contract as c};
@@ -120,29 +120,36 @@ pub(super) fn list(reading: &Reading, limits: &Limits) -> Printed {
     let Some(Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(tasks)))) = reading.pages.get(&1) else {
         unreachable!("validated task page")
     };
+    let files = match reading.parts.role_files(reading) {
+        Ok(files) => files,
+        Err(why) => return super::failure(why, reading.called.json, 1),
+    };
+    let files = files.as_ref();
     let stdout = if reading.called.json {
         let bounds = JsonLimits { depth: 8, length: u32::try_from(limits.result_bytes).expect("result bound") };
         let mut measure = Encoder::measure(&bounds);
-        encode_list(tasks, reading, &mut measure);
+        encode_list(tasks, reading, files, &mut measure);
         let Ok(size) = measure.measured() else { return super::failure(b"result limit", true, 1) };
         let mut out = Encoder::write(size, &bounds);
-        encode_list(tasks, reading, &mut out);
+        encode_list(tasks, reading, files, &mut out);
         out.finish()
     } else {
         let mut measure = Text::measure();
-        list_text(tasks, reading, &mut measure);
+        list_text(tasks, reading, files, &mut measure);
         if skein_lib::len_u64(measure.structural()) > limits.result_bytes {
             return super::failure(b"result limit", false, 1);
         }
         let mut out = Text::writing_exact(measure);
-        list_text(tasks, reading, &mut out);
+        list_text(tasks, reading, files, &mut out);
         out.finish()
     };
     Printed { file: crate::jig::FileEnd::Keep, status: 0, stdout, stderr: Box::default() }
 }
-fn list_text(tasks: &c::TaskPage, reading: &Reading, out: &mut Text) {
+fn list_text(tasks: &c::TaskPage, reading: &Reading, files: Option<&RoleFiles>, out: &mut Text) {
     for (index, row) in tasks.live.as_slice().iter().enumerate() {
         out.number(row.chip.task);
+        out.put(b" \xc2\xb7 ");
+        out.put(name(files, row.chip.task).unwrap_or(b"-"));
         out.put(b" \xc2\xb7 charter ");
         charter(&row.chip.executor, out);
         out.put(b" \xc2\xb7 ");
@@ -158,6 +165,9 @@ fn list_text(tasks: &c::TaskPage, reading: &Reading, out: &mut Text) {
     }
     super::lists::next(reading.parts, &reading.called.call, 1, tasks.live_after.as_ref(), tasks.live.is_empty(), out);
 }
+fn name(files: Option<&RoleFiles>, task: u64) -> Option<&[u8]> {
+    Some(files?.names.get(&task)?.as_ref())
+}
 fn charter(executor: &c::ChipExecutor, out: &mut Text) {
     match executor {
         c::ChipExecutor::Agent { charter, .. } => out.number(u64::from(*charter)),
@@ -167,7 +177,7 @@ fn charter(executor: &c::ChipExecutor, out: &mut Text) {
         | c::ChipExecutor::Job { .. } => out.put(b"none"),
     }
 }
-fn encode_list(tasks: &c::TaskPage, reading: &Reading, out: &mut Encoder) {
+fn encode_list(tasks: &c::TaskPage, reading: &Reading, files: Option<&RoleFiles>, out: &mut Encoder) {
     out.object_start();
     out.key(b"roles");
     out.array_start();
@@ -175,6 +185,11 @@ fn encode_list(tasks: &c::TaskPage, reading: &Reading, out: &mut Encoder) {
         out.object_start();
         out.key(b"task");
         out.unsigned(row.chip.task);
+        out.key(b"name");
+        match name(files, row.chip.task) {
+            Some(name) => out.string(name),
+            None => out.null(),
+        }
         out.key(b"charter");
         match row.chip.executor {
             c::ChipExecutor::Agent { charter, .. } => out.unsigned(u64::from(charter)),
@@ -206,46 +221,89 @@ fn encode_list(tasks: &c::TaskPage, reading: &Reading, out: &mut Encoder) {
 pub(crate) fn show(document: Printed, reading: &Reading, me: Option<&c::Me>, limits: &Limits) -> Printed {
     let json = reading.called.json;
     let report = crate::jig::call::value(&reading.called.call, 1).is_some();
-    let talk = match reading.pages.get(&1) {
-        Some(Readout::Jig(c::ReadResult::Value(value))) => match super::read_task(value) {
-            Some((task, _)) => task.talk,
-            None => None,
-        },
-        _ => None,
-    };
-    let read = reading.pages.get(&8);
     if document.status != 0 {
         return document;
     }
-    let Some(page) = page(read) else {
+    let files = match reading.parts.role_files(reading) {
+        Ok(files) => files,
+        Err(why) => return super::failure(why, json, 1),
+    };
+    let Some((task, _)) = super::read_task(match reading.pages.get(&1) {
+        Some(Readout::Jig(c::ReadResult::Value(value))) => value,
+        _ => return super::failure(b"missing task document", json, 1),
+    }) else {
+        return super::failure(b"unexpected task document", json, 1);
+    };
+    let from = provenance(files.as_ref(), task.chip.task);
+    let Some(page) = page(reading.pages.get(&8)) else {
         return super::failure(if report { b"report could not be read" } else { b"status could not be read" }, json, 1);
     };
     let now = note(page, if report { b"report" } else { b"now" });
     let suffix = if json {
         let bounds = JsonLimits { depth: 4, length: u32::try_from(limits.result_bytes).expect("result bound") };
         let mut measure = Encoder::measure(&bounds);
-        encode_now(now, &mut measure);
+        show_json(from, now, report, &mut measure);
         let Ok(size) = measure.measured() else { return super::failure(b"result limit", json, 1) };
         let mut out = Encoder::write(size, &bounds);
-        encode_now(now, &mut out);
+        show_json(from, now, report, &mut out);
         out.finish()
     } else {
         let mut measure = Text::measure();
-        talk_text(talk, me, &mut measure);
+        from_text(from, &mut measure);
+        talk_text(task.talk, me, &mut measure);
         now_text(now, report, &mut measure);
         let mut out = Text::writing_exact(measure);
-        talk_text(talk, me, &mut out);
+        from_text(from, &mut out);
+        talk_text(task.talk, me, &mut out);
         now_text(now, report, &mut out);
         out.finish()
     };
-    let key = if report { b",\"report\":".as_slice() } else { b",\"now\":" };
-    let parts: &[&[u8]] =
-        if json { &[b"{\"task\":", &document.stdout, key, &suffix, b"}"] } else { &[&document.stdout, &suffix] };
+    let parts: &[&[u8]] = if json {
+        &[b"{\"task\":", &document.stdout, b",", suffix.strip_prefix(b"{").expect("role fields object")]
+    } else {
+        &[&document.stdout, &suffix]
+    };
     let bytes = skein_lib::bytes::concat(parts);
     if skein_lib::len_u64(bytes.len()) > limits.result_bytes {
         return super::failure(b"result limit", json, 1);
     }
     Printed { stdout: bytes, ..document }
+}
+#[derive(Clone, Copy)]
+struct FromFile<'a> {
+    name: &'a [u8],
+    commit: &'a [u8],
+}
+fn provenance(files: Option<&RoleFiles>, task: u64) -> Option<FromFile<'_>> {
+    Some(FromFile { name: name(files, task)?, commit: &files?.commit })
+}
+fn from_text(from: Option<FromFile<'_>>, out: &mut Text) {
+    if let Some(from) = from {
+        out.put(b"from .temper/roles/");
+        out.put(from.name);
+        out.put(b".toml at ");
+        out.put(from.commit);
+        out.put(b"\n");
+    } else {
+        out.put(b"not from a file\n");
+    }
+}
+fn show_json(from: Option<FromFile<'_>>, now: Option<&c::Note>, report: bool, out: &mut Encoder) {
+    out.object_start();
+    out.key(b"from");
+    if let Some(from) = from {
+        out.object_start();
+        out.key(b"name");
+        out.string(from.name);
+        out.key(b"commit");
+        out.string(from.commit);
+        out.object_end();
+    } else {
+        out.null();
+    }
+    out.key(if report { b"report" } else { b"now" });
+    encode_now(now, out);
+    out.object_end();
 }
 fn talk_text(talk: Option<c::Talk>, me: Option<&c::Me>, out: &mut Text) {
     if let Some(talk) = talk {

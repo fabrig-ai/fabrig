@@ -103,6 +103,8 @@ mod charter_preview_tests;
 pub(super) fn handle(runner: &Runner, prefix: u32, local: u32) -> Handle {
     Handle { asker: runner.asker, number: (u64::from(prefix) << 32u32) | u64::from(local) }
 }
+/// The project's findings beside the role list or task.
+pub const ROLE_FILES_SLOT: u32 = 2;
 const TASK_DETAILS: u32 = 5;
 pub(crate) const INBOX_NEED_PARTS: u32 = 6;
 const CHAT_REQUEST: u32 = 5;
@@ -305,6 +307,7 @@ fn start_detail(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut rea
                 order: c::QueryOrder::Number,
             };
             let live = cursor(&reading.called.call, 1);
+            reading.project = Some(project);
             read(runner, &mut reading, 1, c::Read::Tasks { query, live, ended: None }, out);
         }
         rows::MILESTONE_LIST_AT => {
@@ -949,6 +952,7 @@ fn complete(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut reading
     let printed = if let Some(reply) = &reading.talk {
         render::roles::reply(reply, reading.called.json, &env.limits)
     } else if reading.called.call.tool == rows::ROLE_SHOW_AT {
+        let files = reading.pages.remove(&ROLE_FILES_SLOT);
         let now = reading.pages.remove(&8);
         let report = reading.called.call.values.get_mut(1).expect("report flag").take();
         reading.called.call.tool = rows::TASK_AT;
@@ -956,6 +960,9 @@ fn complete(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut reading
             render::reads(&reading, client, runner.me(), &env.limits, runner.parts.expect("host vocabulary"), env.wall);
         reading.called.call.tool = rows::ROLE_SHOW_AT;
         *reading.called.call.values.get_mut(1).expect("report flag") = report;
+        if let Some(files) = files {
+            reading.pages.insert(ROLE_FILES_SLOT, files);
+        }
         if let Some(now) = now {
             reading.pages.insert(8, now);
         }

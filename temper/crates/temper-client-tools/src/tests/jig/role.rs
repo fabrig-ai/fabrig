@@ -1,7 +1,8 @@
-//! Standing roles fill a template, join their notes and answer talks.
+//! Standing roles join their files and notes and answer talks.
 use crate::tests::fixtures as f;
 use jig_client::contract as c;
 use skein_lib::{Duration, List, Wall};
+use temper_client_protocol_wire::v1 as w;
 
 const TALK: &[&str] = &["role", "talk", "41", "From now on, label flaky tests.", "--key", "talk"];
 // The words, reply and park in settings_conversation.
@@ -369,6 +370,7 @@ fn role_show_reads_the_whole_report_and_names_an_open_talk() {
             assert_note(&root, call, 41, b"report");
             let notes = [(9, b"Later report".as_slice()), (2, body.as_bytes())];
             root.serve(call, described_notes(b"report", if written { &notes } else { &[] }));
+            serve_files(&mut root, None);
             let printed = root.answer(call).unwrap();
             assert_eq!(printed.status, 0, "{printed:?}");
             if json {
@@ -392,330 +394,36 @@ fn role_show_reads_the_whole_report_and_names_an_open_talk() {
     }
 }
 
-pub(super) const START: &[&str] =
-    &["role", "start", "--project", "2", "--budget", "0.50", "Owns the tests", "--key", "k"];
-const STOCK_CADENCE: c::Cadence = c::Cadence {
-    anchor: Wall::from_nanos(1_796_623_200_000_000_000), // 2026-12-07 06:00 UTC
-    period: Duration::from_secs(604_800),                // 7 days
-};
-pub(super) fn me() -> c::Me {
-    let mut me = f::chat_me(100);
-    let project = me.projects.get_mut(0).unwrap();
-    project.project = 2;
-    let template = project.templates.get_mut(0).unwrap();
-    template.number = 7;
-    template.cadence = Some(STOCK_CADENCE);
-    template.executor = c::TemplateExecutor::Chosen;
-    template.budget = c::TemplateBudget::Given;
-    template.deadline = c::TemplateDeadline::None;
-    template.flags = c::TaskFlags {
-        ended_by: c::EndedBy::Standing,
-        conversation: false,
-        listed: true,
-        retention: c::Retention::Kept,
+const TRIAGER: &[u8] = b"triager";
+const COMMIT: &[u8] = b"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const LEGACY_ROLE: u64 = 42;
+
+fn held_roles() -> w::HeldRoles {
+    w::HeldRoles {
+        revision: w::FileRevision { number: 7, commit: COMMIT.into() },
+        roles: List::from_boxed(Box::new([w::RoleFrom {
+            name: TRIAGER.into(),
+            task: f::TASK,
+            charter: b"review".as_slice().into(),
+            address: None,
+        }])),
+    }
+}
+
+fn serve_files(root: &mut f::Harness, roles_from: Option<w::HeldRoles>) {
+    let document = w::Findings {
+        project: f::PROJECT,
+        rows: List::with_capacity(0),
+        areas: List::with_capacity(0),
+        triager: None,
+        holder: w::Holder::Party(w::HolderParty { number: f::PARTY }),
+        cut: false,
+        areas_from: None,
+        reds_owed: 0,
+        roles_from,
     };
-    template.tracked = None;
-    template.label = 3;
-    let creating = project.creating.as_mut().unwrap();
-    creating.within.charters = List::from_boxed(Box::new([9, 13, 14]));
-    me.charters = List::from_boxed(Box::new([c::MeCharter { number: 14, name: b"triager".as_slice().into() }]));
-    me
-}
-#[test]
-fn role_start_fills_the_named_template() {
-    for (extra, charter) in [
-        (&[][..], 13),
-        (&["--charter", "9"][..], 9),
-        (&["--charter", "14"][..], 14),
-        (&["--charter", "triager"][..], 14),
-    ] {
-        let argv = f::extended(START, extra);
-        let mut root = f::choice_root(me());
-        let call = root.submit(argv.as_slice());
-        let c::Ask::Create { project, tasks } = f::act_ask(&root, call) else { panic!("create") };
-        assert_eq!(*project, 2);
-        assert_eq!(tasks.len(), 1);
-        let task = tasks.get(0).unwrap();
-        assert_eq!(task.executor, c::Executor::Agent { charter });
-        assert_eq!(task.spec.words.bytes(), b"Owns the tests");
-        assert_eq!(task.contract, c::NewContract::Report { words: crate::limits::TEXT });
-        assert_eq!(task.authority.spend, 50);
-        assert_eq!(task.budget, c::NewBudget::Named);
-        assert_eq!(task.authority.deadline, None);
-        assert_eq!(task.deadline, c::NewDeadline::Named);
-        assert_eq!(task.cadence, Some(STOCK_CADENCE));
-        assert_eq!(task.tracked, None);
-        assert_eq!(task.label, 3);
-        assert_eq!(task.flags.ended_by, c::EndedBy::Standing);
-        assert!(!task.flags.conversation && task.flags.listed);
-        assert_eq!(task.flags.retention, c::Retention::Kept);
-        assert!(task.llm.is_none());
-        assert_eq!(root.sent_name(call), Some(f::named("k")));
-        root.done(call, c::Outcome::Document(c::DocumentOutcome::Created { first: 41, last: 41, given: None }));
-        assert_eq!(root.answer(call).unwrap().stdout.as_ref(), b"done: task 41, role\n");
-    }
-}
-fn start_with<'a>(budget: &'a str, text: &'a str, flags: &[&'a str]) -> List<&'a str> {
-    f::extended(&["role", "start", "--project", "2", "--budget", budget, text, "--key", "k"], flags)
-}
-
-#[test]
-fn role_start_writes_the_same_grant_in_a_create_and_a_proposal() {
-    let argv = start_with(
-        "5",
-        "Owns the tests\nEach week\n\n",
-        &["--may-tighten", "ci", "--way", "fast", "--may-set", "llm", "--way", "milestone"],
-    );
-    for propose in [false, true] {
-        let mut offered = me();
-        if propose {
-            let creating = offered.projects.get_mut(0).unwrap().creating.as_mut().unwrap();
-            creating.within.budget = 499;
-            creating.beyond = c::Beyond::Proposed { to: c::Recipient::Role { project: 2, role: 9 } };
-        } else {
-            offered.projects.get_mut(0).unwrap().creating.as_mut().unwrap().within.budget = 500;
-        }
-        let mut root = f::choice_root(offered);
-        let call = root.submit(argv.as_slice());
-        let ask = f::act_ask(&root, call);
-        let tasks = if propose {
-            let c::Ask::Propose { project: 2, action: c::ProposeAction::Batch { tasks }, .. } = ask else {
-                panic!("expected the role's proposal: {ask:?}");
-            };
-            tasks
-        } else {
-            let c::Ask::Create { project: 2, tasks } = ask else { panic!("expected the role's create: {ask:?}") };
-            tasks
-        };
-        assert_eq!(tasks.len(), 1);
-        assert_eq!(
-            tasks.get(0).unwrap().spec.words.bytes(),
-            b"Owns the tests\nEach week\n\nWays: fast, milestone\nMay set: llm\nMay tighten: ci\n",
-        );
-        let (outcome, expected) = if propose {
-            (
-                c::DocumentOutcome::Proposed { proposal: 17, to: 9 },
-                b"proposed: p73/17, to role 9 in project 2\n".as_slice(),
-            )
-        } else {
-            (c::DocumentOutcome::Created { first: 41, last: 41, given: None }, b"done: task 41, role\n".as_slice())
-        };
-        root.done(call, c::Outcome::Document(outcome));
-        assert_eq!(root.answer(call).unwrap().stdout.as_ref(), expected);
-    }
-}
-
-#[test]
-fn role_start_warns_on_obsolete_grants_and_omits_the_flag() {
-    for (text, flags, expected_words, expected_warning) in [
-        (
-            "Owns the tests",
-            &["--way", "fast", "--may-set", "questions"][..],
-            "Owns the tests\n\nWays: fast\n",
-            "warning: line 4: `questions`: questions always go up; read and ignored\n",
-        ),
-        (
-            "Owns the tests\nWays: fast\nMay set: questions",
-            &[],
-            "Owns the tests\nWays: fast\nMay set: questions",
-            "warning: line 3: `questions`: questions always go up; read and ignored\n",
-        ),
-    ] {
-        let argv = start_with("0.50", text, flags);
-        let mut root = f::choice_root(me());
-        let call = root.submit(argv.as_slice());
-        let c::Ask::Create { tasks, .. } = f::act_ask(&root, call) else { panic!("role creation") };
-        assert_eq!(tasks.get(0).expect("one role").spec.words.bytes(), expected_words.as_bytes());
-        root.done(call, c::Outcome::Document(c::DocumentOutcome::Created { first: 41, last: 41, given: None }));
-        let answer = root.answer(call).expect("role start replied");
-        assert_eq!(answer.status, 0);
-        assert_eq!(answer.stdout.as_ref(), b"done: task 41, role\n");
-        assert_eq!(answer.stderr.as_ref(), expected_warning.as_bytes());
-    }
-}
-
-// The day override is distinct from template 7 on both batch paths.
-const CADENCE_OVERRIDE: &str = "2026-12-07T09:30Z/1d";
-const OVERRIDE_ANCHOR: Wall = Wall::from_nanos(1_796_635_800_000_000_000); // 2026-12-07 09:30 UTC
-const DAY: Duration = Duration::from_secs(86_400);
-
-#[test]
-fn role_start_sends_a_cadence_override_in_a_create() {
-    for (flag, period) in [
-        (CADENCE_OVERRIDE, DAY),
-        ("2026-12-07T09:30Z/60m", Duration::from_secs(3_600)), // Lower bound
-        ("2026-12-07T09:30Z/8784h", Duration::from_secs(31_622_400)), // Upper bound
-    ] {
-        let argv = start_with("0.50", "Owns the tests", &["--cadence", flag]);
-        let mut root = f::choice_root(me());
-        let call = root.submit(argv.as_slice());
-        let c::Ask::Create { tasks, .. } = f::act_ask(&root, call) else { panic!("create") };
-        assert_eq!(tasks.get(0).expect("standing task").cadence, Some(c::Cadence { anchor: OVERRIDE_ANCHOR, period }));
-    }
-}
-
-#[test]
-fn role_start_sends_a_cadence_override_in_a_proposal() {
-    let mut offered = me();
-    let creating = offered.projects.get_mut(0).unwrap().creating.as_mut().unwrap();
-    creating.beyond = c::Beyond::Proposed { to: c::Recipient::Role { project: 2, role: 9 } };
-    let argv = start_with("5", "Owns the tests", &["--cadence", CADENCE_OVERRIDE]);
-    let mut root = f::choice_root(offered);
-    let call = root.submit(argv.as_slice());
-    let c::Ask::Propose { action: c::ProposeAction::Batch { tasks }, .. } = f::act_ask(&root, call) else {
-        panic!("proposal")
-    };
-    assert_eq!(tasks.get(0).expect("standing task").cadence, Some(c::Cadence { anchor: OVERRIDE_ANCHOR, period: DAY }));
-}
-
-#[test]
-fn role_start_refuses_a_bad_cadence_before_sending() {
-    const CADENCE: u8 = 8;
-    for flag in [
-        "2026-12-32T09:30Z/1d",
-        "2026-12-07T09:30Z/3600",
-        "2026-12-07T09:30Z/3600s",
-        "2026-12-07T09:30Z/59m",
-        "2026-12-07T09:30Z/527041m",
-    ] {
-        let argv = start_with("0.50", "Owns the tests", &["--cadence", flag]);
-        assert_eq!(
-            f::parse(argv.as_slice()),
-            Err(crate::jig::argv::Usage::Kind { tool: crate::jig::rows::ROLE_START_AT, form: 0, argument: CADENCE }),
-            "{flag}",
-        );
-    }
-}
-
-#[test]
-fn role_start_keeps_unflagged_words_verbatim() {
-    for text in [
-        "Owns the tests\n\n",
-        "Owns the tests\nWays: fast",
-        "May set: llm\nOwns the tests\nWays: fast  \n\n",
-        "Hears: pull acme/vsr 41\nOwns the tests\n\n",
-    ] {
-        let argv = start_with("0.50", text, &[]);
-        let mut root = f::choice_root(me());
-        let call = root.submit(argv.as_slice());
-        let c::Ask::Create { tasks, .. } = f::act_ask(&root, call) else { panic!("create") };
-        assert_eq!(tasks.get(0).unwrap().spec.words.bytes(), text.as_bytes());
-    }
-}
-
-#[test]
-fn role_start_refuses_inline_grants_beside_any_grant_flag() {
-    for flag in [["--way", "fast"], ["--may-set", "llm"], ["--may-tighten", "ci"]] {
-        let argv = start_with("0.50", "Owns the tests\nWays: fast", &flag);
-        let mut root = f::choice_root(me());
-        let call = root.submit(argv.as_slice());
-        let answer = root.answer(call).expect("local grant conflict");
-        assert_eq!(answer.status, 1);
-        assert_eq!(answer.stderr.as_ref(), b"give the grant once: use flags or grant lines in TEXT, not both\n");
-        assert!(answer.stdout.is_empty());
-        assert!(root.nothing_sent());
-    }
-}
-
-#[test]
-fn role_start_reports_the_first_grant_fault_before_sending() {
-    for (text, flags, reason) in [
-        (
-            "Owns the tests",
-            &["--way", "fast", "--may-set", "model"][..],
-            "line 4: `May set:` names unknown value `model`\n",
-        ),
-        (
-            "Owns the tests\nEach week\n\n",
-            &["--way", "fast", "--may-tighten", "llm"],
-            "line 5: `May tighten:` names `llm`, which only `May set:` gives\n",
-        ),
-        ("Owns the tests", &["--may-set", "llm"], "line 3: `May set:` needs a `Ways:` line\n"),
-        (
-            "Owns the tests\nWays: fast\nMay set: bogus\nMay tighten: llm",
-            &[],
-            "line 3: `May set:` names unknown value `bogus`\n",
-        ),
-    ] {
-        let argv = start_with("0.50", text, flags);
-        let mut root = f::choice_root(me());
-        let call = root.submit(argv.as_slice());
-        let answer = root.answer(call).expect("local grant fault");
-        assert_eq!((answer.status, answer.stderr.as_ref()), (1, reason.as_bytes()));
-        assert!(answer.stdout.is_empty());
-        assert!(root.nothing_sent());
-    }
-}
-
-#[test]
-fn role_start_writes_hears_in_flag_order_after_the_grant_or_a_blank_line() {
-    for grant in [false, true] {
-        let flags: &[&str] = if grant {
-            &[
-                "--hears",
-                "landings acme/vsr main src/ include/",
-                "--way",
-                "fast",
-                "--may-tighten",
-                "ci",
-                "--hears",
-                "pull acme/vsr 19",
-            ]
-        } else {
-            &["--hears", "landings acme/vsr main src/ include/", "--hears", "pull acme/vsr 19"]
-        };
-        let argv = start_with("5", "Owns the tests\n\n", flags);
-        for propose in [false, true] {
-            let mut offered = me();
-            let creating = offered.projects.get_mut(0).unwrap().creating.as_mut().unwrap();
-            creating.within.budget = if propose { 499 } else { 500 };
-            if propose {
-                creating.beyond = c::Beyond::Proposed { to: c::Recipient::Role { project: 2, role: 9 } };
-            }
-            let mut root = f::choice_root(offered);
-            let call = root.submit(argv.as_slice());
-            let ask = f::act_ask(&root, call);
-            let tasks = match (propose, ask) {
-                (false, c::Ask::Create { project: 2, tasks })
-                | (true, c::Ask::Propose { project: 2, action: c::ProposeAction::Batch { tasks }, .. }) => tasks,
-                (_, other) => panic!("expected a role batch: {other:?}"),
-            };
-            let prefix: &[u8] =
-                if grant { b"Owns the tests\n\nWays: fast\nMay tighten: ci\n" } else { b"Owns the tests\n\n" };
-            let expected = skein_lib::bytes::concat(&[
-                prefix,
-                b"Hears: landings acme/vsr main src/ include/\nHears: pull acme/vsr 19\n",
-            ]);
-            assert_eq!(tasks.get(0).unwrap().spec.words.bytes(), expected.as_ref());
-        }
-    }
-}
-
-#[test]
-fn role_start_refuses_bad_excess_and_conflicting_hears_before_sending() {
-    let five = [["--hears", "pull acme/vsr 21"]; 5];
-    let argv = start_with("0.50", "Owns the tests", five.as_flattened());
-    assert_eq!(
-        f::parse(argv.as_slice()),
-        Err(crate::jig::argv::Usage::Many { tool: crate::jig::rows::ROLE_START_AT, form: 0, argument: 7 }),
-    );
-    let inline_five = "Hears: pull acme/vsr 21\n".repeat(5);
-    for (text, flags, why) in [
-        (inline_five.as_str(), &[][..], "line 5: at most four"),
-        ("Owns the tests", &["--hears", "landings acme/vsr"][..], "line 3: `Hears:`"),
-        ("Owns the tests", &["--hears", "pull acme/vsr 7\nHears: pull acme/vsr 8"][..], "line 3: `Hears:`"),
-        ("Owns the tests\nHears: pull acme/vsr 31", &["--hears", "pull acme/vsr 21"][..], "give topics once"),
-        ("Owns the tests\nHears: timer acme/vsr 7", &[][..], "line 2: `Hears:`"),
-    ] {
-        let argv = start_with("0.50", text, flags);
-        let mut root = f::choice_root(me());
-        let call = root.submit(argv.as_slice());
-        let answer = root.answer(call).expect("local Hears fault");
-        assert_eq!(answer.status, 1);
-        assert!(answer.stdout.is_empty());
-        assert!(skein_lib::bytes::find(&answer.stderr, why.as_bytes()).is_some(), "{why}: {:?}", answer.stderr);
-        assert!(root.nothing_sent());
-    }
+    let subject = crate::finding::subject(f::PROJECT, None, false);
+    crate::tests::finding::deliver_document(root, &subject, &document);
 }
 
 fn notes(bodies: &[(u64, &[u8])]) -> c::ReadResult {
@@ -754,7 +462,7 @@ fn assert_note(root: &f::Harness, call: u32, task: u64, description: &[u8]) {
     );
 }
 #[test]
-fn role_list_reads_label_three_and_each_now_headline() {
+fn role_list_joins_files_and_now_headlines_by_task() {
     for json in [false, true] {
         let mut root = f::signed_in(f::PARTY);
         let argv = f::extended(
@@ -787,7 +495,7 @@ fn role_list_reads_label_three_and_each_now_headline() {
         row.chip.phase = c::Phase::Idle;
         row.budget.left = 47;
         let mut second = row.clone();
-        second.chip.task = 42;
+        second.chip.task = LEGACY_ROLE;
         let tasks = c::TaskPage {
             ended_mark: 0,
             live: List::from_boxed(Box::new([row, second])),
@@ -797,15 +505,16 @@ fn role_list_reads_label_three_and_each_now_headline() {
         root.serve(call, c::ReadResult::Value(c::ReadValue::Tasks(Box::new(tasks))));
         assert_now(&root, call, 41);
         root.serve(call, notes(&[(9, b"Not this later note"), (2, b"Waiting for CI\nThen check the tests")]));
-        assert_now(&root, call, 42);
+        assert_now(&root, call, LEGACY_ROLE);
         root.serve(call, notes(&[]));
+        serve_files(&mut root, Some(held_roles()));
         let printed = root.answer(call).unwrap();
         assert_eq!(printed.status, 0);
         if json {
             f::unique_keys(&printed.stdout).unwrap();
-            assert_eq!(printed.stdout.as_ref(), br#"{"roles":[{"task":41,"charter":13,"state":"idle","left":47,"now":"Waiting for CI"},{"task":42,"charter":13,"state":"idle","left":47,"now":null}],"after":"1122"}"#);
+            assert_eq!(printed.stdout.as_ref(), br#"{"roles":[{"task":41,"name":"triager","charter":13,"state":"idle","left":47,"now":"Waiting for CI"},{"task":42,"name":null,"charter":13,"state":"idle","left":47,"now":null}],"after":"1122"}"#);
         } else {
-            assert_eq!(printed.stdout.as_ref(), b"41 \xc2\xb7 charter 13 \xc2\xb7 idle \xc2\xb7 left 0.47 \xc2\xb7 Waiting for CI\n42 \xc2\xb7 charter 13 \xc2\xb7 idle \xc2\xb7 left 0.47 \xc2\xb7 no status yet\nread on with: role list --project shop --after 1122\n");
+            assert_eq!(printed.stdout.as_ref(), b"41 \xc2\xb7 triager \xc2\xb7 charter 13 \xc2\xb7 idle \xc2\xb7 left 0.47 \xc2\xb7 Waiting for CI\n42 \xc2\xb7 - \xc2\xb7 charter 13 \xc2\xb7 idle \xc2\xb7 left 0.47 \xc2\xb7 no status yet\nread on with: role list --project shop --after 1122\n");
         }
     }
 }
@@ -828,12 +537,14 @@ fn role_show_prints_the_task_and_its_whole_now_or_none() {
                 page.rows.get_mut(0).expect("first note").body.cut = true;
             }
             root.serve(call, answer);
+            serve_files(&mut root, if written { Some(held_roles()) } else { None });
             let printed = root.answer(call).unwrap();
             assert_eq!(printed.status, 0, "{printed:?}");
             if json {
                 f::unique_keys(&printed.stdout).unwrap();
                 assert!(printed.stdout.starts_with(br#"{"task":"#));
                 if written {
+                    assert!(f::has(&printed, br#","from":{"name":"triager","commit":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},"now":"#));
                     assert!(f::has(&printed, br#""now":{"number":2,"revision":4,"written":0,"body":"#));
                     let document = crate::jig::json::document_depth(&printed.stdout, 128).unwrap();
                     let mut whole = false;
@@ -843,12 +554,12 @@ fn role_show_prints_the_task_and_its_whole_now_or_none() {
                     assert!(whole);
                     assert!(printed.stdout.ends_with(if cut { br#","cut":true}}"# } else { br#","cut":false}}"# }));
                 } else {
-                    assert!(printed.stdout.ends_with(br#","now":null}"#));
+                    assert!(printed.stdout.ends_with(br#","from":null,"now":null}"#));
                 }
             } else {
                 assert!(printed.stdout.starts_with(b"task 41"));
                 if written {
-                    assert!(f::has(&printed, b"Status: note 2 revision 4 updated 1970-01-01 00:00 UTC\n"));
+                    assert!(f::has(&printed, b"\nfrom .temper/roles/triager.toml at 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nStatus: note 2 revision 4 updated 1970-01-01 00:00 UTC\n"));
                     let unmarked = if cut {
                         printed.stdout.strip_suffix(b"status body cut; report it\n").expect("cut status marker")
                     } else {
@@ -856,7 +567,7 @@ fn role_show_prints_the_task_and_its_whole_now_or_none() {
                     };
                     assert!(unmarked.ends_with(body));
                 } else {
-                    assert!(printed.stdout.ends_with(b"no status yet\n"));
+                    assert!(printed.stdout.ends_with(b"\nnot from a file\nno status yet\n"));
                 }
             }
         }
@@ -869,6 +580,7 @@ fn role_show_distinguishes_unread_status_from_absent_status() {
     root.serve(call, f::task_result(f::goal(f::TASK, c::WaitsOn::Nothing)));
     assert_now(&root, call, 41);
     root.serve(call, c::ReadResult::None(c::ReadNone::Unknown));
+    serve_files(&mut root, None);
     let printed = root.answer(call).expect("unread status");
     assert_eq!(printed.status, 1);
     assert!(printed.stdout.is_empty());

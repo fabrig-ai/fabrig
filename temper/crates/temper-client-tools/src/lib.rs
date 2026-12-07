@@ -27,7 +27,7 @@ pub mod limits;
 pub mod mcp;
 mod milestone;
 pub mod recovery;
-mod role_grant;
+mod role;
 pub mod root;
 mod settings;
 pub mod table;

@@ -1484,40 +1484,28 @@ pub const TASK_NOTES: Tool = Tool {
     notes: b"Reads the task's own note scope, as a chat's document pane does.\nBodies print whole, including those longer than a turn's part.\nAn unknown task or an empty scope answers `no notes`.\n",
 };
 
-/// The goal creation tool's durable position.
+/// Retired role command: keep its table position.
 pub const ROLE_START_AT: u8 = 72;
 pub const ROLE_LIST_AT: u8 = 73;
 pub const ROLE_SHOW_AT: u8 = 74;
 pub const ROLE_TALK_AT: u8 = 75;
-pub(crate) const ROLE_START_CADENCE: u8 = 8;
-/// Named topics per role (domain/forge/topics.md, 1.4).
-const HEARS_LIMIT: u32 = 4;
-/// Standing roles (client/ctl/tools-reads.md, 1, and client/ctl/tools-acts.md, 1).
+pub const ROLE_START_RETIRED: &[u8] = b"role start: a project's roles are its .temper/roles/: add a file there";
+/// Point the retired command at the project's repository files.
 pub const ROLE_START: Tool = Tool {
     name: b"role start",
-    line: b"Start a standing role from template 7",
-    prints: b"`done: task N, role`, or `proposed: PROPOSAL, to RECIPIENT` when another party must agree",
-    result: b"role_create",
-    forms: &[&[
-        flag(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project"),
-        flag(b"budget", b"AMOUNT", Kind::Amount, Required, b"The budget each period, as task show prints budgets"),
-        positional(b"text", b"TEXT", Kind::Text, Required, b"What the role owns and how"),
-        flag(b"charter", b"CHARTER", Kind::NameOrNumber { min: 1, max: 4_294_967_295 }, Optional, b"The role's charter by name or number; 13 when absent"),
-        super::table::repeated(b"way", b"NAME", Kind::Literal, 16, b"A way the role may start; one name per flag"),
-        super::table::repeated(b"may-set", b"VALUE", Kind::Literal, 8, b"A value the role may set; requires --way"),
-        super::table::repeated(b"may-tighten", b"VALUE", Kind::Literal, 8, b"A value the role may only tighten; requires --way"),
-        super::table::repeated(b"hears", b"TOPIC", Kind::Literal, HEARS_LIMIT, b"One forge topic the role hears; at most four"),
-        flag(b"cadence", b"TIME/PERIOD", Kind::Literal, Optional, b"First turn and period, as 2026-12-07T06:00Z/7d; whole m, h or d from 1h to 366d. Defaults to template 7's cadence"),
-    ]],
-    keyed: Keyed::Required,
+    line: b"Retired; refuses any arguments with exit 2 before contacting the project",
+    prints: ROLE_START_RETIRED,
+    result: b"",
+    forms: &[&[]],
+    keyed: Keyed::Never,
     reach: Reach::Act,
     area: 2,
-    notes: b"Template 7 supplies the standing flags, label, contract and models.\nWithin your bounds the role is created; beyond them it is proposed\nwhen your role allows a proposal. It has no deadline.\n\nGive the grant with flags or with Ways:, May set: and May tighten:\nlines in TEXT, not both. May set names ci, up_to_date, approvals,\nllm, producer, priority or deadline. May tighten names\nonly ci, up_to_date or approvals. A value can be named only once.\n\nGive topics with --hears or Hears: lines in TEXT, not both.\nQuote each TOPIC as one argument: landings REPOSITORY BRANCH [PATH]...,\nci REPOSITORY HEAD, pull REPOSITORY NUMBER, or participation REPOSITORY\nNUMBER. REPOSITORY is an adopted owner/name.\n",
+    notes: b"Land the role file to start it. Use its `hears` key for forge topics\nand its `cadence` key for the first turn and period (TIME/PERIOD).\n",
 };
 pub const ROLE_LIST: Tool = Tool {
     name: b"role list",
     line: b"List a project's live standing roles and their status lines",
-    prints: b"A line per role: its number, charter, state, budget left and the first line of its status, or `no status yet`; then a continuation or `no more`",
+    prints: b"A line per role: its number, name (or `-` for a role not from a file), charter, state, budget left and the first line of its status, or `no status yet`; then a continuation or `no more`",
     result: b"roles",
     forms: &[&[
         flag(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project"),
@@ -1531,7 +1519,7 @@ pub const ROLE_LIST: Tool = Tool {
 pub const ROLE_SHOW: Tool = Tool {
     name: b"role show",
     line: b"Read a standing role's task document and its status or weekly report whole",
-    prints: b"The task document, its open talk, then its whole status or report with note number, revision and time, or `no status yet` / `no report yet`",
+    prints: b"The task document, then `from .temper/roles/NAME.toml at COMMIT` (whole commit) or `not from a file`, its open talk, then its whole status or report with note number, revision and time, or `no status yet` / `no report yet`",
     result: b"role",
     forms: &[&[
         positional(b"task", b"TASK", Kind::Number, Required, b"The role's task number"),
