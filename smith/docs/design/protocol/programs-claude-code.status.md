@@ -1,6 +1,6 @@
 # programs-claude-code: status
 
-2026-12-05. Where the tree's code lags or departs from [programs-claude-code.md](programs-claude-code.md).
+2026-12-07. Where the tree's code lags or departs from [programs-claude-code.md](programs-claude-code.md).
 
 
 Section 1.1 has no known gap in each program's file answers or in an
@@ -25,6 +25,13 @@ the repository, and no deployment run since landing is on record.
   `system/init`'s `capabilities`: `checked_init`
   (`smith-protocol-program/src/backend/stream.rs`) checks its tools and
   MCP servers only.
+- **Not yet:** 1.3: the agent's server serves legacy MCP alone, with
+  JSON of its own (`smith-protocol-program/src/mcp/json.rs`), not
+  skein's MCP layer: it refuses `server/discover` `-32601`, answers a
+  request whatever came before `initialize`, and decodes no batch.
+- **Not yet:** 1.3: a call the program gives up keeps its slot and is
+  answered; the server stops reading while its calls are at their
+  bound.
 - **Departs:** 1.1: an owner may ask a backend for what the program was given
   (`Backend::keep_given`, `Backend::pop_given`): its argv, instructions, MCP
   tools, each input line and its `system/init`, because the program makes its

@@ -1,6 +1,6 @@
 # programs: status
 
-2026-11-19. Where smith's code lags or departs from [programs.md](programs.md).
+2026-12-07. Where smith's code lags or departs from [programs.md](programs.md).
 
 
 `programs.md`, section 2, and `programs-claude-code.md`, section 1.1 have no known gap in Linux's program-child launch:
@@ -52,3 +52,9 @@ fake status supplies it; this does not establish a real-login render check.
   checks that an outstanding built-in result and a finishing completion
   survive such notices, but does not identify the record refused in the
   live coding-producer sightings or establish their resolution.
+- **Not yet:** 8: the fake program speaks legacy MCP alone and sends no
+  cancel for a call it gives up.
+- **Not yet:** 8: no story runs the modern era, or a call given up,
+  against the agent's server.
+- **Not yet:** 8: the live suite has no MCP server answering
+  `server/discover`.

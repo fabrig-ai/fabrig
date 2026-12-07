@@ -182,6 +182,36 @@
   top-level combinator is refused at the server's start, naming it. Claude Code shows
   them to its model under its MCP prefix; the agent tells their calls
   under smith's names.
+- **Both eras of MCP, on one connection:** the server serves
+  2026-07-28, the modern revision, beside the four legacy ones,
+  2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05, through skein's
+  MCP layer, which routes each message to its era; the relay, the
+  tools, the prompt tool and the schema rule above stay smith's. A
+  request whose `_meta` names 2026-07-28 is answered on its own, with
+  no session: `server/discover` gives that version and the tools
+  capability. An `initialize` settles a legacy revision for the
+  connection, the one offered where it is served, else 2025-11-25;
+  before it, a request without that `_meta` is refused but `ping`, and
+  so is a second `initialize`.
+  Claude Code's v2 runtime, which a session takes from 2.1.232 where it
+  fetches feature flags and by default from 2.1.274, asks a stdio
+  server `server/discover` first and speaks 2026-07-28 where it is
+  answered; otherwise, on the v1 runtime, or with
+  `MCP_PROTOCOL_NEGOTIATION=legacy` in the run's environment, it opens
+  with `initialize`. So runs move to 2026-07-28 with nothing changed in
+  how the agent starts the program, and legacy stays served for as long
+  as a program speaks it.
+- **A call the program gives up** (`notifications/cancelled`), a host
+  tool's or the prompt tool's, frees its slot, and the server tells the
+  agent a cancel naming it. The agent drops the call: it never answers
+  it nor matches it to a later call, and a host tool already running
+  ends as it would, its answer unsent. Nothing is sent for a cancelled
+  call; a cancel naming no call in flight, a second one, or one after
+  the answer, is dropped. The server reads every line whatever its
+  calls in flight, so a cancel or the stream's end is never held behind
+  a full table: a call past the bound is answered at once as the tool's
+  error, naming the bound, and reading waits only for room for the
+  answers it owes.
 - **The prompt tool's name is reserved:** a host tool may not take it,
   as it may take no name of smith's (../domain/run.md, 5.1).
 
