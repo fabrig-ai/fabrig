@@ -102,6 +102,7 @@ fn judged_by_the_engine(stored: &w::ProjectAreas, items: &List<c::SettingItem>) 
     };
     let asked = s::Asked { kind: 14, scope: PROJECT, number: 1, edit: s::Edit::Set(decode(bytes)) };
     let bounds = s::Bounds {
+        role_budget: env.limits.role_budget,
         landing_members: env.limits.landing_members,
         rerun_processes: 1,
         repositories: env.limits.repositories,

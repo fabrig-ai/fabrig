@@ -1,6 +1,6 @@
 //! The reader of a chat's `goals.md` (temper/docs/design/domain/copies/offers.md, 2.1).
 use crate::Name;
-use crate::way_recipe::amount;
+use crate::read_amount;
 use crate::way_toml::{control_free, name_words};
 use alloc::boxed::Box;
 use jig_domain_contract::recipes::is_name;
@@ -143,7 +143,7 @@ impl Draft {
                 if self.goal.budget.is_some() {
                     return Err(fault(line, b"`Budget:` is written twice"));
                 }
-                let Some(budget) = amount(raw.strip_prefix(' ').unwrap_or_default().as_bytes()) else {
+                let Some(budget) = read_amount(raw.strip_prefix(' ').unwrap_or_default().as_bytes()) else {
                     return Err(fault(line, b"`Budget:` takes an amount with at most two decimals, as 130 or 1.25"));
                 };
                 self.goal.budget = Some(budget);

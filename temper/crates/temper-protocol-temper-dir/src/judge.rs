@@ -1,8 +1,8 @@
 //! Ordering and wording the tree's faults (temper/docs/design/protocol/temper-dir.md, 8).
 use crate::reading::{Format, Held, Kept, Reading};
 use crate::{
-    AREAS_TOML, CI_TOML, DeploymentCharters, Fault, Home, LANDING_TOML, METHOD, READER, ROOT, Verdict, charter,
-    landing_file_checks, read_areas, read_ci, read_landing_file, way_judgement,
+    AREAS_TOML, CI_TOML, DeploymentCharters, Fault, Home, LANDING_TOML, METHOD, READER, ROLES, ROOT, Verdict, charter,
+    landing_file_checks, read_areas, read_ci, read_landing_file, role, way_judgement,
 };
 use alloc::boxed::Box;
 use skein_lib::{Set, bytes};
@@ -135,6 +135,8 @@ impl Reading {
         }
         // In byte order `.temper/ways.toml` precedes `.temper/ways/`; without it the stock offers `land`.
         let mut missing_landing = false;
+        let role_ways =
+            if self.has_entry(ROLES) { role::checks::Offers::read(self) } else { role::checks::Offers::Unknown };
         for (path, entry) in &self.entries {
             match entry {
                 Kept::File { held: Held::Cut(_), .. } => report.add(path, 0, cut_words()),
@@ -166,6 +168,7 @@ impl Reading {
                             report.add(path, fault.line, fault.why);
                         }
                     }
+                    Format::Role => role::checks::judge(self, path, body, deployment, bounds, &role_ways, &mut report),
                     Format::Ci => {
                         for fault in &mut ci_faults {
                             report.add(path, fault.line, fault.why);
@@ -208,6 +211,7 @@ fn home_words(home: &Home, path: &[u8]) -> Option<Box<[u8]>> {
     let subject: &[u8] = match path {
         LANDING_TOML => b"landing lives",
         AREAS_TOML => b"areas live",
+        ROLES => b"roles live",
         _ => b"ways live",
     };
     Some(bytes::concat(&[b"a project's ", subject, b" in its home repository, ", name]))

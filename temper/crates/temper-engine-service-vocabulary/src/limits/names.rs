@@ -127,6 +127,12 @@ pub(super) fn apply(limits: &mut Limits, name: &[u8], value: u64) -> Result<(), 
             }
             limits.forge.live_copies_per_person = count;
         }
+        b"forge.role_budget" => {
+            if value == 0 {
+                return Err(Refused::Range);
+            }
+            limits.forge.role_budget = value;
+        }
         b"forge.subscriptions" => limits.forge.subscriptions = u32::try_from(value).or(Err(Refused::Range))?,
         b"forge.entries" => limits.forge.entries = u32::try_from(value).or(Err(Refused::Range))?,
         b"forge.named_calls" => limits.forge.named_calls = u32::try_from(value).or(Err(Refused::Range))?,
@@ -403,6 +409,7 @@ pub enum Unit {
     Count,
     Bytes,
     Milliseconds,
+    SpendUnits,
 }
 
 pub use jig_protocol_config::names::Applies;
@@ -419,7 +426,7 @@ pub struct Name {
 }
 
 /// Every name the service override parser takes, including delegated setup host names.
-pub static NAMES: [Name; 214] = [
+pub static NAMES: [Name; 215] = [
     Name {
         name: "live_goals",
         unit: Unit::Count,
@@ -755,6 +762,13 @@ pub static NAMES: [Name; 214] = [
         applies: Applies::Live,
         line: "Bounds live copies one person may hold in a project, from 1 to 1024.",
         value: |limits| u64::from(limits.forge.live_copies_per_person),
+    },
+    Name {
+        name: "forge.role_budget",
+        unit: Unit::SpendUnits,
+        applies: Applies::Live,
+        line: "Bounds a role file's budget per period in spend units, at least 1.",
+        value: |limits| limits.forge.role_budget,
     },
     Name {
         name: "forge.subscriptions",

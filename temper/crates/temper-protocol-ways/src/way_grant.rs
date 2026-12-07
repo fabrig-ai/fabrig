@@ -9,8 +9,8 @@ use skein_lib::{List, Overflow, Writer, bytes};
 const WAYS: &[u8] = GrantLine::Ways.name();
 const SET: &[u8] = GrantLine::Set.name();
 const TIGHTEN: &[u8] = GrantLine::Tighten.name();
-const MAX_WAYS: u32 = 16;
-const MAX_VALUES: u32 = 8;
+pub const GRANT_WAYS_LIMIT: u32 = 16;
+pub const GRANT_VALUES_LIMIT: u32 = 8;
 
 /// A role's ways in written order, and its values in `May set:` order then `May tighten:` order.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,7 +84,27 @@ fn gives(values: &[GrantedValue], value: GrantValue) -> Option<bool> {
     None
 }
 
+#[derive(Clone, Copy)]
+enum Source {
+    Words,
+    Role,
+}
+
+impl Source {
+    const fn label(self, line: GrantLine) -> &'static [u8] {
+        match self {
+            Self::Words => line.name(),
+            Self::Role => match line {
+                GrantLine::Ways => b"ways",
+                GrantLine::Set => b"may_set",
+                GrantLine::Tighten => b"may_tighten",
+            },
+        }
+    }
+}
+
 struct Reading {
+    source: Source,
     has_ways: bool,
     ways: Option<Box<[Name]>>,
     saw_set: bool,
@@ -114,17 +134,9 @@ pub struct ReadGrant {
 /// # Errors
 /// Malformed grants return faults in line order, with no file path.
 pub fn read_grant_with_warnings(words: &[u8]) -> Result<ReadGrant, Box<[Fault]>> {
-    let mut reading = Reading {
-        has_ways: GrantLine::has_ways(words),
-        ways: None,
-        saw_set: false,
-        saw_tighten: false,
-        values: List::with_capacity(MAX_VALUES),
-        warnings: List::with_capacity(1),
-        // Every reported fault takes at least one byte of the words (even an
-        // empty entry takes a comma or a prefix).
-        faults: List::with_capacity(u32::try_from(words.len()).unwrap_or(u32::MAX)),
-    };
+    // Every reported fault takes at least one byte of the words, even an empty entry.
+    let mut reading =
+        Reading::new(Source::Words, GrantLine::has_ways(words), u32::try_from(words.len()).unwrap_or(u32::MAX));
     let mut rest = words;
     for at in 1..=words.len() {
         if rest.is_empty() {
@@ -134,24 +146,82 @@ pub fn read_grant_with_warnings(words: &[u8]) -> Result<ReadGrant, Box<[Fault]>>
         rest = next;
         reading.line(u32::try_from(at).unwrap_or(u32::MAX), line);
     }
-    if !reading.faults.is_empty() {
-        return Err(reading.faults.into_boxed());
+    reading.finish()
+}
+
+/// The same grant rules, for a role file's arrays. Each present array carries its key's line.
+/// # Errors
+/// Refuses an array's size, names or combination of values, at their key lines and with no file path.
+pub fn read_role_grant(
+    ways: Option<(&[Name], u32)>,
+    may_set: Option<(&[Name], u32)>,
+    may_tighten: Option<(&[Name], u32)>,
+) -> Result<ReadGrant, Box<[Fault]>> {
+    // At most one fault for a way and two for a value (prohibited and duplicate).
+    let mut reading = Reading::new(
+        Source::Role,
+        ways.is_some(),
+        GRANT_WAYS_LIMIT.saturating_add(GRANT_VALUES_LIMIT.saturating_mul(4)),
+    );
+    if let Some((names, line)) = ways {
+        if names.is_empty() || u32::try_from(names.len()).unwrap_or(u32::MAX) > GRANT_WAYS_LIMIT {
+            reading.ways_count(line);
+        } else {
+            let mut ways = List::with_capacity(GRANT_WAYS_LIMIT);
+            for name in names {
+                reading.way_name(line, name, &mut ways);
+            }
+            reading.ways = Some(ways.into_boxed());
+        }
     }
-    let Some(ways) = reading.ways else {
-        return Ok(ReadGrant { grant: None, warnings: Box::default() });
-    };
-    let mut values = List::with_capacity(reading.values.len());
-    for tighten in [false, true] {
-        for granted in &reading.values {
-            if granted.tighten == tighten {
-                values.push(*granted).expect("each read value is ordered once");
+    for (field, tighten) in [(may_set, false), (may_tighten, true)] {
+        if let Some((names, line)) = field
+            && reading.has_ways_at(line, tighten)
+        {
+            if names.is_empty() || u32::try_from(names.len()).unwrap_or(u32::MAX) > GRANT_VALUES_LIMIT {
+                reading.may_count(line, tighten);
+                continue;
+            }
+            for name in names {
+                reading.value(line, name, tighten);
             }
         }
     }
-    Ok(ReadGrant { grant: Some(Grant { ways, values: values.into_boxed() }), warnings: reading.warnings.into_boxed() })
+    reading.finish()
 }
 
 impl Reading {
+    fn new(source: Source, has_ways: bool, faults: u32) -> Self {
+        Self {
+            source,
+            has_ways,
+            ways: None,
+            saw_set: false,
+            saw_tighten: false,
+            values: List::with_capacity(GRANT_VALUES_LIMIT),
+            warnings: List::with_capacity(1),
+            faults: List::with_capacity(faults),
+        }
+    }
+
+    fn finish(self) -> Result<ReadGrant, Box<[Fault]>> {
+        if !self.faults.is_empty() {
+            return Err(self.faults.into_boxed());
+        }
+        let Some(ways) = self.ways else {
+            return Ok(ReadGrant { grant: None, warnings: Box::default() });
+        };
+        let mut values = List::with_capacity(self.values.len());
+        for tighten in [false, true] {
+            for granted in &self.values {
+                if granted.tighten == tighten {
+                    values.push(*granted).expect("each read value is ordered once");
+                }
+            }
+        }
+        Ok(ReadGrant { grant: Some(Grant { ways, values: values.into_boxed() }), warnings: self.warnings.into_boxed() })
+    }
+
     fn line(&mut self, at: u32, text: &[u8]) {
         match GrantLine::prefix(text) {
             Some((GrantLine::Ways, raw)) => {
@@ -177,39 +247,85 @@ impl Reading {
     }
 
     fn read_ways(&mut self, at: u32, mut raw: &[u8]) -> Box<[Name]> {
-        let Some(count) = entries(raw, MAX_WAYS) else {
-            self.fault(at, bytes::copy_of(b"`Ways:`: 1 to 16 ways"));
+        let Some(count) = entries(raw, GRANT_WAYS_LIMIT) else {
+            self.ways_count(at);
             return Box::default();
         };
         let mut ways: List<Name> = List::with_capacity(count);
         for _ in 0..count {
             let (entry, next) = split(raw, b',');
             raw = next;
-            let name = entry.trim_ascii();
-            if !is_name(name) {
-                self.fault(at, name_words(name));
-            } else if contains_name(ways.as_slice(), name) {
-                self.fault(at, names_twice(WAYS, name));
-            } else {
-                ways.push(bytes::copy_of(name)).expect("room for every way entry");
-            }
+            self.way_name(at, entry.trim_ascii(), &mut ways);
         }
         ways.into_boxed()
     }
 
+    fn ways_count(&mut self, at: u32) {
+        let label = self.source.label(GrantLine::Ways);
+        self.fault(at, bytes::concat(&[b"`", label, b"`: 1 to 16 ways"]));
+    }
+
+    fn way_name(&mut self, at: u32, name: &[u8], ways: &mut List<Name>) {
+        let label = self.source.label(GrantLine::Ways);
+        if !is_name(name) {
+            let why = name_words(name);
+            match self.source {
+                Source::Words => self.fault(at, why),
+                Source::Role => self.fault(at, bytes::concat(&[b"`", label, b"`: ", &why])),
+            }
+        } else if contains_name(ways.as_slice(), name) {
+            self.fault(at, names_twice(label, name));
+        } else {
+            ways.push(bytes::copy_of(name)).expect("room for every way entry");
+        }
+    }
+
+    fn has_ways_at(&mut self, at: u32, tighten: bool) -> bool {
+        if self.has_ways {
+            return true;
+        }
+        let label = self.label(tighten);
+        let why: &[u8] = match self.source {
+            Source::Words => b"` needs a `Ways:` line",
+            Source::Role => b"` without `ways`: a role sets values only in the ways it may start",
+        };
+        self.fault(at, bytes::concat(&[b"`", label, why]));
+        false
+    }
+
+    fn may_count(&mut self, at: u32, tighten: bool) {
+        self.fault(at, bytes::concat(&[b"`", self.label(tighten), b"`: 1 to 8 values"]));
+    }
+
+    const fn label(&self, tighten: bool) -> &'static [u8] {
+        self.source.label(if tighten { GrantLine::Tighten } else { GrantLine::Set })
+    }
+
+    fn only_set(&mut self, at: u32, name: &[u8]) {
+        self.fault(
+            at,
+            bytes::concat(&[
+                b"`",
+                self.label(true),
+                b"` names `",
+                name,
+                b"`, which only `",
+                self.label(false),
+                b"` gives",
+            ]),
+        );
+    }
+
     fn may(&mut self, at: u32, mut raw: &[u8], repeated: bool, tighten: bool) {
-        let label = may_label(tighten);
+        let label = self.label(tighten);
         if repeated {
             self.fault(at, bytes::concat(&[b"`", label, b"` is written twice"]));
         }
-        if !self.has_ways {
-            self.fault(at, bytes::concat(&[b"`", label, b"` needs a `Ways:` line"]));
-        }
-        if repeated || !self.has_ways {
+        if !self.has_ways_at(at, tighten) || repeated {
             return;
         }
-        let Some(count) = entries(raw, MAX_VALUES) else {
-            self.fault(at, bytes::concat(&[b"`", label, b"`: 1 to 8 values"]));
+        let Some(count) = entries(raw, GRANT_VALUES_LIMIT) else {
+            self.may_count(at, tighten);
             return;
         };
         for _ in 0..count {
@@ -220,7 +336,7 @@ impl Reading {
     }
 
     fn value(&mut self, at: u32, name: &[u8], tighten: bool) {
-        let label = may_label(tighten);
+        let label = self.label(tighten);
         if name == b"questions" {
             self.questions(at, tighten);
             return;
@@ -230,13 +346,13 @@ impl Reading {
             return;
         };
         if tighten && !value.can_tighten() {
-            self.fault(at, bytes::concat(&[b"`May tighten:` names `", name, b"`, which only `May set:` gives"]));
+            self.only_set(at, name);
         }
         if let Some(prior) = gives(self.values.as_slice(), value) {
             let why = if prior == tighten {
                 names_twice(label, name)
             } else {
-                bytes::concat(&[b"`", label, b"` names `", name, b"`, which `", may_label(prior), b"` already names"])
+                bytes::concat(&[b"`", label, b"` names `", name, b"`, which `", self.label(prior), b"` already names"])
             };
             self.fault(at, why);
         } else {
@@ -246,7 +362,7 @@ impl Reading {
 
     fn questions(&mut self, line: u32, tighten: bool) {
         if tighten {
-            self.fault(line, bytes::copy_of(b"`May tighten:` names `questions`, which only `May set:` gives"));
+            self.only_set(line, b"questions");
         } else if self.warnings.is_empty() {
             self.warnings
                 .push(Fault {
@@ -256,12 +372,12 @@ impl Reading {
                 })
                 .expect("one obsolete question grant warning");
         } else {
-            self.fault(line, names_twice(SET, b"questions"));
+            self.fault(line, names_twice(self.label(false), b"questions"));
         }
     }
 
     fn fault(&mut self, line: u32, why: Box<[u8]>) {
-        self.faults.push(Fault { path: Box::default(), line, why }).expect("fault count is bounded by words bytes");
+        self.faults.push(Fault { path: Box::default(), line, why }).expect("fault count was bounded for the source");
     }
 }
 

@@ -38,6 +38,8 @@ pub struct Limits {
     pub hook_timeout_max_ms: u32,
     /// The live copies one person may hold in a project.
     pub live_copies_per_person: u16,
+    /// A role file's maximum budget per period, in spend units.
+    pub role_budget: u64,
     /// A goal's reds (temper/docs/design/domain/forge/reds.md, 7).
     pub branch_reds: u32,
     pub red_key_bytes: u32,
@@ -145,6 +147,7 @@ impl Limits {
     pub const STOCK_HOOK_TIMEOUT_MAX_MS: u32 = 3_600_000;
     pub const HOOK_TIMEOUT_MAX_MS_RANGE: core::ops::RangeInclusive<u32> = 1_000..=86_400_000;
     pub const STOCK_LIVE_COPIES_PER_PERSON: u16 = 16;
+    pub const STOCK_ROLE_BUDGET: u64 = 10_000;
     pub const LIVE_COPIES_PER_PERSON_RANGE: core::ops::RangeInclusive<u16> = 1..=1_024;
 
     /// The ceiling for worker items and hook job deadlines, rounded up to seconds.
@@ -153,11 +156,12 @@ impl Limits {
         self.hook_timeout_max_ms.div_ceil(1_000)
     }
 
-    /// Replace the operation-start figures without changing any table bounds.
+    /// Replace the live figures without changing any table bounds.
     #[must_use]
     pub const fn with_live_from(mut self, next: &Self) -> Self {
         self.hook_timeout_max_ms = next.hook_timeout_max_ms;
         self.live_copies_per_person = next.live_copies_per_person;
+        self.role_budget = next.role_budget;
         self.rerun_processes = next.rerun_processes;
         self
     }
@@ -217,6 +221,7 @@ pub fn valid(l: &Limits) -> bool {
         || l.holds == 0
         || !Limits::HOOK_TIMEOUT_MAX_MS_RANGE.contains(&l.hook_timeout_max_ms)
         || !Limits::LIVE_COPIES_PER_PERSON_RANGE.contains(&l.live_copies_per_person)
+        || l.role_budget == 0
         || l.branch_reds == 0
         || l.branch_reds > 256
         || l.red_key_bytes == 0
