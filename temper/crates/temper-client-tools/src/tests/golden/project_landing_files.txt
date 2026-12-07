@@ -8,4 +8,6 @@ repository team/removed: gates and tiers from .temper/ci.toml at abcdabcdabcd, r
   its file was removed at dcbaabcdabcd, revision 8; its settings take over at the next start
   a read at deadbeefabcd was refused: tier needs a workflow
 gate_retries, gate_timeout_ms and tier_retries: team/removed's .temper/ci.toml sets them for its own gates and tiers where it names them
+repository team/not-taken: gates and tiers from its settings
+  .temper/ci.toml at beefdeadabcd isn't taken at this start: too many tiers
 changed at revision 5, 4 bytes

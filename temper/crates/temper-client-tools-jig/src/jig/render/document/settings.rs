@@ -28,6 +28,7 @@ pub(crate) fn text(
     call: &Call,
     limits: &Limits,
     vocabulary: &dyn Parts,
+    me: Option<&c::Me>,
     shown: Option<&jig_client::Readout>,
     out: &mut Text,
 ) {
@@ -60,6 +61,9 @@ pub(crate) fn text(
                 out,
             );
             return;
+        }
+        if let Some(page) = shown {
+            vocabulary.setting_notice_text(document.setting, me, page, out);
         }
         setting_text(document.setting, vocabulary, out);
         out.put(b", revision ");
@@ -241,7 +245,7 @@ pub(super) fn providers_text(
     let mut any = false;
     for (_, page) in reading.pages.range(8..) {
         if let jig_client::Readout::Jig(c::ReadResult::Value(value @ c::ReadValue::Setting(_))) = page {
-            text(value, &reading.called.call, limits, vocabulary, None, out);
+            text(value, &reading.called.call, limits, vocabulary, None, None, out);
             provider_marks(value, reading, out);
             any = true;
         }

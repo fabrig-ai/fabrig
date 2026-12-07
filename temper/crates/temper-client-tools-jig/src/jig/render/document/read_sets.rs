@@ -59,7 +59,7 @@ pub(super) fn text(
                 | c::ReadValue::Revision(_)
                 | c::ReadValue::Revisions(_)),
             )) => {
-                super::settings::text(value, call, limits, vocabulary, reading.application.shown.as_ref(), out);
+                super::settings::text(value, call, limits, vocabulary, me, reading.application.shown.as_ref(), out);
                 if call.tool == crate::jig::rows::SETTINGS_AT {
                     super::settings::inventory_limits(reading, vocabulary, out);
                 }

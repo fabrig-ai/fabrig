@@ -1,0 +1,1 @@
+{"setting":{"kind":"project-landing","project":1},"revision":5,"value":{"by":"turn","batch":4,"temper_dir_sign_off":false,"copy_idle_ask_seconds":259200,"live_copies_per_person":16}}

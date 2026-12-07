@@ -1,0 +1,2 @@
+project-landing 1, revision 5
+{"by":"turn","batch":4,"temper_dir_sign_off":false,"copy_idle_ask_seconds":259200,"live_copies_per_person":16}

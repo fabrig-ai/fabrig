@@ -103,6 +103,31 @@ fn setting_answer(page: &Readout) -> Option<w::SettingAnswer> {
     wire::decode_setting_answer(bytes(page)?, &w::CEILINGS)
 }
 
+pub(crate) fn notice_text(setting: c::Setting, me: Option<&c::Me>, page: &Readout, out: &mut Text) {
+    let c::Setting::Application { kind: 4 | 5 | 14, scope, .. } = setting else { return };
+    let Some(answer) = setting_answer(page) else { return };
+    let Some(refusal) = &answer.stock else { return };
+    let number = skein_lib::Decimal::of(u64::from(scope));
+    let name = project_name(scope, me).unwrap_or(number.as_bytes());
+    out.put(name);
+    out.put(b"'s .temper/ at ");
+    out.put(refusal_commit(refusal));
+    out.put(b" isn't read: ");
+    out.put(&refusal.words);
+    out.put(b"; ");
+    out.put(name);
+    out.put(b" runs by temper's stock until a landing fixes it.\n");
+}
+
+fn project_name(scope: u32, me: Option<&c::Me>) -> Option<&[u8]> {
+    for project in &me?.projects {
+        if project.project == scope {
+            return Some(project.name.bytes());
+        }
+    }
+    None
+}
+
 pub(crate) fn details_text(kind: u32, page: &Readout, out: &mut Text) {
     if kind != 4 && kind != 5 && kind != 14 {
         return;
@@ -125,25 +150,30 @@ pub(crate) fn details_text(kind: u32, page: &Readout, out: &mut Text) {
         } else {
             out.put(b"its settings\n");
         }
-        match &row.stored {
-            w::FileState::Held(stored) if Some(stored) != row.taken.as_ref() => {
-                out.put(b"  .temper/ci.toml at ");
-                revision_text(stored, out);
-                out.put(b", waits for the next start\n");
+        if let Some(not_taken) = &row.not_taken {
+            out.put(b"  .temper/ci.toml at ");
+            out.put(refusal_commit(not_taken));
+            out.put(b" isn't taken at this start: ");
+            out.put(&not_taken.words);
+            out.put(b"\n");
+        } else {
+            match &row.stored {
+                w::FileState::Held(stored) if Some(stored) != row.taken.as_ref() => {
+                    out.put(b"  .temper/ci.toml at ");
+                    revision_text(stored, out);
+                    out.put(b", waits for the next start\n");
+                }
+                w::FileState::Absent(stored) if row.taken.is_some() => {
+                    out.put(b"  its file was removed at ");
+                    revision_text(stored, out);
+                    out.put(b"; its settings take over at the next start\n");
+                }
+                w::FileState::Unread | w::FileState::Held(_) | w::FileState::Absent(_) => {}
             }
-            w::FileState::Absent(stored) if row.taken.is_some() => {
-                out.put(b"  its file was removed at ");
-                revision_text(stored, out);
-                out.put(b"; its settings take over at the next start\n");
-            }
-            w::FileState::Unread | w::FileState::Held(_) | w::FileState::Absent(_) => {}
         }
         if let Some(refused) = &row.refused {
             out.put(b"  a read at ");
-            match &refused.commit {
-                Some(commit) => out.put(short_commit(commit)),
-                None => out.put(b"an unknown commit"),
-            }
+            out.put(refusal_commit(refused));
             out.put(b" was refused: ");
             out.put(&refused.words);
             out.put(b"\n");
@@ -209,6 +239,13 @@ pub(crate) fn short_commit(commit: &[u8]) -> &[u8] {
     commit.get(..commit.len().min(12)).expect("bounded commit prefix")
 }
 
+fn refusal_commit(refusal: &w::FileRefusal) -> &[u8] {
+    match &refusal.commit {
+        Some(commit) => short_commit(commit),
+        None => b"an unknown commit",
+    }
+}
+
 fn revision_text(revision: &w::FileRevision, out: &mut Text) {
     out.put(short_commit(&revision.commit));
     out.put(b", revision ");
@@ -220,6 +257,10 @@ pub(crate) fn details_json(kind: u32, page: &Readout, out: &mut skein_json::writ
         return;
     }
     let Some(answer) = setting_answer(page) else { return };
+    if let Some(stock) = &answer.stock {
+        out.key(b"stock");
+        refusal_json(stock, out);
+    }
     if kind == 14 {
         if let Some(held) = &answer.areas_from {
             areas_json(held, out);
@@ -261,17 +302,13 @@ pub(crate) fn details_json(kind: u32, page: &Readout, out: &mut skein_json::writ
         }
         out.key(b"refused");
         if let Some(refused) = &row.refused {
-            out.object_start();
-            out.key(b"commit");
-            match &refused.commit {
-                Some(commit) => out.string(commit),
-                None => out.null(),
-            }
-            out.key(b"words");
-            out.string(&refused.words);
-            out.object_end();
+            refusal_json(refused, out);
         } else {
             out.null();
+        }
+        if let Some(not_taken) = &row.not_taken {
+            out.key(b"not_taken");
+            refusal_json(not_taken, out);
         }
         out.object_end();
     }
@@ -293,6 +330,18 @@ pub(crate) fn details_json(kind: u32, page: &Readout, out: &mut skein_json::writ
         out.string(combine_word(&held.other));
         out.object_end();
     }
+}
+
+fn refusal_json(refusal: &w::FileRefusal, out: &mut skein_json::writer::Encoder) {
+    out.object_start();
+    out.key(b"commit");
+    match &refusal.commit {
+        Some(commit) => out.string(commit),
+        None => out.null(),
+    }
+    out.key(b"words");
+    out.string(&refusal.words);
+    out.object_end();
 }
 
 fn areas_json(held: &w::HeldAreas, out: &mut skein_json::writer::Encoder) {
