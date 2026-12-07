@@ -69,7 +69,14 @@ fn status(brief: bool, points: &[&[u8]]) -> w::ProjectStatus {
         unpaid: false,
         brief: if brief {
             Some({
-                w::StatusBrief { points: items, purposes: List::with_capacity(0), at: BRIEF_AT, landed: 3, main: 0 }
+                w::StatusBrief {
+                    points: items,
+                    purposes: List::with_capacity(0),
+                    at: BRIEF_AT,
+                    landed: 3,
+                    main: 0,
+                    tones: List::with_capacity(0),
+                }
             })
         } else {
             None

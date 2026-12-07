@@ -395,10 +395,11 @@ fn stock_release(
         assert_eq!(charter.number, number);
         release_words(charter, stock, shared_changes, parts);
         if number == STATUS {
-            // The status agent reads its project's live work itself (temper/docs/design/domain/forge/attention.md, 3).
-            assert_eq!(charter.policy.tools, 0);
-            assert_eq!(stock.policy.tools.0, jig_domain_core::ToolFamilies::JIG.ask.0);
-            charter.policy.tools = stock.policy.tools.0;
+            // A source can already let the status agent read live work, and still need the new brief instructions.
+            let reads_work = jig_domain_core::ToolFamilies::JIG.ask.0;
+            assert!(charter.policy.tools == 0 || charter.policy.tools == reads_work, "source status tools");
+            assert_eq!(stock.policy.tools.0, reads_work);
+            charter.policy.tools = reads_work;
         }
         if number == CHAT {
             // Charter 17 leaves turns and time to the receiving agent; its reserve stays as kept.

@@ -5759,6 +5759,7 @@ pub(super) fn decided_status() -> temper_client_protocol_wire::v1::ProjectStatus
             at: now - 9 * 60_000_000_000,
             landed: 57,
             main: 57,
+            tones: List::with_capacity(0),
         }),
     }
 }
