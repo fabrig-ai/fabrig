@@ -2949,6 +2949,7 @@ pub enum Word {
     WaitingOnYou,
     ChatWaitTag,
     ChatWaitCount,
+    ChatWaitDelegate,
     WaitTagA,
     WaitTagAn,
     WaitTagYourAnswer,
@@ -3052,7 +3053,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3653;
+const PHRASES: u32 = 3654;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3092,10 +3093,10 @@ const PHRASES: u32 = 3653;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6811;
+const SEGMENTS: u32 = 6812;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 83086;
-const ALL: [Word; 2854] = [
+const ENGLISH_BYTES: u32 = 83107;
+const ALL: [Word; 2855] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5938,6 +5939,7 @@ const ALL: [Word; 2854] = [
     Word::WaitingOnYou,
     Word::ChatWaitTag,
     Word::ChatWaitCount,
+    Word::ChatWaitDelegate,
     Word::WaitTagA,
     Word::WaitTagAn,
     Word::WaitTagYourAnswer,
@@ -8841,6 +8843,7 @@ impl Word {
             Self::WaitingOnYou => 11599,
             Self::ChatWaitTag => 11600,
             Self::ChatWaitCount => 11601,
+            Self::ChatWaitDelegate => 11614,
             Self::WaitTagA => 11602,
             Self::WaitTagAn => 11603,
             Self::WaitTagYourAnswer => 11604,
@@ -10381,6 +10384,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WaitingOnYou => (&[b"waiting on you"], &[]),
         Word::ChatWaitTag => (&[b"waiting on ", b""], &[Name]),
         Word::ChatWaitCount => (&[b"waiting on ", b""], &[Number]),
+        Word::ChatWaitDelegate => (&[b"waiting on a delegate"], &[]),
         Word::WaitTagA => (&[b"a ", b""], &[Name]),
         Word::WaitTagAn => (&[b"an ", b""], &[Name]),
         Word::WaitTagYourAnswer => (&[b"your answer"], &[]),
