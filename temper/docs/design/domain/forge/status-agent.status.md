@@ -5,6 +5,8 @@
 - **Not yet:** 1: the stock's `status.txt` keeps its earlier words, a
   goal's line says "delegates done", and no goal's or role's line counts
   the questions it has open to a person [in flight: change 8561].
+- **Not yet:** 2: a look checks for a brief, and starts or defers a
+  run, whatever the project's switch says [in flight: change 38840].
 
 
 

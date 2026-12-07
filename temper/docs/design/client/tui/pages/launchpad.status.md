@@ -2,6 +2,9 @@
 
 2026-12-06. Where the tree's code lags or departs from [launchpad.md](launchpad.md).
 
+- **Not yet:** 2, *the project's status agent*: Config reads no setting
+  [in flight: change 38830].
+
 
 
 

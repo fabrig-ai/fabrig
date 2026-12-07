@@ -2,4 +2,5 @@
 
 2026-12-07. Where the tree's code lags or departs from [status.md](status.md).
 
-No gap.
+- **Not yet:** 1, *The brief whole*: the brief is drawn whatever the
+  project's status agent says [in flight: change 38842].

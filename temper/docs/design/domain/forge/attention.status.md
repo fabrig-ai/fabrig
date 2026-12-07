@@ -2,6 +2,12 @@
 
 2026-12-06. Where the tree's code lags or departs from [attention.md](attention.md).
 
+- **Not yet:** 2, *Its document*: the status view has no
+  `status_agent` [in flight: change 38823].
+- **Not yet:** 2, *Its document*: with the status agent off, the view
+  still says `writing` and `brief_deferred` as the rows hold, and a
+  change of kind 23 marks no `status` [in flight: change 38840].
+
 
 
 
