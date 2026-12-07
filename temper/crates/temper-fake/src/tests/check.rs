@@ -223,6 +223,8 @@ fn changed(task: u64, repository: Repository, pull: Option<u64>, head: Option<[u
         branch: b"temper/change".as_slice().into(),
         base: b"main".as_slice().into(),
         title: b"change".as_slice().into(),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([]),
         priority: 0,
         ci: None,

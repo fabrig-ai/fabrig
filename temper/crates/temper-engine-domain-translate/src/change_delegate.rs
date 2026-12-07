@@ -298,7 +298,7 @@ impl Inputs<'_> {
         let words = delegate_words(
             row,
             &kind,
-            (change.revisions.spec, &change.spec.words),
+            (change.revisions.spec, &change.spec.words, change.requester),
             questions,
             failure.as_ref(),
             (parameters.as_slice(), self.task_limits.spec_bytes),

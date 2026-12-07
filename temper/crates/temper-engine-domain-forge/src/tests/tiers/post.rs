@@ -13,13 +13,7 @@ fn logged_member(d: &mut Domain, commit: api::Commit, pull: u64, fixes: &[u32]) 
     change.task = pull;
     change.pull = Some(pull);
     change.base = b"main".as_slice().into();
-    let mut body = skein_lib::Buffer::with_capacity(512);
-    for n in fixes {
-        body.put(b"Fixes-finding: ").unwrap();
-        body.put(skein_lib::Decimal::of(u64::from(*n)).as_bytes()).unwrap();
-        body.put(b"\n").unwrap();
-    }
-    change.body = body.to_boxed();
+    change.claims = fixes.iter().map(|&finding| ChangeClaim { finding, test: None }).collect();
     d.changes.insert(pull, change).unwrap();
     landing_log::landed(d, env().wall, commit, pull, Box::new([]), &mut Queue::uncapped());
     d.changes.remove(&pull);

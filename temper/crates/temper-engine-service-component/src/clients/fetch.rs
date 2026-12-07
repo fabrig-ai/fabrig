@@ -242,6 +242,7 @@ impl Web {
             | IoEvent::Output { .. }
             | IoEvent::Spawned { .. }
             | IoEvent::Exited { .. }
+            | IoEvent::ChildUsage { .. }
             | IoEvent::Usage { .. }
             | IoEvent::Resized
             | IoEvent::Window { .. }
@@ -571,6 +572,7 @@ mod tests {
                         | IoRequest::Output { .. }
                         | IoRequest::Spawn { .. }
                         | IoRequest::SpawnAlone { .. }
+                        | IoRequest::SpawnMeasured { .. }
                         | IoRequest::Signal { .. }
                         | IoRequest::Usage { .. }
                         | IoRequest::Window { .. }

@@ -363,6 +363,7 @@ fn tier_run(d: &mut Domain, tier: &[u8], number: u64, commits: &[skein_forge::ap
         .insert(
             (REPO, Box::from(tier)),
             TierRow {
+                whole_run: None,
                 many: None,
                 posting: None,
                 hold: None,

@@ -197,6 +197,7 @@ fn refused_directory() -> temper_client_shell_terminal::terminal::Terminal {
                 | Op::List { .. }
                 | Op::Spawn { .. }
                 | Op::Wait { .. }
+                | Op::ReapWithUsage { .. }
                 | Op::Signal { .. }
                 | Op::Usage
                 | Op::Window { .. }) => panic!("refused directory starts no exchange: {other:?}"),

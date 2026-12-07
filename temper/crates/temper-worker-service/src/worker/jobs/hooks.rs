@@ -10,6 +10,7 @@ pub(super) struct Check {
     pub(super) op: Token,
     pub(super) cancel: Option<Token>,
     pub(super) deadline: Option<Time>,
+    pub(super) trial: bool,
     stopped: Option<Exit>,
     spawn: Spawn,
     hook: Box<[u8]>,
@@ -91,6 +92,7 @@ impl Check {
                 op,
                 cancel: None,
                 deadline: Some(deadline),
+                trial: false,
                 stopped: None,
                 spawn,
                 hook: hook.into(),
@@ -281,6 +283,7 @@ impl Check {
                 } else {
                     match answer.result {
                         Ok(Done::Count(0)) => match times(bytes.as_slice()) {
+                            Ok(value) if self.trial => Outcome::Hook(value.trial),
                             Ok(value) => Outcome::Hook(match moment(&self.spawn) {
                                 b"merge" => value.merge,
                                 b"pre-merge" => value.pre_merge,

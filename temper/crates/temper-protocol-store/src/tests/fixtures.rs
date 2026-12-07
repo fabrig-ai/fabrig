@@ -990,6 +990,8 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         branch: Box::new([2]),
         base: Box::new([3]),
         title: Box::new([4]),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([5]),
         priority: -6,
         ci: None,
@@ -1288,6 +1290,7 @@ pub fn tier_row() -> top::TierRow {
             .unwrap();
     }
     top::TierRow {
+        whole_run: None,
         many: None,
         posting: None,
         hold: None,
@@ -1454,6 +1457,13 @@ pub fn finding() -> top::Finding {
     }
     top::Finding {
         filed_tests: Some(64),
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         escalation: None,
         holding: None,
         project: u32::MAX,

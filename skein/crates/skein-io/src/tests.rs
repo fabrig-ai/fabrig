@@ -82,6 +82,7 @@ pub(crate) fn buffer(op: &Op) -> (&[u8], u32) {
         | Op::List { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }
@@ -129,7 +130,7 @@ pub(crate) const fn kind(op: &Op) -> Kind {
         Op::Close { .. } => Kind::Close,
         Op::Cancel { .. } => Kind::Cancel,
         Op::Spawn { .. } => Kind::Spawn,
-        Op::Wait { .. } => Kind::Wait,
+        Op::Wait { .. } | Op::ReapWithUsage { .. } => Kind::Wait,
         Op::Signal { .. } => Kind::Signal,
         Op::Usage => Kind::Usage,
         Op::Window { .. } => Kind::Window,

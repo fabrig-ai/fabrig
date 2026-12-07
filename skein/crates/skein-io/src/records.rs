@@ -41,6 +41,8 @@ pub enum Request {
     },
     /// Start a child, returning its pidfd-backed token and pipe tokens.
     Spawn { owner: Token, spawn: Spawn },
+    /// Like `Spawn`, with a `ChildUsage` report at reaping, before `Closed`.
+    SpawnMeasured { owner: Token, spawn: Spawn },
     /// Start a child whose close signals only it, leaving its descendants alive (runtime/io/processes.md).
     SpawnAlone { owner: Token, spawn: Spawn },
     /// An owner signals its child or group, naming why, before closing the child (runtime/io/processes.md, 5).
@@ -77,6 +79,7 @@ impl Request {
             | Self::Connect { owner, .. }
             | Self::Bind { owner, .. }
             | Self::Spawn { owner, .. }
+            | Self::SpawnMeasured { owner, .. }
             | Self::SpawnAlone { owner, .. }
             | Self::Usage { owner }
             | Self::Window { owner, .. } => Some(*owner),
@@ -98,6 +101,7 @@ impl Request {
             | Self::Connect { owner: destination, .. }
             | Self::Bind { owner: destination, .. }
             | Self::Spawn { owner: destination, .. }
+            | Self::SpawnMeasured { owner: destination, .. }
             | Self::SpawnAlone { owner: destination, .. }
             | Self::Usage { owner: destination }
             | Self::Window { owner: destination, .. } => *destination = owner,
@@ -163,6 +167,11 @@ pub enum Event {
         owner: Token,
         exit: Exit,
     },
+    /// The reaped child's resources, including the descendants it reaped.
+    ChildUsage {
+        owner: Token,
+        usage: kernel::Resources,
+    },
     /// The resource record requested by the owner; a `Usage` request's terminal.
     Usage {
         owner: Token,
@@ -212,6 +221,7 @@ impl Event {
             | Self::Output { owner, .. }
             | Self::Spawned { owner, .. }
             | Self::Exited { owner, .. }
+            | Self::ChildUsage { owner, .. }
             | Self::Usage { owner, .. }
             | Self::Window { owner, .. }
             | Self::Failed { owner, .. }
@@ -232,6 +242,7 @@ impl Event {
             | Self::Output { owner: destination, .. }
             | Self::Spawned { owner: destination, .. }
             | Self::Exited { owner: destination, .. }
+            | Self::ChildUsage { owner: destination, .. }
             | Self::Usage { owner: destination, .. }
             | Self::Window { owner: destination, .. }
             | Self::Failed { owner: destination, .. }
@@ -254,6 +265,7 @@ impl Event {
             | Self::Output { .. }
             | Self::Spawned { .. }
             | Self::Exited { .. }
+            | Self::ChildUsage { .. }
             | Self::Usage { .. }
             | Self::Window { .. }
             | Self::Failed { .. }

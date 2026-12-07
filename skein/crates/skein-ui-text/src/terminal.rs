@@ -379,6 +379,7 @@ impl Terminal {
                 | Event::Spawned { .. }
                 | Event::Exited { .. }
                 | Event::Usage { .. }
+                | Event::ChildUsage { .. }
                 | Event::Resized
                 | Event::Window { .. }
                 | Event::Shutdown { .. } => unreachable!("terminal owns only two pipes"),

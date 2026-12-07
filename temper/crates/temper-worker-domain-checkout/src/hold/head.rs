@@ -164,6 +164,7 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
         | Done::Message { .. }
+        | Done::CommitMessages { .. }
         | Done::Brings { .. }
         | Done::IsAncestor { .. }
         | Done::Merged

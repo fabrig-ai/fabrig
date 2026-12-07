@@ -148,6 +148,7 @@ pub(super) const fn state_words(state: FindingState) -> &'static [u8] {
         FindingState::Routed => b"routed",
         FindingState::Backlog => b"backlog",
         FindingState::Dropped => b"dropped",
+        FindingState::Claimed => b"claimed",
     }
 }
 
@@ -156,6 +157,7 @@ impl Domain {
     pub fn check_escalation(&self, project: u32, numbers: &[u32]) -> Result<(), FindingRefusal> {
         for &number in numbers {
             let row = self.finding(project, number).ok_or(FindingRefusal::NoFinding)?;
+            super::check_unclaimed(row)?;
             if row.cleared.is_some() {
                 return Err(refuse(row, &[b" is cleared"]));
             }

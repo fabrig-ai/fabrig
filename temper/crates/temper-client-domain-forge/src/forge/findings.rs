@@ -54,6 +54,7 @@ pub enum Stands {
     Repairing(Option<u64>),
     Backlog,
     Dropped(Box<[u8]>),
+    Claimed,
 }
 
 /// Clearing takes precedence over the triage state.
@@ -66,6 +67,7 @@ pub fn stands(row: &w::FindingRow) -> Stands {
         w::FindingState::New => Stands::Waiting,
         w::FindingState::Routed => Stands::Repairing(row.goal),
         w::FindingState::Backlog => Stands::Backlog,
+        w::FindingState::Claimed => Stands::Claimed,
         w::FindingState::Dropped => Stands::Dropped(match &row.reason {
             Some(reason) => reason.clone(),
             None => Box::default(),

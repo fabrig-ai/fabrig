@@ -154,6 +154,7 @@ impl Driver {
                     | Request::Hello(_)
                     | Request::Link(_)
                     | Request::Answer { .. }
+                    | Request::Trial { .. }
                     | Request::EncodeFinish { .. }
                     | Request::JobAnswer { .. }
                     | Request::Stop

@@ -741,6 +741,7 @@ impl Sinks {
             | io::Event::Output { .. }
             | io::Event::Spawned { .. }
             | io::Event::Exited { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Resized
             | io::Event::Window { .. }
@@ -971,6 +972,7 @@ fn received(writer: &mut Writer, event: io::Event, now: Time, deadline: Duration
         | io::Event::Output { .. }
         | io::Event::Spawned { .. }
         | io::Event::Exited { .. }
+        | io::Event::ChildUsage { .. }
         | io::Event::Usage { .. }
         | io::Event::Resized
         | io::Event::Window { .. }

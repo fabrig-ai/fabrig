@@ -315,6 +315,7 @@ impl Worker {
                 | io::Event::Accepted { .. }
                 | io::Event::Spawned { .. }
                 | io::Event::Exited { .. }
+                | io::Event::ChildUsage { .. }
                 | io::Event::Usage { .. }
                 | io::Event::Window { .. }
                 | io::Event::Resized
@@ -976,6 +977,7 @@ fn owner_of(event: &mut io::Event, new: Token) {
         | io::Event::Connected { .. }
         | io::Event::Stream { .. }
         | io::Event::Output { .. }
+        | io::Event::ChildUsage { .. }
         | io::Event::Usage { .. }
         | io::Event::Window { .. }
         | io::Event::Resized
@@ -1266,6 +1268,7 @@ mod admission_tests {
                         | io::Request::Output { .. }
                         | io::Request::Spawn { .. }
                         | io::Request::SpawnAlone { .. }
+                        | io::Request::SpawnMeasured { .. }
                         | io::Request::Signal { .. }
                         | io::Request::Usage { .. }
                         | io::Request::Window { .. }

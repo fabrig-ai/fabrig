@@ -49,6 +49,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             PlaygroundAnswer,
             DeploymentAnswer,
             ProgramEnvironmentAnswer,
+            RestartAnswer,
             LandingPanel,
             LandingsPanel,
             ProjectStatus,
@@ -140,6 +141,8 @@ fn largest_roots_stay_within_decoded_bounds() {
             WriteRequest,
             PublishWaysResult,
             FinishAnswer,
+            TrialRequest,
+            TrialResult,
         ]
     );
 }

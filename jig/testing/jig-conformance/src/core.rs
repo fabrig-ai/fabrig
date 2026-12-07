@@ -175,10 +175,7 @@ fn task_with_roles<'a>(value: &tasks::TaskRecord, roles: impl FnOnce() -> Option
             tasks::Executor::Person(tasks::PersonAddress::Role(role)) => (2, role),
             tasks::Executor::Person(tasks::PersonAddress::Person(person)) => named_executor(person, roles()),
         },
-        card_person: value.card.map(|_| match value.executor() {
-            tasks::Executor::Person(tasks::PersonAddress::Person(person)) => person,
-            _ => 0,
-        }),
+        card_person: card_person(value),
         budget: value.numbers.budget,
         spent: value.numbers.spent,
         spent_below: value.numbers.spent_below,
@@ -221,6 +218,20 @@ fn task_with_roles<'a>(value: &tasks::TaskRecord, roles: impl FnOnce() -> Option
             )
         }),
     }
+}
+
+fn card_person(value: &tasks::TaskRecord) -> Option<r::CardPerson> {
+    if value.card.is_some() {
+        return Some(r::CardPerson::Linked(match value.executor() {
+            tasks::Executor::Person(tasks::PersonAddress::Person(person)) => person,
+            _ => 0,
+        }));
+    }
+    // The referee distinguishes the unlinked form from a regular report delegate
+    // by its application origin, its report contract, and its requesting procedure.
+    let tasks::Executor::Person(tasks::PersonAddress::Person(person)) = value.executor() else { return None };
+    (value.application_delegate && value.contract == (tasks::Contract::Report { words: 4096 }))
+        .then_some(r::CardPerson::Unlinked(person))
 }
 
 fn named_executor(person: u64, roles: Option<&core::Record>) -> (u8, u32) {
