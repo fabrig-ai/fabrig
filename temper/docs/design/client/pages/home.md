@@ -270,9 +270,17 @@
       3. *failed:* its attention is a task that ended failed.
       4. *repairing:* its change is repairing or its landing check was
          refused, its branch closer is repairing, or its hold can be
-         settled from inside the work (`../forge/parts.md`, 4).
-      5. *landing:* its branch closer is landing, its change is queued
-         or in the queue's turn, or its gathered live tasks are all landing.
+         settled from inside the work (`../forge/parts.md`, 4). This
+         includes a closer whose Land change is out of main's queue
+         resolving a conflict with main (`closing: resolving`,
+         `../forge/parts.md`, 3).
+      5. *landing:* its branch closer's `closing` is `landing`: its
+         Land change is counted in Home's Landing queue, queued or in
+         the landing in flight. Making the Land step doesn't suffice;
+         a goal can read landing once its change joins or rejoins that
+         queue. A change reads landing when queued or in its queue's
+         turn. A gathering reads landing when all its live tasks are
+         landing; a milestone uses this same rule for its live goals.
       6. *waiting:* it waits on a dependency or for room, or its gathered
          live tasks all wait or are paused. Cut lines don't decide this.
       7. *paused:* held by a placed hold alone and none of the above.
@@ -494,7 +502,9 @@
     - *A piece's row* is its In flight line as Work draws it, tag, name,
       reds, bar, count and state, in In flight's grid, its tag column as
       wide as its widest tag. Its tag opens nothing here: a piece's
-      direct tasks are Work's.
+      direct tasks are Work's. Its state follows the Work tile's rules
+      above, including the goal's Land change leaving and rejoining
+      the queue.
     - *A purpose's row,* `temper-home-purpose`, is a disclosure, opened
       and closed by a press on its line or by the keyboard, its line in
       the same grid with a 12 px caret column where In flight has its

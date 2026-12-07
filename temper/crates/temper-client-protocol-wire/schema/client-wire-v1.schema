@@ -625,7 +625,7 @@ record AttentionReds { owed: u32 }
 record CloseFailures { names: list 80 text 256 more: u64 }
 record AttentionClose { refusal: option CloseFailures }
 enum Attention { held: AttentionHeld, forge_held: AttentionForgeHeld, failed: AttentionFailed, repairing: AttentionRepairing, reds: AttentionReds, close_repairing: boxed AttentionClose, held_repairing: AttentionHeld, forge_held_repairing: AttentionForgeHeld }
-enum GoalClosing { none, closing, landing }
+enum GoalClosing { none, closing, landing, resolving }
 versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none closing: GoalClosing = none reds_owed: u32 = 0 live_tasks: option u32 = none }
 versioned record ChatPart { document: option bytes 512 }
 record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
