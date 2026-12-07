@@ -4,11 +4,13 @@ fn facts() -> Facts {
     Facts {
         report: ReportRead::Read(ReportFields::empty()),
         goal_branch: true,
+        acceptance: None,
+        land_made: false,
         close_job: CloseJob::Declared,
         catch_up: None,
         pending: false,
         landed: Box::new([9, 12]),
-        landing: Some(LandingCheck::HeldBranch),
+        landing: Some(LandingCheck::HeldBranch { head: [1; 32] }),
         child: Child::Pending,
         landing_child: Child::Pending,
         released: false,
@@ -16,6 +18,69 @@ fn facts() -> Facts {
         land_ended: 1,
         bound: 1,
     }
+}
+
+fn unaccepted() -> Facts {
+    let mut f = facts();
+    f.close_job = CloseJob::Undeclared;
+    f.acceptance = Some(Acceptance {
+        stands: AcceptanceStands::Held,
+        head: Some([1; 32]),
+        set: Box::new([1]),
+        left: Box::new([1]),
+    });
+    f
+}
+
+#[test]
+fn a_left_line_holds_before_acceptance() {
+    let mut f = unaccepted();
+    f.report = ReportRead::Read(ReportFields { left: Some(b"work left".as_slice().into()), asked: None });
+    let after = step(&Closer::new(), &f);
+    assert_eq!(after.decision, Decision::HoldReport);
+    assert_eq!(after.closer.acceptance, Acceptance::unchecked());
+}
+
+#[test]
+fn released_acceptance_is_not_checked_again() {
+    let f = unaccepted();
+    let mut closer = Closer::new();
+    closer.acceptance.stands = AcceptanceStands::Released;
+    let after = step(&closer, &f);
+    assert_eq!(after.decision, Decision::Make(Step::Land));
+    assert_eq!(after.closer.acceptance, closer.acceptance);
+}
+
+#[test]
+fn acceptance_follows_containment_and_precedes_landing_or_reporting() {
+    let mut f = unaccepted();
+    let closer = Closer::new();
+    f.landing = None;
+    assert_eq!(step(&closer, &f).decision, Decision::Check);
+    for (landing, branch, head) in [
+        (Some(LandingCheck::HeldBranch { head: [1; 32] }), true, Some([1; 32])),
+        (Some(LandingCheck::Contained { head: [1; 32] }), true, Some([1; 32])),
+        (None, false, None),
+    ] {
+        f.landing = landing;
+        f.goal_branch = branch;
+        f.acceptance.as_mut().expect("a check").head = head;
+        let after = step(&closer, &f);
+        assert_eq!(after.decision, Decision::HoldAcceptance);
+        assert_eq!(Some(after.closer.acceptance), f.acceptance);
+    }
+}
+
+#[test]
+fn reporting_after_a_land_step_does_not_replace_the_fenced_set() {
+    let mut f = unaccepted();
+    f.land_made = true;
+    f.landing = Some(LandingCheck::Contained { head: [1; 32] });
+    let mut closer = Closer::new();
+    closer.acceptance = Acceptance { stands: AcceptanceStands::Passed, ..Acceptance::unchecked() };
+    let after = step(&closer, &f);
+    assert_eq!(after.decision, Decision::Report);
+    assert_eq!(after.closer.acceptance, closer.acceptance);
 }
 
 const OUTDATED_CLOSE: Running = Running { step: Step::Close, change: 20 };
@@ -121,15 +186,23 @@ fn a_released_outdated_step_is_made_again_after_work() {
 fn ended_steps_retry_only_below_the_bound_and_not_for_their_branch() {
     // kind, running, branch's reason, ended, pending, containment, decision
     for (kind, running, branch, ended, pending, contains, expected) in [
-        (Step::Close, true, false, 2, false, Some(LandingCheck::HeldBranch), Decision::Make(Step::Close)),
-        (Step::Close, true, false, 2, true, Some(LandingCheck::HeldBranch), Decision::Wait),
+        (
+            Step::Close,
+            true,
+            false,
+            2,
+            false,
+            Some(LandingCheck::HeldBranch { head: [1; 32] }),
+            Decision::Make(Step::Close),
+        ),
+        (Step::Close, true, false, 2, true, Some(LandingCheck::HeldBranch { head: [1; 32] }), Decision::Wait),
         (
             Step::Close,
             true,
             false,
             3,
             false,
-            Some(LandingCheck::HeldBranch),
+            Some(LandingCheck::HeldBranch { head: [1; 32] }),
             Decision::Hold(Hold::ClosingStep { step: Step::Close, change: 20 }),
         ),
         (
@@ -138,20 +211,36 @@ fn ended_steps_retry_only_below_the_bound_and_not_for_their_branch() {
             true,
             1,
             false,
-            Some(LandingCheck::HeldBranch),
+            Some(LandingCheck::HeldBranch { head: [1; 32] }),
             Decision::Hold(Hold::ClosingStep { step: Step::Close, change: 20 }),
         ),
         (Step::Land, true, false, 2, false, None, Decision::Check),
-        (Step::Land, true, false, 2, false, Some(LandingCheck::HeldBranch), Decision::Make(Step::Land)),
-        (Step::Land, false, false, 2, false, Some(LandingCheck::HeldBranch), Decision::Make(Step::Land)),
-        (Step::Land, true, false, 2, true, Some(LandingCheck::HeldBranch), Decision::Wait),
+        (
+            Step::Land,
+            true,
+            false,
+            2,
+            false,
+            Some(LandingCheck::HeldBranch { head: [1; 32] }),
+            Decision::Make(Step::Land),
+        ),
+        (
+            Step::Land,
+            false,
+            false,
+            2,
+            false,
+            Some(LandingCheck::HeldBranch { head: [1; 32] }),
+            Decision::Make(Step::Land),
+        ),
+        (Step::Land, true, false, 2, true, Some(LandingCheck::HeldBranch { head: [1; 32] }), Decision::Wait),
         (
             Step::Land,
             false,
             false,
             3,
             false,
-            Some(LandingCheck::HeldBranch),
+            Some(LandingCheck::HeldBranch { head: [1; 32] }),
             Decision::Hold(Hold::ClosingStep { step: Step::Land, change: 20 }),
         ),
         (
@@ -160,10 +249,10 @@ fn ended_steps_retry_only_below_the_bound_and_not_for_their_branch() {
             true,
             1,
             false,
-            Some(LandingCheck::HeldBranch),
+            Some(LandingCheck::HeldBranch { head: [1; 32] }),
             Decision::Hold(Hold::ClosingStep { step: Step::Land, change: 20 }),
         ),
-        (Step::Land, false, true, 1, false, Some(LandingCheck::Contained), Decision::Report),
+        (Step::Land, false, true, 1, false, Some(LandingCheck::Contained { head: [1; 32] }), Decision::Report),
     ] {
         let mut f = facts();
         f.bound = 3;
@@ -298,7 +387,7 @@ fn land_after_close_unless_the_base_holds_the_branch() {
     let mut c = Closer::new();
     c.closed = Some(f.landed.clone());
     assert_eq!(step(&c, &f).decision, Decision::Make(Step::Land));
-    f.landing = Some(LandingCheck::Contained);
+    f.landing = Some(LandingCheck::Contained { head: [1; 32] });
     assert_eq!(step(&c, &f).decision, Decision::Report);
 }
 
@@ -312,7 +401,7 @@ fn no_landing_without_a_goal_branch() {
 #[test]
 fn report_last() {
     let mut f = facts();
-    f.landing = Some(LandingCheck::Contained);
+    f.landing = Some(LandingCheck::Contained { head: [1; 32] });
     let mut c = Closer::new();
     c.closed = Some(f.landed.clone());
     c.running = Some(Running { step: Step::Land, change: 20 });
@@ -350,7 +439,7 @@ fn an_ended_landing_reports_when_the_base_holds_the_branch() {
         let mut f = facts();
         f.child = Child::Ended { branch: false };
         f.landing_child = Child::Ended { branch: false };
-        f.landing = Some(LandingCheck::Contained);
+        f.landing = Some(LandingCheck::Contained { head: [1; 32] });
         let mut c = Closer::new();
         c.closed = Some(f.landed.clone());
         c.landing = Some(20);
@@ -382,7 +471,11 @@ fn a_released_landing_reports_or_makes_a_new_landing() {
         let mut f = facts();
         f.child = Child::Ended { branch: false };
         f.landing_child = Child::Ended { branch: false };
-        f.landing = Some(if base_holds { LandingCheck::Contained } else { LandingCheck::HeldBranch });
+        f.landing = Some(if base_holds {
+            LandingCheck::Contained { head: [1; 32] }
+        } else {
+            LandingCheck::HeldBranch { head: [1; 32] }
+        });
         f.released = true;
         let mut c = Closer::new();
         c.closed = Some(f.landed.clone());
@@ -417,7 +510,11 @@ fn an_ended_landing_reads_before_deciding_and_keeps_its_release() {
     assert_eq!(s.closer.retry, Some(Step::Land));
     f.released = false;
     for base_holds in [false, true] {
-        f.landing = Some(if base_holds { LandingCheck::Contained } else { LandingCheck::HeldBranch });
+        f.landing = Some(if base_holds {
+            LandingCheck::Contained { head: [1; 32] }
+        } else {
+            LandingCheck::HeldBranch { head: [1; 32] }
+        });
         let s = step(&s.closer, &f);
         assert_eq!(s.decision, if base_holds { Decision::Report } else { Decision::Make(Step::Land) });
         assert_eq!(s.closer.hold, None, "a release never holds again on the ended landing");

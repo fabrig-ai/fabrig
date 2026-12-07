@@ -79,7 +79,7 @@ pub fn encode(value: &d::Stored) -> Box<[u8]> {
         d::Stored::HistoryLast(row) => w::Value::HistoryLast(history::encode_last(row)),
 
         d::Stored::Follow(row) => w::Value::Follow(Box::new(follows::encode(row))),
-        d::Stored::Closer(row) => w::Value::Closer(closer::encode(row)),
+        d::Stored::Closer(row) => w::Value::Closer(Box::new(closer::encode(row))),
         d::Stored::PersonBrief(row) => w::Value::PersonBrief(status::encode_person_brief(row)),
         d::Stored::Documents(row) => {
             w::Value::Documents(crate::generated::store::documents_to_record(row).expect(FITS))
@@ -212,7 +212,7 @@ fn decode_value(bytes: &[u8], bounds: &Bounds, key: Option<&[u8]>) -> Result<d::
         w::Value::HistoryLast(row) => d::Stored::HistoryLast(history::decode_last(row)),
 
         w::Value::Follow(row) => d::Stored::Follow(follows::decode(*row, bounds)?),
-        w::Value::Closer(row) => d::Stored::Closer(closer::decode(row)),
+        w::Value::Closer(row) => d::Stored::Closer(closer::decode(*row)),
         w::Value::PersonBrief(row) => d::Stored::PersonBrief(status::decode_person_brief(row)),
         w::Value::Documents(row) => {
             let row = crate::generated::store::documents_to_domain(row);

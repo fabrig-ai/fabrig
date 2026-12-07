@@ -169,6 +169,7 @@ mod producer_words;
 pub(crate) mod questions;
 mod rulings;
 
+mod goal_acceptance;
 #[path = "forge_routes/goal_closer.rs"]
 pub(crate) mod goal_closer;
 #[path = "forge_routes/goal_closes.rs"]

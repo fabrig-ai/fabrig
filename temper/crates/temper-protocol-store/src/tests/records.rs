@@ -4327,6 +4327,59 @@ fn a_closers_report_check_and_its_last_line_round_trip() {
     }
 }
 
+#[test]
+fn a_closers_acceptance_round_trips() {
+    use temper_engine_domain_forge_closer::{Acceptance, AcceptanceStands, relay::Relay};
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture limits fit");
+    for stands in
+        [AcceptanceStands::Unchecked, AcceptanceStands::Passed, AcceptanceStands::Held, AcceptanceStands::Released]
+    {
+        let forge::Stored::Closer(mut row) = closer_relay_row(Relay::new()) else { panic!("closer fixture") };
+        row.closer.acceptance = Acceptance { stands, head: Some([17; 32]), set: Box::new([1, 2]), left: Box::new([2]) };
+        let stored = forge::Stored::Closer(row);
+        let meter = skein_world::domain::heap::Meter::new();
+        meter.start();
+        let cloned = stored.clone();
+        assert_eq!(forge::stored_bytes(&cloned), Some(meter.end().held()));
+        assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
+    }
+}
+
+#[test]
+fn an_earlier_closer_defaults_to_unchecked_acceptance() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use temper_engine_domain_forge_closer::{Acceptance, AcceptanceStands, relay::Relay};
+    let current_schema = temper_protocol_store_codec::SCHEMA;
+    let before = current_schema.replace("acceptance: option ClosingAcceptance = none ", "");
+    assert_ne!(before, current_schema);
+    let old = schema::parse(before.as_bytes()).unwrap();
+    let new = schema::parse(current_schema.as_bytes()).unwrap();
+    let old_root = old.root(b"Row", Some(b"closer")).unwrap();
+    let new_root = new.root(b"Row", Some(b"closer")).unwrap();
+    let forge::Stored::Closer(mut row) = closer_relay_row(Relay::new()) else { panic!("closer fixture") };
+    row.closer.acceptance =
+        Acceptance { stands: AcceptanceStands::Held, head: Some([17; 32]), set: Box::new([1, 2]), left: Box::new([2]) };
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let mut work = Workspace::new();
+    assert!(work.fit(&write_old));
+    let mut earlier = skein_lib::Buffer::with_capacity(4096);
+    write_old.convert(&records::encode(&forge::Stored::Closer(row)), &mut earlier, &mut work).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("acceptance defaults on open");
+    assert!(work.fit(&read_old));
+    let mut current = skein_lib::Buffer::with_capacity(4096);
+    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let restored = records::decode(current.as_slice(), &bounds).unwrap();
+    let forge::Stored::Closer(restored) = restored else { panic!("closer fixture") };
+    assert_eq!(
+        restored.closer.acceptance,
+        Acceptance { stands: AcceptanceStands::Unchecked, head: None, set: Box::new([]), left: Box::new([]) }
+    );
+}
+
 fn closer_relay_row(relay: temper_engine_domain_forge_closer::relay::Relay) -> forge::Stored {
     const CLOSER: u64 = 8;
     forge::Stored::Closer(forge::CloserRow {

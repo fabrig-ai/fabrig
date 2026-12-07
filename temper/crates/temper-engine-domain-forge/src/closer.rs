@@ -7,7 +7,7 @@ use skein_forge::api::{Answer, Commit, Error, Read, Repository};
 use skein_lib::{Duration, Env, List, Map, Queue, Token, Wall, bytes};
 use temper_client_protocol_wire::v1::GoalClosing;
 use temper_engine_domain_forge_change::Status;
-use temper_engine_domain_forge_closer::{LandingCheck, Step, relay::Stands};
+use temper_engine_domain_forge_closer::{AcceptanceStands, LandingCheck, Step, relay::Stands};
 pub use temper_engine_domain_forge_vocabulary::closer::*;
 
 #[derive(Hash, Debug)]
@@ -372,6 +372,12 @@ pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: CloserRow, out: &mut 
     let closing = d.goal_closing(goal);
     let prior = d.closer(task);
     let repair_before = close_repair_key(d, task);
+    if let Some(prior) = prior
+        && prior.closer.acceptance.stands == AcceptanceStands::Held
+        && row.closer.acceptance.stands == AcceptanceStands::Released
+    {
+        return_findings(d, &row, out);
+    }
     if row.done {
         ended(d, task);
     } else if prior != Some(&row) {
@@ -391,6 +397,27 @@ pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: CloserRow, out: &mut 
         mark_parts(d, task, goal, out);
     }
     crate::waits::changed(d, task);
+}
+
+fn return_findings(d: &Domain, row: &CloserRow, out: &mut Queue<Request>) {
+    let project = *d.closing.projects.get(&row.task).expect("a closer taking a release is bound to its project");
+    let why = bytes::concat(&[b"goal ", skein_lib::Decimal::of(row.goal).as_bytes(), b" landed without it"]);
+    for &number in &row.closer.acceptance.left {
+        if let Some(finding) = d.finding(project, number)
+            && crate::findings::acceptance::routed_to(finding, row.goal)
+        {
+            let mut finding = finding.clone();
+            finding.state = crate::FindingState::New;
+            finding.goal = None;
+            finding.why = Some(why.clone());
+            finding.hander = None;
+            if let Some(repair) = &mut finding.repair {
+                repair.until = None;
+                repair.judging = None;
+            }
+            out.push(Request::ReturnFinding(finding));
+        }
+    }
 }
 
 fn close_repair_key(d: &Domain, task: u64) -> Option<(u64, Wall)> {
@@ -564,7 +591,7 @@ pub(crate) fn answered(
                 return;
             }
             if ancestor == base {
-                contained(d, env, reading, out);
+                contained(d, env, reading, head, out);
                 return;
             }
             reading.stage = Stage::Contains { tips: Tips { head, base }, ancestor };
@@ -574,7 +601,7 @@ pub(crate) fn answered(
         Stage::Contains { tips, ancestor } => {
             match crate::domain::ancestry_status(result) {
                 Status::Passed => {
-                    contained(d, env, reading, out);
+                    contained(d, env, reading, tips.head, out);
                     return;
                 }
                 Status::Failed => {}
@@ -588,7 +615,7 @@ pub(crate) fn answered(
                 return;
             }
             if !reading.own_plan {
-                finish(d, env, reading, Ok(LandingCheck::HeldBranch), out);
+                finish(d, env, reading, Ok(LandingCheck::HeldBranch { head: tips.head }), out);
                 return;
             }
             // The base no longer contains the recorded merge for this exact tip.
@@ -659,10 +686,12 @@ pub(crate) fn answered(
             let roots = Roots { tips, head: head != dot_goal::Probe::None, base: base != dot_goal::Probe::None };
             remember_roots(d, reading.repository, roots);
             let checked = match head {
-                dot_goal::Probe::Holds { files, others } => LandingCheck::Prepared { files, others },
+                dot_goal::Probe::Holds { files, others } => LandingCheck::Prepared { head: tips.head, files, others },
                 dot_goal::Probe::None => match base {
-                    dot_goal::Probe::None => LandingCheck::HeldBranch,
-                    dot_goal::Probe::Holds { .. } => LandingCheck::Prepared { files: Box::new([]), others: 0 },
+                    dot_goal::Probe::None => LandingCheck::HeldBranch { head: tips.head },
+                    dot_goal::Probe::Holds { .. } => {
+                        LandingCheck::Prepared { head: tips.head, files: Box::new([]), others: 0 }
+                    }
                 },
             };
             finish(d, env, reading, Ok(checked), out);
@@ -756,10 +785,10 @@ fn ask(d: &mut Domain, env: &Env<Limits>, owner: Token, reading: Reading, read: 
     crate::domain::child(d, env, skein_forge_client::Event::Read { owner, repository, read }, out);
 }
 
-fn contained(d: &mut Domain, env: &Env<Limits>, reading: Reading, out: &mut Queue<Request>) {
+fn contained(d: &mut Domain, env: &Env<Limits>, reading: Reading, head: Commit, out: &mut Queue<Request>) {
     let checked = match reading.repair {
         Some(head) => LandingCheck::Repair { unchanged: Some(head) },
-        None => LandingCheck::Contained,
+        None => LandingCheck::Contained { head },
     };
     finish(d, env, reading, Ok(checked), out);
 }

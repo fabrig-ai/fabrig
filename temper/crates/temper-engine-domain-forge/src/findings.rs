@@ -7,6 +7,8 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{List, Map, Queue, Wall};
 pub use temper_engine_domain_forge_vocabulary::findings::*;
+pub(crate) mod acceptance;
+pub use acceptance::GoalAcceptance;
 pub(crate) mod backstop;
 pub(crate) mod claims;
 mod escalating;

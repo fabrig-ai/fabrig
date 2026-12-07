@@ -233,12 +233,14 @@ pub fn delegate(
                 c::Subject::Goal(_) => landing_words(goal_words),
             };
             let (words, head) = match &facts.landing {
-                Some(c::LandingCheck::Prepared { files, others }) => {
+                Some(c::LandingCheck::Prepared { files, others, .. }) => {
                     (prepared_words(row.goal, words, files, *others), ChangeHead::Prepared(branch.into()))
                 }
-                Some(c::LandingCheck::HeldBranch) => (words, ChangeHead::Held(branch.into())),
+                Some(c::LandingCheck::HeldBranch { .. }) => (words, ChangeHead::Held(branch.into())),
                 Some(
-                    c::LandingCheck::Contained | c::LandingCheck::OnlyPlan { .. } | c::LandingCheck::Repair { .. },
+                    c::LandingCheck::Contained { .. }
+                    | c::LandingCheck::OnlyPlan { .. }
+                    | c::LandingCheck::Repair { .. },
                 )
                 | None => {
                     unreachable!("the land step has a fresh decision to land")
@@ -639,8 +641,8 @@ pub fn decide(
             // If new work invalidated the note observation, recheck its tip too.
             forge.discard_closer_answer(task);
             // The goal's part sees a live closer even during its first report read.
-            if forge.closer(task).is_none() || row.closer != stepped.closer {
-                row.closer = stepped.closer;
+            row.closer = stepped.closer;
+            if forge.closer(task) != Some(&row) {
                 work.push(Work::Forge(forge::Event::Closer { row }));
             }
             return Next::Report;
@@ -648,6 +650,11 @@ pub fn decide(
         c::Decision::HoldReport => {
             row.closer = stepped.closer;
             let decision = hold(forge, connector, env, task, report_hold_words(&row.closer));
+            (decision, Some(forge::CloserPark::DelegateOrHeld))
+        }
+        c::Decision::HoldAcceptance => {
+            row.closer = stepped.closer;
+            let decision = hold(forge, connector, env, task, view::acceptance_hold_words(context.project, &row.closer));
             (decision, Some(forge::CloserPark::DelegateOrHeld))
         }
         check @ (c::Decision::Check | c::Decision::CheckRepair { .. }) => {
@@ -694,6 +701,7 @@ pub fn decide(
                 c::Decision::Supersede { change } => (c::Step::Close, Some(change)),
                 c::Decision::ReadReport
                 | c::Decision::HoldReport
+                | c::Decision::HoldAcceptance
                 | c::Decision::Check
                 | c::Decision::CheckRepair { .. }
                 | c::Decision::SkipClose { .. }
@@ -791,8 +799,8 @@ pub fn decide(
                 Some(c::LandingCheck::OnlyPlan { head }) if branch.is_some() => Some(head),
                 Some(
                     c::LandingCheck::OnlyPlan { .. }
-                    | c::LandingCheck::Contained
-                    | c::LandingCheck::HeldBranch
+                    | c::LandingCheck::Contained { .. }
+                    | c::LandingCheck::HeldBranch { .. }
                     | c::LandingCheck::Prepared { .. }
                     | c::LandingCheck::Repair { .. },
                 )

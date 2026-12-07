@@ -42,6 +42,7 @@ pub fn facts(
     options: Options,
 ) -> c::Facts {
     let subject = subject(task, row.goal);
+    let acceptance = acceptance(forge, task.project, subject, row, branch, landing.as_ref());
     let mut landed = List::uncapped();
     for number in forge.change_tasks() {
         let change = forge.change(number).expect("enumerated change");
@@ -67,6 +68,8 @@ pub fn facts(
     c::Facts {
         report,
         goal_branch: branch.is_some(),
+        acceptance,
+        land_made: !row.landing_changes.is_empty(),
         close_job: options.close_job,
         catch_up: if running == c::Child::Outdated || row.closer.retry == Some(c::Step::CatchUp) || releasing_catch_up {
             catch_up::observed(forge, options.merge_job, row, task)
@@ -83,6 +86,24 @@ pub fn facts(
         landing_child,
         released,
     }
+}
+
+fn acceptance(
+    forge: &forge::Domain,
+    project: u32,
+    subject: c::Subject,
+    row: &forge::CloserRow,
+    branch: Option<&[u8]>,
+    landing: Option<&c::LandingCheck>,
+) -> Option<c::Acceptance> {
+    let c::Subject::Goal(goal) = subject else { return None };
+    if row.closer.acceptance.stands == c::AcceptanceStands::Released {
+        return None;
+    }
+    let head = if branch.is_some() { Some(landing?.head()?) } else { None };
+    let forge::GoalAcceptance { set, left } = forge.goal_acceptance(project, goal, None);
+    let stands = if left.is_empty() { c::AcceptanceStands::Passed } else { c::AcceptanceStands::Held };
+    Some(c::Acceptance { stands, head, set, left })
 }
 
 #[must_use]
@@ -552,6 +573,50 @@ pub fn report_hold_words(closer: &c::Closer) -> Box<[u8]> {
     let line = closer.goal_left.as_deref().expect("a report hold names its Left line");
     let line = forge::text::fit(line, bound.saturating_sub(PREFIX.len()), "…".as_bytes());
     skein_lib::bytes::concat(&[PREFIX, &line])
+}
+
+/// Why the goal's routed findings hold its closer (temper/docs/design/domain/finding-acceptance.md, 5).
+#[must_use]
+pub fn acceptance_hold_words(project: u32, closer: &c::Closer) -> Box<[u8]> {
+    const PREFIX: &[u8] = b"the goal's routed findings are neither claimed nor returned: ";
+    const MORE: &[u8] = b", and ";
+    const MORE_END: &[u8] = b" more";
+    const END: &[u8] =
+        b". Claim each with a change that names it, and its test where its proof needs one, or return it with why.";
+    let bound = usize::try_from(tasks::HOLD_ACCOUNT_BYTES).expect("hold words bound");
+    let mut words = List::uncapped();
+    append(&mut words, PREFIX);
+    let project = decimal(u64::from(project));
+    let left = &closer.acceptance.left;
+    for (index, &number) in left.iter().enumerate() {
+        let separator: &[u8] = if index == 0 { b"" } else { b", " };
+        let number = decimal(u64::from(number));
+        let part = [separator, b"finding ", &project, b"/", &number];
+        let mut needed = 0_usize;
+        for bytes in part {
+            needed = needed.saturating_add(bytes.len());
+        }
+        let remaining = left.len().saturating_sub(index).saturating_sub(1);
+        let reserve = if remaining == 0 {
+            0
+        } else {
+            let digits = decimal(skein_lib::len_u64(remaining));
+            MORE.len().saturating_add(digits.len()).saturating_add(MORE_END.len())
+        };
+        if skein_lib::usize_of(words.len()).saturating_add(needed).saturating_add(reserve).saturating_add(END.len())
+            > bound
+        {
+            append(&mut words, MORE);
+            append(&mut words, &decimal(skein_lib::len_u64(left.len().saturating_sub(index))));
+            append(&mut words, MORE_END);
+            break;
+        }
+        for bytes in part {
+            append(&mut words, bytes);
+        }
+    }
+    append(&mut words, END);
+    words.into_boxed()
 }
 
 #[must_use]

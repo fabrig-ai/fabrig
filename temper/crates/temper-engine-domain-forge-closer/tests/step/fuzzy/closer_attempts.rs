@@ -10,6 +10,7 @@ fn held(decision: &Decision) -> bool {
         Decision::Hold(_) => true,
         Decision::ReadReport
         | Decision::HoldReport
+        | Decision::HoldAcceptance
         | Decision::Check
         | Decision::CheckRepair { .. }
         | Decision::Wait
@@ -33,11 +34,13 @@ fn seeded_step_endings_hold_only_for_the_branch_or_the_bound() {
         let mut f = Facts {
             report: ReportRead::Read(ReportFields::empty()),
             goal_branch: true,
+            acceptance: None,
+            land_made: false,
             close_job: CloseJob::Declared,
             catch_up: None,
             pending: false,
             landed: Box::new([]),
-            landing: Some(LandingCheck::HeldBranch),
+            landing: Some(LandingCheck::HeldBranch { head: [1; 32] }),
             child: Child::Pending,
             landing_child: Child::Pending,
             released: false,
@@ -76,7 +79,7 @@ fn seeded_step_endings_hold_only_for_the_branch_or_the_bound() {
                 let checked = step(&closer, &f);
                 assert_eq!(checked.decision, Decision::Check, "seed {seed}, ending failed {failed}");
                 closer = checked.closer;
-                f.landing = Some(LandingCheck::HeldBranch);
+                f.landing = Some(LandingCheck::HeldBranch { head: [1; 32] });
             }
             let mut s = step(&closer, &f);
             let must_hold = branch || count >= u32::from(bound);

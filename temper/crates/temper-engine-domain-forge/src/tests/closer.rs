@@ -204,8 +204,8 @@ fn closer_checks_the_reverse_ancestry_first_page() {
         assert_eq!(op, Op::Read(Read::Commits { before: fixtures::BASE, after: fixtures::HEAD, page: 1 }));
         fixtures::answer_once(&mut d, call, result);
         let contained = match status {
-            Status::Passed => Some(&LandingCheck::Contained),
-            Status::Failed => Some(&LandingCheck::HeldBranch),
+            Status::Passed => Some(&LandingCheck::Contained { head: fixtures::HEAD }),
+            Status::Failed => Some(&LandingCheck::HeldBranch { head: fixtures::HEAD }),
             Status::Unknown | Status::Pending => None,
         };
         assert_eq!(d.closer_checked(3, 1).expect("checked").as_ref().ok(), contained);
@@ -233,6 +233,8 @@ fn an_unproved_repair_still_requests_the_normal_close() {
         let facts = Facts {
             report: ReportRead::Read(ReportFields::empty()),
             goal_branch: true,
+            acceptance: None,
+            land_made: false,
             close_job: CloseJob::InspectRepair { head },
             catch_up: None,
             pending: false,
@@ -277,7 +279,11 @@ fn unknown_closer_checks_double_their_wait_to_poll_max_and_known_resets() {
             fixtures::answer_next(&mut d, Ok(Answer::Commits { commits, more: false }));
             assert_eq!(
                 d.closer_checked(3, 8),
-                Some(&Ok(if contained { LandingCheck::Contained } else { LandingCheck::HeldBranch }))
+                Some(&Ok(if contained {
+                    LandingCheck::Contained { head: fixtures::HEAD }
+                } else {
+                    LandingCheck::HeldBranch { head: fixtures::HEAD }
+                }))
             );
             assert_eq!(d.next_wall_deadline(), None);
             checking(&mut d, 9);
@@ -678,10 +684,10 @@ fn only_a_whole_plan_diff_skips_the_landing() {
     const PLAN: &[u8] = b".goal/plan.md";
     for (files, changed, check) in [
         ([PLAN].as_slice(), 1, LandingCheck::OnlyPlan { head: fixtures::HEAD }),
-        ([PLAN].as_slice(), 2, LandingCheck::HeldBranch),
-        ([PLAN, b".goal"].as_slice(), 2, LandingCheck::HeldBranch),
-        ([PLAN, b"code.rs"].as_slice(), 2, LandingCheck::HeldBranch),
-        ([].as_slice(), 0, LandingCheck::HeldBranch),
+        ([PLAN].as_slice(), 2, LandingCheck::HeldBranch { head: fixtures::HEAD }),
+        ([PLAN, b".goal"].as_slice(), 2, LandingCheck::HeldBranch { head: fixtures::HEAD }),
+        ([PLAN, b"code.rs"].as_slice(), 2, LandingCheck::HeldBranch { head: fixtures::HEAD }),
+        ([].as_slice(), 0, LandingCheck::HeldBranch { head: fixtures::HEAD }),
     ] {
         let mut d = with_plan_hold(DotGoal::Goal);
         not_contained(&mut d, STEP);
@@ -760,7 +766,7 @@ fn only_the_base_holding_a_plan_still_prepares() {
             truncated: false,
         }),
     );
-    let expected = LandingCheck::Prepared { files: Box::new([]), others: 0 };
+    let expected = LandingCheck::Prepared { head: fixtures::HEAD, files: Box::new([]), others: 0 };
     assert_eq!(d.closer_checked(CLOSER, STEP), Some(&Ok(expected)));
 }
 

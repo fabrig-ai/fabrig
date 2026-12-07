@@ -233,6 +233,31 @@ pub(super) fn start_goal_in(world: &mut World, key: u8, branch: bool, words: &[u
     (goal, branch)
 }
 
+pub(super) fn goal_world_with_findings(close: bool) -> (World, engine::Assignment, Box<[u8]>) {
+    let mut world = prepared_world_with_method(
+        CloseKind::fixture(close),
+        None,
+        false,
+        true,
+        STEPS,
+        None,
+        false,
+        None,
+        1,
+        method_with_findings,
+    );
+    let (goal, branch) = start_goal_in(&mut world, 92, true, GOAL_WORDS);
+    (world, goal, branch)
+}
+
+fn method_with_findings(mut world: World) -> World {
+    // The routed finding still adds a required Holdings section.
+    world.env.limits.brief.sections += 1;
+    world.env.limits.people.requests = 16;
+    let client = world.env.limits.forge.client;
+    goal_branch::method(world.with_forge_client(client))
+}
+
 pub(super) fn goal_world_for_words(
     words: &[u8],
     tier: temper_engine_domain_world::tier_runs::Tier,

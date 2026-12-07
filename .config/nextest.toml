@@ -124,6 +124,7 @@ default-filter = """
       | test(=stock_retired::stock_refuses_a_stale_design_session_without_making_a_task)
       | test(=forge_routes::goal_changes::a_rest_goal_reads_its_unnamed_model_offers)
       | test(/^forge_routes::finding_claim_landings::/)
+      | test(/^forge_routes::goal_acceptance::/)
       | test(/^forge_routes::tiers::proofs::/)
       | test(=findings::proof::a_check_flake_files_at_one_failed_of_one)
       | test(=forge_routes::red_findings::a_claimed_red_that_still_fails_goes_back_to_its_owner)

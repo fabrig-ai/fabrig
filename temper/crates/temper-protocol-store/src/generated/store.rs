@@ -10229,6 +10229,95 @@ pub fn closing_report_check_to_domain(record: crate::v25::ClosingReportCheck) ->
 }
 
 #[must_use]
+pub fn closing_acceptance_stands_to_record(value: &temper_engine_domain_forge_closer::AcceptanceStands) -> crate::v25::ClosingAcceptanceStands {
+    match value {
+        temper_engine_domain_forge_closer::AcceptanceStands::Unchecked => crate::v25::ClosingAcceptanceStands::Unchecked,
+        temper_engine_domain_forge_closer::AcceptanceStands::Passed => crate::v25::ClosingAcceptanceStands::Passed,
+        temper_engine_domain_forge_closer::AcceptanceStands::Held => crate::v25::ClosingAcceptanceStands::Held,
+        temper_engine_domain_forge_closer::AcceptanceStands::Released => crate::v25::ClosingAcceptanceStands::Released,
+    }
+}
+
+#[must_use]
+pub fn closing_acceptance_stands_to_domain(record: crate::v25::ClosingAcceptanceStands) -> temper_engine_domain_forge_closer::AcceptanceStands {
+    match record {
+        crate::v25::ClosingAcceptanceStands::Unchecked => temper_engine_domain_forge_closer::AcceptanceStands::Unchecked,
+        crate::v25::ClosingAcceptanceStands::Passed => temper_engine_domain_forge_closer::AcceptanceStands::Passed,
+        crate::v25::ClosingAcceptanceStands::Held => temper_engine_domain_forge_closer::AcceptanceStands::Held,
+        crate::v25::ClosingAcceptanceStands::Released => temper_engine_domain_forge_closer::AcceptanceStands::Released,
+    }
+}
+
+pub fn closing_acceptance_to_record(value: &temper_engine_domain_forge_closer::Acceptance) -> Result<crate::v25::ClosingAcceptance, crate::v25::Problem> {
+    let temper_engine_domain_forge_closer::Acceptance { stands: field_000000, head: field_000001, set: field_000002, left: field_000003 } = value;
+    Ok(crate::v25::ClosingAcceptance {
+        stands: closing_acceptance_stands_to_record(field_000000),
+        head: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        set: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::CLOSING_ACCEPTANCE_SET.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = *item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        left: {
+            let source = field_000003;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::CLOSING_ACCEPTANCE_LEFT.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = *item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+#[must_use]
+pub fn closing_acceptance_to_domain(record: crate::v25::ClosingAcceptance) -> temper_engine_domain_forge_closer::Acceptance {
+    let crate::v25::ClosingAcceptance { stands: field_000000, head: field_000001, set: field_000002, left: field_000003 } = record;
+    temper_engine_domain_forge_closer::Acceptance {
+        stands: closing_acceptance_stands_to_domain(field_000000),
+        head: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        set: {
+            let source = field_000002;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        left: {
+            let source = field_000003;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    }
+}
+
+#[must_use]
 pub fn follow_commit_to_record(value: &temper_engine_domain_forge_vocabulary::FollowCommit) -> crate::v25::FollowCommit {
     let temper_engine_domain_forge_vocabulary::FollowCommit { id: field_000000, message: field_000001 } = value;
     crate::v25::FollowCommit {

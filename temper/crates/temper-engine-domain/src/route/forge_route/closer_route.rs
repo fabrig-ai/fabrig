@@ -98,6 +98,13 @@ pub(crate) fn start_closer_step(
         submit(domain, env, row, ProcedureStep::new(StepEnd::Wait), None);
         return;
     }
+    // A release takes effect even when the next check has to wait on a read or a branch writer.
+    if context.due_reason == jig_domain_contract::ops::DueReason::Released
+        && row.closer.acceptance.stands == c::AcceptanceStands::Held
+    {
+        row.closer.acceptance.stands = c::AcceptanceStands::Released;
+        crate::route::forge_event(domain, env, journal, forge::Event::Closer { row: row.clone() });
+    }
     if let Some(words) = domain.forge.closer_stall_words(task) {
         let words = forge::text::fit(words, skein_lib::usize_of(tasks::HOLD_ACCOUNT_BYTES), b"...");
         let decision = ProcedureStep::new(StepEnd::HoldFrom {

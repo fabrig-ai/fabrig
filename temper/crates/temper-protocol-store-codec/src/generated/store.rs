@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xe6, 0x67, 0x32, 0xcd, 0x0a, 0xf1, 0xb5, 0xdf, 0x89, 0x8d, 0x0e, 0x8b, 0x59, 0xd3, 0x89, 0x24, 0x0f, 0xdc, 0xdf,
-    0xc1, 0xad, 0x17, 0xbe, 0xed, 0x1c, 0x59, 0xd4, 0x66, 0xb4, 0x00, 0xf5, 0x1c,
+    0xf1, 0x66, 0x5a, 0xe5, 0xb8, 0x9f, 0x9c, 0xa7, 0xef, 0x98, 0xf9, 0xaa, 0x5c, 0xd5, 0x5c, 0xea, 0x56, 0xbd, 0x6e,
+    0xca, 0xf1, 0x06, 0x4a, 0x77, 0x82, 0x4a, 0x6b, 0xb2, 0x06, 0x36, 0x32, 0xff,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -375,6 +375,8 @@ pub struct Limits {
     pub closing_message_words: u32,
     pub closing_relay_replies: u32,
     pub closing_relay_waiting: u32,
+    pub closing_acceptance_set: u32,
+    pub closing_acceptance_left: u32,
     pub closer_goal_left_some: u32,
     pub closer_goal_asked_some: u32,
     pub closer_close_changes: u32,
@@ -900,6 +902,8 @@ pub const CEILINGS: Limits = Limits {
     closing_message_words: 1_048_576,
     closing_relay_replies: 1_024,
     closing_relay_waiting: 1_024,
+    closing_acceptance_set: 65_536,
+    closing_acceptance_left: 65_536,
     closer_goal_left_some: 1_048_576,
     closer_goal_asked_some: 1_048_576,
     closer_close_changes: 1_024,
@@ -1425,6 +1429,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "closing_message_words",
     "closing_relay_replies",
     "closing_relay_waiting",
+    "closing_acceptance_set",
+    "closing_acceptance_left",
     "closer_goal_left_some",
     "closer_goal_asked_some",
     "closer_close_changes",
@@ -1954,6 +1960,8 @@ impl Limits {
             self.closing_message_words,
             self.closing_relay_replies,
             self.closing_relay_waiting,
+            self.closing_acceptance_set,
+            self.closing_acceptance_left,
             self.closer_goal_left_some,
             self.closer_goal_asked_some,
             self.closer_close_changes,
@@ -2484,6 +2492,8 @@ impl Limits {
             closing_message_words: self.closing_message_words.min(most),
             closing_relay_replies: self.closing_relay_replies.min(most),
             closing_relay_waiting: self.closing_relay_waiting.min(most),
+            closing_acceptance_set: self.closing_acceptance_set.min(most),
+            closing_acceptance_left: self.closing_acceptance_left.min(most),
             closer_goal_left_some: self.closer_goal_left_some.min(most),
             closer_goal_asked_some: self.closer_goal_asked_some.min(most),
             closer_close_changes: self.closer_close_changes.min(most),
@@ -3022,6 +3032,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CLOSING_MESSAGE_WORDS,
     paths::CLOSING_RELAY_REPLIES,
     paths::CLOSING_RELAY_WAITING,
+    paths::CLOSING_ACCEPTANCE_SET,
+    paths::CLOSING_ACCEPTANCE_LEFT,
     paths::CLOSER_GOAL_LEFT,
     paths::CLOSER_GOAL_ASKED,
     paths::CLOSER_CLOSE_CHANGES,
@@ -5131,6 +5143,13 @@ pub mod paths {
     pub const CLOSING_RELAY_WAITING: Path = Path::new("ClosingRelay.waiting");
     pub const CLOSING_RELAY_TAIL: Path = Path::new("ClosingRelay (tail)");
     pub const CLOSING_REPORT_CHECK_TAG: Path = Path::new("ClosingReportCheck (tag)");
+    pub const CLOSING_ACCEPTANCE_STANDS_TAG: Path = Path::new("ClosingAcceptanceStands (tag)");
+    pub const CLOSING_ACCEPTANCE_STANDS: Path = Path::new("ClosingAcceptance.stands");
+    pub const CLOSING_ACCEPTANCE_HEAD: Path = Path::new("ClosingAcceptance.head");
+    pub const CLOSING_ACCEPTANCE_SET: Path = Path::new("ClosingAcceptance.set");
+    pub const CLOSING_ACCEPTANCE_LEFT: Path = Path::new("ClosingAcceptance.left");
+    pub const CLOSING_ACCEPTANCE_TAIL: Path = Path::new("ClosingAcceptance (tail)");
+    pub const CLOSER_ACCEPTANCE: Path = Path::new("Closer.acceptance");
     pub const CLOSER_REPORT_CHECK: Path = Path::new("Closer.report_check");
     pub const CLOSER_GOAL_LEFT: Path = Path::new("Closer.goal_left");
     pub const CLOSER_GOAL_ASKED: Path = Path::new("Closer.goal_asked");
@@ -39729,9 +39748,140 @@ impl Record for ClosingReportCheck {
     }
 }
 
+// Type: ClosingAcceptanceStands.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ClosingAcceptanceStands {
+    Unchecked,
+    Passed,
+    Held,
+    Released,
+}
+
+// Record: ClosingAcceptanceStands.
+impl ClosingAcceptanceStands {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for ClosingAcceptanceStands {
+    type Limits = Limits;
+    const TAIL: Path = paths::CLOSING_ACCEPTANCE_STANDS_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClosingAcceptanceStands")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClosingAcceptanceStands")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Unchecked => field::put(out, &[0], paths::CLOSING_ACCEPTANCE_STANDS_TAG),
+            Self::Passed => field::put(out, &[1], paths::CLOSING_ACCEPTANCE_STANDS_TAG),
+            Self::Held => field::put(out, &[2], paths::CLOSING_ACCEPTANCE_STANDS_TAG),
+            Self::Released => field::put(out, &[3], paths::CLOSING_ACCEPTANCE_STANDS_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::CLOSING_ACCEPTANCE_STANDS_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Unchecked),
+            1 => Ok(Self::Passed),
+            2 => Ok(Self::Held),
+            3 => Ok(Self::Released),
+            4..=u8::MAX => Err(Problem { path: paths::CLOSING_ACCEPTANCE_STANDS_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: ClosingAcceptance.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ClosingAcceptance {
+    pub stands: ClosingAcceptanceStands,
+    pub head: Option<[u8; 32]>,
+    pub set: List<u32>,
+    pub left: List<u32>,
+}
+
+// Record: ClosingAcceptance.
+impl ClosingAcceptance {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ClosingAcceptanceStands"),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, closing_acceptance_set), item: 3, size: size_of::<u32>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, closing_acceptance_left), item: 5, size: size_of::<u32>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 42;
+}
+
+impl Record for ClosingAcceptance {
+    type Limits = Limits;
+    const TAIL: Path = paths::CLOSING_ACCEPTANCE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClosingAcceptance")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClosingAcceptance")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.stands, limits, out, paths::CLOSING_ACCEPTANCE_STANDS)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.head, limits, out, paths::CLOSING_ACCEPTANCE_HEAD)?;
+        field::write(field::Sequence { limit: limits.closing_acceptance_set.min(CEILINGS.closing_acceptance_set), minimum: 4, item: field::U32 }, &self.set, limits, out, paths::CLOSING_ACCEPTANCE_SET)?;
+        field::write(field::Sequence { limit: limits.closing_acceptance_left.min(CEILINGS.closing_acceptance_left), minimum: 4, item: field::U32 }, &self.left, limits, out, paths::CLOSING_ACCEPTANCE_LEFT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            stands: field::read(field::Nested, limits, reader, paths::CLOSING_ACCEPTANCE_STANDS)?,
+            head: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::CLOSING_ACCEPTANCE_HEAD)?,
+            set: field::read(field::Sequence { limit: limits.closing_acceptance_set.min(CEILINGS.closing_acceptance_set), minimum: 4, item: field::U32 }, limits, reader, paths::CLOSING_ACCEPTANCE_SET)?,
+            left: field::read(field::Sequence { limit: limits.closing_acceptance_left.min(CEILINGS.closing_acceptance_left), minimum: 4, item: field::U32 }, limits, reader, paths::CLOSING_ACCEPTANCE_LEFT)?,
+        })
+    }
+}
+
 // Type: Closer.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Closer {
+    pub acceptance: Option<ClosingAcceptance>,
     pub report_check: ClosingReportCheck,
     pub goal_left: Option<Box<[u8]>>,
     pub goal_asked: Option<Box<[u8]>>,
@@ -39756,45 +39906,47 @@ pub struct Closer {
 // Record: Closer.
 impl Closer {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ClosingAcceptance"),
+        skein_codec::bounds::Node::Option { item: 0 },
         skein_codec::bounds::Node::Named("ClosingReportCheck"),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, closer_goal_left_some) },
-        skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, closer_goal_asked_some) },
         skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, closer_goal_asked_some) },
+        skein_codec::bounds::Node::Option { item: 5 },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("ClosingTasks"),
-        skein_codec::bounds::Node::Option { item: 7 },
-        skein_codec::bounds::Node::Named("ClosingRun"),
         skein_codec::bounds::Node::Option { item: 9 },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 11 },
         skein_codec::bounds::Node::Named("ClosingRun"),
+        skein_codec::bounds::Node::Option { item: 11 },
+        skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 13 },
-        skein_codec::bounds::Node::Named("ClosingStep"),
+        skein_codec::bounds::Node::Named("ClosingRun"),
         skein_codec::bounds::Node::Option { item: 15 },
         skein_codec::bounds::Node::Named("ClosingStep"),
         skein_codec::bounds::Node::Option { item: 17 },
+        skein_codec::bounds::Node::Named("ClosingStep"),
+        skein_codec::bounds::Node::Option { item: 19 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, closer_close_changes), item: 19, size: size_of::<u64>() },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, closer_close_changes), item: 21, size: size_of::<u64>() },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, closer_landing_changes), item: 21, size: size_of::<u64>() },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, closer_landing_changes), item: 23, size: size_of::<u64>() },
         skein_codec::bounds::Node::Named("ClosingSelection"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, closer_selections), item: 23, size: size_of::<ClosingSelection>() },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, closer_selections), item: 25, size: size_of::<ClosingSelection>() },
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("ClosingRelay"),
-        skein_codec::bounds::Node::Option { item: 26 },
+        skein_codec::bounds::Node::Option { item: 28 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, closer_superseded), item: 28, size: size_of::<u64>() },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, closer_superseded), item: 30, size: size_of::<u64>() },
         skein_codec::bounds::Node::Named("ClosingTasks"),
-        skein_codec::bounds::Node::Option { item: 30 },
+        skein_codec::bounds::Node::Option { item: 32 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, closer_catch_up_changes), item: 32, size: size_of::<u64>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 25, 27, 29, 31, 33] },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, closer_catch_up_changes), item: 34, size: size_of::<u64>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 27, 29, 31, 33, 35] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 146;
+    pub const ENCODED_AT_ZERO: u64 = 189;
 }
 
 impl Record for Closer {
@@ -39819,6 +39971,7 @@ impl Record for Closer {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Nested }, &self.acceptance, limits, out, paths::CLOSER_ACCEPTANCE)?;
         field::write(field::Nested, &self.report_check, limits, out, paths::CLOSER_REPORT_CHECK)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.closer_goal_left_some.min(CEILINGS.closer_goal_left_some) } }, &self.goal_left, limits, out, paths::CLOSER_GOAL_LEFT)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.closer_goal_asked_some.min(CEILINGS.closer_goal_asked_some) } }, &self.goal_asked, limits, out, paths::CLOSER_GOAL_ASKED)?;
@@ -39843,6 +39996,7 @@ impl Record for Closer {
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
+            acceptance: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CLOSER_ACCEPTANCE)?,
             report_check: field::read(field::Nested, limits, reader, paths::CLOSER_REPORT_CHECK)?,
             goal_left: field::read(field::Optional { item: field::Bytes { limit: limits.closer_goal_left_some.min(CEILINGS.closer_goal_left_some) } }, limits, reader, paths::CLOSER_GOAL_LEFT)?,
             goal_asked: field::read(field::Optional { item: field::Bytes { limit: limits.closer_goal_asked_some.min(CEILINGS.closer_goal_asked_some) } }, limits, reader, paths::CLOSER_GOAL_ASKED)?,
@@ -53947,7 +54101,7 @@ pub enum Value {
     Looked(Looked),
     Dial(Dial),
     Decided(Decided),
-    Closer(Closer),
+    Closer(Box<Closer>),
     LandedDraft(LandedDraft),
     Follow(Box<FollowRow>),
     Device(Device),
@@ -54022,12 +54176,13 @@ impl Value {
         skein_codec::bounds::Node::Named("Dial"),
         skein_codec::bounds::Node::Named("Decided"),
         skein_codec::bounds::Node::Named("Closer"),
+        skein_codec::bounds::Node::Boxed { item: 36, size: size_of::<Closer>() },
         skein_codec::bounds::Node::Named("LandedDraft"),
         skein_codec::bounds::Node::Named("FollowRow"),
-        skein_codec::bounds::Node::Boxed { item: 38, size: size_of::<FollowRow>() },
+        skein_codec::bounds::Node::Boxed { item: 39, size: size_of::<FollowRow>() },
         skein_codec::bounds::Node::Named("Device"),
         skein_codec::bounds::Node::Named("Finding"),
-        skein_codec::bounds::Node::Boxed { item: 41, size: size_of::<Finding>() },
+        skein_codec::bounds::Node::Boxed { item: 42, size: size_of::<Finding>() },
         skein_codec::bounds::Node::Named("HistoryProject"),
         skein_codec::bounds::Node::Named("HistoryEvent"),
         skein_codec::bounds::Node::Named("HistoryChange"),
@@ -54037,16 +54192,16 @@ impl Value {
         skein_codec::bounds::Node::Named("RedNumber"),
         skein_codec::bounds::Node::Named("RedPass"),
         skein_codec::bounds::Node::Named("ChangeCold"),
-        skein_codec::bounds::Node::Boxed { item: 51, size: size_of::<ChangeCold>() },
+        skein_codec::bounds::Node::Boxed { item: 52, size: size_of::<ChangeCold>() },
         skein_codec::bounds::Node::Named("ChangeHot"),
-        skein_codec::bounds::Node::Boxed { item: 53, size: size_of::<ChangeHot>() },
+        skein_codec::bounds::Node::Boxed { item: 54, size: size_of::<ChangeHot>() },
         skein_codec::bounds::Node::Named("MilestoneRow"),
         skein_codec::bounds::Node::Named("PersonBrief"),
         skein_codec::bounds::Node::Named("LimitHold"),
         skein_codec::bounds::Node::Named("Writes"),
         skein_codec::bounds::Node::Named("DotTemperRevision"),
         skein_codec::bounds::Node::Named("CopyRecord"),
-        skein_codec::bounds::Node::Boxed { item: 60, size: size_of::<CopyRecord>() },
+        skein_codec::bounds::Node::Boxed { item: 61, size: size_of::<CopyRecord>() },
         skein_codec::bounds::Node::Named("KeptDocuments"),
         skein_codec::bounds::Node::Named("Documents"),
         skein_codec::bounds::Node::Named("PendingDocumentsChange"),
@@ -54059,7 +54214,7 @@ impl Value {
         skein_codec::bounds::Node::Named("HandedFileRecord"),
         skein_codec::bounds::Node::Named("ChatFilePiece"),
         skein_codec::bounds::Node::Named("ChatCard"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 42, 43, 44, 45, 46, 47, 48, 49, 50, 52, 54, 55, 56, 57, 58, 59, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73] },
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 37, 38, 40, 41, 43, 44, 45, 46, 47, 48, 49, 50, 51, 53, 55, 56, 57, 58, 59, 60, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -54194,7 +54349,7 @@ impl Record for Value {
             30 => Ok(Self::Looked(Looked::read(limits, reader)?)),
             31 => Ok(Self::Dial(Dial::read(limits, reader)?)),
             32 => Ok(Self::Decided(Decided::read(limits, reader)?)),
-            33 => Ok(Self::Closer(Closer::read(limits, reader)?)),
+            33 => Ok(Self::Closer(Box::new(Closer::read(limits, reader)?))),
             34 => Ok(Self::LandedDraft(LandedDraft::read(limits, reader)?)),
             35 => Ok(Self::Follow(Box::new(FollowRow::read(limits, reader)?))),
             36 => Ok(Self::Device(Device::read(limits, reader)?)),
@@ -54383,6 +54538,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CloseRefresh", nodes: CloseRefresh::SHAPE },
     skein_codec::bounds::Declaration { name: "CloseRefused", nodes: CloseRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "Closer", nodes: Closer::SHAPE },
+    skein_codec::bounds::Declaration { name: "ClosingAcceptance", nodes: ClosingAcceptance::SHAPE },
+    skein_codec::bounds::Declaration { name: "ClosingAcceptanceStands", nodes: ClosingAcceptanceStands::SHAPE },
     skein_codec::bounds::Declaration { name: "ClosingAsked", nodes: ClosingAsked::SHAPE },
     skein_codec::bounds::Declaration { name: "ClosingForm", nodes: ClosingForm::SHAPE },
     skein_codec::bounds::Declaration { name: "ClosingHeld", nodes: ClosingHeld::SHAPE },
@@ -55409,6 +55566,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.closing_message_words,
     CEILINGS.closing_relay_replies,
     CEILINGS.closing_relay_waiting,
+    CEILINGS.closing_acceptance_set,
+    CEILINGS.closing_acceptance_left,
     CEILINGS.closer_goal_left_some,
     CEILINGS.closer_goal_asked_some,
     CEILINGS.closer_close_changes,
