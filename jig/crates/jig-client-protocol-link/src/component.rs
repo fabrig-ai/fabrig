@@ -521,20 +521,10 @@ fn read_value(attempt: &Attempt, record: w::Owned, limits: &Limits) -> Result<Re
 }
 fn read_none(read: Token, owner: &w::Owner, why: jig_client_domain::contract::ReadNone, out: &mut Queue<Request>) {
     use jig_client_domain::contract::ReadNone;
-    // Busy and loss belong to the exchange, not the family's document: callers can retry them
-    // (protocol/client/wire.md, 2.3; protocol/client/testing.md, 1).
-    let transient = match why {
-        ReadNone::Busy | ReadNone::Unreachable => true,
-        ReadNone::TooLarge { .. }
-        | ReadNone::TooLinked { .. }
-        | ReadNone::Malformed
-        | ReadNone::Unknown
-        | ReadNone::Refused
-        | ReadNone::Gone
-        | ReadNone::SignedOut => false,
-    };
+    // The engine encodes an absent application document as Unknown. Other
+    // reasons must stay visible: a failed read does not replace a held document.
     let result = match owner {
-        w::Owner::Family(owner) if !transient => Readout::Family { family: owner.number, record: None },
+        w::Owner::Family(owner) if why == ReadNone::Unknown => Readout::Family { family: owner.number, record: None },
         w::Owner::Jig | w::Owner::Family(_) => Readout::Jig(jig_client_domain::contract::ReadResult::None(why)),
     };
     out.push(Request::Read { read, result });

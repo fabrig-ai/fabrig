@@ -10,7 +10,7 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 #[derive(Debug)]
 pub(super) struct State {
     pub answer: Option<Playground>,
-    pub pending: Option<Handle>,
+    pub pending: Option<PendingRead>,
     pub live: bool,
     pub read_status: ReadStatus,
     pub forges_revision: u32,
@@ -19,6 +19,11 @@ pub(super) struct State {
     pub end: Option<Token>,
     pub leaving: bool,
     pub deployment: Option<(Handle, u32)>,
+}
+#[derive(Debug)]
+pub(super) struct PendingRead {
+    handle: Handle,
+    retried: bool,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum ReadStatus {
@@ -59,17 +64,18 @@ pub fn told(side: &mut Side, told: &Told, limits: Limits, out: &mut Queue<Reques
             }
             false
         }
-        Told::Page { handle, page } if Some(*handle) == side.playground.pending => {
+        Told::Page { handle, page }
+            if let Some(pending) = &side.playground.pending
+                && pending.handle == *handle =>
+        {
+            let retried = pending.retried;
             side.playground.pending = None;
             let answer = match page {
                 Readout::Family { family: number, record: Some(record) } if *number == wire::FORGE => {
-                    family::playground(
-                        record,
-                        &match wire_limits(&limits) {
-                            Some(limits) => limits,
-                            None => return true,
-                        },
-                    )
+                    match wire_limits(&limits) {
+                        Some(bounds) => family::playground(record, &bounds),
+                        None => None,
+                    }
                 }
                 Readout::Family { .. } | Readout::NotServed { .. } | Readout::Limit | Readout::Jig(_) => None,
             };
@@ -79,7 +85,15 @@ pub fn told(side: &mut Side, told: &Told, limits: Limits, out: &mut Queue<Reques
             };
             // A refused, interrupted or undecodable refresh does not say
             // the playground ended. Keep the last confirmed row for this link.
-            if answer.is_none() && !empty && side.playground.answer.is_some() {
+            if answer.is_none()
+                && !empty
+                && let Some(previous) = &side.playground.answer
+            {
+                // A reset may finish without another watch invalidation. Retry
+                // its failed follow-up once, then let Start over offer Retry.
+                if previous.state == PlaygroundState::Resetting && side.playground.live && !retried {
+                    send_read(side, true, out);
+                }
                 return true;
             }
             let status = if empty { ReadStatus::Absent } else { ReadStatus::Answered };
@@ -193,12 +207,15 @@ pub fn forget(side: &mut Side) {
 
 /// Invalidate the previous read and request the current playground.
 pub fn read(side: &mut Side, out: &mut Queue<Request>) {
-    if side.playground.read_status == ReadStatus::Skipped {
-        return;
+    if side.playground.read_status != ReadStatus::Skipped {
+        send_read(side, false, out);
     }
+}
+
+fn send_read(side: &mut Side, retried: bool, out: &mut Queue<Request>) {
     side.serial = side.serial.checked_add(1).expect("forge handles fit");
     let handle = Handle { asker: crate::owner::Owner::Forge.asker(), number: side.serial };
-    side.playground.pending = Some(handle);
+    side.playground.pending = Some(PendingRead { handle, retried });
     out.push(Request::Client { asked: jig_client::Event::Read { handle, read: readable() } });
 }
 /// The deployment's playground row (temper/docs/design/client/engine.md, 6).

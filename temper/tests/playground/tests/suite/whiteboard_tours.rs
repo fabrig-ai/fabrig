@@ -325,28 +325,34 @@ fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, dea
         domain.forge().milestone(milestone).and_then(|row| row.ended.as_ref()).expect("completed milestone record");
     assert_eq!((ended.outcome, ended.done, ended.failed, ended.closed), (MilestoneOutcome::Complete, 4, 0, 0));
     let main = domain.forge().landing_log(repository).expect("Whiteboard landings");
-    let last = goals
-        .map(|id| {
-            main.landings
-                .iter()
-                .filter(|row| {
-                    row.branch.as_ref() == b"main" && row.changes.iter().any(|change| change.goal == Some(id))
-                })
-                .map(|row| row.at.as_nanos())
-                .max()
-                .unwrap_or_else(|| panic!("goal T{id} has no home landing"))
-        })
-        .into_iter()
-        .max()
-        .expect("four goal landings");
+    let landed = goals.map(|id| {
+        main.landings
+            .iter()
+            .filter(|row| row.branch.as_ref() == b"main" && row.changes.iter().any(|change| change.goal == Some(id)))
+            .map(|row| row.at.as_nanos().checked_sub(sent.as_nanos()).expect("each landing follows Send"))
+            .max()
+            .unwrap_or_else(|| panic!("goal T{id} has no home landing"))
+    });
+    let last = landed.into_iter().max().expect("four goal landings");
     let answer_time = answered.as_nanos().checked_sub(waiting.as_nanos()).expect("answer follows the question");
-    let elapsed = last
-        .checked_sub(sent.as_nanos())
-        .and_then(|total| total.checked_sub(answer_time))
-        .expect("the final landing follows Send and the answer");
+    let elapsed = last.checked_sub(answer_time).expect("the final landing follows the answer");
+    eprintln!(
+        "Milestone Send to last landing, excluding time to answer: {elapsed} ns; \
+         per-goal landing offsets from Send: {landed:?} ns; answer wait: {answer_time} ns"
+    );
     assert!(
         elapsed.abs_diff(COMMENTS_TARGET.as_nanos()) <= COMMENTS_TOLERANCE.as_nanos(),
-        "milestone runs about 210 s from Send to the last landing, excluding time to answer: {elapsed} ns"
+        "milestone runs about 210 s from Send to the last landing, excluding time to answer: {elapsed} ns; \
+         question at {} ns; landings since Send: {:?}",
+        waiting.as_nanos().checked_sub(sent.as_nanos()).expect("question follows Send"),
+        main.landings
+            .iter()
+            .filter_map(|row| row.at.as_nanos().checked_sub(sent.as_nanos()).map(|offset| (
+                offset,
+                String::from_utf8_lossy(&row.branch),
+                row.changes.iter().map(|change| String::from_utf8_lossy(&change.title)).collect::<Vec<_>>(),
+            )))
+            .collect::<Vec<_>>()
     );
     let transport = story::parameters(page.world()).forge;
     let forge = transport.forge.borrow();
@@ -508,7 +514,19 @@ pub fn read_complete(page: &mut Page<()>, arrival: &Arrived, milestone: u64) {
     find(page, &Find::exactly_named(Role::Button, GUIDE_HEAD));
     assert_eq!(TreeFace::new(page.tree()).find(&Find::exactly_named(Role::List, b"Next")), Found::Absent);
     go(page, Address::NewChat);
-    see(page, "Using Scripted model · Default".as_bytes());
+    page.until(page.now().saturating_add(BOUND), |page| {
+        Ok(page
+            .tree()
+            .nodes()
+            .iter()
+            .any(|node| {
+                node.role == Role::Disclosure
+                    && node.name.as_deref() == Some(b"Model")
+                    && node.description.as_deref() == Some(b"Scripted model")
+            })
+            .then_some(()))
+    })
+    .expect("the composer still offers the scripted model after both tours");
     find(page, &Find::exactly_named(Role::Button, GUIDE_HEAD));
     assert_eq!(
         TreeFace::new(page.tree()).find(&Find::text(b"Agents need an LLM account to run.")),
@@ -519,6 +537,7 @@ pub fn read_complete(page: &mut Page<()>, arrival: &Arrived, milestone: u64) {
     see(page, QUESTION);
     assert_eq!(TreeFace::new(page.tree()).find(&Find::exactly_named(Role::Button, RESOLVE)), Found::Absent);
     go(page, Address::Home { project: PROJECT });
+    find(page, &Find::exactly_named(Role::Link, b"Set up temper"));
     let landed = Target::Role { role: Role::Region, name: "Landed, last 24 h · ".as_bytes().into() };
     let link = find(page, &Find::exactly_named(Role::Link, COMMENTS.offer).within(Box::new([landed])));
     assert!(

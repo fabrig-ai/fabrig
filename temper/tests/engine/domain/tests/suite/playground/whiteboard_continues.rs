@@ -286,12 +286,20 @@ impl<'a> Checking<'a> {
         statuses.into_vec().into_iter().find(|status| status.context.as_ref() == self.context).expect("running status")
     }
 
-    fn finish_running_job(&self, driver: &mut Driver) {
+    fn main_file(&self, driver: &mut Driver) -> Option<Box<[u8]>> {
         let main = laid::main_tip(driver, self.repository);
+        let (forge, _) = driver.forge.as_mut().expect("forge").laying();
+        let head = fake::commit_count(&main).expect("fake main head");
+        forge.object(head).expect("main's object").tree.get(self.patch.path.as_ref()).cloned()
+    }
+
+    fn finish_running_job(&self, driver: &mut Driver) {
+        let original = self.main_file(driver);
         let before = Time::from_nanos(self.due.as_nanos() - 1);
         advance(driver, before);
         assert_eq!(self.status(driver).state, raw::Check::Pending);
-        assert_eq!(laid::main_tip(driver, self.repository), main, "a pending head cannot land");
+        // Other laid changes may advance main while this head is still on its running job.
+        assert_eq!(self.main_file(driver), original, "a pending head cannot land its edit");
         advance(driver, self.due);
         let checked = self.status(driver);
         assert_eq!((checked.state, checked.at), (raw::Check::Passed, self.due));

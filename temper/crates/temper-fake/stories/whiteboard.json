@@ -67,8 +67,8 @@
     {"title":"The board list doesn't sort by last edit","body":"A recently edited board stays at the bottom of the list after reopening the app."}
   ]},
   "ci": {"jobs":[{"context":"lint"},{"context":"unit"},{"context":"e2e","declared":".ci/e2e"}],"head_pace":[
-    {"path":"client/src/ui/cursors.ts","pace":{"ci_ms":{"min":52000,"max":60000}}},
-    {"path":"client/src/i18n/ja.json","pace":{"ci_ms":{"min":52000,"max":60000}}},
+    {"path":"client/src/ui/cursors.ts","pace":{"ci_ms":{"min":3000,"max":5000}}},
+    {"path":"client/src/i18n/ja.json","pace":{"ci_ms":{"min":3000,"max":5000}}},
     {"path":"client/src/shapes/drag.ts","pace":{"ci_ms":{"min":3000,"max":5000}}},
     {"path":"client/src/sync/comments.ts","pace":{"ci_ms":{"min":4000,"max":6000}}},
     {"path":"client/src/canvas/pins.ts","pace":{"ci_ms":{"min":4000,"max":6000}}},
@@ -100,8 +100,8 @@
       "choices":[{"words":"Keep the last move","policy":"keep-last"},{"words":"Keep both and flag it","policy":"keep-both"}]}},
     {"name":"offline-peers","at":{"state":"waiting","created":860,"activity":860},"title":"Show who's offline","words":"Distinguish an offline peer from a connected viewer.","after":["conflict"],"budget":20,"report":"Offline peers are labelled in presence.","change":{
       "title":"Label disconnected peers","words":"Keep a connection flag in presence and label offline peers.","files":[{"path":"client/src/sync/presence.ts","content":"// Presence is volatile and isn't part of the shared document.\nexport type Peer = { name: string; x: number; y: number; online: boolean };\nexport const label = (peer: Peer) => peer.online ? peer.name : `${peer.name} (offline)`;\n"}]}},
-    {"name":"japanese","at":{"state":"checking","created":75,"activity":60,"checks":[{"context":"lint","ago":5},{"context":"unit","left":53},{"context":"e2e"}]},"title":"Add Japanese translations","words":"Add Japanese labels for the board and its connection state.","files":[{"path":"client/src/i18n/ja.json","content":"{\"untitled\":\"無題\",\"share\":\"ボードを共有\",\"offline\":\"オフライン\"}\n"}]},
-    {"name":"cursor","at":{"state":"checking","created":825,"activity":10,"checks":[{"context":"lint","left":50},{"context":"unit"},{"context":"e2e"}]},"title":"Fix cursor jitter at high zoom","words":"Keep fractional board coordinates until projecting the remote cursor. Closes #12.","files":[{"path":"client/src/ui/cursors.ts","content":"// Round only after projecting into the viewport.\nexport const cursorX = (x: number, zoom: number) => Math.round(x * zoom);\n"}]},
+    {"name":"japanese","at":{"state":"checking","created":75,"activity":60,"checks":[{"context":"lint","ago":5},{"context":"unit","left":103},{"context":"e2e"}]},"title":"Add Japanese translations","words":"Add Japanese labels for the board and its connection state.","files":[{"path":"client/src/i18n/ja.json","content":"{\"untitled\":\"無題\",\"share\":\"ボードを共有\",\"offline\":\"オフライン\"}\n"}]},
+    {"name":"cursor","at":{"state":"checking","created":825,"activity":10,"checks":[{"context":"lint","left":151},{"context":"unit"},{"context":"e2e"}]},"title":"Fix cursor jitter at high zoom","words":"Keep fractional board coordinates until projecting the remote cursor. Closes #12.","files":[{"path":"client/src/ui/cursors.ts","content":"// Round only after projecting into the viewport.\nexport const cursorX = (x: number, zoom: number) => Math.round(x * zoom);\n"}]},
     {"name":"pair-work","title":"Snap dragged shapes to the grid","words":"Snap the drag position in board units so shapes line up.","files":[
       {"path":"client/src/canvas/grid.ts","content":"// Grid spacing is measured in board units.\nexport const spacing = 16;\nexport const snap = (x: number) => Math.round(x / spacing) * spacing;\n"},
       {"path":"client/src/shapes/drag.ts","content":"// Dragging preserves the pointer offset within a shape.\nimport { snap } from '../canvas/grid';\nexport const dragX = (pointer: number, offset: number, width: number) => snap(pointer - offset + width / 2) - width / 2;\n"},

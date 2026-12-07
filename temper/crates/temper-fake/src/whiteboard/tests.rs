@@ -371,10 +371,10 @@ fn whiteboard_leaves_minutes_of_ci_on_the_two_in_flight_heads() {
         panic!("CI sequence")
     };
     for (name, expected, window) in [
-        ("cursor", vec![Running { left: Duration::from_secs(50) }, Blocked, Blocked], 150..=180),
+        ("cursor", vec![Running { left: Duration::from_secs(151) }, Blocked, Blocked], 150..=180),
         (
             "japanese",
-            vec![Passed { ago: Duration::from_secs(5) }, Running { left: Duration::from_secs(53) }, Blocked],
+            vec![Passed { ago: Duration::from_secs(5) }, Running { left: Duration::from_secs(103) }, Blocked],
             60..=120,
         ),
     ] {
@@ -1031,7 +1031,7 @@ fn whiteboard_queue_update_does_not_inherit_the_translations_pace() {
 fn whiteboard_translations_update_keeps_the_translations_pace() {
     let (mut forge, mut env, head) = update_with_main(TRANSLATIONS, QUEUE_EDIT);
     // whiteboard.json's `client/src/i18n/ja.json` rule.
-    sequence(&mut forge, &mut env, head, f::Check::Passed, 52_000..=60_000);
+    sequence(&mut forge, &mut env, head, f::Check::Passed, 3_000..=5_000);
 }
 
 fn update_with_main(work: (&[u8], &[u8]), main: (&[u8], &[u8])) -> (Forge, Env<fake::Config>, u64) {
