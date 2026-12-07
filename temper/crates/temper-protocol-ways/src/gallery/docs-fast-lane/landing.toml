@@ -1,0 +1,6 @@
+[[rules]]
+pattern = { segments = ["branch"], last = "open", value = "" }
+enforce = true
+ci = false
+up_to_date = true
+gates = [{ number = 1, blocking = true, freshness = "clean" }]

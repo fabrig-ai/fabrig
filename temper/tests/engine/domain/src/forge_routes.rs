@@ -1982,7 +1982,7 @@ impl World {
             // The baseline, range, rerun and probes coexist with ordinary CI runs.
             fake_config.limits.workflows = 2;
             fake_config.limits.workflow_runs = 16;
-            fake_config.limits.branches = 16;
+            fake_config.limits.branches = fake_config.limits.branches.max(16);
             // Four live changes retain producer and merge statuses beside the baseline.
             fake_config.limits.statuses = 16;
             // The two failed test cases and JUnit wrapper exceed a source file's 128 bytes.

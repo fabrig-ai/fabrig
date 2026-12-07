@@ -364,52 +364,20 @@ words = "routine repairs after landing"
 class = "decide"
 ```
 
-### `settings.json`
+### `.temper/landing.toml`
 
 ```
-{
-  "items": [
-    {
-      "setting": {
-        "kind": "landing-rule",
-        "project": 1,
-        "number": 1
-      },
-      "set": {
-        "pattern": {
-          "segments": [
-            "6272616e6368"
-          ],
-          "last": {
-            "open": ""
-          }
-        },
-        "enforce": true,
-        "ci": false,
-        "up_to_date": true,
-        "gates": [
-          {
-            "number": 1,
-            "blocking": true,
-            "freshness": "clean"
-          }
-        ],
-        "approvals": []
-      }
-    }
-  ]
-}
+[[rules]]
+pattern = { segments = ["branch"], last = "open", value = "" }
+enforce = true
+ci = false
+up_to_date = true
+gates = [{ number = 1, blocking = true, freshness = "clean" }]
 ```
 
 Write these defaults in `.temper/ways.toml` in the project's home and land them with the two way files above.
+Land `.temper/landing.toml` beside `.temper/ways.toml`.
 Copy any missing stock charters from your deployment (temper help ctl-charter).
-The floor must stop requiring CI for the default to take effect.
-
-Replace project number 1 in the settings file with your project's number and propose the settings to its owners. The reason is optional.
-
-```
-temper ctl DIR settings propose FILE REASON --against REVISION --key KEY
-```
 
 ## sensitive-paths
 
@@ -520,7 +488,6 @@ class = "decide"
 
 Write these defaults in `.temper/ways.toml` in the project's home and land them with the two way files above.
 Copy any missing stock charters from your deployment (temper help ctl-charter).
-The floor must stop requiring CI for the default to take effect.
 
 ## second-opinion
 

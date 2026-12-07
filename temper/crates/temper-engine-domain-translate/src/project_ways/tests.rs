@@ -296,7 +296,7 @@ fn gallery_rows_draw_ways_and_list_the_other_entries() {
                     } else {
                         assert_eq!(row.name.as_ref(), b"docs-fast-lane");
                         let [manifest, change, milestone] = base;
-                        assert_eq!(files, [manifest, change, milestone, b"settings.json"]);
+                        assert_eq!(files, [manifest, change, milestone, b".temper/landing.toml"]);
                     }
                     assert!(row.path.is_none());
                 }

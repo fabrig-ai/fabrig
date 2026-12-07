@@ -14,7 +14,7 @@ skein-toml.workspace = true
 temper-protocol-reaches.workspace = true
 
 [dev-dependencies]
-settings-form.workspace = true
+temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
 
 [lints]
 workspace = true

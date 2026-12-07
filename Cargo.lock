@@ -8967,7 +8967,7 @@ dependencies = [
  "skein-lib",
  "skein-toml",
  "temper-protocol-reaches",
- "temper-settings-form",
+ "temper-protocol-temper-dir",
 ]
 
 [[package]]

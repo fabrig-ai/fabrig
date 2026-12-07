@@ -16,13 +16,14 @@ mod turns;
 const PROJECT: u32 = 1;
 const REPO: &[u8] = b"org/repo";
 const WAYS: &[u8] = b".temper/ways.toml";
-const SETTINGS: &[u8] = b"settings.json";
+const DOCS_FAST_LANE: &[u8] = b"docs-fast-lane";
+const REVIEW_RULE: u32 = 1;
 
 pub(crate) fn gallery_world(entry: &[u8]) -> World {
     gallery_world_with_owners(entry, if entry == b"sensitive-paths" { 2 } else { 1 })
 }
 
-/// Set the owner roster before adopting the home or applying its settings.
+/// Set the owner roster before adopting the home.
 pub(crate) fn gallery_world_with_owners(name: &[u8], owners: u32) -> World {
     gallery_world_with(&[name], owners, &super::goal_branch::stock_defaults(), StoryLimits::default())
 }
@@ -64,12 +65,8 @@ fn gallery_world_with(
         },
     );
     // This entry supplies the floor. A separate deployment CI rule would
-    // still require CI on docs-only changes, whatever its settings say.
-    let world = if names.contains(&b"docs-fast-lane".as_slice()) {
-        world.with_landing_deployment(Box::default())
-    } else {
-        world
-    };
+    // still require CI on docs-only changes, whatever the home rule says.
+    let world = if names.contains(&DOCS_FAST_LANE) { world.with_landing_deployment(Box::default()) } else { world };
     let mut world = world.with_settings_owner_configured(&forge_top::user_key(1, 7), |config| {
         let base = &config.core.settings.models[0];
         let alias = |name: &[u8]| engine::Model { name: name.into(), ..base.clone() };
@@ -105,7 +102,7 @@ fn gallery_world_with(
     }
     // Offer the copied ways as `way copy` does (temper/docs/design/client/ctl/ways.md, 3).
     let gallery_files: Vec<_> = entries.iter().flat_map(|entry| entry.files).collect();
-    let older_goal = !goal_files.is_empty();
+    let older_goal = goal_files.iter().any(|(path, _)| *path == b".temper/ways/goal.toml");
     let offer = (entries.iter().all(|entry| entry.kind == GalleryKind::Way)
         && !names.iter().all(|name| stock_ways().iter().any(|way| way.name == *name))
         && !gallery_files.iter().any(|file| file.path == WAYS))
@@ -131,9 +128,6 @@ fn gallery_world_with(
     world = work::method_world(world, &files);
     let good = world.root.project_temper_revision(PROJECT).expect("good home read");
     assert!(good.refused.is_none(), "{:?}", good.refused);
-    if let Some(file) = gallery_files.iter().find(|file| file.path == SETTINGS) {
-        apply_settings(&mut world, file.text);
-    }
     world
 }
 
@@ -166,59 +160,6 @@ fn stock_charters(files: &[&GalleryFile], charters: &[jig_domain_core::Charter])
             Some((path, text))
         })
         .collect()
-}
-
-fn apply_settings(world: &mut World, text: &[u8]) {
-    use super::{ReplyTo, Token, people};
-    use jig_client::contract as c;
-    use jig_domain_core::settings;
-    let limits = temper_client_tools::limits::tools();
-    let items = temper_client_tools::jig::settings_file::decode(text, &limits).expect("gallery settings file");
-    let against = world.root.settings_revision();
-    let ask = c::Ask::ChangeSettings(c::ChangeSettings { against, items, running: c::Running::Stays });
-    let jig_client_protocol_wire::Ask::ChangeSettings(change) =
-        jig_client_protocol_link::translate::asks::ask(&ask, &limits.settings).expect("ctl settings wire")
-    else {
-        panic!("settings change")
-    };
-    let items =
-        jig_protocol_engine_clients::translate::settings::items(change.items.as_ref().into(), &[], &limits.settings)
-            .expect("gallery settings reach the core");
-    let event = {
-        let change = Box::new(settings::Change { against, items, running: settings::Running::Stays });
-        jig_domain_core::engine::party::In::Act {
-            act: Box::new(jig_domain_contract::ops::Act::one(
-                jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(192)),
-                    sign_in: world.signed_in.expect("owner session"),
-                    key: [192; 16],
-                },
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::ChangeSettings {
-                    against: change.against,
-                    digest: [192; 32],
-                    projects: jig_domain_core::settings::application::projects(&change.items),
-                },
-            )),
-            carrying: Some(jig_domain_core::Carrying::Settings(change)),
-            models: Box::new([]),
-        }
-    };
-    let before = world.web_replies.len();
-    world.send(engine::Event::Party(
-        temper_engine_service_vocabulary::clients::translation::to_root(event).expect("settings route"),
-    ));
-    for _ in 0..256 {
-        world.tick();
-        if world.web_replies[before..]
-            .iter()
-            .any(|reply| matches!(reply, people::Reply::Outcome(people::Outcome::SettingsChanged { .. })))
-        {
-            assert!(world.root.settings_revision() > against);
-            return;
-        }
-    }
-    panic!("gallery settings did not apply: {:?}", &world.web_replies[before..]);
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -509,24 +450,18 @@ fn every_built_gallery_entry_reads_good() {
         } else {
             assert_eq!(ways.state, engine::WorkWaysState::Stock);
         }
-        if entry.name == b"docs-fast-lane" {
-            assert!(matches!(project_setting(&world, forge_top::settings::Kind::ProjectRules, 1),
-                forge_top::settings::Value::Rule(rule) if !rule.ci && rule.up_to_date && rule.gates.len() == 1));
+        if entry.name == DOCS_FAST_LANE {
+            let rule = project_file_rule(&world);
+            assert!(!rule.ci && rule.up_to_date && rule.gates.len() == 1);
         }
         world.close();
     }
 }
 
-fn project_setting(world: &World, kind: forge_top::settings::Kind, number: u32) -> &forge_top::settings::Value {
-    use forge_top::settings::{Edit, SettingKey, SettingSlot};
-    let key = SettingKey { kind: kind.number(), scope: PROJECT, number, slot: SettingSlot::Change };
-    let Some(engine::Record::Forge { row }) = world.store.rows.get(&engine::Key::Forge(forge_top::Key::Setting(key)))
-    else {
-        panic!("missing gallery setting {key:?}")
-    };
-    let forge_top::Stored::Setting(forge_top::settings::SettingRow { edit: Edit::Set(value), .. }) = row.as_ref()
-    else {
-        panic!("gallery setting {key:?} not set: {row:?}")
-    };
-    &value.value
+fn project_file_rule(world: &World) -> &forge_top::settings::LandingRule {
+    let (rules, commit) = world.root.forge().file_landing_rules(PROJECT).expect("landing rules from the home file");
+    let [held] = rules else { panic!("expected one home rule, got {rules:?}") };
+    assert_eq!((held.scope, held.number), (PROJECT, REVIEW_RULE));
+    assert_eq!(Some(commit), world.root.project_temper_revision(PROJECT).expect("adopted home").commit);
+    &held.rule
 }

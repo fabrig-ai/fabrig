@@ -290,6 +290,9 @@ fn histogram(world: &Protocol, start: usize) -> BTreeMap<String, u64> {
 
 #[test]
 fn pending_changes_installation_requests_per_hour() {
+    // The home's landing file is watched separately from all pending changes.
+    let home_polls = Duration::from_secs(WINDOW).as_nanos() / small().forge.client.poll.as_nanos();
+    let totals = [2970, 6300, 10530].map(|change_rate| change_rate + home_polls * SCALE);
     let mut measured = Vec::new();
     for count in 1..=3 {
         let (mut world, mut scheduler) = pending(count);
@@ -301,7 +304,7 @@ fn pending_changes_installation_requests_per_hour() {
         let total: u64 = table.values().sum();
         let changes = u64::try_from(count).expect("small change count");
         let gathers = [1, 3, 6][count - 1];
-        let base_tips = [1, 3, 4][count - 1];
+        let base_tips = [1, 3, 4][count - 1] + home_polls;
         // The window includes execution's poll_max gathers: fresh head checks,
         // ancestry and reviews, alongside the client's shared base and pull reads.
         let expected: BTreeMap<_, _> = KINDS
@@ -327,7 +330,7 @@ fn pending_changes_installation_requests_per_hour() {
             .map(|(kind, count)| (kind.to_owned(), count))
             .collect();
         assert_eq!(table, expected, "recorded per-kind baseline for N={count}");
-        assert_eq!(total * SCALE, [2970, 6300, 10530][count - 1]);
+        assert_eq!(total * SCALE, totals[count - 1]);
         assert_eq!(total, world.costs() - costs, "all installation HTTP requests charged exactly once");
         assert_eq!(world.delivery_hints(), 0, "no public webhook or delivery hints in this shape");
         assert_eq!(world.writes(), 0, "all fixture pulls stay open; pending CI admits no writes");
@@ -361,7 +364,8 @@ fn pending_changes_installation_requests_per_hour() {
                 measured[2][kind] * SCALE
             );
         }
-        eprintln!("TOTAL                                       2970    6300   10530");
+        let [one, two, three] = totals;
+        eprintln!("{:40} {one:7} {two:7} {three:7}", "TOTAL");
     }
 }
 

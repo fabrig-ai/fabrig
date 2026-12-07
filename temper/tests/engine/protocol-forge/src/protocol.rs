@@ -9,6 +9,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use temper_engine_domain_forge as top;
 use temper_engine_forge_world::{LIMITS, changes::branch_name, translate::commit};
 
+const PROJECT: u32 = 5;
+const LANDING_FILE: &[u8] = b".temper/landing.toml";
+// The scripted procedures supply CI and update waits without a standing review gate.
+const NEUTRAL_LANDING: &[u8] = b"\
+[[rules]]\n\
+pattern = { segments = ['branch'], last = 'exact', value = 'fixture-uncovered' }\n\
+enforce = false\nci = false\nup_to_date = false\n";
+
 /// A candidate base read (main tip or any Checks): send time, request, returned branch commit.
 pub type BaseRead = (Wall, skein_forge::api::Read, Option<skein_forge::api::Commit>);
 
@@ -48,6 +56,7 @@ impl Protocol {
     pub fn cutting(seed: u64, chance: u32, faults: Faults) -> Self {
         let mut config = fixtures::protocol_config();
         config.faults = faults;
+        let checks = joint::checks(1000);
         let joint = Joint::with(
             seed,
             chance,
@@ -55,9 +64,9 @@ impl Protocol {
             fixtures::protocol_limits(),
             fixtures::writer_settings(),
             fixtures::protocol_shared(),
-            joint::checks(1000),
+            checks.clone(),
         );
-        Self::with(seed, joint, fixtures::FORGEJO)
+        Self::with_limits(seed, joint, fixtures::FORGEJO, &LIMITS, checks, false)
     }
     #[must_use]
     pub fn github(seed: u64) -> Self {
@@ -70,46 +79,33 @@ impl Protocol {
     /// A GitHub content-cued repair with a 4 KiB job log in the fake's repository.
     #[must_use]
     pub fn github_with_check_log(seed: u64, checks: raw::Checks) -> Self {
-        let mut world = Self::github(seed);
-        let config = &mut world.joint.fake_env.limits;
-        config.limits.content_bytes = 4_096;
-        world.joint.domain = forge::Domain::new(config, seed);
-        forge::repository(
-            &mut world.joint.domain,
-            config,
-            raw::Setup {
-                id: 2,
-                name: Box::from(fixtures::GITHUB.path),
-                default: Box::from(b"main".as_slice()),
-                tree: Box::new([]),
-                labels: Box::new([]),
-                checks,
-                workflows: Box::new([]),
-                protection: None,
-                hooked: false,
-            },
-        );
-        forge::grant(&mut world.joint.domain, fixtures::GITHUB.path, fixtures::GITHUB.writer, raw::Permission::Admin);
-        forge::grant(&mut world.joint.domain, fixtures::GITHUB.path, 2, raw::Permission::Write);
-        world
+        Self::github_fixture(seed, checks, &LIMITS, Some(4_096))
     }
     /// The same GitHub world with a story's explicit domain limits.
     #[must_use]
     pub fn github_with_limits(seed: u64, checks: raw::Checks, limits: &top::Limits) -> Self {
-        let joint = Joint::github(
+        Self::github_fixture(seed, checks, limits, None)
+    }
+
+    fn github_fixture(seed: u64, checks: raw::Checks, limits: &top::Limits, content_bytes: Option<u32>) -> Self {
+        let mut joint = Joint::github(
             seed,
             0,
             fixtures::protocol_limits(),
             fixtures::github_protocol_settings(),
             fixtures::protocol_shared(),
-            checks,
+            content_bytes.map_or_else(|| checks.clone(), |_| joint::checks(1000)),
         );
-        Self::with_limits(seed, joint, fixtures::GITHUB, limits)
+        if let Some(content_bytes) = content_bytes {
+            joint.fake_env.limits.limits.content_bytes = content_bytes;
+        }
+        Self::with_limits(seed, joint, fixtures::GITHUB, limits, checks, false)
     }
     /// The Forgejo world with a story's explicit domain limits; the component's
     /// shared bounds follow their client limits.
     #[must_use]
     pub fn forgejo_with_limits(seed: u64, limits: &top::Limits) -> Self {
+        let checks = joint::checks(1000);
         let joint = Joint::with(
             seed,
             0,
@@ -117,9 +113,9 @@ impl Protocol {
             fixtures::limits_for(&limits.client),
             fixtures::writer_settings(),
             fixtures::protocol_shared_for(&limits.client),
-            joint::checks(1000),
+            checks.clone(),
         );
-        Self::with_limits(seed, joint, fixtures::FORGEJO, limits)
+        Self::with_limits(seed, joint, fixtures::FORGEJO, limits, checks, false)
     }
     /// Long Actions CI, with optional signed webhook transport.
     #[must_use]
@@ -157,9 +153,9 @@ impl Protocol {
             component_limits,
             settings,
             fixtures::protocol_shared_for(&limits.client),
-            checks,
+            checks.clone(),
         );
-        Self::with_limits(seed, joint, fixtures::FORGEJO, limits)
+        Self::with_limits(seed, joint, fixtures::FORGEJO, limits, checks, hearing)
     }
     /// One job's end, with its status independently scheduled by the story.
     pub fn job_end(&mut self, branch: &[u8], job: u32) {
@@ -197,10 +193,36 @@ impl Protocol {
             self.fixture.writer,
         );
     }
-    fn with(seed: u64, joint: Joint, fixture: fixtures::Fixture) -> Self {
-        Self::with_limits(seed, joint, fixture, &LIMITS)
-    }
-    fn with_limits(seed: u64, joint: Joint, fixture: fixtures::Fixture, limits: &top::Limits) -> Self {
+    fn with_limits(
+        seed: u64,
+        mut joint: Joint,
+        fixture: fixtures::Fixture,
+        limits: &top::Limits,
+        checks: raw::Checks,
+        hooked: bool,
+    ) -> Self {
+        // Unlike a push, seeding the root tree neither starts CI nor moves its initial tip.
+        let config = &mut joint.fake_env.limits;
+        config.limits.content_bytes =
+            config.limits.content_bytes.max(u32::try_from(NEUTRAL_LANDING.len()).expect("bounded fixture"));
+        joint.domain = forge::Domain::new(config, seed);
+        forge::repository(
+            &mut joint.domain,
+            config,
+            raw::Setup {
+                id: REPO.repository,
+                name: fixture.path.into(),
+                default: b"main".as_slice().into(),
+                tree: Box::new([raw::File { path: LANDING_FILE.into(), content: NEUTRAL_LANDING.into() }]),
+                labels: Box::default(),
+                workflows: Box::default(),
+                checks,
+                protection: None,
+                hooked,
+            },
+        );
+        forge::grant(&mut joint.domain, fixture.path, fixture.writer, raw::Permission::Admin);
+        forge::grant(&mut joint.domain, fixture.path, 2, raw::Permission::Write);
         let mut world = Self {
             top: Self::top(seed, fixture.writer, limits),
             env: joint.env.with(*limits),
@@ -292,7 +314,7 @@ impl Protocol {
                 token: Token::new(100 + attempt),
                 retention: Duration::from_secs(60),
                 ask: top::Ask::Adopt(top::Adoption {
-                    project: 5,
+                    project: PROJECT,
                     home: role != top::Role::Context,
                     forge: REPO.forge,
                     host: Box::from(&b"forge.example"[..]),
@@ -310,11 +332,25 @@ impl Protocol {
                 self.run_for(30);
             }
             if self.stored.contains_key(&top::Key::Repository(REPO)) {
+                if role != top::Role::Context {
+                    self.read_home_landing();
+                }
                 return;
             }
             self.run_for(60); // The person can retry after the durable refusal expires.
         }
         panic!("the person could not adopt the fixture repository");
+    }
+
+    fn read_home_landing(&mut self) {
+        let head = commit(self.branch(b"main"));
+        for _ in 0..30 {
+            if self.top.file_landing_rules(PROJECT).is_some_and(|(_, read)| read == head) {
+                return;
+            }
+            self.run_for(1);
+        }
+        panic!("the protocol fixture's home landing was not read: {:?}", self.top.temper_revision(PROJECT));
     }
 
     #[must_use]
@@ -425,7 +461,7 @@ impl Protocol {
         self.send_attempt_push(attempt, branch, None, delivery);
     }
 
-    fn delivery_commit(&mut self, parent: u64, path: &[u8], content: &[u8]) -> u64 {
+    fn delivery_tree(&self, parent: u64, path: &[u8], content: &[u8]) -> Box<[raw::File]> {
         let mut files: Vec<_> = self
             .joint
             .domain
@@ -437,15 +473,13 @@ impl Protocol {
             .map(|(path, content)| raw::File { path: path.clone(), content: content.clone() })
             .collect();
         files.push(raw::File { path: path.into(), content: content.into() });
-        forge::commit_tree(
-            &mut self.joint.domain,
-            &self.joint.fake_env.limits,
-            Some(parent),
-            None,
-            files.into_boxed_slice(),
-            b"delivery",
-        )
-        .expect("scripted delivery commit")
+        files.into_boxed_slice()
+    }
+
+    fn delivery_commit(&mut self, parent: u64, path: &[u8], content: &[u8]) -> u64 {
+        let files = self.delivery_tree(parent, path, content);
+        forge::commit_tree(&mut self.joint.domain, &self.joint.fake_env.limits, Some(parent), None, files, b"delivery")
+            .expect("scripted delivery commit")
     }
 
     fn send_attempt_push(&mut self, (task, attempt): (u64, u64), branch: &[u8], expected: Option<u64>, delivery: u64) {
@@ -506,12 +540,13 @@ impl Protocol {
     pub fn resolve(&mut self, attempt: (u64, u64), branch: &[u8], content: &[u8]) {
         let head = self.branch(branch);
         let base = self.branch(b"main");
+        let files = self.delivery_tree(base, b"file", content);
         let merged = forge::merge_commit(
             &mut self.joint.domain,
             &self.joint.fake_env.limits,
             head,
             base,
-            Box::new([raw::File { path: Box::from(&b"file"[..]), content: Box::from(content) }]),
+            files,
             b"Resolve conflict",
         )
         .expect("fixture merge commit");
@@ -750,6 +785,14 @@ impl Protocol {
                         top::Event::ApplicationAnswered { request: reply_to, outcome },
                         &mut self.top_out,
                     );
+                    if let Ok(adopted) = &result {
+                        top::step(
+                            &mut self.top,
+                            &self.env,
+                            top::Event::TakeAdoption { repository: adopted.repository.provider, request: reply_to },
+                            &mut self.top_out,
+                        );
+                    }
                     self.seen.push(top::Request::Adopted { reply_to, result }).expect("world output capacity");
                 }
                 top::Request::BriefClient { event } => {

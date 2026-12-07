@@ -1,8 +1,5 @@
 //! Milestone gallery stories from a goal's branch to main (temper/docs/design/protocol/way-gallery.md, 5).
-use super::{
-    PROJECT, REPO, Step, apply_settings, assert_path_taken, assert_taken, gallery_world, gallery_world_with,
-    gallery_world_with_owners,
-};
+use super::{PROJECT, REPO, Step, assert_path_taken, assert_taken, gallery_world_with};
 use crate::forge_routes::{
     StoryLimits, Token, World, approval_identity, catch_up, engine, forge_top,
     goal_branch::{branch_tip, stock_defaults},
@@ -18,6 +15,7 @@ use skein_lib::List;
 use temper_client_protocol_wire::v1 as wire;
 use temper_engine_domain_forge_change::{State, Status};
 use temper_engine_domain_world::tier_runs::{LANDING_TICKS, change_state, until};
+use temper_protocol_temper_dir::LANDING_TOML;
 
 const MILESTONE: &[u8] = b"milestone";
 const OWNER_WAY: &[u8] = b"owner-approved-milestone";
@@ -40,25 +38,36 @@ const MILESTONE_BUDGET: u64 = 200_000;
 const GOAL_BUDGET: u64 = 148_632;
 const EXAMPLE: &[u8] = b"examples/second.md";
 const CONTENT: &[u8] = b"A second clear example.\n";
-// Cover branch/temper/** explicitly; without a rule the procedure defaults to waiting for CI.
-fn set_held_branch_rule(world: &mut World, ci: bool) {
-    let rule = format!(
-        r#"{{
-      "items": [{{
-        "setting": {{ "kind": "landing-rule", "project": {PROJECT}, "number": 2 }},
-        "set": {{
-          "pattern": {{ "segments": ["6272616e6368", "74656d706572"], "last": {{ "open": "" }} }},
-          "enforce": true, "ci": {ci}, "up_to_date": false, "gates": [], "approvals": []
-        }}
-      }}]
-    }}"#
-    );
-    apply_settings(world, rule.as_bytes());
+// Cover branch/temper/** explicitly; other branches take the deployment and way requirements.
+macro_rules! held_branch_landing {
+    ($ci:literal) => {
+        concat!(
+            "\
+[[rules]]\n\
+pattern = { segments = ['branch', 'temper'], last = 'open', value = '' }\n\
+enforce = true\nci = ",
+            $ci,
+            "\nup_to_date = false\n"
+        )
+        .as_bytes()
+    };
+}
+
+const HELD_WITH_CI: &[(&[u8], &[u8])] = &[(LANDING_TOML, held_branch_landing!(true))];
+const HELD_WITHOUT_CI: &[(&[u8], &[u8])] = &[(LANDING_TOML, held_branch_landing!(false))];
+
+fn milestone_world(way: &[u8], owners: u32) -> World {
+    gallery_world_with(
+        &[way],
+        owners,
+        &stock_defaults(),
+        StoryLimits { goal_files: HELD_WITH_CI, ..StoryLimits::default() },
+    )
 }
 
 #[test]
 fn milestone_lands_its_goal_branch_whole() {
-    let mut world = gallery_world(MILESTONE);
+    let mut world = milestone_world(MILESTONE, 1);
     let landing = begin_landing(&mut world, MILESTONE, None);
     assert_path(&world, &landing, None);
     assert_landed(&mut world, &landing, 0);
@@ -67,7 +76,7 @@ fn milestone_lands_its_goal_branch_whole() {
 
 #[test]
 fn owner_approved_milestone_lands_after_one_owner_signs() {
-    let mut world = gallery_world_with_owners(OWNER_WAY, OWNERS);
+    let mut world = milestone_world(OWNER_WAY, OWNERS);
     let landing = begin_landing(&mut world, OWNER_WAY, None);
     assert_path(&world, &landing, Some("one of you"));
     assert_waiting(&mut world, &landing, DEFAULT_SIGN_OFFS, false);
@@ -78,7 +87,7 @@ fn owner_approved_milestone_lands_after_one_owner_signs() {
 
 #[test]
 fn milestone_started_with_owner_two_waits_for_both_owners() {
-    let mut world = gallery_world_with_owners(OWNER_WAY, OWNERS);
+    let mut world = milestone_world(OWNER_WAY, OWNERS);
     let landing = begin_landing(&mut world, OWNER_WAY, Some(STRICT_SIGN_OFFS));
     assert_path(&world, &landing, Some("two of you"));
     assert_waiting(&mut world, &landing, STRICT_SIGN_OFFS, false);
@@ -99,18 +108,18 @@ fn one_landing_milestone_lands_its_branch_whole() {
     const CONCLUDE: u8 = 112;
     const NEWS: &[u8] = b"news.md";
     const NEWS_WORDS: &[u8] = b"News from another change.\n";
+    // The goals and milestone require CI when they land, not changes into goals or catch-up.
     let mut world = gallery_world_with(
         &[ONE_LANDING, HAND_IT_OVER],
         OWNERS,
         &stock_defaults(),
         StoryLimits {
             merge_kind: true,
+            goal_files: HELD_WITHOUT_CI,
             forge_commits: Some(20), // Home, two goals' edits and landings, unrelated work, catch-up and final merge.
             ..StoryLimits::default()
         },
     );
-    // Only the goal and milestone branch landings require CI, not the change into a goal or the catch-up.
-    set_held_branch_rule(&mut world, false);
     let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(&mut world, WORKER, 0, spend, Box::new([protocol::merge_bound()]));
     let person = test_access::core(world.root.test_engine())
@@ -291,7 +300,6 @@ struct Landing {
 }
 
 fn begin_landing(world: &mut World, way: &[u8], approvals: Option<u32>) -> Landing {
-    set_held_branch_rule(world, true);
     let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(world, WORKER, 0, spend, Box::new([]));
     let person = test_access::core(world.root.test_engine())
