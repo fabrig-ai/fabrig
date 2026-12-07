@@ -3,6 +3,7 @@
 use jig_domain_core::test_access;
 use jig_domain_host as host;
 use jig_domain_link::EndpointBound;
+use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::Token;
 use temper_engine_domain::{self as engine, Delivery};
@@ -514,14 +515,35 @@ fn unrelated_task_read(driver: &mut Driver, run: &engine::Assignment, ended: u64
     driver.settle();
     let other = driver.last_assignment();
     assert_ne!(other.task, run.task);
-    let input = format!("{{\"task\":{}}}", other.task);
-    let answer = decoded_task_call(driver, run, 49, b"read_task", input.as_bytes());
-    let rendered = temper_engine_smith::answer_bounded(&answer, 4096);
-    assert!(rendered.error());
-    assert!(!String::from_utf8_lossy(rendered.text()).contains("unrelated task words"));
+    let rendered = task_read(driver, run, 49, other.task);
+    assert!(rendered.ends_with("Words from 0:\nunrelated task words"));
+    let rendered = task_read(driver, &other, 50, ended);
+    assert!(rendered.ends_with("Words from 0:\nS: shared source specification"));
+
+    let reply = Token::new(1004);
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(reply),
+                sign_in: driver.session(),
+                key: [34; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles { holdings: Box::new([]) },
+        )),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
+    }));
+    driver.settle();
+    assert!(driver.delivered.iter().any(|delivery| matches!(
+        delivery,
+        Delivery::WebReply { to, reply: people::Reply::Outcome(people::Outcome::RolesSet { project: 1 }) }
+            if *to == skein_lib::ReplyTo::new(reply)
+    )));
     let input = format!("{{\"task\":{ended}}}");
-    let answer = decoded_task_call(driver, &other, 50, b"read_task", input.as_bytes());
-    assert!(temper_engine_smith::answer_bounded(&answer, 4096).error(), "retention grants no unrelated reader");
+    let answer = decoded_task_call(driver, &other, 51, b"read_task", input.as_bytes());
+    assert!(matches!(answer, engine::CallAnswer::TaskRead(read) if *read == Err(tasks::Refusal::Reference)));
 }
 
 #[test]

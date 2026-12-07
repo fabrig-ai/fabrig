@@ -77,6 +77,21 @@ impl Chat {
         }
     }
 
+    /// The copy's work names the person task that asks about each of its questions.
+    #[must_use]
+    pub fn has_card(&self, task: u64) -> bool {
+        if let Copy::Held(copy) = self.copy() {
+            for work in &copy.started {
+                for question in &work.questions {
+                    if question.card == Some(task) {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
     /// The latest accepts this page sent, in sending order.
     #[must_use]
     pub fn accepts(&self) -> &[Accept] {

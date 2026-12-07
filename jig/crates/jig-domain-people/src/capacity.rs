@@ -106,7 +106,8 @@ pub(crate) fn action(intent: &PartyIntent, person: u64) -> CapacityAction {
         Op::AccountSignIn { .. } => CapacityAction::AccountSignIn,
         Op::AccountSignOut { .. } => CapacityAction::AccountSignOut,
         Op::AccountChange { .. } => CapacityAction::AccountChange,
-        Op::Message { .. }
+        Op::AskAbove { .. }
+        | Op::Message { .. }
         | Op::Introduce { .. }
         | Op::MarkRead { .. }
         | Op::Defer { .. }

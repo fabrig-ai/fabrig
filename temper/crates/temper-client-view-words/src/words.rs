@@ -2778,7 +2778,6 @@ pub enum Word {
     NeedPathStep,
     NeedPathUnjudged,
     NeedPathAsks,
-    NeedPathSuggests,
     NeedPathSet,
     NeedPathAlways,
     CatalogueIn,
@@ -2944,6 +2943,24 @@ pub enum Word {
     WorkResolving,
     WorkInReview,
     PieceAfter,
+    WaitOne,
+    WaitMany,
+    WaitMore,
+    WaitingOnYou,
+    ChatWaitTag,
+    ChatWaitCount,
+    WaitTagA,
+    WaitTagAn,
+    WaitTagYourAnswer,
+    WaitTagAnAnswer,
+    WaitTagQuestion,
+    WaitTagChange,
+    WaitTagReport,
+    WaitTagVerdict,
+    WaitTagApproval,
+    WaitTagJob,
+    WaitTagTask,
+    WaitSeparator,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -3035,7 +3052,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3636;
+const PHRASES: u32 = 3653;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3075,10 +3092,10 @@ const PHRASES: u32 = 3636;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6782;
+const SEGMENTS: u32 = 6811;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 82957;
-const ALL: [Word; 2837] = [
+const ENGLISH_BYTES: u32 = 83086;
+const ALL: [Word; 2854] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5750,7 +5767,6 @@ const ALL: [Word; 2837] = [
     Word::NeedPathStep,
     Word::NeedPathUnjudged,
     Word::NeedPathAsks,
-    Word::NeedPathSuggests,
     Word::NeedPathSet,
     Word::NeedPathAlways,
     Word::CatalogueIn,
@@ -5916,6 +5932,24 @@ const ALL: [Word; 2837] = [
     Word::WorkResolving,
     Word::WorkInReview,
     Word::PieceAfter,
+    Word::WaitOne,
+    Word::WaitMany,
+    Word::WaitMore,
+    Word::WaitingOnYou,
+    Word::ChatWaitTag,
+    Word::ChatWaitCount,
+    Word::WaitTagA,
+    Word::WaitTagAn,
+    Word::WaitTagYourAnswer,
+    Word::WaitTagAnAnswer,
+    Word::WaitTagQuestion,
+    Word::WaitTagChange,
+    Word::WaitTagReport,
+    Word::WaitTagVerdict,
+    Word::WaitTagApproval,
+    Word::WaitTagJob,
+    Word::WaitTagTask,
+    Word::WaitSeparator,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -8636,7 +8670,6 @@ impl Word {
             Self::NeedPathStep => 4562,
             Self::NeedPathUnjudged => 4563,
             Self::NeedPathAsks => 4564,
-            Self::NeedPathSuggests => 4565,
             Self::NeedPathSet => 4566,
             Self::NeedPathAlways => 4567,
             Self::CatalogueIn => 4568,
@@ -8802,6 +8835,24 @@ impl Word {
             Self::WorkResolving => 11593,
             Self::WorkInReview => 11594,
             Self::PieceAfter => 11595,
+            Self::WaitOne => 11596,
+            Self::WaitMany => 11597,
+            Self::WaitMore => 11598,
+            Self::WaitingOnYou => 11599,
+            Self::ChatWaitTag => 11600,
+            Self::ChatWaitCount => 11601,
+            Self::WaitTagA => 11602,
+            Self::WaitTagAn => 11603,
+            Self::WaitTagYourAnswer => 11604,
+            Self::WaitTagAnAnswer => 11605,
+            Self::WaitTagQuestion => 11606,
+            Self::WaitTagChange => 11607,
+            Self::WaitTagReport => 11608,
+            Self::WaitTagVerdict => 11609,
+            Self::WaitTagApproval => 11610,
+            Self::WaitTagJob => 11611,
+            Self::WaitTagTask => 11612,
+            Self::WaitSeparator => 11613,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -8866,16 +8917,31 @@ const FOLLOW_WORDS: [Word; 12] = [
     Word::HowTiersWords,
     Word::HowTierChecks,
 ];
-/// A node's longest prefix and 20 digits, with a separator, plus the two suffixes.
+/// A node's longest prefix and 20 digits, with a separator, plus the judgement suffix.
 pub const NEED_PATH_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS
     .need_part_path
     .saturating_mul(35)
     .saturating_add(24)
-    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.reach_set_name)
-    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.suggestion_options_item);
+    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.reach_set_name);
+
+// A way's name has the wire's 32 bytes. UTF-8 replacement keeps its length.
+const WAIT_TAG_NAME_BYTES: u32 = 32;
+const WAIT_TAG_BYTES: u32 = 3 + WAIT_TAG_NAME_BYTES;
 
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
+    if kind == HoleKind::Name {
+        if word == Word::WaitOne {
+            // As for the terminal's Title slot: the receiving text bound.
+            return Ok(joined.div_euclid(2));
+        }
+        if word == Word::ChatWaitTag {
+            return Ok(WAIT_TAG_BYTES);
+        }
+        if word == Word::WaitTagA || word == Word::WaitTagAn {
+            return Ok(WAIT_TAG_NAME_BYTES);
+        }
+    }
     if [Word::PieceLandedOn, Word::PieceConflictBranch, Word::PieceResolvedBranch].contains(&word) {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.history_destination_branch);
     }
@@ -8890,9 +8956,6 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     }
     if word == Word::NeedPathAsks {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.reach_set_name);
-    }
-    if word == Word::NeedPathSuggests {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.suggestion_options_item);
     }
     // Output process labels keep the wire's 256-byte bound independently of receiving.text.
     if kind == HoleKind::Name && (word == Word::OutputOf || (word == Word::OutputRow && !last)) {
@@ -9521,6 +9584,14 @@ impl Words {
     pub const fn book(&self) -> &Phrasebook {
         &self.book
     }
+    /// The waiting line's lead with a single delegate's tag, bounded as a title.
+    #[must_use]
+    pub fn wait_one(&self, tag: &[u8]) -> Box<[u8]> {
+        let title_bytes = skein_lib::usize_of(self.name_bytes.div_euclid(2));
+        let tag = skein_lib::bytes::utf8_prefix(tag, title_bytes);
+        self.say(Word::WaitOne, &[Hole::Name(copy_of(tag))])
+    }
+
     /// The status after a way view's name, shared by the browser and the TUI.
     #[must_use]
     pub fn way_suffix(&self, current: bool) -> Box<[u8]> {
@@ -10304,6 +10375,24 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkResolving => (&[b"resolving"], &[]),
         Word::WorkInReview => (&[b"in review"], &[]),
         Word::PieceAfter => (&[b"after "], &[]),
+        Word::WaitOne => (&[b"Waiting on ", b""], &[Name]),
+        Word::WaitMany => (&[b"Waiting on ", b""], &[Number]),
+        Word::WaitMore => (&[b", and ", b" more"], &[Number]),
+        Word::WaitingOnYou => (&[b"waiting on you"], &[]),
+        Word::ChatWaitTag => (&[b"waiting on ", b""], &[Name]),
+        Word::ChatWaitCount => (&[b"waiting on ", b""], &[Number]),
+        Word::WaitTagA => (&[b"a ", b""], &[Name]),
+        Word::WaitTagAn => (&[b"an ", b""], &[Name]),
+        Word::WaitTagYourAnswer => (&[b"your answer"], &[]),
+        Word::WaitTagAnAnswer => (&[b"an answer"], &[]),
+        Word::WaitTagQuestion => (&[b"question"], &[]),
+        Word::WaitTagChange => (&[b"change"], &[]),
+        Word::WaitTagReport => (&[b"report"], &[]),
+        Word::WaitTagVerdict => (&[b"verdict"], &[]),
+        Word::WaitTagApproval => (&[b"approval"], &[]),
+        Word::WaitTagJob => (&[b"job"], &[]),
+        Word::WaitTagTask => (&[b"task"], &[]),
+        Word::WaitSeparator => (&[b" \xc2\xb7 "], &[]),
         Word::PlaygroundSetUp => (&[b"set up temper"], &[]),
         Word::BannerSetUp => (&[b"Set up temper"], &[]),
         Word::PublicBoardHeld => (&[b"Work that ended before this project went public, or before temper last restarted, isn't shown."], &[]),
@@ -10548,7 +10637,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NeedPathStep => (&[b" \xe2\x86\x92 "], &[]),
         Word::NeedPathUnjudged => (&[b": didn't judge it"], &[]),
         Word::NeedPathAsks => (&[b": asks you (", b")"], &[Name]),
-        Word::NeedPathSuggests => (&[b"; suggests ", b""], &[Name]),
         Word::NeedPathSet => (&[b"a path set"], &[]),
         Word::WayRailJudgement => (&[b"judgement"], &[]),
         Word::WayRailAuthority => (&[b"authority"], &[]),

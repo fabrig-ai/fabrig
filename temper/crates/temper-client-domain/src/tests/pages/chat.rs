@@ -1327,6 +1327,8 @@ fn a_departed_proposal_keeps_its_identity_for_the_explanation() {
     assert_eq!(f.chat.departures(), &[c::ObjectKey::Proposal(PROPOSAL)]);
 }
 
+mod waited;
+
 const DELEGATED: u64 = 2;
 fn live_delegate() -> c::Task {
     let mut task = f::task();

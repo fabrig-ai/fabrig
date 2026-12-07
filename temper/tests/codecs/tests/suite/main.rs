@@ -10,6 +10,7 @@ mod protection;
 
 mod client_wire;
 mod records;
+mod store_cards;
 mod store_protection;
 mod store_queue;
 mod stored_layouts;

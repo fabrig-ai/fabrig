@@ -1,7 +1,7 @@
 //! Dials and decisions (temper/docs/design/domain/forge/attention.md, 4, 5).
 use crate::{Answered, Domain, Key, Limits, NamedCall, Request, Stored};
 use alloc::boxed::Box;
-use skein_lib::{Env, List, Queue, ReplyTo, Token};
+use skein_lib::{Env, List, Queue, ReplyTo, Token, Writer, bytes};
 pub use temper_engine_domain_forge_vocabulary::away::*;
 use temper_protocol_reaches::{Ask, Classes, Reach, Subject, judge};
 
@@ -40,7 +40,7 @@ pub(crate) fn decided(
     task: u64,
     always: bool,
     work_classes: Option<Classes>,
-    answered: Option<DecisionAnswer>,
+    answering: Option<(DecisionAnswer, Box<[u8]>)>,
     call: DecidedCall,
     out: &mut Queue<Request>,
 ) {
@@ -56,24 +56,21 @@ pub(crate) fn decided(
         None => judge(&project_classes, &ask),
     };
     let took = if reach.decided() { Some(words.clone()) } else { None };
-    let question = match &answered {
-        Some(answered) if took.is_some() => Some(QuestionDecision::Answer {
+    let question = match &answering {
+        Some((answered, _)) if took.is_some() => Some(QuestionDecision::Answer {
             asker: answered.asker,
             question: answered.question,
-            words: skein_lib::bytes::concat(&[words, b"\n\n", &call.why]),
+            words: bytes::concat(&[words, b"\n\n", &call.why]),
         }),
-        Some(answered) => Some(QuestionDecision::Suggest { question: answered.question, choice: Some(words.clone()) }),
+        Some((answered, original)) => Some(QuestionDecision::Ask {
+            asker: answered.asker,
+            question: answered.question,
+            words: decided_card_words(&call, original, words),
+        }),
         None => None,
     };
-    let (options, index, why, suggestion) = if took.is_some() {
-        (call.options, Some(call.took), call.why, None)
-    } else if answered.is_some() {
-        let suggestion = Suggestion { options: call.options, took: call.took, why: call.why };
-        (Box::default(), None, Box::default(), Some(suggestion))
-    } else {
-        (Box::default(), None, Box::default(), None)
-    };
-    let answered_question = if let Some(answer) = &answered { Some(answer.question) } else { None };
+    let (options, index, why) =
+        if took.is_some() { (call.options, Some(call.took), call.why) } else { (Box::default(), None, Box::default()) };
     let row = Decided {
         project,
         number: 0,
@@ -87,17 +84,65 @@ pub(crate) fn decided(
         overturned: false,
         reach,
         goal: None,
-        answered,
-        suggestion,
+        answered: match answering {
+            Some((answer, _)) => Some(answer),
+            None => None,
+        },
     };
-    let (took, question) = if d.write_decided(env, row, out).is_some() {
-        (took, question)
-    } else if let Some(question) = answered_question {
-        (None, Some(QuestionDecision::Suggest { question, choice: None }))
-    } else {
-        (None, None)
+    let kept = d.write_decided(env, row, out).is_some();
+    // Asking with a card doesn't need a slot in the person's decision list.
+    let (took, question) = match question {
+        question @ Some(QuestionDecision::Ask { .. }) => (None, question),
+        question @ (Some(QuestionDecision::Answer { .. }) | None) => {
+            if kept {
+                (took, question)
+            } else {
+                (None, None)
+            }
+        }
     };
     out.push(Request::Decided { to, key, took, reach: Some(reach), question });
+}
+
+/// Render the card's words from an admitted call, also used to lay a playground card.
+#[must_use]
+pub fn decided_card_words(call: &DecidedCall, original: &[u8], recommended: &[u8]) -> Box<[u8]> {
+    let first = original.get(..bytes::line_end(original).unwrap_or(original.len())).expect("first line");
+    let first = bytes::utf8_prefix(first, DECIDED_QUESTION_BYTES);
+    // The call bounds (400 + 400 + six 120-byte choices) and the original's
+    // first line fit the card's report contract, including all separators.
+    let mut size = Writer::measure(4096);
+    write_card(&mut size, call, first, recommended);
+    let mut text = Writer::new(size.written());
+    write_card(&mut text, call, first, recommended);
+    text.finish()
+}
+
+fn write_card(text: &mut Writer, call: &DecidedCall, first: &[u8], recommended: &[u8]) {
+    write_flat(text, &call.question);
+    text.put(b"\n\n").expect("card context separator");
+    text.put(&call.why).expect("bounded reason");
+    text.put(b"\n\nYour work asks: ").expect("original question introduction");
+    text.put(first).expect("bounded question excerpt");
+    text.put(b"\n\nChoice: ").expect("first choice prefix");
+    write_flat(text, recommended);
+    text.put(b" (recommended)").expect("recommendation marker");
+    for (index, option) in call.options.iter().enumerate() {
+        if index != usize::from(call.took) {
+            text.put(b"\nChoice: ").expect("choice prefix");
+            write_flat(text, option);
+        }
+    }
+}
+
+fn write_flat(text: &mut Writer, words: &[u8]) {
+    let mut cr = false;
+    for &byte in words {
+        if !(cr && byte == b'\n') {
+            text.put(&[if bytes::is_line_end(byte) { b' ' } else { byte }]).expect("bounded single line");
+        }
+        cr = byte == b'\r';
+    }
 }
 
 struct DecidedSlot {
@@ -283,20 +328,6 @@ impl Domain {
         Some(crate::commit_text(&head))
     }
 
-    /// Whether a kept judgement already names this chat's question.
-    #[must_use]
-    pub fn judged_question(&self, project: u32, chat: u64, question: u64) -> bool {
-        for (_, row) in self.decisions.range((project, 0)..=(project, u32::MAX)) {
-            if row.task == chat
-                && let Some(answered) = &row.answered
-                && answered.question == question
-            {
-                return true;
-            }
-        }
-        false
-    }
-
     /// Kept judgements linking this person's chat to a question of its work.
     #[must_use]
     pub fn chat_judgements(&self, project: u32, party: u64, chat: u64) -> List<&Decided> {
@@ -353,7 +384,6 @@ impl Domain {
                             at: row.at,
                             reach: row.reach,
                             answered: row.answered.clone(),
-                            suggestion: row.suggestion.clone(),
                         })
                         .expect("document room checked");
                 }

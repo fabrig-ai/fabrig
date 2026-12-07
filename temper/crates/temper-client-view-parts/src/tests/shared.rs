@@ -68,7 +68,7 @@ fn the_terminal_names_the_worker_that_started_without_tools() {
     });
     let root = f::chat_helpers::asking_task_root(task, true, 1);
     assert_eq!(
-        shared::running(&root, &f::browser_words()).as_deref(),
+        shared::running(&root, &f::browser_words(), f::NOW).as_deref(),
         Some(b"Program started without its tools on worker 2. Check the program login to retry.".as_slice()),
     );
 }
@@ -724,4 +724,294 @@ fn a_follow_prompt_keeps_its_words_wait_and_bound() {
     );
     assert_eq!(prompt.since, Some(row.since));
     assert_eq!(prompt.overdue, Some(row.bound));
+}
+
+mod waiting {
+    use super::{c, d, f, shared};
+    use jig_client::{Down, UnlinkedRequest, Watchable};
+    use shared::{ChatState, TagForm, WaitingLine};
+    use skein_lib::{Env, List, Queue, Time, Token, Wall};
+    use temper_client_domain::pages::delegation::{Kind, Tag};
+
+    const ONE: u32 = 1; // One delegate in the chat's chip.
+    const THREE: u32 = 3; // One named delegate and two whose documents have not arrived.
+    const ZERO: u32 = 0;
+    const MADE: Wall = Wall::from_nanos(1_000_000_000);
+    const MINUTES_NOW: Wall = Wall::from_nanos(146_000_000_000);
+    const NEXT_MINUTE: Wall = Wall::from_nanos(181_000_000_000);
+    const QUESTION_TITLE: &[u8] = b"Which run should the fix start from?";
+    const PARENT: u64 = f::chat::TASK;
+    const CHILD: u64 = f::delegation::CHANGE;
+    const ME: u64 = f::chat::PARTY;
+    const SOMEONE_ELSE: u64 = 74;
+
+    fn way(name: &[u8]) -> c::WorkRecipes {
+        c::WorkRecipes { name: name.into(), source: Box::default(), revision: 1, shown: name.into() }
+    }
+
+    fn one(title: &[u8]) -> c::Task {
+        let mut delegate = f::delegation::change();
+        delegate.project = f::PROJECT;
+        delegate.requester = c::Requester::Task(PARENT);
+        delegate.chip.title = f::delegation::document(title);
+        delegate.made = MADE;
+        delegate
+    }
+
+    fn question() -> c::Task {
+        let mut task = one(QUESTION_TITLE);
+        task.recipes = None;
+        task.chip.executor = c::ChipExecutor::Party { party: ME };
+        f::task::phase(
+            &mut task,
+            c::ChipPhase::Person { address: c::PersonAddress::Party(ME), taken_by: None, since: None },
+        );
+        task
+    }
+
+    fn env() -> Env<d::Limits> {
+        Env { now: Time::ZERO, wall: f::NOW, limits: f::domain_limits() }
+    }
+
+    fn watch(out: &Queue<d::Request>, wanted: &Watchable) -> Token {
+        out.iter()
+            .find_map(|request| {
+                if let d::Request::Unlinked {
+                    request: UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
+                } = request
+                    && subject == wanted
+                {
+                    return Some(*watch);
+                }
+                None
+            })
+            .expect("fixture watch opened")
+    }
+
+    fn chat(count: u32, document: Option<c::Task>) -> d::Domain {
+        let (mut root, _, parent_watch) = f::root_at(d::Address::Chat { task: PARENT }, &f::domain_limits());
+        let mut parent = f::chat::messaging_task(true);
+        parent.chip.details.details.live_delegates = count;
+        if count > 0 {
+            parent.delegates = List::from_boxed(Box::new([c::LiveDelegate {
+                chip: one(b"Pending delegate").chip,
+                takeover_budget: 0,
+            }]));
+        }
+        let mut out = Queue::uncapped();
+        d::step(
+            &mut root,
+            &env(),
+            d::Event::Client {
+                event: jig_client::Event::Up {
+                    up: jig_client::Up::Watched {
+                        watch: parent_watch.unwrap(),
+                        event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(parent))),
+                    },
+                },
+            },
+            &mut out,
+        );
+        if let Some(document) = document {
+            let watch = watch(&out, &Watchable::Jig(c::Subject::Task { task: CHILD }));
+            f::chat_helpers::deliver_chat(&mut root, watch, c::Delivery::Task(Box::new(document)));
+        }
+        root
+    }
+
+    #[test]
+    fn one_named_delegate_supplies_every_part_and_its_whole_line() {
+        let words = f::browser_words();
+        let mut task = one(b"Agents judge; mechanics\nwait and prove");
+        task.recipes = Some(way(b"milestone"));
+        let root = chat(ONE, Some(task));
+        let line = shared::waiting_line(&root, &words, MINUTES_NOW).unwrap();
+        assert_eq!(
+            line,
+            WaitingLine {
+                lead: b"Waiting on a milestone".as_slice().into(),
+                before: b": ".as_slice().into(),
+                title: b"Agents judge; mechanics wait and prove".as_slice().into(),
+                after: Box::default(),
+                state: Some(b"Running".as_slice().into()),
+                yours: false,
+                time: Some(b"2 min".as_slice().into()),
+                next: Some(NEXT_MINUTE),
+            }
+        );
+        assert_eq!(
+            line.whole(&words).as_ref(),
+            "Waiting on a milestone: Agents judge; mechanics wait and prove · Running · 2 min".as_bytes()
+        );
+    }
+
+    #[test]
+    fn a_lone_question_flags_and_names_the_persons_answer() {
+        let root = chat(ONE, Some(question()));
+        let line = shared::waiting_line(&root, &f::words(), MINUTES_NOW).unwrap();
+        assert_eq!(
+            (line.lead.as_ref(), line.state.as_deref(), line.yours),
+            (b"Waiting on your answer".as_slice(), Some(b"waiting on you".as_slice()), true)
+        );
+    }
+
+    #[test]
+    fn several_delegates_count_unnamed_ones_without_state_or_time() {
+        let root = chat(THREE, Some(question()));
+        let words = f::browser_words();
+        let line = shared::waiting_line(&root, &words, MINUTES_NOW).unwrap();
+        assert_eq!(
+            line.whole(&words).as_ref(),
+            b"Waiting on 3: your answer, Which run should the fix start from?, and 2 more"
+        );
+        assert_eq!((line.state, line.yours, line.time, line.next), (None, false, None, None));
+    }
+
+    #[test]
+    fn unnamed_delegates_give_only_their_count() {
+        let root = chat(ONE, None);
+        assert_eq!(
+            shared::waiting_line(&root, &f::browser_words(), MINUTES_NOW),
+            Some(WaitingLine {
+                lead: b"Waiting on 1".as_slice().into(),
+                before: Box::default(),
+                title: Box::default(),
+                after: Box::default(),
+                state: None,
+                yours: false,
+                time: None,
+                next: None,
+            })
+        );
+    }
+
+    #[test]
+    fn the_waiting_line_is_absent_with_no_delegate_count() {
+        assert_eq!(shared::waiting_line(&chat(ZERO, None), &f::browser_words(), MINUTES_NOW), None);
+    }
+
+    #[test]
+    fn seconds_tick_at_the_next_change_from_the_start() {
+        const NOW: Wall = Wall::from_nanos(24_000_000_000);
+        const NEXT: Wall = Wall::from_nanos(25_000_000_000);
+        let (time, next) = shared::since(MADE, NOW, &f::words());
+        assert_eq!((time.as_ref(), next), (b"23 s".as_slice(), Some(NEXT)));
+    }
+
+    #[test]
+    fn tags_take_the_articles_and_question_words_of_their_form() {
+        let w = f::browser_words();
+        for (tag, me, form, expected) in [
+            (Tag::Way(b"goal"), None, TagForm::Row, b"a goal".as_slice()),
+            (Tag::Way(b"goal"), None, TagForm::Line, b"a goal"),
+            (Tag::Way(b"goal"), None, TagForm::Bare, b"goal"),
+            (Tag::Contract(Kind::Approval), None, TagForm::Row, b"an approval"),
+            (Tag::Question { party: ME }, Some(ME), TagForm::Row, b"your answer"),
+            (Tag::Question { party: ME }, Some(ME), TagForm::Line, b"a question"),
+            (Tag::Question { party: ME }, Some(ME), TagForm::Bare, b"question"),
+            (Tag::Question { party: ME }, Some(SOMEONE_ELSE), TagForm::Row, b"an answer"),
+            (Tag::Task, None, TagForm::Row, b"a task"),
+            (Tag::Way(b"g\xffal"), None, TagForm::Row, b"a g?al"),
+        ] {
+            assert_eq!(shared::tag_words(tag, me, form, &w).as_ref(), expected, "{tag:?}, {form:?}");
+        }
+    }
+
+    fn row(count: u32, waits_on: c::WaitsOn) -> c::TaskLine {
+        let mut line = f::chats::line();
+        line.chip.details.details.live_delegates = count;
+        line.waits_on = waits_on;
+        line
+    }
+
+    fn delegate_watch(out: &Queue<d::Request>, requester: c::Requester) -> Token {
+        out.iter()
+            .find_map(|request| {
+                if let d::Request::Unlinked {
+                    request:
+                        UnlinkedRequest::Down {
+                            down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. },
+                        },
+                } = request
+                    && query.requester == Some(requester)
+                {
+                    return Some(*watch);
+                }
+                None
+            })
+            .expect("fixture's task query opened")
+    }
+
+    fn launchpad(line: &c::TaskLine, delegate: Option<c::TaskLine>) -> d::Domain {
+        let (mut root, me_watch, _) = f::root_at(d::Address::Accounts, &f::domain_limits());
+        let me = f::chat::messaging_me(root.pages().me(root.client()).unwrap().clone());
+        f::deliver_me(&mut root, me_watch, me);
+        f::root_event(&mut root, d::Event::Launchpad);
+        let mut out = Queue::uncapped();
+        d::step(
+            &mut root,
+            &env(),
+            d::Event::Went { place: d::Place::Address(d::Address::Home { project: f::PROJECT }) },
+            &mut out,
+        );
+        let watch = delegate_watch(&out, c::Requester::Person(ME));
+        f::chats::deliver_live(&mut root, &env(), &mut out, watch, List::from_boxed(Box::new([line.clone()])));
+        if let Some(delegate) = delegate {
+            let watch = delegate_watch(&out, c::Requester::Task(line.chip.task));
+            f::chats::deliver_live(&mut root, &env(), &mut out, watch, List::from_boxed(Box::new([delegate])));
+        }
+        root
+    }
+
+    fn delegate_line(recipes: Option<c::WorkRecipes>) -> c::TaskLine {
+        let mut line = f::chats::line();
+        line.chip.task = CHILD;
+        line.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
+        line.requester = c::Requester::Task(PARENT);
+        line.recipes = recipes;
+        line
+    }
+
+    #[test]
+    fn a_chat_row_says_the_delegate_tag_or_the_count() {
+        let w = f::browser_words();
+        for (count, waits_on, delegate, expected) in [
+            (ONE, c::WaitsOn::Delegates, Some(delegate_line(Some(way(b"goal")))), b"waiting on a goal".as_slice()),
+            (ONE, c::WaitsOn::News, Some(delegate_line(None)), b"waiting on a task"),
+            (ONE, c::WaitsOn::News, None, b"waiting on 1"),
+            (THREE, c::WaitsOn::Delegates, None, b"waiting on 3"),
+        ] {
+            let line = row(count, waits_on);
+            let root = launchpad(&line, delegate);
+            let me = root.pages().me(root.client()).unwrap();
+            assert_eq!(shared::chat_state(&root, &line, me, &w).as_ref(), expected);
+            assert_eq!(shared::chat_state_with_class(&root, &line, me, &w), (expected.into(), ChatState::Idle));
+        }
+    }
+
+    #[test]
+    fn other_chat_row_states_keep_their_words_and_class() {
+        const ATTEMPT: u64 = 13;
+        let mut working = row(ZERO, c::WaitsOn::Nothing);
+        working.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: ATTEMPT });
+        let mine = row(
+            THREE,
+            c::WaitsOn::Party { whom: c::Whom::Person(ME), entries: ONE, task: CHILD, kind: c::WaitedFor::Question },
+        );
+        let mut paused = row(THREE, c::WaitsOn::Delegates);
+        f::chat_helpers::pause_chip(&mut paused.chip);
+        let mut closed = row(THREE, c::WaitsOn::Delegates);
+        closed.ended_at = Some(f::NOW);
+        let root = f::ReadPage::new(d::Address::Home { project: f::PROJECT }).root;
+        let me = root.pages().me(root.client()).unwrap();
+        let w = f::browser_words();
+        for (line, words, class) in [
+            (working, b"Working".as_slice(), ChatState::Working),
+            (mine, b"waiting on you", ChatState::Waiting),
+            (paused, b"Paused", ChatState::Idle),
+            (closed, b"closed", ChatState::Idle),
+        ] {
+            assert_eq!(shared::chat_state_with_class(&root, &line, me, &w), (words.into(), class));
+        }
+    }
 }

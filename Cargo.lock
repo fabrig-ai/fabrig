@@ -1446,6 +1446,7 @@ dependencies = [
 name = "jig-core-world"
 version = "0.0.0"
 dependencies = [
+ "jig-client",
  "jig-client-domain",
  "jig-client-protocol-link",
  "jig-client-protocol-wire",
@@ -2455,6 +2456,7 @@ dependencies = [
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-store",
+ "jig-protocol-store-kit",
  "jig-test-store",
  "skein-codec",
  "skein-codec-memory",
@@ -6294,6 +6296,7 @@ dependencies = [
  "temper-box-kit",
  "temper-client-domain",
  "temper-client-journeys-tool",
+ "temper-client-shell-web",
  "temper-client-tools",
  "temper-client-walk-lines",
  "temper-config-shell",
@@ -6923,6 +6926,7 @@ dependencies = [
  "skein-ui-screen",
  "skein-ui-screen-terminal",
  "skein-ui-web",
+ "smith-agent-service",
  "temper-client-domain",
  "temper-client-shell-tui",
  "temper-client-shell-web",

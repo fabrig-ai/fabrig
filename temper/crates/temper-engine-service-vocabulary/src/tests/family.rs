@@ -4553,11 +4553,6 @@ fn their_documents_encode() {
     for (overturned, goal) in [(false, None), (true, Some(REPAIR_GOAL))] {
         let linked =
             overturned.then_some(forge::DecisionAnswer { asker: 61, question: 78, head: Some(Box::from([b'3'; 64])) });
-        let suggestion = overturned.then_some(forge::Suggestion {
-            options: Box::new([b"First".as_slice().into(), b"Second".as_slice().into()]),
-            took: 1,
-            why: b"Fits".as_slice().into(),
-        });
         let goal_title: Option<Box<[u8]>> =
             if goal.is_some() { Some(b"Repair the parser test".as_slice().into()) } else { None };
         let words = b"wording inside a spec";
@@ -4607,7 +4602,6 @@ fn their_documents_encode() {
                         words: None,
                     },
                     answered: linked.clone(),
-                    suggestion: suggestion.clone(),
                 }]),
                 cut: overturned,
             }),
@@ -4622,17 +4616,8 @@ fn their_documents_encode() {
             Some(linked) => Some(w::Answered { asker: linked.asker, question: linked.question, head: linked.head }),
             None => None,
         };
-        let suggestion = match suggestion {
-            Some(suggestion) => Some(w::Suggestion {
-                options: List::from_boxed(suggestion.options),
-                took: suggestion.took,
-                why: suggestion.why,
-            }),
-            None => None,
-        };
         assert_eq!(got.asked.len(), 1);
         assert_eq!(got.asked.as_slice()[0].answered, answered);
-        assert_eq!(got.asked.as_slice()[0].suggestion, suggestion);
         assert_eq!(
             (got.asked.as_slice()[0].number, got.asked.as_slice()[0].task, got.asked.as_slice()[0].at),
             (13, 52, 45)

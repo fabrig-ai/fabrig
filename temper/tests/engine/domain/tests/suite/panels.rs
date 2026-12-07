@@ -602,7 +602,6 @@ fn parties_driver() -> (Driver, [(u64, u64); 2]) {
                     words: None,
                 },
                 answered: None,
-                suggestion: None,
             })),
         });
     }

@@ -2022,6 +2022,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-piece-dot-aside",
         b"temper-flight-empty",
         b"temper-flight-sweep",
+        b"temper-status-title",
         b"temper-home-point-landed",
         b"temper-home-point-moving",
         b"temper-home-point-trouble",
@@ -2539,6 +2540,7 @@ pub const TEAM_TALK: Style = Style { owner: owner(), token: 765 };
 /// A chat's stable status and empty pane (client/web/look.md, A chat's status line and A chat's document).
 pub const STATUS_LINE: Style = Style { owner: owner(), token: 767 };
 pub const STATUS_STAR: Style = Style { owner: owner(), token: 768 };
+pub const STATUS_TITLE: Style = Style { owner: owner(), token: 1214 };
 pub const STATUS_WORKING: Style = Style { owner: owner(), token: 769 };
 pub const DOC_ACTS: Style = Style { owner: owner(), token: 770 };
 pub const DOC_WRITE_UP: Style = Style { owner: owner(), token: 771 };
@@ -2568,10 +2570,10 @@ pub const HOME_REFRESH: Style = Style { owner: owner(), token: 877 };
 pub const HOME_AREA: Style = Style { owner: owner(), token: 878 };
 pub const HOME_BRIEF: Style = Style { owner: owner(), token: 879 };
 pub const HOME_POINTS: Style = Style { owner: owner(), token: 880 };
-pub const HOME_POINT_LANDED: Style = Style { owner: owner(), token: 1214 };
-pub const HOME_POINT_MOVING: Style = Style { owner: owner(), token: 1215 };
-pub const HOME_POINT_TROUBLE: Style = Style { owner: owner(), token: 1216 };
-pub const HOME_POINT_NEEDS: Style = Style { owner: owner(), token: 1217 };
+pub const HOME_POINT_LANDED: Style = Style { owner: owner(), token: 1215 };
+pub const HOME_POINT_MOVING: Style = Style { owner: owner(), token: 1216 };
+pub const HOME_POINT_TROUBLE: Style = Style { owner: owner(), token: 1217 };
+pub const HOME_POINT_NEEDS: Style = Style { owner: owner(), token: 1218 };
 pub const HOME_TILES: Style = Style { owner: owner(), token: 881 };
 pub const HOME_TILE_LABEL: Style = Style { owner: owner(), token: 890 };
 pub const HOME_TILE_NUMBER: Style = Style { owner: owner(), token: 891 };

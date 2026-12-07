@@ -1426,18 +1426,15 @@ fn an_undecodable_turn_keeps_its_clock_and_day_on_both_paths() {
 }
 
 #[test]
-fn the_chatbar_and_chats_line_share_every_status_phrase() {
-    const STATES: u32 = 18;
+fn the_chatbar_and_chats_line_share_non_delegate_status_phrases() {
+    const STATES: u32 = 15;
     let mut rows = List::with_capacity(STATES);
     for (line, _) in super::chats::status_rows() {
         rows.push(line).unwrap();
     }
     for (waits_on, live, wake) in [
-        (c::WaitsOn::Delegates, 1, c::WakeRule::Never),
-        (c::WaitsOn::Delegates, 2, c::WakeRule::Never),
         (c::WaitsOn::News, 0, c::WakeRule::Immediate),
         (c::WaitsOn::News, 0, c::WakeRule::Never),
-        (c::WaitsOn::News, 2, c::WakeRule::Never),
         (c::WaitsOn::Delegates, 0, c::WakeRule::Immediate),
     ] {
         let mut line = super::chats::line();
@@ -1470,11 +1467,8 @@ fn the_chatbar_and_chats_line_share_every_status_phrase() {
         b"Parked",
         b"Closing",
         b"Closed",
-        b"waiting on 1 delegate",
-        b"waiting on 2 delegates",
         b"waiting on your words",
         b"Parked",
-        b"waiting on 2 delegates",
         b"waiting on your words",
         b"Closed",
     ];
@@ -1495,6 +1489,146 @@ fn the_chatbar_and_chats_line_share_every_status_phrase() {
             &fixtures::words(),
         );
         assert!(fixtures::find(&b.finish(), Role::Status, expected).is_some(), "chatbar: {expected:?}");
+    }
+}
+
+const WAIT_MADE: Wall = Wall::from_nanos(1_000_000_000);
+const WAIT_NOW: Wall = Wall::from_nanos(146_000_000_000);
+const WAIT_NEXT: Wall = Wall::from_nanos(181_000_000_000);
+const MILESTONE_TITLE: &[u8] = b"Agents judge; mechanics wait and prove";
+const QUESTION_TITLE: &[u8] = b"Which run should the fix start from?";
+
+fn delegate_wait_root(count: u32, child: Option<c::Task>) -> temper_client_domain::Domain {
+    use jig_client::{Down, Up, Watchable};
+    use skein_lib::{Env, Queue, Time};
+    use temper_client_domain::{self as d, Address, Event, Request};
+    const CHILD: u64 = fixtures::delegation::CHANGE;
+    let (mut root, _, parent_watch) = fixtures::root_at(Address::Chat { task: TASK }, &fixtures::domain_limits());
+    let mut parent = fixtures::chat::messaging_task(true);
+    parent.waits_on = if count == 3 { c::WaitsOn::News } else { c::WaitsOn::Delegates };
+    parent.chip.details.details.live_delegates = count;
+    parent.delegates =
+        List::from_boxed(Box::new([c::LiveDelegate { chip: fixtures::delegation::change().chip, takeover_budget: 0 }]));
+    let mut out = Queue::uncapped();
+    d::step(
+        &mut root,
+        &Env { now: Time::ZERO, wall: WAIT_NOW, limits: fixtures::domain_limits() },
+        Event::Client {
+            event: jig_client::Event::Up {
+                up: Up::Watched {
+                    watch: parent_watch.unwrap(),
+                    event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(parent))),
+                },
+            },
+        },
+        &mut out,
+    );
+    if let Some(mut child) = child {
+        child.requester = c::Requester::Task(TASK);
+        child.project = fixtures::PROJECT;
+        child.made = WAIT_MADE;
+        let mut delegate_watch = None;
+        for request in &out {
+            if let Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down {
+                        down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: CHILD }), .. },
+                    },
+            } = request
+            {
+                delegate_watch = Some(*watch);
+                break;
+            }
+        }
+        let watch = delegate_watch.expect("delegate watch");
+        fixtures::chat_helpers::deliver_chat(&mut root, watch, c::Delivery::Task(Box::new(child)));
+    }
+    root
+}
+
+#[test]
+fn a_delegate_wait_draws_the_whole_line_in_both_browser_looks() {
+    use crate::{look, words::Times};
+    use temper_client_domain::{
+        Action, Event,
+        pages::{Act, terminal},
+    };
+    let mut milestone = fixtures::delegation::change();
+    milestone.recipes = Some(c::WorkRecipes {
+        name: b"milestone".as_slice().into(),
+        source: Box::default(),
+        revision: 1,
+        shown: b"milestone".as_slice().into(),
+    });
+    milestone.chip.title = fixtures::delegation::document(b"Agents judge; mechanics\nwait and prove");
+    let mut question = fixtures::delegation::change();
+    question.recipes = None;
+    question.chip.title = fixtures::delegation::document(QUESTION_TITLE);
+    question.chip.executor = c::ChipExecutor::Party { party: PARTY };
+    fixtures::task::phase(
+        &mut question,
+        c::ChipPhase::Person { address: c::PersonAddress::Party(PARTY), taken_by: None, since: None },
+    );
+    for (count, delegate, title, said, next) in [
+        (
+            1,
+            Some(milestone),
+            MILESTONE_TITLE,
+            "Waiting on a milestone: Agents judge; mechanics wait and prove · Running · 2 min",
+            Some(WAIT_NEXT),
+        ),
+        (
+            1,
+            Some(question.clone()),
+            QUESTION_TITLE,
+            "Waiting on your answer: Which run should the fix start from? · waiting on you · 2 min",
+            Some(WAIT_NEXT),
+        ),
+        (
+            3,
+            Some(question),
+            QUESTION_TITLE,
+            "Waiting on 3: your answer, Which run should the fix start from?, and 2 more",
+            None,
+        ),
+        (1, None, b"".as_slice(), "Waiting on 1", None),
+    ] {
+        let mut root = delegate_wait_root(count, delegate);
+        for (look, mark) in [(look::STATUS_LINE, "✦".as_bytes()), (look::TERMINAL_RUN, b"".as_slice())] {
+            if look == look::TERMINAL_RUN {
+                fixtures::root_event(
+                    &mut root,
+                    Event::Act { action: Action::Pages(Act::Terminal(terminal::Act::Enter)) },
+                );
+            }
+            let limits = fixtures::tree_limits();
+            let mut b = skein_ui::Builder::new(&limits);
+            let mut times = Times::new(WAIT_NOW);
+            crate::pages::chat::main(
+                &mut b,
+                &root,
+                &fixtures::browser_words(),
+                &mut crate::bindings::Bindings::new(limits.bindings),
+                LINES,
+                TEXT,
+                &mut times,
+            );
+            let tree = b.finish();
+            let at = *timed_style_positions(&tree, look).get(0).expect("status line");
+            let status = &tree.nodes()[at];
+            let printed = skein_lib::bytes::concat(&[mark, said.as_bytes()]);
+            assert_eq!(status.name.as_deref(), Some(said.as_bytes()));
+            assert_eq!(status.key, None);
+            assert_eq!(fixtures::node_text(&tree, at).as_ref(), printed.as_ref());
+            assert_eq!(times.next, next);
+            let titles = timed_style_positions(&tree, look::STATUS_TITLE);
+            let title_at = titles.get(0).copied();
+            if look == look::STATUS_LINE && !title.is_empty() {
+                assert_eq!(fixtures::node_text(&tree, title_at.expect("separate title")).as_ref(), title);
+            } else {
+                assert_eq!(title_at, None);
+            }
+        }
     }
 }
 

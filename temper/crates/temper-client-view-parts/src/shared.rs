@@ -14,6 +14,7 @@ mod question;
 mod reach;
 mod refusal;
 pub use reach::{allowed, allowed_value, object, path, why, why_fact, why_words};
+mod waiting;
 mod words;
 pub use cards::{DelegationLine, delegation_line, delegation_state, proposal_line, proposal_title};
 pub use lists::{Choice, Confirmation, chats, confirmation, efforts, list_head, models, speeds};
@@ -21,11 +22,12 @@ pub use needs::{NeedAct, NeedMark, NeedPrompt, need_prompts};
 pub use question::{Question, QuestionChoice, question};
 pub use refusal::{Feedback, answer_feedback, composer_refusals, live_tasks_words, outcome_feedback};
 pub use refusal::{core_refusal_words, outcome_refusal, refusal};
+pub use waiting::{TagForm, WaitingLine, since, tag_words, waited_state, waiting_line};
 pub use words::{
     ChatState, NeedKind, NeedLine, Run, RunCall, RunCount, RunLine, RunStatus, TerminalWord, after_title,
     all_home_headline, chat_heading, chat_heading_parts, chat_state, chat_state_with_class, closed_line, description,
     heading, hold_sentence, home_headline, joined_brief, need_line, note, offered, only_title, open_chat_rename,
-    row_title, running, say, too_large_details,
+    row_title, running, say, too_large_details, work_state_with_class,
 };
 
 /// Whether `me`'s or the foreground inbox's watch is reopening

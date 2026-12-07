@@ -53,7 +53,7 @@ the nearest thing, and says so in the draft's status.
   typed code, Enter its one key), 6 (a directory per deployment, and the
   move from today's) and 7 (a build refused).
 - **Design:** `../client/tui/README.md`, 1, and `../client/tui/directory.md`, 1, and `../client/tui/host.md`, 1;
-  `../client/tui/pages/README.md`, 3; `../client/tui/pages/chat.md`, 1;
+  `../client/tui/pages/header.md`; `../client/tui/pages/chat.md`, 1;
   `../client/tui/pages/sign-in.md`, 1 and 2; `../client/sign-in.md`, 1
   and 1.1; jig's `protocol/client/shells.md`, 1.
 - **Builds:** `temper https://NAME` and its refusals; jig's native shell

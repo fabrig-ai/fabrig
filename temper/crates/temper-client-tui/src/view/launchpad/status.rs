@@ -1,5 +1,5 @@
 //! The Status tab's headline, latest brief and live and ended work (temper/docs/design/client/tui/pages/launchpad.md, 3).
-use super::{Entry, Launchpad, activity, add_tick, push, refused_lines};
+use super::{Entry, Launchpad, activity, add_tick, push, refused_lines, wait_time};
 use crate::{
     look,
     words::{Word, Words},
@@ -80,12 +80,20 @@ impl Summary {
     }
 }
 
-pub(super) fn read(part: &mut Launchpad, root: &Domain, me: &c::Me, project: u32, needs: home::Needs, words: &Words) {
+pub(super) fn read(
+    part: &mut Launchpad,
+    root: &Domain,
+    me: &c::Me,
+    project: u32,
+    needs: home::Needs,
+    words: &Words,
+    since: Wall,
+) {
     if root.playground_project() == Some(project)
         && let Some(playground) = root.forge().playground()
     {
         push(&mut part.before, Role::Paragraph, &crate::view::playground::banner(playground, words), None);
-    } else if !status(part, root, project, needs, words) {
+    } else if !status(part, root, project, needs, words, since) {
         return;
     }
     let Some(reads) = root.pages().launchpad_status_tab() else { return };
@@ -119,16 +127,19 @@ pub(super) fn read(part: &mut Launchpad, root: &Domain, me: &c::Me, project: u32
     }
 }
 
-fn status(part: &mut Launchpad, root: &Domain, project: u32, needs: home::Needs, words: &Words) -> bool {
+fn status(part: &mut Launchpad, root: &Domain, project: u32, needs: home::Needs, words: &Words, since: Wall) -> bool {
     let facts = home::facts(root, project, part.wall);
-    let project = part.project.as_deref().unwrap_or_default();
     if facts.status == home::Status::Unknown && !facts.to_begin() {
-        let reading = words.say(Word::ReadingBrief, &[Hole::Name(copy_of(project))]);
+        let name = Hole::Name(copy_of(part.project.as_deref().unwrap_or_default()));
+        let reading = match wait_time(part, since, words) {
+            Some(time) => words.say(Word::ReadingBriefTime, &[name, Hole::Name(time)]),
+            None => words.say(Word::ReadingBrief, &[name]),
+        };
         push(&mut part.before, Role::Paragraph, b"", None);
         push(&mut part.before, Role::Paragraph, &reading, Some(look::HINT));
         return false;
     }
-    let (headline, tick) = headline(words, project, &facts, needs, part.wall);
+    let (headline, tick) = headline(words, part.project.as_deref().unwrap_or_default(), &facts, needs, part.wall);
     part.summary.headline = headline;
     add_tick(&mut part.tick, tick);
     match &facts.status {

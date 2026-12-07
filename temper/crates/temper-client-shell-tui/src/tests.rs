@@ -16,6 +16,8 @@ mod talk;
 #[path = "tests/own.rs"]
 mod own;
 
+#[path = "tests/chat_send.rs"]
+mod chat_send;
 #[path = "tests/editing.rs"]
 mod editing;
 #[path = "tests/events.rs"]
@@ -32,6 +34,8 @@ mod kept;
 mod keys;
 #[path = "tests/lending.rs"]
 mod lending;
+#[path = "tests/loading.rs"]
+mod loading;
 #[path = "tests/named.rs"]
 mod named;
 #[path = "tests/paste.rs"]
@@ -1655,8 +1659,12 @@ fn started_launchpad() -> Host {
 
 // The row fixtures go Live at the epoch and only deliver the reads they exercise.
 fn finish_launchpad_wait(host: &mut Host) {
-    let now = host.env.now.max(Time::ZERO.saturating_add(START_WAIT));
-    host.clocks(now, Wall::from_nanos(START_WAIT.as_nanos()));
+    launchpad_due(host, START_WAIT);
+}
+
+fn launchpad_due(host: &mut Host, since_start: Duration) {
+    let now = host.env.now.max(Time::ZERO.saturating_add(since_start));
+    host.clocks(now, Wall::from_nanos(since_start.as_nanos()));
     let duties = host.report(Report::Due);
     admit(host, duties);
 }
@@ -3268,6 +3276,11 @@ fn no_project_keys(words: &str) {
 #[test]
 fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     use temper_client_tui::Notice;
+    const LOADING_TICK: Duration = Duration::from_secs(1);
+    let deadline_with_loading = |host: &Host, since: Time, notice_end| {
+        let tick = Some(since.saturating_add(LOADING_TICK));
+        skein_lib::earliest(root::next_deadline(&host.root), skein_lib::earliest(tick, notice_end))
+    };
     let mut host = started_launchpad();
     let started = host.env.now;
     let lifetime = Duration::from_secs(6);
@@ -3276,7 +3289,8 @@ fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     typed(&mut host, b"/qiut");
     empty(&give(&mut host, Event::Send));
     assert_eq!(host.state().notice(), Some(&first));
-    assert_eq!(host.deadline(), skein_lib::earliest(root::next_deadline(&host.root), Some(end)));
+    assert_eq!(host.notice_end, Some(end));
+    assert_eq!(host.deadline(), deadline_with_loading(&host, started, Some(end)));
     assert_eq!((host.words()).len(), 0);
     assert_eq!((host.root.pages().notes()).len(), 0);
     assert!(host.root.pages().listing().is_none());
@@ -3299,14 +3313,16 @@ fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     let second = Notice::Unknown { words: b"/other".as_slice().into() };
     let later = replaced.saturating_add(lifetime);
     assert_eq!(host.state().notice(), Some(&second));
-    assert_eq!(host.deadline(), skein_lib::earliest(root::next_deadline(&host.root), Some(later)));
+    assert_eq!(host.notice_end, Some(later));
+    assert_eq!(host.deadline(), deadline_with_loading(&host, replaced, Some(later)));
     host.clocks(end, Wall::from_nanos(end.as_nanos()));
     host.report(Report::Due);
     assert_eq!(host.state().notice(), Some(&second), "the replaced end cannot lower it");
     host.clocks(later, Wall::from_nanos(later.as_nanos()));
     host.report(Report::Due);
     assert_eq!(host.state().notice(), None);
-    assert_eq!(host.deadline(), root::next_deadline(&host.root));
+    assert_eq!(host.notice_end, None);
+    assert_eq!(host.deadline(), deadline_with_loading(&host, later, None));
     assert!(!text(&mut host).contains("Unknown command"));
     // With no background retry pending, the notice itself is the next deadline.
     let (mut quiet, _, _) = signed_host(false);
@@ -4459,6 +4475,10 @@ fn watched_home(tasks: &w::Tasks) -> (Host, u64) {
 }
 
 fn observed_home(tasks: &w::Tasks, answer_projects: bool) -> (Host, u64, Duties) {
+    observe_home(Some(tasks), answer_projects, true)
+}
+
+fn observe_home(tasks: Option<&w::Tasks>, answer_projects: bool, answer_needs: bool) -> (Host, u64, Duties) {
     // A project may still offer goal templates; the Status tab must not open a goals-only watch.
     let me = launchpad_me_with_goal_template(&[3, 5], answer_projects);
     let (mut host, duties) = signed_host_pending(me, None, false, Wall::EPOCH, None);
@@ -4469,28 +4489,28 @@ fn observed_home(tasks: &w::Tasks, answer_projects: bool) -> (Host, u64, Duties)
     duties.asked.extend(admit_with(&mut host, again, answer_projects).asked);
     let subject = home_subject(&duties);
     // Navigation replaces the rail's watch; rows go to the current page's watch.
-    for _ in 0..host.env.limits.client.domain.watches {
-        let watched = watch(&duties, &subject);
-        let arrived = delivery(&mut host, watched, &w::DeliveryValue::Tasks(tasks.clone()));
-        duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
-        let chats = host.root.pages().chats().expect("launchpad chats");
-        if chats.live(host.root.client()).is_some() {
-            break;
+    if let Some(tasks) = tasks {
+        for _ in 0..host.env.limits.client.domain.watches {
+            let watched = watch(&duties, &subject);
+            let arrived = delivery(&mut host, watched, &w::DeliveryValue::Tasks(tasks.clone()));
+            duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
+            let chats = host.root.pages().chats().expect("launchpad chats");
+            if chats.live(host.root.client()).is_some() {
+                break;
+            }
+            let due = root::next_deadline(&host.root).expect("chat watch retry");
+            host.clocks(due, Wall::EPOCH);
+            let again = host.report(Report::Due);
+            duties.asked.extend(admit_with(&mut host, again, answer_projects).asked);
         }
-        let due = root::next_deadline(&host.root).expect("chat watch retry");
-        host.clocks(due, Wall::EPOCH);
-        let again = host.report(Report::Due);
-        duties.asked.extend(admit_with(&mut host, again, answer_projects).asked);
     }
     let live = watch(&duties, &subject);
-    let window = host.root.pages().inbox().expect("launchpad inbox").window;
-    let inbox_watch = watch(&duties, &inbox_subject(window, Some(3), true));
-    let mut inbox = records::owner_inbox_record();
-    inbox.needs = Box::default();
-    inbox.updates = Box::default();
-    inbox.cached_needs = 0;
-    let arrived = delivery(&mut host, inbox_watch, &w::DeliveryValue::Inbox(inbox));
-    duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
+    if answer_needs {
+        let window = host.root.pages().inbox().expect("launchpad inbox").window;
+        let inbox_watch = watch(&duties, &inbox_subject(window, Some(3), true));
+        let arrived = delivery(&mut host, inbox_watch, &w::DeliveryValue::Inbox(back::project_inbox(false)));
+        duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
+    }
     if !answer_projects {
         // These fixtures exercise Home's rows after the incomplete start reads.
         host.clocks(host.env.now, Wall::from_nanos(START_WAIT.as_nanos()));

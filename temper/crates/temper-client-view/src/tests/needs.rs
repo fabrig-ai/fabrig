@@ -1338,6 +1338,7 @@ fn need_facts_name_the_unjudged_chat_and_keep_the_clocks_and_home_path() {
         milestone: Some(w::ChangeFrom { task: 72, title: b"Report formats".as_slice().into() }),
         goal: Some(w::ChangeFrom { task: 73, title: b"Bundle".as_slice().into() }),
         path,
+        card: None,
     })]));
     let doc = documents::inbox(List::from_boxed(Box::new([row])), 1, c::Count { value: 0, limited: false }, 0, false);
     let mut out = Queue::uncapped();

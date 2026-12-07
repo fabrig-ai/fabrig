@@ -70,6 +70,13 @@ pub enum Op {
         kind: MessageKind,
         words: Box<[u8]>,
     },
+    /// Procedure only: ask about a question at this step task's current holding.
+    AskAbove {
+        task: u64,
+        words: Box<[u8]>,
+        asker: u64,
+        question: u64,
+    },
     Talk {
         task: u64,
         words: Box<[u8]>,

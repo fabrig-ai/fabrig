@@ -302,6 +302,7 @@ fn decision(number: u32) -> h::Decided {
             why: b"Keeps its shape.".as_slice().into(),
             overturned: false,
             state: DecisionTask::Live,
+            chat_answer: false,
         },
     }
 }

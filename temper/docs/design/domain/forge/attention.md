@@ -579,7 +579,8 @@ no brief or wake (`../../draft/what-reaches-you.md`, sections 4 and 6).
   refused, overturned; otherwise `overturned` set, the row saved, the
   subject `decided` marked, answered. It sends no word to the task: the
   client does, once answered, by its existing message, so that a refused
-  message leaves the row as it stands.
+  message leaves the row as it stands; a chat's row's words go to the
+  chat while it lives (`../copies/following.md`, 4).
 - **Erased with its project,** as 1's, marking its subject.
 - **A chat's `answers`:** `../copies/following.md`, 4 and 5.
 - **Nothing answers for anyone.** A question that skips the tool waits as

@@ -1,5 +1,6 @@
 //! Rows keep whole identities and opaque cursors in calls that can be replayed.
 use super::Text;
+use crate::jig::runner::reads::INBOX_NEED_PARTS;
 use crate::jig::runner::reads::Reading;
 use crate::jig::{
     call::{Call, Value, Values},
@@ -269,15 +270,9 @@ pub(super) fn inboxes(
                     }
                     if let c::InboxObject::Question { message } = row.object {
                         question(reading, (row.task.number(), message), out);
-                        if let Some(Some(suggestion)) = reading.inbox.suggestion(row) {
-                            out.put(b"  chat ");
-                            out.number(suggestion.chat);
-                            out.put(b" suggests: ");
-                            out.single_line_words(&skein_lib::bytes::utf8_replaced(&suggestion.took));
-                            out.put(b" (");
-                            out.single_line_words(&skein_lib::bytes::utf8_replaced(&suggestion.why));
-                            out.put(b")\n");
-                        }
+                    }
+                    if row.object == c::InboxObject::PersonTask {
+                        card_about(row, reading, out);
                     }
                 }
             }
@@ -298,6 +293,31 @@ pub(super) fn inboxes(
         super::document::subjects::text_digest(b"inbox", &normalized, limits, out);
     }
     next(&reading.called.call, 3, inbox_cursor(reading, rows).as_ref(), empty, out);
+}
+fn card_about(row: &c::InboxEntry, reading: &Reading, out: &mut Text) {
+    if let Some((asker, question)) = reading.parts.card_about(row) {
+        print_card_about(asker, question, out);
+        return;
+    }
+    if let Some(c::Delivery::Inbox(inbox)) = reading.documents.get(&INBOX_NEED_PARTS) {
+        for watched in &inbox.needs {
+            if watched.cursor == row.cursor
+                && watched.project == row.project
+                && let Some((asker, question)) = reading.parts.card_about(watched)
+            {
+                print_card_about(asker, question, out);
+                return;
+            }
+        }
+    }
+}
+
+fn print_card_about(asker: u64, question: u64, out: &mut Text) {
+    out.put(b"  asks about task ");
+    out.put(skein_lib::Decimal::of(asker).as_bytes());
+    out.put(b"'s question ");
+    out.put(skein_lib::Decimal::of(question).as_bytes());
+    out.put(b"\n");
 }
 fn titled_proposal(row: &c::InboxEntry, reading: &Reading, wall: skein_lib::Wall, out: &mut Text) -> bool {
     let c::InboxObject::Proposal { proposer, number } = row.object else { return false };

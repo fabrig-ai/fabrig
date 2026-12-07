@@ -146,6 +146,13 @@ impl Card {
         false
     }
     pub(crate) fn receive(&mut self, page: Readout, source: &Client) {
+        if let Some(origin) = &mut self.launchpad {
+            origin.failed = if let Readout::Jig(ReadResult::Value(_)) = &page {
+                false
+            } else {
+                !super::launchpad::interrupted(&page)
+            };
+        }
         self.withdraw_unread = false;
         match page {
             Readout::Jig(ReadResult::Value(value)) => self.page = Some(value),
@@ -207,6 +214,18 @@ impl Card {
         }
         false
     }
+    pub(super) fn card_failed(&self) -> bool {
+        self.page.is_none() && if let Some(origin) = &self.launchpad { origin.failed } else { false }
+    }
+    pub(super) fn task_failed(&self) -> bool {
+        let Some(source) = self.source() else { return false };
+        if let Some(task) = self.document()
+            && task.chip.task == source
+        {
+            return false;
+        }
+        if let Some(read) = &self.task { read.number == source && read.failed() } else { false }
+    }
     #[must_use]
     pub fn question_words(&self) -> Option<QuestionWords<'_>> {
         if let Some(ReadValue::Question(question)) = &self.page {
@@ -236,11 +255,19 @@ impl Card {
         None
     }
 }
+/// A referenced question, separate from the open Needs you cards and their acts.
+#[derive(Debug)]
+pub enum About {
+    Reading(Handle),
+    Shown(Box<contract::Question>),
+    Unavailable,
+}
 #[derive(Debug)]
 #[expect(clippy::partial_pub_fields, reason = "refresh bookkeeping is private to the page")]
 pub struct Inbox {
     pub filter: Filter,
     pub(super) detail: Option<InboxDetail>,
+    pub about: Option<About>,
     pub(super) bare_key: Option<NeedKey>,
     needs_current: bool,
     pub entries: Handle,
@@ -300,6 +327,7 @@ impl Inbox {
         Self {
             filter,
             detail: None,
+            about: None,
             bare_key: None,
             needs_current: false,
             long_text: limits.client.domain.long_text,
@@ -337,6 +365,9 @@ impl Inbox {
             for handle in [self.entries, self.queries[0], self.queries[1]] {
                 client(out, jig_client::Event::Unwatch { handle });
             }
+        }
+        if let Some(About::Reading(handle)) = self.about {
+            client(out, jig_client::Event::Unwatch { handle });
         }
         for card in &self.cards {
             release_card(card, out);
@@ -385,9 +416,23 @@ impl Inbox {
             },
         }
     }
-    pub(super) fn detail_at(&mut self, address: &Address) {
+    pub(super) fn detail_at(&mut self, address: &Address, out: &mut Queue<Request>) {
+        if let Some(About::Reading(handle)) = self.about.take() {
+            client(out, jig_client::Event::Unwatch { handle });
+        }
         self.detail = if let Address::InboxDetail { detail, .. } = address { Some(*detail) } else { None };
         self.bare_key = None;
+        if let Some(InboxDetail::About { asker, question }) = self.detail {
+            let handle = self.allocate();
+            self.about = Some(About::Reading(handle));
+            client(
+                out,
+                jig_client::Event::Read {
+                    handle,
+                    read: Readable::Jig(Read::Question { task: asker, message: question }),
+                },
+            );
+        }
     }
     pub(super) const fn whole_needs(&self) -> bool {
         self.needs_current && !*self.cut.first().expect("needs section")
@@ -632,7 +677,7 @@ impl Inbox {
     fn add_needs(&mut self, rows: &List<contract::InboxEntry>, out: &mut Queue<Request>) {
         let addressed = match self.detail {
             Some(InboxDetail::Need(key)) => Self::detail_row(rows, self.bare_key.unwrap_or(key)),
-            Some(InboxDetail::Decided { .. }) | None => None,
+            Some(InboxDetail::Decided { .. } | InboxDetail::About { .. }) | None => None,
         };
         for row in rows {
             if let Some(selected) = addressed {
@@ -857,6 +902,25 @@ impl Inbox {
         limits: &Limits,
         out: &mut Queue<Request>,
     ) -> bool {
+        if let Some(InboxDetail::About { asker, question }) = self.detail
+            && let Some(About::Reading(waiting)) = self.about
+        {
+            if let Told::Page { handle, page } = &told
+                && *handle == waiting
+            {
+                self.about = Some(match super::tasks::question_page(page, asker, question) {
+                    Some(question) => About::Shown(Box::new(question.clone())),
+                    None => About::Unavailable,
+                });
+                return true;
+            }
+            if let Told::Ended { handle, .. } = &told
+                && *handle == waiting
+            {
+                self.about = Some(About::Unavailable);
+                return true;
+            }
+        }
         if let Some(milestone) = &mut self.milestone
             && milestone.told(&told, source, limits, out)
         {
@@ -919,7 +983,17 @@ impl Inbox {
                     return true;
                 }
             }
-            return self.pending.remove(handle);
+            if self.pending.remove(handle) {
+                for card in self.cards.iter_mut() {
+                    if card.handle == *handle
+                        && let Some(origin) = &mut card.launchpad
+                    {
+                        origin.failed = true;
+                    }
+                }
+                return true;
+            }
+            return false;
         }
         let Told::Page { handle, page } = told else { return false };
         for card in self.cards.iter_mut() {

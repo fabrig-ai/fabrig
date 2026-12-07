@@ -7,7 +7,7 @@ use crate::{
         files::{Reply, Step},
     },
     owner::Owner,
-    pages::Request,
+    pages::{Request, chat::SendMode},
 };
 use alloc::boxed::Box;
 use jig_client::{Client, Key, Outcome, contract as c};
@@ -24,6 +24,13 @@ pub(super) struct Upload {
     index: u32,
     count: u32,
     step: Step,
+    after: AfterUpload,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::pages::chat) enum AfterUpload {
+    SendComposer,
+    LeaveComposer,
 }
 
 impl Upload {
@@ -68,6 +75,7 @@ impl Chat {
         &mut self,
         env: &Env<Limits>,
         client: &Client,
+        after: AfterUpload,
         serial: &mut u64,
         out: &mut Queue<Request>,
     ) {
@@ -76,23 +84,13 @@ impl Chat {
         }
         self.files.notice.clear();
         if self.files.attached.is_empty() {
-            self.send_composer_words(env, client, serial, out);
-            return;
-        }
-        if !self.takes_files(client) || self.sending(Sending::Message) {
-            return;
-        }
-        if !self.words.is_empty() || self.beyond != 0 {
-            let Some(jig_client::Latest::Jig(c::Delivery::Me(me))) =
-                super::super::latest(client, crate::pages::me_handle())
-            else {
-                return;
-            };
-            if crate::pages::composer::over(&self.words, self.beyond, me.words_bytes) != 0
-                || !skein_lib::bytes::is_utf8(&self.words)
-            {
-                return;
+            if after == AfterUpload::SendComposer {
+                self.send_composer_words(env, client, serial, out);
             }
+            return;
+        }
+        if self.check_send(client, &self.words, self.beyond, SendMode::Files).is_err() {
+            return;
         }
         let key = next_key(serial);
         let upload = Upload {
@@ -102,6 +100,7 @@ impl Chat {
             index: 0,
             count: self.files.attached.len(),
             step: Step::Start,
+            after,
         };
         self.ask_upload(env.limits.forge, upload, 0, out);
     }
@@ -140,7 +139,7 @@ impl Chat {
                 upload.index = upload.index.checked_add(1).expect("bounded attachment count");
                 if upload.index == upload.count {
                     self.files.sent();
-                    if !self.words.is_empty() {
+                    if upload.after == AfterUpload::SendComposer && !self.words.is_empty() {
                         self.send_composer_words(env, client, serial, out);
                     }
                     return;

@@ -303,21 +303,33 @@ impl Core {
             tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
         }
     }
-    /// The person who answers at this task, whether the question is listed or held for judgement.
-    pub(crate) fn question_person(&self, task: u64, question: u64) -> Option<u64> {
-        if let Some(person) = self.people.question_person(task, question) {
-            return Some(person);
+
+    /// Whether this conversation answers the questions that reach it.
+    pub(crate) fn answers_own(&self, row: &tasks::TaskRecord) -> bool {
+        if row.flags.conversation
+            && let tasks::Executor::Agent { charter, .. } = row.executor()
+        {
+            self.config.answers_own(charter)
+        } else {
+            false
         }
-        let row = self.tasks.task(task)?;
-        let person = self.conversation_requester(row)?;
-        if questions_live(&row.phase) {
-            for line in &row.question_lines {
-                if line.message == question && line.answer.is_none() && line.held_until.is_some() {
-                    return Some(person);
-                }
-            }
+    }
+
+    /// First and current holders may answer through the application. This includes
+    /// the first conversation even when its person was credited with the question.
+    pub(crate) fn conversation_may_answer(row: &tasks::TaskRecord, ticket: tasks::QuestionTicket) -> bool {
+        if !row.flags.conversation {
+            return false;
         }
-        None
+        if ticket.task_may_answer(row.number) {
+            return true;
+        }
+        if ticket.asked == row.number
+            && let tasks::QuestionAnswerer::Person(person) = ticket.first
+        {
+            return row.requester == tasks::Party::Person(person);
+        }
+        false
     }
 
     /// A procedure's requester needs direct answers enabled unless a question passed to them.
@@ -362,6 +374,9 @@ impl Core {
             if ticket.passed.is_some() {
                 return None;
             }
+        }
+        if self.answers_own(row) {
+            return None;
         }
         // Keep the application's direct-answer policy for agent questions that did not pass.
         match row.executor() {
@@ -450,7 +465,7 @@ impl Core {
         match row.requester {
             tasks::Party::Person(person) => {
                 for line in &row.question_lines {
-                    if line.answer.is_some() || line.held_until.is_some() {
+                    if line.answer.is_some() {
                         continue;
                     }
                     let ticket = self.tasks.question_ticket(row.number, line.message);

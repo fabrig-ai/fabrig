@@ -4061,7 +4061,6 @@ fn decided_row(count: usize, at: u64) -> forge::Decided {
             words: None,
         },
         answered: None,
-        suggestion: None,
     }
 }
 #[test]

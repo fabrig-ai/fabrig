@@ -163,6 +163,7 @@ fn position_snapshot(
             source: r::Source::Deployment,
             scope: referee.policy.projects[&1].clone(),
             executor: (0, 1),
+            card_person: None,
             budget: 0,
             spent: 0,
             spent_below: 0,

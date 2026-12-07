@@ -2,8 +2,8 @@
 
 use super::{
     follow::{
-        CHAT, chat_document, deliver_chat, history_page, history_reads, paragraphs, person_line, refuse_read,
-        reply_line,
+        CHAT, LOADING_EARLIER, body, chat_document, deliver_chat, hint_paint, history_page, history_reads, one_history,
+        open_chat, paragraphs, person_line, refuse_read, reply_line,
     },
     *,
 };
@@ -24,13 +24,6 @@ const SECOND_TURN: u32 = 2;
 const BEFORE: &[u8] = b"before the kept reply";
 // The reply, prompt and blank take four rows; the box and bottom bands take four more.
 const FILLED: Size = Size { columns: START_SIZE.columns, rows: 8 };
-const ONE_SHORT: Size = Size { columns: FILLED.columns, rows: 9 };
-
-fn open(host: &mut Host) -> (u64, Duties) {
-    let duties = give(host, Event::Act { act: Act::Go { address: Address::Chat { task: CHAT } } });
-    let duties = admit_watches(host, duties);
-    (watch(&duties, &w::Subject::Task(w::SubjectTask { task: CHAT })), duties)
-}
 
 fn task(host: &mut Host, watch: u64, stage: w::RunStage, position: u64) -> Duties {
     let chip = chat_chip_with_delegates(CHAT, REQUEST.as_bytes(), stage, Some(0));
@@ -44,7 +37,7 @@ fn first_reply(words: &str) -> w::DecodedActivityLine {
 fn start_with_page(reply: &str, before: Option<&[u8]>, size: Size) -> Host {
     let mut host = home_host(false);
     host.report(Report::Resize(size));
-    let (watch, duties) = open(&mut host);
+    let (watch, duties) = open_chat(&mut host);
     let read = read_exchange(&duties, "activity");
     task(&mut host, watch, w::RunStage::Idle, KEPT_AT);
     history_page(&mut host, read, &[first_reply(reply), person_line(PROMPT_AT, PROMPT)], before);
@@ -56,17 +49,13 @@ fn reopen(host: &mut Host, size: Size) -> (u64, Duties) {
     admit_watches(host, duties);
     host.report(Report::Resize(size));
     host.frame();
-    open(host)
+    open_chat(host)
 }
 
 fn kept_chat() -> (Host, u64, Duties) {
     let mut host = start_with_page(KEPT, None, START_SIZE);
     let (watch, duties) = reopen(&mut host, START_SIZE);
     (host, watch, duties)
-}
-
-fn body(frame: &str) -> Vec<&str> {
-    frame.lines().take_while(|line| !line.starts_with('─')).collect()
 }
 
 fn says_hint(host: &mut Host, label: &str) {
@@ -76,9 +65,7 @@ fn says_hint(host: &mut Host, label: &str) {
         .windows(2)
         .position(|pair| pair == ["", label])
         .unwrap_or_else(|| panic!("expected the unmarked hint below its blank:\n{frame}"));
-    let hint = host.theme.styles.iter().find(|look| look.style == temper_client_tui::look::HINT).unwrap().paint;
-    let row = host.frame().row(u16::try_from(blank + 1).unwrap()).unwrap();
-    assert!(row.iter().take(label.chars().count()).all(|cell| cell.paint.fore == hint.fore), "{frame}");
+    hint_paint(host, blank + 1, label);
 }
 
 fn no_catch_up(frame: &str) {
@@ -186,9 +173,11 @@ fn the_waiting_row_wins_over_the_tail_read() {
 #[test]
 fn an_opening_from_nothing_never_shows_catch_up() {
     let mut host = home_host(false);
-    let (watch, duties) = open(&mut host);
+    let (watch, duties) = open_chat(&mut host);
     let read = read_tail(&duties);
-    no_catch_up(&text(&mut host));
+    let opening = text(&mut host);
+    assert!(opening.contains("Loading the conversation…"), "{opening}");
+    no_catch_up(&opening);
     task(&mut host, watch, w::RunStage::Idle, KEPT_AT);
     no_catch_up(&text(&mut host));
     history_page(&mut host, read, &[first_reply(KEPT)], None);
@@ -204,18 +193,57 @@ fn a_kept_tail_filling_the_body_draws_at_once() {
     says_hint(&mut host, CHECKING);
 }
 
-#[test]
-fn a_kept_tail_too_short_for_the_body_reads_earlier() {
+fn short_kept_chat() -> (Host, u64, Duties) {
     let mut host = start_with_page(KEPT, Some(BEFORE), FILLED);
-    let (_, duties) = reopen(&mut host, ONE_SHORT);
+    let (watch, duties) = reopen(&mut host, START_SIZE);
+    (host, watch, duties)
+}
+
+#[test]
+fn an_incomplete_kept_tail_draws_at_the_bottom_at_once() {
+    let (mut host, _, duties) = short_kept_chat();
+    let frame = text(&mut host);
+    let rows = body(&frame);
+    let tail = [LOADING_EARLIER, &format!("❯ {PROMPT}"), "", &format!("✦ {KEPT}"), "", CHECKING];
+    assert!(rows.ends_with(&tail), "{frame}");
+    assert!(rows[..rows.len() - tail.len()].iter().all(|row| row.is_empty()), "{frame}");
+    hint_paint(&mut host, rows.len() - tail.len(), LOADING_EARLIER);
+    says_hint(&mut host, CHECKING);
     let reads = history_reads(&duties);
-    let [(read, Some(cursor))] = reads.as_slice() else {
-        panic!("expected one read of the held cursor, got {} reads", reads.len())
-    };
+    let [(_, Some(cursor))] = reads.as_slice() else { panic!("expected one read of the held cursor") };
     assert_eq!(&*cursor.value, BEFORE);
-    assert!(!text(&mut host).contains(KEPT));
-    history_page(&mut host, *read, &[], None);
-    assert!(text(&mut host).contains(KEPT));
+}
+
+#[test]
+fn clearing_catch_up_keeps_short_history_on_its_rows() {
+    let (mut host, watch, _) = short_kept_chat();
+    let opening = text(&mut host);
+    task(&mut host, watch, w::RunStage::Idle, KEPT_AT);
+    let settled = text(&mut host);
+    held_rows(&opening, &settled, CHECKING, &format!("✦ {KEPT}"));
+}
+
+#[test]
+fn a_replaced_kept_window_reads_earlier_from_its_new_end() {
+    // Two disjoint tail pages exhaust the catch-up probe.
+    const FAR_END: u64 = 20;
+    const SECOND: &[u8] = b"second catch-up page";
+    const NEW_BEFORE: &[u8] = b"before the replacement";
+    let (mut host, watch, duties) = short_kept_chat();
+    let old = one_history(&duties, BEFORE);
+    host.frame();
+    refuse_read(&mut host, old);
+    host.report(Report::Key(Key::PageUp));
+    host.frame();
+
+    let read = read_tail(&task(&mut host, watch, w::RunStage::Idle, FAR_END));
+    let duties = history_page(&mut host, read, &[reply_line(FAR_END, SECOND_TURN, NEW)], Some(SECOND));
+    let read = one_history(&duties, SECOND);
+    let duties = history_page(&mut host, read, &[person_line(FAR_END - 1, PROMPT)], Some(NEW_BEFORE));
+    let frame = text(&mut host);
+    assert!(body(&frame).ends_with(&[LOADING_EARLIER, &format!("❯ {PROMPT}"), "", &format!("✦ {NEW}"), ""]), "{frame}");
+    assert!(host.focus.follow, "the replacement follows its own end");
+    one_history(&duties, NEW_BEFORE);
 }
 
 fn full_kept_chat() -> (Host, u64) {
@@ -226,12 +254,12 @@ fn full_kept_chat() -> (Host, u64) {
     (host, watch)
 }
 
-fn held_rows(before: &str, after: &str, label: &str) {
+fn held_rows(before: &str, after: &str, label: &str, last: &str) {
     let shown = body(before);
     let hint = shown.iter().position(|line| *line == label).expect("the hint was shown");
     let settled = body(after);
     assert_eq!(settled.get(..hint), shown.get(..hint), "before:\n{before}\nafter:\n{after}");
-    assert_eq!(settled.last_chunk(), Some(&[KEPT_CONTINUED, "", ""]), "{after}");
+    assert_eq!(settled.last_chunk(), Some(&[last, "", ""]), "{after}");
     no_catch_up(after);
 }
 
@@ -241,7 +269,7 @@ fn clearing_the_hint_keeps_a_full_body_in_place() {
         let (mut host, watch) = full_kept_chat();
         let before = text(&mut host);
         task(&mut host, watch, w::RunStage::Idle, KEPT_AT);
-        held_rows(&before, &text(&mut host), CHECKING);
+        held_rows(&before, &text(&mut host), CHECKING, KEPT_CONTINUED);
 
         host.report(Report::Key(key.clone()));
         let paged = text(&mut host);
@@ -269,7 +297,7 @@ fn a_tail_with_no_drawn_line_keeps_a_full_body_in_place() {
     let duties = task(&mut host, watch, w::RunStage::Idle, NEW_AT);
     let before = text(&mut host);
     answer_without_a_drawn_line(&mut host, read_tail(&duties));
-    held_rows(&before, &text(&mut host), LOADING);
+    held_rows(&before, &text(&mut host), LOADING, KEPT_CONTINUED);
 }
 
 #[test]
@@ -280,5 +308,5 @@ fn clearing_a_failed_hint_keeps_a_full_body_in_place() {
     let before = text(&mut host);
     let duties = give(&mut host, Event::Act { act: Act::Latest });
     answer_without_a_drawn_line(&mut host, read_tail(&duties));
-    held_rows(&before, &text(&mut host), FAILED);
+    held_rows(&before, &text(&mut host), FAILED, KEPT_CONTINUED);
 }

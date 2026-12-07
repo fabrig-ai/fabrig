@@ -7,6 +7,8 @@ pub use jig_domain_link::{
 
 pub mod fit;
 mod refusals;
+#[cfg(test)]
+mod tests;
 
 pub use refusals::{CallRefusal, RefusalContext};
 
@@ -48,6 +50,17 @@ impl MessagePass {
 /// answers for calls routed among its children (domain/engine/executors-tools.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CallPart {
+    /// The application made one card and linked it to a held question.
+    Carded {
+        asker: u64,
+        question: u64,
+        task: u64,
+    },
+    /// The application could not make a card for this question.
+    CardRefused {
+        question: u64,
+        why: jig_domain_tasks::CardRefusal,
+    },
     SettingsRefused(jig_domain_people::Refusal),
     /// A placed hold can be released only by its owner (domain/tasks/lifecycle-holds.md, 2).
     HoldOwner {
@@ -249,6 +262,8 @@ impl CallPart {
                         None => true,
                     }
             }
+            CallPart::Carded { asker, question, task } => valid_card(*asker, *question, *task, deployment),
+            CallPart::CardRefused { why, .. } => valid_card_refusal(*why, deployment),
             CallPart::WordsRecorded { recorded, unknown } => recording_valid(recorded, unknown),
             CallPart::NoteWritten { name, revision, lines, added, first, recorded, unknown, .. } => {
                 *name != 0
@@ -297,6 +312,29 @@ impl CallPart {
                 None => true,
             },
         }
+    }
+}
+
+fn valid_card(asker: u64, question: u64, task: u64, deployment: &Deployment) -> bool {
+    asker != 0
+        && asker <= deployment.tasks
+        && task != 0
+        && task <= deployment.tasks
+        && question != 0
+        && question <= deployment.messages
+}
+
+fn valid_card_refusal(why: jig_domain_tasks::CardRefusal, deployment: &Deployment) -> bool {
+    use jig_domain_tasks::{AskedAbove, CardRefusal};
+    match why {
+        CardRefusal::Linked { to: AskedAbove::Task(task) } => task != 0 && task <= deployment.tasks,
+        CardRefusal::Linked { to: AskedAbove::Question(question) } => question != 0 && question <= deployment.messages,
+        CardRefusal::NoPerson
+        | CardRefusal::Closing
+        | CardRefusal::Held
+        | CardRefusal::NotOpen
+        | CardRefusal::NotHeld
+        | CardRefusal::Room => true,
     }
 }
 

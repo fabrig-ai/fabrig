@@ -1,8 +1,8 @@
 //! The list in the waiting band's place (temper/docs/design/client/tui/pages/waiting.md, 2).
-use super::{Form, one_line, since, state, tag_words, waited};
+use super::state_ink;
 use crate::{
     WaitingPick, look,
-    view::{launchpad, text},
+    view::{launchpad, one_line, text},
     words::{Word, Words},
 };
 use alloc::boxed::Box;
@@ -16,17 +16,21 @@ use temper_client_domain::{
         project_ways,
     },
 };
-use temper_client_view_parts::shared;
+use temper_client_view_parts::shared::{self, TagForm};
 use temper_client_view_words::words::TimeForm;
 
 pub(in crate::view) fn first(root: &Domain) -> Option<WaitingPick> {
     let chat = root.pages().chat()?;
-    let task = if let Some(first) = waited(root).get(0) {
+    let task = if let Some(first) = chat.waited(root.client(), party(root)).named.get(0) {
         first.task.chip.task
     } else {
         chat.ended_delegates(root.client())?.first()?.chip.task
     };
     Some(WaitingPick { conversation: chat.document, task, index: 0 })
+}
+
+fn party(root: &Domain) -> Option<u64> {
+    Some(root.pages().me(root.client())?.party.number)
 }
 
 #[derive(Debug)]
@@ -80,7 +84,7 @@ pub(in crate::view) fn read(
     if chat.document != pick.conversation {
         return None;
     }
-    let live = waited(root);
+    let live = chat.waited(root.client(), party(root)).named;
     let ended = chat.ended_delegates(root.client()).unwrap_or_default();
     let ways = match root.pages().project_ways() {
         Some(ways) => ways.offered(),
@@ -89,19 +93,18 @@ pub(in crate::view) fn read(
     let mut delegates =
         List::with_capacity(live.len().saturating_add(u32::try_from(ended.len()).expect("ended rows fit")));
     for item in &live {
-        let (state, state_ink) = state(item, words);
-        let (time, next) = since(item.task.made, wall, words);
+        let (time, tick) = shared::since(item.task.made, wall, words.view());
         delegates
             .push(Delegate {
                 task: item.task.chip.task,
-                tag: tag_words(item.tag, None, Form::Bare),
+                tag: shared::tag_words(item.tag, None, TagForm::Bare, words.view()),
                 tag_ink: tag_ink(item.tag, ways),
                 title: one_line(delegation::facts(item.task).title),
-                state,
-                state_ink,
+                state: shared::waited_state(item, words.view()),
+                state_ink: state_ink(item.you),
                 result: Box::default(),
                 time,
-                tick: (next > wall).then_some(next),
+                tick,
             })
             .expect("one slot per delegate");
     }
@@ -119,7 +122,7 @@ pub(in crate::view) fn read(
         delegates
             .push(Delegate {
                 task: line.chip.task,
-                tag: tag_words(tag, None, Form::Bare),
+                tag: shared::tag_words(tag, None, TagForm::Bare, words.view()),
                 tag_ink: tag_ink(tag, ways),
                 title: one_line(line.chip.title.bytes()),
                 state: shared::delegation_state(state, words.view()),

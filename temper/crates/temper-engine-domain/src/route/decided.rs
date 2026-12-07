@@ -20,7 +20,7 @@ pub(crate) fn call(
     context: &tasks::RunContext,
     answering: Option<&jig_domain_contract::requests::Answering>,
 ) {
-    let mut answered = None;
+    let mut question = None;
     let mut classes_from = context;
     let mut force = always(&context.spec.words);
     let party = if call.answers.is_some() {
@@ -29,7 +29,8 @@ pub(crate) fn call(
             Ok((party, asker, answer)) => {
                 force |= always(&asker.spec.words);
                 classes_from = asker;
-                answered = Some(answer);
+                let words = answering.words.as_deref().expect("admitted question carries its words");
+                question = Some((answer, words.into()));
                 Some(party)
             }
             Err(feedback) => {
@@ -66,7 +67,7 @@ pub(crate) fn call(
         task: key.task,
         always: force,
         work_classes,
-        answered,
+        answering: question,
         call,
     }));
 }
@@ -84,8 +85,8 @@ pub(super) fn judged(
     reach: Option<temper_protocol_reaches::Reach>,
     question: Option<forge::QuestionDecision>,
 ) {
-    use forge::{DecidedFeedback as Feedback, QuestionDecision};
-    let feedback = match question {
+    use forge::QuestionDecision;
+    match question {
         Some(QuestionDecision::Answer { asker, question, words }) => {
             let right = to.into_token();
             let project = super::call_project(domain, key, right).expect("the admitted call's project");
@@ -98,16 +99,7 @@ pub(super) fn judged(
                 words,
             };
             let routed = super::forge_route::step_engine(domain, env, super::core::Event::Hosting(input));
-            if let Some(part) = written_part(&routed, key) {
-                let feedback = if let super::core::CallPart::Sent { .. } = part {
-                    Feedback::Answered { asker, question }
-                } else if let super::core::CallPart::MessageRefused(problem) = part
-                    && let tasks::Refusal::QuestionAnswered { .. } = problem.why
-                {
-                    Feedback::Meanwhile(question)
-                } else {
-                    Feedback::NotSent(question)
-                };
+            if let Some(feedback) = copy_decisions::answer_feedback(&routed, key, asker, question) {
                 let answer = CallAnswer::Decided { took, reach, feedback: Some(feedback) };
                 assert!(
                     super::keep_connector_answer(domain, key, answer) == Ok(None),
@@ -117,28 +109,52 @@ pub(super) fn judged(
             super::route_engine_requests(domain, env, decision, routed);
             return;
         }
-        Some(QuestionDecision::Suggest { question, choice }) => {
-            domain.work.push(Work::Engine(super::core::Event::Application(
-                super::core::engine::application::In::ReleaseQuestion { conversation: key.task, question },
-            )));
-            if let Some(choice) = choice { Some(Feedback::Suggested { question, choice }) } else { None }
+        Some(QuestionDecision::Ask { asker, question, words }) => {
+            card(domain, env, decision, to, key, reach.expect("a judged ask has reach"), asker, question, words);
+            return;
         }
-        None => None,
-    };
-    decide_call(domain, env, decision, to, key, CallAnswer::Decided { took, reach, feedback });
+        None => {}
+    }
+    decide_call(domain, env, decision, to, key, CallAnswer::Decided { took, reach, feedback: None });
 }
 
-fn written_part(outputs: &skein_lib::Queue<super::core::Request>, key: CallKey) -> Option<&super::core::CallPart> {
-    for output in outputs {
-        if let super::core::Request::Write(super::store::Write::Save(super::core::Record::Core(
-            super::core::CoreRecord::Call(row),
-        ))) = output
-            && row.key == key
-        {
-            return Some(&row.part);
+#[expect(clippy::too_many_arguments, reason = "the named request and its card cross together")]
+fn card(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    to: ReplyTo,
+    key: CallKey,
+    reach: temper_protocol_reaches::Reach,
+    asker: u64,
+    question: u64,
+    words: Box<[u8]>,
+) {
+    let right = to.into_token();
+    let project = super::call_project(domain, key, right).expect("the admitted call's project");
+    let input = super::core::engine::host::Hosting::ApplicationCard {
+        to: ReplyTo::new(right),
+        key,
+        project,
+        asker,
+        question,
+        words,
+    };
+    let routed = super::forge_route::step_engine(domain, env, super::core::Event::Hosting(input));
+    if let Some((feedback, row)) = copy_decisions::card_feedback(&routed, key, reach) {
+        if let Some(row) = row {
+            domain.forge.keep_chat_card(row);
+            super::save(
+                decision,
+                &env.limits,
+                super::Write::Save(super::Record::Forge { row: Box::new(forge::Stored::ChatCard(row)) }),
+            );
+            super::copy_marks::work_changed(domain, row.chat);
         }
+        let answer = CallAnswer::Decided { took: None, reach: Some(reach), feedback: Some(feedback) };
+        assert!(super::keep_connector_answer(domain, key, answer) == Ok(None), "reserved named decision payload");
     }
-    None
+    super::route_engine_requests(domain, env, decision, routed);
 }
 
 fn work_classes(row: &tasks::RunContext) -> Result<Option<Classes>, crate::WorkClassesDiagnostic> {

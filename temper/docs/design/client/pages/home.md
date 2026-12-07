@@ -558,8 +558,10 @@
     chats", "All N+" where the rows are cut, to `Chats`; a line per chat
     at most five, live by last activity and then ended, each a link to
     its `Chat`: its title, a renamed chat's name, then at the right its
-    state and age, "waiting on you · 4 min", "closed · 1 h", any other
-    state as `Chats`
+    state and age, "waiting on you · 4 min", "closed · 1 h", "waiting on
+    a goal · 2 min" where it waits on its delegates, its lone delegate's
+    read open while its row stands (`../tui/pages/waiting.md`, 3, *A
+    row's state*), any other state as `Chats`
     words it, the age as `../view.md`, 6's span. Empty, once its reads have answered:
     "No chats yet." Once the chats are delivered,
     after its rows, in the foot's face: "A chat suits one change."; and "Show goals", to

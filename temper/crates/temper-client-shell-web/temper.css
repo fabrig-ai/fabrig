@@ -1850,6 +1850,10 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-session .temper-session-right > .temper-chat-goal.temper-goal-primary:hover { background: var(--gf-primary-hover); }
 #app > .temper-session .temper-doc-empty { color: var(--gf-muted); }
 #app > .temper-session .temper-status-line { display: flex; align-items: baseline; gap: 8px; box-sizing: border-box; width: 100%; max-width: 720px; margin: 0 auto 8px; padding-left: 6px; font-size: 13px; line-height: 1.5; color: var(--gf-muted); }
+#app > .temper-session .temper-status-line:has(> .temper-status-title) { gap: 0; }
+#app > .temper-session .temper-status-line:has(> .temper-status-title) > :not(.temper-status-title) { flex-shrink: 0; white-space: pre; }
+#app > .temper-session .temper-status-line:has(> .temper-status-title) > .temper-status-star { margin-inline-end: 8px; }
+#app > .temper-session .temper-status-line > .temper-status-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #app > .temper-session .temper-status-line > .temper-status-star { color: var(--gf-signal); }
 #app > .temper-session .temper-status-line.temper-status-working > .temper-status-star { animation: chat-typing 1.4s infinite ease-in-out; }
 #app > .temper-session .temper-doc .temper-doc-acts { margin-top: 16px; }

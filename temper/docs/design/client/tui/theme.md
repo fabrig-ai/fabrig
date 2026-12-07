@@ -40,7 +40,7 @@
   barely show, and so is its `--sel`: the band is the terminal's own
   ground, moved, or the theme's neutral band (below). Beside the palette, the mark's three brand
   colours, the same in both themes: cyan `#00C4FE`, blue `#1B76FD` and
-  violet `#8E2CF8` (`pages/README.md`, 3).
+  violet `#8E2CF8` (`pages/header.md`).
 - **The dark theme's accent and alarm,** the user's request of
   2026-12-02: the browser terminal's salmon, `#e08a68`, read poorly as
   the focus, worst on the band, and as much in the TUI's other parts.
@@ -145,7 +145,7 @@
 
   | Region | Place | Arranged | Border | Padding | Holds |
   |---|---|---|---|---|---|
-  | `tui-header` | top | lines | none | 1 | the header: a blank row, its mark and two lines, a blank row under it (`pages/README.md`, 3) |
+  | `tui-header` | top | lines | none | 1 | the header: a blank row, its mark and two lines, a blank row under it (`pages/header.md`) |
   | `tui-top` | top | lines | `╭ ╮ ╰ ╯`, `─`, `│`, faint, its title in it, with sides | 1 | signing in's lines |
   | `tui-tabs` | top | lines | none | 1 | the launchpad's tab row and the rule under its open tab (`pages/launchpad.md`, 1, *The tab row*) |
   | `tui-sections` | body | lines | none | 1 | the launchpad's open tab and notes |
@@ -169,7 +169,7 @@
   | `tui-strong` | bold, no colour | | a strong run |
   | `tui-emphasis` | italic, no colour | | an emphasis run |
   | `tui-title` | accent, bold | | "temper" in signing in's title |
-  | `tui-mark-cyan` | `#00C4FE`, both themes | | the mark's cyan cells (`pages/README.md`, 3) |
+  | `tui-mark-cyan` | `#00C4FE`, both themes | | the mark's cyan cells (`pages/header.md`) |
   | `tui-mark-blue` | `#1B76FD`, both themes | | the mark's blue cells |
   | `tui-mark-violet` | `#8E2CF8`, both themes | | the mark's violet cells |
   | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad "Tab switches", a row's time, a need's "asked AGO", a role's areas and line, a piece's "N of M" and its tag past six or no longer offered, the lines "↑ N more" and "↓ N more" and the keys after them, "/needs", a row's keys, "Enter opens · r rename · d close · ? keys", and the box's words while its list holds the focus; the keys screen's words (`pages/keys.md`, 5 and 6); a delegate's start and end words and its ended state in a chat, and the waiting row's "◷", words, state, time and hint, and its list's states, times and tags with no way (`pages/waiting.md`); "talking with " in a talk's rule and the context figure in a conversation's rule; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" and "Reading PROJECT's brief…" (`pages/launchpad.md`, 2 and 3); the working row's " · Esc stops it" and " · Esc folds the pane"; a turn's time in the conversation, "Worked for TIME · HH:MM" (`pages/chat.md`, 1, *a turn's time*) |
@@ -182,7 +182,7 @@
   | `tui-byline` | dim | aligned to the end | "Written by the status agent at HH:MM" |
   | `tui-headline` | bold | | the Status tab's headline on the launchpad (`pages/launchpad.md`, 3) |
   | `tui-points` | none | the mark `•`, dim, one column in, its words a space after it and wrapping under them | the group of the Status tab's points, each an item |
-  | `tui-way-1` to `tui-way-6` | the way's colour of its place (section 1, *The ways' colours*) | | a piece's tag on the Status tab; a delegate's tag on a chat's list of what it waits on (`pages/waiting.md`, 2) |
+  | `tui-way-1` to `tui-way-6` | the way's colour of its place (`theme.md`, section 1, *The ways' colours*) | | a piece's tag on the Status tab; a delegate's tag on a chat's list of what it waits on (`pages/waiting.md`, 2) |
   | `tui-head` | bold | | the launchpad's "Open", "Closed" and "Your work in flight"; the keys screen's "Keys" and its groups' heads (`pages/keys.md`, 6); a printed proposal's "Before" and "After" |
   | `tui-signal` | accent | | the quiet line's count of what needs the person, a need's "overdue" on the launchpad, "Proposal"; a printed person's ring `○`; a draft's section's "new"; the working row's mark, "✦" or a frame of it (`pages/chat.md`, 1, *Its mark moves*) |
 | `tui-why` | accent | | a walked need's reason line (`pages/launchpad.md`, 6) |
