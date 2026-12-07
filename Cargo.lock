@@ -4100,6 +4100,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "skein-mcp"
+version = "0.0.0"
+dependencies = [
+ "skein-json",
+ "skein-lib",
+ "skein-rows",
+]
+
+[[package]]
 name = "skein-oauth"
 version = "0.0.0"
 dependencies = [

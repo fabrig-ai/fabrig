@@ -42,6 +42,7 @@ members = [
     "skein/crates/skein-link",
     "skein/crates/skein-llm",
     "skein/crates/skein-llm-connection",
+    "skein/crates/skein-mcp",
     "skein/crates/skein-oauth",
     "skein/crates/skein-oauth-codec",
     "skein/crates/skein-oauth-accounts",
@@ -549,6 +550,7 @@ skein-http = { path = "skein/crates/skein-http" }
 skein-json = { path = "skein/crates/skein-json" }
 skein-llm = { path = "skein/crates/skein-llm" }
 skein-llm-connection = { path = "skein/crates/skein-llm-connection" }
+skein-mcp = { path = "skein/crates/skein-mcp" }
 skein-oauth = { path = "skein/crates/skein-oauth" }
 skein-oauth-codec = { path = "skein/crates/skein-oauth-codec" }
 skein-oauth-issuer = { path = "skein/crates/skein-oauth-issuer" }
