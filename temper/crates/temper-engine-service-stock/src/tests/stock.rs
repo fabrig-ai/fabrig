@@ -1026,8 +1026,8 @@ fn a_goal_is_told_to_call_decided_before_it_asks() {
         .expect("goal's asking paragraph");
     assert!(asking.contains("(a way's `[[reaches.narrow]]` or `[defaults.reaches]` in `.temper/ways.toml`). Write its question in one sentence, the situation as a person reads it, and each option in one line; commits, figures and task or pull numbers go in its why. On Decided, carry on with it and ask no one; on Ask, ask as the answer says."));
     assert!(asking.contains(
-        "Where you ask your requester about a question your work asked you, defer that question with `message` \
-         until their answer, or their person task's end."
+        "Where you ask your requester about a question you hold from your work, defer it with `message` \
+         until the answer to your question or the end of their person task."
     ));
     assert!(goal.contains("`decide_escalation`, which passes an escalation up"));
     for words in [
@@ -1051,8 +1051,8 @@ fn the_standing_role_defers_a_question_it_asks_its_person_about() {
         .find(|paragraph| paragraph.starts_with("Before asking your person"))
         .expect("role's asking paragraph");
     assert!(asking.contains(
-        "Where you ask your person about a question your work asked you, defer that question with `message` \
-         until their answer, or their person task's end."
+        "Where you ask your person about a question you hold from your work, defer it with `message` \
+         until the answer to your question or the end of their person task."
     ));
 }
 

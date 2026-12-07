@@ -34,11 +34,11 @@ Offered where the run's charter names the delegate family and its authority hold
 - `proof`: one of `runs|test|person`. Defaults by finding kind.
 - `proof_why`: text. Required to override filing default: one line, 1-200 UTF-8 bytes.
 - `why`: text. For hand, blame, defer or proof: one line, 1-200 UTF-8 bytes.
-- `until`: object. Required for defer: one of answer or task.
+- `until`: object. Defer requires one: answer or task.
   - `answer`: integer >=1. Answer to an open question you asked.
   - `task`: integer >=1. End of this task.
-- `numbers`: array. For repair and escalate: 1 to 16 distinct finding numbers, oldest first.
-- `words`: text. Repair's words: 1 to 4,096 UTF-8 bytes.
+- `numbers`: array. Repair or escalate: 1-16 distinct findings, oldest first.
+- `words`: text. Repair words: 1-4,096 UTF-8 bytes.
 - `way`: text. Repair way; omit for triager's.
 - `answered`: integer >=1. Answered escalation for repair.
 - `question`: text. Escalate requires one line, 1-400 UTF-8 bytes.
