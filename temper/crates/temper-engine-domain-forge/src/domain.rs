@@ -2684,6 +2684,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 | crate::BriefSource::Exits { .. }
                 | crate::BriefSource::Ways { .. }
                 | crate::BriefSource::Recipes { .. }
+                | crate::BriefSource::Findings { .. }
                 | crate::BriefSource::Request { .. }
                 | crate::BriefSource::Reviews { .. }
                 | crate::BriefSource::Pull { .. } => 0,

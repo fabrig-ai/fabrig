@@ -19,6 +19,8 @@ pub(crate) mod delegate;
 pub(crate) use delegate::hearing::accepted_goal;
 #[path = "copies/exits.rs"]
 mod exits;
+#[path = "copies/findings.rs"]
+mod findings;
 #[path = "copies/handed.rs"]
 pub(crate) mod handed;
 #[path = "copies/holdings.rs"]

@@ -59,6 +59,8 @@ pub enum BriefSource {
     Ways { project: u32, grant: BriefGrant },
     /// The delegate edges of this task's recipe in its work's record.
     Recipes { delegates: Box<[BriefRecipe]> },
+    /// A snapshot of routed finding lines at plan time, with the total before cuts.
+    Findings { lines: Box<[u8]>, count: u64 },
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

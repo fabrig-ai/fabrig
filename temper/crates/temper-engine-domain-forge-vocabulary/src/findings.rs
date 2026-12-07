@@ -19,7 +19,7 @@ mod words;
 pub use jig_domain_contract::ops::DeferUntil;
 pub use repair_words::{repair_title, repair_words};
 pub use temper_client_protocol_wire::goals::id as goal_id;
-pub use words::{cut_words, holding_line, holding_subject, news_words, ownership_words};
+pub use words::{cut_words, holding_line, holding_subject, news_words, ownership_words, routed_brief_line};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Holder {

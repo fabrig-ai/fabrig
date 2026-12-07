@@ -60,6 +60,7 @@ pub use temper_engine_domain_forge_vocabulary::boundary;
 mod brief;
 mod brief_ci;
 mod brief_document;
+mod brief_findings;
 pub use brief_words::{BriefFate, BriefUnread};
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 use temper_engine_domain_forge_vocabulary::brief_words;
