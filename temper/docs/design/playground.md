@@ -209,7 +209,7 @@ desktop browsers are well supported (the user, 10-26).
   Rust sync server give the agents something to read and edit; no code
   in the seed is built or run. The fake owns each CI verdict.
 - **A project already at work:** seven pieces landed, three in flight,
-  one conflict question, four chats, the standing Triager and a brief.
+  one conflict question, three chats, the standing Triager and a brief.
   They are laid, as their ordinary admissions, work and landings would
   leave them (`protocol/setup/playground-laying.md`); the cursor fix's
   and the translations' CI is pending at arrival and ends at the
@@ -354,7 +354,7 @@ desktop browsers are well supported (the user, 10-26).
 - **Natively, in the gate,** `tests/playground` (`temper-playground-world`)
   drives the shipped web host with skein's fake person. Walk Whiteboard
   from the welcome through arrival: check the repository, seven landed
-  and three in-flight pieces, four chats, the question, Triager and brief
+  and three in-flight pieces, three chats, the question, Triager and brief
   on their ordinary reads, by title as well as count. In two fresh
   starts, walk Pair on a change and Run a milestone through their guides
   in both orders, with no reset between tours. Observe the pair's home
