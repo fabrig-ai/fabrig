@@ -78,9 +78,10 @@ fn a_ways_document_draws_the_classes_from_the_home_or_stock() {
         (
             2,
             Box::from(
-                [forge::DotTemperFile {
-                    path: b".temper/ways.toml".as_slice().into(),
-                    bytes: br#"offer = ['build']
+                [
+                    forge::DotTemperFile {
+                        path: b".temper/ways.toml".as_slice().into(),
+                        bytes: br#"offer = ['build']
 [defaults.reaches]
 dependency = "decide"
 
@@ -89,9 +90,16 @@ name = "budgets"
 patterns = ["tools/tiers/budgets.toml"]
 reaches = "must-ask"
 "#
-                    .as_slice()
-                    .into(),
-                }]
+                        .as_slice()
+                        .into(),
+                    },
+                    forge::DotTemperFile {
+                        path: b".temper/ways/build.toml".as_slice().into(),
+                        bytes: b"headline = 'Build'\nstart = 'ask'\n[tasks.ask]\nexecutor = 'person'\n"
+                            .as_slice()
+                            .into(),
+                    },
+                ]
                 .as_slice(),
             ),
         ),
@@ -109,6 +117,7 @@ reaches = "must-ask"
                 refused: None,
             }),
         });
+        world.finish_restore();
         let panel = super::document(&facts, world.domain(), PROJECT, Reader::Person);
         let classes = panel.classes.expect("a root document includes classes");
         if number == 1 {

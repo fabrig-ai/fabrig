@@ -2528,7 +2528,13 @@ fn setting_home_revision(
         commit: Some(revision.commit),
         method: true,
         delivery_hook: false,
-        files: Box::new([forge::DotTemperFile { path: path.into(), bytes: file.into() }]),
+        files: Box::new([
+            forge::DotTemperFile { path: path.into(), bytes: file.into() },
+            forge::DotTemperFile {
+                path: b".temper/ways/fast.toml".as_slice().into(),
+                bytes: b"headline = 'Fast'\nstart = 'ask'\n[tasks.ask]\nexecutor = 'person'\n".as_slice().into(),
+            },
+        ]),
         observed: revision.number,
         refused: None,
     };
@@ -2536,6 +2542,12 @@ fn setting_home_revision(
         &mut domain.forge,
         &env.with(env.limits.forge),
         forge::Event::Restore { record: forge::Stored::DotTemperRevision(row) },
+        &mut Queue::uncapped(),
+    );
+    forge::step(
+        &mut domain.forge,
+        &env.with(env.limits.forge),
+        forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
         &mut Queue::uncapped(),
     );
 }

@@ -642,10 +642,13 @@ fn engine_output(
         }
         core::Request::Held(Peer::Store(load)) => {
             if load == store::Out::Switch {
+                // The core's restored settings are in. Link the forge and judge its
+                // kept trees before backfilling any project charter set.
                 forge_route::restore_links(domain, env, decision);
-                if domain.start_stop.is_some() {
-                    return None;
+                if domain.start_stop.is_none() {
+                    forge_route::project_charters::begin_restore(domain, env, decision);
                 }
+                return None;
             }
             if let store::Out::Load { range: store::Range::Start { ranges, after }, .. } = &load {
                 domain.start_page = domain.start_walk.waiting(ranges, after.as_ref());

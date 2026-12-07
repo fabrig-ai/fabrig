@@ -1300,6 +1300,11 @@ impl World {
         }
     }
 
+    /// Finish reading stored rows before a fixture asks what is in force.
+    pub fn finish_restore(&mut self) {
+        self.event(top::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    }
+
     pub fn event(&mut self, event: top::Event) {
         self.handed_tasks(&event);
         match &event {

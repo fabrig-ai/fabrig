@@ -3014,6 +3014,11 @@ impl World {
         self.restart_domain(crate::oracle::config::copy(&self.restart_config), true);
     }
 
+    /// Set the host's charter allowance for the next start, without changing jig's limits.
+    pub fn next_host_charter_allowance(&mut self, allowance: u64) {
+        self.restart_config.host_part.allowance = allowance;
+    }
+
     /// Reopen the same directory under another build, then restart the engine over that open.
     pub fn restart_with_owner_sets(&mut self, sets: jig_protocol_store::OwnerSets) {
         assert!(self.pending.is_empty(), "API answers precede a restart");

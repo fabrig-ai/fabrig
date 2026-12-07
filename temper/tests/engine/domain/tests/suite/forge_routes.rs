@@ -139,6 +139,7 @@ mod roots_tools;
 mod rules_by_path;
 mod temper_dir;
 mod temper_dir_goal;
+mod temper_stock;
 mod ways;
 #[path = "forge_routes/work.rs"]
 pub(super) mod work;

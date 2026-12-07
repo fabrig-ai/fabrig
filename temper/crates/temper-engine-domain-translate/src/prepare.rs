@@ -321,9 +321,13 @@ mod tests {
 
     fn held_revision(world: &mut World, file: Option<&[u8]>, read: bool) {
         let files = match file {
-            Some(bytes) => {
-                Box::from([forge::DotTemperFile { path: b".temper/ways.toml".as_slice().into(), bytes: bytes.into() }])
-            }
+            Some(bytes) => Box::from([
+                forge::DotTemperFile { path: b".temper/ways.toml".as_slice().into(), bytes: bytes.into() },
+                forge::DotTemperFile {
+                    path: b".temper/ways/fast.toml".as_slice().into(),
+                    bytes: b"headline = 'Fast'\nstart = 'ask'\n[tasks.ask]\nexecutor = 'person'\n".as_slice().into(),
+                },
+            ]),
             None => Box::from([]),
         };
         let row = forge::DotTemperRevision {
@@ -343,6 +347,7 @@ mod tests {
             }),
         };
         world.event(forge::Event::Restore { record: forge::Stored::DotTemperRevision(row) });
+        world.finish_restore();
     }
 
     fn train(world: &mut World, into: &[u8], share: Option<Combine>) -> PrepareRequest {

@@ -14,12 +14,7 @@ pub(super) fn document(
 ) -> Box<[ways::GalleryRow]> {
     let mut tree = List::uncapped();
     let mut defaults = None;
-    if let Some(home) = forge.home(project)
-        && let Some(row) = forge.temper_revision(project)
-        && row.home == home.provider
-        && row.number != 0
-        && row.commit.is_some()
-    {
+    if let forge::InForce::Revision(row) = forge.temper_in_force(project) {
         for file in &row.files {
             tree.push((file.path.as_ref(), file.bytes.as_ref())).expect("one entry per retained file");
             if file.path.as_ref() == WAYS_TOML {

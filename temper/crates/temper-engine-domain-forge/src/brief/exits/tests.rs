@@ -48,6 +48,17 @@ budget = 2
     ] {
         drop(outputs(&mut d, Event::Restore { record }));
     }
+    d.give_deployment_charters(crate::DeploymentCharters {
+        reviewer: None,
+        offered: Box::new([crate::CharterRoom {
+            name: b"goal".as_slice().into(),
+            bytes: Some(100),
+            parts: 0,
+            wakes: crate::WakeRoom::UNBOUNDED,
+        }]),
+        limit: 1,
+    });
+    crate::temper_revision::restore(&mut d, skein_lib::Wall::EPOCH);
     d
 }
 

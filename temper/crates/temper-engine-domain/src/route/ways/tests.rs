@@ -339,6 +339,12 @@ fn way_view_fixture(files: Option<&[(&[u8], &[u8])]>) -> (Domain, Env<Limits>) {
             forge::Event::Restore { record: forge::Stored::DotTemperRevision(row) },
             &mut out,
         );
+        forge::step(
+            &mut domain.forge,
+            &forge_env,
+            forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
+            &mut out,
+        );
     }
     (domain, env)
 }

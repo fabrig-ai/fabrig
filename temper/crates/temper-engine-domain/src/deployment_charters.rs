@@ -27,7 +27,7 @@ pub(crate) fn revision_refusal(domain: &Domain, asked: &SettingsEntrance, kinds:
     let mut after = 0;
     let first = loop {
         let row = domain.forge.next_temper_revision(after)?;
-        if row.method && row.commit.is_some() {
+        if row.method && in_force(domain, row.project) {
             break row;
         }
         after = row.project;
@@ -54,7 +54,7 @@ pub(crate) fn revision_refusal(domain: &Domain, asked: &SettingsEntrance, kinds:
     let mut following = Some(first);
     while let Some(row) = following {
         following = domain.forge.next_temper_revision(row.project);
-        if !row.method {
+        if !row.method || !in_force(domain, row.project) {
             continue;
         }
         let Some(commit) = row.commit else { continue };
@@ -71,6 +71,14 @@ pub(crate) fn revision_refusal(domain: &Domain, asked: &SettingsEntrance, kinds:
         }
     }
     None
+}
+
+fn in_force(domain: &Domain, project: u32) -> bool {
+    use temper_engine_domain_forge::InForce;
+    match domain.forge.temper_in_force(project) {
+        InForce::Revision(_) => true,
+        InForce::Unread | InForce::Stock(_) => false,
+    }
 }
 
 fn project_name(names: &[(u32, Box<str>)], project: u32) -> Option<&str> {
