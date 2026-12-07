@@ -89,7 +89,8 @@ fn delegate_contract(ctl: &mut Ctl, goal: u64, completion: u32, contract: tasks:
         panic!("person delegation: {:?}", driver.answered(u64::from(completion)));
     };
     let child = children[0].task;
-    driver.answer(WORKER, goal, attempt, 0, tasks::End::Parked, engine::Parts::none());
+    let spent = driver.task(goal).expect("goal after delegation").run_spent();
+    driver.answer(WORKER, goal, attempt, spent, tasks::End::Parked, engine::Parts::none());
     driver.settle();
     child
 }
@@ -194,7 +195,7 @@ fn completed(ctl: &mut Ctl, task: u64) {
             tasks::MessageKind::Result(tasks::ResultKind::Verdict { code: BLUE, .. })
         ) && entry.words.as_ref() == b"blue"
             && entry.from == tasks::Party::Task(task)),
-        "goal wake carries result: {:?}",
+        "goal wake carries result from task {task}: {:?}",
         goal.messages
     );
 }
@@ -741,10 +742,14 @@ fn sign_in_stranger(ctl: &mut Ctl) -> u64 {
 #[test]
 fn a_person_answers_a_delegated_choice_and_wakes_its_goal() {
     let (mut ctl, goal) = start_goal(b"Ask me a colour");
-    for (completion, key) in [(28, b"colour-28".as_slice()), (37, b"colour-37".as_slice())] {
-        let child = delegate(&mut ctl, goal, completion);
-        answer_choice(&mut ctl, child, key);
-    }
+    let child = delegate(&mut ctl, goal, 28);
+    answer_choice(&mut ctl, child, b"colour-28");
+    // Take the first result before parking again; otherwise that unread wake can start the next run.
+    let run = ctl.front.assignments.last().expect("goal resumed after the first answer").clone();
+    let read = run.messages.last().expect("assignment carries the first answer").number;
+    role_turn_reading(&mut ctl.front, &run, read, b"Blue, noted. Ask again.");
+    let child = delegate(&mut ctl, goal, 37);
+    answer_choice(&mut ctl, child, b"colour-37");
     numbered_question();
 }
 
