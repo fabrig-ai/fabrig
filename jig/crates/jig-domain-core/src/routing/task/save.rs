@@ -65,9 +65,15 @@ pub(crate) fn save(
     }
     let record = prepare_record(core, env, record, out);
     crate::reads::indexes::save(core, &record, env.wall, out);
-    task_saved(core, env, &record, pending, out);
+    // Charter backfill at Switch changes live bindings and sessions, not the linked inbox.
+    let refresh_inbox = if let tasks::Stored::Live(_) = &record {
+        core.start_phase() != Some(crate::start::Phase::Switch)
+    } else {
+        true
+    };
+    task_saved(core, env, &record, refresh_inbox, pending, out);
     touch_record(core, env, &record);
-    let waiting = waiting(core, env, &record);
+    let waiting = if refresh_inbox { waiting(core, env, &record) } else { None };
     history(core, env, &record, out);
     let refused = if let tasks::Stored::Activity(row) = &record
         && let tasks::Line::RunEnded { end: tasks::EndKind::Refused, .. } = row.line
@@ -192,11 +198,13 @@ fn task_saved(
     core: &mut Core,
     env: &Env<Limits>,
     record: &tasks::Stored,
+    refresh_inbox: bool,
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Output>,
 ) {
     if let tasks::Stored::Live(task) | tasks::Stored::Ended(task) = record {
-        if let Some(to) = core.conversation_requester(task)
+        if refresh_inbox
+            && let Some(to) = core.conversation_requester(task)
             && let Some(from) = core.people.chat_owner(task.number)
             && from != to
         {
@@ -211,7 +219,7 @@ fn task_saved(
             Some(party) => core.people.conversation_seen(party, task.number),
             None => None,
         };
-        if let Some(party) = core.conversation_requester(task) {
+        if refresh_inbox && let Some(party) = core.conversation_requester(task) {
             let live = match record {
                 tasks::Stored::Live(_) => true,
                 tasks::Stored::Ended(_) => false,

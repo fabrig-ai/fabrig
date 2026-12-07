@@ -253,7 +253,8 @@ fn legacy_findings_are_taken_once_but_routed_ones_are_left() {
     let first = due(&driver, 1);
     at(&mut driver, first);
     assert!(findings_subscriber(&driver, run.task).is_some(), "the first signal installs the topic");
-    assert_eq!(signals(&driver, run.task)[0].words.as_ref(), ONE);
+    let signalled: Vec<_> = signals(&driver, run.task).iter().map(|word| word.words.as_ref()).collect();
+    assert_eq!(signalled, [ONE], "no routed finding is signalled");
     assert_eq!(holding(&driver, 1).generation, 1);
     assert_eq!(holding(&driver, 2).due, None);
     assert_eq!(row(&driver, 3).holding, None);

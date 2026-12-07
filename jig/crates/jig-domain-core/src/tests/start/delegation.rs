@@ -635,6 +635,7 @@ fn a_bound_creator_cannot_pass_the_executor_down() {
 fn new_delegate(core: &Core) -> Delegate {
     let row = new_row(core, NEW_DELEGATE, ROOT_FUNDS, None);
     Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

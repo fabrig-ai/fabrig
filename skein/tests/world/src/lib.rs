@@ -196,6 +196,7 @@ impl Script {
                 | Done::Stat(_)
                 | Done::Spawned { .. }
                 | Done::Exit(_)
+                | Done::ChildUsage(_)
                 | Done::Usage(_)
                 | Done::Signalled(_)
                 | Done::Window(_),

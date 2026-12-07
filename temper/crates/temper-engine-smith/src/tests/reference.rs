@@ -15,18 +15,17 @@ Kind: reference
 
 Temper's host tools: uses, effects, offers, and whole inputs.
 
-Use only your run's list.
-Optional unless required; bounds inclusive. Names in parentheses: Shared forms.
+Use only your run's list. Optional unless required; bounds inclusive.
+Parentheses name Shared forms.
 
 File, pull-file, compare cap: min(`core.call_answer_bytes` minus tool name,
 agents' `declared.tool_payload`). Oversize compares refuse. Refusals give bound
-(unknown checks unnamed; forge if figureless), exact size or bytes read,
-and recovery.
+(unknown checks unnamed; forge if figureless), exact size or bytes read, and recovery.
 
-`max_bytes`: raw prefix, no offset. Cuts incomplete; keep `[file truncated]`,
-size and recovery if room. Metadata too large: shorten paths or raise limits.
-Oversize pull-file pages keep paths if room; mark omitted vs absent contents.
-List head/base dirs for missing paths. Read at head/base commits (resolve base
+`max_bytes`: raw prefix, no offset. Cuts incomplete: keep `[file truncated]`,
+size and recovery if room. Shorten paths or raise limits for oversize metadata.
+Oversize pull-file pages keep paths if room; separate omitted from absent contents.
+List head/base dirs for missing paths. Read at their commits (resolve base
 separately). Page for more files.
 ";
 

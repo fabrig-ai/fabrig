@@ -1,7 +1,7 @@
-//! Restored landing settings and operator holds in the turn's engine world
+//! Live landing settings and operator holds in the turn's engine world
 //! (temper/docs/design/domain/landing-settings.md, 1.1 and 1.3).
 #[test]
-fn landing_values_wait_for_the_next_start_then_prove_the_turn() {
+fn landing_values_take_effect_for_new_changes_and_the_next_turn() {
     crate::forge_routes::landing::go_live::a_project_with_its_own_roles_goes_live_by_turn_with_running_stays();
 }
 #[test]

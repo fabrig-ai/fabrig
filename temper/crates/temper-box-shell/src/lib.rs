@@ -465,7 +465,7 @@ fn run_with_stdout(
             stdout(&help::answer(&request)?);
             return Ok(0);
         }
-        Command::Ctl { arguments } => return Ok(ctl::run(&arguments, &Clock::new())),
+        Command::Ctl { arguments } => return Ok(ctl::run(&arguments, environment, version, commit, &Clock::new())),
         Command::Open { arguments } => return Ok(open::run(&arguments, &Clock::new())),
     };
     Ok(exit_status(exit))

@@ -797,29 +797,68 @@ fn an_earlier_finding_defaults_blame_clearing_and_many() {
 #[test]
 fn earlier_work_rows_default_the_checks_revision_to_none() {
     use super::{fixtures, records as samples};
+    let family = crate::OWNER_SET.families.first().expect("store family");
+    let field = " checks: option ChecksRevision = none";
+    assert_eq!(family.current.matches(field).count(), 3);
+    let before = family.current.replace(field, "");
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
+    let stamp = Some(fixtures::CHECKS);
+    assert_previous_work_rows(
+        &before,
+        family.current,
+        &bounds,
+        [
+            (b"landing".as_slice(), samples::landing_follow(stamp), samples::landing_follow(None)),
+            (b"tier".as_slice(), fixtures::tier_with_checks(stamp), fixtures::tier_with_checks(None)),
+            (b"landing_log".as_slice(), samples::logged_landing(stamp), samples::logged_landing(None)),
+        ],
+    );
+}
+
+#[test]
+fn an_earlier_landing_defaults_formed_gates_to_none() {
+    use super::records as samples;
+    use temper_engine_domain_forge_vocabulary::Stored;
+    let family = crate::OWNER_SET.families.first().expect("store family");
+    let field = " formed: option LandingFormed = none";
+    assert_eq!(family.current.matches(field).count(), 1);
+    let before = family.current.replacen(field, "", 1);
+    let stored = samples::formed_landing();
+    let Stored::Landing(mut earlier) = stored.clone() else { panic!("landing fixture") };
+    earlier.formed = None;
+    assert_previous_work_rows(
+        &before,
+        family.current,
+        &samples::formed_bounds(),
+        [(b"landing".as_slice(), stored, Stored::Landing(earlier))],
+    );
+}
+
+fn assert_previous_work_rows(
+    before: &str,
+    after: &str,
+    bounds: &crate::Bounds,
+    cases: impl IntoIterator<
+        Item = (
+            &'static [u8],
+            temper_engine_domain_forge_vocabulary::Stored,
+            temper_engine_domain_forge_vocabulary::Stored,
+        ),
+    >,
+) {
     use crate::records;
     use skein_codec::{
         layout::{Mode, Plan, Workspace},
         schema,
     };
-    let family = crate::OWNER_SET.families.first().expect("store family");
-    let field = " checks: option ChecksRevision = none";
-    assert_eq!(family.current.matches(field).count(), 3);
-    let before =
-        family.current.replace(field, "").replace("record ChecksRevision { number: u64 commit: fixed 32 }\n", "");
     let old = schema::parse(before.as_bytes()).expect("previous schema");
-    let new = schema::parse(family.current.as_bytes()).expect("current schema");
-    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
-    let stamp = Some(fixtures::CHECKS);
-    for (kind, stamped, unstamped) in [
-        (b"landing".as_slice(), samples::landing_follow(stamp), samples::landing_follow(None)),
-        (b"tier".as_slice(), fixtures::tier_with_checks(stamp), fixtures::tier_with_checks(None)),
-        (b"landing_log".as_slice(), samples::logged_landing(stamp), samples::logged_landing(None)),
-    ] {
+    let new = schema::parse(after.as_bytes()).expect("current schema");
+    for (kind, stamped, unstamped) in cases {
         let old_root = old.root(b"Row", Some(kind)).expect("previous root");
         let new_root = new.root(b"Row", Some(kind)).expect("current root");
-        let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).expect("drop checks");
-        let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("checks defaults");
+        let write_old =
+            Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).expect("drop absent fields");
+        let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("new fields have defaults");
         let bytes = records::encode(&stamped);
         let capacity = u32::try_from(bytes.len()).expect("fixture bytes fit a buffer");
         let mut earlier = skein_lib::Buffer::with_capacity(capacity);
@@ -828,8 +867,8 @@ fn earlier_work_rows_default_the_checks_revision_to_none() {
         assert!(work.fit(&write_old));
         write_old.convert(&bytes, &mut earlier, &mut work).expect("previous bytes");
         assert!(work.fit(&read_old));
-        read_old.convert(earlier.as_slice(), &mut current, &mut work).expect("checks default to none");
-        assert_eq!(records::decode(current.as_slice(), &bounds), Ok(unstamped));
+        read_old.convert(earlier.as_slice(), &mut current, &mut work).expect("read current bytes");
+        assert_eq!(records::decode(current.as_slice(), bounds), Ok(unstamped));
     }
 }
 
@@ -1865,6 +1904,7 @@ fn documents_and_change_rows_from_before_offer_documents_read_without_a_source_o
     let prior = current
         .replace(documents, &documents.replace(" source: option u64 = none", ""))
         .replace(" handed_documents: option HandedDocuments = none", "")
+        .replace(" claims: list 8 ChangeClaim = [] reverts: list 16 fixed 32 = []", "")
         .replace("record HandedDocuments { task: u64 commit: fixed 32 }\n", "");
     let old = skein_codec::schema::parse(prior.as_bytes()).unwrap();
     let new = skein_codec::schema::parse(current.as_bytes()).unwrap();
@@ -1890,8 +1930,14 @@ fn documents_and_change_rows_from_before_offer_documents_read_without_a_source_o
             b"change_cold".as_slice(),
             d::Stored::ChangeCold(Box::new(cold.clone())),
             d::Stored::ChangeCold(Box::new(d::ChangeCold {
+                landing_wait: None,
                 work: None,
                 handed_documents: Some(d::HandedDocuments { task: 10, commit: [4; 32] }),
+                claims: Box::new([d::ChangeClaim {
+                    finding: 5,
+                    test: Some(d::ClaimTest { repository: cold.repository, id: b"suite.repro".as_slice().into() }),
+                }]),
+                reverts: Box::new([[5; 32]]),
                 ..cold
             })),
         ),

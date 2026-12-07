@@ -24,8 +24,8 @@ pub struct Facts {
     pub period: Option<Period>,
     pub standing: Box<[Standing]>,
     pub standing_too_large: Option<jig_client::TooLarge>,
-    /// `me` lists Ask temper's template in the project.
-    pub asking: bool,
+    /// The project has a home repository as `NewChat` reads it.
+    pub home_repository: bool,
     pub read: Read,
     /// The rows of the project's shown `ways` read.
     pub rules: List<w::PathRule>,
@@ -82,7 +82,7 @@ pub fn parts(facts: &Facts) -> Parts {
         for row in &facts.rules {
             review |= !row.review.is_empty();
         }
-        rules = Some(Rules { add: facts.asking, review });
+        rules = Some(Rules { add: facts.home_repository, review });
     }
     Parts {
         period: facts.period,
@@ -102,10 +102,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Facts {
     use crate::{Address, pages::project_ways::State};
     let pages = root.pages();
     let me = pages.me(root.client());
-    let asking = match me {
-        Some(me) => jig_client::shapes::template(me, project, super::chats::ASKING_TEMPLATE).is_some(),
-        None => false,
-    };
+    let home_repository = super::home::chat_repository(root, project).is_some();
     let mut read = Read::Reading;
     let mut path_rules = List::with_capacity(0);
     let mut classes = false;
@@ -160,7 +157,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Facts {
     } else {
         (Box::default(), None)
     };
-    Facts { period, standing, standing_too_large, asking, read, rules: path_rules, roles, classes, several }
+    Facts { period, standing, standing_too_large, home_repository, read, rules: path_rules, roles, classes, several }
 }
 
 /// A subject's line in one of What reaches you's columns.

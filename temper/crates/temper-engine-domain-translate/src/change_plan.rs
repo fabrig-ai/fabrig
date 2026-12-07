@@ -1,7 +1,5 @@
 //! Translate change calls to bounded task delegations (temper/docs/design/domain/root-translation.md, 1).
-use crate::{
-    CHANGE_CODE, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, change_llm,
-};
+use crate::{CHANGE_CODE, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, change_llm};
 use alloc::boxed::Box;
 use forge::routing::{
     append, branch_parts, branch_what, change_parameters, decimal, repository_name, resource_name, tree_branch,
@@ -198,14 +196,6 @@ impl Inputs<'_> {
             }
         }
         Ok(grants.into_boxed())
-    }
-
-    fn change_questions(&self, project: u32, change: &ChangeCall) -> forge_change::Route {
-        match change.questions {
-            Some(ChangeQuestions::None) => forge_change::Route::None,
-            Some(ChangeQuestions::Up) => forge_change::Route::Up,
-            None => self.forge.project_questions(project),
-        }
     }
 
     fn change_repairs(
@@ -582,7 +572,6 @@ impl Inputs<'_> {
         if producer_charter != review_charter {
             kinds.push(tasks::AuthorityExecutor::Charter(review_charter)).expect("review kind");
         }
-        let questions = self.change_questions(repository.project, change);
         let gates = self
             .forge
             .held_gates(self.forge_limits, repository, &base, forge::Touched::UNKNOWN)
@@ -687,15 +676,14 @@ impl Inputs<'_> {
             if parameters.push(tasks::Parameter::Bytes { name: forge::WAY_CHANGE, value: text.into() }).is_err() {
                 return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
             }
-        } else if questions == forge_change::Route::Up
-            && parameters.push(tasks::Parameter::Number { name: 14, value: 2 }).is_err()
-        {
+        } else if parameters.push(tasks::Parameter::Number { name: 14, value: 2 }).is_err() {
             return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
         }
         if let Err(why) = add_change_options(&mut parameters, change) {
             return Err(ChangeBuildRefused::Task(why));
         }
         Ok(Delegate {
+            wake_mark: false,
             recipe: None,
             recipes: None,
             charter: None,
@@ -802,7 +790,6 @@ pub fn change_plan_authority(context: &tasks::DelegationContext, changes: &[Chan
                 || change.landing.is_some()
                 || change.branch.is_some()
                 || !change.after.is_empty()
-                || change.questions.is_some()
                 || change.repairs.is_some()
                 || change.merge.is_some()
                 || change.producer.is_some()
@@ -819,7 +806,7 @@ pub fn change_plan_authority(context: &tasks::DelegationContext, changes: &[Chan
         let words: &[u8] = if merge {
             b"change's merge is a plan's: this task's authority lacks the control family (amend, cancel, release)."
         } else {
-            b"change's landing, branch, name, after, questions, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release)."
+            b"change's landing, branch, name, after, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release)."
         };
         return Err(ChangeRefused::Words(Box::from(words)));
     }

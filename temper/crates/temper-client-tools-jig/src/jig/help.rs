@@ -72,10 +72,21 @@ pub fn tools(table: &[&Tool], out: &mut Writer) -> Result<(), Overflow> {
 pub fn tool(tool: &Tool, limits: &Limits, out: &mut Writer) -> Result<(), Overflow> {
     for form in tool.forms {
         form_usage(tool, form, out)?;
-        for argument in *form {
-            argument_record(tool, argument, limits, out)?;
-        }
+        form_arguments(tool, form, limits, out)?;
     }
+    tool_summary(tool, out)
+}
+
+/// The argument records following a form's usage, regardless of call syntax.
+pub fn form_arguments(tool: &Tool, form: &[Argument], limits: &Limits, out: &mut Writer) -> Result<(), Overflow> {
+    for argument in form {
+        argument_record(tool, argument, limits, out)?;
+    }
+    Ok(())
+}
+
+/// The record after the forms and their arguments.
+pub fn tool_summary(tool: &Tool, out: &mut Writer) -> Result<(), Overflow> {
     out.put(tool.line)?;
     out.put(b"\n")?;
     if !tool.prints.is_empty() {
@@ -83,9 +94,11 @@ pub fn tool(tool: &Tool, limits: &Limits, out: &mut Writer) -> Result<(), Overfl
         out.put(tool.prints)?;
         out.put(b"\n")?;
     }
-    out.put(b"--json: the record ")?;
-    out.put(tool.result)?;
-    out.put(b".\n")?;
+    if !tool.result.is_empty() {
+        out.put(b"--json: the record ")?;
+        out.put(tool.result)?;
+        out.put(b".\n")?;
+    }
     out.put(match tool.keyed {
         Keyed::Never => b"Key: none.\n",
         Keyed::Optional => b"Key: --key KEY, optional.\n",
@@ -150,8 +163,8 @@ pub fn argument_type(tool: &Tool, argument: &Argument, out: &mut Writer) -> Resu
         Kind::Count | Kind::Places => b"a count",
         Kind::NamedNumber { words, prefixes, .. } => return choices(words, prefixes, out),
         Kind::Word { set } => return choices(set, &[], out),
-        Kind::Text | Kind::Literal => b"text",
-        Kind::File => b"a file",
+        Kind::Text | Kind::Literal | Kind::Path => b"text",
+        Kind::File | Kind::Content { .. } => b"a file",
         Kind::Duration => b"a duration: seconds, or a number with s, m or h",
         Kind::Proposal => b"a proposal, tN/K or pN/K",
         Kind::Digest => b"a digest, as a read prints it",

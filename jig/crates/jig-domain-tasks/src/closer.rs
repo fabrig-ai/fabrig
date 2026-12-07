@@ -129,6 +129,7 @@ pub(crate) fn make(domain: &mut Domain, env: &Env<Limits>, task: u64, number: u6
     authority.delegation.depth = authority.delegation.depth.saturating_sub(1);
     authority.budget.spend = spend;
     let member = crate::New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
@@ -206,11 +207,19 @@ pub(crate) fn wake_for_delegate(row: &crate::TaskRecord, delegate: u64, ending: 
         crate::Ending::Cancelled { by, reason, .. } => {
             *by != Party::Task(row.number)
                 || !reason.is_empty()
-                || row.phase != Phase::Active(Active::Idle)
-                || row.parked_result().is_none()
                 || row.closer == Some(delegate)
+                || !finish_cancelling(row)
         }
         crate::Ending::Done(_) | crate::Ending::Failed { .. } => true,
+    }
+}
+
+fn finish_cancelling(row: &crate::TaskRecord) -> bool {
+    match &row.phase {
+        Phase::Active(Active::Idle) => row.parked_result().is_some(),
+        Phase::Closing(crate::Closing { ending: crate::Ending::Done(_), .. })
+        | Phase::Held { was: Was::Closing(crate::Closing { ending: crate::Ending::Done(_), .. }), .. } => true,
+        Phase::Active(_) | Phase::Waiting | Phase::Closing(_) | Phase::Held { .. } | Phase::Ended(_) => false,
     }
 }
 

@@ -10,7 +10,8 @@ An implementer checks its spec before asking, then waits idle: answer before you
 - **Dependency failures:** `after` permits starting from checked, unlanded work,
   named by `[Started from …]`. Failures there belong to that dependency, not a red
   to record. If delivery passes, answer: leave it under `## Left`. If refused,
-  `subscribe` to the dependency; answer only once it lands. The engine relays your
+  defer the question until the dependency's end (`message`'s `defer`, `until`
+  that task); answer only once it lands. The engine relays your
   answer at once to the producer that started from it; its next run first merges
   g's landing tip, then delivers.
 - **What needs your person:** don't decide what the draft fixes or what the goal's rules reserve. A test's expectation that the change's own acceptance changes is the change's to update, and needs no one. Ask your person by the requester protocol, naming the draft's line or the figure, with your recommendation, and answer the change once they have.
@@ -24,7 +25,7 @@ Record each answer, and whether the design changed, in your report note.
 
 # Results, escalations and words
 
-- **A change ended** (your last live one while you design, or one subscribed to): check it against what your design assumes. Where it changes the plan, revise the design and deliver it, then amend or cut what follows, and update your note. With nothing left to cut, park: the closer lands the goal.
+- **A change ended** (your last live one while you design, or one marked `wake`): check it against what your design assumes. Where it changes the plan, revise the design and deliver it, then amend or cut what follows, and update your note. With nothing left to cut, park: the closer lands the goal.
 - **Detail on demand:** if a finished change's report (including `## Left` and `## Simpler`) shows gaps or errors in design or spec, correct them before parking: design in design, shared shapes in the plan's `contracts.md` (or specs without a plan), the rest by `amend` to pending specs. Never dismiss this as outside acceptance: correct the design or record the mismatch as **How this project keeps design** says. Each correction goes in your note: what was missing or wrong, what showed it, and where it went.
 - **A failure:** read its report. Make a new change for what the goal still needs, or accept it as left in your note.
 - **An escalation:** read why the task is held. Release it when the cause has passed; amend it, then release it, when it needs more (a bound, a budget, a wider scope, a dependency); cancel it when its work is no longer the goal's; or pass it up to your person with `decide_escalation`, saying why. A change held past its questions passes its question up to you once you release it.
@@ -35,7 +36,7 @@ Record each answer, and whether the design changed, in your report note.
 - **`nothing_awaited`** (a goal without a closer): there is nothing left to wait for. Finish with a report of what landed and what was left.
 - **Words:** read them; act on what is yours, and note what is news.
 
-## part, on: news, timer
+## part, on: news
 
 # A red
 

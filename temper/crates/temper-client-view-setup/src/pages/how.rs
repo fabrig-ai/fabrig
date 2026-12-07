@@ -22,7 +22,8 @@ pub(crate) fn rules(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bi
     super::settings::section_head(b, &w.say(Word::HowRules, &[]));
     if parts.add {
         let name = w.say(Word::HowAddRule, &[]);
-        crate::bindings::link(b, &name, bindings.insert(Act::Go { address: Address::Ask { project } }));
+        let words = w.say(Word::HowAddRulePrompt, &[]);
+        crate::bindings::link(b, &name, bindings.insert(Act::ChatWith { project, words }));
         b.style(look::HOW_ADD);
         b.text(Run::Plain, &name);
         b.close();
@@ -133,14 +134,7 @@ pub(crate) fn draw_budgets(b: &mut Builder, w: &Words, parts: &how::Parts) {
     b.close();
 }
 /// The project's classes and live rows (client/pages/settings.md, 2, *What reaches you* and *Its rows*).
-pub(crate) fn reaches(
-    b: &mut Builder,
-    root: &Domain,
-    w: &Words,
-    bindings: &mut Bindings,
-    forge: &mut crate::forge::bindings::Bindings,
-    project: u32,
-) {
+pub(crate) fn reaches(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) {
     let parts = how::parts(&how::facts(root, project));
     b.open(Role::Slot);
     b.style(look::SETTINGS_SECTION);
@@ -178,7 +172,6 @@ pub(crate) fn reaches(
         b.close();
         text(b, Role::Paragraph, &w.say(Word::HowReachWritten, &[]), look::HOW_REACH_NOTE);
     }
-    super::settings::questions(b, root, w, forge, project);
     super::settings::dial(b, root, w, bindings, project);
     b.close();
 }
@@ -379,14 +372,17 @@ pub(crate) fn files(b: &mut Builder, root: &Domain, w: &Words, project: u32) {
 }
 
 fn file_notes(b: &mut Builder, w: &Words, file: &wire::RepositoryFile) {
-    let pending = match &file.stored {
-        wire::FileState::Held(stored) if Some(stored) != file.taken.as_ref() => {
-            Some(w.say(Word::HowFileWaiting, &[commit_hole(&stored.commit)]))
-        }
-        wire::FileState::Absent(stored) if file.taken.is_some() => {
-            Some(w.say(Word::HowFileRemoved, &[commit_hole(&stored.commit)]))
-        }
-        wire::FileState::Held(_) | wire::FileState::Absent(_) | wire::FileState::Unread => None,
+    let pending = if let Some(not_taken) = &file.not_taken {
+        Some(match &not_taken.commit {
+            Some(commit) => w.say(Word::HowFileNotTaken, &[commit_hole(commit), Hole::Name(not_taken.words.clone())]),
+            None => w.say(Word::HowFileNotTakenUnknown, &[Hole::Name(not_taken.words.clone())]),
+        })
+    } else if let wire::FileState::Held(stored) = &file.stored
+        && Some(stored) != file.taken.as_ref()
+    {
+        Some(w.say(Word::HowFileUnderLimits, &[commit_hole(&stored.commit)]))
+    } else {
+        None
     };
     if let Some(pending) = pending {
         text(b, Role::Paragraph, &pending, look::HOW_REACH_NOTE);

@@ -121,6 +121,7 @@ impl Driver {
                 | Event::Spawned { .. }
                 | Event::Exited { .. }
                 | Event::Usage { .. }
+                | Event::ChildUsage { .. }
                 | Event::Resized
                 | Event::Window { .. }
                 | Event::Shutdown { .. }
@@ -307,6 +308,7 @@ fn succeed(op: &mut Op, fd: &mut i32) -> Result<Done, Error> {
         | Op::List { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }
@@ -341,6 +343,7 @@ fn stopped(op: &mut Op, fd: &mut i32) -> Result<Done, Error> {
         | Op::List { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }

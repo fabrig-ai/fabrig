@@ -99,6 +99,7 @@ pub(crate) fn prepare_racing_decisions(world: &mut World) {
         ReplyTo::new(Token::new(8001)),
         ops::Op::Create {
             batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 charter: None,
@@ -140,6 +141,7 @@ pub(crate) fn run_racing_amendment(world: &mut World) {
             revision: 0,
             change: ops::Amending::Tasks {
                 amendment: Box::new(tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,

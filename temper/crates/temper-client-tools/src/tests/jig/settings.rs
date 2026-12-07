@@ -2364,6 +2364,7 @@ fn forge_setting_page(value: Option<Box<[u8]>>) -> jig_client::Readout {
             files: List::with_capacity(0),
             revision: None,
             value,
+            stock: None,
         })),
     }
 }
@@ -2371,6 +2372,8 @@ fn file_rows() -> List<temper_client_protocol_wire::v1::RepositoryFile> {
     use temper_client_protocol_wire::v1 as w;
     let taken = w::FileRevision { number: 7, commit: b"abcdabcdabcd1111111111111111111111111111".as_slice().into() };
     let later = w::FileRevision { number: 8, commit: b"dcbaabcdabcd2222222222222222222222222222".as_slice().into() };
+    let not_taken =
+        w::FileRevision { number: 9, commit: b"beefdeadabcd4444444444444444444444444444".as_slice().into() };
     list([
         w::RepositoryFile {
             forge: 1,
@@ -2379,6 +2382,7 @@ fn file_rows() -> List<temper_client_protocol_wire::v1::RepositoryFile> {
             stored: w::FileState::Held(taken.clone()),
             taken: Some(taken.clone()),
             refused: None,
+            not_taken: None,
         },
         w::RepositoryFile {
             forge: 1,
@@ -2387,6 +2391,7 @@ fn file_rows() -> List<temper_client_protocol_wire::v1::RepositoryFile> {
             stored: w::FileState::Held(later.clone()),
             taken: None,
             refused: None,
+            not_taken: None,
         },
         w::RepositoryFile {
             forge: 1,
@@ -2397,6 +2402,19 @@ fn file_rows() -> List<temper_client_protocol_wire::v1::RepositoryFile> {
             refused: Some(w::FileRefusal {
                 commit: Some(b"deadbeefabcd3333333333333333333333333333".as_slice().into()),
                 words: b"tier needs a workflow".as_slice().into(),
+            }),
+            not_taken: None,
+        },
+        w::RepositoryFile {
+            forge: 1,
+            repository: 10,
+            name: b"team/not-taken".as_slice().into(),
+            stored: w::FileState::Held(not_taken.clone()),
+            taken: None,
+            refused: None,
+            not_taken: Some(w::FileRefusal {
+                commit: Some(not_taken.commit),
+                words: b"too many tiers".as_slice().into(),
             }),
         },
     ])
@@ -2418,6 +2436,7 @@ fn project_settings_show_repository_files_without_changing_the_apply_value() {
                 value: Some(bytes.clone()),
                 revision: Some(5),
                 files: file_rows(),
+                stock: None,
             })),
         };
         for (json, historical) in [(false, false), (true, false), (false, true), (true, true)] {
@@ -2449,9 +2468,80 @@ fn project_settings_show_repository_files_without_changing_the_apply_value() {
                 assert_eq!(forge_file_value(&file_from_setting(&answer.stdout)), bytes);
                 golden(&format!("{golden_stem}_json"), &answer.stdout);
             } else {
+                assert!(!text.contains("next start"), "{text}");
                 golden(golden_stem, &answer.stdout);
             }
         }
+    }
+}
+
+const STOCK_SETTINGS: [(u32, &str, &str); 3] = [
+    (4, "project-landing", "project_landing_stock"),
+    (5, "project-gates", "project_gates_stock"),
+    (14, "project-areas", "project_areas_stock"),
+];
+
+fn show_setting_with_stock(kind: u32, argv: &[&str], json: bool, value: Box<[u8]>) -> jig::Printed {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    const REVISION: u32 = 5; // The inventory fixture's current revision.
+    let mut root = fixtures::started(list([]));
+    let mut me = fixtures::me(fixtures::PARTY);
+    me.projects.get_mut(0).expect("sole project").name = fixtures::document_text(b"acme");
+    root.deliver(c::Delivery::Me(Box::new(me)));
+    let call = root.submit_prepared(fixtures::call(argv), json, None);
+    if !argv.contains(&"--revision") {
+        let setting = c::Setting::Application { kind, scope: fixtures::PROJECT, number: 1 };
+        root.serve(call, forge_inventory(setting, c::ApplicationFollows::Changed { revision: REVISION }));
+    }
+    let answer = w::SettingAnswer {
+        value: Some(value),
+        revision: Some(REVISION),
+        files: list([]),
+        areas_from: None,
+        combine_from: None,
+        stock: Some(w::FileRefusal {
+            commit: Some(b"0123456789abcdef0123456789abcdef01234567".as_slice().into()),
+            words: b"ways.toml:2: expected a way name".as_slice().into(),
+        }),
+    };
+    root.serve_readout(
+        call,
+        jig_client::Readout::Family { family: wire::FORGE, record: Some(wire::setting_answer(&answer)) },
+    );
+    root.answer(call).expect("setting value")
+}
+
+#[test]
+fn project_settings_show_the_stock_before_the_value() {
+    for (kind, name, golden_stem) in STOCK_SETTINGS {
+        let answer = show_setting_with_stock(kind, &["settings", "show", name, "1"], false, forge_value(kind));
+        assert_eq!(answer.status, 0);
+        golden(golden_stem, &answer.stdout);
+    }
+}
+
+#[test]
+fn project_settings_json_puts_stock_beside_the_apply_value() {
+    for (kind, name, golden_stem) in STOCK_SETTINGS {
+        let value = forge_value(kind);
+        let answer = show_setting_with_stock(kind, &["settings", "show", name, "acme"], true, value.clone());
+        assert_eq!(answer.status, 0);
+        golden(&format!("{golden_stem}_json"), &answer.stdout);
+        assert_eq!(forge_file_value(&file_from_setting(&answer.stdout)), value);
+    }
+}
+
+#[test]
+fn historical_project_settings_omit_the_current_stock() {
+    // Even if a historical reply carried stock, its text and JSON show only the revision.
+    const KIND: u32 = 4;
+    let argv = ["settings", "show", "project-landing", "acme", "--revision", "5"];
+    for (json, golden_stem) in
+        [(false, "project_landing_stock_revision"), (true, "project_landing_stock_revision_json")]
+    {
+        let answer = show_setting_with_stock(KIND, &argv, json, forge_value(KIND));
+        assert_eq!(answer.status, 0);
+        golden(golden_stem, &answer.stdout);
     }
 }
 
@@ -2479,6 +2569,7 @@ fn project_areas_show_the_home_file_without_changing_the_apply_value() {
                 names: list([b"store".as_slice().into(), b"ci".as_slice().into()]),
             }),
             combine_from: None,
+            stock: None,
         })),
     };
     for (json, historical) in [(false, false), (true, false), (false, true), (true, true)] {
@@ -2555,6 +2646,7 @@ fn project_landing_shows_the_home_combine_beside_the_stored_value() {
             files: list([]),
             areas_from: None,
             combine_from: Some(held),
+            stock: None,
         })),
     };
     for json in [false, true] {
@@ -2711,7 +2803,8 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
             if kind == 4 {
                 assert!(text.contains("\"temper_dir_sign_off\":false"), "{text}");
                 assert!(text.contains("\"copy_idle_ask_seconds\":259200"), "{text}");
-                assert!(text.contains("\"live_copies_per_person\":16"), "{text}");
+                assert!(!text.contains("live_copies_per_person"), "{text}");
+                assert!(!text.contains("hook_timeout_max_seconds"), "{text}");
             }
             if json {
                 let expected = match kind {

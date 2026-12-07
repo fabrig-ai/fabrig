@@ -31,7 +31,12 @@ fn seed_flake(d: &mut Domain) {
     d.commit_finding(&LIMITS, write, &mut Queue::uncapped());
 }
 fn gate() -> (Domain, ReceiptKey, api::Run) {
-    let (mut d, key, run) = reporting_failed_gate(Format::Lines);
+    gate_with_report(Some(standard_gate_report(Format::Lines)))
+}
+
+fn gate_with_report(report: Option<GateReport>) -> (Domain, ReceiptKey, api::Run) {
+    let (mut d, key, run) = reporting_gate_with(report, true, policy::Project::DEFAULT.gate_retries);
+    begin_reporting_gate(&mut d, 91);
     seed_flake(&mut d);
     (d, key, run)
 }
@@ -250,8 +255,10 @@ fn a_second_red_reads_new_attempts_and_repairs_without_a_third_run() {
 
 #[test]
 fn only_refusals_publish_a_failure_when_no_flake_rerun_applies() {
-    for case in 0..11_u32 {
-        let (mut d, key, run) = gate();
+    const NO_REPORT: u32 = 10;
+    for case in 0..=NO_REPORT {
+        let configured = (case != NO_REPORT).then_some(standard_gate_report(Format::Lines));
+        let (mut d, key, run) = gate_with_report(configured);
         let mut report = Ok(file(TEST));
         let finding = d.finding_rows_mut(&LIMITS).get_mut(&(5, 1)).unwrap();
         match case {
@@ -280,10 +287,7 @@ fn only_refusals_publish_a_failure_when_no_flake_rerun_applies() {
             7 => report = Ok(file(b"")),
             8 => finding.kind = FindingKind::Red,
             9 => finding.signature = None,
-            10 => {
-                let project = d.landing.projects.get_mut(&5).unwrap();
-                project.1[0].gates[0].report = None;
-            }
+            NO_REPORT => {}
             _ => unreachable!(),
         }
         let (decision, _) = gather(&mut d, &run, report);

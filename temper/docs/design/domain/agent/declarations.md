@@ -23,7 +23,7 @@ engine already decides each call by (`temper/crates/temper-engine-domain-transla
 | control | `decided`, `amend`, `cancel`, `release`, `measure` |
 | decide | `decide`, `decide_escalation`, `withdraw` |
 | propose | `propose` |
-| subscribe | `subscribe`, `unsubscribe`, `subscribe_forge` |
+| subscribe | `subscribe`, `unsubscribe`, `subscribe_forge`, offered to no run whatever its families (4, *Version 29*) |
 | effect | `effect_forge` |
 | note | `note` |
 | recall | `recall` |
@@ -85,14 +85,14 @@ engine already decides each call by (`temper/crates/temper-engine-domain-transla
     without `message`, `introduce` and `mark_read`;
   - the reviewer's, charter 4 (read, 512): `read_task`, `read_forge`,
     `read_issues`, `read_ci`, `read_ways` and `read_docs`;
-  - the goal's, charter 5 (every family but settings and asking, 1,023),
-    under policy 1's authority, which leaves out decide, propose and
-    effect: the delegate family's `delegate`, `finding`, `red` and
+  - the goal's, charter 5 (every family but subscribe, settings and
+    asking, 991), under policy 1's authority, which leaves out decide,
+    propose and effect: the delegate family's `delegate`, `finding`, `red` and
     `follow`, since a goal is declared neither `goal` nor `change`
     (`tools-start.md`, 1), the message family's three, the control
-    family's five, the subscribe family's three, `note`, `recall`, the
-    read family's five and `read_docs`, 23 tools; in a way's work,
-    `start` beside them, 24;
+    family's five, `note`, `recall`, the
+    read family's five and `read_docs`, 20 tools; in a way's work,
+    `start` beside them, 21;
   - the chat's, charter 17, the read and message families like the
     coder's, with delivery in its copy (`../copies/README.md`, 4);
     a standing role's, charters 13 to 16, including `start` and the
@@ -209,6 +209,40 @@ smith's `Grants.contract` (smith's `protocol/charter.md`, 2).
   21 declared `read_models`: no earlier version declares it, so no kept
   declaration needs an adapter, and a run under 25 or earlier is never
   declared it.
+- **Version 29: waits by construction** (jig's `domain/model.md`, 12;
+  `../../draft/waits-and-proofs.md`, 6), from 28, its floor staying 1:
+  - *`message`'s and `finding`'s `until` lose `at`:* each names an
+    `answer` or a `task` (jig's `domain/tasks/deferrals.md`, 3).
+  - *`start`, `delegate` and `amend` gain `wake`,* a boolean at the
+    call's top level, the requester's mark (jig's
+    `domain/tasks/messages.md`, 3): `start`'s, at the top or in each
+    batch item as its other options are, marks the task that start makes;
+    `delegate`'s marks every task of its batch; `amend`'s sets or clears
+    the target's mark, its `amendment` then optional, and a call
+    changing the mark alone names no revision (jig's
+    `domain/tasks/changes.md`, 1). It is not the `wake` a batch item or
+    an amendment already names, the delegate's own wake policy, which
+    stays as it is. `change`, offered to no run (`tools-start.md`, 1),
+    gains none.
+  - *The subscribe family is offered to no run,* whatever the families
+    of its charter and authority, as `goal` and `change` are: their
+    declarations stay in the contract unchanged, so a run an earlier
+    build declared them to is still answered until it ends, and a run
+    started after the redeploy whose charter's words still name
+    `subscribe` is refused the undeclared tool by smith.
+  - *Adapters:* each kept declaration that differs from 29's has an
+    identity adapter at every version it differs in (`message` from 20,
+    `finding` from 23, `start` from 22, `delegate` and `amend` from 6),
+    but that an older call's `until` naming `at` decodes to jig's
+    instant, which admission refuses with its words (jig's
+    `domain/tasks/deferrals.md`, 3); older versions' adapters keep
+    reaching the current decoders. A run under 28 or earlier is never
+    declared `wake`.
+- **Version 30 drops `start`'s `questions`** (`tools-start.md`, 7), from
+  29: its decoder still takes the member (`tools-change.md`, 1), so each
+  kept `start` line that differs from 30's takes an identity adapter.
+  `change`'s plan members, a projection the contract doesn't render,
+  drop it in the same build.
 - **A run keeps its contract across a redeploy:** a run started under 1 to
   5 is answered under it. A new attempt, resumed or fresh, is started
   under 6 (`temper/crates/temper-engine-smith/src/start.rs`), and its

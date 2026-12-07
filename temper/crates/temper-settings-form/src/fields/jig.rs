@@ -126,10 +126,10 @@ pub static FORMS: [Form; 97] = [
         Word { word: b"up", line: b"change's questions go up to its parent." },
     ] }, line: b"route a project's change takes when its maker names none." },
     Form { shape: Shape::CharterWords, name: b"charter-words", choice: Choice::Text, line: b"Purpose by charter number: 1-120 UTF-8 bytes, no controls; default: instructions' first sentence." },
-    Form { shape: Shape::ProjectLanding, name: b"project-landing", choice: Choice::Every, line: b"Landing: next start. Copy bounds: live." },
+    Form { shape: Shape::ProjectLanding, name: b"project-landing", choice: Choice::Every, line: b"Landing: at once; a train's shape at its next train. Set the deployment limits `forge.hook_timeout_max_ms` and `forge.live_copies_per_person` in application kind 22, not here." },
     Form { shape: Shape::LandingFlakes, name: b"landing-flakes", choice: Choice::One { words: &[Word { word: b"none", line: b"No known-flake gate reruns or delivery flake findings." }] }, line: b"String `none` or object `{\"rerun\": N}`." },
     Form { shape: Shape::RepairSettings, name: b"repairs", choice: Choice::Every, line: b"Repair limits." },
-    Form { shape: Shape::ProjectGates, name: b"project-gates", choice: Choice::Every, line: b"Gates and tiers at next start." },
+    Form { shape: Shape::ProjectGates, name: b"project-gates", choice: Choice::Every, line: b"Gates at each repository's next train; tiers at once." },
     Form { shape: Shape::LandingCombineSettings, name: b"landing-combine-settings", choice: Choice::Every, line: b"How trains combine changes." },
     Form { shape: Shape::RepositoryGatesSettings, name: b"repository-gates", choice: Choice::Every, line: b"Test gates and tiers." },
     Form { shape: Shape::GateCheckSettings, name: b"gate-check", choice: Choice::Every, line: b"Landing gate." },
@@ -148,7 +148,7 @@ pub static FORMS: [Form; 97] = [
     Form { shape: Shape::TemperLimits, name: b"temper-limits", choice: Choice::List { item: Shape::LimitOverride, bound: Bound::Most(256) }, line: b"Application kind 22; as limits." },
     Form { shape: Shape::LimitOverride, name: b"limit-override", choice: Choice::Every, line: b"Reasoned override." },
 ];
-pub static FIELDS: [Field; 372] = [
+pub static FIELDS: [Field; 370] = [
     Field {
         shape: Shape::File,
         name: b"items",
@@ -1471,10 +1471,8 @@ pub static FIELDS: [Field; 372] = [
     Field { shape: Shape::ProjectLanding, name: b"gate_retries", value: Value::Integer(Width::U8), list: None, null: false, line: b"Optional; default 2." },
     Field { shape: Shape::ProjectLanding, name: b"tier_retries", value: Value::Integer(Width::U8), list: None, null: false, line: b"Optional; default 2." },
     Field { shape: Shape::ProjectLanding, name: b"flakes", value: Value::Shape(Shape::LandingFlakes), list: None, null: false, line: b"Optional; default rerun at checkout.rerun_processes." },
-    Field { shape: Shape::ProjectLanding, name: b"hook_timeout_max_seconds", value: Value::Integer(Width::U32), list: None, null: false, line: b"Optional; 1..86400; default 3600." },
     Field { shape: Shape::ProjectLanding, name: b"temper_dir_sign_off", value: Value::Boolean, list: None, null: false, line: b"Optional; on by default on every forge. Off: false." },
     Field { shape: Shape::ProjectLanding, name: b"copy_idle_ask_seconds", value: Value::Integer(Width::U32), list: None, null: false, line: b"Optional; 3600..31536000 s before idle copy asks to stay; default 259200." },
-    Field { shape: Shape::ProjectLanding, name: b"live_copies_per_person", value: Value::Integer(Width::U16), list: None, null: false, line: b"Optional; 1..1024 live copies/person/project; default 16." },
     Field { shape: Shape::ProjectLanding, name: b"gate_timeout_ms", value: Value::Integer(Width::U64), list: None, null: false, line: b"Optional; 60000..86400000; default 3600000." },
     Field { shape: Shape::ProjectLanding, name: b"verification_bound_ms", value: Value::Integer(Width::U64), list: None, null: false, line: b"Optional; default 7200000." },
     Field { shape: Shape::ProjectLanding, name: b"repairs", value: Value::Shape(Shape::RepairSettings), list: None, null: false, line: b"Optional; default none; needs wait landed." },

@@ -1,5 +1,6 @@
 //! Ordered admission and whole application of a party's task operations (domain/people/acts.md, 1).
 mod staged;
+use crate::domain::record;
 use crate::{Amend, Cancel, Domain, Funder, Limits, Message, Move, Numbers, Party, Problem, Refusal, Release, Request};
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue, ReplyTo};
@@ -34,6 +35,7 @@ pub(crate) enum Plan {
     Cancel(Box<crate::control::CancelPlan>),
     Move { plan: Box<crate::moving::Plan>, reason: Box<[u8]> },
     Amend(Box<crate::control::AmendPlan>),
+    ForceResult(crate::control::ForceResult),
     Release(Box<crate::control::ReleasePlan>),
     Message(Box<crate::inbox::MessagePlan>),
     Stop(Box<crate::placed::Placement>),
@@ -48,6 +50,7 @@ impl Plan {
             | Self::Cancel(_)
             | Self::Move { .. }
             | Self::Amend(_)
+            | Self::ForceResult(_)
             | Self::Release(_)
             | Self::Message(_) => None,
         }
@@ -56,7 +59,12 @@ impl Plan {
         match self {
             Self::Release(plan) => plan.placed.as_deref(),
             Self::Amend(plan) => plan.release.as_ref()?.placed.as_deref(),
-            Self::Proposal(_) | Self::Cancel(_) | Self::Move { .. } | Self::Message(_) | Self::Stop(_) => None,
+            Self::Proposal(_)
+            | Self::Cancel(_)
+            | Self::Move { .. }
+            | Self::Message(_)
+            | Self::Stop(_)
+            | Self::ForceResult(_) => None,
         }
     }
 }
@@ -170,7 +178,7 @@ impl Staged {
                 }
             }
             Plan::Message(plan) => self.message_credits(domain, limits, plan),
-            Plan::Proposal(_) | Plan::Release(_) | Plan::Stop(_) => {}
+            Plan::Proposal(_) | Plan::Release(_) | Plan::Stop(_) | Plan::ForceResult(_) => {}
         }
     }
 }
@@ -470,12 +478,7 @@ fn check(
         Operation::Cancel(cancel) => {
             Ok(Plan::Cancel(Box::new(crate::control::check_cancel(domain, staged, env, by, cancel)?)))
         }
-        Operation::Amend(operation) => {
-            match crate::control::check_amend(domain, staged, env, by, operation, &[], false) {
-                Ok(plan) => Ok(Plan::Amend(Box::new(plan))),
-                Err(problem) => Err(problem),
-            }
-        }
+        Operation::Amend(operation) => check_amend(domain, staged, env, by, operation, false),
         Operation::Release(operation) => {
             let task = operation.task;
             match crate::control::check_release(domain, staged, env, by, operation) {
@@ -530,11 +533,30 @@ fn check(
     }
 }
 
+pub(crate) fn check_amend(
+    domain: &Domain,
+    staged: &Staged,
+    env: &Env<Limits>,
+    by: Party,
+    operation: Amend,
+    reads_project: bool,
+) -> Result<Plan, Box<Problem>> {
+    if operation.amendment.wake_mark.is_some() && record(domain, operation.task).is_none() {
+        return match crate::control::check_ended_mark(domain, staged, env, by, &operation, &[]) {
+            Ok(plan) => Ok(Plan::ForceResult(plan)),
+            Err(why) => Err(Box::new(Problem::new(Some(operation.task), why))),
+        };
+    }
+    let plan = crate::control::check_amend(domain, staged, env, by, operation, &[], reads_project)?;
+    Ok(Plan::Amend(Box::new(plan)))
+}
+
 pub(crate) fn apply(domain: &mut Domain, env: &Env<Limits>, by: Party, plan: Plan, out: &mut Queue<Request>) {
     match plan {
         Plan::Cancel(plan) => crate::control::apply_cancel(domain, env, by, *plan, out),
         Plan::Move { plan, reason } => crate::moving::make(domain, env, *plan, &reason, out),
         Plan::Amend(plan) => crate::control::apply_amend(domain, env, by, *plan, out),
+        Plan::ForceResult(plan) => crate::control::force_result(domain, env, plan, out),
         Plan::Release(plan) => crate::control::apply_release(domain, env, by, *plan, out),
         Plan::Message(plan) => {
             crate::inbox::apply_message(domain, env, *plan, out);

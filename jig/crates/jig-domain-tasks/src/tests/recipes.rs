@@ -312,8 +312,11 @@ fn gathering_edges_and_procedure_children_have_distinct_origins() {
     let read = h.domain.procedure_offered(1);
     let mut own = child(4, None);
     own.tracked = Some(1);
-    let decision =
-        crate::ProcedureDecision { batch: Box::new([own]), ..crate::ProcedureDecision::new(crate::StepEnd::Wait) };
+    let decision = crate::ProcedureDecision {
+        card: None,
+        batch: Box::new([own]),
+        ..crate::ProcedureDecision::new(crate::StepEnd::Wait)
+    };
     let out = h.send(Event::Procedure { reads_project: false, reply_to: to(), task: 1, step, read, decision });
     let row = h.domain.task(4).unwrap_or_else(|| panic!("procedure child not made: {out:?}"));
     assert_eq!((row.work, row.recipe.as_deref()), (1, None));
@@ -370,7 +373,8 @@ fn a_procedure_in_work_cannot_start_another_work_in_its_step() {
 fn procedure_step(h: &mut Harness, batch: Box<[New]>) -> Vec<Request> {
     let (_, _, step) = h.domain.procedure_due(1).expect("procedure is due");
     let read = h.domain.procedure_offered(1);
-    let decision = crate::ProcedureDecision { batch, ..crate::ProcedureDecision::new(crate::StepEnd::Wait) };
+    let decision =
+        crate::ProcedureDecision { card: None, batch, ..crate::ProcedureDecision::new(crate::StepEnd::Wait) };
     h.send(Event::Procedure { reads_project: false, reply_to: to(), task: 1, step, read, decision })
 }
 

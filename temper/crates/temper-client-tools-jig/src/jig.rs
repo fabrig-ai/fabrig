@@ -25,3 +25,6 @@ pub fn form_setting_value(value: &jig_client::contract::SettingValue) -> setting
 }
 pub use settings_adapter::limits as form_limits;
 pub mod settings_file;
+
+#[cfg(test)]
+mod test_parts;

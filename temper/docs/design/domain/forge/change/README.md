@@ -60,9 +60,10 @@ branch. Its parameters:
 - **its bounds:** repairs, resolutions, updates, the re-runs of a job
   the runner failed at one head (`reruns`, 2, step 3), and the stall of
   each wait;
-- **its questions:** how it takes its agents' questions (`questions.md`, 1): `none`,
-  the default, asking no one; `up`, each passed straight to its
-  requester; and how many it takes, a bound beside the others.
+- **its questions:** its route, `up` in every change a task makes, each
+  of its agents' questions passed straight to its requester, or `none`,
+  asking no one (`questions.md`, 1); and how many it takes, a bound
+  beside the others.
 
 A run asks for one with `change`, giving the words, and the root fills
 in the rest from the project (`../../agent/tools-change.md`, 1). A run whose authority
@@ -70,7 +71,7 @@ holds jig's control family names, too, what a plan decides: the landing
 branch, its own goal branch or a branch of the repository; its
 dependencies, task numbers or changes of the same call; several
 changes in one call, made as one batch; its producer's charter; and its
-agents' LLM choices; and its questions. The landing branch is parameter 2, the
+agents' LLM choices. The landing branch is parameter 2, the
 dependencies are the task's own (jig's `domain/tasks/README.md`, section 4),
 and a change made with neither is as a chat's. The producer's charter
 and the LLM choices are one text parameter, 11, so that a change stays
@@ -124,10 +125,9 @@ the delegate live when it is taken, a producer, repair or resolution
 review's verdict counts only at the spec revision it judged
 (`gates.md`, 1, *Valid at a spec revision*).
 
-A change made with questions `none` asks no one. What to change is
-agreed before it is asked for, by a goal that asks first where its
-person wants to agree a plan (`../../agent/agents.md`, 2), and the procedure
-delegates its agents without the Message family. One made with
+A change routed `none`, one a build before made so or one a person or
+the deployment requested (`questions.md`, 1), asks no one, and the
+procedure delegates its agents without the Message family. One routed
 `up` relays its own agents' questions instead (`questions.md`, 1); what
 follows describes `none`; an enabled route's fallback feedback follows 8.11.
 A change with `none` takes no questions, answers or words, and says
@@ -189,9 +189,13 @@ the branch:
   resolutions and updates go to its source (`../goal-plan.md`, 4).
 
 The question route is number parameter 14: 2 for `up`; absent means
-`none`. The root writes it only for `up`. Any other value, 1, the retired
-foreman's (`questions.md`, 1), among them, refuses the change's start as a
-malformed parameter (2026-11-04).
+`none`, as a build before wrote it. The root writes 2 on every change a
+task makes but one with a way's change text, which carries the route
+itself (`../../../protocol/way-file.md`, 7.1), or with follows, up by
+parameter 18 (below); registration then takes `none`
+for a change a person or the deployment requested (`questions.md`, 1).
+Any other value, 1, the retired foreman's, among them, refuses the
+change's start as a malformed parameter (2026-11-04).
 
 The close request a goal's close step carries is bytes parameter 17, the
 request's exact text form (`../../../protocol/tooling.md`, 4.2), within the close

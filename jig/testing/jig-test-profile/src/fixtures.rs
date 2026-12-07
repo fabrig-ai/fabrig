@@ -121,6 +121,7 @@ pub fn person_unchanged(reason: &[u8]) -> jig_domain_people::Amendment {
 #[must_use]
 pub fn unchanged(reason: &[u8]) -> tasks::Amendment {
     tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,

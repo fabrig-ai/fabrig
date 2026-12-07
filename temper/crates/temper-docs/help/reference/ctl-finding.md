@@ -7,10 +7,10 @@ Findings: file, read, hand on and triage them.
 ## finding list
 
 ```
-finding list --project PROJECT [--state new|routed|backlog|dropped] [--mine] [--goal TASK] [--milestone TASK]
+finding list --project PROJECT [--state new|routed|backlog|dropped|claimed] [--mine] [--goal TASK] [--milestone TASK]
   --project PROJECT: a project's name or number; required. The project
-  --state new|routed|backlog|dropped: one of new, routed, backlog or dropped; optional. Only this state
-  --mine: a switch. Only findings held by you or a role you hold
+  --state new|routed|backlog|dropped|claimed: one of new, routed, backlog, dropped or claimed; optional. Only this state
+  --mine: a switch. Findings held by you or a role you hold, and acceptances asked of you
   --goal TASK: a number; optional. Blamed on this goal; not with --milestone, --state or --mine
   --milestone TASK: a number; optional. Blamed on this milestone's goals; not with --goal, --state or --mine
 Read a project's areas, triager and findings, newest first
@@ -19,7 +19,7 @@ Prints: Each area's NAME owner OWNER, held by HOLDER: WORDS, the triager, then P
 Key: none.
 Reads the findings subject once. At most 128 findings; a cut is marked.
 --goal and --milestone take neither each other nor --state or --mine.
---json rows carry delivery, goal, reason and cleared, null where absent.
+--json rows carry proof, proof_why, delivery, goal, reason and cleared, null where absent.
 ```
 
 ## finding show
@@ -28,7 +28,7 @@ Reads the findings subject once. At most 128 findings; a cut is marked.
 finding show FINDING
   FINDING (finding): P/N: a project name or number, then a finding number; required. P/N: the project's name or number and its finding number
 Read one finding whole
-Prints: Its line, filer, filing time, holding if held by a task, last hand-off's why, goal and drop reason, blame and its landings, clearing, body and any repair outlook
+Prints: Its line, proof and why, claim, acceptance and evidence, filer, filing time, holding if held by a task, last hand-off's why, goal and drop reason, blame and its landings, clearing, body and any repair outlook
 --json: the record finding.
 Key: none.
 FINDING is P/N, P the project's name or number.
@@ -37,13 +37,15 @@ FINDING is P/N, P the project's name or number.
 ## finding file
 
 ```
-finding file --project PROJECT --kind qa|flake|red|review|feedback [--severity low|medium|high] [--area AREA] TEXT FILE --key KEY
+finding file --project PROJECT --kind qa|flake|red|review|feedback [--severity low|medium|high] [--area AREA] TEXT FILE [--proof runs|test|person] [--why WHY] --key KEY
   --project PROJECT: a project's name or number; required. The project
   --kind qa|flake|red|review|feedback: one of qa, flake, red, review or feedback; required. What kind of finding
   --severity low|medium|high: one of low, medium or high; optional. medium when absent
   --area AREA: text, at most 1048576 bytes; optional. The area's name; the triager's when absent
   TEXT (title): text, at most 1048576 bytes, or - to read stdin; required. Its title, 1 to 200 bytes
   FILE (body): a file, at most 4096 bytes; required. Its body, at most 4096 bytes; - reads stdin
+  --proof runs|test|person: one of runs, test or person; optional. The kind's default when absent
+  --why WHY: text, at most 1048576 bytes, or - to read stdin; optional. Why depart from the default, one line of 1 to 200 bytes
 File a finding, held by its area's owner or the triager
 Prints: filed: P/N, held by HOLDER
 --json: the record finding_filed.
@@ -153,4 +155,43 @@ Prints: escalation E made for P/N, P/M
 --json: the record finding_escalated.
 Key: --key KEY, required.
 Only the holder can escalate. Context lines must not start with "Saw: ", "Choice: ", "Findings: " or "Group: ". A refusal prints its words, exit 2.
+```
+
+## finding proof
+
+```
+finding proof FINDING PROOF WHY --key KEY
+  FINDING (finding): P/N: a project name or number, then a finding number; required. P/N: the project's name or number and its finding number
+  PROOF (proof): one of runs, test or person; required. runs, test or person
+  WHY (why): text, at most 1048576 bytes, or - to read stdin; required. Why, one line of 1 to 200 bytes
+Change a finding's proof, with why
+Prints: proof changed: P/N
+--json: the record finding_proof_changed.
+Key: --key KEY, required.
+Only its holder or a project owner changes the proof, and not once claimed or closed.
+```
+
+## finding accept
+
+```
+finding accept FINDING --key KEY
+  FINDING (finding): P/N: a project name or number, then a finding number; required. P/N: the project's name or number and its finding number
+Accept a claimed finding's fix and close the finding
+Prints: accepted: P/N
+--json: the record finding_accepted.
+Key: --key KEY, required.
+Only the party asked or a project owner may answer an acceptance.
+```
+
+## finding reject
+
+```
+finding reject FINDING TEXT --key KEY
+  FINDING (finding): P/N: a project name or number, then a finding number; required. P/N: the project's name or number and its finding number
+  TEXT (why): text, at most 1048576 bytes, or - to read stdin; required. Why, one line of 1 to 200 bytes
+Reject a claimed finding's fix and send it back to its owner
+Prints: rejected: P/N, back to HOLDER
+--json: the record finding_rejected.
+Key: --key KEY, required.
+Only the party asked or a project owner may answer an acceptance.
 ```

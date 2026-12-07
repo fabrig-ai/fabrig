@@ -94,7 +94,7 @@ an unnumbered item, so these were handled by hand, not by `move.py`.
   modes" -> `jig/docs/design/client/domain/root.md`, 14. The whole item
   moved; its local 4.4 citation now names client/README.md explicitly.
   The original location cites the new home.
-- `jig/docs/design/domain/model.md`, 12, "Scaling out" ->
+- `jig/docs/design/domain/model.md`, 14, "Scaling out" ->
   `jig/docs/design/domain/engine/README.md`, 10, "Scaling out". Kept the
   existing fuller question and replaced the model's duplicate with a
   citation. The store's separate replication-mechanism question stays.

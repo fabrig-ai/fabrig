@@ -95,7 +95,7 @@ pub(super) fn text(value: &c::ReadValue, reading: &Reading, limits: &Limits, out
         super::acts::authority(&after.authority, out);
         out.put(b"\n");
     }
-    super::acts::proposal_offers(proposal, limits, out);
+    super::acts::proposal_offers(proposal, limits, reading.parts, out);
 }
 fn review_items_text(review: &c::SettingsReview, reading: &Reading, limits: &Limits, out: &mut Text) {
     for (index, item) in review.items.iter().enumerate() {

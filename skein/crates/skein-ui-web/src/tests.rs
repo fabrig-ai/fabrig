@@ -1,7 +1,7 @@
 mod bridge;
 mod clipboard;
 mod files;
-mod fixtures;
+pub(super) mod fixtures;
 mod log;
 mod mapping;
 mod page;

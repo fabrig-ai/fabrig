@@ -63,6 +63,8 @@ record OfferFacts = w::OfferFacts to record { title via own::offer_title, body v
 enum DocumentEdit = w::DocumentEdit to record
 record EditedDocument = w::EditedDocument to record
 record DocumentsChange = w::DocumentsChange to record { files slice }
+record ClaimLine = w::ClaimLine to record
+record AdmitClaims = w::AdmitClaims to record { lines slice, reverts slice }
 record Admit
 record AdmitPublication
 enum DocumentsLanding by hand
@@ -74,8 +76,13 @@ record Received { numbers slice }
 record HandPiece
 enum Ask = w::Ask to record { results tuple, documents tuple }
 record Red = w::Red { head via own::head }
-record Reds { reds slice }
+record Reds { reds slice, watch slice }
 record Offered
 record Piece
 record Handed
 enum Answer = w::Answer
+record TrialRequest = w::TrialRequest to domain { ids slice }
+record TrialFailed
+record TrialUnrun
+enum TrialEnd = w::TrialEnd to record
+record TrialResult = w::TrialResult to record

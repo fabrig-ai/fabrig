@@ -1,8 +1,6 @@
 //! Tool calls through the owned work record, the core's admission and the fake forge.
 use super::*;
-use engine::{
-    ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeQuestions, RoleWork, Tool, WorkApproval, WorkFreshness,
-};
+use engine::{ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, RoleWork, Tool, WorkApproval, WorkFreshness};
 use jig_domain_core::test_access;
 use temper_engine_domain::ways::RECIPE_CHANGE;
 
@@ -41,7 +39,6 @@ producer = "build"
 executor = "change"
 into = "base"
 producer = "build"
-questions = "none"
 [tasks.build]
 executor = { agent = "implementer" }
 contract = "change"
@@ -223,12 +220,7 @@ fn milestone_goal() -> (World, u64, engine::Assignment) {
 
 pub(in crate::forge_routes) fn milestone_goal_with_relay() -> (World, u64, engine::Assignment, u64) {
     let (mut world, milestone, goal) = milestone_goal();
-    let change = delegated(
-        &mut world,
-        &goal,
-        91,
-        one_change(ChangeCall { questions: Some(ChangeQuestions::Up), ..change(None) }),
-    );
+    let change = delegated(&mut world, &goal, 91, one_change(change(None)));
     (world, milestone, goal, change)
 }
 
@@ -391,7 +383,7 @@ fn modelled_way() -> String {
     std::str::from_utf8(NESTED)
         .expect("the nested way fixture is UTF-8")
         .replace("holds = [\"branch\"]", "holds = [\"branch\"]\ngates = [\"lens\"]")
-        .replace("questions = \"none\"", "questions = \"none\"\ngates = [\"lens\"]")
+        .replace("into = \"base\"", "into = \"base\"\ngates = [\"lens\"]")
         .replace(
             "agent = \"implementer\"",
             "agent = { instructions = [\"implementer\"] }, settings = \"implementer\", model = \"gpt-6.1-sol\", effort = \"medium\"",
@@ -507,7 +499,6 @@ fn a_standing_role_uses_the_project_defaults_without_setting_values() {
     for (call, flags, member) in [
         (92, change(Some(b"change")), b"use way".as_slice()),
         (93, ChangeCall { producer: Some(1), ..change(None) }, b"producer: the grant"),
-        (94, ChangeCall { questions: Some(ChangeQuestions::None), ..change(None) }, b"questions: the grant"),
         (95, ChangeCall { llm_present: true, ..change(None) }, b"llm: the grant"),
     ] {
         role_refused(&mut world, &role, call, one_change(flags), member);
@@ -619,8 +610,9 @@ fn a_role_starts_its_granted_change_goal_and_default() {
     let mut world = granted_world(b"grind");
     let role =
         role_with(&mut world, 151, 190_000, b"Watch the project\n\nWays: land, absent, ship, fast, gather, deliver\n");
-    let start_default =
-        Tool::Start { batch: Box::new([engine::StartCall { call: change(None), advisor: None, agree: None }]) };
+    let start_default = Tool::Start {
+        batch: Box::new([engine::StartCall { wake_mark: false, call: change(None), advisor: None, agree: None }]),
+    };
     for (call, tool, name) in [
         (91, role_change(named_way(b"fast")), b"fast".as_slice()),
         (92, role_goal(named_way(b"deliver")), b"deliver"),
@@ -679,7 +671,10 @@ fn a_role_can_set_change_options_and_only_tighten_its_base_rule() {
     let mut world = method_world(
         unadopted(),
         &[
-            (WAY_FILE, b"offer = ['fast', 'protected']\n[defaults]\nlanding = { base = { ci = false } }\n"),
+            (
+                WAY_FILE,
+                b"offer = ['fast', 'protected']\n[defaults]\nquestions = 'up'\nlanding = { base = { ci = false } }\n",
+            ),
             (CHARTER, CHARTER_WORDS),
             (b".temper/ways/fast.toml", GIVE),
             (
@@ -703,7 +698,7 @@ contract = 'change'
         &mut world,
         151,
         190_000,
-        b"Watch\n\nWays: fast, protected\nMay set: llm, producer, questions\nMay tighten: ci, approvals\n",
+        b"Watch\n\nWays: fast, protected\nMay set: llm, producer\nMay tighten: ci, approvals\n",
     );
     for (call, work, why) in [
         (91, RoleWork { ci: Some(false), ..named_way(b"protected") }, b"ci: false would loosen true".as_slice()),
@@ -725,7 +720,6 @@ contract = 'change'
         one_change(ChangeCall {
             work,
             producer: Some(producer),
-            questions: Some(ChangeQuestions::None),
             llm: engine::ChangeLlm { producer: Some(llm_choice(1)), review: Some(llm_choice(0)) },
             ..change(None)
         }),
@@ -736,7 +730,7 @@ contract = 'change'
     assert!(recorded.landing.ci);
     assert_eq!(recorded.landing.approvals.as_ref(), &[approval]);
     assert_eq!(recorded.producer.unwrap().name.as_ref(), b"reviewer");
-    assert_eq!(recorded.questions, temper_protocol_temper_dir::Questions::None);
+    assert_eq!(recorded.questions, temper_protocol_temper_dir::Questions::Up);
     assert_eq!(bytes_parameter(parameters, 11), b";;0.0");
     let notice = world.call_notices.last().expect("the tool said it ignored a model");
     assert!(skein_lib::bytes::find(notice, b"Ignored producer llm: model 1").is_some(), "{notice:?}");
@@ -747,7 +741,7 @@ contract = 'change'
 fn a_qualified_roles_named_and_unnamed_changes_both_keep_stock_recipes() {
     let mut world = world();
     worker(&mut world);
-    let role = role_with(&mut world, 151, 190_000, b"Watch\n\nWays: change\nMay set: producer, questions, llm\n");
+    let role = role_with(&mut world, 151, 190_000, b"Watch\n\nWays: change\nMay set: producer, llm\n");
     let stock = delegated(&mut world, &role, 91, role_change(named_way(b"change")));
     assert_role_work(&world, role.task, stock, b"change");
     let producer = test_access::core(world.root.test_engine()).charter_named(b"reviewer").unwrap();
@@ -757,7 +751,7 @@ fn a_qualified_roles_named_and_unnamed_changes_both_keep_stock_recipes() {
         92,
         one_change(ChangeCall {
             producer: Some(producer),
-            questions: Some(ChangeQuestions::Up),
+            questions_ignored: true,
             llm: engine::ChangeLlm { producer: None, review: Some(llm_choice(0)) },
             ..change(None)
         }),
@@ -767,7 +761,8 @@ fn a_qualified_roles_named_and_unnamed_changes_both_keep_stock_recipes() {
     let recorded = temper_protocol_temper_dir::read_change(bytes_parameter(parameters, forge_top::WAY_CHANGE)).unwrap();
     assert_eq!(recorded.producer.unwrap().name.as_ref(), b"reviewer");
     assert_eq!(bytes_parameter(parameters, 11), b";;0.0");
-    assert_eq!(questions::row(&world, default).questions.route, temper_engine_domain_forge_change::Route::Up);
+    assert_eq!(questions::row(&world, default).questions.route, questions::row(&world, stock).questions.route);
+    assert_eq!(world.call_notices.last().expect("role notice").as_ref(), b"Ignored questions: questions always go up.");
     world.oracle_settle();
 }
 
@@ -855,7 +850,7 @@ fn a_way_change_applies_tool_values_and_reports_an_unsupported_model() {
         91,
         one_change(ChangeCall {
             producer: Some(producer),
-            questions: Some(ChangeQuestions::Up),
+            questions_ignored: true,
             llm: engine::ChangeLlm { producer: Some(llm_choice(1)), review: Some(llm_choice(0)) },
             ..change(Some(b"other"))
         }),
@@ -868,6 +863,9 @@ fn a_way_change_applies_tool_values_and_reports_an_unsupported_model() {
     assert_eq!(bytes_parameter(&row.spec.parameters, 11), b";;0.0");
     no_parameter(&row.spec.parameters, 14);
     let notice = world.call_notices.last().expect("the tool said it ignored a model");
-    assert!(skein_lib::bytes::find(notice, b"Ignored producer llm: model 1").is_some(), "{notice:?}");
+    assert_eq!(
+        notice.as_ref(),
+        b"Ignored questions: questions always go up.\nIgnored producer llm: model 1 is not offered by its charter or authority.",
+    );
     world.oracle_settle();
 }

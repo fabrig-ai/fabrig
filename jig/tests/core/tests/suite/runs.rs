@@ -524,6 +524,7 @@ fn quiet_news_left_unread_waits_for_the_next_activation() {
 
 fn inbox_notice(number: u64, kind: tasks::MessageKind) -> tasks::Word {
     tasks::Word {
+        forced: false,
         number,
         from: tasks::Party::Deployment { project: 1 },
         kind,
@@ -1361,6 +1362,7 @@ fn live_funding_work() -> World {
         step: *step,
         code: u32::from(*code),
         decision: core::ProcedureStep {
+            card: None,
             ops: Box::new([jig_domain_contract::ops::Op::Create {
                 batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
             }]),

@@ -374,7 +374,13 @@ fn the_box_builds_its_playground_from_the_scripted_provider_but_an_engine_alone_
     );
     assert_eq!(
         demo.cues.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
-        [b"Snap shapes to a grid while dragging".as_slice(), b"Add comments to boards"]
+        [
+            b"Briefly, how does temper work, from my ask to main?".as_slice(),
+            b"What can I configure through you, and what is set in whiteboard's .temper/ files instead?",
+            b"Snap shapes to a grid while dragging",
+            b"Add comments to boards",
+        ],
+        "the box carries all asked cues; Whiteboard's visible suggestions come from its tours"
     );
     let mut engine = value.clone();
     engine["workers"] = serde_json::json!([]);

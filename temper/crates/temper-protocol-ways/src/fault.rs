@@ -3,7 +3,7 @@ use crate::FAULTS;
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Overflow, Set, Writer, bytes};
 
-/// One fault, on a line from one or at zero for a whole path.
+/// One diagnostic, on a line from one or at zero for a whole path.
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub struct Fault {
     pub path: Box<[u8]>,
@@ -26,10 +26,11 @@ impl Fault {
     }
 }
 
-/// Bounded faults across a repository's files, in judgement order.
+/// Bounded faults and warnings across a repository's files, in judgement order.
 #[derive(Debug)]
 pub struct Report {
     faults: List<Fault>,
+    warnings: List<Fault>,
     pub(crate) more: u32,
     omitted: Option<Set<Box<[u8]>>>,
 }
@@ -38,7 +39,7 @@ impl Report {
     /// Start a report with room for the first sixteen faults.
     #[must_use]
     pub fn bounded() -> Self {
-        Self { faults: List::with_capacity(FAULTS), more: 0, omitted: None }
+        Self { faults: List::with_capacity(FAULTS), warnings: List::with_capacity(FAULTS), more: 0, omitted: None }
     }
 
     /// Also remember paths whose faults did not fit in the report.
@@ -57,6 +58,18 @@ impl Report {
     #[must_use]
     pub fn into_parts(self) -> (Box<[Fault]>, u32) {
         (self.faults.into_boxed(), self.more)
+    }
+
+    /// The first sixteen warnings, independently of the fault bound.
+    #[must_use]
+    pub fn take_warnings(&mut self) -> Box<[Fault]> {
+        core::mem::replace(&mut self.warnings, List::with_capacity(FAULTS)).into_boxed()
+    }
+
+    pub(crate) fn warn(&mut self, path: &[u8], line: u32, why: Box<[u8]>) {
+        if self.warnings.room() != 0 {
+            self.warnings.push(Fault { path: bytes::copy_of(path), line, why }).expect("checked warning room");
+        }
     }
 
     /// Append a fault, counting it without retaining it if the report is full.

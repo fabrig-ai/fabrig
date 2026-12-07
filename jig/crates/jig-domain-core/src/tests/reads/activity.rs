@@ -121,6 +121,7 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
     records.extend(activity_decision(&mut core, &env, CoreEvent::Tasks(tasks::Event::Started { task: 1, attempt: 7 })));
     records.extend(activity_turn(&mut core, &env, turn(1, 2, None, None)));
     let word = tasks::Word {
+        forced: false,
         number: 1,
         from: tasks::Party::Person(1),
         kind: tasks::MessageKind::Words,
@@ -147,6 +148,7 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
     core.runs.proof_mut(1).unwrap().outstanding = Box::new([1]);
     records.extend(activity_turn(&mut core, &env, turn(2, 5, Some(1), None)));
     let result = tasks::Word {
+        forced: false,
         number: 2,
         from: tasks::Party::Task(2),
         kind: tasks::MessageKind::Result(tasks::ResultKind::Report),
@@ -245,6 +247,7 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
             operation: tasks::Message {
                 task: 1,
                 word: tasks::Word {
+                    forced: false,
                     number: 3,
                     from: tasks::Party::Person(1),
                     kind: tasks::MessageKind::Words,
@@ -305,6 +308,7 @@ fn cumulative_read_core() -> (Core, Env<Limits>) {
                 operation: tasks::Message {
                     task: 1,
                     word: tasks::Word {
+                        forced: false,
                         number,
                         from: tasks::Party::Person(1),
                         kind: tasks::MessageKind::Words,
@@ -360,6 +364,7 @@ fn answer_refusal_core() -> (Core, Env<Limits>) {
             operation: tasks::Message {
                 task: 1,
                 word: tasks::Word {
+                    forced: false,
                     number: 3,
                     from: tasks::Party::Person(1),
                     kind: tasks::MessageKind::Words,

@@ -1,6 +1,6 @@
 //! The forge's adoption form, playground read, panel watch and receiving state.
 use alloc::boxed::Box;
-use skein_lib::{Env, Queue, Time};
+use skein_lib::{Env, Queue};
 pub mod admin;
 pub mod approvals;
 pub mod change;
@@ -226,6 +226,11 @@ impl Side {
     pub fn playground_request(&self) -> Option<skein_lib::Token> {
         Some(self.playground.start.as_ref()?.request)
     }
+    /// A start answer rereads the playground before the root can decide whether it arrived.
+    #[must_use]
+    pub const fn playground_read_pending(&self) -> bool {
+        self.playground.pending.is_some()
+    }
     #[must_use]
     pub const fn panel(&self) -> Option<&panel::Panel> {
         self.panel.as_ref()
@@ -428,7 +433,6 @@ fn answered(side: &mut Side, request: skein_lib::Token, answer: Answer, limits: 
 fn act_on(side: &mut Side, limits: Limits, act: Act, out: &mut Queue<Request>) {
     match act {
         Act::Sheet(act) => sheet::act(side, limits, act, out),
-        Act::Ways(act) => ways::act(side, limits, act, out),
         Act::Forges(act) => forges::act(side, limits, act, out),
         Act::Go { address } => out.push(Request::Show { address }),
         Act::AdminWay(way) => admin::way(side, way),
@@ -504,10 +508,6 @@ fn act_on(side: &mut Side, limits: Limits, act: Act, out: &mut Queue<Request>) {
             }
         }
     }
-}
-#[must_use]
-pub const fn next_deadline(side: &Side) -> Option<Time> {
-    ways::next_deadline(side)
 }
 pub const fn reclaim(_side: &mut Side) {}
 #[must_use]
@@ -607,6 +607,18 @@ pub fn ask(adoption: &Adoption, limits: &Limits) -> Option<jig_client::Ask> {
         scope: jig_client::contract::Scope::Project(adoption.project),
         record: family::request(adoption, &wire_limits(limits)?)?,
     })
+}
+/// Decode a retained adoption ask with the same bounds as a new one.
+#[must_use]
+pub fn restored_adoption(ask: &jig_client::Ask, limits: &Limits) -> Option<Adoption> {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    let jig_client::Ask::Family { record, .. } = ask else { return None };
+    if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
+        return None;
+    }
+    let requesting = wire::decode_requesting(&record.bytes, &wire_limits(limits)?)?;
+    let w::Request::Adopt(adopt) = requesting.request else { return None };
+    Some(crate::generated::client_wire::adopt_to_domain(adopt))
 }
 /// Encode a checked making request in its destination's scope (client/forge/records.md).
 #[must_use]

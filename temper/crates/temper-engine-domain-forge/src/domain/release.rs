@@ -189,7 +189,7 @@ pub(crate) fn repository(d: &mut Domain, env: &Env<Limits>, repository: Reposito
     let Some(row) = d.repositories.get(&repository) else { return };
     let project = row.project;
     let mut groups = Queue::uncapped();
-    retire(d, repository);
+    retire(d, repository, out);
     // Settlement clears a release's pending name; select its ownership first.
     let mut released = Queue::uncapped();
     release_rows(d, repository, &mut released);
@@ -287,6 +287,8 @@ fn outputs(
             | Request::FileRedFinding { .. }
             | Request::FileVerdict { .. }
             | Request::ReturnFinding(_)
+            | Request::RecheckAcceptance { .. }
+            | Request::AskFinding { .. }
             | Request::SettleFindingHolding { .. }
             | Request::HoldingBackstop { .. }
             | Request::FailRepair { .. }
@@ -628,7 +630,7 @@ fn names(d: &mut Domain, repository: Repository, groups: &mut Queue<Box<[Key]>>,
     }
 }
 
-pub(super) fn retire(d: &mut Domain, repository: Repository) {
+pub(super) fn retire(d: &mut Domain, repository: Repository, out: &mut Queue<Request>) {
     let mut keys = List::with_capacity(d.ci_news.len());
     for (key, _) in &d.ci_news {
         if let Some(row) = d.changes.get(&key.0)
@@ -726,7 +728,7 @@ pub(super) fn retire(d: &mut Domain, repository: Repository) {
     crate::brief_document::release_repository(d, repository);
     crate::held::release_repository(d, repository);
     crate::workflows::release_repository(d, repository);
-    crate::temper_revision::retire(d, repository);
+    crate::temper_revision::retire(d, repository, out);
     crate::closer::release_repository(d, repository);
     crate::follows::release_repository(d, repository);
 }

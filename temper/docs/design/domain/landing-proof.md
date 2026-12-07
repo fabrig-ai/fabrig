@@ -85,7 +85,8 @@ This document holds landing keys, receipts and proof, split from [`landing.md`](
   `Write::Dispatch`), never on a push or a pull request event:
   adoption says when a gate's workflow names another trigger (`landing-settings.md`, 1.2).
 - **A train's gates:** a repository's test gates (`landing-settings.md`, 1.1) prove the
-  trains into its main. A train into any other branch, a goal's, has
+  trains into its main, each landing by the gates, tries and timeouts
+  it formed with (`landing-turn.md`, 2). A train into any other branch, a goal's, has
   no test gate: each delivery's own check stands for it, and its
   landing is proved by its judgement gates alone.
 - **For each of its train's test gates,** at the candidate, the
@@ -153,6 +154,14 @@ This document holds landing keys, receipts and proof, split from [`landing.md`](
 - **One proof or probe at a time per train,** since a train has one landing;
   trains prove side by side, and a key in flight is dispatched once for
   all of them.
+- **A claimed finding's evidence:** a test gate's run at a candidate
+  whose base holds a claimed finding's integration, that gate among the
+  claim's sources, has its report read passed or failed, as the gate's
+  report is read (`landing-search-by-test.md`, 2) and with its errored
+  cases, and its enumeration judged for those findings
+  (`finding-proofs.md`, 8). Reading it holds no proof up: the round's
+  proof is its receipts', as above. A receipt judged with no run lists
+  nothing.
 
 ### 2.3 A real failure
 

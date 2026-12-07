@@ -19,7 +19,7 @@ pub(super) fn text(
     out: &mut Text,
 ) {
     if let Some(person) = &reading.person {
-        super::person_text(person, reading.person_answerer, me, book, out);
+        super::person_text(person, reading.person_answerer, me, book, vocabulary, out);
     }
     let call = &reading.called.call;
     if crate::jig::runner::providers::all(call) {
@@ -31,7 +31,7 @@ pub(super) fn text(
         return;
     }
     if let Some(thread) = &reading.thread {
-        super::super::activity::chat(thread, reading.chat_asked(), call, limits, out);
+        super::super::activity::chat(thread, reading.chat_asked(), call, limits, vocabulary, out);
         return;
     }
     for (&local, page) in reading.pages.range(..crate::jig::runner::proposal::FIRST) {
@@ -40,7 +40,7 @@ pub(super) fn text(
         }
         match page {
             Readout::Jig(c::ReadResult::Value(c::ReadValue::TaskText(page))) => {
-                super::super::task_source::text(page, limits, out);
+                super::super::task_source::text(page, limits, vocabulary, out);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Project(project))) => {
                 super::projects::text(project, call, me, limits, vocabulary, out);
@@ -59,7 +59,7 @@ pub(super) fn text(
                 | c::ReadValue::Revision(_)
                 | c::ReadValue::Revisions(_)),
             )) => {
-                super::settings::text(value, call, limits, vocabulary, reading.application.shown.as_ref(), out);
+                super::settings::text(value, call, limits, vocabulary, me, reading.application.shown.as_ref(), out);
                 if call.tool == crate::jig::rows::SETTINGS_AT {
                     super::settings::inventory_limits(reading, vocabulary, out);
                 }
@@ -83,16 +83,16 @@ pub(super) fn text(
                 ended_text(value, reading, me, book, limits, vocabulary, out);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(page))) => {
-                super::super::lists::tasks(page, call, limits, book, out);
+                super::super::lists::tasks(page, reading, limits, book, out);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Waits(page))) => {
                 super::waits::page_text(page, reading.project.expect("waits project"), call, me, vocabulary, out);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(page))) => {
-                super::super::activity::page(page, call, limits, out);
+                super::super::activity::page(page, call, limits, vocabulary, out);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Turn(turn))) => {
-                super::super::turn::text(turn.task, turn.name, &turn.turn, call, limits, out);
+                super::super::turn::text(turn.task, turn.name, &turn.turn, call, limits, vocabulary, out);
             }
 
             Readout::Limit | Readout::NotServed { .. } | Readout::Jig(_) | Readout::Family { .. } => {
@@ -103,16 +103,7 @@ pub(super) fn text(
     for (local, document) in &reading.documents {
         match local {
             3 => {
-                let mut project = None;
-                for page in reading.pages.values() {
-                    if let Readout::Jig(c::ReadResult::Value(value)) = page
-                        && let Some((task, _)) = super::super::read_task(value)
-                    {
-                        project = Some(task.project);
-                        break;
-                    }
-                }
-                super::super::lists::tree(document, project, book, out);
+                super::super::lists::tree(document, vocabulary, book, out);
                 super::subjects::text_digest(
                     b"tree",
                     &super::super::Part::delivery(document).expect("tree form"),
@@ -236,24 +227,21 @@ pub(super) fn encode(
                 super::proposal::encode_history(value, out, budget);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Ended(value))) => {
-                let details = match &reading.task_details {
-                    Some(page) => Some((vocabulary, crate::jig::render::TaskDetails::Read(page))),
-                    None => None,
-                };
-                encode_ended(value, compound, limits, details, out, budget);
+                let details = crate::jig::render::TaskDetails::from_read(reading.task_details.as_ref());
+                encode_ended(value, compound, limits, vocabulary, details, out, budget);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(page))) => {
                 encode_tasks(reading, page, limits, out, budget);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Waits(page))) => {
-                super::waits::encode_page(page, call, out, budget);
+                super::waits::encode_page(page, call, vocabulary, out, budget);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(page))) => {
                 if compound {
                     out.key(b"activity");
                 }
                 budget.turn = Some(super::read_activity::page_window(call, limits, None));
-                super::read_activity::encode_page(page, call, limits, out, budget);
+                super::read_activity::encode_page(page, call, limits, vocabulary, out, budget);
                 budget.turn = None;
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Turn(turn))) => {
@@ -271,20 +259,20 @@ pub(super) fn encode(
     encode_documents(reading, limits, compound, out);
     if call.tool == crate::jig::rows::CHAT_AT {
         let task = crate::jig::call::number(call, 0).expect("chat task");
-        super::super::task_source::asked_json(task, reading.chat_asked(), budget.room.min(asked_room), out);
+        super::super::task_source::asked_json(task, reading.chat_asked(), budget.room.min(asked_room), vocabulary, out);
     }
     if reading.called.call.tool == 1 {
         super::question::encode(reading, out);
         reading.parts.inbox_offers_json(&reading.inbox, out);
         out.key(b"read_on");
         match super::super::lists::inbox_cursor(reading, limits.rows) {
-            Some(cursor) => out.string(&super::super::lists::read_on(&reading.called.call, 3, &cursor)),
+            Some(cursor) => out.string(&super::super::lists::read_on(reading.parts, &reading.called.call, 3, &cursor)),
             None => out.null(),
         }
     }
     if let Some(output) = reading.output_page() {
         out.key(b"output");
-        output.encode(out);
+        output.encode(vocabulary, out);
     }
     if compound {
         out.object_end();
@@ -326,7 +314,7 @@ fn encode_documents(reading: &Reading, limits: &Limits, compound: bool, out: &mu
 
 fn encode_tasks(reading: &Reading, page: &c::TaskPage, limits: &Limits, out: &mut Encoder, budget: &mut Cut) {
     let call = &reading.called.call;
-    let next = super::super::lists::task_read_on(page, call);
+    let next = super::super::lists::task_read_on(page, reading);
     if super::subjects::tasks_eligible(call) {
         out.object_start();
         out.key(b"tasks");
@@ -344,7 +332,7 @@ fn encode_tasks(reading: &Reading, page: &c::TaskPage, limits: &Limits, out: &mu
 
 fn encode_turn(reading: &Reading, turn: &c::ArchivedTurn, limits: &Limits, out: &mut Encoder, budget: &mut Cut) {
     budget.turn = Some(super::turn_window::Window::new(&reading.called.call, turn.task, turn.name, limits.part));
-    super::encode_archived_turn(turn, out, budget);
+    super::encode_archived_turn(turn, reading.parts, out, budget);
     budget.turn = None;
 }
 
@@ -352,7 +340,8 @@ fn encode_ended(
     value: &c::Ended,
     compound: bool,
     limits: &Limits,
-    details: Option<(&dyn crate::jig::render::Parts, crate::jig::render::TaskDetails<'_>)>,
+    parts: &dyn crate::jig::render::Parts,
+    details: Option<crate::jig::render::TaskDetails<'_>>,
     out: &mut Encoder,
     budget: &mut Cut,
 ) {
@@ -361,5 +350,5 @@ fn encode_ended(
         out.key(b"task");
     }
     budget.digest = Some(crate::jig::digest::part(&super::super::Part::Task(task), limits));
-    super::tasks::encode_ended_task_with_details(task, result, out, budget, details);
+    super::tasks::encode_ended_task_with_details(task, result, out, budget, parts, details);
 }

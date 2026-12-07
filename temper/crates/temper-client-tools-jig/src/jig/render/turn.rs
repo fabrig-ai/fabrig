@@ -1,15 +1,25 @@
 //! Turn parts retain their byte positions and carry an exact continuation call.
 //! Conversation text excludes tool payloads while retaining archived part positions.
-use super::{Text, text_end};
-use crate::jig::{Limits, call::Call, call::number};
+use super::{Parts, ShellCall, Text, text_end};
+use crate::jig::{
+    Limits,
+    call::{Call, Value, Values, number},
+    rows,
+};
 use alloc::boxed::Box;
 use jig_client::contract as c;
+#[derive(Clone, Copy)]
+struct At {
+    task: u64,
+    turn: c::TurnName,
+}
+
 pub(super) fn name(name: c::TurnName, out: &mut Text) {
     out.number(name.attempt);
     out.put(b".");
     out.number(u64::from(name.number));
 }
-pub(super) fn sized(task: u64, turn: c::TurnName, bytes: u64, past: bool, out: &mut Text) {
+pub(super) fn sized(task: u64, turn: c::TurnName, bytes: u64, past: bool, parts: &dyn Parts, out: &mut Text) {
     out.put(b"turn ");
     name(turn, out);
     out.put(b" \xc2\xb7 ");
@@ -18,10 +28,8 @@ pub(super) fn sized(task: u64, turn: c::TurnName, bytes: u64, past: bool, out: &
     if past {
         out.put(b"past the limit; report it\n");
     } else {
-        out.put(b"read with: task turn ");
-        out.number(task);
-        out.put(b" ");
-        name(turn, out);
+        out.put(b"read with: ");
+        out.put(&read_on(task, turn, None, parts));
         out.put(b"\n");
     }
 }
@@ -31,11 +39,12 @@ pub(super) fn text(
     turn: &c::TurnRead,
     call: &Call,
     limits: &Limits,
+    parts: &dyn Parts,
     out: &mut Text,
 ) {
     match turn {
         c::TurnRead::Undecodable { why: c::TurnProblem::TooLarge { bytes } } => {
-            sized(task, turn_name, *bytes, call.tool == 6, out);
+            sized(task, turn_name, *bytes, call.tool == rows::TURN_AT, parts, out);
         }
         c::TurnRead::Undecodable { why: c::TurnProblem::Version { .. } | c::TurnProblem::Malformed } => {
             out.put(b"turn ");
@@ -44,7 +53,7 @@ pub(super) fn text(
         }
         c::TurnRead::Decoded(turn) => {
             let mut final_part = false;
-            if call.tool == 6
+            if call.tool == rows::TURN_AT
                 && let Some(part) = number(call, 2)
                 && let Some(bytes) = part_bytes(turn, part)
             {
@@ -66,13 +75,9 @@ pub(super) fn text(
                     if left > 0 {
                         out.number(u64::try_from(left).expect("part length fits"));
                         out.put(b" bytes left; read on with: ");
-                        continuation(
-                            task,
-                            turn_name,
-                            part,
-                            u64::try_from(start.checked_add(end).expect("bounded offset")).expect("part offset fits"),
-                            out,
-                        );
+                        let offset =
+                            u64::try_from(start.checked_add(end).expect("bounded offset")).expect("part offset fits");
+                        out.put(&read_on(task, turn_name, Some((part, offset)), parts));
                         out.put(b"\n");
                     } else {
                         out.put(b"no more\n");
@@ -85,7 +90,7 @@ pub(super) fn text(
             let mut part = 0u64;
             for message in &turn.messages {
                 for block in &message.blocks {
-                    block_text(task, turn_name, &mut part, block, call, limits, out);
+                    block_text(At { task, turn: turn_name }, &mut part, block, call, limits, parts, out);
                 }
             }
             if final_part {
@@ -95,17 +100,26 @@ pub(super) fn text(
     }
 }
 /// Only the role's text, retaining part offsets for the ordinary continuation calls.
-pub(super) fn reply(task: u64, name: c::TurnName, value: &c::TurnRead, limits: &Limits, out: &mut Text) {
-    let call = Call { tool: crate::jig::rows::CHAT_AT, form: 0, values: Box::default(), key: None };
+pub(super) fn reply(
+    task: u64,
+    name: c::TurnName,
+    value: &c::TurnRead,
+    limits: &Limits,
+    parts: &dyn Parts,
+    out: &mut Text,
+) {
+    let call = Call { tool: rows::CHAT_AT, form: 0, values: Box::default(), key: None };
     let c::TurnRead::Decoded(turn) = value else {
-        text(task, name, value, &call, limits, out);
+        text(task, name, value, &call, limits, parts, out);
         return;
     };
     let mut part = 0u64;
     for message in &turn.messages {
         for block in &message.blocks {
             match block {
-                c::Block::Text(bytes) => words(task, name, &mut part, bytes.bytes(), &call, limits, out),
+                c::Block::Text(bytes) => {
+                    words(At { task, turn: name }, &mut part, bytes.bytes(), &call, limits, parts, out);
+                }
                 c::Block::Call(called) => {
                     part = part.checked_add(if called.outcome.is_some() { 2 } else { 1 }).expect("bounded parts");
                 }
@@ -137,27 +151,27 @@ fn part_bytes(turn: &c::Turn, selected: u64) -> Option<&[u8]> {
 }
 
 fn block_text(
-    task: u64,
-    turn: c::TurnName,
+    at: At,
     part: &mut u64,
     block: &c::Block,
     call: &Call,
     limits: &Limits,
+    parts: &dyn Parts,
     out: &mut Text,
 ) {
     match block {
-        c::Block::Text(text) => words(task, turn, part, text.bytes(), call, limits, out),
+        c::Block::Text(text) => words(at, part, text.bytes(), call, limits, parts, out),
         c::Block::Call(called) => {
             out.put(b"call ");
             out.number(called.number);
             out.put(b" \xc2\xb7 ");
             out.put(called.tool.bytes());
             out.put(b"\n");
-            payload(task, turn, part, called.input.bytes(), call, limits, out);
+            payload(at, part, called.input.bytes(), call, limits, parts, out);
             if let Some(outcome) = &called.outcome {
-                payload(task, turn, part, outcome.bytes(), call, limits, out);
+                payload(at, part, outcome.bytes(), call, limits, parts, out);
             }
-            if call.tool != crate::jig::rows::CHAT_AT {
+            if call.tool != rows::CHAT_AT {
                 for reference in &called.parts {
                     reference_text(reference, out);
                 }
@@ -170,7 +184,7 @@ fn block_text(
                 out.put(b" \xc2\xb7 failed");
             }
             out.put(b"\n");
-            payload(task, turn, part, summary.bytes(), call, limits, out);
+            payload(at, part, summary.bytes(), call, limits, parts, out);
         }
         c::Block::Thinking(_) => {}
         c::Block::Opaque { dialect, size } => {
@@ -182,22 +196,22 @@ fn block_text(
         }
     }
 }
-fn payload(task: u64, turn: c::TurnName, part: &mut u64, bytes: &[u8], call: &Call, limits: &Limits, out: &mut Text) {
-    if call.tool == crate::jig::rows::CHAT_AT {
+fn payload(at: At, part: &mut u64, bytes: &[u8], call: &Call, limits: &Limits, parts: &dyn Parts, out: &mut Text) {
+    if call.tool == rows::CHAT_AT {
         *part = part.checked_add(1).expect("bounded parts");
     } else {
-        words(task, turn, part, bytes, call, limits, out);
+        words(at, part, bytes, call, limits, parts, out);
     }
 }
-fn words(task: u64, turn: c::TurnName, part: &mut u64, bytes: &[u8], call: &Call, limits: &Limits, out: &mut Text) {
+fn words(at: At, part: &mut u64, bytes: &[u8], call: &Call, limits: &Limits, parts: &dyn Parts, out: &mut Text) {
     *part = part.checked_add(1).expect("bounded parts");
-    if call.tool == 6
+    if call.tool == rows::TURN_AT
         && let Some(selected) = number(call, 2)
         && selected != *part
     {
         return;
     }
-    let from = if call.tool == 6 { number(call, 3).unwrap_or(0) } else { 0 };
+    let from = if call.tool == rows::TURN_AT { number(call, 3).unwrap_or(0) } else { 0 };
     let (from, end, left) = cut(bytes, from, out.room(), limits.part);
     let bytes = bytes.get(from..).expect("offset within part");
     out.put(bytes.get(..end).expect("part cut"));
@@ -206,13 +220,8 @@ fn words(task: u64, turn: c::TurnName, part: &mut u64, bytes: &[u8], call: &Call
     if left > 0 {
         out.number(u64::try_from(left).expect("bounded part"));
         out.put(b" bytes left; read on with: ");
-        continuation(
-            task,
-            turn,
-            *part,
-            u64::try_from(from.checked_add(end).expect("bounded offset")).expect("bounded offset"),
-            out,
-        );
+        let offset = u64::try_from(from.checked_add(end).expect("bounded offset")).expect("bounded offset");
+        out.put(&read_on(at.task, at.turn, Some((*part, offset)), parts));
         out.put(b"\n");
     }
 }
@@ -225,22 +234,18 @@ fn cut(bytes: &[u8], from: u64, room: usize, part: u32) -> (usize, usize, usize)
     (start, end, left)
 }
 
-fn continuation(task: u64, turn: c::TurnName, part: u64, from: u64, out: &mut Text) {
-    out.put(b"task turn ");
-    out.number(task);
-    out.put(b" ");
-    name(turn, out);
-    out.put(b" --part ");
-    out.number(part);
-    out.put(b" --from ");
-    out.number(from);
-}
-pub(super) fn read_on(task: u64, turn: c::TurnName, part: u64, from: u64) -> Box<[u8]> {
-    let mut measure = Text::measure();
-    continuation(task, turn, part, from, &mut measure);
-    let mut out = Text::writing_exact(measure);
-    continuation(task, turn, part, from, &mut out);
-    out.finish()
+pub(super) fn read_on(task: u64, turn: c::TurnName, part: Option<(u64, u64)>, parts: &dyn Parts) -> Box<[u8]> {
+    let (part, from) = match part {
+        Some((part, from)) => (Some(Values::One(Value::Number(part))), Some(Values::One(Value::Number(from)))),
+        None => (None, None),
+    };
+    let call = Call {
+        tool: rows::TURN_AT,
+        form: 0,
+        values: Box::new([Some(Values::One(Value::Number(task))), Some(Values::One(Value::Turn(turn))), part, from]),
+        key: None,
+    };
+    parts.print_call(&call, b"", ShellCall::Text)
 }
 pub(super) fn reference_text(part: &c::ApplicationPart, out: &mut Text) {
     out.put(b"part: ");

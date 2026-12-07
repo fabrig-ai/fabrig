@@ -59,6 +59,8 @@ pub enum BriefSource {
     Ways { project: u32, grant: BriefGrant },
     /// The delegate edges of this task's recipe in its work's record.
     Recipes { delegates: Box<[BriefRecipe]> },
+    /// A snapshot of routed finding lines at plan time, with the total before cuts.
+    Findings { lines: Box<[u8]>, count: u64 },
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -376,6 +378,7 @@ pub enum Answered {
     Device(crate::DeviceAnswer),
     FileFinding(crate::FileFindingAnswer),
     HandFinding(crate::HandFindingAnswer),
+    AnswerFinding(crate::AnswerFindingAnswer),
     TriageFinding(crate::TriageFindingAnswer),
 }
 /// Making admission (temper/docs/design/domain/forge/adoption.md, 9).
@@ -1412,10 +1415,19 @@ pub struct GoalBranchLanding {
     pub at: skein_lib::Wall,
 }
 
+/// A finding named by a change (temper/docs/design/domain/finding-proofs.md, 3).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChangeClaim {
+    pub finding: u32,
+    pub test: Option<crate::findings::ClaimTest>,
+}
+
 /// A change task's parameters and progress (temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/branches-closer.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the cohort mark is independent of the delegate and base flags")]
 pub struct ChangeRow {
+    /// Taken at registration; old rows without it use their restored project's wait.
+    pub landing_wait: Option<change::Wait>,
     pub work: Option<crate::WorkLanding>,
     /// A release into the train awaits its first change decision.
     pub settling: bool,
@@ -1458,6 +1470,8 @@ pub struct ChangeRow {
     pub title: Box<[u8]>,
     /// Whole pull body, fitted only when the open effect is made.
     pub body: Box<[u8]>,
+    pub claims: Box<[ChangeClaim]>,
+    pub reverts: Box<[skein_forge::api::Commit]>,
     pub priority: i32,
     pub change: change::Change,
     pub asks: Box<[change::Handed]>,
@@ -1573,6 +1587,7 @@ pub struct CiRecheck {
 /// A change's cold store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCold {
+    pub landing_wait: Option<change::Wait>,
     pub work: Option<crate::WorkLanding>,
     pub opened_source: Option<ChangeSource>,
     pub handed_documents: Option<HandedDocuments>,
@@ -1597,6 +1612,8 @@ pub struct ChangeCold {
     pub close: Option<Box<[u8]>>,
     pub title: Box<[u8]>,
     pub body: Box<[u8]>,
+    pub claims: Box<[ChangeClaim]>,
+    pub reverts: Box<[skein_forge::api::Commit]>,
     pub follows: Option<ChangeFollows>,
     pub report: Box<[u8]>,
 }
@@ -1705,6 +1722,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly into its cold or hot store part")]
     pub fn split(self) -> (ChangeCold, ChangeHot) {
         let Self {
+            landing_wait,
             work,
             settling,
             behind_wait,
@@ -1740,6 +1758,8 @@ impl ChangeRow {
             base,
             title,
             body,
+            claims,
+            reverts,
             priority,
             change,
             asks,
@@ -1789,6 +1809,7 @@ impl ChangeRow {
         } = self;
         (
             ChangeCold {
+                landing_wait,
                 work,
                 opened_source,
                 handed_documents,
@@ -1813,6 +1834,8 @@ impl ChangeRow {
                 close,
                 title,
                 body,
+                claims,
+                reverts,
                 follows,
                 report,
             },
@@ -1881,6 +1904,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly from its cold or hot store part")]
     pub fn join(cold: ChangeCold, hot: ChangeHot) -> Self {
         let ChangeCold {
+            landing_wait,
             work,
             opened_source,
             handed_documents,
@@ -1905,6 +1929,8 @@ impl ChangeRow {
             close,
             title,
             body,
+            claims,
+            reverts,
             follows,
             report,
         } = cold;
@@ -1968,6 +1994,7 @@ impl ChangeRow {
         } = hot;
         assert_eq!(cold_task, task, "change parts name one task");
         Self {
+            landing_wait,
             work,
             settling,
             behind_wait,
@@ -2003,6 +2030,8 @@ impl ChangeRow {
             base,
             title,
             body,
+            claims,
+            reverts,
             priority,
             change,
             asks,
@@ -2179,9 +2208,23 @@ pub enum LandingReadNoteKind {
     Read { elapsed: skein_lib::Duration },
     Held { elapsed: skein_lib::Duration, words: Box<[u8]> },
 }
+/// Test gates and their resolved tries as this landing formed (domain/landing-turn.md, 2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct LandingFormed {
+    pub checks: Option<ChecksRevision>,
+    pub gates: Box<[FormedGate]>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FormedGate {
+    pub gate: landing::Gate,
+    pub retries: u8,
+    pub timeout_ms: u64,
+}
+
 /// Family 23, committed together with its task's decision (domain/landing.md, 12).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingRow {
+    pub formed: Option<LandingFormed>,
     pub read_hold: Option<Box<[u8]>>,
     /// The check's reason for a gate hold, independent of the followed run.
     pub gate_hold: Option<Box<[u8]>>,
@@ -2547,6 +2590,40 @@ pub struct DotTemperRevision {
     pub refused: Option<DotTemperRefusal>,
 }
 
+/// Why a project runs by temper's stock (temper/docs/design/domain/forge/temper-dir-stock.md, 2).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct TemperStock {
+    /// The commit whose tree isn't read.
+    pub commit: skein_forge::api::Commit,
+    /// The first fault and the count past it, as in the record's refusal.
+    pub words: Box<[u8]>,
+    /// When this engine began running the stock for the project.
+    pub since: skein_lib::Wall,
+}
+
+/// What a project's readers take of its home `.temper/` (temper/docs/design/domain/forge/temper-dir-stock.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum InForce<'a> {
+    Unread,
+    Revision(&'a DotTemperRevision),
+    Stock(&'a TemperStock),
+}
+
+impl DotTemperRevision {
+    /// A landing file in the last good revision, if a good read has been taken.
+    #[must_use]
+    pub fn landing_file(&self) -> Option<&[u8]> {
+        if self.number != 0 {
+            for file in &self.files {
+                if file.path.as_ref() == b".temper/landing.toml" {
+                    return Some(&file.bytes);
+                }
+            }
+        }
+        None
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DotTemperFile {
     pub path: Box<[u8]>,
@@ -2659,7 +2736,13 @@ pub const GOAL_PLAN_FILE_BYTES: u32 = 65_536;
 pub const GOAL_PLAN_TOTAL_BYTES: u32 = 262_144;
 
 /// The connector's durable records, wrapped by the root store.
-#[expect(clippy::large_enum_variant, reason = "the durable change row keeps role choices and merge-job state inline")]
+#[cfg_attr(
+    target_pointer_width = "64",
+    expect(
+        clippy::large_enum_variant,
+        reason = "the durable tier row stays inline and crosses the variant size threshold on 64-bit targets"
+    )
+)]
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Stored {
     /// Identity only: a stored setting the codec refused, never its retired value.
@@ -3968,6 +4051,18 @@ pub enum Request {
     },
     /// Return a judged finding through the root's holder and news path.
     ReturnFinding(crate::Finding),
+    /// A finding write or landing touched a held closer's acceptance check.
+    RecheckAcceptance {
+        task: u64,
+        project: u32,
+        revision: u64,
+    },
+    /// Resolve the filer's project role in the decision integrating this claim.
+    AskFinding {
+        project: u32,
+        number: u32,
+        claim: u32,
+    },
     /// A finding ceased to hold this generation in the forge's decision.
     SettleFindingHolding {
         project: u32,
@@ -4228,10 +4323,11 @@ pub enum Request {
         release: Option<u64>,
         read_afresh: Option<Name>,
     },
-    /// Save the whole repository revision. Only a moved number changes what readers take.
+    /// Save the whole repository revision and say whether the read moved the ways in force.
     SaveTemperRevision {
         row: DotTemperRevision,
         moved: bool,
+        ways_moved: bool,
         old_areas: Option<Box<[crate::AreaInForce]>>,
     },
     /// A retained home file does not read under this build.
@@ -4505,6 +4601,8 @@ pub enum TierHeld {
 /// Family 28's policy and task (temper/docs/design/domain/after-landing-storage.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TierRow {
+    /// Forge id of the whole workflow run, not the rerun or probe.
+    pub whole_run: Option<u64>,
     /// The judged run's whole report's names, retained until the next run starts.
     pub many: Option<temper_engine_domain_forge_tiers::ManyTests>,
     /// Observed execution identities awaiting or replaying the task projection across restart.
@@ -4696,7 +4794,7 @@ pub enum LoggedVerdict {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LoggedChange {
     pub work: Option<crate::WorkLanding>,
-    /// Sorted distinct finding numbers named by the pull request's body, at most eight.
+    /// Sorted distinct finding numbers claimed by the change, at most eight.
     pub fixes: Box<[u32]>,
     pub signed: Box<[SignOff]>,
     pub task: u64,

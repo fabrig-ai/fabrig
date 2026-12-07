@@ -34,6 +34,10 @@ pub struct Limits {
     pub repositories: u32,
     pub tasks: u32,
     pub holds: u32,
+    /// Deployment ceiling for a hook or hook job, in milliseconds.
+    pub hook_timeout_max_ms: u32,
+    /// The live copies one person may hold in a project.
+    pub live_copies_per_person: u16,
     /// A goal's reds (temper/docs/design/domain/forge/reds.md, 7).
     pub branch_reds: u32,
     pub red_key_bytes: u32,
@@ -48,6 +52,8 @@ pub struct Limits {
     pub name_bytes: u32,
     /// Authority name depth, supplied from `authority.segments` by the root.
     pub authority_segments: u32,
+    /// From the root's `authority.segment_bytes`, for landing rule patterns.
+    pub authority_segment_bytes: u32,
     pub output: u32,
     pub facts: u32,
     pub adoptions: u32,
@@ -60,6 +66,8 @@ pub struct Limits {
     /// Live landing procedure rows (domain/landing.md, 12).
     pub landings: u32,
     pub landing_members: u32,
+    /// The deployment's `checkout.rerun_processes`, for project landing files.
+    pub rerun_processes: u32,
     /// Judged landings retained per repository (domain/after-landing-storage.md, 1).
     pub landings_kept: u32,
     /// Landings retained until every following tier judges them (domain/after-landing-storage.md, 1).
@@ -134,6 +142,26 @@ pub struct Limits {
 }
 
 impl Limits {
+    pub const STOCK_HOOK_TIMEOUT_MAX_MS: u32 = 3_600_000;
+    pub const HOOK_TIMEOUT_MAX_MS_RANGE: core::ops::RangeInclusive<u32> = 1_000..=86_400_000;
+    pub const STOCK_LIVE_COPIES_PER_PERSON: u16 = 16;
+    pub const LIVE_COPIES_PER_PERSON_RANGE: core::ops::RangeInclusive<u16> = 1..=1_024;
+
+    /// The ceiling for worker items and hook job deadlines, rounded up to seconds.
+    #[must_use]
+    pub const fn hook_ceiling_seconds(&self) -> u32 {
+        self.hook_timeout_max_ms.div_ceil(1_000)
+    }
+
+    /// Replace the operation-start figures without changing any table bounds.
+    #[must_use]
+    pub const fn with_live_from(mut self, next: &Self) -> Self {
+        self.hook_timeout_max_ms = next.hook_timeout_max_ms;
+        self.live_copies_per_person = next.live_copies_per_person;
+        self.rerun_processes = next.rerun_processes;
+        self
+    }
+
     /// A person's devices (temper/docs/design/domain/forge/being-told.md, 1).
     #[must_use]
     pub const fn devices(&self) -> u32 {
@@ -187,6 +215,8 @@ pub fn valid(l: &Limits) -> bool {
         || l.repositories == 0
         || l.tasks == 0
         || l.holds == 0
+        || !Limits::HOOK_TIMEOUT_MAX_MS_RANGE.contains(&l.hook_timeout_max_ms)
+        || !Limits::LIVE_COPIES_PER_PERSON_RANGE.contains(&l.live_copies_per_person)
         || l.branch_reds == 0
         || l.branch_reds > 256
         || l.red_key_bytes == 0

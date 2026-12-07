@@ -346,10 +346,7 @@ impl Domain {
         repository: &Repository,
         evidence: TemperDirEvidence,
     ) -> Option<Criterion> {
-        let ci = match evidence.check {
-            TemperDirCheck::Passed { ci, .. } | TemperDirCheck::GoalPassed { ci, .. } => ci.touched,
-            TemperDirCheck::Pending | TemperDirCheck::Uncovered => false,
-        };
+        let ci = crate::domain::temper_dir::covers_ci(evidence);
         let needs_owner = ci || (evidence.sign_off && self.temper_dir_sign_off_in_force(repository.project));
         if needs_owner { Some(Criterion::TemperDirOwner) } else { None }
     }
@@ -456,7 +453,13 @@ impl Domain {
         if !up_to_date && !checked {
             return Some((JudgeVerdict::Wait, None));
         }
-        let mut result = JudgeVerdict::Met;
+        // A turn may judge a prepared prefix; acceptance belongs to the Land
+        // change's own head, not to the turn's candidate.
+        let mut result = if !up_to_date && self.acceptance_wait(row, own_head).is_some() {
+            JudgeVerdict::Wait
+        } else {
+            JudgeVerdict::Met
+        };
         // An effect's evidence can predate an amendment, including a member of
         // a landing whose own task did not change. No stale blocking review
         // authorizes that merge (gates.md, 1, Valid at a spec revision).

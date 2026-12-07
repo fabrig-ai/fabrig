@@ -1,6 +1,6 @@
 # executors-tools: status
 
-2026-12-01. Where the tree's code lags or departs from [executors-tools.md](executors-tools.md).
+2026-12-06. Where the tree's code lags or departs from [executors-tools.md](executors-tools.md).
 
 
 

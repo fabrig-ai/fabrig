@@ -7,7 +7,7 @@ use smith_channel::Record;
 const CHILD: u64 = 2;
 const REQUESTER: u64 = 1;
 const SUBSCRIPTION: u64 = 1;
-const SUBSCRIBE_COMPLETION: u32 = 2;
+const AMEND_WAKE_COMPLETION: u32 = 2;
 const CHANNEL: u64 = 7;
 
 pub struct Story {
@@ -182,11 +182,24 @@ fn release_moved(world: &mut World, cut: Option<Cut>) -> u64 {
 }
 
 fn held_notice(world: &mut World, cut: Option<Cut>) -> u64 {
+    use jig_test_domain::test_support::{drive, task_input};
+    use skein_lib::{ReplyTo, Token};
+
     world.hold_procedures = true;
     world.delegate();
-    let input = format!(r#"{{"kind":"task","target":{CHILD},"held":true}}"#);
-    world.tool_call(b"subscribe", input.as_bytes(), true);
-    let key = world.call_key(SUBSCRIBE_COMPLETION);
+    // Model a watch kept from an earlier build without giving the agent `subscribe`.
+    world.send(drive(task_input(tasks::Event::Subscribe {
+        task: REQUESTER,
+        reply_to: ReplyTo::new(Token::new(SUBSCRIPTION)),
+        reads_project: false,
+        subscription: tasks::Subscription {
+            number: SUBSCRIPTION,
+            kind: tasks::SubscriptionKind::Task { target: CHILD, held: true, result: false },
+        },
+    })));
+    let input = format!(r#"{{"target":{CHILD},"wake":true}}"#);
+    world.tool_call(b"amend", input.as_bytes(), true);
+    let key = world.call_key(AMEND_WAKE_COMPLETION);
     let before = world.store.applied;
     world.cut = cut.map(|cut| match cut {
         Cut::Submitted(at) => Cut::Submitted(before + at),
@@ -217,11 +230,12 @@ fn held_notice(world: &mut World, cut: Option<Cut>) -> u64 {
             }),
         )));
     }
-    replay(world, key, b"subscribe", input.as_bytes());
+    replay(world, key, b"amend", input.as_bytes());
     assert_eq!(
-        &world.host_answers.last().expect("subscription answer").1.answer,
-        &core::SettledAnswer::Host { error: false, body: b"Subscribed 1".as_slice().into() }
+        &world.host_answers.last().expect("wake mark answer").1.answer,
+        &core::SettledAnswer::Host { error: false, body: b"Done: task 2 is at spec revision 0".as_slice().into() }
     );
+    assert!(crate::fixtures::live_row(world, CHILD).wake_mark);
     let requester = crate::fixtures::live_row(world, REQUESTER);
     assert_eq!(
         &requester.inbox.last().expect("held notice").kind,

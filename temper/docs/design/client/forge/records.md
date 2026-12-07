@@ -230,7 +230,8 @@
   bool (`../../domain/finding-holdings.md`, 4 and 9). With `mine`, a
   party holding role 0 of the project also gets each finding whose
   delivery is `held` and `raised`, as its card (`../pages/needs-you.md`,
-  1, *Why it reached you*); `areas`, at most 16, the
+  1, *Why it reached you*), and the acceptances asked of it
+  (`../../domain/finding-proofs.md`, 9); `areas`, at most 16, the
   project's areas in their order (`../../domain/areas.md`, section 2),
   each `AreaRow { name, words, owner, holder }`, `owner` an option of
   `AreaOwner` (`../../protocol/configuration/settings-kinds.md`, 1),
@@ -620,12 +621,13 @@
     `unread`, `absent` or `held`, the last two with a `FileRevision {
     number, commit }`, `number` a u64 and `commit` its hex, at most 64
     bytes; `taken`, option, the `FileRevision` whose file its gates and
-    tiers in force came from at this start, none where kind 5's; and
+    tiers in force came from, none where kind 5's; and
     `refused`, option, a `FileRefusal { commit, words }`, its last
     refusal, `commit` an option as `FileRevision`'s and `words` at most
     1,024 bytes. A repository `unread` or `absent`, running by kind 5,
-    with no refusal, gives no row. `stored` other than `taken`, a file
-    held, changed or removed since the start, waits for the next start.
+    with no refusal, gives no row. A revision is taken as it is stored
+    (`../../domain/landing-settings.md`, 1.4), so `stored` other than
+    `taken` is a stored file this start's bounds refused.
     `SettingAnswer` carries the same rows, as `files`, `[]` when absent,
     for a read of kind 4 or 5 of a project, and none for any other.
   - `offered`, at most 64, `[]` when absent, the project's ways from its
@@ -733,9 +735,9 @@
   `ChatExit`, the copy's record, the chat's exits the batch leaves, in
   `offer` order, none at all being legal.
 ## 14. The other records and bounds
-- **The forge's documents' records:** its other reads, subjects and
-  documents, and its other requests, beside `Adopt` and `SetUp`
-  (`served.md`).
+- **The forge's other reads, subjects, documents and requests,**
+  beside `Adopt` and `SetUp`: `served.md`.
+- **The stock's fields:** `records-stock.md`.
 - **Bounds:** the schema's ceilings bound every record at both ends,
   and the generated worst cases price each. Within them, the client
   bounds its fields by its own limits (`family.md`, 4), and the engine's forge

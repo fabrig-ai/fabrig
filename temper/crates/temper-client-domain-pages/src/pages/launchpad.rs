@@ -101,7 +101,7 @@ impl Kept {
         let me = pages.me(client);
         let Some(kept) = &mut pages.kept_launchpad else { return };
         if me.is_some() {
-            kept.home.configure(client, &mut pages.next, &env.limits, out);
+            kept.home.configure(client, &mut pages.next, env, out);
             if kept.needs.is_none() {
                 kept.needs = Some(needs::Project::open(kept.project, &env.limits, &mut pages.next, out));
             }
@@ -169,9 +169,16 @@ impl Kept {
         false
     }
 
-    pub(super) fn fire_status_tab(&mut self, now: Time, link: Link, next: &mut u64, out: &mut Queue<Request>) {
+    pub(super) fn fire_status_tab(
+        &mut self,
+        env: &Env<Limits>,
+        client: &Client,
+        link: Link,
+        next: &mut u64,
+        out: &mut Queue<Request>,
+    ) {
         if let Some(tab) = &mut self.home.status_tab {
-            tab.fire(now, link, next, out);
+            tab.fire(env, client, link, next, out);
         }
     }
 
@@ -530,7 +537,7 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
 fn card_handle(need: Option<Need<'_>>) -> Option<Handle> {
     match need {
         Some(Need::Card(card)) => Some(card.handle),
-        Some(Need::Approval(_) | Need::Follow { .. }) | None => None,
+        Some(Need::Approval(_) | Need::Follow { .. } | Need::Stock(_)) | None => None,
     }
 }
 
@@ -576,13 +583,14 @@ impl StatusTab {
         project: u32,
         client: &Client,
         next: &mut u64,
-        limits: &Limits,
+        env: &Env<Limits>,
         out: &mut Queue<Request>,
     ) {
         if self.work.is_none() {
+            let limits = &env.limits;
             let mut roots = work::roots::Roots::open(project, limits, next, out);
             roots.open_history(client, next, out);
-            let ways = project_ways::ProjectWays::new(project, next, limits.forge, out);
+            let ways = project_ways::ProjectWays::new(project, next, env, out);
             let mut changes = changes::Changes::new(project);
             changes.configure(next, limits.forge, out);
             self.work = Some(Box::new(WorkReads { roots, ways, changes }));
@@ -602,17 +610,26 @@ impl StatusTab {
             reads.roots.retain_parts();
             return true;
         }
-        reads.ways.told(told, client, env.limits.forge, out) || reads.changes.told(told, client, env.limits.forge, out)
+        reads.ways.told(told, client, env, out) || reads.changes.told(told, client, env.limits.forge, out)
     }
 
-    pub(super) fn fire(&mut self, now: Time, link: Link, next: &mut u64, out: &mut Queue<Request>) {
+    pub(super) fn fire(
+        &mut self,
+        env: &Env<Limits>,
+        client: &Client,
+        link: Link,
+        next: &mut u64,
+        out: &mut Queue<Request>,
+    ) {
         if let Some(reads) = &mut self.work {
-            reads.roots.list.fire(now, link, next, out);
+            reads.roots.list.fire(env.now, link, next, out);
+            reads.ways.fire(client, next, env, out);
         }
     }
 
     pub(super) fn next_deadline(&self) -> Option<Time> {
-        self.work.as_ref()?.roots.list.next_deadline()
+        let reads = self.work.as_ref()?;
+        super::activity::earliest(reads.roots.list.next_deadline(), reads.ways.next_deadline())
     }
 
     pub(super) fn leave(self, out: &mut Queue<Request>) {
@@ -678,7 +695,7 @@ pub fn status_tab(pages: &mut Pages, env: &Env<Limits>, client: &Client, shown: 
     }
     home.status_tab = Some(StatusTab::new());
     if me.is_some() {
-        home.configure(client, &mut pages.next, &env.limits, out);
+        home.configure(client, &mut pages.next, env, out);
     }
     if let Some(inbox) = &mut pages.inbox {
         inbox.next = pages.next;

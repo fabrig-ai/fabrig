@@ -244,6 +244,22 @@
     approval does, with an approval's severity, its time its `since`, and
     a filter by project takes the project's rows; one by goal or
     milestone, or by kind, takes none, since a follow has no goal.
+  - *A `.temper/` that isn't read,* a project running by temper's stock,
+    told to its owners (`../../domain/forge/temper-dir-stock.md`, 4): a
+    row of the `approvals` document's `stock`
+    (`../forge/records-stock.md`, 1), its kind "the stock". Its mono line PROJECT, the project's name
+    as `me` gives it, then " · the stock" and " · " and its age since
+    the row's `since`, never overdue; its question and SHORT "Fix
+    PROJECT's .temper/?"; its context the domain's line, ``PROJECT's
+    .temper/ at C12 isn't read: WORDS; PROJECT runs by temper's stock
+    until a landing fixes it.``, C12 the row's `commit` at twelve
+    digits and WORDS its `words`; its one act "Open", primary, to How
+    work runs, `Settings { project }`, and no "Later", since no object
+    keys it. It merges and filters as a follow's owner does, and goes
+    when its row does. On Home as a follow's card is; in the terminal's
+    launchpad a Needs you row as an approval's is
+    (`../tui/pages/launchpad.md`, 5), its mark "•", its words
+    "PROJECT: SHORT".
   - *Whole,* since a person decides on these words. The engine's read of a
     person task cuts its words at `documents.text_bytes`, so a card whose words
     are cut reads the rest through `TaskText`, as a goal's page does (`goal.md`, 2), up to
@@ -329,8 +345,8 @@
       is hands-off."
     - *A question with no row,* its project's document delivered and not
       `cut`: "Reached you because it was asked of you directly.": no call
-      judged it, so it came by its route (kind 6,
-      `../../protocol/configuration/settings-kinds.md`, 1) or without the tool. With no
+      judged it, so it came by its change's route
+      (`../../domain/forge/change/questions.md`, 1) or without the tool. With no
       row and the document cut, refused, ended or not yet delivered, no
       line. A row whose reach says decided, which an option past the call's
       leaves, reads as none.
@@ -359,6 +375,19 @@
       it in six hours: it was offered and never taken." where its state
       is `delivered`, "…: it couldn’t be handed to it." where `blocked`.
       It leaves with the raise.
+    - *A finding's acceptance asked*
+      (`../../domain/finding-proofs.md`, 9): a finding whose row's `ask`
+      names the party, or names the owners or is raised, for a party
+      holding role 0: "Reached you because its fix landed in #M and only
+      a person can say whether it fixes it.", M the claim's pull request;
+      raised, "Reached you because party P hasn’t answered in six hours."
+      The card's question is `Does #M fix finding P/N: TITLE?`, with
+      **Accept** and **Reject**, a reject taking a reason, sent as
+      `AnswerFinding` with the claim's number it showed. It leaves when
+      the ask does. `Holds` gains `Accept { raised: bool }`, and the
+      plural says "These reached you because their fixes landed and only
+      a person can say whether they fix them." and "…because the persons
+      asked haven’t answered in six hours."
     - *The domain's reason,* `pages::needs::Why`, gains `Finding {
       project: u32, holds: needs::Holds }`, `Holds` one of `Area { name:
       Box<[u8]> }`, `Triager`, `Owner` and `Raised { task: u64, blocked:

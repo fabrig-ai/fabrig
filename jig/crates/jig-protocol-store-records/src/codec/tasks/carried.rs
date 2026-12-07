@@ -36,6 +36,12 @@ pub fn problem(value: &tasks::Problem, limits: &Limits) -> Result<Box<[u8]>, wir
         deferral,
         deferral_horizon,
         deferral_stall,
+        deferral_at_not_allowed: value.deferral_check() == Some(tasks::DeferralRefusal::AtNotAllowed),
+        deferral_task_not_work: if let Some(tasks::DeferralRefusal::TaskNotWork { task }) = value.deferral_check() {
+            Some(task)
+        } else {
+            None
+        },
         deferral_subject: match value.deferral_subject() {
             Some(subject) => Some(Box::from(subject)),
             None => None,
@@ -54,9 +60,15 @@ pub fn read_problem(bytes: &[u8], limits: &Limits) -> Result<tasks::Problem, wir
         deferral_horizon,
         deferral_subject,
         deferral_stall,
+        deferral_at_not_allowed,
+        deferral_task_not_work,
     } = wire::TaskProblem::decode(limits, &mut Reader::new(bytes))?;
     let why = mapped::refusal_to_domain(why);
-    let deferral = if let Some(stall) = deferral_stall {
+    let deferral = if deferral_at_not_allowed {
+        Some(tasks::DeferralRefusal::AtNotAllowed)
+    } else if let Some(task) = deferral_task_not_work {
+        Some(tasks::DeferralRefusal::TaskNotWork { task })
+    } else if let Some(stall) = deferral_stall {
         Some(tasks::DeferralRefusal::AtStall { stall: skein_lib::Wall::from_nanos(stall) })
     } else if let Some(horizon) = deferral_horizon {
         Some(tasks::DeferralRefusal::AtHorizon { horizon })
@@ -102,7 +114,11 @@ fn deferral_fields(value: Option<tasks::DeferralRefusal>) -> (Option<wire::Defer
         Domain::AtHorizon { horizon } => return (None, Some(horizon)),
         // A missing subject is carried by deferral_subject with the State refusal.
         // A connector’s ConditionRoom reply does not leave a task problem.
-        Domain::HoldingNotHeld | Domain::ConditionRoom | Domain::AtStall { .. } => return (None, None),
+        Domain::HoldingNotHeld
+        | Domain::ConditionRoom
+        | Domain::AtStall { .. }
+        | Domain::AtNotAllowed
+        | Domain::TaskNotWork { .. } => return (None, None),
     };
     (Some(kept), None)
 }

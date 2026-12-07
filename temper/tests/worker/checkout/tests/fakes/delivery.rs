@@ -373,3 +373,18 @@ fn a_design_delivery_asks_again_after_losing_its_first_lease() {
 fn a_prepare_stops_at_the_first_unadmitted_prefix() {
     temper_worker_checkout_world::merges::a_refused_prefix_keeps_the_prefix_before_it();
 }
+
+#[test]
+fn a_checked_delivery_sends_claims_and_reverts_above_the_landing_pins_merge_base() {
+    temper_worker_checkout_world::merges::claims::checked_delivery();
+}
+
+#[test]
+fn saves_and_job_pushes_do_not_send_claims() {
+    temper_worker_checkout_world::merges::claims::other_pushes();
+}
+
+#[test]
+fn too_many_distinct_claim_lines_or_reverts_refuse_before_a_push() {
+    temper_worker_checkout_world::merges::claims::refused_bounds();
+}

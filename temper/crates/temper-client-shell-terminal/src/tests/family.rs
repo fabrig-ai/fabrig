@@ -33,6 +33,7 @@ fn an_adoption_round_trips_through_the_family_record() {
             | w::Request::FileFinding(_)
             | w::Request::HandFinding(_)
             | w::Request::TriageFinding(_)
+            | w::Request::AnswerFinding(_)
             | w::Request::Reserved24
             | w::Request::WriteWays(_)
             | w::Request::Attend(_)

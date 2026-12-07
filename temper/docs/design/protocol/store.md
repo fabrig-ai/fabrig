@@ -306,6 +306,20 @@ configuration/limits.md).
   gain `checks`, an option of `ChecksRevision { number, commit }`, the
   repository's own revision whose file its gates and tiers came from,
   `none` when absent, as kind 5's are read.
+- **A landing's own gates** (`../domain/landing-turn.md`, 2): family
+  23's `LandingState` gains `formed`, an option of `LandingFormed {
+  checks: option ChecksRevision, gates: bytes 1114816 pieces FormedGate
+  }`, `none` when absent, as on every row written before; a `FormedGate
+  { gate: SettingsGate, retries: u8, timeout_ms: u64 }` is a test gate as
+  kind 5 stores one, with the tries and timeout it takes
+  (`../domain/landing-settings.md`, 1.4), in configuration order, one
+  per member's `GateProof`. Its gates are pieces within kind 5's gate
+  bytes and 64 × 9 for the tries and timeouts, since a list of 64
+  `SettingsGate`s passes a record's `u32` worst case, as kind 5's
+  `RepositoryGates` keeps its gates; at most 64 of them, the forge's
+  `gates` limit as a member's gates are, checked where the row is
+  written and read. Written in the decision that forms the landing and
+  never changed after.
 - **A goal's plan** (`../domain/forge/goal-plan.md`, 7): 54 `GoalPlan`,
   keyed `GoalPlan { goal }`, the goal's task. One row for the goal, the
   repository by its forge and id, the commit, and its state: `reading`,

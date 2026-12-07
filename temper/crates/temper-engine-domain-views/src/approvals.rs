@@ -5,7 +5,9 @@ use skein_lib::{Decimal, List, Wall, bytes};
 use temper_engine_domain_forge::{self as forge, settings};
 
 mod rows;
-pub use rows::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, YourReview};
+mod stock;
+pub use rows::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, StockNeed, YourReview};
+pub use stock::stock_needs;
 
 #[must_use]
 pub fn cut(rows: Box<[ApprovalRow]>, bound: u32) -> Approvals {
@@ -18,22 +20,7 @@ pub fn cut(rows: Box<[ApprovalRow]>, bound: u32) -> Approvals {
             more = more.saturating_add(1);
         }
     }
-    Approvals { rows: kept.into_boxed(), more, follows: Box::new([]) }
-}
-
-/// Fit approval rows in the space left by the follow questions.
-#[must_use]
-pub fn with_follows(
-    rows: Box<[ApprovalRow]>,
-    follows: Box<[FollowNeed]>,
-    follow_bytes: usize,
-    name_bytes: u32,
-    delivery_bytes: u32,
-) -> Approvals {
-    let room = delivery_bytes.saturating_sub(u32::try_from(follow_bytes).unwrap_or(u32::MAX));
-    let mut document = cut(rows, approval_rows(name_bytes, room));
-    document.follows = follows;
-    document
+    Approvals { rows: kept.into_boxed(), more, follows: Box::new([]), stock: Box::new([]) }
 }
 
 /// Draw a person's standing Follow question from the observed owner wait.

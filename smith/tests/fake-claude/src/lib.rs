@@ -20,10 +20,10 @@ mod stream;
 
 pub use faces::{config_root, hosted, main, mcp_root, observation_append, simulated_launch};
 pub use fake::{Faces, Fake};
-pub use server::{Answer, Server, ServerScript, Tool, Verdict, served, server_main};
+pub use server::{Answer, Server, ServerScript, Tool, Verdict, WireMessage, served, server_main};
 pub use story::{
-    Decision, End, Fault, Init, Login, Logout, Observation, Resume, Script, Seen, Selection, Status, Step, Story, Turn,
-    Usage, UsageReply, observations, received, seen, selections,
+    Decision, End, Fault, Init, Login, Logout, Mcp, Observation, Resume, Script, Seen, Selection, Status, Step, Story,
+    Turn, Usage, UsageReply, observations, received, seen, selections,
 };
 pub use stream::message as assistant_records;
 

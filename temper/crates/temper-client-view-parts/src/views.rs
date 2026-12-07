@@ -1,8 +1,9 @@
 //! Views in committed replies and the chat document (temper/docs/design/client/pages/chat/conversation.md, 3).
 use crate::{
+    bindings::{Bindings, link},
     common::ways,
     look, paths,
-    words::{Word, Words},
+    words::{Shell, Word, Words},
 };
 use skein_lib::{
     List,
@@ -10,7 +11,10 @@ use skein_lib::{
 };
 use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{
-    pages::chat::{Chat, Shown},
+    pages::{
+        Act,
+        chat::{Chat, Shown},
+    },
     views::Part,
 };
 use temper_client_protocol_wire::v1 as w;
@@ -22,7 +26,15 @@ pub fn parts(bytes: &[u8]) -> List<Part<'_>> {
     temper_client_domain::views::parts(text)
 }
 
-pub fn read(b: &mut Builder, bytes: &[u8], heading: u8, chat: Option<&Chat>, words: &Words) {
+pub fn read(
+    b: &mut Builder,
+    bytes: &[u8],
+    heading: u8,
+    chat: Option<&Chat>,
+    handoff: Option<u32>,
+    words: &Words,
+    bindings: &mut Bindings,
+) {
     for part in &parts(bytes) {
         match part {
             Part::Text(text) => skein_ui::markdown::read(text.as_bytes(), heading, b),
@@ -33,7 +45,25 @@ pub fn read(b: &mut Builder, bytes: &[u8], heading: u8, chat: Option<&Chat>, wor
                 };
                 block(b, address, shown, words);
             }
+            Part::Chat(prompt) => chat_block(b, prompt, handoff, words, bindings),
         }
+    }
+}
+
+/// A hand-off is quoted verbatim, not read as Markdown.
+pub fn quote(b: &mut Builder, prompt: &[u8]) {
+    line(b, Role::Quote, prompt);
+}
+
+pub fn chat_block(b: &mut Builder, prompt: &[u8], project: Option<u32>, words: &Words, bindings: &mut Bindings) {
+    quote(b, prompt);
+    if words.shell == Shell::Browser
+        && let Some(project) = project
+    {
+        let name = words.say(Word::ChatHandoff, &[]);
+        link(b, &name, bindings.insert(Act::ChatWith { project, words: copy_of(prompt) }));
+        b.text(Run::Plain, &name);
+        b.close();
     }
 }
 

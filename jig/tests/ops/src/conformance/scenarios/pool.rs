@@ -159,6 +159,7 @@ fn start(world: &mut World, index: usize) {
                 key: u32::try_from(index + 1).expect("three templates"),
                 overlap: tasks::RecurringOverlap::Skip,
                 batch: Box::new([tasks::New {
+                    wake_mark: false,
                     recipe: None,
                     recipes: None,
                     symbols: Box::new([]),

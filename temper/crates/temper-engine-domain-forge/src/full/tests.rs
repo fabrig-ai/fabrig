@@ -176,6 +176,7 @@ fn ask_keeps_one_first_come_line_and_skips_ineligible_waiters() {
         d.room.ready = true;
         d.landing.held = globally_held;
         let row = crate::LandingRow {
+            formed: None,
             read_hold: None,
             gate_hold: None,
             last_event: None,

@@ -3,6 +3,75 @@ use super::*;
 use serde_json::json;
 
 #[test]
+fn an_asking_chat_reads_the_home_landing_rule() {
+    use temper_engine_domain_forge::{Role, settings};
+    use temper_engine_domain_world::{forge_stand::ForgeStand, kinds};
+    use temper_protocol_temper_dir::LANDING_TOML;
+
+    const HOME_FILE: &[u8] = br#"[[rules]]
+pattern = { segments = ["branch"], last = "exact", value = "main" }
+enforce = true
+ci = false
+up_to_date = true
+"#;
+    let mut world = World::new(config());
+    // A stored rule 2 must not fill a hole in the file's numbering.
+    let stored = settings::Value::Rule(settings::stock_project_rule());
+    world.change(1, 21, Box::new([kinds::item(2, PROJECT, 2, &stored)]));
+    world.driver.forge =
+        Some(ForgeStand::with_checks_and_files(&[(b"org", b"repo", 2)], &[], &[(2, LANDING_TOML, HOME_FILE)]));
+    world.driver.connect_forges();
+    adopt_repository_home(&mut world, PROJECT, b"repo", 29, Role::Owned, true);
+    let home = world.driver.root.project_temper_revision(PROJECT).expect("adopted home revision");
+    assert_eq!(home.landing_file(), Some(HOME_FILE));
+    let hex = engine::commit_text(&home.commit.expect("adopted commit"));
+    let c12 = &std::str::from_utf8(&hex).expect("hex commit")[..12];
+
+    let run = world.chat(ASK_TEMPLATE, world.owner, 20);
+    restart_stock_world(&mut world, &run);
+    let before = world.driver.store.rows.clone();
+    let (listing, _) = see_whole(&mut world.driver, &run, 1, "settings landing");
+    assert!(listing.ends_with(&format!("from .temper/landing.toml at {c12}\n")), "{listing}");
+
+    let (body, error) =
+        host_tool(&mut world.driver, &run, 2, b"see", br#"{"address":"settings landing-rule 1 project"}"#);
+    let text = std::str::from_utf8(&body).expect("see UTF-8");
+    assert!(!error, "{text}");
+    let mut lines = text.lines();
+    assert_eq!(
+        lines.next().unwrap(),
+        format!("landing-rule 1 --project {PROJECT}, from .temper/landing.toml at {c12}")
+    );
+    let value = lines.next().expect("whole rule value");
+    assert!(value.contains("\"enforce\":true"), "{value}");
+    let value: serde_json::Value = serde_json::from_str(value).expect("rule JSON");
+    assert_eq!(value["pattern"], json!({"segments":["6272616e6368"], "last":{"exact":"6d61696e"}}));
+    assert_eq!(value["ci"], false);
+    assert_eq!(lines.next(), Some("see: settings landing · settings · help landing-rule"));
+    assert_eq!(lines.next(), None);
+
+    for (completion, address, why) in [
+        (
+            3,
+            "settings landing-rule 1",
+            "the deployment has no landing rule 1; this project's is settings landing-rule 1 project",
+        ),
+        (
+            4,
+            "settings landing-rule 2 project",
+            "no such setting. This says nothing about the settings: see settings lists them.",
+        ),
+    ] {
+        let input = json!({"address":address}).to_string();
+        let (body, error) = host_tool(&mut world.driver, &run, completion, b"see", input.as_bytes());
+        let text = std::str::from_utf8(&body).expect("see UTF-8");
+        assert!(error, "{text}");
+        assert_eq!(text, format!("see {address}: not read: {why}"));
+    }
+    assert_eq!(world.driver.store.rows, before, "see records nothing");
+}
+
+#[test]
 #[expect(clippy::too_many_lines, reason = "one stock-world table checks the forge addresses, parts and refusals")]
 fn an_asking_chat_reads_the_forge() {
     let mut config = config();
@@ -151,9 +220,13 @@ fn an_asking_chat_reads_the_forge() {
         assert!(whole.starts_with(heading), "{line}: {whole}");
         assert!(whole.contains(content), "{line}: {whole}");
         if line == "settings landing" || line == "settings gates org/repo" {
-            assert!(whole.contains("not a setting yet: whoever runs temper here sets it in temper's configuration (its landing member); no proposal changes it."));
+            assert!(!whole.contains("not a setting yet"), "{line}: {whole}");
+        }
+        if line == "settings gates org/repo" {
+            assert!(whole.contains("\n.temper/ci.toml to propose:\n```toml\n"), "{line}: {whole}");
         }
         if line == "settings landing" {
+            assert!(!whole.contains("from .temper/landing.toml at"), "{line}: {whole}");
             assert!(!whole.contains("merge job:"));
             assert!(whole.contains("after landing: 2 tier retries, a verification's bound of 2h"));
             eprintln!("see settings landing:\n{whole}see: {following}");

@@ -15,6 +15,8 @@ mod tests;
 
 #[expect(clippy::disallowed_macros, reason = "the composition carries the authored screenplay")]
 const WHITEBOARD: &[u8] = include_bytes!("../stories/whiteboard.json");
+// All cues in the authored story, counting both launch forms for each tour.
+const SCRIPT_COUNT: u32 = 41;
 
 #[derive(Debug)]
 pub struct Screenplay {
@@ -33,7 +35,7 @@ pub fn load() -> Result<Screenplay, Refusal> {
 fn expand(bytes: &[u8]) -> Result<Screenplay, Refusal> {
     let source = source::read(bytes)?;
     let scripts = model::expand(&source)?;
-    llm::embedded_scripts(&scripts, &Path::root().member(b"whiteboard"))?;
+    llm::embedded_scripts(&scripts, &Path::root().member(b"whiteboard"), SCRIPT_COUNT)?;
     // Listener and token path belong to the host. Admit the repository now, too.
     let doc = forge_document(
         &source.story,
@@ -61,6 +63,10 @@ impl Screenplay {
     #[must_use]
     pub fn scripts(&self) -> &[u8] {
         &self.scripts
+    }
+
+    pub(crate) fn decode_scripts(&self, path: &Path) -> Result<llm::EmbeddedScripts, Refusal> {
+        llm::embedded_scripts(self.scripts(), path, SCRIPT_COUNT)
     }
 
     #[must_use]

@@ -256,6 +256,7 @@ pub(crate) fn named_proposal_accept(
                     message,
                     stop_run: false,
                     amendment: Box::new(tasks::Amendment {
+                        wake_mark: None,
                         cadence: None,
                         name: None,
                         tracked: None,
@@ -762,6 +763,7 @@ fn decide_act(
             let operation = tasks::Message {
                 task: target,
                 word: tasks::Word {
+                    forced: false,
                     number,
                     from: tasks::Party::Task(key.task),
                     kind,
@@ -1333,9 +1335,14 @@ pub(crate) fn named_amend(
         );
         return out;
     };
-    let current = core.tasks.task(target).expect("amend admission found target");
-    let funder = crate::routing::amendment_funder(core, &current.authority, &amendment, tasks::Funder::Task(key.task));
-    let token = core.flights.fly_call(token, RoutedCall::Control { key, target, revised: true });
+    let (funder, revised) = match core.tasks.task(target) {
+        Some(current) => (
+            crate::routing::amendment_funder(core, &current.authority, &amendment, tasks::Funder::Task(key.task)),
+            true,
+        ),
+        None => (None, false),
+    };
+    let token = core.flights.fly_call(token, RoutedCall::Control { key, target, revised });
     work.push(Work::Tasks(tasks::Event::Amend {
         reads_project: false,
         operation: tasks::Amend { funder, task: target, message, stop_run, amendment: Box::new(amendment) },

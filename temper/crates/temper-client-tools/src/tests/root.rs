@@ -5,7 +5,7 @@ use temper_client_protocol_wire::waits;
 #[test]
 fn procedure_wait_vocabulary_names_only_known_codes() {
     const UNKNOWN: u32 = u32::MAX;
-    let parts = super::Parts;
+    let parts = &super::SHELL_PARTS;
     assert_eq!(parts.wait_step(waits::CHANGE_CHECKING), Some(b"checking".as_slice()));
     assert_eq!(parts.wait_step(501), None);
     for (code, name) in [

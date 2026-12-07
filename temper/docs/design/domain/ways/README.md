@@ -66,8 +66,8 @@ are `../../client/ctl/ways.md`.
   resolves, or where that can't be made outside a chat is refused,
   ``way `talk` starts with an agent in a conversation; only a chat holds
   one``.
-- **The ways offered:** where the project's repository revision holds
-  `ways.toml` (`../forge/temper-dir.md`, 3), its `offer`, and no stock
+- **The ways offered:** where the project's `.temper/` in force holds
+  `ways.toml` (`../forge/temper-dir-stock.md`, 2), its `offer`, no stock
   way; else the stock ways, `land`, `change`, `goal` and `milestone`
   (`../../protocol/way-file.md`, 8). A project with no home has nothing
   to read and is offered the stock ways.
@@ -102,9 +102,9 @@ are `../../client/ctl/ways.md`.
 - **No other path makes a root of work** (`roots.md`): a party's own
   batch, and a run's outside a way's work, are refused one that is
   work, naming the ways.
-- **Before a first good read** of a project with a home, or after its
-  home changes until one, a start waits, saying why
-  (`../../draft/ways-temper-dir.md`, 5): the engine answers it as
+- **While its home's `.temper/` is unread**, none read or none judged
+  since its home changed, a start waits, saying why
+  (`../forge/temper-dir-stock.md`, 2): the engine answers it as
   unread, and the terminal waits and asks again
   (`../../client/ctl/tools-waiting.md`, 1).
 - **The web and the TUI** start a chat in its own copy with `StartChat`,
@@ -146,7 +146,6 @@ as well, every time.
 | gates | the covering rules' gates | `[defaults].gates` for `base` or `held` | a change's or branch's `gates` | — |
 | rules by path | the covering rules' sets | `[[defaults.rules]]`, which no layer lifts | — | — |
 | what reaches the requester | `.temper/`'s path sets' classes, the fixed waits | `[defaults.reaches]`, else the stock classes | `[reaches]` | Always ask, a goal's |
-| how questions travel | — | `[defaults].questions`, else kind 6's | a change's `questions` | the `change` tool's `questions` |
 | the charter an agent runs by | a floor's review: kind 3's reviewer | — | a recipe's `executor` | the `change` tool's `producer` |
 | models, efforts, speeds | the catalogue and the policy's models | the charter's | a recipe's executor (`../../protocol/way-file.md`, 3.1) | a start's `--model`, `--effort` and `--speed`; the `change` tool's `llm` |
 | budget | the policy's ceilings, the parent's bounds | — | a recipe's | a start's flags, a tool's split, as today |
@@ -505,7 +504,8 @@ as well, every time.
 - **A change to a way reaches new work only:** a landing on the home
   repository moves the project's repository revision, and running work
   keeps its record. The floor's change reaches running work at its next
-  step, as today.
+  step, a landing that moves the project's rules or sign-off as a stored
+  rule's change does (`../forge/guards.md`, 3 and 4).
 - **Moving to the newest:** the work's requester may move it
   (`../../client/ctl/ways.md`): temper resolves the work's way at the
   project's newest revision, with the work's own values as it started,
@@ -546,8 +546,7 @@ W5).
   (`../../client/pages/goal.md`, 3).
 - **The values it names:** `ci`, `up_to_date` and `approvals`, for the
   work's landings into `base` (3); `llm`, a change's models, efforts and
-  speeds; `producer` and `questions`, a change's; `priority` and
-  `deadline`. What it spends is its budget's, as today. **Tightening,**
+  speeds; `producer`, a change's; `priority` and `deadline`. What it spends is its budget's, as today. **Tightening,**
   for the first three alone: `true` where the layers below give either,
   `false` only where they give `false`; approvals that keep each one the
   layers below ask, by role, with at least its people, adding any.
@@ -560,7 +559,7 @@ W5).
   brief too, or with no grant the project's
   (`../../draft/ways-only.md`, 4.2). It starts what its way's start
   makes, nothing fitted to the tool; the members only a change takes,
-  `producer`, `questions`, `llm`, `merge` and `repairs`, are refused on
+  `producer`, `llm`, `merge` and `repairs`, are refused on
   a way whose start is no change, ``producer: way `goal` starts with an
   agent; only a change takes a producer``. The call's values are the
   work's own (3), resolved at the project's newest revision. `recipe` is

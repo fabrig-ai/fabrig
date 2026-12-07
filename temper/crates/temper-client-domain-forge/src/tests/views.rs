@@ -3,9 +3,9 @@ use crate::views::{Part, parts};
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the table borrows ASCII fixture bytes as text for the splitter")]
 fn only_top_level_one_line_view_fences_split_text() {
-    let long = address_text(513);
+    let long = block_text("view", 513);
     let long = core::str::from_utf8(&long).unwrap();
-    let at_address_bound = address_text(512);
+    let at_address_bound = block_text("view", 512);
     let at_address_bound = core::str::from_utf8(&at_address_bound).unwrap();
     let limit = "```view\na\n```\n".repeat(17);
     let at_limit = "```view\na\n```\n".repeat(16);
@@ -50,9 +50,46 @@ fn only_top_level_one_line_view_fences_split_text() {
     }
 }
 
-fn address_text(bytes: usize) -> Box<[u8]> {
-    let mut writer = skein_lib::Writer::new(bytes.checked_add(b"```view\n\n```".len()).unwrap());
-    writer.put(b"```view\n").unwrap();
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the fixture borrows its ASCII block as text")]
+fn chat_fences_split_only_bounded_top_level_words() {
+    const CHAT_BYTES: usize = 4096; // Ask temper, 1, The hand-off.
+    const WORDS: &[u8] = b"Help me add a landing rule.\nRequire two reviews on main.";
+    const REPLY: &str =
+        "Here you go:\n```chat\nHelp me add a landing rule.\nRequire two reviews on main.\n```\nPress it.";
+    const MIXED: &str = "```view\nway Free\n```\n~~~chat\n A line \n\nNext line.\n~~~";
+    let limit = block_text("chat", CHAT_BYTES);
+    let limit = core::str::from_utf8(&limit).unwrap();
+    let over = block_text("chat", CHAT_BYTES + 1);
+    let over = core::str::from_utf8(&over).unwrap();
+    let rows: &[(&str, &[Part<'_>])] = &[
+        (REPLY, &[Part::Text("Here you go:\n"), Part::Chat(WORDS), Part::Text("Press it.")]),
+        (MIXED, &[Part::View(b"way Free"), Part::Chat(b" A line \n\nNext line.")]),
+        (limit, &[Part::Chat(&limit.as_bytes()[8..8 + CHAT_BYTES])]),
+    ];
+    for (text, expected) in rows {
+        assert_eq!(parts(text).as_slice(), *expected);
+    }
+    for text in [
+        " ```chat\nwords\n```",
+        "> ```chat\n> words\n> ```",
+        "- Item\n  ```chat\n  words\n  ```",
+        "````text\n```chat\nwords\n```\n````",
+        "```chat\n```",
+        "```chat\n \n```",
+        "```chat more\nwords\n```",
+        over,
+    ] {
+        assert_eq!(parts(text).as_slice(), &[Part::Text(text)]);
+    }
+}
+
+fn block_text(info: &str, bytes: usize) -> Box<[u8]> {
+    let room = bytes.checked_add(info.len()).unwrap().checked_add(b"```\n\n```".len()).unwrap();
+    let mut writer = skein_lib::Writer::new(room);
+    writer.put(b"```").unwrap();
+    writer.put(info.as_bytes()).unwrap();
+    writer.put(b"\n").unwrap();
     for _ in 0..bytes {
         writer.put(b"a").unwrap();
     }

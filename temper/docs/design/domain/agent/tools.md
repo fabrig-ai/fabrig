@@ -181,7 +181,9 @@
   files a copy lacks (`tools-ways.md`). It decides nothing and keeps no
   named-call record.
 - **A run's subscriptions take its task's room.** `subscribe`, to a task
-  or a timer, and `subscribe_forge` each take one of the task's
+  or a timer, and `subscribe_forge`, offered to no run since the host
+  tools' version 29 (`declarations.md`, 4) and answered for a run an
+  earlier build declared them to, each take one of the task's
   subscriptions, in its one room of `tasks.subscriptions` and one more
   (jig's `domain/tasks/messages.md`, 4, and `jig/docs/design/domain/tasks/README.md`, 6
   ), where the topics the core keeps for a goal
@@ -300,9 +302,9 @@
 - **`finding`,** of the delegate family, so that a goal's coordinator and a standing role
   file and triage findings in their task's project (`../findings.md`,
   sections 4 and 6; `../areas.md`, sections 5 and 7). The compact
-  declaration shows `until` as an object, with its three alternatives
-  in the description: “Findings. Defer via until {answer}, {task} or
-  {at} (epoch ns). read_docs host-tools.” The whole form names their types
+  declaration shows `until` as an object, with its two alternatives
+  in the description: “Findings. Defer via until {answer} or {task}.
+  read_docs host-tools.” The whole form names their types
   and bounds. One tool, its `act` saying which:
   - `{"act": "file", "kind", "severity", "area", "title", "body"}`,
     `kind` one of `qa`, `flake`, `red`, `review` and `feedback`,
@@ -334,12 +336,16 @@
     blame to no landing.", COMMIT its first twelve digits
     (`../red-repairs.md`, section 3);
   - `{"act": "defer", "number", "until", "why"}`, `until` an object
-    naming one of `answer` (a question number), `task` (a task number)
-    and `at` (Unix-epoch nanoseconds), as `message`'s `defer` form takes
-    it, and `why` as `hand` takes it, by the task holding the finding's
-    live holding: "Deferred finding P/N until UNTIL: WHY.", UNTIL `the
-    answer to question Q`, `task T ends` or `Unix-epoch ns TIME`
-    (`../finding-holdings.md`, 6);
+    naming one of `answer` (a question number) and `task` (a task
+    number of the holder's own work), as `message`'s `defer` form takes
+    it, never a time (jig's `domain/tasks/deferrals.md`, 3), and `why`
+    as `hand` takes it, by the task holding the finding's live holding:
+    "Deferred finding P/N until UNTIL: WHY.", UNTIL `the answer to
+    question Q` or `task T ends`, and `Unix-epoch ns TIME` for a
+    deferral an earlier build admitted (`../finding-holdings.md`, 6);
+  - `{"act": "return", "number", "why"}`, `why` as `hand` takes it, by
+    the task the finding is routed to: "Returned finding P/N; it is
+    HOLDER's." (`../finding-acceptance.md`, 4);
   - `{"act": "list", "state", "mine"}`, both optional: the project's
     areas, a line each, `NAME (OWNER, HOLDER): WORDS`, its triager's
     line, then its findings newest first, a line each, `P/N STATE KIND
@@ -351,7 +357,8 @@
     (`../finding-holdings.md`, 9).
 
   `HOLDER` is `task N`, `party N` or `role N`, by `../areas.md`, section
-  4. Its refusals are `../areas.md`, section 7's words, and
+  4. Its refusals are `../areas.md`, section 7's words, `return`'s
+  `../finding-acceptance.md`, 4's, and
   `repair`'s and `blame`'s `../red-repairs.md`, 4.2's and section 3's,
   and `escalate`'s `../escalations.md`, section 2's, marked an error,
   and the run goes on. The writes are named and decided once, as
@@ -359,8 +366,9 @@
   in a red finding's outlook (`../red-findings.md`, section 4, *Read by
   its holder*). `repair` and `blame` came with the host tools'
   contract's next version, and `escalate` and `answered` with the one
-  after, and `defer` with the next one again; a `finding` call of a
-  version before is handed on unchanged.
+  after, `defer` with the next one again, and `return` with a version
+  of its own; a `finding` call of a version before is handed on
+  unchanged.
 
 - **`red`,** of the delegate family, declared where `finding` is, so
   that a goal's coordinator records the failures its branch carries

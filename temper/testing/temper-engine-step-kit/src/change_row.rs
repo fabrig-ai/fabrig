@@ -4,6 +4,7 @@ pub fn change_row(pull: Option<u64>) -> temper_engine_domain_forge::ChangeRow {
     use temper_engine_domain_forge as forge;
     use temper_engine_domain_forge_change as change;
     forge::ChangeRow {
+        landing_wait: None,
         work: None,
         settling: false,
         behind_wait: None,
@@ -28,6 +29,8 @@ pub fn change_row(pull: Option<u64>) -> temper_engine_domain_forge::ChangeRow {
         base: Box::from(b"main".as_slice()),
         title: Box::from(b"Change".as_slice()),
         body: Box::new([]),
+        claims: Box::default(),
+        reverts: Box::default(),
         priority: 0,
         ci: None,
         asks: Box::new([]),

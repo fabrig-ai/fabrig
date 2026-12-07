@@ -62,16 +62,7 @@ fn documents_show_and_versions_print_files_and_the_history_page() {
         }
     }
 
-    let history = w::DocumentsVersionsAnswer {
-        result: w::DocumentsListed::Page(w::DocumentsVersionsPage {
-            commits: List::from_boxed(Box::new([w::DocumentsCommit {
-                commit: [0x22; 32],
-                time: 61,
-                subject: b"Plan".as_slice().into(),
-            }])),
-            more: true,
-        }),
-    };
+    let history = cut_versions();
     for json in [false, true] {
         let argv = ["documents", "versions", "41", "--page", "2", "--json"];
         let (mut root, call) = f::read_call(if json { &argv[..] } else { &argv[..5] });
@@ -124,4 +115,30 @@ fn documents_change_joins_two_versions_and_diffs_only_edits_in_name_order() {
             assert!(printed.stdout.ends_with(b"a.md added\n--- /dev/null\n+++ b/a.md\n@@ -0,0 +1,1 @@\n+added\nb.md changed\n--- a/b.md\n+++ b/b.md\n@@ -1,1 +1,1 @@\n-old\n+new\nc.md removed\n--- a/c.md\n+++ /dev/null\n@@ -1,1 +0,0 @@\n-removed\n"), "{printed:?}");
         }
     }
+}
+
+fn cut_versions() -> w::DocumentsVersionsAnswer {
+    w::DocumentsVersionsAnswer {
+        result: w::DocumentsListed::Page(w::DocumentsVersionsPage {
+            commits: List::from_boxed(Box::new([w::DocumentsCommit {
+                commit: [0x22; 32],
+                time: 61,
+                subject: b"Plan".as_slice().into(),
+            }])),
+            more: true,
+        }),
+    }
+}
+
+#[test]
+fn mcp_document_versions_continues_at_the_next_page() {
+    let (mut root, call) =
+        f::read_call_with_style(&["documents", "versions", "41", "--page", "2"], crate::root::CallStyle::Mcp);
+    root.serve_readout(call, page(&cut_versions()));
+    let answer = root.answer(call).expect("versions answered");
+    assert!(f::has(
+        &answer,
+        br#"More versions follow. Run read {"tool":"documents versions","arguments":{"task":41,"page":3}}"#
+    ));
+    super::jig::assert_printed_calls(&answer.stdout, 1);
 }

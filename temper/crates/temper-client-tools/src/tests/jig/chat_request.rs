@@ -1,6 +1,6 @@
 //! A conversation starts with its task's specification, not the cue in its first run
 //! (temper/docs/design/client/ctl/tools-reads.md, 1).
-use crate::{jig, tests::fixtures as f};
+use crate::{jig, root::CallStyle, tests::fixtures as f};
 use jig_client::contract as c;
 use jig_domain_core::test_access;
 use serde_json::{Value, json};
@@ -31,8 +31,12 @@ fn activity(reply: &[u8], before: Option<c::Cursor>) -> c::ReadResult {
 }
 
 fn chat(json: bool, limits: &jig::Limits, page: c::ReadResult) -> (f::Harness, u32) {
+    chat_with_style(json, limits, page, CallStyle::Shell)
+}
+
+fn chat_with_style(json: bool, limits: &jig::Limits, page: c::ReadResult, style: CallStyle) -> (f::Harness, u32) {
     let argv = f::extended(f::CHAT_CALL, if json { &["--json"] } else { &[] });
-    let (mut root, call) = f::read_call(argv.as_slice());
+    let (mut root, call) = f::read_call_with_style(argv.as_slice(), style);
     root.limits.tools = *limits;
     root.serve(call, page);
     root.deliver_chat_run(call);
@@ -126,25 +130,8 @@ const CONTINUATION: &str = "task text 41 --field specification --from 259";
 #[test]
 fn cut_chat_asked_words_fill_through_the_first_omitted_byte() {
     let prefix = [b'x'; UTF8_AT];
-    let words = skein_lib::bytes::concat(&[&prefix, TRAILER]);
-    let (engine, bounds, row) = f::source_task(&words);
-    let core = test_access::core(&engine);
-    let mut limits = crate::limits::tools();
-    limits.part = PART;
     for json in [false, true] {
-        let (mut root, call) = chat(json, &limits, activity(REPLY, None));
-        let mut task = f::source_summary(core, &bounds, &row);
-        task.chip.task = f::TASK;
-        root.serve(call, f::task_result(task));
-        for from in CHUNKS {
-            let (_, what) = root.reads.get(&call).expect("next specification read");
-            assert_eq!(*what, c::Read::TaskText { task: f::TASK, field: c::TaskTextField::Specification, from });
-            let mut chunk =
-                f::source_chunk(core, &bounds, &row, jig_domain_core::reads::TaskTextField::Specification, from);
-            chunk.task = f::TASK;
-            root.serve(call, c::ReadResult::Value(c::ReadValue::TaskText(Box::new(chunk))));
-        }
-        let stdout = shown(&mut root, call);
+        let stdout = cut_chat_asked(json, CallStyle::Shell);
         assert!(find(&stdout, REPLY).is_some(), "cutting the request keeps the reply");
         if json {
             let value: Value = serde_json::from_slice(&stdout).expect("chat object");
@@ -164,6 +151,45 @@ fn cut_chat_asked_words_fill_through_the_first_omitted_byte() {
             assert!(stdout.starts_with(&expected), "{stdout:?}");
         }
     }
+}
+
+#[test]
+fn chat_asked_read_on_matches_in_text_and_json() {
+    const CALL_COUNT: usize = 1;
+    const CALL: &str = r#"read {"tool":"task text","arguments":{"task":41,"field":"specification","from":259}}"#;
+    for json in [false, true] {
+        let stdout = cut_chat_asked(json, CallStyle::Mcp);
+        if json {
+            let record: Value = serde_json::from_slice(&stdout).expect("chat record");
+            assert_eq!(record["asked"]["read_on"], CALL);
+        } else {
+            let line = skein_lib::bytes::concat(&[b"bytes left; read on with: ", CALL.as_bytes(), b"\n"]);
+            assert!(find(&stdout, &line).is_some());
+        }
+        super::mcp_calls::assert_printed_calls(&stdout, CALL_COUNT);
+    }
+}
+
+fn cut_chat_asked(json: bool, style: CallStyle) -> Box<[u8]> {
+    let prefix = [b'x'; UTF8_AT];
+    let words = skein_lib::bytes::concat(&[&prefix, TRAILER]);
+    let (engine, bounds, row) = f::source_task(&words);
+    let core = test_access::core(&engine);
+    let mut limits = crate::limits::tools();
+    limits.part = PART;
+    let (mut root, call) = chat_with_style(json, &limits, activity(REPLY, None), style);
+    let mut task = f::source_summary(core, &bounds, &row);
+    task.chip.task = f::TASK;
+    root.serve(call, f::task_result(task));
+    for from in CHUNKS {
+        let (_, what) = root.reads.get(&call).expect("next specification read");
+        assert_eq!(*what, c::Read::TaskText { task: f::TASK, field: c::TaskTextField::Specification, from });
+        let mut chunk =
+            f::source_chunk(core, &bounds, &row, jig_domain_core::reads::TaskTextField::Specification, from);
+        chunk.task = f::TASK;
+        root.serve(call, c::ReadResult::Value(c::ReadValue::TaskText(Box::new(chunk))));
+    }
+    shown(&mut root, call)
 }
 
 // Leave room for the cue, reply, and the renderer's structural allowance

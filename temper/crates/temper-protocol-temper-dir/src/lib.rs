@@ -10,6 +10,7 @@ mod areas;
 mod charter;
 mod ci;
 mod judge;
+mod landing;
 mod reading;
 mod toml_write;
 mod way_judgement;
@@ -18,6 +19,7 @@ pub use areas::{AREAS_TOML, AreasFile, FileArea, read_areas, write_areas};
 pub use charter::{CharterRoom, DeploymentCharters, FloorReviewer, read_charter_file, read_project_charter};
 pub use ci::{CI_TOML, CiBranch, CiFile, CiFormat, CiGate, CiReport, CiTier, Workflows, read_ci, write_ci};
 pub use judge::{judge_files, judge_files_with_omissions};
+pub use landing::{FileRule, LANDING_TOML, LandingFile, landing_file_checks, read_landing_file};
 pub use reading::{MethodFile, Reading, Unread};
 pub use temper_engine_domain_room::WakeRoom;
 pub use temper_protocol_ways::{
@@ -32,7 +34,7 @@ const ROOT: &[u8] = b".temper";
 const CHARTERS: &[u8] = b".temper/charters";
 const HOOKS: &[u8] = b".temper/hooks";
 const DIRECTORIES: [&[u8]; 3] = [CHARTERS, HOOKS, WAYS];
-const METHOD: [&[u8]; 4] = [AREAS_TOML, CHARTERS, WAYS, WAYS_TOML];
+const METHOD: [&[u8]; 5] = [AREAS_TOML, CHARTERS, LANDING_TOML, WAYS, WAYS_TOML];
 const FILES: u32 = 64;
 const TOTAL_BYTES: u32 = 524_288;
 const READER: &[u8] = b"temper-engine";
@@ -45,13 +47,14 @@ pub enum Home {
     None,
 }
 
-/// A tree's method and CI presence, and its first sixteen faults with the count past them.
+/// A tree's method and CI presence, and its first sixteen warnings and faults, with the fault count past them.
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub struct Verdict {
     pub method: bool,
     pub ci: bool,
     pub faults: Box<[Fault]>,
     pub more: u32,
+    pub warnings: Box<[Fault]>,
 }
 
 /// What the comparison shows of `.temper/`.
@@ -74,6 +77,8 @@ pub fn touched(paths: &[Box<[u8]>], whole: bool) -> Touch {
             return Touch::Ci;
         }
         method |= path.as_ref() == AREAS_TOML
+            || path.as_ref() == LANDING_TOML
+            || path.starts_with(b".temper/landing.toml/")
             || path.as_ref() == WAYS_TOML
             || path.starts_with(b".temper/ways/")
             || path.starts_with(b".temper/charters/");

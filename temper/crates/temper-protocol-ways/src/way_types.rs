@@ -21,7 +21,6 @@ pub struct Defaults {
     pub gates_base: Option<Box<[Name]>>,
     pub gates_held: Option<Box<[Name]>>,
     pub reaches: Option<Classes>,
-    pub questions: Option<Questions>,
     pub combine: Option<ProjectCombine>,
     pub sets: Box<[DefaultSet]>,
     pub rules: Box<[DefaultRule]>,
@@ -158,7 +157,6 @@ pub struct Recipe {
     pub producer: Option<Producer>,
     pub gates: Option<Box<[Name]>>,
     pub landing: Landing,
-    pub questions: Option<Questions>,
     pub share: Option<Share>,
     pub catch_up: Option<CatchUp>,
 }
@@ -196,7 +194,6 @@ impl Defaults {
             gates_base: None,
             gates_held: None,
             reaches: None,
-            questions: None,
             combine: None,
             sets: Box::default(),
             rules: Box::default(),

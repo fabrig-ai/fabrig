@@ -67,6 +67,7 @@ pub(super) fn make(
         None => tasks::Party::Person(1),
     };
     let new = tasks::New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),

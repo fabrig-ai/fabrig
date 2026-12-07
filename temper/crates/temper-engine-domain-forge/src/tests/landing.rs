@@ -188,6 +188,7 @@ pub(super) fn landing_fixture_with(mut d: Domain) -> Domain {
     outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
     let mut row = fixtures::opening_row();
     row.repository = REPO;
+    row.change.way = temper_engine_domain_forge_change::Way::Turn;
     row.pull = Some(1);
     outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
     assert!(d.project_landing(
@@ -227,6 +228,7 @@ fn set_landing_phase(d: &mut Domain, task: u64, phase: policy::Phase) {
 
 fn landing_row(task: u64, phase: policy::Phase) -> LandingRow {
     LandingRow {
+        formed: None,
         read_hold: None,
         gate_hold: None,
         last_event: None,
@@ -258,7 +260,7 @@ fn landing_row(task: u64, phase: policy::Phase) -> LandingRow {
 #[test]
 fn landing_preflight_checks_rules_and_live_room() {
     let mut d = landing_fixture();
-    assert_eq!(d.landing_admits(6, &[fixtures::CHANGE]), Err(LandingRefusal::Way));
+    assert_eq!(d.landing_admits(6, &[fixtures::CHANGE]), Err(LandingRefusal::Repository));
     assert_eq!(d.landing_admits(5, &[]), Err(LandingRefusal::Members));
     assert_eq!(d.landing_admits(5, &[fixtures::CHANGE; 3]), Err(LandingRefusal::Members));
     assert_eq!(d.landing_admits(5, &[999]), Err(LandingRefusal::Repository));
@@ -1230,6 +1232,7 @@ fn a_step_and_turn_join_the_same_walk() {
     let landing = turn_fixture().landing(61).expect("landing fixture").clone();
     let mut d = standing::queued_fixture();
     d.repositories.get_mut(&REPO).expect("fixture repository").home = false;
+    d.changes.get_mut(&fixtures::CHANGE).expect("member").change.way = temper_engine_domain_forge_change::Way::Turn;
     let (review, op) = standing::gather_rule_paths(&mut d, None, false);
     assert!(matches!(op, Op::Read(Read::Reviews { .. })));
     fixtures::answer(&mut d, review, Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }));
@@ -1503,7 +1506,14 @@ fn member_landing_with_gates(d: &mut Domain, gates: Box<[policy::GateProof]>) ->
 }
 
 fn member_landing_at(d: &mut Domain, clock: &Env<Limits>, gates: Box<[policy::GateProof]>) -> Box<[Request]> {
-    let mut row = landing_row(61, policy::Phase::Proving);
+    let row = member_landing_row(61, gates);
+    let mut out = Queue::uncapped();
+    step(d, clock, Event::Landing { row }, &mut out);
+    collected(out)
+}
+
+pub(super) fn member_landing_row(task: u64, gates: Box<[policy::GateProof]>) -> LandingRow {
+    let mut row = landing_row(task, policy::Phase::Proving);
     row.landing.members = Box::new([policy::Member {
         round: None,
         unit: 0,
@@ -1528,9 +1538,7 @@ fn member_landing_at(d: &mut Domain, clock: &Env<Limits>, gates: Box<[policy::Ga
 
     row.landing.round.pull = Some(2);
     row.landing.round.combined = Some(policy::Combine::Merge);
-    let mut out = Queue::uncapped();
-    step(d, clock, Event::Landing { row }, &mut out);
-    collected(out)
+    row
 }
 
 fn ready_train_waiter(d: &mut Domain) -> Box<[Request]> {
@@ -2390,6 +2398,7 @@ fn across_fixture() -> Domain {
     repository.home = false;
     outputs(&mut d, Event::Restore { record: Stored::Repository(repository) });
     let mut change = fixtures::opening_row();
+    change.change.way = temper_engine_domain_forge_change::Way::Turn;
     change.task = OTHER_CHANGE;
     change.change.task = OTHER_CHANGE;
     change.repository = OTHER_REPOSITORY;
@@ -2875,9 +2884,13 @@ fn a_landing_uses_its_projects_gate_retry_setting() {
 }
 
 fn gate_decision(d: &mut Domain) -> Option<policy::Decision> {
+    gate_decision_at(d, 61, 91)
+}
+
+fn gate_decision_at(d: &mut Domain, task: u64, entry: u64) -> Option<policy::Decision> {
     use skein_forge::api::{Answer, Op, Read, TreeEntry, TreeEntryKind};
-    let mut out = offer_clocked_gate(d, &env());
-    for _ in 0..10_u32 {
+    let mut out = offer_gate_step(d, &env(), task, entry);
+    for _ in 0..16_u32 {
         for request in &out {
             if let Request::LandingDecision { decision, .. } = request {
                 return Some(*decision);
@@ -2900,6 +2913,7 @@ fn gate_decision(d: &mut Domain) -> Option<policy::Decision> {
                 }]),
                 more: false,
             },
+            Op::Read(Read::Runs { .. }) => Answer::Runs { runs: Box::new([]), more: false },
             Op::Read(_) | Op::Write(_) => panic!("unexpected gather read {op:?}"),
         };
         out = fixtures::answer_at(d, &env(), call, Ok(answer));
@@ -2910,12 +2924,16 @@ fn gate_decision(d: &mut Domain) -> Option<policy::Decision> {
 #[path = "landing/ci_file.rs"]
 mod ci_file;
 
-fn connected_member_landing() -> Domain {
+fn connected_landing_fixture() -> Domain {
     let mut d = landing_fixture();
     fixtures::connect(&mut d);
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut d, Event::CatchUp);
+    d
+}
 
+fn connected_member_landing() -> Domain {
+    let mut d = connected_landing_fixture();
     member_landing(&mut d);
     d
 }
@@ -3008,7 +3026,7 @@ fn clocked_gate_domain(ci: Option<&[u8]>) -> Domain {
         member_landing_with_gates(&mut d, Box::new([proof]));
         d
     } else {
-        let mut d = connected_member_landing();
+        let mut d = connected_landing_fixture();
         let after = d.after_landing(5).expect("project");
         assert!(d.project_landing(
             5,
@@ -3028,7 +3046,7 @@ fn clocked_gate_domain(ci: Option<&[u8]>) -> Domain {
             policy::Project { gate_timeout: Duration::from_secs(5), ..policy::Project::DEFAULT },
             after
         ));
-        d.landing.rows.get_mut(&61).expect("landing").landing.members[0].gates = Box::new([proof]);
+        member_landing_with_gates(&mut d, Box::new([proof]));
         d
     }
 }
@@ -3096,13 +3114,17 @@ fn poll_clocked_gate_with_report(
 }
 
 fn offer_clocked_gate(d: &mut Domain, clock: &Env<Limits>) -> Queue<Request> {
+    offer_gate_step(d, clock, 61, 91)
+}
+
+fn offer_gate_step(d: &mut Domain, clock: &Env<Limits>, task: u64, entry: u64) -> Queue<Request> {
     let mut out = Queue::uncapped();
     step(
         d,
         clock,
         Event::StepLanding {
-            task: 61,
-            entry: 91,
+            task,
+            entry,
             heard: LandingHeard {
                 job: None,
                 outcomes: Box::new([]),
@@ -3514,7 +3536,7 @@ fn a_busy_landing_read_retries_before_the_hearing_fallback() {
 fn a_waiting_landing_reads_and_takes_a_departed_landings_run() {
     use skein_forge::api::{Answer, Op, Read};
     const KEY: policy::Key = [7; 32];
-    let mut d = connected_member_landing();
+    let mut d = connected_landing_fixture();
     let after = d.after_landing(5).expect("project");
     assert!(d.project_landing(
         5,
@@ -3534,11 +3556,14 @@ fn a_waiting_landing_reads_and_takes_a_departed_landings_run() {
         policy::Project::DEFAULT,
         after
     ));
-    d.landing.rows.get_mut(&61).expect("dispatcher").landing.members[0].gates = Box::new([policy::GateProof {
-        proof: policy::Proof::Keyed { key: KEY },
-        posted: policy::Posted::Nothing,
-        faults: 0,
-    }]);
+    member_landing_with_gates(
+        &mut d,
+        Box::new([policy::GateProof {
+            proof: policy::Proof::Keyed { key: KEY },
+            posted: policy::Posted::Nothing,
+            faults: 0,
+        }]),
+    );
     let mut successor = d.landing.rows.get(&61).expect("dispatcher").clone();
     successor.landing.task = 62;
     set_landing_phase(&mut d, 61, policy::Phase::Landed);
@@ -3807,11 +3832,14 @@ fn a_failed_gate_receipt_keeps_the_labels_and_prefix_match() {
     let slow = Some(Box::<[u8]>::from(b"slow".as_slice()));
     let quick = Some(Box::<[u8]>::from(b"quick".as_slice()));
     for (matched, rest) in [(slow.clone(), quick), (None, None), (slow, None)] {
-        let (mut d, key, run) = reporting_failed_gate(Format::Lines);
-        let report = d.landing.projects.get_mut(&5).unwrap().1[0].gates[0].report.as_mut().unwrap();
-        report.fuzzy = Some(b"slow::".as_slice().into());
-        report.matched = matched.clone();
-        report.rest = rest.clone();
+        let report = GateReport {
+            fuzzy: Some(b"slow::".as_slice().into()),
+            matched: matched.clone(),
+            rest: rest.clone(),
+            ..standard_gate_report(Format::Lines)
+        };
+        let (mut d, key, run) = reporting_gate_with(Some(report), true, policy::Project::DEFAULT.gate_retries);
+        begin_reporting_gate(&mut d, 91);
         unreported::gather_requests(
             &mut d,
             &run,
@@ -3846,10 +3874,28 @@ fn reporting_failed_gate(
     (d, key, run)
 }
 
+fn standard_gate_report(format: temper_engine_domain_forge_tiers::Format) -> GateReport {
+    GateReport {
+        artifact: b"report".as_slice().into(),
+        format,
+        fuzzy: Some(b"fuzzy::".as_slice().into()),
+        matched: None,
+        rest: None,
+    }
+}
+
 fn reporting_gate(format: temper_engine_domain_forge_tiers::Format) -> (Domain, ReceiptKey, skein_forge::api::Run) {
+    reporting_gate_with(Some(standard_gate_report(format)), true, policy::Project::DEFAULT.gate_retries)
+}
+
+fn reporting_gate_with(
+    report: Option<GateReport>,
+    blocking: bool,
+    gate_retries: u32,
+) -> (Domain, ReceiptKey, skein_forge::api::Run) {
     use skein_forge::api::{self, Conclusion, RunState};
     const KEY: policy::Key = [7; 32];
-    let mut d = connected_member_landing();
+    let mut d = connected_landing_fixture();
     let after = d.after_landing(5).unwrap();
     assert!(d.project_landing(
         5,
@@ -3861,25 +3907,22 @@ fn reporting_gate(format: temper_engine_domain_forge_tiers::Format) -> (Domain, 
                 name: b"gate".as_slice().into(),
                 workflow: b"gate.yml".as_slice().into(),
                 ignored: Box::new([]),
-                blocking: true,
+                blocking,
                 base: false,
-                report: Some(GateReport {
-                    artifact: b"report".as_slice().into(),
-                    format,
-                    fuzzy: Some(b"fuzzy::".as_slice().into()),
-                    matched: None,
-                    rest: None,
-                }),
+                report,
             }]),
         }]),
-        policy::Project::DEFAULT,
+        policy::Project { gate_retries, ..policy::Project::DEFAULT },
         after
     ));
-    d.landing.rows.get_mut(&61).unwrap().landing.members[0].gates = Box::new([policy::GateProof {
-        proof: policy::Proof::Dispatched { key: KEY, try_: 1 },
-        posted: policy::Posted::Pending,
-        faults: 0,
-    }]);
+    member_landing_with_gates(
+        &mut d,
+        Box::new([policy::GateProof {
+            proof: policy::Proof::Dispatched { key: KEY, try_: 1 },
+            posted: policy::Posted::Pending,
+            faults: 0,
+        }]),
+    );
     d.changes.get_mut(&fixtures::CHANGE).unwrap().change.state =
         temper_engine_domain_forge_change::State::Ready { head: fixtures::HEAD, ready_since: env().wall };
     let key = ReceiptKey { project: 5, repository: REPO, check: Check::Gate(b"gate".as_slice().into()), key: KEY };

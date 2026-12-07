@@ -154,6 +154,7 @@ pub fn domain(limits: &Limits, seed: u64) -> Domain {
 #[must_use]
 pub fn task(number: u64, dependencies: &[u64]) -> New {
     New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
@@ -440,6 +441,7 @@ impl World {
             Event::Notice {
                 task,
                 word: Word {
+                    forced: false,
                     number: self.message,
                     from,
                     kind,
@@ -573,6 +575,7 @@ impl World {
                     Event::Notice {
                         task: *task,
                         word: Word {
+                            forced: false,
                             number: self.message,
                             from: Party::Task(*target),
                             kind: MessageKind::Notice { subscription: *subscription, target: *target, state: *state },
@@ -1022,7 +1025,7 @@ impl World {
                     &mut self.out,
                 );
             }
-            if let Request::Ended { task, requester: Party::Task(parent), ending, wake } = &request {
+            if let Request::Ended { task, requester: Party::Task(parent), ending, wake, forced } = &request {
                 let last = self.pending.iter().rev().find_map(|pending| {
                     if let Request::Save { record: Stored::Live(row) } = pending
                         && row.number == *parent
@@ -1044,6 +1047,7 @@ impl World {
                             number: self.message,
                             from: Party::Task(*task),
                             kind: MessageKind::Result(kind),
+                            forced: *forced,
                             words,
                             at: self.env.wall,
                             hits: 1,

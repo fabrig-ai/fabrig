@@ -90,8 +90,19 @@ impl Core {
             return Err(TaskAmendDenied::Refused { task: caller, why: tasks::Refusal::Unknown });
         };
         let Some(current) = self.tasks.delegation(target) else {
+            if amendment.wake_mark == Some(true)
+                && amendment.wake_mark_only()
+                && self.tasks.has_delegate_result(caller, target)
+            {
+                return Ok(false);
+            }
             return Err(TaskAmendDenied::Refused { task: target, why: tasks::Refusal::Unknown });
         };
+        if amendment.wake_mark.is_some()
+            && let Err(why) = tasks::check_mark_requester(tasks::Party::Task(caller), current.requester)
+        {
+            return Err(TaskAmendDenied::Refused { task: target, why });
+        }
         let mut next = target;
         let mut descendant = false;
         for _ in 0..=depth {
@@ -165,6 +176,9 @@ impl Core {
         amendment: &tasks::Amendment,
         admission: &tasks::CompoundAdmission<'_>,
     ) -> Result<(), people::Refusal> {
+        if amendment.wake_mark_only() {
+            return Ok(());
+        }
         let tracked = match admission.task(task) {
             Some(row) => row.tracked.is_some(),
             None => false,
@@ -293,6 +307,7 @@ pub(crate) fn translate(
     limits: &tasks::Limits,
 ) -> Option<tasks::Amendment> {
     Some(tasks::Amendment {
+        wake_mark: None,
         tracked: match value.tracked {
             Some(people::Tracking::Tracked { priority }) => Some(tasks::Tracking::Tracked { priority }),
             Some(people::Tracking::Untracked) => Some(tasks::Tracking::Untracked),

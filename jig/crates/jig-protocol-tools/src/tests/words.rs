@@ -1,6 +1,5 @@
 use super::fixtures::{self, PROPOSAL, SUBSCRIPTION, TARGET};
-use jig_domain_people::operations as ops;
-use jig_domain_tasks::{MessageKind, NoticeState, SubscriptionKind};
+use jig_domain_tasks::{MessageKind, NoticeState};
 
 #[test]
 fn an_escalation_reads_with_its_task_and_hold_revision() {
@@ -38,20 +37,6 @@ fn a_proposal_decision_reads_as_inbox_words_did() {
         assert_eq!(crate::words(&word).as_ref(), expected, "accepted: {accepted}");
     }
 }
-#[test]
-fn a_subscribe_call_may_ask_to_hear_a_tasks_holds() {
-    match crate::decode(b"subscribe", br#"{"kind":"task","target":3,"held":true}"#, &fixtures::LIMITS) {
-        crate::Decoded::Act(ops::Op::Subscribe { kind }) => {
-            assert_eq!(kind, SubscriptionKind::Task { target: TARGET, held: true, result: true });
-        }
-        other @ (crate::Decoded::Act(_)
-        | crate::Decoded::Read(_)
-        | crate::Decoded::Settings { .. }
-        | crate::Decoded::Problem(_)
-        | crate::Decoded::NotMine) => panic!("unexpected subscription {other:?}"),
-    }
-}
-
 #[test]
 fn a_settings_outcome_reads_its_revision_or_stale_newest_and_rejection_words() {
     use jig_domain_tasks::SettingsOutcome;

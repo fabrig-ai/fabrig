@@ -19,11 +19,9 @@ fn args(form: &str, until: &str) -> Box<[u8]> {
 
 #[test]
 fn message_decodes_each_deferral_condition() {
-    for (until, expected) in [
-        (r#"{"answer":8}"#, DeferUntil::Answer { question: 8 }),
-        (r#"{"task":9}"#, DeferUntil::Task { task: 9 }),
-        (r#"{"at":120}"#, DeferUntil::At { at: Wall::from_nanos(120) }),
-    ] {
+    for (until, expected) in
+        [(r#"{"answer":8}"#, DeferUntil::Answer { question: 8 }), (r#"{"task":9}"#, DeferUntil::Task { task: 9 })]
+    {
         let input = args("defer", until);
         let decoded = crate::decode(b"message", &input, &LIMITS);
         let Decoded::Act(op) = decoded else { panic!("defer operation: {decoded:?}") };
@@ -35,6 +33,7 @@ fn message_decodes_each_deferral_condition() {
 fn until_is_malformed_unless_it_names_one_condition_in_the_defer_form() {
     for (form, until) in [
         ("defer", "{}"),
+        ("defer", r#"{"at":120}"#),
         ("defer", r#"{"at":120,"task":9}"#),
         ("defer", r#"{"task":9,"unknown":1}"#),
         ("defer", r#"{"unknown":1}"#),
@@ -66,6 +65,10 @@ fn a_deferral_refusal_names_the_failed_check() {
             b"Refused: until answer 8: 8 is no open question of this task's"),
         (Some(DeferralRefusal::Task { task: 9 }), Refusal::Reference,
             b"Refused: until task 9: the target must be a task this one references or a live task of its project its tree's requester reads"),
+        (Some(DeferralRefusal::TaskNotWork { task: 9 }), Refusal::State,
+            b"Refused: until task 9: 9 is not part of this task's work"),
+        (Some(DeferralRefusal::AtNotAllowed), Refusal::State,
+            b"Refused: until at: a deferral waits for an answer or a task's end, never a time"),
         (Some(DeferralRefusal::AtPast), Refusal::State,
             b"Refused: until at: the time is not after now"),
         (Some(DeferralRefusal::AtBound { question: 4, bound: Wall::from_nanos(120) }), Refusal::State,
@@ -104,26 +107,26 @@ fn a_deferral_refusal_names_the_failed_check() {
 
 #[test]
 fn a_defer_takes_either_a_holding_or_the_question_and_asker() {
-    let input = br#"{"form":"defer","holding":"finding 2/174","words":"waiting","until":{"at":120}}"#;
+    let input = br#"{"form":"defer","holding":"finding 2/174","words":"waiting","until":{"task":9}}"#;
     let decoded = crate::decode(b"message", input, &LIMITS);
     let Decoded::Act(op) = decoded else { panic!("a subject deferral: {decoded:?}") };
     assert_eq!(
         op,
         Op::DeferHolding {
             subject: b"finding 2/174".as_slice().into(),
-            until: DeferUntil::At { at: Wall::from_nanos(120) },
+            until: DeferUntil::Task { task: 9 },
             words: b"waiting".as_slice().into(),
         }
     );
     for (input, field, why) in [
         (
-            br#"{"form":"defer","holding":"finding 2/174","question":4,"words":"waiting","until":{"at":120}}"#
+            br#"{"form":"defer","holding":"finding 2/174","question":4,"words":"waiting","until":{"task":9}}"#
                 .as_slice(),
             b"holding".as_slice(),
             Why::Malformed,
         ),
         (
-            br#"{"form":"defer","holding":"finding 2/174","target":4,"words":"waiting","until":{"at":120}}"#,
+            br#"{"form":"defer","holding":"finding 2/174","target":4,"words":"waiting","until":{"task":9}}"#,
             b"holding",
             Why::Malformed,
         ),

@@ -40,7 +40,13 @@ pub(super) fn encode(row: &CloserRow) -> w::Closer {
         Some(step) => Some(encode_step(step)),
         None => None,
     };
+    let acceptance = if row.closer.acceptance == c::Acceptance::unchecked() {
+        None
+    } else {
+        Some(crate::generated::store::closing_acceptance_to_record(&row.closer.acceptance).expect(FITS))
+    };
     w::Closer {
+        acceptance,
         report_check: crate::generated::store::closing_report_check_to_record(&row.closer.report_check),
         goal_left: row.closer.goal_left.clone(),
         goal_asked: row.closer.goal_asked.clone(),
@@ -64,6 +70,7 @@ pub(super) fn encode(row: &CloserRow) -> w::Closer {
 }
 pub(super) fn decode(row: w::Closer) -> CloserRow {
     let w::Closer {
+        acceptance,
         report_check,
         goal_left,
         goal_asked,
@@ -116,6 +123,10 @@ pub(super) fn decode(row: w::Closer) -> CloserRow {
             retry,
             selections: decode_selections(selections),
             report_check: crate::generated::store::closing_report_check_to_domain(report_check),
+            acceptance: match acceptance {
+                Some(acceptance) => crate::generated::store::closing_acceptance_to_domain(acceptance),
+                None => c::Acceptance::unchecked(),
+            },
             goal_left,
             goal_asked,
         },

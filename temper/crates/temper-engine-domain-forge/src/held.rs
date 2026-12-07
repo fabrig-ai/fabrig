@@ -185,16 +185,8 @@ pub(crate) fn cut(domain: &mut Domain, section: Token, bytes: u32, out: &mut Que
         out.push(Request::BriefSized { section, size: Ok(size) });
         return;
     }
-    let unread = if held.ci.is_some() { checks() } else { bounds() };
-    let rendered = match &held.document {
-        Some(document) => document.render(bytes),
-        None => match &held.ci {
-            Some(ci) => ci.render(bytes),
-            None => render_edge(held.words.clone(), 0, bytes, false),
-        },
-    };
-    match rendered {
-        Some(words) => {
+    match render_cut(&held, bytes) {
+        Ok(words) => {
             let size = u32::try_from(words.len()).expect("bounded cut");
             domain
                 .brief_held
@@ -212,11 +204,24 @@ pub(crate) fn cut(domain: &mut Domain, section: Token, bytes: u32, out: &mut Que
                 .expect("same held room");
             out.push(Request::BriefSized { section, size: Ok(size) });
         }
-        None => {
+        Err(unread) => {
             domain.brief_held.insert(section, held).expect("same held room");
             out.push(Request::BriefSized { section, size: Err(unread) });
         }
     }
+}
+
+fn render_cut(held: &Held, bytes: u32) -> Result<Box<[u8]>, crate::BriefUnread> {
+    if let Some(document) = &held.document {
+        return document.render(bytes).ok_or(bounds());
+    }
+    if let Some(ci) = &held.ci {
+        return ci.render(bytes).ok_or(checks());
+    }
+    let BriefSource::Findings { lines, count } = &held.source else {
+        return render_edge(held.words.clone(), 0, bytes, false).ok_or(bounds());
+    };
+    crate::brief_findings::render(lines, *count, bytes)
 }
 
 pub(crate) fn take(domain: &mut Domain, section: Token, out: &mut Queue<Request>) {
@@ -312,7 +317,8 @@ pub(crate) fn stand_on_partner(domain: &mut Domain, section: Token, at_cutoff: b
             | BriefSource::Home { .. }
             | BriefSource::Exits { .. }
             | BriefSource::Ways { .. }
-            | BriefSource::Recipes { .. } => false,
+            | BriefSource::Recipes { .. }
+            | BriefSource::Findings { .. } => false,
         };
     let readable = match domain.brief_pending.get(&partner) {
         Some(pending) => {
@@ -336,7 +342,8 @@ fn source_repository(d: &Domain, source: &BriefSource, repository: skein_forge::
         | BriefSource::ChatFiles { .. }
         | BriefSource::Exits { .. }
         | BriefSource::Ways { .. }
-        | BriefSource::Recipes { .. } => false,
+        | BriefSource::Recipes { .. }
+        | BriefSource::Findings { .. } => false,
         BriefSource::Home { repository: owner, .. } => owner == repository,
         BriefSource::Ci { item, .. }
         | BriefSource::Reviews { item, .. }

@@ -8,7 +8,7 @@ use crate::{
         table::{
             Keyed, Kind,
             Occurs::{Optional, Required},
-            Tool, flag, positional,
+            Reach, Tool, flag, positional,
         },
     },
     root::Limits,
@@ -35,6 +35,7 @@ pub const HOLD: Tool = Tool {
     result: b"tier",
     forms: &[&[PROJECT, OWNER, NAME, TIER, REASON]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 6,
     notes: b"Give --owner and --name together, or neither for the project's home. A run in flight is let finish.\n",
 };
@@ -45,6 +46,7 @@ pub const RELEASE: Tool = Tool {
     result: b"tier",
     forms: &[&[PROJECT, OWNER, NAME, TIER]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 6,
     notes: b"Starts the next due run at the newest tip, covering the landings made while held.\n",
 };
@@ -174,6 +176,7 @@ fn restored(request: &Ask) -> bool {
         | w::Request::AddDevice(_)
         | w::Request::RemoveDevice(_)
         | w::Request::FileFinding(_)
+        | w::Request::AnswerFinding(_)
         | w::Request::HandFinding(_)
         | w::Request::TriageFinding(_)
         | w::Request::Checkpoint
@@ -383,7 +386,7 @@ fn print(
                 json,
                 None,
                 &limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
+                &crate::root::SHELL_PARTS,
             );
         }
         return render::failure(b"unexpected tier answer", json, 1);
@@ -394,7 +397,7 @@ fn print(
         json,
         None,
         &limits.tools,
-        crate::root::DIAGNOSTIC_PREFIX,
+        &crate::root::SHELL_PARTS,
     )
 }
 fn decode_answer(bytes: &[u8]) -> Option<w::Answer> {

@@ -208,6 +208,7 @@ fn decided_proposal_entries_remain_readable_by_their_holder() {
 
 fn word(number: u64, kind: crate::MessageKind) -> crate::Word {
     crate::Word {
+        forced: false,
         number,
         from: Party::Person(REQUESTER),
         kind,

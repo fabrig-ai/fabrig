@@ -875,7 +875,19 @@ pub fn step_with_charters(
     quiet_news_due: bool,
     out: &mut Queue<Request>,
 ) {
-    step_with_facts(domain, env, event, bindings, quiet_news_due, HoldingAdmission::NONE, out);
+    step_with_facts(domain, env, event, bindings, quiet_news_due, (HoldingAdmission::NONE, None), out);
+}
+
+/// Apply a procedure decision with its candidate card number and resolved batch charters.
+pub fn step_with_procedure_card(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    event: Event,
+    bindings: &[Option<crate::CharterBinding>],
+    card_number: Option<u64>,
+    out: &mut Queue<Request>,
+) {
+    step_with_facts(domain, env, event, bindings, false, (HoldingAdmission::NONE, card_number), out);
 }
 
 /// Facts the core supplies for a connector's deferral at the tasks entrance.
@@ -897,7 +909,7 @@ pub fn step_with_holding_admission(
     admission: HoldingAdmission,
     out: &mut Queue<Request>,
 ) {
-    step_with_facts(domain, env, event, &[], false, admission, out);
+    step_with_facts(domain, env, event, &[], false, (admission, None), out);
 }
 
 #[expect(clippy::too_many_lines, reason = "the closed task event vocabulary dispatches to focused handlers")]
@@ -907,7 +919,7 @@ fn step_with_facts(
     event: Event,
     bindings: &[Option<crate::CharterBinding>],
     quiet_news_due: bool,
-    holding_admission: HoldingAdmission,
+    (holding_admission, card_number): (HoldingAdmission, Option<u64>),
     out: &mut Queue<Request>,
 ) {
     let output_start = out.len();
@@ -983,7 +995,7 @@ fn step_with_facts(
                 (step, read),
                 decision,
                 reads_project,
-                bindings,
+                (bindings, card_number),
                 out,
             );
         }
@@ -2079,12 +2091,12 @@ pub(crate) fn make_admitted(
     };
     let card = match origin {
         MakeOrigin::Card(link) => Some(link),
-        MakeOrigin::ApplicationDelegate | MakeOrigin::Ordinary(_) => None,
+        MakeOrigin::ApplicationDelegate | MakeOrigin::Ordinary(_) | MakeOrigin::ProcedureCard { .. } => None,
     };
     let application_delegate = match origin {
         MakeOrigin::ApplicationDelegate | MakeOrigin::Card(_) => true,
         MakeOrigin::Ordinary(Some(_)) => false,
-        MakeOrigin::Ordinary(None) => match parent {
+        MakeOrigin::Ordinary(None) | MakeOrigin::ProcedureCard { .. } => match parent {
             Some(number) => domain.is_gathering(number),
             None => false,
         },
@@ -2094,7 +2106,18 @@ pub(crate) fn make_admitted(
         None => None,
     };
     if let Some(number) = parent {
-        crate::timeline::delegated(domain, env.wall, number, &batch, closer, out);
+        match origin {
+            MakeOrigin::ProcedureCard { number: card } => {
+                // The card is not a member of the create, including in its bounded timeline entry.
+                let (last, members) = batch.split_last().expect("the step appends its card");
+                assert!(last.number == card, "card follows the create");
+                crate::timeline::delegated(domain, env.wall, number, members, closer, out);
+                crate::timeline::delegated(domain, env.wall, number, core::slice::from_ref(last), closer, out);
+            }
+            MakeOrigin::Ordinary(_) | MakeOrigin::ApplicationDelegate | MakeOrigin::Card(_) => {
+                crate::timeline::delegated(domain, env.wall, number, &batch, closer, out);
+            }
+        }
     }
     let inherited_work = match parent {
         Some(number) => record(domain, number).expect("creator admitted").work,
@@ -2107,12 +2130,13 @@ pub(crate) fn make_admitted(
         }
         None => (None, 0),
     };
-    let mut numbers = List::with_capacity(env.limits.batch);
+    let size = u32::try_from(batch.len()).expect("admitted creation size");
+    let mut numbers = List::with_capacity(size);
     for new in &batch {
         numbers.push(new.number).expect("batch admitted");
     }
     let count = numbers.len();
-    let mut handed = List::with_capacity(env.limits.batch);
+    let mut handed = List::with_capacity(size);
     if let Some(number) = parent {
         let creator = record(domain, number).expect("creator admitted");
         let creator_holds = creator.holds_taken;
@@ -2207,6 +2231,10 @@ pub(crate) fn make_admitted(
     }
     for (at, new) in batch.into_iter().enumerate() {
         let number = new.number;
+        let application_delegate = match origin {
+            MakeOrigin::ProcedureCard { number: card } => application_delegate || number == card,
+            MakeOrigin::Ordinary(_) | MakeOrigin::ApplicationDelegate | MakeOrigin::Card(_) => application_delegate,
+        };
         let mut waiting = List::with_capacity(env.limits.dependencies);
         for dependency in &new.dependencies {
             if domain.names.contains_key(dependency) || numbers.as_slice().contains(dependency) {
@@ -2318,6 +2346,7 @@ pub(crate) fn make_admitted(
             notice_credits: Box::new([]),
             subscriptions: Box::new([]),
             wake: new.wake,
+            wake_mark: new.wake_mark && parent.is_some() && origin.party().is_none(),
             last_message: 0,
             inbox: Box::new([]),
             made: 1,

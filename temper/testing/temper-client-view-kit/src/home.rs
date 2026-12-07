@@ -378,6 +378,7 @@ pub fn starter_ways(own_ways: bool) -> w::WaysPanel {
         own_ways,
         written_default: None,
         classes: None,
+        stock: None,
     }
 }
 

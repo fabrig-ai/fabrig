@@ -64,6 +64,7 @@ fn message(task: u64, number: u64, from: Party, kind: MessageKind, words: &[u8])
     Message {
         task,
         word: Word {
+            forced: false,
             number,
             from,
             kind,
@@ -96,7 +97,7 @@ fn step(h: &mut Harness, messages: Box<[ProcedureMessage]>) -> Vec<Request> {
         step: attempt.checked_add(1).expect("next fixture step"),
         read,
         reads_project: false,
-        decision: ProcedureDecision { messages, ..ProcedureDecision::new(StepEnd::Wait) },
+        decision: ProcedureDecision { card: None, messages, ..ProcedureDecision::new(StepEnd::Wait) },
     })
 }
 

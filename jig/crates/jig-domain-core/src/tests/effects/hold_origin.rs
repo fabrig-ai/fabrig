@@ -476,6 +476,7 @@ fn a_refused_procedure_batch_sends_its_findings_to_its_connector() {
     let mut authority = child.authority;
     authority.budget.spend = u64::MAX;
     let delegate = Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,
@@ -504,6 +505,7 @@ fn a_refused_procedure_batch_sends_its_findings_to_its_connector() {
             step: step_number,
             code: 1,
             decision: ProcedureStep {
+                card: None,
                 ops: Box::new([Op::Create { batch: Batch::Tasks(Box::new([delegate])) }]),
                 ..ProcedureStep::new(StepEnd::Wait)
             },

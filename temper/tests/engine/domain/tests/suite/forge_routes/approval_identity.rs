@@ -83,6 +83,10 @@ pub(super) fn adopt_with_identity(world: &mut World, identity: people::IdentityK
 }
 
 pub(super) fn forge_with_only_temper(world: &mut World) {
+    forge_with_workflows(world, Box::new([]));
+}
+
+pub(super) fn forge_with_workflows(world: &mut World, workflows: Box<[raw::Workflow]>) {
     // Only temper is returned at adoption; the deployment owner is a separate identity.
     world.fake_env.limits.limits.users = 6;
     world.fake = fake::Domain::new(&world.fake_env.limits, 71);
@@ -95,7 +99,7 @@ pub(super) fn forge_with_only_temper(world: &mut World) {
             default: b"main".as_slice().into(),
             tree: Box::new([]),
             labels: Box::new([]),
-            workflows: Box::new([]),
+            workflows,
             protection: None,
             hooked: false,
             checks: raw::Checks {

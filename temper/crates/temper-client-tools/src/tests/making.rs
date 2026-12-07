@@ -303,7 +303,7 @@ fn forge_list_shows_the_rows() {
             words: b"name is taken".as_slice().into(),
         }))]);
         assert!(crate::forges::holds(&[row.clone()], b"settled"));
-        let printed = crate::forges::print_rows(Some(&[row]), json, None, &root.limits);
+        let printed = super::forges::print_rows(Some(&[row]), json, None, &root.limits);
         assert!(has(&printed, b"name is taken"));
         if json {
             f::unique_keys(&printed.stdout).unwrap();
@@ -349,4 +349,19 @@ fn restored_requests_print_their_kept_answers() {
 fn has(printed: &jig::Printed, expected: &[u8]) -> bool {
     skein_lib::bytes::find(&printed.stdout, expected).is_some()
         || skein_lib::bytes::find(&printed.stderr, expected).is_some()
+}
+
+#[test]
+fn mcp_repository_retry_keeps_destination_and_uses_a_new_key() {
+    for (argv, retry) in [
+        (MAKE, br#"act {"tool":"repository make","arguments":{"project":1,"forge":3,"repository":"team/widget","no_home":true,"key":"KEY"}}"#.as_slice()),
+        (COPY, br#"act {"tool":"repository copy","arguments":{"project":1,"forge":3,"address":"https://source.invalid/team/widget","as":"team/widget","no_home":true,"key":"KEY"}}"#.as_slice()),
+    ] {
+        let (mut root, call) = f::read_call_with_style(argv, crate::root::CallStyle::Mcp);
+        root.adoption_answer(call, w::Outcome::MakeRefused(w::MakeRefused { why: w::MakeRefusal::HomeHeld }));
+        let answer = root.answer(call).expect("make or copy refusal answered");
+        assert_eq!(answer.status, 2);
+        assert!(has(&answer, retry), "{answer:?}");
+        super::jig::assert_printed_calls(&answer.stderr, 1);
+    }
 }

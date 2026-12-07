@@ -373,6 +373,7 @@ fn procedure_delegate(asking_family: bool) -> (World, u64, u64, u64, u64) {
     ));
     let (step, connector, code, _) = *world.procedure_inputs.last().expect("procedure is due");
     let decision = core::ProcedureStep {
+        card: None,
         ops: Box::new([ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) }]),
         ..core::ProcedureStep::new(core::StepEnd::Wait)
     };

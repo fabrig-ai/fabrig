@@ -26,6 +26,33 @@ struct World {
     limits: d::Limits,
 }
 
+#[test]
+fn the_catalogue_names_why_stock_runs_under_its_head() {
+    use crate::look;
+    use f::needs::{STOCK_COMMIT, STOCK_FAULT, STOCK_LINE};
+    let mut world = World::open(None);
+    world.panel.own_ways = false;
+    let refusal = w::FileRefusal { commit: Some(STOCK_COMMIT.into()), words: STOCK_FAULT.into() };
+    for (stock, expected) in [(Some(refusal), Some(STOCK_LINE)), (None, None)] {
+        world.panel.stock = stock;
+        world.publish_panel();
+        for browser in [true, false] {
+            let view = view(&world.root, browser);
+            let tree = view.tree();
+            let head = super::styled(tree, look::SETTINGS_SECTION_HEAD);
+            super::named(head, Role::Heading { level: 2 }, b"In acme");
+            let after = tree.nodes().iter().position(|node| node.id == head[0].id).unwrap() + head.len();
+            let line = &tree.nodes()[after];
+            let note = if line.role == Role::Paragraph && line.styles.as_slice().contains(&look::CATALOGUE_MUTED) {
+                line.name.as_deref()
+            } else {
+                None
+            };
+            assert_eq!(note, expected);
+        }
+    }
+}
+
 fn family(bytes: Box<[u8]>) -> Family {
     Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes }
 }
@@ -96,6 +123,7 @@ impl World {
             own_ways: true,
             written_default,
             classes: None,
+            stock: None,
         };
         let mut world = Self { root, watch, panel, limits: *limits };
         world.publish_panel();
@@ -603,14 +631,57 @@ fn change_opens_a_new_chat_without_sending_or_writing() {
     assert_eq!(out.pop(), Some(d::Request::Show { address: Address::NewChat, replace: false }));
     assert!(out.is_empty(), "Change only requests navigation");
     let out = world.step(d::Event::Went { place: d::Place::Address(Address::NewChat) });
-    for request in &out {
+    assert_unsent(&out);
+    let chats = world.root.pages().chats().unwrap();
+    assert_eq!(chats.words.as_ref(), GOAL_CHANGE_PROMPT);
+    assert!(chats.start.is_none());
+}
+
+fn assert_unsent(out: &Queue<d::Request>) {
+    for request in out {
         if let d::Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Send { .. } } } = request {
             panic!("Opening NewChat sent a request instead of prefilling the composer");
         }
     }
-    let chats = world.root.pages().chats().unwrap();
-    assert_eq!(chats.words.as_ref(), GOAL_CHANGE_PROMPT);
-    assert!(chats.start.is_none());
+}
+
+const START_WITH_WORDS: &[u8] = b"Start a chat with these words";
+
+#[test]
+fn a_chat_handoff_prefills_the_new_composer_without_sending() {
+    use crate::tests::views::{HANDOFF, handoff_root};
+    let mut limits = f::domain_limits();
+    limits.client.domain.long_text = u32::try_from(HANDOFF.len()).unwrap();
+    for document in [false, true] {
+        let mut root = handoff_root(document, Some(super::forges(true)));
+        let mut page = f::browser_page_view(&root);
+        let quote = super::named(page.tree().nodes(), Role::Quote, HANDOFF);
+        assert_eq!(f::nodes_text(super::subtree(page.tree(), quote)).as_ref(), HANDOFF);
+        let link = super::named(page.tree().nodes(), Role::Link, START_WITH_WORDS).id;
+        let action = crate::act(&mut page, link, Act::Press).expect("the link hands off words");
+        let mut out = super::event_in(&mut root, d::Event::Act { action }, &limits);
+        assert_eq!(out.pop(), Some(d::Request::Show { address: Address::NewChat, replace: false }));
+        assert!(out.is_empty());
+        let out = super::event_in(&mut root, d::Event::Went { place: d::Place::Address(Address::NewChat) }, &limits);
+        assert_unsent(&out);
+        let chats = root.pages().chats().unwrap();
+        assert_eq!(root.pages().project(), Some(f::PROJECT));
+        assert_eq!(chats.words.as_ref(), HANDOFF);
+        assert!(chats.start.is_none());
+    }
+}
+
+#[test]
+fn a_chat_handoff_without_a_home_only_quotes_the_words() {
+    use crate::tests::views::{HANDOFF, handoff_root};
+    for document in [false, true] {
+        for forges in [None, Some(super::forges(false))] {
+            let root = handoff_root(document, forges);
+            let page = f::browser_page_view(&root);
+            super::named(page.tree().nodes(), Role::Quote, HANDOFF);
+            assert!(f::find(page.tree(), Role::Link, START_WITH_WORDS).is_none());
+        }
+    }
 }
 
 #[test]

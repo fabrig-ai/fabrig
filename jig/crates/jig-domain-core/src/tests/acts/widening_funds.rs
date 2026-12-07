@@ -310,6 +310,7 @@ fn a_procedure_steps_widening_gives_from_the_procedure_task() {
     let revision = core.tasks.task(TARGET).expect("target").revisions.spec;
     let (_, _, step_number) = core.tasks.procedure_due(PARENT).expect("due procedure");
     let decision = ProcedureStep {
+        card: None,
         ops: Box::new([jig_domain_contract::ops::Op::Amend {
             task: TARGET,
             revision,

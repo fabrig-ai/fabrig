@@ -340,33 +340,69 @@ fn a_later_step_never_moves_on() {
         assert!(!decided(&root));
     }
 }
+fn choose_playground(root: &mut Domain, act: Act, show: Option<(Address, bool)>) {
+    let out = event(root, Event::Act { action: Action::Pages(act) });
+    let mut started = false;
+    for request in &out {
+        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Send { request, .. } } } =
+            request
+        {
+            let jig_client::Ask::Family { scope: c::Scope::Deployment, record } = request else {
+                panic!("a playground start is a deployment forge command");
+            };
+            assert_eq!(
+                wire::decode_requesting(&record.bytes, &w::CEILINGS).unwrap().request,
+                w::Request::StartPlayground
+            );
+            assert!(!started, "only one start is sent");
+            started = true;
+        }
+    }
+    assert!(started);
+    assert_eq!(shown(out), show);
+}
+
 #[test]
-fn try_the_playground_opens_new_chat_without_a_playground_row() {
-    let (mut root, _, _, forges) = opened(true, Step::Welcome);
-    assert!(shown(event(&mut root, Event::Act { action: Action::Pages(Act::Playground) })).is_none());
-    answer(&mut root, false);
-    forge_rows(&mut root, forges.unwrap(), None, false);
-    assert_eq!(
-        shown(event(&mut root, Event::Act { action: Action::Pages(Act::Playground) })),
-        Some((Address::NewChat, false))
-    );
-    assert!(root.forge().playground_starting());
+fn try_the_playground_sends_one_start_and_stays_on_either_welcome_address() {
+    for step in [Step::Welcome, Step::WelcomeAsked] {
+        let (mut root, _, _, forges) = opened(true, step);
+        assert!(shown(event(&mut root, Event::Act { action: Action::Pages(Act::Playground) })).is_none());
+        answer(&mut root, false);
+        forge_rows(&mut root, forges.unwrap(), None, false);
+        choose_playground(&mut root, Act::Playground, None);
+        assert!(root.forge().playground_starting());
+    }
 }
 #[test]
 fn the_chosen_playground_opens_home_after_running_and_membership() {
     const OTHER: u32 = f::PROJECT + 1;
-    for running_first in [true, false] {
-        let (mut root, me, _, forges) = opened(true, Step::Model { way: None });
+    let wait = Address::Welcome { step: Step::WelcomeAsked };
+    let no_project = Address::Chats { filter: ChatsFilter::All };
+    for (step, outside, replace, running_first) in [
+        (Step::Welcome, None, false, true),
+        (Step::WelcomeAsked, None, false, false),
+        (Step::Forge { forge: None }, None, true, true),
+        (Step::Model { way: None }, None, true, false),
+        (Step::Welcome, Some(no_project), true, false),
+    ] {
+        let (mut root, me, _, forges) = opened(true, step);
         answer(&mut root, false);
         forge_rows(&mut root, forges.unwrap(), None, false);
         let mut frame = pages::accounts::current_me(root.client()).unwrap().clone();
         let playground = frame.projects.get(0).unwrap().clone();
         let mut other = playground.clone();
         other.project = OTHER;
-        frame.projects = List::from_boxed(Box::new([other.clone()]));
+        frame.projects =
+            if outside.is_some() { List::with_capacity(0) } else { List::from_boxed(Box::new([other.clone()])) };
         deliver(&mut root, me, c::Delivery::Me(Box::new(frame.clone())));
-        event(&mut root, Event::Act { action: Action::Pages(Act::Playground) });
-        event(&mut root, Event::Went { place: Place::Address(Address::NewChat) });
+        if let Some(address) = outside {
+            event(&mut root, Event::Went { place: Place::Address(address) });
+            assert!(pages::welcome::no_project(&root));
+        }
+        choose_playground(&mut root, Act::Playground, replace.then_some((wait.clone(), false)));
+        if replace {
+            assert_eq!(shown(go(&mut root, Step::WelcomeAsked)), None);
+        }
         frame.projects = List::from_boxed(Box::new([other, playground]));
         let member = c::Delivery::Me(Box::new(frame));
         let running = || playground::page_with_state(w::PlaygroundState::Running);
@@ -383,7 +419,7 @@ fn the_chosen_playground_opens_home_after_running_and_membership() {
             (before, playground::deliver_playground_read(&mut root, running()))
         };
         assert_eq!(shown(before), None);
-        assert_eq!(shown(arrived), Some((Address::Home { project: f::PROJECT }, true)));
+        assert_eq!(shown(arrived), Some((Address::Home { project: f::PROJECT }, replace)));
         assert_eq!(root.pages().project(), Some(f::PROJECT));
         assert!(shown(playground::deliver_playground_read(&mut root, running())).is_none());
         event(&mut root, Event::Act { action: Action::Pages(Act::Project { project: OTHER }) });
@@ -391,8 +427,8 @@ fn the_chosen_playground_opens_home_after_running_and_membership() {
     }
 }
 #[test]
-fn retry_playground_requires_a_failure_and_retries_the_start() {
-    let (mut root, _, _, forges) = opened(true, Step::Model { way: None });
+fn retry_playground_requires_a_failure_and_retries_in_place() {
+    let (mut root, _, _, forges) = opened(true, Step::WelcomeAsked);
     answer(&mut root, false);
     forge_rows(&mut root, forges.unwrap(), None, false);
     event(&mut root, Event::Act { action: Action::Pages(Act::RetryPlayground) });
@@ -415,7 +451,7 @@ fn retry_playground_requires_a_failure_and_retries_the_start() {
         &mut Queue::uncapped(),
     );
     assert!(root.forge().playground_failure().is_some());
-    event(&mut root, Event::Act { action: Action::Pages(Act::RetryPlayground) });
+    choose_playground(&mut root, Act::RetryPlayground, None);
     assert!(root.forge().playground_starting());
     assert!(root.forge().playground_failure().is_none());
     assert_ne!(root.forge().playground_request().unwrap(), first);

@@ -24,7 +24,7 @@ fn way_lines(domain: &Domain, project: u32, grant: &BriefGrant, words: &mut Brie
         append(words, b"; ask your person.");
         return Ok(());
     }
-    let catalog = offers::catalog(domain.home(project), domain.temper_revision(project))?;
+    let catalog = offers::catalog(domain.home(project), domain.temper_in_force(project))?;
     match grant {
         BriefGrant::ProjectDefault => {
             if let Some(way) = offers::default(&catalog)? {

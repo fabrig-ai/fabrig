@@ -123,10 +123,20 @@ fn continuation_line(from: u64, out: &mut crate::jig::render::Text) {
     out.number(from);
 }
 
-#[expect(clippy::disallowed_methods, reason = "test argv converts decimal bytes into command arguments")]
 fn text_read(words: &[u8], from: u64, limits: &crate::jig::Limits, json: bool) -> crate::jig::Printed {
+    text_read_with_style(words, from, limits, json, crate::root::CallStyle::Shell)
+}
+
+#[expect(clippy::disallowed_methods, reason = "test argv converts decimal bytes into command arguments")]
+fn text_read_with_style(
+    words: &[u8],
+    from: u64,
+    limits: &crate::jig::Limits,
+    json: bool,
+    style: crate::root::CallStyle,
+) -> crate::jig::Printed {
     let (engine, bounds, row) = f::source_task(words);
-    let mut root = f::signed_in(f::PARTY);
+    let mut root = f::choice_root_with_style(f::me(f::PARTY), style);
     root.limits.tools = *limits;
     let offset = skein_lib::Decimal::of(from);
     let offset = core::str::from_utf8(offset.as_bytes()).unwrap();
@@ -290,4 +300,15 @@ fn task_text_keeps_a_continuation_when_retrieval_stalls_or_is_refused() {
         }
     }
     assert!(failures.is_empty(), "stalled/refused retrievals keep their continuation first; refused: {failures:?}");
+}
+
+#[test]
+fn a_cut_task_text_page_prints_its_mcp_read_twice() {
+    const PART: u32 = 128;
+    const WORDS: &[u8; 129] = &[b'x'; 129]; // One more byte than a part.
+    const CALL_COUNT: usize = 2; // The header and footer of a cut page.
+    let limits = crate::jig::Limits { part: PART, ..crate::limits::tools() };
+    let answer = text_read_with_style(WORDS, 0, &limits, false, crate::root::CallStyle::Mcp);
+    assert!(answer.stdout.starts_with(br#"instructions page 1 of 2 holds 128 bytes; 1 bytes left; read on with: read {"tool":"task text","arguments":{"task":1,"field":"instructions","from":128}}"#));
+    super::mcp_calls::assert_printed_calls(&answer.stdout, CALL_COUNT);
 }

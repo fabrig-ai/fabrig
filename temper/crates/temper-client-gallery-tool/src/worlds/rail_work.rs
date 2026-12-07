@@ -145,7 +145,7 @@ fn watch_family(root: &mut Domain, watch: Token, record: &jig_client::Family, wo
         let panel = temper_fixtures::client_documents::offered_ways(ways.project, &[b"goal", b"change"]);
         family(root, watch, wire::ways_panel(&panel), out);
     } else if let w::Watch::Forges = &decoded.watch {
-        super::forges_watched(root, Reference, watch, out);
+        super::forges_watched(root, Reference, watch, None, out);
     } else if let w::Watch::Decided(key) = &decoded.watch {
         family(root, watch, decisions(key.project), out);
     }

@@ -306,6 +306,13 @@ pub(crate) fn expire_repair(world: &mut World, task: u64) {
     let number = world.root.forge().findings(PROJECT).next_back().map_or(1, |((_, last), _)| last + 1);
     let finding = forge_top::Finding {
         filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         escalation: None,
         holding: None,
         project: PROJECT,

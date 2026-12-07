@@ -2817,6 +2817,7 @@ fn chat_stopped_for_its_next_choice() -> (Core, Env<Limits>) {
             operation: tasks::Message {
                 task: OPEN_TASK,
                 word: tasks::Word {
+                    forced: false,
                     number: 2,
                     from: tasks::Party::Person(1),
                     kind: tasks::MessageKind::Words,

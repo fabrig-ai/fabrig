@@ -75,7 +75,7 @@ impl Frame {
                 last: owner.version,
             })
             .expect("second family");
-        self.opening = Some(w::Hello { stream: [1; 16], served, heartbeat: Duration::from_secs(60) });
+        self.opening = Some(w::Hello { stream: [1; 16], served, heartbeat: self.heartbeat });
         if self.deliver.is_some() {
             self.deliver_me();
         }
@@ -99,7 +99,7 @@ impl Frame {
         let mut parts = jig_client_test_records::task_record();
         parts.project = 3;
         let mut acts = Vec::new();
-        for act in [w::ActKind::Stop, w::ActKind::Cancel] {
+        for act in [w::ActKind::Stop, w::ActKind::Cancel].into_iter().chain(self.task_offer.clone()) {
             let offered = w::Offered { act, admission: w::Admission::Allowed, effect: None };
             let encoded = encode!(offered);
             acts.extend_from_slice(&u32::try_from(encoded.len()).expect("offer size").to_be_bytes());

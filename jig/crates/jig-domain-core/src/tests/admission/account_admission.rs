@@ -86,6 +86,7 @@ fn a_delegate_preflight_uses_the_parents_financial_payer() {
     core.runs.seed_proof(1, RunProof::claimed(1, 1, 1, None, fleet::HostKind::Worker));
     let member = new_row(&core, 3, tasks::Funder::Task(1), None);
     let delegate = Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

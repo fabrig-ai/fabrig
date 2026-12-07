@@ -184,6 +184,7 @@ impl Child {
                 | io::Event::Connected { .. }
                 | io::Event::Spawned { .. }
                 | io::Event::Exited { .. }
+                | io::Event::ChildUsage { .. }
                 | io::Event::Usage { .. }
                 | io::Event::Window { .. }
                 | io::Event::Resized => panic!("unexpected fake child event: {event:?}"),

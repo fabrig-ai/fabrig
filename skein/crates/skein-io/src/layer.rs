@@ -528,6 +528,7 @@ pub fn up(io: &mut Io, env: &Env<Limits>, complete: Complete, up: &mut Queue<Eve
                     | Done::Stat(_)
                     | Done::Spawned { .. }
                     | Done::Exit(_)
+                    | Done::ChildUsage(_)
                     | Done::Signalled(_)
                     | Done::Window(_),
                 ) => unreachable!("Usage answers its record (runtime/kernel.md, section 6.3)"),
@@ -651,8 +652,9 @@ pub fn down(io: &mut Io, env: &Env<Limits>, request: Request, subs: &mut Queue<S
         Request::Reject { socket } => answer(io, env, socket, None, subs),
         Request::Stream { stream, down } => stream_request(io, env, stream, down, subs),
         Request::Output { stream, down } => output_request(io, env, stream, down, subs),
-        Request::Spawn { owner, spawn } => process::spawn(io, owner, spawn, false, subs),
-        Request::SpawnAlone { owner, spawn } => process::spawn(io, owner, spawn, true, subs),
+        Request::Spawn { owner, spawn } => process::spawn(io, owner, spawn, process::Kind::Group, subs),
+        Request::SpawnMeasured { owner, spawn } => process::spawn(io, owner, spawn, process::Kind::Measured, subs),
+        Request::SpawnAlone { owner, spawn } => process::spawn(io, owner, spawn, process::Kind::Alone, subs),
         Request::Signal { child, signal, to, reason } => process::signal(io, child, signal, to, reason, subs),
         Request::Window { owner, stream } => {
             assert!(io.tables.window.is_none() && io.tables.gone.is_none(), "one Window request in flight");

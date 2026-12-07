@@ -6,10 +6,63 @@
   does; its arguments, each a name, a type (a number, an amount, a word from a set,
   a text, a file, a duration) with its bound where it has one, whether
   it is required, and a line; its result, a typed record, and a line
-  saying what it prints; whether it is keyed (`requests.md`, section 1); its area
+  saying what it prints; whether it is keyed (`requests.md`, section 1); its
+  reach (below); its area
   (`areas.md`); and its notes, at most 1,024 bytes, what this tool alone does
   beyond its line: a file's life, a refusal's words and what mends it,
   a step that follows.
+- **Its reach,** how far a call of it goes, is one of three, and every
+  row names it, so that a row without one does not compile; a row made
+  from another's names its own too:
+  - *read:* sends reads and watches alone and writes no file, a wait
+    among them; `help`, `pending` and `settings upgrade`, which send
+    nothing, are reads;
+  - *act:* sends one keyed act and nothing else of its own; it is keyed,
+    optionally or always;
+  - *shell:* the shell's alone, never served to a program over MCP and
+    never offered in its results. A shell row says too whether ctl takes
+    DIRECTORY's lock for it (`command-line.md`, 1.3).
+
+  A keyed row is an act, or the shell's with the lock.
+- **A content argument** takes a file or `-` in argv, and the file's words
+  inline in `--call` and MCP (`command-line.md`, 1.1; `mcp.md`, 4).
+  `items`, `instructions` and `spec` take up to `tools.ask_bytes`;
+  `body` takes up to 4,096 bytes. Content does not make a row the shell's.
+- **A path argument** names a local file or directory, whether a `FILE`
+  such as `account import`'s or a literal path such as `task message`'s
+  `--file`, `task file`'s `--out`, and the copy commands' `--into`. A row
+  is the shell's if every form requires a path. An optional path does
+  not confer shell reach on the row; MCP refuses it when supplied,
+  and refuses `-` for stdin, before running the call (`mcp.md`, 4).
+- **The shell's rows** are:
+  - `sign-in`, `sign-out` and `link`;
+  - every row that requires a path in every form;
+  - every row that writes a local file: `charter copy`, `way copy`,
+    `task file` and `account export`;
+  - every authorization flow, whose input or output carries an address
+    to open in a browser or a code it shows: `account connect`, `forge
+    connect`, `forge install`, `forge link-client`, `forge link`, and any
+    row like them;
+  - every row that reads a credential: `account import`, `account add-key`,
+    `account replace-key`, `forge connect`, `forge replace` and `push add`,
+    even if a future form takes the credential inline;
+  - every row that answers a credential: `party make` and `party
+    reissue`;
+  - every row that sends a request changing things with no key, which
+    is neither a read nor a keyed act: `chat attend`, `worker pause`,
+    `worker drain`, `worker resume`, and `forge link-client` and `forge
+    link` besides.
+
+  The model a program runs would otherwise hold a file the person did
+  not hand it, an address or a code that signs someone in, or a
+  credential, in its context and in whatever its program logs.
+- **Checked:** a step test that every row has a reach, that the shell's
+  rows stay the shell's, and that a keyed row is an act or the shell's with the lock
+  and an act is keyed, and that ctl's class of each row's call takes the
+  lock where its reach says (`command-line.md`, 1.3); and the CLI's
+  scripted machine world (`testing.md`, 4) running every read row's
+  example by `--call` against its fake engine, which receives no act and
+  no ask, with no file written and no lock taken.
 - **Everything else is derived from it:** the parser and `temper ctl
   help [GROUP [VERB]]`, the JSON of arguments and results, and the tool
   names the pages may use (`testing.md`, 5). A test checks that each derivation

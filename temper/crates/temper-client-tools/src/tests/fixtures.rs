@@ -244,7 +244,16 @@ pub(crate) fn started_with_limits(
     json: bool,
     limits: root::Limits,
 ) -> Harness {
-    let mut root = root::Root::unlinked(&limits, seed).expect("shipped client limits");
+    started_with_call_style(kept, seed, json, limits, root::CallStyle::Shell)
+}
+pub(crate) fn started_with_call_style(
+    kept: List<skein_lib::RequestRecord<client::Held>>,
+    seed: u64,
+    json: bool,
+    limits: root::Limits,
+    style: root::CallStyle,
+) -> Harness {
+    let mut root = root::Root::unlinked_with_call_style(&limits, seed, style).expect("shipped client limits");
     root.kept_json(json);
     let mut harness = Harness {
         root,
@@ -589,7 +598,10 @@ pub(crate) fn task_read() -> (Harness, u32, c::Task) {
 pub(crate) const TASK_JSON_CALL: &[&str] = &[TASK_CALL[0], TASK_CALL[1], TASK_CALL[2], "--json"];
 
 pub(crate) fn read_call(argv: &[&str]) -> (Harness, u32) {
-    let mut root = signed_in(PARTY);
+    read_call_with_style(argv, root::CallStyle::Shell)
+}
+pub(crate) fn read_call_with_style(argv: &[&str], style: root::CallStyle) -> (Harness, u32) {
+    let mut root = choice_root_with_style(me(PARTY), style);
     let call = root.submit(argv);
     (root, call)
 }

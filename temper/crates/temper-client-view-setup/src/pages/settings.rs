@@ -8,14 +8,10 @@ use crate::{
     look,
     words::{Word, Words},
 };
-use alloc::boxed::Box;
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    forge::{
-        self, listed,
-        ways::{self, Route},
-    },
+    forge::{self, listed},
     pages::Act,
 };
 
@@ -24,20 +20,13 @@ pub(super) fn main(b: &mut Builder) {
     b.style(look::MAIN);
     b.style(look::SETTINGS);
 }
-pub fn how_work_runs(
-    b: &mut Builder,
-    root: &Domain,
-    w: &Words,
-    bindings: &mut Bindings,
-    forge: &mut ForgeBindings,
-    project: u32,
-) {
+pub fn how_work_runs(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) {
     main(b);
     open(b, root, w, bindings, project, Tab::HowWorkRuns);
     b.open(Role::Slot);
     b.style(look::SETTINGS_BODY);
     super::ways_edit::draw(b, root, w, bindings, project);
-    super::how::reaches(b, root, w, bindings, forge, project);
+    super::how::reaches(b, root, w, bindings, project);
     super::how::rules(b, root, w, bindings, project);
     super::how::follows(b, root, w, project);
     super::how::files(b, root, w, project);
@@ -56,15 +45,6 @@ pub fn how_work_runs(
     b.close();
 }
 
-/// A setting's label and small words; the caller draws its right-hand control,
-/// then closes the row with its refusal (client/pages/settings.md, 2).
-fn row(b: &mut Builder, w: &Words, label: &[u8], small: Option<Word>) {
-    let small = match small {
-        Some(word) => w.say(word, &[]),
-        None => Box::default(),
-    };
-    row_line(b, label, &small);
-}
 fn row_line(b: &mut Builder, label: &[u8], small: &[u8]) {
     b.open(Role::Slot);
     b.style(look::SETTINGS_SETTING);
@@ -73,38 +53,6 @@ fn row_line(b: &mut Builder, label: &[u8], small: &[u8]) {
     if !small.is_empty() {
         text(b, Role::Text, small, look::SETTINGS_DETAIL);
     }
-    b.close();
-}
-fn refused(b: &mut Builder, root: &Domain, w: &Words) {
-    if let Some(refusal) = root.forge().ways_refused() {
-        b.open(Role::Slot);
-        b.style(look::SETTINGS_REFUSAL);
-        crate::cards::refusal(b, w, refusal);
-        b.close();
-    }
-}
-pub(super) fn questions(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut ForgeBindings, project: u32) {
-    let stored = root.forge().questions(project);
-    let asked = root.forge().ways_asked();
-    let shown = asked.or(stored).unwrap_or(Route::None);
-    let label = w.say(Word::SettingsQuestions, &[]);
-    row(b, w, &label, None);
-    b.open(Role::Select);
-    b.name(&label);
-    if stored.is_none() || asked.is_some() {
-        b.state(State::Disabled);
-    }
-    for (route, word) in [(Route::Up, Word::SettingsUp), (Route::None, Word::SettingsAlone)] {
-        b.open(Role::Option);
-        b.name(&w.say(word, &[]));
-        b.bind(bindings.insert(Meaning::Ways(ways::Act::Set { project, route })));
-        if shown == route {
-            b.state(State::Selected);
-        }
-        b.close();
-    }
-    b.close();
-    refused(b, root, w);
     b.close();
 }
 pub(super) fn dial(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) {

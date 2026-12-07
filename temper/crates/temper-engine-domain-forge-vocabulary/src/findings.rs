@@ -1,17 +1,25 @@
 //! Findings (temper/docs/design/domain/findings.md, 2, 6, 9; domain/areas.md, 3 to 7;
-//! domain/red-findings.md, 3, 6, 7, 9; domain/red-repairs.md, 3, 8).
+//! domain/red-findings.md, 3, 6, 7, 9; domain/red-repairs.md, 3, 8;
+//! domain/finding-proofs.md, 7, 14).
 use crate::{Request, settings::AreaOwner};
 use alloc::boxed::Box;
 use skein_lib::{List, Queue, Wall};
 
 mod escalation;
 pub use escalation::valid_escalation;
+mod flake_rate;
+pub use flake_rate::flake_trials;
+mod proof;
+pub use proof::{
+    ClaimIntegration, ClaimTest, FindingAsk, FindingClaim, FindingProof, FindingProved, FlakeRate, FlakeTrials,
+    MissedSource, ProofChoice, ProofEvidence, ProvedPerson, ProvedRun, ProvedTrials,
+};
 mod repair_words;
 mod words;
 pub use jig_domain_contract::ops::DeferUntil;
 pub use repair_words::{repair_title, repair_words};
 pub use temper_client_protocol_wire::goals::id as goal_id;
-pub use words::{cut_words, holding_line, holding_subject, news_words, ownership_words};
+pub use words::{cut_words, holding_line, holding_subject, news_words, ownership_words, routed_brief_line};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Holder {
@@ -44,12 +52,24 @@ pub enum FindingState {
     Routed,
     Backlog,
     Dropped,
+    Claimed,
 }
 impl FindingState {
     #[must_use]
+    pub const fn word(self) -> &'static [u8] {
+        match self {
+            Self::New => b"new",
+            Self::Routed => b"routed",
+            Self::Backlog => b"backlog",
+            Self::Dropped => b"dropped",
+            Self::Claimed => b"claimed",
+        }
+    }
+
+    #[must_use]
     pub const fn ended(self) -> bool {
         match self {
-            Self::Routed | Self::Dropped => true,
+            Self::Routed | Self::Dropped | Self::Claimed => true,
             Self::New | Self::Backlog => false,
         }
     }
@@ -73,6 +93,13 @@ pub struct Finding {
     pub signature: Option<FindingSignature>,
     /// Number of enumerated tests at filing, before any subsequent verdict.
     pub filed_tests: Option<u32>,
+    pub proof: Option<ProofChoice>,
+    pub claims: u32,
+    pub claim: Option<FindingClaim>,
+    pub rate: Option<FlakeRate>,
+    pub trials: Option<FlakeTrials>,
+    pub ask: Option<FindingAsk>,
+    pub proved: Option<FindingProved>,
     pub seen: Option<u32>,
     pub blame: Option<FindingBlame>,
     pub cleared: Option<FindingCleared>,
@@ -224,6 +251,30 @@ impl FindingHolding {
 
 impl Finding {
     #[must_use]
+    pub fn proof(&self) -> FindingProof {
+        match &self.proof {
+            Some(choice) => choice.proof,
+            None => FindingProof::default_for(self.kind),
+        }
+    }
+
+    #[must_use]
+    pub fn closed(&self) -> bool {
+        self.proved.is_some() || self.cleared.is_some()
+    }
+
+    #[must_use]
+    pub fn pending_ask(&self) -> Option<&FindingAsk> {
+        let ask = self.ask.as_ref()?;
+        let claim = self.claim.as_ref()?;
+        if self.state == FindingState::Claimed && !self.closed() && claim.number == ask.claim {
+            Some(ask)
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
     pub fn uncleared_red(&self) -> bool {
         self.kind == FindingKind::Red && self.blame.is_some() && self.cleared.is_none()
     }
@@ -233,7 +284,7 @@ impl Finding {
     }
     #[must_use]
     pub fn needs_no_triage(&self) -> bool {
-        self.cleared.is_some()
+        self.closed() || self.state == FindingState::Claimed
     }
 }
 /// Blame kept by a landing tier's red finding (temper/docs/design/domain/red-findings.md, 2–3).
@@ -350,6 +401,8 @@ pub struct FileFinding {
     pub area: Option<Box<[u8]>>,
     pub title: Box<[u8]>,
     pub body: Box<[u8]>,
+    pub proof: Option<FindingProof>,
+    pub proof_why: Option<Box<[u8]>>,
 }
 /// A judged landing tier's filing (temper/docs/design/domain/red-findings.md, 2 and 9).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -371,6 +424,20 @@ pub struct HandFinding {
     pub why: Box<[u8]>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ReturnFinding {
+    pub project: u32,
+    pub number: u32,
+    pub why: Box<[u8]>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AnswerFinding {
+    pub project: u32,
+    pub number: u32,
+    pub claim: Option<u32>,
+    pub accept: bool,
+    pub why: Option<Box<[u8]>>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TriageFinding {
     pub project: u32,
     pub number: u32,
@@ -384,6 +451,12 @@ pub enum Triage {
     Repair(RepairAct),
     Blame(BlameAct),
     Escalate(EscalateAct),
+    Proof(ProofAct),
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ProofAct {
+    pub proof: FindingProof,
+    pub why: Box<[u8]>,
 }
 /// Repair's findings past the first, and the triager's words (domain/red-repairs.md, 8).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -447,6 +520,11 @@ pub enum HandFindingAnswer {
     Refused(FindingRefusal),
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum AnswerFindingAnswer {
+    Answered,
+    Refused(FindingRefusal),
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum TriageFindingAnswer {
     Triaged,
     Repaired(u64),
@@ -472,8 +550,10 @@ pub enum FindingDone {
     Dropped,
     Repaired(u64),
     Blamed,
+    ProofChanged,
     Escalated(u64),
     Deferred { until: DeferUntil, words: Box<[u8]> },
+    Returned(Holder),
 }
 #[must_use]
 pub fn reply_bytes(reply: &FindingReply) -> Option<u64> {
@@ -549,7 +629,16 @@ pub enum FindingsFilter {
     Milestone(u64),
     Piece(u64),
 }
-/// Filters are part of the subject identity; each write marks the ten triage keys.
+const TRIAGE_STATES: [Option<FindingState>; 6] = [
+    None,
+    Some(FindingState::New),
+    Some(FindingState::Routed),
+    Some(FindingState::Backlog),
+    Some(FindingState::Dropped),
+    Some(FindingState::Claimed),
+];
+
+/// Filters are part of the subject identity; each write marks all triage keys.
 #[must_use]
 pub fn findings_subject(project: u32, filter: FindingsFilter) -> Option<u64> {
     let (state, mine) = match filter {
@@ -564,6 +653,7 @@ pub fn findings_subject(project: u32, filter: FindingsFilter) -> Option<u64> {
         Some(FindingState::Routed) => 2,
         Some(FindingState::Backlog) => 3,
         Some(FindingState::Dropped) => 4,
+        Some(FindingState::Claimed) => 5,
     };
     Some((1 << 59) | (state << 33) | (u64::from(mine) << 32) | u64::from(project))
 }
@@ -582,13 +672,7 @@ pub fn findings_filter(subject: u64, project: u32) -> Option<FindingsFilter> {
     if Some(subject) == work_subject(43, number) {
         return Some(FindingsFilter::Piece(number));
     }
-    for state in [
-        None,
-        Some(FindingState::New),
-        Some(FindingState::Routed),
-        Some(FindingState::Backlog),
-        Some(FindingState::Dropped),
-    ] {
+    for state in TRIAGE_STATES {
         for mine in [false, true] {
             let filter = FindingsFilter::Triage { state, mine };
             if Some(subject) == findings_subject(project, filter) {
@@ -599,18 +683,13 @@ pub fn findings_filter(subject: u64, project: u32) -> Option<FindingsFilter> {
     None
 }
 pub fn mark_findings(project: u32, out: &mut Queue<Request>) {
-    let mut subjects = List::with_capacity(10);
-    for state in [
-        None,
-        Some(FindingState::New),
-        Some(FindingState::Routed),
-        Some(FindingState::Backlog),
-        Some(FindingState::Dropped),
-    ] {
+    // A key per state filter with and without `mine`.
+    let mut subjects = List::with_capacity(12);
+    for state in TRIAGE_STATES {
         for mine in [false, true] {
             subjects
                 .push(findings_subject(project, FindingsFilter::Triage { state, mine }).expect("triage key"))
-                .expect("ten finding subjects");
+                .expect("room for all finding subjects");
         }
     }
     out.push(Request::Marked { tasks: subjects.into_boxed() });
@@ -633,7 +712,33 @@ pub struct FindingRow {
     pub no_longer_run: Option<Box<[u8]>>,
     pub delivery: Option<Delivery>,
     pub tests: Option<u32>,
+    pub proof: FindingProof,
+    pub proof_why: Option<Box<[u8]>>,
+    pub claim: Option<FindingClaimRow>,
+    pub ask: Option<FindingAskRow>,
+    pub proved: Option<FindingProved>,
 }
+
+/// The claim's public account, without its branch or commit ancestry.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FindingClaimRow {
+    pub number: u32,
+    pub change: u64,
+    pub pull: Option<u64>,
+    pub integrated: Option<Wall>,
+    pub test: Option<Box<[u8]>>,
+}
+
+/// A person asked for proof, without the engine's next deadline.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FindingAskRow {
+    pub claim: u32,
+    pub asked: Option<u64>,
+    pub since: Wall,
+    pub raised: bool,
+    pub why: Option<Box<[u8]>>,
+}
+
 /// The receipt and delivery state on a holder's reads.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct HoldingView {
@@ -710,6 +815,8 @@ pub struct FindingAnswer {
     pub filer: Filer,
     pub blame: Option<FindingBlame>,
     pub outlook: Box<[u8]>,
+    pub rate: Option<FlakeRate>,
+    pub trials: Option<FlakeTrials>,
 }
 impl Finding {
     /// Attribution uses retained landing evidence, not a finding's current route.
@@ -775,6 +882,38 @@ impl Finding {
             no_longer_run: None,
             delivery: self.delivery(holder),
             tests: self.filed_tests,
+            proof: self.proof(),
+            proof_why: match &self.proof {
+                Some(choice) => choice.why.clone(),
+                None => None,
+            },
+            claim: match &self.claim {
+                Some(claim) => Some(FindingClaimRow {
+                    number: claim.number,
+                    change: claim.change,
+                    pull: claim.pull,
+                    integrated: match claim.integrated {
+                        Some(integrated) => Some(integrated.at),
+                        None => None,
+                    },
+                    test: match &claim.test {
+                        Some(test) => Some(test.id.clone()),
+                        None => None,
+                    },
+                }),
+                None => None,
+            },
+            ask: match &self.ask {
+                Some(ask) => Some(FindingAskRow {
+                    claim: ask.claim,
+                    asked: ask.asked,
+                    since: ask.since,
+                    raised: ask.raised,
+                    why: ask.why.clone(),
+                }),
+                None => None,
+            },
+            proved: self.proved.clone(),
         }
     }
 
@@ -791,7 +930,7 @@ impl Finding {
                 Holder::Task(_) => Some(Delivery::Unknown),
                 Holder::Party(_) | Holder::Role(_) => None,
             },
-            FindingState::Backlog | FindingState::Dropped => None,
+            FindingState::Backlog | FindingState::Dropped | FindingState::Claimed => None,
         }
     }
 }

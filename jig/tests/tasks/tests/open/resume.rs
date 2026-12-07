@@ -222,6 +222,7 @@ fn escalation(w: &mut World, before_hold: fn(&mut World)) {
 
 fn amendment(dependencies: &[u64], release: Option<u64>) -> Amendment {
     Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,
@@ -356,6 +357,7 @@ fn staged_amendment_release(w: &mut World) {
             Operation::Message(tasks::Message {
                 task: CHAT,
                 word: Word {
+                    forced: false,
                     number: message + 1,
                     from: Party::Person(CHAT_PERSON),
                     kind: MessageKind::Words,

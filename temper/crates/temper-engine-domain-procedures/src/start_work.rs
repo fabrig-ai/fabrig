@@ -60,7 +60,7 @@ pub fn change_member(
         &mut recipe,
         ignored,
     )?;
-    let text = if change.producer.is_some() || change.questions.is_some() {
+    let text = if change.producer.is_some() {
         Some(dir::write_change(&recipe))
     } else {
         None // Keep the recipe parameter byte for byte.
@@ -71,15 +71,24 @@ pub fn change_member(
     Ok(member)
 }
 
+/// A standing role's starts, with marks in call order for the delegates it creates.
+#[derive(Debug)]
+pub struct RoleStarts {
+    pub changes: Box<[ChangeCall]>,
+    pub wake_marks: Box<[bool]>,
+}
+
 /// Restrict the role's spellings before choosing its way.
 pub fn role_starts(
     task: &tasks::RunContext,
     context: &tasks::DelegationContext,
     batch: Box<[StartCall]>,
-) -> Result<Box<[ChangeCall]>, ChangeRefused> {
+) -> Result<RoleStarts, ChangeRefused> {
     let grant = work_tools::grant(task)?;
     control(context.authority.tools, batch.as_ref())?;
-    let mut changes = List::with_capacity(u32::try_from(batch.len()).or(Err(BAD_BATCH))?);
+    let count = u32::try_from(batch.len()).or(Err(BAD_BATCH))?;
+    let mut changes = List::with_capacity(count);
+    let mut wake_marks = List::with_capacity(count);
     for start in batch {
         let call = start.call;
         work_tools::check_grant(grant.as_ref(), &call.work, call.recipe.is_some(), Some(&call))?;
@@ -105,8 +114,9 @@ pub fn role_starts(
             }
         }
         changes.push(call).expect("one call per start");
+        wake_marks.push(start.wake_mark).expect("one mark per start");
     }
-    Ok(changes.into_boxed())
+    Ok(RoleStarts { changes: changes.into_boxed(), wake_marks: wake_marks.into_boxed() })
 }
 
 fn control(tools: tasks::Tools, batch: &[StartCall]) -> Result<(), ChangeRefused> {
@@ -130,7 +140,6 @@ fn change_only(start: &StartCall) -> Option<&'static [u8]> {
         (call.repairs.is_some(), b"repairs"),
         (call.producer.is_some(), b"producer"),
         (call.llm_present || call.llm != ChangeLlm::default(), b"llm"),
-        (call.questions.is_some(), b"questions"),
     ] {
         if named {
             return Some(field);
@@ -314,7 +323,6 @@ pub fn check_fields(
 ) -> Result<(), ChangeRefused> {
     for (given, key, value) in [
         (change.producer.is_some(), b"producer".as_slice(), b"a producer".as_slice()),
-        (change.questions.is_some(), b"questions", b"questions"),
         (change.llm_present || change.llm != ChangeLlm::default(), b"llm", b"LLM roles"),
         (change.landing.is_some(), b"landing", b"a landing branch"),
         (change.branch.is_some(), b"branch", b"a source branch"),

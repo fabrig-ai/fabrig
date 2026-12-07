@@ -11,8 +11,7 @@ const PROPOSER: u64 = 812;
 const QUESTIONER: u64 = 820;
 const DEPENDENT: u64 = 833;
 const PROJECT: &[&str] = &["waits", "--project", "2"];
-pub(in crate::tests) const FILTERED: &[&str] =
-    &["waits", "--project", "2", "--kind", "party", "--party", "73", "--due", "2h"];
+use temper_fixtures::tool_calls::FILTERED_WAITS as FILTERED;
 const MORE: &[u8] = b"read on with: temper ctl waits --project 2 --after 1122\n";
 const FILTERED_MORE: &[u8] =
     b"read on with: temper ctl waits --project 2 --kind party --party 73 --due 7200 --after 1122\n";
@@ -228,6 +227,22 @@ fn project_waits_names_a_refused_trains_retry_as_a_wall() {
     assert!(f::has(&text, &expected), "{text:?}");
     let json = print(&["waits", "--project", "2", "--json"], rows, None);
     assert!(f::has(&json, REFUSED_TRAIN_JSON), "{json:?}");
+}
+
+#[test]
+fn a_waits_page_uses_mcp_instead_of_the_shell_prefix() {
+    const ONE_CALL: usize = 1;
+    for (json, expected) in [
+        (false, br#"read on with: read {"tool":"waits","arguments":{"project":2,"after":"1122"}}"#.as_slice()),
+        (true, br#""read_on":"read {\"tool\":\"waits\",\"arguments\":{\"project\":2,\"after\":\"1122\"}}""#.as_slice()),
+    ] {
+        let mut root = f::choice_root_with_style(f::me(f::PARTY), crate::root::CallStyle::Mcp);
+        let argv = f::extended(&["waits", "--project", "2"], if json { &["--json"] } else { &[] });
+        let call = submit(&mut root, argv.as_slice());
+        let printed = answer(&mut root, call, List::with_capacity(f::EMPTY), Some(f::cursor()));
+        assert!(f::has(&printed, expected), "{printed:?}");
+        super::mcp_calls::assert_printed_calls(&printed.stdout, ONE_CALL);
+    }
 }
 
 #[test]

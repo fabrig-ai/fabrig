@@ -81,6 +81,11 @@ The reasons behind `external-agents.md`, by its sections.
 - Authorization flows are the shell's because their addresses and codes
   sign someone in: the model would hold them in its context, and in
   whatever its program logs.
+- The person decided on 2026-12-07 that a path is the shell's, but a
+  file's words are not. Inline content is content the model already
+  holds: ctl gives it no access to a file it was not handed. Refusing
+  paths per call keeps the words-only form of `task message` available
+  without giving MCP a way to upload an attachment.
 
 ## A key on every act (6.3)
 

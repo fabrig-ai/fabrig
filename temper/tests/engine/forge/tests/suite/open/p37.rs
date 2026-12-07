@@ -16,7 +16,6 @@ fn a_starved_gate_is_the_runners() {
 
 pub(crate) fn check_starved_gate(world: &mut World) {
     // The fake reports no failing ids. Its Lines format has no unobserved-tests field.
-    world.gate_policy(landing::Project { gate_retries: 1, ..landing::Project::DEFAULT });
     world.take_calls();
     // Eighty root turns exceed the two-second workflow and its one permitted retry.
     for entry in 100..180 {

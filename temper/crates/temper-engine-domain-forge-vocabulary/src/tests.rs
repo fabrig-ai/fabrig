@@ -1,6 +1,7 @@
 use crate::*;
 mod drift;
 mod effect_words;
+mod finding_proof;
 mod forge_user;
 mod history_read;
 mod landing_settings;

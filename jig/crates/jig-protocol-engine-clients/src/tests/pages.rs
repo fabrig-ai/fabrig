@@ -24,6 +24,7 @@ fn a_heard_job_result_does_not_refuse_the_activity_read() {
         let read = w::Read::Activity(w::ReadActivity { task: 7, before: None });
         let (owner, reply, _) = exchange.read(&read);
         let word = t::Word {
+            forced: false,
             number: 19,
             from: t::Party::Task(11),
             kind: t::MessageKind::Result(t::ResultKind::Job),
@@ -115,6 +116,7 @@ fn job_results_cross_word_lines_and_question_answers_without_bytes() {
     let limits = fixtures::wire_limits();
     for bytes in [b"".as_slice(), b"job bytes", &[0, 255, 7]] {
         let word = t::Word {
+            forced: false,
             number: 19,
             from: t::Party::Task(11),
             kind: t::MessageKind::Result(t::ResultKind::Job),
@@ -354,6 +356,7 @@ fn kept_lines_and_met_notices_cross_both_client_translations() {
             (
                 11,
                 t::Line::Heard(t::Word {
+                    forced: false,
                     number: 17,
                     from: t::Party::Task(29),
                     kind: t::MessageKind::Met { dependency: 19, removed },
@@ -495,6 +498,7 @@ fn a_line_at_the_largest_profile_bound_encodes() {
     let mut words = skein_lib::bytes::zeroed(262_144);
     words.fill(b'w');
     let word = t::Word {
+        forced: false,
         number: 1,
         from: t::Party::Person(3),
         kind: t::MessageKind::Words,
@@ -661,6 +665,7 @@ fn an_unreadable_watch_notice_crosses_the_client_wire() {
     use jig_domain_tasks as t;
     use skein_lib::{List, Reader, Wall};
     let word = t::Word {
+        forced: false,
         number: 13,
         from: t::Party::Task(11),
         kind: t::MessageKind::Notice { subscription: 5, target: 11, state: t::NoticeState::Unreadable },
