@@ -711,9 +711,9 @@ fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
         None
     } else {
         let full = rng.below(2) == 0;
-        let points = (0..status_length(rng, 1, forge::BRIEF_POINTS, full))
-            .map(|_| status_bytes(rng, forge::BRIEF_POINT_BOUND, full))
-            .collect();
+        let count = status_length(rng, 1, forge::BRIEF_POINTS, full);
+        let points = (0..count).map(|_| status_bytes(rng, forge::BRIEF_POINT_BOUND, full)).collect();
+        let tones = (0..count).map(|_| forge::PointTone::None).collect();
         let purposes = (0..status_length(rng, 0, forge::PURPOSES, full))
             .map(|_| forge::Purpose {
                 name: status_bytes(rng, forge::PURPOSE_NAME_BYTES, full),
@@ -722,6 +722,7 @@ fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
             .collect();
         Some(forge::Brief {
             points,
+            tones,
             purposes,
             at: Wall::from_nanos(rng.next_u64()),
             landed: rng.next_u64(),

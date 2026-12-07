@@ -124,6 +124,9 @@ impl Chats {
                 self.beyond = 0;
             }
             show_chat(started.task, address, out);
+        } else if let Some(w::Outcome::Unread) = answer {
+            self.copy_refusal =
+                Some(CopyRefusal::Work(b"This project's .temper/ has not been read yet.".as_slice().into()));
         } else if let Some(w::Outcome::WorkRefused(why)) = answer {
             self.copy_refusal = Some(CopyRefusal::Work(why.words));
         } else if let Some(w::Outcome::CoreRefused(why)) = answer

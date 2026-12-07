@@ -99,7 +99,6 @@ fn startup_isolated(
             scripts: Some(|_| Box::new([])),
             rules: None,
             cue: false,
-            placement_hold: true,
             holds: Vec::new(),
             release: None,
             released: None,

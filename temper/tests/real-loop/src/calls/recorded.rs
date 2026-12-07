@@ -14,9 +14,6 @@ pub(crate) struct LockChange {
     busy: u32,
 }
 impl LockChange {
-    fn differs(self, call: &super::Called) -> bool {
-        (self.locked, self.released, self.busy) != (call.locked, call.released, call.busy)
-    }
     fn apply(self, call: &mut super::Called) {
         call.locked = self.locked;
         call.released = self.released;
@@ -26,46 +23,31 @@ impl LockChange {
 
 pub(crate) struct LockChanges {
     pending: Vec<LockChange>,
-    // Call groups whose records or applied caller state may have changed.
-    pub(crate) invalidated: Vec<(usize, bool)>,
 }
 impl Default for LockChanges {
     fn default() -> Self {
         // Each live call iterates at most once between referee acts.
         let live = crate::fixtures::CALLS_AT_ONCE as usize;
-        Self { pending: Vec::with_capacity(live), invalidated: Vec::with_capacity(live) }
+        Self { pending: Vec::with_capacity(live) }
     }
 }
 impl LockChanges {
     pub(crate) fn clear(&mut self) {
         self.pending.clear();
-        self.invalidated.clear();
-    }
-    pub(crate) fn invalidate(&mut self, call: usize, setup: bool) {
-        if !self.invalidated.contains(&(call, setup)) {
-            self.invalidated.push((call, setup));
-        }
     }
     fn push(&mut self, change: LockChange) {
         assert!(self.pending.len() < self.pending.capacity(), "bounded live lock changes");
-        self.invalidate(change.call, change.setup);
         self.pending.push(change);
     }
-    pub(crate) fn changed(&self, caller: &super::Caller) -> bool {
-        self.pending
-            .iter()
-            .any(|change| (!change.setup || caller.setup()) && change.differs(&caller.calls[change.call]))
+    pub(crate) fn is_empty(&self) -> bool {
+        self.pending.is_empty()
     }
     pub(crate) fn apply(&mut self, caller: &mut super::Caller) {
-        for index in 0..self.pending.len() {
-            let change = self.pending[index];
+        for change in self.pending.drain(..) {
             if !change.setup || caller.setup() {
                 change.apply(&mut caller.calls[change.call]);
-                // Applying one attempt can leave another attempt disagreeing.
-                self.invalidate(change.call, change.setup);
             }
         }
-        self.pending.clear();
     }
 }
 
@@ -93,9 +75,6 @@ impl Recorded {
             lock: None,
             descriptor: None,
         }
-    }
-    pub(crate) fn differs(&self, caller: &super::Caller) -> bool {
-        (!self.setup || caller.setup()) && self.change().differs(&caller.calls[self.call])
     }
     pub(crate) fn apply(&self, caller: &mut super::Caller) {
         if !self.setup || caller.setup() {
@@ -209,25 +188,30 @@ mod tests {
         let mut changes = LockChanges::default();
         let retry = LockChange { setup: false, call: 0, locked: None, released: None, busy: 0 };
         changes.push(retry);
-        assert!(changes.changed(&caller), "the new host's empty state replaces its old attempt");
         changes.apply(&mut caller);
-        assert_eq!((caller.calls[0].locked, caller.calls[0].released, caller.calls[0].busy), (None, None, 0));
+        assert_eq!(
+            (caller.calls[0].locked, caller.calls[0].released, caller.calls[0].busy),
+            (None, None, 0),
+            "the new host's empty state replaces its old attempt"
+        );
         for next in [
             LockChange { busy: 1, ..retry },
             LockChange { locked: Some(Time::from_nanos(3)), busy: 1, ..retry },
             LockChange { locked: Some(Time::from_nanos(3)), released: Some(Time::from_nanos(4)), busy: 1, ..retry },
         ] {
             changes.push(next);
-            assert!(changes.changed(&caller));
             changes.apply(&mut caller);
-            assert!(!changes.changed(&caller));
-            assert!(!next.differs(&caller.calls[0]));
+            assert!(changes.is_empty());
+            assert_eq!(
+                (caller.calls[0].locked, caller.calls[0].released, caller.calls[0].busy),
+                (next.locked, next.released, next.busy)
+            );
         }
         // A fixture call has been popped; its index may now be absent or reused.
         changes.push(LockChange { setup: true, call: 1, ..retry });
         changes.push(LockChange { setup: true, call: 0, ..retry });
-        assert!(!changes.changed(&caller));
         changes.apply(&mut caller);
+        assert!(changes.is_empty());
         assert_eq!(caller.calls[0].released, Some(Time::from_nanos(4)));
     }
 }
