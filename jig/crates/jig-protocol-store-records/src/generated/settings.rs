@@ -2494,8 +2494,26 @@ pub fn symbol_to_domain(record: crate::settings_v3::Symbol) -> jig_domain_core_v
     }
 }
 
+#[must_use]
+pub fn cadence_to_record(value: &jig_domain_core_vocabulary::tasks::Cadence) -> crate::settings_v3::Cadence {
+    let jig_domain_core_vocabulary::tasks::Cadence { anchor: field_000000, period: field_000001 } = value;
+    crate::settings_v3::Cadence {
+        anchor: skein_codec::convert::wall_to_record(field_000000),
+        period: *field_000001
+    }
+}
+
+#[must_use]
+pub fn cadence_to_domain(record: crate::settings_v3::Cadence) -> jig_domain_core_vocabulary::tasks::Cadence {
+    let crate::settings_v3::Cadence { anchor: field_000000, period: field_000001 } = record;
+    jig_domain_core_vocabulary::tasks::Cadence {
+        anchor: skein_codec::convert::wall_to_domain(field_000000),
+        period: field_000001
+    }
+}
+
 pub fn template_to_record(value: &jig_domain_core_vocabulary::Template, context: &crate::settings_v3::Limits) -> Result<crate::settings_v3::Template, crate::settings_v3::Problem> {
-    let jig_domain_core_vocabulary::Template { number: field_000000, shown: field_000001, executor: field_000002, contract: field_000003, shallower: field_000004, budget: field_000005, deadline: field_000006, tracked: field_000007, flags: field_000008, label: field_000009, grace: field_000010, llm: field_000011, resources: field_000012, name: field_000013 } = value;
+    let jig_domain_core_vocabulary::Template { number: field_000000, shown: field_000001, executor: field_000002, contract: field_000003, shallower: field_000004, budget: field_000005, deadline: field_000006, tracked: field_000007, flags: field_000008, label: field_000009, grace: field_000010, llm: field_000011, resources: field_000012, name: field_000013, cadence: field_000014 } = value;
     Ok(crate::settings_v3::Template {
         number: *field_000000,
         name: field_000001.clone(),
@@ -2543,12 +2561,19 @@ pub fn template_to_record(value: &jig_domain_core_vocabulary::Template, context:
                 Some(converted)
             }
             None => None,
+        },
+        cadence: match field_000014 {
+            Some(item) => {
+                let converted = cadence_to_record(item);
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 pub fn template_to_domain(record: crate::settings_v3::Template, context: &crate::settings_v3::Limits) -> Result<jig_domain_core_vocabulary::Template, crate::settings_v3::Problem> {
-    let crate::settings_v3::Template { number: field_000000, name: field_000001, executor: field_000002, contract: field_000003, shallower: field_000004, budget: field_000005, deadline: field_000006, tracked: field_000007, flags: field_000008, label: field_000009, grace: field_000010, llm: field_000011, resources: field_000012, setting_name: field_000013 } = record;
+    let crate::settings_v3::Template { number: field_000000, name: field_000001, executor: field_000002, contract: field_000003, shallower: field_000004, budget: field_000005, deadline: field_000006, tracked: field_000007, flags: field_000008, label: field_000009, grace: field_000010, llm: field_000011, resources: field_000012, setting_name: field_000013, cadence: field_000014 } = record;
     Ok(jig_domain_core_vocabulary::Template {
         number: field_000000,
         shown: field_000001,
@@ -2593,6 +2618,13 @@ pub fn template_to_domain(record: crate::settings_v3::Template, context: &crate:
         name: match field_000013 {
             Some(item) => {
                 let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        cadence: match field_000014 {
+            Some(item) => {
+                let converted = cadence_to_domain(item);
                 Some(converted)
             }
             None => None,

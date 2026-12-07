@@ -215,7 +215,7 @@ mod tests {
                 .map(|word| Box::from(word.as_bytes()))
                 .collect::<Vec<_>>();
             let command = configure_with(&arguments, &[], b"/").expect("command arguments");
-            let result = if let Command::Serve { directories, boxed: false, record: false } = command {
+            let result = if let Command::Serve { directories, boxed: false, record: false, .. } = command {
                 crate::serve::prepare_in_with_read("temper", &[], b"/", &directories, read).map(|_| ())
             } else {
                 let Command::Box { directories, echo, front, record } = command else {

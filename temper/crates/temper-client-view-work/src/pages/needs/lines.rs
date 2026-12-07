@@ -231,7 +231,24 @@ impl<'a> Line<'a> {
         b.style(look::TASKS_DETAIL_FACTS);
         self.from.fact(b, root, w, bindings, filter, self.kind == Word::NeedKindPersonTask);
         if let MergedNeed::Existing(need) = self.need {
-            through(b, root, w, bindings, need);
+            if let Some(card) = needs::chat_card(root, need) {
+                super::path_line(b, root, w, need);
+                let label = super::about_label(card.asker, card.question);
+                ask::link(
+                    b,
+                    bindings,
+                    &label,
+                    Address::InboxDetail {
+                        filter,
+                        detail: temper_client_domain::address::InboxDetail::About {
+                            asker: card.asker,
+                            question: card.question,
+                        },
+                    },
+                );
+            } else {
+                through(b, root, w, bindings, need);
+            }
         }
         if let Some(at) = self.since {
             fact(b, w, Word::NeedsAsked, false);

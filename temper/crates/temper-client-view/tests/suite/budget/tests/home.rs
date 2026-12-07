@@ -166,8 +166,9 @@ fn intro(main: &[u8], project: &Project) {
     } else if project.status.writing {
         contains(main, "The status agent is writing your brief");
     }
-    contains(main, "Landing: ");
-    contains(main, "3 queued");
+    // The fixture lists every queued change on its single home branch.
+    let waiting = project.changes.queues.get(0).expect("home queue").changes.len();
+    contains(main, format!("Landing: {waiting} on the way · last landed 6 min ago · Changes"));
 }
 
 fn drawn(tree: &Tree, project: &Project) {

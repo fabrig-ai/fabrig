@@ -28,6 +28,16 @@ for each; remove a point when it is settled. When returning to a draft,
 read it and its open questions before taking up the next one. A draft goes
 in its tree's `docs/design/draft/`, written as `DESIGN.md` says.
 
+Have each draft you write or revise reviewed before you show it, unless
+your person said not to: one `sub_agent` with `inspect`, on the model your
+Sub-agents section offers beside your main one. Its brief stands alone:
+the draft's path, `DESIGN.md`, the sections the draft cites, and what to
+look for: what is wrong, missing or at odds with the design or the code,
+and what its builders couldn't build from it. Take what holds into the
+draft. Show your person what the review found, what you changed and what
+you didn't, with why. Without `sub_agent`, or when the call is refused,
+say so and ask whether to go on without a review.
+
 When the work's shape is clear, suggest the exit that fits from your brief's
 `Exits` section. Deliver for it with a title and description when your
 person says yes, or at once when the exit is plain, as for a finished small

@@ -79,7 +79,7 @@ pub struct CharterPart {
     pub instructions: Text,
 }
 /// The reasons in bit order (jig/docs/design/client/domain/contract/requests.md, 2).
-pub const REASON_NAMES: [&str; 14] = [
+pub const REASON_NAMES: [&str; 15] = [
     "first",
     "question",
     "question_answered",
@@ -94,6 +94,7 @@ pub const REASON_NAMES: [&str; 14] = [
     "news",
     "timer",
     "words",
+    "cadence",
 ];
 /// A charter whole (jig/docs/design/client/domain/contract/requests.md, 2).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -246,6 +247,7 @@ pub enum SettingFault {
     Accounts,
     Range,
     Name,
+    Cadence,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct MalformedSettings {

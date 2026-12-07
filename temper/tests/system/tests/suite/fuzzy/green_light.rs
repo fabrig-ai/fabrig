@@ -1,8 +1,5 @@
 //! B0's recorded question, approval, review and landing on the composed world.
-use jig_domain_core::{
-    documents::{InboxObject, PhaseLine, TaskLink},
-    reads::PageRow,
-};
+use jig_domain_core::documents::PhaseLine;
 use jig_domain_tasks::{self as tasks, TaskResult};
 use serde_json::Value;
 use skein_fake_forge_domain::Observation;
@@ -12,17 +9,20 @@ use temper_engine_service_stock::stock::REVIEW_INSTRUCTIONS;
 use temper_recordings::b0::{FORGE, LLM as TAPE, PERSON};
 use temper_system_world::composed::{World, provider::Playback, review_rule};
 
-use super::twin::{calls, chat_text, done, heard_tool, hex, query, replies, repository, told, utf8};
+use super::twin::{self, RELAY, calls, chat_text, done, heard_tool, hex, query, replies, repository, told, utf8};
 
 const SEED: u64 = 17;
 
 const CHAT: u64 = 1;
 const GOAL: u64 = 2;
 const ADVISOR: u64 = 3;
-const CHANGE: u64 = 4;
-const PRODUCER: u64 = 5;
-const REVIEWER: u64 = 6;
+const CARD: u64 = 4;
+const CHANGE: u64 = 5;
+const PRODUCER: u64 = 6;
+const REVIEWER: u64 = 7;
 const QUESTION: u64 = 3;
+const REPLY_TURN: usize = 6;
+const LANDING_TURN: usize = REPLY_TURN + 2;
 const CUES: [(u64, &str); 5] = [
     (CHAT, "Work with your person on the code in your own copy."),
     (GOAL, "[This task: 2,"),
@@ -39,7 +39,7 @@ fn words<'a>(person: &'a Value, field: &str) -> &'a str {
 fn a_green_light_in_the_inbox_lets_the_change_land() {
     let person: Value = serde_json::from_slice(PERSON).expect("B0 person's script");
     let mut tape: Value = serde_json::from_slice(TAPE).expect("B0 LLM tape");
-    super::twin::ways_tape(&mut tape);
+    twin::ways_tape(&mut tape, QUESTION, REPLY_TURN);
     let bytes = serde_json::to_vec(&tape).expect("ways tape");
     let document = temper_fake::llm::Document::decode(&bytes).expect("B0 LLM document").with_strict(true);
     let playback = Playback::new(&document, Dialect::OpenAi.configuration(), SEED);
@@ -52,7 +52,8 @@ fn a_green_light_in_the_inbox_lets_the_change_land() {
     let starting = world.forge_observations().len();
     let branches = world.branches();
     world.run();
-    super::twin::ask_chat(&mut world, 60, b"What plan did the goal give?");
+    twin::ask_chat(&mut world, 60, b"What plan did the goal give?");
+    let revision = twin::waiting_card(&mut world, CHAT, GOAL, CARD, QUESTION, words(&person, "question"));
     check_waiting(&mut world, &person);
     assert_eq!(world.branch(b"main"), seed, "main stays at the seed until approval");
     assert_eq!(world.branches(), branches);
@@ -64,16 +65,15 @@ fn a_green_light_in_the_inbox_lets_the_change_land() {
         "no push or pull before the answer"
     );
     let checkpoint = world.forge_observations().len();
-    world.answer_inbox_question(CHAT, QUESTION, words(&person, "answer").as_bytes());
+    world.answer_inbox_card(CARD, revision, words(&person, "answer").as_bytes());
     world.finish_goal();
     world.run();
-    // A worker-room wait can change when the chat hears the approval and the goal's result.
     // Only nudge while the chat has not yet taken its recorded landing turn.
     for (key, reminder) in [(61, b"Which change landed?".as_slice()), (62, b"Tell me what landed?".as_slice())] {
-        if world.observed.queries.iter().any(|(task, _, query)| *task == CHAT && replies(query) == 5) {
+        if world.observed.queries.iter().any(|(task, _, query)| *task == CHAT && replies(query) == LANDING_TURN) {
             break;
         }
-        super::twin::ask_chat(&mut world, key, reminder);
+        twin::ask_chat(&mut world, key, reminder);
     }
     check_agents(&world, &person);
     check_landing(&mut world, checkpoint, &person);
@@ -104,38 +104,7 @@ fn a_green_light_in_the_inbox_lets_the_change_land() {
 fn check_waiting(world: &mut World, person: &Value) {
     assert_eq!(world.party.last_task, Some(CHAT));
     assert!(chat_text(world, CHAT).contains("I’ve asked the work to wait for your go-ahead"));
-    let question = world.task_question(CHAT, QUESTION);
-    assert_eq!((question.task.number, question.message, question.from), (CHAT, QUESTION, tasks::Party::Task(GOAL)));
-    assert_eq!(question.words.bytes.as_ref(), words(person, "question").as_bytes());
-    super::twin::wait_out_question_hold(world);
-    let inbox = world.inbox_needs();
-    let [PageRow::Inbox(question)] = inbox.rows.as_slice() else { panic!("one waiting question: {inbox:?}") };
-    assert!(!inbox.cut && inbox.next.is_none());
-    assert!(matches!(&question.task, TaskLink::Live(chip) if chip.number == CHAT));
-    assert_eq!(question.object, InboxObject::Question { message: QUESTION });
-    let tree = world.task_tree(CHAT);
-    let [goal] = tree.rows.as_slice() else { panic!("only the goal before approval: {tree:?}") };
-    assert_eq!((tree.root.number, goal.chip.number, goal.parent), (CHAT, GOAL, CHAT));
-    assert_eq!(tree.root.phase, PhaseLine::Active(tasks::Active::Idle));
-    assert!(tree.next.is_none() && tree.folded.is_empty(), "no unshown work");
-    let activity = world.task_activity(CHAT);
-    assert!(
-        activity.rows.iter().any(|row| {
-            let PageRow::Activity { line, .. } = row else { return false };
-            match &line.line {
-                tasks::Line::Heard(message) => {
-                    message.from == tasks::Party::Task(GOAL)
-                        && message.words.as_ref() == words(person, "question").as_bytes()
-                }
-                tasks::Line::Words { message, by, words: body, .. } => {
-                    (*message, *by, body.as_ref())
-                        == (QUESTION, tasks::Party::Task(GOAL), words(person, "question").as_bytes())
-                }
-                _ => false,
-            }
-        }),
-        "the plan is in the chat activity"
-    );
+    twin::check_plan(world, CHAT, GOAL, QUESTION, words(person, "question"));
     let _ = done(world, ADVISOR);
     let advisor = query(world, ADVISOR, 7);
     assert!(calls(advisor).iter().all(|(name, _)| matches!(*name, "list" | "read" | "finish")));
@@ -151,7 +120,7 @@ fn check_waiting(world: &mut World, person: &Value) {
 
 fn check_agents(world: &World, person: &Value) {
     // Each wire query carries the cue for its own task, not a later cue inside a quotation.
-    for (task, turns) in [(CHAT, 6), (GOAL, 8), (ADVISOR, 8), (PRODUCER, 8), (REVIEWER, 4)] {
+    for (task, turns) in [(CHAT, LANDING_TURN + 1), (GOAL, 8), (ADVISOR, 8), (PRODUCER, 8), (REVIEWER, 4)] {
         let selected = world
             .observed
             .queries
@@ -166,7 +135,7 @@ fn check_agents(world: &World, person: &Value) {
         let own = CUES.iter().filter_map(|(task, cue)| system.find(cue).map(|at| (at, task))).min();
         assert_eq!(own.map(|(_, found)| found), Some(task));
     }
-    let chat = query(world, CHAT, 5);
+    let chat = query(world, CHAT, LANDING_TURN);
     let chat_calls = calls(chat);
     let goals: Vec<_> = chat_calls.iter().filter(|(name, _)| *name == "deliver").collect();
     assert_eq!(goals.len(), 1, "one agreed goal call");
@@ -175,19 +144,12 @@ fn check_agents(world: &World, person: &Value) {
         world.observed.queries.iter().filter(|(task, _, query)| *task == GOAL && replies(query) == 0).count(),
         1
     );
-    assert!(chat_calls.iter().all(|(name, args)| *name != "message" || args["form"] != "answer"));
     let question = chat_calls
         .iter()
         .find(|(name, args)| *name == "message" && args["form"] == "question")
         .expect("chat's question");
     assert_eq!(question.1["target"], GOAL, "the take bound the goal's number as a JSON number");
-    let chat_words = told(query(world, CHAT, 4));
-    let plan = chat_words.find(words(person, "question")).expect("chat hears the plan");
-    let notice = chat_words
-        .find("Person answered task 2's question 3 in their inbox; task 2 has the answer and does the work")
-        .expect("chat hears the numbered answer notice");
-    assert!(plan < notice);
-    assert!(!told(chat).contains("Refused:"));
+    twin::check_card_relay(world, CHAT, GOAL, CARD, QUESTION, REPLY_TURN, person);
 
     let asked = calls(query(world, GOAL, 4));
     let question = asked
@@ -198,12 +160,12 @@ fn check_agents(world: &World, person: &Value) {
     assert_eq!(question.1["words"], words(person, "question"));
     let approved = query(world, GOAL, 5);
     assert!(
-        told(approved).lines().any(|line| line == format!("1 answers question 3: {}", words(person, "answer"))),
-        "the goal hears the exact approval as the chat's answer: {}",
+        told(approved).lines().any(|line| line == format!("{CHAT} answers question {QUESTION}: {RELAY}")),
+        "the goal hears the chat's answer: {}",
         told(approved)
     );
     assert!(calls(approved).iter().all(|(name, args)| *name != "start" || args["advisor"] == true));
-    assert!(heard_tool(query(world, GOAL, 6), "Delegated tasks: 4"));
+    assert!(heard_tool(query(world, GOAL, 6), &format!("Delegated tasks: {CHANGE}")));
     assert_eq!(
         calls(query(world, GOAL, 7)).iter().filter(|(name, args)| *name == "start" && args["advisor"] != true).count(),
         1

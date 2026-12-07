@@ -632,6 +632,7 @@ fn goal_push(world: &mut World, path: &[u8], content: &[u8]) -> api::Commit {
 fn subscribe_red(world: &mut World, branch: Box<[u8]>) {
     world.event(top::Event::Subscribe {
         subscription: top::Subscriber {
+            named: false,
             task: GOAL,
             number: SUBSCRIPTION,
             topic: top::Topic::Landings { repository: REPO, branch },

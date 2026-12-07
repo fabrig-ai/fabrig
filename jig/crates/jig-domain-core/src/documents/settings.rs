@@ -97,6 +97,7 @@ mod tests {
     fn current() -> Current {
         let mut config = crate::tests::config(1);
         config.defaults.templates = Box::new([crate::Template {
+            cadence: None,
             name: None,
             resources: Box::new([]),
             number: 1,

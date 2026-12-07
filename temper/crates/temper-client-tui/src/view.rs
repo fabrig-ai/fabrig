@@ -96,8 +96,10 @@ pub struct View {
     tick: Option<Wall>,
     work_seen: Option<working::FirstSeen>,
     writing_seen: Option<chat::WritingSeen>,
+    opening_seen: Option<chat::OpeningSeen>,
     kept_work: working::KeptRow,
     diff_seen: Option<pane::changes::FirstSeen>,
+    launchpad_first_shown: launchpad::FirstShown,
     shown: u64,
     binds: Binds,
     escape: Option<Event>,
@@ -133,8 +135,10 @@ impl View {
             tick: None,
             work_seen: None,
             writing_seen: None,
+            opening_seen: None,
             kept_work: working::KeptRow::new(),
             diff_seen: None,
+            launchpad_first_shown: launchpad::FirstShown::new(),
             shown: 0,
             binds: Binds { events: List::with_capacity(limits.bindings) },
             escape: None,
@@ -160,13 +164,13 @@ impl View {
             chat_return_seen: false,
         }
     }
-    /// Whether this tree includes the catch-up hint in its scrolling body.
+    /// Whether this tree includes a catch-up hint or its reserved space in the body.
     #[must_use]
-    pub const fn catch_up_hint_in_body(&self) -> bool {
-        self.kept_work.hint_in_body()
+    pub const fn catch_up_row_in_body(&self) -> bool {
+        self.kept_work.row_in_body()
     }
 
-    /// Keep a catch-up row's place only if it was presented at the end of a full body.
+    /// Keep a catch-up row's place if it was presented at the body's bottom.
     pub const fn presented_body(&mut self, full_end: bool) {
         self.kept_work.presented(full_end);
     }
@@ -678,13 +682,14 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     if view.built == Some((root_shown, revision)) && !ticked {
         return false;
     }
-    view.page = page_focus(root, tui.address());
+    view.page = page_focus(root, tui);
     view.focus = view.page.clone();
     view.kept_work.clear_build();
     let refused = refused(root, tui);
     let start_ended = if refused || sign_in_drawn(root, tui) {
         view.work_seen = None;
         view.writing_seen = None;
+        view.opening_seen = None;
         view.diff_seen = None;
         view.back = None;
         view.reply = Box::default();
@@ -770,7 +775,9 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                 | Address::Role { .. }
                 | Address::Rule { .. }
                 | Address::Repositories { .. }
-                | Address::Adopt { .. } => Body::Launchpad(launchpad::read(root, tui, &view.words, wall)),
+                | Address::Adopt { .. } => {
+                    Body::Launchpad(launchpad::read(root, tui, &view.words, wall, &mut view.launchpad_first_shown))
+                }
             }
         };
         let start_ended = if let Body::Launchpad(part) = &body { part.start == launchpad::Start::Ended } else { false };
@@ -780,6 +787,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
             Body::Launchpad(part) => {
                 view.work_seen = None;
                 view.writing_seen = None;
+                view.opening_seen = None;
                 // Words kept in the box cannot open a command list while the rows hold focus.
                 if let Some((_, true)) = part.picked
                     && !foot.row_close
@@ -789,6 +797,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
             }
             Body::Chat(part) => {
                 part.time_writing(root.pages().chat(), &mut view.writing_seen);
+                part.time_opening(root.pages().chat(), &mut view.opening_seen);
                 foot.followed_changes(part, tui.follows_end());
                 let row = working::read(&mut view.work_seen, root, tui.thinking_shown(), &view.words, wall);
                 foot.working = view.kept_work.read(row, part, root, tui.body_rows());
@@ -813,12 +822,13 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                     foot.list = None;
                     foot.reply = Box::default();
                 } else {
-                    foot.waiting = waiting::read(root, foot.columns, wall, &view.words);
+                    foot.waiting = waiting::read(root, foot.columns, wall, view.waiting_first.is_some(), &view.words);
                 }
             }
             Body::Place(_) | Body::Starting(_) | Body::Welcome(_) => {
                 view.work_seen = None;
                 view.writing_seen = None;
+                view.opening_seen = None;
             }
         }
         if !tui.calls_shown() && body.has_run() {
@@ -1308,9 +1318,13 @@ pub fn arrow(view: &View, arrow: Arrow) -> Option<Event> {
     Some(Event::Picked { row: view.rows.get(next).copied() })
 }
 
-fn page_focus(root: &Domain, origin: &crate::Origin) -> Option<Box<[u8]>> {
+fn page_focus(root: &Domain, tui: &Tui) -> Option<Box<[u8]>> {
     if root.client().link().state == Link::SignedOut {
         return None;
+    }
+    let origin = tui.address();
+    if box_web_ready(root, tui) && welcome::shown(root, tui) {
+        return Some(crate::origin::page(origin, b"/"));
     }
     let page = if let Some(chat) = root.pages().chat() {
         if let Some(talk) = chat.talk() {
@@ -1337,8 +1351,8 @@ fn page_address(root: &Domain, origin: &crate::Origin, page: &Address) -> Box<[u
 pub fn focus(view: &View) -> Option<&[u8]> {
     view.focus.as_deref()
 }
-// In front alone, beside the screen under a place not yet started (client/tui/box.md, `/web`).
-fn web_offered(root: &Domain, tui: &Tui) -> bool {
+// In front alone, beside the screen under a place not yet started (client/tui/box-web.md, 1).
+fn box_web_ready(root: &Domain, tui: &Tui) -> bool {
     tui.front()
         && !landing(root)
         && tui.box_stage() == &crate::BoxStage::Running
@@ -1390,9 +1404,13 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
         return Box::new([Own::Theme]);
     }
     let mut commands = List::with_capacity(u32::try_from(Own::ALL.len()).expect("own commands fit"));
-    let web = web_offered(root, tui);
+    let box_ready = box_web_ready(root, tui);
+    let sign_in = box_ready && tui.live_link().is_some();
     if welcome::shown(root, tui) {
-        if web {
+        if sign_in {
+            commands.push(Own::SignIn).expect("sign-in counted");
+        }
+        if box_ready {
             commands.push(Own::Web).expect("web counted");
         }
         commands.push(Own::Theme).expect("one theme command");
@@ -1402,18 +1420,18 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
         if conversation_drawn(root, tui) && waiting::list::first(root).is_some() {
             commands.push(Own::Waiting).expect("chat commands counted");
         }
-        commands.push(Own::Open).expect("chat commands counted");
+        commands.push(Own::Web).expect("chat commands counted");
         if rename_target(root, tui).is_some() {
             commands.push(Own::Rename).expect("chat commands counted");
         }
-        if web {
-            commands.push(Own::Web).expect("web counted");
+        if sign_in {
+            commands.push(Own::SignIn).expect("sign-in counted");
         }
     } else if let Some(project) = root.pages().project() {
         for command in Own::ALL {
             let offered = match command {
                 Own::Ask => true,
-                Own::Open => match tui.picked() {
+                Own::Web => match tui.picked() {
                     Some((row, _)) => !row.blocks_open(),
                     None => true,
                 },
@@ -1422,7 +1440,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
                 Own::Talk => talk::available(root, project),
                 Own::Project => foot::lists::other_projects(root, tui).is_some(),
                 Own::Theme | Own::Waiting => false,
-                Own::Web => web,
+                Own::SignIn => sign_in,
             };
             if offered {
                 commands.push(command).expect("at most Own::ALL commands");

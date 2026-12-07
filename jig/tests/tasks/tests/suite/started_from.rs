@@ -37,6 +37,7 @@ fn mark(world: &mut World, dependencies: &[u64]) {
 
 fn amendment(dependencies: &[u64]) -> tasks::Amendment {
     tasks::Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: None,

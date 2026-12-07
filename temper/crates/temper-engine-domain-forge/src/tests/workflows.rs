@@ -272,6 +272,7 @@ fn observe(d: &mut Domain, branch: &[u8], previous: Option<api::Commit>) {
         d,
         Event::Subscribe {
             subscription: Subscriber {
+                named: false,
                 task: 7,
                 number: 1,
                 topic: Topic::Landings { repository: REPO, branch: branch.into() },

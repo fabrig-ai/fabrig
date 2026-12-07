@@ -12,8 +12,8 @@ use crate::{Authority, Class, Funder, Numbers, Tries};
 use crate::{HoldKind, ResourceKind};
 use alloc::boxed::Box;
 pub use jig_domain_contract::ops::{
-    Active, Bound, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline, End, Ending, Exceeded, Executor,
-    FieldRule, Hold, HoldSource, JobSpec, Message, MessageKind, New, NoticeState, Parameter, Party, Passed,
+    Active, Bound, Cadence, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline, End, Ending, Exceeded,
+    Executor, FieldRule, Hold, HoldSource, JobSpec, Message, MessageKind, New, NoticeState, Parameter, Party, Passed,
     PersonAddress, Phase, RecurringOverlap, RecurringTemplate, ResultField, ResultFollowups, ResultKind, ResultsWake,
     Spec, Stage, SubscriptionKind, SuspendWhy, Suspended, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word,
 };
@@ -58,11 +58,12 @@ pub enum Spoken {
     Answer { question: u64 },
 }
 
-/// Merged subscription hints.
+/// Merged hints, most attached to subscriptions.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Hint {
     Notice { subscription: u64, target: u64, state: NoticeState },
     Timer { subscription: u64 },
+    Cadence,
     News { subscription: u64, class: NewsClass },
 }
 
@@ -257,6 +258,13 @@ pub enum ExecutorPart {
     Job(JobPart),
 }
 
+/// A standing task’s schedule and durable turn cursor (domain/tasks/cadence.md, 3).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct CadenceState {
+    pub cadence: Cadence,
+    pub last_turn: Wall,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AgentPart {
     pub charter: u32,
@@ -283,6 +291,7 @@ pub struct AgentPart {
     pub talk: Option<crate::Talk>,
     /// The standing task's current session (jig/docs/design/domain/tasks/standing.md, 7).
     pub session: Option<crate::Session>,
+    pub cadence: Option<CadenceState>,
     /// The live closer-ended task’s most recent judged finish.
     pub parked_result: Option<TaskResult>,
     /// Messages the current attempt's run refused; untaken by later fences of that attempt.
@@ -418,6 +427,7 @@ impl ExecutorPart {
                 run_reserved: 0,
                 run: HostedRun::initial(),
                 session: None,
+                cadence: None,
                 talk: None,
                 parked_result: None,
                 words_woken: 0,
@@ -483,6 +493,8 @@ pub struct TaskRecord {
     pub recipe_counts: Box<[crate::RecipeCount]>,
     /// The application's own delegate (including machinery beneath a gathering, not a party's join).
     pub application_delegate: bool,
+    /// The question this application-made person task serves, if it is a card.
+    pub card: Option<crate::CardLink>,
     /// The live closer's task number (jig/docs/design/domain/tasks/README.md, 3, and jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
     pub closer: Option<u64>,
     /// Whether Jig generated this task as a closer, independent of the requester's live link.
@@ -805,6 +817,11 @@ impl TaskRecord {
             Some(part) => part.talk,
             None => None,
         }
+    }
+
+    #[must_use]
+    pub fn cadence(&self) -> Option<CadenceState> {
+        self.agent()?.cadence
     }
 
     #[must_use]
@@ -1464,18 +1481,16 @@ pub enum Event {
         task: u64,
         person: u64,
         word: Word,
-        held_until: Option<Wall>,
-    },
-    /// Release a conversation's question to its requester, if held.
-    ReleaseQuestion {
-        conversation: u64,
-        question: u64,
     },
     /// Deliver an authenticated inbox answer and its notice in one decision.
     PassQuestion {
         asker: u64,
         question: u64,
         offer: QuestionOffer,
+    },
+    /// A wait alarm found a link whose target is no longer live.
+    RecheckQuestionLinks {
+        asker: u64,
     },
     /// Core-admitted answer at a party placement, including a role's holder.
     AnswerOfferedQuestion {
@@ -1689,6 +1704,7 @@ pub enum Event {
     },
     /// Make the application's own delegate beneath a task, without a party or a run asking for it
     /// (jig/docs/design/domain/tasks/recipes.md, 4).
+    MakeCard(crate::MakingCard),
     MakeApplicationDelegate {
         reads_project: bool,
         task: u64,
@@ -1961,6 +1977,7 @@ pub enum Event {
 /// saves/erases with effects and delays outward replies until durability. (domain/tasks/lifecycle.md).
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Request {
+    Card(Result<u64, crate::CardRefusal>),
     /// Numbers recorded, and numbers naming none of this task's unrecorded words or answers
     /// (jig/docs/design/domain/tasks/messages.md, 2).
     WordsRecorded {
@@ -2148,6 +2165,11 @@ pub enum Request {
     Timer {
         task: u64,
         subscription: u64,
+    },
+    /// Root allocates a commit-order message number for this standing turn.
+    CadenceDue {
+        task: u64,
+        turn: Wall,
     },
     /// An ending task releases a connector topic interest in the same decision.
     EndTopic {
@@ -2372,6 +2394,7 @@ pub fn message_family(kind: &MessageKind) -> MessageFamily {
             MessageFamily::Hint(Hint::Notice { subscription: *subscription, target: *target, state: *state })
         }
         MessageKind::Timer { subscription } => MessageFamily::Hint(Hint::Timer { subscription: *subscription }),
+        MessageKind::Cadence { .. } => MessageFamily::Hint(Hint::Cadence),
         MessageKind::News { subscription, class } => {
             MessageFamily::Hint(Hint::News { subscription: *subscription, class: *class })
         }
@@ -2426,6 +2449,7 @@ pub fn procedure_input(kind: MessageKind) -> Option<ProcedureInput> {
         | MessageKind::NothingAwaited
         | MessageKind::QuestionEnded { .. }
         | MessageKind::Timer { .. }
+        | MessageKind::Cadence { .. }
         | MessageKind::PersonStalled { .. }
         | MessageKind::Holding
         | MessageKind::HoldingReminder

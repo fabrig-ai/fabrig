@@ -579,6 +579,7 @@ impl World {
                 | engine::Request::Restarting { .. }
                 | engine::Request::Start { .. }
                 | engine::Request::StartRefused { .. }
+                | engine::Request::LayPlayground(_)
                 | engine::Request::Drained => {}
                 engine::Request::Worker(other) => panic!("forge fixture received an unexpected request {other:?}"),
                 engine::Request::Stop => panic!("root startup or store failure"),

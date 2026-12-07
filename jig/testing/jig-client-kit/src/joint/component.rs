@@ -74,6 +74,7 @@ impl Composition {
         let settings = clients::Settings {
             private: clients::Private::none(),
             provider: None,
+            first_link: jig_protocol_engine_clients::FirstLink::Drawn,
             link_secret: None,
             local_secret: None,
             approval: true,

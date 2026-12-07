@@ -254,6 +254,16 @@ pub const PLAYGROUND: Variable = Variable {
     way: Way::Reads,
 };
 
+pub const PLAYGROUND_TIMING: Variable = Variable {
+    name: "TEMPER_TEST_PLAYGROUND_TIMING",
+    set: Set::Test,
+    form: "1",
+    line: "Print playground start timing marks; the box timing harness sets it for its child box.",
+    absent: "Run the box without playground timing marks.",
+    notes: "Only 1 enables timing.",
+    way: Way::Reads,
+};
+
 pub const RATE: Variable = Variable {
     name: "TEMPER_TEST_RATE",
     set: Set::Test,
@@ -333,6 +343,7 @@ pub const TESTS: TestTable = TestTable {
         MANAGED_SCRATCH,
         MANAGED_UPSTREAM,
         PLAYGROUND,
+        PLAYGROUND_TIMING,
         RATE,
         RECORD_RELEASE,
         SITTING_WAIT_SECS,

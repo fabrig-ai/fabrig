@@ -32,7 +32,7 @@ impl<P: Host, M: Machine, H: crate::Meter> World<P, M, H> {
         let inherited = self.try_restart_inherited(pid, &roots, &appends)?;
         self.signals.insert(self.next_host, (pid, inherited.signal));
         let at = self.admit(pid, None, || make(&inherited));
-        *self.restart.get_mut(at).expect("a slot per process") = Some(Restart { roots, appends, make });
+        *self.restart.get_mut(at).expect("a slot per process") = Some(Restart { roots, appends, make, on_exit: None });
         Ok(at)
     }
 

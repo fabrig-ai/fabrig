@@ -541,7 +541,17 @@ enum Reading {
     Asked,
     Refresh,
     Failed,
+    Interrupted,
     Gone,
+}
+
+impl Reading {
+    fn unreadable(&self) -> bool {
+        match self {
+            Self::Failed | Self::Interrupted | Self::Gone => true,
+            Self::Idle | Self::Asked | Self::Refresh => false,
+        }
+    }
 }
 #[derive(Debug)]
 struct Other {
@@ -577,6 +587,17 @@ fn member_mark(client: &Client, project: u32) -> Option<u64> {
     }
     None
 }
+
+// The Work lists keep the rail's people count until the membership mark moves.
+fn follows_members_mark(address: &Address) -> bool {
+    if let Address::Home { .. } | Address::WorkOverview { .. } | Address::Goals { .. } | Address::Changes { .. } =
+        address
+    {
+        return true;
+    }
+    false
+}
+
 impl Team {
     pub(crate) fn role_title(&self, task: u64) -> Option<Box<[u8]>> {
         self.standing.title(task)
@@ -611,9 +632,7 @@ impl Team {
             self.reading = Reading::Refresh;
         }
         let members_mark = member_mark(client, project);
-        // Home and Work's family hold this document for the rail's people count.
-        // Only the project's membership mark makes that count stale.
-        if super::milestones_project(address).is_some()
+        if follows_members_mark(address)
             && self.reading != Reading::Asked
             && members_mark.is_some()
             && members_mark != self.members_mark
@@ -749,7 +768,7 @@ impl Team {
         *self = Self::default();
     }
     pub(super) fn me_changed(&mut self, address: &Address, client: &Client) {
-        if super::milestones_project(address).is_none()
+        if !follows_members_mark(address)
             && self.reading != Reading::Asked
             && let Some(project) = self.project
             && member_mark(client, project).is_some()
@@ -839,6 +858,8 @@ impl Team {
                     Reading::Idle
                 } else if let Readout::Jig(c::ReadResult::None(c::ReadNone::Gone)) = page {
                     Reading::Gone
+                } else if super::launchpad::interrupted(page) {
+                    Reading::Interrupted
                 } else {
                     Reading::Failed
                 };
@@ -997,16 +1018,9 @@ pub fn shown_at(root: &dyn Root, project: u32, wall: Wall) -> Shown {
         && facts.too_large.changes.is_none()
         && facts.too_large.follows.is_none()
     {
-        if state.reading == Reading::Failed || state.reading == Reading::Gone {
-            Shown::Unreadable
-        } else {
-            Shown::Reading
-        }
+        if state.reading.unreadable() { Shown::Unreadable } else { Shown::Reading }
     } else {
-        Shown::PeopleUnread {
-            facts: Box::new(facts),
-            failed: state.reading == Reading::Failed || state.reading == Reading::Gone,
-        }
+        Shown::PeopleUnread { facts: Box::new(facts), failed: state.reading.unreadable() }
     }
 }
 /// The project's people counted for the rail while its document is read.
@@ -1063,6 +1077,26 @@ fn selected(roles: &List<Role>, requested: Option<u64>) -> Option<u64> {
     }
     if let Some(role) = roles.get(0) { Some(role.task) } else { None }
 }
+pub(super) fn launchpad_read(root: &dyn Root, project: u32) -> super::launchpad::ReadState {
+    use super::launchpad::ReadState;
+    let pages = root.pages();
+    let state = &pages.team;
+    if state.project != Some(project) {
+        return ReadState::Out;
+    }
+    if state.reading == Reading::Failed
+        || state.reading == Reading::Gone
+        || state.standing.launchpad_failed(root.client())
+        || pages.needs().findings().launchpad_failed(project)
+    {
+        ReadState::Failed
+    } else if launchpad_answered(root, project) {
+        ReadState::Answered
+    } else {
+        ReadState::Out
+    }
+}
+
 pub(super) fn launchpad_answered(root: &dyn Root, project: u32) -> bool {
     let state = &root.pages().team;
     state.project == Some(project)

@@ -284,6 +284,7 @@ mod tests {
                 task,
                 revision: 0,
                 amendment: Box::new(tasks::Amendment {
+                    cadence: None,
                     name: None,
                     tracked: None,
                     addressed: None,

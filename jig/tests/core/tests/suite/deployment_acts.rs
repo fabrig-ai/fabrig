@@ -657,17 +657,12 @@ fn make_answered(out: &core::Request, connector: bool, reply: Token) -> bool {
     }
 }
 
-pub(super) fn mixed_close_world(
-    seed: u64,
-    no_holder: bool,
-    question_holds: Box<[core::QuestionHold]>,
-) -> (World, u64, u64, u64) {
+pub(super) fn mixed_close_world(seed: u64, no_holder: bool) -> (World, u64, u64, u64) {
     use super::application_delegates::{party_part, party_recipe, party_work};
     use jig_core_world::fixtures::ask;
     use jig_test_profile::fixtures::{Creating, create_chat, people_member};
     let (mut config, mut limits) = configuration(seed);
     config.core.person_answers = true;
-    config.core.question_holds = question_holds;
     limits.engine.tasks.inbox_bytes = 2048;
     if no_holder {
         limits.engine.authority.roles = 2;
@@ -732,7 +727,7 @@ pub(super) fn mixed_close_world(
 
 #[test]
 fn close_moves_party_funded_work_with_its_question_and_reroutes_its_escalation() {
-    let (mut world, chat, work, ordinary) = mixed_close_world(1809, false, Box::new([]));
+    let (mut world, chat, work, ordinary) = mixed_close_world(1809, false);
     let attempt = world.assignments.iter().find(|(task, _)| *task == work).expect("work assigned").1;
     world.send(world.run_act(
         core::CallKey { task: work, attempt, completion: 1, position: 0 },
@@ -801,7 +796,7 @@ fn close_moves_party_funded_work_with_its_question_and_reroutes_its_escalation()
 
 #[test]
 fn close_cancels_party_funded_work_when_its_person_cannot_move_it() {
-    let (mut world, chat, work, ordinary) = mixed_close_world(1810, true, Box::new([]));
+    let (mut world, chat, work, ordinary) = mixed_close_world(1810, true);
     act(&mut world, KEY, close(chat, PROJECT, Some(GRACE)));
     assert!(matches!(answered(&world), people::Outcome::Compound { operations: 3, .. }));
     cancelled(&world, work);

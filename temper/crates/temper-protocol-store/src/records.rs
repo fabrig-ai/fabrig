@@ -109,6 +109,7 @@ pub fn encode(value: &d::Stored) -> Box<[u8]> {
             w::Value::Escalation(crate::generated::store::escalation_to_record(row).expect(FITS))
         }
         d::Stored::Decided(row) => w::Value::Decided(away::encode_decided(row)),
+        d::Stored::ChatCard(row) => w::Value::ChatCard(away::encode_chat_card(row)),
         d::Stored::Looked(row) => w::Value::Looked(status::encode_looked(row)),
         d::Stored::Making(row) => w::Value::Making(making::encode(row)),
         d::Stored::RefusedSetting(_) => unreachable!("a refused setting is never saved"),
@@ -243,6 +244,7 @@ fn decode_value(bytes: &[u8], bounds: &Bounds, key: Option<&[u8]>) -> Result<d::
         w::Value::Finding(row) => d::Stored::Finding(findings::decode(*row)?),
         w::Value::Escalation(row) => d::Stored::Escalation(findings::decode_escalation(row)?),
         w::Value::Decided(row) => d::Stored::Decided(away::decode_decided(row)?),
+        w::Value::ChatCard(row) => d::Stored::ChatCard(away::decode_chat_card(row)?),
         w::Value::Looked(row) => d::Stored::Looked(status::decode_looked(row)),
         w::Value::Making(row) => d::Stored::Making(making::decode(row)),
         w::Value::Setting(row) => d::Stored::Setting(settings::decode(row, bounds)?),

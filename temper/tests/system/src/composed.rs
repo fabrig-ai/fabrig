@@ -1284,6 +1284,7 @@ impl World {
                     self.absence.told = Some(wait);
                 }
             }
+            engine::Request::LayPlayground(_) => panic!("this world does not lay playgrounds"),
             engine::Request::Drained => self.absence.drained = true,
             engine::Request::Busy(event) => {
                 // The drain returns an undecided forge reply to its owner. This
@@ -1499,6 +1500,7 @@ impl World {
             | engine::Request::Restarting { .. }
             | engine::Request::Start { .. }
             | engine::Request::StartRefused { .. }
+            | engine::Request::LayPlayground(_)
             | engine::Request::Drained
             | engine::Request::Stop) => return self.protocol.play(other),
         };
@@ -1863,7 +1865,7 @@ impl World {
         if self.notes.answered(to, &reply) {
             return;
         }
-        if delegates::ranked(to, &reply) {
+        if delegates::ranked(to, &reply) || delegates::answered(to, &reply) {
             return;
         }
         if next_turn::picked(to, &reply) {
@@ -1871,9 +1873,6 @@ impl World {
         }
         if self.account_generation.is_some() && to == Token::new(903) {
             assert!(matches!(reply, people::Reply::Outcome(people::Outcome::AccountKeyKept { source: 1 })));
-            return;
-        }
-        if agreement::answered(to, &reply) {
             return;
         }
         let signed_in = matches!(reply, people::Reply::SignedIn { .. });

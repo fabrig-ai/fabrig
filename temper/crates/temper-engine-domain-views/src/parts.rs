@@ -7,7 +7,7 @@ use jig_domain_core::documents::{self as d, MadePart, PartFailure, TaskLine};
 use jig_domain_core_vocabulary::notes;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::{List, Map, Queue, Set, Token, Wall};
-use temper_client_protocol_wire as wire;
+use temper_client_protocol_wire::{self as wire, v1::NeedNode};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge::parts as encode;
 use temper_engine_domain_store::{CoreRange, Range};
@@ -20,6 +20,7 @@ mod work;
 pub use attention::{change_erased, change_saved, restored};
 pub use load::{failed, loaded};
 use milestones::milestone;
+pub use need::card_path;
 
 const KEPT: u32 = 4096;
 
@@ -111,6 +112,7 @@ impl Memory {
 pub struct Flight {
     connector: u16,
     ask: core::PartsAsk,
+    card_paths: Map<u64, List<NeedNode>>,
     made: List<MadePart>,
     refused: Full,
     row: u32,
@@ -154,10 +156,19 @@ pub fn ask(
     forge_connector: u16,
     connector: u16,
     ask: core::PartsAsk,
+    card_paths: Map<u64, List<NeedNode>>,
     full: Full,
 ) -> Next {
-    let flight =
-        Flight { connector, ask, made: List::uncapped(), refused: Full::NONE, row: 0, kind: 0, phase: Phase::Making };
+    let flight = Flight {
+        connector,
+        ask,
+        card_paths,
+        made: List::uncapped(),
+        refused: Full::NONE,
+        row: 0,
+        kind: 0,
+        phase: Phase::Making,
+    };
     drive(memory, forge, forge_connector, full, Box::new(flight))
 }
 
@@ -189,7 +200,7 @@ fn drive(
                 && kind.owner == wire::FORGE
                 && kind.version == wire::CLIENT_VERSION
             {
-                make(memory, forge, row, facts, kind.kind)
+                make(memory, forge, row, facts, flight.card_paths.get(&facts.task), kind.kind)
             } else {
                 unreadable()
             };
@@ -241,7 +252,14 @@ fn note_load(memory: &Memory, project: u32, task: u64) -> Making {
         })),
     )
 }
-fn make(memory: &mut Memory, forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts, kind: u32) -> Making {
+fn make(
+    memory: &mut Memory,
+    forge: &forge::Domain,
+    row: &TaskLine,
+    facts: &TaskFacts,
+    card_path: Option<&List<NeedNode>>,
+    kind: u32,
+) -> Making {
     let task = row.chip.number;
     match kind {
         wire::GOAL_PART | wire::CHAT_PART => {
@@ -279,9 +297,9 @@ fn make(memory: &mut Memory, forge: &forge::Domain, row: &TaskLine, facts: &Task
         }
         wire::MILESTONE_PART => milestone(memory, forge, row, facts),
         wire::CHANGE_PART => {
-            let landing = match attention::change_in(forge, task, row.project) {
-                Some(change) => change.goal_branch_landing,
-                None => None,
+            let (landing, step) = match attention::change_in(forge, task, row.project) {
+                Some(change) => (change.goal_branch_landing, encode::display_step(&change.change.state)),
+                None => (None, None),
             };
             let recipe = match row.requester {
                 tasks::Party::Task(parent) => match attention::change_in(forge, parent, row.project) {
@@ -290,9 +308,9 @@ fn make(memory: &mut Memory, forge: &forge::Domain, row: &TaskLine, facts: &Task
                 },
                 tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
             };
-            encoded(encode::change(attention::change(forge, row, facts), landing, recipe))
+            encoded(encode::change(attention::change(forge, row, facts), landing, recipe, step))
         }
-        wire::NEED_PART => match need::of(forge, row, facts) {
+        wire::NEED_PART => match need::of(forge, row, facts, card_path) {
             Some(part) => encoded(encode::need(&part)),
             None => nothing(),
         },

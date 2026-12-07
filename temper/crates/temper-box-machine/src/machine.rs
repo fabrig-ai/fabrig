@@ -8,6 +8,10 @@ use alloc::boxed::Box;
 use skein_io::kernel::Exit;
 use skein_lib::{List, Map, Queue, Time};
 use temper_forge_setup::{Kind, machine::BoxKind};
+
+/// The planned restart status (temper/docs/design/protocol/setup/box-supervision.md, 1).
+pub(crate) const PLANNED_RESTART: Exit = Exit::Code(75);
+
 /// Inputs referring only to a step's index. Withdrawn ends an unsent spawn without an io owner.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Input {
@@ -1302,6 +1306,11 @@ impl Machine {
     }
     fn restart(&mut self, now: Time, step: usize, next: Option<usize>, orders: &mut Queue<Order>) {
         let state = self.states.get_mut(step).expect("known step");
+        let why = state.why.expect("restart follows accepted exit or spawn refusal");
+        if why == (Why::Exited { step, exit: PLANNED_RESTART }) {
+            self.spawn_retry(step, next, orders);
+            return;
+        }
         let count = state.exits.len();
         for _ in 0..count {
             let at = state.exits.pop().expect("counted exit");
@@ -1311,7 +1320,6 @@ impl Machine {
         }
         state.exits.push(now);
         let count = state.exits.len();
-        let why = state.why.expect("restart follows accepted exit or spawn refusal");
         if count > self.limits.restarts {
             self.give_up(now, step, self.limits.restarts, why, orders);
         } else {
@@ -1406,24 +1414,7 @@ impl Machine {
                     if !self.retry_ready(step) {
                         continue;
                     }
-                    let mut first = step;
-                    for before in (0..step).rev() {
-                        if self.states.get(step).expect("step").kind == Kind::Source {
-                            break;
-                        }
-                        if self.states.get(before).expect("bounded step").role != Role::Command
-                            || self.chain(before) != self.chain(step)
-                        {
-                            continue;
-                        }
-                        if self.states.get(before).expect("bounded step").kind != Kind::Once {
-                            break;
-                        }
-                        first = before;
-                    }
-                    self.states.get_mut(step).expect("bounded step").phase = Phase::Waiting { next: following };
-                    let next = if first == step { following } else { self.successor(first) };
-                    self.spawn(first, next, orders);
+                    self.spawn_retry(step, following, orders);
                 }
                 Phase::Grace { at, second } if at <= now => {
                     let state = self.states.get_mut(step).expect("bounded step");
@@ -1446,6 +1437,26 @@ impl Machine {
                 | Phase::Stopped => {}
             }
         }
+    }
+    fn spawn_retry(&mut self, step: usize, following: Option<usize>, orders: &mut Queue<Order>) {
+        let mut first = step;
+        for before in (0..step).rev() {
+            if self.states.get(step).expect("step").kind == Kind::Source {
+                break;
+            }
+            if self.states.get(before).expect("bounded step").role != Role::Command
+                || self.chain(before) != self.chain(step)
+            {
+                continue;
+            }
+            if self.states.get(before).expect("bounded step").kind != Kind::Once {
+                break;
+            }
+            first = before;
+        }
+        self.states.get_mut(step).expect("bounded step").phase = Phase::Waiting { next: following };
+        let next = if first == step { following } else { self.successor(first) };
+        self.spawn(first, next, orders);
     }
     fn retry_ready(&self, step: usize) -> bool {
         let state = self.states.get(step).expect("step");

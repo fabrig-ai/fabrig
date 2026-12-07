@@ -293,6 +293,7 @@ fn inbox(
             | MessageKind::Question
             | MessageKind::Notice { .. }
             | MessageKind::Timer { .. }
+            | MessageKind::Cadence { .. }
             | MessageKind::News { .. }
             | MessageKind::Result(_)
             | MessageKind::Met { .. }
@@ -396,16 +397,26 @@ fn read_saved(
     Ok(members.into_boxed())
 }
 
+// Non-hosted tasks have no run. Keep their flat row's offered-reasons
+// placeholder fixed, independent of which reasons hosted runs can offer.
+fn absent_hosted_run() -> domain::HostedRun {
+    domain::HostedRun { offered: domain::Reasons(0x3fff), ..domain::HostedRun::initial() }
+}
+
 /// Translate every retained task field.
 // The live and ended tags without a talk keep this payload.
 fn before_talk(source: &domain::TaskRecord, context: &mut Context<'_>) -> Result<wire::BeforeTalk, wire::Problem> {
     let limits = context.limits;
-    let initial = domain::HostedRun::initial();
-    let hosted = source.run().unwrap_or(&initial);
+    let absent = absent_hosted_run();
+    let hosted = source.run().unwrap_or(&absent);
     Ok(wire::BeforeTalk {
         activation_open: hosted.activation_open,
         session: match source.session() {
             Some(session) => Some(mapped::session_to_record(&session)),
+            None => None,
+        },
+        cadence: match source.cadence() {
+            Some(cadence) => Some(mapped::cadence_state_to_record(&cadence)),
             None => None,
         },
         closer: source.closer,
@@ -642,6 +653,7 @@ fn read_before_talk_at(
     let wire::BeforeTalk {
         activation_open,
         session,
+        cadence,
         closer,
         generated_closer,
         ordinary_endings,
@@ -671,6 +683,10 @@ fn read_before_talk_at(
         agent.run_reserved = run.run_reserved;
         agent.session = match session {
             Some(session) => Some(mapped::session_to_domain(session)?),
+            None => None,
+        };
+        agent.cadence = match cadence {
+            Some(cadence) => Some(mapped::cadence_state_to_domain(cadence)),
             None => None,
         };
         agent.words_woken = words_woken;
@@ -734,6 +750,7 @@ fn read_before_talk_at(
         kept_recipes: None,
         recipe_counts: Box::new([]),
         application_delegate: false,
+        card: None,
         closer,
         purpose: domain::TaskPurpose::from_closer_marker(generated_closer),
         ordinary_endings: super::summary::decode_endings(ordinary_endings),
@@ -858,6 +875,13 @@ fn read_room_wait(source: Option<wire::RoomWait>) -> Option<domain::RoomWait> {
     }
 }
 
+fn card_link(source: Option<&domain::CardLink>) -> Option<wire::CardLink> {
+    match source {
+        Some(link) => Some(mapped::card_link_to_record(link)),
+        None => None,
+    }
+}
+
 pub fn task_record(
     source: &domain::TaskRecord,
     limits: &wire::Limits,
@@ -881,6 +905,7 @@ pub(super) fn task_record_with(
         concluded: concluded(source.concluded()),
         work: work_stamp(source, limits)?,
         application_delegate: source.application_delegate,
+        card: card_link(source.card.as_ref()),
         connector_holdings: write_connector_holdings(
             source.connector_holdings(),
             limits.task_record_connector_holdings,
@@ -908,6 +933,10 @@ fn read_task_record_at(
         procedure.concluded = read_concluded(source.concluded);
     }
     record.application_delegate = source.application_delegate;
+    record.card = match source.card {
+        Some(link) => Some(mapped::card_link_to_domain(link)),
+        None => None,
+    };
     if let Some(agent) = record.agent_mut() {
         agent.connector_holdings = read_connector_holdings(source.connector_holdings);
         agent.talk = match source.talk {
@@ -947,6 +976,7 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
         kept_recipes: _,
         recipe_counts: _,
         application_delegate,
+        card,
         closer,
         purpose,
         ordinary_endings,
@@ -1009,8 +1039,8 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
         phase,
         asked_requester,
     } = source;
-    let initial = domain::HostedRun::initial();
-    let hosted = source.run().unwrap_or(&initial);
+    let absent = absent_hosted_run();
+    let hosted = source.run().unwrap_or(&absent);
     let (scope, composed_scope) = write_scope(source.scope());
     let history = wire::HotHistory {
         last_activity: last_activity.as_nanos(),
@@ -1100,6 +1130,7 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
         work: work_stamp(source, limits)?,
         concluded: concluded(source.concluded()),
         application_delegate: *application_delegate,
+        card: card_link(card.as_ref()),
         connector_holdings: write_connector_holdings(
             source.connector_holdings(),
             limits.live_hot_connector_holdings,
@@ -1112,6 +1143,10 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
         activation_open: hosted.activation_open,
         session: match source.session() {
             Some(session) => Some(mapped::session_to_record(&session)),
+            None => None,
+        },
+        cadence: match source.cadence() {
+            Some(cadence) => Some(mapped::cadence_state_to_record(&cadence)),
             None => None,
         },
         closer: *closer,
@@ -1185,9 +1220,11 @@ pub(super) fn read_live(
         work,
         concluded,
         application_delegate,
+        card,
         connector_holdings,
         activation_open,
         session,
+        cadence,
         closer,
         generated_closer,
         ordinary_endings,
@@ -1301,6 +1338,7 @@ pub(super) fn read_live(
     let record = wire::BeforeTalk {
         activation_open,
         session,
+        cadence,
         closer,
         generated_closer,
         ordinary_endings,
@@ -1316,7 +1354,7 @@ pub(super) fn read_live(
     };
     parts::check_parked_result(&record.definition.executor, parked_result.is_some())?;
     let mut row = read_task_record_at(
-        wire::TaskRecord { record, talk, concluded, work, application_delegate, connector_holdings },
+        wire::TaskRecord { record, talk, concluded, work, application_delegate, connector_holdings, card },
         context,
         Layout::Hot,
     )?;

@@ -11,7 +11,7 @@ use skein_lib::Set;
 pub struct Configured {
     build: Box<str>,
     person_answers: bool,
-    question_holds: Box<[crate::QuestionHold]>,
+    answering_charters: Box<[u32]>,
     routes: u32,
     run_inbox: u32,
     /// Task depth and tree size used by proposal-holder inspection.
@@ -42,7 +42,7 @@ impl Configured {
         Self {
             build: core::mem::replace(&mut config.build, Box::from("")),
             person_answers: config.person_answers,
-            question_holds: core::mem::replace(&mut config.question_holds, Box::new([])),
+            answering_charters: core::mem::replace(&mut config.answering_charters, Box::new([])),
             routes: limits.routes,
             run_inbox: limits.tasks.run_inbox,
             proposal_bounds: (limits.tasks.depth, limits.tasks.tree_tasks),
@@ -74,13 +74,12 @@ impl Configured {
         self.person_answers
     }
 
-    pub(crate) fn question_hold(&self, charter: u32) -> Option<skein_lib::Duration> {
-        for hold in &self.question_holds {
-            if hold.charter == charter {
-                return (hold.bound > skein_lib::Duration::ZERO).then_some(hold.bound);
-            }
-        }
-        None
+    pub(crate) fn answers_own(&self, charter: u32) -> bool {
+        self.answering_charters.contains(&charter)
+    }
+
+    pub(crate) fn answering_charters(&self) -> &[u32] {
+        &self.answering_charters
     }
 
     pub(crate) const fn routes(&self) -> u32 {

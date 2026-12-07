@@ -256,6 +256,7 @@ pub(crate) fn named_proposal_accept(
                     message,
                     stop_run: false,
                     amendment: Box::new(tasks::Amendment {
+                        cadence: None,
                         name: None,
                         tracked: None,
                         addressed: None,
@@ -527,23 +528,76 @@ pub(crate) fn act(
         return crate::routing::stopping::call(to);
     }
     let mut out = Queue::uncapped();
-    let to = if continuation && core.calls.owner(key) == Some(CallHolder::Application) {
-        // The application hands on its reserved place after judging the call.
-        if !core.current_proof(key.task, key.attempt) {
-            core.calls.release_pending_call(key);
-            return out;
-        }
-        core.calls.handoff_call(key, CallHolder::Application, CallHolder::Routed);
-        to
-    } else {
-        let Some(to) = admit_named_call(core, &mut out, to, key) else { return out };
-        to
-    };
+    let Some(to) = admit_continuation(core, &mut out, to, key, continuation) else { return out };
     if !models.is_empty() || !in_project(core, key.task, scope) {
         core.calls.release_pending_call(key);
         return unavailable(to, key);
     }
     decide_act(core, env, work, Call { to, key }, op, carrying, application_answer)
+}
+
+fn admit_continuation(
+    core: &mut Core,
+    out: &mut Queue<Output>,
+    to: ReplyTo,
+    key: CallKey,
+    continuation: bool,
+) -> Option<ReplyTo> {
+    if continuation && core.calls.owner(key) == Some(CallHolder::Application) {
+        // The application hands on its reserved place after judging the call.
+        if !core.current_proof(key.task, key.attempt) {
+            core.calls.release_pending_call(key);
+            return None;
+        }
+        core.calls.handoff_call(key, CallHolder::Application, CallHolder::Routed);
+        Some(to)
+    } else {
+        admit_named_call(core, out, to, key)
+    }
+}
+
+pub(crate) fn card(
+    core: &mut Core,
+    env: &Env<Limits>,
+    call: Call,
+    project: u32,
+    link: tasks::CardLink,
+    words: Box<[u8]>,
+) -> Queue<Output> {
+    let Call { to, key } = call;
+    if core.stopping() {
+        return crate::routing::stopping::continued_call(core, to, key);
+    }
+    let mut out = Queue::uncapped();
+    let Some(to) = admit_continuation(core, &mut out, to, key, true) else { return out };
+    let Ok(attempt) = u32::try_from(key.attempt) else {
+        core.calls.release_pending_call(key);
+        return unavailable(to, key);
+    };
+    let listed = match core.tasks.task(key.task) {
+        Some(row) => core.answers_own(row),
+        None => false,
+    };
+    let deployment = core.counters.deployment();
+    let act = tasks::MakingCard {
+        conversation: key.task,
+        attempt,
+        project,
+        listed,
+        link,
+        words,
+        number: deployment.tasks.checked_add(1),
+        bound: core.deferral_bound(link.asker, link.question),
+        subscription: deployment.messages.checked_add(1),
+    };
+    let (mut out, result) = crate::routing::task::make_card(core, env, act);
+    let tasks::CardLink { asker, question } = link;
+    let part = match result {
+        Ok(task) => CallPart::Carded { asker, question, task },
+        Err(why) => CallPart::CardRefused { question, why },
+    };
+    call_decision(core, &mut out, to, key, part);
+    out
 }
 
 fn unavailable(to: ReplyTo, key: CallKey) -> Queue<Output> {
@@ -560,18 +614,18 @@ fn application_question(
     question: u64,
 ) -> Result<Option<u64>, tasks::Refusal> {
     let row = core.tasks.task(conversation).ok_or(tasks::Refusal::Unknown)?;
-    let person = core.conversation_requester(row).ok_or(tasks::Refusal::Reference)?;
-    let ticket = core.tasks.question_ticket(conversation, question).ok_or(tasks::Refusal::Reference)?;
-    if ticket.asked != conversation || ticket.asker != asker {
+    let ticket = core.tasks.question_ticket(asker, question).ok_or(tasks::Refusal::Reference)?;
+    if ticket.asker != asker || !Core::conversation_may_answer(row, ticket) {
         return Err(tasks::Refusal::Reference);
     }
     if let Some(by) = ticket.by {
         return Err(tasks::Refusal::QuestionAnswered { question, by });
     }
-    if core.question_person(conversation, question) != Some(person) {
-        return Err(tasks::Refusal::Reference);
-    }
     Ok(Some(question))
+}
+
+fn is_conversation(core: &Core, task: u64) -> bool {
+    if let Some(row) = core.tasks.task(task) { row.flags.conversation } else { false }
 }
 
 fn in_project(core: &Core, task: u64, scope: ApplicationScope) -> bool {
@@ -644,12 +698,12 @@ fn decide_act(
         }
         Op::Message { task: target, kind, words } => {
             let mut conversation_answer = None;
-            if core.config.person_answers()
-                && let tasks::MessageKind::Answer { question } = kind
-            {
-                let admission = if application_answer {
+            if let tasks::MessageKind::Answer { question } = kind {
+                let admission = if application_answer
+                    && (core.config.person_answers() || is_conversation(core, key.task))
+                {
                     application_question(core, key.task, target, question)
-                } else if core.question_person(key.task, question).is_some() {
+                } else if core.config.person_answers() && core.people.question_person(key.task, question).is_some() {
                     Err(tasks::Refusal::PersonAnswers { question })
                 } else {
                     Ok(None)
@@ -1023,7 +1077,8 @@ fn decide_act(
             );
         }
         Op::EditNote { .. } => unreachable!("note deletion has its own scope check"),
-        Op::Delegate { .. }
+        Op::AskAbove { .. }
+        | Op::Delegate { .. }
         | Op::Conclude { .. }
         | Op::Talk { .. }
         | Op::Leave { .. }
@@ -1123,7 +1178,8 @@ fn op_tool_kind(op: &Op) -> ToolKind {
         Op::Propose { .. } => ToolKind::Propose,
         Op::Note { entry, .. } | Op::NoteLines { entry, .. } => ToolKind::Note { scope: entry.scope.clone() },
         Op::EditNote { .. } => unreachable!("note deletion has its own scope check"),
-        Op::Delegate { .. }
+        Op::AskAbove { .. }
+        | Op::Delegate { .. }
         | Op::Conclude { .. }
         | Op::Talk { .. }
         | Op::Leave { .. }

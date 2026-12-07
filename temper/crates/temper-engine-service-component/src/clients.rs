@@ -248,6 +248,7 @@ impl Clients {
             };
             Ok(kit::Settings {
                 private: temper_engine_smith::private(),
+                first_link: seeds.first_link,
                 link_secret: seeds.link_secret.clone(),
                 local_secret: seeds.local_secret.clone(),
                 provider,

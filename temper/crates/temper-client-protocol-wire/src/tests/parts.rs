@@ -282,7 +282,7 @@ fn change_parts_round_trip_each_attention_variant() {
         v1::Attention::Repairing(v1::AttentionRepairing { why: v1::Reason::Ci }),
         v1::Attention::Reds(v1::AttentionReds { owed: 2 }),
     ] {
-        let part = v1::ChangePart { attention: Some(attention), goal_branch_landing: None, recipe: None };
+        let part = v1::ChangePart { attention: Some(attention), goal_branch_landing: None, recipe: None, step: None };
         let bytes = part.encode(limits).expect("encode change part");
         assert!(bytes.len() <= usize::try_from(crate::CHANGE_PART_BYTES).expect("change kind bound"));
         assert_eq!(v1::ChangePart::decode(limits, &mut Reader::new(&bytes)), Ok(part));
@@ -315,7 +315,7 @@ fn trial_row_keeps_run_wait_at_its_bound() {
 }
 
 #[test]
-fn need_part_keeps_four_nodes_and_three_titles_at_their_bounds() {
+fn need_part_keeps_four_nodes_three_titles_and_a_card_at_their_bounds() {
     use v1::NeedNodeKind::{Build, Change, Chat, Goal};
     const CHAT: u64 = 40;
     const MILESTONE: u64 = 41;
@@ -329,7 +329,24 @@ fn need_part_keeps_four_nodes_and_three_titles_at_their_bounds() {
         v1::NeedNode { task: GOAL, kind: Goal },
         v1::NeedNode { task: CHAT, kind: Chat },
     ]));
-    let mut part = v1::NeedPart { requester: from(CHANGE), milestone: from(MILESTONE), goal: from(GOAL), path };
+    let max = u64::MAX;
+    let reach = v1::Reach {
+        kind: v1::ReachKind::Dependency,
+        class: v1::ReachClass::MustAsk,
+        reason: v1::ReachReason::Set(v1::ReachSet { number: u8::MAX, name: bytes(32) }),
+        under: u8::MAX,
+        sets: u8::MAX,
+        matched: u8::MAX,
+        dial: v1::ReachDial::HandsOff,
+        words: bytes(120),
+    };
+    let mut part = v1::NeedPart {
+        requester: from(CHANGE),
+        milestone: from(MILESTONE),
+        goal: from(GOAL),
+        path,
+        card: Some(v1::NeedCard { asker: max, question: max, reach }),
+    };
     let limits = &v1::CEILINGS;
     let encoded = part.encode(limits).expect("four nodes and three titles at the schema bound");
     assert!(encoded.len() <= usize::try_from(crate::NEED_PART_BYTES).expect("need kind bound"));
@@ -352,11 +369,13 @@ fn a_need_part_without_the_path_field_defaults_to_empty() {
         milestone: None,
         goal: None,
         path: List::with_capacity(0),
+        card: None,
     };
     let encoded = part.encode(limits).expect("need part");
-    let legacy = encoded.strip_suffix(&0_u32.to_be_bytes()).expect("empty path count");
+    let before_card = without_last_byte(&encoded, 0);
+    let legacy = before_card.strip_suffix(&0_u32.to_be_bytes()).expect("empty path count");
+    assert!(crate::decode_need_part(without_last_byte(before_card, 0), limits).is_none());
     assert_eq!(crate::decode_need_part(legacy, limits), Some(part));
-    assert!(crate::decode_need_part(without_last_byte(&encoded, 0), limits).is_none());
 }
 
 #[test]
@@ -495,7 +514,12 @@ fn repairing_holds_round_trip_within_the_row_part_bounds() {
         assert!(encoded.len() <= usize::try_from(crate::MILESTONE_PART_BYTES).unwrap());
         assert_eq!(crate::decode_milestone_part(&encoded, limits), Some(milestone));
 
-        let change = v1::ChangePart { attention: Some(attention), goal_branch_landing: None, recipe: None };
+        let change = v1::ChangePart {
+            attention: Some(attention),
+            goal_branch_landing: Some(v1::GoalBranchLanding { goal: 12, at: 37 }),
+            recipe: Some(bytes(32)),
+            step: Some(v1::ChangeStep::Repairing),
+        };
         let encoded = change.encode(limits).expect("bounded change part");
         assert!(encoded.len() <= usize::try_from(crate::CHANGE_PART_BYTES).unwrap());
         let mut reader = Reader::new(&encoded);
@@ -556,21 +580,41 @@ fn work_facts_round_trip_and_default_at_the_old_layout() {
     assert_eq!(crate::decode_milestone_part(old, limits), Some(v1::MilestonePart { waiting_goals: None, ..part }));
     assert!(crate::decode_milestone_part(without_last_byte(&bytes, 2), limits).is_none());
 
-    let name = b"review";
     let change = v1::ChangePart {
-        recipe: Some(name.as_slice().into()),
+        recipe: Some(b"r".as_slice().into()),
         attention: Some(v1::Attention::Held(held())),
         goal_branch_landing: Some(v1::GoalBranchLanding { goal: 7, at: 31 }),
+        step: None,
     };
     let bytes = change.encode(limits).unwrap();
-    let (with_clock, _) = bytes.split_last_chunk::<{ 1 + 4 + b"review".len() }>().unwrap();
+    let with_recipe = without_last_byte(&bytes, 0);
+    let (with_clock, _) = with_recipe.split_last_chunk::<{ 1 + 4 + b"r".len() }>().unwrap();
     let (old, _) = with_clock.split_last_chunk::<CLOCK_BYTES>().unwrap();
     assert_eq!(crate::decode_change_part(&bytes, limits), Some(change.clone()));
+    assert_eq!(crate::decode_change_part(with_recipe, limits), Some(change.clone()));
     assert_eq!(crate::decode_change_part(with_clock, limits), Some(v1::ChangePart { recipe: None, ..change.clone() }));
     assert_eq!(
         crate::decode_change_part(old, limits),
         Some(v1::ChangePart { goal_branch_landing: None, recipe: None, ..change })
     );
     assert!(crate::decode_change_part(without_last_byte(with_clock, 31), limits).is_none());
-    assert!(crate::decode_change_part(without_last_byte(&bytes, b'w'), limits).is_none());
+    assert!(crate::decode_change_part(without_last_byte(with_recipe, b'r'), limits).is_none());
+}
+
+#[test]
+fn change_part_steps_round_trip_and_refuse_malformed_tails() {
+    use v1::ChangeStep::{Building, Repairing, Resolving, Reviewing};
+
+    let limits = &v1::CEILINGS;
+    for (tag, step) in [(0, Building), (1, Repairing), (2, Resolving), (3, Reviewing)] {
+        let part = v1::ChangePart { attention: None, goal_branch_landing: None, recipe: None, step: Some(step) };
+        let bytes = part.encode(limits).unwrap();
+        let missing_step_tag = without_last_byte(&bytes, tag);
+        assert_eq!(crate::decode_change_part(&bytes, limits), Some(part));
+        assert!(crate::decode_change_part(missing_step_tag, limits).is_none());
+        let unknown_tag = skein_lib::bytes::concat(&[missing_step_tag, &[4]]);
+        assert!(crate::decode_change_part(&unknown_tag, limits).is_none());
+        let trailing_byte = skein_lib::bytes::concat(&[&bytes, &[0]]);
+        assert!(crate::decode_change_part(&trailing_byte, limits).is_none());
+    }
 }

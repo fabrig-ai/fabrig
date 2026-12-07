@@ -17,6 +17,7 @@ use skein_lib::bytes::is_utf8;
 pub enum MakeOrigin {
     Ordinary(Option<u64>),
     ApplicationDelegate,
+    Card(crate::CardLink),
 }
 
 impl MakeOrigin {
@@ -24,7 +25,7 @@ impl MakeOrigin {
     pub const fn party(self) -> Option<u64> {
         match self {
             Self::Ordinary(party) => party,
-            Self::ApplicationDelegate => None,
+            Self::ApplicationDelegate | Self::Card(_) => None,
         }
     }
 
@@ -33,7 +34,7 @@ impl MakeOrigin {
         match self {
             Self::Ordinary(Some(_)) => RecipeOrigin::Party,
             Self::Ordinary(None) => RecipeOrigin::Delegate,
-            Self::ApplicationDelegate => RecipeOrigin::Procedure,
+            Self::ApplicationDelegate | Self::Card(_) => RecipeOrigin::Procedure,
         }
     }
 }
@@ -241,7 +242,7 @@ fn check_with_result_proposal(
             {
                 return Err(problem(Some(number), Refusal::Concluded { at: concluded.at }));
             }
-            if matches_job(parent.executor()) {
+            if matches_job(parent.executor()) || parent.card.is_some() {
                 return Err(problem(Some(number), Refusal::Executor));
             }
             if let Some(proposal) = result_proposal
@@ -380,6 +381,7 @@ fn matches_result_action(parent: &crate::TaskRecord, number: u64, batch: &[New])
             || old.dependencies != new.dependencies
             || old.holdings != new.holdings
             || old.wake != new.wake
+            || old.cadence != new.cadence
             || old.recurring != new.recurring
             || old.tracked != new.tracked
         {
@@ -418,6 +420,21 @@ fn check_members(
     for (at, new) in batch.iter().enumerate() {
         assert!(new.deadline == crate::Deadline::Named, "root resolves every made deadline");
         let number = Some(new.number);
+        if let Some(cadence) = new.cadence {
+            if !cadence.fits(new.flags.ended_by) {
+                return Err(problem(number, Refusal::Cadence));
+            }
+            // A fresh task owes at most the requester reminder besides the cadence’s slot.
+            if new.spec.asks && limits.inbox_messages < 2 {
+                return Err(crate::capacity::batch_problem(
+                    number,
+                    Refusal::Busy,
+                    creator,
+                    batch,
+                    crate::capacity::inbox(new.number, limits),
+                ));
+            }
+        }
         if !crate::flags::valid(new.flags, new.executor, creator, new.recipes.is_some())
             || (new.flags.ended_by == crate::EndedBy::Standing && new.tracked.is_some())
         {

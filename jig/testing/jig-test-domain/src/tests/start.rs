@@ -387,6 +387,7 @@ fn populated_rows() -> Vec<Record> {
                 recipes: None,
                 symbols: Box::new([]),
                 charter: None,
+                cadence: None,
                 charter_scope: tasks::CharterScope::Project,
                 number: 1,
                 project: 1,

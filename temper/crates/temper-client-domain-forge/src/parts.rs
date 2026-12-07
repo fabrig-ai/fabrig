@@ -16,7 +16,7 @@ pub const fn asks(kind: u32) -> c::PartAsk {
     c::PartAsk { owner: wire::FORGE, kind, version: wire::CLIENT_VERSION }
 }
 
-// A row carries the query's order. Only chats ask for a second part.
+// A row carries the query's order.
 fn value(parts: &List<RowPart>, slot: u32) -> Option<&[u8]> {
     match parts.get(slot)? {
         RowPart::Value(family) => {
@@ -63,13 +63,34 @@ pub fn chat_change(line: &c::TaskLine) -> Option<ChangePart> {
     change_at(line, 1)
 }
 
+/// The `ChangePart` asked for after `WorkPart` in a work-roots query.
+#[must_use]
+pub fn work_change(line: &c::TaskLine) -> Option<ChangePart> {
+    change_at(line, 1)
+}
+
 fn change_at(line: &c::TaskLine, slot: u32) -> Option<ChangePart> {
     wire::decode_change_part(value(&line.parts, slot)?, &wire::v1::CEILINGS)
 }
 
 #[must_use]
+pub fn need_asks() -> List<c::PartAsk> {
+    List::from_boxed(Box::new([asks(wire::NEED_PART)]))
+}
+
+#[must_use]
 pub fn need(entry: &c::InboxEntry) -> Option<NeedPart> {
     wire::decode_need_part(value(&entry.parts, 0)?, &wire::v1::CEILINGS)
+}
+
+/// A copy chat's person delegate is its card, not work to move on close
+/// (temper/docs/design/domain/copies/README.md, 5).
+#[must_use]
+pub const fn copy_person_delegate(delegate: &c::LiveDelegate) -> bool {
+    match delegate.chip.details.details.executor {
+        c::Executor::Person(_) => true,
+        c::Executor::Agent { .. } | c::Executor::Procedure { .. } | c::Executor::Job { .. } => false,
+    }
 }
 
 #[derive(Debug)]

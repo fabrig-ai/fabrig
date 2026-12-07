@@ -129,10 +129,14 @@ fn first_configuration_without_openssl_admits_serve_and_supplies_one_warning() {
     let exit = run_with(read_configuration(&startup, &dirs), |bytes, _, opening| {
         let (steps, _) = configuration_steps(&dirs, bytes, Box::new([]))?;
         assert!(steps.always.iter().any(|step| step.name() == b"serve"), "serve is admitted");
-        let expected = format!(
+        let mut expected = format!(
             "First run: no sign-in through temper: openssl is not on PATH\nFirst run: wrote the configuration, /fixture/config/{}\n",
             temper_config_shell::FILE
         );
+        if temper_client_bundle::FILES.is_empty() {
+            expected.push_str(crate::init::NO_BROWSER);
+            expected.push('\n');
+        }
         assert_eq!(opening.log_lines.as_ref(), [expected.into_bytes().into_boxed_slice()]);
         Ok(Exit::Code(0))
     });

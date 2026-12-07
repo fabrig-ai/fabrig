@@ -1,5 +1,5 @@
 //! Needs you's list and count (temper/docs/design/client/tui/pages/launchpad.md, 5).
-use super::{Entry, Launchpad, add_tick, cut, item, push, refused_lines, span, tail_row};
+use super::{Entry, Launchpad, add_tick, cut, item, push, span, tail_row};
 use crate::{
     Row, Tab, look,
     words::{Word, Words},
@@ -8,7 +8,10 @@ use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::bytes::{concat, copy_of};
 use skein_ui::{Builder, Role, phrases::Hole};
-use temper_client_domain::{Domain, pages::home};
+use temper_client_domain::{
+    Domain,
+    pages::{home, rail},
+};
 use temper_client_view_parts::{
     common::home::needs_sentence,
     shared::{self, NeedMark},
@@ -25,7 +28,6 @@ pub(crate) struct NeedRow {
 }
 
 pub(super) fn read(part: &mut Launchpad, root: &Domain, me: &c::Me, project: u32, count: home::Needs, words: &Words) {
-    part.needs_count = root.pages().needs().count(root.client(), root.forge().approvals(), project);
     for prompt in shared::need_prompts(root, words.view()) {
         if prompt.project != Some(project) {
             continue;
@@ -61,7 +63,7 @@ pub(super) fn read(part: &mut Launchpad, root: &Domain, me: &c::Me, project: u32
         None => None,
     };
     if let Some(refused) = refused {
-        refused_lines(&mut part.before, words, &words.view().say(Shared::NeedsYou, &[]), refused);
+        part.refuse_tab(words, &words.view().say(Shared::NeedsYou, &[]), refused);
     } else if part.entries.is_empty() && count != home::Needs::Unknown {
         let line = needs_sentence(words.view(), count, part.project.as_deref().unwrap_or_default());
         push(&mut part.before, Role::Paragraph, &line, None);
@@ -105,7 +107,7 @@ fn other_needs(root: &Domain, me: &c::Me, project: u32, local: bool, words: &Wor
         if row.project == project {
             continue;
         }
-        let count = root.pages().needs().count(root.client(), root.forge().approvals(), row.project);
+        let count = rail::count(root, row.project);
         if count.count == 0 {
             continue;
         }

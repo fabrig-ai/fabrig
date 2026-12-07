@@ -88,6 +88,7 @@ fn merged_hint(before: &MessageKind, after: &MessageKind) -> bool {
         (MessageKind::Notice { subscription: old, .. }, MessageKind::Notice { subscription: new, .. })
         | (MessageKind::Timer { subscription: old }, MessageKind::Timer { subscription: new })
         | (MessageKind::News { subscription: old, .. }, MessageKind::News { subscription: new, .. }) => old == new,
+        (MessageKind::Cadence { turn: old }, MessageKind::Cadence { turn: new }) => new > old,
         (MessageKind::Amendment { .. }, MessageKind::Amendment { .. })
         | (MessageKind::Met { .. }, MessageKind::Met { .. })
         | (MessageKind::QuestionOwed, MessageKind::QuestionOwed)

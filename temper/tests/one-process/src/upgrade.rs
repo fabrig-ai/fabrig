@@ -491,7 +491,7 @@ fn registry_orders(before: &maps::Maps, after: &maps::Maps, layouts: &BTreeSet<V
                     ("jig-store-core", 10)
                         | ("jig-store-tasks", 25..=27) // EndedWorkByProject, Timeline, EndedTrackedByProject.
                         | ("jig-store-settings", 7)
-                        | ("temper-store", 54 | 56..=59 | 62..=65)
+                        | ("temper-store", 54 | 56..=59 | 62..=66)
                         | ("temper-worker-wire", 0)
                 ),
                 "only a new type has no order: {family} {number}"
@@ -541,12 +541,13 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "history_event"), // A history event can be settled.
     // A forge's client ID defaults to none; people's own links have their own type.
     (Owner::Application, "temper-store", "forge"),
+    (Owner::Application, "temper-store", "playground"), // A playground can be laid before it runs.
     (Owner::Application, "temper-store", "person_link"),
     (Owner::Application, "temper-store", "closer"),
     (Owner::Application, "temper-store", "subscription"),
     (Owner::Application, "temper-store", "copy"),
     (Owner::Application, "temper-store", "dial"), // The away-dial job replaces the Away layout.
-    (Owner::Application, "temper-store", "decided"), // Answered question and suggestion default to none.
+    (Owner::Application, "temper-store", "decided"), // Answered question defaults to none.
     (Owner::Application, "temper-store", "change_cold"),
     (Owner::Application, "temper-store", "writes"),
     (Owner::Application, "temper-store", "kept_documents"),
@@ -568,6 +569,8 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "waiting_piece"),
     (Owner::Application, "temper-store", "handed_file"),
     (Owner::Application, "temper-store", "handed_piece"),
+    // Chat cards add a new keyed type, not a new family version.
+    (Owner::Application, "temper-store", "chat_card"),
 ];
 
 struct RegistryType {

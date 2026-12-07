@@ -114,7 +114,7 @@
     whichever commits first. A look that starts a new sitting while the
     page stays open moves nothing either; the next entry shows it (2,
     *Shown again past a sitting*). Later deliveries bring the rest: a
-    landing, a brief, `queued`, `read`, `writing`, `brief_deferred`.
+    landing, a brief, `read`, `writing`, `brief_deferred`.
   - *Its mode,* `pages::home::Mode`, Brief or Dashboard, from the read
     mark (`../../domain/forge/attention.md`, 2, `Looked`'s `read`), taken
     once an entry's first `status` delivery is in: Dashboard where `read`
@@ -381,7 +381,8 @@
       under the goal on Work, and another repository's train is on
       `Changes`. Its number is the changes landing into BRANCH, whole: the
       landing in flight's `members`, where there is one, and the queue's
-      `waiting`. Its lines, four at most, in this order:
+      `waiting`. This is also the count in Home's foot. Its lines, four
+      at most, in this order:
       - *By turn* (`way` `turn`), a landing in flight: "batch of 3
         changes", or "batch of 1 change"; then what its `step` is doing,
         with the short span since `since` where it says one: `preparing`
@@ -416,9 +417,7 @@
       the branch line for `status`; either refused too large draws the
       tile's refusal. Its words fit the 181 px tile at 1366 x 745 and the
       2 x 2 tiles under 760 px on one line, the longest "batch of 32
-      changes" and "main moved 59 min ago". *The foot* keeps `queued` and
-      the full span: "main last moved just now", "main last moved 1 h 58
-      min ago".
+      changes" and "main moved 59 min ago".
     - *Landed, last 24 h,* to `Changes`, its number in `--gf-good`: the
       pieces of work landed into main in the current clock hour and the
       23 before it, by the person's clock. It counts and bins the same
@@ -540,20 +539,27 @@
     chats", "All N+" where the rows are cut, to `Chats`; a line per chat
     at most five, live by last activity and then ended, each a link to
     its `Chat`: its title, a renamed chat's name, then at the right its
-    state and age, "waiting on you · 4 min", "closed · 1 h", any other
-    state as `Chats`
+    state and age, "waiting on you · 4 min", "closed · 1 h", "waiting on
+    a goal · 2 min" where it waits on its delegates, its lone delegate's
+    read open while its row stands (`../tui/pages/waiting.md`, 3, *A
+    row's state*), any other state as `Chats`
     words it, the age as `../view.md`, 6's span. Empty, once its reads have answered:
     "No chats yet." Once the chats are delivered,
     after its rows, in the foot's face: "A chat suits one change."; and "Show goals", to
     `Settings`, once `Settings` has that switch, not before.
   - *The foot,* `temper-home-facts`, after the last section, 13.5 px and
-    muted: "Landing: ", then the landing's line (`../forge/pages.md`, *Changes*), the
-    same function's, from `queued`, `last_main`, `branch` and `red`:
-    "3 queued · last landed 6 min ago"; "main last moved 1 h ago ·
-    nothing queued"; "nothing has landed yet"; then " · main red" in the
-    signal's colour while `red`; then " · " and "Changes", linking to
-    `Changes`. BRANCH is `branch`, "landing" where it is empty. No green
-    time is kept, so none is said. Not drawn before `status` is delivered.
+    muted, in either mode: "Landing: ", then the Landing queue tile's
+    count from `changes`, with no additional read. With a positive count,
+    "3 on the way", then "last landed 6 min ago" if `status` has
+    `last_main`. Otherwise, "main last moved 1 h 58 min ago" from
+    `last_main`, or "nothing has landed yet" without it, then "nothing on
+    the way" only if `changes` is known empty for the home branch. No
+    count is said while `changes` is pending, refused or ended. The span
+    is full, "main last moved just now" under a minute. Then " · main red"
+    in the signal's colour while `status`'s `red`, and " · " and
+    "Changes", linking to `Changes`. The branch name is `status`'s
+    `branch`, "landing" where empty. No green time is kept, so none is
+    said. Not drawn before `status` is delivered.
   - *The Ask temper line,* the page's last part, as Home on All projects
     has it (`home-across-projects.md`, 1), on this project; not while To
     begin shows.
@@ -681,9 +687,3 @@
   none. Default: the first three pieces and "N more in flight · Work",
   or pale rows while a brief is being written (`home-writing.md`, 1);
   asking every brief for purposes would be the status agent's change.
-- **The foot's count beside the Landing queue tile's** (1.1, *Its
-  tiles* and *The foot*): the foot says `queued`, every queue's waiting
-  changes, goal branches' among them, and no landing in flight, so while
-  a batch lands and nothing waits it says "nothing queued" under a tile
-  that says "batch of 3 changes". The request of 2026-12-03 asks for the
-  tile alone. Default: the foot as it is.

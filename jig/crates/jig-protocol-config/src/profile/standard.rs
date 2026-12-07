@@ -421,18 +421,15 @@ pub(super) const CLIENTS: jig_protocol_engine_clients::Limits = jig_protocol_eng
 // Core routes plus 18 connector slots. The 1,536 ending saves also cover a
 // read mark erasing two indexes per cached result (8 + 1 witness), or one cleanup.
 const JOURNAL: super::JournalSizes = super::JournalSizes { commits: 3, writes: 153_209, door: 1024, release: 1024 };
-// check_commits sizes the largest map value at 122,116,311 bytes (jig/docs/design/protocol/store/records.md, 4).
-// Settings history includes named speeds in model choices, providers, limit overrides, setting names and replaced values.
-// The template carriers in settings history include each creation's charter scope.
-// Page bytes are key + value = 2,079 + 122,116,311 = 122,118,390, above the full TurnRecord
-// frame for smith's 33,554,432-byte turn (jig/docs/design/protocol/store/transcripts.md, 1).
-// Chunk bytes are skein_kv::chunk_bytes(key, value) = 122,118,410, including 20 bytes of framing.
+// The retained party answer is the largest map value (jig/docs/design/protocol/store/records.md, 4).
+// Its key and value together exceed the full TurnRecord frame for smith's 33,554,432-byte turn
+// (jig/docs/design/protocol/store/transcripts.md, 1). The chunk adds 20 bytes of framing.
 // The map's budget is the core's fill mark, 1 GiB: a project of fabrig's scale fills a team's
 // 256 MiB, since its tasks keep every milestone in the map, and past its budget the map refuses
 // every commit that grows it, before the fill mark refuses new party work.
 // The snapshot ceiling bounds crash replay independently of commit sizing (jig/docs/design/protocol/store/README.md, 8).
 const STORE_KV: skein_kv::Limits = skein_kv::Limits {
-    value: 122_116_311,
+    value: 122_117_688,
     ops: 459_632,
     // 1 GiB values + 459,632 operations * (2,079 key + 9 framing) + 26 frame bytes.
     commit: 2_033_453_466,
@@ -441,8 +438,8 @@ const STORE_KV: skein_kv::Limits = skein_kv::Limits {
     budget: CORE.fill_mark,
     segment: 4_066_906_932,
     snapshot_after: 16_777_216,
-    chunk: 122_118_410,
-    page: skein_kv::Page { rows: 2, bytes: 122_118_390 },
+    chunk: 122_119_787,
+    page: skein_kv::Page { rows: 2, bytes: 122_119_767 },
     record: 103_389_955,
     logs: 64,
     key: 2079,

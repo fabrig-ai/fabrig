@@ -156,6 +156,7 @@ fn jig_words(what: config::What, path: &config::Path) -> &'static [u8] {
         config::What::Digest => b"invalid digest",
         config::What::Reserve { .. } => b"reserve does not fit charter ",
         config::What::Budget { .. } => b"budget does not fit charter ",
+        config::What::Cadence { .. } => b"cadence does not fit template ",
         config::What::Grace { .. } => b"grace does not fit template ",
         config::What::Operations { .. } => b"operations do not fit compound requests: operations ",
         config::What::Message => b"message bounds do not agree",
@@ -345,7 +346,8 @@ pub fn render_problem<E>(problem: &Problem<What<E>>, writer: &mut Writer, measur
         What::Jig(
             config::What::Reserve { charter }
             | config::What::Budget { charter }
-            | config::What::Grace { template: charter },
+            | config::What::Grace { template: charter }
+            | config::What::Cadence { template: charter },
         ) => {
             put(writer, &mut length, measuring, Decimal::of(u64::from(*charter)).as_bytes());
         }

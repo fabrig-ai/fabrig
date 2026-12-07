@@ -230,7 +230,7 @@ fn arrival() -> Part {
         see(Find::text(b"temper's playground: a scripted model and forge, running in your browser")),
         see(button(b"Try the playground")),
         gone(loading()),
-        press(button("10×".as_bytes())),
+        // Leave the worker at 1× until the restarted service serves the laid Home.
         press(button(b"Try the playground")),
         see(dialog(ARRIVAL)),
         address(HOME),
@@ -315,6 +315,7 @@ fn start_over() -> Part {
         see(within(button(START_MILESTONE), Role::Dialog, ARRIVAL)),
         Step::Key(Key::Escape),
         gone(dialog(ARRIVAL)),
+        see(Find::text(BRIEF)),
         press(button("10×".as_bytes())),
         see(new_change()),
         press(new_change()),

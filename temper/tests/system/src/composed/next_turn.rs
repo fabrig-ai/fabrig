@@ -87,6 +87,7 @@ impl World {
                                     subagents: Box::default(),
                                 }),
                                 reason: b"Change next run".as_slice().into(),
+                                cadence: None,
                             }),
                             release: None,
                         },

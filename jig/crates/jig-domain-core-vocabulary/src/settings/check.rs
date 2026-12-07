@@ -877,6 +877,9 @@ fn template_fault(
     (catalogue, models): (&[super::CatalogueModel], &[crate::Model]),
     limits: &Limits,
 ) -> Option<Fault> {
+    if !super::templates::valid_cadence(template) {
+        return Some(Fault::Cadence);
+    }
     if let Some(grace) = template.grace
         && grace > limits.tasks.grace
     {

@@ -105,8 +105,8 @@ AgentShortfallTime: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AgentShortfallTurns: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AgentShortfallWaiting: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AgentShortfallWindow: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-Amend: ceilings encoded=36916762 decoded=36922496; at_most(3) encoded=521 decoded=612
-Amendment: ceilings encoded=36654593 decoded=36660352; at_most(3) encoded=493 decoded=609
+Amend: ceilings encoded=36916779 decoded=36922496; at_most(3) encoded=538 decoded=612
+Amendment: ceilings encoded=36654610 decoded=36660352; at_most(3) encoded=510 decoded=609
 AmendmentState: ceilings encoded=42730861 decoded=42732288; at_most(3) encoded=282 decoded=246
 Answer: ceilings encoded=524319 decoded=524288; at_most(3) encoded=37 decoded=6
 AnswerOn: ceilings encoded=524315 decoded=524288; at_most(3) encoded=33 decoded=6
@@ -137,7 +137,7 @@ ApprovalSignInAnswer: ceilings encoded=70 decoded=48; at_most(3) encoded=25 deco
 ApprovalState: ceilings encoded=44 decoded=0; at_most(3) encoded=44 decoded=0
 ApprovalWaiting: ceilings encoded=43 decoded=0; at_most(3) encoded=43 decoded=0
 ArchivedTurn: ceilings encoded=8388658 decoded=8388608; at_most(3) encoded=54 decoded=3
-Ask: ceilings encoded=36916763 decoded=36923120; at_most(3) encoded=522 decoded=1236
+Ask: ceilings encoded=36916780 decoded=36923144; at_most(3) encoded=539 decoded=1260
 AskAccountChange: ceilings encoded=155 decoded=256; at_most(3) encoded=43 decoded=48
 AskAccountHolder: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 AskSignIn: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
@@ -171,6 +171,7 @@ BoundsCreate: ceilings encoded=33817415 decoded=33818240; at_most(3) encoded=175
 Budget: ceilings encoded=70 decoded=0; at_most(3) encoded=70 decoded=0
 BudgetAsAllowed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Budgets: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+Cadence: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 Call: ceilings encoded=16974430 decoded=16974592; at_most(3) encoded=96 decoded=84
 CallIdentity: ceilings encoded=65556 decoded=65536; at_most(3) encoded=23 decoded=3
 Cancel: ceilings encoded=262169 decoded=262144; at_most(3) encoded=28 decoded=3
@@ -483,6 +484,7 @@ Message: ceilings encoded=262160 decoded=262144; at_most(3) encoded=19 decoded=3
 MessageKind: ceilings encoded=4194570 decoded=4195328; at_most(3) encoded=52 decoded=114
 MessageKindAmendment: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 MessageKindAnswer: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+MessageKindCadence: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 MessageKindEffectNotMade: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 MessageKindEscalation: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 MessageKindMet: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
@@ -513,7 +515,7 @@ Needs: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
 NewBudget: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 NewContract: ceilings encoded=67117573 decoded=67134976; at_most(3) encoded=152 decoded=387
 NewDeadline: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-NewTask: ceilings encoded=120483769 decoded=120507136; at_most(3) encoded=676 decoded=1029
+NewTask: ceilings encoded=120483786 decoded=120507136; at_most(3) encoded=693 decoded=1029
 NewsClass: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 NotServed: ceilings encoded=183 decoded=192; at_most(3) encoded=40 decoded=36
 Note: ceilings encoded=19464653 decoded=19464960; at_most(3) encoded=134 decoded=93
@@ -544,7 +546,7 @@ Open: ceilings encoded=16777284 decoded=16777216; at_most(3) encoded=71 decoded=
 OpenAnswer: ceilings encoded=184 decoded=192; at_most(3) encoded=41 decoded=36
 OpenAnswerRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Opened: ceilings encoded=16777995 decoded=16777984; at_most(3) encoded=184 decoded=147
-Operation: ceilings encoded=36916763 decoded=36923120; at_most(3) encoded=522 decoded=1236
+Operation: ceilings encoded=36916780 decoded=36923144; at_most(3) encoded=539 decoded=1260
 OptionLine: ceilings encoded=2162964 decoded=2163456; at_most(3) encoded=56 decoded=84
 OrdinaryDelegates: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 OriginRevision: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
@@ -742,9 +744,9 @@ ProposalHistoryStatePending: ceilings encoded=17 decoded=0; at_most(3) encoded=1
 ProposalHistoryStateRejected: ceilings encoded=262158 decoded=262144; at_most(3) encoded=17 decoded=3
 ProposalKey: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 ProposalWaiting: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
-Propose: ceilings encoded=36916762 decoded=36923088; at_most(3) encoded=521 decoded=1204
-ProposeAction: ceilings encoded=36654610 decoded=36660944; at_most(3) encoded=510 decoded=1201
-ProposeAmendment: ceilings encoded=36654609 decoded=36660352; at_most(3) encoded=509 decoded=609
+Propose: ceilings encoded=36916779 decoded=36923112; at_most(3) encoded=538 decoded=1228
+ProposeAction: ceilings encoded=36654627 decoded=36660968; at_most(3) encoded=527 decoded=1225
+ProposeAmendment: ceilings encoded=36654626 decoded=36660352; at_most(3) encoded=526 decoded=609
 ProposeBatch: ceilings encoded=1048580 decoded=1048576; at_most(3) encoded=7 decoded=3
 ProposeSettings: ceilings encoded=1114248 decoded=1114240; at_most(3) encoded=11 decoded=3
 ProposedTask: ceilings encoded=76023195 decoded=76024576; at_most(3) encoded=359 decoded=306
@@ -1099,7 +1101,7 @@ TaskWaitUntooled: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 TaskWaitWhy: ceilings encoded=11 decoded=0; at_most(3) encoded=11 decoded=0
 TaskWaitWorker: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 Tasks: ceilings encoded=16777262 decoded=16777216; at_most(3) encoded=49 decoded=3
-Template: ceilings encoded=17582235 decoded=17586464; at_most(3) encoded=328 decoded=438
+Template: ceilings encoded=17582252 decoded=17586464; at_most(3) encoded=345 decoded=438
 TemplateAmount: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 TemplateAsAllowed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 TemplateBudget: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0

@@ -16,7 +16,6 @@ pub fn playground(deployment: &super::Configuration) -> Option<temper_service::s
         provider: 1,
         key_file: b"/setup/demo/llm.key".as_slice().into(),
         story: temper_engine_domain_forge::playground_story::Story::widget(),
-        wait_for_arrival: false,
         cues: scripts.asked.into_vec().into_iter().map(|script| script.cue).collect(),
     })
 }

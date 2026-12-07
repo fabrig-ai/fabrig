@@ -92,7 +92,7 @@ holding words:
   - *a row no longer drawn,* a chat ended or closed elsewhere or a
     need answered.
 - **The object in focus:** words that begin with "/", typed so, keep
-  the row picked, `tui-picked` still drawn, so that `/open` opens its
+  the row picked, `tui-picked` still drawn, so that `/web` opens its
   page (3, *Its page on the web*), and `/rename` and `/close` act on an
   open chat's (3, *`/rename` and `/close`*); other words, and Esc on a
   command's list, clear it; leaving the launchpad keeps it for the
@@ -103,6 +103,14 @@ holding words:
   type. The list takes from it only Esc while no list stands, Ctrl-g,
   and Left and `?` on an empty box (6), besides Up, Down, Ctrl-p and
   Ctrl-n into the list, as before.
+- **Undo in the prompt:** Ctrl+Shift+- (Ctrl+_, when the terminal sends
+  it) restores the words and caret before the last edit. Press it again
+  to undo earlier edits. A paste is one edit; undo also restores the
+  pasted text behind a deleted placeholder (`paste.md`, 1). A send or a
+  switch to another draft ends the history, not just moving the caret
+  or taking the focus to a list. Undo does nothing outside the prompt,
+  including in the sign-in or rename field. Ctrl-y still yanks the last
+  shell deletion. The host keeps the history (`../host.md`, 1, *A key*).
 - **Ctrl-b on a chat's empty box,** or a talk's, goes back as Left does
   there (`README.md`, 1, *← at its start*): to the launchpad, the box's
   words kept, `Back` on a chat and `Leave` on a talk, with the same
@@ -147,9 +155,8 @@ row in focus, and none types: the box's words never change from there.
 - **Any other key** does nothing, and gives no notice: Left and Ctrl-g;
   the caret's and a shell's editing keys, Ctrl-b, Ctrl-f, Alt-b,
   Alt-f, Ctrl-← and →, Alt-← and →, Alt-Backspace, Alt-d, Ctrl-w,
-  Ctrl-k, Ctrl-u, Ctrl-d and Ctrl-y, which went back to the box and
-  acted there before the user's request; Delete and Backspace on a row
-  they don't close (3).
+  Ctrl-k, Ctrl-u, Ctrl-d and Ctrl-y; Ctrl+_ does not undo in the list
+  either. Delete and Backspace do nothing on a row they don't close (3).
 
 ## 3. A row's keys
 
@@ -185,21 +192,21 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
 - **A preference's row** (Config, `config.md`): Enter, Right and Space
   change it to its next value (`config.md`, 2); it has no page, so `o`
   does nothing.
-- **Its page on the web,** opened as `/open` opens a page (`README.md`,
-  2, *`/open`*), which opens the same page for the row picked: a
+- **Its page on the web,** opened as `/web` opens a page (`README.md`,
+  2, *`/web`*), which opens the same page for the row picked: a
   chat's, `/chats/T`; a piece's, `/tasks/T`; a need's, Needs you for
   the project, `/<project>/needs` (`../../web/addresses.md`, 1), whatever
   its kind, the page the walk's "Open it on the web" opens
   (`launchpad.md`, 6); a role's, Team
   with the role open, `Team { project, role: Some(task) }`, as a talk
-  with it opens (`README.md`, 2, *`/open`*). Opening a page leaves the
+  with it opens (`README.md`, 2, *`/web`*). Opening a page leaves the
   launchpad as it stands: the row stays picked, the list holding the
   focus, so that `o` on another row opens it in turn.
 - **`/rename` and `/close`** (the user's request of 2026-12-02, "basic
   editing in the launchpad, e.g. renaming a chat and deleting it
   (closing)"): an open chat's row of Chats, picked, in the list or kept
   by words that begin with "/", is the object `/rename` and `/close`
-  act on, the TUI's own, each offered only then, after `/open`
+  act on, the TUI's own, each offered only then, after `/web`
   (`README.md`, 2, *Offered*), their words "Rename this chat" and the
   chat's own close's, "Close this chat; it stays in Chats"
   (`shared::description`). `/close` is offered, and `d`, Delete and
@@ -352,9 +359,11 @@ row*).
  ↑ ↓ ^p ^n  move           Enter      open           Esc        to the list
  PgUp PgDn  scroll         r          rename         ^g         to the list
  Alt-v ^v   scroll         d ⌫ Del    close          ←          list, if empty
- Home End   first, last    o          on the web     ?          keys, if empty
- Esc        the box        n          new chat       /          commands
-                           c          closed chats   / a word   its commands
+ Alt-PgUp   pane up        o          on the web     ?          keys, if empty
+ Alt-PgDn   pane down      n          new chat       /          commands
+ ^Alt-v     pane down      c          closed chats   / a word   its commands
+ Home End   first, last
+ Esc        the box
 
  Tabs
  Tab ⇧Tab   next, back
@@ -387,7 +396,13 @@ row*).
   PgUp's and PgDn's order, as "^p ^n" follows "↑ ↓". This screen alone
   names them: the quiet line's "PgUp PgDn scroll" (`copy.md`, 10) and
   `/help`'s "PgUp and PgDn read back" (`README.md`, 2, *`/help`'s note*)
-  keep their words and their width.
+  keep their words and their width. Its next three rows are the
+  pane's keys (`design-session.md`, 1, *The pane's keys*; the user's
+  request of 2026-12-06), "Alt-PgUp" up, then "Alt-PgDn" and its Emacs
+  alias "^Alt-v" down, a row each, since "Alt-PgUp PgDn" passes the
+  eleven-column key; "^Alt-v" is Ctrl-Alt-v as the screen writes
+  Ctrl-p "^p". The quiet line at half names them too
+  (`design-session.md`, 1, *The quiet line*).
 - **Its keys:** `?` or Esc closes it, and the launchpad is drawn again
   as it stood, the focus where it was; PgUp and PgDn, Alt-v and Ctrl-v,
   page it where it passes the body; every other key does nothing while it stands, but

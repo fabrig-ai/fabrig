@@ -11,21 +11,17 @@ pub struct Story {
     pub owner: Box<[u8]>,
     pub name: Box<[u8]>,
     pub landing: Box<[u8]>,
-    pub prelude: Box<[Act]>,
-    pub arrival: Arrival,
     pub tours: Box<[Tour]>,
 }
 
 impl Story {
-    /// The empty Widget fixture, with no acts, arrival marks or tours.
+    /// The Widget fixture, with no tours.
     pub fn widget() -> Self {
         Self {
             project: b"Demo".as_slice().into(),
             owner: b"playground".as_slice().into(),
             name: b"widget".as_slice().into(),
             landing: b"main".as_slice().into(),
-            prelude: Box::new([]),
-            arrival: Arrival::default(),
             tours: Box::new([]),
         }
     }
@@ -34,38 +30,6 @@ impl Story {
     pub fn repository(&self) -> (&[u8], &[u8], &[u8]) {
         (&self.owner, &self.name, &self.landing)
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum Act {
-    Chat {
-        name: Name,
-        words: Box<[u8]>,
-        ask_temper: bool,
-    },
-    /// Goals in the order of the offer document, empty except for a milestone.
-    Accept {
-        name: Name,
-        chat: Name,
-        way: Box<[u8]>,
-        goals: Box<[Name]>,
-    },
-    /// Words begin with the work's title.
-    Work {
-        name: Name,
-        way: Box<[u8]>,
-        words: Box<[u8]>,
-        after: Box<[Name]>,
-    },
-    /// Includes setting the ordinary project triager.
-    Triager {
-        name: Name,
-        words: Box<[u8]>,
-    },
-    /// Waits for the named pieces to land on the project's home; sends no request.
-    Await {
-        landed: Box<[Name]>,
-    },
 }
 
 /// Facts at arrival (temper/docs/design/protocol/setup/playground-laying.md, 2).
@@ -129,7 +93,7 @@ pub enum Requester {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum PieceState {
-    Asking { question: Box<[u8]>, choices: Box<[Box<[u8]>]> },
+    Asking { question: Box<[u8]>, choices: Box<[Box<[u8]>]>, card_question: Box<[u8]>, why: Box<[u8]> },
     Waiting,
     Running,
     Checking { files: Box<[SeedFile]>, checks: Box<[SeedCheck]> },
@@ -181,24 +145,6 @@ pub struct SeedFile {
 pub struct SeedTimes {
     pub created: Duration,
     pub activity: Duration,
-}
-
-/// Marks bind to typed receipts of the same attempt. An empty set does not wait.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Arrival {
-    pub landed: Box<[Name]>,
-    pub question: Option<Name>,
-    pub triager: Option<Name>,
-    pub checking: Option<Triaged>,
-    pub landing: Option<Name>,
-    pub brief: bool,
-}
-
-/// A change with this exact title and with the named role as requester.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Triaged {
-    pub role: Name,
-    pub title: Box<[u8]>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

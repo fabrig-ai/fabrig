@@ -258,6 +258,18 @@ impl Service {
             engine.shutdown();
         }
     }
+    /// Take the host's laying request after the root has drained.
+    pub fn take_lay(&mut self) -> Option<crate::Lay> {
+        self.engine.as_mut()?.take_lay()
+    }
+
+    /// Answer the request taken by the host.
+    pub fn lay(&mut self, answer: Result<crate::Laid, crate::LayRefusal>) {
+        if let Some(engine) = &mut self.engine {
+            engine.lay(answer);
+        }
+    }
+
     /// How this service ended, once it has.
     #[must_use]
     pub fn end(&self) -> Option<&End> {

@@ -33,6 +33,7 @@ pub fn board(seed: u64) -> World<Test, Scripted> {
 #[must_use]
 pub fn amendment() -> Amendment {
     Amendment {
+        cadence: None,
         name: None,
         llm: None,
         addressed: None,
@@ -153,6 +154,7 @@ pub(super) fn ask(me: &Me, executor: Executor) -> Ask {
         me,
         1,
         jig_client::shapes::GoalDraft {
+            cadence: None,
             words: text(b"Resolve incident"),
             executor,
             budget: 2,

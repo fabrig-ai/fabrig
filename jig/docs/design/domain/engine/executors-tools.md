@@ -22,7 +22,7 @@ amended task's choice whole, leaving it none.
 | Tool | What it does | Answers |
 |---|---|---|
 | `delegate` | makes a batch of tasks as its delegates, each with what a party's `Create` names, its label, flags and LLM choice among them (../tasks/README.md, section 4) | their numbers and their specs' revisions, and what a budget given `AsAllowed` was given; refused, and why; beyond authority, naming what it lacked and whether a proposal could be accepted |
-| `read_task` | reads its own task, its requester, live direct delegates, explicit references or escalation subjects in its project; retained ended direct delegates remain readable; any task below it, at any depth, through a proven requester chain of live or retained intermediate tasks; and the dependencies of its immediate requester, live or retained, read only | bounded specification words by default, or kept terminal report words with `field=result`, with the selected verdict code alongside verdict reasons; a live task's `field=result` read at offset 0 answers its specification read, saying its result comes when it ends; lifecycle, dependencies, spec revision, hold revision and reason, including connector hold words; durable unanswered question credits with their numbers, authorized answerers, addressed parties and activity positions, bounded by `tasks.inbox_messages` and available after the question delivery is consumed; apart from them, the questions the task holds, each as its asker's wait for it with its deferral, as the task's document lists them (`waits.md`, 4); `from` continues the selected field at the printed `next` byte offset |
+| `read_task` | reads its own task, its requester, live direct delegates, explicit references or escalation subjects in its project; retained ended direct delegates remain readable; any task below it, at any depth, through a proven requester chain of live or retained intermediate tasks; the dependencies of its immediate requester, live or retained; and any live or retained task in its project if its tree's root requester is a person who currently holds a role there | bounded specification words by default, or kept terminal report words with `field=result`, with the selected verdict code alongside verdict reasons; a live task's `field=result` read at offset 0 answers its specification read, saying its result comes when it ends; lifecycle, dependencies, spec revision, hold revision and reason, including connector hold words; durable unanswered question credits with their numbers, authorized answerers, addressed parties and activity positions, bounded by `tasks.inbox_messages` and available after the question delivery is consumed; apart from them, the questions the task holds, each as its asker's wait for it with its deferral, as the task's document lists them (`waits.md`, 4); `from` continues the selected field at the printed `next` byte offset |
 | `message` | words, a question or an answer to a task it references; or, in its `defer` form, defers a question its task holds, or any other holding it holds named by its subject, until the answer to a question its task asked, a task's end or a time, with a reason, sending its asker nothing (../tasks/deferrals.md, 3) | sent; no reference; the inbox full; too large for a run to read; deferred, or refused naming the check that failed |
 | `mark_read`, in the `message` family | records words and answers its own task keeps unrecorded (../tasks/messages.md, 2), named by their message numbers, at least one and at most `tasks.inbox_messages`, once the run has carried them into a spec or a note: each named is no longer kept, shown or listed | recorded, naming them; apart, the numbers that named none of its unrecorded words or answers, already recorded or never kept, which record nothing and are no refusal |
 | `amend`, `release` | a task below it: an amendment naming its spec's revision as the run last read it, but for a change of priority alone, and adding or removing dependencies within its reach (../tasks/changes.md); a release naming its hold's, and, for an effect held uncertain, whether to make it again (../tasks/lifecycle-holds.md, 1 and ../tasks/changes.md) | done, with the task's spec revision after the commit, the one its next amendment names (a release moves none); refused, and why; moved, with what it is now |
@@ -66,8 +66,9 @@ is read; any other, or none, answers unknown, as a setting that is not
 there does. A stored read is checked again when its row loads: the
 family, the project and the run's current attempt, as `read_task`'s is.
 
-Task reads authorize against the run's own task relationships, not a person's
-project visibility. A stored delegate's owner row proves its immediate requester.
+Task reads authorize by the run's own task relationships or by its tree's
+root requester's current project role. A stored delegate's owner row proves
+its immediate requester.
 
 - **Below it.** A task below the caller, at any depth, is read as a delegate
   is, its specification and its result alike, with its state: each requester
@@ -91,12 +92,16 @@ project visibility. A stored delegate's owner row proves its immediate requester
   that change delegates to, a repair or a resolution. A requester stays live
   while its delegates are (../tasks/lifecycle.md, section 1), so the core's
   record names its dependencies. Nothing else follows: the caller's own
-  dependencies are no requester's, a task further up lends none, and a sibling
-  not among them, another goal's task or another project's stays refused. The
+  dependencies are no requester's, and a task further up lends none. The
   rule names no executor, charter or procedure.
-- **Read only.** Loading grants no message, amendment, hold, control or
-  subscription authority: a dependency stays no reference
-  (../tasks/messages.md, 5).
+- **By reading.** In an open project, a run reads any task of its project,
+  live or retained, if the person who requested the root of its tree
+  currently holds a role there (../tasks/messages.md, 5). A deployment-requested
+  tree reads nothing by this rule. An ended task's own row suffices: a
+  specification text load needs no joined retry.
+- **Read only.** Loading grants no message, amendment, introduction, hold,
+  control or subscription authority: neither a dependency nor a read by
+  project role gives a reference (../tasks/messages.md, 5).
 
 Authorization and the
 current attempt are checked again after a stored read. `field` accepts only

@@ -70,7 +70,7 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `goals-reference` | hand-made Goals deliveries: the reference's rows, a goal of a hundred tasks among them, and its ways in the lede |
 | `goals-none` | hand-made Goals deliveries: "No goals yet."; the rail keeps Goals since the page is Goals |
 | `goals-needs` | hand-made Goals deliveries: the filter Needs you, "needs funds" and "needs you" |
-| `goals-under-way` | hand-made Goals deliveries: the filter Under way, running, planning and paused |
+| `goals-under-way` | hand-made Goals deliveries: the filter Under way, running, a goal with no parts yet running too, and paused |
 | `goals-ended` | hand-made Goals deliveries: the filter Ended, landed, closed and failed |
 | `goals-filter-empty` | hand-made Goals deliveries: a filter no goal matches, "None." |
 | `goals-more` | hand-made Goals deliveries: "More than N goals, M under way." and "More goals" |
@@ -189,6 +189,7 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `chat-terminal-light` | the terminal in its light theme and IBM Plex Mono, its draft beside it |
 | `chat-terminal-closed` | a closed chat in the terminal: the box for commands, "/new starts another chat" |
 | `chat-terminal-question` | a chat whose goal asked the person: the question's list under the box |
+| `chat-terminal-card` | a chat in its own copy, attended in the terminal: its card's list under the box, the recommended choice first |
 | `chat-terminal-proposal` | an Ask temper chat's proposal in the terminal: its one line and its acts |
 | `chat-goal-linked` | a chat with its goal started: its "Started goal" line |
 | `ask-chat-document` | an Ask temper chat in Chat, its document written |

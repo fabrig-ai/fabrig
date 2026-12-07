@@ -64,6 +64,7 @@ fn a_late_branch_comparison_for_completed_work_is_dropped() {
             &mut d,
             Event::Subscribe {
                 subscription: Subscriber {
+                    named: false,
                     task: 7,
                     number: 1,
                     topic: Topic::Landings { repository: REPO, branch: b"temper/51".as_slice().into() },

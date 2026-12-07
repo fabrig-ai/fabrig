@@ -427,6 +427,8 @@ pub enum Run {
     Code,
     /// A target interpreted by the text's owner.
     Link { to: Token },
+    /// A progress or meter's words, exposed on the web as the accessible value alone.
+    ValueText,
 }
 
 /// One owned span on a text node.

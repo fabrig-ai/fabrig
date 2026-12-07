@@ -19,9 +19,6 @@ use temper_engine_domain_translate::{
     landing_policy as policy_translate,
 };
 
-/// Time for a copy chat to judge before its person sees the question (domain/copies/following.md, 5).
-const CHAT_QUESTION_HOLD: Duration = Duration::from_secs(10 * 60);
-
 /// What the root keeps of its configuration once its children hold theirs.
 #[derive(Hash, Debug)]
 pub struct RootConfig {
@@ -49,6 +46,7 @@ pub struct Prepared {
     pub host_part: room::HostPart,
     pub period_span: Duration,
     pub playground_policy: Option<u32>,
+    pub playground_endpoint: Option<u32>,
     pub kinds_stock: Option<Box<[forge::settings::Stock]>>,
     pub model_catalogue: Box<[CatalogueModel]>,
     pub models: Box<[jig_domain_core::Model]>,
@@ -144,6 +142,10 @@ pub fn prepare(mut config: Config, limits: &Limits) -> Result<Prepared, StartPro
         Some((number, _)) => Some(*number),
         None => None,
     };
+    let playground_endpoint = match &config.playground {
+        Some(configured) => playground_endpoint(&config.core.settings, configured.provider),
+        None => None,
+    };
     forge.configure_playground(config.playground.take());
     assert!(
         add_configured_requirements(
@@ -229,14 +231,13 @@ pub fn prepare(mut config: Config, limits: &Limits) -> Result<Prepared, StartPro
         if charter.number == chat && charter.name.as_deref() == Some(b"chat") {
             config.core.charter_capabilities =
                 Some(jig_domain_core::settings::CharterCapabilities { target: chat, source: 2 });
-            config.core.question_holds =
-                Box::new([jig_domain_core_vocabulary::QuestionHold { charter: chat, bound: CHAT_QUESTION_HOLD }]);
             break;
         }
     }
     let declarations = [forge_declaration(forge_connector, limits.forge.tasks)];
     // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
     config.core.person_answers = true;
+    config.core.answering_charters = Box::new([chat]);
     config.core.budgets = jig_domain_core::settings::Budgets::Off;
     config.core.charter_admission = Some(room::engine_terms(&config.host_part));
     let model_catalogue = if config.core.defaults.models.is_empty() {
@@ -268,6 +269,7 @@ pub fn prepare(mut config: Config, limits: &Limits) -> Result<Prepared, StartPro
         host_part: config.host_part,
         period_span: config.period_span,
         playground_policy,
+        playground_endpoint,
         kinds_stock,
         model_catalogue,
         models,
@@ -506,4 +508,13 @@ fn turn_capacity(limits: &Limits) -> Option<&'static [u8]> {
     } else {
         None
     }
+}
+
+fn playground_endpoint(settings: &jig_domain_core::Settings, provider: u32) -> Option<u32> {
+    for model in &settings.models {
+        if model.provider == provider {
+            return Some(model.endpoint);
+        }
+    }
+    None
 }

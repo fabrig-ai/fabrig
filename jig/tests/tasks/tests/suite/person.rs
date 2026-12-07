@@ -407,6 +407,7 @@ fn readdressing_an_offered_task_restarts_its_clock_but_not_its_notice() {
                 message: old.notice.unwrap().message + 1,
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    cadence: None,
                     name: None,
                     tracked: None,
                     addressed: Some(tasks::AddressChange { revision: 0, address: new_address }),

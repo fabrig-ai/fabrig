@@ -10,6 +10,7 @@ fn words() -> Text {
 }
 fn draft() -> GoalDraft {
     GoalDraft {
+        cadence: None,
         words: words(),
         executor: Executor::Agent { charter: 1 },
         budget: 150,
@@ -499,5 +500,26 @@ fn a_filled_template_carries_its_closer() {
         let Ask::Propose { action: ProposeAction::Batch { tasks }, .. } = ask else { panic!("batch") };
         assert_eq!(tasks.get(0).unwrap().flags, expected);
         assert_eq!(tasks.get(0).unwrap().tracked, None);
+    }
+}
+
+#[test]
+fn a_goal_takes_its_cadence_from_draft_then_template() {
+    const WEEKLY: Cadence = Cadence {
+        anchor: Wall::from_nanos(1_796_623_200_000_000_000),
+        period: skein_lib::Duration::from_secs(604_800),
+    };
+    const DAILY: Cadence =
+        Cadence { anchor: Wall::from_nanos(1_796_634_000_000_000_000), period: skein_lib::Duration::from_secs(86_400) };
+    let mut me = me();
+    for (template, creator, expected) in
+        [(Some(WEEKLY), None, Some(WEEKLY)), (Some(WEEKLY), Some(DAILY), Some(DAILY)), (None, None, None)]
+    {
+        let goal = shape_project(&mut me).templates.get_mut(1).unwrap();
+        goal.flags.ended_by = EndedBy::Standing;
+        goal.tracked = None;
+        goal.cadence = template;
+        let draft = GoalDraft { cadence: creator, ..draft() };
+        assert_eq!(fill_goal_from(&me, PROJECT, GOAL, &draft).unwrap().cadence, expected);
     }
 }

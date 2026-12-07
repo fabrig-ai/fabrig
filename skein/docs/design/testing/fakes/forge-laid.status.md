@@ -4,4 +4,4 @@
 
 ## Not yet
 
-- `lay::drop_branch` (2.2) and `Domain::check_contexts` (3). [in flight: change 36672]
+- 4 and 5: no peer is handed a domain's image alone beside a freshly seeded layer, nor checked so. [in flight: change 36817]

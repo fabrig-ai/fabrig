@@ -160,10 +160,11 @@ pub fn apply(
                     find_question(&relayed.questions.open, *asker, *number).expect("an asked question stays open");
                 match row.requester {
                     tasks::Party::Task(target) => messages
-                        .push(Op::Message {
+                        .push(Op::AskAbove {
                             task: target,
-                            kind: tasks::MessageKind::Question,
                             words: question_words(&question.words, reasons, env.limits.tasks.message_bytes),
+                            asker: *asker,
+                            question: *number,
                         })
                         .expect("relay respects message room"),
                     tasks::Party::Person(person) => {
@@ -411,6 +412,7 @@ fn amend_delegate(
             revision: record.revisions.spec,
             change: Amending::Tasks {
                 amendment: Box::new(tasks::Amendment {
+                    cadence: None,
                     name: None,
                     tracked: None,
                     addressed: None,
@@ -519,6 +521,7 @@ pub fn take<'a>(
             | tasks::MessageKind::QuestionOwed
             | tasks::MessageKind::NothingAwaited
             | tasks::MessageKind::QuestionEnded { .. }
+            | tasks::MessageKind::Cadence { .. }
             | tasks::MessageKind::Timer { .. }
             | tasks::MessageKind::PersonStalled { .. }
             | tasks::MessageKind::EffectNotMade { .. }
@@ -674,8 +677,9 @@ pub(super) fn append_ops(step: &mut ProcedureStep, added: Box<[Op]>) {
 pub(super) fn message_room(step: &ProcedureStep, batch: u32) -> u32 {
     let mut used = 0_u32;
     for op in &step.ops {
-        let Op::Message { .. } = op else { continue };
-        used = used.saturating_add(1);
+        if jig_domain_contract::procedures::message_parts(op).is_some() {
+            used = used.saturating_add(1);
+        }
     }
     batch.checked_sub(used).expect("ordinary messages fit the step batch")
 }

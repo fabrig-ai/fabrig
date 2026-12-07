@@ -51,6 +51,7 @@ fn proposed_batch(world: &World, task: u64) -> tasks::ProposalAction {
         number: u64::MAX,
         project: live_row(world, task).project,
         executor: draft.executor,
+        cadence: None,
         charter_scope: draft.charter_scope,
         llm: draft.llm,
         spec: draft.spec,

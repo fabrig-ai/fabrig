@@ -714,7 +714,7 @@ fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
             goals.report(tenth).is_some(),
             row.delegates_total
         ),
-        temper_client_domain::pages::goals::State::Planning,
+        temper_client_domain::pages::goals::State::Running,
         "the tenth goal is {:?}: {:?}",
         row.chip.details.phase,
         row.chip
@@ -813,6 +813,7 @@ fn release_ninth_dependency(front: &mut Joint, sign_in: u64, ninth: u64) {
                 revision,
                 change: Amending::People {
                     amendment: Box::new(people::Amendment {
+                        cadence: None,
                         dependencies: Some(Box::new([])),
                         reason: b"Plan the ninth stretch on its own".as_slice().into(),
                         name: None,
@@ -862,8 +863,8 @@ fn a_stock_change_opens_its_two_ended_recipes_while_the_change_is_live() {
     let flight = work::flight(world.root(person).person(), FIRST).expect("Work settled");
     let [piece] = flight.pieces.as_slice() else { panic!("expected one live piece: {flight:?}") };
     assert_eq!((piece.task, piece.way.as_ref()), (change, b"change".as_slice()));
-    let progress = piece.progress.expect("whole direct progress");
-    assert_eq!((progress.done, progress.total), (2, 2));
+    assert!(piece.progress.is_none(), "a change's jobs do not count as parts");
+    assert!(piece.has_direct_tasks, "the two ended jobs can still be opened");
 
     let tag = world
         .tree(person)
@@ -879,9 +880,10 @@ fn a_stock_change_opens_its_two_ended_recipes_while_the_change_is_live() {
     world.act(person, tag.id, skein_ui::Act::Press);
     run(&mut world, person, vec![]);
     let root = world.root(person).person();
-    let opened = root.pages().work_direct_tasks(change).expect("opened change").rows(root.client());
+    let opened = root.pages().work_direct_tasks(change).expect("opened change").rows(root);
     let names = opened.as_slice().iter().map(|row| (row.task, row.recipe.as_deref())).collect::<Vec<_>>();
     assert_eq!(names, [(writer, Some(b"build".as_slice())), (review, Some(b"review".as_slice()))]);
+    assert!(opened.iter().all(|row| row.state == work::DirectTaskState::Done), "both jobs finished: {opened:?}");
 }
 
 const HISTORY_GOAL: &[u8] = b"Count the orchard trees";

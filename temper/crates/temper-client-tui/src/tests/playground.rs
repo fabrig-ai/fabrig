@@ -179,7 +179,7 @@ fn wrapping_the_tour_note_leaves_less_room_for_rows() {
         let mut tui = on(Tab::Chats);
         tui.step(Told::Size { columns });
         tui.step(Told::Body { rows: ROWS });
-        let part = view::launchpad::read(&root, &tui, &f::words(), f::NOW);
+        let part = view::launchpad::read(&root, &tui, &f::words(), f::NOW, &mut view::launchpad::FirstShown::new());
         assert_eq!(part.window_rows(), shown, "{columns} columns");
     }
 }

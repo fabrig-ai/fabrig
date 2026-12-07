@@ -35,7 +35,7 @@ waits for nothing. Illustrative, at a name:
     `place(origin, boxed)` (`../directory.md`, 1, *Naming the place*): `dev.fabrig.ai`,
     `127.0.0.1:8367`, or "box" on a box;
   - "This one is temper VERSION.", VERSION `Start.version`, as the
-    header's first line has it (`README.md`, 3), the line left out where
+    header's first line has it (`header.md`), the line left out where
     it is empty;
   - "Start the build PLACE runs, then try again."
 - **The link's state** reads "Refused" (`tui-down`), the TUI's word, in

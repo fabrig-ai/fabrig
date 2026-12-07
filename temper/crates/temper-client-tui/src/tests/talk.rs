@@ -103,7 +103,7 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
             crate::offered(&root, &f::words()).as_ref(),
             &[d::pages::terminal::Command::New, d::pages::terminal::Command::Help, d::pages::terminal::Command::Exit]
         );
-        assert_eq!(crate::offered_own(&root, &tui).as_ref(), &[Own::Open, Own::Theme]);
+        assert_eq!(crate::offered_own(&root, &tui).as_ref(), &[Own::Web, Own::Theme]);
         assert_eq!(crate::focus(&view), Some(b"http://127.0.0.1:8367/Hello/team?role=2".as_slice()));
     }
     let (mut root, _) = f::live(Some(f::me(&[b"Hello"])));

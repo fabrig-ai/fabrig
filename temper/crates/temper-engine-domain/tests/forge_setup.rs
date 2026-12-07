@@ -724,6 +724,7 @@ fn seed_with_landing() -> engine::Config {
     use jig_domain_tasks as tasks;
     let mut configured = config(1);
     configured.core.defaults.templates = Box::new([jig_domain_core::Template {
+        cadence: None,
         name: None,
         resources: Box::new([]),
         number: 1,

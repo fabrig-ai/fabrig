@@ -211,6 +211,7 @@ fn account_lists_narrow_the_offer_and_readiness_by_model_source() {
 
 fn template(number: u32, executor: people::TemplateExecutor, llm: Option<tasks::LlmChoice>) -> Template {
     Template {
+        cadence: None,
         name: None,
         number,
         executor,
@@ -680,4 +681,20 @@ fn account_login_host_and_charter_changes_mark_me_with_unrelated_negatives() {
         }
         assert!(deliveries.is_empty(), "{name}: no extra delivery");
     }
+}
+
+#[test]
+fn me_keeps_the_merged_templates_cadence() {
+    let (mut core, limits) = fixture();
+    let mut value = template(33, people::TemplateExecutor::Charter(CHARTER), None);
+    let cadence =
+        tasks::Cadence { anchor: Wall::from_nanos(1_796_623_200_000_000_000), period: Duration::from_secs(604_800) };
+    value.cadence = Some(cadence);
+    value.flags.ended_by = tasks::EndedBy::Standing;
+    value.tracked = None;
+    core.settings.current_mut().test_templates(Box::new([value]));
+    let doc = frame(&core, &limits);
+    let project = doc.projects.get(0).expect("member’s project");
+    let template = project.templates.get(0).expect("merged standing template");
+    assert_eq!(template.cadence, Some(cadence));
 }

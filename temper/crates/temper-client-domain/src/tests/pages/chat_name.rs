@@ -69,6 +69,7 @@ fn saving_a_chat_name_sends_a_trimmed_name_only_amendment() {
             task: TASK,
             revision: None,
             change: Box::new(c::Amendment {
+                cadence: None,
                 addressed: None,
                 spec: None,
                 wake: None,

@@ -29,6 +29,8 @@ mod pages;
 #[path = "tests/project_waits.rs"]
 mod project_waits;
 
+#[path = "tests/first_link.rs"]
+mod first_link;
 #[path = "tests/output.rs"]
 mod output;
 #[path = "tests/reads.rs"]

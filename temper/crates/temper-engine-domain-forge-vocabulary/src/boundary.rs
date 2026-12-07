@@ -2,6 +2,7 @@
 //! whole rows: the parent saves them in the decision and only then sends
 //! `Committed` for a new outbox entry (jig's domain/connectors-effects.md, 1.2).
 use alloc::boxed::Box;
+use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary::tasks::NewsClass;
 use skein_lib::{List, Token};
 use temper_engine_domain_forge_change as change;
@@ -53,7 +54,7 @@ pub enum BriefSource {
     /// A chat's documents and file directories in workspace order.
     ChatFiles { documents: Option<u64>, received: Box<[u8]>, to_hand: Box<[u8]>, hand: crate::workspace::HandBounds },
     /// The chat's exits from the project's newest good ways revision.
-    Exits { project: u32 },
+    Exits { project: u32, documents: Option<u64>, budgets: Budgets },
     /// A role's grant, applied to the project's newest good ways revision.
     Ways { project: u32, grant: BriefGrant },
     /// The delegate edges of this task's recipe in its work's record.
@@ -533,8 +534,6 @@ pub enum StartFailure {
     Account,
     Adoption,
     NotConnected,
-    Prelude { act: Box<[u8]> },
-    History,
 }
 /// The playground's scripted provider, story and start deadline (temper/docs/design/protocol/setup/playground.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -542,8 +541,6 @@ pub struct PlaygroundConfig {
     pub provider: u32,
     pub deadline: skein_lib::Duration,
     pub story: crate::playground_story::Story,
-    /// Whether the start answer waits for the story's arrival marks.
-    pub wait_for_arrival: bool,
 }
 /// The reset's acts (temper/docs/design/protocol/setup/playground.md).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -781,6 +778,7 @@ pub enum PlaygroundState {
     Starting,
     Running,
     Resetting(ResetStep),
+    Laid,
 }
 /// The reset's ordered acts (temper/docs/design/protocol/setup/playground.md).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -1311,6 +1309,8 @@ pub struct Subscriber {
     /// Whole goal subtree for automatic topics; absent for an agent subscription.
     pub goal_tasks: Option<Box<[u64]>>,
     pub paths: Box<[Box<[u8]>]>,
+    /// A standing role names this topic in its spec words.
+    pub named: bool,
 }
 /// Last observed branch tip, used to publish each landing once.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -2801,6 +2801,7 @@ pub enum Stored {
     Looked(crate::Looked),
     Dial(crate::Dial),
     Decided(crate::Decided),
+    ChatCard(crate::ChatCard),
     Device(crate::Device),
     Finding(crate::Finding),
     Escalation(crate::Escalation),
@@ -2924,6 +2925,8 @@ pub enum Key {
     WaitingFile { task: u64, number: u64 },
     WaitingPiece { task: u64, number: u64, index: u32 },
     HandedFile { task: u64, number: u64 },
+    // Store family 65 follows HandedFile in the startup walk.
+    ChatCard { chat: u64, card: u64 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
     HistoryChange { project: u32, change: u64, number: u64 },
@@ -3090,7 +3093,7 @@ pub enum Event {
         task: u64,
         always: bool,
         work_classes: Option<temper_protocol_reaches::Classes>,
-        answered: Option<crate::DecisionAnswer>,
+        answering: Option<(crate::DecisionAnswer, Box<[u8]>)>,
         call: crate::DecidedCall,
     },
     MakingStarted {
@@ -3236,12 +3239,6 @@ pub enum Event {
         request: Token,
         address: Box<[u8]>,
         subject: Box<[u8]>,
-    },
-    PlaygroundAdopted {
-        request: Token,
-    },
-    PlaygroundMade {
-        request: Token,
     },
     PlaygroundFailed {
         request: Token,

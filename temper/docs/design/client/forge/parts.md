@@ -49,8 +49,8 @@ version `CLIENT_VERSION`.
 | `GOAL_PART` | 1 | 1,024 | `notes`, `records` | its newest report's headline and when it was written; the milestone that gathers it; whether it holds a goal branch; what needs attention |
 | `CHAT_PART` | 2 | 1,024 | `notes` | its document's description |
 | `MILESTONE_PART` | 3 | 32,768 | `line`, `delegates`, `delegate_notes`, `records` | whole or so far; its totals; at most 16 of its goals, each its line and its report's headline; how many more; what needs attention |
-| `CHANGE_PART` | 4 | 1,024 | `records` | what needs attention |
-| `NEED_PART` | 5 | 1,024 | `line` | its task's requester; the milestone and the goal it comes from; its path up to a chat |
+| `CHANGE_PART` | 4 | 1,024 | `records` | what needs attention; a change's landing into its goal's branch, its child's recipe and its step |
+| `NEED_PART` | 5 | 2,048 | `line` | its task's requester; the milestone and the goal it comes from; its path up to a chat; a chat's card's question |
 | `WORK_PART` | 6 | 2,048 | `line`, `records` | a work root's attention, reds, closing and direct live task facts |
 
 - **Within the window:** the browser's and the terminal's windows are 16
@@ -91,11 +91,13 @@ record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
 enum MilestoneLiveGoals { landing, waiting }
 versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none live_goals: option MilestoneLiveGoals = none waiting_goals: option u32 = none }
 record GoalBranchLanding { goal: u64 at: u64 }
-versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none recipe: option text 32 = none }
+enum ChangeStep { building, repairing, resolving, reviewing }
+versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none recipe: option text 32 = none step: option ChangeStep = none }
 # ChangeFrom: records.md, *A project's changes*.
 enum NeedNodeKind { build, repair, resolution, change, goal, milestone, chat, task }
 record NeedNode { task: u64 kind: NeedNodeKind }
-versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom path: list 4 NeedNode = [] }
+record NeedCard { asker: u64 question: u64 reach: Reach }
+versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom path: list 4 NeedNode = [] card: option NeedCard = none }
 versioned record WorkPart { attention: option Attention reds_owed: u32 closing: GoalClosing live_tasks: option MilestoneLiveGoals waiting_tasks: u32 source_chat: option text 256 = none }
 ```
 
@@ -107,7 +109,10 @@ versioned record WorkPart { attention: option Attention reds_owed: u32 closing: 
   direct tasks of a gathering may supply a common state and waiting count
   as for `MilestonePart`, without the nested task lines; other roots
   need no common state. The part is supplemental: the root's task line
-  still names it and carries its whole direct count. A missing part
+  still names it and carries its whole direct count, and In flight's bar
+  counts that line's ordinary tally (`../pages/work.md`, 1, *How a bar
+  counts*), so no page reads `waiting_tasks`; it goes, with its
+  tombstone, in a change of its own (7). A missing part
   doesn't remove the piece. `source_chat` carries jig's work origin
   words only for the party who accepted the start: the source chat's
   title, its name where renamed, when jig can establish it from a live or
@@ -201,7 +206,19 @@ versioned record WorkPart { attention: option Attention reds_owed: u32 closing: 
   from the way-gate alias. Keep the bounded display fact with the change
   when the child ends or a new delegate replaces it. It adds no recipe
   edge. An unnamed job, floor-only gate or handed producer doesn't take
-  a guessed name. The older layout defaults to no names. `attention`, appended to
+  a guessed name. The older layout defaults to no names. `step`, only
+  for a change, what it is doing, from its row's state, a held change
+  by the state it was held at: `building` while it produces or waits
+  for its producer's push, `repairing` while it repairs, whatever the
+  repair's reason, `resolving` while a resolution of a merge conflict
+  runs, `reviewing` while its gates review or judge it or are being
+  cancelled; none in every other state, its checks, its queue, its
+  landing and its end among them, and for any other row. The row's
+  task is marked when its step moves, as when its attention does, so
+  a watch sees each step (`../pages/work.md`, 1, *A change's step*). It
+  is appended with its default, so a part of an engine before reads
+  none; it moves the client wire's layout, its version frozen
+  (`../../protocol/wires.md`, 9). `attention`, appended to
   `GoalPart` and `MilestonePart` with its default, so a part of an engine
   before reads none: what needs attention (4, *What needs attention*),
   none where nothing does. `held`, a task's own hold, by its `task`, its
@@ -258,7 +275,16 @@ versioned record WorkPart { attention: option Attention reds_owed: u32 closing: 
     paths, and a change passes one question up at a time, so the path
     stands for the need's life. Appended with its default, it moves the client wire's
     layout, its version frozen, and a part of an engine before reads
-    none.
+    none. A chat's card's need walks the same from the card's asker
+    (`card`, below), the card's requester, the chat, ending it.
+  - *`card`,* of a person task that is a chat's card
+    (`../../domain/copies/following.md`, 5): the question it asks
+    about, by its asker and number, from jig's card link, and the reach
+    of the chat's call that made it, from the forge's card record; none
+    for every other need, and where the record is gone. The engine's
+    root joins it as it joins the path, from the live tasks and the
+    forge's records. Appended with its default, it moves the client
+    wire's layout, its version frozen, and an older client reads none.
 
 ## 4. Made by the engine's root
 
@@ -540,3 +566,7 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
   again. Default: nothing kept, as the draft's section 8 keeps nothing.
 - **A goal page's own report** (`../pages/goal.md`): it reads the whole
   report, beyond a row's headline, as before. Default: it stays a read.
+- **`WorkPart`'s `waiting_tasks`** has no reader once In flight counts
+  its root line's ordinary tally (3, *`WorkPart`*). Default: the engine
+  keeps sending it until a change of its own drops it with its
+  tombstone (`skein/docs/design/data/codec/README.md`, 3).

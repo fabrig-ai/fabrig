@@ -1,5 +1,6 @@
 //! Current holders, fence-taken entries and reminders (jig/docs/design/domain/tasks/deferrals.md, 2, 4 and 5).
 pub(crate) mod conditions;
+pub(crate) mod escalation;
 pub(crate) mod pace;
 
 use super::{OpenQuestion, changed};
@@ -65,8 +66,12 @@ impl Domain {
             }
         }
         for (&(_, number), &asker) in self.passed_questions.range((holder, 0)..=(holder, u64::MAX)) {
-            let credit = credit_for(self, asker, number).expect("indexed passed question");
-            questions.push(OpenQuestion { asker, number, line: credit.line }).expect("bounded passed holdings");
+            // An ending can remove the credit before the decision republishes its index.
+            if let Some(credit) = credit_for(self, asker, number)
+                && credit.ticket(asker).current_task() == Some(holder)
+            {
+                questions.push(OpenQuestion { asker, number, line: credit.line }).expect("bounded passed holdings");
+            }
         }
         questions
     }

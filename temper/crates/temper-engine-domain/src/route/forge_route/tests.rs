@@ -2114,6 +2114,7 @@ fn a_changes_saved_pull_replaces_its_base_watch_within_two_names() {
             forge::Event::Restore { record: forge::Stored::Change(Box::new(held)) },
             &mut out,
         );
+        temper_engine_domain_views::parts::restored(&mut domain.parts, &domain.forge);
         out.push(forge::Request::Save {
             record: forge::Stored::ChangeHot(Box::new(row.split().1)),
             release: None,
@@ -6348,6 +6349,7 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
                 message: 1,
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    cadence: None,
                     name: None,
                     tracked: None,
                     addressed: None,

@@ -49,7 +49,14 @@
     with an effort and a speed (`../domain/tasks/README.md`, section 3), and optionally
     `later`, the same again for every run after its first activation's
     (`{"main": ..., "sub_agents": [...], "later": {"main": ...,
-    "sub_agents": [...]}}`). It names no account.
+    "sub_agents": [...]}}`). It names no account;
+  - the cadence: none, or, for a template whose `ended_by` is
+    `standing`, an anchor and a period, which the client fills into the
+    task it makes unless the creator gives another
+    (`../domain/tasks/cadence.md`, section 2); a cadence on a template of
+    any other ending, or a period out of its bounds, is refused as the
+    template's check refuses a malformed field. An added member, none
+    when a document, a settings file or a stored template leaves it out.
 
   Its flags are checked against the executor it admits: a named
   charter's, as that charter's agent; a chosen executor's ended by

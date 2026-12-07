@@ -40,6 +40,7 @@ skein-fake-machine.workspace = true
 temper-service.workspace = true
 temper-forge-setup.workspace = true
 jig-protocol-config.workspace = true
+smith-agent-service.workspace = true
 
 [dev-dependencies]
 skein-fake-forge-domain.workspace = true

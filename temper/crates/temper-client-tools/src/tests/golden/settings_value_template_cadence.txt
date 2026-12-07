@@ -1,0 +1,3 @@
+template 7, revision 5
+{"resources":[],"number":7,"name":"standing-role","shown":"standing role","executor":"chosen","contract":{"report":{"words":1024}},"shallower":1,"budget":"given","deadline":"none","tracked":null,"flags":{"conversation":false,"listed":true,"retention":"kept","ended_by":"standing"},"label":3,"grace":null,"llm":null,"cadence":{"anchor_ms":1796623200000,"period_ms":604800000}}
+cadence: every 7d from 2026-12-07T06:00Z

@@ -2,7 +2,10 @@
 use crate::words::Words;
 use alloc::boxed::Box;
 use jig_client::contract as c;
-use temper_client_domain::{Domain, pages::inbox::Card};
+use temper_client_domain::{
+    Domain,
+    pages::{inbox::Card, needs},
+};
 /// A parsed choice (temper/docs/design/client/pages/README.md, A goal's question).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct QuestionChoice {
@@ -25,8 +28,18 @@ pub fn question(root: &Domain, w: &Words) -> Option<Question> {
     }
     let inbox = root.pages().inbox()?;
     let budgets = super::budgets(root);
-    for card in &root.pages().needs().open(inbox) {
-        if let Some(question) = for_card(card, w, budgets) {
+    let cards = root.pages().needs().open(inbox);
+    for card in &cards {
+        if card.group == c::InboxGroup::Questions
+            && let Some(question) = for_card(card, w, budgets)
+        {
+            return Some(question);
+        }
+    }
+    for card in &cards {
+        if needs::inline_card(root, card)
+            && let Some(question) = for_card(card, w, budgets)
+        {
             return Some(question);
         }
     }
@@ -34,7 +47,7 @@ pub fn question(root: &Domain, w: &Words) -> Option<Question> {
 }
 
 pub(super) fn for_card(card: &Card, w: &Words, budgets: c::Budgets) -> Option<Question> {
-    if card.group != c::InboxGroup::Questions || card.key.is_some() || card.project.is_none() {
+    if card.key.is_some() || card.project.is_none() {
         return None;
     }
     let page = card.page.as_ref()?;

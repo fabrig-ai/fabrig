@@ -762,16 +762,21 @@ impl OneShot {
                 format!("the engine at {address} did not answer within 30 s")
             } else {
                 let connected = self.connected.is_some() || self.transport.as_ref().is_some_and(Memory::connected);
+                let playground_read = self.root.playground_read_pending();
                 let waited = waited::waited(
                     self.root.client().link().state,
                     connected,
                     self.heard.is_some(),
-                    self.class == Class::Act && self.waiting == Waiting::Answer,
+                    self.class == Class::Act && self.waiting == Waiting::Answer && !playground_read,
                     self.root.last_retry(),
                 );
-                let act = match self.act {
-                    Act::Kept { .. } if self.recovery.saving() => Act::NotSent,
-                    Act::None | Act::NotSent | Act::Kept { .. } | Act::Once { .. } => self.act,
+                let act = if playground_read {
+                    Act::None
+                } else {
+                    match self.act {
+                        Act::Kept { .. } if self.recovery.saving() => Act::NotSent,
+                        Act::None | Act::NotSent | Act::Kept { .. } | Act::Once { .. } => self.act,
+                    }
                 };
                 waited::line(address, waited, act)
             };

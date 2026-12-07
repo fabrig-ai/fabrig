@@ -152,6 +152,16 @@ Its first owner is temper's playground, whose arrival is laid from a seed
   (`forge.md`, 5); the other process restores it before its first pass
   in place of its seed. The image keeps every laid fact, the protocol
   layer's setup rows among them, as it keeps any state (`forge.md`, 2.7).
+- **Or by the domain's image alone,** where the protocol layer's setup
+  is not the laying owner's to make, its accounts and tokens drawn
+  where the peer starts: the owner lays on a domain seeded as the
+  peer's owner seeds it, under the same configuration, and takes
+  `Domain::image`; the other process builds its forge's domain by
+  `Domain::from_image` in place of its seed, before its first pass, and
+  seeds its protocol layer as for a new forge. A grant or a hook is
+  then the layer's to make after the start, so the owner lays none, and
+  lays its items by a user the layer's seed keeps
+  (`temper/docs/design/protocol/setup/playground-laying.md`, 5.3).
 - **A restored timer keeps its time left.** Timed work restored from an
   image is due its time left after the restored domain's first reading,
   its first `step` or `fire`, never after the clock's zero: a native
@@ -176,7 +186,8 @@ Its first owner is temper's playground, whose arrival is laid from a seed
   laid with the bot's collaboration and the repository's hook, imaged and
   restored by a fresh peer whose clock reads far past the laying's: its
   reads the same, and its running check ending its time left after the
-  restored peer's first pass.
+  restored peer's first pass; and a domain's image alone handed to a
+  freshly seeded peer the same, its layer's accounts the new ones.
 - **Its time:** a laying of the playground's size, timed by its test's
   run, and the image taken and restored, each reported with the goal
   that builds it. The figures inform; no budget is set from them here.

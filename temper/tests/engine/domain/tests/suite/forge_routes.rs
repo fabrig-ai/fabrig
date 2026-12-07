@@ -20,11 +20,11 @@ use temper_engine_domain_world::{protocol, walking};
 use temper_engine_forge_world::{self as forge_world, translate};
 
 fn budgets_off(world: &mut World, key: u8) {
-    use jig_domain_contract::{
-        ops::{Act, Actor, Op},
-        settings::Budgets,
-    };
-    let budgets = Budgets::Off;
+    set_budgets(world, key, jig_domain_contract::settings::Budgets::Off);
+}
+
+fn set_budgets(world: &mut World, key: u8, budgets: jig_domain_contract::settings::Budgets) {
+    use jig_domain_contract::ops::{Act, Actor, Op};
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new(Act::one(
             Actor::Party {
@@ -133,6 +133,7 @@ mod gallery;
 mod owner_ask;
 mod person_links;
 mod restored_starts;
+mod role_topics;
 #[path = "roots_tools.rs"]
 mod roots_tools;
 mod rules_by_path;
@@ -1321,6 +1322,7 @@ fn an_amendment_while_gathering_discards_the_old_brief_without_claiming() {
                 revision: spec_revision(&world, repair),
                 change: jig_domain_contract::ops::Amending::People {
                     amendment: Box::new(people::Amendment {
+                        cadence: None,
                         name: None,
                         tracked: None,
                         addressed: None,

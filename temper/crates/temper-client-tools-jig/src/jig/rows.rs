@@ -149,7 +149,7 @@ pub const ME: Tool = Tool {
 pub const INBOX: Tool = Tool {
     name: b"inbox",
     line: b"Read what waits on your party, then its updates",
-    prints: b"A line per item, its task and what waits; a question's words, cut and marked past the line's bound, then `read whole: task activity TASK` when cut and `answer: task answer TASK N TEXT`; a person task's `read: task show TASK`; a chat's suggestion under a question and unattended chats' standing offers with their accepts on the first page; then `read on with: inbox ... --after CURSOR` or `no more`, and, unfiltered, `digest: inbox`",
+    prints: b"A line per item, its task and what waits; a question's words, cut and marked past the line's bound, then `read whole: task activity TASK` when cut and `answer: task answer TASK N TEXT`; a person task's `read: task show TASK`; unattended chats' standing offers with their accepts on the first page; then `read on with: inbox ... --after CURSOR` or `no more`, and, unfiltered, `digest: inbox`",
     result: b"inbox",
     forms: &[&[
         flag(b"project", b"PROJECT", Kind::Project { empty: false }, Optional, b"Only this project"),
@@ -162,7 +162,7 @@ pub const INBOX: Tool = Tool {
     ]],
     keyed: Keyed::Never,
     area: 1,
-    notes: b"Questions, proposals, escalations and person tasks come first.\nUnattended chats' offers follow the needs on the first page only;\n--kind offers prints them alone. Updates (results and replies)\nfollow once needs are read whole. A page holds at most 32 inbox\nrows, apart from offers. A filtered or continued read has no digest:\nwait on the inbox unfiltered.\n",
+    notes: b"Questions, proposals, escalations and person tasks come first.\nA chat's card is a person task; under it, `asks about task T's question Q` names the question it asks about.\nUnattended chats' offers follow the needs on the first page only;\n--kind offers prints them alone. Updates (results and replies)\nfollow once needs are read whole. A page holds at most 32 inbox\nrows, apart from offers. A filtered or continued read has no digest:\nwait on the inbox unfiltered.\n",
 };
 pub const WAITS_AT: u8 = 116;
 pub(crate) const WAIT_KINDS: [WaitKind; 12] = [
@@ -925,6 +925,8 @@ pub(crate) const AMEND_CHOICE: ChoiceFlags =
     ChoiceFlags { model: 10, effort: 11, speed: 17, subagent: None, subagent_speed: 18 };
 /// The amendment's title follows the two speed flags.
 pub const AMEND_TITLE: usize = 19;
+/// The amendment's last control, after its title.
+pub const AMEND_CADENCE: u8 = 20;
 
 /// The published whole dependency list fits one client document window.
 pub const DEPENDENCIES: u32 = 32;
@@ -962,6 +964,7 @@ pub const AMEND: Tool = Tool {
         SPEED,
         SUBAGENT_SPEED,
         flag(b"title", b"WORDS", Kind::Literal, Optional, b"Its requester's alone"),
+        flag(b"cadence", b"TIME/PERIOD", Kind::Literal, Optional, b"Set a standing task's cadence, counted from the amendment"),
     ]],
     keyed: Keyed::Optional,
     area: 2,
@@ -1419,6 +1422,9 @@ pub const ROLE_START_AT: u8 = 72;
 pub const ROLE_LIST_AT: u8 = 73;
 pub const ROLE_SHOW_AT: u8 = 74;
 pub const ROLE_TALK_AT: u8 = 75;
+pub(crate) const ROLE_START_CADENCE: u8 = 8;
+/// Named topics per role (domain/forge/topics.md, 1.4).
+const HEARS_LIMIT: u32 = 4;
 /// Standing roles (client/ctl/tools-reads.md, 1, and client/ctl/tools-acts.md, 1).
 pub const ROLE_START: Tool = Tool {
     name: b"role start",
@@ -1433,10 +1439,12 @@ pub const ROLE_START: Tool = Tool {
         super::table::repeated(b"way", b"NAME", Kind::Literal, 16, b"A way the role may start; one name per flag"),
         super::table::repeated(b"may-set", b"VALUE", Kind::Literal, 8, b"A value the role may set; requires --way"),
         super::table::repeated(b"may-tighten", b"VALUE", Kind::Literal, 8, b"A value the role may only tighten; requires --way"),
+        super::table::repeated(b"hears", b"TOPIC", Kind::Literal, HEARS_LIMIT, b"One forge topic the role hears; at most four"),
+        flag(b"cadence", b"TIME/PERIOD", Kind::Literal, Optional, b"First turn and period, as 2026-12-07T06:00Z/7d; whole m, h or d from 1h to 366d. Defaults to template 7's cadence"),
     ]],
     keyed: Keyed::Required,
     area: 2,
-    notes: b"Template 7 supplies the standing flags, label, contract and models.\nWithin your bounds the role is created; beyond them it is proposed\nwhen your role allows a proposal. It has no deadline.\n\nGive the grant with flags or with Ways:, May set: and May tighten:\nlines in TEXT, not both. May set names ci, up_to_date, approvals,\nllm, producer, questions, priority or deadline. May tighten names\nonly ci, up_to_date or approvals. A value can be named only once.\n",
+    notes: b"Template 7 supplies the standing flags, label, contract and models.\nWithin your bounds the role is created; beyond them it is proposed\nwhen your role allows a proposal. It has no deadline.\n\nGive the grant with flags or with Ways:, May set: and May tighten:\nlines in TEXT, not both. May set names ci, up_to_date, approvals,\nllm, producer, questions, priority or deadline. May tighten names\nonly ci, up_to_date or approvals. A value can be named only once.\n\nGive topics with --hears or Hears: lines in TEXT, not both.\nQuote each TOPIC as one argument: landings REPOSITORY BRANCH [PATH]...,\nci REPOSITORY HEAD, pull REPOSITORY NUMBER, or participation REPOSITORY\nNUMBER. REPOSITORY is an adopted owner/name.\n",
 };
 pub const ROLE_LIST: Tool = Tool {
     name: b"role list",

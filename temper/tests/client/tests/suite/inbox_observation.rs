@@ -38,6 +38,7 @@ fn an_owner_withdraws_their_amendment_of_another_partys_task_from_its_card() {
     let mut authority = batch[0].authority.clone();
     authority.spend = 600;
     let amendment = p::Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: None,

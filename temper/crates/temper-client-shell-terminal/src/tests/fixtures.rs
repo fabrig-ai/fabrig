@@ -322,7 +322,7 @@ fn populate_page(
             } => {
                 use temper_client_protocol_wire::{self as wire, v1 as w};
                 let watching = wire::decode_watching(&record.bytes, &w::CEILINGS).expect("fixture family watch");
-                if let w::Watch::Changes(subject) = &watching.watch {
+                let bytes = if let w::Watch::Changes(subject) = &watching.watch {
                     let mut changes = skein_lib::List::with_capacity(1);
                     changes
                         .push(w::ChangesQueued {
@@ -338,6 +338,7 @@ fn populate_page(
                     let mut queues = skein_lib::List::with_capacity(1);
                     queues
                         .push(w::ChangesQueue {
+                            batch: skein_lib::List::with_capacity(0),
                             waiting: 0,
                             home: false,
                             way: w::Way::Queue,
@@ -363,39 +364,57 @@ fn populate_page(
                             at: 0,
                         })
                         .unwrap();
+                    let landed_default = landed.clone();
+                    let mut inside = landed_default.get(0).expect("one main landing").clone();
+                    inside.task = 11;
+                    inside.title = b"A change inside a goal".as_slice().into();
+                    inside.goal = Some(w::ChangeFrom { task: 12, title: b"A goal".as_slice().into() });
+                    inside.default_branch = false;
+                    let mut all_landed = skein_lib::List::with_capacity(2);
+                    all_landed.push(inside).expect("two landing rows");
+                    all_landed
+                        .push(landed_default.get(0).expect("one main landing").clone())
+                        .expect("two landing rows");
                     let panel = w::ChangesPanel {
                         catching_up: None,
-                        landed_default: landed.clone(),
+                        landed_default,
                         landed_default_more: 0,
                         landed_signoffs: None,
                         project: subject.project,
                         landing: b"main".as_slice().into(),
                         queues,
                         more: 0,
-                        landed,
+                        landed: all_landed,
                         landed_more: 0,
                         attending: skein_lib::List::with_capacity(0),
                         attending_more: 0,
                     };
-                    client::step(
-                        root,
-                        env,
-                        Event::Client {
-                            event: jig_client::Event::Up {
-                                up: jig_client::Up::FamilyDelivered {
-                                    watch,
-                                    record: jig_client::Family {
-                                        family: wire::FORGE,
-                                        version: wire::CLIENT_VERSION,
-                                        bytes: wire::changes_panel(&panel),
-                                    },
-                                    digest: [0; 32],
+                    wire::changes_panel(&panel)
+                } else if let w::Watch::Ways(subject) = &watching.watch
+                    && matches!(address, client::Address::Changes { .. })
+                {
+                    wire::ways_panel(&temper_fixtures::client_documents::offered_ways(subject.project, &[b"change"]))
+                } else {
+                    continue;
+                };
+                client::step(
+                    root,
+                    env,
+                    Event::Client {
+                        event: jig_client::Event::Up {
+                            up: jig_client::Up::FamilyDelivered {
+                                watch,
+                                record: jig_client::Family {
+                                    family: wire::FORGE,
+                                    version: wire::CLIENT_VERSION,
+                                    bytes,
                                 },
+                                digest: [0; 32],
                             },
                         },
-                        out,
-                    );
-                }
+                    },
+                    out,
+                );
             }
             Request::Unlinked {
                 request:
@@ -445,6 +464,16 @@ fn populate_page(
                     }))),
                     Subject::Task { .. } => Some(Delivery::Task(Box::new(jig_client_kit::stories::task()))),
                     Subject::Deployment => Some(Delivery::Deployment(Box::new(workers_deployment()))),
+                    Subject::Tasks { query, .. }
+                        if matches!(address, client::Address::Changes { .. }) && query.work_roots =>
+                    {
+                        Some(Delivery::Tasks(Box::new(contract::Tasks {
+                            rows: skein_lib::List::with_capacity(0),
+                            more: false,
+                            live_tail: None,
+                            ended_mark: 0,
+                        })))
+                    }
                     Subject::Me
                     | Subject::Terminal { .. }
                     | Subject::Summary { .. }

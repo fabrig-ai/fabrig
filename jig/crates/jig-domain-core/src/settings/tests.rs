@@ -182,6 +182,7 @@ fn numbers_precede_references_and_defaults_have_the_stock_bound() {
 
 fn template() -> Template {
     Template {
+        cadence: None,
         name: None,
         resources: Box::new([]),
         number: 1,
@@ -325,6 +326,7 @@ fn fault_case(fault: Fault) {
                 .unwrap();
             Setting::Template(65)
         }
+        Fault::Cadence => unreachable!("checked with both endings and period bounds below"),
         Fault::Accounts | Fault::Linked | Fault::Judged | Fault::Name => {
             unreachable!("an application's setting: apps-core")
         }
@@ -2126,4 +2128,42 @@ fn an_own_name_refuses_the_later_claim_and_can_be_reused_after_rename() {
     check_change(&current, &[second.clone(), renamed.clone()], &settings, &connectors, &limits).unwrap();
     apply(&mut current, &[renamed], 3);
     check_change(&current, &[second], &settings, &connectors, &limits).unwrap();
+}
+
+fn cadence_template_check(ending: tasks::EndedBy, period: Duration, expected: Result<(), Failure>) {
+    let mut configured = config(1);
+    let mut value = template();
+    value.flags.ended_by = ending;
+    value.cadence = Some(tasks::Cadence { anchor: Wall::from_nanos(0), period });
+    configured.defaults.templates = Box::new([value.clone()]);
+    let setting = Setting::Template(value.number);
+    let current = Current::new(configured.defaults, &limits(), &[]);
+    assert_eq!(check(&current, &configured.settings, &configured.connectors, &limits()), expected);
+    let items = [Item { setting, edit: Edit::Set(Value::Template(Box::new(value))) }];
+    assert_eq!(check_change(&current, &items, &configured.settings, &configured.connectors, &limits()), expected);
+}
+
+const SHORTEST_CADENCE: Duration = Duration::from_secs(3_600);
+const LONGEST_CADENCE: Duration = Duration::from_secs(366 * 24 * 3_600);
+
+#[test]
+fn standing_templates_accept_both_inclusive_cadence_bounds() {
+    for period in [SHORTEST_CADENCE, LONGEST_CADENCE] {
+        cadence_template_check(tasks::EndedBy::Standing, period, Ok(()));
+    }
+}
+
+#[test]
+fn the_settings_check_names_the_template_and_its_bad_cadence() {
+    for (ending, period) in [
+        (tasks::EndedBy::Result, SHORTEST_CADENCE),
+        (tasks::EndedBy::Standing, Duration::from_nanos(SHORTEST_CADENCE.as_nanos() - 1)),
+        (tasks::EndedBy::Standing, Duration::from_nanos(LONGEST_CADENCE.as_nanos() + 1)),
+    ] {
+        cadence_template_check(
+            ending,
+            period,
+            Err(Failure { setting: Setting::Template(1), fault: Fault::Cadence, detail: None }),
+        );
+    }
 }

@@ -67,6 +67,15 @@ impl Work {
         }
     }
 
+    fn question(&mut self, question: forge::CopyWorkQuestion) {
+        self.state = self.state.max(State::AsksYou);
+        if self.questions.contains_key(&question.number) || self.questions.len() < self.questions.capacity() {
+            self.questions.insert(question.number, question).expect("room checked");
+        } else {
+            self.cut = true;
+        }
+    }
+
     fn view(mut self, title: Box<[u8]>) -> forge::CopyStartedView {
         let mut questions = List::with_capacity(self.questions.len());
         for _ in 0..self.questions.len() {
@@ -376,13 +385,7 @@ fn attention(domain: &Copies<'_>, project: u32, chat: u64, person: u64, started:
                 if let Some(asker) = need.asker
                     && let Some(work) = started.work(domain, project, asker)
                 {
-                    work.state = work.state.max(State::AsksYou);
-                    if work.questions.len() == forge::COPY_WORK_QUESTIONS {
-                        work.cut = true;
-                    } else {
-                        let question = forge::CopyWorkQuestion { task: asker, number: message, suggestion: None };
-                        work.questions.insert(message, question).expect("room checked");
-                    }
+                    work.question(forge::CopyWorkQuestion { task: asker, number: message, card: None });
                 }
             }
             people::EntryKind::Escalation { .. } | people::EntryKind::Proposal { .. } => {
@@ -390,10 +393,19 @@ fn attention(domain: &Copies<'_>, project: u32, chat: u64, person: u64, started:
                     work.state = work.state.max(State::AsksYou);
                 }
             }
-            people::EntryKind::PersonTask
-            | people::EntryKind::Words { .. }
-            | people::EntryKind::Reply { .. }
-            | people::EntryKind::ChatReply { .. } => {}
+            people::EntryKind::PersonTask => {
+                if let Some(card) = domain.forge.chat_card(chat, entry.task)
+                    && let Some(work) = started.work(domain, project, card.asker)
+                {
+                    work.question(forge::CopyWorkQuestion {
+                        task: card.asker,
+                        number: card.question,
+                        card: Some(card.card),
+                    });
+                }
+            }
+            people::EntryKind::Words { .. } | people::EntryKind::Reply { .. } | people::EntryKind::ChatReply { .. } => {
+            }
         }
     }
     for &row in &domain.forge.chat_judgements(project, person, chat) {
@@ -401,11 +413,6 @@ fn attention(domain: &Copies<'_>, project: u32, chat: u64, person: u64, started:
         let Some(work) = started.work(domain, project, answer.asker) else { continue };
         if row.took.is_some() {
             work.answered = work.answered.saturating_add(1);
-        } else if let Some(question) = work.questions.get_mut(&answer.question)
-            && let Some(suggestion) = &row.suggestion
-            && let Some(took) = suggestion.options.get(usize::from(suggestion.took))
-        {
-            question.suggestion = Some(forge::CopyWorkSuggestion { took: took.clone(), why: suggestion.why.clone() });
         }
     }
 }

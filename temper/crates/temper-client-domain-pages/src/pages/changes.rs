@@ -1,8 +1,8 @@
 //! The changes watch and each row’s provenance (temper/docs/design/client/pages/README.md, temper/docs/design/client/forge/records.md).
-use super::Request;
+use super::{Request, Root, project_ways, work::roots::Roots};
 use crate::{forge, owner::Owner};
 use alloc::boxed::Box;
-use jig_client::{Client, Handle, Latest, Told};
+use jig_client::{Client, Handle, Latest, Told, contract as c};
 use skein_lib::Queue;
 use temper_client_protocol_wire::v1 as w;
 
@@ -130,7 +130,7 @@ impl Changes {
             {
                 return (flight.goal.as_ref(), flight.chat.as_ref());
             }
-            for row in &queue.changes {
+            for row in queue.batch.iter().chain(&queue.changes) {
                 if row.task == task {
                     return (row.goal.as_ref(), row.chat.as_ref());
                 }
@@ -144,6 +144,63 @@ impl Changes {
         (None, None)
     }
 }
+/// The complete live work-root and way reads used by the Changes rows
+/// (temper/docs/design/client/forge/pages.md, Changes).
+#[derive(Debug)]
+pub struct Ways<'a> {
+    roots: &'a Roots,
+    rows: &'a [c::TaskLine],
+    offered: Option<&'a [w::WayRow]>,
+}
+
+impl<'a> Ways<'a> {
+    #[must_use]
+    pub fn read(root: &'a dyn Root, project: u32) -> Option<Self> {
+        let pages = root.pages();
+        let client = root.client();
+        let roots = pages.work_roots.as_ref()?;
+        let ways = pages.project_ways()?;
+        let ways_refused = ways.too_large(client).is_some();
+        if roots.project() != project
+            || ways.project() != project
+            || !roots.list.settled()
+            || (ways.state() == &project_ways::State::Loading && !ways_refused)
+        {
+            return None;
+        }
+        let usable = roots.usable(client) && !ways_refused && matches_ways(ways.state());
+        let rows = if usable { roots.lines(client) } else { &[] };
+        let offered = if usable { Some(ways.offered()) } else { None };
+        Some(Self { roots, rows, offered })
+    }
+
+    #[must_use]
+    pub fn way(&self, task: u64) -> Option<&'a [u8]> {
+        for row in self.rows {
+            if row.chip.task == task
+                && self.roots.is_root(row)
+                && let Some(recipes) = &row.recipes
+                && !recipes.name.is_empty()
+            {
+                return Some(&recipes.name);
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn place(&self, name: &[u8]) -> Option<u32> {
+        Some(project_ways::place(self.offered?, name))
+    }
+}
+
+const fn matches_ways(state: &project_ways::State) -> bool {
+    match state {
+        project_ways::State::Shown(_) => true,
+        project_ways::State::Loading | project_ways::State::Ended => false,
+    }
+}
+
 fn unwatch(handle: Handle, out: &mut Queue<Request>) {
     out.push(Request::Client(jig_client::Event::Unwatch { handle }));
 }

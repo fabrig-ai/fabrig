@@ -244,7 +244,7 @@ fn offer_exit(
         let directory = documents_directory(domain, env, task, asking.attempt.raw(), workspace);
         let name = start.gathers.as_deref().expect("a gathering names its goal recipe");
         let budget = find(&way.tasks, name).expect("a judged gathering names a recipe in its way").budget;
-        milestone_goals(&way, &facts.title, &directory, goals, budget)?
+        milestone_goals(&way, &facts.title, &directory, goals, budget, domain.deployment().budgets)?
     } else {
         Box::default()
     };

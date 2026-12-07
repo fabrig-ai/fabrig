@@ -37,7 +37,8 @@ questions, is `../engine/waits.md`, 2 and 4.
   them.
 - **A question's bound is its backstop** (6). A deferral moves no bound.
   Passed up, the question starts a fresh holding, the old deferral
-  shown as context.
+  shown as context. While its holder's own question or person task
+  about it stands, its escalation link holds the bound (6.2).
 - **Kept** (7) as droppable members, so an older build keeping a newer
   store goes back to its own rules.
 
@@ -297,10 +298,12 @@ questions, is `../engine/waits.md`, 2 and 4.
 
 ## 6. The bound, the pass-up and the end
 
+### 6.1 Unmoved by a deferral
+
 - **Unmoved.** A deferral moves no bound. Its question passes up at its
   bound as `messages.md`, 2 says, `waits.question` at a task and
   `waits.party` at a party, each capped by the asker's deadline
-  (`../engine/waits.md`, 5).
+  (`../engine/waits.md`, 5), unless its escalation link holds it (6.2).
 - **Passed up, a fresh holding.** The holding it leaves becomes a
   former one (2): its deferral's condition is disarmed, and the
   deferral, its `until`, reason, *since* and attempt, is kept on the new
@@ -320,6 +323,62 @@ questions, is `../engine/waits.md`, 2 and 4.
   (`changes.md`) starts its holding afresh there, unheard and
   undeferred, disarming the old deferral's condition.
 
+### 6.2 The escalation link: one question climbs at a time
+
+Written from `temper/docs/design/draft/answered-where-asked.md`, 5.1. A
+holder that asks above about a question it holds carries the wait up
+with its own question; the question below waits for that, never offered
+on beside it, so a person is never asked both.
+
+- **The link:** a question's holding (2) keeps `escalated`, what its
+  holder asked above about it: `question Q`, a question the holder
+  asked, or `task P`, a person task the holder made (a delegate whose
+  executor is a party or a role).
+- **Set** in the commit of the holder's `defer` (3) whose `until` names
+  the answer to Q, always the holder's own question, or the end of P, a
+  person task the holder made; by a card's act
+  (`../people/cards.md`, 3); and by a procedure's question asked about
+  it, the step's `AskAbove` operation, which sends the procedure's
+  question to `task` as a `message` in the question form does and, in
+  the same commit, sets `question Q` on the holding of `asker`'s
+  question `question`, Q the number that question takes. A procedure
+  that relays a question it holds asks above so, and its relayed
+  question is never offered on beside its own. The link is set only on
+  a holding the procedure's task holds as the step commits; for any
+  other the question is sent without one. A `defer` until another task's end or an
+  instant sets none and leaves a standing link as it is; one that sets
+  a link replaces the one before.
+- **Held while it stands:** neither of the core's alarms offers the
+  question on, the bound's offer at its holder nor the asker's wait
+  (`messages.md`, 2; `../engine/waits.md`, 5). The holder's own
+  question, or its person task, carries the wait up the chain under its
+  own bound. The asker's deadline still caps the asker's wait, as
+  today: where the asker has one, the question is offered on at it.
+- **Durable, apart from the deferral:** kept on the holding, not on the
+  deferral's condition, so it outlives the deferral's six hours (3), a
+  reminder and a restart. The six hours' end only makes the holding
+  owed again, its reminder waking the holder (4).
+- **Cleared** in the decision that ends what it names: Q answered or
+  ended, P answered, failed or cancelled. Cleared too when the holding
+  ends (6.1): the question settled, ended, moved or offered on, the
+  fresh holding starting without it. An alarm reads the link against
+  the live records, so one naming what has already ended, a lost watch
+  or a restart included, is cleared then.
+- **Counted afresh:** where it clears with the question open at the same
+  holding, the question's bound counts from the clearing's instant,
+  `waits.question` from then, capped by the asker's deadline; the
+  holding keeps that instant, `recount`.
+- **At the top:** a holder's own question that reaches its last holder
+  is overdue there (`proposals.md`, *Overdue at the last holder*), and
+  the question below stays linked, so one need stands, at the top.
+- **A question with no bound** (3, *no bound*) can't be deferred and has
+  no bound to hold. A card's act links it all the same, the link then
+  marking it for the card's end and its conversation's close alone
+  (`../people/cards.md`, 4 and 5).
+- **Generic:** jig knows a holding, what its holder asked above about
+  it, and a card; a goal or a standing role linking its builders'
+  question to its own question gets the same as a chat's card.
+
 ## 7. Kept
 
 - **Optional members, read as none, kept as droppable** (`../../protocol/store/layouts.md`, 5.6):
@@ -332,6 +391,11 @@ questions, is `../engine/waits.md`, 2 and 4.
   rules; the watch or timer a dropped deferral named then wakes its
   task once, as a plain notice or timer word. A connector holding keeps
   its deferral in its own row (`holdings.md`, 9).
+- **The escalation link** (6.2) is two more such members of a holding,
+  `droppable escalated: option AskedAbove = none`, `AskedAbove` an enum
+  of `question: u64` and `task: u64`, and `droppable recount: option
+  u64 = none`. A holding of an earlier build has no link, and its
+  question's bound counts as before.
 - **The act's answer and refusals keep the previous layout too:** the
   answer is the `sent` call part with a `droppable` mark `deferred`, its
   message the question's number; a refusal is a `TaskProblem` with a

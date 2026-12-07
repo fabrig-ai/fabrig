@@ -909,6 +909,8 @@ impl Run {
                 Key::Alt(_)
                 | Key::Char(_)
                 | Key::Control(_)
+                | Key::ControlAlt(_)
+                | Key::ControlUnderscore
                 | Key::Paste(_)
                 | Key::PasteTooLong
                 | Key::Enter
@@ -929,6 +931,8 @@ impl Run {
                 | Key::End
                 | Key::PageUp
                 | Key::PageDown
+                | Key::AltPageUp
+                | Key::AltPageDown
                 | Key::Escape => {}
             }
         }

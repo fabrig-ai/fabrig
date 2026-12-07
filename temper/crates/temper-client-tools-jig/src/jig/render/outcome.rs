@@ -1283,6 +1283,14 @@ fn refused_text(
     }
     out.put(operation.tool_name());
     out.put(b": ");
+    if operation.word == b"amend"
+        && let c::Refusal::Malformed { at, why: c::Malformed::Cadence } = refusal
+    {
+        out.put(b"Invalid cadence at member ");
+        out.number(u64::from(*at));
+        out.put(b": only standing tasks can have a cadence, with a period of one hour to 366 days");
+        return;
+    }
     acts::refusal(refusal, &document::phrasebook(limits.text), out);
     if let Some(asked) = asked(operation, refusal)
         && let Some(task) = operation.task

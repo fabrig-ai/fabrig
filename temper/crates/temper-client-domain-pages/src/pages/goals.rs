@@ -640,7 +640,6 @@ pub enum State {
     Paused,
     Waits(Wait),
     WaitsForRoom,
-    Planning,
     Running,
     Landed,
     Closed,
@@ -648,7 +647,7 @@ pub enum State {
 }
 /// First match wins (temper/docs/design/client/pages/work.md, 1, Goals).
 #[must_use]
-pub fn state(chip: &c::Chip, needs: bool, report: bool, delegates_total: u32) -> State {
+pub fn state(chip: &c::Chip, needs: bool, _report: bool, _delegates_total: u32) -> State {
     match &chip.details.phase {
         c::ChipPhase::Ended => {
             return match &chip.details.details.ending {
@@ -694,7 +693,7 @@ pub fn state(chip: &c::Chip, needs: bool, report: bool, delegates_total: u32) ->
         }
         c::ChipPhase::Active(_) | c::ChipPhase::Person { .. } | c::ChipPhase::Closing(_) => {}
     }
-    if !report && delegates_total == 0 { State::Planning } else { State::Running }
+    State::Running
 }
 /// The address's filter selects a goal's state (temper/docs/design/client/pages/README.md).
 #[must_use]
@@ -706,24 +705,18 @@ pub fn shown(filter: GoalsFilter, state: State) -> bool {
             State::Paused
             | State::Waits(_)
             | State::WaitsForRoom
-            | State::Planning
             | State::Running
             | State::Landed
             | State::Closed
             | State::Failed => false,
         },
         GoalsFilter::Live => match state {
-            State::Paused | State::Waits(_) | State::WaitsForRoom | State::Planning | State::Running => true,
+            State::Paused | State::Waits(_) | State::WaitsForRoom | State::Running => true,
             State::Needs { .. } | State::Landed | State::Closed | State::Failed => false,
         },
         GoalsFilter::Ended => match state {
             State::Landed | State::Closed | State::Failed => true,
-            State::Needs { .. }
-            | State::Paused
-            | State::Waits(_)
-            | State::WaitsForRoom
-            | State::Planning
-            | State::Running => false,
+            State::Needs { .. } | State::Paused | State::Waits(_) | State::WaitsForRoom | State::Running => false,
         },
     }
 }

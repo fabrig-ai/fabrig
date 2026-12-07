@@ -740,20 +740,6 @@ fn demo_start_answers_print_their_words_json_and_status() {
             r#"{"start_failed":{"why":"not_connected"}}"#,
             1,
         ),
-        (
-            w::Outcome::StartFailed(w::StartFailed {
-                why: w::StartFailure::Prelude(w::PreludeFailed { act: b"copy".as_slice().into() }),
-            }),
-            "the prelude act copy was refused\n",
-            r#"{"start_failed":{"why":{"prelude":{"act":"copy"}}}}"#,
-            1,
-        ),
-        (
-            w::Outcome::StartFailed(w::StartFailed { why: w::StartFailure::History }),
-            "its history did not finish\n",
-            r#"{"start_failed":{"why":"history"}}"#,
-            1,
-        ),
     ] {
         for json in [false, true] {
             let mut root = f::signed_in(f::PARTY);

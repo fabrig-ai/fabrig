@@ -38,5 +38,9 @@ mod tests;
 mod source_tests;
 
 #[cfg(test)]
+#[path = "tests/shared_laying.rs"]
+mod shared_laying_tests;
+
+#[cfg(test)]
 #[path = "tests/laid.rs"]
 mod laid_tests;

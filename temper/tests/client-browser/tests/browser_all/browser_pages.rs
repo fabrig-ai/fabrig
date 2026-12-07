@@ -12,6 +12,7 @@ use temper_client_browser_world::{
 };
 
 mod serve;
+mod status_line;
 mod tasks;
 mod work;
 use serve::ReadingSteps;
@@ -46,8 +47,9 @@ fn enter_starts_one_chat_and_the_composer_keeps_the_focus() {
             within: skein_lib::Duration::from_secs(6),
         }),
     ]);
-    let mut script = Script::new(steps.into_boxed_slice());
     let mut setup = tier.held_widget_setup();
+    status_line::a_narrow_status_line_ellipsizes_only_the_title(&mut steps, &mut setup, &mut stories);
+    let mut script = Script::new(steps.into_boxed_slice());
     setup.expected.push(b"Uncaught".as_slice().into());
     stories.assert_done(temper_client_browser_world::harness(setup).run(&mut [&mut owner, &mut script]));
 }

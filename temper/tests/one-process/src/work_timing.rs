@@ -404,14 +404,17 @@ fn run(way: Way) {
     temper_playground::story::prepare(&mut disk, &deployment, SEED);
     let caller = disk.reopen_root(2);
     let machine = Machine::new(disk);
-    let parameters = programs::Parameters {
-        route: temper_playground::story::route(&deployment),
-        deployment: deployment.into(),
-        seed: SEED,
-        links: Links::Keep,
-        forge: transport.clone(),
-        disk: machine.0.clone(),
-    };
+    let route = temper_playground::story::route(&deployment);
+    let parameters = programs::Parameters::new(
+        deployment.into(),
+        SEED,
+        Links::Keep,
+        transport.clone(),
+        route,
+        machine.0.clone(),
+        None,
+        true,
+    );
     let steps = Rc::new(Cell::new(0));
     let done = Rc::new(Cell::new(None));
     let outcome = programs::with(parameters, || {

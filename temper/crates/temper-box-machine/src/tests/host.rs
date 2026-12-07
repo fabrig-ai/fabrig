@@ -840,6 +840,70 @@ fn a_restarted_serve_has_no_stdin_and_its_link_is_fresh() {
     assert_eq!(h.stderr().as_ref(), b"\n");
     stop_first_link(&mut h);
 }
+const SERVE_ARGS: [&[u8]; 3] = [b"internal", b"serve", b"--box"];
+// box-supervision.md, 1: serve's laid end is a planned restart.
+const PLANNED_EXIT: u8 = 75;
+
+fn serve_link_harness() -> Harness {
+    let serve =
+        Step::new(bytes::copy_of(b"serve"), Box::new(SERVE_ARGS.map(bytes::copy_of)), temper_forge_setup::Kind::Long);
+    let mut h = first_link_harness(&[serve], &[]);
+    h.script_owned = true;
+    h.run_until_idle();
+    h
+}
+
+fn assert_arguments(launch: &super::fixtures::Launch, expected: &[&[u8]]) {
+    assert_eq!(launch.args.len(), expected.len());
+    for (argument, expected) in launch.args.iter().zip(expected) {
+        assert_eq!(argument.as_ref(), *expected);
+    }
+}
+
+#[test]
+fn only_the_planned_serve_spawn_adds_no_first_link() {
+    let mut h = serve_link_harness();
+    let serve = h.child_index(b"serve");
+    let got = h.read_stdin(serve, u32::try_from(FIRST_SECRET.len()).expect("first secret size"));
+    finish_child(&mut h, b"serve", PLANNED_EXIT);
+    finish_child(&mut h, b"serve", 1);
+    h.sim.advance_to(h.sim.now().saturating_add(crate::limits::stock().backoff));
+    h.run_until_idle();
+
+    let [first, planned, ordinary] = h.launches.as_slice() else {
+        panic!("initial, planned and ordinary serve spawns")
+    };
+    assert_arguments(first, &SERVE_ARGS);
+    assert!(got.as_ref() == FIRST_SECRET, "the first spawn reads exactly the given secret");
+    assert_arguments(planned, &[b"internal", b"serve", b"--box", b"--no-first-link"]);
+    assert_eq!(stdin_pipes(planned), 0, "without a pipe, spawn fills stdin with the null device");
+    assert_arguments(ordinary, &SERVE_ARGS);
+    assert_eq!(stdin_pipes(ordinary), 0);
+    stop_first_link(&mut h);
+}
+
+#[test]
+fn another_long_steps_planned_restart_keeps_its_arguments() {
+    let mut h = first_link_harness(&[long(b"other", &[b"never"])], &[]);
+    h.run_until_idle();
+    finish_child(&mut h, b"other", PLANNED_EXIT);
+
+    let [_, restarted] = h.launches.as_slice() else { panic!("other step restarts") };
+    assert_arguments(restarted, &[b"never", b"other"]);
+    stop_first_link(&mut h);
+}
+
+#[test]
+fn a_silent_planned_serve_restart_prints_only_the_first_block() {
+    let mut h = serve_link_harness();
+    finish_child(&mut h, b"serve", PLANNED_EXIT);
+
+    assert_eq!(h.launches.len(), 2, "serve restarted without writing a line");
+    assert_eq!(h.stdout().as_ref(), b"http://local/first\n");
+    assert_eq!(h.stderr(), crate::lines::joined(&[crate::terminal::PRELUDE, FIRST_FOOTER, AFTER_BLOCK]));
+    stop_first_link(&mut h);
+}
+
 #[test]
 fn a_termination_before_the_block_is_written_starts_no_step() {
     for before_rotation in [true, false] {

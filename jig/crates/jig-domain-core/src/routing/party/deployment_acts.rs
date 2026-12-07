@@ -126,6 +126,7 @@ pub(super) fn acted(reply_to: Option<ReplyTo>, key: people::ActKey, outcome: peo
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "deployment dispatch lists every non-deployment operation explicitly")]
 pub(crate) fn route(
     core: &mut Core,
     env: &Env<Limits>,
@@ -190,6 +191,7 @@ pub(crate) fn route(
         Op::Create { .. }
         | Op::Delegate { .. }
         | Op::Conclude { .. }
+        | Op::AskAbove { .. }
         | Op::Message { .. }
         | Op::Talk { .. }
         | Op::Leave { .. }

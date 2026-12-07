@@ -136,7 +136,10 @@ pub(crate) fn load(directory: &Path) -> Machine {
 pub(crate) fn load_kept(directory: &Path) -> Machine {
     let mut disk = load(directory);
     assert_eq!(active(&mut disk), b"1\n", "kept source generation");
-    edit_log(&mut disk, temper_deployment_fixtures::prepare_log);
+    let path = log::initial_path(&active(&mut disk));
+    let root = disk.reopen_root(0);
+    edit_log(&mut disk, root, path.as_bytes(), temper_deployment_fixtures::prepare_log);
+    disk.close(root);
     disk
 }
 
@@ -155,25 +158,41 @@ pub(crate) fn change_record(disk: &mut Machine, key: &[u8], value: Option<&[u8]>
         Some(value) => Op::Put { key, value: value.into() },
         None => Op::Erase { key },
     };
-    edit_log(disk, |bytes| {
+    let active = active(disk);
+    let generation = std::str::from_utf8(&active).expect("active generation text").trim();
+    let root = disk.reopen_root(0);
+    let store =
+        disk.open(root, format!("generations/{generation}/store").as_bytes(), How::Directory).expect("golden store");
+    let mut latest = None;
+    loop {
+        let entries = disk.list(store, 32, 4096).expect("store entries");
+        if entries.is_empty() {
+            break;
+        }
+        // Segment names are zero-padded numbers of their first commit.
+        latest =
+            entries.into_iter().filter_map(|(_, name)| name.starts_with(b"log-").then_some(name)).chain(latest).max();
+    }
+    let name = latest.expect("active log segment");
+    let first = std::str::from_utf8(&name[4..]).expect("segment number text").parse().expect("segment number");
+    edit_log(disk, store, &name, |bytes| {
         let (frames, used) = log::frames(bytes, 0);
         assert_eq!(used, bytes.len(), "whole golden log");
-        let number = frames.last().expect("kept commits").0 + 1;
+        let number = frames.last().map_or(first, |(number, _)| number + 1);
         log::commit(number, &[op])
     });
+    disk.close(store);
+    disk.close(root);
 }
 
 /// Append map commits only in the loaded copy; the fixture stays byte-for-byte.
-fn edit_log(disk: &mut Machine, commit: impl FnOnce(&[u8]) -> Box<[u8]>) {
-    let path = log::initial_path(&active(disk));
-    let root = disk.reopen_root(0);
-    let log = disk.open(root, path.as_bytes(), How::WriteNoFollow).expect("golden log");
+fn edit_log(disk: &mut Machine, root: Opened, path: &[u8], commit: impl FnOnce(&[u8]) -> Box<[u8]>) {
+    let log = disk.open(root, path, How::WriteNoFollow).expect("golden log");
     let size = u32::try_from(disk.stat(log).size).expect("small log");
     let bytes = disk.read(log, 0, size).expect("log bytes");
     disk.append(log, &commit(&bytes)).expect("copy's test commit");
     disk.sync(log);
     disk.close(log);
-    disk.close(root);
 }
 
 type Image = std::collections::BTreeMap<(u32, Vec<u8>), (skein_fake_machine::Facts, Vec<u8>)>;

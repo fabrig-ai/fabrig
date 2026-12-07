@@ -1,6 +1,7 @@
 # topics: status
 
-2026-12-01. Where the tree's code lags or departs from [topics.md](topics.md).
+2026-12-06. Where the tree's code lags or departs from [topics.md](topics.md).
+
 
 - **Not yet:** 1.1: follows reading the landings on a branch
   [in flight: change 105].

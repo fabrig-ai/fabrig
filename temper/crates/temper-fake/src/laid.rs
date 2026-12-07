@@ -1,5 +1,8 @@
 //! The forge's part of a playground seed (temper/docs/design/protocol/setup/playground-laying.md, 3.4).
 
+mod playground;
+pub use playground::{Layer, Playground, adoption as playground_adoption, playground};
+
 use alloc::boxed::Box;
 use core::cmp::Reverse;
 use jig_protocol_config::Path;

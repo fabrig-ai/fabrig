@@ -990,7 +990,6 @@ fn stored_waiting_and_reply_entries_keep_separate_original_contexts_and_activity
         line: owner.activity,
         answer: None,
         resolution: None,
-        held_until: None,
         holding: None,
     }]);
     core.inbox.seed_question(tasks::ActivityLine {

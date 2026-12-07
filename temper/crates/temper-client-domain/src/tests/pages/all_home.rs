@@ -699,7 +699,7 @@ fn overturn_uses_the_selected_rows_project_on_wide_pages() {
                 project: SECOND,
                 task: u64::from(FIRST),
                 words: c::Text::new(
-                    forge::decided::overturn_words(b"Which approach?", b"The smaller change", None),
+                    b"I overturn your decision. Which approach? You took The smaller change. Ask me again with message, as a question, and wait for my answer.".as_slice().into(),
                     fixture.limits.client.domain.text
                 )
                 .unwrap(),
@@ -720,20 +720,30 @@ fn overturn_uses_the_selected_rows_project_on_wide_pages() {
     }
 }
 #[test]
-fn overturn_sends_to_the_asker_even_if_the_answering_chat_ended() {
-    let mut fixture = Across::new(&[FIRST, SECOND], Address::AllHome);
-    let mut row = crate::tests::decided::decision(FIRST, 0);
-    row.answered = Some(w::Answered { asker: 39, question: 41, head: None });
-    row.facts.as_mut().expect("task facts").ended = Some(w::DecidedEnd { at: 1, done: true });
-    fixture.decisions(SECOND, &[row]);
-    let out = fixture.act(Act::Decided(pages::decided::Act::Overturn { project: SECOND, number: FIRST }));
-    assert_eq!(sends(&out).as_ref(), [forge::decided::overturn(SECOND, FIRST, &fixture.limits.forge).unwrap()]);
-    let key = last_key(&fixture);
-    let out = fixture.told(key, family_answer(w::Outcome::Overturned));
-    let sent = sends(&out);
-    let [jig_client::Ask::Jig(ask)] = sent.as_ref() else { panic!("one message to the work") };
-    let c::Ask::Message { project, task, .. } = ask.as_ref() else { panic!("overturn sends words") };
-    assert_eq!((*project, *task), (SECOND, 39));
+fn overturn_routes_a_chat_decision_by_its_live_facts() {
+    for ended in [None, Some(w::DecidedEnd { at: 1, done: true })] {
+        let mut fixture = Across::new(&[FIRST, SECOND], Address::AllHome);
+        let mut row = crate::tests::decided::decision(FIRST, 0);
+        let live = ended.is_none();
+        let target = if live { row.task } else { 39 };
+        row.answered = Some(w::Answered { asker: 39, question: 41, head: None });
+        row.facts.as_mut().expect("task facts").ended = ended;
+        fixture.decisions(SECOND, &[row]);
+        let out = fixture.act(Act::Decided(pages::decided::Act::Overturn { project: SECOND, number: FIRST }));
+        assert_eq!(sends(&out).as_ref(), [forge::decided::overturn(SECOND, FIRST, &fixture.limits.forge).unwrap()]);
+        let key = last_key(&fixture);
+        let out = fixture.told(key, family_answer(w::Outcome::Overturned));
+        let sent = sends(&out);
+        let [jig_client::Ask::Jig(ask)] = sent.as_ref() else { panic!("one message") };
+        let c::Ask::Message { project, task, words } = ask.as_ref() else { panic!("overturn sends words") };
+        assert_eq!((*project, *task), (SECOND, target));
+        let instruction = if live {
+            b"Tell task 39, which asked it as question 41, in your own words.".as_slice()
+        } else {
+            b"Ask me again with message, as a question, and wait for my answer.".as_slice()
+        };
+        assert!(words.bytes().ends_with(instruction));
+    }
 }
 #[test]
 fn ask_words_are_bounded_and_handed_to_the_unsent_composer() {

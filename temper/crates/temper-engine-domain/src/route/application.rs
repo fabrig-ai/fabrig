@@ -37,7 +37,6 @@ pub(super) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         | In::Act { .. }
         | In::StartRecurring { .. }
         | In::PersonTask { .. }
-        | In::ReleaseQuestion { .. }
         | In::Index { .. }
         | In::Recall { .. }
         | In::EraseCharterNotes { .. } => {}
@@ -248,8 +247,6 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
                 super::copy_read::answered(domain, env, decision, pending, *answer, facts);
             } else if let Some(pending) = domain.decided_reads.remove(&token) {
                 crate::decided::answered(domain, env, decision, pending, *answer, facts);
-            } else if super::playground::arrival::waiting(domain, token) {
-                super::playground::arrival::answered(domain, *answer, facts);
             } else if super::playground::tours::need_answered(domain, token, facts.as_deref()) {
                 // The tour owns this observation, including its answer after a reset.
             } else if let Some(read) = domain.tours.reads.remove(&token) {

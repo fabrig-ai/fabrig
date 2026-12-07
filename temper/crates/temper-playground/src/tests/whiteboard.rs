@@ -1,11 +1,11 @@
-//! Whiteboard's worker composition, without running the prelude or the tours.
+//! Whiteboard's worker composition and its capacity for the laid arrival and tours.
 use crate::{documents, programs::Process, stories::WHITEBOARD, story};
 use serde_json::Value;
 use skein_fake_forge_domain::api;
 use skein_fake_forge_http::git;
 use skein_lib::{Time, Wall};
 use std::collections::{BTreeMap, BTreeSet};
-use temper_engine_domain_forge::playground_story::{Act, Story};
+use temper_engine_domain_forge::playground_story::{Requester, Story};
 
 const SEED: u64 = 7;
 
@@ -21,21 +21,20 @@ fn only_whiteboard_has_room_for_its_arrival_rate() {
 fn whiteboard_worker_starts_at_its_default_forge() {
     let input = skein_ui_web::bridge::Start { story: b"whiteboard".as_slice().into(), seed: SEED, start: Wall::EPOCH };
     let mut slices = story::start_slices(&input, Time::ZERO).expect("the worker resolves Whiteboard");
-    check_world(slices.world_mut(), documents::FORGE, false);
+    check_world(slices.world_mut(), documents::FORGE);
 }
 
 #[test]
-fn whiteboard_worker_can_wait_at_the_callers_forge() {
+fn whiteboard_world_starts_at_the_callers_forge() {
     let address = "127.0.0.1:10002".parse().expect("test forge address");
-    let start = WHITEBOARD.start_at(SEED, Wall::EPOCH, address).waiting_for_arrival();
+    let start = WHITEBOARD.start_at(SEED, Wall::EPOCH, address);
     let mut world = story::world(start);
-    check_world(&mut world, address, true);
+    check_world(&mut world, address);
 }
 
 fn check_world(
     world: &mut skein_sim_world::World<Process<()>, crate::machine::Machine>,
     address: core::net::SocketAddr,
-    wait: bool,
 ) {
     let expected = temper_fake::whiteboard::load().expect("checked screenplay");
     let parameters = story::parameters(world);
@@ -53,17 +52,8 @@ fn check_world(
             assert_eq!(bound, address);
             let config = engine.playground_config().expect("the live engine is configured for Whiteboard");
             assert_eq!(config.provider, 1);
-            assert_eq!(config.wait_for_arrival, wait);
             assert_eq!(config.story, *expected.story());
             assert_eq!(config.story.project.as_ref(), b"whiteboard");
-            assert_eq!(config.story.prelude.len(), 12);
-            assert!(matches!(&config.story.prelude[0], Act::Chat { name, .. } if name.as_ref() == b"slow-board-chat"));
-            assert_eq!(config.story.arrival.landed.len(), 7);
-            assert_eq!(config.story.arrival.question.as_deref(), Some(b"conflict".as_slice()));
-            assert_eq!(config.story.arrival.triager.as_deref(), Some(b"triager".as_slice()));
-            assert!(config.story.arrival.checking.is_some());
-            assert_eq!(config.story.arrival.landing.as_deref(), Some(b"japanese".as_slice()));
-            assert!(config.story.arrival.brief);
             assert_eq!(
                 config.story.tours.iter().map(|tour| tour.name.as_ref()).collect::<Vec<_>>(),
                 [b"pair".as_slice(), b"milestone"]
@@ -75,7 +65,7 @@ fn check_world(
 }
 
 #[test]
-fn whiteboard_has_room_for_history_and_both_tours() {
+fn whiteboard_has_room_for_its_arrival_and_both_tours() {
     let screenplay = temper_fake::whiteboard::load().expect("checked screenplay");
     let script: Value = serde_json::from_slice(screenplay.scripts()).expect("expanded scripts");
     let start = WHITEBOARD.start(SEED, Wall::EPOCH);
@@ -92,14 +82,16 @@ fn whiteboard_has_room_for_history_and_both_tours() {
     let workload = workload(&script, &seed);
     assert_eq!(workload.batches, [5, 4], "offline and comments plans");
     assert_eq!(workload.fan_in, 2);
-    let story = screenplay.story();
-    let chats = story.prelude.iter().filter(|act| matches!(act, Act::Chat { .. })).count() + story.tours.len();
-    let work = story.prelude.iter().filter(|act| matches!(act, Act::Work { .. } | Act::Accept { .. })).count();
+    let tours = screenplay.story().tours.len();
+    let seed = screenplay.arrival();
+    let chats = seed.chats.len() + tours;
     let goals = workload.batches.iter().sum::<usize>();
-    // Include the Triager's child. Each goal has an inner patch; the two
-    // milestones have none. Keep a landing, implementer and review per patch,
-    // three rows for each repair, and eight rows for status/closer handoff.
-    let pieces = work + goals + 1 + story.tours.len();
+    // Count the pieces started by the person, the chats and the Triager, then
+    // both milestones' goals, including the ones the tour starts. Each goal
+    // has an inner patch; milestones have none. Keep a landing, implementer
+    // and review per patch, three rows for each repair, and eight for handoff.
+    let work = seed.pieces.iter().filter(|piece| !matches!(piece.requester, Requester::Piece(_))).count();
+    let pieces = work + goals + tours;
     let patches = pieces - workload.batches.len();
     let inner_changes = goals + 2; // The two standalone goals also delegate.
     let retained = chats + 1 + pieces + inner_changes + 3 * patches + 2 * 3 + 8;

@@ -194,6 +194,13 @@ fn a_charter_refuses_policy_and_parts_past_run_bytes() {
     );
 }
 
+#[test]
+fn a_charter_part_reads_the_cadence_reason() {
+    let document = with_parts(br#"[{"on":["cadence"],"instructions":"a.md"}]"#);
+    let engine = fixtures::engine(&document).expect("cadence is a choosing reason");
+    assert_eq!(engine.charters[0].parts[0].on, jig_domain_tasks::Reasons::CADENCE);
+}
+
 fn a_charter_reads_two_parts_and_their_files_in_order() {
     let document = with_parts(
         br#"[{"on":["first","question"],"instructions":"a.md"},

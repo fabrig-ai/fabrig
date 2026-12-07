@@ -51,6 +51,13 @@ pub enum Earlier {
     Bounded,
     Failed,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum FirstHistory {
+    Reading,
+    Failed,
+    Ready,
+}
+
 /// How far a chat opened from a kept window has caught up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CatchUp {
@@ -70,6 +77,26 @@ pub enum Sending {
     Seen,
     Close,
 }
+
+/// What keeps Enter from sending this chat's composer (temper/docs/design/client/tui/pages/chat.md, 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SendBlock {
+    Reading,
+    LastMessage,
+    Uploading,
+    TaskRefused,
+    NoMessage,
+    NoFiles,
+    Over { over: u64 },
+    InvalidWords,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SendMode {
+    Composer,
+    Files,
+    Supplied,
+}
 /// Each card's read follows the conversation's waits (client/pages/README.md, client/pages/settings.md, 2).
 #[derive(Debug)]
 struct CardRead {
@@ -88,6 +115,23 @@ enum GoalRead {
 enum CurrentCall {
     Making(Box<c::CurrentCall>),
     Writing(Box<c::CurrentCall>),
+}
+
+/// What a chat waits on: its live delegates (temper/docs/design/client/tui/pages/waiting.md, 3).
+#[derive(Debug)]
+pub struct Waited<'a> {
+    /// The chip's count, less listed delegates that ended, plus unlisted live delegates.
+    pub count: u32,
+    /// Delegates whose documents have arrived, in the order that most needs the person.
+    pub named: List<WaitedDelegate<'a>>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct WaitedDelegate<'a> {
+    pub task: &'a c::Task,
+    pub tag: delegation::Tag<'a>,
+    /// The delegate's phase is a person's, and its executor is the signed-in person.
+    pub you: bool,
 }
 
 #[derive(Debug)]
@@ -142,7 +186,8 @@ pub struct Chat {
     to_end: u64,
     initial_pages: u32,
     opening: Opening,
-    opening_history: bool,
+    first_history: FirstHistory,
+    history_window: u64,
     earlier_failed: bool,
     catch_up: Option<CatchUp>,
     discard_on_leave: bool,
@@ -164,6 +209,7 @@ pub struct Chat {
     departures: List<c::ObjectKey>,
     pub closing: Option<c::Ask>,
     pub final_task: Option<Box<c::Task>>,
+    reading_final_task: bool,
 }
 impl Chat {
     /// The first message's bytes and whether they are whole (client/view.md, 4).
@@ -191,7 +237,25 @@ impl Chat {
     /// Whether the terminal's first history page has yet to settle.
     #[must_use]
     pub const fn opening_history(&self) -> bool {
-        self.opening_history
+        match self.first_history {
+            FirstHistory::Reading => true,
+            FirstHistory::Ready | FirstHistory::Failed => false,
+        }
+    }
+
+    /// Whether the first history read ended for good without a page.
+    #[must_use]
+    pub const fn opening_history_failed(&self) -> bool {
+        match self.first_history {
+            FirstHistory::Failed => true,
+            FirstHistory::Reading | FirstHistory::Ready => false,
+        }
+    }
+
+    /// The identity of the terminal window within this opening of the chat.
+    #[must_use]
+    pub const fn history_window(&self) -> u64 {
+        self.history_window
     }
 
     /// `None` for a chat opened from nothing, and once it has caught up.
@@ -213,15 +277,15 @@ impl Chat {
         }
     }
 
-    /// The terminal can read one more older page. Filling the first screen
-    /// takes precedence; the background lead yields to other reads of this page.
+    /// The terminal can read one more older page. Filling the body takes
+    /// precedence; the background lead yields to other reads of this page.
     #[must_use]
-    pub fn can_read_earlier(&self, client: &Client, opening: bool) -> bool {
+    pub fn can_read_earlier(&self, client: &Client, filling_body: bool) -> bool {
         self.opening == Opening::Tail
-            && !self.opening_history
+            && self.first_history == FirstHistory::Ready
             && self.earlier() == Earlier::More
             && self.thread.reading.is_none()
-            && (opening || !self.page_reading(client))
+            && (filling_body || !self.page_reading(client))
     }
 
     fn page_reading(&self, client: &Client) -> bool {
@@ -356,7 +420,12 @@ impl Chat {
             next: first.checked_add(4).expect("chat handles fit"),
             initial_pages: thread.limits.lines,
             opening: limits.opening,
-            opening_history: !resumed && limits.opening == Opening::Tail,
+            first_history: if !resumed && limits.opening == Opening::Tail {
+                FirstHistory::Reading
+            } else {
+                FirstHistory::Ready
+            },
+            history_window: 0,
             earlier_failed: false,
             catch_up: resumed.then_some(CatchUp::Checking),
             discard_on_leave: false,
@@ -378,6 +447,7 @@ impl Chat {
             departures: List::with_capacity(limits.client.domain.reads),
             closing: None,
             final_task: None,
+            reading_final_task: false,
         }
     }
     pub fn fire(&mut self, now: Time, out: &mut Queue<Request>) -> bool {
@@ -388,7 +458,7 @@ impl Chat {
         self.request.fire(now, out);
         self.views.fire(now, out);
         self.fire_copy_changes(now, out);
-        self.files.download.fire(self.task, now, out);
+        self.files.download.fire(now, out);
         for read in self.card_reads.iter_mut() {
             read.asking.fire(now, read.handle, out);
         }
@@ -627,9 +697,11 @@ impl Chat {
             Told::Ended { handle, why: jig_client::Why::SubjectEnded | jig_client::Why::Unknown }
                 if handle == self.document =>
             {
+                self.reading_final_task = true;
                 read(handle, Some(c::Read::Task { task: self.task }), out);
             }
             Told::Page { handle, page } if handle == self.document => {
+                self.reading_final_task = false;
                 if let Some(task) = page_task(page, self.task) {
                     self.activity_moved(&task, out);
                     if self.talking.is_none() {
@@ -925,11 +997,13 @@ impl Chat {
             self.asking.ended(now);
         } else {
             self.asking.answered();
-            if self.opening == Opening::Weight || self.opening_history || self.reading_older() {
+            if self.opening == Opening::Weight || self.reading_older() {
                 self.initial_pages = 0;
                 self.earlier_failed = self.opening == Opening::Tail;
             }
-            self.opening_history = false;
+            if self.first_history == FirstHistory::Reading {
+                self.first_history = FirstHistory::Failed;
+            }
             self.thread.failed();
             if tail && self.catch_up == Some(CatchUp::Loading) {
                 self.catch_up = Some(CatchUp::Failed);
@@ -939,7 +1013,14 @@ impl Chat {
     }
     fn accept_tail(&mut self, page: c::ActivityPage) -> Option<c::Read> {
         let older = self.reading_older();
-        let opening = core::mem::replace(&mut self.opening_history, false);
+        let opening = core::mem::replace(&mut self.first_history, FirstHistory::Ready) != FirstHistory::Ready;
+        let last = if self.reading_latest()
+            && let Some(row) = self.thread.lines.rows.get(0)
+        {
+            Some(row.source.position)
+        } else {
+            None
+        };
         let previous = self.thread.lines.edges.after.clone();
         if older && !self.older_fits(&page) {
             self.initial_pages = 0;
@@ -956,6 +1037,14 @@ impl Chat {
             self.thread.reading = None;
             read = None;
         }
+        // A tail that no longer meets the old end owns a new window.
+        if let Some(last) = last
+            && !self.holds_position(last)
+        {
+            self.history_window = self.history_window.checked_add(1).expect("history window count fits");
+            self.initial_pages = self.thread.limits.lines.saturating_sub(1);
+            self.earlier_failed = false;
+        }
         if self.thread.lines.edges.reaches(End::After) {
             self.earlier_failed = false;
         } else if older && self.thread.lines.edges.after == previous {
@@ -967,6 +1056,15 @@ impl Chat {
             self.initial_pages = 0;
         }
         read
+    }
+
+    fn holds_position(&self, position: u64) -> bool {
+        for row in &self.thread.lines.rows {
+            if row.source.position == position {
+                return true;
+            }
+        }
+        false
     }
 
     fn reading_latest(&self) -> bool {
@@ -1134,7 +1232,7 @@ impl Chat {
     }
     fn request_end(&mut self, out: &mut Queue<Request>) {
         self.to_end = self.to_end.checked_add(1).expect("end request count fits");
-        if !self.thread.lines.edges.reaches(End::Before) {
+        if self.first_history == FirstHistory::Failed || !self.thread.lines.edges.reaches(End::Before) {
             let read = self.thread.latest();
             ask_activity(&mut self.asking, self.activity, read, out);
         } else if self.catch_up == Some(CatchUp::Failed) {
@@ -1167,35 +1265,68 @@ impl Chat {
     /// Reconcile independently delivered chat and card documents (client/pages/README.md).
     #[must_use]
     pub fn waiting_delegates(&self, client: &Client) -> u32 {
-        let Some(task) = self.task(client) else { return 0 };
-        let c::ChipPhaseFacts { details, .. } = task.chip.details.as_ref();
-        let mut count = details.live_delegates;
+        self.waited(client, None).count
+    }
+
+    /// `me` is the signed-in person's party number, absent until `me` answers.
+    #[must_use]
+    pub fn waited<'a>(&'a self, client: &'a Client, me: Option<u64>) -> Waited<'a> {
+        let Some(task) = self.task(client) else { return Waited { count: 0, named: List::with_capacity(0) } };
+        let mut ended = 0_u32;
+        let mut unlisted = 0_u32;
+        let mut ordered = Map::with_capacity(self.delegations.len());
         for delegation in &self.delegations {
-            let Some(document) = self.requested(client, delegation.task) else { continue };
-            let mut live = false;
+            let mut listed = false;
             for delegate in &task.delegates {
                 if delegate.chip.task == delegation.task {
-                    live = true;
+                    listed = true;
                     break;
                 }
             }
-            let running = match delegation::facts(document).state {
-                delegation::State::Running | delegation::State::Held => true,
+            let document =
+                if listed { self.delegation(client, delegation.task) } else { self.requested(client, delegation.task) };
+            let Some(document) = document else { continue };
+            let held = match delegation::facts(document).state {
+                delegation::State::Running => false,
+                delegation::State::Held => true,
                 delegation::State::Landed
                 | delegation::State::Cleared
                 | delegation::State::Uncleared
                 | delegation::State::Done
                 | delegation::State::Failed
                 | delegation::State::Cancelled
-                | delegation::State::Ended => false,
+                | delegation::State::Ended => {
+                    if listed {
+                        ended = ended.saturating_add(1);
+                    }
+                    continue;
+                }
             };
-            match (live, running) {
-                (true, false) => count = count.saturating_sub(1),
-                (false, true) => count = count.saturating_add(1),
-                (true, true) | (false, false) => {}
+            if !listed {
+                unlisted = unlisted.saturating_add(1);
             }
+            let you = your_question(&document.chip, me);
+            let need = if you {
+                0_u8
+            } else if held {
+                1
+            } else {
+                match document.chip.details.details.retry {
+                    Some(c::RetryNotice::Failed { .. } | c::RetryNotice::OwnerFailed { .. }) => 2,
+                    Some(c::RetryNotice::Refused { .. }) | None => 3,
+                }
+            };
+            let key = (need, core::cmp::Reverse(document.made), delegation.task);
+            let _previous = ordered
+                .insert(key, WaitedDelegate { task: document, tag: delegation::tag(document), you })
+                .expect("one slot per watched delegate");
         }
-        count
+        let mut named = List::with_capacity(ordered.len());
+        for (_, delegate) in &ordered {
+            named.push(*delegate).expect("one slot per ordered delegate");
+        }
+        let count = task.chip.details.details.live_delegates.saturating_sub(ended).saturating_add(unlisted);
+        Waited { count, named }
     }
     fn heard_result(&self, task: u64) -> bool {
         for line in &self.thread.lines.rows {
@@ -1608,6 +1739,9 @@ impl Chat {
         };
         let mut delegates = List::with_capacity(task.delegates.len());
         for delegate in &task.delegates {
+            if fate == Fate::Move && temper_client_domain_forge::parts::copy_person_delegate(delegate) {
+                continue;
+            }
             delegates.push(jig_client::shapes::Delegate { task: delegate.chip.task, fate }).expect("delegates fit");
         }
         let reason = c::Text::new(Box::from(*b"Chat closed"), u32::MAX).expect("bounded close reason");
@@ -1753,7 +1887,8 @@ impl Chat {
                     }
                 }
             }
-            Act::Send => self.send_composer(env, client, serial, out),
+            Act::Send => self.send_composer(env, client, files::AfterUpload::SendComposer, serial, out),
+            Act::UploadFiles => self.send_composer(env, client, files::AfterUpload::LeaveComposer, serial, out),
             Act::Attach => self.pick_files(client, out),
             Act::Detach { name } => self.detach_file(client, &name),
             Act::Download { number } => self.download_file(number, out),
@@ -1876,6 +2011,66 @@ impl Chat {
             })),
         }));
     }
+    #[must_use]
+    pub fn send_block(&self, client: &Client, words: &[u8], beyond: u64) -> Option<SendBlock> {
+        // A refused document can leave its previous value drawable, but not current.
+        if self.task_refusal(client).is_some() {
+            return Some(SendBlock::TaskRefused);
+        }
+        let mode = if self.attachments().is_empty() { SendMode::Composer } else { SendMode::Files };
+        self.check_send(client, words, beyond, mode).err()
+    }
+
+    fn check_send<'a>(
+        &'a self,
+        client: &'a Client,
+        words: &[u8],
+        beyond: u64,
+        mode: SendMode,
+    ) -> Result<&'a c::Task, SendBlock> {
+        let Some(task) = self.task(client) else {
+            let ended = match client.document(self.document) {
+                Some(doc) => doc.state == jig_client::State::Ended,
+                None => false,
+            };
+            return Err(if self.task_refusal(client).is_some() || (ended && !self.reading_final_task) {
+                SendBlock::TaskRefused
+            } else {
+                SendBlock::Reading
+            });
+        };
+        // A file-only send needs no words allowance.
+        let me = sending_me(client);
+        if me.is_none() && (mode != SendMode::Files || !words.is_empty() || beyond != 0) {
+            return Err(SendBlock::Reading);
+        }
+        if self.sending(Sending::Message) {
+            return Err(SendBlock::LastMessage);
+        }
+        if self.sending_files() {
+            return Err(SendBlock::Uploading);
+        }
+        let message = if self.talking.is_some() { c::ActKind::Talk } else { c::ActKind::Message };
+        if !allowed(task, message) {
+            return Err(SendBlock::NoMessage);
+        }
+        if mode == SendMode::Files && !self.takes_files(client) {
+            return Err(SendBlock::NoFiles);
+        }
+        if mode != SendMode::Supplied
+            && let Some(me) = me
+        {
+            let over = super::composer::over(words, beyond, me.words_bytes);
+            if over != 0 {
+                return Err(SendBlock::Over { over });
+            }
+        }
+        if !skein_lib::bytes::is_utf8(words) {
+            return Err(SendBlock::InvalidWords);
+        }
+        Ok(task)
+    }
+
     fn send(
         &mut self,
         env: &Env<Limits>,
@@ -1886,23 +2081,22 @@ impl Chat {
         out: &mut Queue<Request>,
     ) {
         let message = supplied.unwrap_or(&self.words);
-        let Some(task) = self.task(client) else { return };
-        let me = match latest(client, super::me_handle()) {
-            Some(Latest::Jig(c::Delivery::Me(me))) => Some(me.as_ref()),
-            Some(Latest::Jig(_) | Latest::Family(_)) | None => None,
+        let task = if kind == Sending::Message {
+            let mode = if supplied.is_some() { SendMode::Supplied } else { SendMode::Composer };
+            let Ok(task) = self.check_send(client, message, self.beyond, mode) else { return };
+            task
+        } else {
+            let Some(task) = self.task(client) else { return };
+            task
         };
-        let message_act = if self.talking.is_some() { c::ActKind::Talk } else { c::ActKind::Message };
+        let me = sending_me(client);
         let resumes = self.talking.is_none()
             && match me {
                 Some(me) => paused(&task.chip, me) && allowed(task, c::ActKind::Release),
                 None => false,
             };
         let words = match kind {
-            Sending::Message if !message.is_empty() && allowed(task, message_act) => {
-                let Some(me) = me else { return };
-                if supplied.is_none() && super::composer::over(&self.words, self.beyond, me.words_bytes) > 0 {
-                    return;
-                }
+            Sending::Message if !message.is_empty() => {
                 let Ok(words) = c::Text::new(message.into(), env.limits.client.domain.long_text) else { return };
                 Some(words)
             }
@@ -1942,10 +2136,8 @@ impl Chat {
             Sending::Stop if allowed(task, c::ActKind::Stop) => super::task::pause(task.project, self.task),
             Sending::Stop | Sending::Resume | Sending::Seen | Sending::Close => return,
         };
-        for (_, pending) in &self.pending {
-            if *pending == kind {
-                return;
-            }
+        if kind != Sending::Message && self.sending(kind) {
+            return;
         }
         *serial = serial.checked_add(1).expect("chat keys fit");
         let key = Key { asker: Owner::Pages.asker(), number: *serial };
@@ -2024,6 +2216,23 @@ pub fn thread_limits(limits: &Limits) -> jig_client::thread::Limits {
         live: limits.client.domain.long_text,
     }
 }
+fn your_question(chip: &c::Chip, me: Option<u64>) -> bool {
+    match chip.details.phase {
+        c::ChipPhase::Person { .. } => match chip.executor {
+            c::ChipExecutor::Party { party } => me == Some(party),
+            c::ChipExecutor::Agent { .. }
+            | c::ChipExecutor::Procedure { .. }
+            | c::ChipExecutor::Role { .. }
+            | c::ChipExecutor::Job { .. } => false,
+        },
+        c::ChipPhase::Waiting { .. }
+        | c::ChipPhase::Active(_)
+        | c::ChipPhase::Closing(_)
+        | c::ChipPhase::Held { .. }
+        | c::ChipPhase::Ended => false,
+    }
+}
+
 #[expect(clippy::manual_find, reason = "step code uses a loop without a closure")]
 fn named_chip(chips: &List<c::Chip>, task: u64) -> Option<&c::Chip> {
     for chip in chips {
@@ -2066,6 +2275,13 @@ pub fn allowed(task: &c::Task, act: c::ActKind) -> bool {
         Some(c::Admission::Proposed { .. } | c::Admission::Refused(_)) | None => false,
     }
 }
+fn sending_me(client: &Client) -> Option<&c::Me> {
+    match latest(client, super::me_handle()) {
+        Some(Latest::Jig(c::Delivery::Me(me))) => Some(me.as_ref()),
+        Some(Latest::Jig(_) | Latest::Family(_)) | None => None,
+    }
+}
+
 fn latest(client: &Client, handle: Handle) -> Option<&Latest> {
     client.document(handle)?.latest
 }

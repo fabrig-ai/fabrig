@@ -1,5 +1,6 @@
 //! Follow procedure's next decision, including its owner act and ordered delegate batch.
 use crate::change;
+use crate::relay::{append_ops, message_room};
 use alloc::boxed::Box;
 use forge::commit_text;
 use forge::follows::FollowQuestion;
@@ -347,9 +348,10 @@ fn relay(
         append(&mut words, b"):\n\n");
         append(&mut words, &question.words);
         messages
-            .push(Op::Message {
+            .push(Op::AskAbove {
                 task: owner,
-                kind: tasks::MessageKind::Question,
+                asker: question.change,
+                question: question.number,
                 words: forge::text::fit(
                     words.as_slice(),
                     skein_lib::usize_of(env.limits.tasks.message_bytes),
@@ -595,27 +597,6 @@ pub fn pending_hold(row: &forge::FollowRow, commit: &Commit) -> bool {
         )
         | None => false,
     }
-}
-
-fn append_ops(step: &mut ProcedureStep, added: Box<[Op]>) {
-    if added.is_empty() {
-        return;
-    }
-    let mut ops = List::from_boxed(core::mem::replace(&mut step.ops, Box::new([])));
-    ops.raise(ops.len().saturating_add(u32::try_from(added.len()).expect("bounded added operations")));
-    for op in added {
-        ops.push(op).expect("room for the added operations");
-    }
-    step.ops = ops.into_boxed();
-}
-
-fn message_room(step: &ProcedureStep, batch: u32) -> u32 {
-    let mut used = 0_u32;
-    for op in &step.ops {
-        let Op::Message { .. } = op else { continue };
-        used = used.saturating_add(1);
-    }
-    batch.checked_sub(used).expect("ordinary messages fit the step batch")
 }
 
 /// Procedure delegation takes its ceilings and accounting from its offered context.

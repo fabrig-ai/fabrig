@@ -734,6 +734,7 @@ impl Protocol {
             | engine::Request::Restarting { .. }
             | engine::Request::Start { .. }
             | engine::Request::StartRefused { .. }
+            | engine::Request::LayPlayground(_)
             | engine::Request::Drained
             | engine::Request::Stop) => Err(Box::new(other)),
         }

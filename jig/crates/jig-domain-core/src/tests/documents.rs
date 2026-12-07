@@ -9,6 +9,7 @@ pub(in crate::tests) mod frame_facts;
 pub(in crate::tests) mod live_delegates;
 pub(in crate::tests) mod offer;
 pub(in crate::tests) mod open_shape;
+mod ordinary_delegates;
 pub(in crate::tests) mod task_specification;
 mod unread;
 pub(in crate::tests) mod virtual_words;

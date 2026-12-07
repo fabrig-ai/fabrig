@@ -26,6 +26,7 @@ fn new_store() -> Store {
             installation: [9; 16],
             seed: 7,
             crypto: Secret::new(Box::new([7; 32])),
+            first_link: settings::FirstLink::Drawn,
             link_secret: None,
             local_secret: None,
         },

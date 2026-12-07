@@ -261,12 +261,6 @@ pub const GOALS_STATE_CLOSED: Style = Style { owner: owner(), token: 294 };
 /// Changes page parts (temper/docs/design/client/pages/README.md).
 pub const CHANGES: Style = Style { owner: owner(), token: 180 };
 /// Changes page parts (temper/docs/design/client/pages/README.md).
-pub const CHANGES_MORE: Style = Style { owner: owner(), token: 181 };
-/// Changes page parts (temper/docs/design/client/pages/README.md).
-pub const CHANGES_MONO: Style = Style { owner: owner(), token: 182 };
-/// Changes page parts (temper/docs/design/client/pages/README.md).
-pub const CHANGES_RUNNING: Style = Style { owner: owner(), token: 183 };
-/// Changes page parts (temper/docs/design/client/pages/README.md).
 pub const CHANGES_RED: Style = Style { owner: owner(), token: 184 };
 
 /// The Chats page and its parts (client/pages/README.md).
@@ -996,9 +990,9 @@ pub const NAMES: Names<'static> = Names {
         b"temper-rail-foot",
         b"temper-tabbar",
         b"temper-changes",
-        b"temper-changes-more",
-        b"temper-changes-mono",
-        b"temper-changes-running",
+        b"temper-retired-changes-more",
+        b"temper-retired-changes-mono",
+        b"temper-retired-changes-running",
         b"temper-changes-red",
         b"temper-reserved-185",
         b"temper-reserved-186",
@@ -2029,6 +2023,9 @@ pub const NAMES: Names<'static> = Names {
         b"temper-piece-dot-you",
         b"temper-piece-dot-red",
         b"temper-piece-dot-aside",
+        b"temper-flight-empty",
+        b"temper-flight-sweep",
+        b"temper-status-title",
     ],
     regions: &[b"temper-link"],
 };
@@ -2542,6 +2539,7 @@ pub const TEAM_TALK: Style = Style { owner: owner(), token: 765 };
 /// A chat's stable status and empty pane (client/web/look.md, A chat's status line and A chat's document).
 pub const STATUS_LINE: Style = Style { owner: owner(), token: 767 };
 pub const STATUS_STAR: Style = Style { owner: owner(), token: 768 };
+pub const STATUS_TITLE: Style = Style { owner: owner(), token: 1214 };
 pub const STATUS_WORKING: Style = Style { owner: owner(), token: 769 };
 pub const DOC_ACTS: Style = Style { owner: owner(), token: 770 };
 pub const DOC_WRITE_UP: Style = Style { owner: owner(), token: 771 };
@@ -2781,6 +2779,8 @@ pub const FLIGHT_DONE: Style = Style { owner: owner(), token: 1139 };
 pub const FLIGHT_LIVE: Style = Style { owner: owner(), token: 1140 };
 pub const FLIGHT_WAITING: Style = Style { owner: owner(), token: 1141 };
 pub const FLIGHT_REST: Style = Style { owner: owner(), token: 1142 };
+pub const FLIGHT_EMPTY: Style = Style { owner: owner(), token: 1212 };
+pub const FLIGHT_SWEEP: Style = Style { owner: owner(), token: 1213 };
 pub const FLIGHT_COUNT: Style = Style { owner: owner(), token: 1143 };
 pub const FLIGHT_STATE: Style = Style { owner: owner(), token: 1144 };
 pub const FLIGHT_SIGNAL: Style = Style { owner: owner(), token: 1145 };
@@ -2890,8 +2890,8 @@ mod tests {
     #[test]
     fn flight_styles_resolve_to_their_own_class_names() {
         use super::{
-            FLIGHT_RECIPE, FLIGHT_WAY_1, FLIGHT_WAY_2, FLIGHT_WAY_3, FLIGHT_WAY_4, FLIGHT_WAY_5, FLIGHT_WAY_6,
-            FLIGHT_WAY_OTHER, NAMES,
+            FLIGHT_EMPTY, FLIGHT_RECIPE, FLIGHT_SWEEP, FLIGHT_WAY_1, FLIGHT_WAY_2, FLIGHT_WAY_3, FLIGHT_WAY_4,
+            FLIGHT_WAY_5, FLIGHT_WAY_6, FLIGHT_WAY_OTHER, NAMES,
         };
         for (style, name) in [
             (FLIGHT_WAY_1, "temper-flight-way-1"),
@@ -2902,6 +2902,8 @@ mod tests {
             (FLIGHT_WAY_6, "temper-flight-way-6"),
             (FLIGHT_WAY_OTHER, "temper-flight-way-other"),
             (FLIGHT_RECIPE, "temper-flight-recipe"),
+            (FLIGHT_EMPTY, "temper-flight-empty"),
+            (FLIGHT_SWEEP, "temper-flight-sweep"),
         ] {
             assert_eq!(NAMES.style(style), Some(name.as_bytes()), "{name}");
         }

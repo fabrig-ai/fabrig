@@ -5,10 +5,12 @@ mod history;
 pub mod piece;
 pub mod recent;
 pub(super) mod roots;
+pub mod row;
 mod state;
 pub use expand::{DirectTask, DirectTaskState, DirectTasks};
 pub use history::{EndedPiece, History, Outcome, history};
 pub use roots::{Flight, Piece, flight, flight_refusals};
+pub use row::{Doing, RowState, doing, row_state};
 pub use state::WorkState;
 
 use crate::pages::{Budget, Root, attention};
@@ -24,6 +26,15 @@ use temper_client_protocol_wire::v1 as w;
 /// A way starts a piece at its own work root, not at a conversation.
 pub(crate) const fn is_piece(task: u64, work: u64, has_recipes: bool, conversation: bool) -> bool {
     task == work && has_recipes && !conversation
+}
+
+/// Whether the chip runs the forge's change procedure.
+#[must_use]
+pub const fn is_change(chip: &c::Chip) -> bool {
+    if let c::ChipExecutor::Procedure { connector: temper_client_protocol_wire::FORGE, kind: 2 } = chip.executor {
+        return true;
+    }
+    false
 }
 
 /// The lists and drawn milestones read for Work.

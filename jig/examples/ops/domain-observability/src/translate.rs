@@ -160,6 +160,7 @@ pub(crate) fn watch_inputs(inbox: Box<[ops::Word]>) -> Box<[crate::WatchInput]> 
             | ops::MessageKind::QuestionOwed
             | ops::MessageKind::QuestionEnded { .. }
             | ops::MessageKind::NothingAwaited
+            | ops::MessageKind::Cadence { .. }
             | ops::MessageKind::Timer { .. }
             | ops::MessageKind::PersonStalled { .. } => None,
         };

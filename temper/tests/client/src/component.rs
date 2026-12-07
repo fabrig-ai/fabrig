@@ -156,6 +156,7 @@ impl Composition {
             provider: None,
             addresses: Box::new([]),
             link: identity,
+            first_link: clients::FirstLink::Drawn,
             link_secret: secret.clone(),
             local_secret: None,
             approval,

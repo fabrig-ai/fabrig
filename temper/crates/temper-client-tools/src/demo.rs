@@ -1,18 +1,158 @@
-//! The playground's start answer (temper/docs/design/client/ctl/areas.md).
+//! The playground's start and recovery read (temper/docs/design/client/ctl/areas-forges.md, 1).
 use crate::{
     jig::{
         self,
         render::{self, Text},
+        runner::{Called, Out},
     },
     root::Limits,
 };
 use alloc::boxed::Box;
-use jig_client::Outcome;
+use jig_client::{Client, Event, Handle, Key, Link, Outcome, Readout, contract as c};
 use skein_json::writer::Encoder;
+use skein_lib::{Env, List, Queue, Time};
 use temper_client_domain_forge::forge::{
-    playground::{self as demo, StartAnswer, StartFailure},
-    words,
+    family,
+    playground::{self as demo, PlaygroundState, StartAnswer, StartFailure},
+    wire_limits, words,
 };
+use temper_client_protocol_wire::FORGE;
+
+#[derive(Debug)]
+pub(crate) struct Reads {
+    calls: List<Reading>,
+}
+#[derive(Debug)]
+struct Reading {
+    handle: Handle,
+    called: Called,
+    phase: Phase,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Phase {
+    Reconnecting,
+    InFlight,
+    Poll(Time),
+}
+impl Phase {
+    fn poll_at(self) -> Option<Time> {
+        match self {
+            Self::Poll(at) => Some(at),
+            Self::Reconnecting | Self::InFlight => None,
+        }
+    }
+}
+impl Reads {
+    pub(crate) fn new() -> Self {
+        Self { calls: List::uncapped() }
+    }
+    pub(crate) fn len(&self) -> usize {
+        usize::try_from(self.calls.len()).expect("bounded calls")
+    }
+    pub(crate) fn pending(&self) -> bool {
+        !self.calls.is_empty()
+    }
+    pub(crate) fn next_deadline(&self) -> Option<Time> {
+        let mut next = None;
+        for reading in &self.calls {
+            if let Some(at) = reading.phase.poll_at() {
+                next = Some(match next {
+                    Some(old) => at.min(old),
+                    None => at,
+                });
+            }
+        }
+        next
+    }
+    pub(crate) fn start(&mut self, key: Key, called: Called, live: bool, out: &mut Queue<Out>) {
+        let handle = Handle { asker: key.asker, number: key.number };
+        let mut reading = Reading { handle, called, phase: Phase::Reconnecting };
+        if live {
+            read(&mut reading, out);
+        }
+        self.calls.push(reading).expect("bounded calls");
+    }
+    pub(crate) fn ready(&mut self, out: &mut Queue<Out>) {
+        for reading in self.calls.iter_mut() {
+            if reading.phase == Phase::Reconnecting {
+                read(reading, out);
+            }
+        }
+    }
+    pub(crate) fn fire(&mut self, now: Time, live: bool, out: &mut Queue<Out>) {
+        for reading in self.calls.iter_mut() {
+            if let Some(at) = reading.phase.poll_at()
+                && now >= at
+            {
+                if live {
+                    read(reading, out);
+                } else {
+                    reading.phase = Phase::Reconnecting;
+                }
+            }
+        }
+    }
+    pub(crate) fn page(
+        &mut self,
+        handle: Handle,
+        page: &Readout,
+        client: &Client,
+        env: &Env<Limits>,
+        out: &mut Queue<Out>,
+    ) {
+        let Some(index) = self.in_flight(handle) else { return };
+        let reading = self.calls.get_mut(index).expect("active playground read");
+        let json = reading.called.json;
+        let printed = match page {
+            Readout::Family { family: FORGE, record: Some(record) } => {
+                let limits = wire_limits(&env.limits.domain.forge).expect("checked forge limits");
+                match family::playground(record, &limits) {
+                    Some(row) => match row.state {
+                        PlaygroundState::Running => print(&StartAnswer::Running, json, false, &env.limits),
+                        PlaygroundState::Starting | PlaygroundState::Resetting => {
+                            poll(reading, env);
+                            return;
+                        }
+                    },
+                    None => render::failure(b"playground read decoding failed", json, 1),
+                }
+            }
+            Readout::Jig(c::ReadResult::None(c::ReadNone::Busy | c::ReadNone::Unreachable)) => {
+                poll(reading, env);
+                return;
+            }
+            Readout::Family { family: FORGE, record: None } => {
+                let why = if client.link().state == Link::SignedOut {
+                    b"signed out".as_slice()
+                } else {
+                    b"the playground was reset"
+                };
+                render::failure(why, json, 1)
+            }
+            Readout::NotServed { .. } => render::failure(b"version not served", json, 1),
+            Readout::Limit => render::failure(b"read limit", json, 1),
+            Readout::Family { .. } | Readout::Jig(_) => render::failure(b"playground read decoding failed", json, 1),
+        };
+        let reading = self.calls.swap_remove(index).expect("active playground read");
+        out.push(Out::Printed { number: reading.called.number, printed });
+    }
+    fn in_flight(&self, handle: Handle) -> Option<u32> {
+        for index in 0..self.calls.len() {
+            let reading = self.calls.get(index).expect("active playground call");
+            if reading.handle == handle && reading.phase == Phase::InFlight {
+                return Some(index);
+            }
+        }
+        None
+    }
+}
+fn read(reading: &mut Reading, out: &mut Queue<Out>) {
+    reading.phase = Phase::InFlight;
+    out.push(Out::Client { event: Event::Read { handle: reading.handle, read: demo::readable() } });
+}
+fn poll(reading: &mut Reading, env: &Env<Limits>) {
+    reading.phase = Phase::Poll(env.now.saturating_add(env.limits.domain.client.domain.backoff.first));
+}
 
 fn text(answer: &StartAnswer, kept: bool, limits: &Limits, out: &mut Text) {
     if kept {
@@ -36,12 +176,6 @@ fn text(answer: &StartAnswer, kept: bool, limits: &Limits, out: &mut Text) {
                 StartFailure::Account => out.put(b"the account refused"),
                 StartFailure::Adoption => out.put(b"the adoption refused"),
                 StartFailure::NotConnected => out.put(b"the forge not connected in time"),
-                StartFailure::Prelude { act } => {
-                    out.put(b"the prelude act ");
-                    out.put(&words::lossy(act));
-                    out.put(b" was refused");
-                }
-                StartFailure::History => out.put(b"its history did not finish"),
             }
             out.put(b"\n");
         }
@@ -87,16 +221,6 @@ fn json(answer: &StartAnswer, kept: bool, out: &mut Encoder) {
                 StartFailure::Account => out.string(b"account"),
                 StartFailure::Adoption => out.string(b"adoption"),
                 StartFailure::NotConnected => out.string(b"not_connected"),
-                StartFailure::Prelude { act } => {
-                    out.object_start();
-                    out.key(b"prelude");
-                    out.object_start();
-                    out.key(b"act");
-                    out.string(&words::lossy(act));
-                    out.object_end();
-                    out.object_end();
-                }
-                StartFailure::History => out.string(b"history"),
             }
         }
         StartAnswer::Running | StartAnswer::Unknown => {}
@@ -107,13 +231,25 @@ fn json(answer: &StartAnswer, kept: bool, out: &mut Encoder) {
         out.object_end();
     }
 }
-pub(crate) fn print(outcome: &Outcome, as_json: bool, kept: bool, limits: &Limits) -> jig::Printed {
-    let answer = match outcome {
-        Outcome::Full { held, room_at } => {
-            return render::answers_full(crate::root::DIAGNOSTIC_PREFIX, *held, *room_at);
-        }
+pub(crate) fn answer(outcome: &Outcome, limits: &Limits) -> Option<StartAnswer> {
+    match outcome {
         Outcome::Answered(answer) => demo::answer(answer, &limits.domain.forge),
         Outcome::Unknown => Some(StartAnswer::Unknown),
+        Outcome::Full { .. }
+        | Outcome::Held
+        | Outcome::Limit
+        | Outcome::Unconfirmed
+        | Outcome::NotKept
+        | Outcome::Unsent
+        | Outcome::Lost => None,
+    }
+}
+pub(crate) fn unanswered(outcome: &Outcome, as_json: bool, kept: bool, limits: &Limits) -> jig::Printed {
+    match outcome {
+        Outcome::Full { held, room_at } => render::answers_full(crate::root::DIAGNOSTIC_PREFIX, *held, *room_at),
+        Outcome::Answered(_) | Outcome::Unknown => {
+            render::failure(b"playground start answer decoding failed", as_json, 1)
+        }
         Outcome::Held | Outcome::Limit | Outcome::Unconfirmed | Outcome::NotKept | Outcome::Unsent | Outcome::Lost => {
             let mut operation =
                 render::outcome::Operation::of(&demo::ask(&limits.domain.forge).expect("checked limits"));
@@ -133,17 +269,11 @@ pub(crate) fn print(outcome: &Outcome, as_json: bool, kept: bool, limits: &Limit
                     ),
                 };
             }
-            return render::outcome::print(
-                &operation,
-                outcome,
-                as_json,
-                None,
-                &limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
-            );
+            render::outcome::print(&operation, outcome, as_json, None, &limits.tools, crate::root::DIAGNOSTIC_PREFIX)
         }
-    };
-    let Some(answer) = answer else { return render::failure(b"playground start answer decoding failed", as_json, 1) };
+    }
+}
+pub(crate) fn print(answer: &StartAnswer, as_json: bool, kept: bool, limits: &Limits) -> jig::Printed {
     let status = match answer {
         StartAnswer::Running => 0,
         StartAnswer::NotOffered | StartAnswer::EntranceRefused(_) => 2,
@@ -152,17 +282,17 @@ pub(crate) fn print(outcome: &Outcome, as_json: bool, kept: bool, limits: &Limit
     let bytes = if as_json {
         let bounds = skein_json::writer::Limits { depth: 8, length: limits.tools.text };
         let mut measure = Encoder::measure(&bounds);
-        json(&answer, kept, &mut measure);
+        json(answer, kept, &mut measure);
         let Ok(size) = measure.measured() else { return render::failure(b"result limit", true, 1) };
         let mut out = Encoder::write(size, &bounds);
-        json(&answer, kept, &mut out);
+        json(answer, kept, &mut out);
         let bytes = out.finish();
         if kept { render::outcome::newline(&bytes) } else { bytes }
     } else {
         let mut measure = Text::measure();
-        text(&answer, kept, limits, &mut measure);
+        text(answer, kept, limits, &mut measure);
         let mut out = Text::writing_exact(measure);
-        text(&answer, kept, limits, &mut out);
+        text(answer, kept, limits, &mut out);
         out.finish()
     };
     if bytes.len() > usize::try_from(limits.tools.text).expect("text fits") {

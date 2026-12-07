@@ -51,6 +51,7 @@ pub fn seeds() -> settings::Seeds {
         installation: [8; 16],
         seed: 7,
         crypto: Secret::new(Box::new([9; 32])),
+        first_link: temper_service::settings::FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
     }

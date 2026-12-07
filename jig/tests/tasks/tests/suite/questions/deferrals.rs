@@ -150,10 +150,6 @@ fn a_deferral_keeps_each_until_and_replaces_its_condition_at_full_room() {
         assert_eq!(
             first_holding(&world),
             Some(&HoldingState {
-                heard: None,
-                mark: None,
-                reminded: false,
-                reminder: None,
                 deferral: Some(Deferral {
                     until,
                     words: WHY.into(),
@@ -162,6 +158,8 @@ fn a_deferral_keeps_each_until_and_replaces_its_condition_at_full_room() {
                     condition: number,
                     met: None,
                 }),
+                escalated: Some(jig_domain_tasks::AskedAbove::Question(OWN_QUESTION)),
+                ..HoldingState::EMPTY
             })
         );
         let mut subscriptions = vec![Subscription { number: ORDINARY, kind: timer(AT) }];

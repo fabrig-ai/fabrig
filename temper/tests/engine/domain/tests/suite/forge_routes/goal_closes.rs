@@ -230,6 +230,7 @@ fn start_goal(
                     revision,
                     change: jig_domain_contract::ops::Amending::People {
                         amendment: Box::new(people::Amendment {
+                            cadence: None,
                             name: None,
                             tracked: None,
                             addressed: None,
@@ -313,6 +314,7 @@ pub(super) fn legacy_goal_ask(world: &mut World, template: u32, words: &[u8]) ->
         1,
         template,
         jig_client::shapes::GoalDraft {
+            cadence: None,
             words: c::Text::new(words.into(), me.words_bytes).expect("goal words fit"),
             executor: c::Executor::Agent { charter },
             budget: 148_632,
@@ -1914,6 +1916,7 @@ fn a_short_closer_names_its_lack_and_release_uses_the_goals_new_authority() {
                         revision,
                         change: jig_domain_contract::ops::Amending::People {
                             amendment: Box::new(people::Amendment {
+                                cadence: None,
                                 name: None,
                                 tracked: None,
                                 addressed: None,

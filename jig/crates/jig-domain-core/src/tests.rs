@@ -719,7 +719,7 @@ pub(crate) fn config(seed: u64) -> Config {
         kept_starts: Box::new([]),
         procedure_takes: Box::new([]),
         person_answers: false,
-        question_holds: Box::new([]),
+        answering_charters: Box::new([]),
 
         deployment: [31; 16],
         seed,
@@ -973,6 +973,7 @@ fn make_task_ended_by(core: &mut Core, limits: &Limits, number: u64, ended_by: t
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: jig_domain_tasks::Deadline::Named,
         label: 0,
@@ -1328,6 +1329,7 @@ pub(crate) fn new_row(core: &Core, number: u64, funder: tasks::Funder, tracked: 
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: jig_domain_tasks::Deadline::Named,
         label: 0,
@@ -1715,6 +1717,7 @@ fn person_address_proposals_keep_the_named_revision_and_actual_beforefacts() {
     let mut wider = core.tasks.task(2).unwrap().authority.clone();
     wider.budget.spend = 15;
     let edit = tasks::Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: Some(named),
@@ -1815,6 +1818,7 @@ fn documents_proposal_actions_keep_effect_parts_and_amendment_before_and_after()
             task: 2,
             revision: 0,
             amendment: tasks::Amendment {
+                cadence: None,
                 name: None,
                 tracked: None,
                 addressed: None,

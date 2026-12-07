@@ -1,6 +1,6 @@
 use super::*;
 use crate::tests::projection_settled::{funded_task, start_task};
-use jig_domain_contract::recipes as r;
+use jig_domain_contract::{recipes as r, settings::Budgets};
 use jig_domain_core::test_access;
 use jig_domain_people::{ApplicationScope, Role};
 use jig_domain_tasks as tasks;
@@ -253,7 +253,7 @@ fn paired_in(
         revision: 1,
         recipe: text,
         spend: None,
-        prompt: temper_engine_domain_ways::landing_offer_prompt(&landing, None),
+        prompt: temper_engine_domain_ways::landing_offer_prompt(&landing, None, Budgets::On),
         hook: None,
         recipe_digest: None,
     });

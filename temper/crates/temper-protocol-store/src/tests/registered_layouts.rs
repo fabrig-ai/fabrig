@@ -1364,7 +1364,6 @@ fn a_decided_row_written_with_away_reads_as_set() {
         },
         goal: Some(5),
         answered: None,
-        suggestion: None,
     });
     let mut previous = Dev::with_layout(&before);
     let mut stored = previous.row(&row, "decided");

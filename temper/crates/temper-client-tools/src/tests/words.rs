@@ -416,6 +416,14 @@ fn a_json_argument_refusal_names_the_tool_and_bound() {
 }
 
 #[test]
+fn an_overlong_word_list_refusal_counts_the_reasons() {
+    assert_eq!(
+        refusal(&["settings", "show", "charter", "13", "--reason", "never", "--project", "1"]).as_ref(),
+        b"temper ctl: settings show: --reason REASON takes one of 15 reasons, listed by temper ctl help settings show\n"
+    );
+}
+
+#[test]
 fn every_argument_refusal_fits_one_line_with_its_help_call() {
     for (tool, row) in table::TOOLS.iter().enumerate() {
         for (form, arguments) in row.forms.iter().enumerate() {

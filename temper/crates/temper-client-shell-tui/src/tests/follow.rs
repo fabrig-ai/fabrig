@@ -130,7 +130,7 @@ pub(super) fn history_reads(duties: &Duties) -> Vec<(ReplySlot, Option<w::Cursor
         .collect()
 }
 
-fn one_history(duties: &Duties, cursor: &[u8]) -> ReplySlot {
+pub(super) fn one_history(duties: &Duties, cursor: &[u8]) -> ReplySlot {
     let reads = history_reads(duties);
     let [(slot, Some(before))] = reads.as_slice() else {
         panic!("expected one older read for {}, got {}", str::from_utf8(cursor).unwrap(), reads.len())
@@ -340,14 +340,33 @@ fn emacs_paging_holds_and_resumes_follow_like_page_keys() {
 
 const ECHO_CLOSED: Size = Size { columns: 100, rows: 39 };
 const ECHO_OPEN: Size = Size { columns: 100, rows: 38 };
-const LOADING_EARLIER: &str = "Loading earlier turns…";
+pub(super) const LOADING_EARLIER: &str = "Loading earlier turns…";
 const FAILED_EARLIER: &str = "Couldn't load earlier turns.";
 
-fn history_chat(newest: u64) -> (Host, ReplySlot) {
-    let (mut host, duties) = ask_from_launchpad(LONG_QUESTION);
-    let (_, read, _) = first_page(&mut host, duties, CHAT, LONG_QUESTION, newest);
-    assert!(history_reads(&host.report(Report::Resize(ECHO_CLOSED))).is_empty());
+pub(super) fn open_chat(host: &mut Host) -> (u64, Duties) {
+    let duties = give(host, Event::Act { act: Act::Go { address: Address::Chat { task: CHAT } } });
+    let duties = admit_watches(host, duties);
+    (watch(&duties, &w::Subject::Task(w::SubjectTask { task: CHAT })), duties)
+}
+
+fn history_chat(size: Size, newest: u64, stage: w::RunStage) -> (Host, ReplySlot) {
+    let mut host = home_host(false);
+    host.report(Report::Resize(size));
+    let (watch, duties) = open_chat(&mut host);
+    let read = read_exchange(&duties, "activity");
+    let chip = chat_chip_with_delegates(CHAT, LONG_QUESTION.as_bytes(), stage, Some(0));
+    deliver_chat(&mut host, watch, chip, LONG_QUESTION, newest);
     (host, read)
+}
+
+pub(super) fn body(frame: &str) -> Vec<&str> {
+    frame.lines().take_while(|line| !line.starts_with('─')).collect()
+}
+
+pub(super) fn hint_paint(host: &mut Host, row: usize, label: &str) {
+    let hint = host.theme.styles.iter().find(|look| look.style == temper_client_tui::look::HINT).unwrap().paint;
+    let row = host.frame().row(u16::try_from(row).unwrap()).unwrap();
+    assert!(row.iter().take(label.chars().count()).all(|cell| cell.paint.fore == hint.fore), "{label}");
 }
 
 fn substantial_page(newest: u32) -> [w::DecodedActivityLine; 2] {
@@ -382,13 +401,12 @@ pub(super) fn person_line(position: u64, prompt: &str) -> w::DecodedActivityLine
 fn a_chat_opens_at_its_laid_out_end_and_refills_its_lead_on_page_up() {
     const NEWEST: u32 = 24;
     const TAIL: &str = "The newest reply";
-    let (mut host, read) = history_chat(u64::from(NEWEST));
-    let waiting = text(&mut host);
-    assert!(waiting.contains("Reply"));
+    let (mut host, read) = history_chat(ECHO_CLOSED, u64::from(NEWEST), w::RunStage::Idle);
 
     let short = [reply_line(u64::from(NEWEST), NEWEST, TAIL)];
     let duties = history_page(&mut host, read, &short, Some(b"first earlier"));
-    assert_eq!(text(&mut host), waiting, "a short first page never draws at the top");
+    let opened = text(&mut host);
+    assert_eq!(body(&opened).last_chunk(), Some(&[LOADING_EARLIER, "✦ The newest reply", ""]), "{opened}");
     let mut read = one_history(&duties, b"first earlier");
     let mut end = None;
     for (newest, cursor) in [(23, b"second earlier".as_slice()), (21, b"third earlier"), (19, b"fourth earlier")] {
@@ -435,8 +453,9 @@ fn a_chat_opens_at_its_laid_out_end_and_refills_its_lead_on_page_up() {
 
 #[test]
 fn the_head_labels_a_pending_earlier_page_then_its_failure() {
-    let (mut host, read) = history_chat(4);
-    let duties = history_page(&mut host, read, &substantial_page(4), Some(b"still waiting"));
+    const END: u32 = 4;
+    let (mut host, read) = history_chat(ECHO_CLOSED, u64::from(END), w::RunStage::Idle);
+    let duties = history_page(&mut host, read, &substantial_page(END), Some(b"still waiting"));
     let read = one_history(&duties, b"still waiting");
     assert!(!text(&mut host).contains(LOADING_EARLIER), "the hint is above the first screen");
     assert!(history_reads(&host.report(Report::Key(Key::PageUp))).is_empty(), "one read is already out");
@@ -451,18 +470,89 @@ fn the_head_labels_a_pending_earlier_page_then_its_failure() {
 }
 
 #[test]
-fn a_short_chat_waits_for_its_request_then_draws_it_first() {
-    const REPLY: &str = "A short answer to the request";
-    let (mut host, read) = history_chat(2);
+fn a_folded_chat_draws_at_once_and_settles_on_resize() {
+    const NEWEST: u64 = 3;
+    const EARLIER_AT: u64 = 2;
+    const TURN: u32 = 1;
+    const EARLIER: &str = "Earlier words";
+    const RESIZED: Size = Size { columns: START_SIZE.columns, rows: START_SIZE.rows - 1 };
+    // The folded run and reply, their separating blank, then the working blank and label.
+    const TAIL_ROWS: usize = 5;
+    let (mut host, read) = history_chat(START_SIZE, NEWEST, w::RunStage::Due);
     let waiting = text(&mut host);
-    let duties = history_page(&mut host, read, &[reply_line(2, 1, REPLY)], Some(b"start"));
-    assert_eq!(text(&mut host), waiting);
+    let waiting_rows = body(&waiting);
+    let working = *waiting_rows.last().expect("working row");
+    assert!(working.contains("Working ·"), "{waiting}");
+    let tail = records::turn_line(NEWEST, RUN_END, TURN, &turn(call_messages(REPLY)));
+    let duties = history_page(&mut host, read, &[tail], Some(b"earlier"));
+    let opened = text(&mut host);
+    let rows = body(&opened);
+    let tail = rows.len() - TAIL_ROWS;
+    assert_eq!(rows[tail - 1], LOADING_EARLIER, "{opened}");
+    assert!(rows[..tail - 1].iter().all(|row| row.is_empty()), "{opened}");
+    assert!(rows[tail].starts_with("▸ Listed goals"), "{opened}");
+    assert_eq!(rows[tail + 1..], ["", &format!("✦ {REPLY}"), "", working], "{opened}");
+    hint_paint(&mut host, tail - 1, LOADING_EARLIER);
+
+    let read = one_history(&duties, b"earlier");
+    let duties = history_page(&mut host, read, &[person_line(EARLIER_AT, EARLIER)], Some(b"start"));
+    let prepended = text(&mut host);
+    let earlier = body(&prepended);
+    let prompt = format!("❯ {EARLIER}");
+    assert_eq!(earlier[tail - 3..tail], [LOADING_EARLIER, &prompt, ""], "{prepended}");
+    assert_eq!(earlier[tail..], rows[tail..], "{prepended}");
+
     let read = one_history(&duties, b"start");
     let duties = history_page(&mut host, read, &[], None);
+    let complete = text(&mut host);
+    let settled = body(&complete);
+    let request = format!("❯ {LONG_QUESTION}");
+    assert_eq!(settled[tail - 4..tail - 2], [&request, ""], "{complete}");
+    assert_eq!(settled[tail - 2..], earlier[tail - 2..], "{complete}");
     assert!(history_reads(&duties).is_empty());
-    let shown = text(&mut host);
-    assert!(shown.find(LONG_QUESTION).unwrap() < shown.find(REPLY).unwrap(), "{shown}");
-    assert!(!shown.contains(LOADING_EARLIER), "{shown}");
+
+    host.report(Report::Resize(RESIZED));
+    let relaid = text(&mut host);
+    assert!(body(&relaid).starts_with(&settled[tail - 4..]), "{relaid}");
+}
+
+#[test]
+fn the_first_history_wait_says_its_time_then_failure() {
+    const LOADING: &str = "Loading the conversation…";
+    const TIMED: &str = "Loading the conversation · 2 s";
+    const FAILED: &str = "Couldn't load the conversation.";
+    const ELAPSED: Duration = Duration::from_secs(2);
+    const NEXT: Duration = Duration::from_secs(3);
+    const END: u64 = 3;
+    let (mut host, read) = history_chat(START_SIZE, END, w::RunStage::Idle);
+    let opening = text(&mut host);
+    let rows = body(&opening);
+    assert_eq!(rows.last_chunk(), Some(&[LOADING, ""]), "{opening}");
+    assert!(opening.contains("Reply"), "{opening}");
+    hint_paint(&mut host, rows.len() - 2, LOADING);
+
+    let first = host.env.wall.as_nanos();
+    host.clocks(host.env.now.saturating_add(ELAPSED), Wall::from_nanos(first + ELAPSED.as_nanos()));
+    host.report(Report::Due);
+    let timed = text(&mut host);
+    assert_eq!(body(&timed).last_chunk(), Some(&[TIMED, ""]), "{timed}");
+    assert_eq!(host.view.tick(), Some(Wall::from_nanos(first + NEXT.as_nanos())));
+
+    refuse_read(&mut host, read);
+    let failed = text(&mut host);
+    assert_eq!(body(&failed).last_chunk(), Some(&[FAILED, ""]), "{failed}");
+    assert_eq!(host.view.tick(), None);
+}
+
+#[test]
+fn the_first_page_with_the_start_draws_from_the_top() {
+    const END: u64 = 1;
+    const TURN: u32 = 1;
+    let (mut host, read) = history_chat(START_SIZE, END, w::RunStage::Idle);
+    host.frame();
+    history_page(&mut host, read, &[reply_line(END, TURN, REPLY)], None);
+    let frame = text(&mut host);
+    assert!(body(&frame).starts_with(&[&format!("❯ {LONG_QUESTION}"), "", &format!("✦ {REPLY}"), ""]), "{frame}");
 }
 
 pub(super) fn refuse_read(host: &mut Host, read: ReplySlot) -> Duties {

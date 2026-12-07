@@ -1,6 +1,6 @@
 //! The common subject form uses the same field encoders as ordinary reads.
 use super::{Cut, Limits};
-use crate::jig::{render::Part, runner::inbox::Inbox};
+use crate::jig::render::Part;
 use alloc::boxed::Box;
 use skein_json::writer::{Encoder, Limits as JsonLimits};
 use skein_lib::Wall;
@@ -27,14 +27,13 @@ pub(crate) fn encode_as(
     digest: Option<crate::jig::digest::Digest>,
     out: &mut Encoder,
 ) {
-    encode_at(part, limits, digest, None, None, out);
+    encode_at(part, limits, digest, None, out);
 }
 fn encode_at(
     part: &Part<'_>,
     limits: &Limits,
     digest: Option<crate::jig::digest::Digest>,
     wall: Option<Wall>,
-    inbox: Option<&Inbox>,
     out: &mut Encoder,
 ) {
     let mut cut =
@@ -54,7 +53,7 @@ fn encode_at(
         Part::Run(value) => super::encode_run_text(value, out, &mut cut),
         Part::RunState(value) => super::encode_run_state(value, out, &mut cut),
         Part::Inbox(_) | Part::InboxPage(_) | Part::Tasks(_) | Part::TaskPage(_) => {
-            rows(part, limits, wall, inbox, out, &mut cut);
+            rows(part, limits, wall, out, &mut cut);
         }
     }
 }
@@ -74,7 +73,7 @@ pub(super) fn task_read(
     };
     super::tasks::encode_task_with_details(task, out, &mut cut, details);
 }
-fn rows(part: &Part<'_>, limits: &Limits, wall: Option<Wall>, inbox: Option<&Inbox>, out: &mut Encoder, cut: &mut Cut) {
+fn rows(part: &Part<'_>, limits: &Limits, wall: Option<Wall>, out: &mut Encoder, cut: &mut Cut) {
     let most = usize::try_from(limits.rows).expect("rows fit");
     let digest = cut.digest.take();
     out.object_start();
@@ -83,13 +82,13 @@ fn rows(part: &Part<'_>, limits: &Limits, wall: Option<Wall>, inbox: Option<&Inb
     match part {
         Part::Inbox(value) => {
             for row in value.needs.as_slice().iter().chain(value.updates.as_slice()).take(most) {
-                super::read_inbox::encode_owner_inbox_entry(row, inbox, wall, out, cut);
+                super::read_inbox::encode_owner_inbox_entry(row, wall, out, cut);
             }
         }
 
         Part::InboxPage(value) => {
             for row in value.rows.as_slice().iter().take(most) {
-                super::read_inbox::encode_owner_inbox_entry(row, inbox, wall, out, cut);
+                super::read_inbox::encode_owner_inbox_entry(row, wall, out, cut);
             }
         }
         Part::Tasks(value) => {
@@ -172,7 +171,7 @@ pub(crate) fn encode_inbox_read(
     let displayed = Part::read(&displayed).expect("inbox form");
     out.object_start();
     out.key(b"inbox");
-    encode_at(&displayed, limits, Some(digest), Some(wall), Some(&reading.inbox), out);
+    encode_at(&displayed, limits, Some(digest), Some(wall), out);
     super::question::encode(reading, out);
     reading.parts.inbox_offers_json(&reading.inbox, out);
     out.key(b"read_on");

@@ -129,7 +129,7 @@ is told from a browser's by its first fact after `clocks`, `screen`.
 | `clocks` | now and wall, in nanoseconds, at the host's making | (shared) |
 | `screen` | rows, columns, `dark`, `light` or `none` | the start's size and the scheme the terminal says, `none` where it says none (`theme.md`) |
 | `background` | red, green and blue, each a number | the terminal's answer to OSC 11, when the start has one (`host.md`, 1, `Start.background`) |
-| `plain` | none | when the start's terminal draws no mark (`host.md`, 1, `Start.plain`; `pages/README.md`, 3) |
+| `plain` | none | when the start's terminal draws no mark (`host.md`, 1, `Start.plain`; `pages/header.md`) |
 | `version` | the build as bytes | the start's `version`, when it is not empty (`host.md`, 1) |
 | `address` | the origin as `Origin::print` prints it, as bytes; a bare `HOST:PORT`, as a recording made before it holds, reads as `http://HOST:PORT` | the start's origin (`README.md`, 1) |
 | `local` | none | when the start has an engine's link file to read (`host.md`, 1, `Start.local`) |
@@ -189,10 +189,12 @@ is told from a browser's by its first fact after `clocks`, `screen`.
   `backtab`, `backspace`, `delete`, `up`, `down`, `left`, `right`,
   `home`, `end`, `pageup`, `pagedown`, `escape`, and, two words in
   kebab case as a message's kind is, `alt-backspace`, `control-left`,
-  `control-right`, `alt-left`, `alt-right`; or a word and its
-  bytes: `char` and the character's UTF-8, `paste` and the pasted bytes,
-  `control` and the letter, `alt` and the character
-  (`skein_ui_screen_terminal::Key`).
+  `control-right`, `control-underscore`, `alt-left`, `alt-right`,
+  `alt-pageup`, `alt-pagedown`; or a
+  word and its bytes: `char` and the character's UTF-8, `paste` and the pasted bytes,
+  `control` and the letter, `control-alt` and the letter, `alt` and the
+  character (`skein_ui_screen_terminal::Key`). The added words move no
+  version: a file without them reads as before.
 - **A message's kind,** `jig_client::Message`'s variant in kebab case:
   `authorize`, `approval-ask`, `approval-read`, `approval-decide`,
   `sign-in-approval`, `request`, `read`, `watch`, `batch`, `unwatch`,
@@ -488,7 +490,7 @@ pages (`../journey-writer.md`, 7). The suites are:
   frames and checks that later saves extend a whole file.
   `journey::redact::tests` and `journey::scan::tests` hold the originals,
   the approval code exception, grants, pasted and found links, and the
-  welcome and `/web` link across wrapped rows. `run::tests` holds the
+  welcome and `/sign-in` link across wrapped rows. `run::tests` holds the
   recording keys and the start facts handed to the recorder.
 - **`temper-client-walk-lines`, library binary
   `temper_client_walk_lines`:** `walk::tests` reads version-2 lines and
@@ -609,10 +611,10 @@ and print the saved file with 6.1's recording command.
 
 - **The printed link:** the host hears the box's `link` line as a
   `Front` report, recorded as `box-line`. Its secret is a *link*
-  original, as is a handed local link (section 5). `/web`'s `browse`
+  original, as is a handed local link (section 5). `/sign-in`'s `browse`
   holds the same secret in the printed link's URL.
 - **The welcome's link, wrapped:** at 80 columns the welcome and
-  `/web`'s note draw the link across rows. Redaction and the last scan
+  `/sign-in`'s note draw the link across rows. Redaction and the last scan
   seek its URL-base64 across row breaks and indentation, keeping that
   whitespace while replacing the secret. A redacted recording can
   prove against the live frames across the wrap; this needs no change
@@ -700,7 +702,7 @@ As the browser's (`../web/journeys.md`, section 7), on the TUI's print:
   a key that swaps `tui-dark` for `tui-light` is a request's.
 - **The place "box" in a journey:** the world's TUI is not on a box and
   reads no engine's link file (`../journey-walks.md`, 3.3). The launchpad
-  header names the service's address, not a local box (`pages/README.md`,
-  3). A conversation's composer rule does not name either.
+  header names the service's address, not a local box (`pages/header.md`).
+  A conversation's composer rule does not name either.
 - **A resize in a walk:** a recording keeps it and replays it as a
   report; a walk has no line for it until a journey needs one.
