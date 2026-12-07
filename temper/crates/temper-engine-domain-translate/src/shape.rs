@@ -362,6 +362,7 @@ fn call_mode(tool: &Tool) -> (bool, bool) {
             crate::FindingCall::List { .. } | crate::FindingCall::Show { .. } => (false, true),
             crate::FindingCall::File { .. }
             | crate::FindingCall::Hand { .. }
+            | crate::FindingCall::Return { .. }
             | crate::FindingCall::Triage { .. }
             | crate::FindingCall::Defer { .. } => (false, false),
         },

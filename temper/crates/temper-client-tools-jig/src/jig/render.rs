@@ -427,6 +427,10 @@ pub trait Parts: core::fmt::Debug {
     fn wait_thing_is_wall(&self, _code: u32) -> bool {
         false
     }
+    /// Write a procedure thing's number when it is neither a count nor a wall instant.
+    fn wait_thing_number(&self, _code: u32, _number: u64, _out: &mut Text) -> bool {
+        false
+    }
     /// Words after a known procedure thing's number, if any.
     fn wait_thing_suffix(&self, _code: u32) -> &'static [u8] {
         b""

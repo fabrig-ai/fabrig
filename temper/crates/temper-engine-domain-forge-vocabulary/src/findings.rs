@@ -19,7 +19,7 @@ mod words;
 pub use jig_domain_contract::ops::DeferUntil;
 pub use repair_words::{repair_title, repair_words};
 pub use temper_client_protocol_wire::goals::id as goal_id;
-pub use words::{cut_words, holding_line, holding_subject, news_words, ownership_words};
+pub use words::{cut_words, holding_line, holding_subject, news_words, ownership_words, routed_brief_line};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Holder {
@@ -55,6 +55,17 @@ pub enum FindingState {
     Claimed,
 }
 impl FindingState {
+    #[must_use]
+    pub const fn word(self) -> &'static [u8] {
+        match self {
+            Self::New => b"new",
+            Self::Routed => b"routed",
+            Self::Backlog => b"backlog",
+            Self::Dropped => b"dropped",
+            Self::Claimed => b"claimed",
+        }
+    }
+
     #[must_use]
     pub const fn ended(self) -> bool {
         match self {
@@ -413,6 +424,12 @@ pub struct HandFinding {
     pub why: Box<[u8]>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ReturnFinding {
+    pub project: u32,
+    pub number: u32,
+    pub why: Box<[u8]>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AnswerFinding {
     pub project: u32,
     pub number: u32,
@@ -536,6 +553,7 @@ pub enum FindingDone {
     ProofChanged,
     Escalated(u64),
     Deferred { until: DeferUntil, words: Box<[u8]> },
+    Returned(Holder),
 }
 #[must_use]
 pub fn reply_bytes(reply: &FindingReply) -> Option<u64> {

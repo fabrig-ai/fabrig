@@ -7,6 +7,8 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{List, Map, Queue, Wall};
 pub use temper_engine_domain_forge_vocabulary::findings::*;
+pub(crate) mod acceptance;
+pub use acceptance::GoalAcceptance;
 pub(crate) mod backstop;
 pub(crate) mod claims;
 mod escalating;
@@ -20,6 +22,19 @@ mod trials;
 pub use proof::{check_triage_proof, check_unclaimed, proof_why_fits};
 pub use trials::live_trials;
 static NO_FINDINGS: Map<(u32, u32), Finding> = Map::with_capacity(0);
+
+fn return_refusal(row: &Finding, clause: &[u8], argument: &[u8], end: &[u8]) -> FindingRefusal {
+    FindingRefusal::Words(crate::tiers::joined(&[
+        b"finding ",
+        skein_lib::Decimal::of(u64::from(row.project)).as_bytes(),
+        b"/",
+        skein_lib::Decimal::of(u64::from(row.number)).as_bytes(),
+        clause,
+        argument,
+        end,
+    ]))
+}
+
 impl Domain {
     pub(crate) fn finding_rows(&self) -> &Map<(u32, u32), Finding> {
         match &self.findings {
@@ -426,13 +441,48 @@ impl Domain {
         row.state = FindingState::New;
         Ok(FindingWrite { row, erase: None })
     }
+    /// Only the routed task can return a finding (temper/docs/design/domain/finding-acceptance.md, 4).
+    pub fn prepare_return_finding(&self, task: u64, call: ReturnFinding) -> Result<FindingWrite, FindingRefusal> {
+        let row = self.finding(call.project, call.number).ok_or(FindingRefusal::NoFinding)?;
+        if row.state != FindingState::Routed {
+            return Err(return_refusal(row, b" is not routed to you: it is ", row.state.word(), b""));
+        }
+        let goal = row.goal.ok_or(FindingRefusal::NoGoal)?;
+        if goal != task {
+            return Err(return_refusal(
+                row,
+                b" is routed to task ",
+                skein_lib::Decimal::of(goal).as_bytes(),
+                b", not to you",
+            ));
+        }
+        if !crate::settings::words_fit(&call.why, 200) {
+            return Err(FindingRefusal::Words(b"why".as_slice().into()));
+        }
+        let mut row = row.clone();
+        row.state = FindingState::New;
+        row.goal = None;
+        row.why = Some(call.why);
+        row.hander = Some(Filer::Task(task));
+        row.escalation = None;
+        if let Some(repair) = &mut row.repair
+            && repair.goal == task
+        {
+            // Release this repair's cap without replacing its last judgement.
+            repair.until = None;
+            repair.judging = None;
+        }
+        Ok(FindingWrite { row, erase: None })
+    }
+
     /// Single-finding acts; a repair's batch is admitted by `prepare_repair_findings` and made by the root.
     pub fn prepare_triage_finding(&self, by: Filer, call: TriageFinding) -> Result<FindingWrite, FindingRefusal> {
         let mut row = self.finding(call.project, call.number).ok_or(FindingRefusal::NoFinding)?.clone();
         check_triage_proof(&row, &call.act)?;
         match &call.act {
             Triage::Route(_) | Triage::Backlog | Triage::Drop(_) => {
-                if row.state.ended() && row.state != FindingState::Claimed {
+                // A route settles the holding, but its owner may still change the triage.
+                if row.state == FindingState::Dropped {
                     return Err(FindingRefusal::Ended);
                 }
             }
@@ -580,6 +630,10 @@ impl Domain {
 
     pub fn commit_finding(&mut self, limits: &Limits, write: FindingWrite, out: &mut Queue<Request>) {
         let FindingWrite { mut row, erase } = write;
+        acceptance::finding_write(self, row.project, row.number, Some(&row), out);
+        if let Some(number) = erase {
+            acceptance::finding_write(self, row.project, number, None, out);
+        }
         if row.state == FindingState::Claimed || row.cleared.is_some() {
             retire_holding(&mut row, out);
         }

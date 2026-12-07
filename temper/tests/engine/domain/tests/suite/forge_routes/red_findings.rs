@@ -7,6 +7,7 @@ mod judging;
 mod outlook;
 mod owed;
 mod repairs;
+mod returns;
 use super::*;
 pub(super) use repairs::save_in as save_setting;
 pub(super) use repairs::save_in as save_finding_settings;
@@ -86,7 +87,7 @@ fn triager_world(
         TriagerRun::Incident { .. } => tier_runs::findings_world_with(options),
     }
     .with_sign_in_lifetime(lifetime);
-    // A routed red adds Holdings to the Task, Now and Ways sections.
+    // The triager's findings can add Holdings to Task, Now and Ways.
     world.env.limits.brief.sections = 4;
     if let TriagerRun::Incident { brief: Some(brief) } = run {
         world.env.limits.tasks.run_inbox = 1;
@@ -476,7 +477,7 @@ fn a_landed_goal_returns_its_red_after_the_next_judgment() {
     assert_eq!((red.state, red.goal), (forge_top::FindingState::Routed, Some(goal.task)));
     assert_eq!(tier_runs::red_news(&world, goal.task).len(), 1);
     assert!(news(&world, goal.task).is_empty(), "the red news is the only wake from filing");
-    assert!(news(&world, triager).is_empty(), "the goal holds the red");
+    assert!(news(&world, triager).is_empty(), "the red is routed to the goal");
 
     let landing = tiers::produce(&mut world, &goal, 95, b"file", b"attempted repair");
     let commit = tier_runs::merge(&world, landing);
@@ -625,8 +626,8 @@ fn an_unlanded_routed_goal_ends_and_returns_its_red_to_the_triager_with_the_judg
         matches!(answer, engine::CallAnswer::Finding(answer) if matches!(answer.as_ref(), engine::FindingToolAnswer::Write(forge_top::FindingReply { result: Ok(forge_top::FindingDone::Routed(_)), .. })))
     );
     assert_eq!(findings(&world)[0].goal, Some(goal.task));
-    let routed = findings(&world)[0].holding.as_ref().expect("goal holding");
-    assert_eq!((routed.holder, routed.generation), (Some(goal.task), 2));
+    let routed = findings(&world)[0].holding.as_ref().expect("the route keeps the generation");
+    assert_eq!((routed.holder, routed.generation, &routed.state), (None, 1, &forge_top::HoldingState::Settled));
     assert_eq!(task(&world, triager).connector_holdings(), []);
     goal_landing::finish_goal(&mut world, &goal);
     let back = findings(&world)[0];
@@ -635,7 +636,7 @@ fn an_unlanded_routed_goal_ends_and_returns_its_red_to_the_triager_with_the_judg
     assert_eq!(back.hander, None);
     let restarted = back.holding.as_ref().expect("triager holds the returned red");
     assert_eq!(restarted.holder, Some(triager));
-    assert_eq!(restarted.generation, 3);
+    assert_eq!(restarted.generation, 2);
     assert_eq!(restarted.state, forge_top::HoldingState::Delivered);
     assert_eq!(task(&world, goal.task).connector_holdings(), []);
     let repair = back.repair.as_ref().unwrap();

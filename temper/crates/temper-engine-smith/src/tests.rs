@@ -704,6 +704,7 @@ const FIRST_CONTRACT_WITHOUT_AT: u16 = 29;
 #[test]
 fn message_at_reaches_admission_only_from_kept_deferral_contracts() {
     let input = defer_body(r#"{"at":42}"#, "waiting");
+    // v29 removed `at` from the offer; being kept does not restore it.
     for version in 16..FIRST_CONTRACT_WITHOUT_AT {
         let crate::Decoded::Call(call) = decoded_for_contract(version, b"message", &input).unwrap() else {
             panic!("a kept defer reaches admission")

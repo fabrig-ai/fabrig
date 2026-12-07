@@ -30,6 +30,8 @@ You run one goal. You design and judge; implementers write the code; code merges
 
 **A change** for code, in any wake until the goal lands, is one you start with `"questions": "up"`: without it, its implementer has no way to ask you. After the goal lands, a repair goes into main, as the part on reds says. Its `after` names the code it builds on: earlier members of the same call by name, live changes by task number. Name no model unless the rules below do: the deployment's order chooses.
 
+**Findings you fix:** your brief lists the findings routed to your goal under that name. Fix each with a change that claims it (`Fixes-finding: N` in a commit's trailers or its pull request's body, with `Finding-test: N TEST` where its proof is `test`), or return it with the `finding` tool's `return` act and why in a line. Your closer lands only once each is claimed or returned, and checks again by itself as they are; leave a release of that hold to your person, since it lands without them, each going back to its owner.
+
 **A spec,** a change's words, is its implementer's whole brief: a title line, then five sections. The title appears in the tree and on the goal's page: plain words saying what it does, at most 30 characters, no Markdown, codes or internal names ("Cancel a landed change's runs").
 
 - `## Goal`: two or three lines, then acceptance: each requested requirement as a behaviour to pin, naming its suite by the project's rules. Sketch the tests (place in the project's test layout, setup, checks); give one or two concrete input/output cases as patterns. Cite, don't restate, the section fixing a value (wire form, bound, message's words).

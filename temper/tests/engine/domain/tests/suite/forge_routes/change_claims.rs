@@ -273,6 +273,13 @@ fn a_workers_checked_admission_refuses_a_qa_claim_missing_its_test() {
     assert_eq!(world.fake.branch(b"org/repo", &branch), expected);
 }
 
+pub(super) fn push_revert(world: &mut World, producer: &engine::Assignment, head: u64, reverted: [u8; 32]) {
+    let source = producer.workspace.repositories[0].push.as_deref().expect("the revert branch");
+    assert_eq!(ask(world, producer, head, &[], Some(reverted)), Some(w::Answer::Admitted));
+    world.external(1, raw::Op::Git(raw::Git::PushNew { branch: source.into(), commit: head }));
+    super::goal_landing::status(world, head, raw::Check::Passed);
+}
+
 pub(super) fn land_revert(
     world: &mut World,
     change: u64,
@@ -280,12 +287,9 @@ pub(super) fn land_revert(
     into: &[u8],
     reverted: [u8; 32],
 ) {
-    let source = producer.workspace.repositories[0].push.as_deref().expect("the revert branch");
     let base = super::goal_branch::branch_tip(world, into);
     let head = world.worker_commit(base, b"undo", b"reverted");
-    assert_eq!(ask(world, producer, head, &[], Some(reverted)), Some(w::Answer::Admitted));
-    world.external(1, raw::Op::Git(raw::Git::PushNew { branch: source.into(), commit: head }));
-    super::goal_landing::status(world, head, raw::Check::Passed);
+    push_revert(world, producer, head, reverted);
     super::goal_landing::report_produced_change(world, producer);
     tier_runs::until(world, READY_TICKS, "the revert landed", |world| {
         use temper_engine_domain_forge_change::State;

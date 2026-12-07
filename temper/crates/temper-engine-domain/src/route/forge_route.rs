@@ -99,6 +99,7 @@ pub(super) mod role_topics;
 use reads::read_answer;
 pub(crate) use reads::read_call;
 mod holds;
+pub(super) use closer_route::recheck_acceptance;
 pub(super) use holds::hold_changed_charter;
 pub(crate) mod limit_holds;
 mod relay;
@@ -881,6 +882,7 @@ fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, ended_by: t
             | Work::RepairFindings { .. }
             | Work::EscalateFindings(_)
             | Work::RecordFindingDecision(_)
+            | Work::RecheckAcceptance { .. }
             | Work::Forge(_)
             | Work::ProjectGoal { .. }
             | Work::AgreedGoal(_)
@@ -2676,6 +2678,9 @@ fn outputs_judging(
             }
             forge::Request::AskFinding { project, number, claim } => {
                 super::findings::person::ask_at_integration(domain, env, decision, project, number, claim);
+            }
+            forge::Request::RecheckAcceptance { task, project, revision } => {
+                domain.work.push(Work::RecheckAcceptance { task, project, revision });
             }
             forge::Request::ReturnFinding(row) => {
                 // A later member of the same turn may already have replaced this return's claim.

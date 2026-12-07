@@ -386,7 +386,7 @@ fn a_closers_pinned_plan_read_keeps_its_place_and_the_head_listing() {
     p.answer(Err(Error::Missing));
     assert_eq!(
         p.d.closer_checked(CLOSER, STEP),
-        Some(&Ok(LandingCheck::Prepared { files: Box::new([PLAN.into()]), others: 0 })),
+        Some(&Ok(LandingCheck::Prepared { head: HEAD, files: Box::new([PLAN.into()]), others: 0 })),
         "the base answer combines with the retained head listing"
     );
     assert_eq!(p.send(), Op::Read(branch(LATER_BRANCH)), "the later making takes the next turn");

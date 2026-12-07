@@ -674,6 +674,7 @@ fn advance_ready(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision
             || playground::advance(domain, env, decision))
 }
 
+#[expect(clippy::too_many_lines, reason = "the work queue is dispatched in one exhaustive match")]
 pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
     loop {
         if domain.start_stop().is_some() {
@@ -735,6 +736,9 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 forge_route::outputs(domain, env, decision, &mut out);
             }
             Work::RecordFindingDecision(row) => findings::record_decision(domain, env, decision, row),
+            Work::RecheckAcceptance { task, project, revision } => {
+                forge_route::recheck_acceptance(domain, env, decision, task, project, revision);
+            }
             Work::RepairFindings { writes, answered } => {
                 // The repair make already confirmed the goal's live write.
                 if let Some(task) = answered {

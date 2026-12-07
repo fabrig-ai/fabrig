@@ -59,6 +59,8 @@ pub enum BriefSource {
     Ways { project: u32, grant: BriefGrant },
     /// The delegate edges of this task's recipe in its work's record.
     Recipes { delegates: Box<[BriefRecipe]> },
+    /// A snapshot of routed finding lines at plan time, with the total before cuts.
+    Findings { lines: Box<[u8]>, count: u64 },
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -4028,6 +4030,12 @@ pub enum Request {
     },
     /// Return a judged finding through the root's holder and news path.
     ReturnFinding(crate::Finding),
+    /// A finding write or landing touched a held closer's acceptance check.
+    RecheckAcceptance {
+        task: u64,
+        project: u32,
+        revision: u64,
+    },
     /// Resolve the filer's project role in the decision integrating this claim.
     AskFinding {
         project: u32,

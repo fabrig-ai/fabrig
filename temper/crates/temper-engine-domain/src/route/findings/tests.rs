@@ -65,7 +65,6 @@ fn subscribed(domain: &Domain, task: u64, number: u64) -> bool {
         .iter()
         .any(|subscription| subscription.number == number)
 }
-mod retired_tier;
 
 fn add(domain: &mut Domain, env: &Env<Limits>, number: u64, charter: u32, label: u32, source: &tasks::TaskRecord) {
     let source = source.clone();
