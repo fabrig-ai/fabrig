@@ -394,8 +394,7 @@ so that what a page accepts is what lands:
 ## 5. The owners' sign-off
 
 - **A project setting:** kind 4's `temper_dir_sign_off`, a boolean, on
-  by default, taken at the next start as kind 4's members are
-  (`../landing-settings.md`, 1.1). Owners turn it off there, by any
+  by default, taken at once (`../landing-settings.md`, 1.1). Owners turn it off there, by any
   entrance a kind 4 member takes; no file of `.temper/` names it, so no
   landing turns it off, whether a guard holds at all being the owners'
   (`../../draft/archive/temper-dir-settings.md`, section 2).

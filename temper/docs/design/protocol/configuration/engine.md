@@ -50,8 +50,8 @@ the machine, read the forge's setup file. Each:
 
 **`landing`** is no member now: a start refuses it (`moved.md`,
 section 3). Each project's way of landing is temper's kind 4, and its
-repositories' gates and tiers kind 5, settings taken at the next start
-(`../../domain/landing-settings.md`, 1.1; `settings-kinds.md`, 1). What follows gives
+repositories' gates and tiers kind 5, settings taken while the engine
+runs, a train's shape at its next train (`../../domain/landing-settings.md`, 1.1; `settings-kinds.md`, 1). What follows gives
 their fields' forms, bounds and defaults, as the member had them: a
 project's entry is kind 4's value with its `gates` as kind 5's
 `repositories`. Where a bullet says a value refuses the start at its

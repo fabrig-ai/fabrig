@@ -85,7 +85,8 @@ This document holds landing keys, receipts and proof, split from [`landing.md`](
   `Write::Dispatch`), never on a push or a pull request event:
   adoption says when a gate's workflow names another trigger (`landing-settings.md`, 1.2).
 - **A train's gates:** a repository's test gates (`landing-settings.md`, 1.1) prove the
-  trains into its main. A train into any other branch, a goal's, has
+  trains into its main, each landing by the gates, tries and timeouts
+  it formed with (`landing-turn.md`, 2). A train into any other branch, a goal's, has
   no test gate: each delivery's own check stands for it, and its
   landing is proved by its judgement gates alone.
 - **For each of its train's test gates,** at the candidate, the

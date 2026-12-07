@@ -1,8 +1,10 @@
 # tools-reads: status
 
-2026-12-06. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
+2026-12-07. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
 
 
+
+- **Not yet:** 1: `settings show project-landing` and `project-gates` print a file waiting for the next start, or removed with its settings taking over then, and not one this start's limits refused.
 
 - **Not yet:** 1: `settings show charter NUMBER --project PROJECT` heads the
   charter's text with its number and name, but does not say whether the text
