@@ -2,5 +2,6 @@
 #[cfg(test)]
 mod tests {
     mod counts;
+    mod history;
     mod reds;
 }

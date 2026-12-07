@@ -66,13 +66,16 @@ pub fn home_documents_with_status(
     status: Option<&StatusFixture>,
 ) -> (d::Domain, Token) {
     let (root, accounts, _) =
-        home_documents_with_changes_watch(rows, configured, chat, needs, chats, dismissed, settings_delivered, status);
+        home_documents_with_work_watch(rows, configured, chat, needs, chats, dismissed, settings_delivered, status);
     (root, accounts)
 }
 
 #[must_use]
-#[expect(clippy::too_many_arguments, reason = "the same Home fixture, with its changes watch for repeated delivery")]
-pub fn home_documents_with_changes_watch(
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the same Home fixture, with its work-roots watch for independent deliveries"
+)]
+pub fn home_documents_with_work_watch(
     rows: List<w::ForgeRow>,
     configured: bool,
     chat: bool,
@@ -93,7 +96,7 @@ pub fn home_documents_with_changes_watch(
         status,
         EmptyChanges::Deliver,
     );
-    (root, accounts, traffic.changes)
+    (root, accounts, traffic.work)
 }
 
 #[must_use]

@@ -32,6 +32,8 @@ pub const HEAD_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(6);
 pub const WRITE_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(7);
 /// The standalone publish ways job (temper/docs/design/domain/worker/jobs.md, 1).
 pub const PUBLISH_WAYS_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(8);
+/// The flake trial job (temper/docs/design/domain/worker/jobs.md, 2).
+pub const TRIAL_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(9);
 pub use limits::{Invalid, Limits, valid};
 pub use output::{JobOutput, OutputBounds};
 pub use temper_protocol_hooks as hooks;

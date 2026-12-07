@@ -40,7 +40,7 @@ pub(super) fn seed_change_procedure(
         task,
         step: 1,
         read: None,
-        decision: tasks::ProcedureDecision { batch, ..tasks::ProcedureDecision::new(tasks::StepEnd::Wait) },
+        decision: tasks::ProcedureDecision { card: None, batch, ..tasks::ProcedureDecision::new(tasks::StepEnd::Wait) },
     });
     assert_eq!(core.record(task).phase, tasks::Phase::Active(tasks::Active::Idle));
     if let Some(child) = producer {

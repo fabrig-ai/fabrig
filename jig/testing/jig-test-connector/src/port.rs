@@ -437,8 +437,8 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
                 start_procedure(domain, context, step, out);
                 return;
             }
-            procedures::Ask::StepMade { task, step, first, revisions, passed, .. } => {
-                domain.step_passed = Some(crate::domain::StepPass { task, passed });
+            procedures::Ask::StepMade { task, step, first, revisions, tasks, passed, .. } => {
+                domain.step_receipt = Some(crate::domain::StepReceipt { task, first, made: tasks, passed });
                 domain.port.steps.remove(&task);
                 Event::StepMade { task, step, first, revisions }
             }

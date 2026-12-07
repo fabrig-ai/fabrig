@@ -56,6 +56,7 @@ mod domain;
 mod facts;
 mod hand_out;
 mod jobs;
+pub use jobs::trial;
 mod limits;
 mod push;
 mod push_admission;

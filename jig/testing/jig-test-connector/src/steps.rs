@@ -13,6 +13,7 @@ pub(crate) struct StepContext {
     pub(crate) numbers: tasks::Numbers,
 }
 
+#[expect(clippy::too_many_lines, reason = "one translation covers the fake's step vocabulary")]
 pub(crate) fn translate(
     context: &StepContext,
     step: u64,
@@ -40,6 +41,7 @@ pub(crate) fn translate(
         }
         connector::StepDecision::Cancel { task, grace } => {
             return core::ProcedureStep {
+                card: None,
                 ops: Box::new([tasks::Op::Cancel {
                     task,
                     reason: b"procedure cancelled delegate".as_slice().into(),
@@ -50,6 +52,7 @@ pub(crate) fn translate(
         }
         connector::StepDecision::Message { task, words } => {
             return core::ProcedureStep {
+                card: None,
                 ops: Box::new([tasks::Op::Message {
                     task,
                     kind: tasks::MessageKind::Words,
@@ -62,6 +65,7 @@ pub(crate) fn translate(
             let mut authority = context.authority.clone();
             authority.budget.spend = authority.budget.spend.saturating_add(spend);
             return core::ProcedureStep {
+                card: None,
                 ops: Box::new([tasks::Op::Propose {
                     proposed: tasks::Proposed::Task(tasks::ProposalAction::Widen { task, authority }),
                     reason: Box::new([]),
@@ -112,6 +116,7 @@ pub(crate) fn translate(
                 return core::ProcedureStep::new(core::StepEnd::Wait);
             }
             return core::ProcedureStep {
+                card: None,
                 ops: Box::new([tasks::Op::Create { batch: tasks::Batch::Tasks(batch.into_boxed()) }]),
                 ..core::ProcedureStep::new(core::StepEnd::Wait)
             };
@@ -170,6 +175,7 @@ fn amendment(task: u64, revision: u64, words: u64, priority: Option<u32>) -> cor
         tracked = Some(tasks::Tracking::Tracked { priority });
     }
     core::ProcedureStep {
+        card: None,
         ops: Box::new([tasks::Op::Amend {
             task,
             revision,
@@ -228,6 +234,7 @@ fn job(context: &StepContext, kind: u32, spec: Box<[u8]>, deadline: skein_lib::D
     authority.budget.spend = 0;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     core::ProcedureStep {
+        card: None,
         ops: Box::new([tasks::Op::Create {
             batch: tasks::Batch::Tasks(Box::new([core::Delegate {
                 recipe: None,

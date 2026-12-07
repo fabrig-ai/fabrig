@@ -973,7 +973,7 @@ fn grants() -> Box<[authority::Grant]> {
     }
     grants.into_boxed()
 }
-/// Delegation for copies and written changes, supplied to existing projects.
+/// Delegation for copies, written changes and flake proofs, supplied to existing projects.
 const BROUGHT: &[authority::Executor] = &[
     authority::Executor::Charter(17),
     authority::Executor::Job(temper_engine_domain_forge::FINISH_KIND),
@@ -981,6 +981,8 @@ const BROUGHT: &[authority::Executor] = &[
     authority::Executor::Job(temper_engine_domain_forge::WRITE_KIND),
     authority::Executor::Procedure(temper_engine_domain_forge::PUBLISH_WAYS_CODE),
     authority::Executor::Job(temper_engine_domain_forge::PUBLISH_WAYS_KIND),
+    authority::Executor::Procedure(temper_engine_domain_forge::FLAKE_TRIALS_CODE),
+    authority::Executor::Job(temper_engine_domain_forge::TRIAL_KIND),
 ];
 
 /// The stock delegation ceiling's executors, in their settings order.
@@ -1007,6 +1009,8 @@ pub const DELEGATED_EXECUTORS: &[authority::Executor] = &[
     authority::Executor::Job(temper_engine_domain_forge::WRITE_KIND),
     authority::Executor::Procedure(temper_engine_domain_forge::PUBLISH_WAYS_CODE),
     authority::Executor::Job(temper_engine_domain_forge::PUBLISH_WAYS_KIND),
+    authority::Executor::Procedure(temper_engine_domain_forge::FLAKE_TRIALS_CODE),
+    authority::Executor::Job(temper_engine_domain_forge::TRIAL_KIND),
     authority::Executor::Role(0),
     authority::Executor::Role(1),
     authority::Executor::Role(2),

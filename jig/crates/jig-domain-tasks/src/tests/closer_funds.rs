@@ -402,7 +402,7 @@ fn delegate_after_renewal(h: &mut Harness, creator: u64) {
     step(
         h,
         creator,
-        ProcedureDecision { batch: Box::new([child]), ..ProcedureDecision::new(StepEnd::Wait) },
+        ProcedureDecision { card: None, batch: Box::new([child]), ..ProcedureDecision::new(StepEnd::Wait) },
         &Request::Made { reply_to: to(), tasks: Box::new([CHILD]) },
     );
     let child = h.domain.task(CHILD).expect("procedure child");

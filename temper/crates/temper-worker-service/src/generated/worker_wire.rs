@@ -538,6 +538,47 @@ pub fn documents_change_to_record(value: &temper_worker_domain::wire::DocumentsC
 }
 
 #[must_use]
+pub fn claim_line_to_record(value: &temper_worker_domain::wire::ClaimLine) -> temper_protocol_worker_wire::v1::ClaimLine {
+    let temper_worker_domain::wire::ClaimLine { finding: field_000000, test: field_000001 } = value;
+    temper_protocol_worker_wire::v1::ClaimLine {
+        finding: *field_000000,
+        test: match field_000001 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+pub fn admit_claims_to_record(value: &temper_worker_domain::wire::AdmitClaims) -> Result<temper_protocol_worker_wire::v1::AdmitClaims, temper_protocol_worker_wire::v1::Problem> {
+    let temper_worker_domain::wire::AdmitClaims { lines: field_000000, reverts: field_000001 } = value;
+    Ok(temper_protocol_worker_wire::v1::AdmitClaims {
+        lines: {
+            let source = field_000000;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_protocol_worker_wire::v1::paths::ADMIT_CLAIMS_LINES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = claim_line_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        reverts: {
+            let source = field_000001;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_protocol_worker_wire::v1::paths::ADMIT_CLAIMS_REVERTS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = *item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+#[must_use]
 pub fn documents_save_phase_to_record(value: &temper_worker_domain::wire::DocumentsSavePhase) -> temper_protocol_worker_wire::v1::DocumentsSavePhase {
     match value {
         temper_worker_domain::wire::DocumentsSavePhase::Delivery => temper_protocol_worker_wire::v1::DocumentsSavePhase::Delivery,
@@ -567,7 +608,7 @@ pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_p
         temper_worker_domain::wire::Ask::Landed { head: field_000000 } => temper_protocol_worker_wire::v1::Ask::Landed(temper_protocol_worker_wire::v1::Head {
             head: *field_000000
         }),
-        temper_worker_domain::wire::Ask::Admit { tag: field_000000, branch: field_000001, expected: field_000002, commit: field_000003, offer: field_000004, rewind: field_000005, documents: field_000006, documents_parent: field_000007 } => temper_protocol_worker_wire::v1::Ask::Admit(temper_protocol_worker_wire::v1::Admit {
+        temper_worker_domain::wire::Ask::Admit { tag: field_000000, branch: field_000001, expected: field_000002, commit: field_000003, offer: field_000004, rewind: field_000005, documents: field_000006, documents_parent: field_000007, claims: field_000008 } => temper_protocol_worker_wire::v1::Ask::Admit(temper_protocol_worker_wire::v1::Admit {
             tag: *field_000000,
             branch: field_000001.clone(),
             expected: match field_000002 {
@@ -596,6 +637,13 @@ pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_p
             documents_parent: match field_000007 {
                 Some(item) => {
                     let converted = *item;
+                    Some(converted)
+                }
+                None => None,
+            },
+            claims: match field_000008 {
+                Some(item) => {
+                    let converted = admit_claims_to_record(item)?;
                     Some(converted)
                 }
                 None => None,
@@ -656,7 +704,7 @@ pub fn red_to_domain(record: temper_protocol_worker_wire::v1::Red) -> Result<tem
 pub fn answer_to_domain(record: temper_protocol_worker_wire::v1::Answer) -> Result<temper_worker_domain::wire::Answer, temper_protocol_worker_wire::v1::Problem> {
     Ok(match record {
         temper_protocol_worker_wire::v1::Answer::Reds(held) => {
-            let temper_protocol_worker_wire::v1::Reds { reds: field_000000 } = held;
+            let temper_protocol_worker_wire::v1::Reds { reds: field_000000, watch: field_000001 } = held;
             temper_worker_domain::wire::Answer::Reds {
                 reds: {
                     let source = field_000000;
@@ -664,6 +712,16 @@ pub fn answer_to_domain(record: temper_protocol_worker_wire::v1::Answer) -> Resu
                     let mut translated = skein_lib::List::with_capacity(count);
                     for item in source.into_boxed() {
                         let converted = red_to_domain(item)?;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                },
+                watch: {
+                    let source = field_000001;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = item;
                         assert!(translated.push(converted).is_ok(), "one output per source item");
                     }
                     Box::from(translated)
@@ -709,5 +767,52 @@ pub fn answer_to_domain(record: temper_protocol_worker_wire::v1::Answer) -> Resu
         },
         temper_protocol_worker_wire::v1::Answer::NotWaiting => temper_worker_domain::wire::Answer::NotWaiting,
     })
+}
+
+#[must_use]
+pub fn trial_request_to_domain(record: temper_protocol_worker_wire::v1::TrialRequest) -> temper_worker_domain::wire::TrialRequest {
+    let temper_protocol_worker_wire::v1::TrialRequest { project: field_000000, number: field_000001, claim: field_000002, source: field_000003, ids: field_000004, trials: field_000005 } = record;
+    temper_worker_domain::wire::TrialRequest {
+        project: field_000000,
+        number: field_000001,
+        claim: field_000002,
+        source: field_000003,
+        ids: {
+            let source = field_000004;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        trials: field_000005
+    }
+}
+
+#[must_use]
+pub fn trial_end_to_record(value: &temper_worker_domain::wire::TrialEnd) -> temper_protocol_worker_wire::v1::TrialEnd {
+    match value {
+        temper_worker_domain::wire::TrialEnd::Done => temper_protocol_worker_wire::v1::TrialEnd::Done,
+        temper_worker_domain::wire::TrialEnd::Failed { trial: field_000000, log: field_000001 } => temper_protocol_worker_wire::v1::TrialEnd::Failed(temper_protocol_worker_wire::v1::TrialFailed {
+            trial: *field_000000,
+            log: field_000001.clone()
+        }),
+        temper_worker_domain::wire::TrialEnd::Unrun { words: field_000000 } => temper_protocol_worker_wire::v1::TrialEnd::Unrun(temper_protocol_worker_wire::v1::TrialUnrun {
+            words: field_000000.clone()
+        }),
+        temper_worker_domain::wire::TrialEnd::Time => temper_protocol_worker_wire::v1::TrialEnd::Time,
+    }
+}
+
+#[must_use]
+pub fn trial_result_to_record(value: &temper_worker_domain::wire::TrialResult) -> temper_protocol_worker_wire::v1::TrialResult {
+    let temper_worker_domain::wire::TrialResult { passed: field_000000, cpu_ms: field_000001, end: field_000002 } = value;
+    temper_protocol_worker_wire::v1::TrialResult {
+        passed: *field_000000,
+        cpu_ms: *field_000001,
+        end: trial_end_to_record(field_000002)
+    }
 }
 

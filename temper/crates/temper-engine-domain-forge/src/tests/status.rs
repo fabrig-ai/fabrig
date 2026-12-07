@@ -445,6 +445,7 @@ fn the_document_is_the_asking_partys_own() {
     let mut d = restored();
     let brief = Brief {
         points: Box::new([Box::from(b"Landed".as_slice())]),
+        tones: Box::new([PointTone::None]),
         purposes: Box::default(),
         at: BEFORE,
         landed: 3,
@@ -843,6 +844,13 @@ const HIGH_A: &[u8] = b"Open findings: 1\n- qa: 1 high\nHigh ones, newest first:
 fn finding(number: u32, kind: FindingKind, severity: Severity, title: &[u8], state: FindingState) -> Finding {
     Finding {
         filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         escalation: None,
         holding: None,
         project: PROJECT,
@@ -1141,6 +1149,7 @@ fn run_words_include_only_milestones_ended_in_the_span() {
 fn brief(at: Wall, landed: u64) -> Brief {
     Brief {
         points: Box::new([b"Earlier".as_slice().into()]),
+        tones: Box::new([PointTone::None]),
         purposes: Box::default(),
         at,
         landed,
@@ -1585,13 +1594,30 @@ fn a_report_keeps_points_and_the_pieces_each_purpose_groups() {
 }
 
 #[test]
+fn a_report_takes_known_tones_and_preserves_other_prefixes() {
+    let brief = parsed(b"- landed:\n- trouble: Open findings: four tests fail\n- Needs You: approve the budget\n- Sign-in: done\n- urgent: deploy");
+    assert_eq!(
+        brief.points.as_ref(),
+        [
+            b"Open findings: four tests fail".as_slice().into(),
+            b"approve the budget".as_slice().into(),
+            b"Sign-in: done".as_slice().into(),
+            b"urgent: deploy".as_slice().into(),
+        ]
+    );
+    assert_eq!(brief.tones.as_ref(), [PointTone::Trouble, PointTone::NeedsYou, PointTone::None, PointTone::None]);
+}
+
+#[test]
 fn points_stop_at_four_and_fit_with_a_mark() {
     // 61 two-byte characters exceed 120 bytes; only 58 fit beside the three-byte mark.
     let long = "é".repeat(61);
-    let report = alloc::format!(" - First \r\n- {long}\r\n- Third\r\n- Fourth\r\n- Fifth");
+    let report = alloc::format!(" - First \r\n- Moving: {long}\r\n- Third\r\n- Landed: Fourth\r\n- Fifth");
     let fitted = alloc::format!("{}...", "é".repeat(58));
+    let brief = parsed(report.as_bytes());
+    assert_eq!(brief.tones.as_ref(), [PointTone::None, PointTone::Moving, PointTone::None, PointTone::Landed]);
     assert_eq!(
-        parsed(report.as_bytes()).points.as_ref(),
+        brief.points.as_ref(),
         [b"First".as_slice().into(), fitted.as_bytes().into(), b"Third".as_slice().into(), b"Fourth".as_slice().into()]
     );
 }
@@ -1637,6 +1663,7 @@ fn a_report_keeps_just_its_first_paragraph_as_one_point() {
             b"A paragraph.\nStill the first.".as_slice(),
         ),
         (b"Sentence only".as_slice(), b"Sentence only".as_slice()),
+        (b"Trouble: still prose.".as_slice(), b"Trouble: still prose.".as_slice()),
         (b"Sentence.\nProgress:".as_slice(), b"Sentence.".as_slice()),
         (b"Sentence.\r\n\r\n LeDe. \r\n".as_slice(), b"Sentence.".as_slice()),
         (b"Sentence.\n \t\n LeDe. ".as_slice(), b"Sentence.".as_slice()),
@@ -1653,6 +1680,7 @@ fn a_report_keeps_just_its_first_paragraph_as_one_point() {
             row.brief,
             Some(Brief {
                 points: Box::new([first.into()]),
+                tones: Box::new([PointTone::None]),
                 purposes: Box::default(),
                 at: env().wall,
                 landed: 3,
@@ -1678,7 +1706,9 @@ fn a_report_keeps_just_its_first_paragraph_as_one_point() {
 }
 #[test]
 fn a_report_without_a_point_saves_no_brief() {
-    for report in [b"".as_slice(), b" \n\t\n ", b" \n\nNo first paragraph", b"  Progress: \n- Sign-in: #900"] {
+    for report in
+        [b"".as_slice(), b" \n\t\n ", b" \n\nNo first paragraph", b"  Progress: \n- Sign-in: #900", b"- landed:"]
+    {
         let mut d = restored();
         running(&mut d, TIER_TASK, BEFORE);
         d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().unpaid = Some(BEFORE);

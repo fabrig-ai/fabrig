@@ -1,13 +1,15 @@
 //! A status agent's report as heard by the forge (temper/docs/design/domain/forge/attention.md, 3).
-use super::{BRIEF_POINT_BYTES, BRIEF_POINTS, Brief, PURPOSE_NAME_BYTES, PURPOSE_PIECES, PURPOSES, Purpose};
+use super::{BRIEF_POINT_BYTES, BRIEF_POINTS, Brief, PURPOSE_NAME_BYTES, PURPOSE_PIECES, PURPOSES, PointTone, Purpose};
 use skein_lib::{List, Wall, bytes};
 
 /// Read the status agent's report at the facts it covers, whether heard or laid.
 #[must_use]
 pub fn brief_from_report(words: &[u8], at: Wall, landed: u64, main: u64, findings: Option<[u8; 32]>) -> Option<Brief> {
     let mut points = List::with_capacity(u32::try_from(BRIEF_POINTS).expect("point bound"));
+    let mut tones = List::with_capacity(points.capacity());
     let mut purposes = List::with_capacity(u32::try_from(PURPOSES).expect("purpose bound"));
     let mut progress = false;
+    let mut has_bullets = false;
     let mut first_end = words.len();
     let mut from = 0;
     for (at, byte) in words.iter().chain(core::iter::once(&b'\n')).enumerate() {
@@ -27,21 +29,53 @@ pub fn brief_from_report(words: &[u8], at: Wall, landed: u64, main: u64, finding
             progress = true;
         } else if line.is_empty() {
             first_end = first_end.min(from);
-        } else if points.room() != 0
-            && let Some(point) = line.strip_prefix(b"- ")
-        {
-            points.push(crate::text::fit(point.trim_ascii(), BRIEF_POINT_BYTES, b"...")).expect("point room");
+        } else if let Some(point) = line.strip_prefix(b"- ") {
+            has_bullets = true;
+            if points.room() != 0 {
+                let point = point.trim_ascii();
+                let (tone, text) = toned_point(point).unwrap_or((PointTone::None, point));
+                if !text.is_empty() {
+                    points.push(crate::text::fit(text, BRIEF_POINT_BYTES, b"...")).expect("point room");
+                    tones.push(tone).expect("one tone per point");
+                }
+            }
         }
         from = at.saturating_add(1);
     }
     if points.is_empty() {
         let first = words.get(..first_end).expect("first paragraph").trim_ascii();
-        if first.is_empty() {
+        if has_bullets || first.is_empty() {
             return None;
         }
         points.push(crate::text::fit(first, BRIEF_POINT_BYTES, b"...")).expect("first point room");
+        tones.push(PointTone::None).expect("one tone per point");
     }
-    Some(Brief { points: points.into_boxed(), purposes: purposes.into_boxed(), at, landed, findings, main })
+    Some(Brief {
+        points: points.into_boxed(),
+        tones: tones.into_boxed(),
+        purposes: purposes.into_boxed(),
+        at,
+        landed,
+        findings,
+        main,
+    })
+}
+
+fn toned_point(point: &[u8]) -> Option<(PointTone, &[u8])> {
+    let colon = bytes::find(point, b":")?;
+    let word = point.get(..colon)?;
+    let tone = if word.eq_ignore_ascii_case(b"landed") {
+        PointTone::Landed
+    } else if word.eq_ignore_ascii_case(b"moving") {
+        PointTone::Moving
+    } else if word.eq_ignore_ascii_case(b"trouble") {
+        PointTone::Trouble
+    } else if word.eq_ignore_ascii_case(b"needs you") {
+        PointTone::NeedsYou
+    } else {
+        return None;
+    };
+    Some((tone, point.get(colon.saturating_add(1)..)?.trim_ascii()))
 }
 
 fn purpose(line: &[u8]) -> Option<Purpose> {

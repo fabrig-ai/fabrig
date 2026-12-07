@@ -11,8 +11,7 @@ const PROPOSER: u64 = 812;
 const QUESTIONER: u64 = 820;
 const DEPENDENT: u64 = 833;
 const PROJECT: &[&str] = &["waits", "--project", "2"];
-pub(in crate::tests) const FILTERED: &[&str] =
-    &["waits", "--project", "2", "--kind", "party", "--party", "73", "--due", "2h"];
+use temper_fixtures::tool_calls::FILTERED_WAITS as FILTERED;
 const MORE: &[u8] = b"read on with: temper ctl waits --project 2 --after 1122\n";
 const FILTERED_MORE: &[u8] =
     b"read on with: temper ctl waits --project 2 --kind party --party 73 --due 7200 --after 1122\n";

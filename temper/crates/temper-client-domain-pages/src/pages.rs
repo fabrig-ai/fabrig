@@ -22,6 +22,7 @@ pub mod chat_name;
 mod ended;
 pub mod members;
 pub mod remembered;
+mod restart;
 pub mod roles;
 pub mod told;
 /// Whether this is an Ask temper chat (client/pages/chat/document.md, 1).
@@ -103,6 +104,7 @@ pub struct Pages {
     notes: List<terminal::Note>,
     needs: needs::Session,
     limit_settings: Box<limit_settings::State>,
+    restart: restart::Restart,
     hand_area: Option<team::hand::Open>,
     decided: decided::Store,
     overturns: decided::Overturns,
@@ -498,6 +500,7 @@ impl Pages {
             notes: List::with_capacity(8),
             needs: needs::Session::default(),
             limit_settings: Box::new(limit_settings::State::new()),
+            restart: restart::Restart::new(),
             hand_area: None,
             overturns: decided::Overturns::new(),
             dial_writes: how::DialWrites::new(),
@@ -1008,6 +1011,7 @@ fn step_inner(
         pages.accounts.added_from_connect = false;
     }
     let mut link = client.link().state;
+    let mut live_again = false;
     let mut redraw = true;
     let returning = match &event {
         Event::Returned { .. } => true,
@@ -1140,6 +1144,7 @@ fn step_inner(
             }
         }
         Event::Left => {
+            pages.restart.leave();
             lone_delegates::leave(pages, out);
             let row = kept::leaving(pages, client, env.limits.kept);
             pages.reaches_focus_for = None;
@@ -1708,6 +1713,7 @@ fn step_inner(
         }
         Event::Link { link: changed } => {
             link = changed;
+            live_again = link == Link::Live;
             if let Some(task) = &mut pages.task {
                 // Successful sign-in can tell SignedOut then Starting in one step.
                 // The installed credential, rather than that intermediate tell,
@@ -1797,21 +1803,12 @@ fn step_inner(
     } else {
         pages.roles.leave(out);
     }
-    // Cross-page reads allocate beyond every page's growing handle range.
-    if let Some(chat) = &pages.chat {
-        pages.next = pages.next.max(chat.next);
-    }
-    if let Some(task) = &pages.task {
-        pages.next = pages.next.max(task.next);
-    }
+    collect_page_handles(pages);
     configure_piece(pages, client, out);
-    // The rail's document read shares the page handles with growing card reads.
-    if let Some(inbox) = &pages.inbox {
-        pages.next = pages.next.max(inbox.next);
-    }
     if let Some(chats) = &pages.chats {
         pages.next = pages.next.max(chats.goals.number.checked_add(1).expect("chat handles fit"));
     }
+    restart::configure(pages, client, link, live_again, &env.limits, out);
     limit_settings::configure(pages, client, env.now, &env.limits, out);
     if !pages.team_open || client.link().state == Link::SignedOut || client.link().state == Link::OutOfDate {
         pages.team.leave(out);
@@ -1837,15 +1834,7 @@ fn step_inner(
     {
         select_task(pages, env, project, number, out);
     }
-    if let Some(chat) = &mut pages.chat {
-        chat.next = chat.next.max(pages.next);
-    }
-    if let Some(task) = &mut pages.task {
-        task.next = task.next.max(pages.next);
-    }
-    if let Some(inbox) = &mut pages.inbox {
-        inbox.next = inbox.next.max(pages.next);
-    }
+    share_page_handles(pages);
     let showing = pages.watching
         && pages.project.is_some()
         && match pages.address {
@@ -1922,16 +1911,13 @@ fn step_inner(
     }
     let signed_in = work_me.is_some();
     // Wait for me so the ways watch joins the opening batch, even with kept requests on reload.
-    if signed_in
-        && !pages.on_launchpad()
-        && let Some(project) = home::entry_project(pages).or(piece_project(&pages.address, false))
-    {
+    if signed_in && let Some(project) = ways_project(&pages.address, pages.on_launchpad()) {
         watch_project_ways(pages, project, env, out);
     }
     configure_work_roots(pages, env, client, signed_in, out);
     // Home's project watches join the opening batch after the hello, beside the lists.
     if signed_in && let Some(home) = &mut pages.home {
-        home.configure(client, &mut pages.next, &env.limits, out);
+        home.configure(client, &mut pages.next, env, out);
     }
     launchpad::configure_projects(pages, env, client, out);
     launchpad::Kept::configure(pages, env, client, out);
@@ -1984,12 +1970,9 @@ fn step_inner(
     if resolve_need {
         needs::reconcile_address(pages, client, approvals, out);
     }
-    fire_live_lists(pages, env.now, link, out);
-    if let Some(task) = &mut pages.task {
-        task.next = task.next.max(pages.next);
-    }
+    fire_live_lists(pages, env, client, link, out);
+    share_page_handles(pages);
     if let Some(chat) = &mut pages.chat {
-        chat.next = chat.next.max(pages.next);
         chat.refresh_talk(client, out);
     }
     configure_waiting(pages, env, client, out);
@@ -2020,7 +2003,7 @@ fn configure_waiting(pages: &mut Pages, env: &Env<Limits>, client: &Client, out:
 
 fn watch_project_ways(pages: &mut Pages, project: u32, env: &Env<Limits>, out: &mut Queue<Request>) {
     if pages.project_ways.is_none() {
-        pages.project_ways = Some(project_ways::ProjectWays::new(project, &mut pages.next, env.limits.forge, out));
+        pages.project_ways = Some(project_ways::ProjectWays::new(project, &mut pages.next, env, out));
     }
 }
 
@@ -2150,6 +2133,9 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if work::expand::told(pages, client, &told, out) {
         return true;
     }
+    if pages.restart.told(&told, &env.limits) {
+        return true;
+    }
     if limit_settings::told(pages, &told, env.now, &env.limits) {
         return true;
     }
@@ -2251,7 +2237,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         return true;
     }
     if let Some(page) = &mut pages.project_ways
-        && page.told(&told, client, env.limits.forge, out)
+        && page.told(&told, client, env, out)
     {
         return true;
     }
@@ -2324,7 +2310,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     {
         let document = page.is_document(*handle);
         let had_task = page.task().is_some();
-        let changed = page.told(env.now, client, told, out);
+        let changed = page.told(tasks::RowClock::new(env.wall, env.now), env.now, client, told, &mut pages.next, out);
         if changed
             && (document || (had_task && page.task().is_none()))
             && let Some(census) = &mut pages.tasks
@@ -2371,6 +2357,7 @@ fn leave_tasks(pages: &mut Pages, out: &mut Queue<Request>) {
 }
 
 fn started(pages: &mut Pages, out: &mut Queue<Request>) {
+    pages.restart.leave();
     work::expand::leave(pages, out);
     leave_work_roots(pages, out);
     launchpad::Kept::discard(pages, out);
@@ -2436,27 +2423,57 @@ fn live_lists<'a>(
     ]
 }
 
-fn fire_live_lists(pages: &mut Pages, now: Time, link: Link, out: &mut Queue<Request>) {
+// Cross-page reads allocate beyond every standing page's growing handle range.
+fn collect_page_handles(pages: &mut Pages) {
+    if let Some(chat) = &pages.chat {
+        pages.next = pages.next.max(chat.next);
+    }
+    if let Some(task) = &pages.task {
+        pages.next = pages.next.max(task.next);
+    }
+    if let Some(inbox) = &pages.inbox {
+        pages.next = pages.next.max(inbox.next);
+    }
+}
+
+// A later page watch or read must not replace a cross-page read still out.
+fn share_page_handles(pages: &mut Pages) {
+    if let Some(chat) = &mut pages.chat {
+        chat.next = chat.next.max(pages.next);
+    }
+    if let Some(task) = &mut pages.task {
+        task.next = task.next.max(pages.next);
+    }
+    if let Some(inbox) = &mut pages.inbox {
+        inbox.next = inbox.next.max(pages.next);
+    }
+}
+
+fn fire_live_lists(pages: &mut Pages, env: &Env<Limits>, client: &Client, link: Link, out: &mut Queue<Request>) {
     if let Some(home) = &mut pages.home
         && let Some(tab) = &mut home.status_tab
     {
-        tab.fire(now, link, &mut pages.next, out);
+        tab.fire(env, client, link, &mut pages.next, out);
     }
     if let Some(kept) = &mut pages.kept_launchpad {
-        kept.fire_status_tab(now, link, &mut pages.next, out);
+        kept.fire_status_tab(env, client, link, &mut pages.next, out);
     }
     for list in
         live_lists(pages.goals.as_mut(), pages.chats.as_mut(), pages.milestones.as_mut(), pages.work_roots.as_mut())
             .into_iter()
             .flatten()
     {
-        list.fire(now, link, &mut pages.next, out);
+        list.fire(env.now, link, &mut pages.next, out);
     }
 }
 
 pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
+    collect_page_handles(pages);
     decided::fire(pages, client, env.wall, out);
-    fire_live_lists(pages, env.now, client.link().state, out);
+    fire_live_lists(pages, env, client, client.link().state, out);
+    if let Some(ways) = &mut pages.project_ways {
+        ways.fire(client, &mut pages.next, env, out);
+    }
     if let Some(at) = pages.limit_settings.next_deadline()
         && at <= env.now
     {
@@ -2472,8 +2489,10 @@ pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Que
             pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
         }
     }
-    if let Some(page) = &mut pages.task_detail {
-        page.fire(env.now, out);
+    if let Some(page) = &mut pages.task_detail
+        && page.fire(env.now, out)
+    {
+        pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
     }
     if let Some(inbox) = &mut pages.inbox {
         inbox.fire(env.now, out);
@@ -2493,8 +2512,9 @@ pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Que
         task.fire(env.now, out);
     }
     if let Some(piece) = &mut pages.piece {
-        piece.fire(env.now, &mut pages.next, out);
+        piece.fire(env, client, &mut pages.next, out);
     }
+    share_page_handles(pages);
 }
 #[must_use]
 pub fn next_deadline(pages: &Pages) -> Option<Time> {
@@ -2537,6 +2557,10 @@ pub fn next_deadline(pages: &Pages) -> Option<Time> {
         },
         match &pages.work_roots {
             Some(roots) => roots.list.next_deadline(),
+            None => None,
+        },
+        match pages.project_ways() {
+            Some(ways) => ways.next_deadline(),
             None => None,
         },
         match pages.launchpad_status_tab() {
@@ -2634,31 +2658,13 @@ fn prepare_rail_chats(pages: &mut Pages, client: &Client) {
     if jig_client::shapes::template(me, project, chats::ASKING_TEMPLATE).is_none() {
         return;
     }
-    let mut first = pages.next;
-    if let Some(chat) = &pages.chat {
-        first = first.max(chat.next);
-    }
-    if let Some(task) = &pages.task {
-        first = first.max(task.next);
-    }
-    if let Some(inbox) = &pages.inbox {
-        first = first.max(inbox.next);
-    }
+    collect_page_handles(pages);
     if let Some(goals) = &pages.goals {
-        first = first.max(goals.ended.number.checked_add(1).expect("goal handles fit"));
+        pages.next = pages.next.max(goals.ended.number.checked_add(1).expect("goal handles fit"));
     }
-    let next = first.checked_add(3).expect("rail chat handles fit");
-    if let Some(chat) = &mut pages.chat {
-        chat.next = chat.next.max(next);
-    }
-    if let Some(task) = &mut pages.task {
-        task.next = task.next.max(next);
-    }
-    if let Some(inbox) = &mut pages.inbox {
-        inbox.next = inbox.next.max(next);
-    }
-    pages.chats = Some(chats::Chats::new(first));
-    pages.next = pages.next.max(next);
+    pages.chats = Some(chats::Chats::new(pages.next));
+    pages.next = pages.next.checked_add(3).expect("rail chat handles fit");
+    share_page_handles(pages);
     pages.rail_handles = RailHandles::None;
 }
 
@@ -2830,6 +2836,7 @@ fn went(
     let was_launchpad = pages.on_launchpad();
     let launchpad = if !returned && address == pages.address { was_launchpad } else { pages.launchpad };
     let changing = returned || pages.address != address;
+    pages.restart.went(&address, changing);
     lone_delegates::went(pages, &address, returned, out);
     if changing
         && let Some(held) = &pages.chat_prefill
@@ -3187,7 +3194,7 @@ fn went(
         if let Address::Settings { project } = address
             && pages.project_ways.is_none()
         {
-            pages.project_ways = Some(project_ways::ProjectWays::new(project, &mut pages.next, env.limits.forge, out));
+            pages.project_ways = Some(project_ways::ProjectWays::new(project, &mut pages.next, env, out));
         }
         if let Address::Settings { project } = address {
             pages.how = Some(how::Open::new(project, &mut pages.next, &env.limits, out));
@@ -3844,10 +3851,8 @@ fn ways_project(address: &Address, launchpad: bool) -> Option<u32> {
     }
 }
 
-fn leave_work_ways(pages: &mut Pages, out: &mut Queue<Request>) {
-    if piece_project(&pages.address, pages.on_launchpad()).is_some()
-        && let Some(mut page) = pages.project_ways.take()
-    {
+fn leave_project_ways(pages: &mut Pages, out: &mut Queue<Request>) {
+    if let Some(mut page) = pages.project_ways.take() {
         page.leave(out);
     }
 }
@@ -3954,7 +3959,7 @@ fn me_changed(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
             leave_piece(pages, out);
             work::expand::leave(pages, out);
             leave_work_roots(pages, out);
-            leave_work_ways(pages, out);
+            leave_project_ways(pages, out);
             launchpad::Kept::reset_status_reader(pages, out);
             if let Some(home) = &mut pages.home {
                 home.reset_status_reader(true, out);
@@ -4026,7 +4031,7 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             leave_piece(pages, out);
             work::expand::leave(pages, out);
             leave_work_roots(pages, out);
-            leave_work_ways(pages, out);
+            leave_project_ways(pages, out);
             launchpad::Kept::discard(pages, out);
             leave_task_detail(pages, out);
             if let Some(home) = &mut pages.home {

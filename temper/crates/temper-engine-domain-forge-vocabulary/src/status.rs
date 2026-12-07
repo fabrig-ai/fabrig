@@ -19,9 +19,20 @@ pub struct Purpose {
     pub pieces: Box<[u64]>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum PointTone {
+    None,
+    Landed,
+    Moving,
+    Trouble,
+    NeedsYou,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Brief {
     pub points: Box<[Box<[u8]>]>,
+    /// One tone per point in order; an omitted tone is `None`.
+    pub tones: Box<[PointTone]>,
     pub purposes: Box<[Purpose]>,
     pub at: Wall,
     pub landed: u64,
@@ -29,8 +40,14 @@ pub struct Brief {
     pub main: u64,
 }
 impl Brief {
+    pub fn point_tone(&self, index: usize) -> PointTone {
+        self.tones.get(index).copied().unwrap_or(PointTone::None)
+    }
+
     pub(crate) fn heap_bytes(&self) -> usize {
-        let mut bytes = size_of_val(self.points.as_ref()).saturating_add(size_of_val(self.purposes.as_ref()));
+        let mut bytes = size_of_val(self.points.as_ref())
+            .saturating_add(size_of_val(self.tones.as_ref()))
+            .saturating_add(size_of_val(self.purposes.as_ref()));
         for point in &self.points {
             bytes = bytes.saturating_add(point.len());
         }

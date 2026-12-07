@@ -9,7 +9,7 @@ use crate::{
         table::{
             Argument, Keyed, Kind,
             Occurs::{Optional, Required},
-            Tool, flag, positional,
+            Reach, Tool, flag, positional,
         },
     },
     root::Limits,
@@ -33,6 +33,7 @@ pub const SHOW: Tool = Tool {
     result: b"documents",
     forms: &[&[TASK, flag(b"at", b"COMMIT", Kind::Literal, Optional, VERSION)]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 2,
     notes: b"Reads the settled head when --at is absent. Each file is read at the selected commit.\n",
 };
@@ -47,6 +48,7 @@ pub const VERSIONS: Tool = Tool {
         flag(b"page", b"N", Kind::NumberRange { min: 1, max: 4_294_967_295 }, Optional, b"The page, starting at 1"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 2,
     notes: b"History starts at the task's settled documents head.\n",
 };
@@ -62,6 +64,7 @@ pub const CHANGE: Tool = Tool {
         positional(b"to", b"TO", Kind::Literal, Optional, b"The other version; defaults to the settled head"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 2,
     notes: b"FROM and TO name versions as in documents show --at. The diff is made locally.\n",
 };

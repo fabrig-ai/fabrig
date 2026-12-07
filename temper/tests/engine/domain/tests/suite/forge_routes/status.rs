@@ -1063,6 +1063,13 @@ fn status_findings_follow_signers_precede_roles_and_trim_from_the_end() {
             saves.push(Record::Forge {
                 row: Box::new(forge_top::Stored::Finding(forge_top::Finding {
                     filed_tests: None,
+                    proof: None,
+                    claims: 0,
+                    claim: None,
+                    rate: None,
+                    trials: None,
+                    ask: None,
+                    proved: None,
                     escalation: None,
                     holding: None,
                     project: PROJECT,
@@ -1221,6 +1228,13 @@ fn owed_red(number: u32, milestone: u64) -> Record {
     Record::Forge {
         row: Box::new(forge_top::Stored::Finding(forge_top::Finding {
             filed_tests: None,
+            proof: None,
+            claims: 0,
+            claim: None,
+            rate: None,
+            trials: None,
+            ask: None,
+            proved: None,
             escalation: None,
             holding: None,
             project: PROJECT,
@@ -1273,6 +1287,7 @@ fn status_words_keep_recently_ended_but_not_live_milestones() {
     let mut facts = forge_top::PersonBrief { party: 1, project: PROJECT, brief: None, running: None, unpaid: None };
     facts.brief = Some(forge_top::Brief {
         points: Box::new([b"Earlier brief".as_slice().into()]),
+        tones: Box::new([forge_top::PointTone::None]),
         purposes: Box::default(),
         at: minute(20, 0),
         landed: 0,

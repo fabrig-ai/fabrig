@@ -1,8 +1,10 @@
-//! Local charter and way copies (temper/docs/design/client/ctl/ways.md, 3).
+//! Local charter and way copies (temper/docs/design/client/ctl/ways.md, 3) and
+//! skill installation (temper/docs/design/client/ctl/command-line.md, 1.1).
 use super::{Directory, OWNER, Stage};
 use skein_io::{file, kernel::Error};
 use skein_json::writer::{Encoder, Limits as JsonLimits};
 use skein_lib::Token;
+use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
 use temper_client_tools::jig::{FileEnd, Printed, runner::FileCopy};
 
 const PATH_BYTES: usize = 4096; // The file layer's path bound.
@@ -41,6 +43,7 @@ impl Destination {
             Kind::Charter | Kind::WayCharter => (Some(b"charters".as_slice()), [name, b".md"].concat()),
             Kind::Way => (Some(b"ways".as_slice()), [name, b".toml"].concat()),
             Kind::Offer => (None, b"ways.toml".to_vec()),
+            Kind::Skill => unreachable!("skill destinations preserve the caller's path"),
         };
         if let Some(folder) = folder {
             components.push(folder.into());
@@ -82,12 +85,14 @@ pub(crate) enum Kind {
     WayCharter,
     Way,
     Offer,
+    Skill,
 }
 impl Kind {
     fn command(self) -> &'static [u8] {
         match self {
             Self::Charter => b"charter copy",
             Self::WayCharter | Self::Way | Self::Offer => b"way copy",
+            Self::Skill => b"skill",
         }
     }
 }
@@ -99,7 +104,14 @@ pub(crate) struct Target {
     relative: Box<[u8]>,
     path: Box<[u8]>,
 }
+pub(crate) const SKILL_LEAF: &[u8] = b"SKILL.md";
+
 impl Target {
+    /// Components, from the last folder to the first, relative to the open ancestor.
+    pub(crate) fn skill(path: Box<[u8]>, components: Vec<Box<[u8]>>) -> Self {
+        Self { kind: Kind::Skill, components, leaf: SKILL_LEAF.into(), relative: Box::default(), path }
+    }
+
     pub(crate) fn conflict(&self) -> Vec<u8> {
         match self.kind {
             Kind::Charter => [
@@ -113,11 +125,27 @@ impl Target {
                 [b".temper/ways/".as_slice(), &self.leaf, b" exists; way copy never writes over a way's file"].concat()
             }
             Kind::Offer => [self.path.as_ref(), b" changed during way copy; check it before retrying"].concat(),
+            Kind::Skill => unreachable!("an unconditional store has no conflict"),
         }
     }
     pub(crate) fn failed(&self, event: &file::Event) -> Vec<u8> {
-        [self.path.as_ref(), b": ", self.kind.command(), b": ", super::answer_words(event).as_bytes()].concat()
+        let error = super::answer_words(event);
+        if matches!(self.kind, Kind::Skill) {
+            if self.components.is_empty() {
+                return [self.path.as_ref(), b" could not be written: ", error.as_bytes()].concat();
+            }
+            let folder = Path::new(OsStr::from_bytes(&self.path))
+                .ancestors()
+                .nth(self.components.len())
+                .expect("one ancestor for each remaining folder");
+            return folder_failed(folder.as_os_str().as_bytes(), &error);
+        }
+        [self.path.as_ref(), b": ", self.kind.command(), b": ", error.as_bytes()].concat()
     }
+}
+
+pub(crate) fn folder_failed(folder: &[u8], error: &str) -> Vec<u8> {
+    [folder, b" could not be made: ", error.as_bytes()].concat()
 }
 
 pub(crate) struct Copy {
@@ -146,6 +174,7 @@ pub(super) struct Writing {
 }
 
 pub(crate) struct Written {
+    kind: Kind,
     path: Box<[u8]>,
     len: u64,
     json: bool,
@@ -168,7 +197,11 @@ impl Written {
     }
     pub(crate) fn line(&self, out: &mut Vec<u8>) {
         out.extend_from_slice(&self.path);
-        out.extend_from_slice(format!(" ({} bytes)\n", self.len).as_bytes());
+        if matches!(self.kind, Kind::Skill) {
+            out.push(b'\n');
+        } else {
+            out.extend_from_slice(format!(" ({} bytes)\n", self.len).as_bytes());
+        }
     }
     pub(crate) fn encode(&self, out: &mut Encoder) {
         out.object_start();
@@ -191,13 +224,18 @@ impl Directory {
         self.write_copy(Copy { target, bytes: copy.bytes, expected: file::Expect::Absent }, copy.json);
     }
 
+    pub(crate) fn write_skill(&mut self, target: Target, bytes: Box<[u8]>) {
+        self.write_copy(Copy { target, bytes, expected: file::Expect::Any }, false);
+    }
+
     pub(crate) fn write_copy(&mut self, copy: Copy, json: bool) {
         if self.file_root.is_none() {
             self.fail(&[copy.target.kind.command(), b": destination has no directory root"].concat());
             return;
         }
         let len = skein_lib::len_u64(copy.bytes.len());
-        self.copy = Some(Writing { file: copy, current: None, previous: None, step: Step::Open, len, json });
+        let step = if copy.target.components.is_empty() { Step::Store } else { Step::Open };
+        self.copy = Some(Writing { file: copy, current: None, previous: None, step, len, json });
         self.stage = Stage::Copy;
     }
 
@@ -220,7 +258,7 @@ impl Directory {
                 owner: OWNER,
                 root: self.io.descriptor(root).expect("open directory"),
                 name: target.components.last().expect("next directory").clone(),
-                no_follow: true,
+                no_follow: !matches!(target.kind, Kind::Skill),
             },
             Step::Make => file::Request::MakeDirectory {
                 owner: OWNER,
@@ -258,12 +296,18 @@ impl Directory {
                     writing.step = Step::Reopen;
                 }
                 (Step::CloseParent, file::Event::Closed { .. }) => writing.step = writing.next(),
-                (Step::Store, file::Event::Stored { .. }) => writing.step = Step::CloseLast,
-                (Step::CloseLast, file::Event::Closed { .. }) => {
+                (Step::Store, file::Event::Stored { .. }) if writing.current.is_some() => {
+                    writing.step = Step::CloseLast;
+                }
+                (Step::Store, file::Event::Stored { .. }) | (Step::CloseLast, file::Event::Closed { .. }) => {
                     let writing = self.copy.take().expect("finished copy");
                     self.stage = Stage::Ready;
-                    self.copy_written =
-                        Some(Written { path: writing.file.target.path, len: writing.len, json: writing.json });
+                    self.copy_written = Some(Written {
+                        kind: writing.file.target.kind,
+                        path: writing.file.target.path,
+                        len: writing.len,
+                        json: writing.json,
+                    });
                 }
                 (Step::Store, file::Event::Conflict { .. }) => {
                     let words = writing.file.target.conflict();

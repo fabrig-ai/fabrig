@@ -415,6 +415,8 @@ fn task_hand_news_and_charter_standing_use_the_same_decision() {
         area: None,
         title: b"Broken test".as_slice().into(),
         body: b"reproduction".as_slice().into(),
+        proof: None,
+        proof_why: None,
     };
     assert_eq!(
         file_finding(&mut domain, &env, &mut decision, Filer::Party(1), call),
@@ -557,6 +559,8 @@ fn file_red(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) -> 
         area: None,
         title: b"Red".as_slice().into(),
         body: Box::default(),
+        proof: None,
+        proof_why: None,
     };
     file_finding(domain, env, decision, Filer::Party(1), call)
 }
@@ -599,6 +603,8 @@ fn two_findings_filed_in_one_decision_wait_separately_for_their_holder() {
         area: None,
         title: b"Flake".as_slice().into(),
         body: Box::default(),
+        proof: None,
+        proof_why: None,
     };
     assert_eq!(
         file_finding(&mut domain, &env, &mut decision, Filer::Party(1), flake),
@@ -927,6 +933,8 @@ fn a_full_jig_holding_table_blocks_the_next_finding_and_both_move_at_the_holders
             area: Some(b"tests".as_slice().into()),
             title: b"Red".as_slice().into(),
             body: Box::default(),
+            proof: None,
+            proof_why: None,
         };
         assert_eq!(
             file_finding(&mut domain, &env, &mut decision, Filer::Party(1), call),

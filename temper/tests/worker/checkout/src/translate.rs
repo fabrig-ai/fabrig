@@ -10,7 +10,7 @@ use temper_fake_checkout::git::{self, Pushed, Remote, What};
 use temper_fake_git::merge_kept;
 pub use temper_fake_git::tree::{links, mark_link};
 use temper_worker_domain_checkout::{
-    git::{Commit, Done, Fault, Missing, Op, Place, Trees},
+    git::{self as git_limits, Commit, Done, Fault, Missing, Op, Place, Trees},
     goal_plan::{Compare, Compared, Entry, Scan},
 };
 
@@ -84,6 +84,7 @@ pub fn workspace(op: &Op) -> Option<Token> {
         | Op::DiffPaths { at, .. }
         | Op::Tracked { at, .. }
         | Op::Message { at, .. }
+        | Op::CommitMessages { at, .. }
         | Op::Brings { at, .. }
         | Op::IsAncestor { at, .. }
         | Op::Contents { at, .. }
@@ -126,6 +127,7 @@ pub fn identity(op: &Op) -> Option<u32> {
         | Op::DiffPaths { .. }
         | Op::Tracked { .. }
         | Op::Message { .. }
+        | Op::CommitMessages { .. }
         | Op::FinishHook { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. } => None,
@@ -167,6 +169,7 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::DiffPaths { .. }
         | Op::Tracked { .. }
         | Op::Message { .. }
+        | Op::CommitMessages { .. }
         | Op::FinishHook { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. } => None,
@@ -450,6 +453,25 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                 return Done::Failed { fault: Fault::Broken };
             }
             Done::Message { message: Some(forge.message(head).into_boxed_slice()) }
+        }
+        Op::CommitMessages { at, pin, commit } => {
+            assert_cloned(disk, &at);
+            let (pin, head) = (fake(pin), fake(commit));
+            let Some(base) = merge_kept::history_base(forge, pin, head) else {
+                return Done::Failed { fault: Fault::Broken };
+            };
+            let commits = merge_kept::message_range(forge, base, head);
+            let messages = if commits.len() > skein_lib::usize_of(git_limits::MESSAGE_RANGE_COMMITS) {
+                None
+            } else {
+                let messages: Vec<_> = commits.iter().map(|&commit| forge.message(commit).into_boxed_slice()).collect();
+                if messages.iter().map(|message| message.len()).sum::<usize>() > git_limits::MESSAGE_RANGE_BYTES {
+                    None
+                } else {
+                    Some(messages.into_boxed_slice())
+                }
+            };
+            Done::CommitMessages { messages }
         }
         Op::IsAncestor { at, ancestor, commit } => {
             assert_cloned(disk, &at);

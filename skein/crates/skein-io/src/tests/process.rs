@@ -764,3 +764,28 @@ fn cancelling_a_pipe_read_waits_for_both_flights_and_can_read_again() {
         rig.empty();
     }
 }
+
+#[test]
+fn a_measured_child_reports_its_resources_between_exit_and_close() {
+    use crate::kernel::Resources;
+    use skein_lib::Duration;
+
+    let mut rig = Rig::new(limits());
+    let pidfd = Fd::new(51);
+    let spawn = rig.down(Request::SpawnMeasured { owner: owner(1), spawn: command(&[]) }).take(Kind::Spawn);
+    let mut out = rig.complete(spawn, Ok(Done::Spawned { pidfd, sender: crate::kernel::Sender::new(51) }));
+    let wait = out.take(Kind::Wait);
+    assert_eq!(wait.kind, Op::Wait { pidfd, reap: false });
+    let mut out = rig.complete(wait, Ok(Done::Exit(Exit::Code(3))));
+    assert_eq!(out.events, [Event::Exited { owner: owner(1), exit: Exit::Code(3) }]);
+    let kill = out.take(Kind::Signal);
+    let reap = rig.complete(kill, Ok(Done::Nothing)).take(Kind::Wait);
+    assert_eq!(reap.kind, Op::ReapWithUsage { pidfd });
+    let usage = Resources { user: Duration::from_millis(9), system: Duration::from_millis(4), peak_rss_bytes: 4096 };
+    let mut out = rig.complete(reap, Ok(Done::ChildUsage(usage)));
+    assert_eq!(out.events, [Event::ChildUsage { owner: owner(1), usage }]);
+    let close = out.take(Kind::Close);
+    assert_eq!(close.kind, Op::Close { fd: pidfd });
+    assert_eq!(rig.complete(close, Ok(Done::Nothing)).events, [Event::Closed { owner: owner(1) }]);
+    rig.empty();
+}

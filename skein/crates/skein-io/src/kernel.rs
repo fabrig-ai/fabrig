@@ -369,6 +369,7 @@ pub struct Complete {
 /// | `List` | `Done::Count`, entries listed into `entries[..n]`, 0 at the end |
 /// | `Spawn` | `Done::Spawned`, pidfd and sender identity; parent ends written into the returned `Spawn` pipe slots |
 /// | `Wait` | `Done::Exit`, exit code or signal |
+/// | `ReapWithUsage` | `Done::ChildUsage`, the reaped child and descendants it has reaped |
 /// | `Signal` | `Done::Nothing`, child or group through its pidfd |
 /// | `Usage` | `Done::Usage`, own and reaped children resources |
 /// | `ReadSignal` | `Done::Signalled`, one blocked signal |
@@ -514,6 +515,10 @@ pub enum Op {
     Wait {
         pidfd: Fd,
         reap: bool,
+    },
+    /// Reaps an already observed child and returns its resources (runtime/io/processes.md, 1).
+    ReapWithUsage {
+        pidfd: Fd,
     },
     /// Sends a signal to a child by pidfd, so a reused PID cannot be hit.
     Signal {
@@ -971,6 +976,8 @@ pub enum Done {
         sender: Sender,
     },
     Exit(Exit),
+    /// The reaped child and the descendants it reaped.
+    ChildUsage(Resources),
     /// One blocked signal read from a signalfd.
     Signalled(Signalled),
     /// The terminal size read at submission.
@@ -991,6 +998,7 @@ pub enum Shape {
     Stat,
     Spawned,
     Exit,
+    ChildUsage,
     /// A blocked signal.
     Signalled,
     /// Terminal size.
@@ -1274,6 +1282,7 @@ impl Op {
             | Op::Lock { .. }
             | Op::Stat { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::Usage
             | Op::Window { .. }
@@ -1307,6 +1316,7 @@ impl Op {
             Op::Stat { .. } => Shape::Stat,
             Op::Spawn { .. } => Shape::Spawned,
             Op::Wait { .. } => Shape::Exit,
+            Op::ReapWithUsage { .. } => Shape::ChildUsage,
             Op::ReadSignal { .. } => Shape::Signalled,
             Op::Usage => Shape::Usage,
             Op::Window { .. } => Shape::Window,
@@ -1353,6 +1363,7 @@ impl Op {
             | Op::Close { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::Usage
             | Op::Window { .. }
@@ -1452,6 +1463,7 @@ impl Done {
             Done::Stat(_) => Shape::Stat,
             Done::Spawned { .. } => Shape::Spawned,
             Done::Exit(_) => Shape::Exit,
+            Done::ChildUsage(_) => Shape::ChildUsage,
             Done::Signalled(_) => Shape::Signalled,
             Done::Usage(_) => Shape::Usage,
             Done::Window(_) => Shape::Window,
@@ -1752,6 +1764,7 @@ fn fits(op: &Op, done: &Done) -> bool {
             | Op::MakeDirectory { .. }
             | Op::List { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::PipeRead { .. }
             | Op::PipeWrite { .. }
@@ -1764,6 +1777,7 @@ fn fits(op: &Op, done: &Done) -> bool {
         | Done::Fd(_)
         | Done::Accepted { .. }
         | Done::Exit(_)
+        | Done::ChildUsage(_)
         | Done::Signalled(_)
         | Done::Usage(_)
         | Done::Window(_) => true,
@@ -1804,6 +1818,7 @@ fn binds(op: &Op, bound: &Addr) -> bool {
         | Op::List { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }
@@ -1848,6 +1863,7 @@ fn counts(op: &Op, n: usize) -> bool {
         | Op::MakeDirectory { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }

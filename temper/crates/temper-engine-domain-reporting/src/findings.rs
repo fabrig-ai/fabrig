@@ -247,6 +247,15 @@ fn triage_kept(
     party: u64,
     roster: Option<&Roster>,
 ) -> bool {
+    if only_mine {
+        if let Some(ask) = row.pending_ask() {
+            return ask.asked == Some(party)
+                || ((ask.asked.is_none() || ask.raised) && role(roster, party) == Some(people::Role::Owner));
+        }
+        if row.needs_no_triage() {
+            return false;
+        }
+    }
     if only_mine
         && let Some(holding) = &row.holding
         && holding.holder.is_some()
@@ -257,7 +266,7 @@ fn triage_kept(
         Some(state) => state == row.state,
         None => true,
     };
-    state_kept && (!only_mine || (!row.needs_no_triage() && mine(roster, party, held)))
+    state_kept && (!only_mine || mine(roster, party, held))
 }
 
 #[must_use]
@@ -275,6 +284,8 @@ pub fn answer(forge: &forge::Domain, row: &forge::Finding, held: Holder, outlook
         filer: row.filer,
         blame: row.blame.clone(),
         outlook,
+        rate: row.rate,
+        trials: row.trials.clone(),
     }
 }
 
@@ -301,9 +312,11 @@ pub fn named_for(domain: Owners<'_>, project: u32, act: &forge::Triage) -> Box<[
                 Box::new([])
             }
         }
-        forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Blame(_) | forge::Triage::Escalate(_) => {
-            Box::new([])
-        }
+        forge::Triage::Backlog
+        | forge::Triage::Drop(_)
+        | forge::Triage::Blame(_)
+        | forge::Triage::Escalate(_)
+        | forge::Triage::Proof(_) => Box::new([]),
     }
 }
 
@@ -321,8 +334,9 @@ pub fn prepare_triage(
     named: &[NamedTask],
 ) -> Result<forge::FindingWrite, FindingRefusal> {
     permitted(domain, call.project, call.number, by, roster)?;
+    let row = domain.forge.finding(call.project, call.number).expect("admitted finding");
+    forge::findings::check_triage_proof(row, &call.act)?;
     if holds(domain, call.project, call.number, by, roster)? {
-        let row = domain.forge.finding(call.project, call.number).expect("admitted finding");
         domain.forge.check_open_escalation(row)?;
     }
     match &call.act {
@@ -335,7 +349,8 @@ pub fn prepare_triage(
         | forge::Triage::Drop(_)
         | forge::Triage::Repair(_)
         | forge::Triage::Blame(_)
-        | forge::Triage::Escalate(_) => {}
+        | forge::Triage::Escalate(_)
+        | forge::Triage::Proof(_) => {}
     }
     domain.forge.prepare_triage_finding(by, call)
 }

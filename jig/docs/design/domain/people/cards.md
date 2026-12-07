@@ -3,10 +3,12 @@
 2026-12-06. How a conversation the application lists answers the
 questions asked of it, and asks its person about one by a card: which
 conversations answer their own, what stands for their questions, the
-application's act that makes a card, the card's answer and its end with
+application's act that makes a card, a procedure's card for its person,
+the card's answer and its end with
 its question, what a close does, how it is kept across an upgrade, and
 the core world's stories that check it. Written from
-`temper/docs/design/draft/answered-where-asked.md`, 4 to 6. jig names no
+`temper/docs/design/draft/answered-where-asked.md`, 4 to 6, and, for a
+procedure's card, `temper/docs/design/draft/project-as-code.md`, 3. jig names no
 application's tool, chat or copy here: the application judges, and
 words the card. The link a card sets on its question's holding is
 generic, any holder's, and `../tasks/deferrals.md`, 6.2's.
@@ -129,6 +131,26 @@ generic, any holder's, and `../tasks/deferrals.md`, 6.2's.
   so no `delegate` refusal, room of the run's batch or depth of its
   charter applies but those above; the batch check's contract floor
   holds, a report of 4096 bytes being over `REPORT_FLOOR`.
+- **A procedure's card:** a procedure task whose requester is a person
+  asks them about a question it holds by a card its step makes,
+  `ProcedureStep.card`, a `StepCard { asker, question, words }`
+  (`../connectors-procedures.md`, 1.3). It is made in the step's
+  decision as the act's card is, beneath the procedure's task, addressed
+  to its requester, its spec the step's words. No listing applies: a
+  procedure judges nothing, and its connector words the card.
+  - *Linked as `AskAbove` links:* where, as the step commits, the task
+    is the question's current holder, the question open and its holding
+    with no escalation link, the card's link names the question and the
+    holding's link is set to it, `task P`, with no deferral
+    (`../tasks/deferrals.md`, 6.2). Otherwise the person task is made
+    all the same with no card link, as `AskAbove` sends its question
+    with none, so a race never refuses the step.
+  - *Refused whole,* as any failed check of a step: its task's requester
+    no person, or no room for the card in its tree or for its result in
+    the task's inbox.
+  - *Its end:* its result, or its end with its question (4), reaches the
+    procedure as a delegate's does; its number comes back with what the
+    step made, after its batch's (`../connectors-procedures.md`, 1.3).
 
 ## 4. Its answer and its end
 
@@ -214,6 +236,14 @@ stories, with the application listing the conversation's charter:
 - **The card:** the act makes one card, its link, the question's
   escalation link and its deferral in one commit, or nothing with each
   refusal, a second act for the same question refused `linked`.
+- **A procedure's card:** a step of a procedure whose requester is a
+  person makes a card for its delegate's question, its link and the
+  question's escalation link in the step's commit, so the question's
+  bound doesn't offer it past the procedure while the card stands; the
+  card's answer reaches the procedure as a delegate's result, and the
+  card is cancelled when its asker is; a step for a question it doesn't
+  hold makes the person task with no link; a requester no person
+  refuses the step.
 - **Its end:** the card cancelled when its question is answered by the
   conversation and when its asker is cancelled; a card answered first
   reaching the conversation with the met entry; a question settled first

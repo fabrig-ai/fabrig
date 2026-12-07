@@ -280,36 +280,3 @@ pub(crate) fn headline(
     };
     reds_owed(words, first, headline.reds)
 }
-
-/// A Work card's from line already carries the count (client/pages/work.md, 1).
-pub(super) fn work_headline(
-    words: &Words,
-    headline: Headline,
-    lines: &[c::TaskLine],
-    report: Option<&[u8]>,
-    names: &Names<'_>,
-) -> Box<[u8]> {
-    let detail = match headline.case {
-        HeadlineCase::Count(_) => Box::default(),
-        HeadlineCase::Complete(_) => return Box::default(),
-        HeadlineCase::Open(count) => words.say(if count.total == 0 { Word::MsNoGoals } else { Word::MsCardOpen }, &[]),
-        HeadlineCase::Closed(_) => words.say(Word::GoalClosedLine, &[]),
-        HeadlineCase::Ended { failed, first, .. } => match failed_goal(lines, failed, first) {
-            Some(line) => words.say(Word::MsCardFailedGoal, &[Hole::Name(name(line))]),
-            None => words.say(Word::MsCardFailedCount, &[Hole::Number(u64::from(failed))]),
-        },
-        HeadlineCase::Running { goal: task, more, .. } => match goal(lines, task) {
-            Some(line) => {
-                let detail = running_detail(words, line, more, report, names);
-                words.say(Word::MsCardRunning, &[Hole::Name(name(line)), Hole::Name(detail)])
-            }
-            None => Box::default(),
-        },
-    };
-    let reds = match headline.reds {
-        0 => return detail,
-        1 => words.say(Word::AttentionOneRed, &[]),
-        many => words.say(Word::AttentionReds, &[Hole::Name(super::changes::count_named(u64::from(many), words))]),
-    };
-    if detail.is_empty() { reds } else { bytes::concat(&[&reds, b" ", &detail]) }
-}

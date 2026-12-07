@@ -301,6 +301,10 @@ pub trait Parts: core::fmt::Debug {
     }
     fn inbox_offers_text(&self, _inbox: &crate::jig::runner::inbox::Inbox, _out: &mut Text) {}
     fn inbox_offers_json(&self, _inbox: &crate::jig::runner::inbox::Inbox, _out: &mut Encoder) {}
+    /// A host tool can open its call with a read instead of a jig tool's dispatch.
+    fn opening_read(&self, _call: &Call) -> Option<jig_client::Readable> {
+        None
+    }
     /// Supplemental application reads use the same retained read set and call identity.
     fn extra_read(&self, _reading: &crate::jig::runner::reads::Reading) -> Option<(u32, jig_client::Readable)> {
         None

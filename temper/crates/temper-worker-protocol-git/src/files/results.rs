@@ -21,6 +21,7 @@ pub(crate) struct File {
 enum Phase {
     Directory,
     Clear,
+    ClearWatch,
     Open,
     Read,
     Close,
@@ -47,6 +48,11 @@ impl File {
             Phase::Clear => Op::Remove {
                 dir: self.dir.expect("opened directory"),
                 name: Box::from(b"reds".as_slice()),
+                directory: false,
+            },
+            Phase::ClearWatch => Op::Remove {
+                dir: self.dir.expect("opened directory"),
+                name: Box::from(b"watch".as_slice()),
                 directory: false,
             },
             Phase::Open => Op::Open {
@@ -81,7 +87,8 @@ impl File {
                 }
                 self.phase = if self.failed { Phase::Remove } else { Phase::Clear };
             }
-            Phase::Clear => self.phase = if self.failed { Phase::Remove } else { Phase::Open },
+            Phase::Clear => self.phase = Phase::ClearWatch,
+            Phase::ClearWatch => self.phase = if self.failed { Phase::Remove } else { Phase::Open },
             Phase::Open => {
                 if let Ok(fd) = fd(complete.result) {
                     self.opened = Some(fd);

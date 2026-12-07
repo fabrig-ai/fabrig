@@ -8,5 +8,6 @@ pub mod charter_room;
 pub mod kinds;
 pub mod playground;
 pub mod project_charters;
+pub mod startup;
 pub mod stock_charters;
 pub mod work;

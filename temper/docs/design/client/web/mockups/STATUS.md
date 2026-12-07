@@ -108,23 +108,14 @@ Where the client does otherwise:
   content (`../../pages/README.status.md`). Skip hides the card at once and is
   kept per person and project across devices; refused or lost, the
   card returns with "temper couldn't keep that. Try Skip again."
-  below the note. Skipped or with every step done, Home's headline
-  counts the project's needs, its first need is a card
-  and the others are rows, and Chats has at most five rows with each
-  chat's state and age. "All N" reads "All N+" where the read is cut;
-  empty sections say "Nothing needs you. Work carries on, and this
-  page tells you what changed when you come back." and "No chats
-  yet.", with no "All 0". The phone replaces the card with a pale
-  signal block and "Answer", or "Answer, one at a time" for more; that
-  link and the wide "Answer in a row"
-  open the project's *Needs you*. The rail and phone tabs colour the
-  open project's needs count, as Home's section does. The kicker shows the
-  current day and time and "you last looked", the headline what landed,
-  and the lede and byline the status agent's words, with no prose of the
-  client's where it has written none; "Landing: …", including "Landing:
-  nothing has landed yet" after Skip, closes the page, and Goals takes
-  Chats' place with a goal in the project (`../../pages/README.md`, *Home on
-  any project*). Context, choices,
+  below the note. After Skip or the last step, Home switches between Brief
+  and Dashboard (`../../pages/home.md`, 1.1), not the mockup's needs cards
+  and separate landing line. Its needs count is in the rail. Brief's
+  headline says what landed; the status agent's points, not a lede,
+  take the Work tile's tone markers. The switch's pixel-grid icons,
+  Progress's In flight rows and the graphite night are `brief-graphite`'s
+  (`../journeys.md`, 9); the hand-made references are not updated mockups.
+  Context, choices,
   "recommended", "Later", the answer's green line and "Undo" are the
   greenfield mock's (`../../pages/README.md`). A chat's "landed" waits on
   `../../README.md`, 5, *What a chat did, on its line*. An adopted repository's To begin line says temper can change its code,
