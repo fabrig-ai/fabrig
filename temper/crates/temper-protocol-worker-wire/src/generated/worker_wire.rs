@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0x21, 0x9d, 0xa1, 0x5c, 0x95, 0xfc, 0x26, 0xf5, 0x85, 0xad, 0x87, 0xa3, 0x80, 0xd2, 0x4f, 0x7f, 0xfd, 0x9f, 0xf0,
-    0x3b, 0xb9, 0xc7, 0x48, 0x47, 0xf4, 0x0c, 0x40, 0x8a, 0x47, 0xf9, 0x72, 0x5e,
+    0x64, 0x5e, 0x34, 0xd3, 0x35, 0xee, 0x31, 0xc6, 0x40, 0x40, 0xa2, 0x01, 0x56, 0xb8, 0x7f, 0x81, 0xa5, 0xe9, 0x33,
+    0xcf, 0x24, 0x9d, 0xe1, 0x46, 0x2a, 0x7a, 0x5b, 0x6b, 0xbb, 0xb8, 0x81, 0x74,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -86,6 +86,9 @@ pub struct Limits {
     pub edited_document_name: u32,
     pub documents_change_files: u32,
     pub documents_change_patch: u32,
+    pub claim_line_test_some: u32,
+    pub admit_claims_lines: u32,
+    pub admit_claims_reverts: u32,
     pub admit_branch: u32,
     pub admit_publication_branch: u32,
     pub check_offer_way_branch: u32,
@@ -96,12 +99,19 @@ pub struct Limits {
     pub red_key: u32,
     pub red_head: u32,
     pub reds_reds: u32,
+    pub reds_watch: u32,
+    pub reds_watch_item: u32,
     pub offered_way_some: u32,
     pub piece_bytes: u32,
     pub write_file_path: u32,
     pub write_file_text: u32,
     pub write_request_message: u32,
     pub write_request_files: u32,
+    pub trial_request_source: u32,
+    pub trial_request_ids: u32,
+    pub trial_request_ids_item: u32,
+    pub trial_failed_log: u32,
+    pub trial_unrun_words: u32,
 }
 
 pub const CEILINGS: Limits = Limits {
@@ -174,6 +184,9 @@ pub const CEILINGS: Limits = Limits {
     edited_document_name: 128,
     documents_change_files: 64,
     documents_change_patch: 16_384,
+    claim_line_test_some: 512,
+    admit_claims_lines: 64,
+    admit_claims_reverts: 16,
     admit_branch: 1_024,
     admit_publication_branch: 1_024,
     check_offer_way_branch: 1_024,
@@ -184,12 +197,19 @@ pub const CEILINGS: Limits = Limits {
     red_key: 512,
     red_head: 32,
     reds_reds: 256,
+    reds_watch: 64,
+    reds_watch_item: 512,
     offered_way_some: 32,
     piece_bytes: 65_536,
     write_file_path: 256,
     write_file_text: 65_536,
     write_request_message: 256,
     write_request_files: 64,
+    trial_request_source: 64,
+    trial_request_ids: 64,
+    trial_request_ids_item: 512,
+    trial_failed_log: 2_048,
+    trial_unrun_words: 512,
 };
 
 pub const LIMIT_NAMES: &[&str] = &[
@@ -262,6 +282,9 @@ pub const LIMIT_NAMES: &[&str] = &[
     "edited_document_name",
     "documents_change_files",
     "documents_change_patch",
+    "claim_line_test_some",
+    "admit_claims_lines",
+    "admit_claims_reverts",
     "admit_branch",
     "admit_publication_branch",
     "check_offer_way_branch",
@@ -272,12 +295,19 @@ pub const LIMIT_NAMES: &[&str] = &[
     "red_key",
     "red_head",
     "reds_reds",
+    "reds_watch",
+    "reds_watch_item",
     "offered_way_some",
     "piece_bytes",
     "write_file_path",
     "write_file_text",
     "write_request_message",
     "write_request_files",
+    "trial_request_source",
+    "trial_request_ids",
+    "trial_request_ids_item",
+    "trial_failed_log",
+    "trial_unrun_words",
 ];
 
 impl Limits {
@@ -353,6 +383,9 @@ impl Limits {
             self.edited_document_name,
             self.documents_change_files,
             self.documents_change_patch,
+            self.claim_line_test_some,
+            self.admit_claims_lines,
+            self.admit_claims_reverts,
             self.admit_branch,
             self.admit_publication_branch,
             self.check_offer_way_branch,
@@ -363,12 +396,19 @@ impl Limits {
             self.red_key,
             self.red_head,
             self.reds_reds,
+            self.reds_watch,
+            self.reds_watch_item,
             self.offered_way_some,
             self.piece_bytes,
             self.write_file_path,
             self.write_file_text,
             self.write_request_message,
             self.write_request_files,
+            self.trial_request_source,
+            self.trial_request_ids,
+            self.trial_request_ids_item,
+            self.trial_failed_log,
+            self.trial_unrun_words,
         ].into())
     }
 
@@ -445,6 +485,9 @@ impl Limits {
             edited_document_name: self.edited_document_name.min(most),
             documents_change_files: self.documents_change_files.min(most),
             documents_change_patch: self.documents_change_patch.min(most),
+            claim_line_test_some: self.claim_line_test_some.min(most),
+            admit_claims_lines: self.admit_claims_lines.min(most),
+            admit_claims_reverts: self.admit_claims_reverts.min(most),
             admit_branch: self.admit_branch.min(most),
             admit_publication_branch: self.admit_publication_branch.min(most),
             check_offer_way_branch: self.check_offer_way_branch.min(most),
@@ -455,12 +498,19 @@ impl Limits {
             red_key: self.red_key.min(most),
             red_head: self.red_head.min(most),
             reds_reds: self.reds_reds.min(most),
+            reds_watch: self.reds_watch.min(most),
+            reds_watch_item: self.reds_watch_item.min(most),
             offered_way_some: self.offered_way_some.min(most),
             piece_bytes: self.piece_bytes.min(most),
             write_file_path: self.write_file_path.min(most),
             write_file_text: self.write_file_text.min(most),
             write_request_message: self.write_request_message.min(most),
             write_request_files: self.write_request_files.min(most),
+            trial_request_source: self.trial_request_source.min(most),
+            trial_request_ids: self.trial_request_ids.min(most),
+            trial_request_ids_item: self.trial_request_ids_item.min(most),
+            trial_failed_log: self.trial_failed_log.min(most),
+            trial_unrun_words: self.trial_unrun_words.min(most),
         }
     }
 
@@ -546,6 +596,9 @@ const LIMIT_PATHS: &[Path] = &[
     paths::EDITED_DOCUMENT_NAME,
     paths::DOCUMENTS_CHANGE_FILES,
     paths::DOCUMENTS_CHANGE_PATCH,
+    paths::CLAIM_LINE_TEST,
+    paths::ADMIT_CLAIMS_LINES,
+    paths::ADMIT_CLAIMS_REVERTS,
     paths::ADMIT_BRANCH,
     paths::ADMIT_PUBLICATION_BRANCH,
     paths::CHECK_OFFER_WAY_BRANCH,
@@ -556,12 +609,19 @@ const LIMIT_PATHS: &[Path] = &[
     paths::RED_KEY,
     paths::RED_HEAD,
     paths::REDS_REDS,
+    paths::REDS_WATCH,
+    paths::REDS_WATCH,
     paths::OFFERED_WAY,
     paths::PIECE_BYTES,
     paths::WRITE_FILE_PATH,
     paths::WRITE_FILE_TEXT,
     paths::WRITE_REQUEST_MESSAGE,
     paths::WRITE_REQUEST_FILES,
+    paths::TRIAL_REQUEST_SOURCE,
+    paths::TRIAL_REQUEST_IDS,
+    paths::TRIAL_REQUEST_IDS,
+    paths::TRIAL_FAILED_LOG,
+    paths::TRIAL_UNRUN_WORDS,
 ];
 
 pub fn check_limits(limits: &Limits) -> Result<(), Problem> {
@@ -771,6 +831,12 @@ pub mod paths {
     pub const DOCUMENTS_CHANGE_PATCH: Path = Path::new("DocumentsChange.patch");
     pub const DOCUMENTS_CHANGE_CUT: Path = Path::new("DocumentsChange.cut");
     pub const DOCUMENTS_CHANGE_TAIL: Path = Path::new("DocumentsChange (tail)");
+    pub const CLAIM_LINE_FINDING: Path = Path::new("ClaimLine.finding");
+    pub const CLAIM_LINE_TEST: Path = Path::new("ClaimLine.test");
+    pub const CLAIM_LINE_TAIL: Path = Path::new("ClaimLine (tail)");
+    pub const ADMIT_CLAIMS_LINES: Path = Path::new("AdmitClaims.lines");
+    pub const ADMIT_CLAIMS_REVERTS: Path = Path::new("AdmitClaims.reverts");
+    pub const ADMIT_CLAIMS_TAIL: Path = Path::new("AdmitClaims (tail)");
     pub const ADMIT_TAG: Path = Path::new("Admit.tag");
     pub const ADMIT_BRANCH: Path = Path::new("Admit.branch");
     pub const ADMIT_EXPECTED: Path = Path::new("Admit.expected");
@@ -779,6 +845,7 @@ pub mod paths {
     pub const ADMIT_REWIND: Path = Path::new("Admit.rewind");
     pub const ADMIT_DOCUMENTS: Path = Path::new("Admit.documents");
     pub const ADMIT_DOCUMENTS_PARENT: Path = Path::new("Admit.documents_parent");
+    pub const ADMIT_CLAIMS: Path = Path::new("Admit.claims");
     pub const ADMIT_TAIL: Path = Path::new("Admit (tail)");
     pub const ADMIT_PUBLICATION_TAG: Path = Path::new("AdmitPublication.tag");
     pub const ADMIT_PUBLICATION_BRANCH: Path = Path::new("AdmitPublication.branch");
@@ -810,6 +877,7 @@ pub mod paths {
     pub const RED_HEAD: Path = Path::new("Red.head");
     pub const RED_TAIL: Path = Path::new("Red (tail)");
     pub const REDS_REDS: Path = Path::new("Reds.reds");
+    pub const REDS_WATCH: Path = Path::new("Reds.watch");
     pub const REDS_TAIL: Path = Path::new("Reds (tail)");
     pub const OFFERED_NUMBER: Path = Path::new("Offered.number");
     pub const OFFERED_WAY: Path = Path::new("Offered.way");
@@ -837,6 +905,23 @@ pub mod paths {
     pub const PUSHED_COMMIT: Path = Path::new("Pushed.commit");
     pub const PUSHED_TAIL: Path = Path::new("Pushed (tail)");
     pub const FINISH_ANSWER_TAG: Path = Path::new("FinishAnswer (tag)");
+    pub const TRIAL_REQUEST_PROJECT: Path = Path::new("TrialRequest.project");
+    pub const TRIAL_REQUEST_NUMBER: Path = Path::new("TrialRequest.number");
+    pub const TRIAL_REQUEST_CLAIM: Path = Path::new("TrialRequest.claim");
+    pub const TRIAL_REQUEST_SOURCE: Path = Path::new("TrialRequest.source");
+    pub const TRIAL_REQUEST_IDS: Path = Path::new("TrialRequest.ids");
+    pub const TRIAL_REQUEST_TRIALS: Path = Path::new("TrialRequest.trials");
+    pub const TRIAL_REQUEST_TAIL: Path = Path::new("TrialRequest (tail)");
+    pub const TRIAL_FAILED_TRIAL: Path = Path::new("TrialFailed.trial");
+    pub const TRIAL_FAILED_LOG: Path = Path::new("TrialFailed.log");
+    pub const TRIAL_FAILED_TAIL: Path = Path::new("TrialFailed (tail)");
+    pub const TRIAL_UNRUN_WORDS: Path = Path::new("TrialUnrun.words");
+    pub const TRIAL_UNRUN_TAIL: Path = Path::new("TrialUnrun (tail)");
+    pub const TRIAL_END_TAG: Path = Path::new("TrialEnd (tag)");
+    pub const TRIAL_RESULT_PASSED: Path = Path::new("TrialResult.passed");
+    pub const TRIAL_RESULT_CPU_MS: Path = Path::new("TrialResult.cpu_ms");
+    pub const TRIAL_RESULT_END: Path = Path::new("TrialResult.end");
+    pub const TRIAL_RESULT_TAIL: Path = Path::new("TrialResult (tail)");
 }
 
 // Type: Merge.
@@ -4239,6 +4324,117 @@ impl Record for DocumentsChange {
     }
 }
 
+// Type: ClaimLine.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ClaimLine {
+    pub finding: u32,
+    pub test: Option<Box<[u8]>>,
+}
+
+// Record: ClaimLine.
+impl ClaimLine {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, claim_line_test_some) },
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for ClaimLine {
+    type Limits = Limits;
+    const TAIL: Path = paths::CLAIM_LINE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClaimLine")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClaimLine")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.finding, limits, out, paths::CLAIM_LINE_FINDING)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.claim_line_test_some.min(CEILINGS.claim_line_test_some) } }, &self.test, limits, out, paths::CLAIM_LINE_TEST)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            finding: field::read(field::U32, limits, reader, paths::CLAIM_LINE_FINDING)?,
+            test: field::read(field::Optional { item: field::Bytes { limit: limits.claim_line_test_some.min(CEILINGS.claim_line_test_some) } }, limits, reader, paths::CLAIM_LINE_TEST)?,
+        })
+    }
+}
+
+// Type: AdmitClaims.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct AdmitClaims {
+    pub lines: List<ClaimLine>,
+    pub reverts: List<[u8; 32]>,
+}
+
+// Record: AdmitClaims.
+impl AdmitClaims {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ClaimLine"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, admit_claims_lines), item: 0, size: size_of::<ClaimLine>() },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, admit_claims_reverts), item: 2, size: size_of::<[u8; 32]>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for AdmitClaims {
+    type Limits = Limits;
+    const TAIL: Path = paths::ADMIT_CLAIMS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AdmitClaims")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AdmitClaims")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Sequence { limit: limits.admit_claims_lines.min(CEILINGS.admit_claims_lines), minimum: 5, item: field::Nested }, &self.lines, limits, out, paths::ADMIT_CLAIMS_LINES)?;
+        field::write(field::Sequence { limit: limits.admit_claims_reverts.min(CEILINGS.admit_claims_reverts), minimum: 32, item: field::Fixed::<32> }, &self.reverts, limits, out, paths::ADMIT_CLAIMS_REVERTS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            lines: field::read(field::Sequence { limit: limits.admit_claims_lines.min(CEILINGS.admit_claims_lines), minimum: 5, item: field::Nested }, limits, reader, paths::ADMIT_CLAIMS_LINES)?,
+            reverts: field::read(field::Sequence { limit: limits.admit_claims_reverts.min(CEILINGS.admit_claims_reverts), minimum: 32, item: field::Fixed::<32> }, limits, reader, paths::ADMIT_CLAIMS_REVERTS)?,
+        })
+    }
+}
+
 // Type: Admit.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Admit {
@@ -4250,6 +4446,7 @@ pub struct Admit {
     pub rewind: bool,
     pub documents: Option<DocumentsChange>,
     pub documents_parent: Option<[u8; 32]>,
+    pub claims: Option<AdmitClaims>,
 }
 
 // Record: Admit.
@@ -4267,11 +4464,13 @@ impl Admit {
         skein_codec::bounds::Node::Option { item: 8 },
         skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Option { item: 10 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6, 7, 9, 11] },
+        skein_codec::bounds::Node::Named("AdmitClaims"),
+        skein_codec::bounds::Node::Option { item: 12 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6, 7, 9, 11, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 157;
+    pub const ENCODED_AT_ZERO: u64 = 166;
 }
 
 impl Record for Admit {
@@ -4304,6 +4503,7 @@ impl Record for Admit {
         field::write(field::Boolean, &self.rewind, limits, out, paths::ADMIT_REWIND)?;
         field::write(field::Optional { item: field::Nested }, &self.documents, limits, out, paths::ADMIT_DOCUMENTS)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.documents_parent, limits, out, paths::ADMIT_DOCUMENTS_PARENT)?;
+        field::write(field::Optional { item: field::Nested }, &self.claims, limits, out, paths::ADMIT_CLAIMS)?;
         Ok(())
     }
 
@@ -4317,6 +4517,7 @@ impl Record for Admit {
             rewind: field::read(field::Boolean, limits, reader, paths::ADMIT_REWIND)?,
             documents: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ADMIT_DOCUMENTS)?,
             documents_parent: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::ADMIT_DOCUMENTS_PARENT)?,
+            claims: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ADMIT_CLAIMS)?,
         })
     }
 }
@@ -4826,7 +5027,7 @@ impl Ask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 158;
+    pub const ENCODED_AT_ZERO: u64 = 167;
 }
 
 impl Record for Ask {
@@ -4941,6 +5142,7 @@ impl Record for Red {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Reds {
     pub reds: List<Red>,
+    pub watch: List<Box<[u8]>>,
 }
 
 // Record: Reds.
@@ -4948,11 +5150,13 @@ impl Reds {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("Red"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, reds_reds), item: 0, size: size_of::<Red>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, reds_watch_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, reds_watch), item: 2, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 4;
+    pub const ENCODED_AT_ZERO: u64 = 8;
 }
 
 impl Record for Reds {
@@ -4978,12 +5182,14 @@ impl Record for Reds {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Sequence { limit: limits.reds_reds.min(CEILINGS.reds_reds), minimum: 8, item: field::Nested }, &self.reds, limits, out, paths::REDS_REDS)?;
+        field::write(field::Sequence { limit: limits.reds_watch.min(CEILINGS.reds_watch), minimum: 4, item: field::Bytes { limit: limits.reds_watch_item.min(CEILINGS.reds_watch_item) } }, &self.watch, limits, out, paths::REDS_WATCH)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             reds: field::read(field::Sequence { limit: limits.reds_reds.min(CEILINGS.reds_reds), minimum: 8, item: field::Nested }, limits, reader, paths::REDS_REDS)?,
+            watch: field::read(field::Sequence { limit: limits.reds_watch.min(CEILINGS.reds_watch), minimum: 4, item: field::Bytes { limit: limits.reds_watch_item.min(CEILINGS.reds_watch_item) } }, limits, reader, paths::REDS_WATCH)?,
         })
     }
 }
@@ -5630,16 +5836,316 @@ impl Record for FinishAnswer {
     }
 }
 
+// Type: TrialRequest.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TrialRequest {
+    pub project: u32,
+    pub number: u32,
+    pub claim: u32,
+    pub source: Box<[u8]>,
+    pub ids: List<Box<[u8]>>,
+    pub trials: u32,
+}
+
+// Record: TrialRequest.
+impl TrialRequest {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, trial_request_source) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, trial_request_ids_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, trial_request_ids), item: 4, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 24;
+}
+
+impl Record for TrialRequest {
+    type Limits = Limits;
+    const TAIL: Path = paths::TRIAL_REQUEST_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TrialRequest")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TrialRequest")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::TRIAL_REQUEST_PROJECT)?;
+        field::write(field::U32, &self.number, limits, out, paths::TRIAL_REQUEST_NUMBER)?;
+        field::write(field::U32, &self.claim, limits, out, paths::TRIAL_REQUEST_CLAIM)?;
+        field::write(field::Bytes { limit: limits.trial_request_source.min(CEILINGS.trial_request_source) }, &self.source, limits, out, paths::TRIAL_REQUEST_SOURCE)?;
+        field::write(field::Sequence { limit: limits.trial_request_ids.min(CEILINGS.trial_request_ids), minimum: 4, item: field::Bytes { limit: limits.trial_request_ids_item.min(CEILINGS.trial_request_ids_item) } }, &self.ids, limits, out, paths::TRIAL_REQUEST_IDS)?;
+        field::write(field::U32, &self.trials, limits, out, paths::TRIAL_REQUEST_TRIALS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::TRIAL_REQUEST_PROJECT)?,
+            number: field::read(field::U32, limits, reader, paths::TRIAL_REQUEST_NUMBER)?,
+            claim: field::read(field::U32, limits, reader, paths::TRIAL_REQUEST_CLAIM)?,
+            source: field::read(field::Bytes { limit: limits.trial_request_source.min(CEILINGS.trial_request_source) }, limits, reader, paths::TRIAL_REQUEST_SOURCE)?,
+            ids: field::read(field::Sequence { limit: limits.trial_request_ids.min(CEILINGS.trial_request_ids), minimum: 4, item: field::Bytes { limit: limits.trial_request_ids_item.min(CEILINGS.trial_request_ids_item) } }, limits, reader, paths::TRIAL_REQUEST_IDS)?,
+            trials: field::read(field::U32, limits, reader, paths::TRIAL_REQUEST_TRIALS)?,
+        })
+    }
+}
+
+// Type: TrialFailed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TrialFailed {
+    pub trial: u32,
+    pub log: Box<[u8]>,
+}
+
+// Record: TrialFailed.
+impl TrialFailed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, trial_failed_log) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for TrialFailed {
+    type Limits = Limits;
+    const TAIL: Path = paths::TRIAL_FAILED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TrialFailed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TrialFailed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.trial, limits, out, paths::TRIAL_FAILED_TRIAL)?;
+        field::write(field::Bytes { limit: limits.trial_failed_log.min(CEILINGS.trial_failed_log) }, &self.log, limits, out, paths::TRIAL_FAILED_LOG)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            trial: field::read(field::U32, limits, reader, paths::TRIAL_FAILED_TRIAL)?,
+            log: field::read(field::Bytes { limit: limits.trial_failed_log.min(CEILINGS.trial_failed_log) }, limits, reader, paths::TRIAL_FAILED_LOG)?,
+        })
+    }
+}
+
+// Type: TrialUnrun.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TrialUnrun {
+    pub words: Box<[u8]>,
+}
+
+// Record: TrialUnrun.
+impl TrialUnrun {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, trial_unrun_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for TrialUnrun {
+    type Limits = Limits;
+    const TAIL: Path = paths::TRIAL_UNRUN_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TrialUnrun")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TrialUnrun")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.trial_unrun_words.min(CEILINGS.trial_unrun_words) }, &self.words, limits, out, paths::TRIAL_UNRUN_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            words: field::read(field::Bytes { limit: limits.trial_unrun_words.min(CEILINGS.trial_unrun_words) }, limits, reader, paths::TRIAL_UNRUN_WORDS)?,
+        })
+    }
+}
+
+// Type: TrialEnd.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum TrialEnd {
+    Done,
+    Failed(TrialFailed),
+    Unrun(TrialUnrun),
+    Time,
+}
+
+// Record: TrialEnd.
+impl TrialEnd {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("TrialFailed"),
+        skein_codec::bounds::Node::Named("TrialUnrun"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for TrialEnd {
+    type Limits = Limits;
+    const TAIL: Path = paths::TRIAL_END_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TrialEnd")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TrialEnd")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Done => field::put(out, &[0], paths::TRIAL_END_TAG),
+            Self::Failed(value) => { field::put(out, &[1], paths::TRIAL_END_TAG)?; value.write(limits, out) },
+            Self::Unrun(value) => { field::put(out, &[2], paths::TRIAL_END_TAG)?; value.write(limits, out) },
+            Self::Time => field::put(out, &[3], paths::TRIAL_END_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::TRIAL_END_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Done),
+            1 => Ok(Self::Failed(TrialFailed::read(limits, reader)?)),
+            2 => Ok(Self::Unrun(TrialUnrun::read(limits, reader)?)),
+            3 => Ok(Self::Time),
+            4..=u8::MAX => Err(Problem { path: paths::TRIAL_END_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: TrialResult.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TrialResult {
+    pub passed: u32,
+    pub cpu_ms: u64,
+    pub end: TrialEnd,
+}
+
+// Record: TrialResult.
+impl TrialResult {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("TrialEnd"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 21;
+}
+
+impl Record for TrialResult {
+    type Limits = Limits;
+    const TAIL: Path = paths::TRIAL_RESULT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TrialResult")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TrialResult")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.passed, limits, out, paths::TRIAL_RESULT_PASSED)?;
+        field::write(field::U64, &self.cpu_ms, limits, out, paths::TRIAL_RESULT_CPU_MS)?;
+        field::write(field::Nested, &self.end, limits, out, paths::TRIAL_RESULT_END)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            passed: field::read(field::U32, limits, reader, paths::TRIAL_RESULT_PASSED)?,
+            cpu_ms: field::read(field::U64, limits, reader, paths::TRIAL_RESULT_CPU_MS)?,
+            end: field::read(field::Nested, limits, reader, paths::TRIAL_RESULT_END)?,
+        })
+    }
+}
+
 // Bounds: one postordered shape per declaration, sorted by name.
 pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Access", nodes: Access::SHAPE },
     skein_codec::bounds::Declaration { name: "Admit", nodes: Admit::SHAPE },
+    skein_codec::bounds::Declaration { name: "AdmitClaims", nodes: AdmitClaims::SHAPE },
     skein_codec::bounds::Declaration { name: "AdmitPublication", nodes: AdmitPublication::SHAPE },
     skein_codec::bounds::Declaration { name: "Answer", nodes: Answer::SHAPE },
     skein_codec::bounds::Declaration { name: "Ask", nodes: Ask::SHAPE },
     skein_codec::bounds::Declaration { name: "Branch", nodes: Branch::SHAPE },
     skein_codec::bounds::Declaration { name: "CheckOfferWay", nodes: CheckOfferWay::SHAPE },
     skein_codec::bounds::Declaration { name: "CheckResults", nodes: CheckResults::SHAPE },
+    skein_codec::bounds::Declaration { name: "ClaimLine", nodes: ClaimLine::SHAPE },
     skein_codec::bounds::Declaration { name: "Commit", nodes: Commit::SHAPE },
     skein_codec::bounds::Declaration { name: "Conflicted", nodes: Conflicted::SHAPE },
     skein_codec::bounds::Declaration { name: "DeliveryGoals", nodes: DeliveryGoals::SHAPE },
@@ -5701,6 +6207,11 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Tag", nodes: Tag::SHAPE },
     skein_codec::bounds::Declaration { name: "Target", nodes: Target::SHAPE },
     skein_codec::bounds::Declaration { name: "Token", nodes: Token::SHAPE },
+    skein_codec::bounds::Declaration { name: "TrialEnd", nodes: TrialEnd::SHAPE },
+    skein_codec::bounds::Declaration { name: "TrialFailed", nodes: TrialFailed::SHAPE },
+    skein_codec::bounds::Declaration { name: "TrialRequest", nodes: TrialRequest::SHAPE },
+    skein_codec::bounds::Declaration { name: "TrialResult", nodes: TrialResult::SHAPE },
+    skein_codec::bounds::Declaration { name: "TrialUnrun", nodes: TrialUnrun::SHAPE },
     skein_codec::bounds::Declaration { name: "Unadmitted", nodes: Unadmitted::SHAPE },
     skein_codec::bounds::Declaration { name: "Unhand", nodes: Unhand::SHAPE },
     skein_codec::bounds::Declaration { name: "Unhanded", nodes: Unhanded::SHAPE },
@@ -5782,6 +6293,9 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.edited_document_name,
     CEILINGS.documents_change_files,
     CEILINGS.documents_change_patch,
+    CEILINGS.claim_line_test_some,
+    CEILINGS.admit_claims_lines,
+    CEILINGS.admit_claims_reverts,
     CEILINGS.admit_branch,
     CEILINGS.admit_publication_branch,
     CEILINGS.check_offer_way_branch,
@@ -5792,12 +6306,19 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.red_key,
     CEILINGS.red_head,
     CEILINGS.reds_reds,
+    CEILINGS.reds_watch,
+    CEILINGS.reds_watch_item,
     CEILINGS.offered_way_some,
     CEILINGS.piece_bytes,
     CEILINGS.write_file_path,
     CEILINGS.write_file_text,
     CEILINGS.write_request_message,
     CEILINGS.write_request_files,
+    CEILINGS.trial_request_source,
+    CEILINGS.trial_request_ids,
+    CEILINGS.trial_request_ids_item,
+    CEILINGS.trial_failed_log,
+    CEILINGS.trial_unrun_words,
 ];
 
 #[must_use]

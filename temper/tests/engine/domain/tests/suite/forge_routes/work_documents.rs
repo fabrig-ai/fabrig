@@ -71,6 +71,7 @@ fn ask_documents(
         (CHANNEL, run.task, run.attempt),
         wire::Admit {
             documents_parent: None,
+            claims: None,
             tag: item.tag,
             branch: reference.into(),
             expected,
@@ -121,6 +122,7 @@ pub(super) fn save(
             (CHANNEL, run.task, run.attempt),
             wire::Admit {
                 documents_parent,
+                claims: None,
                 tag: item.tag,
                 branch: branch.clone(),
                 expected: expected.map(translate::commit),

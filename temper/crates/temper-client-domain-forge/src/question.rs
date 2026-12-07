@@ -234,15 +234,32 @@ fn join_all(lines: &[&[u8]]) -> Box<[u8]> {
 /// (temper/docs/design/client/pages/README.md; temper/docs/design/domain/agent/agents.md, 2).
 #[must_use]
 pub fn in_words(task: &jig_client::contract::PersonTask) -> bool {
-    use jig_client::contract::{PersonAddress, TaskContractDocument};
+    use jig_client::contract::PersonAddress;
     match task.address {
-        PersonAddress::Party(_) => match task.contract {
-            TaskContractDocument::Report { .. } => true,
-            TaskContractDocument::Approval { .. }
-            | TaskContractDocument::Verdict { .. }
-            | TaskContractDocument::Change { .. }
-            | TaskContractDocument::Job { .. } => false,
-        },
+        PersonAddress::Party(_) => report(&task.contract),
         PersonAddress::Role(_) => false,
+    }
+}
+
+/// The same classification for a task document as for a pending inbox card.
+#[must_use]
+pub fn task_in_words(task: &jig_client::contract::Task) -> bool {
+    match task.chip.executor {
+        jig_client::contract::ChipExecutor::Party { .. } => report(&task.result_contract),
+        jig_client::contract::ChipExecutor::Role { .. }
+        | jig_client::contract::ChipExecutor::Agent { .. }
+        | jig_client::contract::ChipExecutor::Job { .. }
+        | jig_client::contract::ChipExecutor::Procedure { .. } => false,
+    }
+}
+
+fn report(contract: &jig_client::contract::TaskContractDocument) -> bool {
+    use jig_client::contract::TaskContractDocument;
+    match contract {
+        TaskContractDocument::Report { .. } => true,
+        TaskContractDocument::Approval { .. }
+        | TaskContractDocument::Verdict { .. }
+        | TaskContractDocument::Change { .. }
+        | TaskContractDocument::Job { .. } => false,
     }
 }

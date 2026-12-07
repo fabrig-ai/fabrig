@@ -96,6 +96,7 @@ pub(super) fn pushed(
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::CommitMessages { .. }
             | Done::Replayed { .. }
             | Done::FinishHook { .. }
             | Done::Brings { .. }
@@ -133,6 +134,7 @@ pub(super) fn pushed(
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
         | Done::Message { .. }
+        | Done::CommitMessages { .. }
         | Done::Replayed { .. }
         | Done::FinishHook { .. }
         | Done::Brings { .. }
@@ -162,6 +164,7 @@ pub(super) fn pushed(
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::CommitMessages { .. }
             | Done::Replayed { .. }
             | Done::FinishHook { .. }
             | Done::Brings { .. }
@@ -195,6 +198,7 @@ pub(super) fn pushed(
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::CommitMessages { .. }
             | Done::Replayed { .. }
             | Done::FinishHook { .. }
             | Done::Brings { .. }
@@ -234,6 +238,7 @@ pub(super) fn pushed(
             | Done::Rejected
             | Done::Failed { .. }
             | Done::Message { .. }
+            | Done::CommitMessages { .. }
             | Done::Replayed { .. }
             | Done::FinishHook { .. }
             | Done::Brings { .. }
@@ -249,6 +254,7 @@ pub(super) fn pushed(
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::CommitMessages { .. }
             | Done::Replayed { .. }
             | Done::FinishHook { .. }
             | Done::Brings { .. }
@@ -274,6 +280,7 @@ pub(super) fn pushed(
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::CommitMessages { .. }
             | Done::Replayed { .. }
             | Done::FinishHook { .. }
             | Done::Brings { .. }
@@ -316,6 +323,7 @@ pub(super) fn pushed(
             }
             Done::Looked { .. }
             | Done::Message { .. }
+            | Done::CommitMessages { .. }
             | Done::Replayed { .. }
             | Done::FinishHook { .. }
             | Done::Brings { .. }

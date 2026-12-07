@@ -122,6 +122,8 @@ fn check_change_row(task: u64) -> forge::ChangeRow {
         branch: b"temper/1/c1".as_slice().into(),
         base: b"temper/1/g7".as_slice().into(),
         title: b"Change".as_slice().into(),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([]),
         priority: 0,
         ci: None,
@@ -293,9 +295,11 @@ fn an_admitted_reds_ask_reads_the_goal_in_key_order_without_a_commit() {
 
 #[test]
 fn a_run_without_a_goal_gets_empty_reds_and_malformed_asks_are_refused() {
+    // The Reds tag, then a four-byte count for each empty list (reds and watch).
+    const EMPTY_REDS_ANSWER: [u8; 9] = [0; 9];
     let (mut service, run) = fixtures::claimed_chat();
     let before = service.engine.as_ref().unwrap().domain.deployment().commits;
-    assert_eq!(answer(&mut service, &run, &[0], 1), host::AskAnswer::Bytes(Box::new([0; 5])));
+    assert_eq!(answer(&mut service, &run, &[0], 1), host::AskAnswer::Bytes(Box::new(EMPTY_REDS_ANSWER)));
     for bytes in [b"".as_slice(), &[1], &[0, 0]] {
         assert_eq!(answer(&mut service, &run, bytes, 2), host::AskAnswer::Refused, "malformed {bytes:?}");
     }
@@ -368,6 +372,7 @@ fn an_attempt_without_a_push_destination_is_refused_admission() {
     let before = service.engine.as_ref().unwrap().domain.deployment().commits;
     let bytes = payload::ask(&v1::Ask::Admit(v1::Admit {
         documents_parent: None,
+        claims: None,
         documents: None,
         offer: None,
         rewind: false,

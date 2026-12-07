@@ -861,6 +861,7 @@ fn write_finished(complete: &Complete) -> bool {
         | Op::List { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }
@@ -923,6 +924,7 @@ fn stopped(
                 | Done::Stat(_)
                 | Done::Spawned { .. }
                 | Done::Exit(_)
+                | Done::ChildUsage(_)
                 | Done::Usage(_)
                 | Done::Signalled(_)
                 | Done::Window(_),
@@ -1337,6 +1339,7 @@ fn list_parts(kind: Op) -> (Box<[crate::kernel::Entry]>, Box<[u8]>) {
         | Op::Read { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }

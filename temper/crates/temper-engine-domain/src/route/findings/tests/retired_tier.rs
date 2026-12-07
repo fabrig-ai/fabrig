@@ -78,6 +78,13 @@ fn signature(repository: Repository, source: &[u8]) -> FindingSignature {
 fn red(number: u32, repository: Repository, source: &[u8]) -> Finding {
     Finding {
         filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         project: PROJECT,
         number,
         kind: FindingKind::Red,

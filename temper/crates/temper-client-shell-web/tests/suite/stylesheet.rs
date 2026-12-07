@@ -288,6 +288,89 @@ fn show_earlier_keeps_the_fold_look_without_a_button_frame() {
     assert_eq!(property_values(button, "background"), ["none"]);
 }
 
+#[test]
+fn ruled_work_lists_start_at_the_head_line() {
+    let ruled = ".temper-work-section:has(> .temper-flight-rows, > .temper-work-rows > .temper-work-day-row)";
+    assert_eq!(property_values(ruled, "gap"), ["0"]);
+    assert_eq!(property_values(".temper-work-section", "gap"), ["14px"]);
+    let other_joins = concat!(
+        ".temper-work-section:has(> .temper-flight-rows, > .temper-work-rows > .temper-work-day-row)",
+        " > :has(+ *):not(.temper-work-section-head:has(+ .temper-flight-rows, + .temper-work-rows))",
+    );
+    assert_eq!(property_values(other_joins, "margin-bottom"), ["14px"]);
+    let head = ".temper-work-section-head";
+    assert_eq!(property_values(head, "padding-bottom"), ["8px"]);
+    assert_eq!(property_values(head, "border-bottom"), ["1px solid var(--gf-line)"]);
+    let line = ".temper-flight-line";
+    assert_eq!(property_values(line, "padding-block")[0], "9px");
+    assert_eq!(property_values(".temper-work-day-row", "padding-block"), ["8px"]);
+    let phone = media_blocks("@media (max-width: 760px)")
+        .into_iter()
+        .find(|body| body.contains(".temper-work-history .temper-flight-line"))
+        .expect("phone work rows");
+    for selector in [
+        ".temper-home-list > .temper-work-section > .temper-flight-rows > .temper-flight-line",
+        ".temper-work-history .temper-flight-line",
+    ] {
+        assert_eq!(property_values_in(phone, selector, "padding-block"), ["11px"], "{selector}");
+    }
+}
+
+#[test]
+fn how_roles_and_budget_rows_start_at_the_head_line() {
+    let ruled = concat!(
+        "#app > .temper-settings .temper-how-wide .temper-settings-body",
+        " > .temper-settings-section:has(> .temper-how-roles, > .temper-how-row)",
+    );
+    let section = "#app > .temper-settings .temper-how-wide .temper-settings-body > .temper-settings-section";
+    assert_eq!(property_values(ruled, "gap"), ["0"]);
+    assert_eq!(property_values(section, "gap"), ["14px"]);
+    for row in ["#app > .temper-settings .temper-how-role > summary", "#app > .temper-settings .temper-how-row"] {
+        assert_eq!(property_values(row, "padding"), ["12px 0"], "{row}");
+    }
+}
+
+#[test]
+fn team_areas_start_at_the_head_line_without_pulling_in_the_routing_line() {
+    let table = concat!(
+        "#app:has(> .temper-rail) .temper-team > .temper-settings-section",
+        " > .temper-settings-section-head + .temper-team-areas",
+    );
+    assert_eq!(property_values(table, "margin-top"), ["-14px"]);
+    assert_eq!(property_values("#app:has(> .temper-rail) .temper-team > .temper-settings-section", "gap"), ["14px"]);
+}
+
+#[test]
+fn team_wake_rows_touch_without_moving_the_kicker_or_rules() {
+    let wakes = "#app:has(> .temper-rail) .temper-team-wakes";
+    let rules = "#app:has(> .temper-rail) .temper-team-rules";
+    assert_eq!(property_values(wakes, "gap"), ["0"]);
+    assert_eq!(property_values(rules, "gap"), ["12px"]);
+    let kicker = "#app:has(> .temper-rail) .temper-team-wakes > .temper-team-kicker";
+    assert_eq!(property_values(kicker, "margin-bottom"), ["12px"]);
+    let note = "#app:has(> .temper-rail) .temper-team-wakes > .temper-team-wake-row + .temper-settings-empty";
+    assert_eq!(property_values(note, "margin-top"), ["12px"]);
+    assert_eq!(property_values("#app:has(> .temper-rail) .temper-team-wake-row", "padding"), ["10px 0"]);
+}
+
+#[test]
+fn milestone_goal_rows_touch_without_moving_the_heading_or_fold() {
+    let adjacent = "#app .temper-goal-report > .temper-ms-goal + .temper-ms-goal";
+    assert_eq!(property_values(adjacent, "margin-top"), ["-16px"]);
+    assert_eq!(property_values("#app:has(> .temper-rail) .temper-goal-report", "gap"), ["16px"]);
+    let folded = "#app .temper-goal-report .temper-goal-landed-fold > .temper-ms-goal:first-of-type";
+    assert_eq!(property_values(folded, "margin-top"), ["6px"]);
+}
+
+#[test]
+fn wait_rows_touch_without_moving_filters_or_more_waits() {
+    let adjacent = ".temper-work-section > .temper-wait-row + .temper-wait-row";
+    assert_eq!(property_values(adjacent, "margin-top"), ["-14px"]);
+    assert_eq!(property_values(".temper-work-section", "gap"), ["14px"]);
+    assert_eq!(property_values(".temper-work-intro", "gap"), ["14px"]);
+    assert_eq!(property_values(".temper-wait-row", "padding"), ["12px 0"]);
+}
+
 // Read each declaration for the selector, including overrides in media queries.
 fn property_values(selector: &str, property: &str) -> Vec<&'static str> {
     property_values_in(CSS, selector, property)
@@ -309,6 +392,84 @@ fn property_values_in(mut source: &'static str, selector: &str, property: &str) 
         }));
     }
     values
+}
+
+#[test]
+fn night_tokens_use_the_graphite_palette() {
+    let night = "html:root[data-night]:has(#app)";
+    for (token, value) in [
+        ("--gf-paper", "#1e1e1c"),
+        ("--gf-surface", "#282826"),
+        ("--gf-ink", "#edece7"),
+        ("--gf-ink-2", "#d6d4cd"),
+        ("--gf-muted", "#aaa8a0"),
+        ("--gf-faint", "#8f8d86"),
+        ("--gf-line", "#373734"),
+        ("--gf-line-2", "#4b4a46"),
+        ("--gf-hover", "#2e2e2b"),
+        ("--gf-signal", "#f08c4e"),
+        ("--gf-signal-pale", "#3a2a20"),
+        ("--gf-signal-line", "#7a4a2c"),
+        ("--gf-signal-ink", "#f6b58b"),
+        ("--gf-hint", "#8f8d86"),
+        ("--gf-good", "#62c48a"),
+        ("--gf-good-line", "#2f6a47"),
+        ("--gf-good-pale", "#22342a"),
+        ("--gf-goal-running", "#7d7b75"),
+        ("--gf-primary", "#f08c4e"),
+        ("--gf-primary-hover", "#f49b63"),
+        ("--gf-primary-ink", "#1e1e1c"),
+        ("--gf-composer-focus-line", "#6c6a65"),
+        ("--gf-effort-selected", "#3a3a37"),
+        ("--temper-canvas", "#1e1e1c"),
+        ("--temper-topbar", "#222220"),
+        ("--temper-paper", "#282826"),
+        ("--temper-ink", "#edece7"),
+        ("--temper-muted", "#aaa8a0"),
+        ("--temper-faint", "#8f8d86"),
+        ("--temper-line", "#373734"),
+        ("--temper-accent", "#f08c4e"),
+        ("--temper-accent-dark", "#f49b63"),
+        ("--temper-accent-pale", "#3a2a20"),
+        ("--temper-green", "#62c48a"),
+        ("--temper-green-pale", "#22342a"),
+        ("--temper-amber", "#e6b25e"),
+        ("--temper-amber-pale", "#3a3122"),
+        ("--temper-red", "#f08a84"),
+        ("--temper-red-pale", "#3b2624"),
+        ("--temper-entry-focus-line", "#6c6a65"),
+        ("--temper-on-accent", "#1e1e1c"),
+        ("--temper-flow-primary-ink", "#1e1e1c"),
+    ] {
+        assert_eq!(property_values(night, token), [value], "night token {token}");
+    }
+}
+
+#[test]
+fn night_canvas_is_plain_paper_without_glow_or_grain() {
+    assert_eq!(property_values(":root[data-night]:has(body #app) body", "background"), ["var(--gf-paper)"]);
+    for removed in ["--gf-glow", "night-grain"] {
+        assert!(!CSS.contains(removed), "stylesheet still names {removed}");
+    }
+}
+
+#[test]
+fn night_chat_has_a_graphite_bubble_and_send_arrow() {
+    let bubble =
+        ":root[data-night] #app > .temper-session:where(:not(.temper-terminal)) .temper-by-person > .temper-says";
+    assert_eq!(property_values(bubble, "background"), ["#33332f"]);
+    assert!(include_str!("../../files/send-night.svg").contains("stroke='#1e1e1c'"));
+}
+
+#[test]
+fn night_rules_keep_no_navy_values() {
+    for (selector, declarations) in CSS.split('}').filter_map(|rule| rule.rsplit_once('{')) {
+        if selector.contains("[data-night]") {
+            for navy in ["#01061b", "#070d2b", "#050a24", "#0a0f22", "rgba(140, 170, 230", "rgba(40, 28, 150"] {
+                assert!(!declarations.contains(navy), "night rule {selector} still uses {navy}");
+            }
+        }
+    }
 }
 
 fn media_blocks(query: &str) -> Vec<&'static str> {
@@ -475,7 +636,7 @@ fn each_phone_target_stands_44_pixels() {
         "#app .temper-need-detail .temper-ask-choices > details > summary",
         "#app > .temper-need-detail .temper-need-tell > button::after",
         "#app > .temper-need-detail .temper-ask-quiet::after",
-        "#app > .temper-need-detail .temper-ask-saw > summary::after",
+        "#app > :is(.temper-need-detail, .temper-tasks-question) .temper-ask-saw > summary::after",
         "#app > .temper-need-detail .temper-ask-context > a::after",
         "#app > .temper-needs .temper-needs-home::after",
         "#app .temper-decision-act > button::after",
@@ -641,7 +802,7 @@ fn phone_tell_rules_keep_the_controls_usable() {
 }
 
 #[test]
-fn home_modes_share_kept_cells_and_the_switch_icons_stay_muted() {
+fn home_modes_share_kept_cells_and_ink_marks_the_pressed_icon() {
     let cell = ":is(.temper-home-top-states, .temper-home-area)";
     assert_eq!(property_values(cell, "display"), ["grid"]);
     assert_eq!(property_values(&format!("{cell} > *"), "grid-area"), ["1 / 1"]);
@@ -654,11 +815,16 @@ fn home_modes_share_kept_cells_and_the_switch_icons_stay_muted() {
     assert_eq!(property_values(&button, "width"), ["30px"]);
     assert_eq!(property_values(&button, "height"), ["26px"]);
     assert_eq!(property_values(&pressed, "background"), ["var(--gf-surface)"]);
+    assert_eq!(property_values(&format!("html:root[data-night] {pressed}"), "background"), ["#3b3b37"]);
     assert_eq!(property_values(&pressed, "box-shadow"), ["0 1px 2px var(--gf-selection-shadow)"]);
     let icon = ".temper-home-switch > button::before";
     assert_eq!(property_values(icon, "width"), ["16px"]);
     assert_eq!(property_values(icon, "height"), ["16px"]);
     assert_eq!(property_values(icon, "background"), ["var(--gf-muted)"]);
+    assert_eq!(
+        property_values(".temper-home-switch > button[aria-pressed=true]::before", "background"),
+        ["var(--gf-ink)"]
+    );
     assert_eq!(property_values(icon, "mask"), ["url(files/home-brief.svg) center / contain no-repeat"]);
     assert_eq!(
         property_values(".temper-home-switch > button:last-child::before", "mask-image"),
@@ -933,53 +1099,66 @@ fn home_lists_use_the_shown_content_height() {
         assert!(property_values(list, property).is_empty(), "the shown rows size the list: {property}");
     }
     let empty = ".temper-home-empty-row";
-    assert_eq!(property_values(empty, "min-block-size"), ["39px", "52px"]);
+    assert_eq!(property_values(empty, "min-block-size"), ["39px", "43px"]);
     assert!(property_values(empty, "border-bottom").is_empty(), "empty Progress rows are unruled");
 }
 
 #[test]
-fn home_progress_keeps_ruled_rows_and_lays_out_the_shares_on_phones() {
-    let pale = ".temper-home-pale-row";
-    for row in [".temper-home-progress-row > summary", pale] {
-        assert_eq!(property_values(row, "min-block-size"), ["38px", "51px"]);
-        assert_eq!(property_values(row, "grid-template-areas"), ["'name figure' 'bar bar'"]);
+fn home_progress_uses_in_flight_columns_and_disclosure_rows() {
+    let phone = media_blocks("@media (width < 760px)");
+    let line = ".temper-home-purpose-line";
+    for selector in [".temper-home-progress-rows", line] {
+        assert_eq!(property_values(selector, "display"), ["grid"]);
+        assert_eq!(property_values(selector, "column-gap"), ["12px"]);
         assert_eq!(
-            property_values(row, "grid-template-columns"),
-            ["minmax(0, 1fr) 180px minmax(120px, max-content)", "minmax(0, 1fr) minmax(104px, max-content)"]
+            property_values(selector, "grid-template-columns"),
+            ["12px minmax(0, 1fr) 100px 52px 80px", "12px minmax(0, 1fr) 44px 80px",]
         );
+        assert!(phone.iter().any(
+            |body| property_values_in(body, selector, "grid-template-columns") == ["12px minmax(0, 1fr) 44px 80px"]
+        ));
     }
-    for row in [".temper-home-progress-row", pale] {
-        assert_eq!(property_values(row, "border-bottom"), ["1px solid var(--gf-line)"]);
+    let pale = ".temper-home-pale-row";
+    for selector in [line, pale] {
+        assert_eq!(property_values(selector, "padding-block"), ["9px", "11px"]);
+        assert_eq!(property_values(selector, "font"), ["14px/20px var(--gf-sans)"]);
+        assert_eq!(property_values(selector, "border-bottom"), ["1px solid var(--gf-line)"]);
     }
-    assert_eq!(property_values(pale, "box-sizing").last(), Some(&"content-box")); // The rule adds one pixel.
     let note = ".temper-home-progress-note";
-    assert_eq!(property_values(note, "min-block-size"), ["39px", "52px"]);
+    assert_eq!(property_values(note, "min-block-size"), ["39px", "43px"]);
     assert_eq!(property_values(note, "font-size"), ["14px"]);
     assert_eq!(property_values(note, "color"), ["var(--gf-muted)"]);
     assert_eq!(property_values(note, "border-bottom"), [] as [&str; 0]);
-    let name = ".temper-home-progress-name";
-    let pieces = ".temper-home-progress-pieces";
-    for selector in [name, pieces] {
-        for (property, value) in [("white-space", "nowrap"), ("overflow", "hidden"), ("text-overflow", "ellipsis")] {
-            assert_eq!(property_values(selector, property), [value]);
-        }
+    let caret = ".temper-home-purpose-caret";
+    assert_eq!(property_values(caret, "font-size"), ["11px"]);
+    assert_eq!(property_values(caret, "color"), ["var(--gf-faint)"]);
+    assert_eq!(property_values(".temper-home-purpose > summary:hover", "background"), ["var(--gf-home-row-hover)"]);
+    assert_eq!(
+        property_values(".temper-home-purpose[open] .temper-home-purpose-caret::before", "content"),
+        ["'▾' / ''"]
+    );
+    assert_eq!(property_values(".temper-home-purpose:not([open]) > .temper-home-purpose-pieces", "display"), ["none"]);
+    let name = ".temper-home-purpose-name";
+    for (property, value) in
+        [("white-space", "nowrap"), ("overflow", "hidden"), ("text-overflow", "ellipsis"), ("color", "var(--gf-ink)")]
+    {
+        assert_eq!(property_values(name, property), [value]);
     }
-    assert_eq!(property_values(name, "font-size"), ["15px"]);
-    assert_eq!(property_values(name, "color"), ["var(--gf-ink)"]);
-    assert_eq!(property_values(pieces, "font-size"), ["13.5px"]);
-    assert_eq!(property_values(pieces, "color"), ["var(--gf-muted)"]);
-    let bar = ".temper-home-progress-bar";
-    assert_eq!(property_values(bar, "width"), ["180px", "100%"]);
-    assert_eq!(property_values(bar, "height"), ["6px"]);
-    assert_eq!(property_values(bar, "grid-area"), ["bar"]);
-    assert_eq!(property_values(bar, "background"), ["var(--gf-line)"]);
-    assert_eq!(property_values(&format!("{bar}::after"), "background"), ["var(--gf-ink)"]);
-    assert_eq!(property_values(".temper-home-progress-underway", "background"), ["var(--gf-goal-running)"]);
-    let figure = ".temper-home-progress-figure";
-    assert_eq!(property_values(figure, "white-space"), ["nowrap"]);
-    assert_eq!(property_values(figure, "font"), ["12px/1.5 var(--gf-mono)"]);
-    assert_eq!(property_values(figure, "color"), ["var(--gf-muted)"]);
-    assert_eq!(property_values(figure, "text-align"), ["right"]);
+    let pieces = ".temper-home-purpose > .temper-home-purpose-pieces";
+    assert_eq!(
+        property_values(pieces, "grid-template-columns"),
+        ["max-content minmax(0, 1fr) 100px 52px 80px", "max-content minmax(0, 1fr) 44px 80px",]
+    );
+    assert_eq!(property_values(pieces, "margin-inline-start"), ["24px"]);
+    assert_eq!(property_values(pieces, "border-bottom"), ["1px solid var(--gf-line)"]);
+    let piece = ".temper-home-purpose-pieces > .temper-flight-line";
+    assert_eq!(property_values(piece, "padding-block"), ["7px", "8px"]);
+    assert_eq!(property_values(piece, "font-size"), ["13.5px"]);
+    assert_eq!(property_values(piece, "border-bottom"), ["0"]);
+    assert_eq!(property_values(".temper-home-purpose-pieces .temper-flight-name", "color"), ["var(--gf-ink-2)"]);
+    for suffix in ["bar", "underway", "figure", "pieces", "name"] {
+        assert!(!CSS.contains(&format!(".temper-home-progress-{suffix}")));
+    }
 }
 
 const HOME_PALE: &str = ".temper-home-pale";
@@ -998,7 +1177,21 @@ fn home_writing_points_and_spinner_keep_their_look() {
     assert_eq!(property_values(opacity, "inherits"), ["true"]);
     assert_eq!(property_values(opacity, "initial-value"), ["1"]);
     assert_eq!(property_values(".temper-home-points", "line-height"), ["24px"]);
-    assert_eq!(property_values(".temper-home-points > li::marker", "color"), ["var(--gf-faint)"]);
+    assert_eq!(property_values(".temper-home-points > li", "list-style"), ["none"]);
+    assert_eq!(property_values(".temper-home-points", "list-style-position"), [] as [&str; 0]);
+    for (property, value) in [
+        ("content", "''"),
+        ("display", "inline-block"),
+        ("box-sizing", "border-box"),
+        ("width", "7px"),
+        ("height", "7px"),
+        ("margin", "0 14px 0 1px"),
+        ("border-radius", "50%"),
+        ("vertical-align", "2px"),
+        ("background", "var(--gf-faint)"),
+    ] {
+        assert_eq!(property_values(".temper-home-points > li::before", property), [value]);
+    }
     for (point, width) in [(1, "86%"), (2, "72%"), (3, "80%"), (4, "58%")] {
         let selector = format!(".temper-home-points > li:nth-child({point}) > {HOME_PALE}");
         assert_eq!(property_values(&selector, "width"), [width]);
@@ -1019,6 +1212,23 @@ fn home_writing_points_and_spinner_keep_their_look() {
 }
 
 #[test]
+fn home_brief_dots_take_the_points_tone() {
+    for (tone, background) in
+        [("landed", "var(--gf-good)"), ("moving", "var(--gf-ink)"), ("trouble", "none"), ("needs", "var(--gf-signal)")]
+    {
+        let selector = format!(".temper-home-points > li.temper-home-point-{tone}::before");
+        assert_eq!(property_values(&selector, "background"), [background], "{tone}");
+    }
+    let trouble = ".temper-home-points > li.temper-home-point-trouble::before";
+    assert_eq!(property_values(trouble, "border"), ["1.5px solid var(--gf-signal)"]);
+}
+
+#[test]
+fn pale_brief_points_have_no_dot() {
+    assert_eq!(property_values(".temper-home-points > li:has(> .temper-home-pale)::before", "content"), ["none"]);
+}
+
+#[test]
 fn home_writing_time_is_faint_with_tabular_figures() {
     let time = ".temper-home-writing > .temper-home-writing-time";
     assert_eq!(property_values(time, "color"), ["var(--gf-faint)"]);
@@ -1026,26 +1236,27 @@ fn home_writing_time_is_faint_with_tabular_figures() {
 }
 
 #[test]
-fn home_grouping_places_pale_bars_in_the_three_columns() {
+fn home_grouping_pale_rows_match_a_purpose_grid() {
+    let pale = ".temper-home-pale-row";
     let name = ".temper-home-pale-row > :nth-child(1)";
     let bar = ".temper-home-pale-row > :nth-child(2)";
-    let figure = ".temper-home-pale-row > :nth-child(3)";
-    let phone = media_blocks("@media (max-width: 760px)");
-    for (selector, column, area) in [(name, "1", "name"), (bar, "2", "bar"), (figure, "3", "figure")] {
+    let count = ".temper-home-pale-row > :nth-child(3)";
+    assert_eq!(property_values(pale, "grid-template-columns"), ["subgrid"]);
+    for (selector, column) in [(name, "2"), (bar, "3"), (count, "4")] {
         assert_eq!(property_values(selector, "grid-column"), [column]);
-        assert_eq!(property_values(selector, "grid-area"), [area]);
-        assert!(phone.iter().any(|body| property_values_in(body, selector, "grid-area") == [area]));
     }
-    assert_eq!(property_values(name, "margin-inline-start"), ["16px"]);
+    assert_eq!(property_values(".temper-home-pale-row::after", "height"), ["20px"]);
     assert_eq!(property_values(name, "width"), ["38%"]);
     for (row, width) in [(2, "52%"), (3, "30%")] {
         let selector = format!(".temper-home-pale-row:nth-child({row} of .temper-home-pale-row) > :nth-child(1)");
         assert_eq!(property_values(&selector, "width"), [width]);
     }
-    assert_eq!(property_values(bar, "width"), ["180px", "100%"]);
-    assert_eq!(property_values(bar, "height"), ["6px"]);
-    assert_eq!(property_values(figure, "width"), ["64px"]);
-    assert_eq!(property_values(figure, "justify-self"), ["end"]);
+    assert_eq!(property_values(bar, "width"), ["100%"]);
+    assert_eq!(property_values(bar, "height"), ["5px"]);
+    assert_eq!(property_values(count, "width"), ["36px"]);
+    assert_eq!(property_values(count, "justify-self"), ["end"]);
+    let phone = media_blocks("@media (width < 760px)");
+    assert!(phone.iter().any(|body| property_values_in(body, count, "display") == ["none"]));
 }
 
 #[test]
@@ -1276,4 +1487,46 @@ fn work_history_aligns_both_grids_and_keeps_age_on_phones() {
     assert_eq!(property_values(age, "grid-column"), ["3"]);
     assert_eq!(property_values(age, "display"), ["block"]);
     assert_eq!(property_values(".temper-work-history .temper-flight-tag", "text-overflow"), ["ellipsis"]);
+}
+
+#[test]
+fn tasks_question_applies_the_look_overlay_and_shared_disclosure() {
+    for rule in [
+        ".temper-tasks-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }",
+        ".temper-tasks-detail-head > .temper-tasks-kind-open { --temper-home-kind: var(--gf-signal); }",
+        ".temper-tasks-waiting { color: var(--gf-signal); }",
+        ".temper-tasks-question .temper-tasks-fact a { color: inherit; text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }",
+        ".temper-tasks-question .temper-tasks-fact a:hover { text-decoration-color: var(--gf-ink); }",
+        ".temper-tasks-answer { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 14px; border-radius: 10px; background: var(--gf-good-pale); }",
+        ".temper-tasks-answer-head { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }",
+        ".temper-tasks-answer-head::before { content: \"✓\"; color: var(--gf-good); font-weight: 600; }",
+        ".temper-tasks-answer-label { font-weight: 500; color: var(--gf-ink); }",
+        ".temper-tasks-answer-when { margin-inline-start: auto; font: 12px/20px var(--gf-mono); color: var(--gf-muted); }",
+        ".temper-tasks-answer-words { color: var(--gf-ink-2); font-size: 15px; line-height: 1.5; }",
+        ".temper-tasks-asked { line-height: 1.5; }",
+        ".temper-tasks-offered h2 { margin: 0 0 8px; font: 500 13px/20px var(--gf-sans); color: var(--gf-muted); }",
+        ".temper-tasks-offered ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }",
+        ".temper-tasks-offered li { display: flex; align-items: baseline; gap: 10px; padding: 2px 0 2px 12px; border-inline-start: 2px solid var(--gf-line); font-size: 14px; color: var(--gf-ink-2); }",
+        ".temper-tasks-offered-tag { flex: none; margin-inline-start: auto; font-size: 12px; color: var(--gf-muted); }",
+        ".temper-tasks-offered-chosen > :first-child::before { content: \"✓\"; margin-inline-end: 8px; color: var(--gf-good); font-weight: 600; }",
+    ] {
+        assert!(CSS.contains(rule), "missing Tasks question rule: {rule}");
+    }
+    let saw = ":is(.temper-need-detail, .temper-tasks-question, .temper-home) .temper-ask-saw";
+    for (selector, property, value) in [
+        (saw.to_owned(), "color", "var(--gf-muted)"),
+        (format!("{saw} summary"), "cursor", "pointer"),
+        (format!("#app > {saw} p"), "margin", "6px 0 0"),
+    ] {
+        assert_eq!(property_values(&selector, property), [value]);
+    }
+    let phone = media_blocks("@media (max-width: 760px)");
+    assert!(phone.iter().any(|css| css.contains(
+        ".temper-tasks-offered li { flex-direction: column; gap: 2px; }\n  .temper-tasks-offered-tag { margin-inline-start: 0; }"
+    )));
+    let saw_summary = "#app > :is(.temper-need-detail, .temper-tasks-question) .temper-ask-saw > summary";
+    assert!(phone.iter().any(|css| {
+        property_values_in(css, saw_summary, "position") == ["relative"]
+            && property_values_in(css, &format!("{saw_summary}::after"), "min-height") == ["44px"]
+    }));
 }

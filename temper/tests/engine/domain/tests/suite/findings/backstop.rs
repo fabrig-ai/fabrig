@@ -148,3 +148,12 @@ fn assert_incident_receipts(world: &World, run: &engine::Assignment, clipped: bo
         assert_eq!(flake.state, forge::HoldingState::Delivered);
     }
 }
+
+#[test]
+fn tier_verdict_red_and_flake_both_keep_runs() {
+    let (world, _run) = incident(false);
+    let rows = red_findings::findings(&world);
+    let proofs: Vec<_> = rows.iter().map(|row| row.proof.clone()).collect();
+    let runs = Some(forge::ProofChoice { proof: forge::FindingProof::Runs, why: None });
+    assert_eq!(proofs, [runs.clone(), runs]);
+}

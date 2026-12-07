@@ -392,6 +392,7 @@ fn decode(io: &mut Io, landed: Landed) -> Happened {
                 | Done::Stat(_)
                 | Done::Spawned { .. }
                 | Done::Exit(_)
+                | Done::ChildUsage(_)
                 | Done::Usage(_)
                 | Done::Signalled(_)
                 | Done::Window(_),
@@ -410,6 +411,7 @@ fn decode(io: &mut Io, landed: Landed) -> Happened {
                 | Done::Stat(_)
                 | Done::Spawned { .. }
                 | Done::Exit(_)
+                | Done::ChildUsage(_)
                 | Done::Usage(_)
                 | Done::Signalled(_)
                 | Done::Window(_),
@@ -428,6 +430,7 @@ fn decode(io: &mut Io, landed: Landed) -> Happened {
                 | Done::Stat(_)
                 | Done::Spawned { .. }
                 | Done::Exit(_)
+                | Done::ChildUsage(_)
                 | Done::Usage(_)
                 | Done::Signalled(_)
                 | Done::Window(_),
@@ -490,6 +493,7 @@ fn outcome(io: &mut Io, listener: Id<Entity>, result: Result<Done, kernel::Error
             | Done::Stat(_)
             | Done::Spawned { .. }
             | Done::Exit(_)
+            | Done::ChildUsage(_)
             | Done::Usage(_)
             | Done::Signalled(_)
             | Done::Window(_),

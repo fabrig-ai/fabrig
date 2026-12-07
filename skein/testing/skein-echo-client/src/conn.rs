@@ -230,6 +230,7 @@ pub(crate) fn told(conn: &mut Conn, event: Told, now: Time, limits: &Limits, dow
         | Told::Exited { .. }
         | Told::Window { .. }
         | Told::Resized
+        | Told::ChildUsage { .. }
         | Told::Usage { .. }
         | Told::Shutdown { .. } => {
             unreachable!("the client listens to no one and spawns no child")

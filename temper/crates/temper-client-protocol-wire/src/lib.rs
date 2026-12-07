@@ -410,6 +410,19 @@ pub fn decode_program_environment_answer(bytes: &[u8], limits: &v1::Limits) -> O
     if reader.is_empty() { Some(record) } else { None }
 }
 
+/// Encode what waits for a restart (temper/docs/design/client/forge/records-deployment.md, 1).
+#[must_use]
+pub fn restart_answer(record: &v1::RestartAnswer) -> Box<[u8]> {
+    record.encode(&v1::CEILINGS).expect("application value within ceilings")
+}
+/// Decode one complete restart answer (temper/docs/design/client/forge/records-deployment.md, 1).
+#[must_use]
+pub fn decode_restart_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::RestartAnswer> {
+    let mut reader = Reader::new(bytes);
+    let record = v1::RestartAnswer::decode(limits, &mut reader).ok()?;
+    if reader.is_empty() { Some(record) } else { None }
+}
+
 /// Encode which of the family's subjects is watched (client/forge/records.md).
 #[must_use]
 pub fn watching(record: &v1::Watching) -> Box<[u8]> {
@@ -504,10 +517,16 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
                     return None;
                 }
             }
-            v1::Triage::Drop(_) | v1::Triage::Route(_) | v1::Triage::Backlog | v1::Triage::Repair(_) => {}
+            v1::Triage::Proof(act) if act.why.is_empty() => return None,
+            v1::Triage::Drop(_)
+            | v1::Triage::Route(_)
+            | v1::Triage::Backlog
+            | v1::Triage::Repair(_)
+            | v1::Triage::Proof(_) => {}
         },
         v1::Request::FileFinding(_)
         | v1::Request::HandFinding(_)
+        | v1::Request::AnswerFinding(_)
         | v1::Request::Reachable(_)
         | v1::Request::Accept(_)
         | v1::Request::Install(_)

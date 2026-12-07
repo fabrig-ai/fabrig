@@ -22,6 +22,10 @@ pub(crate) fn pass(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
             }
         };
         let Some(row) = domain.forge.finding(project, number) else { continue };
+        if row.pending_ask().is_some() {
+            domain.forge.raise_finding_ask(&env.limits.forge, project, number, env.wall, &mut out);
+            continue;
+        }
         let Some(mut holding) = row.holding.clone() else {
             // Legacy rows are due once, except those left for their routed goal.
             let facts = roster(domain, env, project);

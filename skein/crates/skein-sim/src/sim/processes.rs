@@ -701,21 +701,18 @@ impl Sim {
                 let child = self.process_mut(pid).children.get_mut(&child_id).expect("pidfd names child");
                 if let Some(exit) = child.exit {
                     if reap {
-                        child.wait_state = WaitState::Reaped;
-                        let own = child.usage;
-                        let service = child.service;
-                        let resources = service.map_or(own, |service| self.process(service).usage.own);
-                        add_resources(&mut self.process_mut(pid).usage.children, resources);
-                        if let Some(service) = service {
-                            let children = self.process(service).usage.children;
-                            add_resources(&mut self.process_mut(pid).usage.children, children);
-                        }
+                        self.reap_child(pid, child_id);
                     }
                     self.complete(pid, token, Op::Wait { pidfd, reap }, Ok(Done::Exit(exit)));
                 } else {
                     child.wait = Some(token);
                     self.park(pid, token, Op::Wait { pidfd, reap });
                 }
+            }
+            Op::ReapWithUsage { pidfd } => {
+                let child = self.process(pid).pidfds[&pidfd];
+                let usage = self.reap_child(pid, child);
+                self.complete(pid, token, Op::ReapWithUsage { pidfd }, Ok(Done::ChildUsage(usage)));
             }
             Op::Signal { pidfd, signal, to, reason } => {
                 let child_id = self.process(pid).pidfds[&pidfd];
@@ -794,6 +791,19 @@ impl Sim {
             }
             _ => self.bug("a non-process operation was routed here"),
         }
+    }
+
+    fn reap_child(&mut self, pid: Pid, child: u64) -> Resources {
+        let child = self.process_mut(pid).children.get_mut(&child).expect("pidfd names a child");
+        child.wait_state = WaitState::Reaped;
+        let mut usage = child.usage;
+        if let Some(service) = child.service {
+            let service = self.process(service);
+            usage = service.usage.own;
+            add_resources(&mut usage, service.usage.children);
+        }
+        add_resources(&mut self.process_mut(pid).usage.children, usage);
+        usage
     }
 
     pub(super) fn cut_process_descriptors(&mut self, pid: Pid) {

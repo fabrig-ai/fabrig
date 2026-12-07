@@ -318,6 +318,7 @@ impl Server {
             | io::Event::Resized
             | io::Event::Window { .. }
             | io::Event::Shutdown { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. } => unreachable!("only server-owned events route here"),
         }
         self.progress(below);

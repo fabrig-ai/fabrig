@@ -87,11 +87,7 @@ pub(crate) fn whole_parts(b: &mut Builder, asked: &Asked<'_>, w: &Words, binding
             text(b, Role::Paragraph, &parsed.context, look::ASK_CONTEXT);
         }
         if let Some(saw) = &parsed.saw {
-            b.open(Role::Disclosure);
-            b.style(look::ASK_SAW);
-            b.name(&w.say(Word::NeedsSaw, &[]));
-            text(b, Role::Paragraph, saw, look::ASK_CONTEXT);
-            b.close();
+            evidence(b, w, saw);
         }
     }
     if asked.cut {
@@ -104,6 +100,14 @@ pub(crate) fn whole_parts(b: &mut Builder, asked: &Asked<'_>, w: &Words, binding
         }
         b.close();
     }
+}
+
+pub(super) fn evidence(b: &mut Builder, w: &Words, saw: &[u8]) {
+    b.open(Role::Disclosure);
+    b.style(look::ASK_SAW);
+    b.name(&w.say(Word::NeedsSaw, &[]));
+    text(b, Role::Paragraph, saw, look::ASK_CONTEXT);
+    b.close();
 }
 
 #[must_use]

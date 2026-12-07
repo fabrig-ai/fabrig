@@ -2,7 +2,24 @@
 use crate::{Domain, Key, Limits, RecordRed, Red, RedPass, RedRecorded, RedRefusal, Request, Stored};
 use alloc::boxed::Box;
 use core::ops::Bound;
-use skein_lib::Queue;
+use skein_forge::api::Repository;
+use skein_lib::{List, Map, Queue, Set};
+
+const WATCH_KEYS: u32 = 64;
+
+pub(crate) fn check_flake_key(row: &crate::Finding) -> Option<&[u8]> {
+    if row.kind != crate::FindingKind::Flake || row.state == crate::FindingState::Dropped || row.closed() {
+        return None;
+    }
+    let signature = row.signature.as_ref()?;
+    if signature.source.as_ref() != b"check" || signature.many || !signature.first.is_empty() || row.rate?.frozen {
+        return None;
+    }
+    match signature.ids.as_ref() {
+        [key] => Some(key),
+        [] | [_, _, ..] => None,
+    }
+}
 
 impl Domain {
     /// A goal is the task holding a goal branch, not a name inferred from its number.
@@ -43,6 +60,55 @@ impl Domain {
         };
         self.red_passes.range((start, end))
     }
+    /// Lowest open check findings first; the same key can occur in more than one repository.
+    #[must_use]
+    pub fn check_watch(&self, project: u32) -> Box<[Box<[u8]>]> {
+        let mut keys = List::with_capacity(WATCH_KEYS);
+        let mut seen: Set<Box<[u8]>> = Set::with_capacity(WATCH_KEYS);
+        for (_, row) in self.findings(project) {
+            if let Some(key) = check_flake_key(row)
+                && !seen.contains(key)
+            {
+                seen.insert(key.into()).expect("watch space");
+                keys.push(key.into()).expect("watch space");
+                if keys.len() == WATCH_KEYS {
+                    break;
+                }
+            }
+        }
+        keys.into_boxed()
+    }
+
+    /// Observations other than flakes themselves, which count when filed or seen again.
+    pub fn observe_check_rates(
+        &mut self,
+        limits: &Limits,
+        project: u32,
+        repository: Repository,
+        observations: &Map<Box<[u8]>, bool>,
+        out: &mut Queue<Request>,
+    ) {
+        if observations.is_empty() {
+            return;
+        }
+        let mut writes = List::uncapped();
+        for (_, row) in self.findings(project) {
+            if let Some(key) = check_flake_key(row)
+                && let Some(signature) = &row.signature
+                && signature.repository == repository
+                && let Some(failed) = observations.get(key)
+            {
+                let mut row = row.clone();
+                if row.rate.as_mut().expect("qualifying flake has a rate").count_opportunity(*failed) {
+                    writes.push(crate::FindingWrite { row, erase: None }).expect("admitted findings");
+                }
+            }
+        }
+        for write in writes.into_boxed() {
+            self.commit_finding(limits, write, out);
+        }
+    }
+
     /// Each key's latest observation; unnamed keys retain their pass (reds.md, 5.7).
     pub fn observe_reds(
         &mut self,
@@ -53,7 +119,7 @@ impl Domain {
         out: &mut Queue<Request>,
     ) {
         // Remove stale keys before inserting, so replacements never need extra room.
-        let mut stale = skein_lib::List::with_capacity(self.red_passes.len());
+        let mut stale = List::with_capacity(self.red_passes.len());
         for (_, pass) in self.red_passes(change) {
             if !self.reds.contains_key(&(goal, pass.key.clone())) {
                 stale.push(pass.key.clone()).expect("bounded red passes");
@@ -137,7 +203,7 @@ pub(crate) fn landed(d: &mut Domain, limits: &Limits, row: &crate::ChangeRow, ou
     if let Some(name) = crate::domain::from_client(&resource, limits)
         && let Some(goal) = d.goal_branch_holder(&name)
     {
-        let mut ended = skein_lib::List::with_capacity(d.red_passes.len());
+        let mut ended = List::with_capacity(d.red_passes.len());
         for (_, pass) in d.red_passes(row.task) {
             if let Some(red) = d.reds.get(&(goal, pass.key.clone()))
                 && red.generation <= pass.generation

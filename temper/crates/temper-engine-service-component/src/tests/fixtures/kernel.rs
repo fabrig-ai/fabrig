@@ -132,6 +132,7 @@ impl Kernel {
                     Ok(Done::Count(u32::try_from(n).unwrap()))
                 }
                 Op::Wait { .. } => Ok(Done::Exit(Exit::Code(0))),
+                Op::ReapWithUsage { .. } => Ok(Done::ChildUsage(skein_io::kernel::Resources::ZERO)),
                 Op::Signal { signal, to, .. } => {
                     assert_eq!(*signal, skein_io::kernel::Signal::Kill);
                     assert_eq!(*to, skein_io::kernel::Target::Group);

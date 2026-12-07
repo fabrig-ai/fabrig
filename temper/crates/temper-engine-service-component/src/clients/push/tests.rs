@@ -89,6 +89,7 @@ fn each_status_is_told_once_and_never_retried() {
                     | Request::Output { .. }
                     | Request::Spawn { .. }
                     | Request::SpawnAlone { .. }
+                    | Request::SpawnMeasured { .. }
                     | Request::Signal { .. }
                     | Request::Usage { .. }
                     | Request::Window { .. }

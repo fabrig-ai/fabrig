@@ -2,6 +2,8 @@
 mod backstop;
 mod holdings;
 pub(super) mod home;
+mod person;
+mod proof;
 mod raised;
 mod saves;
 use jig_domain_core::documents::{Watched, Window};
@@ -170,9 +172,15 @@ pub(crate) fn file(area: Option<&[u8]>) -> forge::FileFinding {
         area: area.map(Into::into),
         title: b"Broken test".as_slice().into(),
         body: b"reproduce from a fresh start".as_slice().into(),
+        proof: None,
+        proof_why: None,
     }
 }
 pub(crate) fn application(driver: &mut Driver, request: Application) -> ApplicationAnswer {
+    application_as(driver, driver.session(), request)
+}
+
+fn application_as(driver: &mut Driver, sign_in: u64, request: Application) -> ApplicationAnswer {
     driver.serial += 1;
     let serial = driver.serial;
     let mut key = [0; 16];
@@ -181,7 +189,7 @@ pub(crate) fn application(driver: &mut Driver, request: Application) -> Applicat
     driver.send(engine::Event::Party(engine::PartyInput::Application {
         scope: people::ApplicationScope::Project(1),
         reply_to: ReplyTo::new(Token::new(10_000 + serial)),
-        sign_in: driver.session(),
+        sign_in,
         key,
         digest: [1; 32],
         carried: None,

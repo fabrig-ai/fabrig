@@ -2,22 +2,12 @@
 use super::{LINGER, name_slots};
 use crate::pages::{
     Root,
-    work::{self, WorkState},
+    work::{self, TILE_STATE_ORDER as STATES, WorkState},
 };
 use core::cmp::Reverse;
 use jig_client::TooLarge;
 use skein_lib::{List, Map, Time, earliest};
 
-const STATES: [WorkState; 8] = [
-    WorkState::NeedsYou,
-    WorkState::Stuck,
-    WorkState::Failed,
-    WorkState::Repairing,
-    WorkState::Landing,
-    WorkState::Moving,
-    WorkState::Waiting,
-    WorkState::Paused,
-];
 const WIDE: u32 = 6;
 const NARROW: u32 = 3;
 

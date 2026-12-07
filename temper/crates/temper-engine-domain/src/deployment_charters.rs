@@ -15,8 +15,9 @@ impl Domain {
 }
 
 pub use temper_engine_domain_settings::charter_room::snapshot_after;
-pub(crate) use temper_engine_domain_settings::charter_room::snapshot_preview;
-use temper_engine_domain_settings::charter_room::{first_item, refusal_words, reviewer_after, snapshot};
+use temper_engine_domain_settings::charter_room::{
+    first_item, refusal_words, reviewer_after, snapshot, snapshot_preview,
+};
 
 /// Guard the retained good reads only after the room check of the charters themselves.
 pub(crate) fn revision_refusal(domain: &Domain, asked: &SettingsEntrance, kinds: &[KindValue]) -> Option<Refusal> {

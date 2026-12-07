@@ -4556,6 +4556,7 @@ fn brief_document() -> Box<[u8]> {
             at: 1,
             landed: 1,
             main: 1,
+            tones: List::with_capacity(0),
         }),
     };
     wire::project_status(&status)

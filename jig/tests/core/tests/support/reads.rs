@@ -204,19 +204,23 @@ pub fn a_backward_wall_correction_keeps_reply_paging_whole_after_restart() {
     world.close();
 }
 
-/// The fake store begins with retained owner entries, not cached note bodies.
+/// Description filters walk up to the examined-key bound (jig/docs/design/protocol/store/loads.md, 3).
 pub fn scoped_description_search_pages_durable_notes_after_restart() {
     use jig_domain_notes as notes;
     use skein_lib::{List, Wall};
+    // The test store's joins limit also bounds the keys examined, apart from the two rows kept.
+    const EXAMINED_KEYS: u64 = 128;
+    const FIRST_MATCH: u64 = EXAMINED_KEYS + 1;
+    const LAST_MATCH: u64 = EXAMINED_KEYS + 3;
     let mut world = world(767);
     let scope = notes::Scope::Goal { project: 1, goal: 99 };
-    for (name, scope, description) in [
-        (1, scope.clone(), b"no match".as_slice()),
-        (2, scope.clone(), b"no match".as_slice()),
-        (3, scope.clone(), b"slow to warm up".as_slice()),
-        (4, notes::Scope::Goal { project: 1, goal: 98 }, b"warm another goal".as_slice()),
-        (5, scope.clone(), b"warm cache".as_slice()),
-    ] {
+    let misses = (1..=EXAMINED_KEYS).map(|name| (name, scope.clone(), b"no match".as_slice()));
+    let mut rows = Vec::new();
+    for (name, scope, description) in misses.chain([
+        (FIRST_MATCH, scope.clone(), b"slow to warm up".as_slice()),
+        (FIRST_MATCH + 1, notes::Scope::Goal { project: 1, goal: 98 }, b"warm another goal".as_slice()),
+        (LAST_MATCH, scope.clone(), b"warm cache".as_slice()),
+    ]) {
         let line = root::Record::Core(core::Record::Notes(notes::Record::Line(notes::Line {
             scope: scope.clone(),
             name,
@@ -233,8 +237,9 @@ pub fn scoped_description_search_pages_durable_notes_after_restart() {
             revision: 2,
             changed: Wall::from_nanos(name),
         })));
-        world.seed(Box::new([row, line]));
+        rows.extend([row, line]);
     }
+    world.seed(rows.into_boxed_slice());
     for restart in [false, true] {
         if restart {
             world.restart(767, false);
@@ -254,6 +259,22 @@ pub fn scoped_description_search_pages_durable_notes_after_restart() {
             );
             let reads::Answer::Page(page) = latest(&world) else { panic!("scoped note page") };
             assert!(page.rows.len() <= 2);
+            if number == 0 {
+                assert!(page.rows.is_empty(), "the examined-key bound can cut before any match");
+                assert!(
+                    matches!(
+                        &page.next,
+                        Some(reads::Cursor::Store {
+                            after: Some(reads::Position::Owner(core::Key::Notes(notes::Key::Line {
+                                scope: owner,
+                                name: EXAMINED_KEYS,
+                            }))),
+                            ..
+                        }) if *owner == scope
+                    ),
+                    "the empty page continues from the last examined key"
+                );
+            }
             empty += usize::from(page.rows.is_empty());
             for row in &page.rows {
                 let reads::PageRow::Note(note) = row else { panic!("note row") };
@@ -266,7 +287,7 @@ pub fn scoped_description_search_pages_durable_notes_after_restart() {
                 break;
             }
         }
-        assert_eq!(found, [3, 5], "scoped matches survive paging and cold restart");
+        assert_eq!(found, [FIRST_MATCH, LAST_MATCH], "scoped matches survive paging and cold restart");
         assert_eq!(empty, 1, "the first examined page has no selected rows but continues");
     }
     world.close();

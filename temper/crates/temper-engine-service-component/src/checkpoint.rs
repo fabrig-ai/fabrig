@@ -173,6 +173,7 @@ impl State {
             | io::Event::Connected { .. }
             | io::Event::Stream { .. }
             | io::Event::Output { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Window { .. }
             | io::Event::Resized => {}

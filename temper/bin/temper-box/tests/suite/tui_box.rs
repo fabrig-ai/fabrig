@@ -170,6 +170,7 @@ enum Phase {
     Connecting,
     WaitingForToken,
     SettingUp,
+    Ways,
     Project,
     Offer,
     Chat,
@@ -183,6 +184,14 @@ fn last_box_log_line(root: &Path) -> Result<Option<String>, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(format!("box log: {error}")),
     }
+}
+
+fn check_playground_started(calls: &support::ctl::Calls) -> Result<(), String> {
+    let [call] = calls.ends() else { return Err(String::from("one playground start reply")) };
+    if call.exit == Some(Exit::Code(0)) {
+        return Ok(());
+    }
+    Err(format!("playground set up: {:?}, {}", call.exit, support::without_secrets(&call.stderr)))
 }
 
 struct Judge {
@@ -238,16 +247,15 @@ impl Referee<Root> for Judge {
                     }
                 }
                 Phase::SettingUp if calls.foreground_idle() => {
-                    if !calls.ends().iter().all(|call| call.exit == Some(Exit::Code(0))) {
-                        return Err(format!(
-                            "playground set up: {:?}",
-                            calls
-                                .ends()
-                                .iter()
-                                .map(|call| (call.exit, support::without_secrets(&call.stderr)))
-                                .collect::<Vec<_>>()
-                        ));
-                    }
+                    check_playground_started(calls)?;
+                    // Running means the forge connected, not that the reopened engine has read its ways.
+                    calls.push(support::ctl::Step::Until(
+                        support::ctl::Call::new(&["way", "list", "--project", "whiteboard"]).by(&self.client),
+                        b"stock ways\n",
+                    ));
+                    self.phase = Phase::Ways;
+                }
+                Phase::Ways if calls.foreground_idle() => {
                     self.phase = Phase::Project;
                 }
                 Phase::Project
@@ -283,6 +291,7 @@ impl Referee<Root> for Judge {
                 Phase::Connecting
                 | Phase::WaitingForToken
                 | Phase::SettingUp
+                | Phase::Ways
                 | Phase::Project
                 | Phase::Offer
                 | Phase::Chat
@@ -346,6 +355,10 @@ fn run(case: Case, name: &str) {
     let initialized = box_link::command(root, "init").arg("--box").output().expect("initialize box");
     assert!(initialized.status.success());
     support::own_listener_files(&root.join("config"));
+    if matches!(case, Case::Working) {
+        // Keep the accepted work live until Ctrl+C, including after the laying restart.
+        support::write_private(&root.join("data/landing-held"), b"");
+    }
     let document: serde_json::Value = serde_json::from_slice(
         &support::read_start(
             &root.join("config").join(temper_config_shell::FILE),
