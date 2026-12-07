@@ -2,8 +2,7 @@
 
 Draft, 2026-12-07. The person starts `temper box` and completes its usual
 onboarding. From another terminal they connect Claude Code or Codex to that
-Box, without copying a link or going through another screen. This draft is for
-review before any implementation starts.
+Box, without copying a link or going through another screen.
 
 ## 1. The command
 
@@ -53,10 +52,8 @@ temper box connect codex --data /path/to/box-data
   interrupted by a Box restart can be started again, not carried to the
   replacement. Existing unbound `temper ctl DIR sign-in`, `temper ctl skill`,
   the TUI and the browser keep their use. No edits to agent approvals, program
-  configuration or MCP registration. Bound-directory MCP support is deferred
-  until it can enforce the same binding on every call; it refuses a bound
-  directory in this version. Ordinary local stdio MCP still works with a
-  manually signed-in, unbound directory.
+  configuration or MCP registration. Local stdio MCP refuses a bound directory
+  and still works with a manually signed-in, unbound directory.
 
 ## 2. Finding and authorizing the Box
 
@@ -127,7 +124,9 @@ identity, ask a browser to approve or introduce a new public sign-in route.
   including between sign-in and `me`, and recheck before reporting success.
   This rejects ordinary stale-file and recycled-port cases, not a hostile
   listener racing a crash or another process running as the same user. Do not
-  infer trust from a port guess, forwarding, or a publicly named origin.
+  infer trust from a port guess, forwarding, or a publicly named origin. The
+  owner accepted this boundary for the explicit first-owner sign-in on
+  2026-12-07.
 
 ## 3. The ctl directory and reconnect
 
@@ -283,12 +282,9 @@ the agent to ask the person for a directory.
   Box's records and the browser/TUI sign-ins are unaffected. No real model,
   forge or user credentials are needed.
 
-## 6. Open questions
+## 6. Later
 
-- **Authorization.** Accept first-owner access for the explicit local command,
-  under the existing same-user local-link and loopback HTTP trust boundary?
-  Recommendation: yes for this version, with the owner warning in help, docs
-  and output. Require authenticated local transport instead if a hostile local
-  TCP peer is in scope; a locator alone cannot provide that. A separately
-  provisioned service or browser approval gives a different authorization flow
-  with additional setup.
+- Authenticated local transport is separate work if protection against a hostile
+  local TCP listener is needed. A locator alone cannot provide it.
+- Bound-directory MCP needs the same binding check on every call before it can
+  accept one.
