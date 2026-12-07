@@ -76,8 +76,8 @@ fn turn_world_with_settings(
             slots: Some(SLOTS),
             tasks: Some(16),
             authority_batch: Some(4),
-            spec_bytes: Some(2048),
-            result_bytes: Some(1024),
+            // Four live goal landings at four members each fit the sixteen holds.
+            landings: goals.then_some(4),
             inbox_messages: Some(8),
             ..StoryLimits::default()
         },
@@ -95,9 +95,27 @@ fn turn_world_with_settings(
     } else {
         world = change_tool::coordinated(world);
     }
+    assert_turn(&world);
     world.send(worker_hello(&world));
     world.manual_prepare_jobs();
     world
+}
+
+fn assert_turn(world: &World) {
+    let l = &world.env.limits;
+    assert_eq!(
+        world.root.forge().landing_way(1),
+        change::Way::Turn,
+        "holds {}, slots {}, members {}, resources per task {}, authority writes {}, holdings {}, in force: {:?}",
+        l.forge.holds,
+        l.forge.landings,
+        l.forge.landing_members,
+        l.forge.resources_per_task,
+        l.authority.writes,
+        l.tasks.holdings,
+        world.root.forge().temper_in_force(1)
+    );
+    assert!(world.root.forge().landing_file_in_force(1).is_some());
 }
 
 pub(in crate::forge_routes) fn tick(world: &mut World) {
@@ -1038,6 +1056,7 @@ fn ready_unmade_pair(tier: Option<Tier>) -> (World, [forge_top::ChangeRow; 2]) {
     world.restart_with_batch(2);
     world.send(worker_hello(&world));
     world.until(Until::Ready);
+    assert_turn(&world);
     world.root.hold_landings(true);
     let coordinator = change_tool::coordinator(&mut world, 92, 250);
     let (a, producer_a) = pushed_change(&mut world, &coordinator, 95);
@@ -1050,7 +1069,11 @@ fn ready_unmade_pair(tier: Option<Tier>) -> (World, [forge_top::ChangeRow; 2]) {
             break;
         }
     }
-    assert!(batch_waiting(&world, &[a, b]), "two ready changes before the cut");
+    assert!(
+        batch_waiting(&world, &[a, b]),
+        "two ready changes before the cut: {:?}",
+        [world.store.change(a), world.store.change(b)]
+    );
     world.drain_cut();
     let mut changes = [world.store.change(a).expect("first change"), world.store.change(b).expect("second change")];
     changes.sort_by_key(|row| (row.change.ready_since, row.task));
@@ -1613,6 +1636,7 @@ fn four_goals_land_together_after_loading_batch_four() {
     world.restart_with_batch(4);
     world.send(worker_hello(&world));
     world.until(Until::Ready);
+    assert_turn(&world);
     let mut goals = Vec::new();
     let mut changes = Vec::new();
     let mut producers = Vec::new();

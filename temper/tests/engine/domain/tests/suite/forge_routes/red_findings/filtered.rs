@@ -251,7 +251,7 @@ fn a_custom_pieces_reds_move_to_exact_landing_members_and_clear_after_log_evicti
     let world = world.with_sign_in_lifetime(Duration::from_secs(3600));
     let mut world = change_method(world, ChangeOwner::Untracked, false, result_bytes);
     host_change_owner(&mut world);
-    tiers::baseline(&mut world);
+    settle_slow(&mut world, 1);
     let piece =
         start_change_owner(&mut world, 171, b"Coordinate the fix", tasks::TemplateBudget::AsAllowed { cap: Some(300) });
     let change = tiers::produce(&mut world, &piece, 94, b"failures", b"suite.alpha\nsuite.delta\nsuite.gamma\n");

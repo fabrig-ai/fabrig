@@ -251,17 +251,23 @@ fn replies_past_the_batch_are_capped() {
 #[test]
 fn a_hold_notice_keeps_its_place_before_replies() {
     use super::reviews::{finish_review, next_assignment, review_world};
-    const FAILURE: &[u8] = b"cannot judge the second review";
+    const FAILURE: &[u8] = b"cannot judge the last review";
     let (mut world, first, _) = review_world();
     let change = change_task(&world, first.task);
     let chat = world.assigned[0].clone();
     assert_eq!(world.env.limits.tasks.batch, 1);
     finish_review(&mut world, &first, tasks::TaskResult::Failure { reason: b"cannot read the pull".as_slice().into() });
     let second = next_assignment(&mut world, 3);
-    finish_review(&mut world, &second, tasks::TaskResult::Failure { reason: FAILURE.into() });
+    finish_review(
+        &mut world,
+        &second,
+        tasks::TaskResult::Failure { reason: b"cannot read the checks".as_slice().into() },
+    );
+    let last = next_assignment(&mut world, 4);
+    finish_review(&mut world, &last, tasks::TaskResult::Failure { reason: FAILURE.into() });
     for _ in 0..MAX_TICKS {
         if live_task(&world, change).inbox.iter().any(|word| {
-            word.from == tasks::Party::Task(second.task) && matches!(word.kind, tasks::MessageKind::Result(_))
+            word.from == tasks::Party::Task(last.task) && matches!(word.kind, tasks::MessageKind::Result(_))
         }) {
             break;
         }
@@ -269,11 +275,10 @@ fn a_hold_notice_keeps_its_place_before_replies() {
     }
     let mut row = Box::new(live_task(&world, change).clone());
     assert!(
-        row.inbox
-            .iter()
-            .any(|word| word.from == tasks::Party::Task(second.task)
-                && matches!(word.kind, tasks::MessageKind::Result(_))),
-        "second review's failure waits for the change"
+        row.inbox.iter().any(
+            |word| word.from == tasks::Party::Task(last.task) && matches!(word.kind, tasks::MessageKind::Result(_))
+        ),
+        "last review's failure waits for the change"
     );
     // Restore at that committed inbox, before its procedure step commits,
     // with an ordinary word alongside the failure in the same offered batch.
@@ -304,9 +309,17 @@ fn a_hold_notice_keeps_its_place_before_replies() {
     );
     // The completed producer and reviews are no longer hosted at the restart.
     world.assigned.retain(|run| run.task == chat.task);
-    world.restart(false, true);
+    // Keep the review charter that the change pinned before the crash.
+    world.restart_same();
     world.advance_ticks(MAX_TICKS);
-    assert!(matches!(live_task(&world, change).phase, tasks::Phase::Held { why: tasks::Hold::EffectFailed, .. }));
+    let task = live_task(&world, change);
+    assert!(
+        matches!(task.phase, tasks::Phase::Held { why: tasks::Hold::EffectFailed, .. }),
+        "task phase {:?}; inbox {:?}; change {:?}",
+        task.phase,
+        task.inbox,
+        world.store.change(change)
+    );
     let notices = replies(&world, chat.task, change);
     assert_eq!(notices.len(), 1, "the hold notice uses the sole message slot");
     assert!(notices[0].words.windows(FAILURE.len()).any(|part| part == FAILURE), "the requester hears why");

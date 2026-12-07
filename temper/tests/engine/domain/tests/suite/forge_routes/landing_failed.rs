@@ -92,9 +92,25 @@ fn jigs_failed_landing_releases_its_branch_and_the_next_lands() {
     assert!(matches!(ready, change::State::Ready { .. }));
 
     for _ in 0..STEPS {
-        super::restarts::tick(&mut world);
-        if ended(&world, failed) && ended(&world, change) {
+        // The proof can wait on its next timer; in Turn the forge client also
+        // paces its fresh reads and merge against the fixture clock.
+        if landing_rows(&world).iter().any(|row| matches!(row.landing.phase, forge_top::LandingPhase::Turn { .. })) {
+            world.tick();
+        } else {
+            super::restarts::tick(&mut world);
+        }
+        if matches!(task_row(&world, failed).expect("failed landing").phase, tasks::Phase::Ended(_))
+            && ended(&world, change)
+        {
             break;
+        }
+        if world.events.is_empty()
+            && world.pending.is_empty()
+            && world.store.pending.is_empty()
+            && !world.root.forge_work_ready()
+            && let Some(next) = world.root.next_deadline(&world.env)
+        {
+            world.advance_to(world.env.now.max(next));
         }
     }
     assert_eq!(

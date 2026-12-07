@@ -27,7 +27,7 @@ pub fn inputs(
     forge: &forge::Domain,
     project: u32,
     kind: jig_domain_core_vocabulary::people::Kind,
-    _items: &[ways::Item],
+    items: &[ways::Item],
     repository: Option<&forge::Repository>,
     branch: Option<&[u8]>,
 ) -> ways::Inputs {
@@ -49,7 +49,7 @@ pub fn inputs(
         Some(repository) => Some(repository_inputs(forge, project, repository, other)),
         None => None,
     };
-    let rules = forge.landing_rules(project);
+    let rules = preview_rules(forge.landing_rules(project), items);
     let charters = forge.charters();
     let mut by_number = Map::uncapped();
     for role in &facts.policy.roles {
@@ -96,6 +96,36 @@ pub fn inputs(
         agents: agents.into_boxed(),
         models: named_models(facts),
     }
+}
+
+// Overlay only deployment rules. The home's rules come from its last good file,
+// not from a settings proposal. Preserve the forge's scope and number order.
+fn preview_rules(rules: Box<[forge::settings::Held]>, items: &[ways::Item]) -> Box<[forge::settings::Held]> {
+    if items.is_empty() {
+        return rules;
+    }
+    let mut ordered = Map::uncapped();
+    for rule in rules {
+        ordered.insert((rule.scope, rule.number), rule).expect("bounded held rules");
+    }
+    for item in items {
+        if item.kind != 1 || item.scope != 0 {
+            continue;
+        }
+        let key = (item.scope, item.number);
+        if let ways::Edit::Set(forge::settings::Value::Rule(rule)) = &item.edit {
+            ordered
+                .insert(key, forge::settings::Held { scope: item.scope, number: item.number, rule: rule.clone() })
+                .expect("bounded proposed rules");
+        } else if let ways::Edit::Remove = &item.edit {
+            ordered.remove(&key);
+        }
+    }
+    let mut result = List::uncapped();
+    for (_, rule) in &ordered {
+        result.push(rule.clone()).expect("bounded preview rules");
+    }
+    result.into_boxed()
 }
 
 fn named_models(facts: &ProjectFacts) -> Box<[ways::NamedModel]> {

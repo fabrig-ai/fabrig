@@ -213,10 +213,13 @@ fn escape_in_the_dialog_keeps_the_draft() {
 fn opening_by_key_focuses_the_dialog_before_its_controls() {
     use skein_browser::boundary::Key;
 
-    const TABS_TO_CLEAR: usize = 5; // Body, Due date, Minutes, Label, Clear.
     let mut steps = Vec::from(groceries_draft());
-    steps.extend((0..TABS_TO_CLEAR).map(|_| harness::Step::Key(Key::Tab)));
+    // Start after the native date input, whose calendar button can take a tab of its own.
     steps.extend([
+        harness::Step::Person(Step::Press { find: Find::exactly_named(Role::TextField, b"Minutes") }),
+        harness::Step::Key(Key::Tab),
+        harness::Step::Key(Key::Tab),
+        harness::Step::Focused(Find::exactly_named(Role::Button, b"Clear")),
         harness::Step::Key(Key::Enter),
         harness::Step::Focused(Find::exactly_named(Role::Dialog, b"Discard draft?")),
         harness::Step::Key(Key::Tab),

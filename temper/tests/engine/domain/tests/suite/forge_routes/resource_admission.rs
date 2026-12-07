@@ -613,7 +613,11 @@ fn stock_overlap_world() -> World {
             forge_tasks: Some(stock.forge.tasks),
             forge_resources: Some(stock.forge.client.resources),
             forge_repositories: Some(stock.forge.client.repositories),
+            // Use the rest of the stock watch geometry rather than deriving
+            // a landing hold table larger than the stock client can watch.
+            forge_holds: Some(stock.forge.holds),
             turn: true,
+            ci_contexts: Some(&[b"build"]),
             tier: Some(temper_engine_domain_world::tier_runs::Tier { silent: true, ..Default::default() }),
             tasks: Some(TASKS),
             slots: Some(SLOTS),
@@ -646,7 +650,14 @@ fn stock_resources_fit_three_chats_changes_and_a_pending_tier() {
         let bound = world.env.limits.tasks.result_bytes;
         let member = temper_engine_domain_world::forge_routes::scripted_change(&world, &chat, b"Small fix", 20, bound);
         let answer = world.scripted_call(&chat, u64::from(key), engine::Tool::Delegate { batch: Box::new([member]) });
-        let number = tier_runs::produce_delegated(&mut world, answer, b"main", b"file", &[key]);
+        let mut reviewed = false;
+        let number =
+            tier_runs::produce_delegated_with_peer(&mut world, answer, b"main", b"file", &[key], |world, change| {
+                if !reviewed {
+                    reviewed = super::follow_changes::approve_review(world, change);
+                }
+            });
+        assert!(reviewed, "the stock review is answered once for each change");
         changes.push(number);
         assert!(matches!(change(&world, number).change.state, change_step::State::Landed { .. }));
         for number in &changes {

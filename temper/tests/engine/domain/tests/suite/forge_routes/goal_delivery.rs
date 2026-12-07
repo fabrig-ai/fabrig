@@ -21,32 +21,11 @@ const SIBLING_MERGES: u32 = 1;
 const WAIT_TICKS: u32 = 20; // Two simulated seconds give the delegate time to claim the busy slot.
 
 fn running_goal() -> (World, engine::Assignment, Box<[u8]>) {
-    running_goal_with(false)
+    goal_with_plan_owner(false)
 }
 
-pub(super) fn running_goal_with(turn: bool) -> (World, engine::Assignment, Box<[u8]>) {
-    goal_with_plan_owner(turn, false)
-}
-
-fn goal_with_plan_owner(turn: bool, project_plan: bool) -> (World, engine::Assignment, Box<[u8]>) {
-    let mut world = World::configured_limits(
-        true,
-        true,
-        true,
-        STEPS,
-        Gate::default(),
-        None,
-        goal_branch::with_goals(StoryLimits {
-            turn,
-            slots: Some(WORKER_SLOTS),
-            result_bytes: Some(RESULT_BYTES),
-            stall: turn.then_some(Duration::from_secs(3600)),
-            // Two goal trains, their producer branches and their round branches can coexist.
-            forge_branches: turn.then_some(8),
-            ..StoryLimits::default()
-        }),
-    )
-    .with_landing_deployment(Box::new([engine::LandingRule {
+pub(super) fn delivery_landing_rule() -> engine::LandingRule {
+    engine::LandingRule {
         sets: Box::new([]),
         connector: 0,
         kind: 4,
@@ -60,23 +39,29 @@ fn goal_with_plan_owner(turn: bool, project_plan: bool) -> (World, engine::Assig
         up_to_date: false,
         gates: Box::new([]),
         approvals: Box::new([]),
-    }]));
-    if turn {
-        // A held train, its waiter and a second goal train keep their own resources.
-        let mut client = world.env.limits.forge.client;
-        client.resources = 12;
-        client.write_attempts = 2;
-        world = world.with_forge_client(client).with_forge_holds(12);
     }
+}
+
+fn goal_with_plan_owner(project_plan: bool) -> (World, engine::Assignment, Box<[u8]>) {
+    let world = World::configured_limits(
+        true,
+        true,
+        true,
+        STEPS,
+        Gate::default(),
+        None,
+        goal_branch::with_goals(StoryLimits {
+            slots: Some(WORKER_SLOTS),
+            result_bytes: Some(RESULT_BYTES),
+            ..StoryLimits::default()
+        }),
+    )
+    .with_landing_deployment(Box::new([delivery_landing_rule()]));
     let mut world = goal_branch::method(world);
     if project_plan {
         super::goal_landing::project_plan(&mut world);
     }
-    world.send(if turn {
-        super::landing::hello_prepare(WORKER_SLOTS)
-    } else {
-        protocol::hello_slots(CHANNEL, WORKER_SLOTS, Box::new([]))
-    });
+    world.send(protocol::hello_slots(CHANNEL, WORKER_SLOTS, Box::new([])));
     let goal =
         goal_branch::assign_goal(&mut world, GOAL_REQUEST, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
@@ -621,7 +606,7 @@ fn checking(world: &mut World, change: u64, head: u64) {
 
 #[test]
 fn a_child_landing_on_the_delivered_branch_is_the_closers_new_head() {
-    let (mut world, goal, branch) = goal_with_plan_owner(false, true);
+    let (mut world, goal, branch) = goal_with_plan_owner(true);
     let base = branch_tip(&mut world, &branch);
     let h1 = deliver(&mut world, &goal, base, b"first");
     let c1 = super::goal_closer::start_landing(&mut world, &goal);

@@ -1,5 +1,5 @@
 //! Restored kind 4 rows stay empty; an owner sets the live caps in kind 22.
-use super::{StoryLimits, Until, World, engine, forge_top, stock, work};
+use super::{Key, Record, StoryLimits, Until, World, engine, forge_top, stock, work};
 use forge_top::settings::Value;
 use jig_domain_core::{settings::Override, test_access};
 use temper_engine_domain_world::{forge_routes::box_limits, kinds, starting};
@@ -7,8 +7,16 @@ use work::copies::{chat_request, first_turn, host_stock, reply};
 
 fn assert_kept(world: &World, values: &[(u32, u32, Value)]) {
     for (kind, scope, value) in values {
-        let kept = world.root.forge().setting(*kind, *scope, 1).expect("stored setting");
-        assert_eq!(&kept.value, value, "kind {kind}, scope {scope}");
+        use forge_top::settings::{Edit, SettingKey, SettingRow, SettingSlot, SizedValue};
+        let key = SettingKey { kind: *kind, scope: *scope, number: 1, slot: SettingSlot::Change };
+        let expected = SizedValue { size: temper_engine_smith::kinds::size(value), value: value.clone() };
+        let stored = forge_top::Stored::Setting(SettingRow { key, edit: Edit::Set(expected.clone()) });
+        assert_eq!(
+            world.store.rows.get(&Key::Forge(forge_top::Key::Setting(key))),
+            Some(&Record::Forge { row: Box::new(stored) }),
+            "kept kind {kind}, scope {scope}"
+        );
+        assert_eq!(world.root.forge().setting(*kind, *scope, 1), (*kind == 22).then_some(&expected));
     }
 }
 

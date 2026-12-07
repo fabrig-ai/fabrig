@@ -92,6 +92,28 @@ mod waiting_reads {
     }
 
     #[test]
+    fn a_terminal_role_talk_does_not_reopen_unknown_ways() {
+        let mut fixture = starting_on_told();
+        fixture.event(crate::Event::Launchpad);
+        fixture.go(Address::Talk { project: fixtures::PROJECT, task: f::TASK });
+        let watch = fixture.watch(ways_subject());
+        fixture.up(Up::WatchEnded { watch, end: c::WatchEnd::Unknown });
+        let limits = fixtures::limits();
+        let env = skein_lib::Env {
+            now: skein_lib::Time::ZERO.saturating_add(limits.client.domain.backoff.first),
+            ..fixtures::env(&limits)
+        };
+        let mut out = Queue::uncapped();
+        crate::fire(&mut fixture.root, &env, &mut out);
+        let wanted = ways_subject();
+        for request in &out {
+            if let Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Open { subject, .. } } } = request {
+                assert_ne!(*subject, wanted, "unknown ways do not reopen while the talk stays open");
+            }
+        }
+    }
+
+    #[test]
     fn leaving_chat_closes_its_ended_delegate_and_ways_watches() {
         let mut fixture = waiting_reads(true);
         let watches = [fixture.watch(ended_subject()), fixture.watch(ways_subject())];

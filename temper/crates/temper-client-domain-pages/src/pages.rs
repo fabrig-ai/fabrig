@@ -2043,7 +2043,12 @@ fn configure_waiting(pages: &mut Pages, env: &Env<Limits>, client: &Client, out:
 
 fn watch_project_ways(pages: &mut Pages, project: u32, env: &Env<Limits>, out: &mut Queue<Request>) {
     if pages.project_ways.is_none() {
-        pages.project_ways = Some(project_ways::ProjectWays::new(project, &mut pages.next, env, out));
+        let ways = if let Address::Talk { .. } = pages.address {
+            project_ways::ProjectWays::for_talk(project, &mut pages.next, env, out)
+        } else {
+            project_ways::ProjectWays::new(project, &mut pages.next, env, out)
+        };
+        pages.project_ways = Some(ways);
     }
 }
 

@@ -3,7 +3,7 @@ use super::super::{goal_branch, goal_closer, goal_landing};
 use super::*;
 
 fn goal_world() -> (World, engine::Assignment, Box<[u8]>) {
-    goal_world_with(&StoryLimits { turn: true, spec_bytes: Some(1024), ..StoryLimits::default() })
+    goal_world_with(&StoryLimits { turn: true, ..StoryLimits::default() })
 }
 
 fn goal_world_with(limits: &StoryLimits) -> (World, engine::Assignment, Box<[u8]>) {
@@ -61,10 +61,10 @@ fn a_delivered_review_repair_is_reviewed_again_after_a_goal_train_advances_its_b
             landing_attempts: Some(1),
             goal_question_room: Some(temper_engine_domain_world::forge_routes::GoalQuestionRoom {
                 tasks: 16,
-                inbox_bytes: 4096,
+                // A delivered preparation result and its message header fit beside the goal's other results.
+                inbox_bytes: 16_384,
                 dependencies: None,
             }),
-            spec_bytes: Some(2048),
             inbox_messages: Some(16),
             stall: Some(Duration::from_secs(3600)),
             ..StoryLimits::default()
@@ -178,12 +178,17 @@ contract = 'change'
             batch: Some(3),
             slots: Some(4),
             tasks: Some(12),
-            spec_bytes: Some(2048),
             inbox_messages: Some(16),
             ..StoryLimits::default()
         },
         Gate::default(),
         FILES,
+    );
+    assert_eq!(
+        world.root.forge().landing_way(1),
+        temper_engine_domain_forge_change::Way::Turn,
+        "turn fixture home: {:?}",
+        world.root.project_temper_revision(1)
     );
     world.manual_prepare_jobs();
     let mut call = starting::call(Some(b"coordinate-main"));
@@ -608,7 +613,6 @@ fn a_goal_train_moving_the_head_ends_an_unstarted_landing_repair_and_lands_afres
         landing_members: Some(4),
         slots: Some(3),
         tasks: Some(12),
-        spec_bytes: Some(2048),
         inbox_messages: Some(16),
         dispatch_tests: Some(b"failures"),
         ..StoryLimits::default()

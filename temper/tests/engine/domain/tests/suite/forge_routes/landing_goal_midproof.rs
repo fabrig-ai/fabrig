@@ -43,6 +43,7 @@ fn proving_goal() -> ProvingGoal {
     // Main, the goal, the proving round and a second child's preparation coexist.
     world.fake_env.limits.limits.branches = 6;
     world.fake_env.limits.limits.commits = 32;
+    let tree = landing_home_tree(&world);
     world.fake = fake::Domain::new(&world.fake_env.limits, 71);
     fake::repository(
         &mut world.fake,
@@ -51,7 +52,7 @@ fn proving_goal() -> ProvingGoal {
             id: 2,
             name: b"org/repo".as_slice().into(),
             default: b"main".as_slice().into(),
-            tree: Box::new([]),
+            tree: tree.into_boxed_slice(),
             labels: Box::new([]),
             checks: raw::Checks {
                 sequence: None,

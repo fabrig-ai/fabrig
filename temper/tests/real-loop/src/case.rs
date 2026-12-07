@@ -542,7 +542,6 @@ pub fn fixture_5_4() -> forge::Fixture {
             agent["profile"]["declared"]["calls_per_response"] = 2.into();
             small_two_call_window(value, agent);
             value.jig_over("hub.run_calls", 2);
-            // Read all three spec parameters, including the planned path (name 6).
             value.jig_over("documents.lines", 4);
             // The director's two-owner batch was refused: "batch limit".
             value.jig_over("tasks.batch", 2);
@@ -551,7 +550,6 @@ pub fn fixture_5_4() -> forge::Fixture {
             // A needs room for two changes, each with a producer and reviewer.
             value.jig_over("tasks.tree_tasks", 16);
             for project in value["world_settings"]["policies"].as_array_mut().expect("projects") {
-                // B subscribes to its planned path before starting the change.
                 let tools = 0x0187 | 0x0020;
                 project["policy"]["ceiling"]["tools"] = tools.into();
                 project["policy"]["roles"][0]["authority"]["tools"] = tools.into();
@@ -648,6 +646,11 @@ pub fn fixture_6_4() -> forge::Fixture {
             value.jig_over("hub.accounts", 2);
             value.jig_over("fleet.calls", 1);
             value.jig_over("documents.lines", 2);
+            // a4's clean update needs another review at its exact head.
+            // The deployment rule selects this fixture's repository and branch.
+            let landing = &mut value["world_settings"]["landing"];
+            landing["deployment"] = std::mem::take(&mut landing["projects"][0]["rules"]);
+            landing["projects"] = json!([]);
             // Independent allotments fund a4's two reviews and the repair;
             // the project leaves five units beyond the role for that repair.
             value["world_settings"]["cap"] = 26.into();

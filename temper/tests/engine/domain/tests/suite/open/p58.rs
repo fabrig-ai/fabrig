@@ -26,9 +26,15 @@ fn landing_repair(named_tests: bool) -> (World, u64, engine::Assignment) {
         dispatch_passes: Some(0),
         dispatch_by_test: named_tests,
         dispatch_tests: named_tests.then_some(b"file".as_slice()),
-        spec_bytes: Some(4096),
         ..StoryLimits::default()
     });
+    assert_eq!(
+        world.root.forge().landing_way(1),
+        temper_engine_domain_forge_change::Way::Turn,
+        "turn fixture home: {:?}",
+        world.root.project_temper_revision(1)
+    );
+    assert!(world.root.forge().landing_file_in_force(1).is_some());
     let mut repair = None;
     for _ in 0..SETTLE_TICKS {
         world.prepare_tick();
@@ -40,7 +46,10 @@ fn landing_repair(named_tests: bool) -> (World, u64, engine::Assignment) {
             }
         }
     }
-    (world, task, repair.expect("failed landing gate assigns a repair"))
+    let repair = repair.unwrap_or_else(|| {
+        panic!("failed landing gate assigns a repair: {:?}; {:?}", change_row(&world, task), landing_rows(&world))
+    });
+    (world, task, repair)
 }
 
 #[test]

@@ -72,16 +72,29 @@ impl Place {
                 }
             }
         }
-        // The recipe already restarts after landing.json. Commit the model's provider there,
-        // so that restart takes the store's fake endpoint rather than its stock default.
+        // The template seeds startup, but the store supplies the provider on restart.
+        // Commit the fake endpoint in this copy only, against revision 2 after worker admission.
         let providers = fs::read_to_string(target.join("config/providers.json")).expect("fixture providers");
         let providers = providers.replace("{place.model}", &self.ports[7].to_string());
         let providers = temper_agent_fixtures::providers::parse(providers.as_bytes());
         let providers = temper_agent_fixtures::providers::flat(&providers);
-        let path = target.join("files/landing.json");
-        let mut settings = document(&path);
-        settings["items"].as_array_mut().expect("landing settings").extend(support::provider_setup::items(&providers));
-        support::write_private(&path, &serde_json::to_vec(&settings).expect("fixture settings"));
+        let settings = json!({"items": support::provider_setup::items(&providers)});
+        let settings_file = "fixture-providers.json";
+        support::write_private(
+            &target.join("files").join(settings_file),
+            &serde_json::to_vec(&settings).expect("fixture settings"),
+        );
+        let path = target.join("recipe");
+        let recipe = fs::read_to_string(&path).expect("fixture recipe");
+        let (before, after) = recipe.split_once("\ndeployment restart\n").expect("fixture restart step");
+        fs::write(
+            path,
+            format!(
+                "{before}\nctl settings apply {settings_file} --against 2 --key qa-fixture-providers\n\
+                 deployment restart\n{after}"
+            ),
+        )
+        .expect("fixture recipe with provider settings");
     }
 
     fn copy(&self) {
@@ -131,7 +144,7 @@ impl Place {
     fn walk(&self) {
         let lines = session::run(self, self.arguments(false), false, &[]);
         assert!(lines.last().is_some_and(|line| line.starts_with("walked turn-landing ")));
-        assert!(lines.iter().any(|line| line == "turn-landing:7 ok"), "walk restarted engine and worker");
+        assert!(lines.iter().any(|line| line == "turn-landing:8 ok"), "walk restarted engine and worker");
     }
 
     fn restore(&self) {

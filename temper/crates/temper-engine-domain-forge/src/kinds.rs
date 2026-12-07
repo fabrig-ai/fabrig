@@ -777,6 +777,15 @@ impl Domain {
         items.into_boxed()
     }
 
+    /// The rule a deployment-rule reset would expose, without changing settings.
+    #[must_use]
+    pub fn default_deployment_rule(&self, number: u32) -> Option<&settings::LandingRule> {
+        let Some(settings::SizedValue { value: Value::Rule(rule), .. }) = self.setting_default(1, 0, number) else {
+            return None;
+        };
+        Some(rule)
+    }
+
     fn setting_default(&self, kind: u32, scope: u32, number: u32) -> Option<&settings::SizedValue> {
         if settings::retired_refusal(kind).is_some() {
             return None;

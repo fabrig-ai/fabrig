@@ -258,8 +258,8 @@ impl State {
         // The case's design pull body and title-plus-body commit message exceed
         // the git-only fixture's 32-byte body and 50-byte message limits.
         config.limits.body_bytes = 2048;
-        // A closed pull keeps its item: the case's 5.4 keeps x3's closed pull while a1 opens another.
-        config.limits.items = 2;
+        // Case 5.4 keeps B's tracked issue and x3's closed pull while a1 opens another.
+        config.limits.items = 3;
         // A tracked goal projects its subtree's milestones as separate comments.
         config.limits.comments = 8;
         // A waiting pull's head, a red pushed tip and its repair's head hold CI statuses at once (6.4).

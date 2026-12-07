@@ -79,6 +79,7 @@ fn a_deferred_change_keeps_its_ended_dependency() {
     temper_engine_forge_world::open::exclude(&mut sweep, &[kind]).expect("hold admission exclusion");
     let run = workload::run_bounds(&Streams::new(8), &sweep, &limits).expect("deferred changes reach Ends");
     sweep.ran(&run.ledger);
+    assert_eq!(run.world.root.forge().inspection_holds().capacity(), limits.forge.holds);
     assert!(sweep.left_out("a_prepare_is_admitted_when_branch_holds_are_released") > 0);
     for change in run.workload.goals.iter().flat_map(|goal| &goal.changes) {
         let number = run.names.task(&change.name).expect("named change");

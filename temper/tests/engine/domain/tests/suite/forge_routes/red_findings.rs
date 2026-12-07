@@ -31,6 +31,16 @@ pub(super) fn triager_after_finding(number: u32) -> (World, engine::Assignment) 
     repairs::project_two(b"Triage project two's findings", vec![before], None)
 }
 
+fn settle_slow(world: &mut World, sequence: u64) {
+    let key = Key::Forge(forge_top::Key::Tier { repository: forge_world::REPO, tier: b"slow".as_slice().into() });
+    until(world, RUN_TICKS, "slow tier judged, posted and ended", |world| {
+        matches!(world.store.rows.get(&key), Some(Record::Forge { row })
+            if matches!(row.as_ref(), forge_top::Stored::Tier(tier)
+                if tier.record.sequence == sequence && tier.posting.is_none() && tier.task.is_none()))
+    });
+    tiers::sign_in(world);
+}
+
 /// The first park with an owed finding can wake the holder with its reminder.
 pub(super) fn reminded_run(world: &mut World, previous: &engine::Assignment) -> Option<engine::Assignment> {
     if !task(world, previous.task).connector_holdings().iter().any(|kept| kept.state.reminder.is_some()) {
