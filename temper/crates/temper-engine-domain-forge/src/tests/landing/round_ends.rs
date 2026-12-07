@@ -152,6 +152,7 @@ impl World {
             change.repository = REPO;
             change.task = 51_u64.checked_add(n).unwrap();
             change.change.task = change.task;
+            change.change.way = temper_engine_domain_forge_change::Way::Turn;
             change.change.state =
                 temper_engine_domain_forge_change::State::Ready { head: fixtures::HEAD, ready_since: w.env.wall };
             change.pull = Some(1_u64.checked_add(n).unwrap());

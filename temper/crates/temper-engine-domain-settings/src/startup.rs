@@ -210,6 +210,7 @@ pub fn prepare(mut config: Config, limits: &Limits) -> Result<Prepared, StartPro
     let prepare_capacity = (limits.tasks.spec_bytes, limits.tasks.result_bytes);
     let turn_capacity = turn_capacity(limits);
     let turn = forge::settings::ProjectLanding { by: forge::settings::LandingWay::Turn, ..Default::default() };
+    forge.give_repair_spec_bytes(limits.tasks.spec_bytes);
     forge.give_file_turn_refusal(translate::project_settings::turn_refusal(
         &turn,
         prepare_kind.is_some(),

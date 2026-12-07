@@ -623,6 +623,7 @@ fn verification_row(
     });
     row_and_key(mutations, &row, rng, bounds);
     let row = forge::Stored::ChangeCold(Box::new(forge::ChangeCold {
+        landing_wait: None,
         work: None,
         person: if rng.below(2) == 0 { None } else { Some(rng.next_u64()) },
         goal_title: optional_goal_words(rng),

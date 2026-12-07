@@ -51,7 +51,7 @@ CallRead: ceilings encoded=1073746014 decoded=1073758384; at_most(3) encoded=153
 Change: ceilings encoded=159590 decoded=167488; at_most(3) encoded=1070 decoded=669
 ChangeCi: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
 ChangeClaim: ceilings encoded=527 decoded=512; at_most(3) encoded=18 decoded=3
-ChangeCold: ceilings encoded=3307299 decoded=3334424; at_most(3) encoded=1329 decoded=2112
+ChangeCold: ceilings encoded=3307301 decoded=3334424; at_most(3) encoded=1331 decoded=2112
 ChangeEnding: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
 ChangeFailure: ceilings encoded=1048580 decoded=1048576; at_most(3) encoded=7 decoded=3
 ChangeFollows: ceilings encoded=32776 decoded=32768; at_most(3) encoded=104 decoded=96

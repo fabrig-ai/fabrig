@@ -59,10 +59,10 @@ impl Domain {
         out: &mut Queue<Request>,
     ) {
         let mut before_follows = Map::uncapped();
-        let mut before_copy_idle = Map::uncapped();
+        let mut landing_projects = Set::with_capacity(u32::try_from(items.len()).expect("bounded settings items"));
         for item in items {
-            if item.kind == 4 && item.number == 1 {
-                before_copy_idle.insert(item.scope, self.copy_idle_ask_seconds(item.scope)).expect("accepted projects");
+            if (item.kind == 4 || item.kind == 5) && item.number == 1 {
+                landing_projects.insert(item.scope).expect("accepted projects");
             }
             if item.kind == 12 {
                 before_follows
@@ -85,8 +85,8 @@ impl Domain {
             self.drop_proposal_settings(proposal, out);
         }
         self.rebuild_settings();
-        if !before_copy_idle.is_empty() {
-            self.refresh_copy_idle_bounds(&env.limits, Some(&before_copy_idle), out);
+        for &project in &landing_projects {
+            self.refresh_project_landing(env, project, crate::landing::LandingUpdate::Settings, out);
         }
         for item in items {
             if item.kind == 13 {
@@ -654,8 +654,7 @@ impl Domain {
         Some(self.file_landing_rules(project)?.0)
     }
 
-    /// The rules the forge holds from the home file and their commit. These
-    /// follow the revision taken, not the `[landing]` taken at the last start.
+    /// The rules the forge holds from the home file and their commit.
     #[must_use]
     pub fn file_landing_rules(&self, project: u32) -> Option<(&[settings::Held], skein_forge::api::Commit)> {
         let rules = self.held_rules.file_projects.get(&project)?;

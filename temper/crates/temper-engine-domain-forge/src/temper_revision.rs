@@ -561,7 +561,6 @@ fn take(d: &mut Domain, env: &Env<Limits>, pending: &Pending, observation: Obser
         refused: None,
     });
     let previous = row.number;
-    let previous_home = row.home;
     row.observed = pending.observed;
     match observation {
         Observation::Good(commit, good) => {
@@ -594,7 +593,7 @@ fn take(d: &mut Domain, env: &Env<Limits>, pending: &Pending, observation: Obser
     let moved = row.number != previous;
     out.push(Request::SaveTemperRevision { row, moved, ways_moved, old_areas });
     if ways_moved {
-        take_landing_rules(d, env, project, previous_home, pending.home, out);
+        d.refresh_project_landing(env, project, crate::landing::LandingUpdate::Home, out);
     }
     if changed {
         mark_approvals(out);
@@ -611,29 +610,6 @@ fn differs(row: &DotTemperRevision, pending: &Pending, good: &Good) -> bool {
 
 fn mark_approvals(out: &mut Queue<Request>) {
     out.push(Request::Marked { tasks: Box::new([crate::APPROVALS_SUBJECT]) });
-}
-
-fn take_landing_rules(
-    d: &mut Domain,
-    env: &Env<Limits>,
-    project: u32,
-    previous_home: Repository,
-    home: Repository,
-    out: &mut Queue<Request>,
-) {
-    use crate::landing::project_file;
-    let rules = if let Some(revision) = d.home_landing_revision(project)
-        && let Some(bytes) = revision.landing_file()
-    {
-        let file = temper_protocol_temper_dir::read_landing_file(bytes).expect("the taken tree was judged");
-        Some(project_file::rules(project, file.rules))
-    } else {
-        None
-    };
-    if previous_home != home {
-        d.held_rules.file_projects.remove(&project);
-    }
-    d.keep_file_rules(env, project, rules, out);
 }
 
 fn log_warnings(repository: &crate::Repository, commit: &Commit, warnings: &[Fault], out: &mut Queue<Request>) {

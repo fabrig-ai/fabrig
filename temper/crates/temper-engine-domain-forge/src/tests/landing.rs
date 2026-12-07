@@ -188,6 +188,7 @@ pub(super) fn landing_fixture_with(mut d: Domain) -> Domain {
     outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
     let mut row = fixtures::opening_row();
     row.repository = REPO;
+    row.change.way = temper_engine_domain_forge_change::Way::Turn;
     row.pull = Some(1);
     outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
     assert!(d.project_landing(
@@ -259,7 +260,7 @@ fn landing_row(task: u64, phase: policy::Phase) -> LandingRow {
 #[test]
 fn landing_preflight_checks_rules_and_live_room() {
     let mut d = landing_fixture();
-    assert_eq!(d.landing_admits(6, &[fixtures::CHANGE]), Err(LandingRefusal::Way));
+    assert_eq!(d.landing_admits(6, &[fixtures::CHANGE]), Err(LandingRefusal::Repository));
     assert_eq!(d.landing_admits(5, &[]), Err(LandingRefusal::Members));
     assert_eq!(d.landing_admits(5, &[fixtures::CHANGE; 3]), Err(LandingRefusal::Members));
     assert_eq!(d.landing_admits(5, &[999]), Err(LandingRefusal::Repository));
@@ -1231,6 +1232,7 @@ fn a_step_and_turn_join_the_same_walk() {
     let landing = turn_fixture().landing(61).expect("landing fixture").clone();
     let mut d = standing::queued_fixture();
     d.repositories.get_mut(&REPO).expect("fixture repository").home = false;
+    d.changes.get_mut(&fixtures::CHANGE).expect("member").change.way = temper_engine_domain_forge_change::Way::Turn;
     let (review, op) = standing::gather_rule_paths(&mut d, None, false);
     assert!(matches!(op, Op::Read(Read::Reviews { .. })));
     fixtures::answer(&mut d, review, Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }));
@@ -1510,7 +1512,7 @@ fn member_landing_at(d: &mut Domain, clock: &Env<Limits>, gates: Box<[policy::Ga
     collected(out)
 }
 
-fn member_landing_row(task: u64, gates: Box<[policy::GateProof]>) -> LandingRow {
+pub(super) fn member_landing_row(task: u64, gates: Box<[policy::GateProof]>) -> LandingRow {
     let mut row = landing_row(task, policy::Phase::Proving);
     row.landing.members = Box::new([policy::Member {
         round: None,
@@ -2396,6 +2398,7 @@ fn across_fixture() -> Domain {
     repository.home = false;
     outputs(&mut d, Event::Restore { record: Stored::Repository(repository) });
     let mut change = fixtures::opening_row();
+    change.change.way = temper_engine_domain_forge_change::Way::Turn;
     change.task = OTHER_CHANGE;
     change.change.task = OTHER_CHANGE;
     change.repository = OTHER_REPOSITORY;

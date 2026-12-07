@@ -1930,6 +1930,7 @@ fn documents_and_change_rows_from_before_offer_documents_read_without_a_source_o
             b"change_cold".as_slice(),
             d::Stored::ChangeCold(Box::new(cold.clone())),
             d::Stored::ChangeCold(Box::new(d::ChangeCold {
+                landing_wait: None,
                 work: None,
                 handed_documents: Some(d::HandedDocuments { task: 10, commit: [4; 32] }),
                 claims: Box::new([d::ChangeClaim {

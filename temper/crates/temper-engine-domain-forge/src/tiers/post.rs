@@ -436,7 +436,7 @@ pub(super) fn describe(d: &Domain, row: &TierRow, entry: u64) -> Option<(u16, cr
         return None;
     }
     let (operation, part) = identity(posting);
-    let purpose = super::described_purpose(d, row, operation, part)?;
+    let purpose = super::described_purpose(row, operation, part)?;
     if d.entries.get(&entry)?.entry.effect.write != write(d, row, posting, purpose) {
         return None;
     }

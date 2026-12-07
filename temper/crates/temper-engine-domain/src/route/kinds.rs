@@ -99,7 +99,6 @@ fn revision(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, fac
             }
         }
         worker_figures(domain, env, decision, revision);
-        project_settings::restored_repairs(facts, &mut domain.forge, env.limits.tasks.spec_bytes);
     }
     super::limit_settings::committed(domain, env, decision, facts);
 }

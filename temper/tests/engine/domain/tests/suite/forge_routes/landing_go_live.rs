@@ -1,9 +1,10 @@
-//! Going live across a restart with running work kept on its revision
+//! Going live with running work kept on its revision
 //! (temper/docs/design/domain/landing-settings.md, 1.1; temper/docs/design/domain/landing.md, 15;
 //! temper/docs/design/protocol/configuration/settings.md, 1).
 use super::super::{goal_branch, goal_landing, reviews};
 use super::*;
 use jig_domain_core::settings as s;
+use temper_engine_domain_forge_change::Way;
 
 fn narrow(authority: &mut authority::Authority) {
     authority.grants = authority.grants.iter().filter(|grant| grant.kind != 15).cloned().collect();
@@ -75,7 +76,7 @@ fn worker_hello(hosting: Box<[jig_domain_link::Hosting]>) -> engine::Event {
     hello
 }
 
-#[expect(clippy::too_many_lines, reason = "one owner revision takes a running producer across the go-live restart")]
+#[expect(clippy::too_many_lines, reason = "one owner revision takes a running producer across a live settings change")]
 pub(crate) fn a_project_with_its_own_roles_goes_live_by_turn_with_running_stays() {
     let broad = goal_branch::stock_defaults();
     let mut defaults = goal_branch::stock_defaults();
@@ -115,33 +116,17 @@ pub(crate) fn a_project_with_its_own_roles_goes_live_by_turn_with_running_stays(
     let policy_before = project_policy(&world).clone();
     assert_eq!(policy_before.permissions, own.permissions);
     assert_eq!(policy_before.roles.iter().find(|role| role.number == 1).expect("own member").requests, 185);
-    let (next, _) = landing(temper_landing_fixtures::Way::Turn).values();
+    let (mut next, _) = landing(temper_landing_fixtures::Way::Turn).values();
+    next.batch = 2;
     let items =
         Box::new([temper_engine_domain_world::kinds::item(4, 1, 1, &forge_top::settings::Value::Landing(next))]);
     world.send(temper_engine_domain_world::kinds::change(world.signed_in.expect("owner"), prior, 94, items));
     world.until(Until::Ready);
     assert_eq!(temper_engine_domain_world::kinds::revision(&world.store.rows), prior + 1, "{:?}", world.web_replies);
-    assert_eq!(
-        world.root.landing_way(1),
-        temper_engine_domain_forge_change::Way::Queue,
-        "accepted while running waits for the next start"
-    );
-    world.drain_cut();
-    world.restart_same();
-    for _ in 0..PAIR_TICKS {
-        world.tick();
-        if world.root.ready() {
-            break;
-        }
-    }
-    assert!(world.root.ready(), "restart: {:?}; {:?}", world.root.start_phase(), world.root.start_stop());
-    world.send(worker_hello(Box::new([protocol::hosting(
-        producer.task,
-        producer.attempt,
-        jig_domain_link::Phase::Active,
-    )])));
-    assert_eq!(world.root.landing_way(1), temper_engine_domain_forge_change::Way::Turn);
-    assert_eq!(*project_policy(&world), policy_before, "restart keeps the project's own roles");
+    assert_eq!(world.root.landing_way(1), Way::Turn);
+    assert_eq!(world.root.forge().train_batch(forge_world::REPO, b"main"), 2);
+    assert_eq!(goal_landing::row(&world, change).change.way, Way::Queue);
+    assert_eq!(*project_policy(&world), policy_before, "the project's own roles stay");
     world.send(engine::Event::Party({
         let change = Box::new(s::Change {
             against: prior + 1,
@@ -184,51 +169,17 @@ pub(crate) fn a_project_with_its_own_roles_goes_live_by_turn_with_running_stays(
     assert!(matches!(live_task(&world, producer.task).phase, tasks::Phase::Active(tasks::Active::Running { .. })));
     assert_eq!(project_policy(&world).permissions, own.permissions);
     assert_eq!(project_policy(&world).roles.iter().find(|role| role.number == 1).expect("own member").requests, 185);
-    push_change(&mut world, &producer, b"org/repo");
-    let tasks::Contract::Change { connector, .. } = live_task(&world, producer.task).contract else {
-        panic!("producer's change contract")
-    };
-    goal_landing::finish_run(
-        &mut world,
-        &producer,
-        tasks::TaskResult::Change {
-            title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
-            connector,
-            kind: 2,
-            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-            words: b"pushed".as_slice().into(),
-        },
-    );
-    let mut reviewed = Vec::new();
-    for _ in 0..PAIR_TICKS {
-        world.tick();
-        let row = goal_landing::row(&world, change);
-        assert!(!matches!(row.change.state, temper_engine_domain_forge_change::State::Held { .. }), "{row:?}");
-        assert_eq!(row.change.repairs, 0, "{row:?}");
-        assert_eq!(row.change.resolutions, 0, "{row:?}");
-        for row in landing_rows(&world) {
-            assert!(!matches!(
-                task_row(&world, row.landing.task).expect("landing task").phase,
-                tasks::Phase::Held { .. }
-            ));
-        }
-        if let Some((task, temper_engine_domain_forge_change::Delegate::Gate { .. })) = row.delegate
-            && !reviewed.contains(&task)
-            && let Some(run) = world.assigned.iter().find(|run| run.task == task).cloned()
-        {
-            reviewed.push(task);
-            reviews::finish_review(
-                &mut world,
-                &run,
-                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
-            );
-        }
-        if ended(&world, change) && landing_rows(&world).iter().all(|row| ended(&world, row.landing.task)) {
-            break;
-        }
-    }
-    let row = goal_landing::row(&world, change);
-    assert!(matches!(row.change.state, temper_engine_domain_forge_change::State::Landed { .. }), "{row:?}");
+    finish_change(&mut world, change, &producer);
+    assert_eq!(goal_landing::row(&world, change).change.way, Way::Queue);
+    assert!(landing_rows(&world).is_empty(), "the registered change lands by queue");
+
+    let mut call = temper_engine_domain_world::starting::call(Some(b"change"));
+    call.words = b"Another small fix".as_slice().into();
+    call.values.budget = Some(tasks::TemplateBudget::Amount(148_632));
+    let change = goal_branch::start_goal(&mut world, 96, call);
+    let producer = reviews::producer_for(&mut world, change);
+    assert_eq!(goal_landing::row(&world, change).change.way, Way::Turn);
+    finish_change(&mut world, change, &producer);
     let rows = landing_rows(&world);
     assert_eq!(rows.len(), 1, "one turn landing");
     let landing = &rows[0].landing;
@@ -247,4 +198,62 @@ pub(crate) fn a_project_with_its_own_roles_goes_live_by_turn_with_running_stays(
     assert!(ended(&world, change));
     assert!(ended(&world, landing.task));
     world.close();
+}
+
+fn finish_change(world: &mut World, change: u64, producer: &engine::Assignment) {
+    push_change(world, producer, b"org/repo");
+    if goal_landing::row(world, change).change.way == Way::Queue {
+        let branch = producer.workspace.repositories[0].push.as_deref().expect("producer branch");
+        let head = world.fake.branch(b"org/repo", branch).expect("pushed head");
+        goal_landing::status(world, head, raw::Check::Passed);
+    }
+    let tasks::Contract::Change { connector, .. } = live_task(world, producer.task).contract else {
+        panic!("producer's change contract")
+    };
+    goal_landing::finish_run(
+        world,
+        producer,
+        tasks::TaskResult::Change {
+            title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
+            connector,
+            kind: 2,
+            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
+            words: b"pushed".as_slice().into(),
+        },
+    );
+    let mut reviewed = Vec::new();
+    for _ in 0..PAIR_TICKS {
+        world.tick();
+        let row = goal_landing::row(world, change);
+        assert!(!matches!(row.change.state, temper_engine_domain_forge_change::State::Held { .. }), "{row:?}");
+        assert_eq!(row.change.repairs, 0, "{row:?}");
+        assert_eq!(row.change.resolutions, 0, "{row:?}");
+        for row in landing_rows(world) {
+            assert!(!matches!(
+                task_row(world, row.landing.task).expect("landing task").phase,
+                tasks::Phase::Held { .. }
+            ));
+        }
+        if let Some((task, temper_engine_domain_forge_change::Delegate::Gate { .. })) = row.delegate
+            && !reviewed.contains(&task)
+            && let Some(run) = world.assigned.iter().find(|run| run.task == task).cloned()
+        {
+            reviewed.push(task);
+            reviews::finish_review(
+                world,
+                &run,
+                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+            );
+        }
+        if ended(world, change) && landing_rows(world).iter().all(|row| ended(world, row.landing.task)) {
+            break;
+        }
+    }
+    let row = goal_landing::row(world, change);
+    assert!(matches!(row.change.state, temper_engine_domain_forge_change::State::Landed { .. }), "{row:?}");
+}
+
+#[test]
+fn live_landing_settings_keep_the_registered_way() {
+    a_project_with_its_own_roles_goes_live_by_turn_with_running_stays();
 }

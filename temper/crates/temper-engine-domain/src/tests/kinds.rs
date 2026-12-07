@@ -2459,7 +2459,11 @@ fn only_current_project_landing_and_gates_reads_carry_the_ways_files() {
     );
     temper_engine_step_kit::temper_dir::file_rows_fixture(&mut domain.forge, &env.with(env.limits.forge), PROJECT);
     let expected = temper_engine_domain_translate::project_ways::repository_files(&domain.forge, PROJECT);
-    assert_eq!(expected.len(), 4);
+    let [first, second, refused_at_start, last_refusal] = expected.as_ref() else { panic!("four files") };
+    assert!(first.taken.is_some());
+    assert!(second.taken.is_some());
+    assert!(refused_at_start.not_taken.is_some() && refused_at_start.taken.is_none());
+    assert!(last_refusal.refused.is_some() && last_refusal.taken.is_some());
     for kind in [4, 5, 6] {
         let answer = read_forge(
             &mut domain,
@@ -2971,7 +2975,7 @@ fn start_for_sign_off(store: &mut resume_fixture::StartStore, env: &Env<RootLimi
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the fixture checks that the swapped roster has no owners")]
-fn temper_dir_sign_off_is_taken_only_at_start_without_a_forge_link() {
+fn temper_dir_sign_off_is_taken_at_once_without_a_forge_link() {
     let (mut store, env) = resume::restored_start_store();
     let forge = 1;
     let repo = forge::Repository { project: PROJECT, home: false, ..owned_repository(forge) };
@@ -2981,17 +2985,19 @@ fn temper_dir_sign_off_is_taken_only_at_start_without_a_forge_link() {
     let off = settings::ProjectLanding { temper_dir_sign_off: false, ..on.clone() };
     store.keep(stored_landing(off.clone()));
     let mut domain = start_for_sign_off(&mut store, &env);
-    keep_landing(&mut domain, &env, on.clone());
-    assert!(!domain.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
     assert!(!domain.forge.temper_dir_sign_off_in_force(PROJECT));
+    keep_landing(&mut domain, &env, on.clone());
+    assert!(domain.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
+    assert!(domain.forge.temper_dir_sign_off_in_force(PROJECT));
 
     store.keep(stored_landing(on));
     let mut restarted = start_for_sign_off(&mut store, &env);
     assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
     assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT));
     keep_landing(&mut restarted, &env, off);
-    assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
-    assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT));
+    assert!(!restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
+    assert!(!restarted.forge.temper_dir_sign_off_in_force(PROJECT));
+    keep_landing(&mut restarted, &env, settings::ProjectLanding::default());
 
     let (mut unlinked, _) = reader_in(None, PROJECT);
     ::core::mem::swap(
@@ -3006,22 +3012,25 @@ fn temper_dir_sign_off_is_taken_only_at_start_without_a_forge_link() {
     assert!(!restarted.forge.temper_dir_sign_off_in_force(PROJECT));
 }
 #[test]
-fn accepted_repair_settings_wait_for_the_next_start() {
-    let (mut domain, mut env) = resume_fixture::root();
-    env.limits.tasks.spec_bytes = 8_192;
-    let landing = repairs_setting();
-    let connector::Judged::Accept { .. } =
-        judge_landing_value(&mut domain, &env, 4, PROJECT, settings::Value::Landing(landing.clone()))
-    else {
-        panic!("whole repairs accepted")
-    };
-    keep_landing(&mut domain, &env, landing.clone());
-    assert_eq!(domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(), b"repairs are off in project 1");
-    let (mut domain, env) = start_with_landing(Some(landing), 8_192);
-    assert_eq!(domain.forge.project_repairs(PROJECT).unwrap().goals, 2);
-    // Saving an off setting does not change this start's resolved repairs either.
-    keep_landing(&mut domain, &env, settings::ProjectLanding::default());
-    domain.forge.project_repairs(PROJECT).expect("this start still holds its repairs");
-    let (domain, _) = start_with_landing(Some(settings::ProjectLanding::default()), 8_192);
-    assert_eq!(domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(), b"repairs are off in project 1");
+fn accepted_repair_settings_take_effect_in_the_running_engine() {
+    for spec in [8_191, 8_192] {
+        let (mut domain, env) = start_with_landing(None, spec);
+        let landing = repairs_setting();
+        let connector::Judged::Accept { .. } =
+            judge_landing_value(&mut domain, &env, 4, PROJECT, settings::Value::Landing(landing.clone()))
+        else {
+            panic!("whole repairs accepted")
+        };
+        keep_landing(&mut domain, &env, landing);
+        if spec < 8_192 {
+            assert_eq!(
+                domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(),
+                b"repairs are off in project 1: tasks.spec_bytes"
+            );
+        } else {
+            assert_eq!(domain.forge.project_repairs(PROJECT).unwrap().goals, 2);
+        }
+        keep_landing(&mut domain, &env, settings::ProjectLanding::default());
+        assert_eq!(domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(), b"repairs are off in project 1");
+    }
 }

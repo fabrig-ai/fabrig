@@ -29,6 +29,7 @@ pub(crate) struct World {
     pub(super) subjects: Vec<api::Repository>,
     pub(crate) saved: Vec<DotTemperRevision>,
     pub(crate) saved_repositories: Vec<RepositoryRevision>,
+    pub(crate) wakes: Vec<u64>,
     unreadable_areas: Vec<(u32, Commit)>,
     warnings: Vec<Box<[u8]>>,
     pub(super) erased: Vec<Key>,
@@ -70,6 +71,7 @@ impl World {
             subjects: Vec::new(),
             saved: Vec::new(),
             saved_repositories: Vec::new(),
+            wakes: Vec::new(),
             unreadable_areas: Vec::new(),
             warnings: Vec::new(),
             erased: Vec::new(),
@@ -119,6 +121,8 @@ impl World {
                 self.plans.push(row);
             } else if let Request::News { task, news: News::Documents { before, after, change }, .. } = request {
                 self.corrections.push((task, before, after, change));
+            } else if let Request::WakeProcedure { task } = request {
+                self.wakes.push(task);
             } else if let Request::Erase { key } = request {
                 self.erased.push(key);
             }

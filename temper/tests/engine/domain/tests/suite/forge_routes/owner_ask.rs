@@ -1,11 +1,12 @@
 //! Owner sign-off through the root, jig and the fake forge (temper/docs/design/domain/forge/temper-dir.md, 7).
 use super::approval_identity::{adopt_with_identity, box_owner, post_approval, settle};
+use super::goal_landing::ended;
 use super::light_rules::{change_row, pushed_path_change_after_adoption, pushed_path_change_before_result};
 use super::temper_dir::{before_adoption_sized, request_changes, restore_adoption};
 use super::*;
 use jig_domain_contract::ops::{Act, Actor, Op};
 use jig_domain_core::{documents, reads};
-use skein_forge::api::Commit;
+use skein_forge::api::{self, Commit};
 use temper_engine_domain_forge_change::{Delegate, Repair, State, Way};
 
 const CI: &[u8] = b".temper/ci.toml";
@@ -381,6 +382,9 @@ fn a_repaired_head_replaces_the_unanswered_ask() {
     world.close();
 }
 
+const ALPHA: &[u8] = b"[[gates]]\nname = 'alpha'\nworkflow = 'alpha.yml'\nblocking = true\n";
+const BETA: &[u8] = b"[[gates]]\nname = 'beta'\nworkflow = 'beta.yml'\nblocking = true\n";
+
 fn assert_gates(world: &World, name: &[u8]) {
     let gates = world.root.inspection_repository_gates(PROJECT, forge_world::REPO).expect("file's gates in force");
     assert_eq!(gates.gates.iter().map(|gate| gate.name.as_ref()).collect::<Vec<_>>(), [name]);
@@ -388,8 +392,6 @@ fn assert_gates(world: &World, name: &[u8]) {
 
 #[test]
 fn an_owner_without_a_forge_account_lands_a_ci_edit_and_its_gates() {
-    const ALPHA: &[u8] = b"[[gates]]\nname = 'alpha'\nworkflow = 'alpha.yml'\nblocking = true\n";
-    const BETA: &[u8] = b"[[gates]]\nname = 'beta'\nworkflow = 'beta.yml'\nblocking = true\n";
     let world = adopted(
         &box_owner(),
         &[
@@ -407,15 +409,136 @@ fn an_owner_without_a_forge_account_lands_a_ci_edit_and_its_gates() {
     let form = needs(&mut world, change, head);
     approve(&mut world, form.task.number);
     assert_landed_by(&world, change, owner, head);
-    // Landing saves the new file; its gates take effect at the next start.
-    assert_gates(&world, b"alpha");
+    assert_gates(&world, b"beta");
     let revision = world.root.forge().repository_revision(forge_world::REPO).expect("landed CI revision");
     assert_eq!(revision.ci(), Some(BETA));
     assert_eq!(revision.number, 2);
-    world.drain_cut();
-    world.restart_same();
+    world.close();
+}
+
+fn dispatches(world: &World) -> Vec<&[u8]> {
+    world
+        .writes
+        .iter()
+        .filter_map(|write| match write {
+            api::Write::Dispatch { workflow, .. } => Some(workflow.as_ref()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn turn_change(world: World, key: u8, path: &[u8]) -> (World, u64) {
+    let (mut world, change, _, _, result) =
+        super::light_rules::pushed_path_change_with_key(world, key, b"main", &[(path, b"change")], None, None);
+    world.send(result);
+    super::light_rules::approve_way_review(&mut world, change);
+    (world, change)
+}
+
+fn alpha_and_beta(world: &mut World) {
+    world.fake_env.limits.limits.workflows = 2;
+    world.fake_env.limits.limits.files = 8;
+    world.fake_env.limits.limits.commits = 32;
+    world.fake_env.limits.limits.branches = 8;
+    let workflows = [b"alpha.yml".as_slice(), b"beta.yml"].map(|name| raw::Workflow {
+        fails: Box::new([]),
+        flaky: Box::new([]),
+        report: None,
+        select: None,
+        file: name.into(),
+        jobs: Box::new([b"proof".as_slice().into()]),
+        requirements: Box::new([]),
+        latency_min: Duration::from_secs(30),
+        latency_max: Duration::from_secs(30),
+        silent: 0,
+        passes: 1_000,
+        cue: None,
+    });
+    super::approval_identity::forge_with_workflows(world, Box::new(workflows));
+    fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Write);
+    for (path, body) in [
+        (CI, ALPHA),
+        (b".forgejo/workflows/alpha.yml", b"on: workflow_dispatch\n"),
+        (b".forgejo/workflows/beta.yml", b"on: workflow_dispatch\n"),
+    ] {
+        fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", path, body, 1)
+            .expect("seed the checks before adopting");
+    }
+}
+
+#[test]
+fn a_live_landing_keeps_alpha_while_the_next_takes_beta() {
+    let owner = box_owner();
+    let mut world = before_adoption_sized(
+        &owner,
+        forge_top::Mode::Connected,
+        Some(false),
+        &[],
+        StoryLimits { turn: true, person_executor: true, ..StoryLimits::default() },
+    )
+    .with_sign_in_lifetime(Duration::from_secs(3600));
+    alpha_and_beta(&mut world);
+    adopt_with_identity(&mut world, owner);
     settle(&mut world);
+    assert_gates(&world, b"alpha");
+    let (mut world, first) = turn_change(world, 92, b"first");
+    for _ in 0..2_400 {
+        world.tick();
+        if dispatches(&world).contains(&b"alpha.yml".as_slice()) {
+            break;
+        }
+    }
+    assert_eq!(dispatches(&world), [b"alpha.yml".as_slice()]);
+    let rows = super::landing::landing_rows(&world);
+    let [live] = rows.as_slice() else { panic!("one live landing") };
+    assert_eq!(live.landing.phase, forge_top::LandingPhase::Proving);
+    let landing = live.landing.task;
+
+    let tip = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", CI, BETA, 7)
+        .expect("an outside push to main");
+    world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
+        hint: api::Hint {
+            repository: forge_world::REPO,
+            change: api::Change::Branch(b"main".as_slice().into()),
+            key: None,
+        },
+    })));
+    for _ in 0..2_400 {
+        world.tick();
+        if world
+            .root
+            .forge()
+            .checks_revision(forge_world::REPO)
+            .is_some_and(|revision| revision.commit == translate::commit(tip))
+        {
+            break;
+        }
+    }
     assert_gates(&world, b"beta");
+    assert!(ended(&world, landing).is_none(), "the new checks took effect in flight");
+    for _ in 0..2_400 {
+        if ended(&world, landing).is_some() && ended(&world, first).is_some() {
+            break;
+        }
+        world.tick();
+    }
+    let rows = super::landing::landing_rows(&world);
+    let [live] = rows.as_slice() else { panic!("the first landing stayed in its train: {rows:?}") };
+    assert_eq!(live.landing.phase, forge_top::LandingPhase::Landed, "{live:?}");
+    assert_eq!(live.landing.task, landing);
+    assert!(ended(&world, first).is_some());
+    let old = dispatches(&world).len();
+    assert!(dispatches(&world).iter().all(|workflow| *workflow == b"alpha.yml"));
+
+    let (mut world, second) = turn_change(world, 93, b"second");
+    for _ in 0..2_400 {
+        if ended(&world, second).is_some() {
+            break;
+        }
+        world.tick();
+    }
+    assert!(ended(&world, second).is_some());
+    assert_eq!(&dispatches(&world)[old..], [b"beta.yml".as_slice()]);
     world.close();
 }
 

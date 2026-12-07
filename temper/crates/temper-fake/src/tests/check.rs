@@ -202,6 +202,7 @@ fn entry(repository: Repository, number: u64, head: [u8; 32], parked: bool) -> d
 #[expect(clippy::too_many_lines, reason = "the fixture lists the full change row")]
 fn changed(task: u64, repository: Repository, pull: Option<u64>, head: Option<[u8; 32]>) -> d::Stored {
     d::Stored::Change(Box::new(d::ChangeRow {
+        landing_wait: None,
         work: None,
         settling: false,
         behind_wait: None,

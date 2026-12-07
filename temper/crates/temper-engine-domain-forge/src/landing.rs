@@ -30,6 +30,8 @@ mod file_checks;
 mod formed;
 pub(crate) mod members;
 pub(crate) mod project_file;
+mod settings;
+pub(crate) use settings::LandingUpdate;
 mod temper_dir;
 pub(crate) mod timeout;
 
@@ -68,12 +70,14 @@ pub(crate) struct State {
     file_turn_refusal: Option<Box<[u8]>>,
     pub(crate) settings: Map<u32, crate::settings::ProjectLanding>,
     repairs: Map<u32, Result<crate::settings::Repairs, &'static [u8]>>,
+    repair_specs_fit: bool,
     pub(crate) held: bool,
     pub(crate) pending: Map<Token, Pending>,
     decisions: Map<u64, Ready>,
     progress: Map<u64, read_wait::Progress>,
     pub(crate) keys: Map<Position, (api::Commit, Option<api::Commit>, policy::Key)>,
     pub(crate) main_keys: Map<RepositoryGate, KeyAt>,
+    main_keys_changed: Set<api::Repository>,
     pub(crate) flights: Map<ReceiptKey, runs::Follow>,
     pub(crate) claim_proofs: claim_proofs::State,
     pub(crate) faults: Map<Position, runs::Follow>,
@@ -312,12 +316,14 @@ impl State {
             file_turn_refusal: None,
             settings: Map::with_capacity(l.judge_projects),
             repairs: Map::with_capacity(l.judge_projects),
+            repair_specs_fit: true,
             held: false,
             pending: Map::with_capacity(l.landings),
             decisions: Map::with_capacity(l.landings),
             progress: Map::with_capacity(l.landings),
             keys: Map::with_capacity(slots),
             main_keys: Map::with_capacity(l.repositories.checked_mul(l.gates).expect("gate bounds")),
+            main_keys_changed: Set::with_capacity(l.repositories),
             flights: Map::with_capacity(slots),
             claim_proofs: claim_proofs::State::new(),
             faults: Map::with_capacity(slots),
@@ -391,6 +397,27 @@ fn startup_file_warning(
     });
 }
 
+fn tier_lists_changed(before: &[RepositoryGates], after: &[RepositoryGates]) -> bool {
+    for (from, to) in [(before, after), (after, before)] {
+        for row in from {
+            if row.tiers.is_empty() {
+                continue;
+            }
+            let mut same = false;
+            for other in to {
+                if row.repository == other.repository {
+                    same = row.tiers == other.tiers;
+                    break;
+                }
+            }
+            if !same {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 fn valid_tier(tier: &crate::Tier, limits: &Limits) -> bool {
     if tier.name.is_empty()
         || tier.name.len() > policy::CHECK_NAME_BYTES
@@ -434,15 +461,10 @@ impl Domain {
     pub fn landing_held(&self) -> bool {
         self.landing.held
     }
-    /// A home's file supplies the idle time until restart; otherwise, read committed kind 4 live.
+    /// The idle time from the project's landing in force.
     #[must_use]
     pub fn copy_idle_ask_seconds(&self, project: u32) -> u32 {
-        if self.landing_file_in_force(project).is_some()
-            && let Some(landing) = self.landing_settings(project)
-        {
-            return landing.copy_idle_ask_seconds;
-        }
-        match self.kind_four_landing(project) {
+        match self.landing_settings(project) {
             Some(landing) => landing.copy_idle_ask_seconds,
             None => crate::settings::COPY_IDLE_ASK_SECONDS_DEFAULT,
         }
@@ -453,18 +475,18 @@ impl Domain {
         self.landing.file_turn_refusal = refusal;
     }
 
-    /// The number and commit of the home revision whose `[landing]` this start took.
+    /// The number and commit of the home revision whose `[landing]` is in force.
     #[must_use]
     pub fn landing_file_in_force(&self, project: u32) -> Option<(u64, api::Commit)> {
         self.landing.files_in_force.get(&project).copied()
     }
 
-    /// The landing built at restore, never the current proposed or committed setting.
+    /// The project's landing in force, never a proposed setting.
     #[must_use]
     pub fn landing_settings(&self, project: u32) -> Option<&crate::settings::ProjectLanding> {
         self.landing.settings.get(&project)
     }
-    /// The sign-off in force is taken at start and applies on every forge.
+    /// The sign-off in force applies on every forge.
     #[must_use]
     pub fn temper_dir_sign_off_in_force(&self, project: u32) -> bool {
         match self.landing_settings(project) {
@@ -480,11 +502,17 @@ impl Domain {
             Some(crate::settings::Flakes::Rerun(_)) | None => true,
         }
     }
-    /// One start's resolution, supplied by the root with jig's current facts (red-repairs.md, 7).
+    /// The start's room for repair specs (red-repairs.md, 7).
+    pub fn give_repair_spec_bytes(&mut self, spec_bytes: u32) {
+        self.landing.repair_specs_fit = spec_bytes >= 8_192;
+    }
+
+    /// Keep a project's resolved repairs.
+    #[cfg(test)]
     pub fn take_project_repairs(&mut self, project: u32, repairs: Result<crate::settings::Repairs, &'static [u8]>) {
         self.landing.repairs.insert(project, repairs).expect("restored project repairs");
     }
-    /// Repairs available for this start alone (red-repairs.md, 4.2).
+    /// Repairs in force (red-repairs.md, 4.2).
     pub fn project_repairs(&self, project: u32) -> Result<&crate::settings::Repairs, Box<[u8]>> {
         let field = match self.landing.repairs.get(&project) {
             Some(Ok(repairs)) => return Ok(repairs),
@@ -498,124 +526,6 @@ impl Domain {
         };
         Err(skein_lib::bytes::concat(&[b"repairs are off in project ", number.as_bytes(), &suffix]))
     }
-    pub(crate) fn restore_landing_settings(&mut self, out: &mut Queue<Request>) {
-        use crate::settings::{SettingSlot, Value};
-        self.landing.repairs = Map::with_capacity(self.landing.limits.judge_projects);
-        self.landing.files_in_force = Map::with_capacity(self.landing.limits.judge_projects);
-        self.held_rules.file_projects = Map::with_capacity(self.landing.limits.judge_projects);
-        let mut projects = Map::uncapped();
-        for (key, _) in &self.setting_rows {
-            if (key.kind == 4 || key.kind == 5) && (key.slot == SettingSlot::Change || key.slot == SettingSlot::Default)
-            {
-                projects.insert(key.scope, ()).expect("restored projects");
-            }
-        }
-        if let Some(stock) = &self.setting_stock {
-            for item in stock {
-                if item.kind == 4 || item.kind == 5 {
-                    projects.insert(item.scope, ()).expect("stock projects");
-                }
-            }
-        }
-        file_checks::restore(self, &mut projects, out);
-        for (&project, ()) in &projects {
-            let gates = match self.setting(5, project, 1) {
-                Some(value) => match &value.value {
-                    Value::Gates(v) => self.landing.settings_gates(project, &v.repositories),
-                    Value::Landing(_)
-                    | Value::Rule(_)
-                    | Value::Charter(_)
-                    | Value::Questions(_)
-                    | Value::Ways
-                    | Value::Classes(_)
-                    | Value::CharterWords(_)
-                    | Value::ProjectWords
-                    | Value::Goal(_)
-                    | Value::Follow(_)
-                    | Value::Dependency(_)
-                    | Value::ProjectAreas(_)
-                    | Value::ProjectTriager(_)
-                    | Value::Limits(_)
-                    | Value::AgentFigures(_)
-                    | Value::Welcome(_) => unreachable!("kind 5 has gates value"),
-                },
-                None => Box::new([]),
-            };
-            let settings = self.kind_four_landing(project).cloned().unwrap_or_default();
-            self.take_project_landing(project, gates, settings);
-        }
-    }
-
-    pub(crate) fn restore_home_landing_files(&mut self, out: &mut Queue<Request>) {
-        let mut projects = List::with_capacity(self.temper_revisions.rows.len());
-        for (&project, row) in &self.temper_revisions.rows {
-            if row.landing_file().is_some() {
-                projects.push(project).expect("one candidate file per project");
-            }
-        }
-        for project in projects.into_boxed() {
-            let gates = match self.landing.projects.get(&project) {
-                Some((_, gates, _, _, _)) => gates.as_ref(),
-                None => &[],
-            };
-            let Some((revision, file)) = project_file::at_start(self, project, gates, out) else { continue };
-            let gates = match self.landing.projects.remove(&project) {
-                Some((_, gates, _, _, _)) => gates,
-                None => Box::new([]),
-            };
-            let kind_four = self.kind_four_landing(project).cloned().unwrap_or_default();
-            let settings = crate::settings::ProjectLanding {
-                combine_main: kind_four.combine_main,
-                combine_other: kind_four.combine_other,
-                ..file.landing
-            };
-            self.landing.files_in_force.insert(project, revision).expect("one file per home");
-            self.held_rules
-                .file_projects
-                .insert(project, project_file::rules(project, file.rules))
-                .expect("one rule list per project");
-            self.take_project_landing(project, gates, settings);
-        }
-    }
-
-    fn take_project_landing(
-        &mut self,
-        project: u32,
-        gates: Box<[RepositoryGates]>,
-        settings: crate::settings::ProjectLanding,
-    ) {
-        assert!(
-            self.project_landing(
-                project,
-                settings.by,
-                gates,
-                policy::Project {
-                    gate_retries: u32::from(settings.gate_retries),
-                    gate_timeout: skein_lib::Duration::from_millis(settings.gate_timeout_ms)
-                },
-                crate::AfterLanding {
-                    wait: settings.wait,
-                    verdict: temper_engine_domain_forge_tiers::Settings {
-                        retries: u32::from(settings.tier_retries),
-                        suspects: temper_engine_domain_forge_tiers::Suspects::Bisect
-                    },
-                    bound: skein_lib::Duration::from_millis(settings.verification_bound_ms)
-                }
-            ),
-            "judged restored landing settings"
-        );
-        if settings.batch != 1 {
-            assert!(self.project_batch(project, settings.batch), "judged restored batch");
-        }
-        self.landing.settings.insert(project, settings).expect("restored project settings");
-    }
-
-    fn kind_four_landing(&self, project: u32) -> Option<&crate::settings::ProjectLanding> {
-        let value = self.setting(4, project, 1)?;
-        let crate::settings::Value::Landing(landing) = &value.value else { unreachable!("kind 4 has landing value") };
-        Some(landing)
-    }
-
     fn turn_supported_on(&self, repository: api::Repository) -> bool {
         match self.configured.get(&repository.forge) {
             Some(forge) => forge.kind != crate::Kind::GitHub,
@@ -703,19 +613,13 @@ impl Domain {
                 }
             }
         }
-        let mut has_tiers = false;
-        if let Some((_, old, _, _, _)) = self.landing.projects.get(&project) {
-            for repository in old {
-                has_tiers |= !repository.tiers.is_empty();
-            }
-        }
-        for repository in &gates {
-            has_tiers |= !repository.tiers.is_empty();
-        }
+        let before = match self.landing.projects.get(&project) {
+            Some((_, checks, _, _, _)) => checks.as_ref(),
+            None => &[],
+        };
+        let tiers_changed = tier_lists_changed(before, &gates);
         let saved = self.landing.projects.insert(project, (way, gates, after, gates_policy, 1)).is_ok();
-        if saved && has_tiers {
-            self.tier_ops.dirty = true;
-        }
+        self.tier_ops.dirty |= saved && tiers_changed;
         saved
     }
     /// The project's forming cap, checked against its deployment (domain/landing-settings.md, 1.1).
@@ -804,7 +708,7 @@ impl Domain {
     pub fn joined_changes(&self, project: u32, task: u64, graph: &[crate::ChangeDependencies]) -> Box<[u64]> {
         let mut joined = List::with_capacity(self.landing.limits.changes);
         joined.push(task).expect("one change admitted");
-        if self.landing.way(project) != change::Way::Turn {
+        if !joinable(self, project, task) {
             return joined.into_boxed();
         }
         // Every pass adds at least one vertex or has reached the fixed point.
@@ -847,9 +751,6 @@ impl Domain {
 
     pub(crate) fn landing_members_admit(&self, project: u32, changes: &[u64]) -> Result<(), crate::LandingRefusal> {
         use crate::LandingRefusal;
-        if self.landing.way(project) != change::Way::Turn {
-            return Err(LandingRefusal::Way);
-        }
         if changes.is_empty() || changes.len() > skein_lib::usize_of(self.landing.limits.landing_members) {
             return Err(LandingRefusal::Members);
         }
@@ -873,6 +774,9 @@ impl Domain {
                 }
             } else {
                 train = Some((row.repository, row.base.clone()));
+            }
+            if row.change.way != change::Way::Turn {
+                return Err(LandingRefusal::Way);
             }
             if !self.train_free(row.repository, &row.base) {
                 return Err(LandingRefusal::Train);
@@ -1138,7 +1042,7 @@ fn ordered_changes(d: &Domain, joined: &[u64], graph: &[crate::ChangeDependencie
 fn joinable(d: &Domain, project: u32, task: u64) -> bool {
     let Some(row) = d.changes.get(&task) else { return false };
     let Some(repository) = d.repositories.get(&row.repository) else { return false };
-    if repository.project != project {
+    if repository.project != project || row.change.way != change::Way::Turn {
         return false;
     }
     if d.landing_of(task).is_some() || !row.asks.is_empty() || !member_checked(d, row) {
@@ -1415,6 +1319,16 @@ pub(crate) fn save_row(d: &mut Domain, wall: Wall, mut row: LandingRow, out: &mu
 }
 pub(crate) fn register(d: &mut Domain, env: &Env<Limits>, mut row: LandingRow, out: &mut Queue<Request>) {
     row.formed = Some(formed::at_formation(d, &row));
+    if let Some(first) = row.landing.members.first() {
+        let repo = repository(first);
+        if let Some(adopted) = d.repository(repo)
+            && adopted.landing == row.landing.branch
+            && d.landing.main_keys_changed.remove(&repo)
+        {
+            // Live trains can keep caching their old keys; drop those keys before the next train uses them.
+            forget_main_keys(d, repo);
+        }
+    }
     let task = row.landing.task;
     let mut changes = List::with_capacity(env.limits.landing_members);
     for member in &row.landing.members {
@@ -7772,15 +7686,8 @@ pub(crate) fn release_repository(
     for key in keys.into_boxed() {
         let _row = d.landing.faults.remove(&key).expect("collected landing.faults");
     }
-    let mut keys = List::with_capacity(d.landing.main_keys.len());
-    for (key, _row) in &d.landing.main_keys {
-        if key.0 == repository {
-            keys.push(key.clone()).expect("bounded landing.main_keys");
-        }
-    }
-    for key in keys.into_boxed() {
-        let _row = d.landing.main_keys.remove(&key).expect("collected landing.main_keys");
-    }
+    forget_main_keys(d, repository);
+    d.landing.main_keys_changed.remove(&repository);
     let mut keys = List::with_capacity(d.landing.flights.len());
     for (key, _row) in &d.landing.flights {
         if key.repository == repository {
@@ -7851,4 +7758,16 @@ fn emit_decision(out: &mut Queue<Request>, request: Request, d: &mut Domain, env
         }
     }
     emit(out, request);
+}
+
+fn forget_main_keys(d: &mut Domain, repository: api::Repository) {
+    let mut keys = List::with_capacity(d.landing.main_keys.len());
+    for (key, _row) in &d.landing.main_keys {
+        if key.0 == repository {
+            keys.push(key.clone()).expect("bounded landing.main_keys");
+        }
+    }
+    for key in keys.into_boxed() {
+        let _row = d.landing.main_keys.remove(&key).expect("collected landing.main_keys");
+    }
 }
