@@ -128,11 +128,12 @@ The browser's addresses and navigation are split from [the browser overview](REA
   A question, message and proposal use their own number N: a task can
   have several needs at once. A task key without `at` opens only an
   unambiguous live need of that task. Other keys are `approval/<change>`,
-  `finding/<project-number>/<number>`, `proposal/<party>/<number>` and
-  `follow/<project-number>/<follow>/<after>`, where `after` is the queue
-  entry's 64 lowercase hex digits. These keep the existing decimal
-  identities. An explicit key that doesn't name an open card never falls
-  through to another card.
+  `proposal/<party>/<number>` and `follow/<project-number>/<follow>/<after>`,
+  where `after` is the queue entry's 64 lowercase hex digits. These keep the
+  existing decimal identities. An explicit key that doesn't name an open
+  card never falls through to another card. Saved `finding/<project-number>/<number>`
+  paths return to the list with its project and goal filter; `kind=finding`
+  is dropped like any unknown kind.
 - **A decision's number is local to its project.** The project in
   `/<project>/needs/decided/<number>` (or in a legacy `project` query)
   identifies the decision's project. A link from a list across projects

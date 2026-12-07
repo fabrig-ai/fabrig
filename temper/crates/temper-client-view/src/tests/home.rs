@@ -97,7 +97,16 @@ fn stuck_project() -> d::Domain {
     let standing = standing.expect("standing inbox watch");
     let mut opening = drive(&mut root, d::Event::Went { place: d::Place::Address(PROJECT_NEEDS) });
     held_findings_document(&mut root, &opening);
+    let cards = f::needs::cards_watch(&opening).expect("separate card watch");
+    for watch in [standing, cards] {
+        f::needs::deliver_inbox(&mut root, watch, stuck_inbox(), &mut opening);
+    }
     let needs = &NeedsFixture { objects: &HELD_NEEDS, delivered: true, decided: true };
+    settle_home(&mut root, &mut opening, Some(needs), None, None);
+    root
+}
+
+fn stuck_inbox() -> c::Inbox {
     let mut rows = List::with_capacity(HELD_COUNT);
     for (index, object) in HELD_NEEDS.into_iter().enumerate() {
         rows.push(super::documents::entry(
@@ -109,21 +118,7 @@ fn stuck_project() -> d::Domain {
         ))
         .unwrap();
     }
-    let inbox = super::documents::inbox(rows, HELD_COUNT, c::Count { value: 0, limited: false }, 0, false);
-    let cards = f::needs::cards_watch(&opening).expect("separate card watch");
-    for watch in [standing, cards] {
-        let mut replies = drive(
-            &mut root,
-            d::Event::Client {
-                event: jig_client::Event::Up { up: super::documents::inbox_delivery(watch, inbox.clone()) },
-            },
-        );
-        while let Some(request) = replies.pop() {
-            opening.push(request);
-        }
-    }
-    settle_home(&mut root, &mut opening, Some(needs), None, None);
-    root
+    super::documents::inbox(rows, HELD_COUNT, c::Count { value: 0, limited: false }, 0, false)
 }
 
 #[test]
@@ -196,19 +191,53 @@ fn a_stuck_tasks_pager_counts_no_findings() {
 }
 
 #[test]
+fn across_projects_leave_out_the_projects_held_findings() {
+    let mut root = stuck_project();
+    for address in [Address::AllHome, Address::Inbox { filter: d::address::Filter::ALL }] {
+        let mut opening = drive(&mut root, d::Event::Went { place: d::Place::Address(address) });
+        for request in &opening {
+            if let d::Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down {
+                        down: jig_client::Down::Open { subject: jig_client::Watchable::Family { record, .. }, .. },
+                    },
+            } = request
+                && let Some(watching) = wire::decode_watching(&record.bytes, &w::CEILINGS)
+                && let w::Watch::Findings(_) = watching.watch
+            {
+                panic!("no findings read without routing or a group");
+            }
+        }
+        if let Some(cards) = f::needs::cards_watch(&opening) {
+            f::needs::deliver_inbox(&mut root, cards, stuck_inbox(), &mut opening);
+        }
+        settle_home(
+            &mut root,
+            &mut opening,
+            Some(&NeedsFixture { objects: &HELD_NEEDS, delivered: true, decided: true }),
+            None,
+            None,
+        );
+        let view = status_view(&root, true);
+        contains(&f::main_text(view.tree()), "Two things need you.");
+        main_find(view.tree(), Role::Heading { level: 2 }, "Needs you · 2".as_bytes());
+        assert!(f::find(view.tree(), Role::Link, b"Needs you 2").is_some());
+        assert!(f::find(view.tree(), Role::Link, b"Needs 2").is_some());
+        absent(&f::main_text(view.tree()), "A finding I hold");
+    }
+}
+
+#[test]
 fn across_projects_count_each_findings_question_as_one_need() {
     const QUESTIONS: [&str; 2] = [f::groups::QUESTION, "Again?\nFindings: 2/2 2/8\nChoice: A"];
     let findings = f::groups::bugs();
-    let mut own = findings[0].clone();
-    own.title = b"A finding I hold".as_slice().into();
     let inbox = Address::Inbox { filter: d::address::Filter::ALL };
     for address in [Address::AllHome, inbox] {
-        let root = f::groups::at(&QUESTIONS, &findings, core::slice::from_ref(&own), false, address);
+        let root = f::groups::at(&QUESTIONS, &findings, &[], false, address);
         let view = group_view(&root, true);
         main_find(view.tree(), Role::Heading { level: 1 }, b"Two things need you.");
         main_find(view.tree(), Role::Heading { level: 2 }, "Needs you · 2".as_bytes());
         assert!(f::find(view.tree(), Role::Link, b"Needs you 2").is_some());
-        absent(&f::main_text(view.tree()), "A finding I hold");
     }
 }
 

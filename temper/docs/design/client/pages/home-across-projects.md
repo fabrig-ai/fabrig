@@ -83,26 +83,22 @@ This document holds home on All projects, split from [`home.md`](home.md).
     (`../../draft/home-at-a-glance.md`, 2): its first three open cards in
     Needs you's order, each drawn whole (*Its cards*, below); then, with more than
     three open, `temper-home-more`, 13.5 px and muted: with four open, "One
-    more", a link, then on the same line the fourth card's severity glyph
-    where it is a finding's (`home-findings.md`, 1), and its short line: a
-    finding's "TITLE · KIND · AGE", any other card's SHORT
-    (`needs-you.md`, 1, *SHORT*), then " · ", its kind and age as its from
-    line words them, "Keep the old rows for one release? · a question · 16
-    min"; with more, "N more" alone, the link, N in number words to
-    "Nine", digits after. The terminal prints the line's words, a
-    finding's severity word after its title: "One more: TITLE · high ·
-    review · 1 d". Where two cards or more are drawn and every one of them
+    more", a link, then on the same line the fourth card's short line:
+    its SHORT (`needs-you.md`, 1, *SHORT*), then " · ", its kind and age
+    as its from line words them, "Keep the old rows for one release? · a
+    question · 16 min". A question about findings has its group's compact
+    line instead (`home-findings.md`, 1, *Its line*). With more, "N more"
+    alone, the link, N in number words to "Nine", digits after. Where two
+    cards or more are drawn and every one of them
     has the same reason line, it is said once, under the cards and the
     *More* line, in its plural form (`needs-you.md`, 1, *Why it reached
     you*, *In the plural*),
     and no card draws its own; otherwise each card says its own.
   - *Its cards,* each drawn whole, as Needs you draws its card, a
     `temper-need-card` (the whole story's `home.html`, `.card.need`), in
-    Needs you's order (`needs-you.md`, 1, *What the client keeps*: a card
-    about findings by its highest severity, high first, any other card
-    with high's, then the oldest first). A
-    finding the person holds is a card of its own, drawn as
-    `home-findings.md`, 1, *A finding's own card* says; any other card has:
+    Needs you's order (`needs-you-state.md`, 1, *The open cards*). A
+    question about findings keeps its group's context
+    (`home-findings.md`, 1, *A group's card*). Its cards have:
     - *its from line,* mono and muted, its work's names in ink, as
       *Needs you*'s card draws them (`needs-you.md`, 1, *The card*):
       the project's chip, `temper-chip`, its name; the milestone and the

@@ -2,6 +2,13 @@
 
 ## 1. The page
 
+Needs you lists decisions and work that wait for the person, not standalone
+findings, in the browser or terminal. Findings are still filed, routed and
+held as before (`../../domain/findings.md`). They may get a page of their
+own later. A question about findings is still a question and counts once;
+its findings provide context, not additional needs
+(`needs-you-terminal.md`, 1, **A group of findings**).
+
 ### 1.2 The browser's cards
 
 - **Needs you** is a browser list in Work's column and look (`work.md`,
@@ -28,8 +35,8 @@
     its detail with the list's filter. Keep the existing order and count
     (`needs-you-state.md`, 1, *The open cards*). As on Tasks, use a 7 px
     dot in `--gf-signal` and a muted 12 px mono kind on the 94 px track:
-    "question", "proposal", "stuck", "person task", "approval", "funds",
-    or "finding". The middle has its SHORT at 14 px in ink, whole up to
+    "question", "proposal", "stuck", "person task", "approval", or
+    "funds". The middle has its SHORT at 14 px in ink, whole up to
     70% of the cell, and "in TITLE" at 13 px muted, cut first. TITLE is
     the nearest goal, else milestone, else chat or asking task; lead
     with "PROJECT ›" across projects. An unread row's title is its own
@@ -278,8 +285,8 @@
   - *SHORT:* a question's line or a person task in words' question; a
     proposal's reason's first sentence; a stuck task's sentence (*Why
     it's held*); a
-    funds card's "S of L used"; an ordinary person task's or finding's
-    title; an approval's question. Home and the terminal keep their
+    funds card's "S of L used"; an ordinary person task's title; an
+    approval's question. Home and the terminal keep their
     existing from lines and compact forms (*Its title once*, above).
   - *Answered,* when any: Work's heading "Answered · N" with "Home"
     at its right. Each line uses the decision row's time, question and
@@ -293,8 +300,8 @@
     shows (1.5). *Decided for you* follows it while a row shows
     (`home-decisions.md`, 1), then *Tell temper* on a project's list
     (`needs-you-tell.md`, 1).
-  - *Its acts.* Choices, replies and a finding's Backlog keep the held
-    send and Undo; the address advances by replacement, and after the
+  - *Its acts.* Choices and replies keep the held send and Undo; the
+    address advances by replacement, and after the
     last opens the list (`needs-you-state.md`, 1, *At*). A too-long answer
     stays and says so as before. The terminal inbox's "Later" still
     marks it and moves on with its toast.
@@ -356,48 +363,9 @@
       a budget always waits for you." An approval, whose rule its context
       names, and a person task not in words, the person's own work, have
       no line.
-    - *A finding the person holds* (1, *A finding that is the person's*;
-      `../../draft/home-for-a-person.md`, 3), by *Tell temper*'s rule
-      (*Where it goes*) read for the finding: with an area, "Reached you as
-      AREA’s owner."; else, where the project's settings name a triager
-      that stands and *Goes to* would name it "you" (the party `me`
-      names), "Reached you as PROJECT’s triager: findings that no area
-      owns come to you."; else "Reached you as PROJECT’s owner: findings
-      that no area owns come to you." PROJECT is the project's name as
-      `me` names it. Until the project's `findings` document is read, no
-      line. It is drawn in the finding's detail facts, and on Home's card (`home.md`, 1,
-      **Findings, drawn**, *A finding's own card*).
-    - *A finding raised to the project's owners*
-      (`../../domain/finding-holdings.md`, 8): a task's finding whose row's
-      delivery is `held` and `raised` (`../forge/records.md`, 7), on the
-      card of a party holding role 0, read before the person's own
-      reasons: "Reached you because task T, which holds it, hasn’t heard
-      it in six hours: it was offered and never taken." where its state
-      is `delivered`, "…: it couldn’t be handed to it." where `blocked`.
-      It leaves with the raise.
-    - *A finding's acceptance asked*
-      (`../../domain/finding-proofs.md`, 9): a finding whose row's `ask`
-      names the party, or names the owners or is raised, for a party
-      holding role 0: "Reached you because its fix landed in #M and only
-      a person can say whether it fixes it.", M the claim's pull request;
-      raised, "Reached you because party P hasn’t answered in six hours."
-      The card's question is `Does #M fix finding P/N: TITLE?`, with
-      **Accept** and **Reject**, a reject taking a reason, sent as
-      `AnswerFinding` with the claim's number it showed. It leaves when
-      the ask does. `Holds` gains `Accept { raised: bool }`, and the
-      plural says "These reached you because their fixes landed and only
-      a person can say whether they fix them." and "…because the persons
-      asked haven’t answered in six hours."
-    - *The domain's reason,* `pages::needs::Why`, gains `Finding {
-      project: u32, holds: needs::Holds }`, `Holds` one of `Area { name:
-      Box<[u8]> }`, `Triager`, `Owner` and `Raised { task: u64, blocked:
-      bool }`, and is compared whole
-      (`PartialEq`), Home on All projects reading two cards' reasons as
-      the same where their `Why`s are equal (`home-across-projects.md`, 1,
-      *Needs you*). A finding's is
-      `pages::findings::why(root: &dyn Root, need: findings::Need<'_>) ->
-      Option<needs::Why>`, which gives any other card's by
-      `pages::needs::why`.
+    - *The domain's reason,* `pages::needs::Why`, is compared whole:
+      Home on All projects reads two cards' reasons as the same where
+      their `Why`s are equal (`home-across-projects.md`, 1, *Needs you*).
     - *In the plural,* the line Home on All projects says once for several cards
       (`home-across-projects.md`, 1, *Needs you*): "These reached you" for "Reached you",
       and its clause said of them: "it is a wording choice", "they are
@@ -417,13 +385,7 @@
       proposals always wait for whoever may accept them.", "They can't go
       on until you decide.",
       "These reached you because money past a budget always waits for
-      you.", and a finding's "These reached you as AREA’s owner.", "These
-      reached you as PROJECT’s triager: findings that no area owns come to
-      you." and "These reached you as PROJECT’s owner: findings that no
-      area owns come to you.", and a raised one's "These reached you
-      because task T, which holds them, hasn’t heard them in six hours:
-      they were offered and never taken." and "…: they couldn’t be handed
-      to it." One function of the view's shared words,
+      you." One function of the view's shared words,
       beside the singular's (`temper_client_view::shared::why`), gives
       either form.
     - *Its card waits:* a card of a question, on this page and on Home,

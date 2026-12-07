@@ -1,6 +1,6 @@
 # home-for-a-person: status
 
-2026-12-05. Where the design lags or departs from [home-for-a-person.md](home-for-a-person.md).
+2026-12-07. Where the design lags or departs from [home-for-a-person.md](home-for-a-person.md).
 
 - **Design departs:** 3 and 4: a project's Home draws no Needs you and no Decided for you, which stay on the Needs you page and on Home on All projects, and its brief is up to four points of one line each, not a sentence and two more (`../client/pages/home.md`, 1, *Home on any project*; `../domain/forge/attention.md`, 3). Decided by draft-11, 2026-12-02.
 
@@ -29,4 +29,5 @@ Section 5's why is designed, milestone F2 of `home-for-a-person.execution.md`: t
   - 8: as `milestones.status.md` says.
 - **Design departs:** 3 and 5: a group's row's title is text, not a link to the finding (`../client/pages/needs-you.md`, 1, *A group of findings*), because no page shows a finding the person doesn't hold, and a group's findings are the triager's; decided by goal 4585's design, 2026-11-16.
 - **Design departs:** 5: the triager's question is one sentence saying what's wrong and what to decide, "Should goals fix three bugs in temper that each have a clear fix?", where the draft's example has two, and its context and choices are written for someone who knows software but not the code (`../domain/areas.md`, 6, *Its groups*); decided by the user, 2026-12-02, on reading Needs you.
+- **Design departs:** 3 and 5: Home and Needs you omit standalone findings and count each question once, including a question about a group of findings (`../client/pages/needs-you.md`, 1; `../client/pages/home-findings.md`, 1). The user chose to keep findings out of Needs you; a separate page may come later.
 - **Open:** 10, each question with its default.
