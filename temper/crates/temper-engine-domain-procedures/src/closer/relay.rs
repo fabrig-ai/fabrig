@@ -60,14 +60,19 @@ pub(super) fn apply(
         if ended(record, message.target) {
             continue;
         }
-        let kind = match message.form {
-            Form::Words => tasks::MessageKind::Words,
-            Form::Question => tasks::MessageKind::Question,
-            Form::Answer { question } => tasks::MessageKind::Answer { question },
+        let op = match message.form {
+            Form::Words => Op::Message { task: message.target, kind: tasks::MessageKind::Words, words: message.words },
+            Form::Answer { question } => Op::Message {
+                task: message.target,
+                kind: tasks::MessageKind::Answer { question },
+                words: message.words,
+            },
+            Form::Question => {
+                let open = relayed.relay.open.as_ref().expect("only the open question is passed up");
+                Op::AskAbove { task: message.target, words: message.words, asker: open.asker, question: open.number }
+            }
         };
-        messages
-            .push(Op::Message { task: message.target, kind, words: message.words })
-            .expect("relay uses remaining message room");
+        messages.push(op).expect("relay uses remaining message room");
     }
     // The held notice spends its question's room, not one of the ordinary slots.
     if let Some(notice) = relayed.notice {

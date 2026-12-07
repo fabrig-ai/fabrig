@@ -144,12 +144,12 @@ fn copy_close(root: &Domain, words: &Words) -> Option<Options> {
     }
     let Copy::Held(copy) = chat.copy() else { return None };
     let task = chat.task(root.client())?;
-    if task.delegates.is_empty() {
-        return None;
-    }
     let separator = words.say(Word::Separator, &[]);
     let mut work = List::with_capacity(task.delegates.len());
     for delegate in &task.delegates {
+        if temper_client_domain::parts::copy_person_delegate(delegate) {
+            continue;
+        }
         let document = chat.delegation(root.client(), delegate.chip.task);
         let title = match document {
             Some(document) => delegation::facts(document).title,
@@ -179,6 +179,9 @@ fn copy_close(root: &Domain, words: &Words) -> Option<Options> {
             (None, None) => words.view().say_word(jig_client::words::Word::Phase(delegate.chip.phase), &[]),
         };
         work.push(concat(&[b"  ", title, &separator, &state])).expect("one line per delegate");
+    }
+    if work.is_empty() {
+        return None;
     }
     let head = words.say(Word::CopyCloseHead, &[]);
     Some(Options {

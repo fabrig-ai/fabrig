@@ -1739,6 +1739,9 @@ impl Chat {
         };
         let mut delegates = List::with_capacity(task.delegates.len());
         for delegate in &task.delegates {
+            if fate == Fate::Move && temper_client_domain_forge::parts::copy_person_delegate(delegate) {
+                continue;
+            }
             delegates.push(jig_client::shapes::Delegate { task: delegate.chip.task, fate }).expect("delegates fit");
         }
         let reason = c::Text::new(Box::from(*b"Chat closed"), u32::MAX).expect("bounded close reason");

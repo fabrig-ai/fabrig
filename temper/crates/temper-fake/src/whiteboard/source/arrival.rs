@@ -246,6 +246,8 @@ fn state(piece: &Piece, at: &At, path: &Path) -> Result<PieceState, Refusal> {
                 PieceState::Asking {
                     question: question.words.clone(),
                     choices: Box::new([first.words.clone(), second.words.clone()]),
+                    card_question: question.card_title.clone(),
+                    why: question.why.clone(),
                 }
             }
             Shape::Goal(Goal { route: Route::Build(_), .. }) | Shape::Patch(_) | Shape::Milestone(_) => {

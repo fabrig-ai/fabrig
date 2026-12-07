@@ -2,7 +2,7 @@
 
 use skein_lib::{Secret, Wall};
 use temper_fake::{backends, credential, llm, oauth};
-use temper_playground::{documents, stories, story::Start};
+use temper_playground::{documents, programs::Harness, stories, story::Start};
 
 pub const SEED: u64 = 7;
 pub const WALL: Wall = Wall::from_nanos(1_767_690_000_000_000_000);
@@ -12,6 +12,18 @@ pub const ISSUER: &str = "127.0.0.1:10003";
 pub const SIZE: skein_ui_screen::Size = skein_ui_screen::Size { columns: 80, rows: 24 };
 pub const VERSION: &[u8] = b"0.0.0 (000000000000)";
 pub const SCHEME: temper_client_tui::Scheme = temper_client_tui::Scheme::Dark;
+
+// A chat's card is a second delegate alongside the work that asks. Its
+// 4096-byte report and the watch on its end both need room in the chat's inbox.
+pub(crate) const CARD_REPORT: u32 = 4096;
+// The agent's tool payload must also fit the string delimiters.
+pub(crate) const CARD_TOOL_PAYLOAD: u32 = CARD_REPORT + 2;
+const CARD_DELEGATES: u64 = 2;
+// A compound operation can address both delegates and their parent.
+const CARD_OPERATIONS: u64 = 3;
+// Allow the work and copy news reserves, the card and its watch, and
+// the incoming question alongside them.
+const CARD_INBOX: u64 = 20_480;
 
 /// Each terminal run draws a distinct, reproducible sequence of request keys.
 #[must_use]
@@ -33,12 +45,35 @@ pub(crate) fn boxed_whiteboard(document: &documents::Configuration) -> bool {
     document["world_settings"]["boxed_whiteboard"] == true
 }
 
+/// Story A with the native walk's hosted agent, without a box's setup.
+#[must_use]
+pub fn story_a(seed: u64, wall: Wall) -> Start {
+    let mut start = stories::A.start(seed, wall);
+    hosted_agent_bounds(&mut start.deployment);
+    start
+}
+
+fn hosted_agent_bounds(deployment: &mut documents::Configuration) {
+    let agent = crate::harness::Clients::agent_settings();
+    deployment.temper_over("checkout.message_bytes", agent.tool_payload);
+    deployment.agent_bounds(&agent);
+}
+
 /// Own story A's start with a box's bounds, its listener and optional model scripts.
 pub fn start(scripts: Option<&[u8]>) -> Result<Start, String> {
     let mut start = stories::A.start_at(SEED, WALL, FORGE.parse().expect("fixed forge address"));
     let stock = documents::Configuration::stock(start.deployment.document.clone());
     start.deployment.jig_over("tasks.spec_bytes", stock.jig_value("tasks.spec_bytes"));
+    start.deployment.jig_over_all([
+        ("tasks.result_bytes", u64::from(CARD_REPORT)),
+        ("tasks.message_bytes", u64::from(CARD_REPORT)),
+        ("tasks.delegates", CARD_DELEGATES),
+        ("people.operations", CARD_OPERATIONS),
+        ("tasks.inbox_bytes", CARD_INBOX),
+    ]);
+    start.deployment.temper_over("forge.client.op_bytes", CARD_REPORT);
     start.deployment.jig_over("people.amendment_bytes", stock.jig_value("people.amendment_bytes"));
+    hosted_agent_bounds(&mut start.deployment);
     // The owned preparation's default person, on the composition's same forge.
     start.fakes.peer.setup_mut().account(b"owner", false, b"");
     start.deployment.document["application"]["clients"]["listener"]["socket"] = SERVICE.into();
@@ -127,11 +162,13 @@ mod tests {
     }
 
     #[test]
-    fn walks_lift_draft_goal_bounds_to_deployment_defaults_but_story_a_keeps_its_bounds() {
+    fn walks_admit_draft_goals_and_chat_cards_but_story_a_keeps_its_bounds() {
         let walk = start(None).expect("walk start");
         let stock = documents::Configuration::stock(walk.deployment.document.clone());
         let walk_engine = documents::settings::configuration(&walk.deployment);
         assert_eq!(u64::from(walk_engine.limits.core.tasks.spec_bytes), stock.jig_value("tasks.spec_bytes"));
+        assert_eq!(walk_engine.limits.core.tasks.result_bytes, CARD_REPORT);
+        assert_eq!(u64::from(walk_engine.limits.core.tasks.delegates), CARD_DELEGATES);
         assert_eq!(
             u64::from(walk_engine.limits.core.people.amendment_bytes),
             stock.jig_value("people.amendment_bytes")

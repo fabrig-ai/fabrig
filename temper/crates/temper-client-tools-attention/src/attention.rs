@@ -157,7 +157,8 @@ pub fn ready(
     }
 }
 
-pub(super) fn offers_watch() -> Watchable {
+#[must_use]
+pub fn offers_watch() -> Watchable {
     watch(c::Scope::Own, w::Watch::Offers)
 }
 

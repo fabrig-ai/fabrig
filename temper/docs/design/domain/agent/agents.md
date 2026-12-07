@@ -234,15 +234,16 @@ of `../../draft/v0.1.0.md`, 2.1.
   the offer before anything starts (`../copies/offers.md`, 3). The way's
   recipe says what is made; the chat does not call `goal` or `change`.
   Work started by an accepted offer names the chat as requester, and
-  the person funds it. A question owed by that work is held for the
-  chat's judgement first: the chat answers it where its `decided`
-  decides, and otherwise it reaches the person's inbox, with the chat's
-  suggestion where one stands (`../copies/following.md`, 5).
+  the person funds it. A question owed by that work is the chat's: it
+  answers it where its `decided` decides, and otherwise asks its person
+  by a card of its own and answers once it has the reply
+  (`../copies/following.md`, 4 and 5).
 - **A goal in a milestone asks its maker** the same way: its requester
   is the milestone, a task, so it asks it with `message` in the question
-  form, and jig puts the question in the inbox of the milestone's
-  requester, its maker (jig's `domain/tasks/gatherings.md`, section 4;
-  `../milestones.md`, section 5). Its `decided` judges for the maker.
+  form, and jig passes the question to the milestone's requester, its
+  maker: a person's inbox, or a chat, which answers it as its work's
+  (jig's `domain/tasks/gatherings.md`, section 4; `../milestones.md`,
+  section 5). Its `decided` judges for the maker.
 - **A goal a person started asks that person.** A goal from a person's `work start` has that person as its requester
   (`../../client/ctl/ways.md`, 1).
   Its brief says `[Requested by person N, NAME]` (*Its person by name*,
@@ -348,9 +349,9 @@ of `../../draft/v0.1.0.md`, 2.1.
     a person or an older goal wrote draws this way.
 - **The person answers in the inbox,** `temper ctl task answer TASK
   QUESTION TEXT` (`../../client/ctl/tools-acts.md`, 1), Home's card or the inbox's
-  page, and
-  nobody else does: the answer reaches the goal itself, never through
-  the chat's model.
+  page, for a question asked of them, a goal's they started among them.
+  A goal a chat's offer started asks the chat, which answers it or asks
+  its person by its card (`../copies/following.md`, 4 and 5).
 - **An agent start with `agree`** in running work marks the new task as
   owing its requester a question (`tools-start.md`, 2 and 4; jig's
   `domain/tasks/lifecycle-endings.md`, 1). A run that finishes without
@@ -505,12 +506,6 @@ client starts one, and a session on the record reads as an ended chat.
   for your setup": `../../draft/configuring.md`, section 6). Default: a
   person starts it (`agents.md`, 1); a landed document reaches the next runs of the
   charters that name it (`../../protocol/configuration/settings.md`, 6).
-
-- **A goal's question kept with its chat** (jig's `domain/tasks/messages.md`,
-  5): the chat, woken by it, would answer from what it knows (its
-  person's priorities, its notes), or ask its person a question of its
-  own and answer the goal once it has the answer, in place of `agents.md`, 2's
-  route through the person's inbox. Default: `agents.md`, 2's route.
 
 - **Who else writes a question's line form** (`agents.md`, 2): the stock goal alone
   is taught it by its charter. A change's producers, its repairs and resolutions, and

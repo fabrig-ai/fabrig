@@ -111,7 +111,17 @@ fn arrived() -> Seed {
                 Piece(b"v".as_slice().into()),
                 Ended { result: SeedResult::Approved { words: b"Looks good".as_slice().into() } },
             ),
-            piece(b"ask", b"goal", Person, Asking { question: b"Which?".as_slice().into(), choices: Box::new([]) }),
+            piece(
+                b"ask",
+                b"goal",
+                Person,
+                Asking {
+                    question: b"Which?".as_slice().into(),
+                    choices: Box::new([]),
+                    card_question: Box::new([]),
+                    why: Box::new([]),
+                },
+            ),
             piece(b"wait", b"goal", Person, Waiting),
             piece(b"triaged", b"change", Triager, checking()),
             piece(b"triaged/build", b"build", Piece(b"triaged".as_slice().into()), built()),

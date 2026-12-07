@@ -1,6 +1,7 @@
 #[global_allocator]
 static HEAP: skein_heap::Counting = skein_heap::Counting;
 
+mod cards;
 mod memory;
 mod placed;
 mod profiles;

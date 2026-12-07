@@ -623,6 +623,7 @@ impl World {
             | Request::ProcedureNotice { .. }
             | Request::ResourceNotice { .. }
             | Request::ProcedureQuestions { .. }
+            | Request::Card(_)
             | Request::ProcedureRefused { .. }
             | Request::CompoundRefused { .. }
             | Request::Refused { .. }
@@ -726,6 +727,7 @@ impl World {
             | Event::ResizePeriod { .. }
             | Event::Make { .. }
             | Event::MakeApplicationDelegate { .. }
+            | Event::MakeCard(_)
             | Event::MakeResultFollowups { .. }
             | Event::Prepare { .. }
             | Event::Claim { .. }
@@ -758,10 +760,10 @@ impl World {
             | Event::Message { .. }
             | Event::Defer { .. }
             | Event::PersonQuestion { .. }
-            | Event::ReleaseQuestion { .. }
             | Event::PersonQuestionAnswer { .. }
             | Event::ApplicationQuestionAnswer { .. }
             | Event::PassQuestion { .. }
+            | Event::RecheckQuestionLinks { .. }
             | Event::AnswerOfferedQuestion { .. }
             | Event::Talk { .. }
             | Event::AuthorizedMessage { .. }
@@ -824,7 +826,6 @@ impl World {
                 self.message = self.message.max(word.number);
             }
             Event::Leave { .. }
-            | Event::ReleaseQuestion { .. }
             | Event::CloseProject { .. }
             | Event::Place { .. }
             | Event::Lift { .. }
@@ -873,6 +874,7 @@ impl World {
             | Event::ResizePeriod { .. }
             | Event::Make { .. }
             | Event::MakeApplicationDelegate { .. }
+            | Event::MakeCard(_)
             | Event::MakeResultFollowups { .. }
             | Event::Prepare { .. }
             | Event::Claim { .. }
@@ -909,6 +911,7 @@ impl World {
             | Event::Unsubscribe { .. }
             | Event::MetNotice { .. }
             | Event::RecheckStuck
+            | Event::RecheckQuestionLinks { .. }
             | Event::CancelQuestion { .. }
             | Event::PersonStallNotice { .. }
             | Event::ReadingLost { .. }
@@ -1117,6 +1120,7 @@ impl World {
                 | Request::ProcedureNotice { .. }
                 | Request::ResourceNotice { .. }
                 | Request::ProcedureQuestions { .. }
+                | Request::Card(_)
                 | Request::ProcedureRefused { .. }
                 | Request::CompoundRefused { .. }
                 | Request::Refused { .. }
@@ -1274,6 +1278,7 @@ impl World {
                 | Request::ProcedureNotice { .. }
                 | Request::ResourceNotice { .. }
                 | Request::ProcedureQuestions { .. }
+                | Request::Card(_)
                 | Request::Release { .. }
                 | Request::HoldingNews { .. } => {}
                 Request::EndTopic { task, subscription, connector } => {

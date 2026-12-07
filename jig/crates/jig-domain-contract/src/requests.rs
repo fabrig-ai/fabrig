@@ -123,6 +123,8 @@ pub struct Answering {
     pub question: u64,
     /// The asking task's context if the question is open for this conversation and its requester.
     pub asker: Option<Box<RunContext>>,
+    /// The question as its asker wrote it, present with the asking task.
+    pub words: Option<Box<[u8]>>,
 }
 
 /// What remains for a connector to do with a call. A settled answer goes

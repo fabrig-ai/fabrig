@@ -2944,7 +2944,7 @@ fn went(
         && (inbox.detail.is_some() || is_inbox_detail(&address))
     {
         if changing {
-            inbox.detail_at(&address);
+            inbox.detail_at(&address, out);
             pages.choice = choice::Draft::default();
             pages.confirm = None;
             pages.row_close = None;
@@ -3213,7 +3213,7 @@ fn went(
         if let Some(filter) = address.inbox_filter() {
             pages.needs_decided = Some(all_home::AllHome::new(false, filter.project, env.limits.forge));
             let mut inbox = inbox::Inbox::new(filter, pages.next, &env.limits, out);
-            inbox.detail_at(&address);
+            inbox.detail_at(&address, out);
             pages.inbox = Some(inbox);
         }
         pages.choice = choice::Draft::default();
@@ -3465,35 +3465,9 @@ fn page_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, 
     }
 }
 
-/// A waiting chat reads its subtree's questions in the terminal alone (client/pages/README.md).
+/// A copy chat reads its cards in either shell; a terminal also reads ordinary questions.
 fn chat_inbox(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
-    let filter = if pages.look.terminal {
-        match (&pages.chat, pages.me(client)) {
-            (Some(chat), Some(me)) => match chat.task(client) {
-                Some(task) => {
-                    if let jig_client::facts::ChatStatus::WaitingForYou { .. } = jig_client::facts::chat_status(
-                        &task.chip,
-                        &task.waits_on,
-                        task.run_wait.as_ref(),
-                        task.project,
-                        me,
-                    ) {
-                        Some(crate::address::Filter {
-                            project: Some(task.project),
-                            kind: Some(crate::address::Kind::Question),
-                            goal: Some(chat.task),
-                        })
-                    } else {
-                        None
-                    }
-                }
-                None => None,
-            },
-            (Some(_), None) | (None, _) => None,
-        }
-    } else {
-        None
-    };
+    let filter = chat_needs_filter(pages, client);
     let Some(chat) = &mut pages.chat else { return };
     if let Some(inbox) = &pages.inbox {
         chat.next = chat.next.max(inbox.next);
@@ -3511,6 +3485,54 @@ fn chat_inbox(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Q
         inbox.next = inbox.next.max(chat.next);
         chat.next = chat.next.max(inbox.next);
     }
+}
+
+fn chat_needs_filter(pages: &Pages, client: &Client) -> Option<crate::address::Filter> {
+    use crate::address::{Filter, Kind};
+    use jig_client::facts::ChatStatus;
+    let chat = pages.chat.as_ref()?;
+    let me = pages.me(client)?;
+    let task = chat.task(client)?;
+    let cards = if let chat::Copy::Held(copy) = chat.copy() { copy_cards(copy, task) } else { false };
+    let questions = pages.look.terminal
+        && match jig_client::facts::chat_status(&task.chip, &task.waits_on, task.run_wait.as_ref(), task.project, me) {
+            ChatStatus::WaitingForYou { .. } => true,
+            ChatStatus::Starting
+            | ChatStatus::RunWaiting(_)
+            | ChatStatus::HostRefused(_)
+            | ChatStatus::Writing
+            | ChatStatus::Tool { .. }
+            | ChatStatus::Working { .. }
+            | ChatStatus::WaitingFor(_)
+            | ChatStatus::Parked
+            | ChatStatus::Retrying { .. }
+            | ChatStatus::Held(_)
+            | ChatStatus::Closing
+            | ChatStatus::Ended { .. } => false,
+        };
+    let kind = match (cards, questions) {
+        (true, false) => Some(Kind::PersonTask),
+        (true, true) => None,
+        (false, true) => Some(Kind::Question),
+        (false, false) => return None,
+    };
+    Some(Filter { project: Some(task.project), kind, goal: Some(chat.task) })
+}
+
+fn copy_cards(copy: &temper_client_protocol_wire::v1::CopyAnswer, task: &jig_client::contract::Task) -> bool {
+    for work in &copy.started {
+        for question in &work.questions {
+            if question.card.is_some() {
+                return true;
+            }
+        }
+    }
+    for delegate in &task.delegates {
+        if temper_client_domain_forge::parts::copy_person_delegate(delegate) {
+            return true;
+        }
+    }
+    false
 }
 
 fn task_told(

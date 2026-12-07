@@ -429,6 +429,9 @@ pub fn effect_answer(forge: &forge::Domain, key: CallKey, part: &jig_domain_core
             None => CallAnswer::from_core(part).expect("core effect status"),
         },
         jig_domain_core::CallPart::Connector { .. } => connector_answer(forge, key).expect("connector owns its answer"),
+        jig_domain_core::CallPart::Carded { .. } | jig_domain_core::CallPart::CardRefused { .. } => {
+            unreachable!("a procedure does not make an application card")
+        }
         jig_domain_core::CallPart::EffectDenied { .. }
         | jig_domain_core::CallPart::ToolDenied { .. }
         | jig_domain_core::CallPart::EscalationDecided { .. }

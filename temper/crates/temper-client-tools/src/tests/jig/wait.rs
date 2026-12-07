@@ -1442,6 +1442,14 @@ fn inbox_reads_print_since_bounds_and_overdue() {
         if watch {
             root.deliver_subject(&f::inbox_watch(), c::Delivery::Inbox(Box::new(window.clone())));
         }
+        if !args.contains(&"--json") {
+            let subject = Watchable::Jig(c::Subject::Inbox {
+                window: crate::limits::ROWS,
+                project: None,
+                parts: temper_client_domain_forge::parts::need_asks(),
+            });
+            root.deliver_subject(&subject, c::Delivery::Inbox(Box::new(window.clone())));
+        }
         let answer = root.answer(call).expect("inbox answer");
         assert_eq!(answer.status, 0);
         f::check_golden(golden, &answer.stdout);

@@ -22,7 +22,7 @@ fn next_work(world: &mut World, condition: impl Fn(&c::CopyStarted) -> bool) -> 
 }
 
 #[test]
-fn a_copy_watch_follows_the_handovers_question_and_answer() {
+fn a_copy_watch_follows_work_whose_question_stays_with_its_chat() {
     // Hand the work to an agent, with no change open into the base yet.
     let way = [b"takes = ['words']\n".as_slice(), GOAL].concat();
     let mut world = method_world(
@@ -38,7 +38,7 @@ fn a_copy_watch_follows_the_handovers_question_and_answer() {
     deliver_exit(&mut world, &run, b"change", b"Proposed work");
     let task = accept_work(&mut world, chat);
     let agent = first_turn(&mut world, task);
-    say(&mut world, chat, 182);
+    let run = say(&mut world, chat, 182);
     world.drain_cut();
     watch_copy(&mut world, chat);
     assert_eq!(watched_copy(&mut world).started.as_slice()[0].state.as_ref(), b"working");
@@ -53,12 +53,17 @@ fn a_copy_watch_follows_the_handovers_question_and_answer() {
         },
     );
     let engine::CallAnswer::Sent { message, .. } = answer else { panic!("question not sent: {answer:?}") };
-    assert_eq!(delegate::question_needs(&world, message), Vec::<u64>::new());
-    world.jump(skein_lib::Duration::from_secs(600));
-    let asked = next_work(&mut world, |work| work.state.as_ref() == b"asks you");
-    let [question] = asked.questions.as_slice() else { panic!("one question: {asked:?}") };
-    assert_eq!((question.task, question.number), (task, message));
-    delegate::person_answers(&mut world, chat, message);
+    assert_eq!(delegate::question_needs(&world, message), [] as [u64; 0]);
+    let answer = world.scripted_call(
+        &run,
+        183,
+        engine::Tool::Message {
+            target: task,
+            form: engine::MessageForm::Answer { question: message },
+            words: b"Keep the old behaviour".as_slice().into(),
+        },
+    );
+    assert!(matches!(answer, engine::CallAnswer::Sent { .. }), "{answer:?}");
     assert!(next_work(&mut world, |work| work.state.as_ref() == b"working").questions.is_empty());
     world.close();
 }
@@ -125,31 +130,30 @@ fn a_copy_watch_follows_a_milestones_goals_made_and_landed() {
 }
 
 #[test]
-fn a_copy_watch_follows_its_chats_answer_and_suggestion() {
+fn a_copy_watch_follows_its_chats_decision_and_its_cards_lifetime() {
     use crate::forge_routes::decided;
     for (class, answered) in [("decide", true), ("must-ask", false)] {
         let delegate::AskingHandover { mut world, chat, question, .. } =
             delegate::asking_handover(class, Class::Decide, delegate::Always::Neither, false, 8);
         watch_copy(&mut world, chat.task);
         let copy = watched_copy(&mut world);
-        let [work] = copy.started.as_slice() else { panic!("one work row: {copy:?}") };
-        assert_eq!(work.answered, 0);
-        assert!(work.questions.is_empty(), "the question is held for the chat");
-
+        assert_eq!(copy.started.as_slice()[0].answered, 0);
+        assert!(copy.started.as_slice()[0].questions.is_empty());
         let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
-        assert!(matches!(answer, engine::CallAnswer::Decided { .. }), "{answer:?}");
         if answered {
             assert!(next_work(&mut world, |work| work.answered == 1).questions.is_empty());
         } else {
-            let work = next_work(
+            let card = delegate::judgement::card_from(&answer, question);
+            let waiting = next_work(&mut world, |work| work.state.as_ref() == b"asks you");
+            assert_eq!(waiting.answered, 0);
+            let [asked] = waiting.questions.as_slice() else { panic!("one card question: {waiting:?}") };
+            assert_eq!((asked.number, asked.card), (question, Some(card)));
+            delegate::judgement::answer_card(
                 &mut world,
-                |work| matches!(work.questions.as_slice(), [question] if question.suggestion.is_some()),
+                card,
+                people::PersonResult::Report { words: b"Use it".as_slice().into() },
             );
-            let [ask] = work.questions.as_slice() else { panic!("one suggested answer: {work:?}") };
-            assert_eq!(ask.number, question);
-            let suggestion = ask.suggestion.as_ref().expect("suggestion present");
-            assert_eq!(suggestion.took.as_ref(), b"Small");
-            assert_eq!(suggestion.why.as_ref(), b"Fits the design");
+            assert!(next_work(&mut world, |work| work.questions.is_empty()).state.as_ref() != b"asks you");
         }
         world.close();
     }
@@ -231,13 +235,12 @@ pub(super) fn start_close(world: &mut World, chat: u64) {
 fn a_copy_chat_cannot_answer_for_its_person_during_its_close_grace() {
     use crate::forge_routes::decided;
     for move_work in [true, false] {
-        let delegate::AskingHandover { mut world, chat, change, question, .. } =
+        let delegate::AskingHandover { mut world, chat, change, producer, question, .. } =
             delegate::asking_handover("decide", Class::Decide, delegate::Always::Neither, false, 8);
-        assert_eq!(delegate::question_needs(&world, question), Vec::<u64>::new());
-        let link = if move_work {
+        assert_eq!(delegate::question_needs(&world, question), [] as [u64; 0]);
+        if move_work {
             start_close(&mut world, chat.task);
             assert_eq!(live_task(&world, change).requester, tasks::Party::Person(1));
-            change
         } else {
             // A cancellation which did not include this delegate must not
             // let the last turn answer the question still addressed to it.
@@ -255,8 +258,8 @@ fn a_copy_chat_cannot_answer_for_its_person_during_its_close_grace() {
             );
             world.drain_cut();
             assert_eq!(live_task(&world, change).requester, tasks::Party::Task(chat.task));
-            chat.task
-        };
+        }
+        let link = change;
         assert!(live_task(&world, chat.task).grace.is_some());
         assert_eq!(
             jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(link, question),
@@ -280,14 +283,10 @@ fn a_copy_chat_cannot_answer_for_its_person_during_its_close_grace() {
         );
         assert!(live_task(&world, chat.task).grace.is_some(), "still within the grace");
         delegate::person_answers(&mut world, link, question);
-        assert_eq!(
-            jig_domain_core::test_access::core(world.root.test_engine())
-                .tasks
-                .question_ticket(link, question)
-                .expect("settled question")
-                .by,
-            Some(tasks::QuestionAnswerer::Person(1)),
-        );
+        crate::forge_routes::questions::wait_answer(&mut world, producer.task, change);
+        assert!(crate::forge_routes::questions::replies(&world, producer.task, change).iter().any(|word| {
+            matches!(word.kind, tasks::MessageKind::Answer { .. }) && word.words.as_ref() == b"Person chose"
+        }));
         world.close();
     }
 }

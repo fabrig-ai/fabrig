@@ -187,7 +187,10 @@ record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 s
 record DecidedQuestionNumber { question: u64 }
 record DecidedDestination { asker: u64 question: u64 }
 record DecidedChoice { question: u64 choice: bytes 120 }
-enum DecidedFeedback { not_copy, not_open: DecidedQuestionNumber, not_work: DecidedQuestionNumber, already_judged: DecidedQuestionNumber, answered: DecidedDestination, meanwhile: DecidedQuestionNumber, not_sent: DecidedQuestionNumber, suggested: DecidedChoice }
+record DecidedCarded { question: u64 task: u64 }
+enum DecidedCardRefusal { no_person, closing, held, not_open, not_held, linked, room }
+record DecidedUncarded { question: u64 why: DecidedCardRefusal }
+enum DecidedFeedback { not_copy, not_open: DecidedQuestionNumber, not_work: DecidedQuestionNumber, already_judged: DecidedQuestionNumber, answered: DecidedDestination, meanwhile: DecidedQuestionNumber, not_sent: DecidedQuestionNumber, suggested: DecidedChoice, carded: DecidedCarded, uncarded: DecidedUncarded }
 record CallDecided { took: option bytes 120 reach: option Reach feedback: option DecidedFeedback = none }
 record NamedCall { task: u64 attempt: u64 completion: u32 position: u32 }
 
@@ -581,7 +584,8 @@ record Looked { party: u64 project: u32 previous: option u64 latest: u64 seen: u
 record Dial { party: u64 project: u32 position: ReachDial }
 record DecidedAnswer { asker: u64 question: u64 head: option bytes 64 }
 record Suggestion { options: list 6 bytes 120 took: u8 why: bytes 400 }
-record Decided { project: u32 number: u32 party: u64 task: u64 at: u64 question: bytes 400 options: list 6 bytes 120 took: option u8 why: bytes 400 overturned: bool reach: Reach goal: option u64 = none answered: option DecidedAnswer = none suggestion: option Suggestion = none }
+record Decided { project: u32 number: u32 party: u64 task: u64 at: u64 question: bytes 400 options: list 6 bytes 120 took: option u8 why: bytes 400 overturned: bool reach: Reach goal: option u64 = none answered: option DecidedAnswer = none dropped suggestion: option Suggestion = none }
+record ChatCard { chat: u64 card: u64 asker: u64 question: u64 reach: Reach }
 
 enum ClosingStep { close, land, catch_up }
 record ClosingRun { step: ClosingStep change: u64 }
@@ -844,6 +848,6 @@ record KeptDocuments was GoalPlan { work was goal: u64 repository: Repository co
 
 record PersonLink { forge: u16 person: u64 user: u64 at: u64 }
 
-enum Value { call: Call, proposed_effect: ProposedEffect, repository: Adopted, hold: Hold, names: Names, subscription: Subscriber, branch_head: BranchHead, pull_state: PullState, ci: CiState, landed: Landed, entry: EntryRow, client: ClientRow, issue: boxed IssueRow, release: ReleaseRow, application: Application, writer: ForgeWriter, binding: Binding, flight: Flight, landing: boxed LandingRow, receipt: ReceiptRow, forge: Forge, forge_number: ForgeNumber, playground: Playground, tier: boxed TierRow, verification: Verification, setting: SettingRow, dismissed: Dismissed, making: RepositoryMaking, landing_log: LandingLog, project_facts: ProjectFacts, looked: Looked, dial was away: Dial, decided: Decided, closer: Closer, landed_draft: LandedDraft, follow: boxed FollowRow, device: Device, finding: Finding, history_project: HistoryProject, history_event: HistoryEvent, history_change: HistoryChange, history_landing: HistoryLanding, history_last: HistoryLast, red: Red, red_number: RedNumber, red_pass: RedPass, change_cold: boxed ChangeCold, change_hot: boxed ChangeHot, milestone: MilestoneRow, person_brief: PersonBrief, limit_hold: LimitHold, writes: Writes, dot_temper_revision was temper_revision: DotTemperRevision, copy: boxed CopyRecord, kept_documents was goal_plan: KeptDocuments, documents: Documents, pending_documents_change: PendingDocumentsChange, pending_offer_documents: PendingOfferDocuments, escalation: Escalation, repository_revision: RepositoryRevision, person_link: PersonLink, waiting_file: WaitingFileRecord, waiting_piece: ChatFilePiece, handed_file: HandedFileRecord, handed_piece: ChatFilePiece }
+enum Value { call: Call, proposed_effect: ProposedEffect, repository: Adopted, hold: Hold, names: Names, subscription: Subscriber, branch_head: BranchHead, pull_state: PullState, ci: CiState, landed: Landed, entry: EntryRow, client: ClientRow, issue: boxed IssueRow, release: ReleaseRow, application: Application, writer: ForgeWriter, binding: Binding, flight: Flight, landing: boxed LandingRow, receipt: ReceiptRow, forge: Forge, forge_number: ForgeNumber, playground: Playground, tier: boxed TierRow, verification: Verification, setting: SettingRow, dismissed: Dismissed, making: RepositoryMaking, landing_log: LandingLog, project_facts: ProjectFacts, looked: Looked, dial was away: Dial, decided: Decided, closer: Closer, landed_draft: LandedDraft, follow: boxed FollowRow, device: Device, finding: Finding, history_project: HistoryProject, history_event: HistoryEvent, history_change: HistoryChange, history_landing: HistoryLanding, history_last: HistoryLast, red: Red, red_number: RedNumber, red_pass: RedPass, change_cold: boxed ChangeCold, change_hot: boxed ChangeHot, milestone: MilestoneRow, person_brief: PersonBrief, limit_hold: LimitHold, writes: Writes, dot_temper_revision was temper_revision: DotTemperRevision, copy: boxed CopyRecord, kept_documents was goal_plan: KeptDocuments, documents: Documents, pending_documents_change: PendingDocumentsChange, pending_offer_documents: PendingOfferDocuments, escalation: Escalation, repository_revision: RepositoryRevision, person_link: PersonLink, waiting_file: WaitingFileRecord, waiting_piece: ChatFilePiece, handed_file: HandedFileRecord, handed_piece: ChatFilePiece, chat_card: ChatCard }
 
 versioned record Row { value: Value }

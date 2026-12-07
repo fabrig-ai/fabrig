@@ -1865,7 +1865,7 @@ impl World {
         if self.notes.answered(to, &reply) {
             return;
         }
-        if delegates::ranked(to, &reply) {
+        if delegates::ranked(to, &reply) || delegates::answered(to, &reply) {
             return;
         }
         if next_turn::picked(to, &reply) {
@@ -1873,9 +1873,6 @@ impl World {
         }
         if self.account_generation.is_some() && to == Token::new(903) {
             assert!(matches!(reply, people::Reply::Outcome(people::Outcome::AccountKeyKept { source: 1 })));
-            return;
-        }
-        if agreement::answered(to, &reply) {
             return;
         }
         let signed_in = matches!(reply, people::Reply::SignedIn { .. });

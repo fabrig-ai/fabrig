@@ -305,14 +305,8 @@ fn a_full_question_list_names_its_live_task_record() {
     env.limits.tasks.inbox_bytes = 512;
     let (source, _) = crate::tests::watch_core();
     let mut row = source.tasks.task(1).unwrap().clone();
-    row.question_lines = Box::new([tasks::QuestionLine {
-        message: 2,
-        line: 3,
-        answer: None,
-        resolution: None,
-        held_until: None,
-        holding: None,
-    }]);
+    row.question_lines =
+        Box::new([tasks::QuestionLine { message: 2, line: 3, answer: None, resolution: None, holding: None }]);
     let mut out = Queue::uncapped();
     tasks::step(
         &mut core.tasks,

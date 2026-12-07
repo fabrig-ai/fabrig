@@ -61,7 +61,7 @@ pub fn core(engine: &Engine, deployment: [u8; 16], seed: u64) -> domain::Config 
         kept_starts: Box::new([]),
         procedure_takes: Box::new([]),
         person_answers: false,
-        question_holds: Box::new([]),
+        answering_charters: Box::new([]),
         deployment,
         seed: engine.deployment.seed.unwrap_or(seed),
         build: Box::from(""),

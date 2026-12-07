@@ -362,7 +362,6 @@ pub fn deliver_asked_for(
                 at: 0,
                 reach: temper_protocol_reaches::reach_record(&reach),
                 answered: None,
-                suggestion: None,
             })
             .unwrap();
     }

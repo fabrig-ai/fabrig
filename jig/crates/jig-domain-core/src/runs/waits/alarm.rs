@@ -247,6 +247,10 @@ pub(crate) fn fire(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
         return out;
     }
     let Some(task) = core.waits.alarms_mut().expire(env.wall) else { return out };
+    if core.tasks.has_stale_question_links(task) {
+        crate::routing::children::append_tasks(core, env, tasks::Event::RecheckQuestionLinks { asker: task }, &mut out);
+        return out;
+    }
     let Some(row) = core.tasks.task(task) else { return out };
     let agenda = agenda(core, row, activity(core, row));
     if let Some((at, since, connector, words)) = idle::first(row)
@@ -338,7 +342,7 @@ fn agenda(core: &Core, row: &TaskRecord, observed: (bool, Option<Wall>)) -> Opti
     let waits = core.own_waits(row, observed, false);
     let mut first = None;
     for wait in waits.values() {
-        if let Some(next) = dispatch(wait, core.config.wait_limits().waits, moving, may_hold) {
+        if let Some(next) = dispatch(core, wait, moving, may_hold) {
             consider(&mut first, next);
         }
         // A question's deadline caps its own outcome, not a second timer.
@@ -408,7 +412,7 @@ fn is_question(wait: &Wait) -> bool {
 
 /// What this alarm takes; resource queues, stalls and procedures' clocks
 /// have other owners (jig/docs/design/domain/engine/waits.md, 5).
-fn dispatch(wait: &Wait, figures: Figures, moving: Option<Wall>, may_hold: bool) -> Option<Outcome> {
+fn dispatch(core: &Core, wait: &Wait, moving: Option<Wall>, may_hold: bool) -> Option<Outcome> {
     let (at, action) = match (wait.kind, &wait.object, wait.bound) {
         (WaitKind::News | WaitKind::Host | WaitKind::Account, _, Bound::At { at, then: AtBound::Hold }) if may_hold => {
             (at, Action::Hold(Hold::Waited))
@@ -441,9 +445,16 @@ fn dispatch(wait: &Wait, figures: Figures, moving: Option<Wall>, may_hold: bool)
     let at = if let Some(cap) = moving
         && at == cap.max(wait.since)
     {
+        let figures = core.config.wait_limits().waits;
         let (figure, from) = match action {
             Action::Hold(_) => clock(wait, figures).expect("figure wait has a clock"),
-            Action::PassQuestion { from: Holder::Task(_), .. } => (figures.question, wait.since),
+            Action::PassQuestion { question, from: Holder::Task(_) } => {
+                let (link, from) = own::question_timing(core, wait.task, question, wait.since);
+                if link.is_some() {
+                    return None;
+                }
+                (figures.question, from)
+            }
             Action::PassQuestion { from: Holder::Person(_) | Holder::Role { .. }, .. } => (figures.party, wait.since),
         };
         own::figure_at(from, figure)
@@ -461,9 +472,19 @@ fn pass_question(core: &mut Core, env: &Env<Limits>, asker: u64, question: u64, 
 
 /// A meeting must not outrun this question's bound, even when an input
 /// arrives before the timer pass (jig/docs/design/domain/tasks/deferrals.md, 4).
-pub(crate) fn pass_before_meeting(core: &mut Core, wall: Wall, holder: u64, question: u64) -> Option<tasks::Event> {
+pub(crate) fn pass_before_meeting(
+    core: &mut Core,
+    env: &Env<Limits>,
+    holder: u64,
+    question: u64,
+    pending: &mut Queue<tasks::Request>,
+) -> Option<tasks::Event> {
     let asker = core.tasks.held_question_asker(holder, question)?;
+    if core.tasks.has_stale_question_links(asker) {
+        crate::routing::step::step_tasks(core, env, tasks::Event::RecheckQuestionLinks { asker }, pending);
+    }
     let row = core.tasks.task(asker)?;
+    let wall = env.wall;
     if let Phase::Closing(_) | Phase::Ended(_) = row.phase {
         return None;
     }
@@ -473,7 +494,7 @@ pub(crate) fn pass_before_meeting(core: &mut Core, wall: Wall, holder: u64, ques
         }
         let wait = own::task_question(core, core.config.wait_limits(), row, credit)?;
         let moving = moving_cap(core, row, tasks::deadline(row, core.decision.wall()));
-        let outcome = dispatch(&wait, core.config.wait_limits().waits, moving, false)?;
+        let outcome = dispatch(core, &wait, moving, false)?;
         if outcome.at <= wall
             && let Action::PassQuestion { question, from } = outcome.action
         {

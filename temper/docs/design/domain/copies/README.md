@@ -250,6 +250,10 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   the work a delegate exit's starts is beneath the chat, made by its
   person's act and funded by them, its authority theirs, never the
   chat's (`offers.md`, 3.2; jig's `domain/authority-checks.md`, 1.4).
+  One exception, no authority of the chat's: its card, a person task
+  asking its person about a question of its work, made by the forge
+  through jig's act in its `decided` call's decision (`following.md`,
+  5; jig's `domain/people/cards.md`, 3).
 - **Its sub-agents inspect alone:** a review in place, when its person
   asks for one, is a sub-agent with `inspect`, on a model the charter
   lists (smith's `domain/run.md`, 5.3, *In conversation, inspect
@@ -288,8 +292,8 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   its proposals and its escalations (jig's `domain/tasks/changes.md`,
   6), and the chat, cancelled, accepts nothing more and answers nothing
   late. `temper ctl task cancel` and `chat close` of a chat holding a
-  copy each send it as one compound request, every live delegate moved,
-  then the chat cancelled (jig's `client/domain/client/helpers.md`,
+  copy each send it as one compound request, every live delegate but
+  its cards moved, then the chat cancelled (jig's `client/domain/client/helpers.md`,
   `close_chat`); the deployment's `Close` moves them too, since its
   person funds them (jig's `domain/people/acts.md`, 3). A delegate whose
   move jig refuses refuses the close whole, naming it, so the person
@@ -303,8 +307,11 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   (`offers.md`, 3.1), and its standing offers leave its person's
   `offers` (`following.md`, 7), so nothing is started beneath it to be
   cancelled with it.
-- **Its work's questions after the close** go to its person at once,
-  without a suggestion (`../../draft/one-door.md`, 6). A moved change,
+- **Its work's questions at the close:** in the decision that begins
+  it, each of its cards is cancelled and every question it holds becomes
+  its person's, as its asker wrote it (jig's `domain/people/cards.md`,
+  5); one asked later goes to them at once (`../../draft/one-door.md`,
+  6). A moved change,
   its requester now that person, passes each question its agents ask,
   and one it had taken but not yet passed up, as a follow's change
   passes one to a person owner (`../forge/follows.md`, 4,
