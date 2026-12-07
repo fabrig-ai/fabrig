@@ -1,5 +1,6 @@
 # cards: status
 
-2026-12-06. Where jig's code lags or departs from [cards.md](cards.md).
+2026-12-07. Where jig's code lags or departs from [cards.md](cards.md).
 
-No gap.
+- **Not yet:** 3, *A procedure's card*: a procedure's step makes no
+  card; `ProcedureStep` has no `card`. [in flight: change 37980]

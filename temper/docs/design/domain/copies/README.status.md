@@ -1,7 +1,10 @@
 # README: status
 
-2026-12-06. Where temper's code lags or departs from [README.md](README.md).
+2026-12-07. Where temper's code lags or departs from [README.md](README.md).
 
+- **Not yet:** 5, *Its work's questions at the close*: a moved change
+  asks its person by a plain person task, not its card.
+  [in flight: change 37987]
 - **Departs:** 5, *Closing*: ctl moves the live delegates it read before
   sending the close. A delegate admitted between that read and jig's
   decision is cancelled with the chat. The close is a party's compound

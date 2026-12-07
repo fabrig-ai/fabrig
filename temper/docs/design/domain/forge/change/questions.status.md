@@ -1,10 +1,20 @@
 # questions: status
 
-2026-12-04. Where the tree's code lags or departs from [questions.md](questions.md).
+2026-12-07. Where the tree's code lags or departs from [questions.md](questions.md).
 
 
 
 
+- **Not yet:** 1, *A change no task requested*: registration forces
+  route `none` on a person's change, so its agents ask no one.
+  [in flight: change 37983]
+- **Not yet:** 1, *A change no task requested*: a person's change, a
+  moved one among them, asks its person by a plain person task, not its
+  card, so its agent's question is offered on to that person at its
+  bound beside it. [in flight: change 37987]
+- **Not yet:** 1, *What every delegate is told*: the deployment's
+  change's context carries no line saying that nobody is asked.
+  [in flight: change 37985]
 - **Not yet:** 1, *Its requester's words and amendments*: with
   `WORDS_WAITING` (16) requester words already waiting and no message
   room in the step, the change drops both the excess words and their
