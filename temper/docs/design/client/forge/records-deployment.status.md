@@ -1,6 +1,6 @@
 # records-deployment: status
 
-2026-11-22. Where the tree's code lags or departs from [records-deployment.md](records-deployment.md).
+2026-12-07. Where the tree's code lags or departs from [records-deployment.md](records-deployment.md).
 
 The document and `../tui/box.md` have no known implementation gap in the TUI in
 front of a box, by the look request `tui-box-front` (its account
@@ -39,3 +39,5 @@ macOS, is `../README.md`, section 5's after-landing work, owned by temper/tui.
   (`temper-client-shell-terminal/src/terminal.rs`), so with another `temper-box` first on
   `PATH` each names that one. That plan's cut names the pages' commands alone, and no
   reason is recorded. Seen by reading.
+
+- **Not yet:** 1: *What waits for a restart, `restart`*: no read lists the repositories whose `.temper/` waits for the next start [in flight: change 37966].

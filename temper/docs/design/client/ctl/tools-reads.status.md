@@ -1,6 +1,8 @@
 # tools-reads: status
 
-2026-12-06. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
+2026-12-07. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
+
+- **Not yet:** 1: `status`: the tools have no `status` [in flight: change 37968].
 
 
 
