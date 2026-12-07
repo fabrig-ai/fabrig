@@ -47,7 +47,7 @@ fn a_worker_without_landlock_refuses_a_workspace_and_journals_why() {
     fs::set_permissions(secret, fs::Permissions::from_mode(0o600)).expect("private fixture credential");
     let engine = TcpListener::bind("127.0.0.1:0").expect("scripted engine listener");
     let address = engine.local_addr().expect("scripted engine address");
-    fs::write(config.join(temper_config_shell::FILE), format!("engine = '{address}'\n[programs]\ngit = {git:?}\nclaude = {claude:?}\n[reach]\n[test]\nrestrict = 'absent'\n")).expect("confined worker file");
+    fs::write(config.join(temper_config_shell::FILE), format!("engine = '{address}'\n[programs]\ngit = {git:?}\nclaude = {claude:?}\n[reach]\nunconfined = false\n[test]\nrestrict = 'absent'\n")).expect("confined worker file");
     let journal = root.join("journal");
     let child = Command::new(program)
         .arg("serve")
@@ -89,7 +89,7 @@ fn a_worker_without_landlock_refuses_a_workspace_and_journals_why() {
         panic!("expected a permanent invalid start: {:?}; journal: {}", answer.ending, seen());
     };
     let words = format!(
-        "this worker cannot confine its runs: {ABSENT}; fix that, or set reach.unconfined = true in its {}",
+        "this worker cannot confine its runs: {ABSENT}; fix that, or set reach.unconfined = true in its {} and remove any command-line opt-in",
         temper_config_shell::FILE
     );
     assert_eq!(start.cause, wire::StartCause::Other);

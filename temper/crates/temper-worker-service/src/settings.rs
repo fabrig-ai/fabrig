@@ -20,8 +20,10 @@ pub const REACH_DEVICES: &[&[u8]] = &[b"/dev/null", b"/dev/zero", b"/dev/full", 
 /// Which reach the worker asks for at each run's agent spawn (domain/worker/reach.md, 2).
 #[derive(Clone, Debug)]
 pub enum Confinement {
-    /// `reach.unconfined` or no reach table: spawn without a reach or private scratch.
+    /// `reach.unconfined = true`: spawn without a reach or private scratch.
     Unconfined,
+    /// No confinement asked for; spawn without a reach or private scratch.
+    Stock,
     /// Checked settings for runs with their own reach and scratch.
     Confined(Box<ReachSettings>),
 }

@@ -178,7 +178,7 @@ fn init_renders_stock_reach_listen_and_only_the_needed_webhook_override() {
         let expected = File {
             listen: Some(([127, 0, 0, 1], port).into()),
             webhooks: taken.then(|| ([127, 0, 0, 1], webhooks).into()),
-            reach: Reach::confined(),
+            reach: Reach::stock(),
             ..File::default()
         };
         let file = Path::new("/fixture/config").join(FILE);
@@ -187,7 +187,7 @@ fn init_renders_stock_reach_listen_and_only_the_needed_webhook_override() {
         let text = std::str::from_utf8(&bytes).expect("UTF-8");
         assert!(text.contains("\n[reach]   # "), "{row}: commented reach table");
         let read = startup.read_configuration(&directories(Path::new("/fixture"))).expect("init file rereads");
-        assert!(read.file.reach.present && !read.file.reach.unconfined, "{row}: confined");
+        assert!(read.file.reach.present && !read.file.reach.is_confined(), "{row}: stock reach");
         assert_eq!(read.file.reach.machine, None, "{row}: use stock reach");
         assert_eq!(written.paths.last(), Some(&file), "{row}: configuration last");
         assert_eq!(startup.effects.last(), Some(&Effect::Write(file.clone(), 0o644)), "{row}");

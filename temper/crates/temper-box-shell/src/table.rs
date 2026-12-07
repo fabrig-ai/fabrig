@@ -70,15 +70,23 @@ const FAKE_GIT: Command = Command {
     line: "Run temper's fake git with git's arguments, as the demo's git does.",
     ..INTERNAL
 };
+const CONFINE: Switch = Switch {
+    name: "confine",
+    set: Set::Public,
+    line: "Confine this invocation's runs on Linux.",
+    notes: "Uses the worker's configured reach paths or the stock ones. Overrides reach.unconfined without changing temper.toml. macOS does not confine commands.",
+};
+
 pub(crate) const BOX: Command = Command {
     reach: Reach::Words(&[]),
     set: Set::Public,
-    forms: &["[--config DIR] [--data DIR] [--cache DIR] [--echo none|steps] [--record]"],
+    forms: &["[--config DIR] [--data DIR] [--cache DIR] [--echo none|steps] [--record] [--confine]"],
     line: "Run a deployment as one box: the setup steps of each forge it sets up, then temper-box serve, each a child process.",
     arguments: &[DIRECTORIES],
     settings: &[&directories::SETTINGS, &box_command::ECHO_SETTINGS, &BUNDLE_SETTINGS],
     switches: &[
         temper_engine_shell::commands::RECORD,
+        CONFINE,
         Switch {
             name: "fake-backends",
             set: Set::Internal,
@@ -131,11 +139,11 @@ Refused unchanged if the configuration directory holds a current or former confi
     Command {
         reach: Reach::Words(&["serve"]),
         set: Set::Public,
-        forms: &["[DIRECTORIES] [--record]"],
+        forms: &["[DIRECTORIES] [--record] [--confine]"],
         line: "Run the engine and its worker in one process until stopped.",
         arguments: &[DIRECTORIES],
         settings: &[&directories::SETTINGS],
-        switches: &[temper_engine_shell::commands::RECORD],
+        switches: &[temper_engine_shell::commands::RECORD, CONFINE],
         variables: &[
             &environment::PATH,
             &environment::TERM,
@@ -212,11 +220,11 @@ Refused unchanged if the configuration directory holds a current or former confi
     Command {
         reach: Reach::Words(&["internal", "serve"]),
         set: Set::Internal,
-        forms: &["[DIRECTORIES] --box [--record]"],
+        forms: &["[DIRECTORIES] --box [--record] [--confine]"],
         line: "Run temper-box serve as the box's step, on the listeners and the pipe the box gives it.",
         arguments: &[DIRECTORIES],
         settings: &[&directories::SETTINGS],
-        switches: &[temper_engine_shell::commands::RECORD, Switch { name: "box", set: Set::Internal, line: "Take the box's listeners and pipe.", notes: "" }],
+        switches: &[temper_engine_shell::commands::RECORD, CONFINE, Switch { name: "box", set: Set::Internal, line: "Take the box's listeners and pipe.", notes: "" }],
         variables: &[
             &environment::PATH,
             &environment::TERM,

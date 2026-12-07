@@ -169,8 +169,8 @@ fn strings(values: &[String]) -> Value {
 }
 fn reach_values(reach: &Reach) -> Table {
     let mut table = Table::new();
-    if reach.unconfined {
-        table.insert("unconfined".into(), Value::Boolean(true));
+    if let Some(unconfined) = reach.unconfined {
+        table.insert("unconfined".into(), Value::Boolean(unconfined));
     }
     put(&mut table, "scratch", reach.scratch.clone());
     if let Some(machine) = &reach.machine {

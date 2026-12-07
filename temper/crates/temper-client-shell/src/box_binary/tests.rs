@@ -178,7 +178,8 @@ fn a_fetch_is_announced_once_before_its_first_progress_line() {
 
 #[test]
 fn exec_keeps_every_argument_and_the_captured_environment_including_echo_steps() {
-    let mut arguments = words(&["--cache", "/cache", "serve", "--echo", "steps", "--unknown", "a b", ""]).into_vec();
+    let mut arguments =
+        words(&["--cache", "/cache", "serve", "--echo", "steps", "--confine", "--unknown", "a b", ""]).into_vec();
     arguments.push(b"non-utf8-\xff".as_slice().into());
     let captured = captured(environment(&[("HOME", "/home/ada"), ("BOX_TEST", "kept")]));
     assert!(resolve(&arguments, &captured.environment, b"/working").expect("echo").echo_steps);

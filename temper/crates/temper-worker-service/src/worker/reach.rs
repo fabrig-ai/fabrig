@@ -56,12 +56,13 @@ pub(super) fn configure(
 ) -> Result<(Option<Confined>, SpawnReach), Problems> {
     match confinement {
         Confinement::Unconfined => Ok((None, SpawnReach::Unconfined)),
-        Confinement::Confined(_) if cfg!(target_os = "macos") => Ok((None, SpawnReach::MacOs)),
+        Confinement::Stock | Confinement::Confined(_) if cfg!(target_os = "macos") => Ok((None, SpawnReach::MacOs)),
+        Confinement::Stock => Ok((None, SpawnReach::Stock)),
         Confinement::Confined(settings) => {
             use crate::worker_settings::problem;
 
             let runtime = runtime.ok_or(problem(b"reach", What::Missing))?;
-            Ok((Some(Confined { settings: settings.clone(), runtime }), SpawnReach::Unconfined))
+            Ok((Some(Confined { settings: settings.clone(), runtime }), SpawnReach::Stock))
         }
     }
 }

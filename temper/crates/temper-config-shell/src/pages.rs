@@ -41,11 +41,9 @@ pub(crate) fn help_at(shape: Shape, formats: Formats) -> Box<[u8]> {
 
 fn example(shape: Shape) -> File {
     match shape {
-        Shape::Standalone => File {
-            listen: Some("127.0.0.1:7100".parse().expect("socket")),
-            reach: Reach::confined(),
-            ..File::default()
-        },
+        Shape::Standalone => {
+            File { listen: Some("127.0.0.1:7100".parse().expect("socket")), reach: Reach::stock(), ..File::default() }
+        }
         Shape::EngineAlone => File {
             listen: Some("127.0.0.1:7100".parse().expect("socket")),
             public: Some("https://temper.example.com".into()),
@@ -62,7 +60,7 @@ fn example(shape: Shape) -> File {
         Shape::WorkerAlone => File {
             engine: Some("10.0.0.1:7200".parse().expect("socket")),
             name: Some("w1".into()),
-            reach: Reach::confined(),
+            reach: Reach::stock(),
             ..File::default()
         },
     }
