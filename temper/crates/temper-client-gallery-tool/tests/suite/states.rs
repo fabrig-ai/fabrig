@@ -2381,31 +2381,6 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
     Holds {
-        name: "needs-finding",
-        heading: "The phone card is clipped",
-        parts: &[Part::Named { role: Role::Button, name: "Hand on" }],
-    },
-    Holds {
-        name: "needs-finding-hand",
-        heading: "The phone card is clipped",
-        parts: &[Part::Named { role: Role::TextField, name: "Why hand it on" }],
-    },
-    Holds {
-        name: "needs-finding-route",
-        heading: "The phone card is clipped",
-        parts: &[Part::Named { role: Role::Disclosure, name: "Goal" }],
-    },
-    Holds {
-        name: "needs-finding-drop",
-        heading: "The phone card is clipped",
-        parts: &[Part::Named { role: Role::TextField, name: "Reason to drop" }],
-    },
-    Holds {
-        name: "needs-finding-refused",
-        heading: "The phone card is clipped",
-        parts: &[Part::Named { role: Role::Paragraph, name: "not a live goal of the project" }],
-    },
-    Holds {
         name: "needs-proposal",
         heading: "Accept how temper will run your work.",
         parts: &[

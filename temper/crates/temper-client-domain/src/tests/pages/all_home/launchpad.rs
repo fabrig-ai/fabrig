@@ -2,7 +2,7 @@ use super::{
     super::work::{history_page, history_reads, next_history},
     *,
 };
-use crate::{ChatsFilter, pages::findings::Counted};
+use crate::ChatsFilter;
 use jig_client::{Readable, shapes};
 use temper_client_protocol_wire::v1::Record;
 use temper_fixtures::client_documents::{offered_ways, way_root};
@@ -575,10 +575,7 @@ fn status_tab_and_chats_stay_live_and_separate_from_the_chat() {
         assert_eq!(piece.task, PIECE);
     }
     assert_eq!(fixture.root.pages().inbox().unwrap().entries, inbox_handle);
-    assert_eq!(
-        pages::launchpad::needs(&fixture.root, FIRST),
-        Needs::Count { count: 1, cut: false, findings: Counted::default() }
-    );
+    assert_eq!(pages::launchpad::needs(&fixture.root, FIRST), Needs::Count { count: 1, cut: false });
 }
 
 fn work_status_tab() -> (Across, [Token; 3]) {
@@ -1103,13 +1100,19 @@ fn browser_home_leaves_its_reads_on_entering_chat() {
         fixture.watch(task_subject(&fixture, FIRST, None, true)),
         roles_watch(&fixture),
         fixture.decided_watch(FIRST),
-        fixture.watch(forge::findings::watch(FIRST, &fixture.limits.forge).unwrap()),
     ];
     fixture.ack();
     let out = fixture.go(Address::Chat { task: f::acts::TASK });
     for watch in owned {
         assert!(closes(&out).contains(&watch), "browser Home leaves {watch:?}");
     }
+}
+
+#[test]
+fn browser_home_does_not_watch_standalone_findings() {
+    let (fixture, _) = picker_home(&[FIRST], false);
+    let subject = forge::findings::watch(FIRST, &fixture.limits.forge).unwrap();
+    assert_eq!(fixture.watches(subject), 0);
 }
 
 fn own_chats(fixture: &mut Across, out: &Queue<Request>) {
@@ -1396,10 +1399,7 @@ fn launchpad_home_counts_and_explains_its_project_needs() {
         wire::decisions(&w::Decisions { project: FIRST, rows: List::with_capacity(0), asked, cut: false }),
     );
     let root = &fixture.root;
-    assert_eq!(
-        pages::launchpad::needs(root, FIRST),
-        Needs::Count { count: 1, cut: false, findings: Counted::default() }
-    );
+    assert_eq!(pages::launchpad::needs(root, FIRST), Needs::Count { count: 1, cut: false });
     let open = root.pages().needs().needs(root.pages().inbox().expect("Home inbox"), root.forge().approvals());
     let [need] = *open else { panic!("one project need") };
     assert_eq!(needs::why(root, need), Some(needs::Why::Reach { project: FIRST, reach }));

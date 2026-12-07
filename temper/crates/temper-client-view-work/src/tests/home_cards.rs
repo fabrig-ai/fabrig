@@ -703,91 +703,6 @@ fn a_home_question_has_a_reason_without_acts() {
     }
 }
 
-fn finding_root(count: u32) -> d::Domain {
-    finding_root_kind(count, temper_client_protocol_wire::v1::FindingKind::Review)
-}
-fn finding_root_kind(count: u32, kind: temper_client_protocol_wire::v1::FindingKind) -> d::Domain {
-    finding_root_with(count, kind, false)
-}
-fn finding_root_with(count: u32, kind: temper_client_protocol_wire::v1::FindingKind, split_area: bool) -> d::Domain {
-    use jig_client::{Down, Up, Watchable};
-    use skein_lib::{List, Queue};
-    use temper_client_protocol_wire::{self as wire, v1 as w};
-    let limits = f::domain_limits();
-    let (mut root, _, _) = f::root_at(d::Address::Settings { project: f::PROJECT }, &limits);
-    let mut out = Queue::uncapped();
-    d::step(
-        &mut root,
-        &skein_lib::Env { now: skein_lib::Time::ZERO, wall: f::NOW, limits },
-        d::Event::Went { place: d::Place::Address(d::Address::AllHome) },
-        &mut out,
-    );
-    for request in &out {
-        if let d::Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { watch, subject: Watchable::Family { record, .. }, .. },
-                },
-        } = request
-            && let Some(watching) = wire::decode_watching(&record.bytes, &w::CEILINGS)
-            && let w::Watch::Findings(subject) = &watching.watch
-        {
-            let holder = w::Holder::Party(w::HolderParty { number: 1 });
-            let rows = (1..=count)
-                .map(|number| w::FindingRow {
-                    number,
-                    at: 0,
-                    kind: kind.clone(),
-                    severity: w::Severity::High,
-                    area: if split_area && number == 2 { Some(b"store".as_slice().into()) } else { None },
-                    state: w::FindingState::New,
-                    title: b"T".as_slice().into(),
-                    holder: holder.clone(),
-                    why: Some(b"Your area owns the view".as_slice().into()),
-                    hander: Some(w::Filer::Task(w::HolderTask { number: 55 })),
-                    goal: None,
-                    reason: None,
-                    cleared: None,
-                    no_longer_run: None,
-                    delivery: None,
-                    tests: None,
-                    proof: w::FindingProof::Test,
-                    proof_why: None,
-                    claim: None,
-                    ask: None,
-                    proved: None,
-                })
-                .collect::<Vec<_>>();
-            let document = w::Findings {
-                reds_owed: 0,
-                project: subject.project,
-                rows: List::from_boxed(rows.into_boxed_slice()),
-                areas: List::with_capacity(0),
-                triager: None,
-                holder,
-                cut: false,
-                areas_from: None,
-            };
-            f::root_event(
-                &mut root,
-                d::Event::Client {
-                    event: jig_client::Event::Up {
-                        up: Up::FamilyDelivered {
-                            watch: *watch,
-                            record: jig_client::Family {
-                                family: wire::FORGE,
-                                version: wire::CLIENT_VERSION,
-                                bytes: wire::findings(&document),
-                            },
-                            digest: [0; 32],
-                        },
-                    },
-                },
-            );
-        }
-    }
-    root
-}
 fn draw_all(root: &d::Domain, open: &[d::pages::findings::Need<'_>], w: &Words) -> (Tree, Bindings) {
     let mut b = Builder::new(&f::tree_limits());
     let mut bindings = Bindings::new(256);
@@ -805,131 +720,11 @@ fn draw_all(root: &d::Domain, open: &[d::pages::findings::Need<'_>], w: &Words) 
     (b.finish(), bindings)
 }
 #[test]
-fn finding_rows_cards_and_more_share_the_finding_and_its_form() {
-    use d::pages::{
-        Act,
-        findings::{Act as F, Mode, Need as N},
-    };
-    let mut root = finding_root(4);
-    let cards = root.pages().needs().findings().cards();
-    assert!(cards.len() >= 4);
-    let id = cards[0].id;
-    let open: Vec<_> = cards.iter().take(4).map(|card| N::Finding(card)).collect();
-    for w in [f::browser_words(), f::words()] {
-        let (tree, bindings) = draw_all(&root, &open, &w);
-        let more = tree.nodes().iter().position(|n| n.styles.as_slice().contains(&look::HOME_MORE)).unwrap();
-        let more = super::inbox::subtree(&tree, more);
-        let text: Vec<_> = more.iter().flat_map(|n| n.text.iter().flat_map(|run| run.text.iter().copied())).collect();
-        let expected = if w.shell == crate::words::Shell::Browser {
-            "One more T · review · 1 d"
-        } else {
-            "One more: T · high · review · 1 d"
-        };
-        assert_eq!(text, expected.as_bytes());
-        let glyphs = more.iter().filter(|n| n.styles.as_slice().contains(&look::SEVERITY)).count();
-        assert_eq!(glyphs, usize::from(w.shell == crate::words::Shell::Browser));
-        for (name, act) in [
-            ("Hand on", F::Show { id, mode: Mode::Hand }),
-            ("Route to a goal", F::Show { id, mode: Mode::Route }),
-            ("Backlog", F::Backlog { id }),
-            ("Drop with reason", F::Show { id, mode: Mode::Drop }),
-        ] {
-            assert_eq!(control(&tree, &bindings, name), d::Action::Pages(Act::Finding(act)));
-        }
-        if w.shell == crate::words::Shell::Browser {
-            assert_eq!(control(&tree, &bindings, "T"), open_need(None, d::address::NeedKey::Finding(id)));
-            assert_eq!(control(&tree, &bindings, "More"), open_need(None, d::address::NeedKey::Finding(id)));
-            assert!(
-                tree.nodes()
-                    .iter()
-                    .any(|n| n.styles.as_slice().contains(&look::FINDING_WHEN) && n.name.as_deref() == Some(b"1 d"))
-            );
-        }
-        assert_eq!(tree.nodes().iter().filter(|n| n.styles.as_slice().contains(&look::FINDING_ROWS)).count(), 3);
-        assert!(
-            f::find(&tree, Role::Paragraph, "Handed on by task 55: “Your area owns the view”".as_bytes()).is_some()
-        );
-        let why = tree.nodes().iter().position(|n| n.styles.as_slice().contains(&look::WHY)).unwrap();
-        assert!(why > tree.nodes().iter().position(|n| n.styles.as_slice().contains(&look::HOME_MORE)).unwrap());
-        assert_eq!(tree.nodes().iter().filter(|n| n.styles.as_slice().contains(&look::WHY)).count(), 1);
-        assert_eq!(
-            tree.nodes()[why].name.as_deref(),
-            Some("These reached you as Shop’s owner: findings that no area owns come to you.".as_bytes())
-        );
-        assert!(f::find(&tree, Role::Button, b"Stop asking").is_none());
-    }
-    drop(cards);
-    f::root_event(
-        &mut root,
-        d::Event::Act { action: d::Action::Pages(Act::Finding(F::Show { id, mode: Mode::Drop })) },
-    );
-    let cards = root.pages().needs().findings().cards();
-    let (tree, _) = draw_all(&root, &[N::Finding(cards[0])], &f::browser_words());
-    assert!(f::find(&tree, Role::TextField, b"Reason to drop").is_some());
-    assert!(
-        f::find(
-            &tree,
-            Role::Paragraph,
-            "Reached you as Shop’s owner: findings that no area owns come to you.".as_bytes()
-        )
-        .is_some()
-    );
-    drop(cards);
-    f::root_event(&mut root, d::Event::Act { action: d::Action::Pages(Act::Finding(F::Open { id })) });
-    let cards = root.pages().needs().findings().cards();
-    let mut b = Builder::new(&f::tree_limits());
-    b.open(Role::Main);
-    crate::pages::findings::body(&mut b, &root, cards[0], &f::browser_words(), &mut Bindings::new(128));
-    b.close();
-    let tree = b.finish();
-    assert!(f::find(&tree, Role::TextField, b"Reason to drop").is_some());
-    let position = |style| tree.nodes().iter().position(|n| n.styles.as_slice().contains(&style)).unwrap();
-    assert!(position(look::ASK_CONTEXT) < position(look::ASK_CHOICES));
-}
-
-#[test]
-fn finding_row_kind_and_shell_choose_the_compact_words() {
-    let root = finding_root_kind(1, temper_client_protocol_wire::v1::FindingKind::Qa);
-    let cards = root.pages().needs().findings().cards();
-    for kind in [true, false] {
-        for w in [f::browser_words(), f::words()] {
-            let mut b = Builder::new(&f::tree_limits());
-            let mut bindings = Bindings::new(16);
-            b.open(Role::List);
-            crate::pages::findings::row(
-                &mut b,
-                &root,
-                cards[0],
-                &w,
-                &mut bindings,
-                &mut Times::new(skein_lib::Wall::from_nanos(86_400_000_000_000)),
-                kind,
-            );
-            b.close();
-            let tree = b.finish();
-            if w.shell == crate::words::Shell::Browser {
-                let when = tree.nodes().iter().find(|n| n.styles.as_slice().contains(&look::FINDING_WHEN)).unwrap();
-                assert_eq!(when.name.as_deref(), Some(if kind { "qa · 1 d".as_bytes() } else { b"1 d" }));
-                assert_eq!(
-                    control(&tree, &bindings, "T"),
-                    d::Action::Pages(d::pages::Act::Finding(d::pages::findings::Act::Open { id: cards[0].id }))
-                );
-            } else {
-                let text: Vec<_> =
-                    tree.nodes().iter().flat_map(|n| n.text.iter().flat_map(|run| run.text.iter().copied())).collect();
-                assert_eq!(text, if kind { "T · high · qa · 1 d".as_bytes() } else { "T · high · 1 d".as_bytes() });
-            }
-        }
-    }
-}
-
-#[test]
 #[expect(
     clippy::too_many_lines,
     reason = "shared reasons and distinct projects exercise the same reason placement rule"
 )]
 fn shared_question_reason_is_said_once_without_acts_but_not_across_projects() {
-    use d::pages;
     use temper_protocol_reaches::{Class, Kind, Reach, Reason};
     let (mut root, _, watch) = f::needs::fixture_role(
         "Start goals?",
@@ -1038,32 +833,11 @@ fn shared_question_reason_is_said_once_without_acts_but_not_across_projects() {
         == Some(
             "Reached you because it starts work on findings, which asks you unless your dial is hands-off.".as_bytes()
         )));
-    let root = finding_root(2);
-    let cards = root.pages().needs().findings().cards();
-    let first = cards[0];
-    let other = cards.iter().find(|c| c.id.project != first.id.project).unwrap();
-    let (tree, _) = draw_all(
-        &root,
-        &[pages::findings::Need::Finding(first), pages::findings::Need::Finding(other)],
-        &f::browser_words(),
-    );
-    let lines: Vec<_> = tree.nodes().iter().filter(|n| n.styles.as_slice().contains(&look::WHY)).collect();
-    assert_eq!(lines.len(), 2);
-    assert!(lines.iter().all(|n| n.name.as_deref().unwrap().starts_with(b"Reached you as ")));
-    let root = finding_root_with(2, temper_client_protocol_wire::v1::FindingKind::Review, true);
-    let cards = root.pages().needs().findings().cards();
-    let (tree, _) = draw_all(
-        &root,
-        &[pages::findings::Need::Finding(cards[0]), pages::findings::Need::Finding(cards[1])],
-        &f::browser_words(),
-    );
-    assert_eq!(tree.nodes().iter().filter(|n| n.styles.as_slice().contains(&look::WHY)).count(), 2);
-    assert!(tree.nodes().iter().any(|n| n.text.iter().any(|run| run.text.as_ref() == b"in store")));
 }
 
 #[test]
 fn plural_reason_words_cover_the_domains_reasons() {
-    use d::pages::needs::{Holds, Why};
+    use d::pages::needs::Why;
     use temper_protocol_reaches::{Class, Kind, Reach, Reason};
     let (root, _, _) = f::needs::fixture_role(
         "Which tests?",
@@ -1110,43 +884,37 @@ fn plural_reason_words_cover_the_domains_reasons() {
         }
     }
     cases.extend([
-        (Why::Reach { project: f::PROJECT, reach: Reach { under: 1, ..base } }, "These reached you because they change only tests, which asks you unless your dial is hands-off.".into()),
-        (Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Set { number: 1, name: skein_lib::Name::new(b"budgets", skein_lib::Grammar::LowercaseDigitsHyphen) }, ..base } }, "These reached you because they change budgets, which asks you unless your dial is hands-off.".into()),
-        (Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Always, ..base } }, "These reached you because their goals always ask you.".into()),
+        (
+            Why::Reach { project: f::PROJECT, reach: Reach { under: 1, ..base } },
+            "These reached you because they change only tests, which asks you unless your dial is hands-off.".into(),
+        ),
+        (
+            Why::Reach {
+                project: f::PROJECT,
+                reach: Reach {
+                    reason: Reason::Set {
+                        number: 1,
+                        name: skein_lib::Name::new(b"budgets", skein_lib::Grammar::LowercaseDigitsHyphen),
+                    },
+                    ..base
+                },
+            },
+            "These reached you because they change budgets, which asks you unless your dial is hands-off.".into(),
+        ),
+        (
+            Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Always, ..base } },
+            "These reached you because their goals always ask you.".into(),
+        ),
         (Why::Direct, "These reached you because they were asked of you directly.".into()),
         (Why::Proposal, "These reached you because proposals always wait for whoever may accept them.".into()),
         (Why::Held, "They can't go on until you decide.".into()),
         (Why::Funds, "These reached you because money past a budget always waits for you.".into()),
-        (Why::Finding { project: f::PROJECT, holds: Holds::Area { name: b"store".as_slice().into() } }, "These reached you as store’s owner.".into()),
-        (Why::Finding { project: f::PROJECT, holds: Holds::Triager }, "These reached you as Shop’s triager: findings that no area owns come to you.".into()),
-        (Why::Finding { project: f::PROJECT, holds: Holds::Owner }, "These reached you as Shop’s owner: findings that no area owns come to you.".into()),
-        (Why::Finding { project: f::PROJECT, holds: Holds::Raised { task: 42, blocked: false } }, "These reached you because task 42, which holds them, hasn’t heard them in six hours: they were offered and never taken.".into()),
-        (Why::Finding { project: f::PROJECT, holds: Holds::Raised { task: 43, blocked: true } }, "These reached you because task 43, which holds them, hasn’t heard them in six hours: they couldn’t be handed to it.".into()),
     ]);
     for (why, expected) in cases {
         assert_eq!(
             crate::shared::why_words(&root, &f::browser_words(), &why, true).as_deref(),
             Some(expected.as_bytes()),
             "{why:?}"
-        );
-    }
-    for (holds, expected) in [
-        (Holds::Area { name: b"store".as_slice().into() }, "Reached you as store’s owner."),
-        (Holds::Triager, "Reached you as Shop’s triager: findings that no area owns come to you."),
-        (Holds::Owner, "Reached you as Shop’s owner: findings that no area owns come to you."),
-        (
-            Holds::Raised { task: 42, blocked: false },
-            "Reached you because task 42, which holds it, hasn’t heard it in six hours: it was offered and never taken.",
-        ),
-        (
-            Holds::Raised { task: 43, blocked: true },
-            "Reached you because task 43, which holds it, hasn’t heard it in six hours: it couldn’t be handed to it.",
-        ),
-    ] {
-        assert_eq!(
-            crate::shared::why_words(&root, &f::browser_words(), &Why::Finding { project: f::PROJECT, holds }, false)
-                .as_deref(),
-            Some(expected.as_bytes())
         );
     }
 }

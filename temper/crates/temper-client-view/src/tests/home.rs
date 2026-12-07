@@ -3,9 +3,8 @@ use skein_ui::{Act, Role};
 use temper_client_domain::{self as d, Address, ChatsFilter};
 
 pub(super) use super::fixtures::home::{
-    ChatFixture, NeedsFixture, STATUS_MINUTE, STATUS_NOW, StatusFixture, decided_home, decisions_fixture,
-    default_decided, deliver, drive, forge_rows, home_documents_with_status, home_limits, overturn_answer, settle_home,
-    status_parts,
+    ChatFixture, NeedsFixture, STATUS_MINUTE, STATUS_NOW, StatusFixture, decisions_fixture, default_decided, deliver,
+    drive, forge_rows, home_documents_with_status, home_limits, overturn_answer, settle_home, status_parts,
 };
 
 const UNKNOWN: u32 = 99;
@@ -27,76 +26,218 @@ fn new_home_view(browser: bool) -> crate::View {
     crate::View::new(&limits, &domain, words, f::FORGE)
 }
 
-#[test]
-#[expect(clippy::disallowed_methods, reason = "the count scenarios assemble finding rows and inspect semantic heads")]
-fn group_counts_agree_on_homes_and_needs_intro() {
-    let mut rows = f::groups::bugs().into_vec();
-    for (number, severity) in [
-        (3, w::Severity::High),
-        (4, w::Severity::Medium),
-        (5, w::Severity::Medium),
-        (6, w::Severity::Low),
-        (7, w::Severity::Low),
-        (9, w::Severity::Low),
-        (12, w::Severity::Low),
-    ] {
-        rows.push(f::groups::row(number, "Flake", severity, w::FindingKind::Flake, 16));
+const HELD_NEEDS: [c::ObjectKey; 2] = [c::ObjectKey::Escalation(80), c::ObjectKey::Escalation(81)];
+const HELD_COUNT: u32 = 2; // The two escalation rows above.
+const HELD_FINDINGS: u32 = 6;
+
+fn held_findings_document(root: &mut d::Domain, opening: &Queue<d::Request>) {
+    use jig_client::{Down, Up};
+    use temper_client_protocol_wire as wire;
+    let subject = d::forge::findings::watch(f::PROJECT, &home_limits().forge).unwrap();
+    let mut watch = None;
+    for request in opening {
+        if let d::Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch: token, subject: opened, .. } },
+        } = request
+            && *opened == subject
+        {
+            watch = Some(*token);
+            break;
+        }
     }
-    let mut own = f::groups::row(11, "My finding", w::Severity::Medium, w::FindingKind::Review, 24);
-    own.holder = w::Holder::Party(w::HolderParty { number: 1 });
-    let mine = [own];
-    let groups = [
-        f::groups::QUESTION,
-        "CI?\nFindings: 2/3 2/4 2/5\nChoice: A",
-        "Flakes?\nFindings: 2/6 2/7 2/9 2/12\nChoice: A",
-    ];
-    for (questions, cut, sentence, head, counts) in [
-        (groups.to_vec(), false, "11 findings need you.", "Needs you · 11", ["2 high", "4 medium", "5 low"]),
-        (
-            [groups.as_slice(), &["Plain?\nChoice: A"]].concat(),
-            false,
-            "Five things need you.",
-            "Needs you · 5",
-            ["2 high", "4 medium", "5 low"],
-        ),
-        (
-            [f::groups::QUESTION, "Again?\nFindings: 2/2\nChoice: A"].to_vec(),
-            false,
-            "Four findings need you.",
-            "Needs you · 4",
-            ["1 high", "2 medium", "1 low"],
-        ),
-        (groups.to_vec(), true, "4+ things need you.", "Needs you · 4+", ["2 high", "4 medium", "5 low"]),
-    ] {
-        for (address, is_needs) in [
-            (Address::AllHome, false),
-            (
-                Address::Inbox {
-                    filter: d::address::Filter { project: Some(f::groups::PROJECT), ..d::address::Filter::ALL },
+    let watch = watch.expect("Tell temper still reads the routing metadata on project Needs you");
+    let holder = w::Holder::Party(w::HolderParty { number: 73 });
+    let mut rows = List::with_capacity(HELD_FINDINGS);
+    for number in 1..=HELD_FINDINGS {
+        let mut row = f::groups::row(number, "A finding I hold", w::Severity::High, w::FindingKind::Review, 24);
+        row.holder = holder.clone();
+        rows.push(row).unwrap();
+    }
+    let document = w::Findings {
+        project: f::PROJECT,
+        rows,
+        areas: List::with_capacity(0),
+        triager: None,
+        holder,
+        cut: true,
+        reds_owed: 0,
+        areas_from: None,
+    };
+    drive(
+        root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: Up::FamilyDelivered {
+                    watch,
+                    record: jig_client::Family {
+                        family: wire::FORGE,
+                        version: wire::CLIENT_VERSION,
+                        bytes: wire::findings(&document),
+                    },
+                    digest: [0; 32],
                 },
-                true,
-            ),
-        ] {
-            let root = f::groups::at(&questions, &rows, &mine, cut, address);
-            for browser in [false, true] {
-                if is_needs && !browser {
-                    continue;
-                }
-                let view = group_view(&root, browser);
-                let text = f::main_text(view.tree());
-                contains(&text, sentence);
-                if is_needs {
-                    main_find(view.tree(), Role::Heading { level: 2 }, head.as_bytes());
-                } else {
-                    main_find(view.tree(), Role::Heading { level: 2 }, head.as_bytes());
-                    let sevs = styled(view.tree(), crate::look::HOME_SEVS);
-                    let sevs = f::nodes_text(subtree(view.tree(), sevs.id));
-                    for count in counts {
-                        contains(&sevs, count);
-                    }
-                }
+            },
+        },
+    );
+}
+
+const PROJECT_NEEDS: Address =
+    Address::Inbox { filter: d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL } };
+fn stuck_project() -> d::Domain {
+    let (mut root, _, _, _, _, _, _, standing) = f::root_at_with_values(
+        Address::Settings { project: f::PROJECT },
+        &home_limits(),
+        b"Shop",
+        None,
+        None,
+        None,
+        Some(&[f::PROJECT]),
+        true,
+    );
+    let standing = standing.expect("standing inbox watch");
+    let mut opening = drive(&mut root, d::Event::Went { place: d::Place::Address(PROJECT_NEEDS) });
+    held_findings_document(&mut root, &opening);
+    let cards = f::needs::cards_watch(&opening).expect("separate card watch");
+    for watch in [standing, cards] {
+        f::needs::deliver_inbox(&mut root, watch, stuck_inbox(), &mut opening);
+    }
+    let needs = &NeedsFixture { objects: &HELD_NEEDS, delivered: true, decided: true };
+    settle_home(&mut root, &mut opening, Some(needs), None, None);
+    root
+}
+
+fn stuck_inbox() -> c::Inbox {
+    let mut rows = List::with_capacity(HELD_COUNT);
+    for (index, object) in HELD_NEEDS.into_iter().enumerate() {
+        rows.push(super::documents::entry(
+            object,
+            f::PROJECT,
+            u64::try_from(index).unwrap().checked_add(1).unwrap(),
+            f::NOW,
+            None,
+        ))
+        .unwrap();
+    }
+    super::documents::inbox(rows, HELD_COUNT, c::Count { value: 0, limited: false }, 0, false)
+}
+
+#[test]
+fn project_navigation_keeps_the_rail_and_phone_count_at_two() {
+    let mut root = stuck_project();
+    let home = Address::Home { project: f::PROJECT };
+    for address in [
+        PROJECT_NEEDS,
+        home.clone(),
+        Address::Team { project: f::PROJECT, role: None },
+        home,
+        Address::WorkOverview { project: f::PROJECT },
+        Address::Tasks { project: f::PROJECT, task: None, view: d::address::TasksView::all(), raw: false },
+        Address::Chats { filter: ChatsFilter::All },
+    ] {
+        let mut opening = drive(&mut root, d::Event::Went { place: d::Place::Address(address.clone()) });
+        let before = status_view(&root, true);
+        settle_home(
+            &mut root,
+            &mut opening,
+            Some(&NeedsFixture { objects: &HELD_NEEDS, delivered: true, decided: true }),
+            None,
+            None,
+        );
+        for view in [before, status_view(&root, true)] {
+            for name in [b"Needs you 2".as_slice(), b"Needs 2"] {
+                assert!(f::find(view.tree(), Role::Link, name).is_some(), "{address:?}: {name:?}");
             }
         }
+    }
+}
+
+#[test]
+fn project_inbox_lists_two_stuck_tasks_and_no_findings() {
+    const LISTED: usize = HELD_NEEDS.len();
+    let root = stuck_project();
+    let browser = status_view(&root, true);
+    let main = f::main_text(browser.tree());
+    contains(&main, "Two things need you.");
+    main_find(browser.tree(), Role::Heading { level: 2 }, "Needs you · 2".as_bytes());
+    let terminal = status_view(&root, false);
+    assert!(f::find(terminal.tree(), Role::Paragraph, b"2").is_some());
+    for (shell, row_style) in [(&browser, crate::look::NEED_ROW), (&terminal, crate::look::KIND_HELD)] {
+        let tree = shell.tree();
+        let mut count = 0_usize;
+        for node in main_nodes(tree) {
+            if node.styles.as_slice().contains(&row_style) {
+                count = count.checked_add(1).unwrap();
+            }
+        }
+        assert_eq!(count, LISTED);
+        let text = f::main_text(tree);
+        absent(&text, "A finding I hold");
+    }
+}
+
+#[test]
+fn a_stuck_tasks_pager_counts_no_findings() {
+    use d::address::{Filter, InboxDetail, NeedKey, TaskNeed};
+    let mut root = stuck_project();
+    let c::ObjectKey::Escalation(task) = HELD_NEEDS[0] else { panic!("a stuck task") };
+    let address = Address::InboxDetail {
+        filter: Filter { project: Some(f::PROJECT), ..Filter::ALL },
+        detail: InboxDetail::Need(NeedKey::Task { task, at: Some(TaskNeed::Held) }),
+    };
+    drive(&mut root, d::Event::Went { place: d::Place::Address(address) });
+    let view = status_view(&root, true);
+    let nav = styled(view.tree(), crate::look::NEED_NAV);
+    assert_eq!(f::nodes_text(subtree(view.tree(), nav.id)).as_ref(), b"1 of 2");
+}
+
+#[test]
+fn across_projects_leave_out_the_projects_held_findings() {
+    let mut root = stuck_project();
+    for address in [Address::AllHome, Address::Inbox { filter: d::address::Filter::ALL }] {
+        let mut opening = drive(&mut root, d::Event::Went { place: d::Place::Address(address) });
+        for request in &opening {
+            if let d::Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down {
+                        down: jig_client::Down::Open { subject: jig_client::Watchable::Family { record, .. }, .. },
+                    },
+            } = request
+                && let Some(watching) = wire::decode_watching(&record.bytes, &w::CEILINGS)
+                && let w::Watch::Findings(_) = watching.watch
+            {
+                panic!("no findings read without routing or a group");
+            }
+        }
+        if let Some(cards) = f::needs::cards_watch(&opening) {
+            f::needs::deliver_inbox(&mut root, cards, stuck_inbox(), &mut opening);
+        }
+        settle_home(
+            &mut root,
+            &mut opening,
+            Some(&NeedsFixture { objects: &HELD_NEEDS, delivered: true, decided: true }),
+            None,
+            None,
+        );
+        let view = status_view(&root, true);
+        contains(&f::main_text(view.tree()), "Two things need you.");
+        main_find(view.tree(), Role::Heading { level: 2 }, "Needs you · 2".as_bytes());
+        assert!(f::find(view.tree(), Role::Link, b"Needs you 2").is_some());
+        assert!(f::find(view.tree(), Role::Link, b"Needs 2").is_some());
+        absent(&f::main_text(view.tree()), "A finding I hold");
+    }
+}
+
+#[test]
+fn across_projects_count_each_findings_question_as_one_need() {
+    const QUESTIONS: [&str; 2] = [f::groups::QUESTION, "Again?\nFindings: 2/2 2/8\nChoice: A"];
+    let findings = f::groups::bugs();
+    let inbox = Address::Inbox { filter: d::address::Filter::ALL };
+    for address in [Address::AllHome, inbox] {
+        let root = f::groups::at(&QUESTIONS, &findings, &[], false, address);
+        let view = group_view(&root, true);
+        main_find(view.tree(), Role::Heading { level: 1 }, b"Two things need you.");
+        main_find(view.tree(), Role::Heading { level: 2 }, "Needs you · 2".as_bytes());
+        assert!(f::find(view.tree(), Role::Link, b"Needs you 2").is_some());
     }
 }
 
@@ -2191,205 +2332,6 @@ fn home_add_waits_for_kept_and_reports_forge_refusals_in_both_shells() {
                     assert!(!subtree(view.tree(), add)[0].states.as_slice().contains(&skein_ui::State::Disabled));
                 }
                 None => assert!(root.pages().home().unwrap().add.is_none()),
-            }
-        }
-    }
-}
-
-#[expect(clippy::too_many_lines, reason = "the fixture delivers the related findings and needs watches together")]
-fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool) -> d::Domain {
-    use jig_client::{Down, Up, Watchable};
-    use temper_client_protocol_wire as wire;
-    let objects = if question { &QUESTIONS[..1] } else { &QUESTIONS[..0] };
-    let (mut root, standing) = if let Address::Home { .. } = address {
-        let mut root = decided_home(List::with_capacity(0), false, objects, status_parts());
-        let mut leaving =
-            drive(&mut root, d::Event::Went { place: d::Place::Address(Address::Settings { project: f::PROJECT }) });
-        settle_home(&mut root, &mut leaving, None, None, None);
-        (root, None)
-    } else {
-        let (root, _, _, standing) = f::root_at_with_needs(Address::Settings { project: f::PROJECT }, &home_limits());
-        (root, Some(standing))
-    };
-    let mut opening = drive(&mut root, d::Event::Went { place: d::Place::Address(address.clone()) });
-    if let Some(standing) = standing {
-        let mut entries = List::with_capacity(u32::from(question));
-        for object in objects {
-            entries.push(super::documents::entry(*object, f::PROJECT, 1, f::NOW, None)).unwrap();
-        }
-        let cards = f::needs::cards_watch(&opening).expect("the page opens its card watch");
-        let inbox =
-            super::documents::inbox(entries, u32::from(question), c::Count { value: 0, limited: false }, 0, false);
-        for watch in [standing, cards] {
-            let mut reads = drive(
-                &mut root,
-                d::Event::Client {
-                    event: jig_client::Event::Up { up: super::documents::inbox_delivery(watch, inbox.clone()) },
-                },
-            );
-            while let Some(request) = reads.pop() {
-                opening.push(request);
-            }
-        }
-    }
-    let mut delivered = false;
-    for request in &opening {
-        if let d::Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { watch, subject: Watchable::Family { record, .. }, .. },
-                },
-        } = request
-            && let Some(watching) = wire::decode_watching(&record.bytes, &w::CEILINGS)
-            && let w::Watch::Findings(subject) = &watching.watch
-        {
-            let holder = w::Holder::Party(w::HolderParty { number: 1 });
-            let mut capacity = 0_u32;
-            for count in counts {
-                capacity = capacity.checked_add(count).unwrap();
-            }
-            let mut rows = List::with_capacity(capacity);
-            if subject.project == f::PROJECT {
-                delivered = true;
-                for (severity, count) in
-                    [w::Severity::High, w::Severity::Medium, w::Severity::Low].into_iter().zip(counts)
-                {
-                    for _ in 0..count {
-                        rows.push(w::FindingRow {
-                            number: rows.len().checked_add(1).unwrap(),
-                            at: 0,
-                            kind: w::FindingKind::Review,
-                            severity: severity.clone(),
-                            area: None,
-                            state: w::FindingState::New,
-                            title: b"A finding".as_slice().into(),
-                            holder: holder.clone(),
-                            why: None,
-                            hander: None,
-                            goal: None,
-                            reason: None,
-                            cleared: None,
-                            no_longer_run: None,
-                            delivery: None,
-                            tests: None,
-                            proof: w::FindingProof::Test,
-                            proof_why: None,
-                            claim: None,
-                            ask: None,
-                            proved: None,
-                        })
-                        .unwrap();
-                    }
-                }
-            }
-            let document = w::Findings {
-                reds_owed: 0,
-                project: subject.project,
-                rows,
-                areas: List::with_capacity(0),
-                triager: None,
-                holder,
-                cut,
-                areas_from: None,
-            };
-            drive(
-                &mut root,
-                d::Event::Client {
-                    event: jig_client::Event::Up {
-                        up: Up::FamilyDelivered {
-                            watch: *watch,
-                            record: jig_client::Family {
-                                family: wire::FORGE,
-                                version: wire::CLIENT_VERSION,
-                                bytes: wire::findings(&document),
-                            },
-                            digest: [0; 32],
-                        },
-                    },
-                },
-            );
-        }
-    }
-    assert!(delivered, "findings watch for {address:?}: {opening:?}");
-    settle_home(&mut root, &mut opening, Some(&NeedsFixture { objects, delivered: true, decided: true }), None, None);
-    root
-}
-
-#[test]
-fn finding_sentences_follow_the_open_cards_on_all_home_and_needs() {
-    for (counts, cut, question, sentence) in [
-        ([0, 0, 0], false, false, "Nothing needs you."),
-        ([1, 0, 0], false, false, "One finding needs you."),
-        ([1, 1, 0], false, false, "Two findings need you."),
-        ([2, 4, 5], false, false, "11 findings need you."),
-        ([1, 0, 0], false, true, "Two things need you."),
-        ([2, 4, 5], true, false, "11+ things need you."),
-    ] {
-        for address in [Address::AllHome, Address::Inbox { filter: d::address::Filter::ALL }] {
-            let root = finding_home(address.clone(), counts, cut, question);
-            for browser in [false, true] {
-                if !browser && address == (Address::Inbox { filter: d::address::Filter::ALL }) {
-                    continue; // The terminal's inbox keeps its own heading, not Needs you's intro.
-                }
-                let view = status_view(&root, browser);
-                // Needs you's empty state has its own heading.
-                if counts == [0, 0, 0] && address == (Address::Inbox { filter: d::address::Filter::ALL }) {
-                    continue;
-                }
-                main_find(view.tree(), Role::Heading { level: 1 }, sentence.as_bytes());
-            }
-        }
-    }
-}
-
-#[test]
-#[expect(clippy::disallowed_methods, reason = "semantic tests locate head children by their roles and styles")]
-fn all_home_needs_heads_count_findings_by_severity_in_both_shells() {
-    assert_eq!(crate::look::NAMES.style(crate::look::HOME_SEVS), Some(b"temper-home-sevs".as_slice()));
-    for (counts, labels, line) in [
-        ([2, 4, 5], &["2 high", "4 medium", "5 low"][..], "2 high · 4 medium · 5 low"),
-        ([0, 1, 0], &["1 medium"][..], "1 medium"),
-        ([0, 0, 0], &[][..], ""),
-    ] {
-        {
-            let address = Address::AllHome;
-            let root = finding_home(address.clone(), counts, false, true);
-            for browser in [false, true] {
-                let view = status_view(&root, browser);
-                assert!(
-                    main_nodes(view.tree())
-                        .iter()
-                        .any(|node| node.styles.as_slice().contains(&crate::look::HOME_NEEDS)),
-                    "needs region: {address:?} {counts:?} {:?}",
-                    d::pages::parts::needs_facts(&root, skein_lib::Wall::from_nanos(STATUS_NOW))
-                );
-                let region = styled(view.tree(), crate::look::HOME_NEEDS);
-                let nodes = subtree(view.tree(), region.id);
-                let sevs = nodes.iter().position(|node| node.styles.as_slice().contains(&crate::look::HOME_SEVS));
-                assert_eq!(sevs.is_some(), !labels.is_empty());
-                let Some(at) = sevs else { continue };
-                let head = nodes.iter().position(|node| node.role == Role::Heading { level: 2 }).unwrap();
-                let all = nodes.iter().position(|node| node.name.as_deref() == Some(b"All needs")).unwrap();
-                assert!(head < at && at < all);
-                let sevs = subtree(view.tree(), nodes[at].id);
-                if browser {
-                    let counts = children(sevs);
-                    assert_eq!(counts.len(), labels.len());
-                    for (node, label) in counts.iter().zip(labels) {
-                        let pair = children(subtree(view.tree(), node.id));
-                        assert!(pair[0].styles.as_slice().contains(&crate::look::SEVERITY));
-                        assert_eq!(
-                            pair[0].name.as_deref().unwrap(),
-                            skein_lib::bytes::concat(&[label.split_once(' ').unwrap().1.as_bytes(), b" severity"])
-                                .as_ref()
-                        );
-                        assert_eq!(f::nodes_text(subtree(view.tree(), pair[1].id)).as_ref(), label.as_bytes());
-                    }
-                } else {
-                    let text = f::nodes_text(sevs);
-                    assert_eq!(text.as_ref(), line.as_bytes());
-                    contains(&printed(&view), line);
-                }
             }
         }
     }
@@ -5136,7 +5078,7 @@ fn home_refused_inbox_leaves_the_dashboard_landing_and_link_intact() {
 }
 
 #[test]
-fn all_home_keeps_inbox_decisions_findings_and_follows_refusals_separate() {
+fn all_home_keeps_inbox_decisions_and_follows_refusals_separate() {
     use jig_client::{Down, UnlinkedRequest, Watchable};
     let limits = home_limits();
     let (mut root, _, _, standing) = f::root_at_with_needs(Address::Settings { project: f::PROJECT }, &limits);
@@ -5153,10 +5095,9 @@ fn all_home_keeps_inbox_decisions_findings_and_follows_refusals_separate() {
             inbox = *watch;
         }
     }
-    let mut family_watches = List::with_capacity(3);
+    let mut family_watches = List::with_capacity(2);
     for (subject, details) in [
         (d::forge::decided::watch(f::PROJECT, &limits.forge), "Decided for you: Owned.record passes its bound of 16."),
-        (d::forge::findings::watch(f::PROJECT, &limits.forge), "Finding: Owned.record passes its bound of 16."),
         (
             d::forge::follows::watch(f::PROJECT, &limits.forge),
             "What follows what: Owned.record passes its bound of 16.",

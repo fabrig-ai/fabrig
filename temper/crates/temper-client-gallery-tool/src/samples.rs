@@ -133,7 +133,7 @@ impl Sample {
         }
     }
 }
-pub const N: usize = 424;
+pub const N: usize = 419;
 const CHATS: Address = Address::Chats { filter: ChatsFilter::All };
 use World::{Bare, FirstRun, Reference, Solo};
 #[must_use]
@@ -145,7 +145,7 @@ fn task(task: u64) -> Address {
 #[expect(clippy::too_many_lines, reason = "one table keeps every named gallery state in its promised order")]
 #[expect(clippy::large_stack_arrays, reason = "the gallery returns its bounded named-state table as a fixed array")]
 pub fn samples() -> [Sample; N] {
-    use crate::needs::{APPROVAL_PAGE, FINDING_PAGE, HELD_PAGE, PROJECT as NEEDS_PROJECT, PROPOSAL_PAGE, question};
+    use crate::needs::{APPROVAL_PAGE, HELD_PAGE, PROJECT as NEEDS_PROJECT, PROPOSAL_PAGE, question};
     let mut samples = [
         Sample {
             name: "tell-area",
@@ -785,11 +785,6 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "needs-approval", world: Solo, address: APPROVAL_PAGE, then: Shown },
         Sample { name: "needs-approval-path", world: Solo, address: APPROVAL_PAGE, then: Shown },
         Sample { name: "needs-approval-no-account", world: Solo, address: APPROVAL_PAGE, then: Shown },
-        Sample { name: "needs-finding", world: Solo, address: FINDING_PAGE, then: Shown },
-        Sample { name: "needs-finding-hand", world: Solo, address: FINDING_PAGE, then: Shown },
-        Sample { name: "needs-finding-route", world: Solo, address: FINDING_PAGE, then: Shown },
-        Sample { name: "needs-finding-drop", world: Solo, address: FINDING_PAGE, then: Shown },
-        Sample { name: "needs-finding-refused", world: Solo, address: FINDING_PAGE, then: Shown },
         Sample { name: "needs-proposal", world: Solo, address: PROPOSAL_PAGE, then: Shown },
         Sample { name: "needs-why", world: Solo, address: question(NEEDS_PROJECT, 1), then: Shown },
         Sample { name: "needs-path", world: Solo, address: crate::needs::CARD_PAGE, then: Shown },

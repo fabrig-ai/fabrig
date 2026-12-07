@@ -838,20 +838,26 @@ fn tasks_view_drops_unreadable_fields_and_takes_each_pick_once() {
 }
 
 #[test]
+fn saved_finding_links_return_to_their_needs_list() {
+    let filter = Filter { project: Some(3), goal: Some(9), kind: None };
+    for path in
+        [b"/needs/finding/3/8?project=3&kind=finding&goal=9".as_slice(), b"/needs?project=3&kind=finding&goal=9"]
+    {
+        assert_eq!(parse(path), Place::Address(Address::Inbox { filter }));
+    }
+    assert_eq!(named(b"/shop/needs/finding/3/8?kind=finding&goal=9"), Address::Inbox { filter });
+}
+
+#[test]
 fn needs_details_round_trip_with_their_list_filter() {
-    use crate::{
-        address::{InboxDetail, NeedKey, TaskNeed},
-        forge::findings::Id,
-    };
+    use crate::address::{InboxDetail, NeedKey, TaskNeed};
+    const FILTERED_QUESTION: &[u8] = b"/needs/42?project=3&kind=question&goal=9&at=question-8";
+    const FILTERED_DECISION: &[u8] = b"/needs/decided/8?project=3&kind=question&goal=9";
     let all = Filter::ALL;
     let filtered = Filter { project: Some(3), kind: Some(Kind::Question), goal: Some(9) };
     let cases: &[(Filter, InboxDetail, &[u8])] = &[
         (all, InboxDetail::Need(NeedKey::Task { task: 42, at: None }), b"/needs/42"),
-        (
-            filtered,
-            InboxDetail::Need(NeedKey::Task { task: 42, at: Some(TaskNeed::Question(8)) }),
-            b"/needs/42?project=3&kind=question&goal=9&at=question-8",
-        ),
+        (filtered, InboxDetail::Need(NeedKey::Task { task: 42, at: Some(TaskNeed::Question(8)) }), FILTERED_QUESTION),
         (
             all,
             InboxDetail::Need(NeedKey::Task { task: 42, at: Some(TaskNeed::Words(u64::MAX)) }),
@@ -870,7 +876,6 @@ fn needs_details_round_trip_with_their_list_filter() {
         ),
         (all, InboxDetail::Need(NeedKey::Approval(42)), b"/needs/approval/42"),
         (all, InboxDetail::Need(NeedKey::Stock(3)), b"/needs/stock/3"),
-        (all, InboxDetail::Need(NeedKey::Finding(Id { project: 3, number: 8 })), b"/needs/finding/3/8"),
         (all, InboxDetail::Need(NeedKey::PartyProposal { party: 42, number: 8 }), b"/needs/proposal/42/8"),
         (
             all,
@@ -879,11 +884,7 @@ fn needs_details_round_trip_with_their_list_filter() {
         ),
         (all, InboxDetail::Decided { number: 8, project: Some(3) }, b"/needs/decided/8?in=3"),
         (all, InboxDetail::Decided { number: 8, project: None }, b"/needs/decided/8"),
-        (
-            filtered,
-            InboxDetail::Decided { number: 8, project: None },
-            b"/needs/decided/8?project=3&kind=question&goal=9",
-        ),
+        (filtered, InboxDetail::Decided { number: 8, project: None }, FILTERED_DECISION),
     ];
     for (filter, detail, path) in cases {
         let address = Address::InboxDetail { filter: *filter, detail: *detail };
@@ -894,9 +895,9 @@ fn needs_details_round_trip_with_their_list_filter() {
     for (read, printed) in [
         (
             b"/needs/42?at=question-8&goal=9&kind=unknown&project=03&kind=question&project=3&project=4".as_slice(),
-            cases[1].2,
+            FILTERED_QUESTION,
         ),
-        (b"/needs/decided/8?in=3&goal=9&project=3&kind=question", cases[13].2),
+        (b"/needs/decided/8?in=3&goal=9&project=3&kind=question", FILTERED_DECISION),
     ] {
         let Place::Address(address) = parse(read) else { panic!("expected a detail: {read:?}") };
         assert_eq!(&*encode(&address, None).unwrap(), printed);
@@ -905,10 +906,7 @@ fn needs_details_round_trip_with_their_list_filter() {
 
 #[test]
 fn named_need_keys_round_trip_with_filters_and_keep_legacy_identity() {
-    use crate::{
-        address::{InboxDetail, NeedKey, TaskNeed},
-        forge::findings::Id,
-    };
+    use crate::address::{InboxDetail, NeedKey, TaskNeed};
     let filter = Filter { project: Some(3), kind: Some(Kind::Question), goal: Some(9) };
     let cases: &[(InboxDetail, &[u8], &[u8])] = &[
         (
@@ -930,11 +928,6 @@ fn named_need_keys_round_trip_with_filters_and_keep_legacy_identity() {
             InboxDetail::Need(NeedKey::Stock(3)),
             b"/needs/stock/3?project=3&kind=question&goal=9",
             b"/shop/needs/stock/3?kind=question&goal=9",
-        ),
-        (
-            InboxDetail::Need(NeedKey::Finding(Id { project: 3, number: 8 })),
-            b"/needs/finding/3/8?project=3&kind=question&goal=9",
-            b"/shop/needs/finding/3/8?kind=question&goal=9",
         ),
         (
             InboxDetail::Need(NeedKey::PartyProposal { party: 42, number: 8 }),

@@ -89,7 +89,7 @@ fn existing(
             crate::confirm::answer_refusal(b, w, outcome);
         }
         if let Some(group) = &group {
-            super::findings::group_rows(b, group, w, bindings, times);
+            super::findings::group_rows(b, group, w, times);
             if let needs::Need::Card(card) = need {
                 super::findings::group_context(b, &ask::read(card, w, budgets));
             }
@@ -347,7 +347,7 @@ pub(crate) fn all(
     let mut cards = skein_lib::List::with_capacity(u32::try_from(open.len()).expect("bounded needs"));
     for need in open {
         match need {
-            findings::Need::Existing(_) | findings::Need::Finding(_) => cards.push(*need).expect("cards fit"),
+            findings::Need::Existing(_) => cards.push(*need).expect("cards fit"),
             findings::Need::Row(_) => {}
         }
     }
@@ -359,11 +359,11 @@ pub(crate) fn all(
         }
     }
     let mut shared = match drawn.get(0) {
-        Some(need) if drawn.len() >= 2 => findings::why(root, *need),
+        Some(need) if drawn.len() >= 2 => need.why(root),
         Some(_) | None => None,
     };
     for need in &drawn {
-        if findings::why(root, *need) != shared {
+        if need.why(root) != shared {
             shared = None;
         }
     }
@@ -371,9 +371,6 @@ pub(crate) fn all(
         match need {
             findings::Need::Existing(need) => {
                 existing(b, root, &[*need], across, w, bindings, times, shared.is_none(), index == 0);
-            }
-            findings::Need::Finding(card) => {
-                super::findings::preview(b, root, card, w, bindings, times, across, shared.is_none());
             }
             findings::Need::Row(_) => {}
         }
@@ -407,10 +404,6 @@ fn more(
         b.text(Run::Plain, if w.shell == Shell::Terminal { b": " } else { b" " });
         match need {
             findings::Need::Row(_) => {}
-            findings::Need::Finding(card) => {
-                super::findings::severity(b, w, card.row.severity.clone());
-                b.text(Run::Plain, &super::findings::short(card, w, times, true));
-            }
             findings::Need::Existing(need) => {
                 if let Some(group) = root.pages().needs().findings().group(findings::Need::Existing(*need)) {
                     super::findings::group_short(b, &group, w, times);

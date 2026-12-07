@@ -10,8 +10,7 @@ This document holds the terminal inbox, split from [`needs-you.md`](needs-you.md
   with how many entries it lists beside it, the updates' as new ones
   since what is read leaves them (below): "Needs you 2", "Updates 2
   new", or "0". The needs' count is every open need, each row of every
-  page the needs' read holds (`needs-you.md`, 1, **What the client keeps**, *The needs'
-  rows*), "2+" where that read is cut; the updates' "2+ new" where the
+  page the needs' read holds (`needs-you-state.md`, 1, *The needs' rows*), "2+" where that read is cut; the updates' "2+ new" where the
   inbox's document says its list was cut (jig's `more`, an owner inbox's
   next page, a filtered page's `cut`), so that a count never says less
   than there is; with
@@ -49,36 +48,24 @@ This document holds the terminal inbox, split from [`needs-you.md`](needs-you.md
   asking and its offers numbered as any control (`needs-you.md`, 1, *Why it
   reached you*); its project's `decided` document is one *Decided
   for you* watches, the unfiltered inbox watching `me`'s first projects.
-- **A finding that is the person's** (`../../domain/areas.md`, section 5)
-  is a card that needs them, from the forge's `findings` subject with
-  `mine` and `new`, watched for each of `me`'s projects as `decided` is
-  (`../forge/records.md`): its tag "Finding", then "PROJECT › P/N TITLE",
-  and its wait since it was filed; its kind, severity and area, "no area"
-  where it has none; the last hand-off's why, quoted, with who handed
-  it; and its acts, "Hand on", an area's menu and a line of why, "Route
-  to a goal", the project's live goals' menu, "Backlog", held with its
-  Undo as a choice is (`needs-you-state.md`, 1, *The held send*), and
-  "Drop with reason", each the forge's request, a refusal said in its
-  words. Kind holds "Finding" among its choices. The card leaves once
-  answered, or when the finding leaves `new` or stops being theirs.
+- **Standalone findings** have no card or Kind choice in the terminal
+  inbox. They never add to its count. A group is still one question.
 - **A group of findings** (`../../draft/home-for-a-person.md`, 5;
   `../../domain/areas.md`, 6, *Its groups*): a question, by `message` or
   a person task in words, asked under a goal, a chat or a standing role
   alike (the triager's runs ask under theirs), whose whole words name findings in their line
   form (`../../domain/agent/agents.md`, 2, a `Findings:` line) is a
-  group's card, on this page and on Home (`home.md`, 1, **Findings,
-  drawn**, *A group's card*), where one of them at least is read. It is
+  group's card, on this page and on Home (`home-findings.md`, 1, *A group's card*), where one of them at least is read. It is
   the question's card still: its kind, its answers, its why line, Later,
   At and the held send are a question's, and it is the inbox's card, so
   Kind and the filters place it as a question.
-  - *Its findings' read:* the findings store watches, for each project
-    whose person's findings it watches (`needs-you.md`, 1, *A finding that is the
-    person's*: as `decided` is), the project's open findings, the subject `findings` with `state` `new`
-    and `mine` false (`../forge/records.md`), its own handle beside the
-    person's, while one of that project's open cards names findings, and
-    unwatches it once none does or the project leaves the store. Those
-    findings are the triager's, which the person's watch, `mine`, never
-    holds.
+  - *Its findings' read:* for each project in the page's bounded set of
+    projects, the findings store watches `findings` with `state` `new`
+    and `mine` false (`../forge/records.md`) while an open card of the
+    project names findings. It unwatches them once none does or the project
+    leaves the store. A separate findings read supplies routing metadata
+    to Tell temper, including on a project's Needs you list
+    (`needs-you-tell.md`, 1); its rows never join the list.
   - *Its rows:* the findings its line names that are among its
     project's open findings' rows, matched by project and number, in the
     line's order; a finding named of another project, past the
@@ -98,24 +85,22 @@ This document holds the terminal inbox, split from [`needs-you.md`](needs-you.md
     its rows' earliest `at`. `Store::group<'a>(&'a self, need: Need<'_>)
     -> Option<Group<'a>>` gives a card's, none for any card that is no
     group's. `Need::severity(self, store: &Store) -> Option<w::Severity>`
-    is a finding's, a group's highest, none for any other card; the
-    cards' order (`needs-you.md`, 1, **What the client keeps**) and `counted` read it.
+    is a group's highest, none for any other card; the cards' order reads
+    it (`needs-you-state.md`, 1, *The open cards*), never the count.
     `Need::ready` holds a group's card while it waits.
   - *On this page,* the open card is a question's (`needs-you.md`, 1, **Needs you**,
     *The card*), but its from line: on the unfiltered address the
     project's chip; then the group's chip of findings, "3 bugs" on its
-    highest severity's ground (`home.md`, 1, **Findings, drawn**, *A chip
-    of findings*), its count the rows' in digits and its noun, or "3
+    highest severity's ground (`home-findings.md`, 1, *A chip of findings*), its count the rows' in digits and its noun, or "3
     findings", "1 finding" with none; then the phrase, " · " and "the
     oldest 1 d", its oldest row's span, or the one row's span alone, "1
     d"; then " · " and the asked task's link, its TITLE as the question's
     from line has it; " · later" with it. Under its question, its rows, a
-    row a finding (`home.md`, 1, **Findings, drawn**, *A finding's row*),
+    row a finding (`home-findings.md`, 1, *A finding's row*),
     each kind said only where the rows hold more than one; then its
     context, "What the agent saw", its reason line, its choices, the
     recommended one first, and *Tell it something else*, as a question's.
-    A group's row's title is text, no link: no page shows a finding the
-    person doesn't hold (`../../draft/home-for-a-person.status.md`). Its
+    A group's row's title is text, no link to a finding detail. Its
     *SHORT* is its question's line. In the terminal's inbox the card is a
     question's, its words as written.
 - **An update's card** has its heading as the link that opens it and marks

@@ -107,7 +107,7 @@ and what is current is the view's. Its rules:
 | Part | Shows when | Its fact |
 |---|---|---|
 | "All projects", the switcher's first row | the person is in two projects or more | `me`'s projects |
-| "Needs you"'s count | it is more than zero | `rail::count(root, project)`, the project's needs as both views show them (`pages/needs-you-state.md`, 1, *The rail's count*); on a page across projects, the count across them |
+| "Needs you"'s count | it is more than zero | `rail::count(root, project)`, the project's needs as both views show them (`pages/needs-you-state.md`, 1, *The rail's count*); on a page across projects, the count across them. Neither the rail nor its phone tab counts standalone findings; a question about findings counts once. |
 | "Team" | the project has a second member or a standing role | the project's people, from its document, and its live standing roles, from the roles' watch (`pages/team.md`, 1, *Its reads*) |
 | "Ask temper", in the rail and the tab bar | `me` lists template 5 for the project | `me`'s templates |
 | To begin's cut, above | `home::beginning` holds | `home::beginning(root, project, wall)` |

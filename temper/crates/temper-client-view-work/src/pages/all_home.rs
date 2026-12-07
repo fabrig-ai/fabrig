@@ -59,7 +59,6 @@ fn page(
             &w.say(if cut { Word::NeedsHeadCut } else { Word::HomeNeedsCount }, &[Hole::Number(u64::from(count))]),
             look::HOME_SIGNAL,
         );
-        home::severities(b, w, facts.needs);
         ask::link(b, bindings, &w.say(Word::AllHomeAllNeeds, &[]), Address::Inbox { filter: Filter::ALL });
         b.close();
         if let Some(root) = root
@@ -78,9 +77,6 @@ fn page(
             super::home_cards::all(b, root, &needs, true, w, bindings, times);
         }
         b.close();
-    }
-    if let Some(root) = root {
-        super::findings::refused_list(b, root, w, Filter::ALL);
     }
     if parts.decided || !facts.decided_too_large.is_empty() {
         decided(b, facts, root, w, bindings, times);

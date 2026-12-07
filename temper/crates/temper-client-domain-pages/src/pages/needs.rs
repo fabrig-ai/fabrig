@@ -140,16 +140,6 @@ pub enum Why {
     Proposal,
     Held,
     Funds,
-    Finding { project: u32, holds: Holds },
-}
-/// How a finding came to the person (client/pages/needs-you.md, 1, Why it reached you).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Holds {
-    Area { name: Box<[u8]> },
-    Triager,
-    Owner,
-    Raised { task: u64, blocked: bool },
-    Accept { raised: bool },
 }
 /// A question's route and the judgement at its chat (temper/docs/design/client/pages/needs-you.md, 1, Its path).
 #[derive(Debug)]
@@ -449,12 +439,10 @@ pub enum Act {
 pub enum Label {
     Choice(Box<[u8]>),
     Reply(Box<[u8]>),
-    Backlog,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Subject {
     Object(ObjectKey),
-    Finding(findings::Id),
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[expect(
@@ -613,6 +601,41 @@ impl Session {
             out.push(Request::Client(jig_client::Event::Unwatch { handle: handle() }));
         }
     }
+    pub(super) fn counts_row(&self, inbox: &Inbox, row: &contract::InboxEntry) -> bool {
+        !self.answered_here(row.card_key())
+            && match inbox.filter.kind {
+                Some(kind) => super::inbox::kind(kind) == row.group(),
+                None => true,
+            }
+            && match inbox.filter.project {
+                Some(project) => row.shows_in(project),
+                None => true,
+            }
+    }
+
+    /// Count needs, not the findings that give some questions context.
+    #[must_use]
+    pub fn counted(&self, inbox: &Inbox, approvals: &Approvals) -> super::home::Needs {
+        if !inbox.answered(contract::InboxReadGroup::Needs) {
+            return super::home::Needs::Unknown;
+        }
+        let mut count = 0_u32;
+        for need in &self.existing_needs(inbox, approvals) {
+            if let Need::Approval(_) | Need::Follow { .. } | Need::Stock(_) = need {
+                count = count.checked_add(1).expect("open needs fit");
+            }
+        }
+        for row in &inbox.rows {
+            if self.counts_row(inbox, row) {
+                count = count.checked_add(1).expect("open needs fit");
+            }
+        }
+        if let Some(total) = inbox.launchpad_total() {
+            count = count.checked_add(total.saturating_sub(inbox.rows.len())).expect("project needs fit");
+        }
+        super::home::Needs::Count { count, cut: inbox.cut[0] || approvals.more() > 0 }
+    }
+
     /// The rail's count with the project's approvals and owner notices; cut where either document is.
     #[must_use]
     pub fn count(&self, client: &Client, approvals: &Approvals, project: u32) -> Count {
@@ -628,12 +651,7 @@ impl Session {
             }
         }
         count = count.checked_add(forge_count(approvals, Some(project))).expect("needs fit");
-        Count {
-            count: count.checked_add(self.finding_count(Some(project))).expect("needs fit"),
-            cut: (inbox.next.is_some() && inbox.updates.is_empty())
-                || approvals.more() > 0
-                || self.findings.cut(Some(project)),
-        }
+        Count { count, cut: (inbox.next.is_some() && inbox.updates.is_empty()) || approvals.more() > 0 }
     }
     pub(super) fn project_too_large(&self, client: &Client, project: u32) -> Option<jig_client::TooLarge> {
         let held = self.project.as_ref()?;
@@ -658,12 +676,7 @@ impl Session {
                 count = count.saturating_sub(1);
             }
         }
-        Some(Count {
-            count: count
-                .saturating_add(forge_count(approvals, Some(project)))
-                .saturating_add(self.finding_count(Some(project))),
-            cut: approvals.more() > 0 || self.findings.cut(Some(project)),
-        })
+        Some(Count { count: count.saturating_add(forge_count(approvals, Some(project))), cut: approvals.more() > 0 })
     }
     /// The rail's count across projects, including approvals and owner notices.
     #[must_use]
@@ -680,10 +693,7 @@ impl Session {
             }
         }
         count = count.checked_add(forge_count(approvals, None)).expect("needs fit");
-        Count {
-            count: count.checked_add(self.finding_count(None)).expect("needs fit"),
-            cut: (inbox.next.is_some() && inbox.updates.is_empty()) || approvals.more() > 0 || self.findings.cut(None),
-        }
+        Count { count, cut: (inbox.next.is_some() && inbox.updates.is_empty()) || approvals.more() > 0 }
     }
     #[must_use]
     pub fn open<'a>(&self, inbox: &'a Inbox) -> Box<[&'a Card]> {
@@ -825,9 +835,6 @@ impl Session {
     pub(crate) fn answered_here(&self, object: ObjectKey) -> bool {
         self.line(Subject::Object(object)).is_some()
     }
-    pub(super) fn finding_answered(&self, id: findings::Id) -> bool {
-        self.line(Subject::Finding(id)).is_some()
-    }
     #[must_use]
     pub fn later(&self, object: ObjectKey) -> bool {
         self.later.as_slice().contains(&object)
@@ -913,19 +920,15 @@ impl Session {
         self.set_open(None);
     }
     pub(super) fn selected(&self) -> Option<Subject> {
-        if let Some(id) = self.findings.shown {
-            return Some(Subject::Finding(id));
-        }
         match self.at {
             Some(object) => Some(Subject::Object(object)),
             None => None,
         }
     }
     fn set_open(&mut self, subject: Option<Subject>) {
-        (self.at, self.findings.shown) = match subject {
-            Some(Subject::Object(object)) => (Some(object), None),
-            Some(Subject::Finding(id)) => (None, Some(id)),
-            None => (None, None),
+        self.at = match subject {
+            Some(Subject::Object(object)) => Some(object),
+            None => None,
         };
         if self.at.is_none() || self.reply != self.at {
             self.close_reply();
@@ -952,45 +955,27 @@ impl Session {
         self.refused.push((object, outcome)).expect("room for refusal");
     }
     pub(super) fn told(&mut self, told: &Told, client: &Client, now: Time, limits: forge::Limits) -> bool {
-        let key = match told {
-            Told::Answered { key, .. } | Told::Pending { key } => *key,
-            Told::Link { .. }
-            | Told::Kept { .. }
-            | Told::Dropped { .. }
-            | Told::Changed { .. }
-            | Told::Text { .. }
-            | Told::Ended { .. }
-            | Told::Page { .. } => return self.findings.told(told, client, limits),
-        };
+        if self.findings.told(told, client, limits) {
+            return true;
+        }
+        let Told::Answered { key, outcome, .. } = told else { return false };
         for index in 0..self.answered.len() {
             let line = self.answered.get_mut(index).expect("bounded line");
-            if line.key != Some(key) {
+            if line.key != Some(*key) {
                 continue;
             }
-            match line.subject {
-                Subject::Object(object) => {
-                    let Told::Answered { outcome, .. } = told else { return false };
-                    if done(outcome) {
-                        line.key = None;
-                    } else {
-                        let line = remove_answered(&mut self.answered, index);
-                        let outcome = answer_refusal(outcome, line.report_bound);
-                        self.remember_refusal(object, outcome.clone());
-                        self.say(Toasted::AnswerRefused { object, title: short_answer(&line.title), outcome }, now);
-                    }
-                }
-                Subject::Finding(id) => {
-                    let Some(outcome) = findings::send_outcome(told, client, key) else { return true };
-                    if self.findings.backlog_answered(id, outcome, limits) {
-                        line.key = None;
-                    } else {
-                        remove_answered(&mut self.answered, index);
-                    }
-                }
+            let Subject::Object(object) = line.subject;
+            if done(outcome) {
+                line.key = None;
+            } else {
+                let line = remove_answered(&mut self.answered, index);
+                let outcome = answer_refusal(outcome, line.report_bound);
+                self.remember_refusal(object, outcome.clone());
+                self.say(Toasted::AnswerRefused { object, title: short_answer(&line.title), outcome }, now);
             }
             return true;
         }
-        self.findings.told(told, client, limits)
+        false
     }
 }
 // A contract refusal does not carry its bound. The answered card held the contract for this revision.
@@ -1286,18 +1271,6 @@ fn answer(
         card.words = None;
     }
 }
-pub(super) fn backlog(
-    pages: &mut Pages,
-    env: &Env<Limits>,
-    approvals: &Approvals,
-    id: findings::Id,
-    title: Box<[u8]>,
-    request: jig_client::Ask,
-    out: &mut Queue<Request>,
-) {
-    let line = Answered::new(Subject::Finding(id), id.project, title, Label::Backlog, None);
-    hold(pages, env, approvals, line, request, out);
-}
 fn hold(
     pages: &mut Pages,
     env: &Env<Limits>,
@@ -1328,12 +1301,11 @@ fn hold(
         return false;
     }
     let deadline = env.now.saturating_add(HOLD);
-    let toast_deadline = if line.label == Label::Backlog { deadline } else { env.now.saturating_add(TOAST) };
     let toast = Toasted::Answered { subject: line.subject, label: line.label.clone() };
     line.at = env.wall;
     line.held = Some((request, deadline));
     pages.needs.answered.push(line).expect("room for answer");
-    pages.needs.toast = Some((toast, toast_deadline));
+    pages.needs.toast = Some((toast, env.now.saturating_add(TOAST)));
     if let Some(address) = detail {
         out.push(Request::Replace { address });
     } else if advance {
@@ -1418,7 +1390,6 @@ pub fn reconcile_address(pages: &mut Pages, client: &Client, approvals: &Approva
         }
         NeedKey::Follow { .. } => approvals.known() && approvals.more() == 0,
         NeedKey::Stock(_) => approvals.known(),
-        NeedKey::Finding(id) => pages.needs.findings.complete(id.project),
     };
     if complete {
         out.push(Request::Replace { address: Address::Inbox { filter } });
@@ -1559,9 +1530,6 @@ pub(super) fn fire(pages: &mut Pages, env: &Env<Limits>, out: &mut Queue<Request
             pages.serial = pages.serial.checked_add(1).expect("pages keys fit");
             let key = Key { asker: Owner::Pages.asker(), number: pages.serial };
             line.key = Some(key);
-            if let Subject::Finding(id) = line.subject {
-                pages.needs.findings.sent(id, key);
-            }
             out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
         }
     }
