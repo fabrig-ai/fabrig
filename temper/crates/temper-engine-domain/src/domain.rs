@@ -754,9 +754,21 @@ impl Domain {
         if let Some(bound) = close_kind {
             forge.close_kind(bound.spec, bound.result);
         }
+        let prepare_capacity = (limits.tasks.spec_bytes, limits.tasks.result_bytes);
+        let turn_capacity = turn_capacity(limits);
+        let turn = forge::settings::ProjectLanding {
+            by: forge::settings::LandingWay::Turn,
+            ..forge::settings::ProjectLanding::default()
+        };
+        forge.give_file_turn_refusal(temper_engine_domain_translate::project_settings::turn_refusal(
+            &turn,
+            prepare_kind.is_some(),
+            prepare_capacity,
+            turn_capacity,
+        ));
         let root_config = RootConfig {
-            prepare_capacity: (limits.tasks.spec_bytes, limits.tasks.result_bytes),
-            turn_capacity: turn_capacity(limits),
+            prepare_capacity,
+            turn_capacity,
             prepare_kind,
             merge_kind,
             close_kind,

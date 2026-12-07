@@ -560,8 +560,20 @@ pub(super) fn produce(
     for (path, bytes) in files {
         head = world.worker_commit(head, path, bytes);
     }
+    produce_head(world, task, producer, head, ci.into());
+    head
+}
+
+pub(super) fn produce_head(
+    world: &mut World,
+    task: u64,
+    producer: &engine::Assignment,
+    head: u64,
+    ci: Option<raw::Check>,
+) {
+    let row = change_row(world, task);
     world.run_push(producer, &row.branch, head, WRITER);
-    if let Some(ci) = ci.into() {
+    if let Some(ci) = ci {
         status(world, head, ci);
     }
     let tasks::Contract::Change { connector, kind, .. } = live_task(world, producer.task).contract else {
@@ -578,7 +590,6 @@ pub(super) fn produce(
             words: b"Pushed the update.".as_slice().into(),
         },
     );
-    head
 }
 
 pub(super) fn reviewer(world: &mut World, task: u64, next: usize, expected: &[u8]) -> engine::Assignment {

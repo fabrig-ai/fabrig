@@ -13609,10 +13609,11 @@ fn catch_up_job_failure(d: &Domain, authorized: bool) -> Box<[u8]> {
     Box::from(words)
 }
 
-fn empty_rules(limits: &Limits) -> crate::settings::HeldRules {
+pub(crate) fn empty_rules(limits: &Limits) -> crate::settings::HeldRules {
     crate::settings::HeldRules {
         deployment: Box::new([]),
         every_project: Box::new([]),
         projects: Map::with_capacity(limits.judge_projects),
+        file_projects: Map::with_capacity(limits.judge_projects),
     }
 }

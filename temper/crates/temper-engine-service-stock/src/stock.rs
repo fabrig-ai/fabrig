@@ -1181,19 +1181,7 @@ pub fn forge(_limits: &temper_engine_domain::Limits) -> Box<[temper_engine_domai
 
 /// Kind 2's stock rule 1, also the Agents review way (protocol/configuration/stock.md and protocol/configuration/settings.md, 8).
 fn review_rule() -> temper_engine_domain_forge::settings::LandingRule {
-    use temper_engine_domain_forge::{self as forge, settings};
-    settings::LandingRule {
-        sets: Box::new([]),
-        pattern: forge::GatePattern {
-            segments: Box::new([b"branch".as_slice().into()]),
-            last: forge::GateLast::Open(Box::default()),
-        },
-        enforce: true,
-        ci: true,
-        up_to_date: true,
-        gates: Box::new([settings::RuleGate { number: 1, blocking: true, freshness: forge::JudgeFreshness::Clean }]),
-        approvals: Box::default(),
-    }
+    temper_engine_domain_forge::settings::stock_project_rule()
 }
 
 /// Supply the welcome's configured default at each start

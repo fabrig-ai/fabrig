@@ -117,6 +117,7 @@ default-filter = """
       | test(/^configuring::drafter_notes::/)
       | test(=configuring::ended_goals::ended_goals_start_on_the_first_page_in_see_and_ctl)
       | test(=forge_routes::fabrig_ways::fabrigs_home_ways_start_work_and_offer_chat_exits)
+      | test(=forge_routes::landing_file::a_landed_rule_holds_live_and_new_changes_until_approved)
       | test(/^forge_routes::work::copies::way_views::/)
       | test(=forge_routes::work::copies::preparation::a_copy_waits_for_worker_room_and_both_confirmed_refs)
       | test(=forge_routes::work::copies::preparation::a_confirmed_copy_without_modification_permission_is_held)

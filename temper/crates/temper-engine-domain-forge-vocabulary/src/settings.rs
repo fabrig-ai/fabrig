@@ -102,6 +102,23 @@ pub struct LandingRule {
     pub sets: Box<[u8]>,
 }
 
+/// The stock's project rule 1 (temper/docs/design/protocol/configuration/stock-settings.md, 1).
+#[must_use]
+pub fn stock_project_rule() -> LandingRule {
+    LandingRule {
+        sets: Box::default(),
+        pattern: GatePattern {
+            segments: Box::new([b"branch".as_slice().into()]),
+            last: crate::GateLast::Open(Box::default()),
+        },
+        enforce: true,
+        ci: true,
+        up_to_date: true,
+        gates: Box::new([RuleGate { number: 1, blocking: true, freshness: JudgeFreshness::Clean }]),
+        approvals: Box::default(),
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct RuleGate {
     pub number: u32,
@@ -1002,6 +1019,8 @@ pub struct HeldRules {
     pub deployment: Box<[Held]>,
     pub every_project: Box<[Held]>,
     pub projects: skein_lib::Map<u32, Box<[Held]>>,
+    /// A home's rules replace the whole project scope, including the stock's rule 1.
+    pub file_projects: skein_lib::Map<u32, Box<[Held]>>,
 }
 
 /// The procedure's waits over the supplied scopes' rules, enforcing or not
