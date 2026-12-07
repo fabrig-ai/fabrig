@@ -477,7 +477,8 @@ impl Domain {
         check_triage_proof(&row, &call.act)?;
         match &call.act {
             Triage::Route(_) | Triage::Backlog | Triage::Drop(_) => {
-                if row.state.ended() && row.state != FindingState::Claimed {
+                // A route settles the holding, but its owner may still change the triage.
+                if row.state == FindingState::Dropped {
                     return Err(FindingRefusal::Ended);
                 }
             }
@@ -625,6 +626,10 @@ impl Domain {
 
     pub fn commit_finding(&mut self, limits: &Limits, write: FindingWrite, out: &mut Queue<Request>) {
         let FindingWrite { mut row, erase } = write;
+        acceptance::finding_write(self, row.project, row.number, Some(&row), out);
+        if let Some(number) = erase {
+            acceptance::finding_write(self, row.project, number, None, out);
+        }
         if row.state == FindingState::Claimed || row.cleared.is_some() {
             retire_holding(&mut row, out);
         }

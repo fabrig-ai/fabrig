@@ -3996,6 +3996,12 @@ pub enum Request {
     },
     /// Return a judged finding through the root's holder and news path.
     ReturnFinding(crate::Finding),
+    /// A finding write or landing touched a held closer's acceptance check.
+    RecheckAcceptance {
+        task: u64,
+        project: u32,
+        revision: u64,
+    },
     /// Resolve the filer's project role in the decision integrating this claim.
     AskFinding {
         project: u32,
