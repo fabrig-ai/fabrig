@@ -7,6 +7,8 @@ use alloc::boxed::Box;
 use skein_json::{Document, Kind, collector, tokenizer, writer::Encoder};
 use skein_lib::{List, Queue};
 
+const ID_BYTES: u32 = 64;
+
 fn limits(bound: u32) -> collector::Limits {
     collector::Limits {
         tokenizer: tokenizer::Limits { depth: bound, string: bound, number: bound, chunk: bound, length: bound },
@@ -299,19 +301,26 @@ impl super::Server {
         let Some(method_index) = field(&document, 0, b"method") else {
             return;
         };
+        let method = text(&document, method_index);
+        let params = field(&document, 0, b"params");
+        let version = text_in(&document, field(&document, 0, b"jsonrpc"));
+        if method == Some(b"notifications/cancelled".as_slice()) {
+            if version == Some(b"2.0".as_slice()) && document.member(0, b"id").is_none() {
+                self.cancel(&document, params, above);
+            }
+            return;
+        }
         let Some(id_index) = field(&document, 0, b"id") else {
             return;
         };
-        let Some(id) = raw(&document, id_index, 64) else {
+        let Some(id) = raw(&document, id_index, ID_BYTES) else {
             self.output.push(error(b"null", b"-32600", b"invalid request"));
             return;
         };
-        if text_in(&document, field(&document, 0, b"jsonrpc")) != Some(b"2.0".as_slice()) {
+        if version != Some(b"2.0".as_slice()) {
             self.output.push(error(&id, b"-32600", b"invalid request"));
             return;
         }
-        let method = text(&document, method_index);
-        let params = field(&document, 0, b"params");
         match method {
             Some(b"initialize") => {
                 let offered = text_in(&document, field_in(&document, params, b"protocolVersion"));
@@ -335,7 +344,57 @@ impl super::Server {
         }
     }
 
+    fn cancel(&mut self, document: &Document, params: Option<u32>, above: &mut Queue<Up>) {
+        let Some(request_id) = field_in(document, params, b"requestId") else {
+            return;
+        };
+        let record = document.token(request_id).expect("request id token");
+        let valid = match record.kind {
+            Kind::String => true,
+            Kind::Number => {
+                let number = document.text(record).expect("number text");
+                !number.contains(&b'.') && !number.contains(&b'e') && !number.contains(&b'E')
+            }
+            Kind::ObjectStart
+            | Kind::ObjectEnd
+            | Kind::ArrayStart
+            | Kind::ArrayEnd
+            | Kind::Key
+            | Kind::True
+            | Kind::False
+            | Kind::Null
+            | Kind::Long => false,
+        };
+        if !valid {
+            return;
+        }
+        let Some(id) = raw(document, request_id, ID_BYTES) else {
+            return;
+        };
+        for index in 0..self.calls.len() {
+            let pending = self.calls.get(index).expect("call slot").id.as_ref();
+            if pending == id.as_ref()
+                || (pending == b"-0" && id.as_ref() == b"0")
+                || (pending == b"0" && id.as_ref() == b"-0")
+            {
+                let call = self.calls.swap_remove(index).expect("matching call").call;
+                above.push(Up::Cancel { call });
+                return;
+            }
+        }
+    }
+
     fn call(&mut self, document: &Document, params: Option<u32>, id: Box<[u8]>, above: &mut Queue<Up>) {
+        if self.calls.room() == 0 {
+            let text = b"smith: calls in flight are at their bound; call again once one is answered";
+            self.send_result(&id, result(text, true, self.limits.answer_bytes));
+            return;
+        }
+        let Some(next) = self.sequence.checked_add(1) else {
+            self.output.push(error(&id, b"-32603", b"call identifiers exhausted"));
+            return;
+        };
+        let call = CallId(next);
         let name = text_in(document, field_in(document, params, b"name"));
         let arguments = field_in(document, params, b"arguments");
         let input = match arguments {
@@ -352,7 +411,7 @@ impl super::Server {
                         Some(index) if document.token(index).expect("field token").kind == Kind::ObjectStart => {
                             let input = raw(document, index, self.limits.message_bytes).expect("bounded subtree");
                             Some(Up::Prompt {
-                                call: CallId(0),
+                                call,
                                 tool_name: Box::from(tool_name),
                                 input,
                                 tool_use_id: match tool_use_id {
@@ -374,32 +433,17 @@ impl super::Server {
                     }
                 }
                 match input {
-                    Some(input) if known => Some(Up::Call { call: CallId(0), tool: Box::from(name), input }),
+                    Some(input) if known => Some(Up::Call { call, tool: Box::from(name), input }),
                     Some(_) | None => None,
                 }
             }
             None => None,
         };
         match event {
-            Some(mut event) => {
-                let Some(next) = self.sequence.checked_add(1) else {
-                    self.output.push(error(&id, b"-32603", b"call identifiers exhausted"));
-                    return;
-                };
+            Some(event) => {
                 self.sequence = next;
-                let call = CallId(next);
-                match &mut event {
-                    Up::Call { call: target, .. } | Up::Prompt { call: target, .. } => *target = call,
-                    Up::Listening { .. } | Up::Connected | Up::Ended(_) => unreachable!("call event"),
-                }
-                for index in 0..self.calls.len() {
-                    if self.calls.get(index).expect("call slot").is_none() {
-                        *self.calls.get_mut(index).expect("free call slot") = Some(Call { call, id });
-                        above.push(event);
-                        return;
-                    }
-                }
-                unreachable!("reading pauses at the call bound");
+                self.calls.push(Call { call, id }).expect("room for admitted call");
+                above.push(event);
             }
             None => self.output.push(error(&id, b"-32602", b"invalid tool parameters")),
         }

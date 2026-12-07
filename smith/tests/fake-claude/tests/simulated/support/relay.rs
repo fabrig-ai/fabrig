@@ -147,7 +147,7 @@ impl Agent {
                     assert_eq!(*port, 47100);
                     self.start_fake();
                 }
-                mcp::Up::Connected => {}
+                mcp::Up::Connected | mcp::Up::Cancel { .. } => {}
                 mcp::Up::Call { call, .. } => {
                     self.server.answer(*call, Answer::Text(b"accepted".as_slice().into()), &mut self.below);
                     move_requests(&mut self.below, &mut self.requests);

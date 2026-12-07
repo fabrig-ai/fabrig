@@ -141,8 +141,41 @@ impl Harness {
         }
         panic!("server has a response")
     }
+    fn reading(&self) -> bool {
+        self.below.iter().any(|effect| match effect {
+            Below::Io(io::Request::Stream { down: Down::Demand { read: Read::Line { .. }, .. }, .. }) => true,
+            _ => false,
+        })
+    }
+    fn output_count(&self) -> usize {
+        self.below
+            .iter()
+            .filter(|effect| match effect {
+                Below::Io(io::Request::Output { .. }) => true,
+                _ => false,
+            })
+            .count()
+    }
+    fn silent(&self) {
+        assert!(self.above.is_empty(), "no notice for this line");
+        assert_eq!(self.output_count(), 0, "no wire output");
+    }
+    fn cancel(&mut self, request_id: &[u8]) {
+        self.message(&skein_lib::bytes::concat(&[
+            br#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"#,
+            request_id,
+            br#", "reason":"x"}}"#,
+        ]));
+    }
     fn call(&mut self) -> CallId {
-        self.message(br#"{"jsonrpc":"2.0","id":"opaque","method":"tools/call","params":{"name":"finish","arguments":{"answer":42}}}"#);
+        self.call_with_id(br#""opaque""#)
+    }
+    fn call_with_id(&mut self, id: &[u8]) -> CallId {
+        self.message(&skein_lib::bytes::concat(&[
+            br#"{"jsonrpc":"2.0","id":"#,
+            id,
+            br#", "method":"tools/call","params":{"name":"finish","arguments":{"answer":42}}}"#,
+        ]));
         let Some(Up::Call { call, tool, input }) = self.above.pop() else { panic!("call upward") };
         assert_eq!(tool.as_ref(), b"finish");
         assert_eq!(serde_json::from_slice::<Value>(&input).expect("input JSON"), value!({"answer":42_u32}));
@@ -443,19 +476,41 @@ fn a_line_past_its_bound_fails_the_connection() {
 }
 
 #[test]
-fn calls_past_their_bound_wait_for_room() {
-    let mut h = Harness::with_limits(Limits { calls: 1, ..limits() });
+fn calls_past_their_bound_are_refused_without_stopping_reads() {
+    let mut h = Harness::new();
     h.connect();
     let call = h.call();
-    assert!(!drain(&mut h.below).iter().any(|request| match request {
-        io::Request::Stream { down: Down::Demand { read: Read::Line { .. }, .. }, .. } => true,
-        _ => false,
-    }));
-    h.server.answer(call, Answer::Text(b"done".as_slice().into()), &mut h.below);
-    assert!(drain(&mut h.below).iter().any(|request| match request {
-        io::Request::Stream { down: Down::Demand { read: Read::Line { .. }, .. }, .. } => true,
-        _ => false,
-    }));
+    drain(&mut h.below);
+    h.prompt();
+    assert!(h.reading(), "the full table must not block reading");
+    drain(&mut h.below);
+    h.message(br#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"finish"}}"#);
+    assert_eq!(h.above.pop(), None, "no slot for a third call");
+    assert!(h.reading(), "room remains for the next line's answer");
+    let response = h.response();
+    assert_eq!(response["id"], 3_u32);
+    assert_eq!(response["result"]["isError"], true);
+    assert_eq!(
+        response["result"]["content"][0]["text"],
+        "smith: calls in flight are at their bound; call again once one is answered"
+    );
+    h.cancel(br#""opaque""#);
+    assert_eq!(h.above.pop(), Some(Up::Cancel { call }));
+    h.silent();
+}
+
+#[test]
+fn a_cancel_frees_a_call_slot() {
+    let mut h = Harness::new();
+    h.connect();
+    let cancelled = h.call_with_id(b"7");
+    let other = h.call_with_id(b"8");
+    h.cancel(b"7");
+    assert_eq!(h.above.pop(), Some(Up::Cancel { call: cancelled }));
+    let successor = h.call_with_id(b"9");
+    assert_ne!(successor, cancelled, "call handles are never reused");
+    h.server.answer(other, Answer::Text(b"still waiting".as_slice().into()), &mut h.below);
+    assert_eq!(h.response()["id"], 8_u32, "the other slot was not touched");
 }
 
 #[test]
@@ -592,14 +647,84 @@ fn the_server_acknowledges_an_authenticated_connection() {
 }
 
 #[test]
-fn a_cancelled_call_still_receives_its_answer() {
+fn a_cancelled_call_receives_nothing() {
+    let mut h = Harness::new();
+    h.connect();
+    let call = h.call_with_id(b"7");
+    h.cancel(b"7");
+    assert_eq!(h.above.pop(), Some(Up::Cancel { call }));
+    h.silent();
+    h.cancel(b"7");
+    h.silent();
+    h.server.answer(call, Answer::Text(b"completed".as_slice().into()), &mut h.below);
+    h.silent();
+}
+
+#[test]
+fn a_cancelled_prompt_receives_no_verdict() {
+    let mut h = Harness::new();
+    h.connect();
+    let call = h.prompt();
+    h.cancel(b"7");
+    assert_eq!(h.above.pop(), Some(Up::Cancel { call }));
+    h.silent();
+    h.server.verdict(
+        call,
+        Verdict::Allow { updated_input: br#"{"file_path":"file"}"#.as_slice().into() },
+        &mut h.below,
+    );
+    h.silent();
+}
+
+#[test]
+fn cancellation_distinguishes_integer_ids_and_decoded_string_ids() {
+    let mut h = Harness::new();
+    h.connect();
+    let numeric = h.call_with_id(b"7");
+    let string = h.call_with_id(br#""7""#);
+    h.cancel(br#""\u0037""#);
+    assert_eq!(h.above.pop(), Some(Up::Cancel { call: string }));
+    h.cancel(br#""7""#);
+    h.silent();
+    h.cancel(b"7");
+    assert_eq!(h.above.pop(), Some(Up::Cancel { call: numeric }));
+    h.silent();
+}
+
+#[test]
+fn unknown_or_malformed_cancels_are_silent() {
+    let mut h = Harness::new();
+    h.connect();
+    let call = h.call_with_id(b"7");
+    for id in [b"8".as_slice(), b"null", b"true", b"[7]", b"{}", b"7.5"] {
+        h.cancel(id);
+        h.silent();
+    }
+    for line in [
+        br#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{}}"#.as_slice(),
+        br#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7,"requestId":8}}"#,
+        br#"{"jsonrpc":"1.0","method":"notifications/cancelled","params":{"requestId":7}}"#,
+        br#"{"jsonrpc":"2.0","id":9,"method":"notifications/cancelled","params":{"requestId":7}}"#,
+    ] {
+        h.message(line);
+        h.silent();
+    }
+    h.server.answer(call, Answer::Text(b"done".as_slice().into()), &mut h.below);
+    assert_eq!(h.response()["id"], 7_u32);
+}
+
+#[test]
+fn a_cancel_after_the_answer_is_ignored_even_while_output_waits() {
     let mut h = Harness::new();
     h.connect();
     let call = h.call();
-    h.message(br#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"opaque"}}"#);
+    h.server.answer(call, Answer::Text(b"done".as_slice().into()), &mut h.below);
+    let outputs = h.output_count();
+    h.cancel(br#""opaque""#);
     assert_eq!(h.above.pop(), None);
-    h.server.answer(call, Answer::Text(b"completed".as_slice().into()), &mut h.below);
-    assert_eq!(h.response()["result"]["content"][0]["text"], "completed");
+    assert_eq!(h.output_count(), outputs, "no output for the late cancel");
+    assert!(h.server.output.is_empty(), "the cancel queues no second answer");
+    assert_eq!(h.response()["result"]["content"][0]["text"], "done");
 }
 
 #[test]

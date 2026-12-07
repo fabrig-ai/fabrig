@@ -1,8 +1,8 @@
 //! The run's MCP listener (protocol/programs-claude-code.md, sections 1.3 and 1.4, and protocol/programs.md, section 9).
 //! Keeps one secret, two authentication slots, bounded calls and output lines;
-//! knows no tool policy. `from_io`/`fire` tell calls through `above`, and
-//! `answer`/`verdict` return the owner's decisions. Drain `above` after each
-//! entry point and reserve eight downward records before calling one.
+//! knows no tool policy. `from_io`/`fire` tell calls and cancels through
+//! `above`, and `answer`/`verdict` return the owner's decisions. Drain
+//! `above` after each entry point and reserve eight downward records before calling one.
 
 use crate::backend::Below;
 use alloc::boxed::Box;
@@ -71,6 +71,9 @@ pub enum Up {
     Call { call: CallId, tool: Box<[u8]>, input: Box<[u8]> },
     /// A built-in tool waits for `verdict` from the backend.
     Prompt { call: CallId, tool_name: Box<[u8]>, input: Box<[u8]>, tool_use_id: Option<Box<[u8]>> },
+    /// The program gave up a call in flight (`notifications/cancelled`):
+    /// its slot is already free and nothing is sent for it again.
+    Cancel { call: CallId },
     /// Every listener and connection has settled.
     Ended(Ended),
 }
@@ -142,7 +145,7 @@ pub struct Server {
     tools: Box<[Tool]>,
     tool_list: Box<[u8]>,
     limits: Limits,
-    calls: List<Option<Call>>,
+    calls: List<Call>,
     sequence: u32,
     output: Queue<Box<[u8]>>,
     sending: Option<Box<[u8]>>,
@@ -197,10 +200,6 @@ impl Server {
         let second = Token::new(first.raw().checked_add(1).expect("MCP token range"));
         let third = Token::new(first.raw().checked_add(2).expect("MCP token range"));
         let calls = u32::from(limits.calls);
-        let mut slots = List::with_capacity(calls);
-        for _ in 0..calls {
-            slots.push(None).expect("call slot capacity");
-        }
         below.push(Below::Io(io::Request::Listen {
             owner: first,
             addr: Addr::Ip(SocketAddr::from((Ipv4Addr::LOCALHOST, port))),
@@ -219,7 +218,7 @@ impl Server {
             tools,
             tool_list,
             limits,
-            calls: slots,
+            calls: List::with_capacity(calls),
             sequence: 0,
             output: Queue::with_capacity(
                 calls.checked_mul(2).expect("u16 calls").checked_add(1).expect("output sentinel"),
@@ -448,18 +447,10 @@ impl Server {
                 }));
             }
         }
-        let mut count = 0_u32;
-        for slot in &self.calls {
-            if slot.is_some() {
-                count = count.checked_add(1).expect("bounded calls");
-            }
-        }
+        // Beyond the read watermark, room remains for one answer per call
+        // and for the line already demanded, even if it is refused at once.
         let output_count = self.output.len().checked_add(u32::from(self.sending.is_some())).expect("output count");
-        if !self.acknowledging
-            && !self.demanding
-            && count < u32::from(self.limits.calls)
-            && output_count <= u32::from(self.limits.calls)
-        {
+        if !self.acknowledging && !self.demanding && output_count <= u32::from(self.limits.calls) {
             self.demanding = true;
             below.push(Below::Io(io::Request::Stream {
                 stream: self.socket(),
@@ -521,10 +512,8 @@ impl Server {
             return None;
         }
         for index in 0..self.calls.len() {
-            if let Some(pending) = self.calls.get(index).expect("call slot")
-                && pending.call == call
-            {
-                return Some(self.calls.get_mut(index).expect("matching slot").take().expect("matching call").id);
+            if self.calls.get(index).expect("call slot").call == call {
+                return Some(self.calls.swap_remove(index).expect("matching call").id);
             }
         }
         None
@@ -596,9 +585,7 @@ impl Server {
         for _ in 0..self.output.len() {
             drop(self.output.pop());
         }
-        for index in 0..self.calls.len() {
-            *self.calls.get_mut(index).expect("call slot") = None;
-        }
+        self.calls.clear();
     }
 
     fn settle(&mut self, above: &mut Queue<Up>) {

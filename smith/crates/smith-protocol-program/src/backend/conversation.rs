@@ -489,6 +489,28 @@ impl Backend {
         }
     }
 
+    pub(super) fn drop_call(&mut self, call: mcp::CallId, up: &mut Queue<ToDomain>, below: &mut Queue<Below>) {
+        if !self.calls.is_empty() {
+            let held = core::mem::replace(&mut self.calls, List::with_capacity(u32::from(self.settings.mcp.calls)));
+            for event in held.into_boxed() {
+                match event {
+                    mcp::Up::Call { call: pending, .. } | mcp::Up::Prompt { call: pending, .. } if pending == call => {}
+                    mcp::Up::Call { .. } | mcp::Up::Prompt { .. } => self.calls.push(event).expect("held MCP calls"),
+                    mcp::Up::Listening { .. } | mcp::Up::Connected | mcp::Up::Cancel { .. } | mcp::Up::Ended(_) => {
+                        unreachable!("call queue")
+                    }
+                }
+            }
+        }
+        for entry in self.ledger.iter_mut() {
+            if entry.rpc == Some(call) {
+                entry.drop_reply();
+                break;
+            }
+        }
+        self.drop_native_prompt(call, up, below);
+    }
+
     pub(super) fn match_calls(&mut self, below: &mut Queue<Below>) {
         if self.native.is_some() {
             return;
@@ -524,7 +546,7 @@ impl Backend {
                     }
                 }
                 prompt @ mcp::Up::Prompt { .. } => self.permission(prompt, below),
-                mcp::Up::Listening { .. } | mcp::Up::Connected | mcp::Up::Ended(_) => {
+                mcp::Up::Listening { .. } | mcp::Up::Connected | mcp::Up::Cancel { .. } | mcp::Up::Ended(_) => {
                     unreachable!("call queue")
                 }
             }
