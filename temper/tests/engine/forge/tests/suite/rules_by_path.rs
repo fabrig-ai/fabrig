@@ -1,4 +1,4 @@
-//! Stored landing rules with old set numbers cover the whole branch (change/gates.md, 2).
+//! A home landing rule covers the whole branch (change/gates.md, 2).
 use skein_lib::Wall;
 use temper_engine_domain_forge::{self as top, settings};
 use temper_engine_domain_forge_change as change;
@@ -31,35 +31,13 @@ fn classes(pattern: &[u8]) -> settings::Asked {
 fn fixture(path: &[u8]) -> World {
     let mut world = World::new(17);
     world.adopt();
-    world.keep_settings(
-        1,
-        &[
-            classes(b"src/protocol.*"),
-            settings::Asked {
-                kind: 2,
-                scope: 5,
-                number: 1,
-                edit: settings::Edit::Set(settings::SizedValue {
-                    size: 128,
-                    value: settings::Value::Rule(settings::LandingRule {
-                        sets: Box::new([1]),
-                        pattern: top::GatePattern {
-                            segments: Box::new([b"branch".as_slice().into()]),
-                            last: top::GateLast::Exact(b"main".as_slice().into()),
-                        },
-                        enforce: true,
-                        ci: true,
-                        up_to_date: true,
-                        gates: Box::new([settings::RuleGate {
-                            number: 9,
-                            blocking: true,
-                            freshness: top::JudgeFreshness::Exact,
-                        }]),
-                        approvals: Box::new([]),
-                    }),
-                }),
-            },
-        ],
+    world.keep_settings(1, &[classes(b"src/protocol.*")]);
+    world.set_landing_file(
+        b"\
+[[rules]]\n\
+pattern={segments=['branch'],last='exact',value='main'}\n\
+enforce=true\nci=true\nup_to_date=true\n\
+gates=[{number=9,blocking=true,freshness='exact'}]\n",
     );
     world.produce_file(b"temper/51", path, b"change");
     world.status(b"temper/51", skein_fake_forge_domain::api::Check::Passed);
@@ -82,7 +60,7 @@ fn asks_gate(world: &mut World, entry: u64) {
 }
 
 #[test]
-fn a_stored_set_gate_waits_for_every_change_of_the_branch() {
+fn a_file_rule_gate_waits_for_every_change_of_the_branch() {
     let mut protocol = fixture(b"src/protocol.c");
     asks_gate(&mut protocol, 1);
     let mut docs = fixture(b"docs/a.md");
@@ -90,7 +68,7 @@ fn a_stored_set_gate_waits_for_every_change_of_the_branch() {
 }
 
 #[test]
-fn a_new_head_also_asks_the_stored_rules_gate() {
+fn a_new_head_also_asks_the_file_rules_gate() {
     let mut world = fixture(b"docs/a.md");
     asks_gate(&mut world, 1);
     world.push_file(b"temper/51", b"src/protocol.h", b"new interface");
@@ -108,7 +86,7 @@ fn a_new_head_also_asks_the_stored_rules_gate() {
 }
 
 #[test]
-fn the_stored_rule_holds_before_an_update() {
+fn the_file_rule_holds_before_an_update() {
     let mut world = fixture(b"docs/a.md");
     world.push_file(b"main", b"src/protocol.c", b"base interface");
     world.status(b"main", skein_fake_forge_domain::api::Check::Passed);
@@ -116,7 +94,7 @@ fn the_stored_rule_holds_before_an_update() {
 }
 
 #[test]
-fn a_stored_rule_needs_no_comparison_to_cover_a_change() {
+fn a_file_rule_needs_no_comparison_to_cover_a_change() {
     let mut world = fixture(b"docs/a.md");
     world.reject_comparisons();
     asks_gate(&mut world, 1);

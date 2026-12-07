@@ -112,6 +112,8 @@ fn a_catch_up_reads_its_upstream_and_is_merged_under_squash() {
     world.event(top::Event::Hold { entry: 0, task: 99, resource: name, from: None });
     world.push_file(b"main", b"upstream", b"upstream moved");
     let upstream = translate::commit(world.branch(b"main"));
+    // Let the home observer hear the upstream move before stepping the change.
+    world.run_for(6);
     world.produce_on(MEMBER, b"main");
     landings::ready_change_into(&mut world, CHANGE, MEMBER, GOAL);
     register(&mut world);

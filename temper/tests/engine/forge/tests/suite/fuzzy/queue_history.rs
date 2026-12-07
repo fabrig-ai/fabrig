@@ -100,6 +100,7 @@ fn advance(world: &mut World, draws: &mut Draws, task: u64, entry: u64) -> bool 
     matches!(decision, change::Decision::Finish { .. } | change::Decision::NoChange)
 }
 fn cancel(world: &mut World, task: u64, entry: u64) {
+    world.take_seen();
     world.event(top::Event::StepChange {
         task,
         entry,
@@ -124,7 +125,8 @@ fn cancel(world: &mut World, task: u64, entry: u64) {
         merge_job: false,
         pending: Box::new([]),
     });
-    world.run_for(1);
+    world.run_change_step(task);
+    assert!(world.change(task).frozen(), "take the cancelled change before the terminal history snapshot");
 }
 fn histories(world: &World, count: u64) -> Vec<Vec<Event>> {
     (51..51 + count).map(|task| world.history(task)).collect()

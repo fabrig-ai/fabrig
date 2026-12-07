@@ -1,5 +1,5 @@
 //! Bounds chosen by a sweep, independently of the world's workload (testing/fakes.md, 2).
-use super::{LIMITS, REPO, World, forge, raw};
+use super::{InitialHome, LIMITS, REPO, World, forge, raw};
 use skein_world::faults::Kind;
 use skein_world::streams::Streams;
 
@@ -24,7 +24,7 @@ impl World {
             4,
             None,
             Some(streams),
-            None,
+            InitialHome::default(),
         );
         world.env.limits.client.op_bytes = 2048;
         forge::manual_merges(
