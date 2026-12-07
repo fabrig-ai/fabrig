@@ -342,7 +342,7 @@
     In flight line reads tag, linked name, reds, count, state as above,
     without a bar or opening. Landed has no chart; its rows are links.
 - **The Work page**, `Work { project }` at `/<project>/work`, opens from
-  Home's Work tile. It uses Tasks' `temper-work-page` frame and 760 px
+  Home's Work tile or the open project's Work rail entry (`../view-navigation.md`, 1). It uses Tasks' `temper-work-page` frame and 760 px
   column: a kicker "PROJECT · Work" and the Tasks-style headline
   "N in flight." in digits, from the complete In flight list. Hold the
   heading's space without a count until the list answers.
@@ -367,8 +367,7 @@
     column (long names ellipsize) and the same outcome/state column,
     at least 64 px. Desktop retains In flight's bar and count widths.
     At 760 px and under both lists use tag, title, 44 px, state: the
-    44 px holds In flight's bar or Ended's age. No extra rail or phone
-    tab entry.
+    44 px holds In flight's bar or Ended's age. There is no Work phone tab.
   - **Reads:** In flight opens the same root watch with its parts, ways,
     project needs and changes as on Dashboard. Ended adds one task
     query in the opening batch, `project` and `work_roots` with phase
