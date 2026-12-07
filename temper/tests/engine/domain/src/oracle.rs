@@ -603,6 +603,7 @@ impl Driver {
             Delivery::Push(_)
             | Delivery::Resume(_)
             | Delivery::ProjectMade { .. }
+            | Delivery::RoleActed { .. }
             | Delivery::Bound { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::FindingsOwned { .. }
@@ -654,7 +655,8 @@ impl Driver {
 
     fn oracle_read(&mut self, sign_in: u64, read: &Read) -> Answer {
         self.serial += 1;
-        let token = Token::new(self.serial);
+        // A borrowed live root can still complete the client's own reads.
+        let token = Token::new((1_u64 << 63).checked_add(self.serial).expect("oracle reply token"));
         let reply_to = ReplyTo::new(token);
         // Client deliveries can use the same reply ID. Include only arrivals from this send onward.
         let before = self.delivered.len();

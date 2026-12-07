@@ -181,6 +181,7 @@ fn document() -> w::Findings {
         holder: task_holder(60),
         cut: false,
         areas_from: None,
+        roles_from: None,
     }
 }
 fn read_findings(root: &mut Domain, parts: w::Findings) -> Token {

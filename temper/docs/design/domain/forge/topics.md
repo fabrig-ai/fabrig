@@ -106,14 +106,13 @@ keeps a goal's landing branches (1.2).
   as `subscribe_forge`'s `paths` takes. At most 4 lines; a fifth, or a
   line of another form, is no topic. A porter's source is one:
   `Hears: landings acme/vsr main src/ include/`.
-- **Written by `role start`,** one line for each `--hears` flag, in the
-  order given, after the grant's lines, or after the words and a blank
-  line where there is no grant, each ending in a line feed, read back to
-  the same topics. A line the form refuses, more than 4, or a `--hears`
-  flag beside a `Hears:` line already in the words refuses the start
-  before anything is sent, as the grant's faults do
-  (`../agent/standing.md`, 6). An amendment of the role's spec changes
-  them, as it changes its grant.
+- **Laid down from its file,** one line for each of its role file's
+  `hears`, in order, after the grant's lines, or after the words and a
+  blank line where there is no grant, each ending in a line feed, read
+  back to the same topics (`../../protocol/role-file.md`, 5). A topic
+  the form refuses, or more than 4, is the file's fault, and the tree
+  doesn't land (`../../protocol/role-file.md`, 4). A landing of the
+  file changes them, as it changes its grant (`role-files.md`, 5).
 - **The core subscribes the role** to each topic its lines name, as the
   role's own `subscribe_forge` call would, with its checks and in its
   task's room (`../../protocol/llm.md`, 4; `../agent/tools.md`, 5), in
@@ -133,8 +132,8 @@ keeps a goal's landing branches (1.2).
 - **Its news** is the topic's, classed as an agent's subscription to it is
   (1.3), and paced by the role's wake policy, as before.
 - **Template 7 names none.** A template serves every project, and a
-  topic names one project's repository, so `role start` names them (the
-  draft's status, *Design departs*).
+  topic names one project's repository, so a role's file names them
+  (`../../protocol/role-file.md`, 2).
 - **What else it hears is unchanged:** its findings by its holdings and
   the findings topic (1.1); and the topics and timers it subscribes
   itself, until `../../draft/waits-and-proofs.md`, section 6 withdraws

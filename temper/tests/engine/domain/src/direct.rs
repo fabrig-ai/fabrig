@@ -678,7 +678,12 @@ impl Driver {
             self.advance(true);
             let mut deadline = self.root.next_deadline(&self.env);
             if deadline.is_some_and(|due| due <= self.env.now) {
-                self.fire();
+                // A timer pass cannot advance released work. Give a ready
+                // continuation or store reply the extra pass instead.
+                match engine::due(&self.root, &self.env) {
+                    Some(engine::Due::Resume) => self.advance(true),
+                    Some(engine::Due::Fire) | None => self.fire(),
+                }
                 deadline = self.root.next_deadline(&self.env);
             }
             if deadline.is_none_or(|due| due > self.env.now)

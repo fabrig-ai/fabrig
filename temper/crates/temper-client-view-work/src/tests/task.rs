@@ -1458,3 +1458,67 @@ fn suspended_run_ends_draw_the_worker_and_cause_instead_of_ended() {
         }
     }
 }
+
+#[test]
+fn a_role_from_a_file_keeps_pause_and_resume_but_not_amend_or_close() {
+    use temper_client_protocol_wire::v1 as w;
+    let allowed = |act| c::Offered { act, admission: c::Admission::Allowed, effect: None };
+    let mut document = f::document();
+    document.chip.task = TASK;
+    document.chip.executor = c::ChipExecutor::Agent { charter: CHARTER, scope: None };
+    document.priority = None;
+    document.activity = 0;
+    for (label, named_task, paused, from_file) in
+        [(3, TASK, false, true), (3, TASK, true, true), (3, TASK + 1, false, false), (1, TASK, false, false)]
+    {
+        let mut task = document.clone();
+        task.label = label;
+        task.acts = List::from_boxed(Box::new([
+            allowed(c::ActKind::Amend),
+            allowed(c::ActKind::Cancel),
+            allowed(c::ActKind::Stop),
+            allowed(c::ActKind::Release),
+        ]));
+        if paused {
+            super::chat::pause_chip(&mut task.chip);
+        }
+        let findings = w::Findings {
+            project: document.project,
+            rows: List::with_capacity(0),
+            areas: List::with_capacity(0),
+            triager: None,
+            holder: w::Holder::Role(w::HolderRole { number: 0 }),
+            cut: false,
+            reds_owed: 0,
+            areas_from: None,
+            roles_from: Some(w::HeldRoles {
+                revision: w::FileRevision {
+                    number: 7,
+                    commit: b"1a2b3c4d5e6f0000000000000000000000000000".as_slice().into(),
+                },
+                roles: List::from_boxed(Box::new([w::RoleFrom {
+                    name: b"prover".as_slice().into(),
+                    charter: b"checks".as_slice().into(),
+                    task: named_task,
+                    address: None,
+                }])),
+            }),
+        };
+        let root = f::role_root(task, &findings);
+        let mut b = Builder::new(&fixtures::tree_limits());
+        crate::pages::agent::main(
+            &mut b,
+            &root,
+            &fixtures::browser_words(),
+            &mut crate::bindings::Bindings::new(fixtures::tree_limits().bindings),
+            NO_ROWS,
+            &mut crate::words::Times::new(fixtures::NOW),
+        );
+        let tree = b.finish();
+        assert_eq!(named(tree.nodes(), Role::Button, b"Pause"), !paused);
+        assert_eq!(named(tree.nodes(), Role::Button, b"Resume"), paused);
+        assert_eq!(named(tree.nodes(), Role::Button, b"Amend"), !from_file);
+        assert_eq!(named(tree.nodes(), Role::Button, b"Close"), !from_file);
+        assert_eq!(named(tree.nodes(), Role::Paragraph, b"Change .temper/roles/prover.toml to change it."), from_file);
+    }
+}

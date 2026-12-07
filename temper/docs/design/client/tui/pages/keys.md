@@ -134,7 +134,9 @@ row in focus, and none types: the box's words never change from there.
   at most to the first row or the last, never out of the list.
 - **Tabs:** Tab opens the next tab, Config's next being Chats, and
   Shift-Tab the one before, Chats' being Config; `1`, `2`, `3`, `4`
-  and `5` open Chats, Needs you, Team, Status and Config (`config.md`).
+  and `5` open Chats, Needs you, Team, Status and Config (`config.md`),
+  and, while Team isn't drawn (`launchpad.md`, 7, *Team*), `1` to `4`
+  open Chats, Needs you, Status and Config, `5` typing nothing.
   The focus goes to the opened
   tab's first row, or to the box where it has none; the open tab's own
   number leaves the pick where it is. In the box, while no list stands

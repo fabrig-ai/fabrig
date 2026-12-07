@@ -55,7 +55,7 @@ impl Core {
         if let Err(fault) = super::project_charters::check(&set, &env.limits) {
             return refused(project, revision, fault);
         }
-        if let Err(fault) = check_followers(followers) {
+        if let Err(fault) = check_followers(followers, &env.limits) {
             return refused(project, revision, fault);
         }
         let mut out = Queue::uncapped();

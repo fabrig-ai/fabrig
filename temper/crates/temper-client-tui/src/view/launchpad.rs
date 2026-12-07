@@ -427,7 +427,8 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall, first: &
             None,
         );
     }
-    part.seat(tui.window_first(), usize::from(tui.body_rows()), words);
+    let first = if part.tab == Some(tui.tab()) { tui.window_first() } else { 0 };
+    part.seat(first, usize::from(tui.body_rows()), words);
     part.rename = row_name(&part, root, tui);
     part
 }
@@ -476,7 +477,15 @@ fn load(
             return;
         }
     }
-    part.tab = Some(tui.tab());
+    let team = team::rows(root, number, me, words, wall);
+    part.team_count = team.len();
+    let tab = if tui.tab() == Tab::Team && team.is_empty() {
+        part.picked = None;
+        Tab::Status
+    } else {
+        tui.tab()
+    };
+    part.tab = Some(tab);
     part.tour = super::playground::note(root, number, words);
     part.needs_count = rail::count(root, number);
     let count = match launchpad::needs(root, number) {
@@ -485,19 +494,23 @@ fn load(
     };
     activity::chats(part, root, tui, me, number, words);
     needs::read(part, root, me, number, count, words);
-    team::read(part, root, me, number, words);
-    match tui.tab() {
+    match tab {
+        Tab::Team => {
+            for row in team.into_boxed() {
+                part.entries.push(Entry::Team(row)).expect("launchpad team rows");
+            }
+        }
         Tab::Status => {
             let since = *first.status.get_or_insert(wall);
             status::read(part, root, me, number, count, words, since);
         }
         Tab::Config => config::read(part, root, tui, number),
-        Tab::Chats | Tab::Needs | Tab::Team
+        Tab::Chats | Tab::Needs
             if !part.keys_shown && part.tab_body == TabBody::Ordinary && part.entries.is_empty() =>
         {
             tab_wait(part, root, number, first.launchpad, words);
         }
-        Tab::Chats | Tab::Needs | Tab::Team => {}
+        Tab::Chats | Tab::Needs => {}
     }
 }
 
@@ -506,8 +519,7 @@ fn tab_wait(part: &mut Launchpad, root: &Domain, project: u32, since: Wall, word
     let (read, reading, timed, failed) = match part.tab {
         Some(Tab::Chats) => (Part::Chats, Word::ReadingChats, Word::ReadingChatsTime, Word::ReadingChatsFailed),
         Some(Tab::Needs) => (Part::Needs, Word::ReadingNeeds, Word::ReadingNeedsTime, Word::ReadingNeedsFailed),
-        Some(Tab::Team) => (Part::Team, Word::ReadingTeam, Word::ReadingTeamTime, Word::ReadingTeamFailed),
-        Some(Tab::Status | Tab::Config) | None => return,
+        Some(Tab::Team | Tab::Status | Tab::Config) | None => return,
     };
     let line = match launchpad::read_state(root, project, read) {
         ReadState::Answered => return,
@@ -536,13 +548,14 @@ fn tabs(b: &mut Builder, part: &Launchpad, open: Tab, words: &Words) {
     b.open(Role::Paragraph);
     let mut used = 0_usize;
     let mut underline = (0, 0);
-    for (tab, label, count, cut) in [
-        (Tab::Chats, Word::ChatsTab, u64::try_from(part.open_chats).expect("chat count fits"), false),
-        (Tab::Needs, Word::NeedsYou, u64::from(part.needs_count.count), part.needs_count.cut),
-        (Tab::Team, Word::TeamTab, u64::from(part.team_count), false),
-        (Tab::Status, Word::StatusTab, 0, false),
-        (Tab::Config, Word::ConfigTab, 0, false),
-    ] {
+    for &tab in Tab::drawn(part.team_count != 0) {
+        let (label, count, cut) = match tab {
+            Tab::Chats => (Word::ChatsTab, u64::try_from(part.open_chats).expect("chat count fits"), false),
+            Tab::Needs => (Word::NeedsYou, u64::from(part.needs_count.count), part.needs_count.cut),
+            Tab::Team => (Word::TeamTab, u64::from(part.team_count), false),
+            Tab::Status => (Word::StatusTab, 0, false),
+            Tab::Config => (Word::ConfigTab, 0, false),
+        };
         if used > 0 {
             span(b, b"   ", None);
             used = used.saturating_add(3);
@@ -706,7 +719,7 @@ pub(crate) fn draw(b: &mut Builder, part: &Launchpad, words: &Words, _binds: &mu
     b.open(Role::Main);
     super::header::draw(b, part.front, part.plain, &part.version, &part.address, words);
     if part.keys_shown {
-        keys::draw(b, part.columns, words);
+        keys::draw(b, part.columns, part.team_count != 0, words);
     } else {
         if let Some(open) = part.tab {
             tabs(b, part, open, words);

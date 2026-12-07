@@ -29,15 +29,52 @@ impl Core {
     pub(crate) fn tell_restored_proofs(&self, out: &mut Queue<Output>) {
         for (&task, proof) in self.runs.claims() {
             let row = self.tasks.task(task).expect("linked proof has a live task");
+            let executor = self.run_executor(row);
+            let tools = match executor {
+                tasks::Executor::Agent { .. } => self.charter_of(task).policy.tools,
+                tasks::Executor::Job { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => {
+                    tasks::Tools(0)
+                }
+            };
             out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::ProofRestored {
                 task,
                 attempt: proof.attempt,
-                tools: self.call_tools(row.executor()),
+                tools,
                 project: row.project,
                 requester: row.requester,
-                executor: row.executor(),
+                executor,
                 contract: row.contract.clone(),
             }))));
+        }
+    }
+
+    /// Record the old binding if this amendment rebinds a task whose claim
+    /// was restored from a layout that did not store that binding yet.
+    pub(crate) fn inferred_run_charter(&self, task: u64) -> Option<(u64, u32)> {
+        let row = self.tasks.task(task)?;
+        let proof = self.runs.proof(task)?;
+        if row.settings.run.is_some()
+            && row.phase != tasks::Phase::Active(tasks::Active::Preparing)
+            && proof.attempt == row.attempt
+            && proof.charter.is_none()
+            && let tasks::Executor::Agent { charter } = row.executor()
+        {
+            Some((task, charter))
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn freeze_rebound_claim_charter(&mut self, task: u64, old: u32, out: &mut Queue<Output>) {
+        if let Some(row) = self.tasks.task(task)
+            && let tasks::Executor::Agent { charter } = row.executor()
+            && charter != old
+        {
+            let proof = self.runs.proof_mut(task).expect("rebound live claim");
+            proof.charter = Some(old);
+            out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(
+                crate::CoreRecord::RunProof(proof.clone()),
+            )))));
         }
     }
 

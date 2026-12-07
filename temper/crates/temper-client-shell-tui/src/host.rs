@@ -718,6 +718,10 @@ impl Host {
         };
         self.theme = tui::theme(scheme, self.background);
         self.build_view();
+        if self.state().tab() == tui::Tab::Team && self.view.tab() == Some(tui::Tab::Status) {
+            self.open_tab(tui::Tab::Status, false);
+            self.build_view();
+        }
         if self.state().wanted_chat().is_some() && self.view.chat_return_seen() {
             self.tell(Told::WantChat { task: None });
         }
@@ -2766,11 +2770,7 @@ impl Host {
             Key::Control(b'g') => tui::Arrow::EnterList,
             Key::Tab => tui::Arrow::Tab,
             Key::BackTab => tui::Arrow::BackTab,
-            Key::Char('1') => tui::Arrow::SelectTab(tui::Tab::Chats),
-            Key::Char('2') => tui::Arrow::SelectTab(tui::Tab::Needs),
-            Key::Char('3') => tui::Arrow::SelectTab(tui::Tab::Team),
-            Key::Char('4') => tui::Arrow::SelectTab(tui::Tab::Status),
-            Key::Char('5') => tui::Arrow::SelectTab(tui::Tab::Config),
+            Key::Char(digit @ '1'..='5') => tui::Arrow::SelectTab(digit.to_digit(10).expect("tab digit")),
             Key::Char(' ') if self.view.tab() == Some(tui::Tab::Config) => tui::Arrow::Open,
             Key::Char('c') => tui::Arrow::ClosedChats,
             Key::Char('o') => tui::Arrow::Web,
@@ -2876,6 +2876,9 @@ fn list_command(
         } else if *key != Key::Control(b'c') {
             return Command::Nothing;
         }
+    }
+    if *key == Key::Char('5') && view.ignores_fifth_tab_key() {
+        return Command::Nothing;
     }
     if matches!(key, Key::Tab | Key::Enter)
         && tui::escape(view) == Some(tui::Event::BareWordAside)

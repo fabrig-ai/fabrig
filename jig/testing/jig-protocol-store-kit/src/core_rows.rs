@@ -42,6 +42,7 @@ pub fn run() -> core::RunProof {
         kept_part: 0,
         output: None,
         worker: None,
+        charter: None,
         accounts: Box::new([
             jig_domain_authority::AccountBinding { provider: 2, account: 5, source: 7 },
             jig_domain_authority::AccountBinding { provider: 3, account: 11, source: 13 },

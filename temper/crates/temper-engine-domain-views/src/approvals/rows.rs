@@ -106,6 +106,31 @@ impl StockNeed {
     }
 }
 
+/// A role-file act waiting to be tried again (temper/docs/design/domain/forge/role-files.md, 9).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum RoleAct {
+    Start,
+    Change,
+    End,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RoleNeed {
+    pub project: u32,
+    pub path: Box<[u8]>,
+    pub act: RoleAct,
+    pub commit: skein_forge::api::Commit,
+    pub words: Box<[u8]>,
+    pub since: Wall,
+}
+
+impl RoleNeed {
+    #[must_use]
+    pub fn owned_bytes(&self) -> usize {
+        size_of::<Self>().saturating_add(self.path.len()).saturating_add(self.words.len())
+    }
+}
+
 /// One watcher's approvals document (client/forge/records.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Approvals {
@@ -114,6 +139,7 @@ pub struct Approvals {
     pub more: u32,
     pub follows: Box<[FollowNeed]>,
     pub stock: Box<[StockNeed]>,
+    pub role_files: Box<[RoleNeed]>,
 }
 
 impl Approvals {
@@ -142,6 +168,9 @@ impl Approvals {
             bytes = bytes.saturating_add(row.owned_bytes());
         }
         for row in &self.stock {
+            bytes = bytes.saturating_add(row.owned_bytes());
+        }
+        for row in &self.role_files {
             bytes = bytes.saturating_add(row.owned_bytes());
         }
         bytes

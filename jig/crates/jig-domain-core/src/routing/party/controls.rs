@@ -15,6 +15,51 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, ReplyTo};
 
+#[expect(clippy::too_many_arguments, reason = "the keyed act carries its task, project and optional charter")]
+pub(super) fn amend_standing(
+    core: &mut Core,
+    env: &Env<Limits>,
+    routed: &mut Routed,
+    request: skein_lib::Token,
+    project: u32,
+    task: u64,
+    change: people::Amendment,
+    charter: Option<jig_domain_contract::recipes::Name>,
+    evidence: super::amendment_reads::Evidence,
+) {
+    if !core.open_project(project) {
+        return pool_refused(&mut routed.work, request, people::Refusal::Unknown);
+    }
+    let Some(row) = core.tasks.task(task) else {
+        return crate::routing::run::results::closed_subject(core, &mut routed.work, request, project, task);
+    };
+    if row.project != project {
+        return pool_refused(&mut routed.work, request, people::Refusal::Unknown);
+    }
+    let tasks::Party::Person(person) = row.requester else {
+        return pool_refused(&mut routed.work, request, people::Refusal::NotOffered);
+    };
+    let role = core.people.role(person, project);
+    amend_route(
+        core,
+        env,
+        routed,
+        Party { request, person, project, role },
+        Amendment {
+            task,
+            revision: 0,
+            release: None,
+            change,
+            standing: Some(super::dispatch::StandingAmendment { charter }),
+        },
+        evidence,
+    );
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "ordinary and standing amendments share the admission and dependency continuation"
+)]
 pub(crate) fn amend_route(
     core: &mut Core,
     env: &Env<Limits>,
@@ -23,9 +68,43 @@ pub(crate) fn amend_route(
     edit: Amendment,
     evidence: super::amendment_reads::Evidence,
 ) {
-    let Amendment { task, revision, change: amendment, release } = edit;
     let Party { request, person, project, .. } = party;
-
+    let Amendment { task, revision, change: amendment, release, standing } = &edit;
+    let (task, revision, release) = (*task, *revision, *release);
+    let mut binding = None;
+    if let Some(standing) = standing {
+        if !core.open_project(project) {
+            return pool_refused(&mut routed.work, request, people::Refusal::Unknown);
+        }
+        let Some(row) = core.tasks.task(task) else {
+            return crate::routing::run::results::closed_subject(core, &mut routed.work, request, project, task);
+        };
+        if row.project != project {
+            return pool_refused(&mut routed.work, request, people::Refusal::Unknown);
+        }
+        if row.flags.ended_by != tasks::EndedBy::Standing
+            || row.requester != tasks::Party::Person(person)
+            || amendment.name.is_some()
+        {
+            return pool_refused(&mut routed.work, request, people::Refusal::NotOffered);
+        }
+        if let Some(name) = &standing.charter {
+            let reference = tasks::CharterRef::Project(name.clone());
+            let Ok(Some(resolved)) = core.bind_recipe_member(
+                &env.limits,
+                project,
+                row.executor(),
+                tasks::CharterScope::Project,
+                Some(&reference),
+                None,
+                None,
+                None,
+            ) else {
+                return pool_refused(&mut routed.work, request, people::Refusal::NotOffered);
+            };
+            binding = Some(resolved);
+        }
+    }
     if let Some(next) = super::amendment_reads::missing(
         core,
         &env.limits.tasks,
@@ -40,22 +119,15 @@ pub(crate) fn amend_route(
             &mut routed.out,
             next,
             super::amendment_reads::AmendmentRead {
-                replay: super::amendment_reads::Replay::Person {
-                    request,
-                    person,
-                    project,
-                    task,
-                    revision,
-                    amendment,
-                    release,
-                },
+                replay: super::amendment_reads::Replay::Person { request, person, project, edit },
                 evidence,
             },
         );
         return;
     }
+    let Amendment { change, standing, .. } = edit;
     let Some(mut amendment) =
-        crate::admission::amendments::translate(amendment, core.kept_models(task), &env.limits.tasks)
+        crate::admission::amendments::translate(change, core.kept_models(task), &env.limits.tasks)
     else {
         pool_refused(&mut routed.work, request, people::Refusal::Limit { which: people::LimitKind::Words });
         return;
@@ -74,7 +146,9 @@ pub(crate) fn amend_route(
             return;
         }
     };
-    if let Err(why) = core.party_amend_revision(task, revision, &amendment) {
+    if standing.is_none()
+        && let Err(why) = core.party_amend_revision(task, revision, &amendment)
+    {
         pool_refused(&mut routed.work, request, why);
         return;
     }
@@ -101,13 +175,16 @@ pub(crate) fn amend_route(
         }
     }
     let request = core.flights.fly_person_task(request, PersonTaskRoute::Amended { task, released });
-    routed.work.push(Work::Tasks(tasks::Event::Amend {
-        reads_project: false,
-        operation: tasks::Amend { funder, task, message, stop_run, amendment: Box::new(amendment) },
-        places: evidence.places.into_boxed(),
-        reply_to: ReplyTo::new(request),
-        by: tasks::Party::Person(person),
-    }));
+    let operation = tasks::Amend { funder, task, message, stop_run, amendment: Box::new(amendment) };
+    let places = evidence.places.into_boxed();
+    let reply_to = ReplyTo::new(request);
+    let by = tasks::Party::Person(person);
+    let event = if standing.is_some() {
+        tasks::Event::AmendStanding { reply_to, by, operation, places, reads_project: false, binding }
+    } else {
+        tasks::Event::Amend { reply_to, by, operation, places, reads_project: false }
+    };
+    routed.work.push(Work::Tasks(event));
 }
 
 pub(crate) fn person_task_request(

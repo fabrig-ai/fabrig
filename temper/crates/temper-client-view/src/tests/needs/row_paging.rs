@@ -181,6 +181,7 @@ fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>, size: u64, total: u
                         holder: w::Holder::Party(w::HolderParty { number: 1 }),
                         cut: false,
                         areas_from: None,
+                        roles_from: None,
                     }),
                     _ => continue,
                 };

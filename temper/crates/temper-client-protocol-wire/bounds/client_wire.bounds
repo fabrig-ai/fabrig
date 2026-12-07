@@ -23,7 +23,7 @@ ApprovalRow: ceilings encoded=5955 decoded=6144; at_most(3) encoded=243 decoded=
 ApprovalSet: ceilings encoded=45 decoded=40; at_most(3) encoded=8 decoded=3
 ApprovalSize: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
 ApprovalYours: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-Approvals: ceilings encoded=206274 decoded=221568; at_most(3) encoded=1101 decoded=2145
+Approvals: ceilings encoded=355270 decoded=375552; at_most(3) encoded=1207 decoded=2364
 Area: ceilings encoded=557 decoded=544; at_most(3) encoded=23 decoded=9
 AreaCharter: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AreaCharterNamed: ceilings encoded=36 decoded=32; at_most(3) encoded=7 decoded=3
@@ -204,7 +204,7 @@ FindingState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 FindingTaskCondition: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 FindingTimeCondition: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 FindingWords: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
-Findings: ceilings encoded=378127 decoded=406240; at_most(3) encoded=1032 decoded=1701
+Findings: ceilings encoded=514720 decoded=545056; at_most(3) encoded=1142 decoded=1899
 FindingsFilter: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 FindingsFull: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 FindingsGoal: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
@@ -285,6 +285,7 @@ HeldCombine: ceilings encoded=338 decoded=320; at_most(3) encoded=24 decoded=6
 HeldFaults: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 HeldRead: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 HeldRecord: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
+HeldRoles: ceilings encoded=136592 decoded=138816; at_most(3) encoded=109 decoded=198
 HeldTimeout: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 HistoryAfter: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryAfterVerdict: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -550,6 +551,9 @@ Requesting: ceilings encoded=1048482 decoded=1050718; at_most(3) encoded=182 dec
 ReviewRead: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 RevisionSettingRead: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 Role: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+RoleFileAct: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+RoleFileNeed: ceilings encoded=1164 decoded=1139; at_most(3) encoded=34 decoded=9
+RoleFrom: ceilings encoded=2133 decoded=2112; at_most(3) encoded=30 decoded=9
 RolesView: ceilings encoded=20692 decoded=23296; at_most(3) encoded=220 decoded=633
 Route: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Rule: ceilings encoded=66829 decoded=67584; at_most(3) encoded=37 decoded=60

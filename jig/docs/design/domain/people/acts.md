@@ -451,11 +451,14 @@ refused for its grace.
 An application sometimes acts where no client is there to ask: at the
 end of what a person's conversations were about, at a start that a
 restart cut short, at the reset of what it made for a person (temper's
-playground: temper's `protocol/setup/playground.md`). A connector then asks
+playground: temper's `protocol/setup/playground.md`), at a change of the
+standing work a project's own files name. A connector then asks
 the core for one of a few acts in the deployment's name, as the
 deployment requests the tasks its configuration or a connector starts
 (../tasks/README.md, section 3). An act has no party, no sign-in and no role: the
-configuration's grant and the act's own subject are its whole check.
+configuration's grant and the act's own subject are its whole check,
+but for the two that act for a project's person, `MakeStanding` and
+`AmendStanding`, which that person's authority bounds too.
 
 - **Who may:** a connector the configuration grants that kind of act
   (`../../protocol/configuration-engine.md`, section 1), while the configuration
@@ -469,7 +472,9 @@ configuration's grant and the act's own subject are its whole check.
 
   | Act | Its subject | Becomes |
   |---|---|---|
-  | `Close` | a live conversation of the named project (../tasks/README.md, section 3) whose requester is a person; a grace within the tasks child's bound, or none; a reason within a cancel's | in one decision, the deployment's compound (../tasks/changes.md), `README.md`, section 6's close: each live task the conversation requested that its person funds, a work they started beneath it (../tasks/recipes.md, section 3), moved to that person as their `Move` moves it (../tasks/changes.md, section 6), or cancelled where that move would be refused; each other live task it requested cancelled; then the conversation cancelled with the grace, each cancel with the reason; answered as a compound request (1) |
+  | `Close` | a live conversation of the named project (../tasks/README.md, section 3), or a live standing task of it (../tasks/standing.md), whose requester is a person; a grace within the tasks child's bound, or none; a reason within a cancel's | in one decision, the deployment's compound (../tasks/changes.md), `README.md`, section 6's close: of a conversation, each live task it requested that its person funds, a work they started beneath it (../tasks/recipes.md, section 3), moved to that person as their `Move` moves it (../tasks/changes.md, section 6), or cancelled where that move would be refused, and each other live task it requested cancelled; of a standing task, each live task it requested moved to its person as their `Move` moves it, its reservation to their funding whoever funded it, the goals the application made for it (../authority.md, 6.3) among them, or cancelled where that move would be refused; then the conversation or the standing task cancelled with the grace, each cancel with the reason; answered as a compound request (1) |
+  | `MakeStanding` | a live project, not being deleted; an owner of it (`README.md`, section 3), to be the task's requester; one batch member (../tasks/README.md, section 4) ended `standing` (../tasks/standing.md, 2), its charter a deployment's by number or the project's by name (../engine/project-charters.md, 4, *Named by its name*); a name for the task, or none, well formed as an amendment's name is (../tasks/changes.md, 1), a name out of shape refused as `Malformed::Name` | in one decision, the task made as that owner's `Create` of the one member would make it (1): its requester the owner, funded from their pool, checked against their role's authority and standing and the project's room, refused where theirs would be, naming why; its name the one given, its requester's to amend from then on; its history saying the deployment made it; answered with its number |
+  | `AmendStanding` | a live standing task of the named project (../tasks/standing.md) whose requester is a person; an amendment of what its requester may amend (../tasks/changes.md, 1) but its name, naming no revision; or a charter, named as `MakeStanding`'s member names one; or both | in one decision, amended as its requester's amendment would be, within their authority, a widening funded by them, refused where theirs would be, naming why; a charter bound anew, as a creation is, against the project's newest set and the newest settings, its set and its settings revision the newest from then on; its history saying the deployment amended it; a change of its spec's words, its instructions or its charter ending its open session at *Rules* (../tasks/standing.md, 5.2); answered as an amendment (1) |
   | `AddKey` | an LLM provider whose sources offer a key; the key, carried as a request carries one (../accounts.md, section 5); one of the deployment's accounts to join, or a new one | the key added, the deployment's (../accounts.md, 3.2 and section 5) |
   | `RemoveAccount` | an account the deployment holds | the account removed (../accounts.md, section 5) |
   | `Adopt` | one of the acting connector's own resources, as an owner's adoption names one, into a live project | adopted as an owner's adoption is, the connector asked and answering as it does a party's (../connectors.md, section 12), the project's roles seeded from the parties the connector knows there, and no party made its owner |
@@ -477,10 +482,21 @@ configuration's grant and the act's own subject are its whole check.
   | `RemoveProject` | a live project, not being deleted, live tasks or none; a grace within the tasks child's bound, or none | the project deleted as its owners' `RemoveProject` deletes it (2), its live tasks ended first, each of its live conversations asked to finish within the grace; answered removed once closed |
 
   A subject outside its act's is refused, naming it: a task that is not
-  a live conversation of a person, an account the deployment does not
-  hold, another connector's resource, a maker who is no owner of the
-  deployment; a grace past the tasks child's bound is refused as a
-  cancel's is, a limit.
+  a live conversation or a live standing task of a person, an account
+  the deployment does not hold, another connector's resource, a maker
+  who is no owner of the deployment, a requester who is no owner of the
+  project, a member not ended `standing`, an amendment naming a name; a
+  grace past the tasks child's bound is refused as a cancel's is, a
+  limit.
+- **Standing tasks, the deployment's for a person:** an application
+  whose configuration lives elsewhere (temper's roles in a repository,
+  temper's `temper/docs/design/domain/agent/standing.md`) makes, amends
+  and ends a project's standing tasks by these three acts, so that
+  nobody's client does it. `AmendStanding` takes any live standing task
+  of a person, not only one `MakeStanding` made, so that an application
+  takes over one a person started; jig keeps no mark of which act made
+  a task. A person's own acts on such a task stay theirs (1): what the
+  application allows of them is the application's.
 - **Keyed as a party's request** (1): the connector names a key, in
   its own key space, apart from every party's and every other
   connector's, and its answer is kept beside parties' answers
@@ -491,10 +507,23 @@ configuration's grant and the act's own subject are its whole check.
   given again whatever the configuration grants since, as a party's is
   whatever their role is now, and a restart restores it whatever the
   configuration names, until the retention ends it. Busy and not ready
-  are not saved, and the connector sends the act again.
+  are not saved, and the connector sends the act again. A refusal of
+  `MakeStanding`, `AmendStanding` or `Close` is not saved either: sent
+  again under its key, the act is judged afresh, so that an application
+  asks again under one key an act refused for room, funding or
+  authority once the cause has passed, and only a made one is answered
+  from its saved answer.
+- **Stored:** a saved answer keeps its act as sent, as people's stored
+  `Act` holds each kind: `make_standing`, its project, its owner and its
+  member as a stored batch member, and `amend_standing`, its project, its
+  task, its amendment as a stored amendment and its charter or none, are
+  variants added to that enum, which an older store never holds, so no
+  store job converts one (`../../protocol/store/layouts.md`, 6).
 - **Owned memory:** each retained act charges the larger of the close's
   reason (`words`), the adoption's whole owned payload (`amendment_bytes`,
-  including its slice headers), and the project name (`NAME_BYTES`), plus
+  including its slice headers), a standing act's member or amendment, as
+  a party's saved answer charges them, and the project name
+  (`NAME_BYTES`), plus
   the larger of the configured host-failure list and a refusal's 64 task
   numbers. No act carries party model names or a sign-in address. Grants
   charge the configured entries, one per connector, each with at most one

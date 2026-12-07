@@ -121,6 +121,8 @@ fn remap_op(op: &mut Op, moved: &[u64; 64]) {
         | Op::NoteLines { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. } => {}
     }
 }
@@ -232,6 +234,8 @@ fn select_op(selected: &mut Selectors, op: &Op) {
         | Op::NoteLines { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. } => {}
     }
 }

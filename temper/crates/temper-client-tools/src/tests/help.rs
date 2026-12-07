@@ -340,7 +340,7 @@ fn a_tools_usage_reads_as_the_design_writes_it() {
 }
 #[test]
 fn each_derivation_names_every_tool() {
-    let mut forms = List::with_capacity(fixtures::tool_forms());
+    let mut forms = List::with_capacity(fixtures::tool_examples());
     for words in fixtures::EVERY_TOOL {
         let mut call = fixtures::call(words);
         if [jig::rows::CHANGE_SETTINGS_AT, jig::rows::PROPOSE_SETTINGS_AT, jig::rows::UPGRADE_SETTINGS_AT]
@@ -361,7 +361,7 @@ fn each_derivation_names_every_tool() {
         let json = jig::json::write_call(table::TOOLS, &call).expect("call JSON");
         assert_eq!(fixtures::from_json(&json), call, "{words:?}");
     }
-    assert_eq!(forms.len(), fixtures::tool_forms());
+    assert_eq!(forms.len(), fixtures::tool_examples());
     let help = fixtures::help(None);
     let list = help
         .strip_prefix(temper_docs::find(b"ctl").expect("ctl page").text.as_bytes())
@@ -382,7 +382,7 @@ fn each_derivation_names_every_tool() {
                     count += 1;
                 }
             }
-            assert_eq!(count, fixtures::EXAMPLES_PER_FORM, "{tool:?} {form}");
+            assert_eq!(count, fixtures::examples_per_form(index), "{tool:?} {form}");
         }
         let record = jig::json::write_tool(tool, &crate::limits::tools()).expect("tool record JSON");
         let prefix_length = b"{\"name\":\""

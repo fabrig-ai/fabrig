@@ -116,6 +116,7 @@ fn unit(unit: Unit) -> &'static str {
         Unit::Count => "count",
         Unit::Bytes => "bytes",
         Unit::Milliseconds => "milliseconds",
+        Unit::SpendUnits => "spend units",
     }
 }
 

@@ -96,6 +96,7 @@ fn document(rng: &mut Rng) -> (w::Findings, Model) {
         holder: holder(&held),
         cut: rng.chance(500),
         areas_from: None,
+        roles_from: None,
     };
     (document, model)
 }

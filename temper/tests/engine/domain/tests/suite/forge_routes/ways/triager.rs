@@ -1,4 +1,4 @@
-//! The standing triager takes the landed home's words without changing roles.
+//! An unmanaged standing role keeps its deployment binding when the home lands its ways.
 use super::*;
 use crate::forge_routes::{
     park_after_turn,
@@ -21,7 +21,7 @@ const IMPLEMENTER_FILE: &[u8] = b".temper/charters/implementer.md";
 const REVIEWER_FILE: &[u8] = b".temper/charters/reviewer.md";
 
 #[test]
-fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_removed() {
+fn an_unmanaged_triager_keeps_its_words_while_the_home_changes_and_returns_to_stock() {
     let mut world = world();
     let before_ways = goal_branch::branch_tip(&mut world, MAIN);
     let ask = world.standing(PROJECT, TRIAGER, BUDGET, b"Triage the repository's work");
@@ -56,11 +56,10 @@ fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_r
         ],
         None,
     );
-    rules(&world, &first, installed.number);
+    keeps_binding(&world, &first, initial.charters);
     park(&mut world, &first);
     let second = wake(&mut world, first.task, 103);
-    assert_eq!(second.run.policy.instructions.as_ref(), FIRST);
-    assert_fresh(&second);
+    assert!(second.run.policy.instructions.starts_with(&stock));
 
     let ask = world.standing(PROJECT, OTHER_ROLE, BUDGET, b"Watch the repository's builds");
     let other = assigned_chat(&mut world, 104, ask);
@@ -75,11 +74,10 @@ fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_r
         &[(TRIAGER_FILE, &charter(b"triager", SECOND))],
         Some(REVIEW_WORDS),
     );
-    rules(&world, &second, changed.number);
+    keeps_binding(&world, &second, initial.charters);
     park(&mut world, &second);
     let third = wake(&mut world, first.task, 106);
-    assert_eq!(third.run.policy.instructions.as_ref(), SECOND);
-    assert_fresh(&third);
+    assert!(third.run.policy.instructions.starts_with(&stock));
 
     // Read a revision that no longer has ways.toml, so stock ways return.
     fake::reset_branch(&mut world.fake, &world.fake_env, REPO, MAIN, before_ways, OWNER).unwrap();
@@ -93,12 +91,12 @@ fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_r
     let removed = until(&mut world, "the home without ways.toml", |world| {
         world.root.project_temper_revision(PROJECT).filter(|row| row.number > changed.number).cloned()
     });
-    rules(&world, &third, removed.number);
+    assert!(removed.roles.is_empty());
+    keeps_binding(&world, &third, initial.charters);
     assert_eq!(live_task(&world, first.task).scope(), None);
     park_chat(&mut world, &third);
     let fourth = wake(&mut world, first.task, 107);
     assert!(fourth.run.policy.instructions.starts_with(&stock));
-    assert_fresh(&fourth);
     let follower = live_task(&world, first.task);
     assert_eq!(follower.executor(), initial.executor());
     assert_eq!(follower.settings.task, initial.settings.task);
@@ -134,7 +132,7 @@ fn park(world: &mut World, run: &engine::Assignment) {
 }
 
 #[test]
-fn the_start_backfill_moves_an_already_live_triager() {
+fn the_start_backfill_without_a_role_file_leaves_a_live_triager_unbound() {
     let mut world = world();
     let ask = world.standing(PROJECT, TRIAGER, BUDGET, b"Triage the repository's work");
     let triager = assigned_chat(&mut world, 101, ask);
@@ -174,11 +172,8 @@ fn the_start_backfill_moves_an_already_live_triager() {
     world.restart_same();
     world.until(Until::Ready);
     assert_eq!(jig_domain_core::test_access::core(world.root.test_engine()).project_charters(PROJECT), row.number);
-    assert_eq!(live_task(&world, triager.task).charters, row.number);
-    assert_eq!(
-        live_task(&world, triager.task).scope().cloned(),
-        Some(tasks::CharterRef::Project(b"triager".as_slice().into()))
-    );
+    assert_eq!(live_task(&world, triager.task).charters, 0);
+    assert_eq!(live_task(&world, triager.task).scope(), None);
     world.close();
 }
 
@@ -195,19 +190,14 @@ fn wake(world: &mut World, task: u64, key: u8) -> engine::Assignment {
     assignment
 }
 
-fn rules(world: &World, before: &engine::Assignment, revision: u64) {
+fn keeps_binding(world: &World, before: &engine::Assignment, revision: u64) {
     let task = live_task(world, before.task);
     assert_eq!(task.charters, revision);
     assert_eq!(task.phase, tasks::Phase::Active(tasks::Active::Running { attempt: before.attempt }));
-    assert!(task.session().is_none());
-    assert!(world.store.rows.values().any(|record| {
+    assert!(task.session().is_some());
+    assert!(!world.store.rows.values().any(|record| {
         matches!(record, Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Activity(row)))
             if row.task == before.task
                 && row.line == tasks::Line::SessionEnded { attempt: before.attempt, end: tasks::SessionEnd::Rules })
     }));
-}
-
-fn assert_fresh(assignment: &engine::Assignment) {
-    assert!(!assignment.run.policy.resume);
-    assert_eq!(assignment.conversation, assignment.attempt);
 }

@@ -5,9 +5,9 @@ use super::{
     call::{Call, Parsed, Source, Value, Values},
     key::Name,
     render::{ShellCall, Text},
-    rows::{AMEND_CADENCE, AMEND_CHOICE, AMEND_TITLE, CHAT_CHOICE, ChoiceFlags, ROLE_START_CADENCE},
+    rows::{AMEND_CADENCE, AMEND_CHOICE, AMEND_TITLE, CHAT_CHOICE, ChoiceFlags},
     subject,
-    table::{Argument, Keyed, Kind, Occurs, Place, Tool, bound},
+    table::{Argument, Keyed, Kind, Occurs, Place, Reach, Tool, bound},
 };
 use alloc::boxed::Box;
 use jig_client::contract::QueryOrder;
@@ -37,6 +37,7 @@ pub enum Usage {
     WaitPart { tool: u8, argument: u8 },
     Json,
     AmendmentRevision,
+    Retired { tool: u8 },
 }
 impl Usage {
     /// Argument indexes belong to the form that refused them.
@@ -66,7 +67,8 @@ impl Usage {
             | Self::Timeout
             | Self::WaitPart { .. }
             | Self::Json
-            | Self::AmendmentRevision => {}
+            | Self::AmendmentRevision
+            | Self::Retired { .. } => {}
         }
         self
     }
@@ -83,7 +85,7 @@ struct Form {
 }
 /// Parse argv after the host's directory.
 pub fn parse(table: &[&Tool], words: &[&[u8]], limits: &Limits) -> Result<Parsed, Usage> {
-    u16::try_from(words.len()).or(Err(Usage::Tool))?;
+    let word_count = words.len();
     let (first, rest) = words.split_first().ok_or(Usage::Tool)?;
     let (name, words, json) = if *first == b"--json" {
         let (name, words) = rest.split_first().ok_or(Usage::Tool)?;
@@ -91,6 +93,7 @@ pub fn parse(table: &[&Tool], words: &[&[u8]], limits: &Limits) -> Result<Parsed
     } else {
         (*first, rest, false)
     };
+    u16::try_from(word_count).or(Err(Usage::Tool))?;
     if name == b"--call" {
         let (file, tail) = words.split_first().ok_or(Usage::Json)?;
         let json = match tail {
@@ -184,7 +187,11 @@ fn named_tool<'a, 'b>(
     let (verb, tail) = words.split_first().ok_or(Usage::NeedsVerb { at })?;
     let index = named_index(table, group, verb)
         .ok_or(Usage::NoTool { group: at, verb: at.checked_add(1).ok_or(Usage::Tool)? })?;
-    Ok((*table.get(usize::from(index)).ok_or(Usage::Tool)?, tail))
+    let row = *table.get(usize::from(index)).ok_or(Usage::Tool)?;
+    if row.reach == Reach::Retired {
+        return Err(Usage::Retired { tool: index });
+    }
+    Ok((row, tail))
 }
 fn tool_index(table: &[&Tool], word: &[u8]) -> Option<u8> {
     for (index, tool) in table.iter().enumerate() {
@@ -380,6 +387,9 @@ pub fn check(table: &[&Tool], call: &Call, limits: &Limits) -> Result<(), Usage>
 }
 fn check_form(table: &[&Tool], call: &Call, limits: &Limits) -> Result<(), Usage> {
     let tool = table.get(usize::from(call.tool)).ok_or(Usage::Tool)?;
+    if tool.reach == Reach::Retired {
+        return Err(Usage::Retired { tool: call.tool });
+    }
     let args = *tool.forms.get(usize::from(call.form)).ok_or(Usage::Tool)?;
     match tool.keyed {
         Keyed::Never if call.key.is_some() => return Err(Usage::Key),
@@ -395,9 +405,6 @@ fn check_form(table: &[&Tool], call: &Call, limits: &Limits) -> Result<(), Usage
     }
     if tool.name == b"task amend" {
         check_amend(call, limits)?;
-    }
-    if tool.name == super::rows::ROLE_START.name {
-        check_cadence(call, ROLE_START_CADENCE)?;
     }
     if tool.name == b"push add" {
         if call.values.contains(&Some(Values::One(Value::Stdin))) {
@@ -920,14 +927,10 @@ fn check_amend(call: &Call, limits: &Limits) -> Result<(), Usage> {
     if let Some(priority) = crate::jig::call::number(call, 2) {
         u32::try_from(priority).or(Err(Usage::Kind { tool: 0, form: 0, argument: 2 }))?;
     }
-    check_cadence(call, AMEND_CADENCE)
-}
-
-fn check_cadence(call: &Call, argument: u8) -> Result<(), Usage> {
-    if let Some(Value::Text(text)) = super::call::value(call, usize::from(argument))
+    if let Some(Value::Text(text)) = super::call::value(call, usize::from(AMEND_CADENCE))
         && cadence(text).is_none()
     {
-        return Err(Usage::Kind { tool: 0, form: 0, argument });
+        return Err(Usage::Kind { tool: 0, form: 0, argument: AMEND_CADENCE });
     }
     Ok(())
 }
@@ -935,57 +938,11 @@ fn check_cadence(call: &Call, argument: u8) -> Result<(), Usage> {
 /// A standing task's anchor and fixed period (jig's domain/tasks/cadence.md, 2).
 #[must_use]
 pub fn cadence(text: &[u8]) -> Option<jig_client::contract::Cadence> {
-    let slash = skein_lib::bytes::find(text, b"/")?;
-    let time = text.get(..slash)?;
-    let span = text.get(slash.checked_add(1)?..)?;
-    let anchor = deadline(time)?;
-    let period = value::duration(span, true)?;
-    let cadence = jig_client::contract::Cadence { anchor, period };
-    cadence.valid().then_some(cadence)
+    let cadence = jig_domain_contract::ops::text::read_cadence(text, true).ok()?;
+    Some(jig_client::contract::Cadence { anchor: cadence.anchor, period: cadence.period })
 }
 
-/// UTC Gregorian date to the minute, representable by Wall's nanoseconds.
-#[must_use]
-#[expect(
-    clippy::arithmetic_side_effects,
-    reason = "four-digit years after 1970 and validated calendar fields bound every calendar intermediate"
-)]
-pub fn deadline(text: &[u8]) -> Option<skein_lib::Wall> {
-    if text.len() != 17
-        || text.get(4) != Some(&b'-')
-        || text.get(7) != Some(&b'-')
-        || text.get(10) != Some(&b'T')
-        || text.get(13) != Some(&b':')
-        || text.get(16) != Some(&b'Z')
-    {
-        return None;
-    }
-    let year = value::number(text.get(..4)?)?;
-    let month = value::number(text.get(5..7)?)?;
-    let day = value::number(text.get(8..10)?)?;
-    let hour = value::number(text.get(11..13)?)?;
-    let minute = value::number(text.get(14..16)?)?;
-    if year < 1970 || !(1..=12).contains(&month) || hour > 23 || minute > 59 {
-        return None;
-    }
-    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    let lengths = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    if day == 0 || day > *lengths.get(usize::try_from(month.checked_sub(1)?).ok()?)? {
-        return None;
-    }
-    let before = year.checked_sub(1)?;
-    let mut days = (year - 1970).checked_mul(365)? + (before / 4 - 1969 / 4) - (before / 100 - 1969 / 100)
-        + (before / 400 - 1969 / 400);
-    for length in lengths.iter().take(usize::try_from(month.checked_sub(1)?).ok()?) {
-        days = days.checked_add(*length)?;
-    }
-    let seconds = days
-        .checked_add(day.checked_sub(1)?)?
-        .checked_mul(86400)?
-        .checked_add(hour.checked_mul(3600)?)?
-        .checked_add(minute.checked_mul(60)?)?;
-    Some(skein_lib::Wall::from_nanos(seconds.checked_mul(1_000_000_000)?))
-}
+pub use jig_domain_contract::ops::text::read_deadline as deadline;
 
 fn help_valid(table: &[&Tool], call: &Call) -> bool {
     let group = match super::call::value(call, 0) {

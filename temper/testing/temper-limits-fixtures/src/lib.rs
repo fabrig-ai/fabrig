@@ -140,6 +140,7 @@ const FORGE: forge::Limits = forge::Limits {
     // Paths retained by one subscription, from the engine forge world fixture.
     hook_timeout_max_ms: forge::Limits::STOCK_HOOK_TIMEOUT_MAX_MS,
     live_copies_per_person: forge::settings::LIVE_COPIES_PER_PERSON_DEFAULT,
+    role_budget: 10_000,
     paths_per_subscription: 4,
     // Direct connector fixture; engine() takes the configured authority.segments.
     authority_segments: 8,

@@ -1,7 +1,7 @@
 //! Test host vocabulary and the rows its step tests render.
 use super::{
     argv,
-    call::{Call, Value},
+    call::Call,
     names,
     render::{self, document},
     rows, runner,
@@ -37,17 +37,6 @@ impl render::Parts for Parts {
     }
     fn phrasebook(&self, text: u32) -> skein_ui::phrases::Phrasebook {
         document::phrasebook(text)
-    }
-    fn role_words(
-        &self,
-        _text: c::Text,
-        _ways: &[Value],
-        _may_set: &[Value],
-        _may_tighten: &[Value],
-        _hears: &[Value],
-        _words_limit: u32,
-    ) -> Result<(c::Text, Box<[u8]>), runner::acts::Failed> {
-        unreachable!("charter preview does not start roles")
     }
     fn prepare_setting(&self, _call: &mut Call, _me: Option<&c::Me>) -> bool {
         true

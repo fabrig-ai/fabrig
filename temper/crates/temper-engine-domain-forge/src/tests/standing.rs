@@ -124,6 +124,7 @@ pub(super) fn keep_home_at(d: &mut Domain, project: u32, commit: skein_forge::ap
                     path: temper_protocol_temper_dir::LANDING_TOML.into(),
                     bytes: body.into(),
                 }]),
+                roles: Box::default(),
                 observed: version,
                 refused: None,
             }),

@@ -47,6 +47,7 @@ pub fn home_revision(revision: forge::ChecksRevision, path: &[u8], file: &[u8]) 
         method: true,
         delivery_hook: false,
         files: Box::new([forge::DotTemperFile { path: path.into(), bytes: file.into() }]),
+        roles: Box::default(),
         observed: revision.number,
         refused: None,
     }
@@ -59,6 +60,7 @@ const LANDING_REVISION: forge::ChecksRevision = forge::ChecksRevision { number: 
 pub fn landing_file_revision(home: skein_forge::api::Repository) -> forge::DotTemperRevision {
     forge::DotTemperRevision {
         home,
+        roles: Box::default(),
         observed: 2,
         refused: Some(forge::DotTemperRefusal {
             commit: Some(REFUSED_CI_COMMIT),

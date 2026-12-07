@@ -59,6 +59,8 @@ pub(crate) fn allowed(op: &Op) -> bool {
         | Op::AccountChange { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. }
         | Op::Application { .. } => false,
     }

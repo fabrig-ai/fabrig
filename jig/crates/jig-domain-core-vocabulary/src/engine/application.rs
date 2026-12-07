@@ -168,6 +168,8 @@ pub enum Read {
     CreatingAuthority { project: u32, party: u64 },
     /// Kept project ceiling and period funding, with the named person's pool.
     ProjectFunding { project: u32, person: u64 },
+    /// A project's live, person-requested standing agents, in task number order.
+    StandingTasks { project: u32 },
     /// A named task's current context for a trusted application decision, once open.
     TaskContext { task: u64 },
     /// Named deployment charters' base words from accepted settings, without overlays.
@@ -183,7 +185,15 @@ pub enum Facts {
     CreatingAuthority(Option<Box<jig_domain_authority::Authority>>),
     ProjectFunding(Option<Box<ProjectFunding>>),
     TaskContext(Option<Box<ops::RunContext>>),
+    StandingTasks(Box<[StandingTask]>),
     DeploymentCharterBases(Box<[CharterBase]>),
+}
+
+#[derive(Hash, Debug)]
+pub struct StandingTask {
+    pub task: u64,
+    pub label: u32,
+    pub charter: Option<Box<[u8]>>,
 }
 
 #[derive(Hash, Debug)]

@@ -43,8 +43,9 @@ fn seeded_whiteboard(screenplay: &Screenplay, repository_id: u32) -> (ForgeStand
         protection: None,
         hooked: true,
     };
-    // Use the document peer's room for the full repository and retained history.
-    let config = document::limits();
+    // The full tree includes role and charter files and the paths the tours land.
+    let mut config = document::limits();
+    config.limits.files = 96;
     let mut stand = ForgeStand::with_setup_and_config(Box::new([setup]), config).with_job_hooks();
     let issues = repo.issues.as_ref().expect("Whiteboard issues");
     let (domain, env) = stand.laying();
@@ -52,7 +53,7 @@ fn seeded_whiteboard(screenplay: &Screenplay, repository_id: u32) -> (ForgeStand
     (stand, repository)
 }
 
-fn world(screenplay: &Screenplay) -> (laid::World, Box<[u8]>) {
+fn world(screenplay: &Screenplay, merge_job: bool) -> (laid::World, Box<[u8]>) {
     let (stand, repository) = seeded_whiteboard(screenplay, 2);
     let story = screenplay.story();
     let adoption = super::forge::Adoption {
@@ -61,7 +62,8 @@ fn world(screenplay: &Screenplay) -> (laid::World, Box<[u8]>) {
         landing: story.landing.clone(),
         ..fixtures::adoption(1)
     };
-    let mut world = laid::world_with_adoption(stand, screenplay.arrival(), adoption, Some(RESTORE_PAGE_ROWS));
+    let mut world =
+        laid::world_with_adoption(stand, screenplay.arrival(), adoption, Some(RESTORE_PAGE_ROWS), merge_job);
     world.config.playground = Some(laid::playground_config(screenplay.story().clone()));
     // Use the journal's production-shaped window, not walking's tiny transcript cut fixture.
     world.config.core.settings.resume_bytes = world.limits.journal.transcript_bytes;
@@ -69,7 +71,11 @@ fn world(screenplay: &Screenplay) -> (laid::World, Box<[u8]>) {
 }
 
 pub(super) fn lay_whiteboard() -> (Driver, Numbers, Screenplay) {
-    opened(None)
+    opened(None, false)
+}
+
+pub(super) fn lay_whiteboard_with_merge() -> (Driver, Numbers, Screenplay) {
+    opened(None, true)
 }
 
 pub(super) fn lay_whiteboard_after_start() -> (Driver, Numbers, Screenplay) {
@@ -98,7 +104,15 @@ pub(super) fn lay_whiteboard_after_start() -> (Driver, Numbers, Screenplay) {
     env.wall = START;
     let result = temper_fake::laid::playground(domain, env, &header, *site, START).expect("lay Whiteboard");
     laid::commit_shared(&mut driver.store, header, result);
-    let config = driver.restart_configuration();
+    let mut config = driver.restart_configuration();
+    // As on a box, reconciliation can ask jig to make or amend roles.
+    let grant = &mut config.core.grants[0];
+    grant.may = grant
+        .may
+        .iter()
+        .copied()
+        .chain([jig_domain_core::people::ActKind::MakeStanding, jig_domain_core::people::ActKind::AmendStanding])
+        .collect();
     let limits = driver.env.limits;
     laid::rehearse_laying(&driver.store, &config, &limits, START);
     let mut driver = laid::restart_disconnected(driver.take_store(), config, &limits, peer, START);
@@ -151,11 +165,11 @@ fn assert_acts(driver: &Driver, project: u32, account: u32) {
     super::assert_project(driver, project, "whiteboard");
 }
 
-fn opened(clock: Option<&skein_shell::Clock>) -> (Driver, Numbers, Screenplay) {
+fn opened(clock: Option<&skein_shell::Clock>, merge_job: bool) -> (Driver, Numbers, Screenplay) {
     let begin = clock.map(|clock| clock.now().now);
     let screenplay = whiteboard::load().expect("expand Whiteboard");
     let _expanded = laid::measure(clock, begin, "expansion");
-    let (mut world, repository) = world(&screenplay);
+    let (mut world, repository) = world(&screenplay, merge_job);
     let seed = screenplay.arrival();
     let deployment = world.store.header();
     let model = stock::box_model();
@@ -195,7 +209,57 @@ fn whiteboard_opens_at_its_arrival() {
 
 #[test]
 fn whiteboard_start_acts_then_lays_its_arrival() {
-    read_arrival(lay_whiteboard_after_start());
+    let mut opened = lay_whiteboard_after_start();
+    check_triager_files(&mut opened.0, &opened.1);
+    read_arrival(opened);
+}
+
+fn check_triager_files(driver: &mut Driver, numbers: &Numbers) {
+    use jig_domain_contract::ops::Op;
+    use jig_domain_core::{Record, people};
+    const NAME: &[u8] = b"triager";
+    const CHARTER: &[u8] = b".temper/charters/triager.md";
+    const ROLE: &[u8] = b".temper/roles/triager.toml";
+    const HOME: &[u8] = b"playground/whiteboard";
+    let triager = task(numbers, NAME);
+    assert!(driver.root.role_refusals(PROJECT).is_empty());
+    assert!(
+        !driver.store.rows.values().any(|record| matches!(record,
+            engine::Record::Core(Record::People(people::Stored::Acted { act, .. }))
+                if matches!(act.op, Op::MakeStanding { .. } | Op::AmendStanding { .. })
+        )),
+        "restart must not replace or amend the laid role"
+    );
+    let (domain, env) = driver.forge.as_mut().expect("Whiteboard's forge").laying();
+    let tip = domain.branch(HOME, b"main").expect("home tip");
+    let read = |path: &[u8]| {
+        let raw::Answer::File(file) = domain
+            .inspect(&env.limits, HOME, &raw::Read::File { commit: tip, path: path.into() })
+            .expect("home file reads")
+        else {
+            panic!("the path is a file: {path:?}")
+        };
+        file
+    };
+    let charter = read(CHARTER);
+    let stock = temper_engine_service_stock::stock::TRIAGER_WORDS
+        .strip_prefix(b"## shared\n\n")
+        .expect("Triager shared heading");
+    assert_eq!(charter.strip_prefix(b"+++\nsettings = \"standing-role\"\n+++\n"), Some(stock));
+    let file = read(ROLE);
+    let parsed = temper_protocol_temper_dir::read_role_file(NAME, &file).expect("laid role file reads");
+    let revision = driver.root.project_temper_revision(PROJECT).expect("home revision laid");
+    assert_eq!(revision.commit, Some(fake::commit_bytes(tip)));
+    assert_eq!(
+        revision.roles.as_ref(),
+        [forge::DotTemperRole { name: NAME.into(), task: triager, file: skein_lib::sha256::digest(&file) }]
+    );
+    let row = driver.task(triager).expect("the laid Triager task");
+    assert_eq!(row.scope(), Some(&tasks::CharterRef::Project(NAME.into())));
+    assert_eq!(row.executor(), tasks::Executor::Agent { charter: 13 });
+    assert_eq!(row.spec.words, parsed.spec);
+    assert_eq!(row.numbers.budget, parsed.budget);
+    assert!(parsed.grant.expect("the Triager has a grant").ways.iter().any(|name| name.as_ref() == b"change"));
 }
 
 fn read_arrival((mut driver, numbers, _): (Driver, Numbers, Screenplay)) {
@@ -775,5 +839,5 @@ fn check_sequence(peer: &Peer<'_>, pull: &raw::Pull, contexts: &[Box<[u8]>], che
 #[test]
 #[ignore = "host timing diagnostic; not a timing assertion"]
 fn whiteboard_laying_timing() {
-    let _opened = opened(Some(&skein_shell::Clock::new()));
+    let _opened = opened(Some(&skein_shell::Clock::new()), false);
 }

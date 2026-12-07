@@ -11,6 +11,8 @@ pub fn offered(by: &Actor, op: &Op) -> bool {
         Actor::Procedure { .. } => procedure(op),
         Actor::Deployment { .. } => match op {
             Op::Close { .. }
+            | Op::MakeStanding { .. }
+            | Op::AmendStanding { .. }
             | Op::AddKey { .. }
             | Op::RemoveAccount { .. }
             | Op::Adopt { .. }
@@ -88,6 +90,8 @@ fn procedure(op: &Op) -> bool {
                 }
         }
         Op::Close { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
         | Op::Adopt { .. }
@@ -211,6 +215,8 @@ fn party(op: &Op) -> bool {
         | Op::NoteLines { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. } => false,
     }
 }
@@ -287,6 +293,8 @@ fn run(op: &Op) -> bool {
         | Op::AccountChange { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. }
         | Op::Application { .. } => false,
     }

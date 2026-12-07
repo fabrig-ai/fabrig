@@ -25,10 +25,28 @@ fn forge_caps_have_their_stock_units_and_values() {
     for (name, unit, value) in [
         ("forge.hook_timeout_max_ms", Unit::Milliseconds, 3_600_000),
         ("forge.live_copies_per_person", Unit::Count, 16),
+        ("forge.role_budget", Unit::SpendUnits, 10_000),
     ] {
         let row = limits::find(name.as_bytes()).unwrap();
         assert_eq!((row.unit, (row.value)(&stock)), (unit, value), "{name}");
     }
+}
+
+#[test]
+fn role_budget_override_starts_at_one_and_takes_effect_live() {
+    let stock = limits::stock();
+    let mut next = stock;
+    let name = b"forge.role_budget";
+    assert_eq!(limits::apply(&mut next, name, 0), Err(limits::Refused::Range));
+    assert_eq!(next.forge.role_budget, stock.forge.role_budget);
+    for cap in [1, 25_075] {
+        limits::apply(&mut next, name, cap).expect("positive spend units");
+        assert_eq!(next.forge.role_budget, cap);
+        let live = stock.forge.with_live_from(&next.forge);
+        let bounds = temper_engine_domain_forge::settings::Bounds::from_forge(&live);
+        assert_eq!(bounds.role_budget, cap);
+    }
+    assert!(temper_service_core::limits::engine_only_live(name));
 }
 
 fn temper_names(applies: Applies) -> Box<[&'static str]> {
@@ -53,7 +71,7 @@ fn only_the_live_limits_take_a_raise_at_once() {
 
 #[test]
 fn live_rows_match_the_design_for_temper_and_jig() {
-    // configuration/limit-settings.md, 5.2: thirteen temper rows and ten jig rows.
+    // configuration/limit-settings.md, 5.2: fourteen temper rows and ten jig rows.
     assert_eq!(
         temper_names(Applies::Live).as_ref(),
         [
@@ -65,6 +83,7 @@ fn live_rows_match_the_design_for_temper_and_jig() {
             "checkout.rerun_processes",
             "forge.hook_timeout_max_ms",
             "forge.live_copies_per_person",
+            "forge.role_budget",
             "git_component.read_bytes",
             "git_component.stderr_bytes",
             "git_component.stdout_bytes",

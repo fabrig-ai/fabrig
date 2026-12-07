@@ -357,6 +357,8 @@ pub fn ask_to_record(value: &domain::PartyIntent, limits: &wire::Limits) -> Resu
         | Op::AccountChange { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. } => return Err(super::problem()),
     })
 }
@@ -662,6 +664,8 @@ fn operation_to_record(op: &Op, limits: &wire::Limits) -> Result<wire::Operation
         | Op::AccountChange { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. }
         | Op::Application { .. } => return Err(super::problem()),
     })

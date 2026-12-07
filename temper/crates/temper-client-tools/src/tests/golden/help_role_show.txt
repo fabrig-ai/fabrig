@@ -2,7 +2,7 @@ role show TASK [--report]
   TASK (task): a number; required. The role's task number
   --report: a switch. Read its weekly report instead of its status
 Read a standing role's task document and its status or weekly report whole
-Prints: The task document, its open talk, then its whole status or report with note number, revision and time, or `no status yet` / `no report yet`
+Prints: The task document, then `from .temper/roles/NAME.toml at COMMIT` (whole commit) or `not from a file`, its open talk, then its whole status or report with note number, revision and time, or `no status yet` / `no report yet`
 --json: the record role.
 Key: none.
 The status or report is the lowest-numbered note described `now` or

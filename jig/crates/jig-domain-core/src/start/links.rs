@@ -69,11 +69,12 @@ impl Core {
     pub fn missing_charter_link(&self) -> Option<(Key, u32, u32)> {
         for view in self.tasks.view_tasks() {
             let row = self.tasks.task(view.number).expect("live view owner");
-            if let tasks::Executor::Agent { charter } = row.executor() {
-                for revision in [Some(row.settings.task), row.settings.run].into_iter().flatten() {
-                    if self.held(revision) && self.charter_at(charter, revision).is_none() {
-                        return Some((Key::Tasks(tasks::Key::Live(row.number)), charter, revision));
-                    }
+            for (executor, revision) in self.charter_links(row) {
+                if let (tasks::Executor::Agent { charter }, Some(revision)) = (executor, revision)
+                    && self.held(revision)
+                    && self.charter_at(charter, revision).is_none()
+                {
+                    return Some((Key::Tasks(tasks::Key::Live(row.number)), charter, revision));
                 }
             }
         }
@@ -188,7 +189,7 @@ impl Core {
             )?;
         }
         match row.executor() {
-            tasks::Executor::Agent { charter } => {
+            tasks::Executor::Agent { .. } => {
                 if row.charters != 0 {
                     require_link(
                         self.project_charter_set(row.project, row.charters).is_some(),
@@ -199,7 +200,8 @@ impl Core {
                         }))),
                     )?;
                 }
-                for revision in [Some(row.settings.task), row.settings.run].into_iter().flatten() {
+                for (executor, revision) in self.charter_links(row) {
+                    let (tasks::Executor::Agent { charter }, Some(revision)) = (executor, revision) else { continue };
                     require_link(
                         self.held(revision),
                         source,
@@ -215,6 +217,10 @@ impl Core {
             tasks::Executor::Person(_) | tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } => {}
         }
         Ok(())
+    }
+
+    fn charter_links(&self, row: &tasks::TaskRecord) -> [(tasks::Executor, Option<u32>); 2] {
+        [(row.executor(), Some(row.settings.task)), (self.run_executor(row), row.settings.run)]
     }
 
     fn link_placed_holds(&self) -> Result<(), Failure> {

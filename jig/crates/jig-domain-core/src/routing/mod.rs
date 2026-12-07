@@ -110,9 +110,16 @@ pub(crate) struct PersonEscalation {
     pub(crate) notice: Option<tasks::Message>,
 }
 
+#[derive(Hash, Debug, PartialEq, Eq)]
+pub(crate) enum CreationBy {
+    Person,
+    Standing { name: Option<Box<[u8]>> },
+}
+
 #[derive(Hash, Debug)]
 pub(crate) enum CreationKind {
     Batch {
+        by: CreationBy,
         beneath: Option<u64>,
         person: u64,
         given: Option<people::Given>,
@@ -130,6 +137,7 @@ pub(crate) enum CreationKind {
 /// A party's batch waiting for the task child's make result.
 #[derive(Hash, Debug, PartialEq, Eq)]
 pub(crate) struct Made {
+    pub by: CreationBy,
     pub first: u64,
     pub given: Option<people::Given>,
     pub stubs: Box<[tasks::Stub]>,

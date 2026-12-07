@@ -154,13 +154,26 @@ fn header(
         if task::can_leave(task, me) {
             super::task::act(b, task, c::ActKind::Leave, Word::LeaveTalk, Act::LeaveTalk, words, bindings);
         }
-        super::task::act(b, task, c::ActKind::Amend, Word::Amend, Act::Amend, words, bindings);
+        if page.role_file().is_none() {
+            super::task::act(b, task, c::ActKind::Amend, Word::Amend, Act::Amend, words, bindings);
+        }
         if paused {
             super::task::act(b, task, c::ActKind::Release, Word::Resume, Act::Resume, words, bindings);
         } else {
             super::task::act(b, task, c::ActKind::Stop, Word::Pause, Act::Pause, words, bindings);
         }
-        super::task::act(b, task, c::ActKind::Cancel, Word::Close, Act::Close, words, bindings);
+        if page.role_file().is_none() {
+            super::task::act(b, task, c::ActKind::Cancel, Word::Close, Act::Close, words, bindings);
+        }
+    }
+    if let Some(name) = page.role_file() {
+        b.open(Role::Paragraph);
+        b.style(look::AGENT_STEER);
+        let path = temper_client_domain::pages::findings::role_file_path(name);
+        let note = words.say(Word::ChangeRoleFile, &[Hole::Name(path)]);
+        b.name(&note);
+        b.text(Run::Plain, &note);
+        b.close();
     }
     b.close();
     b.close();

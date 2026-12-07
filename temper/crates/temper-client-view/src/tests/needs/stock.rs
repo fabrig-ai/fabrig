@@ -32,9 +32,10 @@ fn page(address: Address) -> f::ReadPage {
     page
 }
 
-fn deliver(page: &mut f::ReadPage, stock: List<w::StockNeed>) {
+fn deliver(page: &mut f::ReadPage, stock: List<w::StockNeed>, role_files: List<w::RoleFileNeed>) {
     let watch = page.approvals.unwrap();
-    let document = w::Approvals { rows: List::with_capacity(0), more: 0, follows: List::with_capacity(0), stock };
+    let document =
+        w::Approvals { rows: List::with_capacity(0), more: 0, follows: List::with_capacity(0), stock, role_files };
     page.up(Up::FamilyDelivered {
         watch,
         record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: wire::approvals(&document) },
@@ -43,7 +44,7 @@ fn deliver(page: &mut f::ReadPage, stock: List<w::StockNeed>) {
 }
 
 fn deliver_stock(page: &mut f::ReadPage) {
-    deliver(page, List::from_boxed(Box::new([stock_need(f::PROJECT, f::NOW)])));
+    deliver(page, List::from_boxed(Box::new([stock_need(f::PROJECT, f::NOW)])), List::with_capacity(0));
 }
 
 #[test]
@@ -133,8 +134,27 @@ fn a_milestones_needs_do_not_include_the_project_stock() {
 fn a_stock_need_goes_with_its_approvals_row() {
     let mut page = page(Address::Inbox { filter: Filter::ALL });
     deliver_stock(&mut page);
-    deliver(&mut page, List::with_capacity(0));
+    deliver(&mut page, List::with_capacity(0), List::with_capacity(0));
     assert!(!has(&f::browser_page_view(&page.root), STOCK_SHORT));
+}
+
+#[test]
+fn needs_you_names_each_kind_of_refused_role_act() {
+    const PATH: &[u8] = b".temper/roles/triager.toml";
+    const COMMIT: &[u8] = b"123456789abcde123456789abcde123456789abc";
+    const WHY: &[u8] = b"not offered";
+    const ONE_NOTICE: usize = 1; // Each test delivery names one refused role act.
+    let mut page = page(Address::Inbox { filter: Filter::ALL });
+    for (act, expected) in [
+        (w::RoleFileAct::Start, b".temper/roles/triager.toml at 123456789abc: its role didn't start: not offered. temper tries again at the next period or landing".as_slice()),
+        (w::RoleFileAct::Change, b".temper/roles/triager.toml at 123456789abc: its role didn't change: not offered. temper tries again at the next period or landing"),
+        (w::RoleFileAct::End, b".temper/roles/triager.toml at 123456789abc: its role didn't end: not offered. temper tries again at the next period or landing"),
+    ] {
+        let notice = w::RoleFileNeed { project: f::PROJECT, path: PATH.into(), act, commit: COMMIT.into(), words: WHY.into(), since: f::NOW.as_nanos() };
+        deliver(&mut page, List::with_capacity(0), List::from_boxed(Box::new([notice])));
+        let view = f::browser_page_view(&page.root);
+        assert_eq!(main(&view).iter().filter(|node| node.role == Role::Paragraph && node.name.as_deref() == Some(expected)).count(), ONE_NOTICE, "{expected:?}");
+    }
 }
 
 #[test]

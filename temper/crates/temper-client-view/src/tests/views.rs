@@ -72,7 +72,21 @@ fn path(repository: bool) -> w::BranchPath {
         ),
     }
 }
-fn activity(text: &[u8]) -> c::ActivityPage {
+fn activity(prompt: Option<&[u8]>, text: &[u8]) -> c::ActivityPage {
+    let mut rows = List::with_capacity(if prompt.is_some() { 2 } else { 1 });
+    if let Some(prompt) = prompt {
+        rows.push(documents::line(
+            1,
+            Wall::EPOCH,
+            c::Activity::Words {
+                message: 1,
+                by: c::Requester::Person(f::chat::PARTY),
+                kind: c::MessageKind::Words,
+                words: c::Text::new(prompt.into(), 2048).unwrap(),
+            },
+        ))
+        .expect("the person's words fit");
+    }
     let turn = c::Turn {
         messages: List::from_boxed(
             vec![c::Message {
@@ -90,23 +104,26 @@ fn activity(text: &[u8]) -> c::ActivityPage {
         llm: None,
         cut: false,
     };
-    c::ActivityPage {
-        rows: List::from_boxed(
-            vec![documents::turn(1, Wall::EPOCH, c::TurnName { attempt: 1, number: 1 }, c::TurnRead::Decoded(turn))]
-                .into_boxed_slice(),
-        ),
-        before: None,
-        after: None,
-        cut: false,
-    }
+    rows.push(documents::turn(
+        if prompt.is_some() { 2 } else { 1 },
+        Wall::EPOCH,
+        c::TurnName { attempt: 1, number: 1 },
+        c::TurnRead::Decoded(turn),
+    ))
+    .expect("the answer fits");
+    c::ActivityPage { rows, before: None, after: None, cut: false }
 }
 
 fn root(text: &[u8], address: &[u8], shown: &Shown, document: bool) -> d::Domain {
-    asking_root(text, Some((address, shown)), document, None)
+    asking_root(None, text, Some((address, shown)), document, None)
 }
 
 pub(super) fn handoff_root(document: bool, forges: Option<List<w::ForgeRow>>) -> d::Domain {
-    asking_root(CHAT_BLOCK, None, document, forges)
+    asking_root(None, CHAT_BLOCK, None, document, forges)
+}
+
+pub(super) fn handoff_reply(prompt: &[u8], reply: &[u8], forges: List<w::ForgeRow>) -> d::Domain {
+    asking_root(Some(prompt), reply, None, false, Some(forges))
 }
 
 #[expect(
@@ -114,6 +131,7 @@ pub(super) fn handoff_root(document: bool, forges: Option<List<w::ForgeRow>>) ->
     reason = "the fixture answers activity, document and view reads through their public events"
 )]
 fn asking_root(
+    prompt: Option<&[u8]>,
     text: &[u8],
     wanted: Option<(&[u8], &Shown)>,
     document: bool,
@@ -122,12 +140,13 @@ fn asking_root(
     let mut limits = f::domain_limits();
     limits.client.domain.long_text = 2048;
     limits.client.domain.turn_text = 2048;
+    let page = activity(prompt, if document { b"Reply." } else { text });
     let (mut root, me_watch, watch, _, _) = f::root_at_with_activity(
         d::Address::Chat { task: f::chat::TASK },
         &limits,
         b"Shop",
         None,
-        Some(activity(if document { b"Reply." } else { text })),
+        Some(page.clone()),
         forges,
     );
     let source = f::chat::messaging_root();
@@ -161,9 +180,7 @@ fn asking_root(
         };
         let result = match what {
             jig_client::Readable::Jig(c::Read::Activity { .. }) => {
-                Some(jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(Box::new(activity(
-                    if document { b"Reply." } else { text },
-                ))))))
+                Some(jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(Box::new(page.clone())))))
             }
             jig_client::Readable::Jig(c::Read::Notes { scope, .. }) => {
                 let rows = if document {

@@ -2,12 +2,12 @@
 use super::{Facts, ROLES, new_handle};
 use crate::{
     Address,
-    owner::Owner,
-    pages::{Request, chat, needs::Toasted, task},
+    pages::{Request, chat},
 };
 use alloc::boxed::Box;
-use jig_client::{Client, Handle, Key, Latest, Readable, Readout, Told, Watchable, contract as c};
+use jig_client::{Client, Handle, Latest, Readable, Readout, Told, Watchable, contract as c};
 use skein_lib::{List, Queue, Wall};
+use temper_client_protocol_wire::v1 as w;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Role {
@@ -29,18 +29,22 @@ pub enum StartedBy {
     Member(Box<[u8]>),
     Requester(c::Requester),
 }
+/// File provenance for the selected role, tied to the findings revision.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoleFile {
+    pub commit: Box<[u8]>,
+    pub role: w::RoleFrom,
+}
+
 /// The card's read facts; sibling parts join this struct.
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[expect(clippy::struct_excessive_bools, reason = "card facts keep independent control permissions and document cut")]
 pub struct Card {
     pub task: u64,
     pub name: Box<[u8]>,
     pub made: Option<Wall>,
     pub requester: Option<StartedBy>,
     pub hold: Option<Box<c::ChipHold>>,
-    pub paused: bool,
-    pub pause: bool,
-    pub resume: bool,
+    pub file: Option<RoleFile>,
     pub talk: bool,
     pub now: Option<Now>,
     pub report: Option<Now>,
@@ -78,7 +82,6 @@ pub(super) struct Standing {
     more: bool,
     selected: Option<u64>,
     card: Option<(u64, Handle)>,
-    pending: List<(Key, task::Sending)>,
     rules: super::rules::Reader,
     report: Report,
 }
@@ -92,7 +95,6 @@ impl Default for Standing {
             more: false,
             selected: None,
             card: None,
-            pending: List::with_capacity(2),
             rules: super::rules::Reader::default(),
             report: Report::new(),
         }
@@ -459,9 +461,7 @@ impl Standing {
                     made: None,
                     requester: None,
                     hold: None,
-                    paused: false,
-                    pause: false,
-                    resume: false,
+                    file: None,
                     talk: false,
                     now: current,
                     report: self.report.body.clone(),
@@ -496,16 +496,13 @@ impl Standing {
                     current.clone_from(&row.now);
                 }
             }
-            let paused = paused(task);
             facts.card = Some(Box::new(Card {
                 task: task.chip.task,
                 name: task.chip.title.bytes().into(),
                 made: Some(task.made),
                 requester: Some(requester),
                 hold: task.hold.clone(),
-                paused,
-                pause: chat::allowed(task, c::ActKind::Stop),
-                resume: chat::allowed(task, c::ActKind::Release),
+                file: None,
                 talk: chat::allowed(task, c::ActKind::Talk),
                 now: current,
                 report: self.report.body.clone(),
@@ -523,51 +520,6 @@ impl Standing {
     }
     pub(super) fn document<'a>(&self, client: &'a Client) -> Option<&'a c::Task> {
         card_document(self.card, self.chosen(), self.read, client)
-    }
-
-    pub(super) fn send(&mut self, client: &Client, kind: task::Sending, serial: &mut u64, out: &mut Queue<Request>) {
-        for (_, pending) in &self.pending {
-            if *pending == kind {
-                return;
-            }
-        }
-        let Some(document) = self.document(client) else { return };
-        if kind == task::Sending::Stop && document.hold.is_some() {
-            return;
-        }
-        let paused = paused(document);
-        let Some(ask) = task::control(document, kind, paused) else { return };
-        *serial = serial.checked_add(1).expect("page keys fit");
-        let key = Key { asker: Owner::Pages.asker(), number: *serial };
-        self.pending.push((key, kind)).expect("one request per control act");
-        out.push(Request::Client(jig_client::Event::Send {
-            key,
-            name: None,
-            request: jig_client::Ask::Jig(Box::new(ask)),
-        }));
-    }
-    pub(super) fn toasted(&mut self, told: &Told) -> Option<Toasted> {
-        let Told::Answered { key, outcome } = told else { return None };
-        let mut kind = None;
-        let mut kept = List::with_capacity(2);
-        for (pending, sending) in &self.pending {
-            if pending == key {
-                kind = Some(*sending);
-            } else {
-                kept.push((*pending, *sending)).expect("pending controls fit");
-            }
-        }
-        self.pending = kept;
-        let kind = kind?;
-        if let jig_client::Outcome::Answered(jig_client::Answered::Jig(c::Answer::Done(_))) = outcome {
-            match kind {
-                task::Sending::Stop => Some(Toasted::Paused),
-                task::Sending::Resume => Some(Toasted::Resumed),
-                task::Sending::Leave | task::Sending::Message | task::Sending::Cancel | task::Sending::Amend => None,
-            }
-        } else {
-            Some(Toasted::Refused { outcome: outcome.clone() })
-        }
     }
 }
 fn unwatch(handle: Handle, out: &mut Queue<Request>) {
@@ -616,32 +568,6 @@ fn note_body(page: &c::NotePage, description: &[u8]) -> Option<Now> {
     }
     let note = first?;
     Some(Now { body: note.body.bytes().into(), changed: note.changed, cut: note.body.cut })
-}
-
-fn paused(task: &c::Task) -> bool {
-    let Some(hold) = &task.hold else { return false };
-    match hold.reason {
-        c::HoldCategory::Placed { .. } | c::HoldCategory::Stopped => {
-            super::super::goals::state(&task.chip, false, false, 0) == super::super::goals::State::Paused
-        }
-        c::HoldCategory::Exceeded(_)
-        | c::HoldCategory::Failures { .. }
-        | c::HoldCategory::Stalled
-        | c::HoldCategory::Dependency { .. }
-        | c::HoldCategory::Drift
-        | c::HoldCategory::Effects
-        | c::HoldCategory::EffectFailed
-        | c::HoldCategory::Uncertain { .. }
-        | c::HoldCategory::Budget
-        | c::HoldCategory::Deadline
-        | c::HoldCategory::HoldsWaited
-        | c::HoldCategory::Circle
-        | c::HoldCategory::Waited
-        | c::HoldCategory::ResourceUnavailable
-        | c::HoldCategory::ResourceAccess
-        | c::HoldCategory::PoolLost { .. }
-        | c::HoldCategory::Procedure => false,
-    }
 }
 
 fn card_document(card: Option<(u64, Handle)>, chosen: Option<u64>, read: bool, client: &Client) -> Option<&c::Task> {

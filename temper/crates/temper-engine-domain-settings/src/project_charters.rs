@@ -35,11 +35,19 @@ pub fn read(
     row: &forge::DotTemperRevision,
     offered: bool,
 ) -> Result<Option<ProjectCharters>, ProjectChartersDiagnostic> {
-    let Some(commit) = &row.commit else { return Ok(None) };
     let Some(home) = forge.repository(row.home) else { return Ok(None) };
     if home.project != row.project || forge.home(row.project).is_none() {
         return Ok(None);
     }
+    from_home(row, home, offered)
+}
+
+pub(crate) fn from_home(
+    row: &forge::DotTemperRevision,
+    home: &forge::Repository,
+    offered: bool,
+) -> Result<Option<ProjectCharters>, ProjectChartersDiagnostic> {
+    let Some(commit) = &row.commit else { return Ok(None) };
     let (charters, composed) = if offered {
         let charters = read_files(row)?;
         let composed = read_composed(row, &charters)?;
@@ -55,7 +63,7 @@ fn read_composed(
     row: &forge::DotTemperRevision,
     charters: &[ProjectCharter],
 ) -> Result<Box<[ComposedCharter]>, ProjectChartersDiagnostic> {
-    let file = revision_file(row, WAYS_TOML).expect("the revision offers ways");
+    let Some(file) = revision_file(row, WAYS_TOML) else { return Ok(Box::new([])) };
     let offers = match method::read_ways_toml(&file.bytes) {
         Ok(offers) => offers,
         Err(faults) => return Err(way_unreadable(row, file, &faults)),

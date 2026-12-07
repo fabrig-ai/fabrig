@@ -455,8 +455,6 @@ pub const PERIOD_SPAN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const CHAT_TOOLS: authority::Tools = authority::Tools(1 | 2 | 4 | 128 | 256 | 512 | 1024 | ToolFamilies::JIG.ask.0);
 
 const AGENT_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(991);
-const STANDING_TOOLS: jig_domain_core::tasks::Tools =
-    jig_domain_core::tasks::Tools(AGENT_TOOLS.0 | ToolFamilies::JIG.settings);
 const CODING_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(514);
 const ASK_TOOLS: jig_domain_core::tasks::Tools =
     jig_domain_core::tasks::Tools(ToolFamilies::JIG.ask.0 | ToolFamilies::JIG.settings);
@@ -620,7 +618,7 @@ pub fn checked_with(models: Box<[CatalogueModel]>, result_bytes: u32) -> Option<
         reviewer(&models),
         coordinator(&models),
         standing_role(13, include_bytes!("stock/role.md"), &models),
-        standing_role(14, include_bytes!("stock/triager.md"), &models),
+        standing_role(14, TRIAGER_WORDS, &models),
         standing_role(15, include_bytes!("stock/prover.md"), &models),
         standing_role(16, include_bytes!("stock/porter.md"), &models),
         status(&models),
@@ -816,13 +814,12 @@ fn charter(
             agents: true,
             call_timeout: AGENT_CALL_TIMEOUT,
             tools: match number {
-                5 => AGENT_TOOLS,
+                5 | 13..=16 => AGENT_TOOLS,
                 2 | 17 => CODING_TOOLS,
                 4 => REVIEWING_TOOLS,
                 9 => STATUS_TOOLS,
                 10 => TRIAL_TOOLS,
                 11 => ASK_TOOLS,
-                13..=16 => STANDING_TOOLS,
                 _ => unreachable!("stock charter number"),
             },
         },
@@ -902,6 +899,9 @@ fn coordinator(models: &[CatalogueModel]) -> Charter {
     value.wake = COORDINATOR_WAKE;
     value
 }
+
+/// The Triager charter text shared with the playground's home tree.
+pub const TRIAGER_WORDS: &[u8] = include_bytes!("stock/triager.md");
 
 // temper/docs/design/domain/agent/standing.md, 2: every delegate's result concerns the role.
 const ROLE_WAKE: WakePolicy = WakePolicy { results: ResultsWake::Each, ..COORDINATOR_WAKE };
@@ -1059,6 +1059,7 @@ fn role(result_bytes: u32) -> Template {
         number: 7,
         name: Some(bytes::copy_of(b"standing-role")),
         shown: bytes::copy_of(b"standing role"),
+        executor: TemplateExecutor::Charter(13),
         cadence: Some(Cadence {
             // Monday 2026-12-07 at 06:00 UTC (domain/agent/standing.md, 2).
             anchor: Wall::from_nanos(1_796_623_200_000_000_000),

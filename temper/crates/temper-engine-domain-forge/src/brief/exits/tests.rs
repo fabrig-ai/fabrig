@@ -43,6 +43,7 @@ budget = 2
             home,
             number: 1,
             commit: Some([1; 32]),
+            roles: Box::default(),
             observed: 1,
             method: true,
             delivery_hook: false,

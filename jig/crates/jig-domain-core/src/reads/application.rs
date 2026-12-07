@@ -1,7 +1,7 @@
 //! In-process reads for the application (jig/docs/design/domain/engine/peers.md, 1).
 use crate::{
     Core,
-    engine::application::{AccountChoice, CharterBase, Facts, Read},
+    engine::application::{AccountChoice, CharterBase, Facts, Read, StandingTask},
     settings::{Current, Setting},
 };
 use alloc::boxed::Box;
@@ -57,6 +57,7 @@ pub(crate) fn facts(core: &Core, tree_tasks: u32, now: Time, read: Read) -> Fact
             Facts::CreatingAuthority(authority)
         }
         Read::ProjectFunding { project, person } => Facts::ProjectFunding(project_funding(core, project, person)),
+        Read::StandingTasks { project } => Facts::StandingTasks(standing_tasks(core, project)),
         Read::TaskContext { task } => {
             let context = if core.start_opened() { core.tasks.task_context(task) } else { None };
             Facts::TaskContext(context)
@@ -65,6 +66,25 @@ pub(crate) fn facts(core: &Core, tree_tasks: u32, now: Time, read: Read) -> Fact
             Facts::DeploymentCharterBases(charter_bases(core.settings.current(), &names))
         }
     }
+}
+
+fn standing_tasks(core: &Core, project: u32) -> Box<[StandingTask]> {
+    let numbers = core.tasks.person_standing_tasks(project);
+    let mut list = List::with_capacity(u32::try_from(numbers.len()).expect("bounded standing tasks"));
+    for number in numbers {
+        let row = core.tasks.task(number).expect("live standing task");
+        let Some(agent) = row.agent() else { continue };
+        let charter = match &agent.scope {
+            Some(tasks::CharterRef::Project(name)) => Some(name.clone()),
+            Some(tasks::CharterRef::Composed { .. }) => None,
+            None => match core.charter(agent.charter) {
+                Some(charter) => charter.name.clone(),
+                None => None,
+            },
+        };
+        list.push(StandingTask { task: number, label: row.label, charter }).expect("one fact per live standing task");
+    }
+    list.into_boxed()
 }
 
 fn direct_source(core: &Core, number: u32, project: u32, now: Time) -> Option<u32> {

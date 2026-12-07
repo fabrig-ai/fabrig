@@ -329,6 +329,7 @@ mod tests {
             method: file.is_some(),
             delivery_hook: false,
             files,
+            roles: Box::default(),
             observed: 2,
             // A later refusal kept these bytes and this commit in force.
             refused: Some(forge::DotTemperRefusal {

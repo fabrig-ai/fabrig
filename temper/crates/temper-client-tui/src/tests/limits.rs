@@ -9,13 +9,13 @@ const WIRE_DOCUMENT_TEXT: u32 = jig_client_protocol_wire::CEILINGS.document_text
 
 // Keep the supplied page's text bound larger than the TUI's own screens.
 pub(super) const LARGE_PAGE: skein_ui::Limits = skein_ui::Limits {
-    nodes: 1024,
+    nodes: 2048,
     depth: 64,
     text_per_node: 1_048_576,
-    text_bytes: 8_388_608,
+    text_bytes: 24_000_000,
     drawing_bytes: 512,
     styles_per_node: 5,
-    patches: 4096,
+    patches: 8192,
     bindings: 128,
     slots: 32,
     markdown_depth: 5,

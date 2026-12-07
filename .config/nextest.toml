@@ -73,6 +73,9 @@ default-filter = """
     | test(=parties::a_widening_cannot_take_a_task_name_to_a_proposal)
     | test(=retention::a_renamed_chat_keeps_its_title_after_summary_compaction)
     | test(=runs::a_holder_check_resumes_a_saved_chat_after_both_workers_refuse_as_untooled)
+    | test(=deployment_acts::a_standing_pool_refusal_is_rejudged_under_its_key_and_the_made_answer_replays)
+    | test(=deployment_acts::a_refused_close_leaves_its_key_free_but_other_acts_keep_their_refusals)
+    | test(=deployment_acts::make_standing_takes_an_optional_task_name_and_checks_its_shape)
   ))
 ) | (
   package(/^temper(-|$)/)

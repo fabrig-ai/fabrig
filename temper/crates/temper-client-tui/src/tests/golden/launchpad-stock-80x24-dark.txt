@@ -2,7 +2,7 @@
   ▄█▀▀   temper
  ▄█▄█▄█  127.0.0.1:8367
 
- Chats   Needs you 2   Team   Status   Config                      Tab switches
+ Chats   Needs you 2   Status   Config                             Tab switches
          ───────────
    • follow 3: work/a main → work/b main: Start or skip…        asked 2 min ago
    • acme: Fix acme's .temper/?                                  asked just now
@@ -27,7 +27,7 @@
 ..abbb...cccccc.................................................................
 .aadddd..eeeeeeeeeeeeee.........................................................
 ................................................................................
-.eeeee...fffffffffgg...eeee...eeeeee...eeeeee......................eeeeeeeeeeee.
+.eeeee...fffffffffgg...eeeeee...eeeeee.............................eeeeeeeeeeee.
 .........fffffffffff............................................................
 ...e............................................................eeeeeeeeeeeeeee.
 ...e.............................................................eeeeeeeeeeeeee.

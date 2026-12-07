@@ -123,6 +123,7 @@ fn document(project: u32, rows: Box<[w::FindingRow]>, cut: bool) -> w::Findings 
         holder,
         cut,
         areas_from: None,
+        roles_from: None,
     }
 }
 fn deliver(root: &mut Domain, watch: Token, document: w::Findings) -> Queue<Request> {

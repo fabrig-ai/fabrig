@@ -16,7 +16,7 @@ fn the_application_sizes_are_the_largest_key_and_row() {
     // The optional turn snapshot adds 1 tag + 4 length + 16 * 8 file numbers = 133 bytes.
     assert_eq!(crate::v25::CopyRecord::encoded_bound(limits), Some(15_387_883));
     assert_eq!(crate::v25::MilestoneStart::encoded_bound(limits), Some(78_989));
-    assert_eq!(crate::v25::DotTemperRevision::encoded_bound(limits), Some(4_199_279));
+    assert_eq!(crate::v25::DotTemperRevision::encoded_bound(limits), Some(4_204_147));
     assert_eq!(crate::v25::RepositoryRevision::encoded_bound(limits), Some(4_199_277));
     // Each waiting filing can blame landings with up to 64 members apiece.
     // The whole-run number takes a one-byte option tag and an eight-byte run id.

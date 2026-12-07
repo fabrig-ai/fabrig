@@ -2,7 +2,6 @@
 pub mod choice;
 mod need;
 mod project_role;
-mod role;
 mod subject;
 use super::{Called, Out, Runner, finish};
 use crate::jig::{
@@ -35,7 +34,6 @@ pub(super) struct Sent {
     pub(super) holder: Option<c::AskAccountHolder>,
     pub(super) dispatched: bool,
     alternate: Option<c::Ask>,
-    warnings: Box<[u8]>,
 }
 /// A durable visibility answer waits within its call for me to carry its page
 /// (client/ctl/tools-acts.md, 1).
@@ -53,7 +51,7 @@ pub fn me<'a>(runner: &Runner, client: &'a Client) -> Option<&'a c::Me> {
     }
 }
 pub(super) fn start(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut called: Called, out: &mut Queue<Out>) {
-    if (called.call.tool == rows::CHAT_CREATE_AT || called.call.tool == rows::ROLE_START_AT)
+    if called.call.tool == rows::CHAT_CREATE_AT
         && let Some(me) = me(runner, client)
         && let Err(why) = creation_names(&mut called.call, me, runner.parts.expect("host vocabulary"))
     {
@@ -97,14 +95,14 @@ pub(super) fn start(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut
         prepared(runner, client, env, called, request, out);
         return;
     }
-    if called.call.tool == rows::CHAT_CREATE_AT
-        || called.call.tool == rows::ROLE_START_AT
-        || called.call.tool == rows::NEED_ASK_AT
-    {
+    if called.call.tool == rows::CHAT_CREATE_AT || called.call.tool == rows::NEED_ASK_AT {
         let Some(me) = me(runner, client) else { return };
-        let mut warnings = Box::default();
-        let ask = creation(runner, &called.call, me, &env.limits, &mut warnings);
-        prepared_with_warnings(runner, client, called, ask, warnings, out);
+        let ask = if called.call.tool == rows::CHAT_CREATE_AT {
+            chat(&called.call, me, &env.limits)
+        } else {
+            need::ask(&called.call, me, &env.limits)
+        };
+        prepared(runner, client, env, called, ask, out);
         return;
     }
     let read = if called.call.tool == rows::PROJECT_ROLE_AT {
@@ -279,22 +277,7 @@ fn creation_names(call: &mut Call, me: &c::Me, parts: &dyn render::Parts) -> Res
         };
         names::resolved(call, 1, template.number);
     }
-    if call.tool == rows::ROLE_START_AT
-        && let Some(Value::Text(name)) = value(call, 3)
-    {
-        let Some(number) = names::charter(me, name) else {
-            return Err(Failed::MissingName(names::Missing::new(names::Kind::Charter, name)));
-        };
-        names::resolved(call, 3, number);
-    }
     Ok(())
-}
-fn creation(runner: &Runner, call: &Call, me: &c::Me, limits: &Limits, warnings: &mut Box<[u8]>) -> Prepared {
-    match call.tool {
-        rows::ROLE_START_AT => role::start(call, me, limits, runner.parts.expect("host vocabulary"), warnings),
-        rows::NEED_ASK_AT => need::ask(call, me, limits),
-        _ => chat(call, me, limits),
-    }
 }
 fn chat(call: &Call, me: &c::Me, limits: &Limits) -> Prepared {
     let project = super::reads::project(call, me).ok_or(Failed::Fixed(b"unknown project"))?;
@@ -832,34 +815,17 @@ pub fn prepared(
     request: Prepared,
     out: &mut Queue<Out>,
 ) {
-    prepared_with_warnings(runner, client, called, request, Box::default(), out);
-}
-
-fn prepared_with_warnings(
-    runner: &mut Runner,
-    client: &Client,
-    called: Called,
-    request: Prepared,
-    warnings: Box<[u8]>,
-    out: &mut Queue<Out>,
-) {
     let (request, to) = match request {
         Ok(request) => request,
         Err(why) => {
-            let mut printed = print_failure(why, called.json, runner.parts.expect("host vocabulary"));
-            add_warnings(&warnings, &mut printed);
+            let printed = print_failure(why, called.json, runner.parts.expect("host vocabulary"));
             finish(called, printed, out);
             return;
         }
     };
-    send(runner, client, called, request, to, warnings, out);
+    send(runner, client, called, request, to, out);
 }
 
-fn add_warnings(warnings: &[u8], printed: &mut crate::jig::Printed) {
-    if !warnings.is_empty() {
-        printed.stderr = skein_lib::bytes::concat(&[warnings, &printed.stderr]);
-    }
-}
 /// Render an act preparation refusal using the application's vocabulary.
 #[must_use]
 fn print_failure(why: Failed, json: bool, parts: &dyn render::Parts) -> crate::jig::Printed {
@@ -922,7 +888,6 @@ fn send(
     mut called: Called,
     request: Request,
     to: Option<c::Recipient>,
-    warnings: Box<[u8]>,
     out: &mut Queue<Out>,
 ) {
     let (request, alternate, retry) = amendment_request(request);
@@ -1026,7 +991,7 @@ fn send(
         // Printed operation words stay unchanged until the calls-rendering task.
         operation.word = render::outcome::account_word(called.call.tool);
     }
-    runner.sent.insert(key, Sent { called, operation, holder, dispatched: false, alternate, warnings });
+    runner.sent.insert(key, Sent { called, operation, holder, dispatched: false, alternate });
     out.push(Out::Client { event });
 }
 fn removal_name(call: &Call, me: &c::Me) -> Option<c::DocumentText> {
@@ -1053,15 +1018,7 @@ pub(super) fn answered(
         if amendment_conflict(outcome)
             && let Some(alternate) = sent.alternate.take()
         {
-            send(
-                runner,
-                client,
-                sent.called,
-                Request::Amend { ask: alternate, alternate: None },
-                None,
-                sent.warnings,
-                out,
-            );
+            send(runner, client, sent.called, Request::Amend { ask: alternate, alternate: None }, None, out);
             return;
         }
         if let jig_client::Outcome::Answered(jig_client::Answered::Jig(c::Answer::Done(c::Outcome::Document(
@@ -1134,7 +1091,6 @@ pub(super) fn answered(
         {
             printed.file = super::FileEnd::Remove;
         }
-        add_warnings(&sent.warnings, &mut printed);
         finish(sent.called, printed, out);
     } else if let Some(operation) = runner.kept.remove(&key) {
         let line = render::outcome::kept_with_parts(
@@ -1288,7 +1244,6 @@ fn draw_name(runner: &mut Runner, called: &mut Called) {
 fn operation_word(tool: u8, word: &'static [u8]) -> &'static [u8] {
     match tool {
         rows::MILESTONE_WHOLE_AT => b"whole",
-        rows::ROLE_START_AT => b"role",
         rows::CLOSE_AT => b"close",
         rows::CANCEL_AT => b"cancel",
         _ => word,

@@ -11,14 +11,13 @@ use temper_client_protocol_wire::v1 as w;
 
 mod areas;
 pub mod follows;
-pub mod hand;
 pub use areas::{Area, AreaName, AreaPart, Areas};
 mod rules;
 mod standing;
 pub mod wakes;
 pub use rules::{Rules, asked};
 pub(crate) use standing::now;
-pub use standing::{Card, Now, Role, StartedBy};
+pub use standing::{Card, Now, Role, RoleFile, StartedBy};
 pub mod sessions;
 pub use sessions::Session;
 /// A project's areas from its findings document (client/pages/talk.md, 3).
@@ -138,8 +137,6 @@ pub struct Signed {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Facts {
     pub too_large: Refusals,
-    /// The reader holds a role in this project, from me.
-    pub member: bool,
     /// The project's members of kind person, the reader first, then in the document's order, each once.
     pub people: List<Person>,
     /// The project's document was cut: its members may be more.
@@ -193,9 +190,6 @@ pub struct Parts {
     /// People's head's shared role; never `Policy`.
     pub shared: Option<c::HeldRole>,
     pub areas: bool,
-    pub hand_area: bool,
-    /// Named areas held by the selected role, excluding Anything else.
-    pub give_areas: u32,
     pub areas_table: bool,
     pub areas_empty: bool,
     pub who_routes: bool,
@@ -215,8 +209,6 @@ pub struct Parts {
     pub standing_roles: bool,
     pub roles_cut: bool,
     pub card: Option<u64>,
-    pub pause: bool,
-    pub resume: bool,
     pub now: bool,
     pub sessions: bool,
     pub report: bool,
@@ -235,8 +227,6 @@ impl Default for Parts {
             people: false,
             shared: None,
             areas: false,
-            hand_area: false,
-            give_areas: 0,
             areas_table: false,
             areas_empty: false,
             who_routes: false,
@@ -249,8 +239,6 @@ impl Default for Parts {
             standing_roles: false,
             roles_cut: false,
             card: None,
-            pause: false,
-            resume: false,
             now: false,
             sessions: false,
             report: false,
@@ -328,8 +316,6 @@ pub fn parts(facts: &Facts) -> Parts {
         shared: shared(facts),
         roles_cut: facts.roles_cut,
         card,
-        pause: false,
-        resume: false,
         now: false,
         sessions: false,
         report: false,
@@ -340,27 +326,15 @@ pub fn parts(facts: &Facts) -> Parts {
         ..Parts::default()
     };
     areas::parts(facts, &mut parts);
-    parts.hand_area = parts.areas && facts.member;
     if facts.too_large.areas.is_some() {
         parts.lede_areas = false;
-        parts.hand_area = false;
         parts.box_areas = List::with_capacity(0);
         parts.owns = List::with_capacity(0);
     }
-    if parts.hand_area
-        && let Some(task) = parts.card
-        && let Some(areas) = &facts.areas
-    {
-        for area in &areas.rows {
-            if let Some(w::Holder::Task(holder)) = &area.holder
-                && holder.number == task
-            {
-                parts.give_areas = parts.give_areas.saturating_add(1);
-            }
-        }
-    }
     if let Some(detail) = detail {
-        if let Some(rules) = &detail.rules {
+        if detail.file.is_some() {
+            parts.rules = true;
+        } else if let Some(rules) = &detail.rules {
             parts.rules = !rules.asked.is_empty();
         }
         parts.wakes = !detail.wakes.is_empty();
@@ -371,8 +345,6 @@ pub fn parts(facts: &Facts) -> Parts {
         }
         parts.right = parts.wakes || parts.sessions || parts.report;
         parts.talk = detail.talk;
-        parts.pause = detail.hold.is_none() && detail.pause;
-        parts.resume = detail.hold.is_some() && detail.paused && detail.resume;
         if let Some(now) = &detail.now {
             parts.now = !now.body.is_empty();
         }
@@ -455,13 +427,8 @@ pub fn gather(
                 .expect("at most one person per document member");
         }
     }
-    let mut member = false;
-    for row in &project.members {
-        member |= row.party == you;
-    }
     Facts {
         too_large: Refusals::default(),
-        member,
         people,
         cut: project.cut,
         areas: None,
@@ -532,6 +499,7 @@ pub struct Team {
     changes: Option<Box<w::ChangesPanel>>,
     areas_handle: Option<Handle>,
     areas: Option<Areas>,
+    roles_from: Option<w::HeldRoles>,
     follows_handle: Option<Handle>,
     follows: Option<Box<w::FollowsPanel>>,
 }
@@ -574,6 +542,7 @@ impl Default for Team {
             changes: None,
             areas_handle: None,
             areas: None,
+            roles_from: None,
             follows_handle: None,
             follows: None,
         }
@@ -678,6 +647,7 @@ impl Team {
                 out.push(Request::Client(jig_client::Event::Unwatch { handle }));
             }
             self.areas = None;
+            self.roles_from = None;
         }
         if on_team && self.follows_handle.is_none() {
             if let Some(subject) = crate::forge::follows::watch(project, &env.limits.forge) {
@@ -796,7 +766,9 @@ impl Team {
         match told {
             Told::Changed { handle } if Some(*handle) == self.areas_handle => {
                 let document = match client.document(*handle) {
-                    Some(document) if document.state == jig_client::State::Ended => None,
+                    Some(document) if document.state == jig_client::State::Ended || document.too_large.is_some() => {
+                        None
+                    }
                     Some(document) => match document.latest {
                         Some(Latest::Family(record)) => crate::forge::findings::document(record, &env.limits.forge),
                         Some(Latest::Jig(_)) => None,
@@ -805,13 +777,21 @@ impl Team {
                     None => return true,
                 };
                 self.areas = match document {
-                    Some(document) if Some(document.project) == self.project => Some(areas::gather(&document)),
-                    Some(_) | None => None,
+                    Some(document) if Some(document.project) == self.project => {
+                        let areas = areas::gather(&document);
+                        self.roles_from = document.roles_from;
+                        Some(areas)
+                    }
+                    Some(_) | None => {
+                        self.roles_from = None;
+                        None
+                    }
                 };
                 true
             }
             Told::Ended { handle, .. } if Some(*handle) == self.areas_handle => {
                 self.areas = None;
+                self.roles_from = None;
                 true
             }
             Told::Changed { handle } if Some(*handle) == self.follows_handle => {
@@ -987,7 +967,6 @@ pub fn shown_at(root: &dyn Root, project: u32, wall: Wall) -> Shown {
     } else {
         Facts {
             too_large: Refusals::default(),
-            member: false,
             people: List::with_capacity(0),
             cut: false,
             areas: None,
@@ -998,7 +977,6 @@ pub fn shown_at(root: &dyn Root, project: u32, wall: Wall) -> Shown {
             card: None,
         }
     };
-    facts.member = hand::member(root, project);
     facts.areas.clone_from(&state.areas);
     if refused.follows.is_none() {
         facts.follows = follows::gather(state.follows.as_deref());
@@ -1007,6 +985,11 @@ pub fn shown_at(root: &dyn Root, project: u32, wall: Wall) -> Shown {
     state.standing.gather(client, state.document.as_deref(), you, &mut facts);
     if let Some(card) = &mut facts.card {
         card.sessions = state.sessions.rows(wall);
+        if let Some(held) = &state.roles_from
+            && let Some(role) = super::findings::role_from(held, card.task)
+        {
+            card.file = Some(RoleFile { commit: held.revision.commit.clone(), role: role.clone() });
+        }
     }
     if state.document.is_some() {
         Shown::Read(Box::new(facts))
@@ -1113,21 +1096,6 @@ pub fn standing_roles(root: &dyn Root, project: u32) -> Option<u32> {
     }
     root.pages().team.standing.count()
 }
-impl Team {
-    pub(super) fn send(
-        &mut self,
-        client: &Client,
-        kind: super::task::Sending,
-        serial: &mut u64,
-        out: &mut Queue<Request>,
-    ) {
-        self.standing.send(client, kind, serial, out);
-    }
-    pub(super) fn toasted(&mut self, told: &Told) -> Option<super::needs::Toasted> {
-        self.standing.toasted(told)
-    }
-}
-
 impl Team {
     pub(super) fn fire(&mut self, now: skein_lib::Time, out: &mut Queue<Request>) {
         self.sessions.fire(now, out);

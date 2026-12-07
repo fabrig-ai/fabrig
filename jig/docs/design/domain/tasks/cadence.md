@@ -48,7 +48,8 @@ where it applies.
   `delegate` makes no standing task (`standing.md`, section 2), so its
   tool takes no cadence.
 - **Set anew by an amendment** (`changes.md`, section 1), by whoever may
-  amend the task, or proposed by a party who may not
+  amend the task, or by the deployment's `AmendStanding`
+  (`../people/acts.md`, 3), or proposed by a party who may not
   (`proposals.md`, section 1). The new cadence counts from the
   amendment's decision: its last turn becomes that decision's instant
   (section 3). An amendment does not clear a cadence; a task with none

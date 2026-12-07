@@ -378,9 +378,9 @@ fn start_over_lays_again_on_the_same_disk() {
     assert!(engine(page.world()).project_home(first.project).is_none());
     tours::dismiss_arrival(&mut page);
     tours::read_fresh_panel(&mut page);
-    // Reconnection can wake the role before Team reads it. Read its
-    // title in the new project rather than waiting on its earlier Now.
-    read_details(&mut page, &second, b"Triage Whiteboard's open issues");
+    // Reconnection may change the role's Now. Read its file on Team in
+    // the new project (temper/docs/design/draft/roles-as-code.md, 5).
+    read_details(&mut page, &second, b".temper/roles/triager.toml");
 }
 
 const FOLLOWUP_CHAT: &[u8] = b"Bump dependencies";

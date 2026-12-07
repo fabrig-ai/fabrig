@@ -66,9 +66,10 @@ fn existing(
         }
         let question = match need {
             needs::Need::Card(card) => ask::question(&ask::read(card, w, budgets), w),
-            needs::Need::Approval(_) | needs::Need::Follow { .. } | needs::Need::Stock(_) => {
-                Some(super::home::need_words(root, need, w, budgets).1)
-            }
+            needs::Need::Approval(_)
+            | needs::Need::Follow { .. }
+            | needs::Need::Stock(_)
+            | needs::Need::RoleFile(_) => Some(super::home::need_words(root, need, w, budgets).1),
         };
         if let Some(question) = question {
             ask::text(b, Role::Paragraph, &question, look::ASK_QUESTION);
@@ -114,6 +115,7 @@ fn existing(
                     super::stock_need::context(b, root, row, w);
                 }
             }
+            needs::Need::RoleFile(_) => {}
         }
         if first && let needs::Need::Approval(row) = need {
             for line in &super::approval::sentences(row, super::approval::viewer(root), w) {
@@ -201,6 +203,7 @@ fn existing_acts(
         }
         needs::Need::Follow { row, .. } => follow_need::acts(b, row, w, bindings),
         needs::Need::Stock(row) => super::stock_need::open(b, row, w, bindings),
+        needs::Need::RoleFile(_) => {}
     }
 }
 
@@ -288,6 +291,11 @@ fn from(
         }
         needs::Need::Stock(row) => {
             super::stock_need::from(b, root, row, w, times);
+            return;
+        }
+        needs::Need::RoleFile(row) => {
+            let name = crate::common::stock_need::name(root, w, row.project);
+            ask::text(b, Role::Paragraph, &name, look::NEED_FROM);
             return;
         }
     };
@@ -419,6 +427,7 @@ fn more(
                     needs::Need::Approval(row) => super::approval::when(row, w, times),
                     needs::Need::Follow { row, .. } => follow_need::when(row, w, times),
                     needs::Need::Stock(row) => super::stock_need::when(row, w, times),
+                    needs::Need::RoleFile(_) => w.say(Word::RoleFileNeedKind, &[]),
                 };
                 b.text(Run::Plain, &when);
             }

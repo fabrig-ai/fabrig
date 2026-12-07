@@ -81,11 +81,13 @@ pub(crate) fn valid(op: &Op) -> bool {
         | Op::NoteLines { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. } => false,
     }
 }
 
-fn batch_words(batch: &[crate::Member]) -> bool {
+pub(super) fn batch_words(batch: &[crate::Member]) -> bool {
     for member in batch {
         if !is_utf8(&member.words) {
             return false;
@@ -104,7 +106,7 @@ fn batch_words(batch: &[crate::Member]) -> bool {
     true
 }
 
-fn amendment_words(amendment: &crate::Amendment) -> bool {
+pub(super) fn amendment_words(amendment: &crate::Amendment) -> bool {
     if !is_utf8(&amendment.reason) {
         return false;
     }

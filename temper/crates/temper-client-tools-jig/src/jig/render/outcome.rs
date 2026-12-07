@@ -978,7 +978,6 @@ pub(crate) fn act_tool(tool: u8) -> &'static crate::jig::table::Tool {
     match tool {
         rows::CHAT_CREATE_AT => &rows::CHAT_CREATE,
         rows::MILESTONE_WHOLE_AT => &rows::MILESTONE_WHOLE,
-        rows::ROLE_START_AT => &rows::ROLE_START,
         rows::NEED_ASK_AT => &rows::NEED_ASK,
         rows::ROLE_TALK_AT => &rows::ROLE_TALK,
         rows::MESSAGE_AT => &rows::MESSAGE,

@@ -137,6 +137,8 @@ fn valid_scope(scope: ApplicationScope, op: &Op) -> bool {
         | Op::NoteLines { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. } => false,
     }
 }
@@ -356,6 +358,8 @@ fn valid_op(limits: &Limits, scope: ApplicationScope, op: &Op) -> bool {
         | Op::NoteLines { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. }
         | Op::Amend { change: Amending::Tasks { .. }, .. }
         | Op::AskAbove { .. }
@@ -460,6 +464,8 @@ fn invalid_op(limits: &Limits, op: &Op) -> Refusal {
         | Op::NoteLines { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. }
         | Op::AskAbove { .. }
         | Op::Message { .. } => return Refusal::NotOffered,

@@ -889,6 +889,7 @@ fn restart_coalesces_triggers_and_drops_stale_or_retired_home_answers() {
         method: true,
         delivery_hook: false,
         files: Box::new([DotTemperFile { path: WAYS.into(), bytes: GOOD.into() }]),
+        roles: Box::default(),
         observed: 83,
         refused: None,
     };
@@ -1026,6 +1027,7 @@ fn kept_method(commit: Commit) -> DotTemperRevision {
             .into_iter()
             .map(|(path, bytes)| DotTemperFile { path: path.into(), bytes: bytes.into() })
             .collect(),
+        roles: Box::default(),
         observed: 4,
         refused: Some(DotTemperRefusal { commit: None, observed: 4, words: b"unavailable".as_slice().into() }),
     }
@@ -1272,6 +1274,7 @@ fn an_unreadable_retained_area_file_falls_back_and_is_reported_once() {
         method: true,
         delivery_hook: false,
         files: Box::new([DotTemperFile { path: PATH.into(), bytes: BAD.into() }]),
+        roles: Box::default(),
         observed: 1,
         refused: None,
     }));

@@ -28,6 +28,7 @@ pub(crate) fn home_file(body: &[u8]) -> Stored {
         method: true,
         delivery_hook: false,
         files: Box::new([DotTemperFile { path: LANDING_TOML.into(), bytes: body.into() }]),
+        roles: Box::default(),
         observed: STAMP,
         refused: None,
     })

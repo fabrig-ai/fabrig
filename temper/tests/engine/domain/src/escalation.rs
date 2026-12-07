@@ -979,6 +979,7 @@ impl World {
             | Delivery::TurnBusy { .. } => panic!("unexpected escalation delivery {delivery:?}"),
             Delivery::Resume(_)
             | Delivery::ProjectMade { .. }
+            | Delivery::RoleActed { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::FindingsOwned { .. }
             | Delivery::ForgeCommitted { .. }

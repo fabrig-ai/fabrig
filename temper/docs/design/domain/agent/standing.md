@@ -5,93 +5,104 @@ Provisional, 2026-11-11, from `../../draft/standing-roles.md`, sections
 project's work for the project's life, works in short sessions, writes
 its Now as each ends, and answers to a person: jig's task that stands
 (jig's `domain/tasks/standing.md`), run under a charter of its own. This
-document says what temper fills in: the stock's charter and template
-for one, its person and what follows when that person leaves the
-project, what it may do, how a person starts, reads and talks with one, and its reports. What it owns is the
-areas that name it as their owner, said in words, and what the
-project's triager hands it (`../areas.md`); the stock's standing roles,
-the triager first, are charters 14 to 16
-(`../../protocol/configuration/stock.md`).
+document says what temper fills in: a role's charter and template, its
+person and what follows when that person leaves the project, what it
+may do, how a person reads and talks with one, and its reports. What it
+owns is the areas that name it as their owner, said in words, and what
+the project's triager hands it (`../areas.md`). Revised 2026-12-07 from
+`../../draft/roles-as-code.md`: a project's standing roles are its
+files, `.temper/roles/NAME.toml` (`../../protocol/role-file.md`), which
+the root starts, amends and ends as they land
+(`../forge/role-files.md`), and temper brings no role of its own.
 
 ## 1. In one page
 
-- **jig's standing task, temper's charter** (section 2): the stock's
-  template 7, *standing role*, makes one, `ended_by` `standing`, labelled
-  3, run by the creator's charter, the stock's charter 13 unless they name
-  another.
-- **Its person** (section 3) is the person who started it, its requester:
-  its questions, escalations and proposals reach them, `decided` records
-  its Decided rows for them, and when they leave the project temper's
-  root moves the role to an owner, its open questions with it.
+- **jig's standing task, the project's charter** (section 2): a file of
+  the home's `.temper/roles/` names one, and the root makes it from the
+  stock's template 7, *standing role*, `ended_by` `standing`, labelled
+  3, run by the project's charter the file names under charter 13's
+  settings.
+- **Its person** (section 3) is the project's owner with the lowest
+  number, its requester: its questions, escalations and proposals reach
+  them, `decided` records its Decided rows for them, and when they leave
+  the project temper's root moves the role to an owner, its open
+  questions with it.
 - **Its sessions and its Now are jig's** (section 4): its runs resume
   while their model's prompt cache is warm, each session's first run
   starting fresh from its Now; the stock's models declare their cache's
   life.
 - **Bounded** (section 5): its task's authority, its period's budget, the
-  project's rules for its changes; it never accepts its own proposal.
-- **Started and read through `temper ctl`** (section 6): `role start`,
-  `role list` and `role show`; Team draws it (`../../client/pages/team.md`).
+  project's rules for its changes; it proposes its own rules as a change
+  of its files.
+- **Landed, and read** (section 6): landing its file starts it, landing
+  an edit changes it, landing its removal ends it; `role list`, `role
+  show` and Team read it and change none of it
+  (`../../client/pages/team.md`); `role start` is retired.
 - **Talked with** (section 7): a person's words open a talk, jig's, whose
   session stays warm while they are there; an instruction for every case
-  becomes a rule by a proposal of settings an owner accepts; `role talk`
+  becomes a change of its charter's file, landed as any; `role talk`
   in `temper ctl`.
 - **Its reports** (section 8): its Now at all times, each session's line
   of what it did, a weekly report at each turn of its cadence, and its
   Now read by Home's brief.
-- **Its cadence and its topics** (sections 2 and 6): template 7 carries
-  its cadence, the stock's every Monday at 06:00 UTC, and `role start`
-  may name another and the topics it hears, which the core keeps
-  (`../forge/topics.md`, 1.4); `task amend --cadence` changes a live
-  role's.
+- **Its cadence and its topics** (sections 2 and 6): its file's
+  `cadence`, else template 7's, the stock's every Monday at 06:00 UTC,
+  and its file's `hears`, which the core keeps (`../forge/topics.md`,
+  1.4).
 
 ## 2. Its charter and its template
 
-- **Its rules are a charter** (jig's `domain/engine/settings.md`, 9):
-  instructions for its work, in parts by why a run runs, its models and
-  efforts, its tools and its documents. The stock's charter 13
-  (`../../protocol/configuration/stock.md`) is a standing role's own,
-  for any project; a deployment's owners add charters of their own, as
-  any setting, by proposal, and a role is started under one of them.
-- **Charter 13** resumes, with parts (jig's `domain/tasks/messages.md`,
-  6), so that its runs work in sessions: its shared instructions say
-  what a standing role is and does (section 5) and that it writes its Now
-  before every park; a part on `first` has its first session read its
-  spec, what wakes it following from its work, its cadence and the
-  topics it names (jig's `domain/model.md`, 12); and a part
-  on every other kind that chooses parts covers its work, so that after
-  its first session every session is offered whatever wakes it. Its wake
-  policy wakes it at once on words and notices, on questions, answers,
-  timers and its cadence's turns, and on each delegate's result (`each`), since every goal or
-  change it started ending is its business, and on news paced to 30
-  minutes; its runs park as soon as they wait.
-- **Template 7, a standing role,** run by the charter its creator names:
-  `ended_by` `standing` (jig's `protocol/configuration-templates.md`, 2), not a
-  conversation, listed, kept, untracked, labelled 3, its contract a
-  report as template 1's, its budget the creator's, a period's amount,
-  and no deadline; its cadence the stock's, anchored at Monday
-  2026-12-07 06:00 UTC with a period of 7 days, so every Monday at 06:00
-  UTC is a turn (jig's `domain/tasks/cadence.md`), which `role start` may
-  replace, and which an owner changes for roles started after by
-  accepting an Ask temper proposal of template 7 whole, its cadence among
-  its members in the configuration's form (`ask-temper.md`, 2; jig's
-  `protocol/configuration.md`, 9). A live role's cadence its person, or
-  whoever holds its `amend` act, changes by an amendment, `temper ctl
-  task amend --cadence`, counted from the amendment's decision
-  (`../../client/ctl/areas-goals.md`, 1; jig's `domain/tasks/cadence.md`,
-  2); no Ask temper proposal changes it, since jig lets no task propose
-  amending a task outside its tree (jig's `domain/tasks/proposals.md`,
-  1); and no topics, which `role start`
-  names (`../forge/topics.md`, 1.4). Its spec's words say how it works;
-  what it owns is
-  the areas naming it as their owner, or as the project's triager
-  (`../areas.md`, sections 2 and 6), which its runs read with the
-  `finding` tool (`tools.md`).
+- **Its rules are a charter,** the project's: the file of the home's
+  `.temper/charters/` its role's file names (`../../protocol/role-file.md`,
+  3), its instructions for its work and its parts by why a run runs, as
+  any project's charter (`project-charters.md`, 3). It holds what a
+  standing role does: that it writes its Now before every park, a part
+  on `first` that has its first session read its spec, what wakes it
+  following from its work, its cadence and the topics it names (jig's
+  `domain/model.md`, 12), a part on `cadence` for its weekly report
+  (section 8), what its talks do (section 7), and a part on every other
+  kind that chooses parts covering its work, so that after its first
+  session every session is offered whatever wakes it. temper brings no
+  such words (`../../draft/roles-as-code.md`, 4).
+- **Charter 13, `standing-role`, holds a role's settings alone**
+  (`../../protocol/configuration/stock.md`): a role's charter names
+  `settings = "standing-role"`, so that it runs by charter 13's models,
+  efforts, tools, hosts and documents, resumes, with parts (jig's
+  `domain/tasks/messages.md`, 6), so that its runs work in sessions, and
+  takes its wake policy: at once on words and notices, on questions,
+  answers, timers and its cadence's turns, and on each delegate's
+  result (`each`), since every goal or change it started ending is its
+  business, and on news paced to 30 minutes; its runs park as soon as
+  they wait. Charter 13 has no words, so no run takes its text, as
+  charter 5 gives a way's goal agent its figures while the way's file
+  gives its words.
+- **Template 7, a standing role,** names charter 13, as jig's check of
+  a standing template asks (jig's
+  `protocol/configuration-templates.md`, 2), while its role's file names
+  the charter it runs by, by its name, which binds over it. `ended_by` `standing` (jig's
+  `protocol/configuration-templates.md`, 2), not a conversation, listed,
+  kept, untracked, labelled 3, its contract a report as template 1's,
+  its budget the file's, a period's amount, and no deadline; its
+  cadence the stock's, anchored at Monday 2026-12-07 06:00 UTC with a
+  period of 7 days, so every Monday at 06:00 UTC is a turn (jig's
+  `domain/tasks/cadence.md`), which the file's `cadence` replaces, and
+  which an owner changes for roles whose file names none by accepting an
+  Ask temper proposal of template 7 whole, its cadence among its members
+  in the configuration's form (`ask-temper.md`, 2; jig's
+  `protocol/configuration.md`, 9), taken at each role's next amendment.
+  A role from a file changes its cadence, its topics, its grant, its
+  words, its budget and its charter by its file alone
+  (`../forge/role-files.md`, 5). What it owns is the areas naming it as
+  their owner, or as the project's triager (`../areas.md`, sections 2
+  and 6), which its runs read with the `finding` tool (`tools.md`).
 - **Label 3** marks a standing role, beside 1, a chat, and 2, a goal, so
   that a project's roles are listed by label (section 6).
 
 ## 3. Its person
 
-- **Its requester is its person:** the person who started it. jig routes
+- **Its requester is its person:** the project's owner with the lowest
+  number, for whom the deployment made it (`../forge/role-files.md`, 4),
+  or, for a role a person started before this design, that person. jig routes
   its questions, its holds' escalations and its proposals beyond its
   authority to that person's Needs you, as for any task a person made,
   and its own work's questions reach it, as their requester's (jig's
@@ -167,12 +178,13 @@ the triager first, are charters 14 to 16
   (`../forge/change/README.md`); answer its own work's questions, and
   call `decided` where its project's classes let it
   (`../forge/attention.md`, 5); write its Now; propose changes to its
-  own rules, its wakes or its budget, as a proposal of settings (jig's
-  `domain/engine/settings-proposals.md`, 1); propose its own area's
+  own rules, its wakes, its topics, its grant or its budget as a change
+  of its own file or its charter's file, with `start`, which its person
+  reviews and lands as any change; propose its own area's
   words as a change of the home's `.temper/areas.toml`, with `start`,
   where the home holds one, and as a proposal of kind 14 where it holds
-  none (`../areas.md`, section 2), as the stock's charters 13, 15 and 16
-  say;
+  none (`../areas.md`, section 2), as its charter says. It proposes no
+  settings of its own;
   and own a follow (`../forge/follows.md`,
   sections 2 and 4): its follow task is its delegate, funded by it, its
   producers' questions and its changes' holds reach it, it acts with
@@ -185,25 +197,26 @@ the triager first, are charters 14 to 16
   A merge is never its own: its changes land through the project's rules
   as any change does, and no merge tool is an agent's.
 
-## 6. In `temper ctl`
+## 6. Landed, and read
 
-- **`role start`** fills template 7 for a project: its words, its
-  budget, and its charter, 13 unless named; and its grant, the ways it
-  may start and the values it may set, as lines its words end with
-  (`../../protocol/way-file.md`, 7.2; `../ways/README.md`, 10); its
-  cadence, `--cadence TIME/PERIOD`, TIME the first turn in `--deadline`'s
-  form, UTC to the minute, and PERIOD a span in `m`, `h` or `d`, from 1h
-  to 366d, as `2026-12-07T06:00Z/7d`, template 7's when absent (jig's
-  `domain/tasks/cadence.md`, 2); and the topics it hears, one `--hears
-  TOPIC` each, at most 4, written as `Hears:` lines after its grant
-  (`../forge/topics.md`, 1.4); a person
-  whose role may not make it proposes it, as any batch beyond their
-  role (`../../client/ctl/tools-acts.md`, 1).
+- **Its file moves it** (`../forge/role-files.md`): landing a file of
+  the home's `.temper/roles/` starts its role, landing an edit amends
+  it, landing its removal ends it, its live work moving to its person.
+  Nothing else starts, changes or ends a role from a file: a person's
+  amendment, cancel or success of one is refused, naming its file, and
+  a role is paused and resumed as any agent's task, on its task's page
+  (`../../client/pages/task.md`, 4) or with `temper ctl task stop` and
+  `task release`.
+- **`role start` is retired** in every project, ``role start: a
+  project's roles are its .temper/roles/: add a file there``
+  (`../../client/ctl/tools-acts.md`, 1).
 - **`role list`** lists a project's live standing roles, label 3, a line
-  each: its number, its charter, its state, what its period's budget has
-  left, and its Now's first line (`../../client/ctl/tools-reads.md`, 1).
-- **`role show`** prints one: its task's document, and its Now whole,
-  with when it was written (`../../client/ctl/tools-reads.md`, 1).
+  each: its number, its name, its charter, its state, what its period's
+  budget has left, and its Now's first line; a role not from a file is
+  named so (`../../client/ctl/tools-reads.md`, 1).
+- **`role show`** prints one: its task's document, its file and the
+  revision's commit, and its Now whole, with when it was written
+  (`../../client/ctl/tools-reads.md`, 1).
 
 ## 7. Talking with it
 
@@ -214,8 +227,8 @@ role does with what it hears, and the tools.
 - **Who may talk:** whoever may send the role words, its person and the
   project's maintainers and owners (jig's `domain/people/acts.md`, 1), one
   talk at a time. Whose instruction may become a rule is the accepter's
-  to say: a rule changes a charter, which the deployment's owners
-  decide (below).
+  to say: a rule changes the role's charter's file, which its person
+  reviews and lands (below).
 - **A talk is a session of its own.** The person's first words end the
   role's open session and begin a fresh one, its brief holding its rules
   with the part for words, its Now whole and what woke it; their later
@@ -227,37 +240,32 @@ role does with what it hears, and the tools.
   5): that reply is what the person reads, then it writes its Now and
   parks. Within its rules it acts as on any wake: it may start a goal or
   a change the talk asks for, as its own work.
-- **What lasts goes where it belongs,** by charter 13's instructions
-  (`../../protocol/configuration/stock.md`):
+- **What lasts goes where it belongs,** by its charter's instructions
+  (section 2):
   - *an instruction for every case* ("from now on…") it asks to make a
     rule ("Add it to my rules?"), its reply ending with the choices as a
     numbered list, "1. Yes, add it", then one keeping it for the work at
     hand, "2. Just for this port", worded for that work, and "3. Tell it
     something else" last, so that a terminal offers them as a prompt
     (`../../client/tui/pages/talk.md`, 1, *The role's choices*); on yes it
-    proposes a change of its
-    charter's instructions with `propose_settings`, the rule added in
-    its words, its reason naming the talk; it says in its reply that an
-    owner of the deployment accepts it, and names the proposal;
+    starts a change of its charter's file with `start`, the rule added
+    in its words, its brief naming the talk; it says in its reply that
+    its person reviews and lands it, and names the change;
   - *an instruction for the work at hand* goes in its Now;
-  - *a decision* becomes a record: an answer, a goal or a change, a
-    setting proposed.
-- **A rule changes its charter,** a deployment's setting, so that every
-  task the charter runs takes it: a role started under the stock's
-  charter 13 shares it with every role started under 13, which the
-  proposal's review shows its accepter. A role whose rules are its own
-  runs under a charter of its own (`role start --charter`). Accepted with
-  running work moved, the role takes the new revision at its next run,
-  which ends its session by its rules (jig's `domain/tasks/standing.md`,
-  5.2), so a talk goes on in a fresh session from its Now; accepted with
-  running work staying, it takes it at its next move.
+  - *a decision* becomes a record: an answer, a goal or a change.
+- **A rule changes its charter's file,** the project's, so that every
+  role whose file names that charter takes it: once the change lands,
+  each such role takes the project's newest charters at the revision
+  taken, which ends its session by its rules (jig's
+  `domain/tasks/standing.md`, 5.2), so a talk goes on in a fresh
+  session from its Now (`project-charters.md`, 3). A role whose rules
+  are its own names a charter of its own in its file.
 - **Not a chat.** Its words join its activity, and what it starts is its
   own: a role is the requester of its work, never the person talking.
 - **In `temper ctl`:** `role talk TASK TEXT` sends the words with jig's
   `Talk`, waits until the role has replied, and prints its reply;
   `role talk TASK --leave` leaves (`../../client/ctl/tools-acts.md`, 1). A
-  rule it proposed is read with `proposal show` and decided with
-  `proposal decide` (`../../client/ctl/tools-acts.md`, 1), as any proposal.
+  rule it started is a change, read and landed as any.
   Team's "Talk to it" and the terminal's `/talk` draw the same talk
   (`../../draft/surfaces.md`, 6 and 11.3).
 
@@ -274,17 +282,15 @@ From `../../draft/standing-roles.md`, section 7.
   the session has done so far and where it stands, which the note tool
   requires and makes the Now's first line, so the session's last
   `NowWritten` line in its activity says what it did (jig's
-  `domain/tasks/standing.md`, section 6, *Its headline*). The stock's
-  charters that keep a Now (13, the triager's, the porter's and the
-  prover's) say so, and the note tool's description names `headline`.
-  fabrig's own `.temper/charters/` holds no standing role's charter: its
-  roles take the stock's. With the
+  `domain/tasks/standing.md`, section 6, *Its headline*). A role's
+  charter says so, and the note tool's description names `headline`.
+  With the
   session's times and its runs' spend, which the activity holds, Team
   draws its sessions this week a line each (`../../draft/surfaces.md`,
   6).
 - **A weekly report** at each turn of its cadence: the core wakes it with
-  the reason `cadence` (jig's `domain/tasks/cadence.md`, 3), and charter
-  13's part on `cadence` has it write the note described `report` in its
+  the reason `cadence` (jig's `domain/tasks/cadence.md`, 3), and its
+  charter's part on `cadence` has it write the note described `report` in its
   own scope, whole, replacing last week's:
   the week it covers; what landed in its work, from its goals' and
   changes' results; what it decided, and for whom; what waits, and on
@@ -292,9 +298,8 @@ From `../../draft/standing-roles.md`, section 7.
   `domain/tasks/standing.md`, section 6). A page at most, as its Now.
   Team links it, and `role show --report` prints it
   (`../../client/ctl/tools-reads.md`, 1).
-- **Its cadence needs no tool:** it is data its template and `role
-  start` set, and its person's `task amend --cadence` changes (section
-  2). It sets no timer and subscribes to nothing itself: the subscribe
+- **Its cadence needs no tool:** it is data its file and template 7 set,
+  and a landing of its file changes (section 2). It sets no timer and subscribes to nothing itself: the subscribe
   family is declared to no agent (jig's `domain/model.md`, 12), and the
   topics it names are the core's to keep (`../forge/topics.md`, 1.4).
 - **What Home's brief reads:** the status agent's words carry each live
@@ -304,37 +309,31 @@ From `../../draft/standing-roles.md`, section 7.
 ## 9. The world
 
 - **Focused:** the stock's charter 13 passing jig's settings check with
-  its parts and resuming, template 7's shape, and each stock model's
-  cache life; in temper's engine world, a role started from template 7
-  by a person, its run writing its Now and parking, a later run's brief
-  holding that Now; `decided` called by a standing role recording a row
-  for its person, and Overturn waking it; a role whose person is removed
-  from the project moved to the owner who removed them, its open
-  question in that owner's inbox, and a refused move tried again at the
-  next period; `role start`, `role list` and `role show` parsed, sent
-  and printed.
-- **Focused, its talk and reports:** charter 13's instructions holding
-  the talk's guidance, the Now's opening line and the weekly report, and
-  no stock charter or policy giving the subscribe family; in the client's joined world,
-  a person's `role talk` reaching a role started from template 7, its
-  scripted run replying and proposing a rule with `propose_settings`,
-  the reply printed; the person accepting it with `proposal decide`,
-  running work moved, and their next words met by a fresh run under the
-  new instructions with the Now in its brief; `role talk --leave` ending
-  the talk and its session; a stock member's role woken by its
-  cadence's turn and, at it, writing its `report`, which `role show
-  --report` prints; and in the engine's world, a status run's words
-  holding each live role's Now.
+  no words, resuming, template 7's shape naming no charter, and each
+  stock model's cache life; in temper's engine world, a role started
+  from its file, its run writing its Now and parking, a later run's
+  brief holding that Now; `decided` called by a standing role recording
+  a row for its person, and Overturn waking it; a role whose person is
+  removed from the project moved to the owner who removed them, its
+  open question in that owner's inbox, and a refused move tried again
+  at the next period; `role start` refused, `role list` and `role show`
+  parsed, sent and printed. Roles from files moving with their files
+  are `../forge/role-files.md`, 12's.
+- **Focused, its talk and reports:** a role's charter in a test's
+  project holding the talk's guidance, the Now's opening line and the
+  weekly report, and no stock charter or policy giving the subscribe
+  family; in the client's joined world, a person's `role talk` reaching
+  a role from a file, its scripted run replying and starting a change
+  of its charter's file, the reply printed; `role talk --leave` ending
+  the talk and its session; a role woken by its cadence's turn and, at
+  it, writing its `report`, which `role show --report` prints; and in
+  the engine's world, a status run's words holding each live role's
+  Now.
 - **Focused, its cadence and topics:** in temper's engine world, a role
-  started from template 7 woken at its cadence's turn with the reason
-  `cadence`, holding no timer of its own; its next turn kept across a
-  restart, a turn neither repeated nor skipped; a role started with a
-  named topic hearing its news, and an amendment dropping the topic
-  unsubscribing it; `role start --cadence` and `--hears` parsed, written
-  and refused as section 6 and `../forge/topics.md`, 1.4 say; `task
-  amend --cadence` sent as the amendment's cadence and refused as
-  `../../client/ctl/areas-goals.md`, 1 says; the stock's charters 13 to
-  16 naming `cadence` in a part's `on`.
+  from a file woken at its cadence's turn with the reason `cadence`,
+  holding no timer of its own; its next turn kept across a restart, a
+  turn neither repeated nor skipped; a role whose file names a topic
+  hearing its news, and an edit dropping the topic unsubscribing it.
 - **Its story on a box** is `../../draft/standing-roles.md`, section 11's,
   once its areas and talking with it have landed.
 
@@ -342,16 +341,13 @@ From `../../draft/standing-roles.md`, section 7.
 
 - **A standing role's default model and budget,** per stock way
   (`../../draft/standing-roles.md`, section 12).
-- **Who may start a standing role:** a project's owners alone, or any
-  member whose role allows the batch, as today.
 - **Who may talk with a standing role** (`../../draft/standing-roles.md`,
   section 12): whoever may send it words today (section 7), and whether
   a member's instruction may become a rule, which today the charter's
   owners decide by accepting it or not.
-- **A rule for one role on a shared charter** (section 7): a role under
-  the stock's charter 13 changes every role on it; a rule of its own
-  would need its own instructions, which jig's tasks keep apart from a
-  charter's parts (jig's `domain/tasks/messages.md`, 6).
+- **A rule for one role on a shared charter** (section 7): a rule added
+  to a charter several roles' files name changes every one of them; a
+  role whose rules are its own names a charter of its own.
 - **Past weekly reports** (section 8): one `report` note, rewritten each
   week, keeps the newest alone (`../../draft/standing-roles.md`, section
   12, the report's form).

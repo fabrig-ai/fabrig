@@ -7,7 +7,6 @@ use jig_domain_people::settings::{NAME_BYTES, is_name};
 use skein_lib::{Map, Set, bytes, len_u64, usize_of};
 
 pub const SOURCE_BYTES: u32 = 256;
-const FOLLOWERS: u32 = 8;
 
 pub use jig_domain_contract::settings::{ComposedCharter, ProjectCharter, ProjectCharters};
 
@@ -78,12 +77,13 @@ pub fn check(set: &ProjectCharters, limits: &Limits) -> Result<(), ProjectCharte
 }
 
 /// Followers belong to the entrance, not to the retained set.
-pub fn check_followers(followers: &[Box<[u8]>]) -> Result<(), ProjectChartersFault> {
+pub fn check_followers(followers: &[Box<[u8]>], limits: &Limits) -> Result<(), ProjectChartersFault> {
     use ProjectChartersFault as Fault;
-    if let Some(extra) = followers.get(usize_of(FOLLOWERS)) {
-        return Err(Fault::FollowerCount { follower: named(extra), bound: FOLLOWERS });
+    let bound = limits.tasks.charters;
+    if let Some(extra) = followers.get(usize_of(bound)) {
+        return Err(Fault::FollowerCount { follower: named(extra), bound });
     }
-    let mut names = Set::with_capacity(FOLLOWERS);
+    let mut names = Set::with_capacity(u32::try_from(followers.len()).expect("follower count checked"));
     for name in followers {
         if !is_name(name) {
             return Err(Fault::FollowerName { follower: named(name), bound: NAME_BYTES });

@@ -100,6 +100,7 @@ fn reds(world: &mut World, watch: Token, rows: &[w::FindingRow]) -> Queue<Reques
             holder: w::Holder::Party(w::HolderParty { number: f::PARTY }),
             cut: true,
             areas_from: None,
+            roles_from: None,
             reds_owed: 1,
         }),
     )

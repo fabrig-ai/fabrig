@@ -152,6 +152,8 @@ fn check(
         | Op::AccountChange { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. }
         | Op::Application { .. } => return Err(people::Refusal::Limit { which: people::LimitKind::Operations }),
     };
@@ -316,6 +318,8 @@ fn check(
         | Op::AccountChange { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. }
         | Op::Application { .. } => Err(people::Refusal::Limit { which: people::LimitKind::Operations }),
     }

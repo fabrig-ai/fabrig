@@ -9,22 +9,8 @@ use crate::{CallHolder, CallKey, CallPart, Core, Limits, Output};
 
 #[derive(Hash, Debug)]
 pub(crate) enum Replay {
-    Agent {
-        token: Token,
-        key: CallKey,
-        target: u64,
-        revision: u64,
-        amendment: tasks::Amendment,
-    },
-    Person {
-        request: Token,
-        person: u64,
-        project: u32,
-        task: u64,
-        revision: u64,
-        amendment: people::Amendment,
-        release: Option<u64>,
-    },
+    Agent { token: Token, key: CallKey, target: u64, revision: u64, amendment: tasks::Amendment },
+    Person { request: Token, person: u64, project: u32, edit: super::dispatch::Amendment },
 }
 
 #[derive(Hash, Debug)]
@@ -156,7 +142,7 @@ pub(crate) fn resume(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>,
             crate::routing::run::calls::AgentAmend { token, key, target, revision, amendment },
             read.evidence,
         ),
-        Replay::Person { request, person, project, task, revision, amendment, release } => {
+        Replay::Person { request, person, project, edit } => {
             let mut routed = super::dispatch::Routed::new(work);
             let role = core.people.role(person, project);
             super::controls::amend_route(
@@ -164,7 +150,7 @@ pub(crate) fn resume(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>,
                 env,
                 &mut routed,
                 Party { request, person, project, role },
-                super::dispatch::Amendment { task, revision, change: amendment, release },
+                edit,
                 read.evidence,
             );
             routed.finish(work)

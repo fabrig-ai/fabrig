@@ -72,6 +72,7 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, rows: &[w::ApprovalRow], 
         more,
         follows: List::with_capacity(0),
         stock: List::with_capacity(0),
+        role_files: List::with_capacity(0),
     };
     bytes(root, watch, wire::approvals(&document))
 }
@@ -185,6 +186,7 @@ fn approvals_are_watched_once_for_the_session_and_end_with_it() {
             more: 0,
             follows: List::with_capacity(0),
             stock: List::with_capacity(0),
+            role_files: List::with_capacity(0),
         };
         let bytes = wire::approvals(&document);
         let mut trailing = Writer::new(bytes.len().checked_add(1).unwrap());

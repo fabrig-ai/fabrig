@@ -130,7 +130,10 @@ fn temper_constants_pass_the_whole_check_with_stock_limits_in_both_shapes() {
                 may: Box::new([
                     jig_domain_people::ActKind::RemoveProject,
                     jig_domain_people::ActKind::RemoveAccount,
-                    jig_domain_people::ActKind::Adopt
+                    jig_domain_people::ActKind::Adopt,
+                    jig_domain_people::ActKind::Close,
+                    jig_domain_people::ActKind::MakeStanding,
+                    jig_domain_people::ActKind::AmendStanding,
                 ]),
             }]
         );

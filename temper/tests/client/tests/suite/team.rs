@@ -113,7 +113,7 @@ fn two_people_read_each_other_on_team() {
 }
 
 #[test]
-fn a_person_reads_pauses_and_resumes_a_standing_role_on_team() {
+fn a_person_reads_a_standing_role_on_team_and_pauses_and_resumes_on_its_task_page() {
     use jig_client_kit::harness::Settings;
     use jig_domain_tasks as tasks;
     let (front, task) = super::person_task_tools::parked_role();
@@ -144,12 +144,13 @@ fn a_person_reads_pauses_and_resumes_a_standing_role_on_team() {
                 within: fixtures::WITHIN,
             },
             Step::See { find: Find::text(b"Waiting for a change, then check its tests."), within: fixtures::WITHIN },
+            Step::Gone { find: Find::exactly_named(Role::Button, b"Pause"), within: fixtures::WITHIN },
+            Step::Gone { find: Find::exactly_named(Role::Button, b"Resume"), within: fixtures::WITHIN },
+            Step::Press { find: Find::exactly_named(Role::Link, b"Talk to it") },
+            Step::See { find: Find::exactly_named(Role::Button, b"Pause"), within: fixtures::WITHIN },
             Step::Press { find: Find::exactly_named(Role::Button, b"Pause") },
             Step::See { find: Find::exactly_named(Role::Button, b"Resume"), within: fixtures::WITHIN },
-            Step::See {
-                find: Find::text(b"Paused: running tasks stop, nothing new starts."),
-                within: fixtures::WITHIN,
-            },
+            Step::See { find: Find::text(b"Paused"), within: fixtures::WITHIN },
         ],
     );
     let outcome = world.run(Until::Done);
@@ -160,7 +161,7 @@ fn a_person_reads_pauses_and_resumes_a_standing_role_on_team() {
         vec![
             Step::Press { find: Find::exactly_named(Role::Button, b"Resume") },
             Step::See { find: Find::exactly_named(Role::Button, b"Pause"), within: fixtures::WITHIN },
-            Step::See { find: Find::text(b"Resumed."), within: fixtures::WITHIN },
+            Step::Gone { find: Find::exactly_named(Role::Button, b"Resume"), within: fixtures::WITHIN },
         ],
     );
     let outcome = world.run(Until::Done);

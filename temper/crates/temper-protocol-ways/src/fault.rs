@@ -66,7 +66,8 @@ impl Report {
         core::mem::replace(&mut self.warnings, List::with_capacity(FAULTS)).into_boxed()
     }
 
-    pub(crate) fn warn(&mut self, path: &[u8], line: u32, why: Box<[u8]>) {
+    /// Append a warning if the report has room left for it.
+    pub fn warn(&mut self, path: &[u8], line: u32, why: Box<[u8]>) {
         if self.warnings.room() != 0 {
             self.warnings.push(Fault { path: bytes::copy_of(path), line, why }).expect("checked warning room");
         }

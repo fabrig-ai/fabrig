@@ -2118,8 +2118,43 @@ pub fn approvals(document: root::Approvals, forges: &crate::forges::Forges, limi
         })
         .ok()?;
     }
+    let follows = approval_follows(document.follows, limits)?;
+    let mut stock = List::with_capacity(limits.approvals_stock);
+    for row in document.stock {
+        stock
+            .push(w::StockNeed {
+                project: row.project,
+                commit: forge::commit_text(&row.commit),
+                words: skein_lib::bytes::utf8_replaced(&row.words),
+                since: convert::wall_to_record(&row.since),
+            })
+            .ok()?;
+    }
+    let mut role_files = List::with_capacity(limits.approvals_role_files);
+    for row in document.role_files {
+        let act = match row.act {
+            root::RoleAct::Start => w::RoleFileAct::Start,
+            root::RoleAct::Change => w::RoleFileAct::Change,
+            root::RoleAct::End => w::RoleFileAct::End,
+        };
+        role_files
+            .push(w::RoleFileNeed {
+                project: row.project,
+                path: row.path,
+                act,
+                commit: forge::commit_text(&row.commit),
+                words: row.words,
+                since: convert::wall_to_record(&row.since),
+            })
+            .ok()?;
+    }
+    let document = w::Approvals { rows, more: document.more, follows, stock, role_files };
+    document.encode(limits).ok()
+}
+
+fn approval_follows(given: Box<[root::FollowNeed]>, limits: &w::Limits) -> Option<List<w::FollowNeed>> {
     let mut follows = List::with_capacity(limits.approvals_follows);
-    for row in document.follows {
+    for row in given {
         follows
             .push(w::FollowNeed {
                 project: row.project,
@@ -2135,19 +2170,7 @@ pub fn approvals(document: root::Approvals, forges: &crate::forges::Forges, limi
             })
             .ok()?;
     }
-    let mut stock = List::with_capacity(limits.approvals_stock);
-    for row in document.stock {
-        stock
-            .push(w::StockNeed {
-                project: row.project,
-                commit: forge::commit_text(&row.commit),
-                words: skein_lib::bytes::utf8_replaced(&row.words),
-                since: convert::wall_to_record(&row.since),
-            })
-            .ok()?;
-    }
-    let document = w::Approvals { rows, more: document.more, follows, stock };
-    document.encode(limits).ok()
+    Some(follows)
 }
 
 fn approval_people(people: Box<[root::ApprovalPerson]>) -> Option<List<w::ApprovalPerson>> {
