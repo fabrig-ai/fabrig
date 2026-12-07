@@ -9,6 +9,6 @@
   - 4.2: `../domain/landing-settings.md`, 1.4 and `../protocol/ci-file.md` keep kind 5 for a repository with no `ci.toml`.
   - 5: `../domain/forge/temper-dir.md`, 5 keeps the sign-off in kind 4, named by no file of `.temper/`.
   - 6: `../domain/forge/temper-dir.md`, 3 has no revision in force before the first good one, and a start naming a way waits.
-  - 7: `../domain/landing-settings.md`, 1.1 and 1.4 and its section 2 take kinds 4 and 5 and `ci.toml` at the next start alone, and no page outside How work runs says that a restart waits.
+  - 7: `../domain/landing-settings.md`, 1.1 and 1.4 and its section 2 take kinds 4 and 5 and `ci.toml` at the next start alone.
   - 8: `../domain/agent/ask-temper.md`, 1 and 2 read and propose kinds 2, 4, 5 and 6; `../client/pages/settings-workflow.md`, 1 sets kind 6 and links "+ A rule" to Ask temper; `../client/pages/settings.md`, 1 and `../client/pages/settings-proposals.md`, 1 draw the kinds as stored; `../client/ctl/tools-reads.md`, 1 and `../client/ctl/tools-acts.md`, 1 read and set them.
   - 4.1: `../protocol/configuration/stock-settings.md`, 1 gives the stock's rule 1 as a stored kind 2 entry.
