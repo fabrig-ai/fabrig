@@ -73,7 +73,7 @@ for the pages and Ask temper (section 10).
 
 | Home | Holds | Changed by | Ask temper |
 |---|---|---|---|
-| The project: its home repository's `.temper/` | its ways, the chat's recipe with its model and effort, its charters, what reaches a person, path sets and rules by path, hooks, gates and tiers, its landing rules and how it lands, the sign-off | a landing, judged by the guards in force (section 5) | explains, writes the request, hands it to a chat in its own copy |
+| The project: its home repository's `.temper/` | its ways, the chat's recipe with its model and effort, its charters, what reaches a person, path sets and rules by path, hooks, gates and tiers, its landing rules and how it lands, the sign-off, its standing roles ([roles-as-code.md](roles-as-code.md)) | a landing, judged by the guards in force (section 5) | explains, writes the request, hands it to a chat in its own copy |
 | The deployment: temper's store | accounts, forges, the models the picker offers, workers, members and their roles, limits and the agents' figures, the hooks' ceiling and the live copies a person may hold (4.1), the deployment's landing rules (kind 1), the forge's charters (kind 3), charters' words (kind 9) | a proposal of settings an owner accepts, or the owner's own act on Deployment | proposes |
 | A person: temper's store | their dial per project, what Ask temper remembers about them | the person | remembers, or names the page |
 | The machine: `temper.toml` | what a start needs before its store opens, and the machine's own places ([config.md](config.md), 3) | its operator, by hand, then a restart | names the line |
