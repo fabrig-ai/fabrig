@@ -60,7 +60,7 @@ pub(crate) struct State {
     pub(crate) due: Map<u64, Wall>,
     pub(crate) receipts: Map<ReceiptKey, Receipt>,
     pub(crate) projects: Map<u32, ProjectLanding>,
-    file_checks: Map<api::Repository, file_checks::Checks>,
+    file_checks: Map<api::Repository, file_checks::StartFile>,
     pub(crate) settings: Map<u32, crate::settings::ProjectLanding>,
     repairs: Map<u32, Result<crate::settings::Repairs, &'static [u8]>>,
     pub(crate) held: bool,
@@ -341,8 +341,10 @@ impl State {
         None
     }
     fn file_checks(&self, project: u32, repository: api::Repository) -> Option<&file_checks::Checks> {
-        let checks = self.file_checks.get(&repository)?;
-        if checks.project == project { Some(checks) } else { None }
+        match self.file_checks.get(&repository)? {
+            file_checks::StartFile::Taken(checks) if checks.project == project => Some(checks),
+            file_checks::StartFile::Taken(_) | file_checks::StartFile::NotTaken(_) => None,
+        }
     }
 
     fn settings_gates(&self, project: u32, repositories: &[RepositoryGates]) -> Box<[RepositoryGates]> {
@@ -680,7 +682,18 @@ impl Domain {
     /// The revision whose CI file supplied this start's gates and tiers.
     #[must_use]
     pub fn checks_revision(&self, repository: api::Repository) -> Option<crate::ChecksRevision> {
-        Some(self.landing.file_checks.get(&repository)?.revision)
+        match self.landing.file_checks.get(&repository)? {
+            file_checks::StartFile::Taken(checks) => Some(checks.revision),
+            file_checks::StartFile::NotTaken(_) => None,
+        }
+    }
+    /// A stored CI file rejected at this start, while kind 5 supplies the repository's checks.
+    #[must_use]
+    pub fn checks_not_taken(&self, repository: api::Repository) -> Option<&crate::DotTemperRefusal> {
+        match self.landing.file_checks.get(&repository)? {
+            file_checks::StartFile::Taken(_) => None,
+            file_checks::StartFile::NotTaken(refusal) => Some(refusal),
+        }
     }
     pub(crate) fn tier_retries(&self, project: u32, repository: api::Repository, tier: u16) -> Option<u8> {
         *self.landing.file_checks(project, repository)?.tries.tiers.get(usize::from(tier))?

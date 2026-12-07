@@ -544,6 +544,9 @@ pub(crate) fn route_engine_requests(
                 save(decision, &env.limits, Write::CopySettingsRevision(number));
             }
             store::Write::Erase(key) => {
+                if let core::Key::People(people::Key::Roles(project)) = &key {
+                    ways::roles_changed(domain, *project);
+                }
                 if let core::Key::People(people::Key::Person(_) | people::Key::Roles(_)) = &key {
                     refresh_signers(domain);
                 }

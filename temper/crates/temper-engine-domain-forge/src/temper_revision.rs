@@ -196,20 +196,37 @@ fn is_home(d: &Domain, project: u32, repository: Repository) -> bool {
 }
 
 /// Judge the kept trees before fresh reads, without writing any observation.
-pub(crate) fn restore(d: &mut Domain, wall: Wall) {
+pub(crate) fn restore(d: &mut Domain, wall: Wall, out: &mut Queue<Request>) {
     let since = d.restore_started.unwrap_or(wall);
     let mut in_force = Map::with_capacity(d.temper_revisions.rows.capacity());
+    let mut ways = List::with_capacity(crate::MARKED);
+    let mut stock_ask = false;
     for (&project, row) in &d.temper_revisions.rows {
         let Some(commit) = row.commit else { continue };
         if row.number == 0 || !is_home(d, project, row.home) {
             continue;
         }
         let verdict = d.judge_temper_revision(row, d.deployment_charters());
-        let stock =
-            if let Some(words) = fault_words(&verdict) { Some(TemperStock { commit, words, since }) } else { None };
+        let stock = if let Some(words) = fault_words(&verdict) {
+            stock_ask = true;
+            ways.push(temper_engine_domain_ways::subject(project)).expect("bounded ways marks");
+            if ways.room() == 0 {
+                out.push(Request::Marked { tasks: ways.into_boxed() });
+                ways = List::with_capacity(crate::MARKED);
+            }
+            Some(TemperStock { commit, words, since })
+        } else {
+            None
+        };
         in_force.insert(project, Taken { home: row.home, stock }).expect("one per kept revision");
     }
     d.temper_revisions.in_force = in_force;
+    if !ways.is_empty() {
+        out.push(Request::Marked { tasks: ways.into_boxed() });
+    }
+    if stock_ask {
+        mark_approvals(out);
+    }
 }
 
 pub(crate) fn restart(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
@@ -661,9 +678,7 @@ pub(crate) fn retire(d: &mut Domain, repository: Repository, out: &mut Queue<Req
     }
     if let Some(project) = taken {
         d.temper_revisions.in_force.remove(&project);
-        out.push(Request::Marked {
-            tasks: Box::new([temper_engine_domain_ways::subject(project), crate::APPROVALS_SUBJECT]),
-        });
+        mark_project(project, out);
     }
     let mut watched = None;
     for (project, watch) in &d.temper_revisions.watches {
@@ -695,8 +710,18 @@ pub(crate) fn retire(d: &mut Domain, repository: Repository, out: &mut Queue<Req
     }
 }
 
+fn mark_project(project: u32, out: &mut Queue<Request>) {
+    out.push(Request::Marked {
+        tasks: Box::new([temper_engine_domain_ways::subject(project), crate::APPROVALS_SUBJECT]),
+    });
+}
+
 pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Request>) {
-    d.temper_revisions.in_force.remove(&project);
+    if let Some(taken) = d.temper_revisions.in_force.remove(&project)
+        && taken.stock.is_some()
+    {
+        mark_project(project, out);
+    }
     d.temper_revisions.watches.remove(&project);
     d.temper_revisions.stamped.remove(&project);
     d.temper_revisions.retries.remove(&project);

@@ -58,7 +58,7 @@ budget = 2
         }]),
         limit: 1,
     });
-    crate::temper_revision::restore(&mut d, skein_lib::Wall::EPOCH);
+    crate::temper_revision::restore(&mut d, skein_lib::Wall::EPOCH, &mut skein_lib::Queue::uncapped());
     d
 }
 

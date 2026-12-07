@@ -13,7 +13,7 @@ pub use temper_engine_domain_boundary::{
     ForgeRepository, ForgeStart, ForgeWorkspace, HandedFilePiece, HandedFileResult, HeldAreas, JobDiagnostic,
     JobDiagnosticEnding, JournalStop, Link, LinkedDocument, Missing, OfferedWorkWay, Parts, PartyInput, PartyRequest,
     Preparation, ProjectChartersDiagnostic, ProjectChartersFault, Released, Request, RunDiagnostic,
-    RunRefusalDiagnostic, SetupEnd, SetupOutcome, StartChat, StartWork, StockKind, StoreInput, StoreRequest,
+    RunRefusalDiagnostic, SetupEnd, SetupOutcome, StartChat, StartWork, StockKind, StockNeed, StoreInput, StoreRequest,
     TRIALS_SUBJECT, TakenFile, TakenStock, TaskDetails, TrialRow, TryAnswer, Unsettled, WaysAnswer, WaysBatchAnswer,
     WaysBatchRead, WorkApproval, WorkClassesDiagnostic, WorkFreshness, WorkLlm, WorkWays, WorkWaysState, WorkerInput,
     WorkerRequest, YourReview,

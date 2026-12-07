@@ -221,7 +221,7 @@ fn held_home(d: &mut Domain, files: Option<&[u8]>, read: bool) {
                 }),
             },
         );
-        crate::temper_revision::restore(d, NOW);
+        crate::temper_revision::restore(d, NOW, &mut Queue::uncapped());
     }
 }
 

@@ -415,7 +415,18 @@ pub fn document(
         own_ways: own_ways(forge, project),
         written_default,
         classes: Some(forge.project_classes(project)),
-        stock: None,
+        stock: stock_refusal(forge, project),
+    }
+}
+
+/// The fault that put a project's home on the stock, not a later failed forge read.
+#[must_use]
+pub fn stock_refusal(forge: &forge::Domain, project: u32) -> Option<forge::DotTemperRefusal> {
+    match forge.temper_in_force(project) {
+        forge::InForce::Stock(stock) => {
+            Some(forge::DotTemperRefusal { commit: Some(stock.commit), observed: 0, words: stock.words.clone() })
+        }
+        forge::InForce::Revision(_) | forge::InForce::Unread => None,
     }
 }
 
@@ -474,6 +485,7 @@ pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::Repos
         }
         let key = repository.provider;
         let taken = forge.checks_revision(key);
+        let not_taken = forge.checks_not_taken(key);
         let revision = forge.repository_revision(key);
         let (stored, refused) = match revision {
             Some(row) => {
@@ -495,6 +507,7 @@ pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::Repos
         if let ways::FileState::Unread | ways::FileState::Absent(_) = stored
             && taken.is_none()
             && refused.is_none()
+            && not_taken.is_none()
         {
             continue;
         }
@@ -506,7 +519,7 @@ pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::Repos
                 stored,
                 taken,
                 refused,
-                not_taken: None,
+                not_taken: not_taken.cloned(),
             })
             .expect("bounded file rows");
     }

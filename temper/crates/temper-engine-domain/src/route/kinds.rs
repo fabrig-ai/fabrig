@@ -342,6 +342,14 @@ fn read_visible(
                     None => None,
                 },
                 revision,
+                stock: if (kind == 4 || kind == 5 || kind == 14) && setting_scope != 0 {
+                    match temper_engine_domain_translate::project_ways::stock_refusal(&domain.forge, setting_scope) {
+                        Some(stock) => Some(Box::new(stock)),
+                        None => None,
+                    }
+                } else {
+                    None
+                },
                 areas_from: if kind == 14 && number == 1 {
                     temper_engine_domain_settings::kinds::held_areas(&domain.forge, setting_scope)
                 } else {
@@ -690,6 +698,7 @@ pub(super) fn revision_answered(
                 revision: None,
                 areas_from: None,
                 combine_from: None,
+                stock: None,
                 files: Box::new([]),
             },
         },

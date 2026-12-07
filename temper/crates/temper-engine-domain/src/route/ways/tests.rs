@@ -116,7 +116,7 @@ fn goal_template() -> core::Template {
     }
 }
 
-fn repository(home: bool, number: u32, name: &[u8]) -> forge::Repository {
+pub(crate) fn repository(home: bool, number: u32, name: &[u8]) -> forge::Repository {
     let mut repository = crate::tests::owned_repository(1);
     repository.project = PROJECT;
     repository.home = home;
@@ -148,8 +148,8 @@ pub(crate) fn file_root() -> (Domain, Env<Limits>) {
     resume_fixture::root_with_records(resume_fixture::config(7), &limits, &records)
 }
 
-/// The four repositories have a taken file, a newly saved file, no file,
-/// and a taken file followed by a refusal, respectively.
+/// The four repositories have a taken file, a newly saved file, a file not
+/// taken at this start, and a taken file followed by a refusal, respectively.
 pub(crate) fn file_rows_fixture(domain: &mut Domain, env: &Env<Limits>) -> [forge::RepositoryRevision; 4] {
     let forge_env = env.with(env.limits.forge);
     let mut out = Queue::uncapped();
@@ -168,14 +168,10 @@ pub(crate) fn file_rows_fixture(domain: &mut Domain, env: &Env<Limits>) -> [forg
             project: PROJECT,
             number: u64::from(number),
             commit: Some([u8::try_from(number).unwrap(); 32]),
-            files: if number == 3 {
-                Box::default()
-            } else {
-                Box::new([forge::DotTemperFile {
-                    path: b".temper/ci.toml".as_slice().into(),
-                    bytes: b"format = 1\n".as_slice().into(),
-                }])
-            },
+            files: Box::new([forge::DotTemperFile {
+                path: b".temper/ci.toml".as_slice().into(),
+                bytes: if number == 3 { b"format = 2\n" } else { b"format = 1\n" }.as_slice().into(),
+            }]),
             observed: u64::from(number),
             refused: None,
         }
@@ -188,8 +184,8 @@ pub(crate) fn file_rows_fixture(domain: &mut Domain, env: &Env<Limits>) -> [forg
             out,
         );
     };
-    let [taken, waiting, absent, mut refused] = rows;
-    for row in [&taken, &absent, &refused] {
+    let [taken, waiting, not_taken, mut refused] = rows;
+    for row in [&taken, &not_taken, &refused] {
         keep(&mut domain.forge, row, &mut out);
     }
     forge::step(
@@ -203,15 +199,15 @@ pub(crate) fn file_rows_fixture(domain: &mut Domain, env: &Env<Limits>) -> [forg
     refused.refused =
         Some(forge::DotTemperRefusal { commit: Some([5; 32]), observed: 5, words: b"bad ci file".as_slice().into() });
     keep(&mut domain.forge, &refused, &mut out);
-    [taken, waiting, absent, refused]
+    [taken, waiting, not_taken, refused]
 }
 
 #[test]
 fn the_ways_document_shows_stored_and_taken_repository_files() {
     let (mut domain, env) = file_root();
-    let [taken, waiting, _, refused] = file_rows_fixture(&mut domain, &env);
+    let [taken, waiting, not_taken, refused] = file_rows_fixture(&mut domain, &env);
     let panel = read_ways(&mut domain, &env, PROJECT, READER).expect("ways panel");
-    let [first, second, third] = panel.files.as_ref() else { panic!("expected three files: {:?}", panel.files) };
+    let [first, second, third, fourth] = panel.files.as_ref() else { panic!("expected four files: {:?}", panel.files) };
     let first_revision = forge::ChecksRevision { number: taken.number, commit: taken.commit.unwrap() };
     let second_revision = forge::ChecksRevision { number: waiting.number, commit: waiting.commit.unwrap() };
     assert_eq!((first.forge, first.repository), (taken.repository.forge, taken.repository.repository));
@@ -221,8 +217,39 @@ fn the_ways_document_shows_stored_and_taken_repository_files() {
     assert_eq!(second.repository, waiting.repository.repository);
     assert_eq!(second.stored, ways::FileState::Held(second_revision));
     assert_eq!(second.taken, None);
-    assert_eq!(third.repository, refused.repository.repository);
-    assert_eq!(third.refused, refused.refused);
+    assert_eq!(third.repository, not_taken.repository.repository);
+    let rejected = forge::ChecksRevision { number: not_taken.number, commit: not_taken.commit.unwrap() };
+    assert_eq!(third.stored, ways::FileState::Held(rejected));
+    assert!(third.taken.is_none() && third.refused.is_none());
+    let fault = third.not_taken.as_ref().expect("the start refused the CI file");
+    assert_eq!(fault.commit, Some(rejected.commit));
+    assert!(fault.words.starts_with(b".temper/ci.toml:"), "{fault:?}");
+    assert_eq!(fourth.repository, refused.repository.repository);
+    assert_eq!(fourth.refused, refused.refused);
+    for row in [first, second, fourth] {
+        assert!(row.not_taken.is_none());
+    }
+}
+
+pub(crate) const BAD_METHOD: &[(&[u8], &[u8])] = &[(b".temper/ways.toml", b"offer = ['missing']\n")];
+pub(crate) const METHOD_COMMIT: skein_forge::api::Commit = [0xab; 32];
+
+#[test]
+fn the_ways_document_names_the_fault_only_while_stock_runs() {
+    for files in [Some(BAD_METHOD), Some(PROJECT_WAYS), None] {
+        let (mut domain, env) = way_view_fixture(files);
+        let panel = read_ways(&mut domain, &env, PROJECT, READER).expect("ways panel");
+        if files == Some(BAD_METHOD) {
+            let forge::InForce::Stock(cause) = domain.forge.temper_in_force(PROJECT) else { panic!("faulting method") };
+            let notice = panel.stock.expect("stock notice on the ways panel");
+            assert_eq!(notice.commit, Some(METHOD_COMMIT));
+            assert!(!cause.words.is_empty());
+            assert_eq!(notice.words, cause.words);
+            assert!(!panel.own_ways);
+        } else {
+            assert!(panel.stock.is_none(), "{files:?}");
+        }
+    }
 }
 
 #[test]
@@ -302,20 +329,21 @@ const PROJECT_WAYS: &[(&[u8], &[u8])] = &[
     (b".temper/ways/decide.toml", PERSON_WAY),
 ];
 
-fn way_view_fixture(files: Option<&[(&[u8], &[u8])]>) -> (Domain, Env<Limits>) {
-    const HOME: u32 = 1;
+pub(crate) fn restore_home(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    home: forge::Repository,
+    files: Option<&[(&[u8], &[u8])]>,
+) {
     const REVISION: u64 = 3;
-    let (mut domain, env) = file_root();
-    domain.forge.restore_begin(env.wall);
-    let home = repository(true, HOME, b"home");
+    let project = home.project;
     let provider = home.provider;
-    let mut out = Queue::uncapped();
     let forge_env = env.with(env.limits.forge);
     forge::step(
         &mut domain.forge,
         &forge_env,
         forge::Event::Restore { record: forge::Stored::Repository(home) },
-        &mut out,
+        &mut Queue::uncapped(),
     );
     if let Some(files) = files {
         let mut stored = List::uncapped();
@@ -323,10 +351,10 @@ fn way_view_fixture(files: Option<&[(&[u8], &[u8])]>) -> (Domain, Env<Limits>) {
             stored.push(forge::DotTemperFile { path: (*path).into(), bytes: (*bytes).into() }).expect("fixture file");
         }
         let row = forge::DotTemperRevision {
-            project: PROJECT,
+            project,
             home: provider,
             number: REVISION,
-            commit: Some([0xab; 32]),
+            commit: Some(METHOD_COMMIT),
             method: true,
             delivery_hook: false,
             files: stored.into_boxed(),
@@ -337,13 +365,21 @@ fn way_view_fixture(files: Option<&[(&[u8], &[u8])]>) -> (Domain, Env<Limits>) {
             &mut domain.forge,
             &forge_env,
             forge::Event::Restore { record: forge::Stored::DotTemperRevision(row) },
-            &mut out,
+            &mut Queue::uncapped(),
         );
+    }
+}
+
+fn way_view_fixture(files: Option<&[(&[u8], &[u8])]>) -> (Domain, Env<Limits>) {
+    let (mut domain, env) = file_root();
+    domain.forge.restore_begin(env.wall);
+    restore_home(&mut domain, &env, repository(true, 1, b"home"), files);
+    if files.is_some() {
         forge::step(
             &mut domain.forge,
-            &forge_env,
+            &env.with(env.limits.forge),
             forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
-            &mut out,
+            &mut Queue::uncapped(),
         );
     }
     (domain, env)

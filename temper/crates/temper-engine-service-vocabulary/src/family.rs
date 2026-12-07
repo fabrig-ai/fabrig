@@ -1847,29 +1847,8 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             let record = w::ProgramEnvironmentAnswer { environment: program_environment.into() };
             record.encode(limits).ok()
         }
-        root::ForgeReadAnswer::Setting { value, revision, files, areas_from, combine_from } => {
-            let value = match value {
-                Some(value) => Some(temper_engine_smith::kinds::encode(&value.value)),
-                None => None,
-            };
-            let mut rows = List::with_capacity(limits.setting_answer_files);
-            for file in &files {
-                rows.push(maps::repository_file_to_record(file)).ok()?;
-            }
-            let combine_from = match combine_from.as_deref() {
-                Some(held) => Some(maps::held_combine_to_record(held)),
-                None => None,
-            };
-            let areas_from = match areas_from {
-                Some(held) => Some(w::HeldAreas {
-                    home: held.home,
-                    revision: file_revision_to_record(&held.revision),
-                    names: List::from_boxed(held.names),
-                }),
-                None => None,
-            };
-            let record = w::SettingAnswer { value, revision, files: rows, areas_from, combine_from, stock: None };
-            record.encode(limits).ok()
+        root::ForgeReadAnswer::Setting { value, revision, files, areas_from, combine_from, stock } => {
+            setting_answer(value, revision, &files, areas_from, combine_from.as_deref(), stock.as_deref(), limits)
         }
         root::ForgeReadAnswer::ProposalItems { items: values, owned_approval } => {
             let mut items = List::with_capacity(limits.proposal_items_answer_items);
@@ -1887,6 +1866,43 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             record.encode(limits).ok()
         }
     }
+}
+
+fn setting_answer(
+    value: Option<Box<forge::settings::SizedValue>>,
+    revision: Option<u32>,
+    files: &[root::ways::RepositoryFile],
+    areas_from: Option<Box<root::HeldAreas>>,
+    combine_from: Option<&root::ways::HeldCombine>,
+    stock: Option<&forge::DotTemperRefusal>,
+    limits: &w::Limits,
+) -> Option<Box<[u8]>> {
+    let value = match value {
+        Some(value) => Some(temper_engine_smith::kinds::encode(&value.value)),
+        None => None,
+    };
+    let mut rows = List::with_capacity(limits.setting_answer_files);
+    for file in files {
+        rows.push(maps::repository_file_to_record(file)).ok()?;
+    }
+    let combine_from = match combine_from {
+        Some(held) => Some(maps::held_combine_to_record(held)),
+        None => None,
+    };
+    let areas_from = match areas_from {
+        Some(held) => Some(w::HeldAreas {
+            home: held.home,
+            revision: file_revision_to_record(&held.revision),
+            names: List::from_boxed(held.names),
+        }),
+        None => None,
+    };
+    let stock = match stock {
+        Some(cause) => Some(file_refusal_to_record(cause)),
+        None => None,
+    };
+    let record = w::SettingAnswer { value, revision, files: rows, areas_from, combine_from, stock };
+    record.encode(limits).ok()
 }
 
 fn handed_file_answer(value: root::HandedFileResult, limits: &w::Limits) -> Option<Box<[u8]>> {
@@ -2104,7 +2120,18 @@ pub fn approvals(document: root::Approvals, forges: &crate::forges::Forges, limi
             })
             .ok()?;
     }
-    let document = w::Approvals { rows, more: document.more, follows, stock: List::with_capacity(0) };
+    let mut stock = List::with_capacity(limits.approvals_stock);
+    for row in document.stock {
+        stock
+            .push(w::StockNeed {
+                project: row.project,
+                commit: forge::commit_text(&row.commit),
+                words: skein_lib::bytes::utf8_replaced(&row.words),
+                since: convert::wall_to_record(&row.since),
+            })
+            .ok()?;
+    }
+    let document = w::Approvals { rows, more: document.more, follows, stock };
     document.encode(limits).ok()
 }
 

@@ -1,5 +1,5 @@
 //! A kept method that cannot be read at a start (temper/docs/design/domain/forge/temper-dir-stock.md, 8).
-use super::approval_identity::settle;
+use super::approval_identity::{approvals_of, settle};
 use super::light_rules::{
     approve_way_review, change_row, pushed_path_change_after_adoption, pushed_path_change_with_key,
 };
@@ -8,6 +8,9 @@ use super::*;
 use temper_engine_domain_forge_change::{Delegate, State};
 use temper_engine_domain_world::starting::{call, refused, start, ways};
 
+const PROJECT: u32 = 1;
+const APPROVALS: Token = Token::new(0x701);
+const WAYS: Token = Token::new(0x702);
 const CHARTER: &[u8] = METHOD[2].0;
 const HOST_ALLOWANCE: u64 = 2_048;
 const PROJECT_WORDS: usize = 2_500;
@@ -51,9 +54,29 @@ fn a_start_with_less_charter_room_uses_stock_until_an_owner_signs_the_fix() {
     let kept = world.root.project_temper_revision(1).expect("the landed method").clone();
 
     world.next_host_charter_allowance(HOST_ALLOWANCE);
-    world.restart_same();
-    world.renew_sign_in();
-    settle(&mut world);
+    for first in [true, false] {
+        world.restart_same();
+        if first {
+            world.renew_sign_in();
+        } else {
+            world.until(Until::Ready);
+        }
+        settle(&mut world);
+        let row = world.root.project_temper_revision(PROJECT).expect("the last good revision stays");
+        let refused = row.refused.as_ref().expect("the tip was judged under the lowered bound");
+        let tip = kept.commit.expect("the installed method's commit");
+        assert_eq!(refused.commit, Some(tip));
+        let fault = refused.words.clone();
+        watch_notices(&mut world);
+        let (approvals, ways) = notices(&mut world);
+        let [need] = approvals.stock.as_ref() else { panic!("one stock notice: {:?}", approvals.stock) };
+        assert_eq!((need.project, need.commit, &need.words), (PROJECT, tip, &fault));
+        let notice = ways.stock.expect("ways names the stock cause");
+        assert_eq!((notice.commit, notice.words), (Some(tip), fault));
+        if first {
+            unwatch_notices(&mut world);
+        }
+    }
     assert_offers(&mut world, &[b"land", b"change", b"goal", b"milestone"]);
     let row = world.root.project_temper_revision(1).expect("the last good revision stays");
     assert_eq!((row.number, &row.files), (kept.number, &kept.files));
@@ -80,7 +103,48 @@ fn a_start_with_less_charter_room_uses_stock_until_an_owner_signs_the_fix() {
     settle(&mut world);
     assert!(matches!(change_row(&world, fix).change.state, State::Landed { .. }));
     assert_offers(&mut world, &[b"pair"]);
+    // The watches were already open when the fix landed; the read must mark both subjects.
+    let (approvals, ways) = notices(&mut world);
+    assert!(approvals.stock.is_empty(), "{:?}", approvals.stock);
+    assert!(ways.stock.is_none(), "{:?}", ways.stock);
+    unwatch_notices(&mut world);
     world.close();
+}
+
+fn watch_notices(world: &mut World) {
+    use jig_domain_core::documents::{Watched, Window};
+    world.approvals.clear();
+    world.ways_documents.clear();
+    for (watcher, scope, subject) in [
+        (APPROVALS, people::ApplicationScope::Own, engine::APPROVALS_SUBJECT),
+        (WAYS, people::ApplicationScope::Project(PROJECT), engine::ways::subject(PROJECT)),
+    ] {
+        world.send(engine::Event::Party(engine::PartyInput::Watch {
+            watcher,
+            sign_in: world.signed_in.expect("owner signed in"),
+            subject: Watched::Application { scope, connector: 0, subject: Token::new(subject) },
+            window: Window { rows: 1, after: None },
+        }));
+    }
+}
+
+fn notices(world: &mut World) -> (engine::Approvals, engine::ways::WaysDocument) {
+    for _ in 0..200 {
+        if !world.approvals.is_empty() && !world.ways_documents.is_empty() {
+            break;
+        }
+        world.tick();
+    }
+    let approvals = approvals_of(world, APPROVALS);
+    let (watcher, ways) = world.ways_documents.last().expect("the owner receives the ways panel");
+    assert_eq!(*watcher, WAYS);
+    (approvals, ways.clone())
+}
+
+fn unwatch_notices(world: &mut World) {
+    for watcher in [APPROVALS, WAYS] {
+        world.send(engine::Event::Party(engine::PartyInput::Unwatch { watcher }));
+    }
 }
 
 fn assert_offers(world: &mut World, expected: &[&[u8]]) {

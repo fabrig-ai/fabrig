@@ -12485,7 +12485,7 @@ pub(super) fn restored(
     sent_files::restored(d, env, out);
     d.rebuild_settings();
     d.restore_landing_settings(out);
-    crate::temper_revision::restore(d, env.wall);
+    crate::temper_revision::restore(d, env.wall, out);
     crate::landing_log::restored(d, out);
     d.restore_phase = RestorePhase::Restoring;
     d.restart_reads_started = false;

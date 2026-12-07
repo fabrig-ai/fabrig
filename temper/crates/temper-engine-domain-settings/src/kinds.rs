@@ -589,6 +589,7 @@ pub fn revision_value(
             files: Box::default(),
             areas_from: None,
             combine_from: None,
+            stock: None,
         };
     }
     let mut value = None;
@@ -608,5 +609,6 @@ pub fn revision_value(
         files: Box::default(),
         areas_from: None,
         combine_from: None,
+        stock: None,
     }
 }

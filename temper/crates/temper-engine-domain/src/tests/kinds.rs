@@ -994,6 +994,7 @@ fn forge_setting_reads_follow_kept_removed_and_reset_values() {
                     answer: crate::ForgeReadAnswer::Setting {
                         areas_from: None,
                         combine_from: None,
+                        stock: None,
                         files: Box::default(),
                         value: expected,
                         revision: None
@@ -1014,6 +1015,7 @@ fn forge_setting_reads_follow_kept_removed_and_reset_values() {
                 answer: crate::ForgeReadAnswer::Setting {
                     areas_from: None,
                     combine_from: None,
+                    stock: None,
                     files: Box::default(),
                     value: None,
                     revision: None
@@ -1066,6 +1068,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
                 answer: crate::ForgeReadAnswer::Setting {
                     areas_from: None,
                     combine_from: None,
+                    stock: None,
                     files: Box::default(),
                     value: if has_value { Some(Box::new(questions_stock())) } else { None },
                     revision: Some(revision),
@@ -1125,6 +1128,7 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
                 answer: crate::ForgeReadAnswer::Setting {
                     areas_from: None,
                     combine_from: None,
+                    stock: None,
                     files: Box::default(),
                     value: expected,
                     revision
@@ -1367,6 +1371,7 @@ fn forge_reads_wait_for_the_preceding_settings_commit() {
             answer: crate::ForgeReadAnswer::Setting {
                 areas_from: None,
                 combine_from: None,
+                stock: None,
                 files: Box::default(),
                 value: Some(Box::new(rule(false))),
                 revision: None
@@ -1482,6 +1487,7 @@ fn a_project_reads_its_own_kinds_with_a_role_there() {
                         answer: crate::ForgeReadAnswer::Setting {
                             areas_from: None,
                             combine_from: None,
+                            stock: None,
                             files: Box::default(),
                             value: read_value,
                             revision,
@@ -1967,19 +1973,12 @@ fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
     );
     for role in [Some(Role::Observer), Some(Role::Member), None] {
         let (mut reader, read_env) = follow_reader(role);
+        let value = settings::SizedValue { value: settings::Value::Follow(expected.clone()), size };
         reader.forge.keep_settings(
             &read_env.with(read_env.limits.forge),
             2,
             None,
-            &[settings::Asked {
-                kind: 12,
-                scope: 2,
-                number: 1,
-                edit: settings::Edit::Set(settings::SizedValue {
-                    value: settings::Value::Follow(expected.clone()),
-                    size,
-                }),
-            }],
+            &[settings::Asked { kind: 12, scope: 2, number: 1, edit: settings::Edit::Set(value.clone()) }],
             &mut Queue::uncapped(),
         );
         let read = read_forge(
@@ -1997,11 +1996,9 @@ fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
                     answer: crate::ForgeReadAnswer::Setting {
                         areas_from: None,
                         combine_from: None,
+                        stock: None,
                         files: Box::default(),
-                        value: Some(Box::new(settings::SizedValue {
-                            value: settings::Value::Follow(expected.clone()),
-                            size,
-                        })),
+                        value: Some(Box::new(value)),
                         revision: None
                     }
                 }
@@ -2498,7 +2495,7 @@ fn only_current_project_landing_and_gates_reads_carry_the_ways_files() {
     );
     crate::route::ways::tests::file_rows_fixture(&mut domain, &env);
     let expected = temper_engine_domain_translate::project_ways::repository_files(&domain.forge, PROJECT);
-    assert_eq!(expected.len(), 3);
+    assert_eq!(expected.len(), 4);
     for kind in [4, 5, 6] {
         let answer = read_forge(
             &mut domain,
@@ -2662,6 +2659,39 @@ fn only_current_project_areas_show_the_home_file() {
             panic!("project setting read: {answer:?}")
         };
         assert_eq!(areas_from.as_deref(), expected, "{query:?}");
+    }
+}
+
+#[test]
+fn only_current_project_landing_gates_and_areas_reads_carry_stock() {
+    use jig_domain_people::{ApplicationScope, Role};
+    let (mut domain, env) = ready_reader(
+        gates_root(None, None),
+        Some(Role::Owner),
+        jig_domain_people::DEPLOYMENT,
+        jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
+    );
+    let revision = COMBINE_REVISION;
+    setting_home_revision(&mut domain, &env, revision, b".temper/ways.toml", b"offer = ['missing']\n");
+    let forge::InForce::Stock(cause) = domain.forge.temper_in_force(PROJECT) else { panic!("faulting method") };
+    let words = cause.words.clone();
+    for (kind, has_stock) in [(4, true), (5, true), (14, true), (6, false)] {
+        let answer = read_forge(
+            &mut domain,
+            &env,
+            READ_SIGN_IN,
+            ApplicationScope::Deployment,
+            crate::ForgeRead::Setting { kind, scope: PROJECT, number: 1 },
+        );
+        let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Setting { stock, .. }, .. } = answer else {
+            panic!("project setting read: {answer:?}")
+        };
+        if has_stock {
+            let stock = stock.expect("stock notice on the setting");
+            assert_eq!((stock.commit, &stock.words), (Some(revision.commit), &words));
+        } else {
+            assert!(stock.is_none(), "kind {kind}");
+        }
     }
 }
 

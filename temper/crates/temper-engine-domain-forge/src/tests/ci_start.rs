@@ -138,8 +138,18 @@ fn a_file_past_the_start_bound_warns_once_and_falls_back() {
         .iter()
         .filter_map(|request| if let Request::StartupWarning { line } = request { Some(line.as_ref()) } else { None })
         .collect();
-    let line = b"org/repo: .temper/ci.toml at abababababab is not taken at this start: .temper/ci.toml:5: gates: passes forge.gates";
+    let fault = b".temper/ci.toml:5: gates: passes forge.gates";
+    let line = [b"org/repo: .temper/ci.toml at abababababab is not taken at this start: ".as_slice(), fault].concat();
     assert_eq!(warnings, [line.as_slice()]);
+    assert_eq!(
+        d.checks_not_taken(REPO),
+        Some(&DotTemperRefusal { commit: Some(TIP), observed: STAMP, words: fault.as_slice().into() })
+    );
+
+    let mut next = stored_config(&LIMITS, adopted(), Some(revision(Some(body.as_bytes()))));
+    start(&mut next, &env());
+    assert_eq!(next.checks_revision(REPO), Some(CHECKS));
+    assert!(next.checks_not_taken(REPO).is_none());
 }
 
 #[test]

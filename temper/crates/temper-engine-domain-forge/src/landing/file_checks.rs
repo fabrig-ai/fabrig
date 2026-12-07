@@ -1,5 +1,5 @@
 //! The repository's file in force at this start (temper/docs/design/domain/landing-settings.md, 1.4).
-use crate::{ChecksRevision, Domain, RepositoryGates, Request, Tries};
+use crate::{ChecksRevision, Domain, DotTemperRefusal, RepositoryGates, Request, Tries};
 use skein_lib::{Map, Queue, bytes};
 use temper_protocol_temper_dir::{Verdict, read_ci};
 
@@ -11,7 +11,14 @@ pub(super) struct Checks {
     pub(super) tries: Tries,
 }
 
+#[derive(Hash, Debug)]
+pub(super) enum StartFile {
+    Taken(Checks),
+    NotTaken(DotTemperRefusal),
+}
+
 pub(super) fn restore(d: &mut Domain, projects: &mut Map<u32, ()>, out: &mut Queue<Request>) {
+    d.landing.file_checks = Map::with_capacity(d.landing.limits.repositories);
     for (repository, revision) in &d.repository_revisions.rows {
         let Some(adopted) = crate::repository_revision::writable(d, *repository) else { continue };
         if adopted.project != revision.project {
@@ -39,6 +46,11 @@ pub(super) fn restore(d: &mut Domain, projects: &mut Map<u32, ()>, out: &mut Que
                         &fault,
                     ]),
                 });
+                let refusal = DotTemperRefusal { commit: Some(commit), observed: revision.observed, words: fault };
+                d.landing
+                    .file_checks
+                    .insert(*repository, StartFile::NotTaken(refusal))
+                    .expect("one file per restored repository");
                 continue;
             }
         };
@@ -49,7 +61,12 @@ pub(super) fn restore(d: &mut Domain, projects: &mut Map<u32, ()>, out: &mut Que
             .file_checks
             .insert(
                 *repository,
-                Checks { project, revision: ChecksRevision { number: revision.number, commit }, gates, tries },
+                StartFile::Taken(Checks {
+                    project,
+                    revision: ChecksRevision { number: revision.number, commit },
+                    gates,
+                    tries,
+                }),
             )
             .expect("one file per restored repository");
     }
