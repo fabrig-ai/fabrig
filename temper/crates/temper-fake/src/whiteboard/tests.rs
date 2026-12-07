@@ -1120,7 +1120,7 @@ fn call(forge: &mut Forge, env: &Env<fake::Config>, op: f::Op) -> f::Answer {
 }
 
 // whiteboard.json's `client/src/canvas/pins.ts` rule.
-const PINS_PACE_MS: core::ops::RangeInclusive<u64> = 6_000..=10_000;
+const PINS_PACE_MS: core::ops::RangeInclusive<u64> = 4_000..=6_000;
 
 fn sequence(
     forge: &mut Forge,
