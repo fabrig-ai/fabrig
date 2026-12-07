@@ -371,22 +371,21 @@ them (decided 2026-11-24).
 
 **A forced result always wakes its requester** (`../model.md`, 12). A
 delegate's result is *forced* where the delegate ends marked `wake` by
-its requester (below), or is a person task, whose result is an answer:
-a coordinator under `last_or_failure` hears its person's answer while
-its changes still run. The tasks child decides it in the decision that
-ends the delegate and keeps it with the result, as the delegate leaves
-its requester's live list, so a restore keeps it. A forced result
-wakes its requester at once, whatever its policy says of results,
-`never` and `last_or_failure` included, a last success of a task its
-closer ends among them; a live run is relayed it as one its policy lets
-wake it (6), through the ordinary offer fence, and its kind is among
-the reasons of the run it wakes. Until a fence takes it, it is
-awaited: its task is due for it, and no closer is made and no
+its requester (below), or is a person task, whose result is an answer.
+The tasks child decides it in the decision that ends the delegate and
+keeps it with the result, as the delegate leaves its requester's live
+list, so a restore keeps it. A forced result wakes its requester at
+once, whatever its policy says of results, `never` and
+`last_or_failure` included, a last success of a task its closer ends
+among them; a live run is relayed it as one its policy lets wake it
+(6), through the ordinary offer fence, and its kind is among the
+reasons of the run it wakes. Until a fence takes it, it is awaited:
+its task is due for it, and no closer is made and no
 *nothing left to await* is judged while it waits (`lifecycle.md`, 2;
 `lifecycle-endings.md`, 3), across a restore too. Delegates that their
-requester's own finish cancels end silent, as before, marked or not,
-and force nothing. A procedure is woken by every result already, and a
-party by none; the rule is an agent task's.
+requester's own finish cancels end silent, marked or not, and force
+nothing. A procedure is woken by every result already, and a party by
+none; the rule is an agent task's.
 
 **The `wake` mark** is a delegate's, its requester's choice of whose
 result wakes it, made as freely as it schedules that work (the user,
