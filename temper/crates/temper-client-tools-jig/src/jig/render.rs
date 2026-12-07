@@ -4,6 +4,7 @@ pub mod acts;
 pub mod document;
 pub mod holds;
 pub mod lists;
+mod next_step;
 mod notes;
 pub mod outcome;
 pub(crate) mod output;
@@ -274,10 +275,12 @@ impl Part<'_> {
 }
 /// Shell spelling selected by the site; MCP always uses its own argument and key rules.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ShellCall {
+pub enum ShellCall<'a> {
     Text,
     JsonRetry,
     KeyPlaceholder,
+    /// A site's shell spelling when its ordering or notation differs from argv's.
+    Verbatim(&'a [u8]),
 }
 
 /// Application vocabulary for enum phrases, parts and changes, borrowed for this step alone.
@@ -347,7 +350,11 @@ pub trait Parts: core::fmt::Debug {
     fn diagnostic_prefix(&self) -> &'static [u8];
     fn command_prefix(&self) -> &'static [u8];
     /// A next step in the host's call syntax.
-    fn print_call(&self, call: &Call, shell_prefix: &[u8], shell: ShellCall) -> Box<[u8]>;
+    fn print_call(&self, call: &Call, shell_prefix: &[u8], shell: ShellCall<'_>) -> Box<[u8]>;
+    /// Table index of an application-owned tool, when the host provides it.
+    fn host_tool(&self, _name: &[u8]) -> Option<u8> {
+        None
+    }
     /// The repository directory of project charter files, with its trailing slash.
     fn project_charter_directory(&self) -> &'static [u8];
     /// What a hold for failed runs asks first.

@@ -636,7 +636,7 @@ fn route_owner(
                 &root.client,
                 env.limits.domain.forge,
                 &env.limits.tools,
-                DIAGNOSTIC_PREFIX,
+                root.style.parts(),
                 &told,
                 child,
             );
@@ -645,7 +645,7 @@ fn route_owner(
                 &root.client,
                 &env.limits.domain,
                 &env.limits.tools,
-                DIAGNOSTIC_PREFIX,
+                root.style.parts(),
                 &told,
                 child,
             );
@@ -654,7 +654,7 @@ fn route_owner(
                 &root.client,
                 env.limits.domain.forge,
                 &env.limits.tools,
-                DIAGNOSTIC_PREFIX,
+                root.style.parts(),
                 &told,
                 child,
             );
@@ -905,7 +905,10 @@ impl jig::render::Parts for Parts {
     fn command_prefix(&self) -> &'static [u8] {
         DIRECTORY_PREFIX
     }
-    fn print_call(&self, call: &jig::call::Call, shell_prefix: &[u8], shell: jig::render::ShellCall) -> Box<[u8]> {
+    fn host_tool(&self, name: &[u8]) -> Option<u8> {
+        call_style::find_tool(name)
+    }
+    fn print_call(&self, call: &jig::call::Call, shell_prefix: &[u8], shell: jig::render::ShellCall<'_>) -> Box<[u8]> {
         call_style::print(self.style, call, shell_prefix, shell)
     }
     fn project_charter_directory(&self) -> &'static [u8] {

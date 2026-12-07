@@ -194,11 +194,11 @@ fn print(pending: &Pending, outcome: &Outcome, json: bool, limits: &Limits) -> j
                     json,
                     None,
                     &limits.tools,
-                    crate::root::DIAGNOSTIC_PREFIX,
+                    &crate::root::SHELL_PARTS,
                 ),
             };
         }
-        return render::outcome::print(&operation, outcome, json, None, &limits.tools, crate::root::DIAGNOSTIC_PREFIX);
+        return render::outcome::print(&operation, outcome, json, None, &limits.tools, &crate::root::SHELL_PARTS);
     };
     if pending.checkpoint {
         return crate::checkpoint::print(answer, json, limits);

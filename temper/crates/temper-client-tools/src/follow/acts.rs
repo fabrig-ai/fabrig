@@ -294,7 +294,7 @@ fn print(request: &Ask, outcome: &Outcome, json: bool, limits: &Limits) -> jig::
         json,
         None,
         &limits.tools,
-        crate::root::DIAGNOSTIC_PREFIX,
+        &crate::root::SHELL_PARTS,
     )
 }
 

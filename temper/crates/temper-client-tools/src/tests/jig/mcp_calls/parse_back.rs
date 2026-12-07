@@ -122,6 +122,9 @@ fn sample(word: &str, spec: Option<&Argument>) -> Value {
     if spec.place == Place::Switch {
         return true.into();
     }
+    if spec.name == b"approve" && word == "STATE" {
+        return "00".into();
+    }
     match spec.kind {
         Kind::Amount | Kind::Number | Kind::Count | Kind::Places | Kind::Duration => 1_u64.into(),
         Kind::NumberRange { min, max } => 1_u64.clamp(min, max).into(),

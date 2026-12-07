@@ -124,7 +124,7 @@ fn subject_text(wait: &Waiting<'_>, book: &Phrasebook, limits: &Limits, vocabula
 
         c::Delivery::Inbox(inbox) => {
             for row in inbox.needs.as_slice().iter().chain(inbox.updates.as_slice()).take(most) {
-                super::super::lists::owner_inbox_row(row, book, out);
+                super::super::lists::owner_inbox_row(row, book, vocabulary, out);
             }
         }
 

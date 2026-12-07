@@ -20,12 +20,16 @@ pub(crate) struct Suggestion {
 }
 
 pub(crate) fn tool_number(name: &[u8]) -> u8 {
+    find_tool(name).expect("every suggested tool has a row")
+}
+
+pub(super) fn find_tool(name: &[u8]) -> Option<u8> {
     for (index, row) in TOOLS.iter().enumerate() {
         if row.name == name {
-            return u8::try_from(index).expect("tool index fits");
+            return Some(u8::try_from(index).expect("tool index fits"));
         }
     }
-    unreachable!("every suggested tool has a row")
+    None
 }
 
 impl Suggestion {
@@ -89,7 +93,7 @@ impl Suggestion {
         self.arg(name, Value::Placeholder(word));
     }
 
-    pub(crate) fn print(&self, parts: &dyn Parts, prefix: &[u8], shell: ShellCall) -> Box<[u8]> {
+    pub(crate) fn print(&self, parts: &dyn Parts, prefix: &[u8], shell: ShellCall<'_>) -> Box<[u8]> {
         parts.print_call(&self.call, prefix, shell)
     }
 }
@@ -140,14 +144,14 @@ pub(crate) fn reach(row: &Tool) -> Reach {
     }
 }
 
-pub(super) fn print(style: CallStyle, call: &Call, shell_prefix: &[u8], shell: ShellCall) -> Box<[u8]> {
+pub(super) fn print(style: CallStyle, call: &Call, shell_prefix: &[u8], shell: ShellCall<'_>) -> Box<[u8]> {
     match style {
         CallStyle::Shell => shell_call(call, shell_prefix, shell),
         CallStyle::Mcp => mcp(call, shell),
     }
 }
 
-fn shell_call(call: &Call, prefix: &[u8], form: ShellCall) -> Box<[u8]> {
+fn shell_call(call: &Call, prefix: &[u8], form: ShellCall<'_>) -> Box<[u8]> {
     let row = TOOLS.get(usize::from(call.tool)).expect("printed tool is in the table");
     if form == ShellCall::KeyPlaceholder
         && (row.name == crate::making::MAKE.name || row.name == crate::making::COPY.name)
@@ -199,7 +203,7 @@ fn repository_retry(row: &Tool, call: &Call, prefix: &[u8], out: &mut Text) {
     out.put(b" --key KEY");
 }
 
-fn mcp(call: &Call, shell: ShellCall) -> Box<[u8]> {
+fn mcp(call: &Call, shell: ShellCall<'_>) -> Box<[u8]> {
     let row = TOOLS.get(usize::from(call.tool)).expect("printed tool is in the table");
     if row.name == b"help" {
         return prefixed(b"help ", &help(call));

@@ -209,14 +209,7 @@ fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits
                 &request(pending.forge, pending.installation, pending.page, limits).expect("checked bounds"),
             );
             operation.word = b"repositories";
-            return render::outcome::print(
-                &operation,
-                outcome,
-                structured,
-                None,
-                &limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
-            );
+            return render::outcome::print(&operation, outcome, structured, None, &limits.tools, parts);
         }
     };
     let page = match value {

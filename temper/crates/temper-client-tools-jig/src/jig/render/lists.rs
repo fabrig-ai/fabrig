@@ -1,5 +1,6 @@
 //! Rows keep whole identities and opaque cursors in calls that can be replayed.
-use super::{Parts, ShellCall, Text};
+use super::{Parts, ShellCall, Text, next_step};
+use crate::jig::rows;
 use crate::jig::runner::reads::INBOX_NEED_PARTS;
 use crate::jig::runner::reads::Reading;
 use crate::jig::{
@@ -163,11 +164,7 @@ fn tree_cut(tree: &c::Tree, parts: &dyn Parts, book: &Phrasebook, out: &mut Text
             None,
             None,
         ]);
-        out.put(&parts.print_call(
-            &Call { tool: crate::jig::rows::TASKS_AT, form: 0, values, key: None },
-            b"",
-            ShellCall::Text,
-        ));
+        out.put(&parts.print_call(&Call { tool: rows::TASKS_AT, form: 0, values, key: None }, b"", ShellCall::Text));
         out.put(b"\n");
     }
 }
@@ -191,7 +188,7 @@ pub fn read_on(parts: &dyn Parts, call: &Call, index: usize, cursor: &c::Cursor)
     let mut call = call.clone();
     *call.values.get_mut(index).expect("continuation argument") =
         Some(Values::One(Value::Cursor(cursor.value.bytes().into())));
-    let prefix = if call.tool == crate::jig::rows::WAITS_AT { b"temper ctl ".as_slice() } else { b"" };
+    let prefix = if call.tool == rows::WAITS_AT { b"temper ctl ".as_slice() } else { b"" };
     parts.print_call(&call, prefix, ShellCall::Text)
 }
 pub fn argument(word: &[u8], out: &mut Text) {
@@ -245,7 +242,7 @@ pub(super) fn inboxes(
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(page))) => {
                 for row in page.rows.as_slice().iter().take(usize::try_from(rows).expect("rows fit")) {
                     if !titled_proposal(row, reading, wall, out) {
-                        inbox_row(row, book, Some(wall), out);
+                        inbox_row(row, book, Some(wall), reading.parts, out);
                     }
                     if let c::InboxObject::Question { message } = row.object {
                         question(reading, (row.task.number(), message), out);
@@ -360,18 +357,18 @@ fn group_cursor(group: u8, after: Option<&c::Cursor>) -> c::Cursor {
     bytes.put(after).expect("whole cursor");
     c::Cursor::new(bytes.finish(), u32::MAX).expect("bounded cursor")
 }
-pub(super) fn owner_inbox_row(row: &c::InboxEntry, book: &Phrasebook, out: &mut Text) {
-    inbox_row(row, book, None, out);
+pub(super) fn owner_inbox_row(row: &c::InboxEntry, book: &Phrasebook, parts: &dyn Parts, out: &mut Text) {
+    inbox_row(row, book, None, parts, out);
 }
-fn inbox_row(row: &c::InboxEntry, book: &Phrasebook, wall: Option<skein_lib::Wall>, out: &mut Text) {
+fn inbox_row(row: &c::InboxEntry, book: &Phrasebook, wall: Option<skein_lib::Wall>, parts: &dyn Parts, out: &mut Text) {
     let key = row.card_key();
     object(key, out);
     if let Some(wall) = wall {
         super::document::waits::inbox_when(row, wall, out);
     }
     if let c::ObjectKey::PersonTask(task) = key {
-        out.put(b"\n  read: task show ");
-        out.number(task);
+        out.put(b"\n  read: ");
+        out.put(&next_step::task_show(parts, task));
     }
     out.put(b"\n");
     if let c::TaskLink::Live(chip) | c::TaskLink::Retained { chip, .. } = &row.task
@@ -430,16 +427,20 @@ fn question(reading: &Reading, key: (u64, u64), out: &mut Text) {
     out.put(b"\n");
     if cut {
         out.put(b"read whole: ");
-        out.put(reading.command_prefix);
-        out.put(b"task activity ");
-        out.number(question.task.task);
+        out.put(&next_step::task_activity(reading.parts, reading.command_prefix, question.task.task));
         out.put(b"\n");
     }
     out.put(b"answer: ");
-    out.put(reading.command_prefix);
-    out.put(b"task answer ");
-    out.number(question.task.task);
-    out.put(b" ");
-    out.number(question.message);
-    out.put(b" TEXT\n");
+    let answer = next_step::call(
+        rows::ANSWER_AT,
+        &rows::ANSWER,
+        0,
+        &[
+            (b"task", Value::Number(question.task.task)),
+            (b"question", Value::Number(question.message)),
+            (b"text", Value::Placeholder(b"TEXT")),
+        ],
+    );
+    out.put(&reading.parts.print_call(&answer, reading.command_prefix, ShellCall::Text));
+    out.put(b"\n");
 }

@@ -199,7 +199,7 @@ fn text(
 ) {
     match document {
         Document::Wait(wait) => waiting::text(wait, book, limits, vocabulary, out),
-        Document::Accounts(value) => accounts::text(*value, limits, out),
+        Document::Accounts(value) => accounts::text(*value, limits, vocabulary, out),
         Document::Me(me) => me_text(me, book, limits, out),
         Document::Budgets(budgets) => {
             super::budgets_text(*budgets, out);
@@ -216,7 +216,7 @@ fn text(
         }
         Document::TaskRead(reading, me) => {
             if let Some(person) = &reading.person {
-                person_text(person, reading.person_answerer, *me, book, out);
+                person_text(person, reading.person_answerer, *me, book, vocabulary, out);
             }
             let (task, result) = task_read(reading);
             task_with_specification(task, *me, book, vocabulary, reading.specification.as_ref(), limits, out);
@@ -449,11 +449,11 @@ fn task_with_specification(
     task_settings::text(task.settings.as_ref(), out);
     dependencies::text(task, me, book, out);
     llm::text_choice(task.llm.as_ref(), out);
-    llm::text_wait(task, limits, out);
+    llm::text_wait(task, limits, vocabulary, out);
     out.put(b"\nwaiting on: ");
     waiting(task, me, book, vocabulary, out);
     out.put(b"\n");
-    unread::text(task, me, out);
+    unread::text(task, me, vocabulary, out);
     waits::text(task, me, vocabulary, out);
     waits::received_text(task, me, vocabulary, out);
     task_details(task, me, book, vocabulary, out);
@@ -521,7 +521,7 @@ fn task_details(
         }
     }
     super::holds::text(task, vocabulary, out);
-    acts::text(task, me, book, out);
+    acts::text(task, me, book, vocabulary, out);
 }
 pub(super) fn budget_hold_text(task: u64, book: &Phrasebook, out: &mut Text) {
     let word = Word::hold(&jig_client::contract::HoldCategory::Budget);
@@ -915,6 +915,7 @@ fn person_text(
     answerer: Option<u64>,
     me: Option<&Me>,
     book: &Phrasebook,
+    parts: &dyn super::Parts,
     out: &mut Text,
 ) {
     out.put(b"person task ");
@@ -940,7 +941,7 @@ fn person_text(
     out.put(b"\nacts:\n");
     for offer in &person.acts {
         out.put(b"  ");
-        person_call(person, offer.act, out);
+        person_call(person, offer.act, parts, out);
         match &offer.admission {
             jig_client::contract::Admission::Allowed => {}
             jig_client::contract::Admission::Refused(why) => {
@@ -987,28 +988,65 @@ fn person_contract_text(contract: &jig_client::contract::TaskContractDocument, o
         C::Job { .. } | C::Change { .. } => out.put(b"owner result"),
     }
 }
-fn person_call(person: &jig_client::contract::PersonTask, act: jig_client::contract::ActKind, out: &mut Text) {
+fn person_call(
+    person: &jig_client::contract::PersonTask,
+    act: jig_client::contract::ActKind,
+    parts: &dyn super::Parts,
+    out: &mut Text,
+) {
+    use super::{ShellCall, next_step};
+    use crate::jig::{call::Value, rows};
     use jig_client::contract::{ActKind, TaskContractDocument as C};
-    let name = if act == ActKind::Take {
-        crate::jig::rows::TAKE.name
-    } else if act == ActKind::HandBack {
-        crate::jig::rows::HAND_BACK.name
-    } else {
-        acts::name(act)
-    };
-    out.put(name);
-    out.put(b" ");
-    out.number(person.task.task);
-    if act == ActKind::Answer {
-        out.put(b" --rev ");
-        out.number(person.revision.value);
-        match person.contract {
-            C::Verdict { .. } => out.put(b" CHOICE TEXT"),
-            C::Approval { .. } => out.put(b" --approve STATE [TEXT]"),
-            C::Report { .. } | C::Job { .. } | C::Change { .. } => out.put(b" TEXT"),
+    let task = person.task.task;
+    let (tool, row) = match act {
+        ActKind::Take => (rows::TAKE_AT, &rows::TAKE),
+        ActKind::HandBack => (rows::HAND_BACK_AT, &rows::HAND_BACK),
+        ActKind::Answer => {
+            let form = match person.contract {
+                C::Verdict { .. } => 1,
+                C::Approval { .. } => 3,
+                C::Report { .. } | C::Job { .. } | C::Change { .. } => 2,
+            };
+            out.put(&next_step::person_answer(parts, task, person.revision.value, form, true));
+            return;
         }
-    }
-    out.put(b" --key KEY");
+        ActKind::Amend => {
+            out.put(&acts::amend(parts, task, None));
+            return;
+        }
+        ActKind::Talk
+        | ActKind::Leave
+        | ActKind::Message
+        | ActKind::Accept
+        | ActKind::Reject
+        | ActKind::PassUp
+        | ActKind::Release
+        | ActKind::LeaveHeld
+        | ActKind::Stop
+        | ActKind::Cancel
+        | ActKind::Move
+        | ActKind::Reorder
+        | ActKind::Seen
+        | ActKind::EditNote
+        | ActKind::DeleteNote
+        | ActKind::Adopt
+        | ActKind::ChangePolicy
+        | ActKind::SetRoles
+        | ActKind::MakeService
+        | ActKind::RemoveProject
+        | ActKind::Rename
+        | ActKind::SetPool
+        | ActKind::Withdraw => {
+            // No person-task call form for the other offers is supplied by this document.
+            out.put(acts::name(act));
+            out.put(b" ");
+            out.number(task);
+            out.put(b" --key KEY");
+            return;
+        }
+    };
+    let call = next_step::call(tool, row, 0, &[(b"task", Value::Number(task))]);
+    out.put(&parts.print_call(&call, b"", ShellCall::KeyPlaceholder));
 }
 fn encode_person_task(person: &jig_client::contract::PersonTask, out: &mut Encoder, budget: &mut Cut) {
     out.object_start();

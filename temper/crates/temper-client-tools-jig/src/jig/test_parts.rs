@@ -26,7 +26,7 @@ impl render::Parts for Parts {
     fn command_prefix(&self) -> &'static [u8] {
         b"ctl"
     }
-    fn print_call(&self, call: &Call, prefix: &[u8], form: render::ShellCall) -> Box<[u8]> {
+    fn print_call(&self, call: &Call, prefix: &[u8], form: render::ShellCall<'_>) -> Box<[u8]> {
         argv::shell_call(&tools(), call, prefix, form)
     }
     fn project_charter_directory(&self) -> &'static [u8] {

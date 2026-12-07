@@ -183,14 +183,14 @@ pub fn told(
     client: &Client,
     forge_limits: forge::Limits,
     limits: &Limits,
-    diagnostic_prefix: &[u8],
+    parts: &dyn render::Parts,
     told: &Told,
     out: &mut Queue<Out>,
 ) {
     match told {
         Told::Answered { key, outcome } => {
             if let Some((called, call)) = state.sent.remove(key) {
-                let printed = answer(&call, outcome, called.json, forge_limits, limits, diagnostic_prefix);
+                let printed = answer(&call, outcome, called.json, forge_limits, limits, parts);
                 finish(called, printed, out);
             }
         }
@@ -225,7 +225,7 @@ fn answer(
     json: bool,
     forge_limits: forge::Limits,
     limits: &Limits,
-    diagnostic_prefix: &[u8],
+    parts: &dyn render::Parts,
 ) -> jig::Printed {
     match outcome {
         Outcome::Answered(jig_client::Answered::Family(record))
@@ -258,7 +258,7 @@ fn answer(
                 &Ask::Family { scope: c::Scope::Own, record: family(Box::new([])) },
                 &ATTEND,
             );
-            render::outcome::print(&operation, outcome, json, None, limits, diagnostic_prefix)
+            render::outcome::print(&operation, outcome, json, None, limits, parts)
         }
     }
 }

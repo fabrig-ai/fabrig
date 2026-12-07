@@ -637,21 +637,24 @@ pub fn back(table: &[&Tool], call: &Call, out: &mut List<Box<[u8]>>) -> Result<(
 
 /// The shell's next step uses argv's order, with quoted words and verbatim placeholders.
 #[must_use]
-pub fn shell_call(table: &[&Tool], call: &Call, prefix: &[u8], form: ShellCall) -> Box<[u8]> {
+pub fn shell_call(table: &[&Tool], call: &Call, prefix: &[u8], form: ShellCall<'_>) -> Box<[u8]> {
+    if let ShellCall::Verbatim(words) = form {
+        return skein_lib::bytes::concat(&[prefix, words]);
+    }
     let mut measure = Text::measure();
     shell_words(table, call, prefix, form, &mut measure);
     let mut out = Text::writing_exact(measure);
     shell_words(table, call, prefix, form, &mut out);
     out.finish()
 }
-fn shell_words(table: &[&Tool], call: &Call, prefix: &[u8], form: ShellCall, out: &mut Text) {
+fn shell_words(table: &[&Tool], call: &Call, prefix: &[u8], form: ShellCall<'_>, out: &mut Text) {
     out.put(prefix);
     back_to(table, call, &mut Back::Shell { out, first: true, form }).expect("a printable call");
 }
 
 enum Back<'a> {
     Argv(&'a mut List<Box<[u8]>>),
-    Shell { out: &'a mut Text, first: bool, form: ShellCall },
+    Shell { out: &'a mut Text, first: bool, form: ShellCall<'a> },
 }
 impl Back<'_> {
     fn push(&mut self, bytes: &[u8], placeholder: bool) -> Result<(), Unwritten> {

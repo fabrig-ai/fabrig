@@ -692,24 +692,10 @@ fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits
                     file: jig::FileEnd::Keep,
                     status: 1,
                     stdout: Box::default(),
-                    stderr: render::outcome::kept(
-                        &operation,
-                        outcome,
-                        structured,
-                        None,
-                        &limits.tools,
-                        crate::root::DIAGNOSTIC_PREFIX,
-                    ),
+                    stderr: render::outcome::kept(&operation, outcome, structured, None, &limits.tools, parts),
                 };
             }
-            return render::outcome::print(
-                &operation,
-                outcome,
-                structured,
-                None,
-                &limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
-            );
+            return render::outcome::print(&operation, outcome, structured, None, &limits.tools, parts);
         }
     };
     let Some(answer) = answer else { return render::failure(b"forge answer decoding failed", structured, 1) };

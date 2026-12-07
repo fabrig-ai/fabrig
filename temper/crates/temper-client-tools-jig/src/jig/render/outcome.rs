@@ -1,9 +1,18 @@
 //! Durable answers use the same operation words before and after a restart (client/ctl/results.md, 1).
-use super::{Parts, Text, acts, document};
-use crate::jig::{Limits, runner::Printed};
+use super::{Parts, ShellCall, Text, acts, document, holds, next_step};
+use crate::jig::{
+    Limits,
+    call::{Project, Value},
+    rows,
+    runner::Printed,
+    subject::Condition,
+};
 use alloc::boxed::Box;
 use jig_client::{Answered, Ask, Outcome, contract as c};
 use skein_json::writer::Encoder;
+
+pub(crate) use self::{kept as kept_with_parts, print as print_with_parts};
+
 mod start_model;
 #[derive(Debug)]
 pub struct Operation {
@@ -87,7 +96,7 @@ impl Operation {
     #[must_use]
     pub fn for_call(ask: &Ask, tool: &'static crate::jig::table::Tool) -> Self {
         let mut operation = Self::of(ask);
-        if tool.name == crate::jig::rows::MILESTONE_WHOLE.name {
+        if tool.name == rows::MILESTONE_WHOLE.name {
             operation.word = b"whole";
         }
         operation.tool = Some(tool);
@@ -99,10 +108,10 @@ impl Operation {
         }
     }
     pub(crate) fn worker_name(&mut self, call: &crate::jig::call::Call) {
-        if (crate::jig::rows::WORKER_ADD_AT..=crate::jig::rows::WORKER_REMOVE_AT).contains(&call.tool)
-            || (crate::jig::rows::WORKER_PAUSE_AT..=crate::jig::rows::WORKER_RESUME_AT).contains(&call.tool)
+        if (rows::WORKER_ADD_AT..=rows::WORKER_REMOVE_AT).contains(&call.tool)
+            || (rows::WORKER_PAUSE_AT..=rows::WORKER_RESUME_AT).contains(&call.tool)
         {
-            let Some(crate::jig::call::Value::Text(name)) = crate::jig::call::value(call, 0) else {
+            let Some(Value::Text(name)) = crate::jig::call::value(call, 0) else {
                 unreachable!("worker name argument")
             };
             self.worker = Some(name.clone());
@@ -285,25 +294,6 @@ fn funding_project(ask: &Ask) -> Option<u32> {
         None
     }
 }
-#[derive(Clone, Copy)]
-enum Format<'a> {
-    Shell(&'a [u8]),
-    Host(&'a dyn Parts),
-}
-impl Format<'_> {
-    fn prefix(&self) -> &[u8] {
-        match self {
-            Self::Shell(prefix) => prefix,
-            Self::Host(parts) => parts.diagnostic_prefix(),
-        }
-    }
-    fn parts(&self) -> Option<&dyn Parts> {
-        match self {
-            Self::Shell(_) => None,
-            Self::Host(parts) => Some(*parts),
-        }
-    }
-}
 #[must_use]
 pub fn print(
     operation: &Operation,
@@ -311,30 +301,10 @@ pub fn print(
     json: bool,
     me: Option<&c::Me>,
     limits: &Limits,
-    prefix: &[u8],
-) -> Printed {
-    print_in(operation, outcome, json, me, limits, Format::Shell(prefix))
-}
-pub(crate) fn print_with_parts(
-    operation: &Operation,
-    outcome: &Outcome,
-    json: bool,
-    me: Option<&c::Me>,
-    limits: &Limits,
     parts: &dyn Parts,
 ) -> Printed {
-    print_in(operation, outcome, json, me, limits, Format::Host(parts))
-}
-fn print_in(
-    operation: &Operation,
-    outcome: &Outcome,
-    json: bool,
-    me: Option<&c::Me>,
-    limits: &Limits,
-    format: Format<'_>,
-) -> Printed {
     let status = match outcome {
-        Outcome::Full { held, room_at } => return super::answers_full(format.prefix(), *held, *room_at),
+        Outcome::Full { held, room_at } => return super::answers_full(parts.diagnostic_prefix(), *held, *room_at),
         Outcome::Answered(Answered::Jig(c::Answer::Done(_))) => 0,
         Outcome::Answered(Answered::Jig(c::Answer::Refused { .. })) => 2,
         Outcome::NotKept
@@ -346,7 +316,7 @@ fn print_in(
         | Outcome::Unsent
         | Outcome::Lost => 1,
     };
-    let bytes = bytes(operation, outcome, json, me, limits, false, format);
+    let bytes = bytes(operation, outcome, json, me, limits, false, parts);
     if status == 0 {
         Printed { file: crate::jig::FileEnd::Keep, status, stdout: bytes, stderr: Box::default() }
     } else {
@@ -360,19 +330,9 @@ pub fn kept(
     json: bool,
     me: Option<&c::Me>,
     limits: &Limits,
-    prefix: &[u8],
-) -> Box<[u8]> {
-    bytes(operation, outcome, json, me, limits, true, Format::Shell(prefix))
-}
-pub(crate) fn kept_with_parts(
-    operation: &Operation,
-    outcome: &Outcome,
-    json: bool,
-    me: Option<&c::Me>,
-    limits: &Limits,
     parts: &dyn Parts,
 ) -> Box<[u8]> {
-    bytes(operation, outcome, json, me, limits, true, Format::Host(parts))
+    bytes(operation, outcome, json, me, limits, true, parts)
 }
 fn bytes(
     operation: &Operation,
@@ -381,10 +341,10 @@ fn bytes(
     me: Option<&c::Me>,
     limits: &Limits,
     kept: bool,
-    format: Format<'_>,
+    parts: &dyn Parts,
 ) -> Box<[u8]> {
     if let Outcome::Full { held, room_at } = outcome {
-        return super::answers_full(format.prefix(), *held, *room_at).stderr;
+        return super::answers_full(parts.diagnostic_prefix(), *held, *room_at).stderr;
     }
     if json {
         let bounds = skein_json::writer::Limits {
@@ -392,17 +352,17 @@ fn bytes(
             length: u32::try_from(limits.result_bytes).expect("output bytes fit"),
         };
         let mut measure = Encoder::measure(&bounds);
-        encode(operation, outcome, &mut measure, kept, me, limits);
+        encode(operation, outcome, &mut measure, kept, me, limits, parts);
         let Ok(size) = measure.measured() else { return super::failure(b"result limit", true, 1).stderr };
         let mut write = Encoder::write(size, &bounds);
-        encode(operation, outcome, &mut write, kept, me, limits);
+        encode(operation, outcome, &mut write, kept, me, limits, parts);
         let bytes = write.finish();
         if kept { newline(&bytes) } else { bytes }
     } else {
         let mut measure = Text::measure();
-        text(operation, outcome, me, limits, kept, format, &mut measure);
+        text(operation, outcome, me, limits, kept, parts, &mut measure);
         let mut write = Text::writing_exact(measure);
-        text(operation, outcome, me, limits, kept, format, &mut write);
+        text(operation, outcome, me, limits, kept, parts, &mut write);
         write.finish()
     }
 }
@@ -431,7 +391,7 @@ fn text(
     me: Option<&c::Me>,
     limits: &Limits,
     kept: bool,
-    format: Format<'_>,
+    parts: &dyn Parts,
     out: &mut Text,
 ) {
     if kept {
@@ -483,15 +443,19 @@ fn text(
             out.put(name);
             out.put(b"\nSkip it where the programs directory's ");
             out.put(name);
-            out.put(b" is already signed in. Then: account verify ACCOUNT --source program, ACCOUNT as account list shows it");
+            out.put(b" is already signed in. Then: ");
+            out.put(&next_step::account_verify(parts, None));
+            out.put(b", ACCOUNT as account list shows it");
         }
         c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::AccountChanged)) if operation.word == b"verify" => {
-            out.put(b"asked\naccount list --until settled");
+            out.put(b"asked\n");
+            out.put(&next_step::account_list(parts, true));
         }
         c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::AccountSignInStarted { address, .. })) => {
             out.put(b"Open this address in a browser on the engine's machine:\n");
             out.put(address);
-            out.put(b"\naccount list --until settled");
+            out.put(b"\n");
+            out.put(&next_step::account_list(parts, true));
         }
         c::Answer::Done(c::Outcome::Document(
             c::DocumentOutcome::AccountSignedOut { confirmed, failed_hosts }
@@ -516,7 +480,7 @@ fn text(
         c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::Lifted { hold, released })) => {
             lifted(*hold, *released, out);
         }
-        c::Answer::Done(done) => done_text(done, operation, out),
+        c::Answer::Done(done) => done_text(done, operation, parts, out),
         c::Answer::Refused { refusal, at } => {
             if let Some(task) = refused_move(operation, *at) {
                 out.put(operation.tool_name());
@@ -525,23 +489,28 @@ fn text(
                 out.put(b"; chat not closed: ");
                 acts::refusal(refusal, &document::phrasebook(limits.text), out);
             } else {
-                refused_text(operation, refusal, me, limits, format, out);
+                refused_text(operation, refusal, me, limits, parts, out);
             }
         }
     }
     out.put(b"\n");
 }
-fn done_text(done: &c::Outcome, operation: &Operation, out: &mut Text) {
+fn done_text(done: &c::Outcome, operation: &Operation, parts: &dyn Parts, out: &mut Text) {
     if let c::Outcome::WorkerPauseAsked { worker } = done {
         if let Some(name) = &operation.worker {
             out.put(b"worker ");
             out.put(name);
             out.put(b": asked to ");
             let tool = operation.tool.expect("worker ask's tool");
-            if tool.name == crate::jig::rows::WORKER_DRAIN.name {
-                out.put(b"drain\nworker list --until drained:");
-                out.put(name);
-            } else if tool.name == crate::jig::rows::WORKER_PAUSE.name {
+            if tool.name == rows::WORKER_DRAIN.name {
+                out.put(b"drain\n");
+                out.put(&next_step::print(
+                    parts,
+                    rows::WORKER_LIST_AT,
+                    &rows::WORKER_LIST,
+                    &[(b"until", Value::Condition(Condition::Drained(name.clone())))],
+                ));
+            } else if tool.name == rows::WORKER_PAUSE.name {
                 out.put(b"pause");
             } else {
                 out.put(b"take work again");
@@ -670,12 +639,8 @@ fn repeated_text(by: u64, at: skein_lib::Wall, choice: c::ProposalChoice, me: Op
 
 fn proposed(proposal: c::ProposalKey, operation: &Operation, me: Option<&c::Me>, out: &mut Text) {
     out.put(b"proposed: ");
-    let name = crate::jig::argv::value::encode(
-        &[],
-        crate::jig::table::Kind::Proposal,
-        &crate::jig::call::Value::Proposal(proposal),
-    )
-    .expect("proposal identity is printable");
+    let name = crate::jig::argv::value::encode(&[], crate::jig::table::Kind::Proposal, &Value::Proposal(proposal))
+        .expect("proposal identity is printable");
     out.put(&name);
     if let Some(to) = &operation.to {
         out.put(b", to ");
@@ -739,6 +704,7 @@ fn encode(
     kept: bool,
     me: Option<&c::Me>,
     limits: &Limits,
+    parts: &dyn Parts,
 ) {
     if !kept && let Outcome::Answered(Answered::Jig(c::Answer::Done(c::Outcome::BudgetsSet(value)))) = outcome {
         super::budgets_json(value.budgets, out);
@@ -798,9 +764,9 @@ fn encode(
         out.key(b"next");
         out.string_parts(&[b"Run on each host, with its directories: ", limits.program_login, b" ", name]);
     }
-    if let Some(next) = account_follow_up(operation, outcome) {
+    if account_settling(operation, outcome) {
         out.key(b"next");
-        out.string(next);
+        out.string(&next_step::account_list(parts, true));
     }
     if let Outcome::Answered(Answered::Jig(c::Answer::Done(c::Outcome::Document(
         c::DocumentOutcome::AccountSignedOut { confirmed, failed_hosts }
@@ -828,7 +794,7 @@ fn encode(
         }
     }
     if let Outcome::Answered(Answered::Jig(c::Answer::Refused { refusal, at })) = outcome {
-        refused_json(operation, refusal, out);
+        refused_json(operation, refusal, parts, out);
         if let Some(task) = refused_move(operation, *at) {
             out.key(b"move_refused");
             out.unsigned(task);
@@ -841,38 +807,34 @@ fn refused_move(operation: &Operation, at: Option<u32>) -> Option<u64> {
     moves.get(at?).copied()
 }
 
-fn refused_json(operation: &Operation, refusal: &c::Refusal, out: &mut Encoder) {
+fn refused_json(operation: &Operation, refusal: &c::Refusal, parts: &dyn Parts, out: &mut Encoder) {
     if let Some(start) = &operation.start_model {
         start.json(refusal, out);
     }
     let mut measure = Text::measure();
-    if account_next(operation, refusal, &mut measure) {
+    if account_next(operation, refusal, parts, &mut measure) {
         let mut write = Text::writing_exact(measure);
-        account_next(operation, refusal, &mut write);
+        account_next(operation, refusal, parts, &mut write);
         out.key(b"next");
         out.string(&write.finish());
     }
     ended_json(operation, refusal, out);
     if let Some((task, recovery)) = measure_recovery(operation, refusal) {
         let mut measure = Text::measure();
-        measure_instead(task, recovery, &mut measure);
+        measure_instead(task, recovery, parts, &mut measure);
         let mut write = Text::writing_exact(measure);
-        measure_instead(task, recovery, &mut write);
+        measure_instead(task, recovery, parts, &mut write);
         out.key(b"next");
         out.string(&write.finish());
     }
     if let Some(asked) = asked(operation, refusal) {
-        asked_json(operation, asked, out);
+        asked_json(operation, asked, parts, out);
     }
     if let c::Refusal::Moved { .. } = refusal
         && let Some(task) = operation.task
     {
-        let mut measured = Text::measure();
-        read_again(task, &mut measured);
-        let mut write = Text::writing_exact(measured);
-        read_again(task, &mut write);
         out.key(b"read_again");
-        out.string(&write.finish());
+        out.string(&next_step::task_show(parts, task));
     }
     if let c::Refusal::Authority { lacking, proposable: Some(true) } = refusal
         && !owner_lack(lacking)
@@ -889,18 +851,25 @@ fn measure_recovery<'a>(operation: &'a Operation, refusal: &c::Refusal) -> Optio
     }
     None
 }
-fn measure_instead(task: u64, recovery: &MeasureRecovery, out: &mut Text) {
+fn measure_instead(task: u64, recovery: &MeasureRecovery, parts: &dyn Parts, out: &mut Text) {
     match recovery {
-        MeasureRecovery::Lift { hold, revision } => super::holds::lift_command(*hold, *revision, out),
+        MeasureRecovery::Lift { hold, revision } => out.put(&holds::lift_command(parts, *hold, *revision)),
         MeasureRecovery::ReadPlaced { hold } => {
             out.put(b"read the revision of placed hold ");
             out.number(*hold);
-            out.put(b" with task show ");
-            out.number(task);
-            out.put(b", then use hold lift");
+            out.put(b" with ");
+            out.put(&next_step::task_show(parts, task));
+            out.put(b", then use ");
+            let call = next_step::call(
+                rows::LIFT_AT,
+                &rows::LIFT,
+                0,
+                &[(b"hold", Value::Number(*hold)), (b"rev", Value::Placeholder(b"REV"))],
+            );
+            out.put(&parts.print_call(&call, b"", ShellCall::Verbatim(b"hold lift")));
         }
         MeasureRecovery::Release { revision, uncertain } => {
-            super::holds::release_command(task, *revision, out);
+            out.put(&holds::release_command(parts, task, *revision, false));
             if *uncertain {
                 out.put(b" (add --again only if the effect did not happen and you want to repeat it)");
             }
@@ -915,7 +884,7 @@ fn asked<'a>(operation: &'a Operation, refusal: &c::Refusal) -> Option<&'a Asked
     }
     None
 }
-fn asked_json(operation: &Operation, asked: &Asked, out: &mut Encoder) {
+fn asked_json(operation: &Operation, asked: &Asked, parts: &dyn Parts, out: &mut Encoder) {
     match asked {
         Asked::Bound { bound, .. } | Asked::Words { bound, .. } => {
             out.key(b"bound");
@@ -942,30 +911,22 @@ fn asked_json(operation: &Operation, asked: &Asked, out: &mut Encoder) {
         }
         Asked::Bound { .. } => {}
     }
-    if let Some(task) = operation.task {
-        let mut measure = Text::measure();
-        if answer_instead(task, asked, &mut measure) {
-            let mut write = Text::writing_exact(measure);
-            answer_instead(task, asked, &mut write);
-            out.key(b"answer_instead");
-            out.string(&write.finish());
-        }
+    if let Some(task) = operation.task
+        && let Some(call) = answer_instead(task, asked, parts)
+    {
+        out.key(b"answer_instead");
+        out.string(&call);
     }
 }
-fn answer_instead(task: u64, asked: &Asked, out: &mut Text) -> bool {
+fn answer_instead(task: u64, asked: &Asked, parts: &dyn Parts) -> Option<Box<[u8]>> {
     let (revision, form) = match asked {
-        Asked::Words { revision, .. } => (*revision, b" TEXT".as_slice()),
-        Asked::Approval { revision } => (*revision, b" --approve STATE [TEXT]".as_slice()),
-        Asked::Bound { .. } | Asked::Choices { .. } => return false,
+        Asked::Words { revision, .. } => (*revision, 2),
+        Asked::Approval { revision } => (*revision, 3),
+        Asked::Bound { .. } | Asked::Choices { .. } => return None,
     };
-    out.put(b"task answer ");
-    out.number(task);
-    out.put(b" --rev ");
-    out.number(revision);
-    out.put(form);
-    true
+    Some(next_step::person_answer(parts, task, revision, form, false))
 }
-fn asked_text(task: u64, asked: &Asked, out: &mut Text) {
+fn asked_text(task: u64, asked: &Asked, parts: &dyn Parts, out: &mut Text) {
     out.put(b": task ");
     out.number(task);
     match asked {
@@ -1001,17 +962,10 @@ fn asked_text(task: u64, asked: &Asked, out: &mut Text) {
             }
         }
     }
-    match asked {
-        Asked::Words { .. } | Asked::Approval { .. } => {
-            out.put(b"\nanswer instead: ");
-            answer_instead(task, asked, out);
-        }
-        Asked::Bound { .. } | Asked::Choices { .. } => {}
+    if let Some(call) = answer_instead(task, asked, parts) {
+        out.put(b"\nanswer instead: ");
+        out.put(&call);
     }
-}
-fn read_again(task: u64, out: &mut Text) {
-    out.put(b"task show ");
-    out.number(task);
 }
 #[must_use]
 pub fn newline(bytes: &[u8]) -> Box<[u8]> {
@@ -1021,7 +975,6 @@ pub fn newline(bytes: &[u8]) -> Box<[u8]> {
     out.finish()
 }
 pub(crate) fn act_tool(tool: u8) -> &'static crate::jig::table::Tool {
-    use crate::jig::rows;
     match tool {
         rows::CHAT_CREATE_AT => &rows::CHAT_CREATE,
         rows::MILESTONE_WHOLE_AT => &rows::MILESTONE_WHOLE,
@@ -1074,7 +1027,6 @@ pub(crate) fn account_word(tool: u8) -> &'static [u8] {
 }
 
 pub(crate) fn account_tool(tool: u8) -> &'static crate::jig::table::Tool {
-    use crate::jig::rows;
     match tool {
         rows::CONNECT_AT => &rows::CONNECT,
         rows::DISCONNECT_AT => &rows::DISCONNECT,
@@ -1092,15 +1044,15 @@ pub(crate) fn account_tool(tool: u8) -> &'static crate::jig::table::Tool {
     }
 }
 
-fn account_follow_up(operation: &Operation, outcome: &Outcome) -> Option<&'static [u8]> {
+fn account_settling(operation: &Operation, outcome: &Outcome) -> bool {
     match outcome {
         Outcome::Answered(Answered::Jig(c::Answer::Done(c::Outcome::Document(
             c::DocumentOutcome::AccountSignInStarted { .. },
-        )))) => Some(b"account list --until settled"),
+        )))) => true,
         Outcome::Answered(Answered::Jig(c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::AccountChanged))))
             if operation.word == b"verify" =>
         {
-            Some(b"account list --until settled")
+            true
         }
         Outcome::NotKept
         | Outcome::Answered(_)
@@ -1110,7 +1062,7 @@ fn account_follow_up(operation: &Operation, outcome: &Outcome) -> Option<&'stati
         | Outcome::Held
         | Outcome::Unsent
         | Outcome::Lost
-        | Outcome::Full { .. } => None,
+        | Outcome::Full { .. } => false,
     }
 }
 
@@ -1210,10 +1162,10 @@ fn refused_text(
     refusal: &c::Refusal,
     me: Option<&c::Me>,
     limits: &Limits,
-    format: Format<'_>,
+    parts: &dyn Parts,
     out: &mut Text,
 ) {
-    let prefix = format.prefix();
+    let prefix = parts.diagnostic_prefix();
     if worker_refusal(operation, refusal, out) || reissue_refusal(operation, refusal, prefix, out) {
         return;
     }
@@ -1226,9 +1178,23 @@ fn refused_text(
     {
         out.put(b"task message: task ");
         out.number(task);
-        out.put(b" takes no words; to direct it, amend it: task amend ");
-        out.number(task);
-        out.put(b" --spec FILE REASON");
+        out.put(b" takes no words; to direct it, amend it: ");
+        let call = next_step::call(
+            rows::AMEND_AT,
+            &rows::AMEND,
+            0,
+            &[
+                (b"task", Value::Number(task)),
+                (b"spec", Value::Placeholder(b"FILE")),
+                (b"reason", Value::Placeholder(b"REASON")),
+            ],
+        );
+        let shell = skein_lib::bytes::concat(&[
+            b"task amend ",
+            skein_lib::Decimal::of(task).as_bytes(),
+            b" --spec FILE REASON",
+        ]);
+        out.put(&parts.print_call(&call, b"", ShellCall::Verbatim(&shell)));
         return;
     }
     if operation.proposal_decision && *refusal == c::Refusal::Unknown {
@@ -1268,7 +1234,7 @@ fn refused_text(
         (operation.project, refusal)
         && operation.word == b"project fund"
     {
-        ceiling::text(project, *holder, *dimension, *value, limits.application, format.parts(), out);
+        ceiling::text(project, *holder, *dimension, *value, limits.application, parts, out);
         return;
     }
     if let (Some(project), c::Refusal::Authority { lacking: c::Lacking::Budget { needed, left }, .. }) =
@@ -1279,19 +1245,18 @@ fn refused_text(
         super::amount(*left, out);
         out.put(b" left, the pools need ");
         super::amount(*needed, out);
-        out.put(b"; raise the project's first: project fund ");
-        out.number(u64::from(project));
-        out.put(b" AMOUNT");
+        out.put(b"; raise the project's first: ");
+        out.put(&project_fund(parts, b"", project, None));
         return;
     }
     if let (Some(project), c::Refusal::Authority { lacking: c::Lacking::Budget { needed, left }, .. }) =
         (operation.project, refusal)
         && *left == 0
     {
-        spent_pool(operation, project, *needed, *left, me, out);
+        spent_pool(operation, project, *needed, *left, me, parts, out);
         return;
     }
-    if start_model::refusal(operation, refusal, out) || account_refusal(operation, refusal, out) {
+    if start_model::refusal(operation, refusal, out) || account_refusal(operation, refusal, parts, out) {
         return;
     }
     out.put(operation.tool_name());
@@ -1308,14 +1273,14 @@ fn refused_text(
     if let Some(asked) = asked(operation, refusal)
         && let Some(task) = operation.task
     {
-        asked_text(task, asked, out);
+        asked_text(task, asked, parts, out);
     }
     if let Some((task, recovery)) = measure_recovery(operation, refusal) {
         out.put(b"\nuse instead: ");
-        measure_instead(task, recovery, out);
+        measure_instead(task, recovery, parts, out);
     }
     if let c::Refusal::Moved { now, what: c::Moved::Hold { .. } } = refusal
-        && operation.tool_name() == crate::jig::rows::MEASURE.name
+        && operation.tool_name() == rows::MEASURE.name
     {
         out.put(b"\nrevision now: ");
         out.number(now.value);
@@ -1329,8 +1294,8 @@ fn refused_text(
     if let c::Refusal::Moved { .. } = refusal
         && let Some(task) = operation.task
     {
-        out.put(b"\nread again: task show ");
-        out.number(task);
+        out.put(b"\nread again: ");
+        out.put(&next_step::task_show(parts, task));
     }
     if let c::Refusal::Authority { lacking, proposable: Some(true) } = refusal
         && !owner_lack(lacking)
@@ -1421,7 +1386,7 @@ fn worker_refusal(operation: &Operation, refusal: &c::Refusal, out: &mut Text) -
 }
 
 /// Account refusals with one actionable meaning (client/ctl/areas.md).
-fn account_refusal(operation: &Operation, refusal: &c::Refusal, out: &mut Text) -> bool {
+fn account_refusal(operation: &Operation, refusal: &c::Refusal, parts: &dyn Parts, out: &mut Text) -> bool {
     if let Some((provider, name)) = &operation.declaration {
         if *refusal == c::Refusal::NameTaken {
             out.put(b"account declare: program name ");
@@ -1446,22 +1411,25 @@ fn account_refusal(operation: &Operation, refusal: &c::Refusal, out: &mut Text) 
         return false;
     }
     out.put(b"\n");
-    account_next(operation, refusal, out);
+    account_next(operation, refusal, parts, out);
     true
 }
-fn account_next(operation: &Operation, refusal: &c::Refusal, out: &mut Text) -> bool {
+fn account_next(operation: &Operation, refusal: &c::Refusal, parts: &dyn Parts, out: &mut Text) -> bool {
     if let Some((_, name)) = &operation.declaration {
         if *refusal == c::Refusal::NameTaken {
             out.put(b"Declare under another name. If account list shows a source of yours named ");
             out.put(name);
-            out.put(b", check its login instead: account verify ACCOUNT --source program");
+            out.put(b", check its login instead: ");
+            out.put(&next_step::account_verify(parts, None));
         } else if *refusal == c::Refusal::NotOffered {
-            out.put(b"me prints each provider's ways; declare with a provider whose line names programs");
+            out.put(&next_step::print(parts, rows::ME_AT, &rows::ME, &[]));
+            out.put(b" prints each provider's ways; declare with a provider whose line names programs");
         } else {
             return false;
         }
     } else if operation.word == b"retry" && *refusal == c::Refusal::NotOffered {
-        out.put(b"account list shows its state and what it needs");
+        out.put(&next_step::account_list(parts, false));
+        out.put(b" shows its state and what it needs");
     } else {
         return false;
     }
@@ -1506,7 +1474,15 @@ fn restore_refusal(operation: &Operation, refusal: &c::Refusal, prefix: &[u8], o
 
 // Me carries the pool ledger, but no role policy spend: a cut can make
 // those different, so never call the pool budget the role's spend limit.
-fn spent_pool(operation: &Operation, project: u32, needed: u64, left: u64, me: Option<&c::Me>, out: &mut Text) {
+fn spent_pool(
+    operation: &Operation,
+    project: u32,
+    needed: u64,
+    left: u64,
+    me: Option<&c::Me>,
+    parts: &dyn Parts,
+    out: &mut Text,
+) {
     let mut membership = None;
     if let Some(me) = me {
         for held in &me.projects {
@@ -1545,8 +1521,13 @@ fn spent_pool(operation: &Operation, project: u32, needed: u64, left: u64, me: O
         super::amount(pool.numbers.reserved, out);
         out.put(b", for the live work your pool funds; a goal or milestone started with --as-allowed takes all your pool may give: start them with --budget AMOUNT to leave room");
     }
-    out.put(b"\nread it: project show ");
-    out.number(u64::from(project));
+    out.put(b"\nread it: ");
+    out.put(&next_step::print(
+        parts,
+        rows::PROJECT_SHOW_AT,
+        &rows::PROJECT_SHOW,
+        &[(b"project", Value::Project(Project::Number(project)))],
+    ));
     if let Some(held) = membership {
         let role = match held.role {
             c::HeldRole::Owner => 0,
@@ -1555,16 +1536,26 @@ fn spent_pool(operation: &Operation, project: u32, needed: u64, left: u64, me: O
             c::HeldRole::Observer => 3,
             c::HeldRole::Policy { role } => role,
         };
-        out.put(b"\nraise it: project fund ");
-        out.number(u64::from(project));
-        out.put(b" AMOUNT --role ");
-        out.number(u64::from(role));
-        out.put(b", and first the project's if its period has no room: project fund ");
+        out.put(b"\nraise it: ");
+        out.put(&project_fund(parts, b"", project, Some(role)));
+        out.put(b", and first the project's if its period has no room: ");
     } else {
-        out.put(b"\nraise the project's if its period has no room: project fund ");
+        out.put(b"\nraise the project's if its period has no room: ");
     }
-    out.number(u64::from(project));
-    out.put(b" AMOUNT");
+    out.put(&project_fund(parts, b"", project, None));
+}
+
+fn project_fund(parts: &dyn Parts, prefix: &[u8], project: u32, role: Option<u32>) -> Box<[u8]> {
+    let mut call = next_step::call(
+        rows::PROJECT_FUND_AT,
+        &rows::PROJECT_FUND,
+        0,
+        &[(b"project", Value::Project(Project::Number(project))), (b"amount", Value::Placeholder(b"AMOUNT"))],
+    );
+    if let Some(role) = role {
+        next_step::set(&mut call, &rows::PROJECT_FUND, b"role", Value::Number(u64::from(role)));
+    }
+    parts.print_call(&call, prefix, ShellCall::Text)
 }
 
 fn proposal_project(ask: &Ask) -> Option<u32> {
@@ -1766,7 +1757,7 @@ mod tests {
             (false, b"set-roles: party 9 isn't a person who can hold a role here\n".as_slice()),
             (true, br#"{"operation":"set-roles","outcome":{"refused":{"refusal":{"not_a_person":{"party":9}},"at":null}},"task":null,"to":null}"#.as_slice()),
         ] {
-            let printed = print(&Operation::of(&ask), &refused, json, None, &limits, b"example ctl");
+            let printed = print(&Operation::of(&ask), &refused, json, None, &limits, &crate::jig::test_parts::Parts);
             assert_eq!(printed.status, 2);
             assert!(printed.stdout.is_empty());
             assert_eq!(printed.stderr.as_ref(), expected);

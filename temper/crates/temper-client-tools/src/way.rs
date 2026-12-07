@@ -458,14 +458,7 @@ fn answer(
         record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: Box::default() },
     });
     operation.word = action_name(&pending.action);
-    render::outcome::print(
-        &operation,
-        outcome,
-        json,
-        crate::forge::me(client),
-        &limits.tools,
-        crate::root::DIAGNOSTIC_PREFIX,
-    )
+    render::outcome::print(&operation, outcome, json, crate::forge::me(client), &limits.tools, parts)
 }
 fn action_name(action: &Action) -> &'static [u8] {
     match action {

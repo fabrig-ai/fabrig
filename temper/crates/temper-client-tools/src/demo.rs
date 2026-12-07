@@ -265,11 +265,11 @@ pub(crate) fn unanswered(outcome: &Outcome, as_json: bool, kept: bool, limits: &
                         as_json,
                         None,
                         &limits.tools,
-                        crate::root::DIAGNOSTIC_PREFIX,
+                        &crate::root::SHELL_PARTS,
                     ),
                 };
             }
-            render::outcome::print(&operation, outcome, as_json, None, &limits.tools, crate::root::DIAGNOSTIC_PREFIX)
+            render::outcome::print(&operation, outcome, as_json, None, &limits.tools, &crate::root::SHELL_PARTS)
         }
     }
 }

@@ -262,24 +262,10 @@ pub(crate) fn print(
                     file: jig::FileEnd::Keep,
                     status: 1,
                     stdout: Box::default(),
-                    stderr: render::outcome::kept(
-                        &operation,
-                        outcome,
-                        json,
-                        None,
-                        &limits.tools,
-                        crate::root::DIAGNOSTIC_PREFIX,
-                    ),
+                    stderr: render::outcome::kept(&operation, outcome, json, None, &limits.tools, parts),
                 };
             }
-            return render::outcome::print(
-                &operation,
-                outcome,
-                json,
-                None,
-                &limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
-            );
+            return render::outcome::print(&operation, outcome, json, None, &limits.tools, parts);
         }
     };
     let Some(answer) = answer else { return decode_failure(json, kept) };

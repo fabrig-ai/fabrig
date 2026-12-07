@@ -657,7 +657,7 @@ fn answered(
             pending.json,
             crate::forge::me(client),
             &env.limits.tools,
-            crate::root::DIAGNOSTIC_PREFIX,
+            &crate::root::SHELL_PARTS,
         );
         finish(pending, printed, out);
         return;

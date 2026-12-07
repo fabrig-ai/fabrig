@@ -1,5 +1,5 @@
 //! Question words keep the engine's independent cut marker.
-use crate::jig::runner::reads::Reading;
+use crate::jig::{render::next_step, runner::reads::Reading};
 use skein_json::writer::Encoder;
 pub(super) fn encode(reading: &Reading, out: &mut Encoder) {
     let mut present = false;
@@ -27,18 +27,9 @@ pub(super) fn encode(reading: &Reading, out: &mut Encoder) {
         out.object_end();
         if question.words.cut {
             out.key(b"read_whole");
-            let mut measured = super::Text::measure();
-            whole(reading.command_prefix, question.task.task, &mut measured);
-            let mut bytes = super::Text::writing_exact(measured);
-            whole(reading.command_prefix, question.task.task, &mut bytes);
-            out.string(&bytes.finish());
+            out.string(&next_step::task_activity(reading.parts, reading.command_prefix, question.task.task));
         }
         out.object_end();
     }
     out.array_end();
-}
-fn whole(prefix: &[u8], task: u64, out: &mut super::Text) {
-    out.put(prefix);
-    out.put(b"task activity ");
-    out.number(task);
 }

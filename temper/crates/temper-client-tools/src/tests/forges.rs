@@ -1134,7 +1134,7 @@ fn a_refusal_names_the_tool_called() {
                 false,
                 None,
                 &root.limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
+                &crate::root::SHELL_PARTS,
             );
             assert_eq!(kept.as_ref(), b"kept: change-settings, revision 2\n");
         }

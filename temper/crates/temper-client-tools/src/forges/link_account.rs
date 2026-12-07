@@ -107,7 +107,7 @@ fn print(pending: &Pending, outcome: &Outcome, limits: &Limits) -> jig::Printed 
                 structured,
                 None,
                 &limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
+                &crate::root::SHELL_PARTS,
             );
         }
     };

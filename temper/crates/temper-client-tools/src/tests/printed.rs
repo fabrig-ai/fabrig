@@ -43,7 +43,7 @@ fn every_printed_call_parses() {
         false,
         None,
         &f::limits_root().tools,
-        crate::root::DIAGNOSTIC_PREFIX,
+        &crate::root::SHELL_PARTS,
     );
     let (mut root, call) = f::message();
     root.answered(
