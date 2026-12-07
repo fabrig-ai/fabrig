@@ -6,7 +6,7 @@ procedures and people, keeps it in its own store, and drives external
 systems through an application's connectors. Every other document in
 this directory builds on it, and it is the first to read (README.md
 gives the order and the names). The mechanics are those of skein's
-`../foundation/programming-model.md`. What is still open is listed in section 12.
+`../foundation/programming-model.md`. What is still open is listed in section 14.
 
 ## 1. In one page
 
@@ -56,7 +56,8 @@ gives the order and the names). The mechanics are those of skein's
   jig's API is the primitives, as plumbing; a shape of work such as a
   chat is sugar over them, built only from plumbing.
 - **Mechanics are code, judgement is an LLM's.** Procedures carry out
-  what needs no judgement. An LLM is woken for what does.
+  what needs no judgement. An LLM is woken for what does. Time,
+  attention and the records of outcome are the mechanics' (section 12).
 - **Settings change at runtime** (section 13). Charters, templates, the
   policies projects are made from and the rules are the binary's
   defaults with the store's changes over them; a change is one decision,
@@ -83,7 +84,7 @@ systems   what the application's connectors drive
   its hosts and its configuration, with an id made at its first start.
   The engine is the only writer of the store and the only client of
   every connector's system, so it never needs a compare-and-swap against
-  itself. Scaling out is open (section 12).
+  itself. Scaling out is open (section 14).
 - **The engine decides; hosts host; agents think.** Agents reach the
   engine only through tools their host relays (hosts/README.md).
 - **The store is assumed.** It keeps durably what the engine gives it,
@@ -740,23 +741,54 @@ Where these stop, above the API, the application holds:
   guards and attack stories to use where they suit
   (`../protocol/browser/serving.md`, 1.2 and `../protocol/browser/testing.md`).
 
-## 12. Open questions
+## 12. Time, attention and outcomes are mechanics
 
-- **Agents as identities** that serve many tasks, such as a service's
-  standing operator. The model allows them; a long-lived task serves in
-  their place.
-- **Procedures written by agents,** deterministic workflows like a coding
-  agent's scripts. Until they are wanted, procedures are Rust, owned by
-  connectors or the core.
-- **Wake policies:** what wakes a task, and whether a cheap model should
-  triage news before a coordinator wakes. Tuned from use (tasks/README.md,
-  section 8).
-- **Scaling out:** engine/README.md, section 10's question.
-- **An event's payload:** a variant such as `Event::AcceptedTurn` carries its
-  fields loose, and its route gathers them for its helper, so a field added to
-  a variant is still written in its arms. Variants holding named structs would
-  end that, and break their readers across jig and the applications on it.
-  Default: as they stand, until a debt item names them.
+Section 1's *Mechanics are code, judgement is an LLM's*, as it reaches
+what an agent waits for and what moves a record of outcome
+(`temper/docs/design/draft/waits-and-proofs.md`, 3; the user,
+2026-12-06: "those owners are never agents, they are mechanics").
+
+- **Time.** Every instant that moves work is one of: a backstop jig
+  keeps (a question's bound and its pass-up, a reminder's pace, the six
+  hours of a deferral, a deadline, a budget's period, a stall); a
+  cadence a party set as data (a recurring task's period, a standing
+  task's cadence, `tasks/cadence.md`); or a connector's poll (below). No
+  agent names an instant or a period: a deferral waits for an answer or
+  a task's end (`tasks/deferrals.md`, 3), and no agent sets a timer.
+- **Attention.** What an agent hears follows from what its task holds
+  and is: its delegates, its questions, its dependencies, its holdings,
+  its proposals and escalations, and the topics its work item or its
+  role carries, which the core or the application installs. An agent
+  names no source to hear: no task outside its own work, no topic, no
+  timer, so no charter of any application declares it the subscribe
+  family (`engine/executors-tools.md`, 1), whose operations jig keeps
+  for procedures and an application's root. Which of its own
+  delegates' results wake it is its own choice, its `wake` mark, made
+  as freely as it schedules that work (`tasks/messages.md`, 3).
+- **Each act that makes work installs its wake.** A delegate's result
+  wakes by its requester's policy, or always where the requester marked
+  it `wake` or it is a person task, whose result is an answer; a
+  question's answer wakes its asker; a deferral's condition, met, makes
+  its holder due (`tasks/deferrals.md`, 4). Parking is an agent's one
+  waiting act: what it waits for follows from what it holds
+  (`engine/waits.md`).
+- **The outside world is a connector's.** A change outside the
+  deployment with no event of its own reaches work as news from a
+  connector's poll: a procedure that reads its system at a period the
+  connector declares, keeps the last value it read, and turns a
+  difference into news on a topic (`connectors-facts.md`, 1.3). Whoever
+  builds a feature that tracks something with no such connector builds
+  its poll; no agent is told to look again later.
+- **Records of outcome move by events.** A record of an outcome, a
+  landing, a verdict or an application's finding, moves by what the
+  mechanics observe: a filing, a landing, a run, a person's acceptance.
+  An agent's acts on one are judgements: route, hand on, return, put
+  aside, drop with a reason, claim a fix.
+
+*Why:* an agent that chose its own waits chose wrongly where it
+mattered: a goal deferred its finding with a six-hour timer that held
+off the closer landing its fix, each waiting for the other. A wait
+that follows from what a task holds can't name what will never come.
 
 ## 13. Settings
 
@@ -790,3 +822,20 @@ store, is the deployment's settings: its **charters**, its
   and its project's policy's as they stand (authority.md, section 6).
 - **Bounded:** revisions held and the charter versions they read are
   limits, sized at the start (engine/settings.md, 8).
+## 14. Open questions
+
+- **Agents as identities** that serve many tasks, such as a service's
+  standing operator. The model allows them; a long-lived task serves in
+  their place.
+- **Procedures written by agents,** deterministic workflows like a coding
+  agent's scripts. Until they are wanted, procedures are Rust, owned by
+  connectors or the core.
+- **Wake policies:** what wakes a task, and whether a cheap model should
+  triage news before a coordinator wakes. Tuned from use (tasks/README.md,
+  section 8).
+- **Scaling out:** engine/README.md, section 10's question.
+- **An event's payload:** a variant such as `Event::AcceptedTurn` carries its
+  fields loose, and its route gathers them for its helper, so a field added to
+  a variant is still written in its arms. Variants holding named structs would
+  end that, and break their readers across jig and the applications on it.
+  Default: as they stand, until a debt item names them.

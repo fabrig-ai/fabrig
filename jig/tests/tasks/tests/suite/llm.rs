@@ -51,6 +51,7 @@ fn amend(world: &mut World, task: u64, authority: Option<Authority>, llm: Option
             message,
             stop_run: false,
             amendment: Box::new(Amendment {
+                wake_mark: None,
                 cadence: None,
                 name: None,
                 tracked: None,

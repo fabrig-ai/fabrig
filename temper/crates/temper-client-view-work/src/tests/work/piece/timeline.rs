@@ -158,23 +158,14 @@ pub(super) fn milestone(page: &mut Fixture) {
     forge(page, GOAL, &[]);
 }
 
-pub(super) fn nested(page: &mut Fixture, leaves: &[c::TaskLine]) {
-    let aside = leaves.first().unwrap();
+pub(super) fn nested(page: &mut Fixture) {
     jig(page, GOAL, None, &[event(GOAL, GOAL_TITLE, ago(600), 2, question(GOAL, super::QUESTION))], None);
     forge(page, GOAL, &[]);
     forge(
         page,
-        aside.chip.task,
-        &[history(
-            aside.chip.task,
-            AT,
-            2,
-            w::HistoryWhat::Ended(w::HistoryEnded { ending: w::HistoryEnding::NoChange }),
-        )],
+        LEAF_ASIDE,
+        &[history(LEAF_ASIDE, AT, 2, w::HistoryWhat::Ended(w::HistoryEnded { ending: w::HistoryEnding::NoChange }))],
     );
-    for leaf in leaves.iter().skip(1) {
-        forge(page, leaf.chip.task, &[]);
-    }
 }
 
 pub(super) fn land(page: &mut Fixture) {
@@ -413,10 +404,10 @@ pub(super) fn nested_lines(page: &Fixture, tree: &Tree, bindings: &super::Bindin
         tree,
         bindings,
         &[
-            row("07:54", ASIDE, "Do one step set aside.", &["/tasks/105"]),
-            row("07:54", GOOD, "Do one step done.", &["/tasks/106"]),
-            row("07:54", GOOD, "Do one step done.", &["/tasks/107"]),
-            row("07:54", GOOD, "Do one step done.", &["/tasks/108"]),
+            row("07:54", ASIDE, "Change the headings set aside.", &["/work/105"]),
+            row("07:54", GOOD, "Check the wording done.", &["/Shop/tasks/106"]),
+            row("07:54", GOOD, "Check the files done.", &["/Shop/tasks/107"]),
+            row("07:54", GOOD, "Review the headings done.", &["/Shop/tasks/108"]),
             row("07:50", ASK_DOT, "Asks you: Leave reading a pasted path for later?", &[]),
             row("07:49", STEP, "Planned by Files between a chat and its person.", &["/work/101"]),
         ],
@@ -545,7 +536,7 @@ fn timeline_words_own_acts_but_not_private_reasons() {
             row("07:52", YOU, "Resumed.", &[]),
             row("07:51", YOU, "Paused by you.", &[]),
             row("07:50", STEP, "Held: It stopped making progress.", &[]),
-            row("07:49", STEP, "Verify the headers added.", &["/tasks/113"]),
+            row("07:49", STEP, "Verify the headers added.", &["/Shop/tasks/113"]),
         ],
     );
     for absent in ["PRIVATE PROPOSAL REASON", "982783", "PRIVATE MESSAGE BODY", "31 of 40 spent"] {
@@ -667,7 +658,7 @@ fn a_pieces_end_and_its_timeline_use_the_same_outcome() {
 }
 
 #[test]
-fn failed_and_closed_parts_link_back_to_their_tasks() {
+fn failed_and_closed_leaves_link_to_project_tasks() {
     const FAILED: u64 = 114;
     const CLOSED: u64 = 115;
     const FAILED_TITLE: &[u8] = b"Read the records";
@@ -698,12 +689,42 @@ fn failed_and_closed_parts_link_back_to_their_tasks() {
         &tree,
         &bindings,
         &[
-            row("07:54", RED, "Read the records failed.", &["/tasks/114"]),
-            row("07:54", ASIDE, "Try another route closed.", &["/tasks/115"]),
+            row("07:54", RED, "Read the records failed.", &["/Shop/tasks/114"]),
+            row("07:54", ASIDE, "Try another route closed.", &["/Shop/tasks/115"]),
             row("07:53", START, "Started by you.", &[]),
         ],
     );
     assert!(!super::has(&tree, "PRIVATE"));
+}
+
+#[test]
+fn an_unnamed_project_routes_a_leaf_to_work() {
+    const LEAF: u64 = 116;
+    const TITLE: &[u8] = b"Read the records";
+    const WORK: &str = "/work/116";
+    let mut document = super::document(NEW, b"Route the files", b"goal");
+    document.made = ago(420);
+    let mut page = super::open(&document);
+    let mut frame = page.root.pages().me(page.root.client()).unwrap().clone();
+    frame.projects.clear();
+    f::deliver_me(&mut page.root, page.me, frame);
+    let mut leaf = super::part(LEAF, NEW, TITLE, b"check");
+    leaf.parts = list(&[c::RowPart::Nothing]);
+    super::end(&mut leaf, c::ChipEnding::Done(c::ResultValue::Report(text(b"Done"))));
+    super::table(&mut page, NEW, &[], &[leaf]);
+    jig(&mut page, NEW, None, &[], None);
+    forge(&mut page, NEW, &[]);
+    let (tree, bindings) = tree(&page);
+    let parts = super::parts(&tree, "Parts · 1".as_bytes());
+    let [part] = parts.as_ref() else { panic!("one part") };
+    let name = children(&tree, children(&tree, part)[1])[0];
+    super::href(&page, &tree, &bindings, name, WORK.as_bytes());
+    lines(
+        &page,
+        &tree,
+        &bindings,
+        &[row("07:54", GOOD, "Read the records done.", &[WORK]), row("07:53", START, "Started by you.", &[])],
+    );
 }
 
 #[test]

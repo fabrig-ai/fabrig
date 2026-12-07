@@ -221,7 +221,7 @@ fn a_fresh_box_me_lists_the_stock_charters_at_fabrig_scale() {
     let core::acts::Bounds::Create { procedures, charters, .. } = &offered.within else { panic!("create bounds") };
     assert_eq!(
         procedures.iter().map(|procedure| (procedure.connector, procedure.code)).collect::<Vec<_>>(),
-        [(1, 2), (core::RECURRING, core::GATHERING), (1, 3), (1, 4), (1, 6), (1, 8)]
+        [(1, 2), (core::RECURRING, core::GATHERING), (1, 3), (1, 4), (1, 6), (1, 8), (1, forge::FLAKE_TRIALS_CODE)]
     );
     assert_eq!(charters.as_slice(), STOCK_OFFERS.map(|(number, _, _)| number));
     for (number, turns, seconds) in STOCK_OFFERS {
@@ -482,8 +482,7 @@ fn real_init_policy_fits_with_two_long_github_repositories() {
         "the next welcome selection exceeds the profile's project capacity"
     );
     let bytes = people::policy_bytes(&snapshot).expect("exact joined snapshot bytes");
-    // The Save procedure and its publication job each take 8 bytes in four policy authorities.
-    assert_eq!(bytes, 6_583);
+    assert_eq!(bytes, fixtures::STOCK_POLICY_BYTES);
     std::eprintln!(
         "real init joined policy: {bytes}/8192 requested bytes, configured bound {}; profile project capacity {capacity}; adopted=2; owner=39, repositories=64 bytes each; next welcome MakeProject refuses Projects",
         limits.policy_bytes

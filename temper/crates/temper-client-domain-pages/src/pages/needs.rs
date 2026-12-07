@@ -140,6 +140,7 @@ pub enum Holds {
     Triager,
     Owner,
     Raised { task: u64, blocked: bool },
+    Accept { raised: bool },
 }
 /// A question's route and the judgement at its chat (temper/docs/design/client/pages/needs-you.md, 1, Its path).
 #[derive(Debug)]
@@ -275,11 +276,7 @@ fn asking(card: &Card) -> Option<(Option<u64>, Option<Wall>)> {
     if let Some(ReadValue::PersonTask(task)) = &card.page
         && crate::question::in_words(task)
     {
-        let requester = match task.requester {
-            contract::Requester::Task(task) => Some(task),
-            contract::Requester::Person(_) | contract::Requester::Deployment { .. } => None,
-        };
-        return Some((requester, task.since));
+        return Some((requester_task(task.requester), task.since));
     }
     None
 }
@@ -303,17 +300,7 @@ pub fn why(root: &dyn Root, need: Need<'_>) -> Option<Why> {
             asking_task = Some(first.task);
             chat = chat_asked(document, part.path.as_slice(), question.message);
         }
-        let asked = match chat {
-            Some(row) => Some(row),
-            None => newest_asked(document, asking_task, since),
-        };
-        if let Some(row) = asked
-            && let Some(reach) = temper_protocol_reaches::reach_from(&row.reach)
-            && !reach.decided()
-        {
-            return Some(Why::Reach { project, reach });
-        }
-        return if document.cut { None } else { Some(Why::Direct) };
+        return asking_why(project, document, asking_task, since, chat);
     }
     match card.group {
         contract::InboxGroup::Proposals => Some(Why::Proposal),
@@ -333,6 +320,78 @@ pub fn why(root: &dyn Root, need: Need<'_>) -> Option<Why> {
         | contract::InboxGroup::Replies => None,
     }
 }
+/// The person task detail uses the same decision and requester facts as its need card.
+#[must_use]
+pub fn task_why(root: &dyn Root, task: &contract::Task) -> Option<Why> {
+    if !crate::question::task_in_words(task) {
+        return None;
+    }
+    let super::decided::Document::Delivered(document) = root.pages().decisions(task.project) else { return None };
+    asking_why(task.project, document, requester_task(task.requester), Some(task.made), None)
+}
+
+const fn requester_task(requester: contract::Requester) -> Option<u64> {
+    match requester {
+        contract::Requester::Task(task) => Some(task),
+        contract::Requester::Person(_) | contract::Requester::Deployment { .. } => None,
+    }
+}
+
+fn asking_why(
+    project: u32,
+    document: &Decisions,
+    task: Option<u64>,
+    since: Option<Wall>,
+    chat: Option<&Asked>,
+) -> Option<Why> {
+    let asked = match chat {
+        Some(row) => Some(row),
+        None => newest_asked(document, task, since),
+    };
+    if let Some(row) = asked
+        && let Some(reach) = temper_protocol_reaches::reach_from(&row.reach)
+        && !reach.decided()
+    {
+        return Some(Why::Reach { project, reach });
+    }
+    if document.cut { None } else { Some(Why::Direct) }
+}
+
+/// The selected person task waits on the reader if addressed to them, or if its role task is an open need.
+#[must_use]
+pub fn task_waits_on_reader(root: &dyn Root, task: &contract::Task) -> bool {
+    let client = root.client();
+    let Some(reader) = client.link().party else { return false };
+    match task.chip.executor {
+        contract::ChipExecutor::Party { party } => party == reader,
+        contract::ChipExecutor::Role { .. } => {
+            let session = root.pages().needs();
+            let key = ObjectKey::PersonTask(task.chip.task);
+            let Some(document) = client.document(handle()) else { return false };
+            if !session.watching
+                || document.state == State::Ended
+                || document.too_large.is_some()
+                || session.answered_here(key)
+            {
+                return false;
+            }
+            let Some(Latest::Jig(contract::Delivery::Inbox(inbox))) = document.latest else { return false };
+            if inbox.party != reader {
+                return false;
+            }
+            for row in &inbox.needs {
+                if row.card_key() == key && row.shows_in(task.project) {
+                    return true;
+                }
+            }
+            false
+        }
+        contract::ChipExecutor::Agent { .. }
+        | contract::ChipExecutor::Procedure { .. }
+        | contract::ChipExecutor::Job { .. } => false,
+    }
+}
+
 fn newest_asked(document: &Decisions, task: Option<u64>, since: Option<Wall>) -> Option<&Asked> {
     let mut newest: Option<&Asked> = None;
     for row in &document.asked {

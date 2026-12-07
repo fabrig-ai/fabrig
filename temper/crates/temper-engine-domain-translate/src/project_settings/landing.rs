@@ -1,4 +1,4 @@
-//! Cross-domain landing judgements (temper/docs/design/domain/landing-settings.md, 1.1, 1.4).
+//! Cross-domain landing judgements (temper/docs/design/domain/landing-settings.md, 1.1, 1.4 and 1.5).
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List};
 use temper_engine_domain_forge as forge;
@@ -94,6 +94,43 @@ fn file_refusal(forge: &forge::Domain, asked: &settings::Asked, gates: &settings
         }
     }
     None
+}
+
+pub(super) fn home_file_refusal(forge: &forge::Domain, asked: &settings::Asked) -> Option<Box<[u8]>> {
+    if asked.kind != 2 && asked.kind != 4 {
+        return None;
+    }
+    let settings::Edit::Set(value) = &asked.edit else { return None };
+    let commit = forge.home_landing_revision(asked.scope)?.commit?;
+    let stored = forge.setting(asked.kind, asked.scope, asked.number);
+    let same = if let settings::Value::Landing(landing) = &value.value {
+        let defaults = settings::ProjectLanding::default();
+        let kept = match stored {
+            Some(settings::SizedValue { value: settings::Value::Landing(landing), .. }) => landing,
+            Some(_) | None => &defaults,
+        };
+        let with_unheld_fields = settings::ProjectLanding {
+            combine_main: landing.combine_main,
+            combine_other: landing.combine_other,
+            hook_timeout_max_seconds: landing.hook_timeout_max_seconds,
+            live_copies_per_person: landing.live_copies_per_person,
+            ..kept.clone()
+        };
+        *landing == with_unheld_fields
+    } else if let Some(kept) = stored {
+        value.value == kept.value
+    } else {
+        false
+    };
+    if same {
+        return None;
+    }
+    let commit = forge::commit_text(&commit);
+    Some(words(&[
+        b"a project's landing is in .temper/landing.toml at ",
+        commit.get(..12).expect("a commit has at least twelve hex digits"),
+        b": change it by a landing",
+    ]))
 }
 
 fn words(parts: &[&[u8]]) -> Box<[u8]> {

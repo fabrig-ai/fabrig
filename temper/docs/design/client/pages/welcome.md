@@ -116,10 +116,23 @@
     usable, else to Model; with none, it reads "Set up temper" and goes to
     Forge.
   - *"Try the playground"* sends `StartPlayground` while no playground
-    is read (`../forge/family.md`, 7) and opens `NewChat`, in the playground's project
-    once its read names it, which the start's acts make
-    (`../../protocol/setup/playground.md`); until then `NewChat` shows the
-    playground's start under way, as in that project.
+    is read (`../forge/family.md`, 7), and the welcome stays: its card
+    shows the start under way, then its failure, if it fails (2, *The
+    playground's start*), until the playground's project's Home opens
+    with the guide (2), once the playground runs and `me` lists the
+    project, which the start's acts make
+    (`../../protocol/setup/playground.md`). No other page shows between
+    them, so no page says "No project yet" on the way (the look request
+    `playground-arrival`). A start chosen off the Welcome step, by the
+    foot's "Try the playground instead" on Forge and Model, by the page
+    with no project's "Try the playground" (`README.md`), or by Start
+    over once its reset is answered (`../forge/family.md`, 7), opens the
+    Welcome step at `/welcome?at=welcome` first, as a new entry, so that
+    its card shows the start. Home then opens in that Welcome step's
+    place, and as a new entry over a Welcome step the person pressed on,
+    so that back leads where it led before the start. While the start is
+    out and until Home opens or the start fails, the card keeps its
+    place and words, whatever the playground's read answers meanwhile.
     *"Set up temper"* opens its Forge step. Its card comes first, the
     default, its button the step's one primary act, the playground's
     card after it, its button secondary (the user, 2026-11-04). It
@@ -416,12 +429,39 @@ repository, and the tours are copied from its read (`../forge/family.md`, 7.1):
 - **The dialog** opens from the tag, once on arrival in that browser
   client and automatically when a new step is reached. It is centred over
   the dimmed page, 680 px wide on arrival, 560 px for a tour, within the
-  viewport on a phone. "This is the playground" explains that the
+  viewport on a phone. It takes its own opening focus, so that no ring
+  shows as it opens until a key moves the focus (`../web/look.md`, 15).
+  "This is the playground" explains that the
   scripted model and in-memory forge are playing whiteboard, not doing
   real work. The tours each have their length and a Start button. The
   line "All of this is in your terminal too: run `temper`." precedes
   "Start over" and "Set up temper"; both acts remain available in the
   tour dialog (`../forge/family.md`, 7).
+- **The arrival guide in colour** (the look request `playground-arrival`),
+  after Ask temper's cards and Home's tile labels; the tour dialog, its
+  steps, "Got it", "Look around" and its other tours' Start buttons, and
+  the tag keep their look:
+  - *its head:* temper's ✦ mark in the signal's colours, 40 px, beside
+    the heading, the description under the heading;
+  - *its tours:* "Take a tour", in a tile label's look, over the tours
+    as cards, two to a line, one on a phone, each one button named
+    "Start TITLE" holding the tour's icon, its title and its length, a ›
+    at its right. The icon and its tint are the tour's by its name:
+    `pair` two speech bubbles on Ask temper's blue, `milestone` a flag on
+    its teal, any other name the bubbles on the blue; at night, Ask
+    temper's night tints. A started tour keeps its card, icon, title and
+    length, not pressable and without the ›. With no tours (Widget's
+    story), neither the label nor the cards show. A refused tour's
+    status shows under the cards;
+  - *the terminal line* on a paper strip, the steps' terminal icon at
+    its left, `temper` in a mono chip;
+  - *its foot,* over a hairline: "Start over" quiet at the left, "Set up
+    temper" outlined at the right;
+  - *the dialog:* 16 px corners, no border, a shadow and a hairline edge.
+
+  Tab from the opened guide reaches the ×, each tour's card, "Start
+  over", then "Set up temper". The terminal's launchpad and its arrival
+  are unchanged.
 - **Start a tour** arms it, opens NewChat with its request typed and
   leaves Send to the person. The tour dialog lists the steps, opening the
   current step with its words and "Got it". On completion it offers to
@@ -429,15 +469,27 @@ repository, and the tours are copied from its read (`../forge/family.md`, 7.1):
   ×, Escape, the backdrop or Got it. Once closed, the current step's
   target is ringed only where the ordinary page shows that work; nothing
   unrelated is ringed and no page opens just to show a target.
-- **The playground's start,** on `NewChat`, at the head of its thread
-  (`README.md`; the first run's first step): no status once it runs,
-  the tag saying it is the playground; while its start is
-  out or its read answers starting (`../forge/family.md`, 7), the status "Starting" and its
-  suggestions disabled; once the start failed, the status "Not
-  started"; the context line; once the start failed, under it "The
-  playground did not start: WHY." with "Try again", WHY "its fakes did
-  not start (BOX'S WHY)", "the scripted model's account was refused",
-  "OWNER/NAME was not adopted" or "Playground forge did not connect";
+- **The playground's start,** on the Welcome step's "Try the
+  playground" card (1, *"Try the playground"*; the look request
+  `playground-arrival`): while this client's start is out, its read
+  answering starting, or running before Home opens
+  (`../forge/family.md`, 7), the card's button reads "Starting the
+  playground…", disabled and busy, and the set up card's act waits,
+  disabled, taking no press; the cards keep their headings and words.
+  Once the start failed, the card shows under its words, in the busy
+  button's place, "The playground did not start: WHY." with "Try
+  again", WHY "its fakes did not start (BOX'S WHY)", "the scripted
+  model's account was refused", "OWNER/NAME was not adopted" or
+  "Playground forge did not connect", and the set up card's act is
+  pressable again; "Try again" starts it again, the button busy as
+  before. A failure with no playground read draws no sentence: the card
+  offers "Try the playground" again. Its look is
+  `../web/look-welcome.md`, 1.
+- **`NewChat` in the playground's project,** at the head of its thread
+  (`README.md`; the first run's first step): no status, the tag saying
+  it is the playground, and no start of it, waiting or failed, which
+  is the welcome's card's (above); its suggestions and Send disabled
+  while a start of it is out or has failed; the context line;
   then the page's `.meta-line` (`README.md`), and under it a list, `.starters`, named "Suggested requests"
   of one button per tour request in read order, named by its words. The
   tourless Widget fixture uses its suggested requests. The model's name

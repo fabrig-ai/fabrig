@@ -23,8 +23,12 @@ fn goal_closing_follows_the_live_closer_and_marks_only_figure_changes() {
     use temper_client_protocol_wire::v1::GoalClosing::{self, Closing, Landing};
     use temper_engine_domain_forge_closer::{Running, Step};
 
-    let mut d = domain();
+    let mut d = fixtures::adopted_domain();
     let goal = 7;
+    let mut land = fixtures::opening_row();
+    land.change.state =
+        temper_engine_domain_forge_change::State::Queued { head: fixtures::HEAD, ready_since: env().wall };
+    outputs(&mut d, Event::Change { row: land });
     assert_eq!(d.goal_closing(goal), GoalClosing::None);
     outputs(&mut d, Event::Closer { row: closer(1, 8, false) });
     outputs(&mut d, Event::Closer { row: closer(2, goal, true) });
@@ -41,13 +45,13 @@ fn goal_closing_follows_the_live_closer_and_marks_only_figure_changes() {
     row.closer.retry = Some(Step::Land);
     save(row.clone(), Closing, false);
     row.making = Some(Step::Land);
-    save(row.clone(), Landing, true);
+    save(row.clone(), Closing, false);
     row.making = None;
     row.closer.retry = None;
-    row.closer.running = Some(Running { step: Step::Land, change: 9 });
-    save(row.clone(), Landing, false);
+    row.closer.running = Some(Running { step: Step::Land, change: fixtures::CHANGE });
+    save(row.clone(), Landing, true);
     row.closer.running = None;
-    row.closer.landing = Some(9);
+    row.closer.landing = Some(fixtures::CHANGE);
     save(row.clone(), Landing, false);
     for step in [Step::Close, Step::CatchUp] {
         let mut again = row.clone();
@@ -65,6 +69,71 @@ fn goal_closing_follows_the_live_closer_and_marks_only_figure_changes() {
     save(row, GoalClosing::None, true);
     let out = outputs(&mut d, Event::ForgetProjection { goal });
     assert!(!out.contains(&Request::PartMarked { task: goal }));
+}
+
+#[test]
+fn a_goals_land_change_must_be_counted_in_the_home_queue() {
+    use temper_client_protocol_wire::v1::GoalClosing::{Closing, Landing, Resolving};
+    use temper_engine_domain_forge_change::State::{Checking, Opening, Queued, Resolving as ResolvingChange, Updating};
+    const GOAL_NUMBER: u64 = 7;
+    const TASK: u64 = fixtures::CHANGE;
+    const MAIN: &[u8] = b"release"; // The adoption, not a branch-name convention, says where main is.
+    const OTHER: &[u8] = b"main";
+    let clock = env();
+    let mut d = fixtures::adopted_domain();
+    d.repositories.get_mut(&REPO).unwrap().landing = MAIN.into();
+    let mut closer = closer(3, GOAL_NUMBER, false);
+    closer.closer.landing = Some(TASK);
+    outputs(&mut d, Event::Closer { row: closer });
+    assert_eq!(d.goal_closing(GOAL_NUMBER), Closing);
+    let mut land = fixtures::opening_row();
+    land.pending = None;
+    land.goal = Some(GOAL_NUMBER);
+    let waiting = Queued { head: fixtures::HEAD, ready_since: clock.wall };
+    let conflict = ResolvingChange { requested: true, base: fixtures::BASE };
+    let turn = Updating { from: fixtures::HEAD, base: fixtures::BASE, ready_since: clock.wall };
+    for (base, state, owns_turn, expected, waiting, marked) in [
+        (MAIN, Opening { requested: true }, false, Closing, 0, false),
+        (MAIN, conflict.clone(), false, Closing, 0, false),
+        (OTHER, waiting.clone(), false, Closing, 0, false),
+        (MAIN, waiting.clone(), false, Landing, 1, true),
+        (MAIN, turn, true, Landing, 1, false),
+        (MAIN, conflict.clone(), false, Resolving, 0, true),
+        (MAIN, Checking { head: fixtures::HEAD }, false, Closing, 0, true),
+        (MAIN, conflict, false, Resolving, 0, true),
+        (MAIN, waiting, false, Landing, 1, true),
+    ] {
+        land.base = base.into();
+        land.change.state = state;
+        land.change.owns_turn = owns_turn;
+        if base == MAIN
+            && let Queued { ready_since, .. } = land.change.state
+        {
+            land.change.ready_since = Some(ready_since);
+        }
+        let mut out = Queue::uncapped();
+        if let ResolvingChange { .. } = land.change.state
+            && land.change.ready_since.is_none()
+        {
+            // A different change can refresh the queue during this preflight conflict.
+            out.push(Request::Marked { tasks: Box::new([changes_subject(adopted().project)]) });
+        }
+        d.changes.insert(TASK, land.clone()).unwrap();
+        domain::save_change(&mut d, &mut out, land.clone());
+        status::recount_marked(&mut d, &clock.limits, 0, &mut out);
+        assert_eq!(d.goal_closing(GOAL_NUMBER), expected, "{:?}", land.change.state);
+        assert_eq!(collected(out).contains(&Request::PartMarked { task: GOAL_NUMBER }), marked);
+        let view = d.changes_view(adopted().project, clock.wall, &Limits { changes_rows: 0, ..clock.limits }).unwrap();
+        let mut counted = 0;
+        for queue in &view.queues {
+            if queue.home {
+                assert!(queue.changes.is_empty(), "the counted row is beyond the cut");
+                counted = queue.waiting;
+                break;
+            }
+        }
+        assert_eq!(counted, waiting);
+    }
 }
 
 #[test]

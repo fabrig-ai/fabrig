@@ -8,7 +8,7 @@ use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000;
 const REQUEST: &[u8] = br#"{"version":1,"goal":7,"changes":[{"task":9,"landed":true}]}"#;
-const CUSTOM_CEILING: u32 = 1_800;
+const CUSTOM_CEILING_MS: u32 = 1_800_500;
 const DEFAULT_CEILING: u32 = 3_600;
 
 fn goal_world(authority: bool) -> (World, engine::Assignment, Box<[u8]>, u64) {
@@ -23,7 +23,7 @@ fn goal_world_with_landing_settings(
     authority: bool,
     close_worker: bool,
     flakes: Option<forge_top::settings::Flakes>,
-    hook_ceiling: Option<u32>,
+    hook_ceiling_ms: Option<u32>,
 ) -> (World, engine::Assignment, Box<[u8]>, u64) {
     let landing_deployment = Box::new([engine::LandingRule {
         sets: Box::new([]),
@@ -56,7 +56,7 @@ fn goal_world_with_landing_settings(
     if let Some(flakes) = flakes {
         world = world.with_flakes(flakes);
     }
-    if let Some(ceiling) = hook_ceiling {
+    if let Some(ceiling) = hook_ceiling_ms {
         world = world.with_hook_ceiling(ceiling);
     }
     let mut world = goal_branch::method(world);
@@ -195,11 +195,11 @@ fn refusal_commit(commit: [u8; 32]) -> String {
 }
 
 #[test]
-fn run_and_close_workspace_items_carry_restored_project_bounds() {
+fn run_and_close_workspace_items_carry_live_ceiling_and_restored_flakes() {
     use forge_top::settings::Flakes;
     for (flakes, expected, ceiling, expected_ceiling) in [
-        (Some(Flakes::Never), Some(0), Some(CUSTOM_CEILING), CUSTOM_CEILING),
-        (Some(Flakes::Rerun(3)), Some(3), Some(CUSTOM_CEILING), CUSTOM_CEILING),
+        (Some(Flakes::Never), Some(0), Some(1_800_000), 1_800),
+        (Some(Flakes::Rerun(3)), Some(3), Some(CUSTOM_CEILING_MS), 1_801),
         (None, None, None, DEFAULT_CEILING),
     ] {
         let (mut world, goal, branch, _) = goal_world_with_landing_settings(true, true, flakes, ceiling);

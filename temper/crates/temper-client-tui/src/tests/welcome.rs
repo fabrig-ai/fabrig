@@ -1075,6 +1075,9 @@ fn welcome_read_with_watches(
                         })),
                         None => None,
                     },
+                    w::Read::Restart => {
+                        Some(wire::restart_answer(&w::RestartAnswer { rows: List::with_capacity(0), more: 0 }))
+                    }
                     w::Read::Limits(_)
                     | w::Read::LimitHolds(_)
                     | w::Read::Setting(_)

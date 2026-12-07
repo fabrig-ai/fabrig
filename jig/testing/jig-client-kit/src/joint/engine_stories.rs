@@ -475,6 +475,7 @@ fn a_delegate_held_past_its_tries_is_escalated_to_a_person_and_released() {
                 jig_domain_people::ApplicationScope::Project(1),
                 ops::Op::Create {
                     batch: ops::Batch::Tasks(Box::new([jig_domain_core::Delegate {
+                        wake_mark: false,
                         recipe: None,
                         recipes: None,
                         charter: None,

@@ -103,6 +103,7 @@ impl Peer {
             | io::Event::Output { .. }
             | io::Event::Spawned { .. }
             | io::Event::Exited { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Resized
             | io::Event::Window { .. }
@@ -136,6 +137,7 @@ impl Peer {
             | io::Event::Output { .. }
             | io::Event::Spawned { .. }
             | io::Event::Exited { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Resized
             | io::Event::Window { .. }

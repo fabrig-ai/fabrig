@@ -397,34 +397,25 @@ fn check_activity(observed: &Observed, read: Read) -> Vec<&Value> {
         .collect()
 }
 
-/// The real-clock wake and cooperative run cancellation (testing/reference-case.md).
+/// The marked wake and cooperative run cancellation (testing/reference-case.md).
 #[must_use]
 pub fn step_4_3(observed: &Observed) -> Vec<Miss> {
-    const TIMER: Promise = Promise::Must("a timer (exact)");
+    const WAKE: Promise = Promise::Must("a marked result (exact)");
     const CANCEL: Promise = Promise::Must("cancel (exact)");
     let mut misses = Vec::new();
     let benchmark = task_document(observed, Read::BenchmarkEnded);
-    let director_activity = check_activity(observed, Read::DirectorTimer);
-    let timer = director_activity
-        .iter()
-        .find_map(|line| number(line, "/line/heard/kind/timer/subscription").zip(number(line, "/line/heard/number")));
-    step_check(
-        &mut misses,
-        "4.3",
-        timer.is_some(),
-        TIMER,
-        "the director's activity must record the timer's subscription and wake",
-    );
-    let queries: Vec<_> = observed.told.iter().filter(|told| told.agent == Agent::Check).collect();
-    step_check(
-        &mut misses,
-        "4.3",
-        timer.is_some_and(|(subscription, _message)| {
-            queries.iter().any(|told| check_timer_delivery(told, subscription))
-        }),
-        TIMER,
-        "the director must read the timer's empty wake after its subscription result, in that query or a later one",
-    );
+    for (words, why) in [
+        (super::BENCHMARK_RUNNING, "the director must hear that the benchmark is running before cancelling it"),
+        (super::B_REPORT, "the director must hear the marked owner's report after cancellation"),
+    ] {
+        step_check(
+            &mut misses,
+            "4.3",
+            observed.told.iter().any(|told| told.agent == Agent::Check && check_words_delivery(told, words)),
+            WAKE,
+            why,
+        );
+    }
     step_check(
         &mut misses,
         "4.3",
@@ -442,66 +433,27 @@ pub fn step_4_3(observed: &Observed) -> Vec<Miss> {
     misses
 }
 
-// Smith offers queued messages beside settled tool results, including subscribe's
-// result (smith/docs/design/domain/run-messages.md, 1). A live wait is only one delivery seam.
-fn check_timer_delivery(told: &Told, subscription: u64) -> bool {
-    use skein_fake_llm_domain::api::{Part, Role};
-    let result = format!("Subscription {subscription} added");
-    let wake = format!("{}: ", super::CHECK);
-    let mut subscribed = false;
-    for message in &told.history {
-        if message.role != Role::User {
-            continue;
-        }
-        for part in &message.parts {
-            match part {
-                Part::ToolOutput { output, is_error: false, .. } if contains(output, &result) => subscribed = true,
-                Part::Text { text }
-                    if subscribed && text.split(|byte| *byte == b'\n').any(|line| line == wake.as_bytes()) =>
-                {
-                    return true;
-                }
-                Part::Text { .. } | Part::ToolOutput { .. } | Part::ToolCall { .. } | Part::Opaque { .. } => {}
-            }
-        }
-    }
-    false
+fn check_words_delivery(told: &Told, words: &str) -> bool {
+    user_words(told).any(|text| contains(text, words))
 }
 
 #[cfg(test)]
-mod check_timer_tests {
-    use super::{Agent, Told, check_timer_delivery};
+mod check_wake_tests {
+    use super::{Agent, Told, check_words_delivery};
     use skein_fake_llm_domain::api::{Message, Part, Role};
 
     #[test]
-    fn timer_delivery_requires_the_subscription_result_before_the_wake() {
-        let receipt = Part::ToolOutput {
-            id: b"subscribe".as_slice().into(),
-            output: b"Subscription 12 added".as_slice().into(),
-            is_error: false,
-        };
-        let wake = Part::Text { text: format!("{}: ", crate::case::CHECK).into_bytes().into() };
-        let message = |role, parts: Vec<Part>| Message { role, parts: parts.into() };
-        for (name, messages, subscription, met) in [
-            ("beside result", vec![message(Role::User, vec![receipt.clone(), wake.clone()])], 12, true),
-            (
-                "later query",
-                vec![
-                    message(Role::User, vec![receipt.clone()]),
-                    message(Role::Assistant, vec![]),
-                    message(Role::User, vec![wake.clone()]),
-                ],
-                12,
-                true,
-            ),
-            ("wake first", vec![message(Role::User, vec![wake.clone(), receipt.clone()])], 12, false),
-            ("no result", vec![message(Role::User, vec![wake.clone()])], 12, false),
-            ("no wake", vec![message(Role::User, vec![receipt.clone()])], 12, false),
-            ("another subscription", vec![message(Role::User, vec![receipt.clone(), wake.clone()])], 13, false),
-            ("assistant words", vec![message(Role::Assistant, vec![receipt, wake])], 12, false),
+    fn the_check_counts_the_owners_report_in_user_words() {
+        let report = crate::case::B_REPORT;
+        let part = Part::Text { text: report.as_bytes().into() };
+        for (role, word, met) in [
+            (Role::User, part.clone(), true),
+            (Role::Assistant, part, false),
+            (Role::User, Part::Text { text: b"Not the report".as_slice().into() }, false),
         ] {
+            let messages = [Message { role, parts: Box::new([word]) }];
             let told = Told::with_agent(Agent::Check, b"", &messages);
-            assert_eq!(check_timer_delivery(&told, subscription), met, "{name}");
+            assert_eq!(check_words_delivery(&told, report), met);
         }
     }
 }

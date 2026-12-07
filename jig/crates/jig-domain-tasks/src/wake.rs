@@ -70,7 +70,7 @@ pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
         crate::Executor::Agent { .. } => true,
         crate::Executor::Person(_) | crate::Executor::Procedure { .. } | crate::Executor::Job { .. } => false,
     };
-    if agent && crate::decision_holdings::active_escalation(domain, number) {
+    if agent && (word.forced_result() || crate::decision_holdings::active_escalation(domain, number)) {
         return WakeRule::Immediate;
     }
     let live_run = match task.phase {
@@ -239,6 +239,7 @@ pub(crate) fn met(
         return;
     }
     let word = Word {
+        forced: false,
         number: message,
         from: by,
         kind: MessageKind::Met { dependency, removed },
@@ -423,6 +424,20 @@ pub(crate) fn after_message(
         | Phase::Held { .. }
         | Phase::Ended(_) => {}
     }
+}
+
+pub(crate) fn first_forced(row: &crate::TaskRecord) -> Option<Word> {
+    match row.executor() {
+        crate::Executor::Agent { .. } => {
+            for word in &row.inbox {
+                if word.forced_result() {
+                    return Some(word.clone());
+                }
+            }
+        }
+        crate::Executor::Person(_) | crate::Executor::Procedure { .. } | crate::Executor::Job { .. } => {}
+    }
+    None
 }
 
 /// News and results arriving after the offered prefix keep their own wake policy.

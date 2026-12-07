@@ -111,6 +111,7 @@ record DeviceRow = f::DeviceView { at via s::wall }
 record Devices = f::DevicesView { rows slice }
 enum FindingKind = f::FindingKind both ways
 enum Severity = f::Severity both ways
+enum FindingProof = f::FindingProof both ways
 record FileFinding = f::FileFinding to domain
 enum FindingState = f::FindingState both ways
 record FindingsTriage
@@ -131,20 +132,31 @@ record FindingDeferred
 enum FindingHoldingState = f::findings::HoldingState { heard { at via s::wall } }
 record FindingHeld = f::HoldingView to record { since via s::wall }
 enum FindingDelivery = f::Delivery to record { held tuple }
+record FindingClaimRow = f::findings::FindingClaimRow { integrated via s::wall }
+record FindingAskRow = f::findings::FindingAskRow { since via s::wall }
+record ProvedRunRow = f::ProvedRun
+record ProvedTrialsRow = f::ProvedTrials
+record ProvedPersonRow = f::ProvedPerson
+enum FindingEvidence = f::ProofEvidence { run tuple, trials tuple, person tuple }
+record FindingProvedRow = f::FindingProved { at via s::wall }
 record FindingRow = f::FindingRow { at via s::wall }
 enum BlameStrength = f::BlameStrength
 record BlamedGoal = f::BlamedGoal
 record BlamedMember = f::BlamedMember
 record BlamedLanding = f::BlamedLanding { goals slice, members slice }
 record FindingBlame by hand
+record FlakeRateRow = f::FlakeRate
+record FlakeTrialsRow by hand
 record FindingDetail = f::FindingAnswer
 record FindingRepair = f::RepairAct to domain { more slice }
 enum EscalateBecause = f::Because to domain
 record Escalate = f::EscalateAct to domain { more slice, choices slice }
 record FindingBlameAct by hand
 record Triaged by hand
-enum Triage = f::Triage to domain { route tuple, drop tuple, repair tuple, blame tuple, escalate tuple }
+record FindingProofAct = f::ProofAct to domain
+enum Triage = f::Triage to domain { route tuple, drop tuple, repair tuple, blame tuple, escalate tuple, proof tuple }
 record TriageFinding = f::TriageFinding to domain
+record AnswerFinding = f::AnswerFinding to domain
 enum FindingRefusal = f::FindingRefusal { no_area tuple, full tuple, not_yours tuple, words tuple }
 
 record TierHoldAct
@@ -374,6 +386,8 @@ record TourReached = tour::TourReached
 
 record PlaygroundAnswer by hand
 record DeploymentAnswer = h::Deployment
+record RestartRow = d::RestartRow
+record RestartAnswer = d::RestartAnswer { rows slice }
 record Pull by hand
 enum Watch by hand
 

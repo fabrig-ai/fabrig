@@ -182,6 +182,7 @@ impl Exchange {
             | LowerEvent::Output { .. }
             | LowerEvent::Spawned { .. }
             | LowerEvent::Exited { .. }
+            | LowerEvent::ChildUsage { .. }
             | LowerEvent::Usage { .. }
             | LowerEvent::Resized
             | LowerEvent::Window { .. }

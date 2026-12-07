@@ -49,6 +49,7 @@ fn make(world: &mut World, template: &tasks::TaskRecord, standing: bool) -> u64 
             reply: Some(ReplyTo::new(Token::new(number))),
             creator: template.requester,
             batch: Box::new([tasks::New {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),

@@ -164,7 +164,9 @@ fn print_writes_every_page_and_the_bundle() {
     let signin = fs::read_to_string(out.join("connect-model-signing-in.html")).expect("sign-in page");
     assert!(signin.contains("href=\"https://issuer.example/visit/gallery-sign-in\""), "external sign-in href");
     let closing = fs::read_to_string(out.join("chat-closing.html")).expect("confirmation page");
-    assert!(closing.contains("<dialog open "), "static confirmation opens");
+    let (_, dialog) = closing.split_once("<dialog open ").expect("static confirmation opens");
+    let (attributes, _) = dialog.split_once('>').expect("confirmation attributes");
+    assert!(attributes.contains(" tabindex=\"-1\""), "static confirmation preserves the opening focus target");
     let chats = fs::read_to_string(out.join("chats-solo.html")).expect("chats page");
     assert!(chats.contains("<title>Talk to an agent about robin/tally. · temper</title>"), "shell heading title");
     let signed_out = fs::read_to_string(out.join("signed-out.html")).expect("signed-out page");

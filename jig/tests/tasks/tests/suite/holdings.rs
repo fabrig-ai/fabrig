@@ -374,6 +374,7 @@ fn a_holding_wakes_without_a_try_and_is_offered_without_the_news_part() {
         operation: tasks::Message {
             task: HOLDER,
             word: tasks::Word {
+                forced: false,
                 number: offer.number + 1,
                 from: PERSON_PARTY,
                 kind: tasks::MessageKind::Words,

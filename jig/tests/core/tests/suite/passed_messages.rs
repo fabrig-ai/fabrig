@@ -286,7 +286,7 @@ pub(crate) fn decide(world: &mut World, task: u64, ops: Box<[ops::Op]>) {
             task,
             step,
             code: u32::from(code),
-            decision: core::ProcedureStep { ops, ..core::ProcedureStep::new(core::StepEnd::Wait) },
+            decision: core::ProcedureStep { card: None, ops, ..core::ProcedureStep::new(core::StepEnd::Wait) },
         }),
     ));
 }

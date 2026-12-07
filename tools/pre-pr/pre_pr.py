@@ -1506,23 +1506,38 @@ def close_test_errors(directory, what, code, log):
     return errors
 
 
-def goal_reds(root, env):
-    """Read optional reporting keys without waiting or changing the verdict."""
-    path = root / os.fsdecode(git(['rev-parse', '--git-path', 'temper/reds'], root, env).stdout).strip()
+def wait_for_reds(reds, marker):
+    """The worker publishes watch before reds, which signals the pair is ready."""
+    if reds.is_file():
+        return
+    with marker.open('rb') as source:
+        match = re.fullmatch(rb'temper-reds-wait 1 ([0-9]{1,6})\n', source.read(32))
+    if not match or not 1 <= (ms := int(match[1])) <= 600000:
+        return
+    deadline = time.monotonic() + ms / 1000
+    while not reds.is_file():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        time.sleep(min(0.05, remaining))
+
+
+def check_keys(path, name, bound):
+    """Read reporting keys whole, without selecting additional tests."""
     try:
         with path.open('rb') as source:
-            size = os.fstat(source.fileno()).st_size
-            if size > 2097152:
-                print(f'pre-pr: reds: none (temper/reds oversized: {size} bytes)', flush=True)
+            content = source.read(bound + 1)
+            if len(content) > bound:
+                size = os.fstat(source.fileno()).st_size
+                print(f'pre-pr: {name}: none (temper/{name} oversized: {size} bytes)', flush=True)
                 return set()
-            content = source.read()
     except FileNotFoundError:
         return set()
     lines = content.split(b'\n')
     if lines[-1] == b'':
         lines.pop()
     entries = set()
-    malformed = 1 if not lines or lines[0] != b'temper-reds 1' else None
+    malformed = 1 if not lines or lines[0] != f'temper-{name} 1'.encode('ascii') else None
     if malformed is None:
         for number, raw in enumerate(lines[1:], 2):
             try:
@@ -1537,17 +1552,17 @@ def goal_reds(root, env):
                 break
             entries.add(('test', *test.groups()) if test else ('lint', *lint.groups()))
     if malformed is not None:
-        print(f'pre-pr: reds: none (temper/reds malformed at line {malformed})', flush=True)
+        print(f'pre-pr: {name}: none (temper/{name} malformed at line {malformed})', flush=True)
         return set()
-    print(f'pre-pr: reds: {len(entries)} entries (temper/reds)', flush=True)
+    print(f'pre-pr: {name}: {len(entries)} entries (temper/{name})', flush=True)
     return entries
 
 
-def check_results(tree_id, base_id, verdict, reds, outcomes, errors, root, env):
-    """Report observed goal reds atomically (section 6; forge/reds.md, 5.5)."""
+def check_results(path, tree_id, base_id, verdict, keys, outcomes, errors):
+    """Report observed reds and watched keys atomically (section 6; forge/reds.md, 5.5)."""
     lines = ['temper-check 1', f'check {tree_id} {base_id or "-"} {verdict}']
     failed_tests = {e['key'] for e in errors if e['name'].startswith('test ')}
-    for entry in sorted(reds):
+    for entry in sorted(keys, key=' '.join):
         if entry[0] != 'test':
             continue
         key = entry[1:]
@@ -1556,7 +1571,6 @@ def check_results(tree_id, base_id, verdict, reds, outcomes, errors, root, env):
             lines.append('passed ' + ' '.join(entry))
         elif outcome in ('failed', 'crashed') and key in failed_tests:
             lines.append('failed ' + ' '.join(entry))
-    path = git_path(root, env, 'temper/check-results')
     replace_file(path, ('\n'.join(lines) + '\n').encode('utf-8'))
 
 
@@ -2052,15 +2066,19 @@ def check(scope, commits):
     if has_git and scope == 'delivery':
         results = None
         try:
-            if git_path(root, source_env, 'temper/reds-wait').is_file():
-                results = git_path(root, source_env, 'temper/check-results')
+            marker = git_path(root, source_env, 'temper/reds-wait')
+            if marker.is_file():
+                results = marker.with_name('check-results')
                 verdict = outcome(failure_groups(errors))
                 if verdict == 'broke':
                     results.unlink(missing_ok=True)
                 else:
-                    reds = goal_reds(root, source_env)
+                    reds_path = marker.with_name('reds')
+                    wait_for_reds(reds_path, marker)
+                    reds = check_keys(reds_path, 'reds', 2097152)
+                    watch = check_keys(marker.with_name('watch'), 'watch', 15 + 64 * (512 + 3))
                     status = report()
-                    check_results(tree_id, base_id, verdict, reds, outcomes, errors, root, source_env)
+                    check_results(results, tree_id, base_id, verdict, reds | watch, outcomes, errors)
                     return status
         except Exception as error:
             errors.append(broken('check-results', error))

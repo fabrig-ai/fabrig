@@ -144,6 +144,7 @@ fn live_saves_put_cold_only_at_creation_or_a_cold_amendment_and_erase_both_at_en
         operation: crate::Message {
             task: 7,
             word: crate::Word {
+                forced: false,
                 number: 1,
                 from: Party::Person(9),
                 kind: crate::MessageKind::Words,

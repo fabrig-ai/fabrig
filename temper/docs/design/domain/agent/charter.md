@@ -210,7 +210,7 @@ guide and `.temper/hooks` as their hooks directory, and nothing else
   (`../../protocol/configuration/reference.md`; `tools/pre-pr/design.md`).
 - **How long a check may take** is its repository's: its hooks say
   their own time in `.temper/hooks/config.toml`, which the worker reads
-  as the run starts and cuts at the project's `hook_timeout_max_seconds`,
+  as the run starts and cuts at the deployment's `forge.hook_timeout_max_ms`,
   and a moment the file times runs its hook within that time
   (`../../protocol/hooks.md`, 2.3 and 4.1). No run's charter names a
   checks' bound (smith's `protocol/charter.md`, section 2), so a moment

@@ -122,8 +122,8 @@ fn a_delegates_closer_must_be_named_by_its_own_delegation() {
     );
 }
 
-const TASK: u64 = 1;
-const WORK: u64 = 2;
+pub(super) const TASK: u64 = 1;
+pub(super) const WORK: u64 = 2;
 
 fn working() -> World {
     working_for(false)
@@ -134,6 +134,15 @@ fn working_for(requester: bool) -> World {
 }
 
 fn working_with_limits(requester: bool, limits: &tasks::Limits) -> World {
+    working_with_members(requester, limits, tasks::ResultsWake::LastOrFailure, vec![task(WORK, &[])])
+}
+
+pub(super) fn working_with_members(
+    requester: bool,
+    limits: &tasks::Limits,
+    results: tasks::ResultsWake,
+    mut members: Vec<tasks::New>,
+) -> World {
     let mut world = World::new(862, *limits);
     if requester {
         let mut root = task(100, &[]);
@@ -144,7 +153,7 @@ fn working_with_limits(requester: bool, limits: &tasks::Limits) -> World {
     let mut parent = member();
     parent.authority.budget.spend = 1_000;
     parent.numbers.budget = 1_000;
-    parent.wake.results = tasks::ResultsWake::LastOrFailure;
+    parent.wake.results = results;
     let creator = if requester {
         parent.funder = tasks::Funder::Task(100);
         Party::Task(100)
@@ -152,9 +161,11 @@ fn working_with_limits(requester: bool, limits: &tasks::Limits) -> World {
         jig_tasks_world::PERSON_PARTY
     };
     assert_eq!(world.make(creator, vec![parent]), Reply::Made(vec![TASK]));
-    let mut child = task(WORK, &[]);
-    child.funder = tasks::Funder::Task(TASK);
-    assert_eq!(world.make(Party::Task(TASK), vec![child]), Reply::Made(vec![WORK]));
+    for child in &mut members {
+        child.funder = tasks::Funder::Task(TASK);
+    }
+    let made = members.iter().map(|member| member.number).collect();
+    assert_eq!(world.make(Party::Task(TASK), members), Reply::Made(made));
     world.claim(TASK, 1);
     world
 }
@@ -168,7 +179,7 @@ fn read_inbox(world: &mut World) {
     }
 }
 
-fn fence(world: &mut World, attempt: u64, read: u64, outstanding: Box<[u64]>) -> Reply {
+pub(super) fn fence(world: &mut World, attempt: u64, read: u64, outstanding: Box<[u64]>) -> Reply {
     jig_tasks_world::response(world, |reply_to| tasks::Event::Turn {
         holding_offers: Box::new([]),
         reply_to,
@@ -183,7 +194,7 @@ fn fence(world: &mut World, attempt: u64, read: u64, outstanding: Box<[u64]>) ->
     })
 }
 
-fn record_failure(world: &mut World, delegate: u64) {
+pub(super) fn record_failure(world: &mut World, delegate: u64) {
     read_inbox(world);
     let failure = world
         .record(TASK)
@@ -235,11 +246,11 @@ fn result_step(world: &mut World, closer: u64, words: &[u8]) -> Reply {
     )
 }
 
-fn report(words: &[u8]) -> tasks::TaskResult {
+pub(super) fn report(words: &[u8]) -> tasks::TaskResult {
     tasks::TaskResult::Report { words: words.into() }
 }
 
-fn finish(world: &mut World, result: tasks::TaskResult, cancel_delegates: bool) {
+pub(super) fn finish(world: &mut World, result: tasks::TaskResult, cancel_delegates: bool) {
     assert_eq!(
         world.terminal(TASK, tasks::End::Finished { result, cancel_delegates }),
         Reply::Acknowledged(tasks::Accepted::New)
@@ -830,6 +841,7 @@ fn resize(world: &mut World, task: u64, spend: u64, message: u64) {
                 message,
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,

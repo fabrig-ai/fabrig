@@ -243,6 +243,8 @@ pub(super) fn act(
             area,
             title,
             body: body(words.as_bytes(), about.as_ref(), pages.me(client)),
+            proof: None,
+            proof_why: None,
         };
         match value.encode(&bounds) {
             Ok(_) => Ok(value),

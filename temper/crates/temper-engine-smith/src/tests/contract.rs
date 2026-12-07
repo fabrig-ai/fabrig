@@ -37,6 +37,7 @@ fn docs(_tool: &[u8], input: &run::HostInput) -> Result<Mapped, Problem> {
     Ok(Mapped {
         tool: b"read_docs".as_slice().into(),
         input: run::HostInput::attested(br#"{"search":"WireGuard"}"#.as_slice().into()).unwrap(),
+        kept_until: false,
     })
 }
 
@@ -47,7 +48,11 @@ fn release(_tool: &[u8], input: &run::HostInput) -> Result<Mapped, Problem> {
     text.number(value.required(b"task")?.number(b"task")?)?;
     text.add(br#", "revision":1}"#)?;
     let (bytes, _) = text.finish(false)?.into_parts();
-    Ok(Mapped { tool: b"release".as_slice().into(), input: run::HostInput::attested(bytes).unwrap() })
+    Ok(Mapped {
+        tool: b"release".as_slice().into(),
+        input: run::HostInput::attested(bytes).unwrap(),
+        kept_until: false,
+    })
 }
 
 fn decode(contract: &Contract, version: u16, tool: &[u8], input: &[u8]) -> Result<Decoded, Problem> {
@@ -274,15 +279,19 @@ fn kept_propose_settings_calls_preserve_the_current_input() {
 
 #[test]
 fn kept_finding_calls_preserve_the_current_input() {
-    let input = br#"{"act":"hand","number":3,"area":"tests","why":"its suite"}"#;
-    let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"finding", input).unwrap() else {
-        panic!("current finding call decodes")
-    };
-    for version in wire::FLOOR..wire::VERSION {
-        let Decoded::Call(kept) = decode(&CONTRACT, version, b"finding", input).unwrap() else {
-            panic!("kept finding call decodes")
+    for input in [
+        br#"{"act":"hand","number":3,"area":"tests","why":"its suite"}"#.as_slice(),
+        br#"{"act":"file","kind":"qa","severity":"low","title":"broken","body":"reproduce"}"#,
+    ] {
+        let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"finding", input).unwrap() else {
+            panic!("current finding call decodes")
         };
-        assert_eq!(kept, current, "version {version}: input unchanged");
+        for version in wire::FLOOR..wire::VERSION {
+            let Decoded::Call(kept) = decode(&CONTRACT, version, b"finding", input).unwrap() else {
+                panic!("kept finding call decodes")
+            };
+            assert_eq!(kept, current, "version {version}: input unchanged");
+        }
     }
 }
 

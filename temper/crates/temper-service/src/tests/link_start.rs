@@ -188,6 +188,7 @@ impl Joint {
                     | temper_worker_domain::Event::Decoded { .. }
                     | temper_worker_domain::Event::ModelDecoded { .. }
                     | temper_worker_domain::Event::EncodedGuides { .. }
+                    | temper_worker_domain::Event::Trial { .. }
                     | temper_worker_domain::Event::FinishEncoded { .. }
                     | temper_worker_domain::Event::Encoded { .. }
                     | temper_worker_domain::Event::Activity { .. }
@@ -621,6 +622,7 @@ fn inbox(run: &mut root::Assignment, settings: &settings::Engine, extra: usize) 
     for number in 0..settings.jig.limits.core.tasks.run_inbox {
         messages
             .push(tasks::Word {
+                forced: false,
                 number: u64::from(number).checked_add(1).unwrap(),
                 from: tasks::Party::Person(1),
                 kind: tasks::MessageKind::Words,

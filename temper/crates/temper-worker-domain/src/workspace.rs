@@ -516,6 +516,7 @@ pub(crate) fn finish(domain: &mut Domain, env: &Env<Limits>, owner: Token, works
 pub(crate) enum Write {
     Unchecked { deadline: Time },
     Push { title: Box<[u8]>, body: Box<[u8]>, way: Option<Box<[u8]>> },
+    Job { title: Box<[u8]> },
     Save,
     HandFiles,
 }
@@ -920,12 +921,15 @@ fn abandon(hold: Token, then: &mut Then) -> State {
 fn asked(hold: Token, directory: Token, owner: Token, write: Write, then: &mut Then) -> State {
     let unchecked = match &write {
         Write::Unchecked { .. } => true,
-        Write::Push { .. } | Write::Save | Write::HandFiles => false,
+        Write::Push { .. } | Write::Job { .. } | Write::Save | Write::HandFiles => false,
     };
     then.checkout = Some(match write {
         Write::Unchecked { deadline } => checkout::Event::PushUnchecked { hold, deadline },
         Write::Push { title, body, way } => {
             checkout::Event::Push { hold, message: checkout::Message { title, body }, way }
+        }
+        Write::Job { title } => {
+            checkout::Event::PushJob { hold, message: checkout::Message { title, body: Box::new([]) } }
         }
         Write::Save => checkout::Event::Save { hold, message: translate::saved() },
         Write::HandFiles => checkout::Event::HandFiles { hold },

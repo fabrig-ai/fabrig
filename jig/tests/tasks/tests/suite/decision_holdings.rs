@@ -10,6 +10,7 @@ const PARENT: u64 = 1;
 const HOLDER: u64 = 2;
 const SOURCE: u64 = 12;
 const MEMBER: u64 = 13;
+const WATCHED: u64 = 14;
 const OFFER: u64 = 1;
 const PASSED_OFFER: u64 = 5;
 const RESULT: u64 = 10;
@@ -19,10 +20,9 @@ const RETRY: u64 = 3;
 const TURN: u32 = 1;
 const PACE: Duration = tasks::HOLDING_PACE;
 const STALL: Duration = Duration::from_secs(4 * 60 * 60);
-const LATER: Duration = Duration::from_secs(60 * 60);
 const TICK: Duration = Duration::from_nanos(1);
 const WORDS: &[u8] = b"after the review";
-const MET: &[u8] = b"Your deferral of proposal 1 of task 12 is met: the time you named has come. You deferred it because after the review. Decide it, or defer it again.";
+const MET: &[u8] = b"Your deferral of proposal 1 of task 12 is met: task 14 has ended. You deferred it because after the review. Decide it, or defer it again.";
 const TOOL_LIMITS: jig_protocol_tools::Limits =
     jig_protocol_tools::Limits { input_bytes: 4096, words: 256, batch: 1, depth: 8 };
 
@@ -160,30 +160,37 @@ fn plus(at: Wall, span: Duration) -> Wall {
     Wall::from_nanos(at.as_nanos() + span.as_nanos())
 }
 
-fn stage_defer(world: &mut World, subject: &[u8], at: Wall) {
+fn stage_task_defer(world: &mut World, subject: &[u8]) {
     let subject = std::str::from_utf8(subject).expect("UTF-8 subject");
-    let input = format!(
-        r#"{{"form":"defer","holding":"{subject}","words":"after the review","until":{{"at":{}}}}}"#,
-        at.as_nanos()
-    );
+    let input =
+        format!(r#"{{"form":"defer","holding":"{subject}","words":"after the review","until":{{"task":{WATCHED}}}}}"#);
     let Decoded::Act(Op::DeferHolding { subject, until, words }) = decode(b"message", input.as_bytes(), &TOOL_LIMITS)
     else {
         panic!("a subject deferral");
     };
+    stage_defer(world, &subject, until, &words);
+}
+
+fn stage_defer(world: &mut World, subject: &[u8], until: tasks::DeferUntil, words: &[u8]) {
     let reply_to = world.to();
     world.stage(tasks::Event::DeferSubject {
         reply_to,
         task: HOLDER,
-        subject,
+        subject: subject.into(),
         attempt: u32::try_from(ATTEMPT).expect("test attempt"),
         until,
-        words,
+        words: words.into(),
         message: OFFER,
     });
 }
 
+fn add_watch_target(world: &mut World) {
+    assert_eq!(world.make(tasks::Party::Task(HOLDER), vec![task(WATCHED, &[])]), Reply::Made(vec![WATCHED]));
+}
+
 fn defer_later(world: &mut World, subject: &[u8]) {
-    stage_defer(world, subject, plus(world.env.wall, LATER));
+    add_watch_target(world);
+    stage_task_defer(world, subject);
     commit(world);
 }
 
@@ -290,8 +297,8 @@ fn a_taken_reminder_sets_the_next_pace_even_after_restart() {
 #[test]
 fn a_named_deferral_replaces_reminders_with_a_met_entry() {
     let mut world = heard(PROPOSAL);
-    let at = plus(world.env.wall, LATER);
-    stage_defer(&mut world, PROPOSAL.subject, at);
+    add_watch_target(&mut world);
+    stage_task_defer(&mut world, PROPOSAL.subject);
     let answer = world
         .staged_requests()
         .iter()
@@ -311,34 +318,39 @@ fn a_named_deferral_replaces_reminders_with_a_met_entry() {
     assert_eq!(proposal_state(&world), stored.as_ref());
     world.elapse(PACE);
     assert_eq!(world.record(HOLDER).phase, tasks::Phase::Active(tasks::Active::Idle));
-    world.elapse(PACE);
+    world.finish_task(WATCHED);
     let entries = page(&world);
-    let met = entries.iter().find(|word| word.kind == tasks::MessageKind::HoldingMet).expect("timer meets deferral");
+    let met = entries
+        .iter()
+        .find(|word| word.kind == tasks::MessageKind::HoldingMet)
+        .expect("delegate result meets deferral");
     assert_eq!((met.words.as_ref(), met.from), (MET, tasks::Party::Task(SOURCE)));
     assert_eq!(reminders(&world).as_slice(), []);
 }
 
 #[test]
-fn a_deferral_time_must_precede_the_decisions_stall() {
+fn a_decision_deferral_refuses_an_instant_on_either_side_of_stall() {
     for decision in DECISIONS {
         let mut world = heard(decision);
         let stall = plus(Wall::from_nanos(world.env.wall.as_nanos() - TICK.as_nanos()), STALL);
-        for at in [stall, plus(stall, TICK)] {
-            stage_defer(&mut world, decision.subject, at);
+        let before = (decision.state)(&world).cloned();
+        for at in [world.env.wall, plus(world.env.wall, PACE), stall, plus(stall, TICK)] {
+            stage_defer(&mut world, decision.subject, tasks::DeferUntil::At { at }, WORDS);
             let problem = world
                 .staged_requests()
                 .iter()
                 .find_map(
-                    |request| {
-                        if let tasks::Request::Refused { problem, .. } = request { Some(problem) } else { None }
-                    },
+                    |request| if let tasks::Request::Refused { problem, .. } = request { Some(problem) } else { None },
                 )
-                .expect("bound refusal");
-            assert_eq!(problem.deferral_check(), Some(tasks::DeferralRefusal::AtStall { stall }));
-            let subject = std::str::from_utf8(decision.subject).expect("UTF-8 subject");
-            let words = format!("Refused: until at: the time is not before {subject}'s stall, {}", stall.as_nanos());
-            assert_eq!(render(&CallPart::MessageRefused(problem.clone())).text.as_ref(), words.as_bytes());
+                .expect("instant refusal");
+            assert_eq!(problem.deferral_check(), Some(tasks::DeferralRefusal::AtNotAllowed));
+            assert_eq!(
+                render(&CallPart::MessageRefused(problem.clone())).text.as_ref(),
+                b"Refused: until at: a deferral waits for an answer or a task's end, never a time"
+            );
             commit(&mut world);
+            assert_eq!((decision.state)(&world), before.as_ref());
+            assert!(world.record(HOLDER).subscriptions.is_empty());
         }
     }
 }
@@ -365,6 +377,7 @@ fn keep_result(world: &mut World) {
         task: HOLDER,
         wake: true,
         word: tasks::Word {
+            forced: false,
             number: RESULT,
             from: tasks::Party::Task(MEMBER),
             kind: tasks::MessageKind::Result(tasks::ResultKind::Report),
@@ -394,7 +407,7 @@ fn a_deferred_escalation_leaves_messages_to_the_wake_policy() {
 
 #[test]
 fn a_met_or_dead_escalation_restores_message_wakes() {
-    let endings: [fn(&mut World); 2] = [|world| world.elapse(LATER), |world| lose_condition(world, ESCALATION)];
+    let endings: [fn(&mut World); 2] = [|world| world.finish_task(WATCHED), |world| lose_condition(world, ESCALATION)];
     for end_condition in endings {
         let mut world = parked_deferred_escalation();
         end_condition(&mut world);
@@ -417,7 +430,16 @@ fn a_stall_beats_a_met_entry_and_starts_a_fresh_assignment() {
         let mut world = deferred(decision);
         let subscription = condition(&world, decision);
         let revision = world.record(SOURCE).revisions.hold;
-        world.stage_elapse(Duration::from_nanos(STALL.as_nanos() - TICK.as_nanos()));
+        world.claim_task(WATCHED);
+        world.finish(WATCHED);
+        world.settle_effects(WATCHED);
+        let to_stall = Duration::from_nanos(STALL.as_nanos() - TICK.as_nanos());
+        world.env.now = world.env.now.saturating_add(to_stall);
+        world.env.wall = plus(world.env.wall, to_stall);
+        // Take the watched result first at equality, without firing its stall alarm.
+        assert!(world.closing.remove(&WATCHED));
+        world.observe(jig_tasks_world::referee::Seen::Settled { task: WATCHED });
+        world.stage(tasks::Event::Settled { task: WATCHED });
         assert!(world.staged_requests().iter().any(stalled));
         assert!(page(&world).iter().all(|word| word.kind != tasks::MessageKind::HoldingMet));
         commit(&mut world);
@@ -530,6 +552,7 @@ fn ending_the_holder_retires_its_decision_conditions() {
             world.terminal(HOLDER, tasks::End::Parked);
         }
         world.settle(SOURCE);
+        world.settle(WATCHED);
         world.settle(HOLDER);
         let Some(tasks::Stored::Ended(row)) = world.records.get(&tasks::Key::Ended(HOLDER)) else {
             panic!("ended holder")

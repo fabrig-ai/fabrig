@@ -26,6 +26,7 @@ const MEMBERS: &[&[u8]] = &[
     b"producer",
     b"llm",
     b"questions",
+    b"wake",
 ];
 
 pub(crate) fn decode(value: &Value, models: &[engine::Model]) -> Result<Box<[engine::StartCall]>, Problem> {
@@ -63,7 +64,12 @@ fn member(value: &Value, models: &[engine::Model]) -> Result<engine::StartCall, 
         Some(seconds) => Some(Duration::from_secs(seconds)),
         None => None,
     };
-    Ok(engine::StartCall { call, advisor: named_bool(value, b"advisor")?, agree: named_bool(value, b"agree")? })
+    Ok(engine::StartCall {
+        call,
+        advisor: named_bool(value, b"advisor")?,
+        agree: named_bool(value, b"agree")?,
+        wake_mark: named_bool(value, b"wake")?.unwrap_or(false),
+    })
 }
 
 fn check_members(value: &Value, names: &[&[u8]]) -> Result<(), Problem> {

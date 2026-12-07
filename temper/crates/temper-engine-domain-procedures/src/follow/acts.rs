@@ -75,6 +75,7 @@ fn amend(
             revision: record.revisions.spec,
             change: Amending::Tasks {
                 amendment: Box::new(tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,

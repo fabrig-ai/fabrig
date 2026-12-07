@@ -434,6 +434,7 @@ impl Service {
             | Event::Connected { .. }
             | Event::Output { .. }
             | Event::Usage { .. }
+            | Event::ChildUsage { .. }
             | Event::Resized
             | Event::Window { .. } => false,
         }
@@ -657,6 +658,7 @@ impl Service {
             | Event::Connected { .. }
             | Event::Output { .. }
             | Event::Usage { .. }
+            | Event::ChildUsage { .. }
             | Event::Resized
             | Event::Window { .. } => {}
         }

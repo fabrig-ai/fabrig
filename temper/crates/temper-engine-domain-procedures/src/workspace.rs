@@ -79,7 +79,7 @@ pub fn run_workspace(
                 files: None,
                 documents: None,
                 rerun: rerun_bound(forge, context.project),
-                hook_timeout_max_seconds: hook_timeout_max_seconds(forge, context.project),
+                hook_timeout_max_seconds: env.limits.forge.hook_ceiling_seconds(),
                 repositories: Box::new([repository]),
             },
             workstream: parent,
@@ -330,7 +330,7 @@ pub fn run_workspace(
                 None => None,
             },
             rerun: rerun_bound(forge, context.project),
-            hook_timeout_max_seconds: hook_timeout_max_seconds(forge, context.project),
+            hook_timeout_max_seconds: env.limits.forge.hook_ceiling_seconds(),
             repositories: repositories.into_boxed(),
         },
         workstream: key,
@@ -354,7 +354,7 @@ fn documents_only_workspace(
     context: &parts::Preparation,
     inherited: Option<(&forge::ChangeRow, &forge_change::Delegate)>,
 ) -> Option<WorkspacePlan> {
-    let mut run = crate::status::workspace(forge, context.project, context.task);
+    let mut run = crate::status::workspace(&env.limits.forge, context.task);
     let offered = match inherited {
         Some((row, _)) => row.handed_documents.is_some(),
         None => documents::owns_plain_documents(forge, context.task),
@@ -533,7 +533,7 @@ fn publication_workspace(
             files: None,
             documents: None,
             rerun: None,
-            hook_timeout_max_seconds: 0,
+            hook_timeout_max_seconds: env.limits.forge.hook_ceiling_seconds(),
             repositories: Box::new([repository]),
         },
         workstream: task,
@@ -566,11 +566,6 @@ pub fn workspace_effect(
         additional: Box::new([]),
         guards: Box::new([]),
     })
-}
-
-#[must_use]
-pub fn hook_timeout_max_seconds(forge: &forge::Domain, project: u32) -> u32 {
-    temper_engine_domain_translate::change_delegate::hook_timeout_max_seconds(forge, project)
 }
 
 /// The run or job takes its project's bound from the settings built at restore.

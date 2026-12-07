@@ -140,6 +140,7 @@ impl Net {
             | Op::List { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::Window { .. }
             | Op::ReadSignal { .. }

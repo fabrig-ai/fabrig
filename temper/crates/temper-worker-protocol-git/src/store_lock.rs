@@ -42,6 +42,7 @@ impl Access {
                 | git::Op::FinishHook { .. }
                 | git::Op::IsAncestor { .. }
                 | git::Op::Message { .. }
+                | git::Op::CommitMessages { .. }
                 | git::Op::Brings { .. }
                 | git::Op::DiffPaths { .. }
                 | git::Op::Contents { .. }
@@ -95,6 +96,7 @@ impl Access {
             | Command::CommitTree { .. }
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
+            | Command::History(_)
             | Command::BringsList { .. }
             | Command::IsAncestor { .. }
             | Command::Push { .. } => None,

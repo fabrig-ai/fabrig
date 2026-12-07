@@ -31,6 +31,7 @@ mod decided;
 pub(crate) mod document;
 mod finding_tool;
 pub(crate) mod findings;
+pub(crate) mod flake_trials;
 mod follow_tool;
 pub(crate) mod goal;
 mod kinds;
@@ -79,7 +80,6 @@ use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_forge_issues as forge_issues;
 use temper_engine_domain_translate::job_history::Answer as JobHistoryAnswer;
-pub(crate) use temper_engine_domain_translate::landing_policy as policy_translate;
 pub use temper_engine_domain_translate::landing_policy::{Approval, Freshness, Gate, LandingRule};
 pub(crate) use tools::relay_payload;
 
@@ -138,7 +138,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
         Event::LimitsRaised => {
             let before = domain.limits;
             assert!(env.limits.transcript_memory >= before.transcript_memory, "transcript budget only rises");
-            let mut next = before;
+            let mut next = before.with_live_from(&env.limits);
             next.transcript_memory = env.limits.transcript_memory;
             next.forge = env.limits.forge;
             assert_eq!(next, env.limits, "other root limits wait for the next start");
@@ -514,6 +514,11 @@ pub(crate) fn route_engine_requests(
                     forge_route::way_catch_up::ended(domain, env, requester, child);
                 }
                 forge_route::job_history::saved(domain, &record, job_answer);
+                if let core::Record::Tasks(tasks::Stored::Ended(row)) = &record {
+                    flake_trials::ended(domain, env, decision, row);
+                } else if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {
+                    flake_trials::backed_off(domain, env, decision, row);
+                }
                 if let core::Record::Core(core::CoreRecord::Call(row)) = &record {
                     let answer = forge_route::effect_answer(domain, row.key, &row.part);
                     if let core::CallPart::Effect { .. } = row.part {
@@ -656,6 +661,13 @@ fn engine_output(
     None
 }
 
+fn advance_ready(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) -> bool {
+    domain.ready()
+        && (forge_route::form_landings(domain, env)
+            || flake_trials::advance(domain, env, decision)
+            || playground::advance(domain, env, decision))
+}
+
 pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
     loop {
         if domain.start_stop().is_some() {
@@ -665,8 +677,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             return;
         }
         let Some(work) = domain.work.pop() else {
-            if domain.ready() && (forge_route::form_landings(domain, env) || playground::advance(domain, env, decision))
-            {
+            if advance_ready(domain, env, decision) {
                 continue;
             }
             break;
@@ -970,6 +981,7 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
         temper_engine_domain_views::parts::restored(&mut domain.parts, &domain.forge);
         prepare_wait_catch_up(domain);
         publication::restored(domain);
+        flake_trials::catch_up(domain);
         for task in domain.forge.change_tasks() {
             if let Some(row) = domain.forge.procedure_context(task) {
                 let hold =
@@ -1017,7 +1029,8 @@ fn prepare_wait_catch_up(domain: &mut Domain) {
                 | forge_route::GOAL_CLOSER_CODE
                 | forge_route::FOLLOW_CODE
                 | forge_route::AFTER_LANDING_CODE
-                | forge::PUBLISH_WAYS_CODE),
+                | forge::PUBLISH_WAYS_CODE
+                | forge::FLAKE_TRIALS_CODE),
         } = context.executor
             && connector == domain.config.forge_connector
         {
