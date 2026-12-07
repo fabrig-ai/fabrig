@@ -61,8 +61,9 @@ it (4, *Following*).
     application composed from several of its files for that recipe.
     Only a recipe names one; it counts toward the set's charters.
   - A set may hold no charter: its project then binds nothing (4).
-  - **its followers,** at most 8 names (`settings.md`, 1, *Names*), none
-    twice: the charters whose live standing tasks follow the project's
+  - **its followers,** at most `tasks.charters` names (`settings.md`,
+    1, *Names*), none twice, so that every charter of a set may have
+    standing tasks that follow it: the charters whose live standing tasks follow the project's
     newest set (4, *Following*). They ride with the set into the core,
     are acted on in the decision that takes it, and are never stored: a
     set's followers are whatever its giver names each time.
@@ -130,6 +131,15 @@ it (4, *Following*).
 - **Unbound:** a creation naming a charter that has no name, or whose
   name the project's newest set lacks, makes its task as before, under
   its charter's own words.
+- **Named by its name:** the deployment's `MakeStanding` and
+  `AmendStanding` (`../people/acts.md`, 3) may name a project's charter
+  by its name in the project's newest set, as a recipe names one
+  (`../tasks/recipes.md`, 6): its charter M the one its `settings` names
+  at the newest settings, its scope that name, though no deployment's
+  charter has that name. Refused as not offered, before authority, where
+  the newest set lacks the name or its `settings` names no charter the
+  newest settings offer. The task then follows as any bound task
+  (*Following*, below), its binding name its scope's.
 - **The deployment's words, asked:** a creation may ask for the
   deployment's charter whatever its project holds, its charter scope
   *deployment*; the default is *project*. Its task is made unbound. An
@@ -187,8 +197,8 @@ it (4, *Following*).
 - **A set at its entrance:** at most `tasks.charters` charters; each
   charter's words, its instructions and parts counted as a charter's
   are, within `core.run_bytes`, its parts within `tasks.charter_parts`,
-  each part's reasons not empty; its followers at most 8 names, each a
-  name, none twice. A set past one is refused whole,
+  each part's reasons not empty; its followers at most `tasks.charters`
+  names, each a name, none twice. A set past one is refused whole,
   naming the charter and the bound, and the project's newest stays.
 - **A composed charter at each binding:** the charter section 5 composes counts
   as any charter does (`settings.md`, 8): its stored policy and parts
