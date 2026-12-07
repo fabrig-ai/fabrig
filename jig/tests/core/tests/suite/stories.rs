@@ -2157,6 +2157,7 @@ fn an_approval_reaches_its_asking_procedure_connector_as_the_whole_durable_input
             step: *step,
             code: u32::from(*code),
             decision: core::ProcedureStep {
+                card: None,
                 ops: Box::new([jig_domain_contract::ops::Op::Create {
                     batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
                 }]),
@@ -2357,6 +2358,7 @@ fn a_procedure_delegate_identity_is_committed_with_its_child_by_the_actual_conne
 
             code: u32::from(code),
             decision: core::ProcedureStep {
+                card: None,
                 ops: Box::new([jig_domain_contract::ops::Op::Create {
                     batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
                 }]),
@@ -2402,6 +2404,7 @@ fn a_refused_procedure_delegation_retains_the_exact_none_outcome() {
 
             code: u32::from(code),
             decision: core::ProcedureStep {
+                card: None,
                 ops: Box::new([jig_domain_contract::ops::Op::Create {
                     batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
                 }]),
@@ -2456,7 +2459,7 @@ fn procedure_delegate_outcomes_without_a_live_procedure_owner_are_not_routed() {
                 step: u64::MAX,
 
                 code: 1,
-                decision: core::ProcedureStep { ..core::ProcedureStep::new(core::StepEnd::Wait) },
+                decision: core::ProcedureStep { card: None, ..core::ProcedureStep::new(core::StepEnd::Wait) },
             }),
         ));
     }

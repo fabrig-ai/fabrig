@@ -181,8 +181,11 @@ fn the_engine_coalesces_delegate_moves_and_step_made_covers_its_own_move() {
     let [procedures::Ask::Start { step: 1, .. }] = started.as_slice() else { panic!("first offer: {started:?}") };
 
     let child = new_row(&core, CHILD, tasks::Funder::Task(TASK), None);
-    let decision =
-        tasks::ProcedureDecision { batch: Box::new([child]), ..tasks::ProcedureDecision::new(StepEnd::Wait) };
+    let decision = tasks::ProcedureDecision {
+        card: None,
+        batch: Box::new([child]),
+        ..tasks::ProcedureDecision::new(StepEnd::Wait)
+    };
     let asks = decide(&mut core, &env, TASK, 1, decision);
     let [procedures::Ask::StepMade { task: TASK, context: Some(context), .. }] = asks.as_slice() else {
         panic!("the step outcome alone covers the delegate becoming due: {asks:?}");
@@ -220,7 +223,11 @@ fn the_engine_coalesces_delegate_moves_and_step_made_covers_its_own_move() {
     assert!(context.delegates.is_empty());
 
     let child = new_row(&core, 3, tasks::Funder::Task(TASK), None);
-    let next = tasks::ProcedureDecision { batch: Box::new([child]), ..tasks::ProcedureDecision::new(StepEnd::Wait) };
+    let next = tasks::ProcedureDecision {
+        card: None,
+        batch: Box::new([child]),
+        ..tasks::ProcedureDecision::new(StepEnd::Wait)
+    };
     let made = decide(&mut core, &env, TASK, 2, next);
     let [procedures::Ask::StepMade { tasks, .. }] = made.as_slice() else { panic!("second step: {made:?}") };
     assert_eq!(tasks.as_ref(), &[3]);
@@ -324,6 +331,7 @@ fn a_procedure_step_names_two_children_and_its_question_before_their_notices() {
     second_child.executor = EXECUTOR;
     let batch = [first_child, second_child];
     let decision = tasks::ProcedureDecision {
+        card: None,
         batch: Box::new(batch),
         messages: Box::new([tasks::ProcedureMessage::ordinary(tasks::Message {
             task: PARENT,
@@ -384,8 +392,11 @@ fn a_procedure_step_names_only_new_agents_without_an_account_in_batch_order() {
         batch[1].executor = EXECUTOR;
         batch[2].executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
         batch[2].contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
-        let decision =
-            tasks::ProcedureDecision { batch: Box::new(batch), ..tasks::ProcedureDecision::new(StepEnd::Wait) };
+        let decision = tasks::ProcedureDecision {
+            card: None,
+            batch: Box::new(batch),
+            ..tasks::ProcedureDecision::new(StepEnd::Wait)
+        };
         let notices = decide(&mut core, &env, TASK, 1, decision);
         let [procedures::Ask::StepMade { tasks, no_account, .. }, procedures::Ask::Made { .. }] = notices.as_slice()
         else {
@@ -443,6 +454,7 @@ fn procedure_start_carries_its_tree_and_inbox_facts_as_offered() {
     job.spec.job = Some(Box::new(tasks::JobSpec { bytes: Box::new([1]), deadline: Duration::from_secs(60) }));
     job.contract = tasks::Contract::Job { bytes: 32 };
     let decision = tasks::ProcedureDecision {
+        card: None,
         started_from: Box::new([DEPENDENCY]),
         batch: Box::new([agent, job]),
         ..tasks::ProcedureDecision::new(StepEnd::Wait)

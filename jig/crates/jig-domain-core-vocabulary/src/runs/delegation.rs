@@ -1,3 +1,3 @@
 //! Delegates and procedure steps (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
-pub use jig_domain_contract::procedures::{Delegate, Dependency, ProcedureStep, StepEnd, StepNotice};
+pub use jig_domain_contract::procedures::{Delegate, Dependency, ProcedureStep, StepCard, StepEnd, StepNotice};
