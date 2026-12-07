@@ -89,6 +89,7 @@ pub(super) struct Watch {
     handle: Option<Handle>,
     retry_at: Option<Time>,
     span: Option<Duration>,
+    retry_ended: bool,
 }
 
 pub(super) enum Update {
@@ -101,7 +102,7 @@ pub(super) enum Update {
 
 impl Watch {
     pub(super) fn new(project: u32, next: &mut u64, env: &Env<PageLimits>, out: &mut Queue<Request>) -> Self {
-        let mut read = Self { project, handle: None, retry_at: None, span: None };
+        let mut read = Self { project, handle: None, retry_at: None, span: None, retry_ended: true };
         read.open(next, env, out);
         read
     }
@@ -158,10 +159,10 @@ impl Watch {
         }
     }
 
-    fn end(&mut self, client: &Client, env: &Env<PageLimits>, out: &mut Queue<Request>) -> Update {
+    fn end(&mut self, client: &Client, env: &Env<PageLimits>, out: &mut Queue<Request>, retry: bool) -> Update {
         self.leave(out);
         self.handle = None;
-        if self.wanted(client) {
+        if retry && self.wanted(client) {
             self.retry(env);
         }
         Update::Ended
@@ -177,7 +178,7 @@ impl Watch {
         if let Told::Ended { handle, .. } = told
             && Some(*handle) == self.handle
         {
-            return self.end(client, env, out);
+            return self.end(client, env, out, self.retry_ended);
         }
         let Told::Changed { handle } = told else { return Update::Unrelated };
         if Some(*handle) != self.handle {
@@ -201,7 +202,7 @@ impl Watch {
             self.span = None;
             Update::Shown(Box::new(panel))
         } else {
-            self.end(client, env, out)
+            self.end(client, env, out, true)
         }
     }
 }
@@ -224,6 +225,15 @@ impl ProjectWays {
             },
         }
     }
+    /// A role talk uses ways only for delegate tag colours
+    /// (temper/docs/design/client/tui/pages/waiting.md, 3). A terminal refusal
+    /// leaves the tags without way colours until the page is opened again.
+    pub(super) fn for_talk(project: u32, next: &mut u64, env: &Env<PageLimits>, out: &mut Queue<Request>) -> Self {
+        let mut ways = Self::new(project, next, env, out);
+        ways.watch.retry_ended = false;
+        ways
+    }
+
     pub(super) fn fire(&mut self, client: &Client, next: &mut u64, env: &Env<PageLimits>, out: &mut Queue<Request>) {
         self.watch.fire(client, next, env, out);
     }
