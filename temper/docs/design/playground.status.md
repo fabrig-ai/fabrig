@@ -2,6 +2,7 @@
 
 2026-12-05. Where temper's code lags or departs from [playground.md](playground.md).
 
+- **Not yet:** 9: use the panel's real send and accept in the Whiteboard web witnesses, preserving the terminal leg. [in flight: change 38906]
 - **Not yet:** 6: hold the browser playground through replacement of its worker. [in flight: change 38896]
 
 
