@@ -2,7 +2,7 @@
 
 2026-12-07. Where the tree's code lags or departs from [launchpad.md](launchpad.md).
 
-- **Not yet:** 1 and 7: the Team tab drawn only while a role is listed or the person holds an area.
+- **Not yet:** 1 and 7: the Team tab drawn only while a role is listed or the person holds an area. [in flight: change 39000]
 
 
 

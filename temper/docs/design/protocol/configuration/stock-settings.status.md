@@ -2,6 +2,8 @@
 
 2026-12-07. Where the tree's code lags or departs from [stock-settings.md](stock-settings.md).
 
+- **Not yet:** 1: charter 13's words proposing a role's rules as a change of its files, never of settings; template 7 bound over by a role file's charter and its budget and cadence the file's; charters 15 and 16 started by nothing.
+
 
 
 

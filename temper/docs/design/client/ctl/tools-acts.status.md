@@ -2,7 +2,7 @@
 
 2026-12-07. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
-- **Not yet:** 1: `role start` retired in every project.
+- **Not yet:** 1: `role start` retired in every project. [in flight: change 39001]
 
 
 

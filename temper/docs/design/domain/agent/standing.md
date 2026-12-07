@@ -76,8 +76,10 @@ the root starts, amends and ends as they land
   they wait. Charter 13 has no words, so no run takes its text, as
   charter 5 gives a way's goal agent its figures while the way's file
   gives its words.
-- **Template 7, a standing role,** names no charter: its role's file
-  names one, by its name. `ended_by` `standing` (jig's
+- **Template 7, a standing role,** names charter 13, as jig's check of
+  a standing template asks (jig's
+  `protocol/configuration-templates.md`, 2), while its role's file names
+  the charter it runs by, by its name, which binds over it. `ended_by` `standing` (jig's
   `protocol/configuration-templates.md`, 2), not a conversation, listed,
   kept, untracked, labelled 3, its contract a report as template 1's,
   its budget the file's, a period's amount, and no deadline; its

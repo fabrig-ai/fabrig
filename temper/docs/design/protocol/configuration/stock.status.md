@@ -1,6 +1,8 @@
 # stock: status
 
-2026-12-05. Where the tree's code lags or departs from [stock.md](stock.md).
+2026-12-07. Where the tree's code lags or departs from [stock.md](stock.md).
+
+- **Not yet:** charter 13 naming no settings family.
 
 - **Design departs:** 3, *Charter 17, the chat's*: the request asks a
   chat's run be unbounded in turns and time, its reserve and wind-down

@@ -2,7 +2,7 @@
 
 2026-12-07. Where the tree's code lags or departs from [config.md](config.md).
 
-- **Not yet:** its key `4` while Team isn't drawn.
+- **Not yet:** its key `4` while Team isn't drawn. [in flight: change 39000]
 
 
 - **Design departs:** 1: the request's mock draws "❯" before the

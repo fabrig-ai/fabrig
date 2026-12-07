@@ -2,7 +2,7 @@
 
 2026-12-07. Where the tree's code lags or departs from [ask-temper.md](ask-temper.md).
 
-- **Not yet:** its instructions naming a standing role among a project's changes it hands off.
+- **Not yet:** its instructions naming a standing role among a project's changes it hands off. [in flight: change 39002]
 
 
 
