@@ -32,8 +32,6 @@
   `temper-settings-form` or `temper-client-tools`' `render_rule`.
 
 - **Not yet:** 1: the groups `finding` and `need`, FINDING's form and the placeholders `AREA` and `PARTY`; `finding file`, `finding hand`, `finding route`, `finding backlog`, `finding drop` and `need ask` [in flight: change 749].
-- **Not yet:** 1: `finding file --proof --why` and `finding proof`. [in flight: change 37068]
-- **Not yet:** 1: `finding accept` and `finding reject`. [in flight: change 37079]
 
 - **Not yet:**  the groups `qa` and
   `deployment`, absent from `temper-client-tools`' `table.rs` `GROUPS`.

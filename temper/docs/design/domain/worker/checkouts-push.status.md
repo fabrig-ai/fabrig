@@ -10,7 +10,6 @@
 - **Not yet:** 4: *It asks*: the worker
   asks the engine nothing and answers its checkout not landed [in
   flight: change 6018].
-- **Not yet:** 1, *A change's claims ride on it*: the worker reads and sends a delivery's claim lines and reverted commits. [in flight: change 37070]
 - **Not yet:** the whole document and `README.md`, 8: git's invocations in contained process trees;
   `temper-worker-protocol-git` runs them as plain child processes.
 - **Not yet:** the whole document and `README.md`, 9: a parked producer's delivered and saved edits survive a moved landing

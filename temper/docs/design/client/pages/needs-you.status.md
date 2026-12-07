@@ -12,7 +12,6 @@
 - **Not yet:** 1, **Needs you**: a need whose card is not read is neither listed nor opened, and the terminal's inbox draws no row for it [in flight: change 7587].
 - **Not yet:** 1, *A group of findings*: no test pins a person task asked under a standing role as a group's card [in flight: change 7584].
 - **Not yet:** 1, *An approval*: its size [in flight: change 535].
-- **Not yet:** 1, *A finding's acceptance asked*: its card, reason, Accept and Reject. [in flight: change 37080]
 - **Not yet:** 1, *Its title once*, *Why it's held* and *By its kind*:
   a held, funds or person task card draws its title again under the from
   line that names it, and a held card's question is its title, with its

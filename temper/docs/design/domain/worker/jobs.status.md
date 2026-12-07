@@ -56,6 +56,4 @@ deployment's lines, which no record shows.
   close kinds (`temper-worker-service/src/worker_settings.rs`,
   `job_kinds`), its prepare temper's own alone, and with neither the
   `Rewrite` delivery (`../../protocol/git-operations.md`, 1.10).
-- **Not yet:** 2, *The trial kind*: kind 9 declared and run by the worker, its wire's `TrialRequest` and `TrialResult`. [in flight: change 37092]
-- **Not yet:** 2, *The trial kind*: kind 9 declared, made and read by the engine. [in flight: change 37096]
 
