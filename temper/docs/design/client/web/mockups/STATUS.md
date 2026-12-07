@@ -11,6 +11,12 @@ README held for them.
 
 `playground-timeline` replaces the playground tag and step dialog with the browser panel (`../../pages/welcome.md`, 2). Its ten hand-made pages illustrate Whiteboard rather than printed mockups.
 
+`playground-tour-fold` adds the desktop corner fold and button-styled
+Work destinations to that panel. A chat card's Needs you detail has
+labelled From, Asked and Why you facts and quotes the original question
+(`../../pages/needs-you.md`, 1). Its eight references are hand-made,
+not comparable prints (`../journeys.md`, 9).
+
 The look request `outside-pages` draws every page outside a project in
 the welcome's look (`../../view.md`, 1; `../look.md`), so the
 mockups' banner over those pages is not the client's.

@@ -136,7 +136,7 @@ pub enum FirstRun {
 pub fn decision(root: &dyn Root) -> Option<FirstRun> {
     root.forge().deployment()?;
     let me = accounts::current_me(root.client())?;
-    if !root.forge().playground_answered() {
+    if root.forge().playground_read_waiting() {
         return None;
     }
     let model = model_counts(root)?;

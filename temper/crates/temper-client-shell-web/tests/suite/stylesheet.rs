@@ -428,6 +428,22 @@ fn field_focus_uses_the_composer_box_without_an_outline_or_inner_halo() {
     );
 }
 
+#[test]
+fn narrow_task_and_plan_layouts_apply_only_beside_an_unfolded_playground() {
+    let mut scoped = false;
+    for block in TASK_PAGES_CSS.split('{') {
+        let selector = block.rsplit('}').next().expect("rule prelude").trim();
+        if selector.starts_with("#app:has(> .temper-playground-panel") {
+            assert!(
+                selector.starts_with("#app:has(> .temper-playground-panel:not(.temper-playground-folded))"),
+                "folded pages must not pick up {selector}"
+            );
+            scoped = true;
+        }
+    }
+    assert!(scoped, "the unfolded panel still has narrow task and plan layouts");
+}
+
 // Read each declaration for the selector, including overrides in media queries.
 fn property_values(selector: &str, property: &str) -> Vec<&'static str> {
     property_values_in(CSS, selector, property)

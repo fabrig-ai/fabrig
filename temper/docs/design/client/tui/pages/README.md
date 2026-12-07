@@ -26,7 +26,7 @@ as `../../../draft/chat-reading.md` says. Every frame below is illustrative:
 its words and look are refined on the recording (`../../../draft/tui.md`,
 section 5). In front of a box, the starting screen stands until the
 TUI has read `me` on a box set up before, the welcome in the no-project
-launchpad's place, both under the header, the playground's project says so, Ctrl+C and
+launchpad's place, both under the header, Ctrl+C and
 `/quit` ask first while work runs, and the box's state and `/log` join
 the foot and the commands (`../box.md`).
 
@@ -288,8 +288,8 @@ chat and a talk, the working row over them.
     moves with the width;
   - *at its right,* each left out when absent, " · " between two (`tui-faint`):
     in front of a box, on the welcome until the TUI is signed in, the
-    box's start (`../box.md`, *The box's stages*), then its state and
-    "playground" (`../box.md`); on a chat in a copy, its own change, "T15
+    box's start (`../box.md`, *The box's stages*), then its state;
+    on a chat in a copy, its own change, "T15
     · landing", and its offers set aside, "an offer stands · ↓ shows it"
     (`copy.md`, 5 and 7); "paused · a
     message resumes it" on a chat the person paused (`tui-hint`); on a
@@ -343,7 +343,7 @@ chat and a talk, the working row over them.
     started, "Forgejo started" (`../box.md`, *The box's state*). Its words are
     the TUI's own (`tui-signal`).
   - *Where:* the quiet line's right half, alone: the box's start, its
-    state, "playground", "paused · a message resumes it", the count and
+    state, "paused · a message resumes it", the count and
     "Tab" give way to it for its time, then stand again. It stands on
     the launchpad, the welcome, the starting screen and a chat alike,
     and on the sign-in screen not at all.

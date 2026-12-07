@@ -357,22 +357,22 @@ desktop browsers are well supported (the user, 10-26).
   drives the shipped web host with skein's fake person. Walk Whiteboard
   from the welcome through arrival: check the repository, seven landed
   and three in-flight pieces, three chats, the question, Triager and brief
-  on their ordinary reads, by title as well as count. In two fresh
-  starts, walk Pair on a change and Run a milestone on their timelines
+  on their ordinary reads, by title as well as count. After landing, in
+  two fresh starts, walk Pair on a change and Run a milestone on their timelines
   in both orders, with no reset between tours. Observe the pair's home
   landing; for the milestone, observe the two overlapping runs, the
   pins change's failed and repaired checks, the Needs you answer and
-  all four goals landed. The Widget fixture continues to witness its
-  own operations.
-- **Terminal tours, in the one-process world** (`testing/tiers.md`, 1.5):
-  a fake person drives the shipped TUI and web hosts against one simulated
-  service. On Whiteboard, `/tour pair` fills the box without sending;
-  send the request in the terminal, accept its offer on the web, and
-  follow it in the terminal to the change's landing on `main`. Start
-  the milestone tour on the web and send its request; the same terminal
-  shows the milestone step without filling its box. Start over on the
-  web clears the old tour and leaves the connected terminal in a fresh
-  playground without a reached step (`client/tui/box.md`, 6).
+  all four goals landed. Check about 210 s on the world clock from Send
+  to the last goal's main landing, excluding time to answer. After both
+  tours the browser still shows the panel and offers the scripted model
+  for a new chat, with no request for an account. The Widget fixture
+  continues to witness its own operations.
+- **A terminal beside the browser, in the one-process world** (`testing/tiers.md`, 1.5):
+  a fake person drives both hosts against one simulated service. The
+  browser sends the pair request, accepts it and observes its landing on
+  `main`, then sends the milestone request. The terminal stays on its
+  ordinary project with no tour at either step. Start over on the web
+  opens a fresh playground for both clients (`client/tui/box.md`, 6).
    - The hosted walk uses the same service across Start over, not a new
      worker. Its simulated box supplies the numbered fake forge's handover
      and serves the screenplay's fresh seed on each start; on removal it

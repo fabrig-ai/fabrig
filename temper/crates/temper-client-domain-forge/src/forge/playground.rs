@@ -22,6 +22,7 @@ pub(super) struct State {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum ReadStatus {
+    Skipped,
     Unread,
     Absent,
     Answered,
@@ -180,7 +181,9 @@ pub fn forget(side: &mut Side) {
     side.playground.answer = None;
     side.playground.pending = None;
     side.playground.live = false;
-    side.playground.read_status = ReadStatus::Unread;
+    if side.playground.read_status != ReadStatus::Skipped {
+        side.playground.read_status = ReadStatus::Unread;
+    }
     side.playground.start = None;
     side.playground.start_answer = None;
     side.playground.end = None;
@@ -190,6 +193,9 @@ pub fn forget(side: &mut Side) {
 
 /// Invalidate the previous read and request the current playground.
 pub fn read(side: &mut Side, out: &mut Queue<Request>) {
+    if side.playground.read_status == ReadStatus::Skipped {
+        return;
+    }
     side.serial = side.serial.checked_add(1).expect("forge handles fit");
     let handle = Handle { asker: crate::owner::Owner::Forge.asker(), number: side.serial };
     side.playground.pending = Some(handle);

@@ -298,7 +298,7 @@ impl Host {
         let limits = &settings.limits;
         // The terminal measures its own opening and lead (tui/pages/chat.md, 1, Reading back).
         let client = root::Limits { opening: root::limits::Opening::Tail, ..limits.native.client };
-        let mut root = root::new(&client, seed);
+        let mut root = root::Domain::for_terminal(&client, seed);
         root.enable_chat_thinking();
         Host {
             #[cfg(test)]
