@@ -2579,7 +2579,7 @@ fn config_changes_and_saves_only_the_picked_preference() {
         let name = match preference {
             Preference::Thinking => "Thinking",
             Preference::Theme => "Theme",
-            Preference::Dial => unreachable!("this table changes the local preferences"),
+            Preference::Dial | Preference::StatusAgent => unreachable!("this table changes the local preferences"),
         };
         let frame = text(&mut host);
         assert!(
@@ -2594,16 +2594,27 @@ fn config_changes_and_saves_only_the_picked_preference() {
 
 const DIAL_PROJECT: u32 = 1;
 
-fn dial_host() -> (Host, u64) {
-    let mut me = launchpad_me_with(&[DIAL_PROJECT]);
-    let first = skein_codec::piece::split(&mut Reader::new(&me.projects)).unwrap().unwrap();
-    let mut project = w::MeProject::decode(&w::CEILINGS, &mut Reader::new(&first)).unwrap();
-    project.name = records::wire_text(b"fabrig");
-    me.projects = pieces(&[project_bytes(&project)]);
+fn config_host(projects: &[(u32, &[u8])]) -> (Host, Duties) {
+    let numbers: Vec<_> = projects.iter().map(|(number, _)| *number).collect();
+    let mut me = launchpad_me_with(&numbers);
+    let mut reader = Reader::new(&me.projects);
+    let mut named = Vec::new();
+    for (_, name) in projects {
+        let piece = skein_codec::piece::split(&mut reader).unwrap().unwrap();
+        let mut project = w::MeProject::decode(&w::CEILINGS, &mut Reader::new(&piece)).unwrap();
+        project.name = records::wire_text(name);
+        named.push(project_bytes(&project));
+    }
+    me.projects = pieces(&named);
     let (mut host, _, _) = signed_host_with(me, None, false, Wall::EPOCH, None);
     finish_launchpad_wait(&mut host);
     host.frame();
     let opened = host.report(Report::Key(Key::BackTab));
+    (host, opened)
+}
+
+fn dial_host() -> (Host, u64) {
+    let (mut host, opened) = config_host(&[(DIAL_PROJECT, b"fabrig")]);
     let opened = admit(&mut host, opened);
     let subject = root::forge::dial::watch(&host.env.limits.forge).unwrap();
     let watch = back::family_watch(&opened, &subject);
@@ -2689,15 +2700,146 @@ fn a_refused_dial_write_restores_the_document_value() {
 #[test]
 fn a_lost_dial_write_restores_the_document_value() {
     use temper_client_protocol_wire::v1::ReachDial;
-    // launchpad_me's retention is 1000 seconds. A request still unanswered after that is unknown.
-    const PAST_RETENTION: Duration = Duration::from_secs(1001);
     let (mut host, _) = dial_host();
     let _exchange = change_dial(&mut host, Key::Enter, ReachDial::HandsOff);
-    let now = host.env.now.saturating_add(PAST_RETENTION);
-    let wall = Wall::from_nanos(host.env.wall.as_nanos().saturating_add(PAST_RETENTION.as_nanos()));
+    let now = host.env.now.saturating_add(PAST_CONFIG_RETENTION);
+    let wall = Wall::from_nanos(host.env.wall.as_nanos().saturating_add(PAST_CONFIG_RETENTION.as_nanos()));
     host.clocks(now, wall);
     host.report(Report::Due);
     dial_unchanged(&mut host);
+}
+
+const STATUS_AGENT_KIND: u32 = 23;
+const STATUS_AGENT_OTHER: u32 = 2;
+const STATUS_AGENT_REVISION: u32 = 1;
+const PAST_CONFIG_RETENTION: Duration = Duration::from_secs(1001); // Me offers 1000 seconds of retention.
+const STATUS_AGENT_UNCHANGED: &str = "The status agent didn't change. Try again.";
+
+fn status_agent_setting(project: u32) -> w::Setting {
+    w::Setting::Application(w::ApplicationSetting { kind: STATUS_AGENT_KIND, scope: project, number: 1 })
+}
+
+fn status_agent_value(on: bool) -> w::SettingValue {
+    w::SettingValue::Application(w::ApplicationValue { bytes: Box::from([u8::from(on)]) })
+}
+
+fn config_read(host: &mut Host, duties: Duties, project: u32, on: bool) {
+    let duties = admit_watches(host, duties);
+    let read = read_exchange(&duties, "status agent");
+    read_reply(
+        host,
+        read,
+        &w::ReadValue::Setting(w::SettingDocument {
+            setting: status_agent_setting(project),
+            revision: STATUS_AGENT_REVISION,
+            value: Some(status_agent_value(on)),
+            application: None,
+            proposed: None,
+            overlay: None,
+            project: None,
+        }),
+    );
+    if read.member.is_some() {
+        host.report(Report::Heard(jig_client::Event::Done { exchange: read.exchange }));
+    }
+}
+
+fn status_agent_host(projects: &[(u32, &[u8])]) -> Host {
+    let (mut host, opened) = config_host(projects);
+    config_read(&mut host, opened, DIAL_PROJECT, false);
+    host.report(Report::Key(Key::Down));
+    host.report(Report::Key(Key::End));
+    host
+}
+
+fn change_status_agent(host: &mut Host, key: Key) -> skein_lib::Token {
+    let duties = host.report(Report::Key(key));
+    let duties = stored(host, duties);
+    let requests = sent_ask(&duties);
+    let [(exchange, w::Ask::ChangeSettings(_))] = requests.as_slice() else {
+        panic!("one status setting change: {requests:?}")
+    };
+    *exchange
+}
+
+fn status_agent_words(host: &mut Host, value: &str, notice: Option<&str>) {
+    let frame = text(host);
+    let row = frame
+        .lines()
+        .find(|line| line.trim_start_matches([' ', '❯']).starts_with("Status agent "))
+        .expect("status agent row");
+    assert!(row.split_once("Status agent").unwrap().1.trim_start().starts_with(value), "{row}");
+    if let Some(notice) = notice {
+        let quiet = frame.lines().last().expect("quiet line");
+        assert!(quiet.contains(notice), "{quiet}");
+    }
+}
+
+fn status_agent_saved() -> w::Final {
+    w::Final::Done(w::Done {
+        outcome: w::Outcome::SettingsChanged(w::OutcomeSettingsChanged { revision: STATUS_AGENT_REVISION }),
+    })
+}
+
+fn status_agent_refused() -> w::Final {
+    w::Final::Refused(w::Refused { refusal: w::Refusal::NotOffered, at: None })
+}
+
+#[test]
+fn config_status_agent_changes_with_enter_space_and_right() {
+    let mut host = status_agent_host(&[(DIAL_PROJECT, b"fabrig")]);
+    for (key, on, value, notice) in [
+        (Key::Enter, true, "on", "The status agent is on for fabrig."),
+        (Key::Char(' '), false, "off", "The status agent is off for fabrig."),
+        (Key::Right, true, "on", "The status agent is on for fabrig."),
+    ] {
+        let exchange = change_status_agent(&mut host, key);
+        status_agent_words(&mut host, value, None);
+        empty(&host.report(Report::Key(Key::Enter)));
+        let answered = reply(&mut host, exchange, final_bytes(&status_agent_saved()));
+        status_agent_words(&mut host, value, Some(notice));
+        config_read(&mut host, answered, DIAL_PROJECT, on);
+    }
+}
+
+#[test]
+fn a_refused_status_agent_write_restores_the_read_value() {
+    let mut host = status_agent_host(&[(DIAL_PROJECT, b"fabrig")]);
+    let exchange = change_status_agent(&mut host, Key::Enter);
+    let answered = reply(&mut host, exchange, final_bytes(&status_agent_refused()));
+    read_exchange(&answered, "status agent");
+    status_agent_words(&mut host, "off", Some(STATUS_AGENT_UNCHANGED));
+}
+
+#[test]
+fn a_lost_status_agent_write_restores_the_read_value() {
+    let mut host = status_agent_host(&[(DIAL_PROJECT, b"fabrig")]);
+    let _exchange = change_status_agent(&mut host, Key::Enter);
+    let now = host.env.now.saturating_add(PAST_CONFIG_RETENTION);
+    let wall = Wall::from_nanos(host.env.wall.as_nanos().saturating_add(PAST_CONFIG_RETENTION.as_nanos()));
+    host.clocks(now, wall);
+    host.report(Report::Due);
+    status_agent_words(&mut host, "off", Some(STATUS_AGENT_UNCHANGED));
+}
+
+#[test]
+fn a_status_agent_answer_stays_with_its_original_project() {
+    for (answer, notice) in
+        [(status_agent_saved(), "The status agent is on for fabrig."), (status_agent_refused(), STATUS_AGENT_UNCHANGED)]
+    {
+        let mut host = status_agent_host(&[(DIAL_PROJECT, b"fabrig"), (STATUS_AGENT_OTHER, b"shop")]);
+        let exchange = change_status_agent(&mut host, Key::Enter);
+        typed(&mut host, b"/project shop");
+        let switched = give(&mut host, Event::Send);
+        assert_eq!(host.root.pages().address(), &Address::Home { project: STATUS_AGENT_OTHER });
+        admit(&mut host, switched);
+        let opened = host.report(Report::Key(Key::BackTab));
+        config_read(&mut host, opened, STATUS_AGENT_OTHER, false);
+        let answered = reply(&mut host, exchange, final_bytes(&answer));
+        status_agent_words(&mut host, "off", Some(notice));
+        config_read(&mut host, answered, DIAL_PROJECT, true);
+        status_agent_words(&mut host, "off", Some(notice));
+    }
 }
 
 fn person_chat(host: &mut Host) {
@@ -3786,6 +3928,11 @@ fn wanted_read(message: &Message, wanted: &str) -> bool {
         if owned.owner == w::Owner::Jig {
             let read = w::Read::decode(&w::CEILINGS, &mut Reader::new(owned.record.as_ref())).expect("read");
             if wanted == "updates" && matches!(&read, w::Read::Inbox(read) if read.group == w::InboxReadGroup::Updates)
+            {
+                return true;
+            }
+            if wanted == "status agent"
+                && matches!(&read, w::Read::Setting(w::ReadSetting { setting: w::Setting::Application(setting), .. }) if setting.kind == STATUS_AGENT_KIND)
             {
                 return true;
             }

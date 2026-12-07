@@ -239,6 +239,8 @@ pub enum Notice {
     Theme { choice: ThemeChoice, terminal: Option<Scheme> },
     DialSaved { project: Box<[u8]>, position: temper_client_domain::pages::how::ReachDial },
     DialUnchanged,
+    StatusAgentSaved { project: Box<[u8]>, on: bool },
+    StatusAgentUnchanged,
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Told {

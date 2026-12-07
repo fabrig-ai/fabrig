@@ -91,6 +91,11 @@ impl Kept {
         }
     }
 
+    pub(super) fn status_agent(pages: &mut Pages, project: u32) -> Option<&mut super::status_agent::Read> {
+        let kept = pages.kept_launchpad.as_mut()?;
+        if kept.project == project { Some(&mut kept.home.status_agent) } else { None }
+    }
+
     pub(super) fn reset_status_reader(pages: &mut Pages, out: &mut Queue<Request>) {
         if let Some(kept) = &mut pages.kept_launchpad {
             kept.home.reset_status_reader(false, out);
@@ -703,19 +708,23 @@ pub fn status_tab(pages: &mut Pages, env: &Env<Limits>, client: &Client, shown: 
     pages.shown = pages.shown.checked_add(1).expect("pages shown count fits");
 }
 
-/// Open Config's dial watch on its first frame, and keep it with Home.
+/// Keep Config's dial watch with Home and read the status-agent setting on each show.
 pub fn config(pages: &mut Pages, limits: &Limits, out: &mut Queue<Request>) {
+    let Address::Home { project } = pages.address else { return };
     let Some(home) = &mut pages.home else { return };
-    if !home.launchpad || home.dial.is_some() {
+    if !home.launchpad {
         return;
     }
-    if let Some(inbox) = &pages.inbox {
-        pages.next = pages.next.max(inbox.next);
+    if home.dial.is_none() {
+        if let Some(inbox) = &pages.inbox {
+            pages.next = pages.next.max(inbox.next);
+        }
+        home.dial = super::how::DialWatch::open(&mut pages.next, limits.forge, out);
+        if let Some(inbox) = &mut pages.inbox {
+            inbox.next = pages.next;
+        }
     }
-    home.dial = super::how::DialWatch::open(&mut pages.next, limits.forge, out);
-    if let Some(inbox) = &mut pages.inbox {
-        inbox.next = pages.next;
-    }
+    super::status_agent::refresh(pages, project, None, out);
 }
 
 /// The launchpad's close uses the page's common confirmation but has no open Chat.

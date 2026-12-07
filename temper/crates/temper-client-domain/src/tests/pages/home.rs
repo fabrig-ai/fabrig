@@ -213,6 +213,9 @@ fn adopted(mut row: w::ForgeRow, project: u32, name: &[u8]) -> w::ForgeRow {
         .unwrap();
     row
 }
+pub(super) fn adopted_repository(root: &mut Domain, watch: Token, project: u32) {
+    rows(root, watch, Box::new([adopted(row(FORGE), project, b"hello")]));
+}
 fn rows(root: &mut Domain, watch: Token, parts: Box<[w::ForgeRow]>) {
     let mut forges = List::with_capacity(wire::FORGES);
     for row in parts {
@@ -369,7 +372,7 @@ fn returning_from_a_full_piece_opens_home_after_its_watches_close() {
     admit_watches(&mut f, &opening);
     answer_project_members(&mut f.root, &opening);
     ready(&mut f);
-    rows(&mut f.root, f.forges, Box::new([adopted(row(FORGE), f::PROJECT, b"hello")]));
+    adopted_repository(&mut f.root, f.forges, f::PROJECT);
     live_chats(&mut f, chat_rows(), false);
     ways(&mut f, true);
     let status = crate::tests::fixtures::status::document(0, 0, None);
@@ -534,7 +537,7 @@ fn an_ended_ways_watch_leaves_home_on_dashboard_and_opens_again() {
     for end in [c::WatchEnd::NotAllowed, c::WatchEnd::SubjectEnded, c::WatchEnd::NotServed, c::WatchEnd::Unknown] {
         let mut f = fixture_with_me(asking_me());
         ready(&mut f);
-        rows(&mut f.root, f.forges, Box::new([adopted(row(FORGE), f::PROJECT, b"hello")]));
+        adopted_repository(&mut f.root, f.forges, f::PROJECT);
         live_chats(&mut f, chat_rows(), false);
         ways(&mut f, true);
         status_document(&mut f, &crate::tests::fixtures::status::document(0, 0, None));
@@ -1210,7 +1213,7 @@ fn to_begin_waits_for_every_fact() {
             dismissal_rows(&mut f, &[f::PROJECT]);
         }
         if repository_in {
-            rows(&mut f.root, f.forges, Box::new([adopted(row(FORGE), f::PROJECT, b"hello")]));
+            adopted_repository(&mut f.root, f.forges, f::PROJECT);
         }
         if changed {
             ways(&mut f, true);
@@ -1695,7 +1698,7 @@ fn a_last_step_sends_the_look() {
     let mut f = fixture();
     let serial = f.root.pages().serial;
     ready(&mut f);
-    rows(&mut f.root, f.forges, Box::new([adopted(row(FORGE), f::PROJECT, b"hello")]));
+    adopted_repository(&mut f.root, f.forges, f::PROJECT);
     deliver(
         &mut f.root,
         f.live,

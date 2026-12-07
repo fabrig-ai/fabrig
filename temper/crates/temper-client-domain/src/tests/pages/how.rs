@@ -6,12 +6,14 @@ use crate::{
         Act,
         how::{self, Facts, Line, Parts, Path, Reaches, Read},
         project_ways::Act as WaysAct,
+        status_agent,
     },
 };
 use jig_client::{Down, Readable, Readout, Up, contract as c};
 use skein_lib::{List, Queue, Token};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Subject};
+use w::Record;
 
 enum ClassesRead {
     Unread,
@@ -1052,17 +1054,16 @@ fn task_follow_owner_uses_the_roles_title_else_its_number_never_you() {
 }
 
 fn dial_root() -> Domain {
+    config_session(me(false, false, true)).0
+}
+
+fn config_session(me: c::Me) -> (Domain, Queue<Request>) {
     let mut root = crate::unlinked(&f::limits(), f::SEED);
     let me_watch = f::start(&mut root, List::with_capacity(0));
     up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
-    up(
-        &mut root,
-        Up::Watched {
-            watch: me_watch,
-            event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me(false, false, true)))),
-        },
-    );
-    root
+    let out =
+        up(&mut root, Up::Watched { watch: me_watch, event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) });
+    (root, out)
 }
 
 fn dial_fixture() -> (Domain, Token) {
@@ -1075,9 +1076,13 @@ fn dial_fixture() -> (Domain, Token) {
 
 fn launchpad_dial_root() -> (Domain, Queue<Request>) {
     let mut root = dial_root();
-    event(&mut root, Event::Launchpad);
-    let out = event(&mut root, Event::Went { place: Place::Address(Address::Home { project: f::PROJECT }) });
+    let out = enter_config_launchpad(&mut root);
     (root, out)
+}
+
+fn enter_config_launchpad(root: &mut Domain) -> Queue<Request> {
+    event(root, Event::Launchpad);
+    event(root, Event::Went { place: Place::Address(Address::Home { project: f::PROJECT }) })
 }
 
 fn open_config(root: &mut Domain) -> Token {
@@ -1312,4 +1317,223 @@ fn set_dial_writes_once_and_falls_back_to_the_watched_row_on_failure() {
         assert_eq!(root.pages().needs().toast(), Some(&toast));
         assert_eq!(how::dial_choice(&root, f::PROJECT), Some(how::DialChoice { position, sending: false }));
     }
+}
+
+const STATUS_AGENT_KIND: u32 = 23;
+const NEWEST_SETTINGS: u32 = 7;
+const STALE_NEWEST: u32 = 8;
+
+fn status_agent_setting() -> c::Setting {
+    c::Setting::Application { kind: STATUS_AGENT_KIND, scope: f::PROJECT, number: 1 }
+}
+
+fn status_agent_read(out: &Queue<Request>) -> Token {
+    let mut reads = List::with_capacity(1);
+    for request in out {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Read { read, what: Readable::Jig(c::Read::Setting(setting)) },
+                },
+        } = request
+        {
+            assert_eq!(
+                *setting,
+                c::ReadSetting { project: None, setting: status_agent_setting(), revision: 0, proposal: None }
+            );
+            reads.push(*read).expect("one status agent setting read");
+        }
+    }
+    reads.get(0).copied().expect("status agent setting read")
+}
+
+fn deliver_status_agent(root: &mut Domain, read: Token, on: Option<bool>) {
+    let value = match on {
+        Some(on) => Some(c::SettingValue::Application(w::StatusAgent { on }.encode(&w::CEILINGS).unwrap())),
+        None => None,
+    };
+    let document = c::SettingDocument {
+        overlay: None,
+        setting: status_agent_setting(),
+        revision: NEWEST_SETTINGS,
+        value,
+        application: None,
+        proposed: None,
+        project: None,
+    };
+    up(
+        root,
+        Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Setting(Box::new(document)))) },
+    );
+}
+
+fn no_status_or_look(out: &Queue<Request>, root: &Domain) {
+    let status = crate::forge::status::watch(f::PROJECT, &f::limits().forge).unwrap();
+    for request in out {
+        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
+            if let Down::Open { subject, .. } = down {
+                assert_ne!(*subject, status, "Config must not open the status document");
+            }
+            if let Down::Send { request: jig_client::Ask::Family { record, .. }, .. } = down
+                && let w::Request::Looked(look) = wire::decode_requesting(&record.bytes, &w::CEILINGS).unwrap().request
+            {
+                panic!("Config sent Looked for {}", look.project);
+            }
+        }
+    }
+    assert!(root.pages().launchpad_status_tab().is_none());
+}
+
+#[test]
+fn config_reads_the_setting_on_every_show_without_looking() {
+    let (mut root, _) = launchpad_dial_root();
+    let first = event(&mut root, Event::Config);
+    deliver_status_agent(&mut root, status_agent_read(&first), Some(true));
+    let later = event(&mut root, Event::Config);
+    assert_ne!(status_agent_read(&first), status_agent_read(&later));
+    for out in [&first, &later] {
+        no_status_or_look(out, &root);
+    }
+}
+
+#[test]
+fn config_reads_an_absent_or_false_setting_as_off() {
+    for value in [None, Some(false)] {
+        let (mut root, _) = launchpad_dial_root();
+        let read = status_agent_read(&event(&mut root, Event::Config));
+        deliver_status_agent(&mut root, read, value);
+        assert_eq!(status_agent::choice(&root, f::PROJECT), Some(status_agent::Choice { on: false, sending: false }));
+    }
+}
+
+fn status_agent_fixture(watch_settings: bool) -> Domain {
+    let mut me = me(false, false, true);
+    if !watch_settings {
+        me.deployment_role = None;
+    }
+    let (mut root, opened) = config_session(me);
+    if watch_settings {
+        let mut settings = None;
+        for request in &opened {
+            if let Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down {
+                        down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Settings), .. },
+                    },
+            } = request
+            {
+                settings = Some(*watch);
+            }
+        }
+        let settings = settings.expect("deployment role has a settings watch");
+        let document = |newest| c::SettingsDocument {
+            newest,
+            settings: List::uncapped(),
+            held: List::uncapped(),
+            pending: List::uncapped(),
+        };
+        for newest in [NEWEST_SETTINGS - 1, NEWEST_SETTINGS] {
+            up(
+                &mut root,
+                Up::Watched {
+                    watch: settings,
+                    event: c::WatchEvent::Delivered(c::Delivery::Settings(Box::new(document(newest)))),
+                },
+            );
+        }
+    }
+    enter_config_launchpad(&mut root);
+    let read = status_agent_read(&event(&mut root, Event::Config));
+    deliver_status_agent(&mut root, read, None);
+    root
+}
+
+fn set_status_agent(root: &mut Domain) -> Queue<Request> {
+    event(root, Event::Act { action: Action::Pages(Act::SetStatusAgent { project: f::PROJECT, on: true }) })
+}
+
+fn status_agent_sends(out: &Queue<Request>) -> List<(Token, c::ChangeSettings)> {
+    let mut sends = List::uncapped();
+    for request in out {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down { down: Down::Send { attempt, request: jig_client::Ask::Jig(ask), .. } },
+        } = request
+            && let c::Ask::ChangeSettings(change) = ask.as_ref()
+        {
+            sends.push((*attempt, change.clone())).unwrap();
+        }
+    }
+    sends
+}
+
+fn status_agent_send(out: &Queue<Request>, against: u32) -> Token {
+    let sends = status_agent_sends(out);
+    let [(attempt, change)] = sends.as_slice() else { panic!("one status agent change: {sends:?}") };
+    assert_eq!(change.against, against);
+    assert_eq!(change.running, c::Running::Stays);
+    assert_eq!(
+        change.items.as_slice(),
+        [c::SettingItem {
+            setting: status_agent_setting(),
+            edit: c::SettingEdit::Set(c::SettingSet { value: c::SettingValue::Application(Box::from([1_u8])) }),
+        }]
+    );
+    *attempt
+}
+
+#[test]
+fn status_agent_writes_against_the_newest_settings_revision() {
+    let mut root = status_agent_fixture(true);
+    status_agent_send(&set_status_agent(&mut root), NEWEST_SETTINGS);
+}
+
+#[test]
+fn status_agent_writes_against_zero_without_a_settings_watch() {
+    let mut root = status_agent_fixture(false);
+    status_agent_send(&set_status_agent(&mut root), 0);
+}
+
+fn stale_status_agent(root: &mut Domain, attempt: Token, newest: u32) -> Queue<Request> {
+    up(
+        root,
+        Up::Answer {
+            attempt,
+            envelope: skein_lib::RequestEnvelope::Final,
+            answer: Some(jig_client::Answered::Jig(c::Answer::Refused {
+                refusal: c::Refusal::Stale(c::RefusalStale { newest }),
+                at: None,
+            })),
+            why: None,
+        },
+    )
+}
+
+#[test]
+fn status_agent_retries_stale_only_once_against_its_revision() {
+    let mut root = status_agent_fixture(true);
+    let first = status_agent_send(&set_status_agent(&mut root), NEWEST_SETTINGS);
+    let out = stale_status_agent(&mut root, first, STALE_NEWEST);
+    let retry = status_agent_send(&out, STALE_NEWEST);
+    let out = stale_status_agent(&mut root, retry, STALE_NEWEST + 1);
+    assert!(status_agent_sends(&out).is_empty());
+    status_agent_read(&out);
+    assert_eq!(root.take_status_agent_answer(), Some(status_agent::Answer::Unchanged));
+}
+
+#[test]
+fn status_agent_refreshes_when_an_unanswered_change_expires() {
+    // Me offers 1000 seconds of retention; the unresolved answer becomes Unknown.
+    const PAST_RETENTION: skein_lib::Duration = skein_lib::Duration::from_secs(1001);
+    let mut root = status_agent_fixture(false);
+    let out = set_status_agent(&mut root);
+    let attempt = status_agent_send(&out, 0);
+    up(&mut root, Up::Answer { attempt, envelope: skein_lib::RequestEnvelope::Lost, answer: None, why: None });
+    let mut env = f::env(&f::limits());
+    env.now = env.now.saturating_add(PAST_RETENTION);
+    env.wall = skein_lib::Wall::from_nanos(env.wall.as_nanos().saturating_add(PAST_RETENTION.as_nanos()));
+    let mut out = Queue::uncapped();
+    crate::fire(&mut root, &env, &mut out);
+    status_agent_read(&out);
+    assert_eq!(root.take_status_agent_answer(), Some(status_agent::Answer::Unchanged));
 }

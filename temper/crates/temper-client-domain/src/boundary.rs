@@ -50,7 +50,7 @@ pub enum Event {
     StatusTab {
         shown: bool,
     },
-    /// The launchpad's Config tab is shown (client/tui/pages/config.md, 3).
+    /// The launchpad's Config tab is shown (temper/docs/design/client/tui/pages/config.md, 3 and 4).
     Config,
     /// Offer the terminal once, keeping its watch for the client's lifetime.
     Lends {

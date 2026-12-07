@@ -39,6 +39,7 @@ pub struct Home {
     pub(super) launchpad: bool,
     pub(super) status_tab: Option<StatusTab>,
     pub(super) dial: Option<super::how::DialWatch>,
+    pub(super) status_agent: super::status_agent::Read,
     status: StatusWatch,
     dashboard: Option<dashboard::Reads>,
     document: Option<Box<w::ProjectStatus>>,
@@ -95,6 +96,7 @@ impl Home {
             launchpad,
             status_tab: None,
             dial: None,
+            status_agent: super::status_agent::Read::new(),
             status: StatusWatch::Waiting,
             dashboard: None,
             document: None,
@@ -176,6 +178,7 @@ impl Home {
         }
     }
     pub(super) fn leave(&mut self, out: &mut Queue<Request>) {
+        self.status_agent.leave(out);
         if let Some(tab) = self.status_tab.take() {
             tab.leave(out);
         }
@@ -267,6 +270,9 @@ impl Home {
         now: Time,
         out: &mut Queue<Request>,
     ) -> bool {
+        if self.status_agent.told(self.project, limits, told) {
+            return true;
+        }
         match told {
             Told::Answered { key, outcome } => {
                 for index in 0..self.attention.len() {
@@ -474,7 +480,7 @@ fn launchpad_configured(client: &Client, project: u32) -> bool {
     let Some(Latest::Jig(c::Delivery::Settings(settings))) = document.latest else { return false };
     for line in &settings.settings {
         let own = match line.setting {
-            c::Setting::Application { scope, .. } => scope == project,
+            c::Setting::Application { kind, scope, .. } => scope == project && kind != super::status_agent::KIND,
             c::Setting::Charter(_)
             | c::Setting::Template(_)
             | c::Setting::Policy(_)
