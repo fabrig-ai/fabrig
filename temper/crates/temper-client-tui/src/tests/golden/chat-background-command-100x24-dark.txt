@@ -18,7 +18,7 @@
 
 
 
-─────────────────────────────────────────────────────────────────────────────── I don't see your… ──
+─────────────────────────────────────────────── I don't see your… · 8,220 tokens (window unknown) ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model                                         Ctrl-t shows every call
@@ -43,7 +43,7 @@ d.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.................
 ....................................................................................................
 ....................................................................................................
 ....................................................................................................
-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeefffffffffffffffffeee
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeefffffffffffffffffeeeccccccccccccccccccccccccccccceee
 ddeeeeeeeeeeeeeeeeeeeee.............................................................................
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 .ggggggeeeccccceeeccccccccccccccccc.........................................ccccccccccccccccccccccc.

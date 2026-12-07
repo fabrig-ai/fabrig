@@ -2533,11 +2533,14 @@ fn the_working_row_moves_with_a_short_conversation() {
     });
     let tui = run_tui();
     let mut positions = List::uncapped();
-    for (root, last) in [(&short, "What landed overnight?"), (&longer, "Another paragraph.")] {
+    for (root, last, expected_rule) in [
+        (&short, "What landed overnight?", " What landed… ──"),
+        (&longer, "Another paragraph.", " What landed… · 8,220 tokens (window unknown) ──"),
+    ] {
         let frame = run_frame(&mut view(), &tui, root, wall_ms(6_400)).text();
         let (last, _) = frame_row(&frame, last);
         let (working, _) = frame_row(&frame, "Working · 6 s · Esc stops it");
-        let (rule, _) = frame_row(&frame, " What landed… ──");
+        let (rule, _) = frame_row(&frame, expected_rule);
         assert_eq!(working, last + 2);
         assert!(rule > working + 1);
         positions.push(working).unwrap();

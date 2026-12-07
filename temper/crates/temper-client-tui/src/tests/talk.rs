@@ -378,7 +378,7 @@ fn the_head_scrolls_with_the_conversation_but_the_rule_stays() {
     let end = frame(&view, SHORT, &mut focus);
     assert!(end.lines().next().unwrap().starts_with("❯ Fine. From now on"), "{end}");
     assert!(!end.contains("a standing role") && !end.contains("Status,"), "{end}");
-    assert!(end.contains("talking with Porter ──"), "{end}");
+    assert!(end.contains("talking with Porter · 8,220 tokens (window unknown) ──"), "{end}");
 }
 
 const HEADLINE: &str = "Waiting for CI before handing the fix back to the area owner";

@@ -63,6 +63,8 @@ pub(in crate::tests) fn turn(blocks: &[c::Block]) -> c::DecodedActivityLine {
     .decoded
     .unwrap();
     let c::TurnRead::Decoded(ref mut value) = turn.turn else { unreachable!() };
+    // These are ordinary conversation turns, not the wire fixture's ceiling case.
+    value.used = c::Usage { input: 7_200, cached: 1_000, cache_written: 0, output: 20 };
     value.messages = List::from_boxed(Box::new([c::Message {
         speaker: c::Speaker::Assistant,
         blocks: List::from_boxed(blocks.into()),
