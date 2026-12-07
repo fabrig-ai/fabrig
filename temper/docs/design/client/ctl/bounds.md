@@ -52,6 +52,7 @@ terminal's, whose window shows two rows:
 | a forge's pasted value: its file, and the bundle the tool makes of it (`areas.md`, area 6) | 4 KiB, jig's bound on a carried value; past it, or empty, exit 1 with nothing sent; a value the engine refuses, one past the deployment's `records.value_bytes` among them, is its refusal, exit 2 |
 | a picker's page, `forge repositories` (`areas.md`, area 6) | 100 rows, the most `picker.page` takes, printed whole: temper's own family carries them, not jig's rows; a step test fails when 100 rows at the client's bound on a field's bytes pass a result's text (`testing.md`, 1) |
 | a wait's timeout | 300 s by default, at most 3600 (`tools-waiting.md`, 1) |
+| a wait over MCP, and the MCP server's calls at once | `--wait-most`, 240 s by default, at most 1,500 (`mcp.md`, 2); its admission (`mcp.md`, 9) |
 
 The client's other limits are the terminal's (`../README.md`, section 2).
 The mandatory `me` frame takes every membership the deployment may serve
