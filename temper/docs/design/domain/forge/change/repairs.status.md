@@ -52,7 +52,7 @@ A stall's gaps are `stalls.status.md`'s.
 - **Design departs:** `repairs.md`, `questions.md`, 1 and jig's `domain/tasks/lifecycle-endings.md`, 1, from the request
   `producer-failure` of 2026-11-05, each decided by its plan's cut, for the user
   to see:
-  - `questions.md`, 1, and jig's `../attention.md`, 3: the finish-parking departure remains `questions.status.md`, 1.
+  - `questions.md`, 1, and jig's `temper/docs/design/domain/forge/status-agent.md`, 1: the finish-parking departure remains `questions.status.md`, 1.
   -  the ended-asker notice departure remains `questions.status.md`, 1.
   - the whole document: the request has its failing test in the forge world. Its stories run in
     the engine's domain world

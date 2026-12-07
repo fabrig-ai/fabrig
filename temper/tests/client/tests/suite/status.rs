@@ -35,7 +35,7 @@ const OTHER_PARTY: u64 = 4;
 const OTHER_SUBJECT: u64 = 8;
 const WATCH: Handle = Handle { asker: Owner::Forge.asker(), number: 2202 };
 const OFFLINE: Duration = Duration::from_millis(30);
-// temper/docs/design/domain/forge/attention.md, 3: the root's status procedure.
+// temper/docs/design/domain/forge/status-agent.md, 1: the root's status procedure.
 const STATUS_PROCEDURE: u32 = 5;
 
 struct Probe {

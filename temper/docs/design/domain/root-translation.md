@@ -142,7 +142,7 @@ preparing, held until its claim commits:
 - **The repositories:** for a change's delegate, the change's
   repository; for a run whose charter is an asking one, naming the asking family
   and no family but settings beside it, none, as
-  for the status agent's (forge/attention.md, 3; `agent/ask-temper.md`); otherwise the
+  for the status agent's (forge/status-agent.md, 1; `agent/ask-temper.md`); otherwise the
   project's home repository, those its spec names and those it saved
   work in; and, for every run but those with none, the project's context
   repositories, read only. Each item is the forge's: where it

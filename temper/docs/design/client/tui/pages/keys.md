@@ -184,7 +184,7 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
   talks with it, `Act::Go` to its `Talk { project, task }`, as
   `/talk`'s choice does (`README.md`, 2, *`/talk`*); `o` opens it on
   the web. The person's own row, "You", is none of the list.
-- **A piece's row** (Status, `launchpad.md`, 3): for live and full
+- **A piece's row** (Status, `status.md`, 1): for live and full
   ended pieces, Enter, Right and `o` open its page on the web. A
   summary-only piece has no opener. On Status's "Show more" row,
   Enter or Right reads the next ended page, and the quiet line says

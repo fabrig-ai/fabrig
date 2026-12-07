@@ -2,7 +2,7 @@
 
 2026-12-07. Where the design lags or departs from [home-for-a-person.md](home-for-a-person.md).
 
-- **Design departs:** 3 and 4: a project's Home draws no Needs you and no Decided for you, which stay on the Needs you page and on Home on All projects, and its brief is up to four points of one line each, not a sentence and two more (`../client/pages/home.md`, 1, *Home on any project*; `../domain/forge/attention.md`, 3). Decided by draft-11, 2026-12-02.
+- **Design departs:** 3 and 4: a project's Home draws no Needs you and no Decided for you, which stay on the Needs you page and on Home on All projects, and its brief is up to four points of one line each, not a sentence and two more (`../client/pages/home.md`, 1, *Home on any project*; `../domain/forge/status-agent.md`, 1). Decided by draft-11, 2026-12-02.
 
 - **Design departs:** 3 and 5: on the web, Allowed and Overturn are on
   the decision's own page, not the row, and Reasons move into a need's
@@ -17,7 +17,7 @@ Section 2's *Kept for the thing's own page* and section 3 hold on a held, funds 
 
 Sections 4 (`../domain/agent/charter.md`, 4, *Words a person reads first*) and 7 (`../domain/agent/agents.md`, 2, *Its person by name*) are designed; `home-for-a-person.execution.md` carries the rest out, with `milestones.md`.
 
-Section 4's titles and headline are plain in every charter that writes one, charter 5's spec title and report note among them, and in `temper ctl goal start`'s help: no draft or milestone codes, no branch names, no internal names, and a headline without the words of how goals run (`../domain/agent/charter.md`, 4, *Words a person reads first*). Its brief says it too, within bounds its fits never cut, its facts counting the questions each goal and role has open to a person, so a Now saying it waits, once answered, isn't repeated (`../domain/forge/attention.md`, 3).
+Section 4's titles and headline are plain in every charter that writes one, charter 5's spec title and report note among them, and in `temper ctl goal start`'s help: no draft or milestone codes, no branch names, no internal names, and a headline without the words of how goals run (`../domain/agent/charter.md`, 4, *Words a person reads first*). Its brief says it too, within bounds its fits never cut, its facts counting the questions each goal and role has open to a person, so a Now saying it waits, once answered, isn't repeated (`../domain/forge/status-agent.md`, 1).
 
 Section 4's decision words hold in charter 5 too: its *Asking your requester* says them beside its call to `decided`, with commits, figures and task or pull numbers in the why (`../domain/agent/charter.md`, 4, *A decision's words*).
 

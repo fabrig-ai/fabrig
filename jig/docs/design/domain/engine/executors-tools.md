@@ -139,7 +139,7 @@ the run's other reads.
   by its project's deployment and funded from a person's pool there
   (`../authority.md`, 6.2), that pool's person, so a person's automatic
   work reads as the person it is for (Home's status agent,
-  `temper/docs/design/domain/forge/attention.md`, 3). Any other task
+  `temper/docs/design/domain/forge/status-agent.md`, 1). Any other task
   requested by a task or by the deployment reads nothing as a person, and
   is answered unknown; who requests, funds or may see either task is
   unchanged.

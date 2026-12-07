@@ -90,7 +90,7 @@ A temper settings kind (`../protocol/configuration/settings-kinds.md`,
 
 ## 3. The engine
 
-The status agent's decisions (`../domain/forge/attention.md`, 3) take
+The status agent's decisions (`../domain/forge/status-agent.md`, 1) take
 the switch first, read by the forge itself as `welcome()` reads kind 20
 (`Domain::setting(23, project, 1)`):
 
@@ -103,7 +103,7 @@ the switch first, read by the forge itself as `welcome()` reads kind 20
   is saved false. Everything else a look does stays as it is today: the
   sitting, `previous`, `seen`, `latest` and the read mark move as
   before, and the subject `status` is marked.
-- **The status document** (`../client/forge/records.md`, 11): the
+- **The status document** (`../client/forge/records-status.md`, 1): the
   client wire's `ProjectStatus` ends with `status_agent: bool = false`,
   the project's switch as the forge holds it when it makes the view
   (`status_view`). While off, the view's `brief_deferred` is false and
@@ -154,7 +154,7 @@ While a project's `status` delivery says `status_agent` false:
   1) joins the briefs only of projects whose `status` says the switch is
   on. With none, its lede and byline take the forms they take with no
   brief.
-- **The TUI's Status tab** (`../client/tui/pages/launchpad.md`, 3)
+- **The TUI's Status tab** (`../client/tui/pages/status.md`, 1)
   draws its headline, Your work in flight and Ended as today, but no
   brief part: no points, byline, writing line, or deferred or unpaid
   line. "Reading PROJECT's brief…" stays as the line before the first
@@ -340,7 +340,7 @@ No code.
 ## 10. What doesn't change
 
 The status agent's run, words, funding and kept briefs
-(`../domain/forge/attention.md`, 3) while the switch is on; the dial
+(`../domain/forge/status-agent.md`, 1) while the switch is on; the dial
 and Decided for you; standing roles; the Remembered and Told pages'
 own design, and the engine's side of both; and the TUI's Thinking,
 Theme and Your dial rows.

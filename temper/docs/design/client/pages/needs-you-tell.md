@@ -163,6 +163,6 @@ This document holds tell temper, split from [`needs-you.md`](needs-you.md).
   9, "what becomes of it returns in the brief"; `phone-tell.html`'s "It
   comes back in your Home's brief"): the status agent's words naming the
   findings a person filed through Tell temper and what became of them
-  (`../../domain/forge/attention.md`, 3). Default: not drawn; the
+  (`../../domain/forge/status-agent.md`, 1). Default: not drawn; the
   card says nothing of it, and the finding's issue carries its owner's
   answer.

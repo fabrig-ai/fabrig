@@ -87,7 +87,7 @@
 - **Design departs:** `repairs.md`, `questions.md`, 1 and jig's `domain/tasks/lifecycle-endings.md`, 1, from the request
   `producer-failure` of 2026-11-05, each decided by its plan's cut, for the user
   to see:
-  - 1, and jig's `../attention.md`, 3: the request recommends refusing an asker's `finish` at
+  - 1, and jig's `temper/docs/design/domain/forge/status-agent.md`, 1: the request recommends refusing an asker's `finish` at
     the call, with the words `Your question is still open: call wait; the answer
     reaches this run.` The run parks instead, as a done finish does: smith judges
     a `finish` with no call to its host, and the tasks child decides at the

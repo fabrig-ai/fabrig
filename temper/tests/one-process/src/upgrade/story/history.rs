@@ -686,7 +686,7 @@ fn release_authority(value: &mut jig_protocol_store::settings_v3::Value) {
 fn released_tools(charter: u32, tools: u64) -> u64 {
     let families = jig_domain_core::ToolFamilies::JIG;
     match charter {
-        // The status agent reads its project's live work itself (temper/docs/design/domain/forge/attention.md, 3).
+        // The status agent reads its project's live work itself (temper/docs/design/domain/forge/status-agent.md, 1).
         STATUS => {
             assert!(tools == 0 || tools == families.ask.0, "source status tools");
             families.ask.0

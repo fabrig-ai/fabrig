@@ -8,7 +8,7 @@ how long the status agent has been writing.
 ## 1. A brief being written
 
 - **Being written:** a brief is being written while the `status`
-  document's `writing` holds (`../forge/records.md`, 11), and from a
+  document's `writing` holds (`../forge/records-status.md`, 1), and from a
   Refresh's press until its new brief comes (`home.md`, 1.1,
   *Refresh*), as the page takes the Refresh before the engine says so.
   The writing parts are drawn only then, each where `home.md`, 1.1 says.
@@ -84,7 +84,7 @@ how long the status agent has been writing.
 ## 2. Open questions
 
 - **The wait past an hour** (1, *its time*): a run over an hour counts
-  as none (`../../domain/forge/attention.md`, 3, *In flight*), so the
+  as none (`../../domain/forge/status-agent.md`, 1, *In flight*), so the
   pale shapes go and the page reads as though no brief were coming,
   though the run may still end with one. Default: as the engine says;
   saying a late run would be the engine's change.

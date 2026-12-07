@@ -54,7 +54,7 @@ and refuse unknown or cyclic task chains without writing anything.
   so it is their own work, and a plan of theirs pays for it as for their
   chats, whoever else the project holds. temper's brief is such work,
   written for each person who looks (temper's
-  `domain/forge/attention.md`, 3). Tested by
+  `domain/forge/status-agent.md`, 1). Tested by
   `a_pool_seeds_work_is_its_persons_and_their_plan_pays_in_a_shared_project`
   (`jig/crates/jig-domain-core/src/tests/runs/coverage.rs`).
 - **An agent that brings its own LLM** pays for its own completions;

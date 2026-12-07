@@ -79,7 +79,7 @@
   the palette stays as it is, and the overdue count keeps a token of its
   own for the day it changes (the user, 2026-12-05).
 - **The ways' colours,** the user's request of 2026-12-05: a piece's
-  tag on the launchpad's Status tab (`pages/launchpad.md`, 3, *Your work in
+  tag on the launchpad's Status tab (`pages/status.md`, 1, *Your work in
   flight*) takes the colour of its way's place in the project's offer,
   the words' colours of Work's tag table (`../pages/work.md`, 1, *A line
   in flight*), its Night words in the dark theme and its Day words in
@@ -172,7 +172,7 @@
   | `tui-mark-cyan` | `#00C4FE`, both themes | | the mark's cyan cells (`pages/header.md`) |
   | `tui-mark-blue` | `#1B76FD`, both themes | | the mark's blue cells |
   | `tui-mark-violet` | `#8E2CF8`, both themes | | the mark's violet cells |
-  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad "Tab switches", a row's time, a need's "asked AGO", a role's areas and line, a piece's "N of M" and its tag past six or no longer offered, the lines "↑ N more" and "↓ N more" and the keys after them, "/needs", a row's keys, "Enter opens · r rename · d close · ? keys", and the box's words while its list holds the focus; the keys screen's words (`pages/keys.md`, 5 and 6); a delegate's start and end words and its ended state in a chat, and the waiting row's "◷", words, state, time and hint, and its list's states, times and tags with no way (`pages/waiting.md`); "talking with " in a talk's rule and the context figure in a conversation's rule; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" and "Reading PROJECT's brief…" (`pages/launchpad.md`, 2 and 3); the working row's " · Esc stops it" and " · Esc folds the pane"; a turn's time in the conversation, "Worked for TIME · HH:MM" (`pages/chat.md`, 1, *a turn's time*) |
+  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad "Tab switches", a row's time, a need's "asked AGO", a role's areas and line, a piece's "N of M" and its tag past six or no longer offered, the lines "↑ N more" and "↓ N more" and the keys after them, "/needs", a row's keys, "Enter opens · r rename · d close · ? keys", and the box's words while its list holds the focus; the keys screen's words (`pages/keys.md`, 5 and 6); a delegate's start and end words and its ended state in a chat, and the waiting row's "◷", words, state, time and hint, and its list's states, times and tags with no way (`pages/waiting.md`); "talking with " in a talk's rule and the context figure in a conversation's rule; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" and "Reading PROJECT's brief…" (`pages/launchpad.md`, 2, and `pages/status.md`, 1); the working row's " · Esc stops it" and " · Esc folds the pane"; a turn's time in the conversation, "Worked for TIME · HH:MM" (`pages/chat.md`, 1, *a turn's time*) |
   | `tui-live` | good | | "Live" |
   | `tui-waiting` | dim | | "Connecting", the sign-in's progress |
   | `tui-down` | alarm | | "Offline" and why (`pages/README.md`, *The link's state*), "Signed out", "Out of date", "Refused" |
@@ -180,7 +180,7 @@
   | `tui-name` | bold | | "temper" and "temper box" in the header; the project's name, a role's name on the launchpad's Team, a chat's heading; a printed way's or card's name; an ended run's counts, and a shown call's tool (`pages/chat.md`, 1) |
   | `tui-faint` | faint | | " · " in a title and the header, and before a delegate's state on its end line, its waiting row and its list; a printed branch's bar `┃`; the "└" before a run's call under way; a command of the list whose name the box's words don't begin, name and words (`pages/README.md`, 2, *The list*) |
   | `tui-byline` | dim | aligned to the end | "Written by the status agent at HH:MM" |
-  | `tui-headline` | bold | | the Status tab's headline on the launchpad (`pages/launchpad.md`, 3) |
+  | `tui-headline` | bold | | the Status tab's headline on the launchpad (`pages/status.md`, 1) |
   | `tui-points` | none | the mark `•`, dim, one column in, its words a space after it and wrapping under them | the group of the Status tab's points, each an item |
   | `tui-way-1` to `tui-way-6` | the way's colour of its place (`theme.md`, section 1, *The ways' colours*) | | a piece's tag on the Status tab; a delegate's tag on a chat's list of what it waits on (`pages/waiting.md`, 2) |
   | `tui-head` | bold | | the launchpad's "Open", "Closed" and "Your work in flight"; the keys screen's "Keys" and its groups' heads (`pages/keys.md`, 6); a printed proposal's "Before" and "After" |

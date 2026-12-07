@@ -1,4 +1,4 @@
-//! The Status tab's headline, latest brief and live and ended work (temper/docs/design/client/tui/pages/launchpad.md, 3).
+//! The Status tab's headline, latest brief and live and ended work (temper/docs/design/client/tui/pages/status.md, 1).
 use super::{Entry, Launchpad, activity, add_tick, push, refused_lines, wait_time};
 use crate::{
     look,

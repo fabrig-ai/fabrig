@@ -81,7 +81,7 @@ them checked on a slow link, and each opening of a conversation:
     says how long the person has waited for it and changing tabs never
     starts it again: at the start's wait's end, a tab still reading says
     "· 3 s" or more.
-  - *The Status tab's* "Reading PROJECT's brief…" (`launchpad.md`, 3,
+  - *The Status tab's* "Reading PROJECT's brief…" (`status.md`, 1,
     *While it reads*) takes its time in the same form, "Reading PROJECT's
     brief · 3 s", from the first frame that drew the tab on that project,
     when its reads open.

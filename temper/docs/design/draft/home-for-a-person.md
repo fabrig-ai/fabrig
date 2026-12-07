@@ -128,7 +128,7 @@ starts goals by script write them so.
   same rule: a sentence and at most two more, short enough that its fits
   never cut it, with no codes, no wire or protocol versions and none of
   the words of how goals run, and someone waited on only where its facts
-  show a question open now (`../domain/forge/attention.md`, 3).
+  show a question open now (`../domain/forge/status-agent.md`, 1).
 - **The agent's own text stays** where it is read whole: the thing's
   page, and Overturn, which quotes the question back.
 - **No second text:** every part of the page has its field already, and
@@ -174,8 +174,8 @@ starts goals by script write them so.
 
 ## 6. The brief reads findings
 
-- **The status agent's words** (`../domain/forge/attention.md`, section
-  3) gain the project's open findings: how many of each kind and
+- **The status agent's words** (`../domain/forge/status-agent.md`, section
+  1) gain the project's open findings: how many of each kind and
   severity, and the titles of the high ones, cut to the spec's bound
   after the goals and before the roles' Nows.
 - **A run starts** when the open findings have changed since the last

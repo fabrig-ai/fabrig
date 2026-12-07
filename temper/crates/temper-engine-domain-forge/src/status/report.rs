@@ -1,4 +1,4 @@
-//! A status agent's report as heard by the forge (temper/docs/design/domain/forge/attention.md, 3).
+//! A status agent's report as heard by the forge (temper/docs/design/domain/forge/status-agent.md, 1).
 use super::{BRIEF_POINT_BYTES, BRIEF_POINTS, Brief, PURPOSE_NAME_BYTES, PURPOSE_PIECES, PURPOSES, PointTone, Purpose};
 use skein_lib::{List, Wall, bytes};
 
