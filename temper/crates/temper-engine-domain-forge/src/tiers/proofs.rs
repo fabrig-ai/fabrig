@@ -109,14 +109,15 @@ pub(super) fn ready(
     let mut search = match d.tier_ops.proofs.remove(&key) {
         Some(search) => search,
         None => {
-            if super::reading(d, &key) {
-                return false;
-            }
             let project = d.repositories.get(&row.repository).expect("adopted tier").project;
             let candidates = candidates(d, row, verdict, project);
             let flakes = flake_rate::candidates(d, row, project, verdict.number);
+            // Unrelated reads cannot hold a verdict that has nothing to prove.
             if candidates.is_empty() && flakes.is_empty() {
                 return true;
+            }
+            if super::reading(d, &key) {
+                return false;
             }
             Search {
                 project,

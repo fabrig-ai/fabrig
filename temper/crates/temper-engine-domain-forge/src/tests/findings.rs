@@ -660,6 +660,8 @@ fn check_flakes_file_with_a_signature_and_count_only_equal_open_flakes_in_the_pr
     assert_eq!(write.row.at, Wall::EPOCH);
     assert_eq!(write.row.signature, Some(signature()));
     assert_eq!(write.row.seen, Some(1));
+    // A flake's rate counts failed opportunities apart from `seen` (temper/docs/design/domain/finding-proofs.md, 10).
+    assert_eq!(write.row.rate, Some(FlakeRate { failed: 1, opportunities: 1, frozen: false }));
     let original = write.row.clone();
     assert!(d.finding(1, 1).is_none(), "preparation writes nothing");
     d.commit_finding(&limits, write, &mut Queue::uncapped());
@@ -683,7 +685,15 @@ fn check_flakes_file_with_a_signature_and_count_only_equal_open_flakes_in_the_pr
             panic!("counted at the bound")
         };
         assert_eq!(write.erase, None);
-        assert_eq!(write.row, Finding { seen: Some(2), state, ..original.clone() });
+        assert_eq!(
+            write.row,
+            Finding {
+                seen: Some(2),
+                rate: Some(FlakeRate { failed: 2, opportunities: 2, frozen: false }),
+                state,
+                ..original.clone()
+            }
+        );
     }
     assert!(matches!(flake(&d, &limits, 2, signature()).unwrap(), CheckFlake::Filed(_)), "project-local");
     let mut other = signature();
@@ -699,6 +709,7 @@ fn check_flakes_file_with_a_signature_and_count_only_equal_open_flakes_in_the_pr
     assert_eq!(write.erase, Some(1));
     assert_eq!(write.row.number, 2);
     assert_eq!(write.row.seen, Some(1));
+    assert_eq!(write.row.rate, original.rate, "a new filing starts its own rate");
 }
 
 #[test]

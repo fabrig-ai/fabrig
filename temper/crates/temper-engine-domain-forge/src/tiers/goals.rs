@@ -126,7 +126,12 @@ pub(super) fn start_due(
     out: &mut Queue<Request>,
 ) {
     let key = (repository, tier.name.clone());
-    let mut row = d.tiers.remove(&key).unwrap_or(empty(repository, tier.name.clone()));
+    let kept = d.tiers.remove(&key);
+    let new = kept.is_none();
+    let mut row = match kept {
+        Some(row) => row,
+        None => empty(repository, tier.name.clone()),
+    };
     // A hold's making can have recorded its head before the first watched move.
     for (name, _) in &d.holds {
         if let Some(goal) = holder(d, repository, name) {
@@ -139,8 +144,10 @@ pub(super) fn start_due(
             }
         }
     }
-    // A configured goal tier is a proof source even before it follows a goal.
-    // Keep its name so the next start can tell a removed tier from a gate.
+    // Keep a JUnit proof source even before it follows a goal so its removal can be seen.
+    if new && row.goals.is_empty() && tier.format != p::Format::Junit {
+        return;
+    }
     if row.hold.is_none() && row.record.run.is_none() {
         let mut selected: Option<(Option<Time>, u64)> = None;
         for goal in &row.goals {

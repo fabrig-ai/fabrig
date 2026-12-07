@@ -26,6 +26,13 @@ pub(super) fn repair(
     if act.more.len() > 15 {
         return Err(words(&[b"findings"]));
     }
+    let repairs = match domain.forge.project_repairs(project) {
+        Ok(repairs) => *repairs,
+        Err(why) => return Err(FindingRefusal::Words(why)),
+    };
+    let Some(triager) = triager(domain, project) else {
+        return Err(words(&[b"no triager stands in project ", Decimal::of(u64::from(project)).as_bytes()]));
+    };
     let mut exempt = List::with_capacity(16);
     for &number in ::core::slice::from_ref(&number).iter().chain(&act.more) {
         permission(domain, project, number, by, roster)?;
@@ -35,13 +42,6 @@ pub(super) fn repair(
             exempt.push(number).expect("bounded repair findings");
         }
     }
-    let repairs = match domain.forge.project_repairs(project) {
-        Ok(repairs) => *repairs,
-        Err(why) => return Err(FindingRefusal::Words(why)),
-    };
-    let Some(triager) = triager(domain, project) else {
-        return Err(words(&[b"no triager stands in project ", Decimal::of(u64::from(project)).as_bytes()]));
-    };
     let mut writes = domain.forge.repair_candidates(project, number, act)?;
     if let Some(way) = &act.way
         && (way.is_empty() || way.len() > 32 || !bytes::is_utf8(way))
