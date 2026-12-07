@@ -6,5 +6,3 @@
 - **Not yet:** 5.1 and 5.2: the start adopts by act and plays the prelude; the root asks no laying and no service lays at its stop `[in flight: change 36823]`.
 - **Not yet:** 5.3, 5.4 and 6: the browser's world neither lays on its forge nor starts its service again, and is neither checked nor timed so `[in flight: change 36824]`.
 - **Not yet:** 5.3, 5.4 and 6: serve neither lays nor writes the forge's image nor ends to be started again, and the box's start is neither checked nor timed so `[in flight: change 36825]`.
-- **Not yet:** 3.3, *The status agent's switch*: the laying writes no
-  kind 23 for its project [in flight: change 38828].

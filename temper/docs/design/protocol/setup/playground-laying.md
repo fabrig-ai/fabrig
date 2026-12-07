@@ -208,18 +208,16 @@ or not at all, so a refused commit leaves the store as it was.
   the project's facts the laying writes, so that the open asks for none
   (`../../domain/forge/attention.md`), and the person's look at the
   project laid as unseen: seen nothing (no landing, main at zero), the
-  laying's landings and main next, the brief not deferred. Without it
-  the first sitting's look would take the current counts as seen and
-  Home would open on Dashboard without the brief. The stock ways are
-  laid kept, as a person's dismissal of the ways fact leaves them.
-- **The status agent's switch** is laid on: the project's kind 23
-  (`../configuration/settings-kinds.md`, 1), `StatusAgent { on: true }`,
-  so that the laid brief shows, since a project's switch is off with no
-  value and Home draws no brief while it is off. It goes in the same
-  laid settings revision as the triager's setting, kind 15, when the
-  seed has a Triager, and in a revision of its own when it doesn't, with
-  its rows in jig's settings and the forge's in the same commit, as the
-  triager's are.
+  laying's landings and main next, the brief not deferred. The stock
+  ways are laid kept, as a person's dismissal of the ways fact leaves
+  them.
+- **The status agent's switch** is not laid: the project has no kind 23
+  value (`../configuration/settings-kinds.md`, 1), so it is off, as any
+  project that never turned it on is, and its Home shows the Dashboard
+  alone, with no brief and no Brief/Dashboard switch
+  (`../../client/pages/home-status-agent.md`, 1). The laid brief stays
+  laid, unshown while off, and is current should an owner turn the
+  switch on.
 
 ### 3.4 The forge's part
 
