@@ -6703,6 +6703,7 @@ dependencies = [
  "temper-client-protocol-wire",
  "temper-client-shell-terminal",
  "temper-client-tools-attention",
+ "temper-client-tools-forge",
  "temper-client-tools-history",
  "temper-client-tools-jig",
  "temper-docs",
@@ -6720,6 +6721,19 @@ dependencies = [
  "jig-client",
  "skein-json",
  "skein-lib",
+ "temper-client-domain-forge",
+ "temper-client-protocol-wire",
+ "temper-client-tools-jig",
+]
+
+[[package]]
+name = "temper-client-tools-forge"
+version = "0.0.0"
+dependencies = [
+ "jig-client",
+ "skein-json",
+ "skein-lib",
+ "skein-ui",
  "temper-client-domain-forge",
  "temper-client-protocol-wire",
  "temper-client-tools-jig",

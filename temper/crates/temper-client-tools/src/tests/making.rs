@@ -303,7 +303,7 @@ fn forge_list_shows_the_rows() {
             words: b"name is taken".as_slice().into(),
         }))]);
         assert!(crate::forges::holds(&[row.clone()], b"settled"));
-        let printed = crate::forges::print_rows(Some(&[row]), json, None, &root.limits);
+        let printed = super::forges::print_rows(Some(&[row]), json, None, &root.limits);
         assert!(has(&printed, b"name is taken"));
         if json {
             f::unique_keys(&printed.stdout).unwrap();

@@ -1,4 +1,5 @@
 //! The deployment's forge tools (temper/docs/design/client/ctl/areas.md).
+use crate::jig::render::suggestion::Suggestion;
 use crate::jig::table::{
     Keyed, Kind,
     Occurs::{Optional, Required},
@@ -315,15 +316,14 @@ pub const PLAYGROUND_END: Tool = Tool {
 mod lifecycle;
 
 use crate::{
-    demo,
+    Context, Limits, demo,
     jig::{
         self,
         call::{Value, number, value},
         digest::Digest,
-        render::{self, ShellCall, Text},
+        render::{self, Parts, ShellCall, Text},
         runner::{Called, Out},
     },
-    root::{Limits, Parts, call_style::Suggestion},
 };
 use alloc::{boxed::Box, collections::BTreeMap};
 use jig_client::{Client, Event, Handle, Key, Latest, Outcome, State, Told, Why};
@@ -341,7 +341,7 @@ use temper_client_domain_forge::{
 };
 
 #[derive(Debug)]
-pub(crate) struct Forges {
+pub struct Forges {
     waiting: BTreeMap<u32, Called>,
     pending: BTreeMap<Key, SettingUp>,
     playground_reads: demo::Reads,
@@ -387,7 +387,9 @@ struct Watching {
     deadline: Option<Time>,
 }
 impl Forges {
-    pub(crate) fn new() -> Self {
+    #[expect(clippy::new_without_default, reason = "the tools root constructs its child explicitly")]
+    #[must_use]
+    pub fn new() -> Self {
         Self {
             waiting: BTreeMap::new(),
             pending: BTreeMap::new(),
@@ -402,7 +404,8 @@ impl Forges {
             lifecycle: BTreeMap::new(),
         }
     }
-    pub(crate) fn calls(&self) -> usize {
+    #[must_use]
+    pub fn calls(&self) -> usize {
         self.connections
             .len()
             .checked_add(self.links.len())
@@ -424,13 +427,15 @@ impl Forges {
             .checked_add(self.watches.len())
             .expect("bounded calls")
     }
-    pub(crate) fn kept_json(&mut self, json: bool) {
+    pub fn kept_json(&mut self, json: bool) {
         self.json = json;
     }
-    pub(crate) fn playground_read_pending(&self) -> bool {
+    #[must_use]
+    pub fn playground_read_pending(&self) -> bool {
         self.playground_reads.pending()
     }
-    pub(crate) fn next_deadline(&self) -> Option<Time> {
+    #[must_use]
+    pub fn next_deadline(&self) -> Option<Time> {
         let mut next = lifecycle::next_deadline(self).into_iter().chain(self.playground_reads.next_deadline()).min();
         for watch in self.watches.values() {
             if let Some(deadline) = watch.deadline {
@@ -443,9 +448,9 @@ impl Forges {
         next
     }
 }
-pub(crate) fn owns(call: &jig::call::Call) -> bool {
-    let name = crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool").name;
-    crate::checkpoint::owns(call)
+#[must_use]
+pub fn owns(name: &[u8]) -> bool {
+    crate::checkpoint::owns(name)
         || name == READ.name
         || name == SET_UP.name
         || name == DEMO_START.name
@@ -459,62 +464,78 @@ pub(crate) fn owns(call: &jig::call::Call) -> bool {
         || name == REPOSITORIES.name
 }
 fn live(client: &Client) -> bool {
-    let Some(doc) = client.document(Handle { asker: crate::root::RUNNER.asker(), number: 0 }) else { return false };
+    let Some(doc) = client.document(Handle { asker: crate::RUNNER.asker(), number: 0 }) else { return false };
     doc.state == State::Live
 }
-pub(crate) fn call(
+pub fn call(
     state: &mut Forges,
     client: &Client,
     env: &Env<Limits>,
     called: Called,
     out: &mut Queue<Out>,
-    parts: &Parts,
+    parts: &dyn Parts,
+    context: &Context,
 ) {
     let count = state.calls();
     if count >= usize::try_from(env.limits.tools.rows).expect("rows fit") {
         let printed = render::failure(b"call limit", called.json, 1);
         finish(called, printed, out);
     } else if live(client) {
-        send(state, client, env, called, out, parts);
+        send(state, client, env, called, out, parts, context);
     } else {
         state.waiting.insert(called.call_number, called);
     }
 }
-pub(crate) fn ready(state: &mut Forges, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>, parts: &Parts) {
+pub fn ready(
+    state: &mut Forges,
+    client: &Client,
+    env: &Env<Limits>,
+    out: &mut Queue<Out>,
+    parts: &dyn Parts,
+    context: &Context,
+) {
     if !live(client) {
         return;
     }
     state.playground_reads.ready(out);
     for _ in 0..state.waiting.len() {
         let Some((_, called)) = state.waiting.pop_first() else { break };
-        send(state, client, env, called, out, parts);
+        send(state, client, env, called, out, parts, context);
     }
 }
-fn send(state: &mut Forges, client: &Client, env: &Env<Limits>, called: Called, out: &mut Queue<Out>, parts: &Parts) {
-    let tool = crate::table::TOOLS.get(usize::from(called.call.tool)).expect("parsed tool").name;
+fn send(
+    state: &mut Forges,
+    client: &Client,
+    env: &Env<Limits>,
+    called: Called,
+    out: &mut Queue<Out>,
+    parts: &dyn Parts,
+    context: &Context,
+) {
+    let tool = context.tools.get(usize::from(called.call.tool)).expect("parsed tool").name;
     if link_account::owns(tool) {
-        link_account::send(state, env, called, tool, out);
+        link_account::send(state, env, called, tool, out, context);
         return;
     }
-    if lifecycle::owns(&called.call) {
-        lifecycle::send(state, env, called, out);
+    if lifecycle::owns(&called.call, context) {
+        lifecycle::send(state, env, called, out, context);
         return;
     }
-    if repositories::owns(&called.call) {
-        repositories::send(state, env, called, out);
+    if repositories::owns(&called.call, context) {
+        repositories::send(state, env, called, out, context);
         return;
     }
-    if connection::owns(&called.call) {
-        connection::send(state, client, env, called, out);
+    if connection::owns(&called.call, context) {
+        connection::send(state, client, env, called, out, context);
         return;
     }
-    if called.value.is_some() || jig::argv::check(crate::table::TOOLS, &called.call, &env.limits.tools).is_err() {
+    if called.value.is_some() || jig::argv::check(context.tools, &called.call, &env.limits.tools).is_err() {
         let printed = render::failure(b"invalid forge call", called.json, 1);
         finish(called, printed, out);
         return;
     }
     let number = (u64::from(called.call_number) << 32u32) | 2;
-    let name = crate::table::TOOLS.get(usize::from(called.call.tool)).expect("parsed tool").name;
+    let name = context.tools.get(usize::from(called.call.tool)).expect("parsed tool").name;
     if name == SET_UP.name
         && value(&called.call, 4).is_some()
         && (value(&called.call, 1).is_some() || value(&called.call, 2).is_some())
@@ -543,6 +564,7 @@ fn send(state: &mut Forges, client: &Client, env: &Env<Limits>, called: Called, 
                 false,
                 &env.limits,
                 parts,
+                context,
             );
             finish(called, printed, out);
             return;
@@ -591,24 +613,28 @@ fn number_arg(call: &jig::call::Call) -> u64 {
 fn finish(called: Called, printed: jig::Printed, out: &mut Queue<Out>) {
     out.push(Out::Printed { number: called.number, printed });
 }
-pub(crate) fn told(
+#[expect(clippy::too_many_arguments, reason = "shell-only answers keep their renderer beside the selected style")]
+#[expect(clippy::too_many_lines, reason = "the forge's terminal and watch events share the same routing")]
+pub fn told(
     state: &mut Forges,
     client: &Client,
     env: &Env<Limits>,
     told: &Told,
     out: &mut Queue<Out>,
-    parts: &Parts,
+    parts: &dyn Parts,
+    context: &Context,
+    shell: &dyn Parts,
 ) {
-    if link_account::told(state, env, told, out) {
+    if link_account::told(state, env, told, out, shell) {
         return;
     }
-    if lifecycle::told(state, env, told, out) {
+    if lifecycle::told(state, env, told, out, shell) {
         return;
     }
-    if repositories::told(state, env, told, out, parts) {
+    if repositories::told(state, env, told, out, parts, context) {
         return;
     }
-    if connection::told(state, env, told, out, parts) {
+    if connection::told(state, env, told, out, parts, context) {
         return;
     }
     match told {
@@ -620,10 +646,13 @@ pub(crate) fn told(
                 } else {
                     let mut operation = render::outcome::Operation::for_call(
                         &starting.value.ask(&env.limits.domain.forge).expect("admitted project name"),
-                        crate::table::TOOLS.get(usize::from(starting.called.call.tool)).expect("parsed tool"),
+                        context.tools.get(usize::from(starting.called.call.tool)).expect("parsed tool"),
                     );
-                    operation.word =
-                        if connection::owns(&starting.called.call) { b"forge-connect" } else { b"forge-setup" };
+                    operation.word = if connection::owns(&starting.called.call, context) {
+                        b"forge-connect"
+                    } else {
+                        b"forge-setup"
+                    };
                     let printed = render::outcome::print(
                         &operation,
                         outcome,
@@ -637,7 +666,7 @@ pub(crate) fn told(
                 return;
             }
             if let Some(adopting) = state.adopting.remove(key) {
-                adopted(state, env, adopting, outcome, out, parts);
+                adopted(state, env, adopting, outcome, out, parts, context);
                 return;
             }
             let Some(pending) = state.pending.remove(key) else { return };
@@ -646,7 +675,9 @@ pub(crate) fn told(
                 None => state.json,
             };
             let printed = match &pending.intent {
-                Some(intent) => setup_print(intent.forge, outcome, json, pending.called.is_none(), &env.limits, parts),
+                Some(intent) => {
+                    setup_print(intent.forge, outcome, json, pending.called.is_none(), &env.limits, parts, context)
+                }
                 None => {
                     let answer = demo::answer(outcome, &env.limits);
                     // Jig already reconnects and retries the kept key. If the engine no
@@ -660,7 +691,7 @@ pub(crate) fn told(
                     let kept = pending.called.is_none();
                     match answer {
                         Some(answer) => demo::print(&answer, json, kept, &env.limits),
-                        None => demo::unanswered(outcome, json, kept, &env.limits),
+                        None => demo::unanswered(outcome, json, kept, &env.limits, shell),
                     }
                 }
             };
@@ -676,7 +707,7 @@ pub(crate) fn told(
             }
         }
         Told::Changed { handle } if state.watches.contains_key(handle) => {
-            changed(state, client, env, *handle, out, parts);
+            changed(state, client, env, *handle, out, parts, context);
         }
         Told::Ended { handle, why } if state.watches.contains_key(handle) => {
             let watch = state.watches.remove(handle).expect("active watch");
@@ -774,7 +805,8 @@ fn adopted(
     mut adopting: Adopting,
     outcome: &Outcome,
     out: &mut Queue<Out>,
-    parts: &Parts,
+    parts: &dyn Parts,
+    context: &Context,
 ) {
     if adopting.adoption.home && adoption_refused(outcome, &env.limits) {
         adopting.adoption.home = false;
@@ -793,6 +825,7 @@ fn adopted(
             crate::forge::Unread::Unsaid,
             &env.limits,
             parts,
+            context,
         );
         if printed.status == 0 {
             let project = u64::from(adopting.adoption.project);
@@ -838,7 +871,8 @@ fn changed(
     env: &Env<Limits>,
     handle: Handle,
     out: &mut Queue<Out>,
-    parts: &Parts,
+    parts: &dyn Parts,
+    context: &Context,
 ) {
     let Some(doc) = client.document(handle) else { return };
     if doc.state != State::Live {
@@ -852,7 +886,7 @@ fn changed(
         return;
     };
     if state.watches.get(&handle).expect("active watch").setup.is_some() {
-        setup_changed(state, client, env, handle, &rows, out);
+        setup_changed(state, client, env, handle, &rows, out, context);
         return;
     }
     let watch = state.watches.get_mut(&handle).expect("active watch");
@@ -883,6 +917,7 @@ fn changed(
             },
             &env.limits,
             parts,
+            context,
         );
         complete(state, handle, printed, out);
     } else if watch.first.is_none() {
@@ -894,7 +929,14 @@ fn complete(state: &mut Forges, handle: Handle, printed: jig::Printed, out: &mut
     out.push(Out::Client { event: Event::Unwatch { handle } });
     finish(watch.called, printed, out);
 }
-pub(crate) fn fire(state: &mut Forges, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>, parts: &Parts) {
+pub fn fire(
+    state: &mut Forges,
+    client: &Client,
+    env: &Env<Limits>,
+    out: &mut Queue<Out>,
+    parts: &dyn Parts,
+    context: &Context,
+) {
     lifecycle::fire(state, env, out);
     state.playground_reads.fire(env.now, live(client), out);
     let mut next = None;
@@ -915,13 +957,14 @@ pub(crate) fn fire(state: &mut Forges, client: &Client, env: &Env<Limits>, out: 
                 Some((rows, _, full, _)) => (Some(rows.as_ref()), full.as_ref()),
                 None => (None, [].as_slice()),
             };
-            let printed = print_document(rows, full, env.wall, watch.called.json, Some(false), &env.limits, parts);
+            let printed =
+                print_document(rows, full, env.wall, watch.called.json, Some(false), &env.limits, parts, context);
             complete(state, handle, printed, out);
         }
     }
 }
 #[must_use]
-pub(crate) fn holds(rows: &[Row], condition: &[u8]) -> bool {
+pub fn holds(rows: &[Row], condition: &[u8]) -> bool {
     if condition == b"settled" {
         for row in rows {
             for making in &row.makings {
@@ -1165,6 +1208,7 @@ fn json_rows(
         encode_rows(rows.expect("read has rows"), full, digest, out);
     }
 }
+#[expect(clippy::too_many_arguments, reason = "the host supplies the table for the rows' next steps")]
 fn text_rows(
     rows: Option<&[Row]>,
     full: &[domain::FullTable],
@@ -1172,7 +1216,8 @@ fn text_rows(
     digest: Option<Digest>,
     met: Option<bool>,
     out: &mut Text,
-    parts: &Parts,
+    parts: &dyn Parts,
+    context: &Context,
 ) {
     for table in full {
         out.put(&domain::full_line(table, now, false));
@@ -1219,7 +1264,7 @@ fn text_rows(
                 }
                 out.put(&words::installation_words(installation));
                 if installation.stray {
-                    let mut next = Suggestion::new(ACCEPT.name);
+                    let mut next = Suggestion::new(context.tools, ACCEPT.name);
                     next.number(b"forge", u64::from(row.number));
                     next.number(b"installation", installation.id);
                     out.put(b" \xc2\xb7 ");
@@ -1252,18 +1297,17 @@ fn digest(rows: &[Row], full: &[domain::FullTable], limits: &Limits) -> Option<D
     encode_rows(rows, full, None, &mut out);
     Some(Digest::of(&out.finish()))
 }
-#[cfg(test)]
-pub(crate) fn print_rows(rows: Option<&[Row]>, json: bool, met: Option<bool>, limits: &Limits) -> jig::Printed {
-    print_document(rows, &[], skein_lib::Wall::EPOCH, json, met, limits, &crate::root::SHELL_PARTS)
-}
-fn print_document(
+#[must_use]
+#[expect(clippy::too_many_arguments, reason = "print the supplied rows and wait result through the host renderer")]
+pub fn print_document(
     rows: Option<&[Row]>,
     full: &[domain::FullTable],
     now: skein_lib::Wall,
     json: bool,
     met: Option<bool>,
     limits: &Limits,
-    parts: &Parts,
+    parts: &dyn Parts,
+    context: &Context,
 ) -> jig::Printed {
     let digest = match rows {
         Some(rows) => match digest(rows, full, limits) {
@@ -1282,9 +1326,9 @@ fn print_document(
         out.finish()
     } else {
         let mut measure = Text::measure();
-        text_rows(rows, full, now, digest, met, &mut measure, parts);
+        text_rows(rows, full, now, digest, met, &mut measure, parts, context);
         let mut out = Text::writing_exact(measure);
-        text_rows(rows, full, now, digest, met, &mut out, parts);
+        text_rows(rows, full, now, digest, met, &mut out, parts, context);
         out.finish()
     };
     if bytes.len() > usize::try_from(limits.tools.text).expect("text fits") {
@@ -1297,12 +1341,12 @@ fn print_document(
         stderr: Box::default(),
     }
 }
-fn setup_remedy(parts: &Parts) -> Box<[u8]> {
-    let list = Suggestion::new(READ.name).print(parts, b"", ShellCall::Text);
-    let mut project = Suggestion::new(b"project make");
+fn setup_remedy(parts: &dyn Parts, context: &Context) -> Box<[u8]> {
+    let list = Suggestion::new(context.tools, READ.name).print(parts, b"", ShellCall::Text);
+    let mut project = Suggestion::new(context.tools, b"project make");
     project.placeholder(b"name", b"NAME");
     let project = project.print(parts, b"", ShellCall::KeyPlaceholder);
-    let mut repository = Suggestion::new(crate::making::MAKE.name);
+    let mut repository = Suggestion::new(context.tools, crate::making::MAKE.name);
     repository.placeholder(b"project", b"PROJECT");
     repository.placeholder(b"forge", b"FORGE");
     repository.placeholder(b"repository", b"ORG/NAME");
@@ -1310,7 +1354,7 @@ fn setup_remedy(parts: &Parts) -> Box<[u8]> {
     let repository = repository.print(parts, b"", ShellCall::KeyPlaceholder);
     skein_lib::bytes::concat(&[
         b"One owned forge is offered; ",
-        if parts.is_mcp() { b"" } else { b"read " },
+        if context.mcp { b"" } else { b"read " },
         &list,
         b", then ",
         &project,
@@ -1319,7 +1363,15 @@ fn setup_remedy(parts: &Parts) -> Box<[u8]> {
     ])
 }
 
-fn setup_text(forge: u16, answer: &SetUpAnswer, kept: bool, limits: &Limits, out: &mut Text, parts: &Parts) {
+fn setup_text(
+    forge: u16,
+    answer: &SetUpAnswer,
+    kept: bool,
+    limits: &Limits,
+    out: &mut Text,
+    parts: &dyn Parts,
+    context: &Context,
+) {
     if kept {
         out.put(b"kept: forge-setup ");
     }
@@ -1330,7 +1382,7 @@ fn setup_text(forge: u16, answer: &SetUpAnswer, kept: bool, limits: &Limits, out
             out.put(&words::set_up_refusal(*why));
             out.put(b"\n");
             if *why == SetUpRefusal::NotOffered {
-                out.put(&setup_remedy(parts));
+                out.put(&setup_remedy(parts, context));
                 out.put(b"\n");
             }
             if *why == SetUpRefusal::NotUnderTheBox && forge != 0 {
@@ -1354,7 +1406,7 @@ fn full_json(full: domain::ForgeFull, out: &mut Encoder) {
     out.key(b"figure");
     out.unsigned(u64::from(full.figure));
 }
-fn setup_json(forge: u16, answer: &SetUpAnswer, kept: bool, out: &mut Encoder, parts: &Parts) {
+fn setup_json(forge: u16, answer: &SetUpAnswer, kept: bool, out: &mut Encoder, parts: &dyn Parts, context: &Context) {
     if kept {
         out.object_start();
         out.key(b"operation");
@@ -1385,7 +1437,7 @@ fn setup_json(forge: u16, answer: &SetUpAnswer, kept: bool, out: &mut Encoder, p
             out.object_end();
             if *why == SetUpRefusal::NotOffered {
                 out.key(b"next");
-                out.string(&setup_remedy(parts));
+                out.string(&setup_remedy(parts, context));
             }
             if *why == SetUpRefusal::NotUnderTheBox && forge != 0 {
                 out.key(b"next");
@@ -1410,17 +1462,19 @@ fn setup_json(forge: u16, answer: &SetUpAnswer, kept: bool, out: &mut Encoder, p
         out.object_end();
     }
 }
-pub(crate) fn setup_print(
+#[must_use]
+pub fn setup_print(
     forge: u16,
     outcome: &Outcome,
     json: bool,
     kept: bool,
     limits: &Limits,
-    parts: &Parts,
+    parts: &dyn Parts,
+    context: &Context,
 ) -> jig::Printed {
     let answer = match outcome {
         Outcome::Full { held, room_at } => {
-            return render::answers_full(crate::root::DIAGNOSTIC_PREFIX, *held, *room_at);
+            return render::answers_full(crate::DIAGNOSTIC_PREFIX, *held, *room_at);
         }
         Outcome::Answered(answer) => domain::answer(answer, &limits.domain.forge),
         Outcome::Unknown => Some(SetUpAnswer::Outcome(SetUpOutcome::Unknown)),
@@ -1442,7 +1496,7 @@ pub(crate) fn setup_print(
         }
     };
     let Some(answer) = answer else { return render::failure(b"set up answer decoding failed", json, 1) };
-    setup_answer_print(forge, answer, json, kept, limits, parts)
+    setup_answer_print(forge, answer, json, kept, limits, parts, context)
 }
 fn setup_answer_print(
     forge: u16,
@@ -1450,7 +1504,8 @@ fn setup_answer_print(
     json: bool,
     kept: bool,
     limits: &Limits,
-    parts: &Parts,
+    parts: &dyn Parts,
+    context: &Context,
 ) -> jig::Printed {
     let status = match answer {
         SetUpAnswer::Outcome(SetUpOutcome::SettingUp) => 0,
@@ -1459,17 +1514,17 @@ fn setup_answer_print(
     let bytes = if json {
         let bounds = skein_json::writer::Limits { depth: 8, length: limits.tools.text };
         let mut measure = Encoder::measure(&bounds);
-        setup_json(forge, &answer, kept, &mut measure, parts);
+        setup_json(forge, &answer, kept, &mut measure, parts, context);
         let Ok(size) = measure.measured() else { return render::failure(b"result limit", true, 1) };
         let mut out = Encoder::write(size, &bounds);
-        setup_json(forge, &answer, kept, &mut out, parts);
+        setup_json(forge, &answer, kept, &mut out, parts, context);
         let bytes = out.finish();
         if kept { render::outcome::newline(&bytes) } else { bytes }
     } else {
         let mut measure = Text::measure();
-        setup_text(forge, &answer, kept, limits, &mut measure, parts);
+        setup_text(forge, &answer, kept, limits, &mut measure, parts, context);
         let mut out = Text::writing_exact(measure);
-        setup_text(forge, &answer, kept, limits, &mut out, parts);
+        setup_text(forge, &answer, kept, limits, &mut out, parts, context);
         out.finish()
     };
     if status == 0 {
@@ -1585,10 +1640,11 @@ fn setup_changed(
     handle: Handle,
     rows: &[Row],
     out: &mut Queue<Out>,
+    context: &Context,
 ) {
     let watch = state.watches.get_mut(&handle).expect("active setup watch");
     let intent = watch.setup.as_mut().expect("setup intent");
-    resolve_forge(intent, &watch.called.call, rows);
+    resolve_forge(intent, &watch.called.call, rows, context);
     for row in rows {
         if row.number != intent.forge {
             continue;
@@ -1753,9 +1809,9 @@ fn setup_ask(intent: &Intent, limits: &Limits) -> Option<jig_client::Ask> {
     lifecycle::ask(request, limits)
 }
 
-fn resolve_forge(intent: &mut Intent, call: &jig::call::Call, rows: &[Row]) {
+fn resolve_forge(intent: &mut Intent, call: &jig::call::Call, rows: &[Row], context: &Context) {
     if intent.forge == 0 {
-        let mode = if crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool").name == SET_UP.name {
+        let mode = if context.tools.get(usize::from(call.tool)).expect("parsed tool").name == SET_UP.name {
             domain::Mode::Owned
         } else {
             domain::Mode::Managed

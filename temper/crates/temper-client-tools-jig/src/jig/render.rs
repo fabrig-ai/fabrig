@@ -11,6 +11,7 @@ pub(crate) mod output;
 pub mod pending;
 pub(crate) mod roles;
 mod runs;
+pub mod suggestion;
 pub mod task_source;
 mod turn;
 pub(super) mod visibility;

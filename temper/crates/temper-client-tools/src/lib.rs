@@ -10,25 +10,20 @@ mod generated {
     pub(crate) mod client_wire;
 }
 
-pub mod adopt;
 mod change;
 mod charter;
 pub mod chat_files;
-mod checkpoint;
 mod copy;
-mod demo;
 mod documents;
 mod finding;
 mod follow;
-mod forge;
-mod forges;
 mod goal;
 use temper_client_tools_attention::{attention, decided, dial, inbox, status};
+pub use temper_client_tools_forge::{adopt, key};
+use temper_client_tools_forge::{checkpoint, forge, forges, making};
 pub use temper_client_tools_jig::jig;
-pub mod key;
 pub mod landing;
 pub mod limits;
-mod making;
 pub mod mcp;
 mod milestone;
 pub mod recovery;

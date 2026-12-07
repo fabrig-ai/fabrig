@@ -1,13 +1,14 @@
 //! A person's Forgejo account from ctl (temper/docs/design/client/ctl/areas-forges.md, 1).
 use super::{Forges, LINK, LINK_CLIENT, finish};
+use crate::Context;
 use crate::{
+    Limits,
     jig::{
         self,
         call::Value,
         render::{self, Text},
         runner::{Called, Out},
     },
-    root::Limits,
 };
 use alloc::boxed::Box;
 use jig_client::{Answered, Event, Family, Key, Outcome, Told};
@@ -37,8 +38,15 @@ pub(super) fn owns(tool: &[u8]) -> bool {
     tool == LINK.name || tool == LINK_CLIENT.name
 }
 
-pub(super) fn send(state: &mut Forges, env: &Env<Limits>, called: Called, tool: &[u8], out: &mut Queue<Out>) {
-    if called.value.is_some() || jig::argv::check(crate::table::TOOLS, &called.call, &env.limits.tools).is_err() {
+pub(super) fn send(
+    state: &mut Forges,
+    env: &Env<Limits>,
+    called: Called,
+    tool: &[u8],
+    out: &mut Queue<Out>,
+    context: &Context,
+) {
+    if called.value.is_some() || jig::argv::check(context.tools, &called.call, &env.limits.tools).is_err() {
         let printed = render::failure(b"invalid forge call", called.json, 1);
         finish(called, printed, out);
         return;
@@ -78,20 +86,26 @@ pub(super) fn send(state: &mut Forges, env: &Env<Limits>, called: Called, tool: 
     out.push(Out::Client { event: Event::Send { key, name: None, request } });
 }
 
-pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) -> bool {
+pub(super) fn told(
+    state: &mut Forges,
+    env: &Env<Limits>,
+    told: &Told,
+    out: &mut Queue<Out>,
+    shell: &dyn render::Parts,
+) -> bool {
     let Told::Answered { key, outcome } = told else { return false };
     let Some(pending) = state.links.remove(key) else { return false };
-    let printed = print(&pending, outcome, &env.limits);
+    let printed = print(&pending, outcome, &env.limits, shell);
     out.push(Out::Printed { number: pending.number, printed });
     true
 }
 
-fn print(pending: &Pending, outcome: &Outcome, limits: &Limits) -> jig::Printed {
+fn print(pending: &Pending, outcome: &Outcome, limits: &Limits, shell: &dyn render::Parts) -> jig::Printed {
     let structured = pending.structured;
     let family = match outcome {
         Outcome::Answered(Answered::Family(family)) => family,
         Outcome::Full { held, room_at } => {
-            return render::answers_full(crate::root::DIAGNOSTIC_PREFIX, *held, *room_at);
+            return render::answers_full(crate::DIAGNOSTIC_PREFIX, *held, *room_at);
         }
         Outcome::Answered(Answered::Jig(_))
         | Outcome::Unknown
@@ -101,14 +115,7 @@ fn print(pending: &Pending, outcome: &Outcome, limits: &Limits) -> jig::Printed 
         | Outcome::NotKept
         | Outcome::Unsent
         | Outcome::Lost => {
-            return render::outcome::print(
-                &pending.operation,
-                outcome,
-                structured,
-                None,
-                &limits.tools,
-                &crate::root::SHELL_PARTS,
-            );
+            return render::outcome::print(&pending.operation, outcome, structured, None, &limits.tools, shell);
         }
     };
     let Some(answer) = decode(family, pending, limits) else {

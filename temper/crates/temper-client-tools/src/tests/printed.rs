@@ -62,7 +62,7 @@ fn every_printed_call_parses() {
         ("tasks page", f::read_answer(f::TASKS_CALL, f::task_page_with_cursor()), 1, 0),
         ("inbox page", f::inbox_answer(f::PAGE_ROWS, f::PAGE_ROWS, true), 1, 0),
         ("revisions page", f::read_answer(&["revision", "list"], revisions), 1, 0),
-        ("forges installation", crate::forges::print_rows(Some(&[forge]), false, None, &f::limits_root()), 1, 0),
+        ("forges installation", super::forges::print_rows(Some(&[forge]), false, None, &f::limits_root()), 1, 0),
         (
             "change",
             crate::change::print(

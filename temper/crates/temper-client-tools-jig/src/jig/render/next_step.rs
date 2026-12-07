@@ -1,4 +1,4 @@
-//! Typed next steps shared by the task, inbox and act results (temper/docs/design/client/ctl/mcp.md, 6).
+//! Typed next steps shared by the task, inbox and act results (client/ctl/mcp.md, 6).
 use super::{Parts, ShellCall};
 use crate::jig::{
     call::{Call, Value, Values},

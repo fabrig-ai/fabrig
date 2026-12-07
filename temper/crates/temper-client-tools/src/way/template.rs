@@ -52,7 +52,7 @@ fn words(name: &[u8], project_name: &[u8], project: u32, ways: Option<&w::Ways>,
     out.put(b"chat start: --template starts Ask temper alone, and ");
     out.put(name);
     out.put(b" is no Ask temper template; start a chat with no --template, or work with ");
-    let mut work = Suggestion::new(args::START.name);
+    let mut work = Suggestion::new(crate::table::TOOLS, args::START.name);
     work.placeholder(b"way", b"NAME");
     if parts.is_mcp() {
         work.project(project);
@@ -76,7 +76,7 @@ fn words(name: &[u8], project_name: &[u8], project: u32, ways: Option<&w::Ways>,
             out.put(&way.name);
         }
     } else {
-        let mut next = Suggestion::new(args::LIST.name);
+        let mut next = Suggestion::new(crate::table::TOOLS, args::LIST.name);
         next.project(project);
         out.put(&next.print(parts, SHELL_PREFIX, ShellCall::Text));
     }

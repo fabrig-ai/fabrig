@@ -1,14 +1,12 @@
 //! Checked adoption calls and the forge's shared resource vocabulary.
+use crate::jig::render::suggestion::Suggestion;
 use crate::{
+    Context, DIRECTORY_PREFIX, Limits,
     jig::{
         self,
         call::{Call, Value, Values, number, value},
-        render::{self, ShellCall, Text},
+        render::{self, Parts, ShellCall, Text},
         runner::{Called, Out},
-    },
-    root::{
-        Limits, Parts,
-        call_style::{DIRECTORY_PREFIX, Suggestion},
     },
 };
 use alloc::{boxed::Box, collections::BTreeMap};
@@ -24,7 +22,7 @@ use temper_client_domain_forge::{
     owner::Owner,
 };
 #[derive(Debug)]
-pub(crate) struct Adopter {
+pub struct Adopter {
     waiting: BTreeMap<u32, Called>,
     pending: BTreeMap<Key, Pending>,
     json: bool,
@@ -35,18 +33,22 @@ struct Pending {
     called: Option<Called>,
 }
 impl Adopter {
-    pub(crate) fn new() -> Self {
+    #[expect(clippy::new_without_default, reason = "the tools root constructs its child explicitly")]
+    #[must_use]
+    pub fn new() -> Self {
         Self { waiting: BTreeMap::new(), pending: BTreeMap::new(), json: false }
     }
-    pub(crate) fn calls(&self) -> usize {
+    #[must_use]
+    pub fn calls(&self) -> usize {
         self.waiting.len().checked_add(self.pending.len()).expect("bounded calls")
     }
-    pub(crate) fn kept_json(&mut self, json: bool) {
+    pub fn kept_json(&mut self, json: bool) {
         self.json = json;
     }
 }
-pub(crate) fn me(client: &Client) -> Option<&c::Me> {
-    let doc = client.document(jig_client::Handle { asker: crate::root::RUNNER.asker(), number: 0 })?;
+#[must_use]
+pub fn me(client: &Client) -> Option<&c::Me> {
+    let doc = client.document(jig_client::Handle { asker: crate::RUNNER.asker(), number: 0 })?;
     if doc.state != State::Live {
         return None;
     }
@@ -55,7 +57,7 @@ pub(crate) fn me(client: &Client) -> Option<&c::Me> {
         Latest::Jig(_) | Latest::Family(_) => None,
     }
 }
-pub(crate) fn call(adopter: &mut Adopter, client: &Client, limits: &Limits, called: Called, out: &mut Queue<Out>) {
+pub fn call(adopter: &mut Adopter, client: &Client, limits: &Limits, called: Called, out: &mut Queue<Out>) {
     if adopter.waiting.len().checked_add(adopter.pending.len()).expect("bounded calls")
         >= usize::try_from(limits.tools.rows).expect("rows fit")
     {
@@ -66,7 +68,7 @@ pub(crate) fn call(adopter: &mut Adopter, client: &Client, limits: &Limits, call
         adopter.waiting.insert(called.call_number, called);
     }
 }
-pub(crate) fn ready(adopter: &mut Adopter, client: &Client, limits: &Limits, out: &mut Queue<Out>) {
+pub fn ready(adopter: &mut Adopter, client: &Client, limits: &Limits, out: &mut Queue<Out>) {
     let Some(me) = me(client) else { return };
     for _ in 0..adopter.waiting.len() {
         let Some((_, called)) = adopter.waiting.pop_first() else { break };
@@ -192,10 +194,17 @@ fn marks_text(marks: forge::Marks, out: &mut Text) {
         }
     }
 }
-pub(crate) fn told(adopter: &mut Adopter, limits: &Limits, told: Told, out: &mut Queue<Out>, parts: &Parts) {
+pub fn told(
+    adopter: &mut Adopter,
+    limits: &Limits,
+    told: Told,
+    out: &mut Queue<Out>,
+    parts: &dyn Parts,
+    context: &Context,
+) {
     match told {
         Told::Kept { key, request } => {
-            if let Some(adoption) = restored(&request, limits.domain.forge) {
+            if let Some(adoption) = forge::restored_adoption(&request, &limits.domain.forge) {
                 adopter.pending.insert(key, Pending { adoption, called: None });
             }
         }
@@ -205,8 +214,16 @@ pub(crate) fn told(adopter: &mut Adopter, limits: &Limits, told: Told, out: &mut
                 Some(called) => called.json,
                 None => adopter.json,
             };
-            let printed =
-                print(&pending.adoption, &outcome, json, pending.called.is_none(), Unread::Said, limits, parts);
+            let printed = print(
+                &pending.adoption,
+                &outcome,
+                json,
+                pending.called.is_none(),
+                Unread::Said,
+                limits,
+                parts,
+                context,
+            );
             match pending.called {
                 Some(called) => out.push(Out::Printed { number: called.number, printed }),
                 None => out.push(Out::Kept { line: if printed.status == 0 { printed.stdout } else { printed.stderr } }),
@@ -221,16 +238,6 @@ pub(crate) fn told(adopter: &mut Adopter, limits: &Limits, told: Told, out: &mut
         | Told::Dropped { .. } => {}
     }
 }
-fn restored(ask: &jig_client::Ask, limits: forge::Limits) -> Option<forge::Adoption> {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
-    let jig_client::Ask::Family { record, .. } = ask else { return None };
-    if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
-        return None;
-    }
-    let requesting = wire::decode_requesting(&record.bytes, &forge::wire_limits(&limits)?)?;
-    let w::Request::Adopt(adopt) = requesting.request else { return None };
-    Some(crate::generated::client_wire::adopt_to_domain(adopt))
-}
 /// Whether an adoption's text says its protection went unread (temper/docs/design/client/ctl/areas.md).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Unread {
@@ -238,6 +245,7 @@ pub(crate) enum Unread {
     Unsaid,
 }
 
+#[expect(clippy::too_many_arguments, reason = "the host supplies the table and style beside its renderer")]
 pub(crate) fn print(
     adoption: &forge::Adoption,
     outcome: &Outcome,
@@ -245,11 +253,12 @@ pub(crate) fn print(
     kept: bool,
     unread: Unread,
     limits: &Limits,
-    parts: &Parts,
+    parts: &dyn Parts,
+    context: &Context,
 ) -> jig::Printed {
     let answer = match outcome {
         Outcome::Full { held, room_at } => {
-            return render::answers_full(crate::root::DIAGNOSTIC_PREFIX, *held, *room_at);
+            return render::answers_full(crate::DIAGNOSTIC_PREFIX, *held, *room_at);
         }
         Outcome::Unknown => Some(forge::Answer::Unknown),
         Outcome::Answered(answer) => forge::answer(&limits.domain, answer),
@@ -285,9 +294,9 @@ pub(crate) fn print(
         if kept { render::outcome::newline(&bytes) } else { bytes }
     } else {
         let mut measure = Text::measure();
-        answer_text(adoption, &answer, kept, unread, limits.tools.text, &mut measure, parts);
+        answer_text(adoption, &answer, kept, unread, limits.tools.text, &mut measure, parts, context);
         let mut write = Text::writing_exact(measure);
-        answer_text(adoption, &answer, kept, unread, limits.tools.text, &mut write, parts);
+        answer_text(adoption, &answer, kept, unread, limits.tools.text, &mut write, parts, context);
         write.finish()
     };
     if status == 0 {
@@ -305,7 +314,7 @@ fn phrase(word: Word, holes: &[Hole], out: &mut Text) {
     }
     unreachable!("closed words")
 }
-pub(crate) fn literals_text(literals: &[&[u8]], holes: &[Hole], out: &mut Text) {
+pub fn literals_text(literals: &[&[u8]], holes: &[Hole], out: &mut Text) {
     for (index, literal) in literals.iter().enumerate() {
         out.put(literal);
         match holes.get(index) {
@@ -332,6 +341,7 @@ fn word_bytes(word: Word) -> Box<[u8]> {
     phrase(word, &[], &mut out);
     out.finish()
 }
+#[expect(clippy::too_many_arguments, reason = "the host supplies the table and style beside its renderer")]
 fn answer_text(
     a: &forge::Adoption,
     answer: &forge::Answer,
@@ -339,7 +349,8 @@ fn answer_text(
     unread: Unread,
     text: u32,
     out: &mut Text,
-    parts: &Parts,
+    parts: &dyn Parts,
+    context: &Context,
 ) {
     if kept {
         out.put(b"kept: adopt ");
@@ -401,11 +412,11 @@ fn answer_text(
             forge::Reason::AnotherProject => phrase(Word::AnotherProject, &[name], out),
             forge::Reason::HomeHeld => {
                 phrase(Word::HomeHeld, &[], out);
-                adoption_retry(a, true, false, out, parts);
+                adoption_retry(a, true, false, out, parts, context);
             }
             forge::Reason::PrefixOccupied => {
                 phrase(Word::PrefixOccupied, &[Hole::Name(a.prefix.clone())], out);
-                adoption_retry(a, !a.home, true, out, parts);
+                adoption_retry(a, !a.home, true, out, parts, context);
             }
             forge::Reason::InFlight => phrase(Word::InFlight, &[name], out),
             forge::Reason::TooLarge => phrase(Word::TooLarge, &[], out),
@@ -415,8 +426,15 @@ fn answer_text(
     }
     out.put(b"\n");
 }
-fn adoption_retry(a: &forge::Adoption, no_home: bool, new_prefix: bool, out: &mut Text, parts: &Parts) {
-    let mut next = Suggestion::new(crate::adopt::ROW.name);
+fn adoption_retry(
+    a: &forge::Adoption,
+    no_home: bool,
+    new_prefix: bool,
+    out: &mut Text,
+    parts: &dyn Parts,
+    context: &Context,
+) {
+    let mut next = Suggestion::new(context.tools, crate::adopt::ROW.name);
     next.project(a.project);
     next.number(b"forge", u64::from(a.forge));
     next.text(b"owner", &a.owner);
@@ -424,7 +442,7 @@ fn adoption_retry(a: &forge::Adoption, no_home: bool, new_prefix: bool, out: &mu
     next.text(b"landing", &a.landing);
     match a.role {
         forge::Role::Owned => next.word(b"role", b"owned"),
-        forge::Role::Adopted if parts.is_mcp() => next.placeholder(b"role", b"ROLE"),
+        forge::Role::Adopted if context.mcp => next.placeholder(b"role", b"ROLE"),
         forge::Role::Adopted => next.text(b"role", b"adopted"),
         forge::Role::Fork => next.word(b"role", b"fork"),
         forge::Role::Context => next.word(b"role", b"context"),
@@ -591,7 +609,7 @@ fn adopted_json(a: &forge::Adopted, out: &mut Encoder) {
     out.object_end();
     out.object_end();
 }
-pub(crate) fn part(part: &c::Part, out: &mut Text) {
+pub fn part(part: &c::Part, out: &mut Text) {
     let (word, holes): (_, Box<[Hole]>) = match (&part.kind, &part.key) {
         (c::PartKind::Resource, c::PartKey::Path(path)) => {
             let mut bound = path.len();
@@ -608,7 +626,7 @@ pub(crate) fn part(part: &c::Part, out: &mut Text) {
     literals_text(literals, &holes, out);
 }
 
-pub(crate) fn change_kind(connector: u16, kind: u16, out: &mut Text) {
+pub fn change_kind(connector: u16, kind: u16, out: &mut Text) {
     out.put(b"change");
     if connector == temper_client_protocol_wire::number(temper_client_protocol_wire::Owner::Forge) {
         if kind != 1 {
@@ -629,7 +647,7 @@ pub(crate) fn change_kind(connector: u16, kind: u16, out: &mut Text) {
         out.number(u64::from(kind));
     }
 }
-pub(crate) fn change(kind: u16, resource: &c::Part, words: &c::DocumentText, out: &mut Text) {
+pub fn change(kind: u16, resource: &c::Part, words: &c::DocumentText, out: &mut Text) {
     if kind != 1 {
         out.put(if kind == 2 { b"Pushed" } else { b"Completed" });
         out.result_words(words.bytes());
@@ -689,7 +707,8 @@ fn verification_room(evidence: &[u8]) -> usize {
 }
 /// The pull line supplies its address and trailing evidence (domain/forge/change/README.md, 2).
 /// A following newline proves that line whole even when later evidence was cut.
-pub(crate) fn landing_lines(words: &[u8], cut: bool) -> (Option<&[u8]>, &[u8]) {
+#[must_use]
+pub fn landing_lines(words: &[u8], cut: bool) -> (Option<&[u8]>, &[u8]) {
     let Some(start) = skein_lib::bytes::find(words, b"\n") else { return (None, b"") };
     let tail = words.get(start.checked_add(1).expect("newline separator")..).expect("newline within words");
     let Some(at) = landing_pull_at(tail) else {
@@ -734,7 +753,7 @@ fn landing_leading(words: &[u8]) -> &[u8] {
         Some(at) => tail.get(..at.checked_sub(1).expect("preceding newline")).expect("leading evidence"),
     }
 }
-pub(crate) fn result_part(value: &c::ApplicationPart, out: &mut Text) {
+pub fn result_part(value: &c::ApplicationPart, out: &mut Text) {
     match value {
         c::ApplicationPart::Resource { connector, path } => part(
             &c::Part { connector: *connector, kind: c::PartKind::Resource, key: c::PartKey::Path(path.clone()) },

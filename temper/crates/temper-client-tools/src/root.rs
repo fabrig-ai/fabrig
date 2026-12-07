@@ -9,19 +9,9 @@ use skein_lib::{Env, List, Queue, Time};
 use temper_client_domain_forge::owner::Owner;
 use temper_client_protocol_wire::waits;
 use temper_client_tools_attention::amend;
-pub(crate) const DIAGNOSTIC_PREFIX: &[u8] = b"temper ctl";
-pub const RUNNER: Owner = Owner::Runner;
-#[derive(Debug)]
-pub struct Limits {
-    pub domain: temper_client_domain_forge::Limits,
-    pub tools: jig::Limits,
-}
-impl Limits {
-    #[must_use]
-    pub fn new(domain: temper_client_domain_forge::Limits, tools: jig::Limits) -> Self {
-        Self { domain, tools }
-    }
-}
+use temper_client_tools_forge::Context;
+pub(crate) use temper_client_tools_forge::DIAGNOSTIC_PREFIX;
+pub use temper_client_tools_forge::{Limits, RUNNER};
 #[derive(Debug)]
 pub struct Root {
     client: Client,
@@ -302,6 +292,8 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                 let table = crate::table::TOOLS;
                 let name = table.get(usize::from(call.tool)).expect("parsed tool").name;
                 let called = runner::Called { number, call_number, call, json, value };
+                let parts = root.style.parts();
+                let context = parts.forge_context();
                 if called.call.tool == crate::table::TASK_FILE_AT
                     || crate::chat_files::paths(&called.call).is_some()
                     || files.is_some()
@@ -340,8 +332,8 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                     );
                 } else if crate::finding::owns(&called.call) {
                     crate::finding::call(&mut root.findings, &root.client, env, called, &mut child);
-                } else if crate::making::owns(&called.call) {
-                    crate::making::call(&mut root.maker, &root.client, env, called, &mut child);
+                } else if crate::making::owns(name) {
+                    crate::making::call(&mut root.maker, &root.client, env, called, &mut child, &context);
                 } else if crate::tier::owns(&called.call) {
                     crate::tier::call(&mut root.tiers, &root.client, env, called, &mut child);
                 } else if crate::follow::owns(&called.call) {
@@ -364,8 +356,8 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                     crate::change::accept::call(&mut root.accepts, &root.client, env, called, &mut child);
                 } else if crate::change::owns(&called.call) {
                     crate::change::call(&mut root.changes, &root.client, env, called, &mut child);
-                } else if crate::forges::owns(&called.call) {
-                    crate::forges::call(&mut root.forges, &root.client, env, called, &mut child, root.style.parts());
+                } else if crate::forges::owns(name) {
+                    crate::forges::call(&mut root.forges, &root.client, env, called, &mut child, parts, &context);
                 } else if name == crate::adopt::ROW.name {
                     crate::forge::call(&mut root.adopter, &root.client, &env.limits, called, &mut child);
                 } else {
@@ -658,8 +650,10 @@ fn route_owner(
                 &told,
                 child,
             );
+            let parts = root.style.parts();
+            let context = parts.forge_context();
             crate::finding::told(&mut root.findings, &root.client, env, &told, child);
-            crate::making::told(&mut root.maker, &root.client, env, &told, child, root.style.parts());
+            crate::making::told(&mut root.maker, &root.client, env, &told, child, parts, &context);
             crate::tier::told(&mut root.tiers, env, &told, child);
             crate::follow::told(&mut root.follows, &root.client, env, &told, child);
             crate::landing::told(&mut root.landings, &root.client, env, &told, child, root.style.parts());
@@ -668,9 +662,9 @@ fn route_owner(
                 runner::call(&mut root.runner, &root.client, &tools_env(env), words, child);
             }
             crate::change::told(&mut root.changes, &root.client, env, &told, child, root.style.parts());
-            crate::forges::told(&mut root.forges, &root.client, env, &told, child, root.style.parts());
+            crate::forges::told(&mut root.forges, &root.client, env, &told, child, parts, &context, &SHELL_PARTS);
             crate::change::accept::told(&mut root.accepts, &root.client, env, &told, child);
-            crate::forge::told(&mut root.adopter, &env.limits, told, child, root.style.parts());
+            crate::forge::told(&mut root.adopter, &env.limits, told, child, parts, &context);
         }
         Some(Owner::Pages) | None => {
             out.push(Request::Fact { fact: temper_client_domain_forge::owner::Fact::UnknownAsker });
@@ -682,6 +676,8 @@ fn route_owner(
 }
 
 fn me_ready(root: &mut Root, env: &Env<Limits>, child: &mut Queue<runner::Out>) {
+    let parts = root.style.parts();
+    let context = parts.forge_context();
     crate::way::ready(&mut root.ways, &mut root.runner, &root.client, env, child, root.style.parts());
     crate::push::ready(&mut root.devices, &root.client, env, child);
     let me = crate::forge::me(&root.client);
@@ -691,13 +687,13 @@ fn me_ready(root: &mut Root, env: &Env<Limits>, child: &mut Queue<runner::Out>) 
     crate::dial::ready(&mut root.dials, me, child);
     crate::finding::ready(&mut root.findings, &root.client, env, child);
     crate::change::accept::ready(&mut root.accepts, &root.client, env, child);
-    crate::making::ready(&mut root.maker, &root.client, env, child);
+    crate::making::ready(&mut root.maker, &root.client, env, child, &context);
     crate::tier::ready(&mut root.tiers, &root.client, env, child);
     crate::follow::ready(&mut root.follows, &root.client, env, child);
     crate::landing::ready(&mut root.landings, &root.client, env, child);
     crate::change::ready(&mut root.changes, &root.client, env, child);
     crate::forge::ready(&mut root.adopter, &root.client, &env.limits, child);
-    crate::forges::ready(&mut root.forges, &root.client, env, child, root.style.parts());
+    crate::forges::ready(&mut root.forges, &root.client, env, child, parts, &context);
 }
 pub fn fire(root: &mut Root, env: &Env<Limits>, out: &mut Queue<Request>) {
     let mut client = Queue::uncapped();
@@ -722,7 +718,8 @@ pub fn fire(root: &mut Root, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::change::fire(&mut root.changes, env, &mut child, root.style.parts());
     crate::landing::fire(&mut root.landings, env, &mut child);
     root.files.fire(env.now, &mut child);
-    crate::forges::fire(&mut root.forges, &root.client, env, &mut child, root.style.parts());
+    let parts = root.style.parts();
+    crate::forges::fire(&mut root.forges, &root.client, env, &mut child, parts, &parts.forge_context());
     drain(root, env, &mut client, &mut child, out);
     root.client.reclaim();
     root.changed();
@@ -777,6 +774,9 @@ impl CallStyle {
     }
 }
 impl Parts {
+    pub(crate) fn forge_context(&self) -> Context {
+        Context { tools: crate::table::TOOLS, mcp: self.is_mcp() }
+    }
     pub(crate) fn is_mcp(&self) -> bool {
         match self.style {
             CallStyle::Shell => false,

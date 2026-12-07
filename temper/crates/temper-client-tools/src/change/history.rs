@@ -75,7 +75,7 @@ pub(super) fn answer(
     }
 }
 fn command(watch: &Watching, parts: &dyn Parts) -> Box<[u8]> {
-    let mut next = Suggestion::new(history::HISTORY.name);
+    let mut next = Suggestion::new(crate::table::TOOLS, history::HISTORY.name);
     next.project(watch.project.expect("resolved project"));
     next.number(b"change", watch.task);
     next.print(parts, SHELL_PREFIX, ShellCall::Text)

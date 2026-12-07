@@ -161,7 +161,7 @@ fn text(value: &Result<'_>, out: &mut Text, parts: &dyn Parts) {
             if answer.more {
                 out.put(b"More versions follow.");
                 if let Some(next) = page.checked_add(1) {
-                    let mut call = Suggestion::new(super::VERSIONS.name);
+                    let mut call = Suggestion::new(crate::table::TOOLS, super::VERSIONS.name);
                     call.number(b"task", *task);
                     call.number(b"page", u64::from(next));
                     out.put(b" Run ");

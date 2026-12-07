@@ -1505,7 +1505,7 @@ fn text_next(panel: &w::ChangePanel, holds: &Holds, out: &mut Text, parts: &dyn 
     let ended = holds.completion == Completion::NoChange || panel.step == w::Step::Ended;
     if ended || holds.own.is_some() || holds.run.is_some() {
         let task = if ended || holds.own.is_some() { panel.task } else { panel.runs.expect("held delegate") };
-        let mut next = Suggestion::new(b"task show");
+        let mut next = Suggestion::new(crate::table::TOOLS, b"task show");
         next.number(b"task", task);
         out.put(b"next: ");
         out.put(&next.print(parts, DIRECTORY_PREFIX, ShellCall::Text));
@@ -1528,7 +1528,7 @@ fn text_next(panel: &w::ChangePanel, holds: &Holds, out: &mut Text, parts: &dyn 
     }
 }
 pub(crate) fn show_call(task: u64, until: Option<&[u8]>, parts: &dyn Parts) -> Box<[u8]> {
-    let mut next = Suggestion::new(READ.name);
+    let mut next = Suggestion::new(crate::table::TOOLS, READ.name);
     next.number(b"task", task);
     if let Some(until) = until {
         next.word(b"until", until);

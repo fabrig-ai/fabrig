@@ -1,106 +1,31 @@
 //! Next steps in the host's call syntax (temper/docs/design/client/ctl/mcp.md, 6).
 use crate::jig::{
     argv,
-    call::{Call, Project, Value, Values, argument, value},
+    call::{Call, Project, Value, argument, value},
     json,
     render::{Parts, ShellCall, Text, lists},
-    table::{Keyed, Kind, Reach, Tool},
+    table::{Keyed, Reach, Tool},
 };
 use crate::table::TOOLS;
 use alloc::boxed::Box;
 use skein_json::writer::{Encoder, Limits};
-use skein_lib::{List, bytes::concat};
+use skein_lib::bytes::concat;
 
 pub(crate) const SHELL_PREFIX: &[u8] = b"temper ctl ";
-pub(crate) const DIRECTORY_PREFIX: &[u8] = b"temper ctl DIR ";
-
-/// Bind a displayed follow-up's named arguments to its row's first form.
-pub(crate) struct Suggestion {
-    call: Call,
-}
+pub(crate) use crate::jig::render::suggestion::Suggestion;
+pub(crate) use temper_client_tools_forge::DIRECTORY_PREFIX;
 
 pub(crate) fn tool_number(name: &[u8]) -> u8 {
     find_tool(name).expect("every suggested tool has a row")
 }
 
 pub(super) fn find_tool(name: &[u8]) -> Option<u8> {
-    for (index, row) in TOOLS.iter().enumerate() {
-        if row.name == name {
-            return Some(u8::try_from(index).expect("tool index fits"));
-        }
-    }
-    None
-}
-
-impl Suggestion {
-    pub(crate) fn new(name: &[u8]) -> Self {
-        let tool = tool_number(name);
-        let form = TOOLS.get(usize::from(tool)).expect("tool index").forms.first().expect("tool form");
-        let mut values = List::with_capacity(u32::try_from(form.len()).expect("argument count fits"));
-        for _ in *form {
-            values.push(None).expect("one slot per argument");
-        }
-        Self { call: Call { tool, form: 0, values: values.into_boxed(), key: None } }
-    }
-
-    pub(crate) fn set(&mut self, name: &[u8], values: Values) {
-        let row = TOOLS.get(usize::from(self.call.tool)).expect("tool index");
-        let form = row.forms.first().expect("tool form");
-        for (spec, slot) in form.iter().zip(&mut self.call.values) {
-            if spec.name == name {
-                *slot = Some(values);
-                return;
-            }
-        }
-        unreachable!("every suggested argument belongs to the form")
-    }
-
-    pub(crate) fn arg(&mut self, name: &[u8], value: Value) {
-        self.set(name, Values::One(value));
-    }
-
-    pub(crate) fn number(&mut self, name: &[u8], number: u64) {
-        self.arg(name, Value::Number(number));
-    }
-
-    pub(crate) fn project(&mut self, project: u32) {
-        self.arg(b"project", Value::Project(Project::Number(project)));
-    }
-
-    pub(crate) fn text(&mut self, name: &[u8], word: &[u8]) {
-        self.arg(name, Value::Text(word.into()));
-    }
-
-    pub(crate) fn word(&mut self, name: &[u8], word: &[u8]) {
-        let row = TOOLS.get(usize::from(self.call.tool)).expect("tool index");
-        let form = row.forms.first().expect("tool form");
-        for spec in *form {
-            if spec.name == name
-                && let Kind::Word { set } = spec.kind
-            {
-                for (index, option) in set.iter().enumerate() {
-                    if *option == word {
-                        self.arg(name, Value::Word(u8::try_from(index).expect("word index fits")));
-                        return;
-                    }
-                }
-            }
-        }
-        unreachable!("every suggested choice belongs to the form's word set")
-    }
-
-    pub(crate) fn placeholder(&mut self, name: &[u8], word: &'static [u8]) {
-        self.arg(name, Value::Placeholder(word));
-    }
-
-    pub(crate) fn print(&self, parts: &dyn Parts, prefix: &[u8], shell: ShellCall<'_>) -> Box<[u8]> {
-        parts.print_call(&self.call, prefix, shell)
-    }
+    crate::jig::render::suggestion::find_tool(TOOLS, name)
 }
 
 pub(crate) fn help_for(parts: &dyn Parts, name: &[u8]) -> Box<[u8]> {
     let (group, verb) = crate::jig::table::name_words(name);
-    let mut next = Suggestion::new(b"help");
+    let mut next = Suggestion::new(TOOLS, b"help");
     if !group.is_empty() {
         next.text(b"group", group);
     }
