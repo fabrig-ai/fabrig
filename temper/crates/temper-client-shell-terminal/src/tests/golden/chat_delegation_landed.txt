@@ -9,14 +9,15 @@ demo:
   [6] Deployment
   [7] Home
   [8] Needs you
-  [9] How work runs
-  [10] New change
-  [11] Set up temper
-  [12] Deployment
+  [9] Work
+  [10] How work runs
+  [11] New change
+  [12] Set up temper
+  [13] Deployment
   * Pat
 Where:
-  [13] Chats
   [14] Chats
+  [15] Chats
 0 spent · of 1
 Conversation:
   demo · playground/widget on Playground forge
@@ -38,7 +39,7 @@ Conversation:
       - Pull request opened (completed)
       - CI passed (completed)
       - Landed (completed)
-    [15] Task 2 ↗
+    [16] Task 2 ↗
   Waited:
     `wait`
   Temper
@@ -48,7 +49,7 @@ Conversation:
     `wait`
   Message:
     * ✦ waiting on your words
-    [16] Message: (empty) (enter sends)
+    [17] Message: (empty) (enter sends)
     [-] Send (disabled)
     Enter sends · Shift+Enter for a new line
     the default model

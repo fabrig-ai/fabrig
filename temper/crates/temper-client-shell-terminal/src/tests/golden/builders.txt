@@ -9,31 +9,32 @@ First:
   [6] Deployment
   [7] Home
   [8] Needs you
-  [9] How work runs
-  [10] New change
-  [11] Deployment (current)
+  [9] Work
+  [10] How work runs
+  [11] New change
+  [12] Deployment (current)
   * Pat
 Deployment
 The machines temper’s agents run on, each with its places and whether it’s up. An owner adds one by its secret’s digest.
 Deployment:
-  [12] Accounts
-  [13] Forges
-  [14] Models
-  [15] Workers (current)
-  [16] Members
-  [17] Limits
+  [13] Accounts
+  [14] Forges
+  [15] Models
+  [16] Workers (current)
+  [17] Members
+  [18] Limits
 ## Workers · 2
 local 2 places · no runs · in the box Down
-[18] Places for local: 2 (enter sends)
+[19] Places for local: 2 (enter sends)
 [-] Change (disabled)
 w1 4 places · no runs · digest abababab… Down since 00:00
-[19] Places for w1: 4 (enter sends)
+[20] Places for w1: 4 (enter sends)
 [-] Change (disabled)
-[20] Remove
+[21] Remove
 ## Add a worker
-[21] The worker’s name: (empty) (enter sends)
-[22] Places: 4 (enter sends)
-[23] Its secret’s digest: (empty) (enter sends)
+[22] The worker’s name: (empty) (enter sends)
+[23] Places: 4 (enter sends)
+[24] Its secret’s digest: (empty) (enter sends)
 [-] Add (disabled)
 Make its secret on the worker’s machine; temper help server says how. A worker that’s running links once it’s added.
 Each agent’s role names which workers it runs on. Ask temper to change it.

@@ -523,7 +523,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Links {
                 style: temper_client_view::look::RAIL_NAV,
-                names: &["Home", "Needs you 3", "Team", "How work runs"],
+                names: &["Home", "Needs you 3", "Work", "Team", "How work runs"],
             },
             Part::Named { role: Role::Paragraph, name: "Two of you." },
             Part::Named { role: Role::Text, name: "You" },

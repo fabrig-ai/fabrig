@@ -1453,19 +1453,21 @@ fn only_a_delivered_template_five_executor_changes_chat_path_and_navigation() {
     use crate::look;
     for (listed, charter, asking) in [(true, 37, true), (true, 1, false), (false, 37, false), (false, 1, false)] {
         let root = asking_task_root(asking_task(), listed, charter);
-        for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+        for (view, browser) in [(fixtures::page_view(&root), false), (fixtures::browser_page_view(&root), true)] {
             let tree = view.tree();
             assert!(style_position(tree.nodes(), look::SESSION).is_some());
             assert_eq!(style_position(tree.nodes(), look::AGENT_PAGE), None);
-            for style in [look::RAIL, look::TABBAR] {
-                if let Some(at) = style_position(tree.nodes(), style) {
-                    let nodes = subtree(tree, at);
-                    assert!(named_position(nodes, Role::Link, Some(b"Work")).is_none());
-                    let ask = named_position(nodes, Role::Link, Some(b"Ask temper"));
-                    assert_eq!(ask.is_some(), listed);
-                    if let Some(ask) = ask {
-                        assert_eq!(nodes[ask].states.as_slice().contains(&skein_ui::State::Current), asking);
-                    }
+            for (style, has_work) in [(look::RAIL, true), (look::TABBAR, false)] {
+                let Some(at) = style_position(tree.nodes(), style) else {
+                    assert!(!browser && style == look::TABBAR, "missing navigation: {style:?}");
+                    continue;
+                };
+                let nodes = subtree(tree, at);
+                assert_eq!(named_position(nodes, Role::Link, Some(b"Work")).is_some(), has_work, "{style:?}");
+                let ask = named_position(nodes, Role::Link, Some(b"Ask temper"));
+                assert_eq!(ask.is_some(), listed);
+                if let Some(ask) = ask {
+                    assert_eq!(nodes[ask].states.as_slice().contains(&skein_ui::State::Current), asking);
                 }
             }
             assert!(style_position(tree.nodes(), look::SESSION_FOOT).is_some());
@@ -1603,39 +1605,30 @@ fn asking_chats_keep_the_conversation_and_proposals_whole() {
     }
 }
 
-fn no_work_navigation(root: &temper_client_domain::Domain) {
+fn work_in_the_rail_but_not_the_tabs(root: &temper_client_domain::Domain) {
+    use crate::look;
     let view = fixtures::browser_page_view(root);
-    for style in [crate::look::RAIL_NAV, crate::look::TABBAR] {
-        let mut at = None;
-        for (index, node) in view.tree().nodes().iter().enumerate() {
-            if node.styles.as_slice().contains(&style) {
-                at = Some(index);
-                break;
-            }
-        }
-        let children = subtree(view.tree(), at.unwrap());
-        let mut found = false;
-        for node in children {
-            found |= node.role == Role::Link && node.name.as_deref() == Some(b"Work");
-        }
-        assert!(!found);
+    let tree = view.tree();
+    for (style, has_work) in [(look::RAIL_NAV, true), (look::TABBAR, false)] {
+        let nodes = subtree(tree, styled(tree, style));
+        assert_eq!(named_position(nodes, Role::Link, Some(b"Work")).is_some(), has_work, "{style:?}");
     }
 }
 
 #[test]
-fn work_is_absent_while_goals_are_offered() {
+fn work_is_in_the_rail_but_not_the_tabs_while_goals_are_offered() {
     let root = fixtures::root_for(temper_client_domain::Address::Home { project: fixtures::PROJECT });
-    no_work_navigation(&root);
+    work_in_the_rail_but_not_the_tabs(&root);
 }
 
 #[test]
-fn work_is_absent_while_existing_goals_are_held() {
+fn work_is_in_the_rail_but_not_the_tabs_while_existing_goals_are_held() {
     let (mut root, me, _) = fixtures::root_at(
         temper_client_domain::Address::Home { project: fixtures::PROJECT },
         &fixtures::domain_limits(),
     );
     super::rail::with_goal_fact(&mut root, me, Some(true));
-    no_work_navigation(&root);
+    work_in_the_rail_but_not_the_tabs(&root);
 }
 
 #[test]
