@@ -138,7 +138,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
         Event::LimitsRaised => {
             let before = domain.limits;
             assert!(env.limits.transcript_memory >= before.transcript_memory, "transcript budget only rises");
-            let mut next = before;
+            let mut next = before.with_live_from(&env.limits);
             next.transcript_memory = env.limits.transcript_memory;
             next.forge = env.limits.forge;
             assert_eq!(next, env.limits, "other root limits wait for the next start");

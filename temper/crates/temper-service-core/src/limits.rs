@@ -223,6 +223,8 @@ pub const NAMES: &[&str] = &[
     "forge.repositories",
     "forge.tasks",
     "forge.holds",
+    "forge.hook_timeout_max_ms",
+    "forge.live_copies_per_person",
     "forge.landing_members",
     "forge.subscriptions",
     "forge.follows",
@@ -432,6 +434,12 @@ fn duration(value: u64) -> Result<Duration, Refused> {
         None => Err(Refused::Range),
     }
 }
+/// The forge's operation-start caps never affect worker figures.
+#[must_use]
+pub fn engine_only_live(name: &[u8]) -> bool {
+    name == b"forge.hook_timeout_max_ms" || name == b"forge.live_copies_per_person"
+}
+
 /// Shared limits by dotted name (temper/docs/design/protocol/configuration/figures.md, 2).
 #[must_use]
 pub fn list(limits: &Shared) -> skein_lib::List<(&'static str, u64)> {
